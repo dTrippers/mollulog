@@ -438,7 +438,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
 
 const SCANNER_LINK = {
   title: "게임 화면 인식기",
-  description: "게임 내 학생 리스트 화면을 녹화하여 학생 정보를 가져올 수 있어요",
+  description: "게임 내 학생 [기본 정보] 화면의 스크린샷이나 녹화 영상으로 학생 정보를 가져올 수 있어요",
   to: "/scanner/student",
 } as const;
 
