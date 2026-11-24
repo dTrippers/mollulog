@@ -1,3 +1,4 @@
+import { mergedRecruitmentGroupEntryUid } from "~/domain/pyroxene-recruitment-group-entry";
 import {
   CALL_CHARGE_ANCHOR_TIMELINE_UID,
   getRecruitmentRuleSet,
@@ -311,7 +312,7 @@ export async function getPyroxenePlannerContents(
           rewardOnlyEntry,
           {
             kind: "event" as const,
-            uid: `group:${recruitmentGroupUid}`,
+            uid: mergedRecruitmentGroupEntryUid(recruitmentGroupUid),
             recruitmentGroupUid,
             name: sortedSiblings.map((sibling) => sibling.name).join(" / "),
             imageUrl: null,

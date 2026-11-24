@@ -11,6 +11,7 @@ import {
   type RecruitmentOwnedSnapshot,
   type RecruitmentStacks,
 } from "~/domain/pyroxene-recruitment-goal";
+import { findRecruitmentGroupCompletionEntry } from "~/domain/pyroxene-recruitment-group-entry";
 import type { ShopAvailableEvent } from "~/models/event-content";
 import {
   getEventContentSchedule,
@@ -240,9 +241,7 @@ async function loadAccountState(
       : null;
     const recruitmentCompletions = recruitmentResults.flatMap((result) => {
       if (!result.completedAt) return [];
-      const content = schedules.find(
-        (item) => item.kind === "event" && item.recruitmentGroupUid === result.recruitmentGroupUid,
-      );
+      const content = findRecruitmentGroupCompletionEntry(schedules, result.recruitmentGroupUid);
       return content?.kind === "event"
         ? [{ eventUid: content.uid, recruitmentGroupUid: result.recruitmentGroupUid }]
         : [];
