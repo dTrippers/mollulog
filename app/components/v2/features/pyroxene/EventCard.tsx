@@ -74,6 +74,8 @@ type EventCardProps = {
   // The signed-in account's students as the plan reads them; undefined for a guest, whose plan starts unowned.
   ownedSnapshot: RecruitmentOwnedSnapshot | undefined;
   canRecordCompletion: boolean;
+  // A 관심 학생 change is still being saved. A completion records the saved 관심 학생, so 기록 waits for it.
+  favoritesSaving: boolean;
   recordEditLink: string | undefined;
   selected: boolean;
   handlers: EventCardHandlers;
@@ -271,6 +273,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
     recruitedStudentUids,
     ownedSnapshot,
     canRecordCompletion,
+    favoritesSaving,
     recordEditLink,
     selected,
     handlers,
@@ -408,6 +411,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
         open={dialog === "complete"}
         title="모집 완료 기록"
         submitLabel="기록"
+        saving={favoritesSaving}
         onClose={() => setDialog(null)}
         onSubmit={(values) => {
           handlers.onComplete(event.uid, values);

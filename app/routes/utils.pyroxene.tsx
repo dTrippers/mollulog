@@ -477,17 +477,6 @@ type PendingOwnedResourceSave = {
   rewardsOnly?: boolean;
 };
 
-type DeferredOwnedResourceSave = {
-  pendingSave: PendingOwnedResourceSave;
-  payload: {
-    resources: PickupResources;
-    recruitmentStacks: RecruitmentStacks;
-    eventUid: string | null;
-    collectedSourceKeys: string[];
-    uncollectedSourceKeys: string[];
-  };
-};
-
 type LocalEventData = PlannerEventData & { eventUid: string };
 
 function toPickupResources(resources: PickupResources): PickupResources {
@@ -558,7 +547,6 @@ export default function PyroxenePlanner() {
   const fetcher = useFetcher<Awaited<ReturnType<typeof action>>>();
   const ownedResourcesFetcher = useFetcher<OwnedResourcesActionResult>();
   const favoriteFetcher = useFetcher();
-  const [deferredOwnedResourceSave, setDeferredOwnedResourceSave] = useState<DeferredOwnedResourceSave | null>(null);
   const timelineSaveInFlight = useRef(false);
   const pendingOwnedResourceSave = useRef<PendingOwnedResourceSave | null>(null);
   const processedAnalyticsResponse = useRef<Awaited<ReturnType<typeof action>> | null>(null);
@@ -729,37 +717,21 @@ export default function PyroxenePlanner() {
       return;
     }
     setOwnedResourceSaveError(null);
-    const save: DeferredOwnedResourceSave = {
-      pendingSave: { eventUid, values, collectedSourceKeys, uncollectedSourceKeys },
-      payload: {
-        resources: ownedResources,
-        recruitmentStacks: values.stacks,
-        eventUid,
-        collectedSourceKeys,
-        uncollectedSourceKeys,
-      },
-    };
-    // A completion records the pickups that are 관심 학생, so it waits for a favorite change still being saved.
-    if (eventUid && favoriteFetcher.state !== "idle") {
-      setDeferredOwnedResourceSave(save);
-      return;
-    }
-    submitOwnedResourceSave(save);
-  };
-
-  const submitOwnedResourceSave = ({ pendingSave, payload }: DeferredOwnedResourceSave) => {
-    pendingOwnedResourceSave.current = pendingSave;
+    pendingOwnedResourceSave.current = { eventUid, values, collectedSourceKeys, uncollectedSourceKeys };
     ownedResourcesFetcher.submit(
-      { intent: "save-owned-resources", payload },
+      {
+        intent: "save-owned-resources",
+        payload: {
+          resources: ownedResources,
+          recruitmentStacks: values.stacks,
+          eventUid,
+          collectedSourceKeys,
+          uncollectedSourceKeys,
+        },
+      },
       { method: "POST", encType: "application/json" },
     );
   };
-
-  useEffect(() => {
-    if (!deferredOwnedResourceSave || favoriteFetcher.state !== "idle") return;
-    setDeferredOwnedResourceSave(null);
-    submitOwnedResourceSave(deferredOwnedResourceSave);
-  });
 
   // Received-reward changes alone keep the owned resources and their input time as they are. They share the
   // owned-resources save, so a failure shows beside the resources and other plan saves cannot cancel them.
@@ -1250,8 +1222,7 @@ export default function PyroxenePlanner() {
     () => ({ resources: initialResources, stacks }),
     [initialResources, stacks],
   );
-  const ownedResourcesSaving = ownedResourcesFetcher.state !== "idle" || deferredOwnedResourceSave !== null;
-  const saving = Boolean(signedIn) && (fetcher.state !== "idle" || ownedResourcesSaving);
+  const saving = Boolean(signedIn) && (fetcher.state !== "idle" || ownedResourcesFetcher.state !== "idle");
   const guestStatus = guestPlanner.snapshot?.status;
   const hasGuestLegacyConflicts =
     guestPlanner.snapshot && "envelope" in guestPlanner.snapshot
@@ -1398,6 +1369,7 @@ export default function PyroxenePlanner() {
             recruitedStudentUids={recruitedStudentUids}
             ownedSnapshot={loaderData.recruitmentOwnedSnapshot}
             canRecordCompletion={Boolean(signedIn)}
+            favoritesSaving={favoriteFetcher.state !== "idle"}
             recordEditLinks={recordEditLinks}
             eventHandlers={{
               onFavoriteChange: handleFavoriteChange,
@@ -1458,7 +1430,7 @@ export default function PyroxenePlanner() {
         initialValues={ownedValues}
         rewards={receivableRewards}
         initialReceived={localCollectedSourceKeys}
-        saving={ownedResourcesSaving}
+        saving={ownedResourcesFetcher.state !== "idle"}
         onClose={() => setResourcesDialogOpen(false)}
         onSubmit={(values, received) => {
           const before = new Set(localCollectedSourceKeys);
