@@ -752,6 +752,33 @@ describe("Pyroxene action dispatch", () => {
     });
   });
 
+  it("writes nothing when the completion cannot be resolved", async () => {
+    mockGetPyroxenePlannerContents.mockResolvedValue([
+      {
+        kind: "event",
+        uid: "event-1",
+        recruitmentGroupUid: "group-1",
+        recruitments: [{ pickup: true, student: { uid: "student-1", initialTier: 2 } }],
+      },
+    ]);
+    mockGetUserFavoritedStudents.mockRejectedValue(new Error("PostgreSQL timeout details"));
+
+    const response = await action(
+      actionArgs(
+        "save-owned-resources",
+        { resources: { pyroxene: 1, oneTimeTicket: 0, tenTimeTicket: 0 }, eventUid: "event-1" },
+        "POST",
+      ),
+    );
+
+    expect(response).toMatchObject({
+      data: { success: false, error: "보유 재화를 저장하지 못했어요" },
+      init: { status: 500 },
+    });
+    expect(mockCreatePyroxeneOwnedResource).not.toHaveBeenCalled();
+    expect(mockCompleteRecruitmentResultWithStudents).not.toHaveBeenCalled();
+  });
+
   it("returns a meaningful error and hides internal owned-resource failures", async () => {
     mockCreatePyroxeneOwnedResource.mockRejectedValue(new Error("PostgreSQL connection details"));
 

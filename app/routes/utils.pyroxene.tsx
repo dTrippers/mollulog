@@ -168,6 +168,31 @@ function preserveApChargeExceptions(
   };
 }
 
+/**
+ * The recruitment result a pickup completion writes: only the entry's pickups the account has as 관심 학생 count as
+ * recruited, and with none the completion is saved without students.
+ */
+async function resolvePickupCompletion(env: Env, userId: number, eventUid: string, ctx: ExecutionContext) {
+  const [contents, favoritedStudents] = await Promise.all([
+    getPyroxenePlannerContents(env, false, ctx),
+    getUserFavoritedStudents(env, userId, undefined, { ctx }),
+  ]);
+  const content = contents.find((content) => content.kind === "event" && content.uid === eventUid);
+  if (content?.kind !== "event" || !content.recruitmentGroupUid) {
+    throw new Error(`Cannot resolve recruitment group for pyroxene completion: eventUid=${eventUid}`);
+  }
+
+  const recruitedStudents = getFavoritedPickupRecruitments(
+    content,
+    favoritedStudents.map(({ contentId, studentId }) => ({ contentUid: contentId, studentUid: studentId })),
+  ).flatMap((recruitment) =>
+    recruitment.student
+      ? [{ studentUid: recruitment.student.uid, tier: recruitment.student.initialTier || 3, pickup: true }]
+      : [],
+  );
+  return { recruitmentGroupUid: content.recruitmentGroupUid, contentUid: eventUid, recruitedStudents };
+}
+
 export const action = async ({ request, context }: ActionFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const logger = getLogger(env, ctx, { route: "utils.pyroxene.action" });
@@ -200,6 +225,8 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
           actionData.payload;
         const savedAt = new Date().toISOString();
         try {
+          // Resolve the completion before writing, so a failed lookup does not leave the new resources saved alone.
+          const completion = eventUid ? await resolvePickupCompletion(env, currentUser.id, eventUid, ctx) : null;
           const collectedSources =
             collectedSourceKeys?.length || uncollectedSourceKeys?.length
               ? { add: collectedSourceKeys ?? [], remove: uncollectedSourceKeys ?? [] }
@@ -210,31 +237,8 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
             recruitmentStacks ? { ...resources, recruitmentStacks } : resources,
             collectedSources ? { inputAt: savedAt, collectedSources } : { inputAt: savedAt },
           );
-          if (eventUid) {
-            const content = (await getPyroxenePlannerContents(env, false, ctx)).find(
-              (content) => content.kind === "event" && content.uid === eventUid,
-            );
-            if (content?.kind !== "event" || !content.recruitmentGroupUid) {
-              throw new Error(`Cannot resolve recruitment group for pyroxene completion: eventUid=${eventUid}`);
-            }
-
-            // Only the pickups the account has as 관심 학생 count as recruited; with none, the completion is saved
-            // without students.
-            const favoritedStudents = await getUserFavoritedStudents(env, currentUser.id, undefined, { ctx });
-            const recruitedStudents = getFavoritedPickupRecruitments(
-              content,
-              favoritedStudents.map(({ contentId, studentId }) => ({ contentUid: contentId, studentUid: studentId })),
-            ).flatMap((recruitment) =>
-              recruitment.student
-                ? [{ studentUid: recruitment.student.uid, tier: recruitment.student.initialTier || 3, pickup: true }]
-                : [],
-            );
-
-            await completeRecruitmentResultWithStudents(env, currentUser.id, {
-              recruitmentGroupUid: content.recruitmentGroupUid,
-              contentUid: eventUid,
-              recruitedStudents,
-            });
+          if (completion) {
+            await completeRecruitmentResultWithStudents(env, currentUser.id, completion);
           }
         } catch (error) {
           logger.error("Failed to save pyroxene owned resources", error, {
@@ -473,6 +477,17 @@ type PendingOwnedResourceSave = {
   rewardsOnly?: boolean;
 };
 
+type DeferredOwnedResourceSave = {
+  pendingSave: PendingOwnedResourceSave;
+  payload: {
+    resources: PickupResources;
+    recruitmentStacks: RecruitmentStacks;
+    eventUid: string | null;
+    collectedSourceKeys: string[];
+    uncollectedSourceKeys: string[];
+  };
+};
+
 type LocalEventData = PlannerEventData & { eventUid: string };
 
 function toPickupResources(resources: PickupResources): PickupResources {
@@ -543,6 +558,7 @@ export default function PyroxenePlanner() {
   const fetcher = useFetcher<Awaited<ReturnType<typeof action>>>();
   const ownedResourcesFetcher = useFetcher<OwnedResourcesActionResult>();
   const favoriteFetcher = useFetcher();
+  const [deferredOwnedResourceSave, setDeferredOwnedResourceSave] = useState<DeferredOwnedResourceSave | null>(null);
   const timelineSaveInFlight = useRef(false);
   const pendingOwnedResourceSave = useRef<PendingOwnedResourceSave | null>(null);
   const processedAnalyticsResponse = useRef<Awaited<ReturnType<typeof action>> | null>(null);
@@ -713,21 +729,37 @@ export default function PyroxenePlanner() {
       return;
     }
     setOwnedResourceSaveError(null);
-    pendingOwnedResourceSave.current = { eventUid, values, collectedSourceKeys, uncollectedSourceKeys };
-    ownedResourcesFetcher.submit(
-      {
-        intent: "save-owned-resources",
-        payload: {
-          resources: ownedResources,
-          recruitmentStacks: values.stacks,
-          eventUid,
-          collectedSourceKeys,
-          uncollectedSourceKeys,
-        },
+    const save: DeferredOwnedResourceSave = {
+      pendingSave: { eventUid, values, collectedSourceKeys, uncollectedSourceKeys },
+      payload: {
+        resources: ownedResources,
+        recruitmentStacks: values.stacks,
+        eventUid,
+        collectedSourceKeys,
+        uncollectedSourceKeys,
       },
+    };
+    // A completion records the pickups that are 관심 학생, so it waits for a favorite change still being saved.
+    if (eventUid && favoriteFetcher.state !== "idle") {
+      setDeferredOwnedResourceSave(save);
+      return;
+    }
+    submitOwnedResourceSave(save);
+  };
+
+  const submitOwnedResourceSave = ({ pendingSave, payload }: DeferredOwnedResourceSave) => {
+    pendingOwnedResourceSave.current = pendingSave;
+    ownedResourcesFetcher.submit(
+      { intent: "save-owned-resources", payload },
       { method: "POST", encType: "application/json" },
     );
   };
+
+  useEffect(() => {
+    if (!deferredOwnedResourceSave || favoriteFetcher.state !== "idle") return;
+    setDeferredOwnedResourceSave(null);
+    submitOwnedResourceSave(deferredOwnedResourceSave);
+  });
 
   // Received-reward changes alone keep the owned resources and their input time as they are. They share the
   // owned-resources save, so a failure shows beside the resources and other plan saves cannot cancel them.
@@ -1218,7 +1250,8 @@ export default function PyroxenePlanner() {
     () => ({ resources: initialResources, stacks }),
     [initialResources, stacks],
   );
-  const saving = Boolean(signedIn) && (fetcher.state !== "idle" || ownedResourcesFetcher.state !== "idle");
+  const ownedResourcesSaving = ownedResourcesFetcher.state !== "idle" || deferredOwnedResourceSave !== null;
+  const saving = Boolean(signedIn) && (fetcher.state !== "idle" || ownedResourcesSaving);
   const guestStatus = guestPlanner.snapshot?.status;
   const hasGuestLegacyConflicts =
     guestPlanner.snapshot && "envelope" in guestPlanner.snapshot
@@ -1425,7 +1458,7 @@ export default function PyroxenePlanner() {
         initialValues={ownedValues}
         rewards={receivableRewards}
         initialReceived={localCollectedSourceKeys}
-        saving={ownedResourcesFetcher.state !== "idle"}
+        saving={ownedResourcesSaving}
         onClose={() => setResourcesDialogOpen(false)}
         onSubmit={(values, received) => {
           const before = new Set(localCollectedSourceKeys);
