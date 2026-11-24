@@ -70,7 +70,7 @@ import {
 } from "~/domain/pyroxene-planner-view";
 import { EMPTY_RECRUITMENT_STACKS, type RecruitmentStacks } from "~/domain/pyroxene-recruitment-goal";
 import { buildPlannerEventDataMap } from "~/domain/pyroxene-recruitment-plan-check";
-import { buildPyroxeneDisplayTimeline } from "~/domain/pyroxene-schedule";
+import { buildPyroxeneDisplayTimeline, getFavoritedPickupRecruitments } from "~/domain/pyroxene-schedule";
 import {
   collectedSourceKeyForEventReward,
   createOptimisticApPackageTimelineItems,
@@ -87,6 +87,7 @@ import dayjs from "~/lib/dayjs";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { getLogger } from "~/lib/observability.server";
 import { canonicalLink, socialMeta } from "~/lib/seo";
+import { getUserFavoritedStudents } from "~/models/favorite-students";
 import { isPlannerStateRevisionConflictError, PLANNER_STATE_REVISION_CONFLICT_MESSAGE } from "~/models/planner-state";
 import type { PyroxeneTimelineItem, PyroxeneTimelineRepeatType } from "~/models/pyroxene-planner";
 import {
@@ -104,9 +105,9 @@ import {
   upsertPyroxeneEventData,
 } from "~/models/pyroxene-planner";
 import {
+  completeRecruitmentResultWithStudents,
   deleteRecruitmentResult,
   getRecruitmentResultsByRecruitmentGroupUids,
-  setRecruitmentResultCompletion,
 } from "~/models/recruitment-result.server";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
 import { loadPyroxenePlannerAccount } from "~/views/pyroxene-planner-account";
@@ -217,21 +218,20 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
               throw new Error(`Cannot resolve recruitment group for pyroxene completion: eventUid=${eventUid}`);
             }
 
-            const recruitedStudents = content.recruitments.flatMap((recruitment) => {
-              if (!recruitment.pickup || !recruitment.student) return [];
-              return [
-                {
-                  studentUid: recruitment.student.uid,
-                  tier: recruitment.student.initialTier || 3,
-                  pickup: true,
-                },
-              ];
-            });
-            if (recruitedStudents.length === 0) {
-              throw new Error(`Cannot resolve pickup students for pyroxene completion: eventUid=${eventUid}`);
-            }
+            // Only the pickups the account has as 관심 학생 count as recruited; with none, the completion is saved
+            // without students.
+            const favoritedStudents = await getUserFavoritedStudents(env, currentUser.id, undefined, { ctx });
+            const recruitedStudents = getFavoritedPickupRecruitments(
+              content,
+              favoritedStudents.map(({ contentId, studentId }) => ({ contentUid: contentId, studentUid: studentId })),
+            ).flatMap((recruitment) =>
+              recruitment.student
+                ? [{ studentUid: recruitment.student.uid, tier: recruitment.student.initialTier || 3, pickup: true }]
+                : [],
+            );
 
-            await setRecruitmentResultCompletion(env, currentUser.id, content.recruitmentGroupUid, true, {
+            await completeRecruitmentResultWithStudents(env, currentUser.id, {
+              recruitmentGroupUid: content.recruitmentGroupUid,
               contentUid: eventUid,
               recruitedStudents,
             });
