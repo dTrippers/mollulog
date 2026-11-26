@@ -1,3 +1,4 @@
+import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import {
   RAID_RANK_TIERS,
   type RaidRankTier,
@@ -8,12 +9,16 @@ import {
   type RaidRecordServer,
   raidRankTier,
 } from "~/domain/raid-record";
-import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import { cn } from "~/lib/utils";
 import { defenseTypeLocale, terrainLocale } from "~/locales/ko";
 import { bossImageUrl } from "~/models/assets";
 import type { Terrain } from "~/models/content.d";
-import { formatRaidSeasonPeriod, RAID_RECORD_RAID_TYPE_LABEL, RAID_RECORD_SERVER_SHORT_LABEL } from "./raid-record-format";
+import { LiveDot } from "../../primitives/LiveDot";
+import {
+  formatRaidSeasonPeriod,
+  RAID_RECORD_RAID_TYPE_LABEL,
+  RAID_RECORD_SERVER_SHORT_LABEL,
+} from "./raid-record-format";
 
 // Spelled out so Tailwind sees every class.
 const DEFENSE_STRIPE_CLASS: Record<RaidRecordDefenseType, string> = {
@@ -25,7 +30,13 @@ const DEFENSE_STRIPE_CLASS: Record<RaidRecordDefenseType, string> = {
   normal: "bg-v2-attr-grey",
 };
 
-export function DefenseTypeLabel({ defenseType, className }: { defenseType: RaidRecordDefenseType; className?: string }) {
+export function DefenseTypeLabel({
+  defenseType,
+  className,
+}: {
+  defenseType: RaidRecordDefenseType;
+  className?: string;
+}) {
   return (
     <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", className)}>
       <span aria-hidden="true" className={cn("h-3 w-0.5 rounded-full", DEFENSE_STRIPE_CLASS[defenseType])} />
@@ -37,7 +48,7 @@ export function DefenseTypeLabel({ defenseType, className }: { defenseType: Raid
 export function LiveLabel() {
   return (
     <span className="inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap text-v2-live">
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-v2-live" />
+      <LiveDot />
       진행 중
     </span>
   );

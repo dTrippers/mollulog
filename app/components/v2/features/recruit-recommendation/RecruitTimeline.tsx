@@ -17,6 +17,7 @@ import type { RecruitRecommendationStudent } from "~/models/recruit-recommendati
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
+import { LiveDot } from "../../primitives/LiveDot";
 import { TrailingIconText } from "../../primitives/TrailingIconText";
 import { ContentMedia } from "../futures/ContentMedia";
 import { RemainingLabel } from "../futures/RemainingLabel";
@@ -110,7 +111,7 @@ function DateDivider({
     return (
       <div className={className}>
         <span className="flex shrink-0 items-center gap-1.5 font-semibold text-v2-live">
-          <span aria-hidden="true" className="size-[0.4375rem] rounded-full bg-v2-live" />
+          <LiveDot className="size-[0.4375rem]" />
           진행 중
         </span>
         {rule}

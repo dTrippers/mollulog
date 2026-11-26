@@ -24,6 +24,7 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { V2Page } from "~/components/v2/layout/V2Page";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { IconButton } from "~/components/v2/primitives/IconButton";
+import { LiveDot } from "~/components/v2/primitives/LiveDot";
 import { Sheet } from "~/components/v2/primitives/Sheet";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { TooltipBubble, useHoldTooltip } from "~/components/v2/primitives/Tooltip";
@@ -455,7 +456,7 @@ function ScheduleLabel({ label }: { label: string }) {
 function LiveLabel({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-v2-live", className)}>
-      <span className="size-1.5 shrink-0 rounded-full bg-v2-live" aria-hidden="true" />
+      <LiveDot />
       <span className="min-w-0 truncate">진행중</span>
     </span>
   );

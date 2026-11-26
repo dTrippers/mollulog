@@ -6,14 +6,15 @@ import { AttributeStripes } from "~/components/v2/features/students/AttributeStr
 import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { LiveDot } from "~/components/v2/primitives/LiveDot";
 import { TrailingIconText } from "~/components/v2/primitives/TrailingIconText";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { formatOpenEndedStart } from "~/domain/futures/futures-view-model";
+import type { UtcIsoString } from "~/lib/date-time";
 import { formatInstant } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
 import { equipmentTypeLocale } from "~/locales/ko";
 import { equipmentCategoryImageUrl } from "~/models/assets";
-import { formatOpenEndedStart } from "~/domain/futures/futures-view-model";
-import type { UtcIsoString } from "~/lib/date-time";
 import {
   countDaysUntilStart,
   type FavoriteEvent,
@@ -40,7 +41,10 @@ export function FavoriteEventCard({ event, now }: { event: FavoriteEvent; now: U
             <Link
               to={`/events/${event.uid}`}
               prefetch="intent"
-              className={cn("whitespace-pre-line underline decoration-transparent hover:decoration-current v2-interaction-transition", v2FocusRing)}
+              className={cn(
+                "whitespace-pre-line underline decoration-transparent hover:decoration-current v2-interaction-transition",
+                v2FocusRing,
+              )}
               {...getV2LinkTransitionProps("forward")}
             >
               <TrailingIconText text={event.name}>
@@ -163,7 +167,7 @@ function OpinionSummary({ opinion }: { opinion: FavoriteEventOpinion }) {
         <span className="sr-only">의견 {opinion.count.toLocaleString("ko-KR")}개</span>
         {opinion.hasRecentOpinion ? (
           <>
-            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-v2-live motion-safe:animate-pulse" />
+            <LiveDot />
             <span className="sr-only">최근 3일 내 새 의견 있음</span>
           </>
         ) : null}
