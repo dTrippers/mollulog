@@ -12,6 +12,7 @@ import { HomeEventSection } from "~/routes/_index._components/HomeEventSection";
 import { HomeChannelLinks, HomeFeedBlock, HomeYoutubeBlock } from "~/routes/_index._components/HomeAside";
 import { HomeRaidSection } from "~/routes/_index._components/HomeRaidSection";
 import { HomeRecruitmentSection } from "~/routes/_index._components/HomeRecruitmentSection";
+import { HomeTimeChip } from "~/routes/_index._components/HomePrimitives";
 import { HomeMainSkeleton } from "~/routes/_index._components/HomeSkeleton";
 import type { HomeViewerState } from "~/routes/_index._components/home-viewer-state";
 import type { EnrichedCommunityFeedPost } from "~/views/community";
@@ -133,7 +134,7 @@ describe("home event section", () => {
 
     expect(markup).not.toContain(imageUrl);
     expect(markup).not.toContain(togetherImageUrl);
-    expect(markup).toContain("헤일로 모드가 켜져있어요");
+    expect(markup).toContain("헤일로 모드가 켜져 있어요");
     expect(markup).toContain("absolute inset-0 z-10 flex items-center justify-center p-1");
     expect(markup).not.toContain("bottom-[40%]");
     expect(markup).toContain("items-center");
@@ -157,7 +158,7 @@ describe("home event section", () => {
     const empty = render(
       <HomeEventSection events={{ status: "success", data: { main: null, together: [], upcoming: null, minigameType: null, simulatorAvailable: false } }} now={NOW} timeZone={TZ} onRetry={noop} />,
     );
-    expect(empty).toContain("현재 진행중인 이벤트가 없어요");
+    expect(empty).toContain("현재 진행 중인 이벤트가 없어요");
   });
 });
 
@@ -188,7 +189,7 @@ describe("home recruitment image halo mode", () => {
     );
 
     expect(markup).not.toContain(imageUrl);
-    expect(markup).toContain("헤일로 모드가 켜져있어요");
+    expect(markup).toContain("헤일로 모드가 켜져 있어요");
   });
 });
 
@@ -338,7 +339,8 @@ describe("home bottom and aside", () => {
         onRetryNews={noop}
       />,
     );
-    expect(markup).toContain("일정을 불러오지 못했어요");
+    expect(markup).toContain("생일을 불러오지 못했어요");
+    expect(markup).not.toContain("일정을 불러오지 못했어요");
     expect(markup).toContain("등록된 소식이 없어요");
     expect(markup).toContain('href="/news"');
   });
@@ -467,13 +469,11 @@ describe("home bottom and aside", () => {
         onRetry={noop}
       />,
     );
-    expect(markup.indexOf("공식 유튜브 최근 영상")).toBeLessThan(
-      markup.indexOf("overflow-hidden rounded-lg bg-v2-surface"),
-    );
-    expect(markup).toContain("divide-y divide-v2-divider");
+    expect(markup.indexOf("공식 유튜브 최근 영상")).toBeLessThan(markup.indexOf("rounded-lg bg-v2-surface p-1.5"));
+    // The videos are separated by spacing and the row hover fill, not by dividers.
+    expect(markup).not.toContain("divide-");
     expect(markup.match(/<li>/g)?.length).toBe(2);
-    expect(markup).toContain("divide-v2-divider/60 px-v2-block-p");
-    expect(markup).toContain("gap-3 py-3");
+    expect(markup).toContain("gap-3 rounded-md p-2");
   });
 
   it("puts the YouTube empty and failure states below the section title", () => {
@@ -491,14 +491,10 @@ describe("home bottom and aside", () => {
 });
 
 describe("home loading skeleton", () => {
-  it("gives the event entry placeholders a shade distinct from the banner placeholder", () => {
+  it("shows the event banner as one 2:1 placeholder, without entry-button placeholders", () => {
     const markup = renderToStaticMarkup(<HomeMainSkeleton />);
-    const pills = markup.match(/class="[^"]*md:flex-none[^"]*"/g) ?? [];
-    expect(pills).toHaveLength(2);
-    for (const pill of pills) {
-      expect(pill).toContain("bg-v2-surface");
-      expect(pill).not.toContain("bg-v2-inset");
-    }
+    expect(markup).toContain("aspect-[2/1] w-full rounded-lg");
+    expect(markup).not.toContain("md:flex-none");
   });
 });
 
@@ -526,7 +522,7 @@ describe("home recruitment section", () => {
         onRetry={noop}
       />,
     );
-    expect(markup).toContain(">복각 픽업 모집</p>");
+    expect(markup).toContain(">복각 픽업 모집</span></p>");
     expect(markup).toContain('href="/events/ev-1"');
     expect(markup).toContain("하이랜더 철도 폭주 <span");
     expect(markup).not.toContain("복각 픽업 모집 · ");
@@ -808,7 +804,7 @@ describe("home feed item links and reference meta", () => {
     expect(markup).toContain(">09/27</time>");
   });
 
-  it("joins the grading tag names in display order when a student review has no text block", () => {
+  it("shows a student review's grading tags with their icons in display order when it has no text block", () => {
     const post = {
       uid: "review-3",
       postType: "student_review",
@@ -822,11 +818,13 @@ describe("home feed item links and reference meta", () => {
     } as unknown as EnrichedCommunityFeedPost;
 
     const markup = render(<HomeFeedBlock feed={{ status: "success", posts: [post] }} timeZone={TZ} onRetry={noop} />);
-    expect(markup).toContain("성능이 강해요 · 애정해요");
+    expect(markup).not.toContain("성능이 강해요 · 애정해요");
+    expect(markup.indexOf("성능이 강해요")).toBeLessThan(markup.indexOf("애정해요"));
+    expect(markup.match(/<svg[^>]*text-v2-attr-(yellow|red)/g)?.length).toBe(2);
     expect(markup).toContain('href="/students/kayoko"');
   });
 
-  it("prefers a student review's text block over its grading tags", () => {
+  it("shows a student review's grading tags below its text block", () => {
     const post = {
       uid: "review-4",
       postType: "student_review",
@@ -841,7 +839,8 @@ describe("home feed item links and reference meta", () => {
 
     const markup = render(<HomeFeedBlock feed={{ status: "success", posts: [post] }} timeZone={TZ} onRetry={noop} />);
     expect(markup).toContain("좋아요");
-    expect(markup).not.toContain("애정해요");
+    expect(markup.indexOf("좋아요")).toBeLessThan(markup.indexOf("애정해요"));
+    expect(markup).toContain("text-v2-attr-red");
   });
 
   it("names every link, including image-only links for the avatar and subject", () => {
@@ -927,8 +926,30 @@ describe("home event entry row", () => {
       />,
     );
     expect(markup.match(/whitespace-nowrap/g)?.length).toBeGreaterThanOrEqual(3);
-    expect(markup).toContain("min-h-v2-row-min");
+    // The entry buttons are v2 secondary buttons (32px controls).
+    expect(markup).toContain("min-h-8");
     expect(markup).toContain("bg-v2-inset");
     expect(markup).not.toContain("bg-v2-elevated");
+  });
+});
+
+describe("home time chip", () => {
+  it("shows a clock in the warning color when less than a day is left, and the pulsing live dot otherwise", () => {
+    const urgent = renderToStaticMarkup(<HomeTimeChip chip={{ kind: "ongoing-hours", hours: 5 }} />);
+    expect(urgent).toContain("5시간 남음");
+    expect(urgent).toContain("진행 중, ");
+    expect(urgent).toContain("text-v2-warning");
+    expect(urgent).not.toContain("bg-v2-live");
+
+    const ongoing = renderToStaticMarkup(<HomeTimeChip chip={{ kind: "ongoing-days", days: 3 }} />);
+    expect(ongoing).toContain("bg-v2-live motion-safe:animate-pulse");
+    expect(ongoing).not.toContain("text-v2-warning");
+  });
+
+  it("sits on a blurred scrim over a banner", () => {
+    const markup = renderToStaticMarkup(<HomeTimeChip chip={{ kind: "upcoming-days", days: 2 }} onMedia />);
+    expect(markup).toContain("bg-v2-scrim");
+    expect(markup).toContain("backdrop-blur-md");
+    expect(markup).toContain("text-v2-on-media");
   });
 });

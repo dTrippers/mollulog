@@ -1,100 +1,80 @@
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { HomeSection } from "./HomePrimitives";
 
-// The loading state keeps the page's structure, as the reference: each section title is real, and its blocks are placeholders
-// of the same shapes as the loaded blocks. The whole state is hidden from assistive technology.
+// The loading state keeps the page's structure: each section title is real, and its blocks are placeholders of the same
+// shapes as the loaded blocks. The whole state is hidden from assistive technology.
 
-// The event card: a 2:1 banner, with two entry-button placeholders at its bottom right on desktop, or in a row below the
-// banner on mobile. The entry placeholders take the surface tone, so they read as buttons on the inset banner.
-function EventSkeleton() {
+// The label row of a tile: the label, then the chip at the right.
+function LabelRowSkeleton({ labelClassName, chipClassName }: { labelClassName: string; chipClassName: string }) {
   return (
-    <article className="relative overflow-hidden rounded-lg bg-v2-surface md:overflow-visible md:rounded-none md:bg-transparent">
-      <Skeleton className="aspect-[2/1] w-full rounded-none md:rounded-lg" />
-      <div className="flex gap-1.5 p-2 md:absolute md:right-4 md:bottom-4 md:p-0">
-        <Skeleton className="h-8 flex-auto bg-v2-surface md:h-9 md:w-24 md:flex-none" />
-        <Skeleton className="h-8 flex-auto bg-v2-surface md:h-9 md:w-24 md:flex-none" />
-      </div>
-    </article>
+    <div className="flex items-center justify-between gap-2">
+      <Skeleton className={`h-3 rounded-md ${labelClassName}`} />
+      <Skeleton className={`h-[1.375rem] rounded-full ${chipClassName}`} />
+    </div>
   );
 }
 
-// The recruitment surface: one group, with its kind line and chip, then two portraits, each with a name.
+// The recruitment group: its label row, then two student cards.
 function RecruitmentSkeleton() {
   return (
-    <div className="overflow-hidden rounded-lg bg-v2-surface">
-      <div className="flex flex-col gap-2 px-v2-block-p py-3 md:gap-3 md:py-v2-block-p">
-        <div className="flex items-start justify-between gap-2">
-          <Skeleton className="mt-1 h-4 w-40 rounded-sm" />
-          <Skeleton className="h-5 w-16 rounded-full md:h-6" />
-        </div>
-        <ul className="flex flex-wrap gap-x-3 gap-y-4">
-          {[0, 1].map((index) => (
-            <li key={index} className="flex w-[4.375rem] flex-col items-center md:w-[5.5rem]">
-              <Skeleton className="aspect-[5/6] w-full rounded-md" />
-              <Skeleton className="mt-0.5 h-3 w-14 rounded-sm md:mt-1" />
-            </li>
-          ))}
-        </ul>
+    <div className="flex flex-col gap-2.5 rounded-lg bg-v2-surface p-v2-block-p md:gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <Skeleton className="h-3.5 w-40 rounded-md" />
+        <Skeleton className="h-[1.375rem] w-16 rounded-full" />
+      </div>
+      <div className="flex gap-3">
+        <Skeleton className="h-[12.8125rem] w-28 rounded-lg" />
+        <Skeleton className="h-[12.8125rem] w-28 rounded-lg" />
       </div>
     </div>
   );
 }
 
-// A raid tile: the image block on the left, then the label and chip, the name, and the detail line.
+// A raid tile: the label row, the name, and the detail line.
 function RaidTileSkeleton() {
   return (
-    <div className="flex min-w-0 items-stretch overflow-hidden rounded-lg bg-v2-surface">
-      <Skeleton className="w-24 shrink-0 rounded-none" />
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-3 py-3">
-        <div className="flex items-start justify-between gap-2">
-          <Skeleton className="mt-1 h-3.5 w-24 rounded-sm" />
-          <Skeleton className="h-5 w-14 rounded-full md:h-6" />
-        </div>
-        <Skeleton className="h-5 w-3/4 rounded-sm md:h-6" />
-        <Skeleton className="h-3.5 w-1/2 rounded-sm" />
-      </div>
+    <div className="flex min-h-24 min-w-0 flex-col justify-center gap-1 rounded-lg bg-v2-surface px-3.5 py-3 md:p-4">
+      <LabelRowSkeleton labelClassName="w-[5.625rem]" chipClassName="w-16" />
+      <Skeleton className="h-[1.125rem] w-[70%] rounded-md" />
+      <Skeleton className="h-3 w-1/2 rounded-md" />
     </div>
   );
 }
 
-// A text tile of the other contents: the label and chip, the name, and the detail line, as the loaded tile.
+// A tile of the other contents: the label row, the name, and the detail line.
 function TileSkeleton() {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-lg bg-v2-surface px-v2-block-p py-3 md:gap-1.5 md:py-v2-block-p">
-      <div className="flex items-start justify-between gap-2">
-        <Skeleton className="mt-1 h-3.5 w-20 rounded-sm" />
-        <Skeleton className="h-5 w-14 rounded-full md:h-6" />
-      </div>
-      <Skeleton className="h-5 w-3/4 rounded-sm md:h-6" />
-      <Skeleton className="h-3.5 w-1/2 rounded-sm" />
+    <div className="flex min-w-0 flex-col gap-1 rounded-lg bg-v2-surface p-v2-block-p">
+      <LabelRowSkeleton labelClassName="w-20" chipClassName="w-14" />
+      <Skeleton className="h-[1.125rem] w-3/4 rounded-md" />
+      <Skeleton className="h-3 w-[45%] rounded-md" />
     </div>
   );
 }
 
-// Five birthday entries: a portrait, the name, the date, and the days left, in the loaded grid.
+// Five birthday entries: a portrait, the name, and the date, in the loaded grid.
 function BirthdaySkeleton() {
   return (
-    <div className="grid grid-cols-5 rounded-lg bg-v2-surface p-v2-block-p">
+    <div className="@container/home-birthdays grid flex-1 grid-cols-5 content-center gap-1 rounded-lg bg-v2-surface p-v2-block-p">
       {[0, 1, 2, 3, 4].map((index) => (
-        <div key={index} className="flex min-w-0 flex-col items-center gap-1">
-          <Skeleton className="size-14 rounded-full md:size-16" />
-          <Skeleton className="h-3 w-full rounded-sm" />
-          <Skeleton className="h-4 w-12 rounded-sm" />
-          <Skeleton className="h-3 w-10 rounded-sm" />
+        <div key={index} className="flex min-w-0 flex-col items-center py-1">
+          <Skeleton className="size-14 rounded-full md:size-16 md:@max-[21rem]/home-birthdays:size-10" />
+          <Skeleton className="mt-1.5 h-3 w-10 rounded" />
+          <Skeleton className="mt-1 h-4 w-11 rounded" />
         </div>
       ))}
     </div>
   );
 }
 
-// Three news rows: a title on the left and the date on the right, on one surface with dividers.
+// Three news rows: a title on the left and the date on the right.
 function NewsSkeleton() {
   return (
-    <div className="divide-y divide-v2-divider/60 rounded-lg bg-v2-surface px-v2-block-p">
+    <div className="flex-1 rounded-lg bg-v2-surface px-2 py-1.5">
       {[0, 1, 2].map((index) => (
-        <div key={index} className="flex items-center justify-between gap-3 py-3">
-          <Skeleton className="h-3.5 w-3/4 rounded-sm" />
-          <Skeleton className="h-3.5 w-10 shrink-0 rounded-sm" />
+        <div key={index} className="flex min-h-9 items-center justify-between gap-3 px-2 py-1.5">
+          <Skeleton className="h-3.5 w-[70%] rounded-md" />
+          <Skeleton className="h-3 w-9 shrink-0 rounded-md" />
         </div>
       ))}
     </div>
@@ -104,9 +84,9 @@ function NewsSkeleton() {
 // The main column in section order, as the loaded column: events, recruitment, raids, other contents, then the bottom pair.
 export function HomeMainSkeleton() {
   return (
-    <div aria-hidden="true" className="flex min-w-0 flex-col gap-5 md:gap-7">
+    <div aria-hidden="true" className="flex min-w-0 flex-col gap-v2-section-gap">
       <HomeSection id="home-skeleton-events" title="이벤트">
-        <EventSkeleton />
+        <Skeleton className="aspect-[2/1] w-full rounded-lg" />
       </HomeSection>
       <HomeSection id="home-skeleton-recruitment" title="학생 모집">
         <RecruitmentSkeleton />
@@ -129,10 +109,10 @@ export function HomeMainSkeleton() {
   );
 }
 
-// The birthdays and news pair: side by side on desktop, stacked on mobile, with the real section titles.
+// The birthdays and news pair: side by side from md up at one height, stacked on mobile, with the real section titles.
 export function HomeBottomSkeleton() {
   return (
-    <div aria-hidden="true" className="grid gap-6 md:grid-cols-2 md:items-start">
+    <div aria-hidden="true" className="grid gap-v2-section-gap md:grid-cols-2 md:gap-6">
       <HomeSection id="home-skeleton-birthdays" title="다가오는 생일">
         <BirthdaySkeleton />
       </HomeSection>
@@ -143,37 +123,38 @@ export function HomeBottomSkeleton() {
   );
 }
 
-// The feed card's rows: an avatar with the author name on the first row, then the title.
+// The feed card's rows: an avatar, then the header line and two text lines.
 function FeedRowsSkeleton() {
   return (
-    <ul className="divide-y divide-v2-divider/60 px-v2-block-p">
+    <div className="flex flex-col gap-0.5 rounded-lg bg-v2-surface p-2">
       {[0, 1, 2].map((index) => (
-        <li key={index} className="flex flex-col gap-1 py-3 first:pt-v2-block-p">
-          <div className="flex min-w-0 items-center gap-2">
-            <Skeleton className="size-8 shrink-0 rounded-full" />
-            <Skeleton className="h-3 w-28 rounded-sm" />
+        <div key={index} className="flex gap-2.5 px-2 py-2.5">
+          <Skeleton className="size-8 shrink-0 rounded-full" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <Skeleton className="h-3 w-[60%] rounded-md" />
+            <Skeleton className="h-3.5 w-[90%] rounded-md" />
+            <Skeleton className="h-3.5 w-[70%] rounded-md" />
           </div>
-          <Skeleton className="mt-1 h-4 w-full rounded-sm" />
-        </li>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 
 // The video card's rows: a thumbnail, then two text lines.
 function VideoRowsSkeleton() {
   return (
-    <ul className="divide-y divide-v2-divider/60 px-v2-block-p">
+    <div className="flex flex-col rounded-lg bg-v2-surface p-1.5">
       {[0, 1, 2].map((index) => (
-        <li key={index} className="flex gap-3 py-3">
-          <Skeleton className="aspect-video w-28 shrink-0 rounded-md" />
-          <div className="flex min-w-0 flex-1 flex-col gap-2 py-0.5">
-            <Skeleton className="h-4 w-full rounded-sm" />
-            <Skeleton className="h-3.5 w-2/3 rounded-sm" />
+        <div key={index} className="flex gap-3 p-2">
+          <Skeleton className="aspect-video w-24 shrink-0 rounded-md" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <Skeleton className="h-3.5 w-full rounded-md" />
+            <Skeleton className="h-3 w-[60%] rounded-md" />
           </div>
-        </li>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -181,10 +162,8 @@ function VideoRowsSkeleton() {
 export function HomeAsideSkeleton({ title, variant }: { title: string; variant: "feed" | "video" }) {
   return (
     <div aria-hidden="true">
-      <HomeSection id={`home-skeleton-${variant}`} title={title} className="md:[&_h2]:text-lg">
-        <div className="overflow-hidden rounded-lg bg-v2-surface">
-          {variant === "feed" ? <FeedRowsSkeleton /> : <VideoRowsSkeleton />}
-        </div>
+      <HomeSection id={`home-skeleton-${variant}`} title={title}>
+        {variant === "feed" ? <FeedRowsSkeleton /> : <VideoRowsSkeleton />}
       </HomeSection>
     </div>
   );

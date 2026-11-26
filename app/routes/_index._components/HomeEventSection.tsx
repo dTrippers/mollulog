@@ -11,6 +11,7 @@ import { Link } from "react-router";
 import BlurhashPlaceholder from "~/components/media/BlurhashPlaceholder";
 import HaloModeNotice from "~/components/media/HaloModeNotice";
 import { getFutureMediaTypeLabel } from "~/components/v2/features/futures/labels";
+import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { TrailingIconText } from "~/components/v2/primitives/TrailingIconText";
 import { useHaloMode } from "~/contexts/HaloModeContext";
 import { getHomeEntryPoints, getHomeOngoingChip, getHomeUpcomingChip, type HomeEntryPoint } from "~/domain/home-portal";
@@ -19,7 +20,14 @@ import { cn } from "~/lib/utils";
 import { uploadedImageProps } from "~/models/assets";
 import type { TimelineContent } from "~/models/timeline-content";
 import type { HomeEventsSource, HomeSourceResult } from "~/views/home";
-import { HomeEmpty, HomeRetryButton, HomeSection, HomeTile, HomeTimeChip } from "./HomePrimitives";
+import {
+  HomeEmpty,
+  HomeFailureBlock,
+  HomeSection,
+  HomeTileLabelRow,
+  HomeTimeChip,
+  homeCompactTileName,
+} from "./HomePrimitives";
 
 const minigameLabel: Record<string, string> = {
   card_flip: "카드 뒤집기",
@@ -65,25 +73,20 @@ function EventKindLine({ content, minigameType }: { content: TimelineContent; mi
   );
 }
 
-// The entry buttons share one row on a 390px screen. They take their content width and share the remaining space, and the
-// labels stay on one line. Each button is 32px high below md, and at least the row height from md up. The control
-// background is the same in light and dark.
-function EntryPoints({ points, className }: { points: HomeEntryPoint[]; className?: string }) {
-  if (points.length === 0) {
-    return null;
-  }
+const entryColumns: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
+
+// The entry buttons are v2 secondary buttons. On mobile they sit below the banner in equal columns; from md up they sit
+// at the banner's bottom right at their content width.
+function EntryPoints({ points }: { points: HomeEntryPoint[] }) {
   return (
-    <ul className={cn("flex gap-1.5", className)}>
+    <ul className={cn("grid gap-1.5 md:flex", entryColumns[points.length] ?? "grid-cols-3")}>
       {points.map((point) => {
         const Icon = entryIcon[point.key];
         return (
-          <li key={point.key} className="flex min-w-0 flex-auto">
-            <Link
-              to={point.href}
-              className="inline-flex h-8 w-full cursor-pointer md:h-auto md:min-h-v2-row-min items-center justify-center gap-1 rounded-md bg-v2-inset px-1.5 text-[0.8125rem] font-medium whitespace-nowrap text-v2-fg hover:bg-v2-filled-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus md:flex-none md:w-auto md:gap-1.5 md:px-3 md:text-sm v2-interaction-transition"
-            >
-              <Icon aria-hidden="true" className="size-3.5 shrink-0 md:size-4" />
-              <span>{point.label}</span>
+          <li key={point.key} className="flex min-w-0">
+            <Link to={point.href} className={v2ButtonClassName({ className: "w-full min-w-0 md:w-auto" })}>
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              <span className="truncate">{point.label}</span>
             </Link>
           </li>
         );
@@ -110,10 +113,37 @@ function EventHero({
   const { haloMode } = useHaloMode();
   const chip = eventChip(content, now, timeZone, ongoing);
   const points = getHomeEntryPoints(content, minigameType, simulatorAvailable);
-  // On mobile one card holds the banner and the entry buttons. The banner runs to the card's top and side edges, and the
-  // card's radius clips it. On desktop the buttons overlay the banner's bottom band, with no card around the banner.
+  const hasImage = Boolean(content.imageUrl);
+  const text = (
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <p className={cn("text-xs md:text-sm", hasImage ? "text-v2-on-media/85" : "text-v2-fg-tertiary")}>
+        <EventKindLine content={content} minigameType={minigameType} />
+      </p>
+      <h3
+        className={cn(
+          "text-lg leading-[1.625rem] font-bold break-keep md:text-2xl md:leading-8",
+          "md:@max-[45rem]/home-main:text-xl md:@max-[45rem]/home-main:leading-7",
+          hasImage ? "text-v2-on-media" : "text-v2-fg",
+        )}
+      >
+        <Link
+          to={`/events/${content.uid}`}
+          className="rounded-sm whitespace-pre-line underline decoration-transparent underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
+        >
+          <TrailingIconText text={content.name}>
+            <ChevronRightIcon
+              aria-hidden="true"
+              className={cn("ml-0.5 inline-block size-4 align-middle", !hasImage && "text-v2-fg-tertiary")}
+            />
+          </TrailingIconText>
+        </Link>
+      </h3>
+    </div>
+  );
+  // On mobile one card holds the banner and the entry buttons, and the card's radius clips the banner. From md up the
+  // banner stands alone, and the name and the buttons share its bottom band.
   return (
-    <article className="relative overflow-hidden rounded-lg bg-v2-surface md:overflow-visible md:rounded-none md:bg-transparent">
+    <article className="overflow-hidden rounded-lg bg-v2-surface md:bg-transparent">
       <div className="relative aspect-[2/1] overflow-hidden bg-v2-inset md:rounded-lg">
         {content.imageUrl && haloMode ? (
           <BlurhashPlaceholder blurhash={content.imageBlurhash} />
@@ -130,32 +160,27 @@ function EventHero({
             <CalendarDaysIcon aria-hidden="true" className="size-10 text-v2-fg-disabled" />
           </div>
         )}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-linear-to-t from-v2-scrim via-v2-scrim/30 to-transparent"
-        />
+        {hasImage ? (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-linear-to-t from-v2-scrim via-v2-scrim/[43%] via-38% to-transparent to-62%"
+          />
+        ) : null}
         {content.imageUrl && haloMode ? <HaloModeNotice placement="top-start" /> : null}
         <div className="absolute top-2.5 right-2.5 flex md:top-3 md:right-3">
-          <HomeTimeChip chip={chip} />
+          <HomeTimeChip chip={chip} onMedia={hasImage} />
         </div>
-        <div className="absolute inset-x-0 bottom-0 flex min-w-0 flex-col gap-1 p-3 md:max-w-[60%] md:p-4">
-          <p className="text-[0.8125rem] text-v2-on-media md:text-sm">
-            <EventKindLine content={content} minigameType={minigameType} />
-          </p>
-          <h3 className="text-lg font-semibold break-keep text-v2-on-media md:text-2xl">
-            <Link
-              to={`/events/${content.uid}`}
-              className="rounded-sm whitespace-pre-line underline decoration-transparent underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
-            >
-              <TrailingIconText text={content.name}>
-                <ChevronRightIcon aria-hidden="true" className="ml-1 inline-block size-4 align-middle" />
-              </TrailingIconText>
-            </Link>
-          </h3>
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-3.5 py-3 md:p-4 md:pl-5">
+          {text}
+          {points.length > 0 ? (
+            <div className="hidden shrink-0 md:block">
+              <EntryPoints points={points} />
+            </div>
+          ) : null}
         </div>
       </div>
       {points.length > 0 ? (
-        <div className="p-2 md:absolute md:right-4 md:bottom-4 md:p-0">
+        <div className="p-2 md:hidden">
           <EntryPoints points={points} />
         </div>
       ) : null}
@@ -169,9 +194,9 @@ function TogetherTile({ content, now, timeZone }: { content: TimelineContent; no
   return (
     <Link
       to={`/events/${content.uid}`}
-      className="flex min-w-0 gap-v2-media-gap rounded-lg bg-v2-surface p-2 hover:bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus md:p-2.5 v2-interaction-transition"
+      className="flex min-w-0 gap-3 rounded-lg bg-v2-surface p-2.5 hover:bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
     >
-      <div className="relative aspect-[3/2] w-20 shrink-0 overflow-hidden rounded-md bg-v2-inset md:w-24">
+      <div className="relative aspect-[3/2] w-20 shrink-0 self-start overflow-hidden rounded-md bg-v2-inset md:w-24">
         {content.imageUrl && haloMode ? (
           <>
             <BlurhashPlaceholder blurhash={content.imageBlurhash} />
@@ -190,16 +215,18 @@ function TogetherTile({ content, now, timeZone }: { content: TimelineContent; no
           </div>
         )}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 truncate text-xs text-v2-fg-tertiary md:text-sm">{getFutureMediaTypeLabel(content)}</p>
-          <HomeTimeChip chip={chip} dense />
-        </div>
-        <p className="text-base leading-6 font-semibold break-keep whitespace-pre-line text-v2-fg md:text-lg md:leading-7">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <HomeTileLabelRow label={getFutureMediaTypeLabel(content)} chip={chip} />
+        <p
+          className={cn(
+            "text-base leading-6 font-semibold break-keep whitespace-pre-line text-v2-fg",
+            homeCompactTileName,
+          )}
+        >
           <TrailingIconText text={content.name}>
             <ChevronRightIcon
               aria-hidden="true"
-              className="ml-1 inline-block size-4 align-middle text-v2-fg-tertiary"
+              className="ml-0.5 inline-block size-4 align-middle text-v2-fg-tertiary"
             />
           </TrailingIconText>
         </p>
@@ -222,7 +249,7 @@ export function HomeEventSection({
   return (
     <HomeSection id="home-events" title="이벤트">
       {events.status === "error" ? (
-        <HomeTile label="이벤트" name="일정을 불러오지 못했어요" detail={<HomeRetryButton onClick={onRetry} />} />
+        <HomeFailureBlock message="일정을 불러오지 못했어요" onRetry={onRetry} />
       ) : events.data.main ? (
         <>
           <EventHero
@@ -251,7 +278,7 @@ export function HomeEventSection({
           timeZone={timeZone}
         />
       ) : (
-        <HomeEmpty>현재 진행중인 이벤트가 없어요</HomeEmpty>
+        <HomeEmpty>현재 진행 중인 이벤트가 없어요</HomeEmpty>
       )}
     </HomeSection>
   );

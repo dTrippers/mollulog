@@ -2,14 +2,23 @@ import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { ShieldCheckIcon } from "@heroicons/react/24/outline";
 import { Link } from "react-router";
 import { RaidSummary } from "~/components/v2/features/futures/FutureTimeline";
+import { RaidBossBackdrop } from "~/components/v2/features/raid-records/RaidRecordBits";
+import { TrailingIconText } from "~/components/v2/primitives/TrailingIconText";
 import { getHomeOngoingChip, getHomeUpcomingChip, type HomeTimeChip as HomeTimeChipValue } from "~/domain/home-portal";
 import { raidTypeToParam } from "~/domain/raid";
 import type { UtcIsoString } from "~/lib/date-time";
+import { cn } from "~/lib/utils";
 import { raidTypeLocale } from "~/locales/ko";
-import { bossImageUrl } from "~/models/assets";
 import type { HomeRaidSlot, HomeRaidSlots, HomeSourceResult } from "~/views/home";
 import type { TimelineRaidContent } from "~/views/raid-content";
-import { HomeRetryButton, HomeSection, HomeTile, HomeTimeChip } from "./HomePrimitives";
+import {
+  HomeFailure,
+  HomeSection,
+  HomeTile,
+  HomeTileEmpty,
+  HomeTileLabelRow,
+  homeCompactTileName,
+} from "./HomePrimitives";
 
 function raidChip(content: TimelineRaidContent, now: UtcIsoString, timeZone: string): HomeTimeChipValue {
   if (content.endAt && new Date(content.startAt) <= new Date(now)) {
@@ -18,7 +27,8 @@ function raidChip(content: TimelineRaidContent, now: UtcIsoString, timeZone: str
   return getHomeUpcomingChip(content.startAt, now, timeZone);
 }
 
-// The boss image is flush to the tile's left, top, and bottom edges, and the tile's radius clips it.
+// The boss image is the tile's background, as on the raid record pages: it fills the right side and fades toward the text.
+// A boss without an image yet goes without a background.
 function RaidTile({ content, now, timeZone }: { content: TimelineRaidContent; now: UtcIsoString; timeZone: string }) {
   const schedule = content.raidSchedule;
   if (!schedule) {
@@ -28,28 +38,26 @@ function RaidTile({ content, now, timeZone }: { content: TimelineRaidContent; no
   return (
     <Link
       to={`/raids/${raidTypeToParam(schedule.raidType)}/${schedule.seasonIndex}`}
-      className="flex min-w-0 flex-1 items-stretch overflow-hidden rounded-lg bg-v2-surface hover:bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
+      className="relative flex min-w-0 flex-1 overflow-hidden rounded-lg bg-v2-surface hover:bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
     >
-      <img
-        src={bossImageUrl(schedule.raidBoss.uid)}
-        alt=""
-        loading="lazy"
-        className="w-24 shrink-0 bg-v2-inset object-cover object-[50%_30%]"
-      />
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-3 py-3">
-        <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 truncate text-xs text-v2-fg-tertiary md:text-sm">{seasonLabel}</p>
-          <HomeTimeChip chip={raidChip(content, now, timeZone)} dense />
-        </div>
-        <p className="flex min-w-0 items-center gap-1 text-base leading-6 font-semibold break-keep text-v2-fg md:text-lg md:leading-7">
-          <span>{schedule.raidBoss.name}</span>
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-v2-fg-tertiary" />
+      <RaidBossBackdrop bossUid={schedule.raidBoss.uid} />
+      <div className="relative flex min-h-24 min-w-0 flex-1 flex-col justify-center gap-1 px-3.5 py-3 md:p-4">
+        <HomeTileLabelRow label={seasonLabel} chip={raidChip(content, now, timeZone)} />
+        <p className={cn("text-base leading-6 font-semibold break-keep text-v2-fg", homeCompactTileName)}>
+          <TrailingIconText text={schedule.raidBoss.name}>
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="ml-0.5 inline-block size-4 align-middle text-v2-fg-tertiary"
+            />
+          </TrailingIconText>
         </p>
         <RaidSummary raid={schedule} />
       </div>
     </Link>
   );
 }
+
+const slotIcon = <ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />;
 
 function RaidSlotColumn({
   label,
@@ -67,12 +75,10 @@ function RaidSlotColumn({
   if (slot === null) {
     return (
       <HomeTile
-        dense
         className="flex-1"
         label={label}
-        icon={<ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />}
-        name="일정을 불러오지 못했어요"
-        detail={<HomeRetryButton onClick={onRetry} />}
+        icon={slotIcon}
+        status={<HomeFailure className="mt-1" message="일정을 불러오지 못했어요" onRetry={onRetry} />}
       />
     );
   }
@@ -90,19 +96,20 @@ function RaidSlotColumn({
   }
   return (
     <HomeTile
-      dense
       className="flex-1"
       label={label}
-      icon={<ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />}
-      name="예정된 시즌이 없어요"
-      detail={
-        <Link
-          to="/futures"
-          className="inline-flex items-center gap-0.5 text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition"
-        >
-          미래시에서 보기
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-v2-fg-tertiary" />
-        </Link>
+      icon={slotIcon}
+      status={
+        <>
+          <HomeTileEmpty>예정된 시즌이 없어요</HomeTileEmpty>
+          <Link
+            to="/futures"
+            className="mt-0.5 inline-flex w-fit items-center gap-0.5 text-xs text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition"
+          >
+            미래시에서 보기
+            <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
+          </Link>
+        </>
       }
     />
   );

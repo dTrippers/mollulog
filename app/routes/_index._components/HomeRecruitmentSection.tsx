@@ -2,17 +2,25 @@ import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { Link } from "react-router";
 import BlurhashPlaceholder from "~/components/media/BlurhashPlaceholder";
 import HaloModeNotice from "~/components/media/HaloModeNotice";
-import { useHaloMode } from "~/contexts/HaloModeContext";
 import { RecruitmentStudentCard } from "~/components/v2/features/students/RecruitmentStudentCard";
 import { RecruitmentStudentCardRail } from "~/components/v2/features/students/RecruitmentStudentCardRail";
 import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
 import { TrailingIconText } from "~/components/v2/primitives/TrailingIconText";
+import { useHaloMode } from "~/contexts/HaloModeContext";
 import { getHomeOngoingChip, getHomeUpcomingChip } from "~/domain/home-portal";
 import { formatInstant, formatInstantDateKey, type UtcIsoString } from "~/lib/date-time";
+import { cn } from "~/lib/utils";
 import { recruitmentLabelLocale } from "~/locales/ko";
 import { uploadedImageProps } from "~/models/assets";
 import type { HomeRecruitmentGroup, HomeSourceResult, IndexRecruitment } from "~/views/home";
-import { HomeEmpty, HomeRetryButton, HomeSection, HomeTile, HomeTimeChip } from "./HomePrimitives";
+import {
+  HomeEmpty,
+  HomeFailure,
+  HomeFailureBlock,
+  HomeSection,
+  HomeTileLabelRow,
+  homeCompactTileName,
+} from "./HomePrimitives";
 import type { HomeViewerState } from "./home-viewer-state";
 
 function groupChip(group: HomeRecruitmentGroup, now: UtcIsoString, timeZone: string) {
@@ -61,32 +69,32 @@ function NextRecruitmentPreview({ groups, timeZone }: { groups: HomeRecruitmentG
   return (
     <Link
       to="/futures"
-      className="flex min-w-0 items-center gap-3 rounded-lg bg-v2-surface px-v2-block-p py-2.5 hover:bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
+      className="flex min-w-0 items-center gap-3 rounded-lg bg-v2-surface px-3.5 py-3 hover:bg-v2-inset md:px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
     >
-      <div className="min-w-0 flex-1">
-        <p className="text-xs text-v2-fg-tertiary">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="text-xs leading-4 text-v2-fg-tertiary tabular-nums">
           다음 모집 · {formatInstant(firstGroup.since, { timeZone, format: "MM/DD" })} 시작
         </p>
-        <ul className="mt-1.5 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-2">
+        <ul className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-2">
           {nextGroups.map((group) => {
             const students = studentRecruitments(group);
             return (
               <li key={group.groupUid} className="col-span-2 grid min-w-0 grid-cols-subgrid items-center">
                 {students.length > 0 ? (
-                  <div className="flex shrink-0 items-center -space-x-2">
+                  <div className="flex shrink-0 items-center gap-1">
                     {students.map((recruitment) => (
                       <StudentPortrait
                         key={recruitment.favoriteKey}
                         uid={recruitment.student.uid}
                         alt={recruitment.studentName}
-                        className="size-8 rounded-full border-2 border-v2-surface object-cover"
+                        className="size-8 rounded-full object-cover"
                       />
                     ))}
                   </div>
                 ) : (
                   <span aria-hidden="true" />
                 )}
-                <span className="min-w-0 flex-1 text-xs break-keep whitespace-pre-line text-v2-fg-secondary line-clamp-2">
+                <span className="min-w-0 flex-1 text-sm break-keep whitespace-pre-line text-v2-fg-secondary">
                   {group.eventName ?? group.kindLabel}
                 </span>
               </li>
@@ -118,7 +126,7 @@ export function HomeRecruitmentSection({
   if (groups.status === "error") {
     return (
       <HomeSection id="home-recruitment" title="학생 모집">
-        <HomeTile label="학생 모집" name="일정을 불러오지 못했어요" detail={<HomeRetryButton onClick={onRetry} />} />
+        <HomeFailureBlock message="일정을 불러오지 못했어요" onRetry={onRetry} />
       </HomeSection>
     );
   }
@@ -126,89 +134,90 @@ export function HomeRecruitmentSection({
   return (
     <HomeSection id="home-recruitment" title="학생 모집">
       {viewer.status === "failed" ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-v2-surface p-v2-block-p">
-          <p className="text-sm text-v2-fg">관심 학생과 모집 기록을 불러오지 못했어요</p>
-          <HomeRetryButton onClick={onRetry} />
-        </div>
+        <HomeFailure
+          message="관심 학생과 모집 기록을 불러오지 못했어요"
+          onRetry={onRetry}
+          className="rounded-lg bg-v2-danger-subtle py-2 pr-2 pl-3"
+        />
       ) : null}
       {groups.data.length === 0 ? (
         <HomeEmpty>모집 중인 학생이 없어요</HomeEmpty>
       ) : (
-        // Every group sits on one surface, with a divider between groups.
-        <div className="divide-y divide-v2-divider/60 overflow-hidden rounded-lg bg-v2-surface">
-          {groups.data.map((group) => {
-            const students = group.recruitments.filter(
-              (recruitment): recruitment is IndexRecruitment & { student: NonNullable<IndexRecruitment["student"]> } =>
-                recruitment.student !== null,
-            );
-            return (
-              <div key={group.groupUid} className="flex flex-col gap-2 px-v2-block-p py-3 md:gap-3 md:py-v2-block-p">
-                {/* The kind label shares the first row with the chip, and the event name takes the full width below. */}
-                <div className="flex min-w-0 flex-col gap-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="min-w-0 text-xs text-v2-fg-tertiary md:text-sm">{group.kindLabel}</p>
-                    <HomeTimeChip chip={groupChip(group, now, timeZone)} dense />
-                  </div>
-                  {group.eventName ? (
-                    <p className="text-base leading-6 font-semibold break-keep whitespace-pre-line text-v2-fg md:text-lg md:leading-7">
-                      {group.eventUid ? (
-                        <Link
-                          to={`/events/${group.eventUid}`}
-                          className="-mx-1 rounded-md px-1 hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
-                        >
-                          <TrailingIconText text={group.eventName}>
-                            <ChevronRightIcon
-                              aria-hidden="true"
-                              className="ml-1 inline-block size-4 align-middle text-v2-fg-tertiary"
-                            />
-                          </TrailingIconText>
-                        </Link>
-                      ) : (
-                        group.eventName
-                      )}
-                    </p>
-                  ) : null}
-                </div>
-                {students.length === 0 ? (
-                  <GroupBanner group={group} />
-                ) : (
-                  <RecruitmentStudentCardRail fadeFrom="surface" listClassName="gap-x-3 gap-y-4">
-                    {students.map((recruitment) => {
-                      const key = `${group.groupUid}:${recruitment.favoriteKey}`;
-                      return (
-                        <li key={key} className="list-none">
-                          <RecruitmentStudentCard
-                            studentUid={recruitment.student.uid}
-                            favoriteKey={recruitment.favoriteKey}
-                            studentName={recruitment.studentName}
-                            label={recruitmentLabelLocale({
-                              recruitmentType: recruitment.recruitmentType,
-                              rerun: recruitment.rerun,
-                            })}
-                            attackType={recruitment.student.attackType}
-                            defenseType={recruitment.student.defenseType}
-                            role={recruitment.student.role}
-                            tone="raised"
-                            favorited={
-                              viewer.status === "ready" &&
-                              viewer.isFavorited(recruitment.contentUid, recruitment.favoriteKey)
-                            }
-                            favoritedCount={viewer.favoriteCount(recruitment.contentUid, recruitment.favoriteKey)}
-                            signedIn={viewer.signedIn}
-                            favoriteDisabled={viewer.signedIn && viewer.status !== "ready"}
-                            onToggleFavorite={(favoriteKey, favorited) =>
-                              viewer.toggleFavorite(recruitment.contentUid, favoriteKey, favorited)
-                            }
+        // Each group is its own surface, and spacing separates the groups.
+        groups.data.map((group) => {
+          const students = group.recruitments.filter(
+            (recruitment): recruitment is IndexRecruitment & { student: NonNullable<IndexRecruitment["student"]> } =>
+              recruitment.student !== null,
+          );
+          return (
+            <div key={group.groupUid} className="flex flex-col gap-2.5 rounded-lg bg-v2-surface p-v2-block-p md:gap-3">
+              {/* The kind label shares the first row with the chip, and the event name takes the full width below. */}
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <HomeTileLabelRow label={group.kindLabel} chip={groupChip(group, now, timeZone)} />
+                {group.eventName ? (
+                  <p
+                    className={cn(
+                      "text-base leading-6 font-semibold break-keep whitespace-pre-line text-v2-fg",
+                      homeCompactTileName,
+                    )}
+                  >
+                    {group.eventUid ? (
+                      <Link
+                        to={`/events/${group.eventUid}`}
+                        className="-mx-1 rounded-md px-1 hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
+                      >
+                        <TrailingIconText text={group.eventName}>
+                          <ChevronRightIcon
+                            aria-hidden="true"
+                            className="ml-0.5 inline-block size-4 align-middle text-v2-fg-tertiary"
                           />
-                        </li>
-                      );
-                    })}
-                  </RecruitmentStudentCardRail>
-                )}
+                        </TrailingIconText>
+                      </Link>
+                    ) : (
+                      group.eventName
+                    )}
+                  </p>
+                ) : null}
               </div>
-            );
-          })}
-        </div>
+              {students.length === 0 ? (
+                <GroupBanner group={group} />
+              ) : (
+                <RecruitmentStudentCardRail fadeFrom="surface" listClassName="gap-x-3 gap-y-4">
+                  {students.map((recruitment) => {
+                    const key = `${group.groupUid}:${recruitment.favoriteKey}`;
+                    return (
+                      <li key={key} className="list-none">
+                        <RecruitmentStudentCard
+                          studentUid={recruitment.student.uid}
+                          favoriteKey={recruitment.favoriteKey}
+                          studentName={recruitment.studentName}
+                          label={recruitmentLabelLocale({
+                            recruitmentType: recruitment.recruitmentType,
+                            rerun: recruitment.rerun,
+                          })}
+                          attackType={recruitment.student.attackType}
+                          defenseType={recruitment.student.defenseType}
+                          role={recruitment.student.role}
+                          tone="raised"
+                          favorited={
+                            viewer.status === "ready" &&
+                            viewer.isFavorited(recruitment.contentUid, recruitment.favoriteKey)
+                          }
+                          favoritedCount={viewer.favoriteCount(recruitment.contentUid, recruitment.favoriteKey)}
+                          signedIn={viewer.signedIn}
+                          favoriteDisabled={viewer.signedIn && viewer.status !== "ready"}
+                          onToggleFavorite={(favoriteKey, favorited) =>
+                            viewer.toggleFavorite(recruitment.contentUid, favoriteKey, favorited)
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                </RecruitmentStudentCardRail>
+              )}
+            </div>
+          );
+        })
       )}
       {upcomingGroups.length > 0 ? <NextRecruitmentPreview groups={upcomingGroups} timeZone={timeZone} /> : null}
     </HomeSection>

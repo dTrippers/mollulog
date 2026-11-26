@@ -3,13 +3,18 @@ import { ArrowTopRightOnSquareIcon, UserGroupIcon } from "@heroicons/react/24/ou
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { SenseiAvatar } from "~/components/v2/features/comments/SenseiAvatar";
+import { GradingTagIcon } from "~/components/v2/features/students/GradingTagIcon";
 import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
 import { defenseTypeLocale, difficultyLocale, terrainLocale } from "~/locales/ko";
-import { STUDENT_GRADING_TAG_DISPLAY, sortStudentGradingTags } from "~/models/student-grading-tag";
+import {
+  STUDENT_GRADING_TAG_DISPLAY,
+  type StudentGradingTagValue,
+  sortStudentGradingTags,
+} from "~/models/student-grading-tag";
 import type { HomeYoutubeChannelSection, YoutubeChannelKey } from "~/models/youtube";
 import type { EnrichedCommunityFeedPost } from "~/views/community";
-import { HomeEmpty, HomeRetryButton, HomeSection } from "./HomePrimitives";
+import { HomeEmpty, HomeFailureBlock, HomeSection } from "./HomePrimitives";
 
 export type HomeFeedState = { status: "success"; posts: EnrichedCommunityFeedPost[] } | { status: "error" };
 
@@ -127,8 +132,7 @@ export function markdownToPlainText(markdown: string): string {
     .trim();
 }
 
-// The body is the first text block: plaintext as written, markdown as plain text. Other blocks are not previewed. A student
-// review without a text block has its grading tags as its only written content, so their display names form the body.
+// The body is the first text block: plaintext as written, markdown as plain text. Other blocks are not previewed.
 function feedBody(post: EnrichedCommunityFeedPost): string | null {
   for (const block of post.blocks) {
     if (block.type === "plaintext" && block.text.trim().length > 0) {
@@ -139,12 +143,22 @@ function feedBody(post: EnrichedCommunityFeedPost): string | null {
       return text.length > 0 ? text : null;
     }
   }
-  if (post.postType === "student_review" && post.tags && post.tags.length > 0) {
-    return sortStudentGradingTags(post.tags)
-      .map((tag) => STUDENT_GRADING_TAG_DISPLAY[tag])
-      .join(" · ");
-  }
   return null;
+}
+
+// A student review's grading tags, each with its icon, as on the feed page. They follow the body, or stand alone when the
+// review has no text.
+function FeedGradingTags({ tags }: { tags: StudentGradingTagValue[] }) {
+  return (
+    <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+      {sortStudentGradingTags(tags).map((tag) => (
+        <li key={tag} className="inline-flex items-center gap-1 text-xs leading-4 text-v2-fg-tertiary">
+          <GradingTagIcon tag={tag} size="xs" />
+          {STUDENT_GRADING_TAG_DISPLAY[tag]}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 // As in the existing feed preview, the author avatar stays beside the author, subject, and body column.
@@ -153,7 +167,7 @@ function FeedItem({ post, timeZone }: { post: EnrichedCommunityFeedPost; timeZon
   const context = feedContext(post);
   const body = feedBody(post);
   return (
-    <li className="flex min-w-0 items-start gap-2.5 py-3 first:pt-v2-block-p hover:bg-v2-hover v2-interaction-transition">
+    <li className="flex min-w-0 items-start gap-2.5 rounded-md px-2 py-2.5 hover:bg-v2-hover v2-interaction-transition">
       {post.author ? (
         <Link
           to={`/@${post.author.username}`}
@@ -185,34 +199,37 @@ function FeedItem({ post, timeZone }: { post: EnrichedCommunityFeedPost; timeZon
             {formatInstant(post.displayAt as UtcIsoString, { timeZone, format: "MM/DD" })}
           </time>
         </div>
-        {context ? <div className="mt-1 text-xs text-v2-fg-tertiary">{context}</div> : null}
+        {context ? <div className="mt-1 text-xs leading-4 text-v2-fg-tertiary">{context}</div> : null}
         {post.title || body ? (
           <div className="mt-2 flex min-w-0 flex-col gap-0.5">
             {post.title ? (
               href ? (
                 <Link
                   to={href}
-                  className="text-sm font-semibold text-v2-fg underline decoration-transparent line-clamp-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
+                  className="text-sm leading-5 font-semibold text-v2-fg underline decoration-transparent line-clamp-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
                 >
                   {post.title}
                 </Link>
               ) : (
-                <p className="text-sm font-semibold text-v2-fg line-clamp-2">{post.title}</p>
+                <p className="text-sm leading-5 font-semibold text-v2-fg line-clamp-2">{post.title}</p>
               )
             ) : null}
             {body ? (
               href ? (
                 <Link
                   to={href}
-                  className="text-sm text-v2-fg-secondary line-clamp-2 hover:text-v2-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
+                  className="text-sm leading-5 text-v2-fg-secondary line-clamp-2 hover:text-v2-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
                 >
                   {body}
                 </Link>
               ) : (
-                <p className="text-sm text-v2-fg-secondary line-clamp-2">{body}</p>
+                <p className="text-sm leading-5 text-v2-fg-secondary line-clamp-2">{body}</p>
               )
             ) : null}
           </div>
+        ) : null}
+        {post.postType === "student_review" && post.tags && post.tags.length > 0 ? (
+          <FeedGradingTags tags={post.tags} />
         ) : null}
       </div>
     </li>
@@ -229,36 +246,27 @@ export function HomeFeedBlock({
   onRetry: () => void;
 }) {
   return (
-    <HomeSection id="home-feed" title="최근 피드" className="md:[&_h2]:text-lg">
-      <div className="overflow-hidden rounded-lg bg-v2-surface">
-        {feed.status === "error" ? (
-          <div className="flex flex-col gap-v2-block-gap p-v2-block-p">
-            <p className="text-sm font-medium text-v2-fg">최근 피드를 불러오지 못했어요</p>
-            <div>
-              <HomeRetryButton onClick={onRetry} />
-            </div>
-          </div>
-        ) : feed.posts.length === 0 ? (
-          <div className="p-v2-block-p">
-            <HomeEmpty className="p-0">최근 피드가 없어요</HomeEmpty>
-          </div>
-        ) : (
-          <>
-            <ul className="flex flex-col divide-y divide-v2-divider/60 px-v2-block-p">
-              {feed.posts.map((post) => (
-                <FeedItem key={post.uid} post={post} timeZone={timeZone} />
-              ))}
-            </ul>
-            <Link
-              to="/community"
-              className="relative flex min-h-v2-row-min items-center justify-center gap-0.5 text-sm text-v2-fg-secondary before:absolute before:inset-x-v2-block-p before:top-0 before:border-t before:border-v2-divider/60 before:content-[''] hover:bg-v2-hover hover:text-v2-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
-            >
-              더 보기
-              <ChevronRightIcon aria-hidden="true" className="size-4" />
-            </Link>
-          </>
-        )}
-      </div>
+    <HomeSection id="home-feed" title="최근 피드">
+      {feed.status === "error" ? (
+        <HomeFailureBlock message="최근 피드를 불러오지 못했어요" onRetry={onRetry} />
+      ) : feed.posts.length === 0 ? (
+        <HomeEmpty>최근 피드가 없어요</HomeEmpty>
+      ) : (
+        <div className="rounded-lg bg-v2-surface p-2">
+          <ul className="flex flex-col gap-0.5">
+            {feed.posts.map((post) => (
+              <FeedItem key={post.uid} post={post} timeZone={timeZone} />
+            ))}
+          </ul>
+          <Link
+            to="/community"
+            className="mt-1 flex min-h-v2-row-min items-center justify-center gap-0.5 rounded-md text-sm text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
+          >
+            더 보기
+            <ChevronRightIcon aria-hidden="true" className="size-4" />
+          </Link>
+        </div>
+      )}
     </HomeSection>
   );
 }
@@ -280,50 +288,41 @@ export function HomeYoutubeBlock({
           .slice(0, 3)
       : [];
   return (
-    <HomeSection id="home-youtube" title="공식 유튜브 최근 영상" className="md:[&_h2]:text-lg">
-      <div className="overflow-hidden rounded-lg bg-v2-surface">
-        {youtube.status === "error" ? (
-          <div className="flex flex-col gap-v2-block-gap p-v2-block-p">
-            <p className="text-sm font-medium text-v2-fg">최근 영상을 불러오지 못했어요</p>
-            <div>
-              <HomeRetryButton onClick={onRetry} />
-            </div>
-          </div>
-        ) : videos.length === 0 ? (
-          <div className="p-v2-block-p">
-            <HomeEmpty className="p-0">최근 영상이 없어요</HomeEmpty>
-          </div>
-        ) : (
-          <ul className="flex flex-col divide-y divide-v2-divider/60 px-v2-block-p">
-            {videos.map((video) => (
-              <li key={`${video.channelKey}-${video.id}`}>
-                <a
-                  href={video.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex min-w-0 gap-3 py-3 hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
-                >
-                  <img
-                    src={video.thumbnailUrl}
-                    alt=""
-                    loading="lazy"
-                    className="aspect-video w-28 shrink-0 rounded-md bg-v2-inset object-cover"
-                  />
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <p className="text-sm font-semibold text-v2-fg line-clamp-2">{video.title}</p>
-                    <p className="text-xs text-v2-fg-tertiary tabular-nums">
-                      {formatInstant(video.publishedAt as UtcIsoString, { timeZone, format: "YYYY/MM/DD" })}
-                      {" · "}
-                      {video.channelKey === "jp" ? "일본 서버" : "한국 서버"}
-                      {video.isShorts ? " · Shorts" : null}
-                    </p>
-                  </div>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+    <HomeSection id="home-youtube" title="공식 유튜브 최근 영상">
+      {youtube.status === "error" ? (
+        <HomeFailureBlock message="최근 영상을 불러오지 못했어요" onRetry={onRetry} />
+      ) : videos.length === 0 ? (
+        <HomeEmpty>최근 영상이 없어요</HomeEmpty>
+      ) : (
+        <ul className="flex flex-col rounded-lg bg-v2-surface p-1.5">
+          {videos.map((video) => (
+            <li key={`${video.channelKey}-${video.id}`}>
+              <a
+                href={video.url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-w-0 gap-3 rounded-md p-2 hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
+              >
+                <img
+                  src={video.thumbnailUrl}
+                  alt=""
+                  loading="lazy"
+                  className="aspect-video w-24 shrink-0 self-start rounded-md bg-v2-inset object-cover"
+                />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p className="text-sm leading-5 font-semibold text-v2-fg line-clamp-2">{video.title}</p>
+                  <p className="text-xs leading-4 text-v2-fg-tertiary tabular-nums">
+                    {formatInstant(video.publishedAt as UtcIsoString, { timeZone, format: "YYYY/MM/DD" })}
+                    {" · "}
+                    {video.channelKey === "jp" ? "일본 서버" : "한국 서버"}
+                    {video.isShorts ? " · Shorts" : null}
+                  </p>
+                </div>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </HomeSection>
   );
 }
