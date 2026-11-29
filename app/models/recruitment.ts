@@ -37,6 +37,23 @@ const recruitmentPoolStudentsQuery = graphql(`
 export type RecruitmentGroup = NonNullable<RecruitmentGroupsListQuery["recruitmentGroups"][number]>;
 export type RecruitmentPoolStudent = RecruitmentPoolStudentsQuery["students"][number];
 
+type BaqlGroupRecruitment = RecruitmentGroup["recruitments"][number];
+
+/**
+ * A recruitment a screen shows for a group: one of BAQL's, or a student of MolluLog's "픽업 외 모집 가능" list
+ * (`non_pickup_student_uids`), which is read from BAQL's student list and so has no `schaleDbId`.
+ */
+export type ShownRecruitment = Omit<BaqlGroupRecruitment, "student"> & {
+  student:
+    | (Omit<NonNullable<BaqlGroupRecruitment["student"]>, "schaleDbId"> & {
+        schaleDbId?: string | null;
+      })
+    | null;
+};
+
+/** A BAQL group whose recruitments are what a screen shows (`withNonPickupStudents`). */
+export type ShownRecruitmentGroup = Omit<RecruitmentGroup, "recruitments"> & { recruitments: ShownRecruitment[] };
+
 async function fetchAllRecruitmentGroups(env: Env, forceRefresh = false): Promise<RecruitmentGroup[]> {
   return fetchSourceCached(
     env,

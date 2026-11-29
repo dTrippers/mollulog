@@ -3,10 +3,12 @@ import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, Link, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { StudentStatisticsState } from "~/components/v2/features/raids/StudentStatisticsState";
 import { RecruitmentHistoryList } from "~/components/v2/features/students/RecruitmentHistoryList";
 import { StudentPreparingState } from "~/components/v2/features/students/StudentPreparingState";
-import { StudentStatisticsState } from "~/components/v2/features/raids/StudentStatisticsState";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
+import { getPostgresConfirmedRecruitmentGroupRowsListingStudent } from "~/db/postgres/timeline-content-recruitment-groups";
+import { isPickupUnavailableRecruitment } from "~/domain/recruitment-notice";
 import { validateStudentEquipmentLevels } from "~/domain/student-calculator";
 import {
   isStaleStudentStateRequestError,
@@ -144,7 +146,24 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const currentUser = await currentUserPromise;
   const writeModePromise = currentUser ? getStudentStateWriteMode(env) : Promise.resolve("legacy" as const);
   const primaryStudent = student.studentVariant.primaryStudent;
-  const recruitmentGroupUids = primaryStudent.recruitments.map(({ recruitmentGroup }) => recruitmentGroup.uid);
+  // BAQL's pool-only recruitments stop counting: a student's "픽업 외 모집 가능" appearances are the rows that list it.
+  const recruitmentGroupUids = primaryStudent.recruitments
+    .filter((recruitment) => !isPickupUnavailableRecruitment(recruitment))
+    .map(({ recruitmentGroup }) => recruitmentGroup.uid);
+  const nonPickupRowsPromise = getPostgresConfirmedRecruitmentGroupRowsListingStudent(
+    publicReadEnv,
+    primaryStudent.uid,
+    {
+      ctx,
+    },
+  );
+  const timelineContentsPromise = nonPickupRowsPromise.then((rows) =>
+    getTimelineContentsByRecruitmentGroupUids(
+      publicReadEnv,
+      [...recruitmentGroupUids, ...rows.map((row) => row.recruitmentGroupUid)],
+      { ctx },
+    ),
+  );
   const variantPrimaryStudentUids = student.character.studentVariants.map((variant) => variant.primaryStudent.uid);
   const recruitedStudentsPromise = currentUser ? getRecruitedStudents(env, currentUser.id) : Promise.resolve([]);
   const relationshipLevelsPromise = currentUser
@@ -152,6 +171,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     : Promise.resolve(null);
 
   const [
+    nonPickupRows,
     timelineContents,
     tagCounts,
     allGradings,
@@ -161,7 +181,8 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     studentDetailContent,
     writeMode,
   ] = await Promise.all([
-    getTimelineContentsByRecruitmentGroupUids(publicReadEnv, recruitmentGroupUids, { ctx }),
+    nonPickupRowsPromise,
+    timelineContentsPromise,
     getTagCountsByStudent(env, primaryStudent.uid),
     getStudentGradingsByStudentWithUsers(env, primaryStudent.uid, true, currentUser?.id),
     allRaidsPromise,
@@ -204,15 +225,18 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
         relationshipLevel.currentLevel,
       ]),
     ),
-    recruitments: getStudentRelevantTimelineContents(timelineContents, recruitmentGroupUids, primaryStudent.uid).map(
-      (content) => ({
-        uid: content.uid,
-        name: content.name,
-        since: content.startAt,
-        until: content.endAt,
-        imageUrl: content.imageUrl ?? null,
-      }),
-    ),
+    recruitments: getStudentRelevantTimelineContents(
+      timelineContents,
+      recruitmentGroupUids,
+      primaryStudent.uid,
+      nonPickupRows.map((row) => row.timelineContentUid),
+    ).map((content) => ({
+      uid: content.uid,
+      name: content.name,
+      since: content.startAt,
+      until: content.endAt,
+      imageUrl: content.imageUrl ?? null,
+    })),
     tagCounts,
     allGradings: sortedGradings.map((grading) => ({
       ...grading,
@@ -470,7 +494,10 @@ export default function StudentDetail() {
               <section>
                 <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
                   <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">학생 평가 요약</h2>
-                  <Link to={`/students/${student.uid}/gradings`} className="inline-flex min-h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition">
+                  <Link
+                    to={`/students/${student.uid}/gradings`}
+                    className="inline-flex min-h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition"
+                  >
                     전체 평가 보기
                   </Link>
                 </div>
@@ -497,7 +524,8 @@ export default function StudentDetail() {
             {...getV2LinkTransitionProps("crossfade")}
             className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition"
           >
-            상세 통계 보기<ArrowRightIcon className="size-3.5" aria-hidden="true" />
+            상세 통계 보기
+            <ArrowRightIcon className="size-3.5" aria-hidden="true" />
           </Link>
         </div>
         <div>
@@ -518,9 +546,7 @@ export default function StudentDetail() {
         </div>
       </div>
 
-      {recruitments.length > 0 && (
-        <RecruitmentHistoryList recruitments={recruitments} />
-      )}
+      {recruitments.length > 0 && <RecruitmentHistoryList recruitments={recruitments} />}
     </>
   );
 }

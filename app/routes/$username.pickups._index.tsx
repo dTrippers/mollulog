@@ -12,6 +12,7 @@ import { compareInstantAsc, compareInstantDesc, toUtcIso, type UtcIsoString } fr
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
 import { socialMeta } from "~/lib/seo";
+import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
 import {
   deleteRecruitmentResult,
@@ -80,7 +81,8 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const eventUids = recruitmentResults.map((result) => result.recruitmentGroupUid);
 
   const [groups, timelineContents, poolStudents] = await Promise.all([
-    getRecruitmentGroupsByUids(env, eventUids),
+    // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists, not BAQL's.
+    getRecruitmentGroupsByUids(env, eventUids).then((groups) => showRecruitmentGroups(env, groups, { ctx })),
     getTimelineContentsByRecruitmentGroupUids(publicReadEnv, eventUids, { ctx }),
     getRecruitmentPoolStudents(env),
   ]);

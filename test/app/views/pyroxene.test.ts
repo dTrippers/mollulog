@@ -1,9 +1,11 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { bossImageUrl } from "~/models/assets";
 import type { MainStoryVolume } from "~/models/main-story";
 import type { RaidScheduleListItem } from "~/models/raid";
 import type { TimelineContent, TimelineRaidRow } from "~/models/timeline-content.server";
 import { buildMainStoryRewardContents, getPyroxenePlannerContents } from "~/views/pyroxene";
+import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
 import {
   JP_TOTAL_ASSAULT_94,
   OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95,
@@ -11,6 +13,14 @@ import {
   raidListItem,
   raidRow,
 } from "../../helpers/raid-season-fixtures";
+
+jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
+  getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+}));
+
+beforeEach(() => {
+  jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
+});
 
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupsByUids: jest.fn(),
@@ -631,5 +641,70 @@ describe("getPyroxenePlannerContents with an unregistered pickup student", () =>
         },
       ],
     });
+  });
+});
+
+describe("getPyroxenePlannerContents 픽업 외 모집 가능 students", () => {
+  async function plannerEvent(withBaqlRows: boolean) {
+    const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
+      jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
+    const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
+    const { getKoreanMainStories } =
+      jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
+    const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
+      typeof import("~/models/timeline-content.server")
+    >("~/models/timeline-content.server");
+    const since = "2026-11-10T02:00:00.000Z";
+    const until = "2026-11-24T02:00:00.000Z";
+
+    (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([
+      timelineContent({ uid: "fes-event", recruitmentGroupUid: "fes-group" }),
+    ]);
+    (getFutureRaidRows as jest.MockedFunction<typeof getFutureRaidRows>).mockResolvedValue([]);
+    (getTimelineContent as jest.MockedFunction<typeof getTimelineContent>).mockResolvedValue(
+      timelineContent({
+        uid: "pandemonium-cruise",
+        startAt: "2026-11-24T02:00:00.000Z",
+        endAt: "2026-12-08T02:00:00.000Z",
+      }),
+    );
+    (getKoreanMainStories as jest.MockedFunction<typeof getKoreanMainStories>).mockResolvedValue([]);
+    (getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>).mockResolvedValue({});
+    (getRecruitmentPoolStudents as jest.MockedFunction<typeof getRecruitmentPoolStudents>).mockResolvedValue([
+      poolStudent("k"),
+    ]);
+    (getRecruitmentGroupsByUids as jest.MockedFunction<typeof getRecruitmentGroupsByUids>).mockResolvedValue([
+      {
+        uid: "fes-group",
+        startAt: since,
+        endAt: until,
+        recruitmentType: "fes",
+        recruitments: [
+          { ...sharedGroupRecruitment("a"), recruitmentType: "fes" },
+          ...(withBaqlRows ? [baqlPoolOnlyRecruitment("k", since, until)] : []),
+        ],
+      },
+    ] as unknown as Awaited<ReturnType<typeof getRecruitmentGroupsByUids>>);
+    jest
+      .mocked(getPostgresConfirmedRecruitmentGroupRows)
+      .mockImplementation(confirmedRowsFor(["fes-event"], { "fes-event:fes-group": ["k"] }));
+
+    const contents = await getPyroxenePlannerContents({} as Env);
+    return contents.find((content) => content.uid === "fes-event");
+  }
+
+  it.each([
+    ["present", true],
+    ["absent", false],
+  ])("counts the listed student in the pool once, with BAQL's pool-only rows %s", async (_label, withBaqlRows) => {
+    const event = await plannerEvent(withBaqlRows);
+
+    expect(event).toMatchObject({ recruitmentPool: { tier2Count: 0, tier3Count: 1 } });
+    expect(
+      event && "recruitments" in event ? event.recruitments.map((r) => [r.pickup, r.student?.uid ?? null]) : null,
+    ).toEqual([
+      [true, "a"],
+      [false, null],
+    ]);
   });
 });

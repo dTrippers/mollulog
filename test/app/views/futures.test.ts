@@ -1,10 +1,36 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { fetchRouteCached } from "~/lib/cache";
 import { getEventMinigameType } from "~/models/event-content";
-import { getRecruitmentGroupsByUidsStrict, normalizeRecruitmentGroupPeriod } from "~/models/recruitment";
+import {
+  getRecruitmentGroupsByUidsStrict,
+  getRecruitmentPoolStudents,
+  normalizeRecruitmentGroupPeriod,
+} from "~/models/recruitment";
 import { getTimelineContents } from "~/models/timeline-content.server";
 import { getFutureContents } from "~/views/futures";
 import { getUpcomingRaidContents } from "~/views/raid-content";
+import { confirmedRowsFor } from "../../helpers/non-pickup-students";
+
+jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
+  getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+}));
+
+beforeEach(() => {
+  jest
+    .mocked(getPostgresConfirmedRecruitmentGroupRows)
+    .mockImplementation(
+      confirmedRowsFor([
+        "future-event",
+        "treasure",
+        "cards",
+        "broadcast",
+        "raid",
+        "dubbing",
+        ...Array.from({ length: 9 }, (_, index) => `event-${index}`),
+      ]),
+    );
+});
 
 jest.mock("~/lib/cache", () => ({
   cacheKey: jest.fn(
@@ -17,6 +43,7 @@ jest.mock("~/lib/cache", () => ({
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupByUid: jest.fn(),
   getRecruitmentGroupsByUidsStrict: jest.fn(),
+  getRecruitmentPoolStudents: jest.fn(),
   normalizeRecruitmentGroupPeriod: jest.fn(),
 }));
 
@@ -214,5 +241,69 @@ describe("getFutureContents minigame labels", () => {
     mockedGetEventMinigameType.mockRejectedValue(error);
 
     await expect(getFutureContents(env)).rejects.toBe(error);
+  });
+});
+
+describe("getFutureContents 픽업 외 모집 가능 students", () => {
+  const featured = {
+    recruitmentType: "fes",
+    pickup: true,
+    rerun: false,
+    since: "2030-01-11T00:00:00.000Z",
+    until: "2030-01-21T00:00:00.000Z",
+    studentName: "이부키(수영복)",
+    student: { uid: "20060", name: "이부키(수영복)", attackType: "explosive", defenseType: "special", role: "special" },
+  };
+  const baqlPoolOnly = { ...featured, pickup: false, rerun: true, studentName: "케이", student: { uid: "10135" } };
+  const kei = {
+    uid: "10135",
+    name: "케이",
+    initialTier: 3,
+    attackType: "mystic",
+    defenseType: "composite",
+    role: "striker",
+    releaseAt: null,
+    archiveAt: null,
+    recruitments: [],
+  };
+
+  it.each([
+    ["with BAQL's pool-only row", [featured, baqlPoolOnly]],
+    ["without BAQL's pool-only row", [featured]],
+  ])("shows the content row's list once, as a 페스 rerun, %s", async (_, recruitments) => {
+    mockedGetRecruitmentGroupsByUidsStrict.mockResolvedValue([
+      { ...recruitmentGroup, recruitmentType: "fes", recruitments },
+    ] as never);
+    jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([kei] as never);
+    jest
+      .mocked(getPostgresConfirmedRecruitmentGroupRows)
+      .mockImplementation(confirmedRowsFor(["future-event"], { "future-event:group-a": ["10135"] }));
+
+    const [content] = await getFutureContents(env);
+
+    expect(
+      content.recruitments.map(({ student, pickup, rerun, recruitmentType }) => [
+        student?.uid,
+        pickup,
+        rerun,
+        recruitmentType,
+      ]),
+    ).toEqual([
+      ["20060", true, false, "fes"],
+      ["10135", false, true, "fes"],
+    ]);
+  });
+
+  it.each([
+    ["with BAQL's pool-only row", [featured, baqlPoolOnly]],
+    ["without BAQL's pool-only row", [featured]],
+  ])("shows no pool-only student for a content row without a list, %s", async (_, recruitments) => {
+    mockedGetRecruitmentGroupsByUidsStrict.mockResolvedValue([
+      { ...recruitmentGroup, recruitmentType: "fes", recruitments },
+    ] as never);
+
+    const [content] = await getFutureContents(env);
+
+    expect(content.recruitments.map(({ student }) => student?.uid)).toEqual(["20060"]);
   });
 });

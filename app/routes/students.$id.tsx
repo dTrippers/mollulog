@@ -1,8 +1,8 @@
 import {
+  BookOpenIcon,
   ChartBarIcon,
   ChatBubbleOvalLeftIcon,
   InformationCircleIcon,
-  BookOpenIcon,
   VideoCameraIcon,
 } from "@heroicons/react/24/outline";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
@@ -40,16 +40,32 @@ import { StudentDetailErrorBoundary } from "./students.$id._components/StudentDe
  * Restricts the events shown on a student's page to the ones actually listing that student,
  * since a recruitment group can be shared by multiple events (e.g. a rerun and its permanent
  * counterpart) that each only feature a subset of the group's students.
+ *
+ * `recruitmentGroupUids` are the groups of the student's BAQL recruitments other than BAQL's pool-only ones (`pickup`
+ * false, not `given`). The student's "픽업 외 모집 가능" appearances are the timeline contents whose
+ * `timeline_content_recruitment_groups` row lists the student (`nonPickupTimelineContentUids`), whatever the content's
+ * student limit; each must be in `timelineContents`, or the read is inconsistent and this throws.
  */
 export function getStudentRelevantTimelineContents(
   timelineContents: TimelineContent[],
   recruitmentGroupUids: string[],
   studentUid: string,
+  nonPickupTimelineContentUids: readonly string[],
 ) {
   const timelineContentsByGroupUid = groupTimelineContentsByRecruitmentGroupUid(timelineContents);
-  const relevantContents = recruitmentGroupUids.flatMap((groupUid) =>
-    findEventsForRecruitmentStudent(timelineContentsByGroupUid.get(groupUid) ?? [], studentUid),
-  );
+  const timelineContentsByUid = new Map(timelineContents.map((content) => [content.uid, content]));
+  const relevantContents = [
+    ...recruitmentGroupUids.flatMap((groupUid) =>
+      findEventsForRecruitmentStudent(timelineContentsByGroupUid.get(groupUid) ?? [], studentUid),
+    ),
+    ...nonPickupTimelineContentUids.map((contentUid) => {
+      const content = timelineContentsByUid.get(contentUid);
+      if (!content) {
+        throw new Error(`timeline content ${contentUid} lists student ${studentUid} but was not read with its group`);
+      }
+      return content;
+    }),
+  ];
 
   const seenUids = new Set<string>();
   return relevantContents.filter((content) => {

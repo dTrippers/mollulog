@@ -1,6 +1,7 @@
 import { getRaidSeasonIdentityUid } from "@dtrippers/mollulog-sdk";
 import type { MinigameConfig } from "~/domain/event-shop";
 import { filterRecruitmentsByStudentUids, getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
+import { isPickupUnavailableRecruitment } from "~/domain/recruitment-notice";
 import type { RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
@@ -8,10 +9,11 @@ import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { isInstantAfter, normalizeInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { Role } from "~/models/content.d";
 import { getEventMinigameType } from "~/models/event-content";
+import { readNonPickupStudentLists, showGroupOfTimelineContent } from "~/models/non-pickup-students.server";
 import {
-  type getRecruitmentGroupByUid,
   getRecruitmentGroupsByUidsStrict,
   normalizeRecruitmentGroupPeriod,
+  type ShownRecruitmentGroup,
 } from "~/models/recruitment";
 import type { TimelineContent } from "~/models/timeline-content";
 import { getTimelineContents } from "~/models/timeline-content.server";
@@ -77,11 +79,17 @@ export function normalizeFutureContentDates(content: FutureContent): FutureConte
   };
 }
 
-export function toRecruitmentInfos(
-  group: Awaited<ReturnType<typeof getRecruitmentGroupByUid>>,
-  studentUids: string[] | null = null,
-): RecruitmentInfo[] {
-  return filterRecruitmentsByStudentUids(group?.recruitments ?? [], studentUids)
+// `group` as the content shows it (`showGroupOfTimelineContent`). `studentUids` limits BAQL's recruitments; the content's
+// "픽업 외 모집 가능" list is its own and is not limited.
+export function toRecruitmentInfos(group: ShownRecruitmentGroup | null, studentUids: string[] | null = null): RecruitmentInfo[] {
+  const recruitments = group?.recruitments ?? [];
+  return [
+    ...filterRecruitmentsByStudentUids(
+      recruitments.filter((recruitment) => !isPickupUnavailableRecruitment(recruitment)),
+      studentUids,
+    ),
+    ...recruitments.filter(isPickupUnavailableRecruitment),
+  ]
     .sort((a, b) => Number(a.rerun) - Number(b.rerun))
     .map((r) => ({
       recruitmentType: r.recruitmentType,
@@ -121,7 +129,10 @@ export async function getFutureContents(
       const recruitmentGroupUids = contents
         .map((content) => content.recruitmentGroupUid)
         .filter((uid) => uid !== null) as string[];
-      const recruitmentGroups = await getRecruitmentGroupsByUidsStrict(env, recruitmentGroupUids, forceRefresh);
+      const [recruitmentGroups, nonPickupStudentLists] = await Promise.all([
+        getRecruitmentGroupsByUidsStrict(env, recruitmentGroupUids, forceRefresh),
+        readNonPickupStudentLists(env, recruitmentGroupUids, { ctx, forceRefresh }),
+      ]);
       const recruitmentGroupMap = new Map(recruitmentGroups.map((group) => [group.uid, group]));
 
       // Enrich only when rebuilding the shared route cache, with bounded source lookups.
@@ -156,7 +167,10 @@ export async function getFutureContents(
           return {
             ...content,
             minigameType,
-            recruitments: toRecruitmentInfos(group, content.recruitmentStudentUids),
+            recruitments: toRecruitmentInfos(
+              showGroupOfTimelineContent(nonPickupStudentLists, group, content.uid),
+              content.recruitmentStudentUids,
+            ),
             recruitmentPeriod,
           };
         }

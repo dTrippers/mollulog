@@ -16,7 +16,12 @@ import {
 } from "~/models/main-story";
 import { getKoreanMainStories } from "~/models/main-story.server";
 import { getRaidRowScheduleDetail, loadRaidRowResolver } from "~/models/raid-season.server";
-import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents, type RecruitmentGroup } from "~/models/recruitment";
+import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
+import {
+  getRecruitmentGroupsByUids,
+  getRecruitmentPoolStudents,
+  type ShownRecruitmentGroup as RecruitmentGroup,
+} from "~/models/recruitment";
 import { getAllStudentsMap } from "~/models/student";
 import { getStudentDirectoryStudents } from "~/models/student-directory";
 import type { TimelineContent, TimelineContentType } from "~/models/timeline-content";
@@ -214,7 +219,10 @@ export async function getPyroxenePlannerContents(
   const recruitmentGroupUids = allContents.map(getContentRecruitmentGroupUid).filter((uid) => uid !== null) as string[];
   const [recruitmentGroups, studentsMap, recruitmentPoolStudents, directoryStudents, { resolve: resolveRaidRow }] =
     await Promise.all([
-      getRecruitmentGroupsByUids(env, recruitmentGroupUids, forceRefresh),
+      // A group's "픽업 외 모집 가능" students come from MolluLog's lists, merged over the contents that show it.
+      getRecruitmentGroupsByUids(env, recruitmentGroupUids, forceRefresh).then((groups) =>
+        showRecruitmentGroups(env, groups, { ctx, forceRefresh }),
+      ),
       getAllStudentsMap(env, true),
       getRecruitmentPoolStudents(env, forceRefresh),
       getStudentDirectoryStudents(env, true),

@@ -33,7 +33,12 @@ import {
   getUserFavoritedStudents,
   unfavoriteStudent,
 } from "~/models/favorite-students";
-import { getRecruitmentGroupByUidStrict, normalizeRecruitmentGroupPeriod } from "~/models/recruitment";
+import { readNonPickupStudentLists, showGroupOfTimelineContent } from "~/models/non-pickup-students.server";
+import {
+  getRecruitmentGroupByUidStrict,
+  normalizeRecruitmentGroupPeriod,
+  type ShownRecruitmentGroup,
+} from "~/models/recruitment";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
 import { getTimelineContent, getTimelineContentsByRecruitmentGroupUids } from "~/models/timeline-content.server";
 import { EventOpinions } from "./events.$uid._components/EventOpinions";
@@ -52,12 +57,15 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   if (content.contentType === "live")
     return redirect(`/lives/${timelineUid}${new URL(request.url).search}`, { status: 301 });
 
-  let recruitmentGroup = null;
+  let recruitmentGroup: ShownRecruitmentGroup | null = null;
   let recruitmentUnavailable = false;
   if (content.recruitmentGroupUid) {
     try {
-      const group = await getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid);
-      recruitmentGroup = group;
+      const [group, nonPickupStudentLists] = await Promise.all([
+        getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid),
+        readNonPickupStudentLists(env, [content.recruitmentGroupUid], { ctx }),
+      ]);
+      recruitmentGroup = showGroupOfTimelineContent(nonPickupStudentLists, group, timelineUid);
     } catch (error) {
       recruitmentUnavailable = true;
       logger.error("Failed to load event recruitment data", error, {
@@ -73,10 +81,14 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     }
   }
 
-  const recruitments = filterRecruitmentsByStudentUids(
-    recruitmentGroup?.recruitments ?? [],
-    content.recruitmentStudentUids,
-  );
+  // The page's student limit applies to BAQL's recruitments; its "픽업 외 모집 가능" list is its own.
+  const recruitments = [
+    ...filterRecruitmentsByStudentUids(
+      (recruitmentGroup?.recruitments ?? []).filter((recruitment) => !isPickupUnavailableRecruitment(recruitment)),
+      content.recruitmentStudentUids,
+    ),
+    ...(recruitmentGroup?.recruitments ?? []).filter(isPickupUnavailableRecruitment),
+  ];
   const siblingEvents = content.recruitmentGroupUid
     ? (await getTimelineContentsByRecruitmentGroupUids(env, [content.recruitmentGroupUid], { ctx })).filter(
         (sibling) => sibling.uid !== content.uid,

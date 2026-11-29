@@ -54,8 +54,8 @@ describe("getStudentRelevantTimelineContents", () => {
       recruitmentStudentUids: ["c", "d"],
     });
 
-    const resultForA = getStudentRelevantTimelineContents([eventA, eventB], ["shared-group"], "a");
-    const resultForC = getStudentRelevantTimelineContents([eventA, eventB], ["shared-group"], "c");
+    const resultForA = getStudentRelevantTimelineContents([eventA, eventB], ["shared-group"], "a", []);
+    const resultForC = getStudentRelevantTimelineContents([eventA, eventB], ["shared-group"], "c", []);
 
     expect(resultForA.map((content) => content.uid)).toEqual(["event-a"]);
     expect(resultForC.map((content) => content.uid)).toEqual(["event-b"]);
@@ -69,6 +69,7 @@ describe("getStudentRelevantTimelineContents", () => {
       [originalEvent, rerunEvent],
       ["group-1", "group-2"],
       "any-student",
+      [],
     );
 
     expect(result.map((content) => content.uid)).toEqual(["event-original", "event-rerun"]);
@@ -77,8 +78,35 @@ describe("getStudentRelevantTimelineContents", () => {
   it("does not duplicate an event that would otherwise match twice", () => {
     const event = timelineContent({ uid: "event-a", recruitmentGroupUid: "group-1" });
 
-    const result = getStudentRelevantTimelineContents([event], ["group-1", "group-1"], "a");
+    const result = getStudentRelevantTimelineContents([event], ["group-1", "group-1"], "a", []);
 
     expect(result.map((content) => content.uid)).toEqual(["event-a"]);
+  });
+
+  it("adds the timeline contents whose row lists the student as 픽업 외 모집 가능, whatever their student limit", () => {
+    const fes = timelineContent({
+      uid: "5-5th-fes",
+      recruitmentGroupUid: "5-5th-fes",
+      recruitmentStudentUids: ["20060"],
+    });
+    const featured = timelineContent({ uid: "5th-fes", recruitmentGroupUid: "5th-fes" });
+
+    const result = getStudentRelevantTimelineContents([featured, fes], ["5th-fes"], "10135", ["5-5th-fes"]);
+
+    expect(result.map((content) => content.uid)).toEqual(["5th-fes", "5-5th-fes"]);
+  });
+
+  it("shows a content once when the student is both featured by its group and listed on its row", () => {
+    const fes = timelineContent({ uid: "5-5th-fes", recruitmentGroupUid: "5-5th-fes" });
+
+    const result = getStudentRelevantTimelineContents([fes], ["5-5th-fes"], "10135", ["5-5th-fes"]);
+
+    expect(result.map((content) => content.uid)).toEqual(["5-5th-fes"]);
+  });
+
+  it("throws when a listing content was not read with its group", () => {
+    expect(() => getStudentRelevantTimelineContents([], [], "10135", ["5-5th-fes"])).toThrow(
+      "timeline content 5-5th-fes lists student 10135 but was not read with its group",
+    );
   });
 });

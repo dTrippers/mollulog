@@ -17,6 +17,16 @@ import { getTimelineContent, getTimelineContentsByRecruitmentGroupUids } from "~
 import { getEventShopPortalData } from "~/routes/events.$uid._components/event-shop-availability";
 import { buildEventScreens, type EventLayoutContext } from "~/routes/events.$uid._components/event-screens";
 import EventIndex, { loader } from "~/routes/events.$uid._index";
+import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
+import { confirmedRowsFor } from "../../helpers/non-pickup-students";
+
+jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
+  getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+}));
+
+beforeEach(() => {
+  jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor(["future-event"]));
+});
 
 jest.mock("react-router", () => {
   const actual = jest.requireActual<typeof import("react-router")>("react-router");
@@ -456,5 +466,107 @@ describe("event recruitment period notice presentation", () => {
     }
     expect(markup.match(/aria-disabled="true"/g)?.length).toBeGreaterThanOrEqual(3);
     expect(markup).not.toMatch(/href="\/events\/future-event\/(?:shop|recruitment-simulator|shop\/card-flip)"/);
+  });
+});
+
+describe("event page 픽업 외 모집 가능 students", () => {
+  const featured = {
+    recruitmentType: "fes",
+    pickup: true,
+    rerun: false,
+    since: "2030-01-11T00:00:00.000Z",
+    until: "2030-01-21T00:00:00.000Z",
+    studentName: "이부키(수영복)",
+    student: { uid: "20060", name: "이부키(수영복)" },
+  };
+  const baqlPoolOnly = {
+    ...featured,
+    pickup: false,
+    rerun: true,
+    studentName: "케이",
+    student: { uid: "10135", name: "케이" },
+  };
+  const kei = {
+    uid: "10135",
+    name: "케이",
+    initialTier: 3,
+    attackType: "mystic",
+    defenseType: "composite",
+    role: "striker",
+    releaseAt: null,
+    archiveAt: null,
+    recruitments: [],
+  };
+  const fesGroup = (recruitments: unknown[]) => ({ ...recruitmentGroup, recruitmentType: "fes", recruitments });
+
+  function shownNonPickup(result: EventIndexLoaderData) {
+    return result.eventContent.recruitments
+      .filter((recruitment) => !recruitment.pickup && recruitment.recruitmentType !== "given")
+      .map(({ studentUid, studentName, recruitmentType, rerun, since, until }) => ({
+        studentUid,
+        studentName,
+        recruitmentType,
+        rerun,
+        since,
+        until,
+      }));
+  }
+
+  it.each([
+    ["with BAQL's pool-only row", [featured, baqlPoolOnly]],
+    ["without BAQL's pool-only row", [featured]],
+  ])("shows the period row's list once, as a 페스 rerun, %s", async (_, recruitments) => {
+    mockedGetRecruitmentGroupByUidStrict.mockResolvedValue(fesGroup(recruitments) as never);
+    mockedGetRecruitmentPoolStudents.mockResolvedValue([kei] as never);
+    jest
+      .mocked(getPostgresConfirmedRecruitmentGroupRows)
+      .mockImplementation(confirmedRowsFor(["future-event"], { "future-event:group-a": ["10135"] }));
+
+    const result = await loadEventData();
+
+    expect(shownNonPickup(result)).toEqual([
+      {
+        studentUid: "10135",
+        studentName: "케이",
+        recruitmentType: "fes",
+        rerun: true,
+        since: "2030-01-11T00:00:00.000Z",
+        until: "2030-01-21T00:00:00.000Z",
+      },
+    ]);
+    expect(result.eventContent.recruitments.filter((recruitment) => recruitment.pickup)).toHaveLength(1);
+  });
+
+  it.each([
+    ["with BAQL's pool-only row", [featured, baqlPoolOnly]],
+    ["without BAQL's pool-only row", [featured]],
+  ])("shows none for a period row without a list, %s", async (_, recruitments) => {
+    mockedGetRecruitmentGroupByUidStrict.mockResolvedValue(fesGroup(recruitments) as never);
+
+    const result = await loadEventData();
+
+    expect(shownNonPickup(result)).toEqual([]);
+    expect(mockedGetRecruitmentPoolStudents).not.toHaveBeenCalled();
+  });
+
+  it("shows the recruitment failure state when a listed uid names no BAQL student", async () => {
+    mockedGetRecruitmentGroupByUidStrict.mockResolvedValue(fesGroup([featured]) as never);
+    mockedGetRecruitmentPoolStudents.mockResolvedValue([] as never);
+    jest
+      .mocked(getPostgresConfirmedRecruitmentGroupRows)
+      .mockImplementation(confirmedRowsFor(["future-event"], { "future-event:group-a": ["10135"] }));
+
+    const result = await loadEventData();
+
+    expect(result.recruitmentUnavailable).toBe(true);
+    expect(result.eventContent.recruitments).toEqual([]);
+  });
+
+  it("shows the recruitment failure state when the page has no row for its group", async () => {
+    jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
+
+    const result = await loadEventData();
+
+    expect(result.recruitmentUnavailable).toBe(true);
   });
 });

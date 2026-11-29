@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { fetchRouteCached } from "~/lib/cache";
 import { getEventMinigameType } from "~/models/event-content";
 import { getFavoritedCounts } from "~/models/favorite-students";
 import { getHomeCampaigns, getHomeJointFiringDrills } from "~/models/home-overview";
 import { getNewsPosts } from "~/models/post";
-import { getRecruitmentGroupsOrThrow } from "~/models/recruitment";
+import { getRecruitmentGroupsOrThrow, getRecruitmentPoolStudents } from "~/models/recruitment";
 import { getAllStudents, getStudentCharacterUids } from "~/models/student";
 import {
   findEventsForRecruitmentStudent,
@@ -20,6 +21,15 @@ import {
   refreshIndexContents,
 } from "~/views/home";
 import { getUpcomingRaidContents } from "~/views/raid-content";
+import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+
+jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
+  getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+}));
+
+beforeEach(() => {
+  jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
+});
 
 const mockLogger = { error: jest.fn() };
 
@@ -35,7 +45,10 @@ jest.mock("~/models/timeline-content.server", () => ({
   getTimelineContentsByContentTypes: jest.fn(),
   groupTimelineContentsByRecruitmentGroupUid: jest.fn(() => new Map()),
 }));
-jest.mock("~/models/recruitment", () => ({ getRecruitmentGroupsOrThrow: jest.fn() }));
+jest.mock("~/models/recruitment", () => ({
+  getRecruitmentGroupsOrThrow: jest.fn(),
+  getRecruitmentPoolStudents: jest.fn(),
+}));
 jest.mock("~/models/home-overview", () => ({ getHomeCampaigns: jest.fn(), getHomeJointFiringDrills: jest.fn() }));
 jest.mock("~/models/post", () => ({ getNewsPosts: jest.fn() }));
 jest.mock("~/models/event-content", () => ({ getEventMinigameType: jest.fn() }));
@@ -214,6 +227,69 @@ describe("getIndexContents recruitment groups", () => {
       ["student-a", "event-a"],
       ["student-b", "event-b"],
     ]);
+  });
+  describe.each([
+    ["present", true],
+    ["absent", false],
+  ])("with BAQL's pool-only rows %s", (_label, withBaqlRows) => {
+    it("shows the group's merged 픽업 외 모집 가능 list after its featured students", async () => {
+      healthySources();
+      const event = timelineEvent("event-a", null);
+      jest.mocked(getTimelineContentsByContentTypes).mockResolvedValue([event]);
+      jest.mocked(groupTimelineContentsByRecruitmentGroupUid).mockReturnValue(new Map([["group-1", [event]]]) as never);
+      const since = "2020-01-01T00:00:00.000Z";
+      const until = "2099-01-01T00:00:00.000Z";
+      jest.mocked(getRecruitmentGroupsOrThrow).mockResolvedValue([
+        {
+          uid: "group-1",
+          recruitmentType: "fes",
+          startAt: since,
+          endAt: until,
+          recruitments: [
+            { ...recruitment("student-a"), recruitmentType: "fes" },
+            ...(withBaqlRows ? [baqlPoolOnlyRecruitment("student-k", since, until)] : []),
+          ],
+        },
+      ] as never);
+      jest
+        .mocked(getPostgresConfirmedRecruitmentGroupRows)
+        .mockImplementation(confirmedRowsFor(["event-a"], { "event-a:group-1": ["student-k"] }));
+      jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([poolStudent("student-k")]);
+      mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
+
+      const result = await getIndexContents(env, false, ctx);
+
+      expect(result.recruitmentGroups.status).toBe("success");
+      if (result.recruitmentGroups.status !== "success") return;
+      expect(
+        result.recruitmentGroups.data[0].recruitments.map((item) => [item.student?.uid, item.pickup, item.rerun]),
+      ).toEqual([
+        ["student-a", true, false],
+        ["student-k", false, true],
+      ]);
+    });
+  });
+
+  it("reports the groups as failed when a list names a student BAQL does not have", async () => {
+    healthySources();
+    jest.mocked(getRecruitmentGroupsOrThrow).mockResolvedValue([
+      {
+        uid: "group-1",
+        recruitmentType: "fes",
+        startAt: "2020-01-01T00:00:00.000Z",
+        endAt: "2099-01-01T00:00:00.000Z",
+        recruitments: [],
+      },
+    ] as never);
+    jest
+      .mocked(getPostgresConfirmedRecruitmentGroupRows)
+      .mockImplementation(confirmedRowsFor(["event-a"], { "event-a:group-1": ["student-x"] }));
+    jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([]);
+    mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
+
+    const result = await getIndexContents(env, false, ctx);
+
+    expect(result.recruitmentGroups).toEqual({ status: "error" });
   });
 });
 

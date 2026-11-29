@@ -55,6 +55,10 @@ jest.mock("~/models/recruitment", () => ({
   getRecruitmentPoolStudents: jest.fn(),
 }));
 jest.mock("~/models/timeline-content.server", () => ({ getTimelineContent: jest.fn() }));
+jest.mock("~/models/non-pickup-students.server", () => ({
+  readNonPickupStudentLists: jest.fn(),
+  showGroupOfTimelineContent: jest.fn(),
+}));
 jest.mock("~/lib/google-analytics-events.client", () => ({ trackGoogleAnalyticsEvent: jest.fn() }));
 
 beforeAll(() => {

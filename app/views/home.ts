@@ -19,7 +19,8 @@ import { getEventMinigameType } from "~/models/event-content";
 import { getFavoritedCounts } from "~/models/favorite-students";
 import { getHomeCampaigns, getHomeJointFiringDrills } from "~/models/home-overview";
 import { getNewsPosts, type Post } from "~/models/post";
-import { getRecruitmentGroupsOrThrow } from "~/models/recruitment";
+import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
+import { getRecruitmentGroupsOrThrow, type ShownRecruitmentGroup } from "~/models/recruitment";
 import { getAllStudents, getStudentCharacterUids } from "~/models/student";
 import type { TimelineContent } from "~/models/timeline-content";
 import {
@@ -133,7 +134,7 @@ function recruitmentContentUid(groupEvents: TimelineContent[], studentUid: strin
 
 // Recruitment groups on screen: archives are never shown.
 function buildRecruitmentGroups(
-  groups: Awaited<ReturnType<typeof getRecruitmentGroupsOrThrow>>,
+  groups: ShownRecruitmentGroup[],
   timelineContents: TimelineContent[],
   now: UtcIsoString,
 ): HomeRecruitmentGroup[] {
@@ -243,7 +244,11 @@ async function loadHomeIndexContents(
       (error) => logger.error("Failed to load home event timeline", error),
     ),
     loadHomeSource(
-      () => getRecruitmentGroupsOrThrow(env, forceRefresh),
+      // A group's "픽업 외 모집 가능" students come from MolluLog's lists, merged over the contents that show it.
+      () =>
+        getRecruitmentGroupsOrThrow(env, forceRefresh).then((groups) =>
+          showRecruitmentGroups(env, groups, { ctx, forceRefresh }),
+        ),
       (error) => logger.error("Failed to load home recruitment groups", error),
     ),
     loadHomeSource(

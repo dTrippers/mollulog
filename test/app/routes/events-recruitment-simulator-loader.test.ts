@@ -16,8 +16,18 @@ jest.mock("~/domain/recruitment-simulator", () => ({
   buildRecruitmentPoolSnapshotFromBaql: mockBuildSnapshot,
 }));
 
+import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { CALL_CHARGE_ANCHOR_TIMELINE_UID } from "~/domain/recruitment-cost";
 import { loader } from "~/routes/events.$uid.recruitment-simulator";
+import { confirmedRowsFor } from "../../helpers/non-pickup-students";
+
+jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
+  getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+}));
+
+beforeEach(() => {
+  jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor(["event-1"]));
+});
 
 const env = {} as Env;
 const ctx = {} as ExecutionContext;
@@ -61,7 +71,7 @@ beforeEach(() => {
   mockGetTimelineContent.mockImplementation(async (_env, uid) =>
     uid === CALL_CHARGE_ANCHOR_TIMELINE_UID ? anchor : eventContent,
   );
-  mockGetRecruitmentGroupByUid.mockResolvedValue({ uid: "group-1" });
+  mockGetRecruitmentGroupByUid.mockResolvedValue({ uid: "group-1", recruitments: [] });
   mockGetRecruitmentPoolStudents.mockResolvedValue([]);
 });
 
@@ -111,5 +121,55 @@ describe("recruitment simulator loader", () => {
     const error = await runLoader().catch((thrown: unknown) => thrown);
     expect(error).toBeInstanceOf(Response);
     expect((error as Response).status).toBe(404);
+  });
+});
+
+describe("recruitment simulator loader 픽업 외 모집 가능 students", () => {
+  const baqlPoolOnly = {
+    recruitmentType: "fes",
+    pickup: false,
+    rerun: true,
+    since: "2026-11-17T02:00:00Z",
+    until: "2026-11-24T02:00:00Z",
+    studentName: "케이",
+    student: { uid: "10135" },
+  };
+  const kei = {
+    uid: "10135",
+    name: "케이",
+    initialTier: 3,
+    attackType: "mystic",
+    defenseType: "composite",
+    role: "striker",
+    releaseAt: null,
+    archiveAt: null,
+    recruitments: [],
+  };
+
+  it.each([
+    ["present", [baqlPoolOnly]],
+    ["absent", []],
+  ])("builds the pool from the page row's list when BAQL's pool-only rows are %s", async (_, recruitments) => {
+    mockGetRecruitmentGroupByUid.mockResolvedValue({
+      uid: "group-1",
+      recruitmentType: "fes",
+      startAt: "2026-11-17T02:00:00Z",
+      endAt: "2026-11-24T02:00:00Z",
+      recruitments,
+    });
+    mockGetRecruitmentPoolStudents.mockResolvedValue([kei]);
+    jest
+      .mocked(getPostgresConfirmedRecruitmentGroupRows)
+      .mockImplementation(confirmedRowsFor(["event-1"], { "event-1:group-1": ["10135"] }));
+    mockBuildSnapshot.mockReturnValue(snapshot("2026-01-01T00:00:00.000Z"));
+
+    await runLoader();
+
+    const [{ recruitmentGroup }] = mockBuildSnapshot.mock.calls[0] as [
+      { recruitmentGroup: { recruitments: Array<{ pickup: boolean; student: { uid: string } }> } },
+    ];
+    expect(recruitmentGroup.recruitments.map(({ pickup, student }) => [student.uid, pickup])).toEqual([
+      ["10135", false],
+    ]);
   });
 });

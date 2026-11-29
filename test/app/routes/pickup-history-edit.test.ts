@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { mergeEditableRecruitmentResultStudents } from "~/domain/recruitment-result";
 import { Attack, Defense } from "~/graphql/graphql";
 import { getPickupHistory } from "~/models/pickup-history.server";
-import { getAllHistoricalRecruitmentGroups, getRecruitmentGroupByUid } from "~/models/recruitment";
+import {
+  getAllHistoricalRecruitmentGroups,
+  getRecruitmentGroupByUid,
+  getRecruitmentPoolStudents,
+} from "~/models/recruitment";
 import {
   getRecruitmentResult,
   getRecruitmentResultComment,
@@ -18,6 +23,15 @@ import {
   reconcileOffPickupFlags,
   shouldSkipTier3StudentListInitially,
 } from "../../../app/routes/$username_.pickups.edit.$id";
+import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+
+jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
+  getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+}));
+
+beforeEach(() => {
+  jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
+});
 
 jest.mock("~/auth/authenticator.server", () => ({
   getActiveSensei: jest.fn(),
@@ -96,6 +110,7 @@ jest.mock("~/models/timeline-content.server", () => ({
 jest.mock("~/models/recruitment", () => ({
   getAllHistoricalRecruitmentGroups: jest.fn(),
   getRecruitmentGroupByUid: jest.fn(),
+  getRecruitmentPoolStudents: jest.fn(),
 }));
 
 const mockedGetActiveSensei = getActiveSensei as jest.MockedFunction<typeof getActiveSensei>;
@@ -1008,5 +1023,78 @@ describe("pickup history editor loader", () => {
       },
       init: { status: 500 },
     });
+  });
+});
+
+describe("pickup history editor loader 픽업 외 모집 가능 students", () => {
+  async function loadStoredRecord(withBaqlRows: boolean, listedUid: string) {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date("2026-11-25T00:00:00.000Z").getTime());
+
+    const group = createGroup("fes-group", "2026-11-17T02:00:00Z");
+    group.recruitmentType = "fes";
+    if (withBaqlRows) {
+      group.recruitments.push(
+        baqlPoolOnlyRecruitment(
+          "k",
+          "2026-11-17T02:00:00Z",
+          "2026-11-24T02:00:00Z",
+        ) as unknown as (typeof group.recruitments)[number],
+      );
+    }
+    mockedGetAllHistoricalRecruitmentGroups.mockResolvedValue([group]);
+    mockedGetActiveSensei.mockResolvedValue({
+      id: 1,
+      uid: "sensei-1",
+      username: "sensei",
+    } as Awaited<ReturnType<typeof getActiveSensei>>);
+    mockedGetRecruitmentResult.mockResolvedValue({
+      uid: "result-fes",
+      userId: 1,
+      recruitmentGroupUid: "fes-group",
+      contentUid: "fes-event",
+      completedAt: "2026-11-18T02:00:00.000Z",
+      // The student catalog does not list "k", and the stored tier drifted: its tier comes from the group's student.
+      recruitedStudents: [{ studentUid: "k", tier: 2, pickup: false }],
+      exchangedStudents: [],
+      trial: 100,
+      rawResult: null,
+      commentPostUid: null,
+      createdAt: "2026-11-18T02:00:00.000Z",
+      updatedAt: "2026-11-18T02:00:00.000Z",
+    });
+    mockedGetRecruitmentResultComment.mockResolvedValue(null);
+    mockedGetAllStudents.mockResolvedValue([]);
+    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+      { uid: "fes-event", name: "페스", recruitmentGroupUid: "fes-group" },
+    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    jest
+      .mocked(getPostgresConfirmedRecruitmentGroupRows)
+      .mockImplementation(confirmedRowsFor(["fes-event"], { "fes-event:fes-group": [listedUid] }));
+    jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([poolStudent("k")]);
+
+    return loader({
+      context: { cloudflare: { env } },
+      request: new Request("https://mollulog.net/@sensei/pickups/edit/result-fes"),
+      params: { username: "@sensei", id: "result-fes" },
+    } as never);
+  }
+
+  it.each([
+    ["present", true],
+    ["absent", false],
+  ])("resolves a stored student from the group's list, with BAQL's pool-only rows %s", async (_label, withBaqlRows) => {
+    const result = await loadStoredRecord(withBaqlRows, "k");
+    if (result instanceof Response) throw new Error("Expected pickup history editor data");
+
+    expect(result.currentPickupHistory?.result).toEqual([
+      { trial: 100, tier3Count: 1, tier3StudentIds: ["k"], tier3StudentOffPickup: [false] },
+    ]);
+  });
+
+  it("fails when a list names a student BAQL does not have", async () => {
+    await expect(loadStoredRecord(false, "x")).rejects.toThrow(
+      "non-pickup student x of recruitment group fes-group is not a BAQL student",
+    );
   });
 });

@@ -7,6 +7,7 @@ import {
   getRecruitmentFeedStatsByPostUid,
 } from "~/models/community-feed.server";
 import { renderMarkdownToSafeHtml } from "~/lib/markdown.server";
+import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import { getRecruitmentGroupsByUids } from "~/models/recruitment";
 import { getAllStudentsMap } from "~/models/student";
 import { getGradingTagsByGradingUids } from "~/models/student-grading-tag.server";
@@ -51,8 +52,11 @@ export async function enrichCommunityFeedPosts(
   const recruitmentGroupUids = timelineContents
     .map((content) => content.recruitmentGroupUid)
     .filter((uid): uid is string => uid !== null);
+  // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists, not BAQL's.
   const recruitmentGroups =
-    recruitmentGroupUids.length > 0 ? await getRecruitmentGroupsByUids(env, recruitmentGroupUids) : [];
+    recruitmentGroupUids.length > 0
+      ? await showRecruitmentGroups(env, await getRecruitmentGroupsByUids(env, recruitmentGroupUids))
+      : [];
   const recruitmentGroupMap = new Map<string, CommunityFeedStatsRecruitmentGroup>(
     recruitmentGroups.map((group) => [group.uid, group]),
   );

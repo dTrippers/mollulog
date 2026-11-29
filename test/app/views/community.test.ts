@@ -1,11 +1,21 @@
-import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getPostgresRecruitmentStatsRows } from "~/db/postgres/community";
+import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import type { CommunityFeedPost } from "~/models/community";
-import { getRecruitmentGroupsByUids } from "~/models/recruitment";
+import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
 import { getAllStudentsMap } from "~/models/student";
 import { getGradingTagsByGradingUids } from "~/models/student-grading-tag.server";
 import { getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { enrichCommunityFeedPosts } from "~/views/community.server";
+import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+
+jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
+  getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+}));
+
+beforeEach(() => {
+  jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
+});
 
 jest.mock("~/models/student", () => ({
   getAllStudentsMap: jest.fn(),
@@ -21,6 +31,7 @@ jest.mock("~/models/timeline-content.server", () => ({
 
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupsByUids: jest.fn(),
+  getRecruitmentPoolStudents: jest.fn(),
 }));
 jest.mock("~/db/postgres/community", () => ({
   getPostgresRecruitmentStatsRows: jest.fn(),
@@ -245,5 +256,72 @@ describe("enrichCommunityFeedPosts", () => {
     const enriched = await enrichCommunityFeedPosts(env, [createRecruitmentResultPost()]);
 
     expect(enriched.posts[0].pickupStudents.map((student) => student.uid)).toEqual(["a"]);
+  });
+});
+
+describe("enrichCommunityFeedPosts 픽업 외 모집 가능 students", () => {
+  it.each([
+    ["present", true],
+    ["absent", false],
+  ])("counts a listed student as not featured, with BAQL's pool-only rows %s", async (_label, withBaqlRows) => {
+    // A record that stored the listed student as featured: the group's list decides, not the stored flag.
+    mockedGetPostgresRecruitmentStatsRows.mockResolvedValue([
+      {
+        userId: 1,
+        recruitedStudents: [
+          { studentUid: "a", tier: 3, pickup: true },
+          { studentUid: "k", tier: 3, pickup: true },
+        ],
+        trial: 200,
+        commentPostUid: "post-1",
+        tier3Count: null,
+      },
+    ]);
+    mockedGetAllStudentsMap.mockResolvedValue({});
+    mockedGetGradingTagsByGradingUids.mockResolvedValue({});
+    mockedGetTimelineContentsByUids.mockResolvedValue([
+      { uid: "content-1", name: "페스", recruitmentGroupUid: "fes-group" },
+    ] as Awaited<ReturnType<typeof getTimelineContentsByUids>>);
+    const since = "2026-06-01T02:00:00.000Z";
+    const until = "2026-06-08T02:00:00.000Z";
+    mockedGetRecruitmentGroupsByUids.mockResolvedValue([
+      {
+        uid: "fes-group",
+        recruitmentType: "fes",
+        startAt: since,
+        endAt: until,
+        recruitments: [
+          { recruitmentType: "fes", pickup: true, student: { uid: "a", name: "에이", initialTier: 3 } },
+          ...(withBaqlRows ? [baqlPoolOnlyRecruitment("k", since, until)] : []),
+        ],
+      },
+    ]);
+    jest
+      .mocked(getPostgresConfirmedRecruitmentGroupRows)
+      .mockImplementation(confirmedRowsFor(["content-1"], { "content-1:fes-group": ["k"] }));
+    jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([poolStudent("k")]);
+
+    const enriched = await enrichCommunityFeedPosts(env, [createRecruitmentResultPost()]);
+
+    expect(enriched.posts[0].recruitmentStats).toEqual({ totalTrial: 200, tier3Count: 2, pickupCount: 1 });
+  });
+
+  it("fails when a list names a student BAQL does not have", async () => {
+    mockedGetAllStudentsMap.mockResolvedValue({});
+    mockedGetGradingTagsByGradingUids.mockResolvedValue({});
+    mockedGetTimelineContentsByUids.mockResolvedValue([
+      { uid: "content-1", name: "페스", recruitmentGroupUid: "fes-group" },
+    ] as Awaited<ReturnType<typeof getTimelineContentsByUids>>);
+    mockedGetRecruitmentGroupsByUids.mockResolvedValue([
+      { uid: "fes-group", recruitmentType: "fes", startAt: "2026-06-01T02:00:00.000Z", endAt: null, recruitments: [] },
+    ]);
+    jest
+      .mocked(getPostgresConfirmedRecruitmentGroupRows)
+      .mockImplementation(confirmedRowsFor(["content-1"], { "content-1:fes-group": ["x"] }));
+    jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([]);
+
+    await expect(enrichCommunityFeedPosts(env, [createRecruitmentResultPost()])).rejects.toThrow(
+      "non-pickup student x of recruitment group fes-group is not a BAQL student",
+    );
   });
 });

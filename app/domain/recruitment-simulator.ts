@@ -1,11 +1,11 @@
 import type {
   Attack,
   Defense,
-  RecruitmentGroupsListQuery,
   RecruitmentPoolStudentsQuery,
   RecruitmentTypeEnum,
 } from "~/graphql/graphql";
 import type { Role } from "~/models/content.d";
+import type { ShownRecruitmentGroup } from "~/models/recruitment";
 
 export type SimulationStudent = {
   uid: string;
@@ -87,7 +87,8 @@ type DrawRecruitmentTenPullArgs = {
   random?: () => number;
 };
 
-type BaqlRecruitmentGroup = NonNullable<RecruitmentGroupsListQuery["recruitmentGroups"][number]>;
+// A BAQL group as its page shows it: BAQL's pool-only recruitments replaced by the page's "픽업 외 모집 가능" list.
+type BaqlRecruitmentGroup = ShownRecruitmentGroup;
 type BaqlRecruitmentPoolStudent = RecruitmentPoolStudentsQuery["students"][number];
 
 const EXCLUDED_RECRUITMENT_POOL_STUDENT_UIDS = new Set(["13004"]);

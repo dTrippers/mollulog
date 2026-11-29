@@ -37,6 +37,7 @@ import { getLogger } from "~/lib/observability.server";
 import { cn } from "~/lib/utils";
 import type { PickupHistory } from "~/models/pickup-history";
 import { getPickupHistory } from "~/models/pickup-history.server";
+import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import { getAllHistoricalRecruitmentGroups, getRecruitmentGroupByUid } from "~/models/recruitment";
 import {
   getRecruitmentResult,
@@ -213,7 +214,13 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
   if (params.id && params.id !== "new") {
     if (currentRecruitmentResult) {
-      const recruitmentGroup = allGroups.find((group) => group.uid === currentRecruitmentResult.recruitmentGroupUid);
+      const baqlRecruitmentGroup = allGroups.find(
+        (group) => group.uid === currentRecruitmentResult.recruitmentGroupUid,
+      );
+      // A stored student's pickup reads the group's "픽업 외 모집 가능" students from MolluLog's lists, not BAQL's.
+      const recruitmentGroup = baqlRecruitmentGroup
+        ? (await showRecruitmentGroups(env, [baqlRecruitmentGroup], { ctx }))[0]
+        : undefined;
       const storedStudents = currentRecruitmentResult.recruitedStudents.filter(({ studentUid }) => studentUid);
       // Resolution keeps the order and length of the stored entries, so each resolved student pairs with its entry.
       const tier3Students = resolveRecruitmentResultStudents(storedStudents, {

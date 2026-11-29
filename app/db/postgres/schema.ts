@@ -273,7 +273,8 @@ export type TimelineContentForecastRecruitmentType =
 // `studentUids` limits it to those students (null means all of them). A row without it is a forecast group that
 // exists only in MolluLog, with its own period, `recruitmentType`, and forecast students. On a forecast group, a null
 // `endAt` means the recruitment has no end date; a per-player period (as for `premium_dash`) is not stored as dates
-// and follows from the type.
+// and follows from the type. On either kind, `nonPickupStudentUids` lists the students the period shows as "픽업 외
+// 모집 가능" (pool students that are not featured), in order; null means none. It is MolluLog's choice, not BAQL data.
 export const pgTimelineContentRecruitmentGroupsTable = pgTable(
   "timeline_content_recruitment_groups",
   {
@@ -286,6 +287,7 @@ export const pgTimelineContentRecruitmentGroupsTable = pgTable(
     createdAt: timestamptz("created_at").notNull().defaultNow(),
     updatedAt: timestamptz("updated_at").notNull().defaultNow(),
     recruitmentType: text("recruitment_type").$type<TimelineContentForecastRecruitmentType>(),
+    nonPickupStudentUids: text("non_pickup_student_uids").array(),
   },
   (table) => [
     index("timeline_content_recruitment_groups_content_uid_idx").on(table.timelineContentUid),
