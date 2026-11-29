@@ -1,4 +1,5 @@
 import { Bars3BottomLeftIcon, CalendarDaysIcon, TableCellsIcon } from "@heroicons/react/24/outline";
+import { timelineContentLogoUid } from "~/domain/timeline-content";
 import { FunnelIcon } from "@heroicons/react/24/solid";
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -196,6 +197,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
       contentType: content.contentType,
       runType: content.runType,
       contentUid: content.contentUid,
+      shopContentUid: content.shopContentUid,
       recruitmentGroupUid: content.recruitmentGroupUid,
       recruitmentPeriod: content.recruitmentPeriod,
       confirmed: content.confirmed,
@@ -370,7 +372,7 @@ type FutureContentForView = Pick<
   | "raidInfo"
 >;
 type FutureContentsLoaderContent = FutureContentForView &
-  Pick<FutureContent, "contentUid" | "recruitmentGroupUid" | "raidSeasonUid">;
+  Pick<FutureContent, "contentUid" | "shopContentUid" | "recruitmentGroupUid" | "raidSeasonUid">;
 type RecruitmentResultState = {
   uid: string;
   recruitmentGroupUid: string;
@@ -1334,7 +1336,7 @@ function FutureContentsScreen({
       isSpoiler: content.isSpoiler,
       tags: content.tags,
       minigameType: content.minigameType ?? null,
-      logoContentUid: content.contentType !== "raid" ? (content.contentUid ?? null) : null,
+      logoContentUid: content.contentType !== "raid" ? timelineContentLogoUid(content) : null,
       raid: content.raidInfo ?? null,
       link: getFutureContentLink({ contentType: content.contentType, raidInfo: content.raidInfo, uid: content.uid }),
       linkable,

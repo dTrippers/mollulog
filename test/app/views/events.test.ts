@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { getEventContentSchedule, getEventContentsList, getEventShopContent } from "~/models/event-content";
+import { getEventContentGlSchedules, getEventContentsList, getEventShopContent } from "~/models/event-content";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
-import { warmActiveUpcomingEventContent } from "~/views/events";
+import { getEventList, warmActiveUpcomingEventContent } from "~/views/events";
 
 jest.mock("~/lib/cache", () => ({
   cacheKey: (category: string, domain: string, version: number, query: string) =>
@@ -10,7 +10,7 @@ jest.mock("~/lib/cache", () => ({
 }));
 
 jest.mock("~/models/event-content", () => ({
-  getEventContentSchedule: jest.fn(),
+  getEventContentGlSchedules: jest.fn(),
   getEventContentsList: jest.fn(),
   getEventShopContent: jest.fn(),
 }));
@@ -19,7 +19,9 @@ jest.mock("~/models/timeline-content.server", () => ({
   getAllTimelineContentsMeta: jest.fn(),
 }));
 
-const mockedGetEventContentSchedule = getEventContentSchedule as jest.MockedFunction<typeof getEventContentSchedule>;
+const mockedGetEventContentGlSchedules = getEventContentGlSchedules as jest.MockedFunction<
+  typeof getEventContentGlSchedules
+>;
 const mockedGetEventContentsList = getEventContentsList as jest.MockedFunction<typeof getEventContentsList>;
 const mockedGetEventShopContent = getEventShopContent as jest.MockedFunction<typeof getEventShopContent>;
 const mockedGetAllTimelineContentsMeta = getAllTimelineContentsMeta as jest.MockedFunction<
@@ -54,14 +56,22 @@ function createEventContent(uid: string) {
   } as unknown as Awaited<ReturnType<typeof getEventContentsList>>[number];
 }
 
-function createTimelineContent(uid: string, contentUid: string) {
+function createTimelineContent(
+  uid: string,
+  contentUid: string,
+  overrides: Partial<Awaited<ReturnType<typeof getAllTimelineContentsMeta>>[number]> = {},
+) {
   return {
     uid,
     name: contentUid,
     startAt: "2026-01-01T00:00:00.000Z",
     endAt: null,
     contentType: "event",
+    runType: "first",
     contentUid,
+    shopContentUid: null,
+    endless: false,
+    ...overrides,
   } as Awaited<ReturnType<typeof getAllTimelineContentsMeta>>[number];
 }
 
@@ -100,9 +110,9 @@ describe("warmActiveUpcomingEventContent", () => {
         activeTaskCount -= 1;
       }
     };
-    mockedGetEventContentSchedule.mockImplementation(async () => {
+    mockedGetEventContentGlSchedules.mockImplementation(async () => {
       await runWarmTask();
-      return null;
+      return [];
     });
     mockedGetEventShopContent.mockImplementation(async () => {
       await runWarmTask();
@@ -113,7 +123,7 @@ describe("warmActiveUpcomingEventContent", () => {
 
     await firstSixStarted.promise;
     expect(activeTaskCount).toBe(6);
-    expect(mockedGetEventContentSchedule).toHaveBeenCalledTimes(4);
+    expect(mockedGetEventContentGlSchedules).toHaveBeenCalledTimes(4);
     expect(mockedGetEventShopContent).toHaveBeenCalledTimes(2);
 
     for (const task of pendingTasks.splice(0, 2)) {
@@ -127,7 +137,71 @@ describe("warmActiveUpcomingEventContent", () => {
     }
     await expect(warmPromise).resolves.toBeUndefined();
     expect(maxActiveTaskCount).toBe(6);
-    expect(mockedGetEventContentSchedule).toHaveBeenCalledTimes(4);
+    expect(mockedGetEventContentGlSchedules).toHaveBeenCalledTimes(4);
     expect(mockedGetEventShopContent).toHaveBeenCalledTimes(4);
+  });
+
+  it("warms the schedule of a shop event named only by another row type's shop_content_uid", async () => {
+    const env = {} as Env;
+    mockedGetEventContentGlSchedules.mockReset().mockResolvedValue([]);
+    mockedGetEventShopContent.mockReset().mockResolvedValue(null);
+    mockedGetEventContentsList.mockResolvedValue([createEventContent("854")]);
+    mockedGetAllTimelineContentsMeta.mockResolvedValue([
+      createTimelineContent("steel-continent", "854"),
+      createTimelineContent("steel-continent-malkuth", "854", {
+        contentUid: null,
+        shopContentUid: "854",
+        startAt: "2026-02-01T00:00:00.000Z",
+      }),
+      createTimelineContent("mainstory-s2-ex-3-1", "2-ex-3-1", {
+        contentType: "main_story",
+        runType: "permanent",
+        shopContentUid: "863",
+      }),
+      createTimelineContent("mainstory-ended", "1-1", {
+        contentType: "main_story",
+        endAt: "2000-01-01T00:00:00.000Z",
+        shopContentUid: "800",
+      }),
+    ]);
+
+    await warmActiveUpcomingEventContent(env, true);
+
+    expect(mockedGetEventContentGlSchedules.mock.calls).toEqual([
+      [env, "854", true],
+      [env, "863", true],
+    ]);
+    expect(mockedGetEventShopContent.mock.calls.map(([, timelineUid]) => timelineUid)).toEqual([
+      "steel-continent-malkuth",
+    ]);
+  });
+});
+
+describe("getEventList", () => {
+  it("keeps a phase row without content_uid in the entry of its shop event", async () => {
+    const env = {} as Env;
+    mockedGetEventContentsList.mockResolvedValue([createEventContent("854")]);
+    mockedGetAllTimelineContentsMeta.mockResolvedValue([
+      createTimelineContent("steel-continent", "854", {
+        imageUrl: "https://example.test/steel-continent.jpg",
+        imageBlurhash: null,
+      }),
+      createTimelineContent("decagrammaton", "854", {
+        contentUid: null,
+        shopContentUid: "854",
+        startAt: "2026-02-01T00:00:00.000Z",
+        imageUrl: "https://example.test/decagrammaton.jpg",
+        imageBlurhash: null,
+      }),
+    ]);
+
+    const [event] = await getEventList(env, "2026-03-01T00:00:00.000Z" as Parameters<typeof getEventList>[1]);
+
+    expect(event).toMatchObject({
+      uid: "854",
+      name: "854",
+      latestTimelineUid: "decagrammaton",
+      timelineImageUrl: "https://example.test/decagrammaton.jpg",
+    });
   });
 });

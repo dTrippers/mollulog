@@ -22,6 +22,7 @@ type EventMetadata = NonNullable<Awaited<ReturnType<typeof getEventMetadata>>>;
 
 function createMetadata(overrides: Partial<EventMetadata> = {}): EventMetadata {
   return {
+    uid: "event-1",
     name: "이벤트",
     contentType: "event",
     runType: "first",

@@ -106,6 +106,7 @@ export type IntegratedPlannerTimelineEvent = Pick<
   | "runType"
   | "contentType"
   | "contentUid"
+  | "shopContentUid"
   | "tags"
 >;
 
@@ -146,19 +147,35 @@ export async function getIntegratedPlannerData(
               content.contentType === "main_story" ||
               content.contentType === "pickup",
           )
-          .map(({ uid, name, startAt, endAt, endless, imageUrl, imageBlurhash, runType, contentType, contentUid, tags }) => ({
-            uid,
-            name,
-            startAt,
-            endAt,
-            endless,
-            imageUrl,
-            imageBlurhash,
-            runType,
-            contentType,
-            contentUid,
-            tags,
-          }))
+          .map(
+            ({
+              uid,
+              name,
+              startAt,
+              endAt,
+              endless,
+              imageUrl,
+              imageBlurhash,
+              runType,
+              contentType,
+              contentUid,
+              shopContentUid,
+              tags,
+            }) => ({
+              uid,
+              name,
+              startAt,
+              endAt,
+              endless,
+              imageUrl,
+              imageBlurhash,
+              runType,
+              contentType,
+              contentUid,
+              shopContentUid,
+              tags,
+            }),
+          )
       : [];
 
   let recruitmentGroups: IntegratedPlannerRecruitmentGroup[] = [];
@@ -364,7 +381,7 @@ async function loadShopEvents(
           ? await getTimelineContentDatesByContentUid(env, metadata.shopContentUid, { ctx })
           : null;
         const shopSchedule = metadata.shopContentUid
-          ? await getEventContentSchedule(env, metadata.shopContentUid, metadata.runType)
+          ? await getEventContentSchedule(env, metadata.shopContentUid, metadata.runType, metadata.uid, { ctx })
           : null;
         const { startAt, endAt } = resolveExplicitShopDates(shopSchedule, canonicalShopDates);
         const identity = buildEventShopStateIdentity({

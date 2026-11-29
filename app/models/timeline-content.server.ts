@@ -1,6 +1,8 @@
 import {
   getPostgresAllTimelineContentsMeta,
   getPostgresContentUidsByRecruitmentGroup,
+  getPostgresEventScheduleRows,
+  getPostgresMainStoryScheduleRows,
   getPostgresRaidRows,
   getPostgresHomeMainStoryContent,
   getPostgresTimelineContent,
@@ -99,6 +101,16 @@ export function getTimelineContentsByRecruitmentGroupUids(
 
 export function getContentUidsByRecruitmentGroup(env: Env, options: TimelineContentReadOptions = {}) {
   return getPostgresContentUidsByRecruitmentGroup(env, { ctx: options.ctx });
+}
+
+/** The rows that can give an event run of `eventUids` a forecast Korean-server schedule. Not cached. */
+export function getEventScheduleRows(env: Env, eventUids: readonly string[], options: TimelineContentReadOptions = {}) {
+  return getPostgresEventScheduleRows(env, eventUids, { ctx: options.ctx });
+}
+
+/** The `main_story` rows that can give a main story part a forecast Korean-server release date. Not cached. */
+export function getMainStoryScheduleRows(env: Env, options: TimelineContentReadOptions = {}) {
+  return getPostgresMainStoryScheduleRows(env, { ctx: options.ctx });
 }
 
 export function syncAllTimelineContentsMeta(env: Env, forceRefresh = true, options: TimelineContentReadOptions = {}) {

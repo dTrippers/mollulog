@@ -14,6 +14,8 @@ const mockGetPyroxeneUserState = jest.fn<(...args: unknown[]) => Promise<unknown
 const mockGetPyroxenePlannerContents = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockGetTimelineContentDatesByContentUid = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockGetTimelineContents = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockGetEventScheduleRows = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockRunQuery = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockGetPlannerState = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockGetAllStudents = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockGetUserResourceInventory = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -39,8 +41,16 @@ jest.mock("~/models/recruitment", () => ({ getRecruitmentGroupsByUids: mockGetRe
 jest.mock("~/models/pyroxene-planner", () => ({ getPyroxeneUserState: mockGetPyroxeneUserState }));
 jest.mock("~/views/pyroxene", () => ({ getPyroxenePlannerContents: mockGetPyroxenePlannerContents }));
 jest.mock("~/models/timeline-content.server", () => ({
+  getEventScheduleRows: mockGetEventScheduleRows,
   getTimelineContentDatesByContentUid: mockGetTimelineContentDatesByContentUid,
   getTimelineContents: mockGetTimelineContents,
+}));
+// Only the forecast test runs the actual getEventContentSchedule, which reads BAQL through these.
+jest.mock("~/lib/baql", () => ({ runQuery: mockRunQuery }));
+jest.mock("~/lib/cache", () => ({
+  cacheKey: (...parts: unknown[]) => parts.join("::"),
+  cacheQuery: (params: Record<string, unknown>) => JSON.stringify(params),
+  fetchLazySourceCached: (_env: unknown, _key: string, fn: () => Promise<unknown>) => fn(),
 }));
 
 import { getIntegratedPlannerData } from "~/views/integrated-planner";
@@ -53,6 +63,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockGetEventContentSchedule.mockResolvedValue(null);
   mockGetEventMetadata.mockResolvedValue({
+    uid: "timeline-event-1",
     name: "Event",
     contentType: "event",
     runType: "first",
@@ -155,7 +166,7 @@ describe("integrated planner view", () => {
     expect(mockGetTimelineContents).toHaveBeenCalledWith(env, undefined, { ctx });
   });
 
-  it("passes content UIDs through for events, main stories, and pickups", async () => {
+  it("passes content and shop content UIDs through for events, main stories, and pickups", async () => {
     const timelineEvents = [
       {
         uid: "event-1",
@@ -167,6 +178,7 @@ describe("integrated planner view", () => {
         runType: "first",
         contentType: "event",
         contentUid: "817",
+        shopContentUid: null,
         tags: [],
       },
       {
@@ -179,6 +191,7 @@ describe("integrated planner view", () => {
         runType: "permanent",
         contentType: "main_story",
         contentUid: "part-2-1",
+        shopContentUid: "863",
         tags: [],
       },
       {
@@ -191,6 +204,20 @@ describe("integrated planner view", () => {
         runType: "first",
         contentType: "pickup",
         contentUid: "pickup-content-1",
+        shopContentUid: null,
+        tags: [],
+      },
+      {
+        uid: "event-phase-1",
+        name: "Event phase",
+        startAt: "2026-09-15T00:00:00.000Z",
+        endAt: "2026-09-30T00:00:00.000Z",
+        endless: false,
+        imageUrl: null,
+        runType: "first",
+        contentType: "event",
+        contentUid: null,
+        shopContentUid: "854",
         tags: [],
       },
     ];
@@ -315,6 +342,36 @@ describe("integrated planner view", () => {
 
     const result = await getIntegratedPlannerData(env, null, ctx);
 
+    expect(result.shopEvents[0]).toMatchObject({
+      status: "available",
+      startAt: "2026-09-03T00:00:00.000Z",
+      endAt: "2026-09-08T00:00:00.000Z",
+    });
+  });
+
+  it("uses the forecast schedule of the shop event's run when BAQL has not confirmed it", async () => {
+    const { getEventContentSchedule } =
+      jest.requireActual<typeof import("~/models/event-content")>("~/models/event-content");
+    mockGetEventContentSchedule.mockImplementation((...args: unknown[]) =>
+      getEventContentSchedule(...(args as Parameters<typeof getEventContentSchedule>)),
+    );
+    mockRunQuery.mockResolvedValue({ data: { eventContent: { schedules: [] } }, error: undefined });
+    mockGetEventScheduleRows.mockResolvedValue([
+      {
+        uid: "timeline-event-1",
+        contentType: "main_story",
+        runType: "first",
+        contentUid: "main-story-part-1",
+        shopContentUid: "canonical-shop-1",
+        startAt: "2026-09-03T00:00:00.000Z",
+        endAt: "2026-09-08T00:00:00.000Z",
+        endless: true,
+      },
+    ]);
+
+    const result = await getIntegratedPlannerData(env, null, ctx);
+
+    expect(mockGetEventScheduleRows).toHaveBeenCalledWith(env, ["canonical-shop-1"], { ctx });
     expect(result.shopEvents[0]).toMatchObject({
       status: "available",
       startAt: "2026-09-03T00:00:00.000Z",

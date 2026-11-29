@@ -1,14 +1,21 @@
+import type { EventScheduleRow } from "@dtrippers/mollulog-sdk";
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { print } from "graphql";
 import { RunTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { fetchLazySourceCached, fetchRouteCached, fetchSourceCached } from "~/lib/cache";
-import { getAllTimelineContentsMeta, getTimelineContent, getTimelineContents } from "~/models/timeline-content.server";
+import {
+  getAllTimelineContentsMeta,
+  getEventScheduleRows,
+  getTimelineContent,
+  getTimelineContents,
+} from "~/models/timeline-content.server";
 import {
   getEventContentSchedule,
   getEventMetadata,
   getEventMinigameType,
   getEventShopContent,
+  getEventShopContentForMetadata,
   getShopAvailableEvents,
 } from "../../../app/models/event-content";
 import { getEventList } from "../../../app/views/events";
@@ -16,6 +23,7 @@ import { janken860Fixture } from "../domain/fixtures/janken-860";
 
 jest.mock("~/models/timeline-content.server", () => ({
   getAllTimelineContentsMeta: jest.fn(),
+  getEventScheduleRows: jest.fn(),
   getTimelineContent: jest.fn(),
   getTimelineContents: jest.fn(),
 }));
@@ -43,6 +51,7 @@ const mockedGetTimelineContents = getTimelineContents as jest.MockedFunction<typ
 const mockedGetAllTimelineContentsMeta = getAllTimelineContentsMeta as jest.MockedFunction<
   typeof getAllTimelineContentsMeta
 >;
+const mockedGetEventScheduleRows = getEventScheduleRows as jest.MockedFunction<typeof getEventScheduleRows>;
 const mockedRunQuery = runQuery as jest.MockedFunction<typeof runQuery>;
 const mockedFetchLazySourceCached = fetchLazySourceCached as jest.MockedFunction<typeof fetchLazySourceCached>;
 const mockedFetchSourceCached = fetchSourceCached as jest.MockedFunction<typeof fetchSourceCached>;
@@ -54,6 +63,7 @@ type EventMetadata = NonNullable<Awaited<ReturnType<typeof getEventMetadata>>>;
 
 function createEventMetadata(overrides: Partial<EventMetadata> = {}): EventMetadata {
   return {
+    uid: "event-timeline",
     name: "이벤트",
     contentType: "event",
     runType: "first",
@@ -492,7 +502,7 @@ describe("getEventList", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::events::v4::list",
+      "route::events::v5::list",
       expect.any(Function),
       false,
     );
@@ -502,6 +512,100 @@ describe("getEventList", () => {
       expect.any(Function),
       false,
     );
+  });
+
+  it("lists a forecast run from its timeline row next to BAQL's confirmed runs, BAQL winning over a row", async () => {
+    mockedRunQuery.mockResolvedValue(
+      queryResult({
+        eventContents: [
+          {
+            uid: "850",
+            name: "BAQL 이벤트",
+            schedules: [
+              {
+                region: "gl",
+                runType: "first",
+                startAt: "2026-02-10T02:00:00.000Z",
+                endAt: "2026-03-03T02:00:00.000Z",
+              },
+              {
+                region: "jp",
+                runType: "rerun",
+                startAt: "2025-10-01T02:00:00.000Z",
+                endAt: "2025-10-15T02:00:00.000Z",
+              },
+            ],
+          },
+        ],
+      }) as never,
+    );
+    mockedGetAllTimelineContentsMeta.mockResolvedValue([
+      createTimelineContent({
+        uid: "art-for-someone",
+        name: "누군가를 위한 예술",
+        startAt: "2026-02-03T02:00:00.000Z",
+        endAt: "2026-02-24T02:00:00.000Z",
+        contentType: "event",
+        runType: "first",
+        contentUid: "850",
+        shopContentUid: null,
+      }),
+      createTimelineContent({
+        uid: "art-for-someone-rerun",
+        name: "누군가를 위한 예술 복각",
+        startAt: "2027-02-23T02:00:00.000Z",
+        endAt: "2027-03-09T02:00:00.000Z",
+        contentType: "event",
+        runType: "rerun",
+        contentUid: "850",
+        shopContentUid: null,
+      }),
+      createTimelineContent({
+        uid: "art-for-someone-permanent",
+        name: "누군가를 위한 예술 상설",
+        startAt: "2027-04-06T02:00:00.000Z",
+        endAt: "2027-04-13T02:00:00.000Z",
+        endless: true,
+        contentType: "event",
+        runType: "permanent",
+        contentUid: "850",
+        shopContentUid: null,
+      }),
+    ]);
+
+    await expect(getEventList(env, "2026-11-30T00:00:00.000Z")).resolves.toEqual([
+      expect.objectContaining({
+        uid: "850",
+        latestTimelineUid: "art-for-someone-permanent",
+        schedules: {
+          first: {
+            runType: "first",
+            since: "2026-02-10T02:00:00.000Z",
+            until: "2026-03-03T02:00:00.000Z",
+            status: "past",
+          },
+          rerun: {
+            runType: "rerun",
+            since: "2027-02-23T02:00:00.000Z",
+            until: "2027-03-09T02:00:00.000Z",
+            status: "upcoming",
+          },
+          permanent: {
+            runType: "permanent",
+            since: "2027-04-06T02:00:00.000Z",
+            until: null,
+            status: "upcoming",
+          },
+        },
+      }),
+    ]);
+  });
+
+  it("fails the event list when the timeline rows cannot be read", async () => {
+    mockedRunQuery.mockResolvedValue(queryResult({ eventContents: [] }) as never);
+    mockedGetAllTimelineContentsMeta.mockRejectedValue(new Error("database unavailable"));
+
+    await expect(getEventList(env, "2026-11-30T00:00:00.000Z")).rejects.toThrow("database unavailable");
   });
 
   it("refreshes the full event list cache and recalculates schedule status per request", async () => {
@@ -547,7 +651,7 @@ describe("getEventList", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::events::v4::list",
+      "route::events::v5::list",
       expect.any(Function),
       true,
     );
@@ -634,6 +738,34 @@ describe("getShopAvailableEvents", () => {
         recruitments: [{ pickup: true, student: { uid: "pickup-student", name: "키사키" } }],
       },
     ]);
+  });
+});
+
+describe("event rows that name their event only by shop_content_uid", () => {
+  it("reads the shop of the shop event for a row without content_uid", async () => {
+    mockedGetTimelineContent.mockResolvedValue(
+      createTimelineContent({
+        uid: "steel-continent-malkuth",
+        contentType: "event",
+        runType: "first",
+        contentUid: null,
+        shopContentUid: "854",
+      }),
+    );
+    mockedRunQuery.mockResolvedValue(
+      queryResult({ eventContent: { stages: [], shopResources: [], bonuses: [], minigameConfigs: [] } }) as never,
+    );
+
+    const metadata = await getEventMetadata(env, "steel-continent-malkuth");
+    expect(metadata).toMatchObject({
+      uid: "steel-continent-malkuth",
+      contentUid: null,
+      shopContentUid: "854",
+      shopAvailable: true,
+    });
+    await getEventShopContentForMetadata(env, metadata as EventMetadata);
+
+    expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), { eventUid: "854", runType: RunTypeEnum.First });
   });
 });
 
@@ -1393,50 +1525,127 @@ describe("getEventShopContent", () => {
   });
 });
 
-describe("getEventContentSchedule", () => {
-  it("passes force refresh through to the event schedule source cache", async () => {
-    mockedRunQuery.mockResolvedValue({
-      data: {
-        eventContent: {
-          schedules: [
-            {
-              region: "gl",
-              runType: "rerun",
-              startAt: "2026-06-10T02:00:00.000Z",
-              endAt: "2026-06-20T01:59:59.000Z",
-            },
-          ],
-        },
-      },
-      error: undefined,
-      extensions: undefined,
-      operation: {} as never,
-      stale: false,
-      hasNext: false,
-    });
+function eventScheduleRow(overrides: Partial<EventScheduleRow> = {}): EventScheduleRow {
+  return {
+    uid: "event-timeline",
+    contentType: "event",
+    runType: "first",
+    contentUid: "861",
+    shopContentUid: null,
+    startAt: "2026-12-08T02:00:00.000Z",
+    endAt: "2026-12-22T02:00:00.000Z",
+    endless: false,
+    ...overrides,
+  };
+}
 
-    await getEventContentSchedule(env, "10", "rerun", true);
+function eventScheduleResult(schedules: unknown[] | null) {
+  return queryResult({ eventContent: schedules === null ? null : { schedules } }) as never;
+}
+
+describe("getEventContentSchedule", () => {
+  it("caches BAQL's gl schedules of the event under their own key and passes force refresh through", async () => {
+    mockedRunQuery.mockResolvedValue(
+      eventScheduleResult([
+        { region: "jp", runType: "rerun", startAt: "2025-06-10T02:00:00.000Z", endAt: "2025-06-20T01:59:59.000Z" },
+        { region: "gl", runType: "rerun", startAt: "2026-06-10T02:00:00.000Z", endAt: "2026-06-20T01:59:59.000Z" },
+      ]),
+    );
+    mockedGetEventScheduleRows.mockResolvedValue([]);
+
+    await expect(
+      getEventContentSchedule(env, "10", "rerun", "event-10-rerun", { forceRefresh: true }),
+    ).resolves.toEqual({
+      startAt: "2026-06-10T02:00:00.000Z",
+      endAt: "2026-06-20T01:59:59.000Z",
+    });
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-content-schedule::v2::eventUid=10::region=gl::runType=rerun",
+      "source::event-content-schedule::v3::eventUid=10::region=gl",
       expect.any(Function),
       7 * 24 * 60 * 60,
       true,
     );
+    expect(mockedGetEventScheduleRows).toHaveBeenCalledWith(env, ["10"], { ctx: undefined });
   });
 
   it("propagates schedule lookup errors instead of treating them as a missing schedule", async () => {
     mockedRunQuery.mockResolvedValue(queryResult(undefined, new Error("schedule query failed")) as never);
+    mockedGetEventScheduleRows.mockResolvedValue([]);
 
-    await expect(getEventContentSchedule(env, "10", "rerun")).rejects.toThrow("schedule query failed");
-    expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
-      env,
-      "source::event-content-schedule::v2::eventUid=10::region=gl::runType=rerun",
-      expect.any(Function),
-      7 * 24 * 60 * 60,
-      false,
+    await expect(getEventContentSchedule(env, "10", "rerun", "event-10-rerun")).rejects.toThrow(
+      "schedule query failed",
     );
+  });
+
+  it("surfaces a failure to read the timeline rows instead of returning BAQL's schedule alone", async () => {
+    mockedRunQuery.mockResolvedValue(
+      eventScheduleResult([
+        { region: "gl", runType: "first", startAt: "2026-06-10T02:00:00.000Z", endAt: "2026-06-20T01:59:59.000Z" },
+      ]),
+    );
+    mockedGetEventScheduleRows.mockRejectedValue(new Error("database unavailable"));
+
+    await expect(getEventContentSchedule(env, "10", "first", "event-10")).rejects.toThrow("database unavailable");
+  });
+
+  it("keeps BAQL's gl schedule over a timeline row of the same run", async () => {
+    mockedRunQuery.mockResolvedValue(
+      eventScheduleResult([
+        { region: "gl", runType: "first", startAt: "2026-12-08T02:00:00.000Z", endAt: "2026-12-22T01:59:59.000Z" },
+      ]),
+    );
+    mockedGetEventScheduleRows.mockResolvedValue([
+      eventScheduleRow({ startAt: "2026-12-01T02:00:00.000Z", endAt: "2026-12-15T02:00:00.000Z" }),
+    ]);
+
+    await expect(getEventContentSchedule(env, "861", "first", "event-timeline")).resolves.toEqual({
+      startAt: "2026-12-08T02:00:00.000Z",
+      endAt: "2026-12-22T01:59:59.000Z",
+    });
+  });
+
+  it("gives a run BAQL has not confirmed the page row's forecast schedule", async () => {
+    mockedRunQuery.mockResolvedValue(
+      eventScheduleResult([
+        { region: "jp", runType: "first", startAt: "2026-02-10T02:00:00.000Z", endAt: "2026-02-24T01:59:59.000Z" },
+      ]),
+    );
+    mockedGetEventScheduleRows.mockResolvedValue([eventScheduleRow()]);
+
+    await expect(getEventContentSchedule(env, "861", "first", "event-timeline")).resolves.toEqual({
+      startAt: "2026-12-08T02:00:00.000Z",
+      endAt: "2026-12-22T02:00:00.000Z",
+    });
+  });
+
+  it("gives an event named only by a main story row's shop_content_uid that row's forecast schedule", async () => {
+    // Event 863 has no event row: the main story row mainstory-s2-ex-3-1 carries its shop.
+    mockedRunQuery.mockResolvedValue(eventScheduleResult([]));
+    mockedGetEventScheduleRows.mockResolvedValue([
+      eventScheduleRow({
+        uid: "mainstory-s2-ex-3-1",
+        contentType: "main_story",
+        contentUid: "2-ex-3-1",
+        shopContentUid: "863",
+        startAt: "2027-02-02T02:00:00.000Z",
+        endAt: "2027-02-09T02:00:00.000Z",
+        endless: true,
+      }),
+    ]);
+
+    await expect(getEventContentSchedule(env, "863", "first", "mainstory-s2-ex-3-1")).resolves.toEqual({
+      startAt: "2027-02-02T02:00:00.000Z",
+      endAt: "2027-02-09T02:00:00.000Z",
+    });
+  });
+
+  it("returns null when neither BAQL nor a timeline row gives the run a schedule", async () => {
+    mockedRunQuery.mockResolvedValue(eventScheduleResult(null));
+    mockedGetEventScheduleRows.mockResolvedValue([eventScheduleRow({ runType: "rerun" })]);
+
+    await expect(getEventContentSchedule(env, "861", "first", "event-timeline")).resolves.toBeNull();
   });
 });
 

@@ -1,3 +1,4 @@
+import { koreanEventRunSchedules } from "@dtrippers/mollulog-sdk";
 import type {
   BoxGachaData,
   BoxGachaItem,
@@ -20,7 +21,7 @@ import { compareInstantAsc, toUtcIso, type UtcIsoString } from "~/lib/date-time"
 import { getAllRecruitmentGroups, getRecruitmentGroupsByUids, getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
 import { eventCardImageUrl } from "./assets";
 import type { RunType } from "./timeline-content";
-import { getTimelineContent, getTimelineContents } from "./timeline-content.server";
+import { getEventScheduleRows, getTimelineContent, getTimelineContents } from "./timeline-content.server";
 
 const EVENT_CONTENTS_LIST_CACHE_KEY = cacheKey("source", "event-content", 2, "list");
 const EVENT_STATIC_CONTENT_TTL = 7 * 24 * 60 * 60;
@@ -44,6 +45,7 @@ export async function getEventMetadata(env: Env, timelineUid: string, ctx?: Exec
   }
 
   return {
+    uid: content.uid,
     name: content.name,
     contentType: content.contentType,
     runType: content.runType,
@@ -89,45 +91,70 @@ type EventContentSchedule = {
   endAt: UtcIsoString | null;
 };
 
-type CachedEventContentSchedule = {
+/** One of BAQL's `gl` schedules of an event, as the source cache keeps it. */
+type CachedGlEventSchedule = {
+  region: "gl";
+  runType: string;
   startAt: string;
   endAt: string | null;
 };
 
-export async function getEventContentSchedule(
+/** BAQL's `gl` schedules of an event (none for an event BAQL does not have), source cached. */
+export async function getEventContentGlSchedules(
   env: Env,
   eventUid: string,
-  runType: RunType,
   forceRefresh = false,
-): Promise<EventContentSchedule | null> {
-  const schedule = await fetchLazySourceCached<CachedEventContentSchedule | null>(
+): Promise<CachedGlEventSchedule[]> {
+  return fetchLazySourceCached<CachedGlEventSchedule[]>(
     env,
-    cacheKey("source", "event-content-schedule", 2, cacheQuery({ eventUid, region: "gl", runType })),
+    cacheKey("source", "event-content-schedule", 3, cacheQuery({ eventUid, region: "gl" })),
     async () => {
       const { data, error } = await runQuery(eventContentScheduleQuery, { eventUid });
       if (error) throw error;
       if (!data) throw new Error("Failed to fetch event content schedule.");
-      if (!data.eventContent) return null;
+      if (!data.eventContent) return [];
 
-      const schedules = data.eventContent.schedules;
-      const schedule = schedules.find((item) => item.region === "gl" && item.runType === runType) ?? null;
-      if (!schedule) {
-        return null;
-      }
-      return {
-        startAt: toUtcIso(schedule.startAt),
-        endAt: schedule.endAt ? toUtcIso(schedule.endAt) : null,
-      };
+      return data.eventContent.schedules
+        .filter((schedule) => schedule.region === "gl")
+        .map((schedule) => ({
+          region: "gl" as const,
+          runType: schedule.runType,
+          startAt: toUtcIso(schedule.startAt),
+          endAt: schedule.endAt ? toUtcIso(schedule.endAt) : null,
+        }));
     },
     EVENT_STATIC_CONTENT_TTL,
     forceRefresh,
   );
+}
+
+/**
+ * The Korean-server schedule of one run of an event, as `timelineUid`'s page shows it (`koreanEventRunSchedules` of
+ * `@dtrippers/mollulog-sdk`): BAQL's `gl` schedule when there is one, otherwise the forecast of `timelineUid`'s own
+ * row, which names the event as its `content_uid` or `shop_content_uid`. Null when neither exists.
+ */
+export async function getEventContentSchedule(
+  env: Env,
+  eventUid: string,
+  runType: RunType,
+  timelineUid: string,
+  { forceRefresh = false, ctx }: { forceRefresh?: boolean; ctx?: ExecutionContext } = {},
+): Promise<EventContentSchedule | null> {
+  const [glSchedules, rows] = await Promise.all([
+    getEventContentGlSchedules(env, eventUid, forceRefresh),
+    getEventScheduleRows(env, [eventUid], { ctx }),
+  ]);
+  const schedules = koreanEventRunSchedules(eventUid, runType, glSchedules, rows);
+  const schedule =
+    schedules.find((item) => item.kind === "confirmed") ??
+    schedules.find((item) => item.kind === "forecast" && item.timelineContentUid === timelineUid);
   if (!schedule) {
     return null;
   }
+  const { startAt, endAt } = schedule.kind === "confirmed" ? schedule.schedule : schedule;
   return {
-    startAt: toUtcIso(schedule.startAt),
-    endAt: schedule.endAt ? toUtcIso(schedule.endAt) : null,
+    startAt: toUtcIso(startAt),
+    endAt: endAt ? toUtcIso(endAt) : null,
   };
 }
 

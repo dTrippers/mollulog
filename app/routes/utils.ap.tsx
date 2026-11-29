@@ -86,6 +86,7 @@ type ApDisplayEvent = Pick<ApPlannerEvent, "timelineUid" | "name" | "startAt" | 
   runType?: IntegratedPlannerTimelineEvent["runType"] | null;
   endAt: string | null;
   contentUid: string | null;
+  shopContentUid: string | null;
   shop: IntegratedPlannerShopEvent;
 };
 
@@ -770,6 +771,7 @@ export default function ApPlannerRoute() {
             runType: timeline.runType,
             exchangeUntil: shop.endAt,
             contentUid: timeline.contentUid,
+            shopContentUid: timeline.shopContentUid,
             shop,
           },
         ];

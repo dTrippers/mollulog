@@ -7,11 +7,11 @@ import { Page } from "~/components/features/layout";
 import { canonicalLink, socialMeta } from "~/lib/seo";
 import {
   formatMainStorySeasonTitle,
-  getMainStories,
   type MainStoryChapter,
   type MainStoryPart,
   type MainStoryVolume,
 } from "~/models/main-story";
+import { getKoreanMainStories } from "~/models/main-story.server";
 
 export const meta: MetaFunction = ({ location }) => {
   const title = "메인 스토리 | 몰루로그";
@@ -25,8 +25,8 @@ export const meta: MetaFunction = ({ location }) => {
 };
 
 export const loader = async ({ context }: LoaderFunctionArgs) => {
-  const { env } = context.cloudflare;
-  const mainStories = await getMainStories(env);
+  const { env, ctx } = context.cloudflare;
+  const mainStories = await getKoreanMainStories(env, { ctx });
   return { mainStories };
 };
 
@@ -41,8 +41,8 @@ type FlatPart = {
   releasedAt: Date | null;
 };
 
-function getGlobalSchedule(part: Part) {
-  return part.schedules.find((s) => s.region === "gl") ?? null;
+function getKoreanReleasedAt(part: Part): Date | null {
+  return part.koreanRelease ? new Date(part.koreanRelease.releasedAt) : null;
 }
 
 function formatMainStoryPageVolumeTitle(volume: Volume) {
@@ -76,12 +76,11 @@ function flattenByRelease(volumes: Volume[]): FlatPart[] {
   for (const volume of volumes) {
     for (const chapter of volume.chapters) {
       for (const part of chapter.parts) {
-        const schedule = getGlobalSchedule(part);
         parts.push({
           part,
           chapter,
           volume,
-          releasedAt: schedule ? new Date(schedule.releasedAt) : null,
+          releasedAt: getKoreanReleasedAt(part),
         });
       }
     }
@@ -182,8 +181,7 @@ function VolumeOrderView({ volumes }: { volumes: Volume[] }) {
                           {[...chapter.parts]
                             .sort((a, b) => a.sortOrder - b.sortOrder)
                             .map((part) => {
-                              const schedule = getGlobalSchedule(part);
-                              const releasedAt = schedule ? new Date(schedule.releasedAt) : null;
+                              const releasedAt = getKoreanReleasedAt(part);
                               return (
                                 <div key={part.uid} className="flex items-center justify-between bg-card px-4 py-3">
                                   <div className="flex min-w-0 items-center gap-2">

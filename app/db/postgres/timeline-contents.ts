@@ -1,4 +1,11 @@
-import type { RaidRowSeason } from "@dtrippers/mollulog-sdk";
+import {
+  type EventScheduleRow,
+  type MainStoryScheduleRow,
+  type RaidRowSeason,
+  readEventScheduleRows,
+  readMainStoryScheduleRows,
+  type SqlQuery,
+} from "@dtrippers/mollulog-sdk";
 import { and, asc, type Column, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { pgTimelineContentsTable } from "~/db/postgres/schema";
@@ -76,6 +83,34 @@ async function selectRows<T>(
         span?.setAttribute("db.collection.name", "timeline_contents");
         span?.setAttribute("timeline.query_name", queryName);
         const rows = await select(drizzle(client));
+        span?.setAttribute("db.response.returned_rows", rows.length);
+        return rows;
+      };
+      return ctx ? ctx.tracing.enterSpan(`postgres.timeline_contents.${queryName}`, execute) : execute();
+    },
+    createClient,
+    ctx,
+  );
+}
+
+/** Runs one of the package's `timeline_contents` readers on one client, traced like `selectRows`. */
+async function readWithPackage<T extends unknown[]>(
+  env: Pick<Env, "HYPERDRIVE">,
+  queryName: string,
+  read: (query: SqlQuery) => Promise<T>,
+  options: PostgresTimelineContentsOptions = {},
+): Promise<T> {
+  const { ctx, createClient = createPostgresClient } = options;
+  return withPostgresClient(
+    env,
+    async (client) => {
+      const query: SqlQuery = async (text, params) => (await client.query(text, [...params])).rows;
+      const execute = async (span?: { setAttribute(name: string, value: string | number | boolean): void }) => {
+        span?.setAttribute("db.system.name", "postgresql");
+        span?.setAttribute("db.operation.name", "select");
+        span?.setAttribute("db.collection.name", "timeline_contents");
+        span?.setAttribute("timeline.query_name", queryName);
+        const rows = await read(query);
         span?.setAttribute("db.response.returned_rows", rows.length);
         return rows;
       };
@@ -556,4 +591,25 @@ export async function applyPostgresTimelineAutoSyncPlan(
     createClient,
     ctx,
   );
+}
+
+/**
+ * The rows that name one of `eventUids` as a Korean-server event schedule source (`readEventScheduleRows` of
+ * `@dtrippers/mollulog-sdk`): `event` rows with that `content_uid`, and any row with that `shop_content_uid`.
+ */
+export async function getPostgresEventScheduleRows(
+  env: Pick<Env, "HYPERDRIVE">,
+  eventUids: readonly string[],
+  options: PostgresTimelineContentsOptions = {},
+): Promise<EventScheduleRow[]> {
+  if (eventUids.length === 0) return [];
+  return readWithPackage(env, "get_event_schedule_rows", (query) => readEventScheduleRows(query, { eventUids }), options);
+}
+
+/** The `main_story` rows with a `content_uid` (`readMainStoryScheduleRows` of `@dtrippers/mollulog-sdk`). */
+export async function getPostgresMainStoryScheduleRows(
+  env: Pick<Env, "HYPERDRIVE">,
+  options: PostgresTimelineContentsOptions = {},
+): Promise<MainStoryScheduleRow[]> {
+  return readWithPackage(env, "get_main_story_schedule_rows", (query) => readMainStoryScheduleRows(query), options);
 }

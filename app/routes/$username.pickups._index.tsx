@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
+import { timelineContentLogoUid } from "~/domain/timeline-content";
 import { data, redirect, useLoaderData, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
@@ -157,7 +158,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
           uid: result.uid,
           event: {
             events: timelineContents.map((content) => ({ uid: content.uid, name: content.name })),
-            logoContentUid: firstTimelineContent.contentUid ?? null,
+            logoContentUid: timelineContentLogoUid(firstTimelineContent),
             type: group?.recruitmentType ?? "pickup",
             since: firstTimelineContent.startAt,
           },

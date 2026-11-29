@@ -1,4 +1,5 @@
 import { ArrowPathIcon, ExclamationTriangleIcon } from "@heroicons/react/16/solid";
+import { timelineContentLogoUid } from "~/domain/timeline-content";
 import {
   type LoaderFunctionArgs,
   Outlet,
@@ -210,7 +211,7 @@ export default function EventPage() {
                 hidden: false,
                 isRaid: false,
                 boss: null,
-                logoContentUid: eventMetadata.contentUid,
+                logoContentUid: timelineContentLogoUid(eventMetadata),
               })}
               contentType={eventMetadata.contentType}
               typeLabel={timelineContentTypeLocale[eventMetadata.contentType]}

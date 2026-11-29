@@ -21,10 +21,7 @@ jest.mock("~/models/student", () => ({ getAllStudentsMap: jest.fn() }));
 jest.mock("~/models/student-directory", () => ({
   getStudentDirectoryStudents: jest.fn(() => Promise.resolve([])),
 }));
-jest.mock("~/models/main-story", () => ({
-  ...jest.requireActual<typeof import("~/models/main-story")>("~/models/main-story"),
-  getMainStories: jest.fn(),
-}));
+jest.mock("~/models/main-story.server", () => ({ getKoreanMainStories: jest.fn() }));
 jest.mock("~/models/timeline-content.server", () => ({
   ...jest.requireActual<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
   getFutureRaidRows: jest.fn(),
@@ -51,10 +48,7 @@ function mainStoryVolume(overrides: Partial<MainStoryVolume> = {}): MainStoryVol
             episodeStart: 1,
             episodeEnd: 3,
             sortOrder: 1,
-            schedules: [
-              { region: "jp", releasedAt: new Date("2026-07-01T02:00:00.000Z"), confirmed: true },
-              { region: "gl", releasedAt: new Date("2026-09-01T02:00:00.000Z"), confirmed: false },
-            ],
+            koreanRelease: { kind: "confirmed", releasedAt: "2026-09-01T02:00:00.000Z" },
           },
         ],
       },
@@ -83,7 +77,34 @@ describe("buildMainStoryRewardContents", () => {
     expect(contents[0].until).toBe("2026-09-02T02:00:00.000Z");
   });
 
-  it("omits parts without a GL release schedule or complete episode range", () => {
+  it("builds the reward of a part whose Korean-server release date is a forecast the same way", () => {
+    const [confirmed] = buildMainStoryRewardContents([mainStoryVolume()]);
+    const [forecast] = buildMainStoryRewardContents([
+      mainStoryVolume({
+        chapters: [
+          {
+            uid: "chapter-1",
+            name: "첫 번째 장",
+            chapterNumber: 1,
+            parts: [
+              {
+                uid: "part-1",
+                name: null,
+                episodeStart: 1,
+                episodeEnd: 3,
+                sortOrder: 1,
+                koreanRelease: { kind: "forecast", releasedAt: "2026-09-01T02:00:00.000Z" },
+              },
+            ],
+          },
+        ],
+      }),
+    ]);
+
+    expect(forecast).toEqual(confirmed);
+  });
+
+  it("omits parts without a Korean-server release date or complete episode range", () => {
     const contents = buildMainStoryRewardContents([
       mainStoryVolume({
         chapters: [
@@ -98,7 +119,7 @@ describe("buildMainStoryRewardContents", () => {
                 episodeStart: 1,
                 episodeEnd: 1,
                 sortOrder: 1,
-                schedules: [{ region: "jp", releasedAt: new Date("2026-07-01T02:00:00.000Z"), confirmed: true }],
+                koreanRelease: null,
               },
               {
                 uid: "missing-episode",
@@ -106,7 +127,7 @@ describe("buildMainStoryRewardContents", () => {
                 episodeStart: null,
                 episodeEnd: 1,
                 sortOrder: 2,
-                schedules: [{ region: "gl", releasedAt: new Date("2026-09-01T02:00:00.000Z"), confirmed: true }],
+                koreanRelease: { kind: "confirmed", releasedAt: "2026-09-01T02:00:00.000Z" },
               },
             ],
           },
@@ -123,7 +144,8 @@ describe("getPyroxenePlannerContents main story rewards", () => {
     const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
       jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
     const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
-    const { getMainStories } = jest.requireMock<typeof import("~/models/main-story")>("~/models/main-story");
+    const { getKoreanMainStories } =
+      jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
       typeof import("~/models/timeline-content.server")
     >("~/models/timeline-content.server");
@@ -149,7 +171,7 @@ describe("getPyroxenePlannerContents main story rewards", () => {
     (getTimelineContent as jest.MockedFunction<typeof getTimelineContent>).mockResolvedValue(
       timelineContent({ uid: "pandemonium-cruise" }),
     );
-    (getMainStories as jest.MockedFunction<typeof getMainStories>).mockResolvedValue([
+    (getKoreanMainStories as jest.MockedFunction<typeof getKoreanMainStories>).mockResolvedValue([
       mainStoryVolume({
         chapters: [
           {
@@ -163,7 +185,7 @@ describe("getPyroxenePlannerContents main story rewards", () => {
                 episodeStart: 1,
                 episodeEnd: 11,
                 sortOrder: 1,
-                schedules: [{ region: "gl", releasedAt: new Date("2026-09-15T02:00:00.000Z"), confirmed: true }],
+                koreanRelease: { kind: "forecast", releasedAt: "2026-09-15T02:00:00.000Z" },
               },
             ],
           },
@@ -241,7 +263,8 @@ describe("getPyroxenePlannerContents with a recruitment group shared by two even
     const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
       jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
     const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
-    const { getMainStories } = jest.requireMock<typeof import("~/models/main-story")>("~/models/main-story");
+    const { getKoreanMainStories } =
+      jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
       typeof import("~/models/timeline-content.server")
     >("~/models/timeline-content.server");
@@ -277,7 +300,7 @@ describe("getPyroxenePlannerContents with a recruitment group shared by two even
         endAt: "2026-12-08T02:00:00.000Z",
       }),
     );
-    (getMainStories as jest.MockedFunction<typeof getMainStories>).mockResolvedValue([]);
+    (getKoreanMainStories as jest.MockedFunction<typeof getKoreanMainStories>).mockResolvedValue([]);
     (getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>).mockResolvedValue({});
     (getRecruitmentPoolStudents as jest.MockedFunction<typeof getRecruitmentPoolStudents>).mockResolvedValue([]);
     (getRecruitmentGroupsByUids as jest.MockedFunction<typeof getRecruitmentGroupsByUids>).mockResolvedValue([
@@ -348,7 +371,8 @@ describe("getPyroxenePlannerContents raid season identity", () => {
     const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
       jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
     const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
-    const { getMainStories } = jest.requireMock<typeof import("~/models/main-story")>("~/models/main-story");
+    const { getKoreanMainStories } =
+      jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getRaidSchedule, getTimelineContent, getTimelineContents } = {
       ...jest.requireMock<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
       ...jest.requireMock<typeof import("~/models/raid")>("~/models/raid"),
@@ -368,7 +392,7 @@ describe("getPyroxenePlannerContents raid season identity", () => {
     (getTimelineContent as jest.MockedFunction<typeof getTimelineContent>).mockResolvedValue(
       timelineContent({ uid: "pandemonium-cruise" }),
     );
-    (getMainStories as jest.MockedFunction<typeof getMainStories>).mockResolvedValue([]);
+    (getKoreanMainStories as jest.MockedFunction<typeof getKoreanMainStories>).mockResolvedValue([]);
     (getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>).mockResolvedValue({});
     (getRecruitmentPoolStudents as jest.MockedFunction<typeof getRecruitmentPoolStudents>).mockResolvedValue([]);
     (getRecruitmentGroupsByUids as jest.MockedFunction<typeof getRecruitmentGroupsByUids>).mockResolvedValue([]);
@@ -394,7 +418,8 @@ describe("getPyroxenePlannerContents raid season identity", () => {
     const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
       jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
     const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
-    const { getMainStories } = jest.requireMock<typeof import("~/models/main-story")>("~/models/main-story");
+    const { getKoreanMainStories } =
+      jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getRaidSchedule, getTimelineContent, getTimelineContents } = {
       ...jest.requireMock<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
       ...jest.requireMock<typeof import("~/models/raid")>("~/models/raid"),
@@ -414,7 +439,7 @@ describe("getPyroxenePlannerContents raid season identity", () => {
     (getTimelineContent as jest.MockedFunction<typeof getTimelineContent>).mockResolvedValue(
       timelineContent({ uid: "pandemonium-cruise" }),
     );
-    (getMainStories as jest.MockedFunction<typeof getMainStories>).mockResolvedValue([]);
+    (getKoreanMainStories as jest.MockedFunction<typeof getKoreanMainStories>).mockResolvedValue([]);
     (getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>).mockResolvedValue({});
     (getRecruitmentPoolStudents as jest.MockedFunction<typeof getRecruitmentPoolStudents>).mockResolvedValue([]);
     (getRecruitmentGroupsByUids as jest.MockedFunction<typeof getRecruitmentGroupsByUids>).mockResolvedValue([]);
@@ -438,7 +463,8 @@ describe("getPyroxenePlannerContents forecast raid seasons", () => {
     const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
       jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
     const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
-    const { getMainStories } = jest.requireMock<typeof import("~/models/main-story")>("~/models/main-story");
+    const { getKoreanMainStories } =
+      jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getAllRaidSchedules, getRaidSchedule, getTimelineContent, getTimelineContents } = {
       ...jest.requireMock<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
       ...jest.requireMock<typeof import("~/models/raid")>("~/models/raid"),
@@ -457,7 +483,7 @@ describe("getPyroxenePlannerContents forecast raid seasons", () => {
     (getTimelineContent as jest.MockedFunction<typeof getTimelineContent>).mockResolvedValue(
       timelineContent({ uid: "pandemonium-cruise" }),
     );
-    (getMainStories as jest.MockedFunction<typeof getMainStories>).mockResolvedValue([]);
+    (getKoreanMainStories as jest.MockedFunction<typeof getKoreanMainStories>).mockResolvedValue([]);
     (getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>).mockResolvedValue({});
     (getRecruitmentPoolStudents as jest.MockedFunction<typeof getRecruitmentPoolStudents>).mockResolvedValue([]);
     (getRecruitmentGroupsByUids as jest.MockedFunction<typeof getRecruitmentGroupsByUids>).mockResolvedValue([]);
@@ -542,7 +568,8 @@ describe("getPyroxenePlannerContents with an unregistered pickup student", () =>
     const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
       jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
     const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
-    const { getMainStories } = jest.requireMock<typeof import("~/models/main-story")>("~/models/main-story");
+    const { getKoreanMainStories } =
+      jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
       typeof import("~/models/timeline-content.server")
     >("~/models/timeline-content.server");
@@ -563,7 +590,7 @@ describe("getPyroxenePlannerContents with an unregistered pickup student", () =>
         endAt: "2026-12-08T02:00:00.000Z",
       }),
     );
-    (getMainStories as jest.MockedFunction<typeof getMainStories>).mockResolvedValue([]);
+    (getKoreanMainStories as jest.MockedFunction<typeof getKoreanMainStories>).mockResolvedValue([]);
     (getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>).mockResolvedValue({});
     (getRecruitmentPoolStudents as jest.MockedFunction<typeof getRecruitmentPoolStudents>).mockResolvedValue([]);
     (getRecruitmentGroupsByUids as jest.MockedFunction<typeof getRecruitmentGroupsByUids>).mockResolvedValue([

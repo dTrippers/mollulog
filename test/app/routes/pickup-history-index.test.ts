@@ -154,6 +154,57 @@ describe("pickup history index loader", () => {
     ]);
   });
 
+  it.each([
+    { contentUid: null, shopContentUid: "854", logoContentUid: "854" },
+    { contentUid: "854", shopContentUid: "854", logoContentUid: "854" },
+    { contentUid: "2-ex-3-1", shopContentUid: "863", logoContentUid: "2-ex-3-1" },
+  ])("shows the logo of content_uid $contentUid / shop_content_uid $shopContentUid as $logoContentUid", async ({
+    contentUid,
+    shopContentUid,
+    logoContentUid,
+  }) => {
+    mockedGetSenseiByUsername.mockResolvedValue({
+      id: 1,
+      uid: "sensei-1",
+      username: "sensei",
+    } as Awaited<ReturnType<typeof getSenseiByUsername>>);
+    mockedGetActiveSensei.mockResolvedValue(null);
+    mockedGetRecruitmentResults.mockResolvedValue([
+      {
+        uid: "history-1",
+        userId: 1,
+        recruitmentGroupUid: "group-854",
+        contentUid: "steel-continent-malkuth",
+        completedAt: "2026-06-10T02:00:00.000Z",
+        recruitedStudents: [],
+        exchangedStudents: [],
+        trial: 10,
+        rawResult: null,
+        commentPostUid: null,
+        createdAt: "2026-06-10T02:00:00.000Z",
+        updatedAt: "2026-06-10T02:00:00.000Z",
+      },
+    ]);
+    mockedGetAllStudentsMap.mockResolvedValue({});
+    mockedGetRecruitmentGroupsByUids.mockResolvedValue([
+      { uid: "group-854", recruitmentType: "usual", recruitments: [] },
+    ]);
+    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+      {
+        uid: "steel-continent-malkuth",
+        name: "강철의 대륙 말쿠트",
+        recruitmentGroupUid: "group-854",
+        startAt: "2026-06-09T02:00:00.000Z",
+        contentUid,
+        shopContentUid,
+      },
+    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+
+    const result = await loader(createLoaderArgs() as never);
+
+    expect(result.recruitmentHistories[0].event.logoContentUid).toBe(logoContentUid);
+  });
+
   it("lists every event sharing a recruitment group instead of dropping all but one", async () => {
     mockedGetSenseiByUsername.mockResolvedValue({
       id: 1,

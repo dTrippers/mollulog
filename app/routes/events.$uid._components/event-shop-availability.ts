@@ -18,7 +18,7 @@ export async function getEventShopPortalData(env: Env, metadata: EventShopMetada
   try {
     const shopContent = await getEventShopContentForMetadata(env, metadata);
     const shopSchedule = metadata.shopContentUid
-      ? await getEventContentSchedule(env, metadata.shopContentUid, metadata.runType)
+      ? await getEventContentSchedule(env, metadata.shopContentUid, metadata.runType, metadata.uid)
       : null;
     const shopUntil = shopSchedule?.endAt ?? metadata.until;
     const shopSince = shopSchedule?.startAt ?? metadata.since;

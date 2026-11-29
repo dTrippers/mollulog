@@ -41,7 +41,9 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   try {
     const [shopContent, shopSchedule, canonicalShopDates, currentUser] = await Promise.all([
       getEventShopContentForMetadata(env, metadata),
-      metadata.shopContentUid ? getEventContentSchedule(env, metadata.shopContentUid, metadata.runType) : null,
+      metadata.shopContentUid
+        ? getEventContentSchedule(env, metadata.shopContentUid, metadata.runType, metadata.uid, { ctx })
+        : null,
       metadata.shopContentUid ? getTimelineContentDatesByContentUid(env, metadata.shopContentUid, { ctx }) : null,
       getActiveSensei(env, request),
     ]);

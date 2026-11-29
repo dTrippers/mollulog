@@ -245,6 +245,7 @@ describe("futures loader data source routing", () => {
         contentType: "event",
         runType: "first",
         contentUid: "event-1",
+        shopContentUid: "event-1-shop",
         recruitmentGroupUid: "group-a",
         recruitmentPeriod: {
           startAt: "2030-01-11T00:00:00.000Z",
@@ -262,6 +263,9 @@ describe("futures loader data source routing", () => {
     const result = await loader(createLoaderArgs());
 
     expect(result.contents[0]).toMatchObject({
+      // The page picks the logo from these: the shop event's for a row without content_uid.
+      contentUid: "event-1",
+      shopContentUid: "event-1-shop",
       recruitmentGroupUid: "group-a",
       minigameType: "treasure_hunt",
       recruitmentPeriod: {

@@ -47,6 +47,7 @@ import { EMPTY_RECRUITMENT_STACKS } from "~/domain/pyroxene-recruitment-goal";
 import { extractPyroxeneTimelineBaseUid, getPyroxeneGameDayStartAt } from "~/domain/pyroxene-sources";
 import type { PyroxeneTimelineEventData } from "~/domain/pyroxene-timeline";
 import type { GuestPlannerSnapshot } from "~/lib/guest-planner.client";
+import { timelineContentLogoUid } from "~/domain/timeline-content";
 import { eventIconImageUrl } from "~/models/assets";
 import { saveIntegratedPlannerRecruitmentPlan } from "~/models/integrated-planner";
 import { isPlannerStateRevisionConflictError, PLANNER_STATE_REVISION_CONFLICT_MESSAGE } from "~/models/planner-state";
@@ -657,8 +658,8 @@ export default function IntegratedPlannerRoute() {
     const getTimelineImages = (event: (typeof loaderData.timelineEvents)[number]) =>
       event.contentType === "event"
         ? {
-            imageUrl: eventIconImageUrl(event.contentUid, "kr"),
-            fallbackImageUrl: eventIconImageUrl(event.contentUid, "jp"),
+            imageUrl: eventIconImageUrl(timelineContentLogoUid(event), "kr"),
+            fallbackImageUrl: eventIconImageUrl(timelineContentLogoUid(event), "jp"),
             imageIsTimeline: false,
           }
         : {

@@ -1,4 +1,5 @@
 import { CalendarIcon, CreditCardIcon, FlagIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
+import { timelineContentLogoUid } from "~/domain/timeline-content";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   type LoaderFunctionArgs,
@@ -196,7 +197,7 @@ function toRecruitContents(contents: FutureContent[], now: UtcIsoString): Recrui
         tags: content.tags,
         recruitmentGroupUid: content.recruitmentGroupUid,
         recruitmentPeriod: content.recruitmentPeriod,
-        logoContentUid: content.contentType !== "raid" ? (content.contentUid ?? null) : null,
+        logoContentUid: content.contentType !== "raid" ? timelineContentLogoUid(content) : null,
         boss: content.raidInfo?.boss ?? null,
         link: getFutureContentLink({ contentType: content.contentType, raidInfo: content.raidInfo, uid: content.uid }),
         linkable: isFutureContentLinkable({ contentType, raidInfo: content.raidInfo }),

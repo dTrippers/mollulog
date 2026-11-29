@@ -4,7 +4,9 @@ import { pgTimelineContentsTable } from "~/db/postgres/schema";
 import {
   getPostgresAllTimelineContentsMeta,
   getPostgresContentUidsByRecruitmentGroup,
+  getPostgresEventScheduleRows,
   getPostgresHomeMainStoryContent,
+  getPostgresMainStoryScheduleRows,
   getPostgresRaidRows,
   getPostgresTimelineContent,
   getPostgresTimelineContentDatesByContentUids,
@@ -302,5 +304,86 @@ describe("PostgreSQL timeline contents read", () => {
     );
     expect(connect).toHaveBeenCalledTimes(1);
     expect(end).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("PostgreSQL Korean-server schedule rows", () => {
+  function fakeClient(rows: unknown[]) {
+    const connect = jest.fn(async () => undefined);
+    const end = jest.fn(async () => undefined);
+    const query = jest.fn(async (_text: unknown, _values: unknown[]) => ({ rows, rowCount: rows.length }));
+    return { connect, end, query, client: { connect, end, query } as unknown as Client };
+  }
+  const env = { HYPERDRIVE: { connectionString: "postgres://unused" } as Hyperdrive };
+
+  it("reads the rows naming the events with the package's statement on one released client", async () => {
+    const { connect, end, query, client } = fakeClient([
+      {
+        uid: "mainstory-s2-ex-3-1",
+        content_type: "main_story",
+        run_type: "first",
+        content_uid: "2-ex-3-1",
+        shop_content_uid: "863",
+        start_at: "2027-02-02T02:00:00.000Z",
+        end_at: "2027-02-09T02:00:00.000Z",
+        endless: true,
+      },
+    ]);
+
+    await expect(getPostgresEventScheduleRows(env, ["863", "863"], { createClient: () => client })).resolves.toEqual([
+      {
+        uid: "mainstory-s2-ex-3-1",
+        contentType: "main_story",
+        runType: "first",
+        contentUid: "2-ex-3-1",
+        shopContentUid: "863",
+        startAt: "2027-02-02T02:00:00.000Z",
+        endAt: "2027-02-09T02:00:00.000Z",
+        endless: true,
+      },
+    ]);
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][0]).toEqual(expect.stringContaining("or tc.shop_content_uid = any($1::text[])"));
+    expect(query.mock.calls[0][1]).toEqual([["863"]]);
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens no client for an empty event list", async () => {
+    const { connect, client } = fakeClient([]);
+
+    await expect(getPostgresEventScheduleRows(env, [], { createClient: () => client })).resolves.toEqual([]);
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it("reads the main story rows and releases the client when the statement fails", async () => {
+    const { end, query, client } = fakeClient([]);
+    query.mockRejectedValueOnce(new Error("statement failed"));
+
+    await expect(getPostgresMainStoryScheduleRows(env, { createClient: () => client })).rejects.toThrow(
+      "statement failed",
+    );
+    expect(query.mock.calls[0][0]).toEqual(expect.stringContaining("where tc.content_type = 'main_story'"));
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps the main story rows", async () => {
+    const { client } = fakeClient([
+      {
+        uid: "mainstory-s2-2-1-1",
+        content_type: "main_story",
+        content_uid: "2-2-1-1",
+        start_at: "2026-12-08T02:00:00.000Z",
+      },
+    ]);
+
+    await expect(getPostgresMainStoryScheduleRows(env, { createClient: () => client })).resolves.toEqual([
+      {
+        uid: "mainstory-s2-2-1-1",
+        contentType: "main_story",
+        contentUid: "2-2-1-1",
+        startAt: "2026-12-08T02:00:00.000Z",
+      },
+    ]);
   });
 });

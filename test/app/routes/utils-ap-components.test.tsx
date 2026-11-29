@@ -7,6 +7,7 @@ import { NumberInput } from "~/components/primitives";
 import { calculateApPlannerEvent, type ApPlannerEvent } from "~/domain/ap-planner";
 import { defaultPyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import PlannerEventThumbnail from "~/components/features/planner/PlannerEventThumbnail";
+import { eventIconImageUrl } from "~/models/assets";
 import ApPlannerConditionsSheet from "~/routes/utils.ap._components/ApPlannerConditionsSheet";
 import ApCalculationMethodSheet from "~/routes/utils.ap._components/ApCalculationMethodSheet";
 import ApPlannerListSkeleton from "~/routes/utils.ap._components/ApPlannerListSkeleton";
@@ -34,7 +35,7 @@ const event: ApPlannerEvent = {
   requiredBreakdown: { firstClearAp: 1_000, questSweepAp: 15_000, extraSweepAp: 500 },
 };
 
-const displayEvent = { ...event, contentUid: null };
+const displayEvent = { ...event, contentUid: null, shopContentUid: null };
 const conditions = { accountLevel: 85, cafeRank: 8, comfort: 4_500 };
 
 function renderCard(props: Partial<ComponentProps<typeof ApTimelineEvent>> = {}) {
@@ -102,6 +103,26 @@ describe("AP planner event card", () => {
     expect(compactMarkup).toContain(`${prefix}9/30(수) 11:00 ~</span>`);
     expect(fullMarkup).toContain(`${prefix}9/30(수) 11:00 ~ 10/13(화) 10:59`);
   });
+
+  it.each([
+    { contentUid: "854", shopContentUid: "854", logoUid: "854" },
+    { contentUid: null, shopContentUid: "854", logoUid: "854" },
+  ])(
+    "shows the logo of $logoUid for a row with content_uid $contentUid and shop_content_uid $shopContentUid",
+    ({ contentUid, shopContentUid, logoUid }) => {
+      const eventWithPointers = { ...displayEvent, contentUid, shopContentUid };
+      const compactMarkup = renderCard({ event: eventWithPointers });
+      const fullMarkup = renderCard({
+        event: eventWithPointers,
+        calculation: calculationFor(),
+        shopTargetExists: true,
+      });
+
+      for (const markup of [compactMarkup, fullMarkup]) {
+        expect(markup).toContain(eventIconImageUrl(logoUid, "kr"));
+      }
+    },
+  );
 
   it("keeps a planned targetless event removable", () => {
     const markup = renderCard({ plan: { accessAt: null } });

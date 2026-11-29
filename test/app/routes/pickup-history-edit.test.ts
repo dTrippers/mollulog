@@ -282,6 +282,59 @@ describe("pickup history editor loader", () => {
     expect(result.events.every((event: { exchangeable: boolean }) => event.exchangeable)).toBe(true);
   });
 
+  it("shows the shop event's logo for a group whose first row has no content_uid", async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date("2026-07-01T00:00:00.000Z").getTime());
+
+    mockedGetAllHistoricalRecruitmentGroups.mockResolvedValue([
+      createGroup("group-854-malkuth", "2026-06-09T02:00:00Z"),
+      createGroup("group-2-ex-3-1", "2026-06-16T02:00:00Z"),
+    ]);
+    mockedGetActiveSensei.mockResolvedValue({
+      id: 1,
+      uid: "sensei-1",
+      username: "sensei",
+    } as Awaited<ReturnType<typeof getActiveSensei>>);
+    mockedGetRecruitmentResult.mockResolvedValue(null);
+    mockedGetRecruitmentResultComment.mockResolvedValue(null);
+    mockedGetPickupHistory.mockResolvedValue(null);
+    mockedGetAllStudents.mockResolvedValue([]);
+    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+      {
+        uid: "steel-continent-malkuth",
+        name: "강철의 대륙 말쿠트",
+        recruitmentGroupUid: "group-854-malkuth",
+        contentUid: null,
+        shopContentUid: "854",
+      },
+      {
+        uid: "mainstory-s2-ex-3-1",
+        name: "메인 스토리",
+        recruitmentGroupUid: "group-2-ex-3-1",
+        contentUid: "2-ex-3-1",
+        shopContentUid: "863",
+      },
+    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+
+    const result = await loader({
+      context: { cloudflare: { env } },
+      request: new Request("https://mollulog.net/@sensei/pickups/edit/new"),
+      params: { username: "@sensei", id: "new" },
+    } as never);
+    if (result instanceof Response) {
+      throw new Error(`Expected pickup history editor data, got redirect to ${result.headers.get("Location")}`);
+    }
+
+    expect(
+      result.events.map((event: { uid: string; logoContentUid: string | null }) => [event.uid, event.logoContentUid]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["group-854-malkuth", "854"],
+        ["group-2-ex-3-1", "2-ex-3-1"],
+      ]),
+    );
+  });
+
   it("offers no recruitment point exchange for recruitments of the call-charge system", async () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date("2026-11-25T00:00:00.000Z").getTime());
