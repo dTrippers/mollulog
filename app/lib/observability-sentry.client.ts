@@ -113,6 +113,11 @@ export function scrubClientSentryBreadcrumb<
   return breadcrumb;
 }
 
+export type ClientErrorCaptureOptions = {
+  // Groups the events into one Sentry issue regardless of their message.
+  fingerprint?: string[];
+};
+
 // Loaded on demand by `~/lib/observability.client` so the Sentry SDK stays out of the initial client bundle.
 export function initializeSentry(config: { dsn: string; stage?: string }) {
   Sentry.init({
@@ -132,10 +137,15 @@ export function captureEarlyGlobalError(error: unknown, type: "onerror" | "onunh
   Sentry.captureException(error, { mechanism: { type, handled: false } });
 }
 
-export function captureClientErrorWithSentry(error: unknown, context: Record<string, unknown>) {
+export function captureClientErrorWithSentry(
+  error: unknown,
+  context: Record<string, unknown>,
+  options: ClientErrorCaptureOptions = {},
+) {
   Sentry.withScope((scope) => {
     const safeContext = sanitizeLogContext(context);
     scope.setExtras(safeContext);
+    if (options.fingerprint) scope.setFingerprint(options.fingerprint);
     if (typeof safeContext.source === "string") {
       scope.setTag("source", safeContext.source);
     }

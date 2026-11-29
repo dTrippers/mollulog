@@ -36,9 +36,13 @@ import ScannerUploadSection from "../scanner._components/ScannerUploadSection";
 import ScannerUploadTargetGuide from "../scanner._components/ScannerUploadTargetGuide";
 import {
   formatScannerBytes,
+  reportScannerExpiredSubmitIfNeeded,
+  reportScannerUploadFailure,
   requestScannerJson,
   ScannerApiRequestError,
+  ScannerInputError,
   type ScannerPhase,
+  type ScannerUploadStage,
   toScannerErrorMessage,
   uploadScannerFile,
 } from "../scanner._components/scanner-client";
@@ -248,6 +252,103 @@ export function getResourceStepStates(phase: ScannerPhase, job: JobStatus | null
   return ["done", "done", "active", "pending"];
 }
 
+export type ResourceUploadSubmissionOptions = {
+  hashFile?: typeof sha256FileInWorker;
+  requestJson?: typeof requestScannerJson;
+  uploadFile?: typeof uploadScannerFile;
+  reportUploadFailure?: typeof reportScannerUploadFailure;
+  onHashProgress?: (progress: number) => void;
+  onUploadProgress?: (progress: number) => void;
+  onQuota?: (quota: OcrUploadQuota) => void;
+};
+
+// Hashes, creates, uploads, and submits one item scanner job, and reports a failure with the stage it stopped at.
+export async function submitResourceUploadSelection(
+  files: File[],
+  allowsTrainingDataUse: boolean,
+  options: ResourceUploadSubmissionOptions = {},
+): Promise<JobStatus & { quota: OcrUploadQuota }> {
+  const hashFile = options.hashFile ?? sha256FileInWorker;
+  const requestJson = options.requestJson ?? requestScannerJson;
+  const uploadFile = options.uploadFile ?? uploadScannerFile;
+  const reportUploadFailure = options.reportUploadFailure ?? reportScannerUploadFailure;
+  let stage: ScannerUploadStage = "hashing";
+  let jobUid: string | null = null;
+  let uploadedFileCount = 0;
+  // The size of the first file whose upload failed; the failure that rejects the upload step is that one.
+  let failedFileBytes: number | undefined;
+  let submitted: JobStatus & { quota: OcrUploadQuota };
+  const failureContext = () => ({
+    jobKind: "item_inventory_images_v1" as const,
+    jobUid,
+    files,
+    contentTypes: files.map((file) => getScannerImageContentType(file) ?? (file.type || "unknown")),
+    uploadedFileCount,
+  });
+  try {
+    const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+    const hashedBytesByFile = new Map<string, number>();
+    const descriptors = await mapWithConcurrencyLimit(files, RESOURCE_FILE_CONCURRENCY, async (file) => {
+      const contentType = getScannerImageContentType(file);
+      if (!contentType) throw new ScannerInputError("PNG, JPEG, WebP 이미지만 첨부할 수 있어요.");
+      const key = scannerFileKey(file);
+      const sha256 = await hashFile(file, (processedBytes) => {
+        const previous = hashedBytesByFile.get(key) ?? 0;
+        hashedBytesByFile.set(key, Math.min(file.size, Math.max(previous, processedBytes)));
+        const hashedBytes = Array.from(hashedBytesByFile.values()).reduce((sum, value) => sum + value, 0);
+        options.onHashProgress?.(totalBytes === 0 ? 1 : Math.min(1, hashedBytes / totalBytes));
+      });
+      hashedBytesByFile.set(key, file.size);
+      const hashedBytes = Array.from(hashedBytesByFile.values()).reduce((sum, value) => sum + value, 0);
+      options.onHashProgress?.(totalBytes === 0 ? 1 : Math.min(1, hashedBytes / totalBytes));
+      return { filename: file.name, contentType, byteSize: file.size, sha256 };
+    });
+    stage = "job_creation";
+    const created = await requestJson<{
+      jobUid: string;
+      quota: OcrUploadQuota;
+      images: Array<{ imageUid: string; filename: string; uploadUrl: string }>;
+    }>("/api/ocr/jobs", {
+      method: "POST",
+      body: JSON.stringify({ images: descriptors, trainingConsent: allowsTrainingDataUse }),
+    });
+    jobUid = created.jobUid;
+    options.onQuota?.(created.quota);
+    stage = "file_upload";
+    let uploadedBytes = 0;
+    await mapWithConcurrencyLimit(created.images, RESOURCE_FILE_CONCURRENCY, async (upload, index) => {
+      let previousUploadedBytes = 0;
+      try {
+        await uploadFile({
+          url: upload.uploadUrl,
+          file: files[index],
+          contentType: descriptors[index].contentType,
+          onProgress: (uploaded) => {
+            const delta = Math.max(0, uploaded - previousUploadedBytes);
+            previousUploadedBytes = Math.max(previousUploadedBytes, uploaded);
+            uploadedBytes += delta;
+            options.onUploadProgress?.(totalBytes === 0 ? 1 : Math.min(1, uploadedBytes / totalBytes));
+          },
+        });
+      } catch (error) {
+        failedFileBytes ??= files[index].size;
+        throw error;
+      }
+      uploadedFileCount += 1;
+    });
+    stage = "submit";
+    submitted = await requestJson<JobStatus & { quota: OcrUploadQuota }>(`/api/ocr/jobs/${created.jobUid}/submit`, {
+      method: "POST",
+    });
+  } catch (error) {
+    reportUploadFailure({ ...failureContext(), stage, error, failedFileBytes });
+    throw error;
+  }
+  // The screen handles an expired job like any other submitted job; it is only reported here.
+  reportScannerExpiredSubmitIfNeeded(submitted, failureContext(), reportUploadFailure);
+  return submitted;
+}
+
 export default function ResourceScanner() {
   const {
     imageUploadQuota: uploadQuota,
@@ -385,53 +486,13 @@ export default function ResourceScanner() {
     setHashProgress(0);
     setUploadProgress(0);
     try {
-      const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
-      const hashedBytesByFile = new Map<string, number>();
-      const descriptors = await mapWithConcurrencyLimit(files, RESOURCE_FILE_CONCURRENCY, async (file) => {
-        const contentType = getScannerImageContentType(file);
-        if (!contentType) throw new Error("PNG, JPEG, WebP 이미지만 첨부할 수 있어요.");
-        const key = scannerFileKey(file);
-        const sha256 = await sha256FileInWorker(file, (processedBytes) => {
-          const previous = hashedBytesByFile.get(key) ?? 0;
-          hashedBytesByFile.set(key, Math.min(file.size, Math.max(previous, processedBytes)));
-          const hashedBytes = Array.from(hashedBytesByFile.values()).reduce((sum, value) => sum + value, 0);
-          setHashProgress(totalBytes === 0 ? 1 : Math.min(1, hashedBytes / totalBytes));
-        });
-        hashedBytesByFile.set(key, file.size);
-        const hashedBytes = Array.from(hashedBytesByFile.values()).reduce((sum, value) => sum + value, 0);
-        setHashProgress(totalBytes === 0 ? 1 : Math.min(1, hashedBytes / totalBytes));
-        return { filename: file.name, contentType, byteSize: file.size, sha256 };
+      const submitted = await submitResourceUploadSelection(files, allowsTrainingDataUse, {
+        onHashProgress: setHashProgress,
+        onUploadProgress: setUploadProgress,
+        onQuota: setUploadQuota,
       });
-      const created = await requestScannerJson<{
-        jobUid: string;
-        quota: OcrUploadQuota;
-        images: Array<{ imageUid: string; filename: string; uploadUrl: string }>;
-      }>("/api/ocr/jobs", {
-        method: "POST",
-        body: JSON.stringify({ images: descriptors, trainingConsent: allowsTrainingDataUse }),
-      });
-      setUploadQuota(created.quota);
-      let uploadedBytes = 0;
-      await mapWithConcurrencyLimit(created.images, RESOURCE_FILE_CONCURRENCY, async (upload, index) => {
-        let previousUploadedBytes = 0;
-        await uploadScannerFile({
-          url: upload.uploadUrl,
-          file: files[index],
-          contentType: descriptors[index].contentType,
-          onProgress: (uploaded) => {
-            const delta = Math.max(0, uploaded - previousUploadedBytes);
-            previousUploadedBytes = Math.max(previousUploadedBytes, uploaded);
-            uploadedBytes += delta;
-            setUploadProgress(totalBytes === 0 ? 1 : Math.min(1, uploadedBytes / totalBytes));
-          },
-        });
-      });
-      const submitted = await requestScannerJson<JobStatus & { quota: OcrUploadQuota }>(
-        `/api/ocr/jobs/${created.jobUid}/submit`,
-        { method: "POST" },
-      );
       setUploadQuota(submitted.quota);
-      setSearchParams({ job: created.jobUid }, { replace: true });
+      setSearchParams({ job: submitted.uid }, { replace: true });
       acceptJob({
         ...submitted,
         currentQuantities: {},

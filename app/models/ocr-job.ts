@@ -43,6 +43,7 @@ import {
   STUDENT_IMAGE_DIMENSIONS_EXCEEDED_MESSAGE,
 } from "~/domain/student-image-ocr";
 import { parseStudentDetailVideoEnvelope } from "~/domain/student-video-ocr";
+import { getLogger } from "~/lib/observability.server";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
 import { createR2PresignedUrl } from "~/lib/r2-presign.server";
 
@@ -1619,11 +1620,105 @@ async function publishOcrTask(env: Env, task: OcrTaskMessage, fetcher: typeof fe
   await env.OCR_TASKS.send(task, { contentType: "json" });
 }
 
-export async function reconcileOcrJobs(
-  env: Pick<Env, "HYPERDRIVE" | "OCR_UPLOADS">,
-  options: OcrRepositoryOptions = {},
+// `totalImages` is the declared file count: the image count, or 1 for a video job.
+type ExpiredOcrUploadJob = { uid: string; jobKind: OcrJobKind; createdAt: Date; totalImages: number };
+type OcrUploadObjectCheck = "present" | "size_mismatch" | "missing" | "check_failed";
+
+const OCR_UPLOAD_CHECK_CONCURRENCY = 20;
+
+// Records, for each job that expired while uploading, which of its declared upload objects reached R2, so an upload
+// that never finished can be told apart from one whose submit never came. It never fails the expiry: a failed check
+// is logged as a failed check, not as a missing object.
+async function logExpiredOcrUploads(
+  env: Env,
+  jobs: ExpiredOcrUploadJob[],
+  expiredAt: Date,
+  options: OcrRepositoryOptions,
 ): Promise<void> {
-  await withOcrDatabase(env, options, (db) =>
+  if (jobs.length === 0) return;
+  const logger = getLogger(env, options.ctx, { job: "ocr-maintenance" });
+  const jobUids = jobs.map(({ uid }) => uid);
+  const jobContext = (job: ExpiredOcrUploadJob) => ({
+    jobUid: job.uid,
+    jobKind: job.jobKind,
+    ageSeconds: Math.round((expiredAt.getTime() - job.createdAt.getTime()) / 1000),
+  });
+
+  let uploads: Array<{ jobUid: string; objectKey: string; byteSize: number }>;
+  try {
+    uploads = await withOcrDatabase(env, options, async (db) => {
+      const [images, videos] = await Promise.all([
+        db
+          .select({
+            jobUid: pgOcrImagesTable.jobUid,
+            objectKey: pgOcrImagesTable.objectKey,
+            byteSize: pgOcrImagesTable.byteSize,
+          })
+          .from(pgOcrImagesTable)
+          .where(inArray(pgOcrImagesTable.jobUid, jobUids)),
+        db
+          .select({
+            jobUid: pgOcrVideoInputsTable.jobUid,
+            objectKey: pgOcrVideoInputsTable.objectKey,
+            byteSize: pgOcrVideoInputsTable.byteSize,
+          })
+          .from(pgOcrVideoInputsTable)
+          .where(inArray(pgOcrVideoInputsTable.jobUid, jobUids)),
+      ]);
+      return [...images, ...videos];
+    });
+  } catch (error) {
+    for (const job of jobs) {
+      logger.error("OCR upload job expired", error, {
+        ...jobContext(job),
+        declaredFileCount: job.totalImages,
+        storageCheck: "failed",
+      });
+    }
+    return;
+  }
+
+  const checks = new Map<string, OcrUploadObjectCheck[]>(jobUids.map((uid) => [uid, []]));
+  // The first failed check's error for each job.
+  const checkErrors = new Map<string, unknown>();
+  for (let offset = 0; offset < uploads.length; offset += OCR_UPLOAD_CHECK_CONCURRENCY) {
+    await Promise.all(
+      uploads.slice(offset, offset + OCR_UPLOAD_CHECK_CONCURRENCY).map(async (upload) => {
+        let check: OcrUploadObjectCheck;
+        try {
+          const object = await env.OCR_UPLOADS.head(upload.objectKey);
+          check = !object ? "missing" : object.size === upload.byteSize ? "present" : "size_mismatch";
+        } catch (error) {
+          if (!checkErrors.has(upload.jobUid)) checkErrors.set(upload.jobUid, error);
+          check = "check_failed";
+        }
+        checks.get(upload.jobUid)?.push(check);
+      }),
+    );
+  }
+
+  for (const job of jobs) {
+    const jobChecks = checks.get(job.uid) ?? [];
+    const count = (check: OcrUploadObjectCheck) => jobChecks.filter((value) => value === check).length;
+    const sizeMismatchCount = count("size_mismatch");
+    const checkFailedCount = count("check_failed");
+    const context = {
+      ...jobContext(job),
+      declaredFileCount: jobChecks.length,
+      // Objects found in R2, whether or not their size matches the declared size.
+      presentCount: count("present") + sizeMismatchCount,
+      missingCount: count("missing"),
+      sizeMismatchCount,
+      checkFailedCount,
+      storageCheck: checkFailedCount > 0 ? "failed" : "complete",
+    };
+    if (checkFailedCount > 0) logger.error("OCR upload job expired", checkErrors.get(job.uid), context);
+    else logger.info("OCR upload job expired", context);
+  }
+}
+
+export async function reconcileOcrJobs(env: Env, options: OcrRepositoryOptions = {}): Promise<void> {
+  const expiredUploadJobs = await withOcrDatabase(env, options, (db) =>
     db.transaction(async (tx) => {
       const now = new Date();
       await tx
@@ -1635,7 +1730,7 @@ export async function reconcileOcrJobs(
             lt(pgOcrOutboxTable.updatedAt, new Date(now.getTime() - 5 * 60 * 1000)),
           ),
         );
-      await tx
+      const expiredUploadJobs = await tx
         .update(pgOcrJobsTable)
         .set({ status: "expired", purgeAfter: now, updatedAt: now, completedAt: now })
         .where(
@@ -1643,7 +1738,13 @@ export async function reconcileOcrJobs(
             eq(pgOcrJobsTable.status, "uploading"),
             lt(pgOcrJobsTable.createdAt, new Date(now.getTime() - OCR_UPLOAD_EXPIRES_SECONDS * 1000)),
           ),
-        );
+        )
+        .returning({
+          uid: pgOcrJobsTable.uid,
+          jobKind: pgOcrJobsTable.jobKind,
+          createdAt: pgOcrJobsTable.createdAt,
+          totalImages: pgOcrJobsTable.totalImages,
+        });
       const terminalJobs = await tx
         .select({ uid: pgOcrJobsTable.uid, generation: pgOcrJobsTable.generation })
         .from(pgOcrJobsTable)
@@ -1673,15 +1774,33 @@ export async function reconcileOcrJobs(
         )
         .for("update", { of: pgOcrJobsTable });
       for (const job of terminalJobs) await finalizeIfTerminal(tx, job.uid, job.generation);
+      return { jobs: expiredUploadJobs, expiredAt: now };
     }),
   );
+  // The expiry sets `purgeAfter` to now, so the purge below deletes these jobs' objects in this same run.
+  await logExpiredOcrUploads(env, expiredUploadJobs.jobs, expiredUploadJobs.expiredAt, options);
 
   const purgeableVideos = await withOcrDatabase(env, options, (db) =>
     db
       .select({ uid: pgOcrVideoInputsTable.uid, objectKey: pgOcrVideoInputsTable.objectKey })
       .from(pgOcrVideoInputsTable)
       .where(
-        and(isNull(pgOcrVideoInputsTable.rawInputDeletedAt), lte(pgOcrVideoInputsTable.rawInputPurgeAfter, new Date())),
+        and(
+          isNull(pgOcrVideoInputsTable.rawInputDeletedAt),
+          lte(pgOcrVideoInputsTable.rawInputPurgeAfter, new Date()),
+          // A job still uploading keeps its video until it expires, so the expiry diagnostic sees whether it arrived.
+          // The expired-job purge then deletes it.
+          not(
+            exists(
+              db
+                .select({ uid: pgOcrJobsTable.uid })
+                .from(pgOcrJobsTable)
+                .where(
+                  and(eq(pgOcrJobsTable.uid, pgOcrVideoInputsTable.jobUid), eq(pgOcrJobsTable.status, "uploading")),
+                ),
+            ),
+          ),
+        ),
       )
       .orderBy(asc(pgOcrVideoInputsTable.rawInputPurgeAfter))
       .limit(25),

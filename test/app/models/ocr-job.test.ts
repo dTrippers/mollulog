@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { Client } from "pg";
 import { OcrTaskResultRejectedError } from "~/domain/ocr";
 import type { StudentDetailImageTaskResult } from "~/domain/student-image-ocr";
@@ -1478,6 +1478,26 @@ describe("PostgreSQL OCR control plane", () => {
     expect(sql).not.toContain('delete from "ocr_job_results"');
   });
 
+  it("leaves a still-uploading job's video to the expiry diagnostic and the expired-job purge", async () => {
+    const { client, query } = createClient(() => []);
+
+    await reconcileOcrJobs(createEnv({ OCR_UPLOADS: { delete: jest.fn() } as unknown as R2Bucket }), {
+      createClient: () => client,
+    });
+
+    const rawInputPurge = query.mock.calls
+      .map(([queryConfig, values]) => ({ sql: queryText(queryConfig), values }))
+      .find(
+        ({ sql }) =>
+          sql.includes('select "uid", "object_key" from "ocr_video_inputs"') &&
+          sql.includes('"raw_input_purge_after" <='),
+      );
+    expect(rawInputPurge?.sql).toContain(
+      'not exists (select "uid" from "ocr_jobs" where ("ocr_jobs"."uid" = "ocr_video_inputs"."job_uid" and "ocr_jobs"."status" = $',
+    );
+    expect(rawInputPurge?.values).toContain("uploading");
+  });
+
   it("purges completed video input independently from the seven-day result", async () => {
     const { client, query } = createClient((sql) => {
       if (
@@ -1581,5 +1601,201 @@ describe("PostgreSQL OCR control plane", () => {
     expect(removeObjects).toHaveBeenCalledTimes(2);
     expect(removeObjects.mock.calls[0][0]).toHaveLength(1000);
     expect(removeObjects.mock.calls[1][0]).toHaveLength(1);
+  });
+
+  describe("expired upload diagnostics", () => {
+    const expiredAt = new Date("2026-07-20T00:20:00Z");
+    const createdAt = "2026-07-20T00:04:30.000Z";
+    const uploads: Array<[string, string, number]> = [
+      ["job-1", "ocr/local/job-1/image-1", 12],
+      ["job-1", "ocr/local/job-1/image-2", 20],
+      ["job-1", "ocr/local/job-1/image-3", 30],
+      ["job-1", "ocr/local/job-1/image-4", 40],
+    ];
+
+    function expiringClient(overrides: { failUploadRead?: boolean } = {}) {
+      return createClient((sql) => {
+        if (
+          sql.includes('update "ocr_jobs" set') &&
+          sql.includes('returning "uid", "job_kind", "created_at", "total_images"')
+        ) {
+          return [["job-1", "item_inventory_images_v1", createdAt, 4]];
+        }
+        if (sql.includes('select "job_uid", "object_key", "byte_size" from "ocr_images"')) {
+          if (overrides.failUploadRead) throw new Error("connection reset");
+          return uploads;
+        }
+        if (sql.includes('select "job_uid", "object_key", "byte_size" from "ocr_video_inputs"')) return [];
+        if (sql.includes('select "uid" from "ocr_jobs"') && sql.includes('"purge_after" <')) return [["job-1"]];
+        if (sql.includes('select "uid", "object_key" from "ocr_images"')) {
+          return uploads.map(([, objectKey], index) => [`image-${index + 1}`, objectKey]);
+        }
+        return [];
+      });
+    }
+
+    function logged(spy: jest.SpiedFunction<typeof console.info>) {
+      return spy.mock.calls.filter(([message]) => message === "OCR upload job expired").map(([, context]) => context);
+    }
+
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask", "setImmediate"] }).setSystemTime(expiredAt);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    it("records which upload objects reached R2 before the purge deletes them", async () => {
+      const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+      const { client } = expiringClient();
+      const head = jest.fn(async (key: string) => {
+        if (key.endsWith("image-1")) return { size: 12 };
+        if (key.endsWith("image-2")) return { size: 19 };
+        if (key.endsWith("image-3")) return { size: 30 };
+        return null;
+      });
+      const removeObjects = jest.fn(async (_keys: string | string[]) => undefined);
+
+      await reconcileOcrJobs(createEnv({ OCR_UPLOADS: { head, delete: removeObjects } as unknown as R2Bucket }), {
+        createClient: () => client,
+      });
+
+      expect(logged(info)).toEqual([
+        expect.objectContaining({
+          job: "ocr-maintenance",
+          jobUid: "job-1",
+          jobKind: "item_inventory_images_v1",
+          ageSeconds: 930,
+          declaredFileCount: 4,
+          presentCount: 3,
+          missingCount: 1,
+          sizeMismatchCount: 1,
+          checkFailedCount: 0,
+          storageCheck: "complete",
+        }),
+      ]);
+      expect(head).toHaveBeenCalledTimes(4);
+      expect(removeObjects).toHaveBeenCalledWith(uploads.map(([, objectKey]) => objectKey));
+      const lastHead = Math.max(...head.mock.invocationCallOrder);
+      expect(lastHead).toBeLessThan(removeObjects.mock.invocationCallOrder[0]);
+    });
+
+    it("logs a failed R2 check as failed, not missing, and still expires and purges", async () => {
+      const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+      const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      const { client, query } = expiringClient();
+      const head = jest.fn(async (key: string) => {
+        if (key.endsWith("image-2")) throw new Error("R2 unavailable");
+        return key.endsWith("image-4") ? null : { size: key.endsWith("image-1") ? 12 : 30 };
+      });
+      const removeObjects = jest.fn(async (_keys: string | string[]) => undefined);
+
+      await expect(
+        reconcileOcrJobs(createEnv({ OCR_UPLOADS: { head, delete: removeObjects } as unknown as R2Bucket }), {
+          createClient: () => client,
+        }),
+      ).resolves.toBeUndefined();
+
+      expect(logged(info)).toEqual([]);
+      expect(logged(error)).toEqual([
+        expect.objectContaining({
+          jobUid: "job-1",
+          declaredFileCount: 4,
+          presentCount: 2,
+          missingCount: 1,
+          sizeMismatchCount: 0,
+          checkFailedCount: 1,
+          storageCheck: "failed",
+          error: expect.objectContaining({ message: "R2 unavailable" }),
+        }),
+      ]);
+      expect(
+        query.mock.calls.some(([queryConfig]) => queryText(queryConfig).includes('returning "uid", "job_kind"')),
+      ).toBe(true);
+      expect(removeObjects).toHaveBeenCalled();
+    });
+
+    it("logs each job's own R2 check error", async () => {
+      const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      jest.spyOn(console, "info").mockImplementation(() => undefined);
+      const { client } = createClient((sql) => {
+        if (
+          sql.includes('update "ocr_jobs" set') &&
+          sql.includes('returning "uid", "job_kind", "created_at", "total_images"')
+        ) {
+          return [
+            ["job-1", "item_inventory_images_v1", createdAt, 2],
+            ["job-2", "student_detail_video_v1", createdAt, 1],
+          ];
+        }
+        if (sql.includes('select "job_uid", "object_key", "byte_size" from "ocr_images"')) {
+          return [
+            ["job-1", "ocr/local/job-1/image-1", 12],
+            ["job-1", "ocr/local/job-1/image-2", 20],
+          ];
+        }
+        if (sql.includes('select "job_uid", "object_key", "byte_size" from "ocr_video_inputs"')) {
+          return [["job-2", "ocr/local/job-2/video-1", 1024]];
+        }
+        return [];
+      });
+      const head = jest.fn(async (key: string) => {
+        if (key.startsWith("ocr/local/job-1/")) throw new Error("job-1 head timed out");
+        throw new Error("job-2 head refused");
+      });
+
+      await reconcileOcrJobs(createEnv({ OCR_UPLOADS: { head, delete: jest.fn() } as unknown as R2Bucket }), {
+        createClient: () => client,
+      });
+
+      expect(logged(error)).toEqual([
+        expect.objectContaining({
+          jobUid: "job-1",
+          checkFailedCount: 2,
+          error: expect.objectContaining({ message: "job-1 head timed out" }),
+        }),
+        expect.objectContaining({
+          jobUid: "job-2",
+          jobKind: "student_detail_video_v1",
+          declaredFileCount: 1,
+          checkFailedCount: 1,
+          error: expect.objectContaining({ message: "job-2 head refused" }),
+        }),
+      ]);
+    });
+
+    it("logs the job as unchecked when its upload rows cannot be read", async () => {
+      const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      jest.spyOn(console, "info").mockImplementation(() => undefined);
+      const { client } = expiringClient({ failUploadRead: true });
+      const head = jest.fn(async () => null);
+      const removeObjects = jest.fn(async (_keys: string | string[]) => undefined);
+
+      await reconcileOcrJobs(createEnv({ OCR_UPLOADS: { head, delete: removeObjects } as unknown as R2Bucket }), {
+        createClient: () => client,
+      });
+
+      expect(logged(error)).toEqual([
+        expect.objectContaining({ jobUid: "job-1", ageSeconds: 930, declaredFileCount: 4, storageCheck: "failed" }),
+      ]);
+      expect(logged(error)[0]).not.toHaveProperty("missingCount");
+      expect(head).not.toHaveBeenCalled();
+      expect(removeObjects).toHaveBeenCalled();
+    });
+
+    it("logs nothing when no upload expired", async () => {
+      const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+      const { client } = createClient(() => []);
+      const head = jest.fn(async () => null);
+
+      await reconcileOcrJobs(createEnv({ OCR_UPLOADS: { head, delete: jest.fn() } as unknown as R2Bucket }), {
+        createClient: () => client,
+      });
+
+      expect(logged(info)).toEqual([]);
+      expect(head).not.toHaveBeenCalled();
+    });
   });
 });

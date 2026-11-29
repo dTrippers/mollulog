@@ -1,6 +1,7 @@
 // The Sentry SDK is about 30KB gzipped, so it is loaded after the page has loaded instead of with the entry chunk.
 // Errors raised before then are queued here and reported once the SDK is ready.
 type SentryModule = typeof import("./observability-sentry.client");
+type ClientErrorCaptureOptions = import("./observability-sentry.client").ClientErrorCaptureOptions;
 type PendingReport = (sentry: SentryModule) => void;
 
 type PublicObservabilityConfig = {
@@ -131,11 +132,15 @@ export function initializeClientObservability() {
   }
 }
 
-export function captureClientError(error: unknown, context: Record<string, unknown> = {}) {
+export function captureClientError(
+  error: unknown,
+  context: Record<string, unknown> = {},
+  options: ClientErrorCaptureOptions = {},
+) {
   initializeClientObservability();
 
   if (sentry) {
-    sentry.captureClientErrorWithSentry(error, context);
+    sentry.captureClientErrorWithSentry(error, context, options);
     return;
   }
 
@@ -143,6 +148,6 @@ export function captureClientError(error: unknown, context: Record<string, unkno
   if (!config.frontSentryDsn) {
     return;
   }
-  enqueueReport((module) => module.captureClientErrorWithSentry(error, context));
+  enqueueReport((module) => module.captureClientErrorWithSentry(error, context, options));
   void loadSentry(config.frontSentryDsn, config.stage);
 }
