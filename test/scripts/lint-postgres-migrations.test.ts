@@ -108,6 +108,11 @@ describe("PostgreSQL migration lint", () => {
       "CREATE DOMAIN positive_integer AS integer CHECK (VALUE > 0);\n",
       "unparsed CHECK ( at 20261201000100_new.sql:1",
     ],
+    [
+      "a foreign key added inside a DO block",
+      "DO $$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'example_coupon_fk') THEN\n    ALTER TABLE example ADD CONSTRAINT example_coupon_fk FOREIGN KEY (coupon_id) REFERENCES coupons (id);\n  END IF;\nEND $$;\n",
+      "unparsed FOREIGN KEY at 20261201000100_new.sql:4",
+    ],
   ])("rejects %s in a migration", (_name, sql, key) => {
     const result = lintFixture({ migrations: { "20261201000100_new.sql": sql } });
     expect(result.status).toBe(1);
@@ -157,6 +162,21 @@ describe("PostgreSQL migration lint", () => {
     const result = runMigrationLint([migrationsDirectory, schemaFile, listFile]);
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
+  });
+
+  it("keeps a foreign key that references a dropped table unless the drop cascades", () => {
+    const migrations = (drop: string) => ({
+      "20261201000100_create.sql":
+        "CREATE TABLE a (id integer PRIMARY KEY);\nCREATE TABLE b (a_id integer REFERENCES a(id));\n",
+      "20261201000200_drop.sql": `${drop}\n`,
+    });
+    const kept = lintFixture({ migrations: migrations("DROP TABLE a;") });
+    expect(kept.status).toBe(1);
+    expect(kept.stderr).toContain("- foreign key b(a_id) references a (");
+
+    const cascaded = lintFixture({ migrations: migrations("DROP TABLE a CASCADE;") });
+    expect(cascaded.stderr).toBe("");
+    expect(cascaded.status).toBe(0);
   });
 
   it("follows a renamed table", () => {

@@ -29,8 +29,11 @@ function normalizeIdentifier(identifier) {
   return parts.length === 2 && parts[0] === "public" ? parts[1] : parts.join(".");
 }
 
+const DO_BLOCK_START = /\bDO(?:\s+LANGUAGE\s+[A-Za-z_]\w*)?\s*$/i;
+
 // Replaces comments, string literals and dollar-quoted bodies with spaces, keeping every offset and line break, so
-// that keywords inside them are not read as DDL. Double-quoted identifiers are kept.
+// that keywords inside them are not read as DDL. Double-quoted identifiers are kept. The body of a DO block runs as
+// SQL, so only its own comments and string literals are replaced.
 export function maskSql(source) {
   let masked = "";
   let index = 0;
@@ -58,7 +61,13 @@ export function maskSql(source) {
     if (match) {
       const end = source.indexOf(match[0], index + match[0].length);
       const stop = end === -1 ? source.length : end + match[0].length;
-      masked += blank(source.slice(index, stop));
+      if (DO_BLOCK_START.test(masked)) {
+        const bodyEnd = end === -1 ? source.length : end;
+        const body = maskSql(source.slice(index + match[0].length, bodyEnd));
+        masked += blank(match[0]) + body + blank(source.slice(bodyEnd, stop));
+      } else {
+        masked += blank(source.slice(index, stop));
+      }
       index = stop;
       continue;
     }
@@ -358,8 +367,13 @@ function applyStatement(state, statement) {
   }
   const dropTable = text.match(DROP_TABLE);
   if (dropTable) {
+    // A table's own items go with it. Foreign keys of other tables that reference it go only with CASCADE (PostgreSQL);
+    // without it PostgreSQL refuses the drop, and SQLite keeps them, as in a D1 table rebuild.
+    const cascade = /\bCASCADE\s*$/i.test(dropTable[1]);
     const tables = droppedNames(dropTable[1]);
-    state.items = state.items.filter((item) => !tables.includes(item.table) && !tables.includes(item.referencedTable));
+    state.items = state.items.filter(
+      (item) => !tables.includes(item.table) && !(cascade && tables.includes(item.referencedTable)),
+    );
     return true;
   }
   return false;
