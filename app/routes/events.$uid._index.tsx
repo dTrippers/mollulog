@@ -35,7 +35,6 @@ import {
 } from "~/models/favorite-students";
 import { getRecruitmentGroupByUidStrict } from "~/models/recruitment";
 import {
-  getRecruitmentGroupTimelineContents,
   type PageRecruitment,
   pagePrimaryRecruitmentPeriod,
   pageRecruitmentGroupUids,
@@ -46,7 +45,7 @@ import {
 } from "~/models/recruitment-pages.server";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
 import type { TimelineContent } from "~/models/timeline-content";
-import { getTimelineContent } from "~/models/timeline-dates.server";
+import { getDatedRecruitmentGroupTimelineContents, getTimelineContent } from "~/models/timeline-dates.server";
 import { EventOpinions } from "./events.$uid._components/EventOpinions";
 import type { EventLayoutContext } from "./events.$uid._components/event-screens";
 import { type EventShopPortalData, getEventShopPortalData } from "./events.$uid._components/event-shop-availability";
@@ -82,10 +81,14 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
         source,
       })
     ).get(content.uid);
-    const groupContents = await getRecruitmentGroupTimelineContents(env, pageRecruitmentGroupUids(index, content), {
-      ctx,
-      index,
-    });
+    const groupContents = await getDatedRecruitmentGroupTimelineContents(
+      env,
+      pageRecruitmentGroupUids(index, content),
+      {
+        ctx,
+        index,
+      },
+    );
     siblingEvents = [
       ...new Map(
         [...groupContents.values()]

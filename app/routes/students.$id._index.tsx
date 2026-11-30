@@ -30,6 +30,7 @@ import { getStudentGradingsByStudentWithUsers } from "~/models/student-grading.s
 import { getTagCountsByStudent } from "~/models/student-grading-tag.server";
 import { readStudentRecruitmentPageUids } from "~/models/recruitment-pages.server";
 import { getTimelineContentsByRecruitmentGroupUids, getTimelineContentsByUids } from "~/models/timeline-content.server";
+import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 import { getStudentDetailContent } from "~/views/student-detail-content.server";
 import { getStudentRelevantTimelineContents } from "./students.$id";
 import StudentAiSummaryCard from "./students.$id._components/StudentAiSummaryCard";
@@ -173,7 +174,12 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
         ),
         extraPageUids.length > 0 ? getTimelineContentsByUids(publicReadEnv, extraPageUids, { ctx }) : [],
       ]);
-      return [...byGroup, ...extra.filter((content) => !byGroup.some((candidate) => candidate.uid === content.uid))];
+      // The recruitment history shows and orders the pages by their dates by the rule.
+      return applyTimelineDateRule(
+        env,
+        [...byGroup, ...extra.filter((content) => !byGroup.some((candidate) => candidate.uid === content.uid))],
+        { ctx },
+      );
     },
   );
   const variantPrimaryStudentUids = student.character.studentVariants.map((variant) => variant.primaryStudent.uid);

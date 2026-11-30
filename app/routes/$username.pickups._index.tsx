@@ -21,7 +21,7 @@ import {
   getRecruitmentResults,
 } from "~/models/recruitment-result.server";
 import { getAllStudentsMap } from "~/models/student";
-import { getRecruitmentGroupTimelineContents } from "~/models/recruitment-pages.server";
+import { getDatedRecruitmentGroupTimelineContents } from "~/models/timeline-dates.server";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { useUserLayout } from "./$username._components/user-layout";
 import PickupHistoryList from "./$username.pickups._components/PickupHistoryList";
@@ -82,7 +82,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists, not BAQL's.
     getRecruitmentGroupsByUids(env, eventUids).then((groups) => showRecruitmentGroups(env, groups, { ctx })),
     // A group's pages: the contents that name it, its link rows, and the forecast periods GL banners confirm for it.
-    getRecruitmentGroupTimelineContents(publicReadEnv, eventUids, { ctx }),
+    getDatedRecruitmentGroupTimelineContents(publicReadEnv, eventUids, { ctx }),
     getKoreanRecruitmentPoolStudents(env),
   ]);
   const commentMap = await getRecruitmentResultComments(

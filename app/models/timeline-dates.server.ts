@@ -24,7 +24,11 @@ import { getHomeJointFiringDrills } from "~/models/home-overview";
 import { getMainStories } from "~/models/main-story";
 import { loadKoreanRaidSeasons } from "~/models/raid-season.server";
 import { getAllHistoricalRecruitmentGroupsOrThrow } from "~/models/recruitment";
-import { readRecruitmentGroupPageIndex } from "~/models/recruitment-pages.server";
+import {
+  getRecruitmentGroupTimelineContents,
+  type RecruitmentGroupPageIndex,
+  readRecruitmentGroupPageIndex,
+} from "~/models/recruitment-pages.server";
 import { getAllRaidRows, type TimelineRaidRow } from "~/models/timeline-content.server";
 
 // The Korean-server dates of timeline rows, by the reading rule of `@dtrippers/mollulog-sdk` (implementation direction
@@ -383,4 +387,37 @@ export async function getFutureRaidRows(
   options: TimelineDateReadOptions = {},
 ): Promise<TimelineRaidRow[]> {
   return selectTimelinePeriod(await getRaidRows(env, options), { endAtOrAfter: now });
+}
+
+/**
+ * The timeline contents that show each of `recruitmentGroupUids` (`getRecruitmentGroupTimelineContents`), with their
+ * dates by the rule, each group's in start order by those dates. A group no content shows is absent.
+ */
+export async function getDatedRecruitmentGroupTimelineContents(
+  env: Env,
+  recruitmentGroupUids: readonly string[],
+  options: TimelineDateReadOptions & { index?: RecruitmentGroupPageIndex } = {},
+): Promise<Map<string, TimelineContent[]>> {
+  const { index, ...dateOptions } = options;
+  const byGroup = await getRecruitmentGroupTimelineContents(env, recruitmentGroupUids, {
+    ctx: options.ctx,
+    forceRefresh: options.forceRefresh,
+    index,
+  });
+  const contents = [...new Map([...byGroup.values()].flat().map((content) => [content.uid, content])).values()];
+  const dated = new Map(
+    (await applyTimelineDateRule(env, contents, dateOptions)).map((content) => [content.uid, content]),
+  );
+  return new Map(
+    [...byGroup].map(([groupUid, groupContents]) => [
+      groupUid,
+      selectTimelinePeriod(
+        groupContents.flatMap((content) => {
+          const datedContent = dated.get(content.uid);
+          return datedContent ? [datedContent] : [];
+        }),
+        {},
+      ),
+    ]),
+  );
 }

@@ -140,9 +140,12 @@ async function selectRaidContentsOfTypes(
 
   const rowsByGlUid = new Map<string, TimelineRaidRow[]>();
   const forecastContents: TimelineRaidContent[] = [];
+  const unlinkedRows: TimelineRaidRow[] = [];
   for (const row of sortedRows) {
     const resolution = resolve(row);
-    if (resolution.kind === "gl") {
+    if (resolution.kind === "unlinked") {
+      unlinkedRows.push(row);
+    } else if (resolution.kind === "gl") {
       rowsByGlUid.set(resolution.schedule.uid, [...(rowsByGlUid.get(resolution.schedule.uid) ?? []), row]);
     } else if (resolution.kind === "jp") {
       const schedule = toRaidRowListSchedule(row, resolution);
@@ -159,8 +162,10 @@ async function selectRaidContentsOfTypes(
       if (linkedRows) {
         return linkedRows.map((row) => toTimelineRaidContent(withoutRaidSeason(row), schedule));
       }
-      const matchingContent = findRaidContentForSchedule(sortedRows, schedule);
-      if (!matchingContent || resolve(matchingContent).kind !== "unlinked") {
+      // Only a row without a JP season is looked up by its `content_uid`: a linked row's may hold a `gl` uid of another
+      // season until M2 (stage 4 design 6.1).
+      const matchingContent = findRaidContentForSchedule(unlinkedRows, schedule);
+      if (!matchingContent) {
         return [];
       }
       return [toTimelineRaidContent(withoutRaidSeason(matchingContent), schedule)];

@@ -127,8 +127,11 @@ async function getSearchIndex(env: Env, ctx?: ExecutionContext): Promise<SearchI
 async function buildSearchIndex(env: Env, ctx?: ExecutionContext): Promise<SearchIndexEntry[]> {
   const [students, timelineContents] = await Promise.all([
     getAllStudents(env, true),
-    // The latest row of a content and the shown start follow the rows' dates by the rule.
-    getAllTimelineContentsMeta(env, { ctx }).then((contents) => applyTimelineDateRule(env, contents, { ctx })),
+    // The latest row of a content and the shown start follow the rows' dates by the rule, read for the searchable
+    // types only: the rule keeps a row's type, and no `content_uid` is shared with a type the index leaves out.
+    getAllTimelineContentsMeta(env, { ctx }).then((contents) =>
+      applyTimelineDateRule(env, contents.filter(isSearchableTimelineContent), { ctx }),
+    ),
   ]);
 
   const studentEntries: SearchIndexEntry[] = students.map((student) => {

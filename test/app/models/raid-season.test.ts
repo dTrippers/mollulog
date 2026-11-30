@@ -374,6 +374,30 @@ describe("warmKoreanRaidCache", () => {
   });
 });
 
+describe("getRaidRecordSeasons of the Korean server", () => {
+  it("lists BAQL's gl seasons with their numbers and dates and their JP schedules' attributes", async () => {
+    // BAQL's gl schedule of JP 92 records another boss, terrain and defense type than the JP schedule.
+    const glOf92 = {
+      ...GL_TOTAL_ASSAULT_89,
+      terrain: "outdoor",
+      raidBoss: { uid: "binah", name: "비나" },
+      defenseTypeSets: [{ difficulty: "lunatic", defenseTypes: ["light"] }],
+    };
+    serveBaql([raidListItem(glOf92)], JP_RAWS.map(raidListItem), []);
+
+    const [season] = await getRaidRecordSeasons(env, "kr");
+
+    expect(season).toMatchObject({
+      seasonIndex: 89,
+      startAt: "2026-12-15T02:00:00.000Z",
+      terrain: "indoor",
+      boss: { name: "페로로지라" },
+      displayDefenseTypes: ["special"],
+      counterpartSeasonIndex: 92,
+    });
+  });
+});
+
 describe("getRaidRecordSeasons with forecast seasons", () => {
   it("lists no forecast Korean season, and gives a JP season a forecast's Korean number only for display", async () => {
     serveBaqlWithoutForecasts();

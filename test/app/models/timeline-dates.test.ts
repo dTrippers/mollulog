@@ -13,10 +13,11 @@ import { getHomeJointFiringDrills } from "~/models/home-overview";
 import { getMainStories } from "~/models/main-story";
 import { loadKoreanRaidSeasons } from "~/models/raid-season.server";
 import { getAllHistoricalRecruitmentGroupsOrThrow } from "~/models/recruitment";
-import { readRecruitmentGroupPageIndex } from "~/models/recruitment-pages.server";
+import { getRecruitmentGroupTimelineContents, readRecruitmentGroupPageIndex } from "~/models/recruitment-pages.server";
 import { getAllRaidRows } from "~/models/timeline-content.server";
 import {
   applyTimelineDateRule,
+  getDatedRecruitmentGroupTimelineContents,
   getHomeMainStoryContent,
   getTimelineContent,
   getTimelineContentDatesByContentUid,
@@ -43,7 +44,10 @@ jest.mock("~/models/home-overview", () => ({ getHomeJointFiringDrills: jest.fn()
 jest.mock("~/models/main-story", () => ({ getMainStories: jest.fn() }));
 jest.mock("~/models/raid-season.server", () => ({ loadKoreanRaidSeasons: jest.fn() }));
 jest.mock("~/models/recruitment", () => ({ getAllHistoricalRecruitmentGroupsOrThrow: jest.fn() }));
-jest.mock("~/models/recruitment-pages.server", () => ({ readRecruitmentGroupPageIndex: jest.fn() }));
+jest.mock("~/models/recruitment-pages.server", () => ({
+  readRecruitmentGroupPageIndex: jest.fn(),
+  getRecruitmentGroupTimelineContents: jest.fn(),
+}));
 jest.mock("~/models/timeline-content.server", () => ({ getAllRaidRows: jest.fn() }));
 
 const env = {} as Env;
@@ -365,5 +369,38 @@ describe("period readers", () => {
       endAt: null,
     });
     await expect(getTimelineContentDatesByContentUid(env, "absent")).resolves.toBeNull();
+  });
+
+  it("gives a group's pages their dates by the rule, in start order by those dates", async () => {
+    jest.mocked(getRecruitmentGroupTimelineContents).mockResolvedValue(
+      new Map([
+        ["group-a", [runningByBaql, own]],
+        ["group-b", [own]],
+      ]),
+    );
+
+    const contents = await getDatedRecruitmentGroupTimelineContents(env, ["group-a", "group-b"]);
+
+    // By stored dates "running-by-baql" (11-01) comes first; by BAQL's it starts on 11-28, after "own".
+    expect(
+      [...contents].map(([groupUid, pages]) => [
+        groupUid,
+        pages.map((page) => [page.uid, page.startAt, page.confirmed]),
+      ]),
+    ).toEqual([
+      [
+        "group-a",
+        [
+          ["own", "2026-11-25T02:00:00.000Z", false],
+          ["running-by-baql", "2026-11-28T02:00:00.000Z", true],
+        ],
+      ],
+      ["group-b", [["own", "2026-11-25T02:00:00.000Z", false]]],
+    ]);
+    expect(getRecruitmentGroupTimelineContents).toHaveBeenCalledWith(env, ["group-a", "group-b"], {
+      ctx: undefined,
+      forceRefresh: undefined,
+      index: undefined,
+    });
   });
 });

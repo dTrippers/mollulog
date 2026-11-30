@@ -115,7 +115,17 @@ jest.mock("~/models/timeline-content.server", () => ({
   ...jest.requireActual<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
   getTimelineContentsByRecruitmentGroupUids: jest.fn(),
 }));
-jest.mock("~/models/timeline-dates.server", () => ({ getTimelineContent: jest.fn() }));
+jest.mock("~/models/timeline-dates.server", () => ({
+  getTimelineContent: jest.fn(),
+  // The rule's dates are tested with `timeline-dates.server`; here a group's pages keep the dates they are read with.
+  getDatedRecruitmentGroupTimelineContents: jest.fn((...args: unknown[]) =>
+    (
+      jest.requireMock("~/models/recruitment-pages.server") as {
+        getRecruitmentGroupTimelineContents: (...args: unknown[]) => unknown;
+      }
+    ).getRecruitmentGroupTimelineContents(...args),
+  ),
+}));
 
 jest.mock("~/models/recruitment", () => ({
   getAllHistoricalRecruitmentGroups: jest.fn(),

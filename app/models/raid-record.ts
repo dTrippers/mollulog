@@ -32,7 +32,7 @@ import {
 } from "~/domain/raid-record";
 import { compareInstantDesc, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { getAllRaidSchedules, type RaidScheduleListItem } from "~/models/raid";
-import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
+import { getKoreanGlRaidSchedules, getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getRecruitedStudents, type RecruitedStudent } from "~/models/recruited-student";
 import { getAllStudents, getStudentGrowthVisualsBatch, getStudentWeaponAvailability } from "~/models/student";
 
@@ -106,7 +106,11 @@ export async function getRaidRecordSeasons(
   { forecastCounterparts = false }: { forecastCounterparts?: boolean } = {},
 ): Promise<RaidRecordSeason[]> {
   const [schedules, krSchedules] = await Promise.all([
-    getAllRaidSchedules(env, false, { region: raidRecordServerRegion(server) }),
+    // A Korean season is BAQL's `gl` schedule with its number and dates, and its JP schedule's boss, terrain and defense
+    // types (decision record 1.1.5).
+    server === "kr"
+      ? getKoreanGlRaidSchedules(env)
+      : getAllRaidSchedules(env, false, { region: raidRecordServerRegion(server) }),
     server === "jp"
       ? forecastCounterparts
         ? getNumberedKoreanRaidSchedules(env)

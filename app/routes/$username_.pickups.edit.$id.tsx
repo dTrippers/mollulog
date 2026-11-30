@@ -46,8 +46,7 @@ import {
   upsertRecruitmentResult,
 } from "~/models/recruitment-result.server";
 import { getAllStudents } from "~/models/student";
-import { getRecruitmentGroupTimelineContents } from "~/models/recruitment-pages.server";
-import { getTimelineContent } from "~/models/timeline-dates.server";
+import { getDatedRecruitmentGroupTimelineContents, getTimelineContent } from "~/models/timeline-dates.server";
 import PickupEventPicker, { type PickupEventOption } from "./$username.pickups._components/PickupEventPicker";
 import PickupHistoryImporter from "./$username.pickups._components/PickupHistoryImporter";
 import PickupStudentPicker, { FieldError } from "./$username.pickups._components/PickupStudentPicker";
@@ -160,7 +159,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     (g) => g.recruitments.some((r) => r.pickup && r.student) && isInstantBefore(g.startAt, now),
   );
   // A group's pages: the contents that name it, its link rows, and the forecast periods GL banners confirm for it.
-  const timelineContentsByGroupUid = await getRecruitmentGroupTimelineContents(
+  const timelineContentsByGroupUid = await getDatedRecruitmentGroupTimelineContents(
     publicReadEnv,
     pickupGroups.map((group) => group.uid),
     { ctx },
@@ -298,7 +297,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   // representative content (e.g. for community post linking). See TODO in project notes:
   // this policy isn't user-facing yet.
   const groupTimelineContents =
-    (await getRecruitmentGroupTimelineContents(publicReadEnv, [data.eventUid], { ctx })).get(data.eventUid) ?? [];
+    (await getDatedRecruitmentGroupTimelineContents(publicReadEnv, [data.eventUid], { ctx })).get(data.eventUid) ?? [];
   const timelineContent = groupTimelineContents[0];
   const callChargeAnchor = await getTimelineContent(publicReadEnv, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx });
   if (!callChargeAnchor) {
