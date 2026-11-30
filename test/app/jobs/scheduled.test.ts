@@ -7,7 +7,7 @@ import { getMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
-import { warmRecruitmentCache } from "~/models/recruitment";
+import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { getAllStudentsFavoriteItems } from "~/models/resource";
 import { getCampaignFarmingStages } from "~/models/stage";
 import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/models/student";
@@ -81,8 +81,8 @@ jest.mock("~/models/growth-resource", () => ({
   getStudentSkillCosts: jest.fn(),
 }));
 
-jest.mock("~/models/recruitment", () => ({
-  warmRecruitmentCache: jest.fn(),
+jest.mock("~/models/recruitment-pages.server", () => ({
+  warmRecruitmentPagesCache: jest.fn(),
 }));
 
 jest.mock("~/models/raid-season.server", () => ({
@@ -136,7 +136,9 @@ const mockedGetCampaignFarmingStages = getCampaignFarmingStages as jest.MockedFu
 const mockedGetRecruitTicketSource = getRecruitTicketSource as jest.MockedFunction<typeof getRecruitTicketSource>;
 const mockedGetStudentGearData = getStudentGearData as jest.MockedFunction<typeof getStudentGearData>;
 const mockedGetStudentSkillCosts = getStudentSkillCosts as jest.MockedFunction<typeof getStudentSkillCosts>;
-const mockedWarmRecruitmentCache = warmRecruitmentCache as jest.MockedFunction<typeof warmRecruitmentCache>;
+const mockedWarmRecruitmentPagesCache = warmRecruitmentPagesCache as jest.MockedFunction<
+  typeof warmRecruitmentPagesCache
+>;
 const mockedWarmRaidCache = warmKoreanRaidCache as jest.MockedFunction<typeof warmKoreanRaidCache>;
 
 function createEnv(markers: Record<string, string | null> = {}) {
@@ -165,7 +167,7 @@ beforeEach(() => {
   mockedGetStudentSkillItemsBatch.mockResolvedValue(new Map());
   mockedGetStudentGearData.mockResolvedValue(new Map());
   mockedGetStudentSkillCosts.mockResolvedValue(new Map());
-  mockedWarmRecruitmentCache.mockResolvedValue([]);
+  mockedWarmRecruitmentPagesCache.mockResolvedValue(undefined);
   mockedWarmRaidCache.mockResolvedValue([]);
   mockedGetMainStories.mockResolvedValue([]);
   mockedGetAllStudentsFavoriteItems.mockResolvedValue([]);
@@ -210,7 +212,7 @@ describe("runScheduledJobs", () => {
 
     expect(mockedSyncRawStudents).toHaveBeenCalledWith(env, true);
     expect(mockedSyncStudentDirectory).toHaveBeenCalledWith(env, true);
-    expect(mockedWarmRecruitmentCache).toHaveBeenCalledWith(env, true);
+    expect(mockedWarmRecruitmentPagesCache).toHaveBeenCalledWith(env, true);
     expect(mockedWarmRaidCache).toHaveBeenCalledWith(env, true, ctx);
     expect(mockedGetMainStories).toHaveBeenCalledWith(env, true);
     expect(mockedGetAllStudentsFavoriteItems).toHaveBeenCalledWith(env, true);
@@ -268,7 +270,7 @@ describe("runScheduledJobs", () => {
 
     expect(mockedSyncRawStudents).not.toHaveBeenCalled();
     expect(mockedSyncStudentDirectory).not.toHaveBeenCalled();
-    expect(mockedWarmRecruitmentCache).not.toHaveBeenCalled();
+    expect(mockedWarmRecruitmentPagesCache).not.toHaveBeenCalled();
     expect(mockedWarmRaidCache).not.toHaveBeenCalled();
     expect(mockedGetMainStories).not.toHaveBeenCalled();
     expect(mockedGetAllStudentsFavoriteItems).not.toHaveBeenCalled();
