@@ -48,6 +48,7 @@ const mockGetTimelineContentsByUids = jest.fn<
   (env: Env, uids: string[], options: { ctx?: unknown }) => Promise<unknown[]>
 >(async () => []);
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+const mockGetEventContentsList = jest.fn<(env: Env) => Promise<unknown[]>>(async () => []);
 
 jest.mock("~/auth/authenticator.server", () => ({
   getActiveSensei: mockGetActiveSensei,
@@ -95,6 +96,10 @@ jest.mock("~/models/recruitment-pages.server", () => ({
 
 jest.mock("~/views/student-detail-content.server", () => ({
   getStudentDetailContent: mockGetStudentDetailContent,
+}));
+
+jest.mock("~/models/event-content", () => ({
+  getEventContentsList: mockGetEventContentsList,
 }));
 
 jest.mock("~/lib/observability.server", () => ({
@@ -366,6 +371,41 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
     expect(mockGetTimelineContentsByRecruitmentGroupUids).toHaveBeenCalledWith(env, ["5th-fes"], { ctx: undefined });
     expect(mockGetTimelineContentsByUids).toHaveBeenCalledWith(env, ["art-on-strings"], { ctx: undefined });
     expect(result.recruitments.map(({ uid }) => uid)).toEqual(["5th-fes", "art-on-strings"]);
+  });
+
+  it("shows a page that points at BAQL content with the rule's dates, not the stored ones", async () => {
+    // The stored row was entered as a forecast; BAQL's GL schedule of the run opens 90 minutes later and ends a day later.
+    const linked = {
+      ...contents[0],
+      uid: "5th-fes-event",
+      contentType: "event",
+      contentUid: "860",
+      runType: "first",
+      endless: false,
+      confirmed: false,
+    };
+    mockGetStudentDetailData.mockResolvedValueOnce(student([featured]));
+    mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([linked]);
+    mockGetEventContentsList.mockResolvedValueOnce([
+      {
+        uid: "860",
+        schedules: [
+          { region: "jp", runType: "first", startAt: "2025-12-09T03:00:00.000Z", endAt: "2025-12-23T03:00:00.000Z" },
+          { region: "gl", runType: "first", startAt: "2026-06-09T03:30:00.000Z", endAt: "2026-06-17T03:00:00.000Z" },
+        ],
+      },
+    ]);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockGetEventContentsList).toHaveBeenCalledTimes(1);
+    expect(result.recruitments).toEqual([
+      expect.objectContaining({
+        uid: "5th-fes-event",
+        since: "2026-06-09T03:30:00.000Z",
+        until: "2026-06-17T03:00:00.000Z",
+      }),
+    ]);
   });
 
   it("fails the page when the rows cannot be read", async () => {
