@@ -288,6 +288,7 @@ export const pgTimelineContentRecruitmentGroupsTable = pgTable(
     updatedAt: timestamptz("updated_at").notNull().defaultNow(),
     recruitmentType: text("recruitment_type").$type<TimelineContentForecastRecruitmentType>(),
     nonPickupStudentUids: text("non_pickup_student_uids").array(),
+    jpRecruitmentBannerUids: text("jp_recruitment_banner_uids").array(),
   },
   (table) => [
     index("timeline_content_recruitment_groups_content_uid_idx").on(table.timelineContentUid),
