@@ -8,7 +8,13 @@ import {
 import { renderMarkdownToSafeHtml } from "~/lib/markdown.server";
 import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import { getRecruitmentGroupsByUids } from "~/models/recruitment";
-import { type PageRecruitment, pageRecruitmentList, readPageRecruitments } from "~/models/recruitment-pages.server";
+import {
+  type PageRecruitment,
+  pageRecruitmentGroupUids,
+  pageRecruitmentList,
+  readPageRecruitments,
+  readRecruitmentGroupPageIndex,
+} from "~/models/recruitment-pages.server";
 import { getAllStudentsMap } from "~/models/student";
 import { getGradingTagsByGradingUids } from "~/models/student-grading-tag.server";
 import { getTimelineContentsByUids } from "~/models/timeline-content.server";
@@ -49,11 +55,14 @@ export async function enrichCommunityFeedPosts(
   const timelineContentMap = new Map<string, CommunityFeedStatsTimelineContent>(
     timelineContents.map((content) => [content.uid, content]),
   );
-  const recruitmentGroupUids = timelineContents
-    .map((content) => content.recruitmentGroupUid)
-    .filter((uid): uid is string => uid !== null);
+  // The BAQL groups the subject pages show: their columns, link rows and the forecast periods GL banners confirm.
+  const index = timelineContents.length > 0 ? await readRecruitmentGroupPageIndex(env, { ctx }) : null;
+  const recruitmentGroupUids = index
+    ? [...new Set(timelineContents.flatMap((content) => pageRecruitmentGroupUids(index, content)))]
+    : [];
   // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists, not BAQL's.
-  const baqlRecruitmentGroups = recruitmentGroupUids.length > 0 ? await getRecruitmentGroupsByUids(env, recruitmentGroupUids) : [];
+  const baqlRecruitmentGroups =
+    recruitmentGroupUids.length > 0 ? await getRecruitmentGroupsByUids(env, recruitmentGroupUids) : [];
   const recruitmentGroups = await showRecruitmentGroups(env, baqlRecruitmentGroups);
   const recruitmentGroupMap = new Map<string, CommunityFeedStatsRecruitmentGroup>(
     recruitmentGroups.map((group) => [group.uid, group]),
@@ -66,12 +75,9 @@ export async function enrichCommunityFeedPosts(
       timelineContentMap,
     }),
     timelineContents.length > 0
-      ? readPageRecruitments(
-          env,
-          timelineContents,
-          new Map(baqlRecruitmentGroups.map((group) => [group.uid, group])),
-          { ctx },
-        )
+      ? readPageRecruitments(env, timelineContents, new Map(baqlRecruitmentGroups.map((group) => [group.uid, group])), {
+          ctx,
+        })
       : new Map<string, PageRecruitment>(),
   ]);
 

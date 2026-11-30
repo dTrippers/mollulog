@@ -2,15 +2,21 @@ import type { ForecastPeriodRow } from "@dtrippers/mollulog-sdk";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { DocumentNode } from "graphql";
 import { getPostgresRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
+import { RecruitmentTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { getEventContentsList } from "~/models/event-content";
 import { getAllHistoricalRecruitmentGroupsOrThrow, getRecruitmentPoolStudents } from "~/models/recruitment";
 import {
+  getRecruitmentGroupTimelineContents,
   MissingConfirmedRecruitmentGroupError,
   pagePrimaryRecruitmentPeriod,
+  pageRecruitmentGroupUids,
   pageRecruitmentList,
+  pageSimulationAvailable,
+  pageSimulationPeriod,
   readForecastReleaseDates,
   readPageRecruitments,
+  readRecruitmentGroupPageIndex,
   readShownRecruitmentGroups,
   readStudentRecruitmentPageUids,
   UnresolvedForecastPeriodError,
@@ -19,6 +25,7 @@ import {
   getAllEventScheduleRows,
   getEventScheduleRows,
   getMainStoryScheduleRows,
+  getTimelineContentsByRecruitmentGroupUids,
   getTimelineContentsByUids,
 } from "~/models/timeline-content.server";
 import { recruitmentRowsFor } from "../../helpers/recruitment-pages";
@@ -40,6 +47,7 @@ jest.mock("~/models/timeline-content.server", () => ({
   getAllEventScheduleRows: jest.fn(),
   getEventScheduleRows: jest.fn(),
   getMainStoryScheduleRows: jest.fn(async () => []),
+  getTimelineContentsByRecruitmentGroupUids: jest.fn(async () => []),
   getTimelineContentsByUids: jest.fn(),
 }));
 
@@ -341,6 +349,21 @@ describe("readStudentRecruitmentPageUids", () => {
     await expect(readStudentRecruitmentPageUids(env, "10147", ["summer-limited"])).resolves.toEqual(["art-on-strings"]);
   });
 
+  it("finds the page that lists the student after a GL banner confirms every banner of the period", async () => {
+    // The list then goes with the confirmed group (sdk), and the page has no forecast part left.
+    glBanners = [
+      { uid: "gl_1", jpBanner: { uid: "jp_51040" }, recruitmentGroup: { uid: "summer-limited" } },
+      { uid: "gl_2", jpBanner: { uid: "jp_51041" }, recruitmentGroup: { uid: "summer-limited" } },
+    ];
+    jest
+      .mocked(getAllHistoricalRecruitmentGroupsOrThrow)
+      .mockResolvedValue([
+        { uid: "summer-limited", recruitmentType: "limited", startAt: START, endAt: END, recruitments: [] },
+      ] as never);
+
+    await expect(readStudentRecruitmentPageUids(env, "10155", [])).resolves.toEqual(["art-on-strings"]);
+  });
+
   it("finds no page for another student", async () => {
     await expect(readStudentRecruitmentPageUids(env, "10001", [])).resolves.toEqual([]);
   });
@@ -354,7 +377,122 @@ describe("readForecastReleaseDates", () => {
   });
 });
 
+describe("the pages of a BAQL group (C1 A)", () => {
+  const linked = { uid: "linked-page", recruitmentGroupUid: "summer-limited", startAt: "2027-03-01T02:00:00.000Z" };
+
+  beforeEach(() => {
+    // The page names no group in `recruitment_group_uid`; GL banner gl_1 confirms its JP banner jp_51041.
+    glBanners = [{ uid: "gl_1", jpBanner: { uid: "jp_51041" }, recruitmentGroup: { uid: "summer-limited" } }];
+  });
+
+  it("gives a page the groups GL banners confirm from its periods, after the group its column names", async () => {
+    const index = await readRecruitmentGroupPageIndex(env);
+
+    expect(pageRecruitmentGroupUids(index, page)).toEqual(["summer-limited"]);
+    expect(pageRecruitmentGroupUids(index, { uid: "art-on-strings", recruitmentGroupUid: "older" })).toEqual([
+      "older",
+      "summer-limited",
+    ]);
+    expect(pageRecruitmentGroupUids(index, { uid: "other", recruitmentGroupUid: null })).toEqual([]);
+  });
+
+  it("gives a group the contents its column names and the pages of the periods it confirms", async () => {
+    jest.mocked(getTimelineContentsByRecruitmentGroupUids).mockResolvedValue([linked] as never);
+
+    const contents = await getRecruitmentGroupTimelineContents(env, ["summer-limited", "unknown"]);
+
+    expect([...contents.keys()]).toEqual(["summer-limited"]);
+    expect(contents.get("summer-limited")?.map((content) => content.uid)).toEqual(["linked-page", "art-on-strings"]);
+    expect(getTimelineContentsByUids).toHaveBeenCalledWith(env, ["art-on-strings"], { ctx: undefined });
+  });
+
+  it("finds a group the pages of its confirmed periods alone", async () => {
+    jest.mocked(getTimelineContentsByRecruitmentGroupUids).mockResolvedValue([]);
+    const contents = await getRecruitmentGroupTimelineContents(env, ["summer-limited"]);
+
+    expect(contents.get("summer-limited")?.map((content) => content.uid)).toEqual(["art-on-strings"]);
+  });
+
+  it("runs the simulator on a page whose period a group confirms, or whose forecast part has a type", async () => {
+    expect(pageSimulationAvailable(await readRecruitmentGroupPageIndex(env), page)).toBe(true);
+
+    glBanners = [];
+    expect(pageSimulationAvailable(await readRecruitmentGroupPageIndex(env), page)).toBe(true);
+
+    banners = jpBanners.map((banner, index) => ({ ...banner, recruitmentType: index === 0 ? "archive" : "encore" }));
+    const untyped = await readRecruitmentGroupPageIndex(env);
+    expect(pageSimulationAvailable(untyped, page)).toBe(false);
+    expect(pageSimulationAvailable(untyped, { uid: "art-on-strings", recruitmentGroupUid: "named" })).toBe(true);
+    expect(pageSimulationAvailable(untyped, { uid: "other", recruitmentGroupUid: null })).toBe(false);
+  });
+
+  it("takes the simulator's period from the page's first period when it can run", () => {
+    const forecast = (recruitmentType?: RecruitmentTypeEnum) => ({
+      kind: "forecast" as const,
+      rowId: 40,
+      period: { startAt: START, endAt: END, ...(recruitmentType ? { recruitmentType } : {}) },
+      recruitments: [],
+    });
+    expect(
+      pageSimulationPeriod({
+        timelineContentUid: "p",
+        periods: [forecast(RecruitmentTypeEnum.Limited)],
+        handedOut: [],
+      }),
+    ).toEqual(forecast(RecruitmentTypeEnum.Limited));
+    expect(pageSimulationPeriod({ timelineContentUid: "p", periods: [forecast()], handedOut: [] })).toBeNull();
+    expect(pageSimulationPeriod({ timelineContentUid: "p", periods: [], handedOut: [] })).toBeNull();
+    expect(pageSimulationPeriod(undefined)).toBeNull();
+  });
+});
+
 describe("readShownRecruitmentGroups", () => {
+  it("hands a page's students out once, with its earliest forecast period", async () => {
+    const later = {
+      ...period,
+      id: 41,
+      startAt: "2027-03-23T02:00:00.000Z",
+      jpRecruitmentBannerUids: ["jp_51041"],
+      nonPickupStudentUids: null,
+    };
+    jest
+      .mocked(getPostgresRecruitmentGroupRows)
+      .mockImplementation(recruitmentRowsFor([], {}, [later, { ...period, jpRecruitmentBannerUids: ["jp_51040"] }]));
+
+    const { forecasts } = await readShownRecruitmentGroups(env, []);
+
+    expect(forecasts.map(({ rowId, recruitments }) => [rowId, recruitments.map(({ student: s }) => s?.uid)])).toEqual([
+      [40, ["10146", "10155", "16020"]],
+      [41, ["10147"]],
+    ]);
+  });
+
+  it("hands a page's students out once, with the first of the groups GL banners confirm from its periods", async () => {
+    const second = { ...period, id: 41, jpRecruitmentBannerUids: ["jp_51041"], nonPickupStudentUids: null };
+    jest
+      .mocked(getPostgresRecruitmentGroupRows)
+      .mockImplementation(recruitmentRowsFor([], {}, [{ ...period, jpRecruitmentBannerUids: ["jp_51040"] }, second]));
+    glBanners = [
+      { uid: "gl_1", jpBanner: { uid: "jp_51040" }, recruitmentGroup: { uid: "first-group" } },
+      { uid: "gl_2", jpBanner: { uid: "jp_51041" }, recruitmentGroup: { uid: "second-group" } },
+    ];
+    const group = (uid: string) => ({ uid, recruitmentType: "limited", startAt: START, endAt: END, recruitments: [] });
+    jest
+      .mocked(getAllHistoricalRecruitmentGroupsOrThrow)
+      .mockResolvedValue([group("first-group"), group("second-group")] as never);
+
+    const { groups, forecasts } = await readShownRecruitmentGroups(env, [
+      group("first-group"),
+      group("second-group"),
+    ] as never);
+
+    expect(groups.map(({ group: shown }) => [shown.uid, shown.recruitments.map(({ student: s }) => s?.uid)])).toEqual([
+      ["first-group", ["10155", "16020"]],
+      ["second-group", []],
+    ]);
+    expect(forecasts).toEqual([]);
+  });
+
   it("lists a forecast period with its page's handed-out students while the page shows no BAQL group", async () => {
     const { groups, forecasts } = await readShownRecruitmentGroups(env, []);
 

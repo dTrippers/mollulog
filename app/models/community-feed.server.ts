@@ -49,10 +49,8 @@ export async function getRecruitmentFeedStatsByPostUid(
       if (!post?.author || post.author.id !== row.userId) return [];
 
       const recruitedStudents = parseRecruitmentResultStudents(row.recruitedStudents);
-      const subjectContentUid = post.subjectContentUid;
-      const group = subjectContentUid
-        ? options.recruitmentGroupMap.get(options.timelineContentMap.get(subjectContentUid)?.recruitmentGroupUid ?? "")
-        : null;
+      // The record's own BAQL group; the post's subject is a page of it (its column, link row or confirmed period).
+      const group = post.subjectContentUid ? options.recruitmentGroupMap.get(row.recruitmentGroupUid) : null;
       const stats = getRecruitmentResultCountStats(
         {
           recruitedStudents,

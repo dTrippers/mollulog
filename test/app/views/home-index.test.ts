@@ -9,6 +9,7 @@ import { getFavoritedCounts } from "~/models/favorite-students";
 import { getHomeCampaigns, getHomeJointFiringDrills } from "~/models/home-overview";
 import { getNewsPosts } from "~/models/post";
 import { getRecruitmentGroupsOrThrow, getRecruitmentPoolStudents } from "~/models/recruitment";
+import { readPageSimulationAvailable } from "~/models/recruitment-pages.server";
 import { getAllStudents, getStudentCharacterUids } from "~/models/student";
 import {
   findEventsForRecruitmentStudent,
@@ -60,6 +61,10 @@ jest.mock("~/models/recruitment", () => ({
 jest.mock("~/models/home-overview", () => ({ getHomeCampaigns: jest.fn(), getHomeJointFiringDrills: jest.fn() }));
 jest.mock("~/models/post", () => ({ getNewsPosts: jest.fn() }));
 jest.mock("~/models/event-content", () => ({ getEventMinigameType: jest.fn() }));
+jest.mock("~/models/recruitment-pages.server", () => ({
+  ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
+  readPageSimulationAvailable: jest.fn(async () => false),
+}));
 jest.mock("~/models/favorite-students", () => ({ getFavoritedCounts: jest.fn() }));
 jest.mock("~/views/raid-content", () => ({ getUpcomingRaidContents: jest.fn() }));
 jest.mock("~/models/student", () => ({ getAllStudents: jest.fn(), getStudentCharacterUids: jest.fn() }));
@@ -86,24 +91,46 @@ afterEach(() => {
 });
 
 describe("getIndexContents", () => {
-  it("caches a complete snapshot under the route index version 8 key, without the favorited counts", async () => {
+  it("caches a complete snapshot under the route index version 9 key, without the favorited counts", async () => {
     healthySources();
     mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
 
     const result = await getIndexContents(env, false, ctx);
 
-    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v8::all", expect.any(Function), false);
+    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v9::all", expect.any(Function), false);
     expect(result).not.toHaveProperty("favoritedCounts");
     expect(getFavoritedCounts).not.toHaveBeenCalled();
     expect(result.events).toEqual({
       status: "success",
-      data: { main: null, together: [], upcoming: null, minigameType: null },
+      data: { main: null, together: [], upcoming: null, minigameType: null, simulatorAvailable: false },
     });
     expect(result.raids).toEqual({
       status: "success",
       data: { total: { ongoing: [], upcoming: null }, unlimit: { ongoing: [], upcoming: null } },
     });
     expect(result.news).toEqual({ status: "success", data: [] });
+  });
+
+  it("tells whether the hero event has a recruitment period the simulator runs on", async () => {
+    healthySources();
+    const hero = {
+      uid: "period-page",
+      contentType: "event",
+      startAt: "2999-01-01T02:00:00.000Z",
+      endAt: "2999-01-15T02:00:00.000Z",
+      recruitmentGroupUid: null,
+    };
+    jest
+      .mocked(getTimelineContentsByContentTypes)
+      .mockImplementation(async (_env, types) => (types.includes("event") ? [hero] : []) as never);
+    jest.mocked(getEventMinigameType).mockResolvedValue(null);
+    jest.mocked(readPageSimulationAvailable).mockResolvedValueOnce(true);
+    mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
+
+    const result = await getIndexContents(env, false, ctx);
+
+    expect(readPageSimulationAvailable).toHaveBeenCalledWith(env, hero, { ctx, forceRefresh: false });
+    expect(result.events).toMatchObject({ status: "success", data: { upcoming: hero, simulatorAvailable: true } });
   });
 
   it("isolates a failed timeline source and returns the other sources without caching the partial snapshot", async () => {
@@ -164,7 +191,7 @@ describe("refreshIndexContents", () => {
 
     const result = await refreshIndexContents(env, ctx);
 
-    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v8::all", expect.any(Function), true);
+    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v9::all", expect.any(Function), true);
     expect(result.news).toEqual({ status: "success", data: [] });
   });
 

@@ -8,7 +8,6 @@ export type RecruitmentPeriod = {
 };
 
 export type RecruitmentPeriodNoticeContent = {
-  recruitmentGroupUid?: string | null;
   contentType: string;
   startAt: UtcIsoString;
   endAt: UtcIsoString | null;
@@ -25,7 +24,10 @@ function formatPremiumDashPeriod(startAt: UtcIsoString): string {
 
 /**
  * Returns the kind of period notice for a timeline content, or null when the
- * content should not show one. Callers branch on this kind, not on the text.
+ * content should not show one. `recruitmentPeriod` is the page's main
+ * recruitment period (`pagePrimaryRecruitmentPeriod`): its BAQL group's, a
+ * group GL banners confirm from its forecast periods, or a forecast part's;
+ * null for a page without one. Callers branch on this kind, not on the text.
  * `now` stays outside route-cache payloads so the ended/current wording is
  * evaluated for each request or render.
  */
@@ -34,13 +36,7 @@ export function getRecruitmentPeriodNoticeKind(
   recruitmentPeriod: RecruitmentPeriod | null | undefined,
   now: UtcIsoString,
 ): RecruitmentPeriodNoticeKind | null {
-  if (
-    !content.recruitmentGroupUid ||
-    !recruitmentPeriod ||
-    recruitmentPeriod.endAt === null ||
-    content.endless ||
-    content.endAt === null
-  ) {
+  if (!recruitmentPeriod || recruitmentPeriod.endAt === null || content.endless || content.endAt === null) {
     return null;
   }
 
@@ -69,7 +65,7 @@ export function getRecruitmentPeriodNotice(
   recruitmentPeriod: RecruitmentPeriod | null | undefined,
   now: UtcIsoString,
 ): string | null {
-  if (!content.recruitmentGroupUid || !recruitmentPeriod) {
+  if (!recruitmentPeriod) {
     return null;
   }
 

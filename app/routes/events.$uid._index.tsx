@@ -35,13 +35,17 @@ import {
 } from "~/models/favorite-students";
 import { getRecruitmentGroupByUidStrict } from "~/models/recruitment";
 import {
+  getRecruitmentGroupTimelineContents,
   type PageRecruitment,
   pagePrimaryRecruitmentPeriod,
+  pageRecruitmentGroupUids,
   pageRecruitmentList,
   readPageRecruitments,
+  readRecruitmentGroupPageIndex,
 } from "~/models/recruitment-pages.server";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
-import { getTimelineContent, getTimelineContentsByRecruitmentGroupUids } from "~/models/timeline-content.server";
+import type { TimelineContent } from "~/models/timeline-content";
+import { getTimelineContent } from "~/models/timeline-content.server";
 import { EventOpinions } from "./events.$uid._components/EventOpinions";
 import type { EventLayoutContext } from "./events.$uid._components/event-screens";
 import { type EventShopPortalData, getEventShopPortalData } from "./events.$uid._components/event-shop-availability";
@@ -60,15 +64,30 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 
   // The page's BAQL group, the groups GL banners confirm from its forecast periods, their forecast parts, and the
   // students its run hands out. A failure shows the recruitment as unavailable.
+  // The other contents that show one of the page's BAQL groups share its recruitment points.
   let page: PageRecruitment | undefined;
+  let siblingEvents: TimelineContent[] = [];
   let recruitmentUnavailable = false;
   try {
     const legacyGroups = content.recruitmentGroupUid
       ? [await getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid)]
       : [];
-    page = (await readPageRecruitments(env, [content], new Map(legacyGroups.map((group) => [group.uid, group])), { ctx })).get(
-      content.uid,
-    );
+    page = (
+      await readPageRecruitments(env, [content], new Map(legacyGroups.map((group) => [group.uid, group])), { ctx })
+    ).get(content.uid);
+    const index = await readRecruitmentGroupPageIndex(env, { ctx });
+    const groupContents = await getRecruitmentGroupTimelineContents(env, pageRecruitmentGroupUids(index, content), {
+      ctx,
+      index,
+    });
+    siblingEvents = [
+      ...new Map(
+        [...groupContents.values()]
+          .flat()
+          .filter((sibling) => sibling.uid !== content.uid)
+          .map((sibling) => [sibling.uid, sibling]),
+      ).values(),
+    ];
   } catch (error) {
     recruitmentUnavailable = true;
     logger.error("Failed to load event recruitment data", error, {
@@ -84,11 +103,6 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   }
 
   const recruitments = pageRecruitmentList(page, content.recruitmentStudentUids);
-  const siblingEvents = content.recruitmentGroupUid
-    ? (await getTimelineContentsByRecruitmentGroupUids(env, [content.recruitmentGroupUid], { ctx })).filter(
-        (sibling) => sibling.uid !== content.uid,
-      )
-    : [];
   const currentUser = await getActiveSensei(env, request);
   const canFilterRecruitmentOpinions = (page?.periods.length ?? 0) > 0;
   const recruitmentPeriod = pagePrimaryRecruitmentPeriod(page);
@@ -164,7 +178,6 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       imageBlurhash: content.imageBlurhash,
       type: content.contentType,
       runType: content.runType,
-      recruitmentGroupUid: content.recruitmentGroupUid,
       recruitmentPeriod,
       recruitments: recruitmentsWithFavorites,
       videos: content.videos,
@@ -450,7 +463,6 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
   const period = eventContent.recruitmentPeriod;
   const premiumDash = period?.recruitmentType === "premium_dash";
   const noticeContent = {
-    recruitmentGroupUid: eventContent.recruitmentGroupUid,
     contentType: eventContent.type,
     startAt: eventContent.since,
     endAt: eventContent.until,
@@ -541,7 +553,10 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
           {data.siblingEvents.map((sibling, index) => (
             <span key={sibling.uid}>
               {index > 0 ? ", " : null}
-              <Link to={`/events/${sibling.uid}`} className="text-v2-accent underline decoration-transparent hover:decoration-current v2-interaction-transition">
+              <Link
+                to={`/events/${sibling.uid}`}
+                className="text-v2-accent underline decoration-transparent hover:decoration-current v2-interaction-transition"
+              >
                 {sibling.name.replaceAll("\n", " ")}
               </Link>
             </span>

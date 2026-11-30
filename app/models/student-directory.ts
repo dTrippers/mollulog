@@ -144,11 +144,11 @@ function toStudentDirectoryStudents(
   forecastDates: ReadonlyMap<string, UtcIsoString>,
   now = Date.now(),
 ): StudentDirectoryStudent[] {
-  // The Korean release time: BAQL's, else the forecast's (rule 7).
-  return cachedStudents.map((student) => ({
-    ...student,
-    released: isStudentReleased(koreanReleaseAt(student.releaseAt, forecastDates, student.uid), now),
-  }));
+  // The Korean release time: BAQL's, else the forecast's (rule 7); `released` is decided from it.
+  return cachedStudents.map((student) => {
+    const releaseAt = koreanReleaseAt(student.releaseAt, forecastDates, student.uid);
+    return { ...student, releaseAt, released: isStudentReleased(releaseAt, now) };
+  });
 }
 
 export async function syncStudentDirectory(env: Env, forceRefresh = true): Promise<StudentDirectoryStudent[]> {

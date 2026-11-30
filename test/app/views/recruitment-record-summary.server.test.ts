@@ -8,6 +8,7 @@ import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../he
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+  getPostgresRecruitmentGroupRows: jest.fn(async () => []),
 }));
 jest.mock("~/models/forecast-release-dates.server", () => ({
   getForecastReleaseDates: jest.fn(async () => new Map()),

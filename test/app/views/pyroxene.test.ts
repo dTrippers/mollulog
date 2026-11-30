@@ -3,7 +3,7 @@ import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline
 import { bossImageUrl } from "~/models/assets";
 import type { MainStoryVolume } from "~/models/main-story";
 import type { RaidScheduleListItem } from "~/models/raid";
-import { readPageRecruitments } from "~/models/recruitment-pages.server";
+import { readPageRecruitments, readRecruitmentGroupPageIndex } from "~/models/recruitment-pages.server";
 import type { TimelineContent, TimelineRaidRow } from "~/models/timeline-content.server";
 import { buildMainStoryRewardContents, getPyroxenePlannerContents } from "~/views/pyroxene";
 import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
@@ -18,11 +18,13 @@ import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+  getPostgresRecruitmentGroupRows: jest.fn(async () => []),
 }));
 
 jest.mock("~/models/recruitment-pages.server", () => ({
   ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
   readPageRecruitments: jest.fn(),
+  readRecruitmentGroupPageIndex: jest.fn(async () => ({ rows: [], periods: [], groupPages: new Map() })),
 }));
 
 beforeEach(() => {
@@ -452,6 +454,57 @@ describe("getPyroxenePlannerContents with a recruitment group shared by two even
     expect(
       merged && "recruitments" in merged ? merged.recruitments.map((r) => r.student?.acquisitionType) : null,
     ).toEqual(["limited", null, null, null]);
+  });
+});
+
+describe("getPyroxenePlannerContents with a group a GL banner confirms from a forecast period", () => {
+  it("gives the page's entry the group, with no `recruitment_group_uid` on the page", async () => {
+    const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
+      jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
+    const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
+    const { getKoreanMainStories } =
+      jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
+    const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
+      typeof import("~/models/timeline-content.server")
+    >("~/models/timeline-content.server");
+
+    const page = timelineContent({ uid: "period-page", name: "예정 이벤트", earnablePyroxene: 600 });
+    (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([page]);
+    (getFutureRaidRows as jest.MockedFunction<typeof getFutureRaidRows>).mockResolvedValue([]);
+    (getTimelineContent as jest.MockedFunction<typeof getTimelineContent>).mockResolvedValue(
+      timelineContent({
+        uid: "pandemonium-cruise",
+        startAt: "2026-11-24T02:00:00.000Z",
+        endAt: "2026-12-08T02:00:00.000Z",
+      }),
+    );
+    (getKoreanMainStories as jest.MockedFunction<typeof getKoreanMainStories>).mockResolvedValue([]);
+    (getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>).mockResolvedValue({});
+    (getRecruitmentPoolStudents as jest.MockedFunction<typeof getRecruitmentPoolStudents>).mockResolvedValue([]);
+    (getRecruitmentGroupsByUids as jest.MockedFunction<typeof getRecruitmentGroupsByUids>).mockResolvedValue([
+      {
+        uid: "period-group",
+        startAt: "2026-11-10T02:00:00.000Z",
+        endAt: "2026-11-24T02:00:00.000Z",
+        recruitmentType: "limited",
+        recruitments: [sharedGroupRecruitment("a")],
+      },
+    ] as unknown as Awaited<ReturnType<typeof getRecruitmentGroupsByUids>>);
+    jest.mocked(readRecruitmentGroupPageIndex).mockResolvedValueOnce({
+      rows: [],
+      periods: [],
+      groupPages: new Map([
+        ["period-group", [{ timelineContentUid: "period-page", rowId: 40, via: "period", nonPickupStudentUids: [] }]],
+      ]),
+    } as never);
+
+    const contents = await getPyroxenePlannerContents({} as Env);
+
+    expect(getRecruitmentGroupsByUids).toHaveBeenLastCalledWith(expect.anything(), ["period-group"], false);
+    expect(contents.find((content) => content.uid === "period-page")).toMatchObject({
+      kind: "event",
+      recruitmentGroupUid: "period-group",
+    });
   });
 });
 

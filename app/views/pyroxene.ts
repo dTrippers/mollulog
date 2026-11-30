@@ -9,24 +9,20 @@ import type { RecruitmentTypeEnum } from "~/graphql/graphql";
 import { compareInstantAsc, compareInstantDesc, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { bossImageUrl } from "~/models/assets";
 import type { RaidType } from "~/models/content.d";
-import {
-  formatMainStoryVolumeTitle,
-  type MainStoryPart,
-  type MainStoryVolume,
-} from "~/models/main-story";
+import { formatMainStoryVolumeTitle, type MainStoryPart, type MainStoryVolume } from "~/models/main-story";
 import { getKoreanMainStories } from "~/models/main-story.server";
 import { getRaidRowScheduleDetail, loadRaidRowResolver } from "~/models/raid-season.server";
 import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import {
   type PageRecruitment,
+  pageRecruitmentGroupUids,
   pageRecruitmentList,
   pageSimulationGroup,
+  type RecruitmentGroupPageIndex,
   readPageRecruitments,
+  readRecruitmentGroupPageIndex,
 } from "~/models/recruitment-pages.server";
-import {
-  getRecruitmentGroupsByUids,
-  type ShownRecruitmentGroup as RecruitmentGroup,
-} from "~/models/recruitment";
+import { getRecruitmentGroupsByUids, type ShownRecruitmentGroup as RecruitmentGroup } from "~/models/recruitment";
 import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import { getAllStudentsMap } from "~/models/student";
 import { getStudentDirectoryStudents } from "~/models/student-directory";
@@ -36,7 +32,6 @@ import {
   getFutureRaidRows,
   getTimelineContent,
   getTimelineContents,
-  groupTimelineContentsByRecruitmentGroupUid,
 } from "~/models/timeline-content.server";
 
 const EVENT_CONTENT_TYPES: TimelineContentType[] = ["event", "main_story", "pickup"];
@@ -146,12 +141,20 @@ function getContentStartAt(content: TimelineContent | PyroxenePlannerContent) {
   return "kind" in content ? content.since : content.startAt;
 }
 
-function getContentRecruitmentGroupUid(content: TimelineContent | PyroxenePlannerContent) {
+/**
+ * The BAQL group a planner entry of `content` belongs to, which its record and completion match: the group its
+ * `recruitment_group_uid` names, else the first group of its link rows and of the forecast periods GL banners confirm
+ * (`pageRecruitmentGroupUids`). A page that shows several groups takes the first.
+ */
+function getContentRecruitmentGroupUid(
+  index: RecruitmentGroupPageIndex,
+  content: TimelineContent | PyroxenePlannerContent,
+): string | null {
   if ("kind" in content) {
     return content.kind === "event" ? content.recruitmentGroupUid : null;
   }
 
-  return content.recruitmentGroupUid;
+  return pageRecruitmentGroupUids(index, content)[0] ?? null;
 }
 
 type PyroxeneEventVariant = Extract<PyroxenePlannerContent, { kind: "event" }>;
@@ -222,7 +225,13 @@ export async function getPyroxenePlannerContents(
     ...mainStoryRewardContents,
   ].sort((a, b) => compareInstantAsc(getContentStartAt(a), getContentStartAt(b)));
 
-  const recruitmentGroupUids = allContents.map(getContentRecruitmentGroupUid).filter((uid) => uid !== null) as string[];
+  const index = await readRecruitmentGroupPageIndex(env, { ctx, forceRefresh });
+  const groupUidByContentUid = new Map(
+    allContents.map((content) => [content.uid, getContentRecruitmentGroupUid(index, content)] as const),
+  );
+  const recruitmentGroupUids = [
+    ...new Set([...groupUidByContentUid.values()].filter((uid) => uid !== null)),
+  ] as string[];
   const recruitmentPagesPromise = getRecruitmentGroupsByUids(env, recruitmentGroupUids, forceRefresh).then(
     async (groups): Promise<[RecruitmentGroup[], Map<string, PageRecruitment>]> => {
       const pageContents = eventContents.filter(
@@ -245,18 +254,22 @@ export async function getPyroxenePlannerContents(
     recruitmentPoolStudents,
     directoryStudents,
     { resolve: resolveRaidRow },
-  ] =
-    await Promise.all([
-      recruitmentPagesPromise,
-      getAllStudentsMap(env, true),
-      getKoreanRecruitmentPoolStudents(env, forceRefresh),
-      getStudentDirectoryStudents(env, true),
-      loadRaidRowResolver(env, raidContents, { forceRefresh }),
-    ]);
+  ] = await Promise.all([
+    recruitmentPagesPromise,
+    getAllStudentsMap(env, true),
+    getKoreanRecruitmentPoolStudents(env, forceRefresh),
+    getStudentDirectoryStudents(env, true),
+    loadRaidRowResolver(env, raidContents, { forceRefresh }),
+  ]);
   const acquisitionTypes = new Map(directoryStudents.map((student) => [student.uid, student.acquisitionType]));
 
   const recruitmentGroupMap = new Map(recruitmentGroups.map((g) => [g.uid, g]));
-  const eventsByRecruitmentGroupUid = groupTimelineContentsByRecruitmentGroupUid(eventContents);
+  const eventsByRecruitmentGroupUid = new Map<string, TimelineContent[]>();
+  for (const content of eventContents) {
+    const groupUid = groupUidByContentUid.get(content.uid);
+    if (!groupUid) continue;
+    eventsByRecruitmentGroupUid.set(groupUid, [...(eventsByRecruitmentGroupUid.get(groupUid) ?? []), content]);
+  }
   // Multiple events can share one BAQL recruitment group (e.g. a rerun and its permanent
   // counterpart). Each event still gets its own reward-only entry (earnablePyroxene is tied
   // to that specific event, not the recruitment), but the group's recruitments are only
@@ -270,12 +283,11 @@ export async function getPyroxenePlannerContents(
       }
 
       if (EVENT_CONTENT_TYPES.includes(content.contentType)) {
-        const group = content.recruitmentGroupUid ? recruitmentGroupMap.get(content.recruitmentGroupUid) : undefined;
+        const contentGroupUid = groupUidByContentUid.get(content.uid) ?? null;
+        const group = contentGroupUid ? recruitmentGroupMap.get(contentGroupUid) : undefined;
         const page = recruitmentPages.get(content.uid);
         const earnablePyroxene = content.earnablePyroxene ?? null;
-        const siblingEvents = content.recruitmentGroupUid
-          ? (eventsByRecruitmentGroupUid.get(content.recruitmentGroupUid) ?? [])
-          : [];
+        const siblingEvents = contentGroupUid ? (eventsByRecruitmentGroupUid.get(contentGroupUid) ?? []) : [];
         const shared = siblingEvents.length > 1;
         // A shared group is surfaced once, as the merged entry below; the content keeps its other periods.
         const ownPage: PageRecruitment | undefined =
@@ -283,7 +295,7 @@ export async function getPyroxenePlannerContents(
             ? {
                 ...page,
                 periods: page.periods.filter(
-                  (period) => !(period.kind === "group" && period.group.uid === content.recruitmentGroupUid),
+                  (period) => !(period.kind === "group" && period.group.uid === contentGroupUid),
                 ),
                 handedOut: [],
               }
@@ -308,7 +320,7 @@ export async function getPyroxenePlannerContents(
             {
               kind: "event" as const,
               uid: content.uid,
-              recruitmentGroupUid: content.recruitmentGroupUid,
+              recruitmentGroupUid: contentGroupUid,
               name: content.name,
               imageUrl: content.imageUrl,
               since: content.startAt,
@@ -329,7 +341,7 @@ export async function getPyroxenePlannerContents(
         const rewardOnlyEntry: PyroxenePlannerContent = {
           kind: "event" as const,
           uid: content.uid,
-          recruitmentGroupUid: content.recruitmentGroupUid,
+          recruitmentGroupUid: contentGroupUid,
           name: content.name,
           imageUrl: content.imageUrl,
           since: content.startAt,
@@ -345,7 +357,7 @@ export async function getPyroxenePlannerContents(
             : {}),
         };
 
-        const recruitmentGroupUid = content.recruitmentGroupUid as string;
+        const recruitmentGroupUid = contentGroupUid as string;
         if (emittedGroupRecruitmentUids.has(recruitmentGroupUid)) {
           return [rewardOnlyEntry];
         }

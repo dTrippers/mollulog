@@ -9,6 +9,7 @@ import {
   koreanEventRunSchedules,
   koreanEventRunState,
   mergeNonPickupStudentUids,
+  type RecruitmentGroupPage,
   type RecruitmentGroupRow,
   recruitmentGroupPages,
   type ResolvedForecastPeriod,
@@ -49,6 +50,7 @@ import {
   getAllEventScheduleRows,
   getEventScheduleRows,
   getMainStoryScheduleRows,
+  getTimelineContentsByRecruitmentGroupUids,
   getTimelineContentsByUids,
 } from "~/models/timeline-content.server";
 
@@ -64,7 +66,6 @@ import {
 //
 // A forecast part has no BAQL group, so it takes no recruitment record or completion. The older forecast groups
 // (`timeline_content_forecast_students`) were never shown by web and are not read.
-
 
 const glRecruitmentBannersQuery = graphql(`
   query GlRecruitmentBanners {
@@ -149,7 +150,11 @@ function toShownStudent(student: JpBanner["students"][number]["student"] | Conte
 }
 
 /** BAQL's JP banners of `uids` (none for an empty list), source cached by the list. */
-async function getForecastJpBanners(env: Env, uids: readonly string[], forceRefresh = false): Promise<ForecastJpBanner[]> {
+async function getForecastJpBanners(
+  env: Env,
+  uids: readonly string[],
+  forceRefresh = false,
+): Promise<ForecastJpBanner[]> {
   const sorted = [...new Set(uids)].sort();
   if (sorted.length === 0) return [];
   return fetchSourceCached(
@@ -173,7 +178,14 @@ async function getForecastJpBanners(env: Env, uids: readonly string[], forceRefr
   );
 }
 
-type HandedOutRow = { region: string; contentType: string; contentUid: string; runType: string | null; studentUid: string; student: ShownStudent };
+type HandedOutRow = {
+  region: string;
+  contentType: string;
+  contentUid: string;
+  runType: string | null;
+  studentUid: string;
+  student: ShownStudent;
+};
 
 function runInput(run: ContentRun) {
   return run.contentType === "event_content"
@@ -230,7 +242,9 @@ export class UnresolvedForecastPeriodError extends Error {
     readonly rowId: number,
     readonly missingJpBannerUids: readonly string[],
   ) {
-    super(`forecast recruitment period ${rowId} names JP banners BAQL does not have: ${missingJpBannerUids.join(", ")}`);
+    super(
+      `forecast recruitment period ${rowId} names JP banners BAQL does not have: ${missingJpBannerUids.join(", ")}`,
+    );
     this.name = "UnresolvedForecastPeriodError";
   }
 }
@@ -285,8 +299,23 @@ export type RecruitmentPagesSource = {
   poolStudents: ReadonlyMap<string, RecruitmentPoolStudent>;
 };
 
-/** Reads the rows, the JP banners they name, every GL banner and, when a confirmed group exists, BAQL's groups. */
-export async function readRecruitmentPagesSource(env: Env, options: ReadOptions = {}): Promise<RecruitmentPagesSource> {
+/**
+ * The pages of each BAQL group (C1 A): the link rows that name it and the forecast periods whose JP banners a GL banner
+ * of it confirms (`recruitmentGroupPages`), with the rows and periods read for it. A reader that matches a group to its
+ * pages, or a page to its groups, reads them here rather than from `timeline_contents.recruitment_group_uid` alone.
+ */
+export type RecruitmentGroupPageIndex = {
+  rows: RecruitmentGroupRow[];
+  periods: ResolvedForecastPeriod<ForecastJpBanner, GlBannerRef>[];
+  /** By group uid; each group's pages by row id. */
+  groupPages: Map<string, RecruitmentGroupPage[]>;
+};
+
+/** Reads the rows, the JP banners they name and every GL banner; a period whose JP banners BAQL lacks throws. */
+export async function readRecruitmentGroupPageIndex(
+  env: Env,
+  options: ReadOptions = {},
+): Promise<RecruitmentGroupPageIndex> {
   const rows = await getPostgresRecruitmentGroupRows(env, { ctx: options.ctx });
   const jpUids = forecastPeriodJpBannerUids(rows);
   const [jpBanners, glBanners] =
@@ -298,7 +327,76 @@ export async function readRecruitmentPagesSource(env: Env, options: ReadOptions 
         ]);
   const periods = resolveForecastPeriods(rows, jpBanners, glBanners);
   const unresolved = periods.find((period) => period.kind === "unresolved");
-  if (unresolved?.kind === "unresolved") throw new UnresolvedForecastPeriodError(unresolved.row.id, unresolved.missingJpBannerUids);
+  if (unresolved?.kind === "unresolved")
+    throw new UnresolvedForecastPeriodError(unresolved.row.id, unresolved.missingJpBannerUids);
+  return { rows, periods, groupPages: recruitmentGroupPages(rows, periods) };
+}
+
+/**
+ * The BAQL groups a page shows, each once: the group its `recruitment_group_uid` names first, then the groups of its
+ * link rows and of the forecast periods GL banners confirm, by row id.
+ */
+export function pageRecruitmentGroupUids(
+  index: Pick<RecruitmentGroupPageIndex, "groupPages">,
+  content: Pick<TimelineContent, "uid" | "recruitmentGroupUid">,
+): string[] {
+  const byRow: { rowId: number; groupUid: string }[] = [];
+  for (const [groupUid, pages] of index.groupPages) {
+    for (const page of pages) if (page.timelineContentUid === content.uid) byRow.push({ rowId: page.rowId, groupUid });
+  }
+  byRow.sort((left, right) => left.rowId - right.rowId);
+  return [
+    ...new Set([
+      ...(content.recruitmentGroupUid ? [content.recruitmentGroupUid] : []),
+      ...byRow.map(({ groupUid }) => groupUid),
+    ]),
+  ];
+}
+
+/**
+ * The timeline contents that show each of `recruitmentGroupUids`, by group uid, each by start and uid: the contents whose
+ * `recruitment_group_uid` names it, and the pages of its link rows and of the forecast periods it confirms. A group no
+ * content shows is absent.
+ */
+export async function getRecruitmentGroupTimelineContents(
+  env: Env,
+  recruitmentGroupUids: readonly string[],
+  options: ReadOptions & { index?: RecruitmentGroupPageIndex } = {},
+): Promise<Map<string, TimelineContent[]>> {
+  const groupUids = [...new Set(recruitmentGroupUids)];
+  if (groupUids.length === 0) return new Map();
+  const [index, legacy] = await Promise.all([
+    options.index ?? readRecruitmentGroupPageIndex(env, options),
+    getTimelineContentsByRecruitmentGroupUids(env, groupUids, { ctx: options.ctx }),
+  ]);
+  const legacyUids = new Set(legacy.map((content) => content.uid));
+  const pageUids = [
+    ...new Set(groupUids.flatMap((uid) => (index.groupPages.get(uid) ?? []).map((page) => page.timelineContentUid))),
+  ];
+  const missing = pageUids.filter((uid) => !legacyUids.has(uid));
+  const others = missing.length === 0 ? [] : await getTimelineContentsByUids(env, missing, { ctx: options.ctx });
+  const byUid = new Map([...legacy, ...others].map((content) => [content.uid, content]));
+
+  const contents = new Map<string, TimelineContent[]>();
+  for (const groupUid of groupUids) {
+    const uids = new Set([
+      ...legacy.filter((content) => content.recruitmentGroupUid === groupUid).map((content) => content.uid),
+      ...(index.groupPages.get(groupUid) ?? []).map((page) => page.timelineContentUid),
+    ]);
+    const shown = [...uids]
+      .flatMap((uid) => {
+        const content = byUid.get(uid);
+        return content ? [content] : [];
+      })
+      .sort((left, right) => compareInstantAsc(left.startAt, right.startAt) || left.uid.localeCompare(right.uid));
+    if (shown.length > 0) contents.set(groupUid, shown);
+  }
+  return contents;
+}
+
+/** Reads the rows, the JP banners they name, every GL banner and, when a confirmed group exists, BAQL's groups. */
+export async function readRecruitmentPagesSource(env: Env, options: ReadOptions = {}): Promise<RecruitmentPagesSource> {
+  const { rows, periods } = await readRecruitmentGroupPageIndex(env, options);
 
   const confirmedUids = periods.flatMap((period) => (period.kind === "resolved" ? period.confirmedGroupUids : []));
   const listsAnyStudent = rows.some((row) => row.kind !== "forecast" && (row.nonPickupStudentUids ?? []).length > 0);
@@ -315,7 +413,10 @@ export async function readRecruitmentPagesSource(env: Env, options: ReadOptions 
 }
 
 /** The fields of a timeline content its run is read from (`TimelineContent`, or a schedule row of every run). */
-type RunContent = Pick<TimelineContent, "uid" | "contentUid" | "startAt" | "endAt"> & { contentType: string; runType: string };
+type RunContent = Pick<TimelineContent, "uid" | "contentUid" | "startAt" | "endAt"> & {
+  contentType: string;
+  runType: string;
+};
 
 /** Every `event` and `main_story` row with a `content_uid`: every page that can have a run. */
 async function readAllRunContents(env: Env, options: ReadOptions): Promise<RunContent[]> {
@@ -337,12 +438,18 @@ type PageRun = { run: ContentRun; state: KoreanRunState; startAt: UtcIsoString; 
  * The runs of `contents` that have a Korean-server schedule (`timelineContentRun`, `koreanEventRunState`,
  * `koreanMainStoryRunState`), by timeline content uid. A content without a run, or a run without a schedule, is absent.
  */
-async function readPageRuns(env: Env, contents: readonly RunContent[], options: ReadOptions): Promise<Map<string, PageRun>> {
+async function readPageRuns(
+  env: Env,
+  contents: readonly RunContent[],
+  options: ReadOptions,
+): Promise<Map<string, PageRun>> {
   const runs = contents.flatMap((content) => {
     const run = timelineContentRun(content);
     return run === null ? [] : [{ content, run }];
   });
-  const eventUids = [...new Set(runs.flatMap(({ run }) => (run.contentType === "event_content" ? [run.contentUid] : [])))];
+  const eventUids = [
+    ...new Set(runs.flatMap(({ run }) => (run.contentType === "event_content" ? [run.contentUid] : []))),
+  ];
   const needsMainStory = runs.some(({ run }) => run.contentType === "main_story_part");
   const [events, eventRows, mainStories] = await Promise.all([
     eventUids.length === 0 ? [] : getEventContentsList(env, options.forceRefresh),
@@ -351,17 +458,26 @@ async function readPageRuns(env: Env, contents: readonly RunContent[], options: 
   ]);
   const eventsByUid = new Map(events.map((event) => [event.uid, event]));
   const releases = new Map(
-    mainStories.flatMap((volume) => volume.chapters.flatMap((chapter) => chapter.parts.map((part) => [part.uid, part.koreanRelease] as const))),
+    mainStories.flatMap((volume) =>
+      volume.chapters.flatMap((chapter) => chapter.parts.map((part) => [part.uid, part.koreanRelease] as const)),
+    ),
   );
 
   const pageRuns = new Map<string, PageRun>();
   for (const { content, run } of runs) {
     if (run.contentType === "event_content") {
-      const schedules = koreanEventRunSchedules(run.contentUid, run.runType, eventsByUid.get(run.contentUid)?.schedules ?? [], eventRows);
+      const schedules = koreanEventRunSchedules(
+        run.contentUid,
+        run.runType,
+        eventsByUid.get(run.contentUid)?.schedules ?? [],
+        eventRows,
+      );
       const state = koreanEventRunState(schedules);
       if (state === null) continue;
       const confirmed = schedules.find((schedule) => schedule.kind === "confirmed");
-      const own = schedules.find((schedule) => schedule.kind === "forecast" && schedule.timelineContentUid === content.uid);
+      const own = schedules.find(
+        (schedule) => schedule.kind === "forecast" && schedule.timelineContentUid === content.uid,
+      );
       const dates = confirmed?.kind === "confirmed" ? confirmed.schedule : own?.kind === "forecast" ? own : null;
       pageRuns.set(content.uid, {
         run,
@@ -372,7 +488,8 @@ async function readPageRuns(env: Env, contents: readonly RunContent[], options: 
     } else {
       const release = releases.get(run.contentUid) ?? null;
       if (release === null) continue;
-      const state: KoreanRunState = release.kind === "confirmed" ? { kind: "confirmed" } : { kind: "forecast", startAt: release.releasedAt };
+      const state: KoreanRunState =
+        release.kind === "confirmed" ? { kind: "confirmed" } : { kind: "forecast", startAt: release.releasedAt };
       pageRuns.set(content.uid, { run, state, startAt: release.releasedAt, endAt: null });
     }
   }
@@ -398,7 +515,10 @@ async function readHandedOut(
 }
 
 function withoutGiven(group: RecruitmentGroup): RecruitmentGroup {
-  return { ...group, recruitments: group.recruitments.filter((recruitment) => recruitment.recruitmentType !== "given") };
+  return {
+    ...group,
+    recruitments: group.recruitments.filter((recruitment) => recruitment.recruitmentType !== "given"),
+  };
 }
 
 function forecastPeriodOf(
@@ -408,7 +528,11 @@ function forecastPeriodOf(
   const forecast = period.forecast;
   if (forecast === null) return null;
   const bannerStudents = new Map(
-    period.banners.flatMap((banner) => banner.jpBanner.students.map((student) => [`${banner.jpBanner.uid} ${student.studentUid}`, student.student] as const)),
+    period.banners.flatMap((banner) =>
+      banner.jpBanner.students.map(
+        (student) => [`${banner.jpBanner.uid} ${student.studentUid}`, student.student] as const,
+      ),
+    ),
   );
   const startAt = toUtcIso(forecast.startAt);
   const endAt = forecast.endAt ? toUtcIso(forecast.endAt) : null;
@@ -449,7 +573,14 @@ function forecastPeriodOf(
     period: {
       startAt,
       endAt,
-      ...(forecast.recruitmentType === null ? {} : { recruitmentType: toRecruitmentType(forecast.recruitmentType, `forecast recruitment period ${period.row.id}`) }),
+      ...(forecast.recruitmentType === null
+        ? {}
+        : {
+            recruitmentType: toRecruitmentType(
+              forecast.recruitmentType,
+              `forecast recruitment period ${period.row.id}`,
+            ),
+          }),
     },
     recruitments,
   };
@@ -470,7 +601,10 @@ export async function readPageRecruitments(
   const pageRuns = await readPageRuns(env, contents, options);
   const { entries, rows: handedOutRows } = await readHandedOut(env, pageRuns, options);
   const handedOutStudentsByKey = new Map(
-    handedOutRows.map((row) => [`${row.region} ${row.contentType} ${row.contentUid} ${row.runType ?? ""} ${row.studentUid}`, row.student]),
+    handedOutRows.map((row) => [
+      `${row.region} ${row.contentType} ${row.contentUid} ${row.runType ?? ""} ${row.studentUid}`,
+      row.student,
+    ]),
   );
 
   const pages = new Map<string, PageRecruitment>();
@@ -480,12 +614,18 @@ export async function readPageRecruitments(
     const legacy = content.recruitmentGroupUid ? legacyGroups.get(content.recruitmentGroupUid) : undefined;
     if (legacy) {
       const link = source.rows.find(
-        (row) => row.kind === "confirmed" && row.timelineContentUid === content.uid && row.recruitmentGroupUid === legacy.uid,
+        (row) =>
+          row.kind === "confirmed" && row.timelineContentUid === content.uid && row.recruitmentGroupUid === legacy.uid,
       );
       if (link?.kind !== "confirmed") {
-        throw new Error(`timeline content ${content.uid} names recruitment group ${legacy.uid} without a timeline_content_recruitment_groups row`);
+        throw new Error(
+          `timeline content ${content.uid} names recruitment group ${legacy.uid} without a timeline_content_recruitment_groups row`,
+        );
       }
-      periods.push({ kind: "group", group: withNonPickupStudents(withoutGiven(legacy), link.nonPickupStudentUids, source.poolStudents) });
+      periods.push({
+        kind: "group",
+        group: withNonPickupStudents(withoutGiven(legacy), link.nonPickupStudentUids, source.poolStudents),
+      });
       shownGroupUids.add(legacy.uid);
     }
     for (const period of source.periods) {
@@ -494,7 +634,10 @@ export async function readPageRecruitments(
         if (shownGroupUids.has(uid)) continue;
         const group = source.groups.get(uid);
         if (!group) throw new MissingConfirmedRecruitmentGroupError(uid);
-        periods.push({ kind: "group", group: withNonPickupStudents(withoutGiven(group), period.nonPickupStudentUids, source.poolStudents) });
+        periods.push({
+          kind: "group",
+          group: withNonPickupStudents(withoutGiven(group), period.nonPickupStudentUids, source.poolStudents),
+        });
         shownGroupUids.add(uid);
       }
       const forecast = forecastPeriodOf(period, source.poolStudents);
@@ -545,12 +688,16 @@ export type PageShownRecruitment = ShownRecruitment & { recruitmentGroupUid: str
  * to BAQL's featured recruitments; a "픽업 외 모집 가능" list and a forecast part are the page's own), then the
  * students its run hands out.
  */
-export function pageRecruitmentList(page: PageRecruitment | undefined, studentUids: string[] | null): PageShownRecruitment[] {
+export function pageRecruitmentList(
+  page: PageRecruitment | undefined,
+  studentUids: string[] | null,
+): PageShownRecruitment[] {
   if (!page) return [];
   const firstGroupUid = page.periods.find((period) => period.kind === "group")?.group.uid ?? null;
   return [
     ...page.periods.flatMap((period): PageShownRecruitment[] => {
-      if (period.kind === "forecast") return period.recruitments.map((recruitment) => ({ ...recruitment, recruitmentGroupUid: null }));
+      if (period.kind === "forecast")
+        return period.recruitments.map((recruitment) => ({ ...recruitment, recruitmentGroupUid: null }));
       const recruitmentGroupUid = period.group.uid;
       return [
         ...filterRecruitmentsByStudentUids(
@@ -579,7 +726,11 @@ export function pagePrimaryRecruitmentPeriod(page: PageRecruitment | undefined):
   if (!page || page.periods.length === 0) return null;
   const [first, ...rest] = page.periods;
   if (first.kind === "group") return pageRecruitmentPeriodOf(first);
-  return [first, ...rest].map(pageRecruitmentPeriodOf).sort((left, right) => compareInstantAsc(left.startAt, right.startAt))[0] ?? null;
+  return (
+    [first, ...rest]
+      .map(pageRecruitmentPeriodOf)
+      .sort((left, right) => compareInstantAsc(left.startAt, right.startAt))[0] ?? null
+  );
 }
 
 /**
@@ -603,8 +754,8 @@ export async function readForecastReleaseDates(
 
 /**
  * The timeline contents that show `studentUid` beyond the pages of its BAQL groups' `recruitment_group_uid`: the pages
- * whose forecast periods a group of `recruitmentGroupUids` confirms, the pages whose forecast part features or lists
- * it, and the pages whose run hands it out (BAQL's `contentRunStudents`, in place of BAQL's `given` recruitments).
+ * whose forecast periods a group of `recruitmentGroupUids` confirms, the pages whose forecast part features it or whose
+ * forecast period lists it as "픽업 외 모집 가능" (confirmed or not), and the pages whose run hands it out (BAQL's `contentRunStudents`, in place of BAQL's `given` recruitments).
  */
 export async function readStudentRecruitmentPageUids(
   env: Env,
@@ -612,7 +763,10 @@ export async function readStudentRecruitmentPageUids(
   recruitmentGroupUids: readonly string[],
   options: ReadOptions = {},
 ): Promise<string[]> {
-  const [source, contents] = await Promise.all([readRecruitmentPagesSource(env, options), readAllRunContents(env, options)]);
+  const [source, contents] = await Promise.all([
+    readRecruitmentPagesSource(env, options),
+    readAllRunContents(env, options),
+  ]);
   const groupPages = recruitmentGroupPages(source.rows, source.periods);
   const pageRuns = await readPageRuns(env, contents, options);
   const { entries } = await readHandedOut(env, pageRuns, options);
@@ -622,7 +776,10 @@ export async function readStudentRecruitmentPageUids(
         (groupPages.get(uid) ?? []).flatMap((page) => (page.via === "period" ? [page.timelineContentUid] : [])),
       ),
       ...source.periods.flatMap((period) =>
-        period.kind === "resolved" && period.forecast?.recruitments.some((recruitment) => recruitment.studentUid === studentUid)
+        period.kind === "resolved" &&
+        (period.forecast?.recruitments.some((recruitment) => recruitment.studentUid === studentUid) ||
+          // Once a group confirms the period, its list goes with that group, and the page still lists the student.
+          (period.nonPickupStudentUids ?? []).includes(studentUid))
           ? [period.row.timelineContentUid]
           : [],
       ),
@@ -644,14 +801,18 @@ export type ShownForecastPeriod = {
   rowId: number;
   timelineContentUid: string;
   period: RecruitmentPeriod;
-  /** Its recruitments, then the students its page's run hands out when the page shows no BAQL group. */
+  /**
+   * Its recruitments, then the students its page's run hands out when the page shows no BAQL group and this is the
+   * page's earliest forecast period (once per page).
+   */
   recruitments: ShownRecruitment[];
 };
 
 /**
  * `groups` and every forecast part, as readers that work per group show them (the home's schedule). A group's
  * "픽업 외 모집 가능" list merges the lists of all its pages (`mergeNonPickupStudentUids`), and its handed-out students
- * are those of its pages' runs, with the group's dates.
+ * are those of its pages' runs, with the group's dates. A page's handed-out students are shown once: with the first of
+ * `groups` it shows, else with its earliest forecast period.
  */
 export async function readShownRecruitmentGroups(
   env: Env,
@@ -663,12 +824,22 @@ export async function readShownRecruitmentGroups(
   const pageUids = [
     ...new Set([
       ...groups.flatMap((group) => (groupPages.get(group.uid) ?? []).map((page) => page.timelineContentUid)),
-      ...source.periods.flatMap((period) => (period.kind === "resolved" && period.forecast !== null ? [period.row.timelineContentUid] : [])),
+      ...source.periods.flatMap((period) =>
+        period.kind === "resolved" && period.forecast !== null ? [period.row.timelineContentUid] : [],
+      ),
     ]),
   ];
   const contents = pageUids.length === 0 ? [] : await getTimelineContentsByUids(env, pageUids, { ctx: options.ctx });
   const pages = await readPageRecruitments(env, contents, new Map(), { ...options, source });
 
+  // A page that shows several of `groups` hands its students out once, with the first of them (by its row ids).
+  const groupUidsRead = new Set(groups.map((group) => group.uid));
+  const handingGroupByPage = new Map(
+    contents.flatMap((content) => {
+      const first = pageRecruitmentGroupUids({ groupPages }, content).find((uid) => groupUidsRead.has(uid));
+      return first ? [[content.uid, first] as const] : [];
+    }),
+  );
   const shownGroups = groups.map((group): ShownGroupWithPages => {
     const groupPageUids = [...new Set((groupPages.get(group.uid) ?? []).map((page) => page.timelineContentUid))];
     const listed = withNonPickupStudents(
@@ -680,7 +851,7 @@ export async function readShownRecruitmentGroups(
     const since = toUtcIso(group.startAt);
     const until = group.endAt ? toUtcIso(group.endAt) : null;
     const handedOut = groupPageUids.flatMap((uid) =>
-      (pages.get(uid)?.handedOut ?? []).flatMap((recruitment) => {
+      (handingGroupByPage.get(uid) === group.uid ? (pages.get(uid)?.handedOut ?? []) : []).flatMap((recruitment) => {
         const studentUid = recruitment.student?.uid;
         if (!studentUid || seen.has(studentUid)) return [];
         seen.add(studentUid);
@@ -691,26 +862,77 @@ export async function readShownRecruitmentGroups(
   });
 
   // A page that shows a BAQL group (a link row, or a period a group confirms) hands its students out with that group.
-  const pagesShowingGroup = new Set([...groupPages.values()].flatMap((list) => list.map((page) => page.timelineContentUid)));
+  const pagesShowingGroup = new Set(
+    [...groupPages.values()].flatMap((list) => list.map((page) => page.timelineContentUid)),
+  );
+  // A page that shows no group hands its students out once, with its earliest forecast period.
   const forecasts = [...pages.values()].flatMap((page) => {
     const showsGroup = pagesShowingGroup.has(page.timelineContentUid);
-    return page.periods.flatMap((period): ShownForecastPeriod[] =>
-      period.kind !== "forecast"
-        ? []
-        : [
-            {
-              rowId: period.rowId,
-              timelineContentUid: page.timelineContentUid,
-              period: period.period,
-              recruitments: [
-                ...period.recruitments,
-                ...(showsGroup ? [] : page.handedOut.map((recruitment) => ({ ...recruitment, since: period.period.startAt, until: period.period.endAt }))),
-              ],
-            },
-          ],
+    const forecastPeriods = page.periods.flatMap((period) => (period.kind === "forecast" ? [period] : []));
+    const earliest = [...forecastPeriods].sort(
+      (left, right) => compareInstantAsc(left.period.startAt, right.period.startAt) || left.rowId - right.rowId,
+    )[0];
+    return forecastPeriods.map(
+      (period): ShownForecastPeriod => ({
+        rowId: period.rowId,
+        timelineContentUid: page.timelineContentUid,
+        period: period.period,
+        recruitments: [
+          ...period.recruitments,
+          ...(showsGroup || period !== earliest
+            ? []
+            : page.handedOut.map((recruitment) => ({
+                ...recruitment,
+                since: period.period.startAt,
+                until: period.period.endAt,
+              }))),
+        ],
+      }),
     );
   });
   return { groups: shownGroups, forecasts: forecasts.sort((left, right) => left.rowId - right.rowId) };
+}
+
+/** Whether a forecast part's type is one web can show (`toRecruitmentType`). */
+function isShownRecruitmentType(value: string | null): boolean {
+  return Object.values(RecruitmentTypeEnum).some((candidate) => candidate === value);
+}
+
+/**
+ * The period the recruitment simulator runs on: the page's first period, when it is a BAQL group or a forecast part
+ * with a recruitment type (`pageSimulationGroup`). Null otherwise.
+ */
+export function pageSimulationPeriod(page: PageRecruitment | undefined): PageRecruitmentPeriod | null {
+  const first = page?.periods[0];
+  if (!first) return null;
+  return first.kind === "group" || first.period.recruitmentType ? first : null;
+}
+
+/**
+ * Whether `content` has a period the recruitment simulator runs on (`pageSimulationPeriod`), from the index alone: the
+ * group its `recruitment_group_uid` names, else its first forecast period by row id, which shows a group GL banners
+ * confirm or a forecast part with a type web can show.
+ */
+export function pageSimulationAvailable(
+  index: Pick<RecruitmentGroupPageIndex, "periods">,
+  content: Pick<TimelineContent, "uid" | "recruitmentGroupUid">,
+): boolean {
+  if (content.recruitmentGroupUid) return true;
+  for (const period of index.periods) {
+    if (period.kind !== "resolved" || period.row.timelineContentUid !== content.uid) continue;
+    if (period.confirmedGroupUids.length > 0) return true;
+    if (period.forecast) return isShownRecruitmentType(period.forecast.recruitmentType);
+  }
+  return false;
+}
+
+/** `pageSimulationAvailable` of one content, reading the index. */
+export async function readPageSimulationAvailable(
+  env: Env,
+  content: Pick<TimelineContent, "uid" | "recruitmentGroupUid">,
+  options: ReadOptions = {},
+): Promise<boolean> {
+  return pageSimulationAvailable(await readRecruitmentGroupPageIndex(env, options), content);
 }
 
 /**
@@ -722,7 +944,12 @@ export function pageSimulationGroup(period: PageRecruitmentPeriod): SimulationRe
   if (period.kind === "group") return period.group;
   const recruitmentType = period.period.recruitmentType;
   if (!recruitmentType) throw new Error(`forecast recruitment period ${period.rowId} has no recruitment type`);
-  return { uid: `forecast-period-${period.rowId}`, recruitmentType, startAt: period.period.startAt, recruitments: period.recruitments };
+  return {
+    uid: `forecast-period-${period.rowId}`,
+    recruitmentType,
+    startAt: period.period.startAt,
+    recruitments: period.recruitments,
+  };
 }
 
 /** `warmRecruitmentCache` plus the GL banners that confirm forecast periods (C5: read whole and cached). */

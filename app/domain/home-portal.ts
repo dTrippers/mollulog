@@ -58,20 +58,19 @@ export type HomeEntryPoint =
   | { key: "treasure-hunt"; label: "보물찾기"; href: string }
   | { key: "road-puzzle"; label: "철도 연결"; href: string };
 
-// Only the entry points the event can use. Card flip needs the shop; the simulator needs a recruitment group.
+// Only the entry points the event can use. Card flip needs the shop; the simulator needs a recruitment period it runs on
+// (`simulatorAvailable`, the rule of the simulator's loader).
 export function getHomeEntryPoints(
-  content: Pick<
-    TimelineContent,
-    "uid" | "contentType" | "contentUid" | "shopContentUid" | "runType" | "recruitmentGroupUid"
-  >,
+  content: Pick<TimelineContent, "uid" | "contentType" | "contentUid" | "shopContentUid" | "runType">,
   minigameType: string | null,
+  simulatorAvailable: boolean,
 ): HomeEntryPoint[] {
   const shopAvailable = isHomeShopAvailable(content);
   const points: HomeEntryPoint[] = [];
   if (shopAvailable) {
     points.push({ key: "shop", label: "상점 계산기", href: `/events/${content.uid}/shop` });
   }
-  if (content.recruitmentGroupUid) {
+  if (simulatorAvailable) {
     points.push({ key: "simulator", label: "모집 시뮬레이션", href: `/events/${content.uid}/recruitment-simulator` });
   }
   if (minigameType === "card_flip" && shopAvailable) {

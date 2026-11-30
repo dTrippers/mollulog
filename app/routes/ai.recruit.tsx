@@ -138,7 +138,6 @@ type RecruitContentLoaderData = {
   endless: boolean;
   isSpoiler: boolean;
   tags: string[];
-  recruitmentGroupUid: string | null;
   recruitmentPeriod: FutureContent["recruitmentPeriod"];
   logoContentUid: string | null;
   boss: string | null;
@@ -195,7 +194,6 @@ function toRecruitContents(contents: FutureContent[], now: UtcIsoString): Recrui
         endless: content.endless,
         isSpoiler: content.isSpoiler,
         tags: content.tags,
-        recruitmentGroupUid: content.recruitmentGroupUid,
         recruitmentPeriod: content.recruitmentPeriod,
         logoContentUid: content.contentType !== "raid" ? timelineContentLogoUid(content) : null,
         boss: content.raidInfo?.boss ?? null,
@@ -446,7 +444,6 @@ export default function RecruitRecommendationPage() {
         contentType: content.contentType,
         tags: content.tags,
         recruitments: content.pickups,
-        recruitmentGroupUid: content.recruitmentGroupUid,
         recruitmentPeriod: content.recruitmentPeriod,
         since: content.since,
         until: content.until,

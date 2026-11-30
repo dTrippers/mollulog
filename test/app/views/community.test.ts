@@ -3,7 +3,7 @@ import { getPostgresRecruitmentStatsRows } from "~/db/postgres/community";
 import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import type { CommunityFeedPost } from "~/models/community";
 import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
-import { readPageRecruitments } from "~/models/recruitment-pages.server";
+import { readPageRecruitments, readRecruitmentGroupPageIndex } from "~/models/recruitment-pages.server";
 import { getAllStudentsMap } from "~/models/student";
 import { getGradingTagsByGradingUids } from "~/models/student-grading-tag.server";
 import { getTimelineContentsByUids } from "~/models/timeline-content.server";
@@ -13,10 +13,15 @@ import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+  getPostgresRecruitmentGroupRows: jest.fn(async () => []),
 }));
 jest.mock("~/models/recruitment-pages.server", () => ({
   ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
   readPageRecruitments: jest.fn(),
+  readRecruitmentGroupPageIndex: jest.fn(
+    jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server")
+      .readRecruitmentGroupPageIndex,
+  ),
 }));
 
 beforeEach(() => {
@@ -128,6 +133,7 @@ describe("enrichCommunityFeedPosts", () => {
     mockedGetPostgresRecruitmentStatsRows.mockResolvedValue([
       {
         userId: 1,
+        recruitmentGroupUid: "group-1",
         recruitedStudents: [
           { studentUid: "hina", tier: 3, pickup: true },
           { studentUid: "aru", tier: 3, pickup: false },
@@ -167,10 +173,44 @@ describe("enrichCommunityFeedPosts", () => {
     });
   });
 
+  it("counts a record against the group a GL banner confirms from the subject page's forecast period", async () => {
+    mockedGetPostgresRecruitmentStatsRows.mockResolvedValue([
+      {
+        userId: 1,
+        recruitmentGroupUid: "period-group",
+        recruitedStudents: [{ studentUid: "hina", tier: 3, pickup: true }],
+        trial: 10,
+        commentPostUid: "post-1",
+        tier3Count: null,
+      },
+    ]);
+    mockedGetAllStudentsMap.mockResolvedValue({});
+    mockedGetGradingTagsByGradingUids.mockResolvedValue({});
+    mockedGetTimelineContentsByUids.mockResolvedValue([
+      { uid: "content-1", name: "예정 이벤트", recruitmentGroupUid: null },
+    ] as Awaited<ReturnType<typeof getTimelineContentsByUids>>);
+    jest.mocked(readRecruitmentGroupPageIndex).mockResolvedValueOnce({
+      rows: [],
+      periods: [],
+      groupPages: new Map([
+        ["period-group", [{ timelineContentUid: "content-1", rowId: 40, via: "period", nonPickupStudentUids: [] }]],
+      ]),
+    } as never);
+    mockedGetRecruitmentGroupsByUids.mockResolvedValue([
+      { uid: "period-group", recruitments: [{ pickup: true, student: { uid: "hina", name: "히나" } }] },
+    ]);
+
+    const enriched = await enrichCommunityFeedPosts(env, [createRecruitmentResultPost()]);
+
+    expect(mockedGetRecruitmentGroupsByUids).toHaveBeenCalledWith(env, ["period-group"]);
+    expect(enriched.posts[0].recruitmentStats).toEqual({ totalTrial: 10, tier3Count: 1, pickupCount: 1 });
+  });
+
   it("uses shared recruitment result counting rules for given pickups and stored tier drift", async () => {
     mockedGetPostgresRecruitmentStatsRows.mockResolvedValue([
       {
         userId: 1,
+        recruitmentGroupUid: "main-story-decagrammaton-3-2",
         recruitedStudents: [
           { studentUid: "20054", tier: 3, pickup: false },
           { studentUid: "10070", tier: 3, pickup: false },
@@ -275,6 +315,7 @@ describe("enrichCommunityFeedPosts 픽업 외 모집 가능 students", () => {
     mockedGetPostgresRecruitmentStatsRows.mockResolvedValue([
       {
         userId: 1,
+        recruitmentGroupUid: "fes-group",
         recruitedStudents: [
           { studentUid: "a", tier: 3, pickup: true },
           { studentUid: "k", tier: 3, pickup: true },

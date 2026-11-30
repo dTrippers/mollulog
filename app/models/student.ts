@@ -365,12 +365,38 @@ export async function getStudentDetail(env: Env, uid: string) {
   return data?.student;
 }
 
-export async function getStudentDetailData(_env: Env, uid: string) {
-  const { data, error } = await runQuery(studentDetailQuery, { uid });
+/**
+ * `student` with its Korean release time (rule 7): BAQL's `gl` `releaseAt`, else its forecast release date, and
+ * `released` decided from that time. The wire value is an ISO string, as BAQL's own `releaseAt` is (codegen types it
+ * `Date`).
+ */
+function withKoreanRelease<S extends { uid: string; releaseAt: Date | null }>(
+  student: S,
+  forecastDates: ReadonlyMap<string, UtcIsoString>,
+  now = Date.now(),
+): S & { released: boolean } {
+  const releaseAt = koreanReleaseAt(
+    student.releaseAt === null ? null : toUtcIso(student.releaseAt),
+    forecastDates,
+    student.uid,
+  );
+  return {
+    ...student,
+    releaseAt: releaseAt as unknown as Date | null,
+    released: isStudentReleased(releaseAt, now),
+  };
+}
+
+export async function getStudentDetailData(env: Env, uid: string) {
+  const [{ data, error }, forecastDates] = await Promise.all([
+    runQuery(studentDetailQuery, { uid }),
+    getForecastReleaseDates(env),
+  ]);
   if (error) {
     throw error;
   }
-  return data;
+  if (!data?.student) return data;
+  return { ...data, student: withKoreanRelease(data.student, forecastDates) };
 }
 
 export type StudentGrowthVisuals = {
@@ -451,12 +477,15 @@ export async function getStudentGrowthEquipmentCatalog(
   );
 }
 
-export async function getStudentHeader(_env: Env, uid: string) {
-  const { data, error } = await runQuery(studentHeaderQuery, { uid });
+export async function getStudentHeader(env: Env, uid: string) {
+  const [{ data, error }, forecastDates] = await Promise.all([
+    runQuery(studentHeaderQuery, { uid }),
+    getForecastReleaseDates(env),
+  ]);
   if (error) {
     throw error;
   }
-  return data?.student;
+  return data?.student ? withKoreanRelease(data.student, forecastDates) : data?.student;
 }
 
 /**

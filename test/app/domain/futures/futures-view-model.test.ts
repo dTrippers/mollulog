@@ -168,7 +168,6 @@ describe("getFutureSpecialCases", () => {
     const base = {
       contentType: "event" as const,
       tags: ["recruit_free_100"],
-      recruitmentGroupUid: null,
       recruitmentPeriod: null,
       since: "2026-11-17T00:00:00.000Z",
       until: "2026-12-01T00:00:00.000Z",
@@ -194,7 +193,22 @@ describe("getFutureSpecialCases", () => {
       contentType: "event",
       tags: [],
       recruitments: [],
-      recruitmentGroupUid: "group-1",
+      recruitmentPeriod: { startAt: "2026-11-17T00:00:00.000Z", endAt: "2026-11-24T00:00:00.000Z" },
+      since: "2026-11-17T00:00:00.000Z",
+      until: "2026-12-01T00:00:00.000Z",
+      endless: false,
+      now,
+      timeZone,
+    });
+    expect(cases).toEqual([{ kind: "caution-period", range: "11/17 ~ 11/24" }]);
+  });
+
+  it("shows the period caution for a forecast period or a group GL banners confirm, which the content does not name", () => {
+    // `recruitmentPeriod` is the page's main period (`pagePrimaryRecruitmentPeriod`), whatever its source.
+    const cases = getFutureSpecialCases({
+      contentType: "event",
+      tags: [],
+      recruitments: [],
       recruitmentPeriod: { startAt: "2026-11-17T00:00:00.000Z", endAt: "2026-11-24T00:00:00.000Z" },
       since: "2026-11-17T00:00:00.000Z",
       until: "2026-12-01T00:00:00.000Z",
@@ -210,7 +224,6 @@ describe("getFutureSpecialCases", () => {
       contentType: "event",
       tags: [],
       recruitments: [],
-      recruitmentGroupUid: "group-1",
       recruitmentPeriod: { startAt: "2026-09-01T00:00:00.000Z", endAt: "2026-09-10T00:00:00.000Z" },
       since: "2026-11-17T00:00:00.000Z",
       until: "2026-12-01T00:00:00.000Z",
@@ -227,7 +240,6 @@ describe("getFutureSpecialCases", () => {
       contentType: "fes",
       tags: [],
       recruitments: [],
-      recruitmentGroupUid: null,
       recruitmentPeriod: null,
       since: "2026-11-17T00:00:00.000Z",
       until: null,

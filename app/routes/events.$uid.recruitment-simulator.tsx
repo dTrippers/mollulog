@@ -35,7 +35,7 @@ import { socialMeta } from "~/lib/seo";
 import { cn } from "~/lib/utils";
 import { getRecruitmentGroupByUid } from "~/models/recruitment";
 import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
-import { pageSimulationGroup, readPageRecruitments } from "~/models/recruitment-pages.server";
+import { pageSimulationGroup, pageSimulationPeriod, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { getTimelineContent } from "~/models/timeline-content.server";
 
 type SimulatedResult = RecruitmentDrawResult & {
@@ -79,11 +79,16 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     getTimelineContent(env, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx }),
   ]);
   if (content.recruitmentGroupUid && !legacyGroup) throw new Response("Not Found", { status: 404 });
-  const pages = await readPageRecruitments(env, [content], new Map(legacyGroup ? [[legacyGroup.uid, legacyGroup]] : []), {
-    ctx,
-  });
-  // The page's first recruitment period: its BAQL group, else its first forecast period.
-  const period = pages.get(timelineUid)?.periods[0];
+  const pages = await readPageRecruitments(
+    env,
+    [content],
+    new Map(legacyGroup ? [[legacyGroup.uid, legacyGroup]] : []),
+    {
+      ctx,
+    },
+  );
+  // The page's first recruitment period: its BAQL group, else its first forecast period, when it has a type.
+  const period = pageSimulationPeriod(pages.get(timelineUid));
   if (!period) throw new Response("Not Found", { status: 404 });
   const recruitmentGroup = pageSimulationGroup(period);
   if (!callChargeAnchor) {

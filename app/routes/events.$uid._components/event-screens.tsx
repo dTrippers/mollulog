@@ -38,16 +38,21 @@ export function getActiveEventDetailTab(pathname: string, uid: string): EventDet
   return null;
 }
 
+/** Whether the page has a recruitment period the simulator runs on, or that it could not be read. */
+export type EventSimulatorAvailability = "available" | "none" | "unavailable";
+
+const UNAVAILABLE_REASON = "정보를 불러오지 못했어요";
+
 export function buildEventScreens({
   uid,
-  recruitmentGroupUid,
+  simulatorAvailability,
   minigameType,
   shopAvailability,
   activeTab,
   linkState,
 }: {
   uid: string;
-  recruitmentGroupUid: string | null | undefined;
+  simulatorAvailability: EventSimulatorAvailability;
   minigameType: string | null;
   shopAvailability: EventShopAvailability;
   activeTab: EventDetailTabKey | null;
@@ -56,7 +61,7 @@ export function buildEventScreens({
   const shopDisabled = shopAvailability === "no-data" || shopAvailability === "unavailable";
   const shopDisabledReason =
     shopAvailability === "unavailable"
-      ? "정보를 불러오지 못했어요"
+      ? UNAVAILABLE_REASON
       : "이 이벤트에는 상점 정보가 아직 없어요. 정보가 들어오면 바로 열려요.";
   const screens: EventScreen[] = [
     {
@@ -80,8 +85,11 @@ export function buildEventScreens({
       description: "픽업 모집 결과 미리 확인",
       Icon: SparklesIcon,
       link: `/events/${uid}/recruitment-simulator`,
-      disabled: !recruitmentGroupUid,
-      disabledReason: "모집 시뮬레이션은 픽업이 있는 이벤트에서만 쓸 수 있어요.",
+      disabled: simulatorAvailability !== "available",
+      disabledReason:
+        simulatorAvailability === "unavailable"
+          ? UNAVAILABLE_REASON
+          : "모집 시뮬레이션은 픽업이 있는 이벤트에서만 쓸 수 있어요.",
     },
   ];
   if (minigameType === "card_flip") {

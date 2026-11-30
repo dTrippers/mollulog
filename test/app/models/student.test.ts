@@ -5,7 +5,9 @@ import {
   getAllStudents,
   getAllStudentsMap,
   getPrimaryStudentUid,
+  getStudentDetailData,
   getStudentForms,
+  getStudentHeader,
   getStudentSkillItemsBatch,
   getStudentWeaponAvailability,
   syncRawStudents,
@@ -270,5 +272,47 @@ describe("student release state", () => {
     const cached = JSON.parse(put?.[1] as string).data;
     expect(cached).toEqual([expect.objectContaining({ uid: "new-fes", releaseAt })]);
     expect(cached[0]).not.toHaveProperty("released");
+  });
+});
+
+describe("student detail and header release", () => {
+  const env = { DISABLE_CACHE: "true" } as unknown as Env;
+
+  it("gives a student without a BAQL GL release its forecast release date and release state", async () => {
+    mockForecastReleaseDates.mockResolvedValue(new Map([["forecast", "2025-01-01T02:00:00.000Z"]]));
+    mockedRunQuery.mockResolvedValueOnce({
+      data: { student: { uid: "forecast", name: "학생", releaseAt: null } },
+      error: undefined,
+    } as never);
+    mockedRunQuery.mockResolvedValueOnce({
+      data: { student: { uid: "forecast", name: "학생", releaseAt: null } },
+      error: undefined,
+    } as never);
+
+    await expect(getStudentDetailData(env, "forecast")).resolves.toEqual({
+      student: { uid: "forecast", name: "학생", releaseAt: "2025-01-01T02:00:00.000Z", released: true },
+    });
+    await expect(getStudentHeader(env, "forecast")).resolves.toEqual({
+      uid: "forecast",
+      name: "학생",
+      releaseAt: "2025-01-01T02:00:00.000Z",
+      released: true,
+    });
+    mockForecastReleaseDates.mockResolvedValue(new Map());
+  });
+
+  it("keeps BAQL's GL release over a forecast date", async () => {
+    mockForecastReleaseDates.mockResolvedValue(new Map([["glr", "2025-01-01T02:00:00.000Z"]]));
+    mockedRunQuery.mockResolvedValueOnce({
+      data: { student: { uid: "glr", releaseAt: "2999-01-01T00:00:00.000Z" } },
+      error: undefined,
+    } as never);
+
+    await expect(getStudentHeader(env, "glr")).resolves.toEqual({
+      uid: "glr",
+      releaseAt: "2999-01-01T00:00:00.000Z",
+      released: false,
+    });
+    mockForecastReleaseDates.mockResolvedValue(new Map());
   });
 });

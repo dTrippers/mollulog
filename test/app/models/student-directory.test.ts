@@ -92,6 +92,20 @@ describe("student directory source", () => {
     ]);
   });
 
+  it("gives a student without a BAQL GL release its forecast release date as `releaseAt`", async () => {
+    mockedRunQuery.mockResolvedValueOnce({
+      data: {
+        students: [rawStudent({ uid: "forecast", releaseAt: null }), rawStudent({ uid: "none", releaseAt: null })],
+      },
+      error: undefined,
+    } as never);
+    mockForecastReleaseDates.mockResolvedValueOnce(new Map([["forecast", "2025-01-01T02:00:00.000Z"]]));
+
+    await expect(getStudentDirectoryStudents(env)).resolves.toEqual([
+      expect.objectContaining({ uid: "forecast", releaseAt: "2025-01-01T02:00:00.000Z", released: true }),
+    ]);
+  });
+
   it("keeps an explicit null catalog for students without compact public data", async () => {
     mockedRunQuery.mockResolvedValueOnce({
       data: { students: [rawStudent({ catalog: null })] },

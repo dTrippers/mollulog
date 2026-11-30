@@ -93,6 +93,7 @@ describe("home event section", () => {
             together: [],
             upcoming: null,
             minigameType: "card_flip",
+            simulatorAvailable: true,
           },
         }}
         now={NOW}
@@ -121,6 +122,7 @@ describe("home event section", () => {
             together: [event({ uid: "ev-together", imageUrl: togetherImageUrl, imageBlurhash: TIMELINE_IMAGE_BLURHASH })],
             upcoming: null,
             minigameType: null,
+            simulatorAvailable: false,
           },
         }}
         now={NOW}
@@ -144,7 +146,7 @@ describe("home event section", () => {
   it("shows the next event as upcoming, and the explicit empty copy when nothing exists", () => {
     const upcoming = render(
       <HomeEventSection
-        events={{ status: "success", data: { main: null, together: [], upcoming: event({ uid: "next", startAt: "2026-10-20T02:00:00.000Z" }), minigameType: null } }}
+        events={{ status: "success", data: { main: null, together: [], upcoming: event({ uid: "next", startAt: "2026-10-20T02:00:00.000Z" }), minigameType: null, simulatorAvailable: false } }}
         now={NOW}
         timeZone={TZ}
         onRetry={noop}
@@ -154,7 +156,7 @@ describe("home event section", () => {
     expect(upcoming).not.toContain("진행 중, ");
 
     const empty = render(
-      <HomeEventSection events={{ status: "success", data: { main: null, together: [], upcoming: null, minigameType: null } }} now={NOW} timeZone={TZ} onRetry={noop} />,
+      <HomeEventSection events={{ status: "success", data: { main: null, together: [], upcoming: null, minigameType: null, simulatorAvailable: false } }} now={NOW} timeZone={TZ} onRetry={noop} />,
     );
     expect(empty).toContain("현재 진행중인 이벤트가 없어요");
   });
@@ -282,6 +284,7 @@ describe("home clickable tiles", () => {
             together: [event({ uid: "t-1", name: "함께 이벤트" })],
             upcoming: null,
             minigameType: null,
+            simulatorAvailable: false,
           },
         }}
         now={NOW}
@@ -831,6 +834,7 @@ describe("home event entry row", () => {
             together: [],
             upcoming: null,
             minigameType: "card_flip",
+            simulatorAvailable: true,
           },
         }}
         now={NOW}

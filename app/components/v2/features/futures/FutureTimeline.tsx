@@ -155,7 +155,6 @@ function TimelineItem({
     contentType: content.contentType,
     tags: content.tags,
     recruitments: content.students,
-    recruitmentGroupUid: content.recruitmentGroupUid,
     recruitmentPeriod: content.recruitmentPeriod,
     since: content.since,
     until: content.until,
@@ -187,7 +186,10 @@ function TimelineItem({
       to={content.link}
       state={content.navigationState}
       prefetch="intent"
-      className={cn("group block text-base font-semibold whitespace-pre-line text-v2-fg underline decoration-transparent hover:decoration-current v2-interaction-transition", v2FocusRing)}
+      className={cn(
+        "group block text-base font-semibold whitespace-pre-line text-v2-fg underline decoration-transparent hover:decoration-current v2-interaction-transition",
+        v2FocusRing,
+      )}
       {...getV2LinkTransitionProps("forward", () => onOpenContent(content.uid))}
     >
       <TrailingIconText text={content.name}>

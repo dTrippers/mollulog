@@ -250,7 +250,6 @@ export function getFutureSpecialCases({
   contentType,
   tags,
   recruitments,
-  recruitmentGroupUid,
   recruitmentPeriod,
   since,
   until,
@@ -261,7 +260,6 @@ export function getFutureSpecialCases({
   contentType: EventType | RaidType;
   tags: string[];
   recruitments: { until: UtcIsoString | null }[];
-  recruitmentGroupUid?: string | null;
   recruitmentPeriod?: RecruitmentPeriod | null;
   since: UtcIsoString;
   until: UtcIsoString | null;
@@ -276,7 +274,7 @@ export function getFutureSpecialCases({
   }
 
   const noticeKind = getRecruitmentPeriodNoticeKind(
-    { recruitmentGroupUid, contentType, startAt: since, endAt: until, endless },
+    { contentType, startAt: since, endAt: until, endless },
     recruitmentPeriod,
     now,
   );

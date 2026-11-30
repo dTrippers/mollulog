@@ -21,10 +21,7 @@ import {
   getRecruitmentResults,
 } from "~/models/recruitment-result.server";
 import { getAllStudentsMap } from "~/models/student";
-import {
-  getTimelineContentsByRecruitmentGroupUids,
-  groupTimelineContentsByRecruitmentGroupUid,
-} from "~/models/timeline-content.server";
+import { getRecruitmentGroupTimelineContents } from "~/models/recruitment-pages.server";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { useUserLayout } from "./$username._components/user-layout";
 import PickupHistoryList from "./$username.pickups._components/PickupHistoryList";
@@ -81,10 +78,11 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   ]);
   const eventUids = recruitmentResults.map((result) => result.recruitmentGroupUid);
 
-  const [groups, timelineContents, poolStudents] = await Promise.all([
+  const [groups, timelineContentsByGroupUid, poolStudents] = await Promise.all([
     // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists, not BAQL's.
     getRecruitmentGroupsByUids(env, eventUids).then((groups) => showRecruitmentGroups(env, groups, { ctx })),
-    getTimelineContentsByRecruitmentGroupUids(publicReadEnv, eventUids, { ctx }),
+    // A group's pages: the contents that name it, its link rows, and the forecast periods GL banners confirm for it.
+    getRecruitmentGroupTimelineContents(publicReadEnv, eventUids, { ctx }),
     getKoreanRecruitmentPoolStudents(env),
   ]);
   const commentMap = await getRecruitmentResultComments(
@@ -95,7 +93,6 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
   const groupMap = new Map(groups.map((group) => [group.uid, group] as const));
   const poolStudentsMap = new Map(poolStudents.map((student) => [student.uid, student] as const));
-  const timelineContentsByGroupUid = groupTimelineContentsByRecruitmentGroupUid(timelineContents);
 
   const logger = getLogger(env, ctx, { route: "$username.pickups" });
   let tier3Count = 0;

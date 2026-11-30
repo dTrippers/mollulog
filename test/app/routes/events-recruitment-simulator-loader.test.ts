@@ -182,7 +182,7 @@ describe("recruitment simulator loader", () => {
     });
   });
 
-  it("fails on a forecast period without a recruitment type", async () => {
+  it("answers 404 for a forecast period without a recruitment type, which the simulator cannot run", async () => {
     eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null };
     jest.mocked(readPageRecruitments).mockImplementation(
       fakeReadPageRecruitments({
@@ -199,7 +199,7 @@ describe("recruitment simulator loader", () => {
       }),
     );
 
-    await expect(runLoader()).rejects.toThrow("forecast recruitment period 7 has no recruitment type");
+    await expect(runLoader()).rejects.toMatchObject({ status: 404 });
   });
 });
 

@@ -96,18 +96,20 @@ function EventHero({
   content,
   ongoing,
   minigameType,
+  simulatorAvailable,
   now,
   timeZone,
 }: {
   content: TimelineContent;
   ongoing: boolean;
   minigameType: string | null;
+  simulatorAvailable: boolean;
   now: UtcIsoString;
   timeZone: string;
 }) {
   const { haloMode } = useHaloMode();
   const chip = eventChip(content, now, timeZone, ongoing);
-  const points = getHomeEntryPoints(content, minigameType);
+  const points = getHomeEntryPoints(content, minigameType, simulatorAvailable);
   // On mobile one card holds the banner and the entry buttons. The banner runs to the card's top and side edges, and the
   // card's radius clips it. On desktop the buttons overlay the banner's bottom band, with no card around the banner.
   return (
@@ -227,6 +229,7 @@ export function HomeEventSection({
             content={events.data.main}
             ongoing
             minigameType={events.data.minigameType}
+            simulatorAvailable={events.data.simulatorAvailable}
             now={now}
             timeZone={timeZone}
           />
@@ -243,6 +246,7 @@ export function HomeEventSection({
           content={events.data.upcoming}
           ongoing={false}
           minigameType={events.data.minigameType}
+          simulatorAvailable={events.data.simulatorAvailable}
           now={now}
           timeZone={timeZone}
         />

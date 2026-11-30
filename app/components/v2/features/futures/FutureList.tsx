@@ -132,7 +132,6 @@ function ListRow({
     contentType: content.contentType,
     tags: content.tags,
     recruitments: content.students,
-    recruitmentGroupUid: content.recruitmentGroupUid,
     recruitmentPeriod: content.recruitmentPeriod,
     since: content.since,
     until: content.until,

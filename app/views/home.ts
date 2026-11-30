@@ -21,6 +21,7 @@ import { getHomeCampaigns, getHomeJointFiringDrills } from "~/models/home-overvi
 import { getNewsPosts, type Post } from "~/models/post";
 import { getRecruitmentGroupsOrThrow } from "~/models/recruitment";
 import {
+  readPageSimulationAvailable,
   readShownRecruitmentGroups,
   type ShownForecastPeriod,
   type ShownGroupWithPages,
@@ -90,6 +91,8 @@ export type HomeEventsSource = {
   upcoming: TimelineContent | null;
   // The minigame type of the hero event (ongoing, or the next one). Null when it has no minigame.
   minigameType: string | null;
+  // Whether the hero event has a recruitment period the simulator runs on (`pageSimulationAvailable`).
+  simulatorAvailable: boolean;
 };
 
 export type IndexRecruitment = {
@@ -302,8 +305,19 @@ async function loadHomeIndexContents(
           async () => {
             const slot = selectHomeEventSlot(timeline.data, now);
             const hero = slot.main ?? slot.upcoming;
-            const minigameType = hero ? await getEventMinigameType(env, hero, forceRefresh) : null;
-            return { main: slot.main, together: slot.together, upcoming: slot.upcoming, minigameType };
+            const [minigameType, simulatorAvailable] = hero
+              ? await Promise.all([
+                  getEventMinigameType(env, hero, forceRefresh),
+                  readPageSimulationAvailable(env, hero, { ctx, forceRefresh }),
+                ])
+              : [null, false];
+            return {
+              main: slot.main,
+              together: slot.together,
+              upcoming: slot.upcoming,
+              minigameType,
+              simulatorAvailable,
+            };
           },
           (error) => logger.error("Failed to load home event minigame type", error),
         );
@@ -391,7 +405,7 @@ function fetchIndexContents(env: Env, forceRefresh: boolean, ctx?: ExecutionCont
   return fetchRouteCached<HomeIndexContents>(
     env,
     ctx,
-    cacheKey("route", "index", 8, "all"),
+    cacheKey("route", "index", 9, "all"),
     async () => {
       const contents = await loadHomeIndexContents(env, forceRefresh, ctx);
       if (!isCompleteHomeIndexContents(contents)) {

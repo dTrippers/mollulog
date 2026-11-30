@@ -22,11 +22,13 @@ import { compareInstantAsc } from "~/lib/date-time";
 import { isEventShopStateSubmission } from "~/lib/revalidation";
 import { timelineContentTypeLocale } from "~/locales/ko";
 import { getEventMetadata, getEventMinigameType, getShopAvailableEvents } from "~/models/event-content";
+import { readPageSimulationAvailable } from "~/models/recruitment-pages.server";
 import { CloudSlashIcon } from "./events.$uid._components/CloudSlashIcon";
 import {
   buildEventScreens,
   describeEventPeriod,
   type EventLayoutContext,
+  type EventSimulatorAvailability,
   getActiveEventDetailTab,
 } from "./events.$uid._components/event-screens";
 import { getEventShopAvailability } from "./events.$uid._components/event-shop-availability";
@@ -66,6 +68,14 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
   }
 
   const shopAvailability = await getEventShopAvailability(env, eventMetadata);
+  // The simulator runs on the page's first recruitment period: its BAQL group, a group GL banners confirm from its
+  // forecast periods, or a typed forecast part.
+  let simulatorAvailability: EventSimulatorAvailability;
+  try {
+    simulatorAvailability = (await readPageSimulationAvailable(env, eventMetadata, { ctx })) ? "available" : "none";
+  } catch {
+    simulatorAvailability = "unavailable";
+  }
   const shopEventsRequested = hasEventSelector(url.pathname, uid);
   const overviewRequested = url.pathname === `/events/${uid}`;
   let shopAvailableEvents: Awaited<ReturnType<typeof getShopAvailableEvents>> = [];
@@ -98,6 +108,7 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
     minigameType,
     minigameUnavailable,
     shopAvailability,
+    simulatorAvailability,
     shopAvailableEvents,
     shopEventsUnavailable,
   };
@@ -171,7 +182,7 @@ export default function EventPage() {
     );
   }
 
-  const { eventMetadata, minigameType, minigameUnavailable, shopAvailability } = loaderData;
+  const { eventMetadata, minigameType, minigameUnavailable, shopAvailability, simulatorAvailability } = loaderData;
   const pathname = location.pathname;
   const activeTab = getActiveEventDetailTab(pathname, uid ?? "");
   const headerTitleHidden = matches.some((match) => (match.handle as DetailHandle | undefined)?.v2HeaderTitleHidden);
@@ -181,7 +192,7 @@ export default function EventPage() {
     : { title: "이벤트", to: "/events" };
   const tabs = buildEventScreens({
     uid: uid ?? "",
-    recruitmentGroupUid: eventMetadata.recruitmentGroupUid,
+    simulatorAvailability,
     minigameType,
     shopAvailability,
     activeTab,

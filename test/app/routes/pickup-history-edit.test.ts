@@ -9,6 +9,7 @@ import {
   getRecruitmentGroupByUid,
   getRecruitmentPoolStudents,
 } from "~/models/recruitment";
+import { getRecruitmentGroupTimelineContents } from "~/models/recruitment-pages.server";
 import {
   getRecruitmentResult,
   getRecruitmentResultComment,
@@ -27,6 +28,7 @@ import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../he
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+  getPostgresRecruitmentGroupRows: jest.fn(async () => []),
 }));
 
 beforeEach(() => {
@@ -36,6 +38,13 @@ beforeEach(() => {
 jest.mock("~/auth/authenticator.server", () => ({
   getActiveSensei: jest.fn(),
 }));
+
+jest.mock("~/models/recruitment-pages.server", () => {
+  const actual = jest.requireActual<typeof import("~/models/recruitment-pages.server")>(
+    "~/models/recruitment-pages.server",
+  );
+  return { ...actual, getRecruitmentGroupTimelineContents: jest.fn(actual.getRecruitmentGroupTimelineContents) };
+});
 
 jest.mock("~/models/pickup-history.server", () => ({
   getPickupHistory: jest.fn(),
@@ -1023,6 +1032,61 @@ describe("pickup history editor loader", () => {
       },
       init: { status: 500 },
     });
+  });
+});
+
+describe("pickup history editor loader for a group a GL banner confirms from a forecast period", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("offers the group under its period's page, which names no group in recruitment_group_uid", async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date("2026-05-27T00:00:00.000Z").getTime());
+
+    mockedGetAllHistoricalRecruitmentGroups.mockResolvedValue([
+      createGroup("period-confirmed-group", "2026-03-10T02:00:00Z"),
+    ]);
+    mockedGetActiveSensei.mockResolvedValue({
+      id: 1,
+      uid: "sensei-1",
+      username: "sensei",
+    } as Awaited<ReturnType<typeof getActiveSensei>>);
+    mockedGetRecruitmentResult.mockResolvedValue(null);
+    mockedGetRecruitmentResultComment.mockResolvedValue(null);
+    mockedGetPickupHistory.mockResolvedValue(null);
+    mockedGetAllStudents.mockResolvedValue([]);
+    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([]);
+    jest.mocked(getRecruitmentGroupTimelineContents).mockResolvedValueOnce(
+      new Map([
+        [
+          "period-confirmed-group",
+          [
+            {
+              uid: "period-page",
+              name: "예정 이벤트",
+              contentType: "event",
+              startAt: "2026-03-10T02:00:00Z",
+              recruitmentGroupUid: null,
+              isSpoiler: false,
+            },
+          ],
+        ],
+      ]) as never,
+    );
+
+    const result = await loader({
+      context: { cloudflare: { env } },
+      request: new Request("https://mollulog.net/@sensei/pickups/edit/new"),
+      params: { username: "@sensei", id: "new" },
+    } as never);
+
+    expect(getRecruitmentGroupTimelineContents).toHaveBeenCalledWith(env, ["period-confirmed-group"], {
+      ctx: undefined,
+    });
+    expect((result as { events: { uid: string; name: string }[] }).events).toEqual([
+      expect.objectContaining({ uid: "period-confirmed-group", name: "예정 이벤트" }),
+    ]);
   });
 });
 

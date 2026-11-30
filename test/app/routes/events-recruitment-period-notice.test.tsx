@@ -13,7 +13,11 @@ import {
   normalizeRecruitmentGroupPeriod,
 } from "~/models/recruitment";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
-import { getTimelineContent, getTimelineContentsByRecruitmentGroupUids } from "~/models/timeline-content.server";
+import {
+  getTimelineContent,
+  getTimelineContentsByRecruitmentGroupUids,
+  getTimelineContentsByUids,
+} from "~/models/timeline-content.server";
 import { getEventShopPortalData } from "~/routes/events.$uid._components/event-shop-availability";
 import { buildEventScreens, type EventLayoutContext } from "~/routes/events.$uid._components/event-screens";
 import EventIndex, { loader } from "~/routes/events.$uid._index";
@@ -115,6 +119,7 @@ jest.mock("~/models/timeline-content.server", () => ({
   getEventScheduleRows: jest.fn(async () => []),
   getTimelineContent: jest.fn(),
   getTimelineContentsByRecruitmentGroupUids: jest.fn(),
+  getTimelineContentsByUids: jest.fn(async () => []),
 }));
 
 const env = {} as Env;
@@ -243,7 +248,6 @@ describe("event recruitment period notice loader", () => {
     const result = await loadEventData();
 
     expect(result.eventContent).toMatchObject({
-      recruitmentGroupUid: "group-a",
       recruitmentPeriod,
       recruitments: [],
     });
@@ -257,6 +261,22 @@ describe("event recruitment period notice loader", () => {
       hideRecruitmentOpinions: true,
       ctx,
     });
+  });
+
+  it("lists as shared-point siblings the other pages of the page's group, without the group in their column", async () => {
+    jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(
+      recruitmentRowsFor([
+        ["future-event", "group-a"],
+        ["sibling-event", "group-a"],
+      ]),
+    );
+    jest
+      .mocked(getTimelineContentsByUids)
+      .mockResolvedValueOnce([{ ...timelineContent, uid: "sibling-event", name: "동시 개최 이벤트", recruitmentGroupUid: null }] as never);
+
+    const result = await loadEventData();
+
+    expect(result.siblingEvents.map((sibling) => sibling.uid)).toEqual(["sibling-event"]);
   });
 
   it("shows results to a signed-in viewer whose stored setting is off", async () => {
@@ -342,7 +362,6 @@ describe("event recruitment period notice presentation", () => {
         runType: "first",
         endless: false,
         videos: [],
-        recruitmentGroupUid: "group-a",
         recruitmentPeriod,
         recruitments: [pickupRecruitment],
       },
@@ -361,7 +380,7 @@ describe("event recruitment period notice presentation", () => {
 
     mockLayout({
       uid: "future-event",
-      recruitmentGroupUid: "group-a",
+      simulatorAvailability: "available",
       minigameType: null,
       shopAvailability: "ready",
       activeTab: "overview",
@@ -391,7 +410,6 @@ describe("event recruitment period notice presentation", () => {
         runType: "first",
         endless: false,
         videos: [],
-        recruitmentGroupUid: "group-a",
         recruitmentPeriod: { ...recruitmentPeriod, recruitmentType: "premium_dash" },
         recruitments: [pickupRecruitment],
       },
@@ -410,7 +428,7 @@ describe("event recruitment period notice presentation", () => {
 
     mockLayout({
       uid: "future-event",
-      recruitmentGroupUid: "group-a",
+      simulatorAvailability: "available",
       minigameType: null,
       shopAvailability: "ready",
       activeTab: "overview",
@@ -437,7 +455,6 @@ describe("event recruitment period notice presentation", () => {
         runType: "first",
         endless: false,
         videos: [],
-        recruitmentGroupUid: null,
         recruitmentPeriod: null,
         recruitments: [pickupRecruitment],
       },
@@ -456,7 +473,7 @@ describe("event recruitment period notice presentation", () => {
 
     mockLayout({
       uid: "future-event",
-      recruitmentGroupUid: null,
+      simulatorAvailability: "none",
       minigameType: "card_flip",
       shopAvailability: "no-data",
       activeTab: "overview",

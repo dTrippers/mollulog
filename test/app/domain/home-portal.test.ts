@@ -128,31 +128,42 @@ describe("getHomeEntryPoints", () => {
       uid: "shop",
       contentUid: "content-1",
       runType: "first",
-      recruitmentGroupUid: "group-1",
     });
-    expect(getHomeEntryPoints(shopEvent, "card_flip").map((point) => point.key)).toEqual([
+    expect(getHomeEntryPoints(shopEvent, "card_flip", true).map((point) => point.key)).toEqual([
       "shop",
       "simulator",
       "card-flip",
     ]);
-    expect(getHomeEntryPoints(shopEvent, "treasure_hunt").map((point) => point.key)).toEqual([
+    expect(getHomeEntryPoints(shopEvent, "treasure_hunt", true).map((point) => point.key)).toEqual([
       "shop",
       "simulator",
       "treasure-hunt",
     ]);
-    expect(getHomeEntryPoints(shopEvent, "road_puzzle").map((point) => point.key)).toEqual([
+    expect(getHomeEntryPoints(shopEvent, "road_puzzle", true).map((point) => point.key)).toEqual([
       "shop",
       "simulator",
       "road-puzzle",
     ]);
 
     const permanent = content({ uid: "permanent", runType: "permanent", contentUid: "content-2" });
-    expect(getHomeEntryPoints(permanent, "card_flip")).toEqual([]);
+    expect(getHomeEntryPoints(permanent, "card_flip", false)).toEqual([]);
+  });
+
+  it("shows the simulator by the page's recruitment period, not by its group column", () => {
+    // A page whose forecast period a GL banner confirms names no group in `recruitment_group_uid`.
+    const confirmedByPeriod = content({
+      uid: "period",
+      contentUid: "content-3",
+      runType: "first",
+      recruitmentGroupUid: null,
+    });
+    expect(getHomeEntryPoints(confirmedByPeriod, null, true).map((point) => point.key)).toEqual(["shop", "simulator"]);
+    expect(getHomeEntryPoints(confirmedByPeriod, null, false).map((point) => point.key)).toEqual(["shop"]);
   });
 
   it("keeps the card flip entry out when the event has no shop", () => {
     const noShop = content({ uid: "no-shop", contentUid: null, shopContentUid: null });
-    expect(getHomeEntryPoints(noShop, "card_flip")).toEqual([]);
+    expect(getHomeEntryPoints(noShop, "card_flip", false)).toEqual([]);
   });
 
   it("follows the shop rule of the event metadata", () => {

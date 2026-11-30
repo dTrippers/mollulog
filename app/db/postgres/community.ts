@@ -1905,6 +1905,7 @@ export async function getPostgresRecruitmentStatsRows(
       db
         .select({
           userId: pgRecruitmentResultsTable.userId,
+          recruitmentGroupUid: pgRecruitmentResultsTable.recruitmentGroupUid,
           recruitedStudents: pgRecruitmentResultsTable.recruitedStudents,
           tier3Count: pgRecruitmentResultsTable.tier3Count,
           trial: pgRecruitmentResultsTable.trial,

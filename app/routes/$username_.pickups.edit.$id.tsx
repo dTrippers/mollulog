@@ -46,11 +46,8 @@ import {
   upsertRecruitmentResult,
 } from "~/models/recruitment-result.server";
 import { getAllStudents } from "~/models/student";
-import {
-  getTimelineContent,
-  getTimelineContentsByRecruitmentGroupUids,
-  groupTimelineContentsByRecruitmentGroupUid,
-} from "~/models/timeline-content.server";
+import { getRecruitmentGroupTimelineContents } from "~/models/recruitment-pages.server";
+import { getTimelineContent } from "~/models/timeline-content.server";
 import PickupEventPicker, { type PickupEventOption } from "./$username.pickups._components/PickupEventPicker";
 import PickupHistoryImporter from "./$username.pickups._components/PickupHistoryImporter";
 import PickupStudentPicker, { FieldError } from "./$username.pickups._components/PickupStudentPicker";
@@ -162,12 +159,12 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const pickupGroups = allGroups.filter(
     (g) => g.recruitments.some((r) => r.pickup && r.student) && isInstantBefore(g.startAt, now),
   );
-  const timelineContents = await getTimelineContentsByRecruitmentGroupUids(
+  // A group's pages: the contents that name it, its link rows, and the forecast periods GL banners confirm for it.
+  const timelineContentsByGroupUid = await getRecruitmentGroupTimelineContents(
     publicReadEnv,
     pickupGroups.map((group) => group.uid),
     { ctx },
   );
-  const timelineContentsByGroupUid = groupTimelineContentsByRecruitmentGroupUid(timelineContents);
   const allStudentsMap = Object.fromEntries(allStudentsList.map((student) => [student.uid, student] as const));
 
   const missingTimelineGroupUids = pickupGroups
@@ -300,9 +297,8 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   // When the group is shared by multiple events, default to the earliest one as the
   // representative content (e.g. for community post linking). See TODO in project notes:
   // this policy isn't user-facing yet.
-  const groupTimelineContents = (
-    await getTimelineContentsByRecruitmentGroupUids(publicReadEnv, [data.eventUid], { ctx })
-  ).sort((a, b) => compareInstantAsc(a.startAt, b.startAt));
+  const groupTimelineContents =
+    (await getRecruitmentGroupTimelineContents(publicReadEnv, [data.eventUid], { ctx })).get(data.eventUid) ?? [];
   const timelineContent = groupTimelineContents[0];
   const callChargeAnchor = await getTimelineContent(publicReadEnv, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx });
   if (!callChargeAnchor) {

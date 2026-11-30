@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
+import { getRecruitmentGroupTimelineContents } from "~/models/recruitment-pages.server";
 import {
   deleteRecruitmentResult,
   getRecruitmentResultComments,
@@ -15,6 +16,7 @@ import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../he
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+  getPostgresRecruitmentGroupRows: jest.fn(async () => []),
 }));
 
 beforeEach(() => {
@@ -45,6 +47,13 @@ jest.mock("~/models/sensei", () => ({
 jest.mock("~/models/student", () => ({
   getAllStudentsMap: jest.fn(),
 }));
+
+jest.mock("~/models/recruitment-pages.server", () => {
+  const actual = jest.requireActual<typeof import("~/models/recruitment-pages.server")>(
+    "~/models/recruitment-pages.server",
+  );
+  return { ...actual, getRecruitmentGroupTimelineContents: jest.fn(actual.getRecruitmentGroupTimelineContents) };
+});
 
 jest.mock("~/models/timeline-content.server", () => ({
   ...jest.requireActual<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
@@ -170,6 +179,62 @@ describe("pickup history index loader", () => {
     expect(result.recruitmentHistories[0].event.events).toEqual([
       { uid: "content-hidden-heritage-rerun", name: "숨겨진 유산을 찾아서 ~트리니티 과외 활동~" },
     ]);
+  });
+
+  it("shows a record of a group a GL banner confirms from a forecast period under that period's page", async () => {
+    mockedGetSenseiByUsername.mockResolvedValue({
+      id: 1,
+      uid: "sensei-1",
+      username: "sensei",
+    } as Awaited<ReturnType<typeof getSenseiByUsername>>);
+    mockedGetActiveSensei.mockResolvedValue(null);
+    mockedGetRecruitmentResults.mockResolvedValue([
+      {
+        uid: "history-1",
+        userId: 1,
+        recruitmentGroupUid: "period-confirmed-group",
+        contentUid: null,
+        completedAt: "2026-12-10T02:00:00.000Z",
+        recruitedStudents: [{ studentUid: "101", tier: 3, pickup: true }],
+        exchangedStudents: [],
+        trial: 10,
+        rawResult: null,
+        commentPostUid: null,
+        createdAt: "2026-12-10T02:00:00.000Z",
+        updatedAt: "2026-12-10T02:00:00.000Z",
+      },
+    ]);
+    mockedGetAllStudentsMap.mockResolvedValue({
+      "101": { uid: "101", name: "히나", initialTier: 3 },
+    } as unknown as Awaited<ReturnType<typeof getAllStudentsMap>>);
+    mockedGetRecruitmentGroupsByUids.mockResolvedValue([
+      {
+        uid: "period-confirmed-group",
+        recruitmentType: "usual",
+        recruitments: [{ pickup: true, student: { uid: "101" } }],
+      },
+    ]);
+    // The page names no group in `recruitment_group_uid`; only its forecast period shows the group.
+    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([]);
+    jest.mocked(getRecruitmentGroupTimelineContents).mockResolvedValueOnce(
+      new Map([
+        [
+          "period-confirmed-group",
+          [
+            {
+              uid: "period-page",
+              name: "예정 이벤트",
+              recruitmentGroupUid: null,
+              startAt: "2026-12-08T02:00:00.000Z",
+            },
+          ],
+        ],
+      ]) as never,
+    );
+
+    const result = await loader(createLoaderArgs() as never);
+
+    expect(result.recruitmentHistories[0].event.events).toEqual([{ uid: "period-page", name: "예정 이벤트" }]);
   });
 
   it.each([
