@@ -1,58 +1,40 @@
-import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
+import {
+  compareWithExistingItems,
+  findDrizzleDatabaseLogic,
+  findSqlDatabaseLogic,
+  formatProblems,
+  readExistingItems,
+} from "./database-logic.mjs";
 
-function stripSqlComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "))
-    .replace(/--[^\n]*/g, (comment) => " ".repeat(comment.length));
-}
-
-export function findDisallowedCheckConstraints(migrationsDirectory) {
-  const violations = [];
-  const filenames = readdirSync(migrationsDirectory)
-    .filter((filename) => filename.endsWith(".sql"))
-    .sort();
-
-  for (const filename of filenames) {
-    const source = readFileSync(resolve(migrationsDirectory, filename), "utf8");
-    const searchableSource = stripSqlComments(source);
-    for (const match of searchableSource.matchAll(/\bcheck\s*\(/gi)) {
-      const matchIndex = match.index ?? 0;
-      const lineNumber = searchableSource.slice(0, matchIndex).split("\n").length;
-      const line = source.split("\n")[lineNumber - 1]?.trim() ?? "";
-      violations.push({ filename, lineNumber, line });
-    }
-  }
-
-  return violations;
-}
-
-export function findDisallowedSchemaChecks(schemaFile) {
-  const source = readFileSync(schemaFile, "utf8");
-  return [...source.matchAll(/\bcheck\s*\(/g)].map((match) => {
-    const matchIndex = match.index ?? 0;
-    const lineNumber = source.slice(0, matchIndex).split("\n").length;
-    return {
-      filename: schemaFile,
-      lineNumber,
-      line: source.split("\n")[lineNumber - 1]?.trim() ?? "",
-    };
-  });
+// Fails on a foreign key, CHECK constraint, trigger, function or procedure that the migrations leave in the database
+// or that the Drizzle schema declares, unless it is one of the existing items listed in the list file, and fails on a
+// listed item that no longer exists.
+export function lintPostgresMigrations({ migrationsDirectory, schemaFile, listFile }) {
+  const existing = readExistingItems(listFile);
+  return [
+    ...formatProblems({
+      source: "PostgreSQL migrations",
+      listFile: `${listFile} (migrations)`,
+      ...compareWithExistingItems(findSqlDatabaseLogic(migrationsDirectory), existing.migrations ?? []),
+    }),
+    ...formatProblems({
+      source: "the Drizzle schema",
+      listFile: `${listFile} (schema)`,
+      ...compareWithExistingItems(findDrizzleDatabaseLogic(schemaFile), existing.schema ?? []),
+    }),
+  ];
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
-  const migrationsDirectory = resolve(process.argv[2] ?? "db/postgres/migrations");
-  const schemaFile = resolve(process.argv[3] ?? "app/db/postgres/schema.ts");
-  const violations = [
-    ...findDisallowedCheckConstraints(migrationsDirectory),
-    ...findDisallowedSchemaChecks(schemaFile),
-  ];
-  if (violations.length > 0) {
-    console.error("PostgreSQL migrations and schema must not add CHECK constraints:");
-    for (const violation of violations) {
-      console.error(`- ${violation.filename}:${violation.lineNumber} ${violation.line}`);
-    }
+  const problems = lintPostgresMigrations({
+    migrationsDirectory: resolve(process.argv[2] ?? "db/postgres/migrations"),
+    schemaFile: resolve(process.argv[3] ?? "app/db/postgres/schema.ts"),
+    listFile: resolve(process.argv[4] ?? "db/postgres/existing-database-logic.json"),
+  });
+  if (problems.length > 0) {
+    for (const line of problems) console.error(line);
     process.exitCode = 1;
   }
 }

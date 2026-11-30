@@ -1,0 +1,26 @@
+{
+  "migrations": [
+    "foreign key coupon_registrations(coupon_id) references coupons",
+    "foreign key feedback_replies(ticket_id) references feedback_tickets",
+    "foreign key raid_walkthrough_likes(walkthrough_uid) references raid_walkthroughs",
+    "foreign key ocr_images(job_uid) references ocr_jobs",
+    "foreign key ocr_image_results(image_uid) references ocr_images",
+    "foreign key ocr_image_results(attempt_uid) references ocr_attempts",
+    "foreign key ocr_job_results(job_uid) references ocr_jobs",
+    "foreign key ocr_job_results(attempt_uid) references ocr_attempts",
+    "foreign key chat_messages(conversation_id) references chat_conversations",
+    "trigger api_keys_sync_legacy_scopes_before_insert on api_keys",
+    "function sync_api_key_scopes_from_legacy_columns"
+  ],
+  "schema": [
+    "foreign key coupon_registrations(coupon_id) references coupons",
+    "foreign key feedback_replies(ticket_id) references feedback_tickets",
+    "foreign key raid_walkthrough_likes(walkthrough_uid) references raid_walkthroughs",
+    "foreign key ocr_images(job_uid) references ocr_jobs",
+    "foreign key ocr_image_results(image_uid) references ocr_images",
+    "foreign key ocr_image_results(attempt_uid) references ocr_attempts",
+    "foreign key ocr_job_results(job_uid) references ocr_jobs",
+    "foreign key ocr_job_results(attempt_uid) references ocr_attempts",
+    "foreign key chat_messages(conversation_id) references chat_conversations"
+  ]
+}
