@@ -478,7 +478,7 @@ export type HomeCampaignsQuery = { campaigns: Array<{ uid: string, category: Arr
 export type HomeJointFiringDrillsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type HomeJointFiringDrillsQuery = { jointFiringDrills: Array<{ uid: string, season: number, drillType: DrillTypeEnum, terrain: Terrain, defenseType: Defense, schedules: Array<{ region: string, startAt: Date, endAt: Date | null }> }> };
+export type HomeJointFiringDrillsQuery = { jointFiringDrills: Array<{ uid: string, season: number | null, drillType: DrillTypeEnum, terrain: Terrain, defenseType: Defense, schedules: Array<{ region: string, startAt: Date, endAt: Date | null }> }> };
 
 export type UserResourceInventoryCatalogQueryVariables = Exact<{ [key: string]: never; }>;
 
