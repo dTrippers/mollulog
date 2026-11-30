@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { BaqlJointFiringDrill, HomeCampaign } from "~/domain/home-content";
+import { Defense, Terrain } from "~/graphql/graphql";
 import { fetchRouteCached } from "~/lib/cache";
 import { getHomeCampaigns, getHomeJointFiringDrills } from "~/models/home-overview";
 import { getHomeMainStoryContent, getTimelineContentsByContentTypes } from "~/models/timeline-content.server";
 import { getHomeOverviewSources } from "~/views/home";
 
-const mockLogger = { error: jest.fn() };
+const mockLogger = { error: jest.fn(), warn: jest.fn() };
 
 jest.mock("~/lib/cache", () => ({
   cacheKey: (category: string, domain: string, version: number, query: string) =>
@@ -47,6 +48,45 @@ afterEach(() => {
 });
 
 describe("getHomeOverviewSources", () => {
+  it("keeps the drill source successful and logs a row that names no BAQL drill", async () => {
+    const drills: BaqlJointFiringDrill[] = [
+      {
+        uid: "55",
+        season: 55,
+        drillType: "shooting",
+        terrain: Terrain.Outdoor,
+        defenseType: Defense.Elastic,
+        schedules: [{ region: "gl", startAt: "2099-01-05T02:00:00.000Z", endAt: "2099-01-12T02:00:00.000Z" }],
+      },
+    ];
+    const unlinked = {
+      uid: "jfd-57",
+      contentUid: null,
+      startAt: "2099-02-02T02:00:00.000Z",
+      endAt: "2099-02-09T02:00:00.000Z",
+      nameI18n: { ko: "57차: 방어시험" },
+    };
+    mockedGetHomeCampaigns.mockResolvedValue([]);
+    mockedGetHomeJointFiringDrills.mockResolvedValue(drills);
+    mockedGetHomeMainStoryContent.mockResolvedValue(null);
+    jest.mocked(getTimelineContentsByContentTypes).mockResolvedValue([unlinked] as never);
+
+    const sources = await getHomeOverviewSources(env);
+
+    expect(sources.jointFiringDrills).toEqual({
+      status: "success",
+      data: [
+        expect.objectContaining({ season: 55 }),
+        { unlinked: true, schedules: [{ startAt: unlinked.startAt, endAt: unlinked.endAt, row: unlinked }] },
+      ],
+    });
+    expect(mockLogger.warn).toHaveBeenCalledWith("Home joint firing drill row names no BAQL drill", {
+      rowUid: "jfd-57",
+      contentUid: null,
+    });
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+
   it("isolates a campaign source failure while keeping the other new sources available", async () => {
     const drills: BaqlJointFiringDrill[] = [];
     const story = null;

@@ -649,7 +649,7 @@ describe("home joint firing drill and channel links", () => {
     expect(markup).toContain("탄력장갑");
   });
 
-  function renderDrill(drill: { season: number | null; ko?: string; forecast: boolean }) {
+  function renderDrill(drill: { season: number | null; ko?: string; forecast: boolean; unlinkedStartAt?: string }) {
     const row = {
       uid: "jfd-55",
       contentUid: "jfd-55",
@@ -671,6 +671,20 @@ describe("home joint firing drill and channel links", () => {
                 defenseType: Defense.Elastic,
                 schedules: [{ startAt: row.startAt, endAt: row.endAt, row: drill.forecast ? row : null }],
               },
+              ...(drill.unlinkedStartAt === undefined
+                ? []
+                : [
+                    {
+                      unlinked: true as const,
+                      schedules: [
+                        {
+                          startAt: drill.unlinkedStartAt,
+                          endAt: null,
+                          row: { ...row, uid: "jfd-57", contentUid: null, startAt: drill.unlinkedStartAt, endAt: null },
+                        },
+                      ],
+                    },
+                  ]),
             ],
           },
           mainStoryContent: { status: "success", data: null },
@@ -706,6 +720,18 @@ describe("home joint firing drill and channel links", () => {
     const markup = renderDrill({ season: null, forecast: false });
     expect(markup).toContain("일정을 불러오지 못했어요");
     expect(markup).not.toContain("null차");
+  });
+
+  it("shows the linked drill when a row that names no BAQL drill comes after it", () => {
+    const markup = renderDrill({ season: 55, forecast: false, unlinkedStartAt: "2026-11-24T02:00:00.000Z" });
+    expect(markup).toContain("55차 사격시험");
+    expect(markup).not.toContain("일정을 불러오지 못했어요");
+  });
+
+  it("shows the failure state when the next drill is a row that names no BAQL drill", () => {
+    const markup = renderDrill({ season: 55, forecast: false, unlinkedStartAt: "2026-10-20T02:00:00.000Z" });
+    expect(markup).toContain("일정을 불러오지 못했어요");
+    expect(markup).not.toContain("55차");
   });
 
   it("links both official channels in a new window, from the static channel list", () => {

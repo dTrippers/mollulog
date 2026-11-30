@@ -72,7 +72,15 @@ export async function getHomeOverviewSources(env: Env, forceRefresh = false, ctx
           getHomeJointFiringDrills(env, forceRefresh),
           getTimelineContentsByContentTypes(env, ["joint_firing_drill"], now, { ctx }),
         ]);
-        return koreanJointFiringDrills(drills, rows);
+        const korean = koreanJointFiringDrills(drills, rows);
+        // A row naming no BAQL drill fails only the tile that would show it; it is logged so it does not go unnoticed.
+        for (const row of korean.unlinkedRows) {
+          logger.warn("Home joint firing drill row names no BAQL drill", {
+            rowUid: row.uid,
+            contentUid: row.contentUid,
+          });
+        }
+        return korean.drills;
       },
       (error) => logger.error("Failed to load home joint firing drills", error),
     ),

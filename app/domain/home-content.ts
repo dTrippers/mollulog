@@ -67,48 +67,70 @@ export type BaqlJointFiringDrill = {
  */
 export type JointFiringDrillRow = Pick<TimelineContent, "uid" | "contentUid" | "startAt" | "endAt" | "nameI18n">;
 
+type HomeJointFiringDrillSchedule = {
+  startAt: UtcIsoString;
+  endAt: UtcIsoString | null;
+  row: JointFiringDrillRow | null;
+};
+
 /**
  * A drill with its Korean-server schedules (`koreanJointFiringDrills`). A schedule of an announced drill is BAQL's `gl`
  * schedule and has no `row`; a schedule of a forecast drill is the MolluLog row that dates it.
  */
-export type HomeJointFiringDrill = {
+export type HomeLinkedJointFiringDrill = {
+  unlinked?: false;
   /** BAQL's Korean season number; null when BAQL has none. */
   season: number | null;
   drillType: string;
   terrain: Terrain;
   defenseType: Defense;
-  schedules: {
-    startAt: UtcIsoString;
-    endAt: UtcIsoString | null;
-    row: JointFiringDrillRow | null;
-  }[];
+  schedules: HomeJointFiringDrillSchedule[];
 };
+
+/** A MolluLog row that names no BAQL drill, dated by the row: the home tile has nothing to show for it. */
+export type HomeUnlinkedJointFiringDrill = {
+  unlinked: true;
+  schedules: (HomeJointFiringDrillSchedule & { row: JointFiringDrillRow })[];
+};
+
+export type HomeJointFiringDrill = HomeLinkedJointFiringDrill | HomeUnlinkedJointFiringDrill;
 
 /**
  * The Korean server's drills: each BAQL drill with its `gl` schedules when BAQL has any (the Korean server announced
  * it), otherwise with the dates of the MolluLog rows that name it (forecasts), each schedule carrying its row. The
- * season, type, terrain and defense type are BAQL's. A row that names no BAQL drill, or none at all, throws: its drill
- * cannot be shown.
+ * season, type, terrain and defense type are BAQL's. A row that names no BAQL drill (a null or unknown `content_uid`)
+ * stays in `drills` as an unlinked drill with its row's dates, so that the selection fails only when it picks that row,
+ * and is listed in `unlinkedRows` for the caller to log.
  */
 export function koreanJointFiringDrills(
   drills: readonly BaqlJointFiringDrill[],
   rows: readonly JointFiringDrillRow[],
-): HomeJointFiringDrill[] {
+): { drills: HomeJointFiringDrill[]; unlinkedRows: JointFiringDrillRow[] } {
   const drillUids = new Set(drills.map((drill) => drill.uid));
-  for (const row of rows) {
-    if (row.contentUid === null || !drillUids.has(row.contentUid)) {
-      throw new Error(`joint firing drill row ${row.uid} names no BAQL drill: ${row.contentUid ?? "null"}`);
-    }
-  }
-  return drills.flatMap((drill) => {
+  const unlinkedRows = rows.filter((row) => row.contentUid === null || !drillUids.has(row.contentUid));
+  const linked = drills.flatMap((drill): HomeJointFiringDrill[] => {
     const glSchedules = drill.schedules.filter(({ region }) => region === "gl");
     const schedules =
       glSchedules.length > 0
         ? glSchedules.map(({ startAt, endAt }) => ({ startAt, endAt, row: null }))
-        : rows.filter((row) => row.contentUid === drill.uid).map((row) => ({ startAt: row.startAt, endAt: row.endAt, row }));
+        : rows
+            .filter((row) => row.contentUid === drill.uid)
+            .map((row) => ({ startAt: row.startAt, endAt: row.endAt, row }));
     if (schedules.length === 0) return [];
-    return [{ season: drill.season, drillType: drill.drillType, terrain: drill.terrain, defenseType: drill.defenseType, schedules }];
+    return [
+      {
+        season: drill.season,
+        drillType: drill.drillType,
+        terrain: drill.terrain,
+        defenseType: drill.defenseType,
+        schedules,
+      },
+    ];
   });
+  const unlinked = unlinkedRows.map(
+    (row): HomeJointFiringDrill => ({ unlinked: true, schedules: [{ startAt: row.startAt, endAt: row.endAt, row }] }),
+  );
+  return { drills: [...linked, ...unlinked], unlinkedRows };
 }
 
 /**
@@ -131,32 +153,22 @@ export type HomeJointFiringDrillSelection =
 
 /**
  * The drill the home tile shows: the ongoing schedule that ends first, else the next upcoming one. A schedule without an
- * end while it runs, a type without a label, and an announced drill (BAQL's GL schedule) without a season are data
- * errors (`error`).
+ * end while it runs, a type without a label, an announced drill (BAQL's GL schedule) without a season, and a row that
+ * names no BAQL drill (`unlinked`) are data errors (`error`).
  */
 export function selectHomeJointFiringDrill(
   drills: HomeJointFiringDrill[],
   now: UtcIsoString,
 ): HomeJointFiringDrillSelection {
   const glSchedules = drills.flatMap((drill) =>
-    drill.schedules.map((schedule) => ({
-      ...schedule,
-      season: drill.season,
-      drillType: drill.drillType,
-      terrain: drill.terrain,
-      defenseType: drill.defenseType,
-    })),
+    drill.schedules.map((schedule) => ({ ...schedule, drill: drill.unlinked ? null : drill })),
   );
   const fields = (schedule: (typeof glSchedules)[number]): HomeJointFiringDrillFields | null => {
-    const drillTypeLabel = drillTypeLocale[schedule.drillType];
-    if (!drillTypeLabel || (schedule.row === null && schedule.season === null)) return null;
-    return {
-      season: schedule.season,
-      forecastRow: schedule.row,
-      drillTypeLabel,
-      terrain: schedule.terrain,
-      defenseType: schedule.defenseType,
-    };
+    if (schedule.drill === null) return null;
+    const { season, drillType, terrain, defenseType } = schedule.drill;
+    const drillTypeLabel = drillTypeLocale[drillType];
+    if (!drillTypeLabel || (schedule.row === null && season === null)) return null;
+    return { season, forecastRow: schedule.row, drillTypeLabel, terrain, defenseType };
   };
 
   const ongoing = glSchedules

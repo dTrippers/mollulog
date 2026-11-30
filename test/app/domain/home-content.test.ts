@@ -3,6 +3,7 @@ import {
   type BaqlJointFiringDrill,
   type HomeCampaign,
   type HomeJointFiringDrill,
+  type HomeLinkedJointFiringDrill,
   homeJointFiringDrillName,
   koreanJointFiringDrills,
   selectHomeCampaigns,
@@ -84,7 +85,7 @@ describe("selectHomeCampaigns", () => {
   });
 });
 
-function drill(overrides: Partial<HomeJointFiringDrill> = {}): HomeJointFiringDrill {
+function drill(overrides: Partial<HomeLinkedJointFiringDrill> = {}): HomeJointFiringDrill {
   return {
     season: 52,
     drillType: "shooting",
@@ -183,6 +184,38 @@ describe("selectHomeJointFiringDrill", () => {
     });
     expect(selectHomeJointFiringDrill([forecast(55)], now)).toMatchObject({ season: 55, forecastRow: row });
   });
+
+  describe("with a MolluLog row that names no BAQL drill", () => {
+    const unlinked = (startAt: string, endAt: string): HomeJointFiringDrill => {
+      const row = { uid: "jfd-57", contentUid: null, startAt, endAt, nameI18n: { ko: "57차: 방어시험" } };
+      return { unlinked: true, schedules: [{ startAt, endAt, row }] };
+    };
+
+    it("shows the linked upcoming drill when the unlinked row comes later", () => {
+      expect(
+        selectHomeJointFiringDrill(
+          [drill({ season: 53 }), unlinked("2026-09-20T00:00:00.000Z", "2026-09-23T00:00:00.000Z")],
+          now,
+        ),
+      ).toMatchObject({ kind: "upcoming", season: 53, startAt: "2026-08-20T00:00:00.000Z" });
+    });
+
+    it("is an error when the unlinked row is the next upcoming one", () => {
+      expect(
+        selectHomeJointFiringDrill([drill(), unlinked("2026-08-19T00:00:00.000Z", "2026-08-22T00:00:00.000Z")], now),
+      ).toEqual({ kind: "error" });
+    });
+
+    it("shows the ongoing linked drill when the unlinked row starts during it", () => {
+      const ongoing = drill({
+        season: 51,
+        schedules: [{ startAt: "2026-08-10T00:00:00.000Z", endAt: "2026-08-19T00:00:00.000Z", row: null }],
+      });
+      expect(
+        selectHomeJointFiringDrill([ongoing, unlinked("2026-08-18T06:00:00.000Z", "2026-08-21T00:00:00.000Z")], now),
+      ).toMatchObject({ kind: "ongoing", season: 51, endAt: "2026-08-19T00:00:00.000Z" });
+    });
+  });
 });
 
 describe("homeJointFiringDrillName", () => {
@@ -241,15 +274,18 @@ describe("koreanJointFiringDrills", () => {
   };
 
   it("takes the type, terrain and defense type from BAQL and the dates from the drill row while BAQL has no GL schedule", () => {
-    expect(koreanJointFiringDrills([baqlDrill()], [row])).toEqual([
-      {
-        season: 55,
-        drillType: "shooting",
-        terrain: Terrain.Outdoor,
-        defenseType: Defense.Elastic,
-        schedules: [{ startAt: "2026-08-20T00:00:00.000Z", endAt: "2026-08-23T00:00:00.000Z", row }],
-      },
-    ]);
+    expect(koreanJointFiringDrills([baqlDrill()], [row])).toEqual({
+      drills: [
+        {
+          season: 55,
+          drillType: "shooting",
+          terrain: Terrain.Outdoor,
+          defenseType: Defense.Elastic,
+          schedules: [{ startAt: "2026-08-20T00:00:00.000Z", endAt: "2026-08-23T00:00:00.000Z", row }],
+        },
+      ],
+      unlinkedRows: [],
+    });
   });
 
   it("takes BAQL's GL schedules over the drill row once BAQL has them", () => {
@@ -259,19 +295,26 @@ describe("koreanJointFiringDrills", () => {
         { region: "gl", startAt: "2026-08-21T00:00:00.000Z", endAt: "2026-08-24T00:00:00.000Z" },
       ],
     });
-    expect(koreanJointFiringDrills([drill], [row])[0]?.schedules).toEqual([
+    expect(koreanJointFiringDrills([drill], [row]).drills[0]?.schedules).toEqual([
       { startAt: "2026-08-21T00:00:00.000Z", endAt: "2026-08-24T00:00:00.000Z", row: null },
     ]);
   });
 
   it("leaves out a drill with neither a GL schedule nor a drill row", () => {
-    expect(koreanJointFiringDrills([baqlDrill()], [])).toEqual([]);
+    expect(koreanJointFiringDrills([baqlDrill()], [])).toEqual({ drills: [], unlinkedRows: [] });
   });
 
-  it("fails on a drill row that names no BAQL drill", () => {
-    expect(() => koreanJointFiringDrills([baqlDrill()], [{ ...row, contentUid: "jfd-99" }])).toThrow(
-      "joint firing drill row row-55 names no BAQL drill: jfd-99",
-    );
+  it("keeps a drill row that names no BAQL drill, or none, as an unlinked drill with its row's dates", () => {
+    const unknown = { ...row, uid: "row-99", contentUid: "jfd-99" };
+    const empty = { ...row, uid: "row-00", contentUid: null };
+    expect(koreanJointFiringDrills([baqlDrill()], [row, unknown, empty])).toEqual({
+      drills: [
+        expect.objectContaining({ season: 55, schedules: [{ startAt: row.startAt, endAt: row.endAt, row }] }),
+        { unlinked: true, schedules: [{ startAt: unknown.startAt, endAt: unknown.endAt, row: unknown }] },
+        { unlinked: true, schedules: [{ startAt: empty.startAt, endAt: empty.endAt, row: empty }] },
+      ],
+      unlinkedRows: [unknown, empty],
+    });
   });
 });
 
