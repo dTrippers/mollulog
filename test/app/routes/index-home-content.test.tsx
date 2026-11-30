@@ -633,7 +633,7 @@ describe("home joint firing drill and channel links", () => {
                 drillType: "assault",
                 terrain: Terrain.Outdoor,
                 defenseType: Defense.Elastic,
-                schedules: [{ startAt: "2026-10-27T02:00:00.000Z", endAt: null }],
+                schedules: [{ startAt: "2026-10-27T02:00:00.000Z", endAt: null, row: null }],
               },
             ],
           },
@@ -647,6 +647,41 @@ describe("home joint firing drill and channel links", () => {
     expect(markup).toContain("53차 돌파시험");
     expect(markup).toContain("야외");
     expect(markup).toContain("탄력장갑");
+  });
+
+  it("never names a forecast drill without BAQL's season as \"null차\", and shows the failure state instead", () => {
+    const row = {
+      uid: "row-56",
+      contentUid: "jfd-56",
+      startAt: "2026-10-27T02:00:00.000Z",
+      endAt: "2026-10-30T02:00:00.000Z",
+      nameI18n: { ko: "56차: 돌파시험" },
+    };
+    const markup = render(
+      <HomeContentSection
+        overview={{
+          campaigns: { status: "success", data: [] },
+          jointFiringDrills: {
+            status: "success",
+            data: [
+              {
+                season: null,
+                drillType: "assault",
+                terrain: Terrain.Outdoor,
+                defenseType: Defense.Elastic,
+                schedules: [{ startAt: row.startAt, endAt: row.endAt, row }],
+              },
+            ],
+          },
+          mainStoryContent: { status: "success", data: null },
+        }}
+        now={NOW}
+        timeZone={TZ}
+        onRetry={noop}
+      />,
+    );
+    expect(markup).not.toContain("null차");
+    expect(markup).toContain("일정을 불러오지 못했어요");
   });
 
   it("links both official channels in a new window, from the static channel list", () => {

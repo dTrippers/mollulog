@@ -42,6 +42,7 @@ import {
   pageRecruitmentList,
   readPageRecruitments,
   readRecruitmentGroupPageIndex,
+  readRecruitmentPagesSource,
 } from "~/models/recruitment-pages.server";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
 import type { TimelineContent } from "~/models/timeline-content";
@@ -72,10 +73,15 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     const legacyGroups = content.recruitmentGroupUid
       ? [await getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid)]
       : [];
-    page = (
-      await readPageRecruitments(env, [content], new Map(legacyGroups.map((group) => [group.uid, group])), { ctx })
-    ).get(content.uid);
+    // One read of the rows and banners serves the page's recruitment and its siblings.
     const index = await readRecruitmentGroupPageIndex(env, { ctx });
+    const source = await readRecruitmentPagesSource(env, { ctx, index });
+    page = (
+      await readPageRecruitments(env, [content], new Map(legacyGroups.map((group) => [group.uid, group])), {
+        ctx,
+        source,
+      })
+    ).get(content.uid);
     const groupContents = await getRecruitmentGroupTimelineContents(env, pageRecruitmentGroupUids(index, content), {
       ctx,
       index,
@@ -89,6 +95,9 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       ).values(),
     ];
   } catch (error) {
+    // Nothing read before the failure is shown: the page shows the recruitment as unavailable only.
+    page = undefined;
+    siblingEvents = [];
     recruitmentUnavailable = true;
     logger.error("Failed to load event recruitment data", error, {
       route: "events.$uid._index.loader",
@@ -335,7 +344,7 @@ export default function EventIndex() {
             </section>
           ) : null}
 
-          {recruitmentGroups.length > 0 ? (
+          {!data.recruitmentUnavailable && recruitmentGroups.length > 0 ? (
             <section data-region="recruit-students" aria-labelledby="pickup-title" className="flex flex-col gap-3">
               <SectionTitle id="pickup-title">픽업 대상 학생</SectionTitle>
               {facts}
@@ -360,7 +369,7 @@ export default function EventIndex() {
             </section>
           ) : null}
 
-          {limitedRecruitments.length > 0 ? (
+          {!data.recruitmentUnavailable && limitedRecruitments.length > 0 ? (
             <section data-region="nonpickup-students" aria-labelledby="nonpickup-title" className="flex flex-col gap-3">
               <SectionTitle id="nonpickup-title">픽업 외 모집 가능</SectionTitle>
               {recruitmentGroups.length === 0 ? facts : null}

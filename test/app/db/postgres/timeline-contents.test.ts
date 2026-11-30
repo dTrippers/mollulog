@@ -3,7 +3,6 @@ import type { Client } from "pg";
 import { pgTimelineContentsTable } from "~/db/postgres/schema";
 import {
   getPostgresAllTimelineContentsMeta,
-  getPostgresContentUidsByRecruitmentGroup,
   getPostgresEventScheduleRows,
   getPostgresHomeMainStoryContent,
   getPostgresMainStoryScheduleRows,
@@ -194,9 +193,6 @@ describe("PostgreSQL timeline contents read", () => {
     await expect(getPostgresTimelineContentDatesByContentUids(env, ["event-1"], options)).resolves.toEqual(
       new Map([["event-1", { startAt: "2099-08-25T02:00:00.000Z", endAt: "2099-09-15T02:00:00.000Z" }]]),
     );
-    await expect(getPostgresContentUidsByRecruitmentGroup(env, options)).resolves.toEqual(
-      new Map([["future-event", { contentType: "event", contentUid: "event-1" }]]),
-    );
 
     const sqlTexts = query.mock.calls.map(([queryConfig]) => queryConfig.text);
     expect(sqlTexts).toEqual(
@@ -207,11 +203,10 @@ describe("PostgreSQL timeline contents read", () => {
         expect.stringContaining('"timeline_contents"."content_type" in ($1)'),
         expect.stringContaining('"timeline_contents"."content_uid" in ($1)'),
         expect.stringContaining('"timeline_contents"."recruitment_group_uid" in ($1)'),
-        expect.stringContaining('"timeline_contents"."recruitment_group_uid" is not null'),
       ]),
     );
-    expect(connect).toHaveBeenCalledTimes(11);
-    expect(end).toHaveBeenCalledTimes(11);
+    expect(connect).toHaveBeenCalledTimes(10);
+    expect(end).toHaveBeenCalledTimes(10);
   });
 
   it("merges split date ranges and preserves an open-ended range", async () => {

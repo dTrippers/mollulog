@@ -394,9 +394,15 @@ export async function getRecruitmentGroupTimelineContents(
   return contents;
 }
 
-/** Reads the rows, the JP banners they name, every GL banner and, when a confirmed group exists, BAQL's groups. */
-export async function readRecruitmentPagesSource(env: Env, options: ReadOptions = {}): Promise<RecruitmentPagesSource> {
-  const { rows, periods } = await readRecruitmentGroupPageIndex(env, options);
+/**
+ * Reads the rows, the JP banners they name, every GL banner (or takes them from `index`, read once by the caller) and,
+ * when a confirmed group exists, BAQL's groups.
+ */
+export async function readRecruitmentPagesSource(
+  env: Env,
+  options: ReadOptions & { index?: RecruitmentGroupPageIndex } = {},
+): Promise<RecruitmentPagesSource> {
+  const { rows, periods } = options.index ?? (await readRecruitmentGroupPageIndex(env, options));
 
   const confirmedUids = periods.flatMap((period) => (period.kind === "resolved" ? period.confirmedGroupUids : []));
   const listsAnyStudent = rows.some((row) => row.kind !== "forecast" && (row.nonPickupStudentUids ?? []).length > 0);

@@ -6,7 +6,7 @@ import {
   readMainStoryScheduleRows,
   type SqlQuery,
 } from "@dtrippers/mollulog-sdk";
-import { and, asc, type Column, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, type Column, desc, eq, gt, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { pgTimelineContentsTable } from "~/db/postgres/schema";
 import type {
@@ -371,28 +371,6 @@ export async function getPostgresTimelineContentsByRecruitmentGroupUids(
       options,
     ),
   );
-}
-
-export async function getPostgresContentUidsByRecruitmentGroup(
-  env: Pick<Env, "HYPERDRIVE">,
-  options: PostgresTimelineContentsOptions = {},
-): Promise<Map<string, { contentType: string; contentUid: string | null }>> {
-  const rows = await selectRows(
-    env,
-    "get_content_uids_by_recruitment_group",
-    (db) =>
-      db
-        .select({
-          uid: pgTimelineContentsTable.uid,
-          contentType: pgTimelineContentsTable.contentType,
-          contentUid: pgTimelineContentsTable.contentUid,
-        })
-        .from(pgTimelineContentsTable)
-        .where(isNotNull(pgTimelineContentsTable.recruitmentGroupUid))
-        .orderBy(asc(pgTimelineContentsTable.uid)),
-    options,
-  );
-  return new Map(rows.map((row) => [row.uid, { contentType: row.contentType, contentUid: row.contentUid }]));
 }
 
 export async function getPostgresAllTimelineContentsMeta(

@@ -339,6 +339,19 @@ describe("event recruitment period notice loader", () => {
     expect(result.eventContent.recruitments).toEqual([]);
   });
 
+  it("drops the recruitment read before a later failure, so only the unavailable state shows", async () => {
+    // The page's recruitment is read first; the read of the contents that share its group then fails.
+    mockedGetTimelineContentsByRecruitmentGroupUids.mockRejectedValue(new Error("database unavailable"));
+
+    const result = await loadEventData();
+
+    expect(result.recruitmentUnavailable).toBe(true);
+    expect(result.canFilterRecruitmentOpinions).toBe(false);
+    expect(result.eventContent.recruitmentPeriod).toBeNull();
+    expect(result.eventContent.recruitments).toEqual([]);
+    expect(result.siblingEvents).toEqual([]);
+  });
+
   it("does not make overview recruitment availability depend on recruitment pool students", async () => {
     mockedGetRecruitmentPoolStudents.mockRejectedValue(new Error("unused recruitment pool failure"));
 
@@ -397,6 +410,48 @@ describe("event recruitment period notice presentation", () => {
     expect(siblingIndex).toBeGreaterThan(periodIndex);
     expect(markup).toContain('href="/events/sibling-event"');
     expect(markup).not.toContain('role="alert"');
+  });
+
+  it("shows only the unavailable notice, not the recruitment lists, when the recruitment read failed", () => {
+    mockedUseLoaderData.mockReturnValue({
+      eventContent: {
+        name: "미래 이벤트",
+        since: "2030-01-10T00:00:00.000Z",
+        until: "2030-01-20T00:00:00.000Z",
+        imageUrl: null,
+        type: "event",
+        runType: "first",
+        endless: false,
+        videos: [],
+        recruitmentPeriod,
+        recruitments: [pickupRecruitment, { ...pickupRecruitment, favoriteKey: "limited", studentUid: "limited", pickup: false }],
+      },
+      signedIn: false,
+      hideRecruitmentOpinions: false,
+      canFilterRecruitmentOpinions: false,
+      allComments: [],
+      commentsUnavailable: false,
+      eventUid: "future-event",
+      siblingEvents: [],
+      shopPortal: { status: "ready", since: "2030-01-10T00:00:00.000Z", until: "2030-01-20T00:00:00.000Z", currencies: [] },
+      recruitmentUnavailable: true,
+      minigameType: null,
+      minigameUnavailable: false,
+    } as never);
+    mockLayout({
+      uid: "future-event",
+      simulatorAvailability: "available",
+      minigameType: null,
+      shopAvailability: "ready",
+      activeTab: "overview",
+      linkState: undefined,
+    });
+
+    const markup = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(EventIndex)));
+
+    expect(markup).toContain("모집 정보를 불러오지 못했어요");
+    expect(markup).not.toContain("픽업 대상 학생");
+    expect(markup).not.toContain("픽업 외 모집 가능");
   });
 
   it("states the premium dash rule instead of one end date, since the end depends on the player's sign-up", () => {

@@ -18,6 +18,7 @@ import {
   pageRecruitmentGroupUids,
   pageRecruitmentList,
   pageSimulationGroup,
+  pageSimulationPeriod,
   type RecruitmentGroupPageIndex,
   readPageRecruitments,
   readRecruitmentGroupPageIndex,
@@ -301,7 +302,8 @@ export async function getPyroxenePlannerContents(
               }
             : page;
         const ownRecruitments = pageRecruitmentList(ownPage, content.recruitmentStudentUids);
-        const ownPrimaryPeriod = ownPage?.periods[0];
+        // The period the simulator runs on (`pageSimulationPeriod`); an untyped forecast part gives no rule set or pool.
+        const ownPrimaryPeriod = pageSimulationPeriod(ownPage);
         const ownRecruitmentGroup = ownPrimaryPeriod ? pageSimulationGroup(ownPrimaryPeriod) : undefined;
 
         // Use the latest recruitment until date when endAt is missing.

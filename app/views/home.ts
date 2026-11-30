@@ -319,7 +319,7 @@ async function loadHomeIndexContents(
               simulatorAvailable,
             };
           },
-          (error) => logger.error("Failed to load home event minigame type", error),
+          (error) => logger.error("Failed to load home event minigame type and simulator availability", error),
         );
 
   const recruitmentCandidates =

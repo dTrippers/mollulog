@@ -93,6 +93,7 @@ function drill(overrides: Partial<HomeJointFiringDrill> = {}): HomeJointFiringDr
       {
         startAt: "2026-08-20T00:00:00.000Z",
         endAt: "2026-08-23T00:00:00.000Z",
+        row: null,
       },
     ],
     ...overrides,
@@ -106,7 +107,7 @@ describe("selectHomeJointFiringDrill", () => {
         [
           drill({
             season: 51,
-            schedules: [{ startAt: "2026-08-10T00:00:00.000Z", endAt: "2026-08-19T00:00:00.000Z" }],
+            schedules: [{ startAt: "2026-08-10T00:00:00.000Z", endAt: "2026-08-19T00:00:00.000Z", row: null }],
           }),
           drill(),
         ],
@@ -115,6 +116,7 @@ describe("selectHomeJointFiringDrill", () => {
     ).toEqual({
       kind: "ongoing",
       season: 51,
+      forecastRow: null,
       drillTypeLabel: "사격",
       terrain: Terrain.Outdoor,
       defenseType: Defense.Elastic,
@@ -125,16 +127,17 @@ describe("selectHomeJointFiringDrill", () => {
   it("selects the closest upcoming schedule and distinguishes no schedule", () => {
     const closest = drill({
       season: 53,
-      schedules: [{ startAt: "2026-08-19T00:00:00.000Z", endAt: null }],
+      schedules: [{ startAt: "2026-08-19T00:00:00.000Z", endAt: null, row: null }],
     });
     const farther = drill({
       season: 54,
-      schedules: [{ startAt: "2026-08-25T00:00:00.000Z", endAt: null }],
+      schedules: [{ startAt: "2026-08-25T00:00:00.000Z", endAt: null, row: null }],
     });
 
     expect(selectHomeJointFiringDrill([farther, closest], now)).toEqual({
       kind: "upcoming",
       season: 53,
+      forecastRow: null,
       drillTypeLabel: "사격",
       terrain: Terrain.Outdoor,
       defenseType: Defense.Elastic,
@@ -145,9 +148,39 @@ describe("selectHomeJointFiringDrill", () => {
 
   it("treats an active schedule without an end or a type label as an error", () => {
     expect(
-      selectHomeJointFiringDrill([drill({ schedules: [{ startAt: "2026-08-18T00:00:00.000Z", endAt: null }] })], now),
+      selectHomeJointFiringDrill(
+        [drill({ schedules: [{ startAt: "2026-08-18T00:00:00.000Z", endAt: null, row: null }] })],
+        now,
+      ),
     ).toEqual({ kind: "error" });
     expect(selectHomeJointFiringDrill([drill({ drillType: "future_type" })], now)).toEqual({ kind: "error" });
+  });
+
+  it("treats an announced drill (BAQL's GL schedule) without a season as an error, not a fallback", () => {
+    expect(selectHomeJointFiringDrill([drill({ season: null })], now)).toEqual({ kind: "error" });
+  });
+
+  it("selects a forecast drill with the MolluLog row that dates it and BAQL's season, which may be null", () => {
+    const row = {
+      uid: "row-55",
+      contentUid: "jfd-55",
+      startAt: "2026-08-20T00:00:00.000Z",
+      endAt: "2026-08-23T00:00:00.000Z",
+      nameI18n: { ko: "55차: 사격시험" },
+    };
+    const forecast = (season: number | null) =>
+      drill({ season, schedules: [{ startAt: row.startAt, endAt: row.endAt, row }] });
+
+    expect(selectHomeJointFiringDrill([forecast(null)], now)).toEqual({
+      kind: "upcoming",
+      season: null,
+      forecastRow: row,
+      drillTypeLabel: "사격",
+      terrain: Terrain.Outdoor,
+      defenseType: Defense.Elastic,
+      startAt: "2026-08-20T00:00:00.000Z",
+    });
+    expect(selectHomeJointFiringDrill([forecast(55)], now)).toMatchObject({ season: 55, forecastRow: row });
   });
 });
 
@@ -168,6 +201,7 @@ describe("koreanJointFiringDrills", () => {
     contentUid: "jfd-55",
     startAt: "2026-08-20T00:00:00.000Z",
     endAt: "2026-08-23T00:00:00.000Z",
+    nameI18n: { ko: "55차: 사격시험" },
   };
 
   it("takes the type, terrain and defense type from BAQL and the dates from the drill row while BAQL has no GL schedule", () => {
@@ -177,7 +211,7 @@ describe("koreanJointFiringDrills", () => {
         drillType: "shooting",
         terrain: Terrain.Outdoor,
         defenseType: Defense.Elastic,
-        schedules: [{ startAt: "2026-08-20T00:00:00.000Z", endAt: "2026-08-23T00:00:00.000Z" }],
+        schedules: [{ startAt: "2026-08-20T00:00:00.000Z", endAt: "2026-08-23T00:00:00.000Z", row }],
       },
     ]);
   });
@@ -190,7 +224,7 @@ describe("koreanJointFiringDrills", () => {
       ],
     });
     expect(koreanJointFiringDrills([drill], [row])[0]?.schedules).toEqual([
-      { startAt: "2026-08-21T00:00:00.000Z", endAt: "2026-08-24T00:00:00.000Z" },
+      { startAt: "2026-08-21T00:00:00.000Z", endAt: "2026-08-24T00:00:00.000Z", row: null },
     ]);
   });
 

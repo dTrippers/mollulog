@@ -48,7 +48,8 @@ function JointFiringDrillTile({
     return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
   const selection = selectHomeJointFiringDrill(result.data, now);
-  if (selection.kind === "error") {
+  // A forecast drill without BAQL's season has no name the tile can show yet; it shows the failure state, never "null차".
+  if (selection.kind === "error" || (selection.kind !== "none" && selection.season === null)) {
     return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
   if (selection.kind === "none") {

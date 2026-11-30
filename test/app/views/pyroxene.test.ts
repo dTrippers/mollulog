@@ -300,6 +300,59 @@ describe("getPyroxenePlannerContents forecast recruitment periods", () => {
       recruitmentPool: { tier2Count: 0, tier3Count: 1 },
     });
   });
+  it("plans an untyped forecast period's students without a rule set or pool, as the simulator does not run on it", async () => {
+    const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
+      jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
+    const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
+    const { getKoreanMainStories } =
+      jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
+    const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
+      typeof import("~/models/timeline-content.server")
+    >("~/models/timeline-content.server");
+    const startAt = "2027-03-09T02:00:00.000Z";
+    const endAt = "2027-03-23T02:00:00.000Z";
+    (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([
+      timelineContent({ uid: "art-on-strings", contentType: "event", startAt, endAt, recruitmentGroupUid: null }),
+    ]);
+    (getFutureRaidRows as jest.MockedFunction<typeof getFutureRaidRows>).mockResolvedValue([]);
+    (getTimelineContent as jest.MockedFunction<typeof getTimelineContent>).mockResolvedValue(
+      timelineContent({ uid: "pandemonium-cruise", startAt: "2026-11-10T02:00:00.000Z" }),
+    );
+    (getKoreanMainStories as jest.MockedFunction<typeof getKoreanMainStories>).mockResolvedValue([]);
+    (getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>).mockResolvedValue({});
+    (getRecruitmentPoolStudents as jest.MockedFunction<typeof getRecruitmentPoolStudents>).mockResolvedValue([]);
+    (getRecruitmentGroupsByUids as jest.MockedFunction<typeof getRecruitmentGroupsByUids>).mockResolvedValue([]);
+    const featured = {
+      recruitmentType: "limited",
+      pickup: true,
+      rerun: false,
+      since: startAt,
+      until: endAt,
+      studentName: "마코토(수영복)",
+      student: { uid: "10146", name: "마코토(수영복)", initialTier: 3 },
+    };
+    jest.mocked(readPageRecruitments).mockImplementation(
+      fakeReadPageRecruitments({
+        periods: {
+          "art-on-strings": [
+            {
+              kind: "forecast",
+              rowId: 40,
+              period: { startAt, endAt },
+              recruitments: [featured as never],
+            },
+          ],
+        },
+      }),
+    );
+
+    const contents = await getPyroxenePlannerContents({} as Env);
+
+    const entry = contents.find((content) => content.uid === "art-on-strings");
+    expect(entry).toMatchObject({ kind: "event", recruitmentGroupUid: null, since: startAt, until: endAt });
+    expect(entry).toMatchObject({ recruitmentRuleSet: "legacy_points" });
+    expect(entry && "recruitmentPool" in entry ? entry.recruitmentPool : undefined).toBeUndefined();
+  });
 });
 
 /** A raid row without a JP season, which keeps the lookup by its `content_uid`. */

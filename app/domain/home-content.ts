@@ -46,7 +46,11 @@ export function selectHomeCampaigns(campaigns: HomeCampaign[], now: UtcIsoString
 /** A BAQL joint firing drill with its schedules in every region. */
 export type BaqlJointFiringDrill = {
   uid: string;
-  season: number;
+  /**
+   * The Korean-server season number. Null for a drill BAQL imported from a started JP season that the Korean server has
+   * not announced: the number is entered with the GL schedule from the Korean notice.
+   */
+  season: number | null;
   drillType: string;
   terrain: Terrain;
   defenseType: Defense;
@@ -57,25 +61,34 @@ export type BaqlJointFiringDrill = {
   }[];
 };
 
-/** A MolluLog `joint_firing_drill` timeline row: a Korean-server drill schedule, naming its BAQL drill by `content_uid`. */
-export type JointFiringDrillRow = Pick<TimelineContent, "uid" | "contentUid" | "startAt" | "endAt">;
+/**
+ * A MolluLog `joint_firing_drill` timeline row: a Korean-server drill schedule, naming its BAQL drill by `content_uid`,
+ * with its title (`name_i18n`, such as "55차: 사격시험").
+ */
+export type JointFiringDrillRow = Pick<TimelineContent, "uid" | "contentUid" | "startAt" | "endAt" | "nameI18n">;
 
-/** A drill with its Korean-server schedules (`koreanJointFiringDrills`). */
+/**
+ * A drill with its Korean-server schedules (`koreanJointFiringDrills`). A schedule of an announced drill is BAQL's `gl`
+ * schedule and has no `row`; a schedule of a forecast drill is the MolluLog row that dates it.
+ */
 export type HomeJointFiringDrill = {
-  season: number;
+  /** BAQL's Korean season number; null when BAQL has none. */
+  season: number | null;
   drillType: string;
   terrain: Terrain;
   defenseType: Defense;
   schedules: {
     startAt: UtcIsoString;
     endAt: UtcIsoString | null;
+    row: JointFiringDrillRow | null;
   }[];
 };
 
 /**
  * The Korean server's drills: each BAQL drill with its `gl` schedules when BAQL has any (the Korean server announced
- * it), otherwise with the dates of the MolluLog rows that name it (forecasts). The type, terrain and defense type are
- * BAQL's. A row that names no BAQL drill, or none at all, throws: its drill cannot be shown.
+ * it), otherwise with the dates of the MolluLog rows that name it (forecasts), each schedule carrying its row. The
+ * season, type, terrain and defense type are BAQL's. A row that names no BAQL drill, or none at all, throws: its drill
+ * cannot be shown.
  */
 export function koreanJointFiringDrills(
   drills: readonly BaqlJointFiringDrill[],
@@ -91,47 +104,60 @@ export function koreanJointFiringDrills(
     const glSchedules = drill.schedules.filter(({ region }) => region === "gl");
     const schedules =
       glSchedules.length > 0
-        ? glSchedules.map(({ startAt, endAt }) => ({ startAt, endAt }))
-        : rows.filter((row) => row.contentUid === drill.uid).map(({ startAt, endAt }) => ({ startAt, endAt }));
+        ? glSchedules.map(({ startAt, endAt }) => ({ startAt, endAt, row: null }))
+        : rows.filter((row) => row.contentUid === drill.uid).map((row) => ({ startAt: row.startAt, endAt: row.endAt, row }));
     if (schedules.length === 0) return [];
     return [{ season: drill.season, drillType: drill.drillType, terrain: drill.terrain, defenseType: drill.defenseType, schedules }];
   });
 }
 
+/**
+ * The fields of a selected drill: BAQL's season (null only for a forecast), and for a forecast the MolluLog row that
+ * dates the selected schedule (`forecastRow`); null for an announced drill.
+ */
+type HomeJointFiringDrillFields = {
+  season: number | null;
+  forecastRow: JointFiringDrillRow | null;
+  drillTypeLabel: string;
+  terrain: Terrain;
+  defenseType: Defense;
+};
+
 export type HomeJointFiringDrillSelection =
-  | {
-      kind: "ongoing";
-      season: number;
-      drillTypeLabel: string;
-      terrain: Terrain;
-      defenseType: Defense;
-      endAt: UtcIsoString;
-    }
-  | {
-      kind: "upcoming";
-      season: number;
-      drillTypeLabel: string;
-      terrain: Terrain;
-      defenseType: Defense;
-      startAt: UtcIsoString;
-    }
+  | ({ kind: "ongoing"; endAt: UtcIsoString } & HomeJointFiringDrillFields)
+  | ({ kind: "upcoming"; startAt: UtcIsoString } & HomeJointFiringDrillFields)
   | { kind: "none" }
   | { kind: "error" };
 
+/**
+ * The drill the home tile shows: the ongoing schedule that ends first, else the next upcoming one. A schedule without an
+ * end while it runs, a type without a label, and an announced drill (BAQL's GL schedule) without a season are data
+ * errors (`error`).
+ */
 export function selectHomeJointFiringDrill(
   drills: HomeJointFiringDrill[],
   now: UtcIsoString,
 ): HomeJointFiringDrillSelection {
   const glSchedules = drills.flatMap((drill) =>
-    drill.schedules
-      .map((schedule) => ({
-        ...schedule,
-        season: drill.season,
-        drillType: drill.drillType,
-        terrain: drill.terrain,
-        defenseType: drill.defenseType,
-      })),
+    drill.schedules.map((schedule) => ({
+      ...schedule,
+      season: drill.season,
+      drillType: drill.drillType,
+      terrain: drill.terrain,
+      defenseType: drill.defenseType,
+    })),
   );
+  const fields = (schedule: (typeof glSchedules)[number]): HomeJointFiringDrillFields | null => {
+    const drillTypeLabel = drillTypeLocale[schedule.drillType];
+    if (!drillTypeLabel || (schedule.row === null && schedule.season === null)) return null;
+    return {
+      season: schedule.season,
+      forecastRow: schedule.row,
+      drillTypeLabel,
+      terrain: schedule.terrain,
+      defenseType: schedule.defenseType,
+    };
+  };
 
   const ongoing = glSchedules
     .filter(({ startAt, endAt }) => !isInstantAfter(startAt, now) && (!endAt || isInstantAfter(endAt, now)))
@@ -143,18 +169,11 @@ export function selectHomeJointFiringDrill(
 
   if (ongoing.length > 0) {
     const schedule = ongoing[0];
-    const drillTypeLabel = drillTypeLocale[schedule.drillType];
-    if (!schedule.endAt || !drillTypeLabel) {
+    const selected = fields(schedule);
+    if (!schedule.endAt || !selected) {
       return { kind: "error" };
     }
-    return {
-      kind: "ongoing",
-      season: schedule.season,
-      drillTypeLabel,
-      terrain: schedule.terrain,
-      defenseType: schedule.defenseType,
-      endAt: schedule.endAt,
-    };
+    return { kind: "ongoing", ...selected, endAt: schedule.endAt };
   }
 
   const upcoming = glSchedules
@@ -165,18 +184,11 @@ export function selectHomeJointFiringDrill(
   }
 
   const schedule = upcoming[0];
-  const drillTypeLabel = drillTypeLocale[schedule.drillType];
-  if (!drillTypeLabel) {
+  const selected = fields(schedule);
+  if (!selected) {
     return { kind: "error" };
   }
-  return {
-    kind: "upcoming",
-    season: schedule.season,
-    drillTypeLabel,
-    terrain: schedule.terrain,
-    defenseType: schedule.defenseType,
-    startAt: schedule.startAt,
-  };
+  return { kind: "upcoming", ...selected, startAt: schedule.startAt };
 }
 
 export function selectHomeMainStory(content: TimelineContent | null, now: UtcIsoString) {
