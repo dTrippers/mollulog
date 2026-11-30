@@ -11,6 +11,7 @@ import {
   type KoreanRaidSeasons as PackageKoreanRaidSeasons,
   type NumberedForecastRaidSeason as PackageNumberedForecastRaidSeason,
   type RaidRowResolution as PackageRaidRowResolution,
+  type RaidRowKey,
   type RaidRowSeason,
   toForecastRaidSchedule,
   toKoreanGlRaidSchedule,
@@ -29,6 +30,13 @@ import { getAllRaidRows, type TimelineContent, type TimelineRaidRow } from "~/mo
 // A `gl` season whose JP season BAQL has shows the JP schedule's attributes (boss, terrain, attack and defense types)
 // with the `gl` schedule's uid, season number and dates (decision record 1.1.5, `toKoreanGlRaidSchedule`), in the lists
 // and in the details alike. A `gl` season without a JP season shows as BAQL lists it.
+//
+// A raid row names its JP season by its `content_uid`, the uid of BAQL's JP schedule (decision record 1.1.26): its
+// `gl` season is the one whose `jpSchedule.uid` is that value. Its `raid_type` and `jp_raid_season_index` are not read.
+// A raid row without a `content_uid` names no season and shows none.
+
+/** How every reader here names a raid row's JP season (`RaidRowKey` of `@dtrippers/mollulog-sdk`). */
+const RAID_ROW_KEY: RaidRowKey = "contentUid";
 
 /**
  * `seasons` passes the Korean-server seasons a request already read, so that one request reads the raid rows and BAQL's
@@ -42,7 +50,10 @@ export type KoreanRaidScheduleListItem = Omit<RaidScheduleListItem, "seasonIndex
 /** A Korean-server season in the shape of a `gl` schedule detail. A forecast season may have no season number yet. */
 export type KoreanRaidSchedule = Omit<RaidSchedule, "seasonIndex"> & { seasonIndex: number | null };
 
-/** A timeline row; a raid row read with its raid columns carries them in `raidSeason`. */
+/**
+ * A timeline row; a raid row read with its raid columns carries them in `raidSeason`, of which only
+ * `gl_raid_season_index` is read.
+ */
 export type RaidRowLike = TimelineContent & { raidSeason?: RaidRowSeason };
 
 type RowDates = { startAt: UtcIsoString; endAt: UtcIsoString | null };
@@ -99,7 +110,7 @@ export async function loadKoreanRaidSeasons(
     rows ?? readFutureRaidRows(env, ctx),
     loadRaidScheduleLists(env, forceRefresh),
   ]);
-  return toKoreanRaidSeasons(glSchedules, jpSchedules, futureRows);
+  return toKoreanRaidSeasons(glSchedules, jpSchedules, futureRows, { key: RAID_ROW_KEY });
 }
 
 /**
@@ -126,7 +137,7 @@ function seasonsOf(env: Env, options: RaidSeasonReadOptions): Promise<KoreanRaid
 
 /**
  * Resolves each of `futureRows`, the raid rows that have not ended, by the rule. BAQL's lists are read only when a row
- * has a JP season.
+ * names a JP schedule.
  */
 export async function loadRaidRowResolver(
   env: Env,
@@ -136,17 +147,17 @@ export async function loadRaidRowResolver(
   resolve: (row: RaidRowLike) => RaidRowResolution;
   glSchedules: RaidScheduleListItem[] | null;
 }> {
-  if (!futureRows.some((row) => isLinkedRaidRow(row))) {
+  if (!futureRows.some((row) => isLinkedRaidRow(row, RAID_ROW_KEY))) {
     return { resolve: () => ({ kind: "unlinked" }), glSchedules: null };
   }
   const [glSchedules, jpSchedules] = await loadRaidScheduleLists(env, forceRefresh);
-  const { resolve } = toKoreanRaidSeasons(glSchedules, jpSchedules, futureRows);
+  const { resolve } = toKoreanRaidSeasons(glSchedules, jpSchedules, futureRows, { key: RAID_ROW_KEY });
   return { resolve, glSchedules };
 }
 
 /**
- * The schedule detail a raid row shows. A row without a JP season keeps the lookup by its `content_uid`, and a `gl`
- * schedule shows its JP schedule's attributes either way; a forecast season is the JP schedule's detail with the row's dates and the season number it owns.
+ * The schedule detail a raid row shows: a `gl` schedule with its JP schedule's attributes, or a forecast season, the JP
+ * schedule's detail with the row's dates and the season number it owns. A row that names no JP schedule shows none.
  */
 export async function getRaidRowScheduleDetail(
   env: Env,
@@ -156,7 +167,7 @@ export async function getRaidRowScheduleDetail(
 ): Promise<KoreanRaidSchedule | null> {
   switch (resolution.kind) {
     case "unlinked":
-      return row.contentUid ? getKoreanGlRaidScheduleDetail(env, row.contentUid, forceRefresh) : null;
+      return null;
     case "gl":
       return getKoreanGlRaidScheduleDetail(env, resolution.schedule.uid, forceRefresh);
     case "jp": {
@@ -235,7 +246,11 @@ export async function getKoreanRaidScheduleByTypeAndSeason(
 
   const glSchedules = options.seasons?.glSchedules ?? (await getAllRaidSchedules(env, forceRefresh));
   // BAQL's `gl` list alone decides a `gl` season, so the raid rows and the JP list are read only when it has none.
-  const glMatch = findKoreanRaidSeason(toKoreanRaidSeasons(glSchedules, [], []), raidType, parsedSeasonIndex);
+  const glMatch = findKoreanRaidSeason(
+    toKoreanRaidSeasons(glSchedules, [], [], { key: RAID_ROW_KEY }),
+    raidType,
+    parsedSeasonIndex,
+  );
   if (glMatch?.kind === "gl") return getKoreanGlRaidScheduleDetail(env, glMatch.schedule.uid, forceRefresh);
 
   // The `gl` list was read just above; read only the rest of the seasons. Which season a number names does not depend on
@@ -248,6 +263,7 @@ export async function getKoreanRaidScheduleByTypeAndSeason(
         getAllRaidSchedules(env, forceRefresh, { region: "jp" }),
         readFutureRaidRows(env, options.ctx),
       ])),
+      { key: RAID_ROW_KEY },
     );
   const match = findKoreanRaidSeason(seasons, raidType, parsedSeasonIndex);
   return match?.kind === "forecast" ? toForecastDetail(env, match.forecast, forceRefresh) : null;
@@ -277,7 +293,7 @@ export async function getKoreanRaidScheduleByUid(
 
 /**
  * The Korean-server season page each raid row among `contents` links to, by row uid. A row resolved to a forecast
- * season links only while that season owns its number; a row without a JP season keeps the lookup by its `content_uid`.
+ * season links only while that season owns its number; a row that names no JP schedule links nowhere.
  */
 export async function getRaidRowSeasonPages(
   env: Env,
@@ -297,12 +313,13 @@ export async function getRaidRowSeasonPages(
     glSchedules,
     jpSchedules,
     rows.filter((row) => hasRaidRowNotEnded(row, now)),
+    { key: RAID_ROW_KEY },
   );
   const rowsByUid = new Map<string, RaidRowLike>(rows.map((row) => [row.uid, row]));
 
   for (const content of raidContents) {
-    // The raid columns are the raid row's; a row without a JP season keeps the lookup by the listed `content_uid`.
-    const row = { ...(rowsByUid.get(content.uid) ?? content), contentUid: content.contentUid };
+    // The raid row as read with its raid columns, whose Korean-server season number a forecast season links by.
+    const row = rowsByUid.get(content.uid) ?? content;
     const page = findRaidRowSeasonPage(seasons, row);
     if (page) pages.set(content.uid, page);
   }

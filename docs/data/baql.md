@@ -110,22 +110,24 @@ is a data result and should remain distinct from an upstream failure.
 
 BAQL names Korean-server raid schedules `gl`. A `gl` schedule that BAQL forecast
 from a JP season links that season through `jpSchedule`, and BAQL can drop such a
-forecast. Raid timeline rows therefore carry their own link to the season:
-`raid_type`, `jp_raid_season_index`, and `gl_raid_season_index` (the Korean
-season number, nullable). An operator enters them in Yuuka; no job writes them.
+forecast. Raid timeline rows therefore carry their own link to the season: their
+`content_uid` holds the uid of BAQL's JP schedule, and `gl_raid_season_index` the
+Korean season number (nullable). An operator chooses the JP schedule and enters
+the number in Yuuka; no job writes them. The older columns `raid_type` and
+`jp_raid_season_index` are not read.
 
-A row with `raid_type` and `jp_raid_season_index` shows, in this order:
+A row with a `content_uid` shows, in this order:
 
-1. the `gl` schedule whose `jpSchedule` is that JP season of that raid type;
-2. otherwise the JP schedule of that season, with the row's start and end, the
-   row's `gl_raid_season_index` as its season number, the `gl` spelling of the
-   boss uid, and the JP schedule's uid;
+1. the `gl` schedule whose `jpSchedule` is the JP schedule of that uid;
+2. otherwise that JP schedule, with the row's start and end, the row's
+   `gl_raid_season_index` as its season number, the `gl` spelling of the boss
+   uid, and the JP schedule's uid;
 3. otherwise no schedule data.
 
-The rule lives in the package `@dtrippers/mollulog-sdk`, without I/O. A match
-that more than one schedule claims resolves to no schedule. Never choose the
-schedule of such a row by `content_uid`, and never build or parse a schedule uid;
-the `content_uid` lookup is only for rows without those two columns.
+A row without a `content_uid` shows no schedule data. The rule lives in the
+package `@dtrippers/mollulog-sdk`, without I/O, and `raid-season.server.ts` reads
+rows with its `contentUid` key. A match that more than one schedule claims
+resolves to no schedule. Never build or parse a schedule uid.
 
 A forecast season (rule 2) owns its number only when its row has not ended, no
 `gl` schedule of its raid type has that number, and no other unfinished row's

@@ -355,8 +355,8 @@ describe("getPyroxenePlannerContents forecast recruitment periods", () => {
   });
 });
 
-/** A raid row without a JP season, which keeps the lookup by its `content_uid`. */
-function unlinkedRaidRow(overrides: Partial<TimelineContent> & { uid: string }): TimelineRaidRow {
+/** A raid row without raid type and JP season, the shape M3 gives the old rows: its `content_uid` names its season. */
+function rowWithoutRaidColumns(overrides: Partial<TimelineContent> & { uid: string }): TimelineRaidRow {
   return {
     ...timelineContent(overrides),
     raidSeason: { raidType: null, jpRaidSeasonIndex: null, glRaidSeasonIndex: null },
@@ -568,17 +568,17 @@ describe("getPyroxenePlannerContents raid season identity", () => {
     const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
     const { getKoreanMainStories } =
       jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
-    const { getFutureRaidRows, getRaidSchedule, getTimelineContent, getTimelineContents } = {
+    const { getFutureRaidRows, getAllRaidSchedules, getRaidSchedule, getTimelineContent, getTimelineContents } = {
       ...jest.requireMock<typeof import("~/models/timeline-dates.server")>("~/models/timeline-dates.server"),
       ...jest.requireMock<typeof import("~/models/raid")>("~/models/raid"),
     };
 
     (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([]);
     (getFutureRaidRows as jest.MockedFunction<typeof getFutureRaidRows>).mockResolvedValue([
-      unlinkedRaidRow({
+      rowWithoutRaidColumns({
         uid: "raid-content-uid",
         contentType: "raid",
-        contentUid: "raid-schedule-uid",
+        contentUid: "jp_total_assault_44",
         startAt: "2026-11-10T02:00:00.000Z",
         endAt: "2026-11-17T02:00:00.000Z",
         imageUrl: "https://cdn.example.test/raid-content.webp",
@@ -591,12 +591,40 @@ describe("getPyroxenePlannerContents raid season identity", () => {
     (getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>).mockResolvedValue({});
     (getRecruitmentPoolStudents as jest.MockedFunction<typeof getRecruitmentPoolStudents>).mockResolvedValue([]);
     (getRecruitmentGroupsByUids as jest.MockedFunction<typeof getRecruitmentGroupsByUids>).mockResolvedValue([]);
-    (getRaidSchedule as jest.MockedFunction<typeof getRaidSchedule>).mockResolvedValue({
-      raidBoss: { uid: "shirokuro", name: "시로&쿠로" },
+    // BAQL lists the gl season 41 of the JP schedule the row names.
+    const jpSchedule = {
+      uid: "jp_total_assault_44",
       raidType: "total_assault",
-      seasonIndex: 41,
-      endAt: "2026-11-17T02:00:00.000Z",
-    } as Awaited<ReturnType<typeof getRaidSchedule>>);
+      seasonIndex: 44,
+      raidBoss: { uid: "shirokuro" },
+    };
+    (getAllRaidSchedules as jest.MockedFunction<typeof getAllRaidSchedules>).mockImplementation(
+      async (_env, _forceRefresh, options) =>
+        (options?.region === "jp"
+          ? [{ ...jpSchedule, region: "jp", jpSchedule: null }]
+          : [
+              {
+                uid: "gl_total_assault_41",
+                raidType: "total_assault",
+                seasonIndex: 41,
+                region: "gl",
+                raidBoss: { uid: "shirokuro" },
+                jpSchedule: { uid: "jp_total_assault_44", seasonIndex: 44, startAt: null },
+              },
+            ]) as never,
+    );
+    (getRaidSchedule as jest.MockedFunction<typeof getRaidSchedule>).mockImplementation(async (_env, uid) =>
+      uid === "gl_total_assault_41"
+        ? ({
+            raidBoss: { uid: "shirokuro", name: "시로&쿠로" },
+            raidType: "total_assault",
+            seasonIndex: 41,
+            region: "gl",
+            endAt: "2026-11-17T02:00:00.000Z",
+            jpSchedule: null,
+          } as Awaited<ReturnType<typeof getRaidSchedule>>)
+        : null,
+    );
 
     const contents = await getPyroxenePlannerContents({} as Env);
 
@@ -622,7 +650,7 @@ describe("getPyroxenePlannerContents raid season identity", () => {
 
     (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([]);
     (getFutureRaidRows as jest.MockedFunction<typeof getFutureRaidRows>).mockResolvedValue([
-      unlinkedRaidRow({
+      rowWithoutRaidColumns({
         uid: "raid-content-uid-2",
         contentType: "raid",
         contentUid: null,
@@ -669,7 +697,7 @@ describe("getPyroxenePlannerContents forecast raid seasons", () => {
     (getFutureRaidRows as jest.MockedFunction<typeof getFutureRaidRows>).mockResolvedValue([
       raidRow({
         uid: "raid-nightmare",
-        contentUid: "gl_total_assault_91",
+        contentUid: "jp_total_assault_94",
         startAt: "2027-02-23T02:00:00Z",
         endAt: "2027-03-01T19:00:00Z",
         raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 94, glRaidSeasonIndex },

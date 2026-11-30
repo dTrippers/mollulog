@@ -244,7 +244,8 @@ export async function loadTimelineDateRule(
 
 /**
  * The raid rule's input: the Korean-server seasons (`loadKoreanRaidSeasons` over the raid rows that have not ended, as
- * `toKoreanRaidSeasons` reads them), and every raid row's raid columns, which the general row shape leaves out.
+ * `toKoreanRaidSeasons` reads them), which name a row's JP season by its `content_uid`, and every raid row's raid
+ * columns, which the general row shape leaves out (only their Korean-server season number is read).
  */
 async function loadRaidDateSource(env: Env, { forceRefresh = false, ctx, raidRows }: TimelineDateReadOptions) {
   const rows = raidRows ?? (await getAllRaidRows(env, { ctx }));
