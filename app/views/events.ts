@@ -12,6 +12,7 @@ import {
 import { getEventContentGlSchedules, getEventContentsList, getEventShopContent } from "~/models/event-content";
 import type { RunType } from "~/models/timeline-content";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
+import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 
 const EVENT_CONTENT_WARM_CONCURRENCY = 6;
 
@@ -125,12 +126,19 @@ async function getEventListCachedItems(
   return fetchRouteCached<CachedEventListItem[]>(
     env,
     ctx,
-    cacheKey("route", "events", 5, "list"),
+    cacheKey("route", "events", 6, "list"),
     async () => {
       const [eventContents, timelineContents] = await Promise.all([
         getEventContentsList(env, forceRefresh),
         getAllTimelineContentsMeta(env, { ctx }),
       ]);
+      // An entry's first name, latest row and image follow the rows' dates by the rule. The schedules below read the
+      // stored rows, as `toKoreanEventSchedules` takes them.
+      const eventRows = await applyTimelineDateRule(
+        env,
+        timelineContents.filter((content) => content.contentType === "event"),
+        { forceRefresh, ctx },
+      );
 
       const timelineContentByContentUid = new Map<
         string,
@@ -140,7 +148,7 @@ async function getEventListCachedItems(
           timelineImage: { imageUrl: string; imageBlurhash: string | null; startAt: UtcIsoString } | null;
         }
       >();
-      for (const content of timelineContents) {
+      for (const content of eventRows) {
         // A row without its own `content_uid` belongs to the entry of the event whose shop it carries (the two phase
         // rows of event 854), as its logo does.
         const eventUid = content.contentType === "event" ? (content.contentUid ?? content.shopContentUid) : null;
@@ -222,7 +230,13 @@ export async function warmActiveUpcomingEventContent(
   const now = nowUtcIso();
   const [events, timelineContents] = await Promise.all([
     getEventList(env, now, forceRefresh, ctx),
-    getAllTimelineContentsMeta(env, { ctx }),
+    getAllTimelineContentsMeta(env, { ctx }).then((contents) =>
+      applyTimelineDateRule(
+        env,
+        contents.filter((content) => content.shopContentUid !== null),
+        { forceRefresh, ctx },
+      ),
+    ),
   ]);
   const warmTasks: Array<() => Promise<unknown>> = [];
   const scheduleEventUids = new Set<string>();

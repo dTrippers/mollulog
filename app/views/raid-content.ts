@@ -1,8 +1,9 @@
 import type { Attack, Defense, Terrain } from "~/graphql/graphql";
-import { compareInstantAsc, getInstantTime } from "~/lib/date-time";
+import { compareInstantAsc, getInstantTime, nowUtcIso } from "~/lib/date-time";
 import type { RaidType } from "~/models/content.d";
-import { getAllRaidSchedules, type RaidSchedule, type RaidScheduleListItem } from "~/models/raid";
+import type { RaidSchedule, RaidScheduleListItem } from "~/models/raid";
 import {
+  getKoreanGlRaidSchedules,
   getRaidRowScheduleDetail,
   type KoreanRaidSchedule,
   type KoreanRaidScheduleListItem,
@@ -11,7 +12,8 @@ import {
   toRaidRowListSchedule,
 } from "~/models/raid-season.server";
 import type { TimelineContent } from "~/models/timeline-content";
-import { getFutureRaidRows, type TimelineRaidRow } from "~/models/timeline-content.server";
+import type { TimelineRaidRow } from "~/models/timeline-content.server";
+import { getFutureRaidRows } from "~/models/timeline-dates.server";
 
 export type RaidInfo = {
   raidType: RaidType;
@@ -109,8 +111,8 @@ export async function getUpcomingRaidContents(
     ctx,
   }: { limit?: number; forceRefresh?: boolean; raidTypes?: readonly RaidType[]; ctx?: ExecutionContext } = {},
 ): Promise<TimelineRaidContent[]> {
-  const raidContents = await getFutureRaidRows(env, { ctx });
-  const sortedRaidContents = [...raidContents].sort((a, b) => compareInstantAsc(a.startAt, b.startAt));
+  // The rows that have not ended by their dates by the rule, in start order.
+  const sortedRaidContents = await getFutureRaidRows(env, nowUtcIso(), { forceRefresh, ctx });
 
   if (raidTypes?.length) {
     const filteredRaidContents = await selectRaidContentsOfTypes(env, sortedRaidContents, raidTypes, forceRefresh);
@@ -134,7 +136,7 @@ async function selectRaidContentsOfTypes(
 ): Promise<TimelineRaidContent[]> {
   const raidTypeSet = new Set<string>(raidTypes);
   const { resolve, glSchedules: linkedGlSchedules } = await loadRaidRowResolver(env, sortedRows, { forceRefresh });
-  const glSchedules = linkedGlSchedules ?? (await getAllRaidSchedules(env, forceRefresh));
+  const glSchedules = linkedGlSchedules ?? (await getKoreanGlRaidSchedules(env, forceRefresh));
 
   const rowsByGlUid = new Map<string, TimelineRaidRow[]>();
   const forecastContents: TimelineRaidContent[] = [];

@@ -124,6 +124,38 @@ export const OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95: RawRaidSchedule = {
   jpSchedule: { uid: "jp_total_assault_95", seasonIndex: 95, startAt: "2026-11-18T02:00:00Z" },
 };
 
+/** Not BAQL data: the JP season 95 that `OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95` names, with its attributes. */
+export const JP_TOTAL_ASSAULT_95: RawRaidSchedule = {
+  uid: "jp_total_assault_95",
+  raidType: "total_assault",
+  seasonIndex: 95,
+  region: "jp",
+  terrain: "outdoor",
+  startAt: "2026-11-18T02:00:00Z",
+  endAt: "2026-11-24T19:00:00Z",
+  attackType: "piercing",
+  raidBoss: { uid: "hod", name: "호드" },
+  defenseTypeSets: [{ difficulty: "lunatic", defenseTypes: ["heavy"] }],
+  jpSchedule: null,
+};
+
+/**
+ * The season a `gl` schedule shows (decision record 1.1.5): the JP schedule's attributes, and the `gl` schedule's uid,
+ * season number, region, dates and JP season. `boss` is the boss uid in its `gl` spelling.
+ */
+export function koreanGl(gl: RawRaidSchedule, jp: RawRaidSchedule, boss = jp.raidBoss.uid): RawRaidSchedule {
+  return {
+    ...jp,
+    uid: gl.uid,
+    seasonIndex: gl.seasonIndex,
+    region: gl.region,
+    startAt: gl.startAt,
+    endAt: gl.endAt,
+    jpSchedule: gl.jpSchedule,
+    raidBoss: { ...jp.raidBoss, uid: boss },
+  };
+}
+
 /** A list item the way `getAllRaidSchedules` normalizes it. */
 export function raidListItem(raw: RawRaidSchedule): RaidScheduleListItem {
   const defenseTypeSets = raw.defenseTypeSets.flatMap(({ difficulty, defenseTypes }) => {

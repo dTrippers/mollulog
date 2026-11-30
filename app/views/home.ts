@@ -30,10 +30,9 @@ import { getAllStudents, getStudentCharacterUids } from "~/models/student";
 import type { TimelineContent } from "~/models/timeline-content";
 import {
   findEventsForRecruitmentStudent,
-  getHomeMainStoryContent,
-  getTimelineContentsByContentTypes,
   groupTimelineContentsByRecruitmentGroupUid,
 } from "~/models/timeline-content.server";
+import { getHomeMainStoryContent, getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 import { getUpcomingRaidContents, type TimelineRaidContent } from "./raid-content";
 
 export type HomeSourceResult<T> = { status: "success"; data: T } | { status: "error" };
@@ -70,7 +69,7 @@ export async function getHomeOverviewSources(env: Env, forceRefresh = false, ctx
       async () => {
         const [drills, rows] = await Promise.all([
           getHomeJointFiringDrills(env, forceRefresh),
-          getTimelineContentsByContentTypes(env, ["joint_firing_drill"], now, { ctx }),
+          getTimelineContentsByContentTypes(env, ["joint_firing_drill"], { endAtOrAfter: now }, { forceRefresh, ctx }),
         ]);
         const korean = koreanJointFiringDrills(drills, rows);
         // A row naming no BAQL drill fails only the tile that would show it; it is logged so it does not go unnoticed.
@@ -85,7 +84,7 @@ export async function getHomeOverviewSources(env: Env, forceRefresh = false, ctx
       (error) => logger.error("Failed to load home joint firing drills", error),
     ),
     loadHomeSource(
-      () => getHomeMainStoryContent(env, now, { ctx }),
+      () => getHomeMainStoryContent(env, now, { forceRefresh, ctx }),
       (error) => logger.error("Failed to load home main story contents", error),
     ),
   ]);
@@ -281,8 +280,9 @@ async function loadHomeIndexContents(
   const [timeline, groups, raids, news, overview] = await Promise.all([
     loadHomeSource(
       () =>
-        getTimelineContentsByContentTypes(env, ["event", "mini_event"], now, { ctx }).then((contents) =>
-          contents.filter((content) => !content.endAt || isInstantAfter(content.endAt, now)),
+        // A row without an end (the permanent run of event 811) is not an event tile, as before the rule.
+        getTimelineContentsByContentTypes(env, ["event", "mini_event"], { endAtOrAfter: now }, { forceRefresh, ctx }).then(
+          (contents) => contents.filter((content) => content.endAt !== null && isInstantAfter(content.endAt, now)),
         ),
       (error) => logger.error("Failed to load home event timeline", error),
     ),
@@ -413,7 +413,7 @@ function fetchIndexContents(env: Env, forceRefresh: boolean, ctx?: ExecutionCont
   return fetchRouteCached<HomeIndexContents>(
     env,
     ctx,
-    cacheKey("route", "index", 9, "all"),
+    cacheKey("route", "index", 10, "all"),
     async () => {
       const contents = await loadHomeIndexContents(env, forceRefresh, ctx);
       if (!isCompleteHomeIndexContents(contents)) {

@@ -13,11 +13,8 @@ import {
   normalizeRecruitmentGroupPeriod,
 } from "~/models/recruitment";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
-import {
-  getTimelineContent,
-  getTimelineContentsByRecruitmentGroupUids,
-  getTimelineContentsByUids,
-} from "~/models/timeline-content.server";
+import { getTimelineContentsByRecruitmentGroupUids, getTimelineContentsByUids } from "~/models/timeline-content.server";
+import { getTimelineContent } from "~/models/timeline-dates.server";
 import { getEventShopPortalData } from "~/routes/events.$uid._components/event-shop-availability";
 import { buildEventScreens, type EventLayoutContext } from "~/routes/events.$uid._components/event-screens";
 import EventIndex, { loader } from "~/routes/events.$uid._index";
@@ -117,10 +114,10 @@ jest.mock("~/models/sensei", () => ({
 
 jest.mock("~/models/timeline-content.server", () => ({
   getEventScheduleRows: jest.fn(async () => []),
-  getTimelineContent: jest.fn(),
   getTimelineContentsByRecruitmentGroupUids: jest.fn(),
   getTimelineContentsByUids: jest.fn(async () => []),
 }));
+jest.mock("~/models/timeline-dates.server", () => ({ getTimelineContent: jest.fn() }));
 
 const env = {} as Env;
 const ctx = {} as ExecutionContext;

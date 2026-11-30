@@ -18,6 +18,10 @@ jest.mock("~/models/event-content", () => ({
 jest.mock("~/models/timeline-content.server", () => ({
   getAllTimelineContentsMeta: jest.fn(),
 }));
+// The rows these tests pass already carry the dates the rule gives them.
+jest.mock("~/models/timeline-dates.server", () => ({
+  applyTimelineDateRule: jest.fn(async (_env: unknown, contents: unknown) => contents),
+}));
 
 const mockedGetEventContentGlSchedules = getEventContentGlSchedules as jest.MockedFunction<
   typeof getEventContentGlSchedules

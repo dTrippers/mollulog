@@ -14,7 +14,7 @@ import { getLatestPostTime } from "~/models/post";
 import { getKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getNavigationMenuBadges } from "~/models/navigation-menu-badges";
 import type { TimelineContent } from "~/models/timeline-content";
-import { getTimelineContentsByContentTypes } from "~/models/timeline-content.server";
+import { getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 import {
   resolveMenuBadgeOverrides,
   type NavigationMenuId,
@@ -101,12 +101,12 @@ export async function getNavigationBarContentsRaw(
   return fetchRouteCached(
     env,
     ctx,
-    cacheKey("route", "navigation-bar", 5, "raw"),
+    cacheKey("route", "navigation-bar", 6, "raw"),
     async () => {
       const now = nowUtcIso();
       const [contents, latestNewsTime, raidSchedules, coupons] = await Promise.all([
         // Main stories can own an event shop, so include those as calculator candidates too.
-        getTimelineContentsByContentTypes(env, ["event", "main_story"], now, { ctx }),
+        getTimelineContentsByContentTypes(env, ["event", "main_story"], { endAtOrAfter: now }, { forceRefresh, ctx }),
         getLatestPostTime(env, "news", { ctx }),
         getKoreanRaidSchedules(env, { forceRefresh, ctx }),
         getAllCoupons(env, { ctx }),

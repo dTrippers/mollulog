@@ -112,8 +112,7 @@ BAQL names Korean-server raid schedules `gl`. A `gl` schedule that BAQL forecast
 from a JP season links that season through `jpSchedule`, and BAQL can drop such a
 forecast. Raid timeline rows therefore carry their own link to the season:
 `raid_type`, `jp_raid_season_index`, and `gl_raid_season_index` (the Korean
-season number, nullable). Timeline auto sync copies BAQL's `gl` season number into
-`gl_raid_season_index` when it creates a row and when it updates a future row.
+season number, nullable). An operator enters them in Yuuka; no job writes them.
 
 A row with `raid_type` and `jp_raid_season_index` shows, in this order:
 
@@ -145,16 +144,32 @@ uid of its JP schedule as BAQL returned it (the schedule's own uid when a `gl`
 schedule has no JP schedule). It is the same whether BAQL lists the `gl`
 schedule or the season is shown as a forecast.
 
+A `gl` schedule with a JP schedule shows that JP schedule's terrain, attack type
+and defense types (`toKoreanGlRaidSchedules` and `toKoreanGlRaidSchedule` of the
+package), in lists and details alike; BAQL's `gl` values of those attributes are
+not shown. A `gl` schedule whose JP schedule BAQL does not return fails the read.
+
 A raid record is keyed by server, raid type and season number, so the seasons a
 record can be saved to are BAQL's own schedules only. A predicted Korean season
 number never becomes part of a stored record; record screens may show it only as
 a JP season's Korean counterpart.
 
+## Korean-server dates of timeline rows
+
+A timeline row's dates are BAQL's `gl` record of the content it points at, and
+otherwise the row's own dates as a forecast; `confirmed` is true when BAQL has
+that record, and a row that points at no BAQL content keeps its own. The rule is
+`createTimelineDateResolver` of the package. Readers in web get rows with those
+dates from `app/models/timeline-dates.server.ts`: they read every row of the
+types they show, give them their dates by the rule, and only then apply their
+period. Never filter rows by the stored `start_at` or `end_at` in SQL.
+
 ## Background work
 
 - Worker cron branches in `workers/app.ts`.
 - BAQL-based sync work is handled by `app/jobs/scheduled.ts` together with
-  models.
+  models. The hourly timeline job (`app/models/timeline-auto-sync.server.ts`)
+  creates and updates campaign rows only, with BAQL's dates.
 - Cron cache warming calls `warm*Cache(env)` functions exported by models and
   views.
 

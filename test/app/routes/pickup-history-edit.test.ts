@@ -16,7 +16,8 @@ import {
   upsertRecruitmentResult,
 } from "~/models/recruitment-result.server";
 import { getAllStudents } from "~/models/student";
-import { getTimelineContent, getTimelineContentsByRecruitmentGroupUids } from "~/models/timeline-content.server";
+import { getTimelineContentsByRecruitmentGroupUids } from "~/models/timeline-content.server";
+import { getTimelineContent } from "~/models/timeline-dates.server";
 import {
   action,
   getVisibleTier3StudentUids,
@@ -112,9 +113,9 @@ jest.mock("~/models/student", () => ({
 
 jest.mock("~/models/timeline-content.server", () => ({
   ...jest.requireActual<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
-  getTimelineContent: jest.fn(),
   getTimelineContentsByRecruitmentGroupUids: jest.fn(),
 }));
+jest.mock("~/models/timeline-dates.server", () => ({ getTimelineContent: jest.fn() }));
 
 jest.mock("~/models/recruitment", () => ({
   getAllHistoricalRecruitmentGroups: jest.fn(),

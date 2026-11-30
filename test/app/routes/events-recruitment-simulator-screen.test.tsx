@@ -61,7 +61,7 @@ jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupByUid: jest.fn(),
   getRecruitmentPoolStudents: jest.fn(),
 }));
-jest.mock("~/models/timeline-content.server", () => ({ getTimelineContent: jest.fn() }));
+jest.mock("~/models/timeline-dates.server", () => ({ getTimelineContent: jest.fn() }));
 jest.mock("~/models/recruitment-pages.server", () => ({
   pageSimulationGroup: jest.fn(),
   readPageRecruitments: jest.fn(),

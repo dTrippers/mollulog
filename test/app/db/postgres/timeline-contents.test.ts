@@ -4,17 +4,13 @@ import { pgTimelineContentsTable } from "~/db/postgres/schema";
 import {
   getPostgresAllTimelineContentsMeta,
   getPostgresEventScheduleRows,
-  getPostgresHomeMainStoryContent,
   getPostgresMainStoryScheduleRows,
   getPostgresRaidRows,
   getPostgresTimelineContent,
-  getPostgresTimelineContentDatesByContentUids,
-  getPostgresTimelineContents,
   getPostgresTimelineContentsByContentTypes,
   getPostgresTimelineContentsByContentUids,
   getPostgresTimelineContentsByRecruitmentGroupUids,
   getPostgresTimelineContentsByUids,
-  getPostgresUpcomingEvent,
 } from "~/db/postgres/timeline-contents";
 
 type TimelineContentRow = typeof pgTimelineContentsTable.$inferSelect;
@@ -65,7 +61,7 @@ function postgresRow(overrides: Partial<TimelineContentRow> = {}): unknown[] {
  */
 
 describe("PostgreSQL timeline contents read", () => {
-  it("queries the future window, maps PG-native types, and releases the client", async () => {
+  it("reads every row of the given types, whatever their dates, maps PG-native types, and releases the client", async () => {
     const connect = jest.fn(async () => undefined);
     const end = jest.fn(async () => undefined);
     const query = jest.fn(async (_query: unknown, _values: unknown[]) => ({
@@ -73,7 +69,6 @@ describe("PostgreSQL timeline contents read", () => {
       rowCount: 1,
     }));
     const client = { connect, end, query } as unknown as Client;
-    const now = "2099-08-01T00:00:00.000Z";
     const setAttribute = jest.fn();
     const ctx = {
       tracing: {
@@ -83,19 +78,18 @@ describe("PostgreSQL timeline contents read", () => {
       },
     } as unknown as ExecutionContext;
 
-    const result = await getPostgresTimelineContents(
+    const result = await getPostgresTimelineContentsByContentTypes(
       { HYPERDRIVE: { connectionString: "postgres://unused" } as Hyperdrive },
-      now,
+      ["event", "pickup"],
       { ctx, createClient: () => client },
     );
 
-    expect(query).toHaveBeenCalledWith(
-      expect.objectContaining({
-        text: expect.stringContaining('where ("timeline_contents"."end_at" is null or'),
-        rowMode: "array",
-      }),
-      [now],
-    );
+    const [statement, values] = query.mock.calls[0] ?? [];
+    const sql = (statement as { text: string; rowMode: string }).text;
+    expect((statement as { rowMode: string }).rowMode).toBe("array");
+    expect(sql).toContain('where "timeline_contents"."content_type" in ($1, $2) order by');
+    expect(sql).not.toContain('"end_at" >=');
+    expect(values).toEqual(["event", "pickup"]);
     expect(result).toEqual([
       expect.objectContaining({
         uid: "future-event",
@@ -112,14 +106,28 @@ describe("PostgreSQL timeline contents read", () => {
     expect(end).toHaveBeenCalledTimes(1);
     expect(ctx.tracing.enterSpan).toHaveBeenCalledWith("postgres.connect", expect.any(Function));
     expect(ctx.tracing.enterSpan).toHaveBeenCalledWith(
-      "postgres.timeline_contents.get_future_timeline_contents",
+      "postgres.timeline_contents.get_by_content_types",
       expect.any(Function),
     );
     expect(ctx.tracing.enterSpan).toHaveBeenCalledWith("postgres.end", expect.any(Function));
     expect(setAttribute).toHaveBeenCalledWith("db.response.returned_rows", 1);
   });
 
-  it("reads raid rows with their raid columns, only those not ended by the given time when one is given", async () => {
+  it("opens no client for no content types", async () => {
+    const connect = jest.fn(async () => undefined);
+    const client = { connect, end: jest.fn(async () => undefined), query: jest.fn() } as unknown as Client;
+
+    await expect(
+      getPostgresTimelineContentsByContentTypes(
+        { HYPERDRIVE: { connectionString: "postgres://unused" } as Hyperdrive },
+        [],
+        { createClient: () => client },
+      ),
+    ).resolves.toEqual([]);
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it("reads every raid row with its raid columns, whatever their dates", async () => {
     const query = jest.fn(async (_query: unknown, _values: unknown[]) => ({
       rows: [
         postgresRow({
@@ -136,21 +144,10 @@ describe("PostgreSQL timeline contents read", () => {
     const client = { connect: jest.fn(async () => undefined), end: jest.fn(async () => undefined), query };
     const options = { createClient: () => client as unknown as Client };
     const env = { HYPERDRIVE: { connectionString: "postgres://unused" } as Hyperdrive };
-    const now = "2099-08-01T00:00:00.000Z";
 
-    const [row] = await getPostgresRaidRows(env, now, options);
+    const [row] = await getPostgresRaidRows(env, options);
     expect(row).toMatchObject({ uid: "raid-row", contentType: "raid", contentUid: "gl_total_assault_89" });
     expect(row?.raidSeason).toEqual({ raidType: "total_assault", jpRaidSeasonIndex: 92, glRaidSeasonIndex: 89 });
-    expect(query).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        text: expect.stringContaining(
-          'where ("timeline_contents"."content_type" = $1 and ("timeline_contents"."end_at" is null or "timeline_contents"."end_at" >= $2))',
-        ),
-      }),
-      ["raid", now],
-    );
-
-    await getPostgresRaidRows(env, null, options);
     expect(query).toHaveBeenLastCalledWith(
       expect.objectContaining({
         text: expect.stringContaining('where "timeline_contents"."content_type" = $1 order by'),
@@ -159,82 +156,36 @@ describe("PostgreSQL timeline contents read", () => {
     );
   });
 
-  it("covers every Phase 3.5 lookup shape with deterministic PostgreSQL queries", async () => {
+  it("covers every lookup shape with deterministic PostgreSQL queries", async () => {
     const connect = jest.fn(async () => undefined);
     const end = jest.fn(async () => undefined);
-    const query = jest.fn(async (queryConfig: { text: string }) => {
-      if (queryConfig.text.includes('select "content_uid", "start_at", "end_at"')) {
-        return {
-          rows: [["event-1", new Date("2099-08-25T02:00:00.000Z"), new Date("2099-09-15T02:00:00.000Z")]],
-          rowCount: 1,
-        };
-      }
-      if (queryConfig.text.startsWith('select "uid", "content_type", "content_uid"')) {
-        return { rows: [["future-event", "event", "event-1"]], rowCount: 1 };
-      }
-      return { rows: [postgresRow()], rowCount: 1 };
-    });
+    const query = jest.fn(async (_queryConfig: { text: string }) => ({ rows: [postgresRow()], rowCount: 1 }));
     const client = { connect, end, query } as unknown as Client;
     const options = { createClient: () => client };
     const env = { HYPERDRIVE: { connectionString: "postgres://unused" } as Hyperdrive };
-    const now = "2099-08-01T00:00:00.000Z";
 
     await expect(getPostgresTimelineContent(env, "future-event", options)).resolves.toMatchObject({
       uid: "future-event",
     });
-    await expect(getPostgresUpcomingEvent(env, now, options)).resolves.toMatchObject({ uid: "future-event" });
     await expect(getPostgresTimelineContentsByUids(env, ["future-event"], options)).resolves.toHaveLength(1);
-    await expect(getPostgresRaidRows(env, now, options)).resolves.toHaveLength(1);
-    await expect(getPostgresRaidRows(env, null, options)).resolves.toHaveLength(1);
-    await expect(getPostgresTimelineContentsByContentTypes(env, ["event"], now, options)).resolves.toHaveLength(1);
+    await expect(getPostgresRaidRows(env, options)).resolves.toHaveLength(1);
+    await expect(getPostgresTimelineContentsByContentTypes(env, ["event"], options)).resolves.toHaveLength(1);
     await expect(getPostgresTimelineContentsByContentUids(env, ["event-1"], options)).resolves.toHaveLength(1);
     await expect(getPostgresTimelineContentsByRecruitmentGroupUids(env, ["group-1"], options)).resolves.toHaveLength(1);
     await expect(getPostgresAllTimelineContentsMeta(env, options)).resolves.toHaveLength(1);
-    await expect(getPostgresTimelineContentDatesByContentUids(env, ["event-1"], options)).resolves.toEqual(
-      new Map([["event-1", { startAt: "2099-08-25T02:00:00.000Z", endAt: "2099-09-15T02:00:00.000Z" }]]),
-    );
 
     const sqlTexts = query.mock.calls.map(([queryConfig]) => queryConfig.text);
     expect(sqlTexts).toEqual(
       expect.arrayContaining([
         expect.stringContaining('where "timeline_contents"."uid" = $1'),
-        expect.stringContaining('"timeline_contents"."run_type" <> $2'),
         expect.stringContaining('"timeline_contents"."uid" in ($1)'),
         expect.stringContaining('"timeline_contents"."content_type" in ($1)'),
         expect.stringContaining('"timeline_contents"."content_uid" in ($1)'),
         expect.stringContaining('"timeline_contents"."recruitment_group_uid" in ($1)'),
       ]),
     );
-    expect(connect).toHaveBeenCalledTimes(10);
-    expect(end).toHaveBeenCalledTimes(10);
-  });
-
-  it("merges split date ranges and preserves an open-ended range", async () => {
-    const client = {
-      connect: jest.fn(async () => undefined),
-      end: jest.fn(async () => undefined),
-      query: jest.fn(async () => ({
-        rows: [
-          ["event-1", new Date("2026-05-26T02:00:00.000Z"), new Date("2026-06-09T02:00:00.000Z")],
-          ["event-1", new Date("2026-06-09T02:00:00.000Z"), new Date("2026-06-29T19:00:00.000Z")],
-          ["open-event", new Date("2026-05-01T02:00:00.000Z"), new Date("2026-05-08T02:00:00.000Z")],
-          ["open-event", new Date("2026-05-08T02:00:00.000Z"), null],
-        ],
-        rowCount: 4,
-      })),
-    } as unknown as Client;
-    const env = { HYPERDRIVE: { connectionString: "postgres://unused" } as Hyperdrive };
-
-    await expect(
-      getPostgresTimelineContentDatesByContentUids(env, ["event-1", "open-event"], {
-        createClient: () => client,
-      }),
-    ).resolves.toEqual(
-      new Map([
-        ["event-1", { startAt: "2026-05-26T02:00:00.000Z", endAt: "2026-06-29T19:00:00.000Z" }],
-        ["open-event", { startAt: "2026-05-01T02:00:00.000Z", endAt: null }],
-      ]),
-    );
+    expect(connect).toHaveBeenCalledTimes(7);
+    expect(end).toHaveBeenCalledTimes(7);
   });
 
   it("rejects a row without a localized name", async () => {
@@ -246,59 +197,12 @@ describe("PostgreSQL timeline contents read", () => {
     } as unknown as Client;
 
     await expect(
-      getPostgresTimelineContents(
+      getPostgresTimelineContentsByContentTypes(
         { HYPERDRIVE: { connectionString: "postgres://unused" } as Hyperdrive },
-        "2099-08-01T00:00:00.000Z",
+        ["event"],
         { createClient: () => client },
       ),
     ).rejects.toThrow("timeline content name is missing: uid=future-event");
-  });
-
-  it("returns only the latest started main story, including ended chapters", async () => {
-    const connect = jest.fn(async () => undefined);
-    const end = jest.fn(async () => undefined);
-    const query = jest.fn(async (_query: unknown, _values: unknown[]) => ({
-      rows: [
-        postgresRow({
-          uid: "ended-main-story",
-          contentType: "main_story",
-          startAt: new Date("2026-08-01T00:00:00.000Z"),
-          endAt: new Date("2026-08-10T00:00:00.000Z"),
-          imageUrl: "https://assets.example/main-story.webp",
-          nameI18n: { ko: "끝난 챕터" },
-        }),
-      ],
-      rowCount: 1,
-    }));
-    const client = { connect, end, query } as unknown as Client;
-    const now = "2026-09-27T12:00:00.000Z";
-
-    const result = await getPostgresHomeMainStoryContent(
-      { HYPERDRIVE: { connectionString: "postgres://unused" } as Hyperdrive },
-      now,
-      { createClient: () => client },
-    );
-
-    const [statement, values] = query.mock.calls[0] ?? [];
-    const sql = (statement as { text: string }).text;
-    expect(sql).toMatch(
-      /where \("timeline_contents"\."content_type" = \$1 and "timeline_contents"\."start_at" <= \$2\)/,
-    );
-    expect(sql).toContain('order by "timeline_contents"."start_at" desc, "timeline_contents"."uid" desc');
-    expect(sql).toContain("limit $3");
-    expect(sql).not.toMatch(/where .*"end_at"/);
-    expect(values).toEqual(["main_story", now, 1]);
-    expect(result).toEqual(
-      expect.objectContaining({
-        uid: "ended-main-story",
-        name: "끝난 챕터",
-        startAt: "2026-08-01T00:00:00.000Z",
-        endAt: "2026-08-10T00:00:00.000Z",
-        imageUrl: "https://assets.example/main-story.webp",
-      }),
-    );
-    expect(connect).toHaveBeenCalledTimes(1);
-    expect(end).toHaveBeenCalledTimes(1);
   });
 });
 

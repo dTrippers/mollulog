@@ -52,7 +52,7 @@ import dayjs from "~/lib/dayjs";
 import { getEventMetadata } from "~/models/event-content";
 import { isPlannerStateRevisionConflictError, updateApPlannerState } from "~/models/planner-state";
 import { updatePyroxenePlannerOptions } from "~/models/pyroxene-planner";
-import { getTimelineContent } from "~/models/timeline-content.server";
+import { getTimelineContent } from "~/models/timeline-dates.server";
 import { trackGoogleAnalyticsEvent, trackGoogleAnalyticsEventOncePerPage } from "~/lib/google-analytics-events.client";
 import { ApPlannerConditionsPanelContent } from "~/routes/utils.ap._components/ApPlannerConditionsPanel";
 import ApCalculationMethodSheet from "~/routes/utils.ap._components/ApCalculationMethodSheet";

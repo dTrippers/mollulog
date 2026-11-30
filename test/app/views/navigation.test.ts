@@ -6,7 +6,7 @@ import { getNavigationMenuBadges } from "~/models/navigation-menu-badges";
 import { getPersonalNavigationState } from "~/models/personal-navigation";
 import { getLatestPostTime } from "~/models/post";
 import { getAllRaidSchedules } from "~/models/raid";
-import { getTimelineContentsByContentTypes } from "~/models/timeline-content.server";
+import { getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 import { getNavigationBarContents } from "~/views/navigation";
 
 jest.mock("~/lib/cache", () => ({
@@ -22,10 +22,12 @@ jest.mock("~/models/personal-navigation", () => ({ getPersonalNavigationState: j
 jest.mock("~/models/post", () => ({ getLatestPostTime: jest.fn() }));
 jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn() }));
 jest.mock("~/models/navigation-menu-badges", () => ({ getNavigationMenuBadges: jest.fn() }));
-jest.mock("~/models/timeline-content.server", () => ({
+jest.mock("~/models/timeline-dates.server", () => ({
   getTimelineContentsByContentTypes: jest.fn(),
+}));
+jest.mock("~/models/timeline-content.server", () => ({
   // No raid row has a forecast season, so the Korean-server season list is BAQL's gl list.
-  getFutureRaidRows: jest.fn(async () => []),
+  getAllRaidRows: jest.fn(async () => []),
 }));
 
 const env = {} as Env;

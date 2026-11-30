@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { RaidSchedule, RaidScheduleListItem } from "~/models/raid";
 import { getAllRaidSchedules, getRaidSchedule } from "~/models/raid";
 import { getKoreanRaidScheduleByTypeAndSeason } from "~/models/raid-season.server";
-import { getFutureRaidRows, getTimelineContents } from "~/models/timeline-content.server";
+import { getAllRaidRows } from "~/models/timeline-content.server";
+import { getTimelineContents } from "~/models/timeline-dates.server";
 import {
   createFutureDetailNavigationState,
   type FuturesVisitState,
@@ -16,6 +17,7 @@ import {
   GL_TOTAL_ASSAULT_89,
   GL_TOTAL_ASSAULT_91,
   JP_TOTAL_ASSAULT_92,
+  JP_TOTAL_ASSAULT_94,
   raidDetail,
   raidListItem,
   raidRow,
@@ -27,10 +29,11 @@ jest.mock("~/lib/cache", () => ({
   fetchRouteCached: jest.fn((_env: unknown, _ctx: unknown, _key: unknown, produce: () => unknown) => produce()),
 }));
 jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn(), getRaidSchedule: jest.fn() }));
-jest.mock("~/models/timeline-content.server", () => ({
+jest.mock("~/models/timeline-content.server", () => ({ getAllRaidRows: jest.fn() }));
+// The futures rows are served as given; the raid rows of the raid contents get their dates by the rule.
+jest.mock("~/models/timeline-dates.server", () => ({
+  ...jest.requireActual<typeof import("~/models/timeline-dates.server")>("~/models/timeline-dates.server"),
   getTimelineContents: jest.fn(),
-  getFutureRaidRows: jest.fn(),
-  getAllRaidRows: jest.fn(),
 }));
 jest.mock("~/models/recruitment-pages.server", () => ({
   ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
@@ -68,7 +71,7 @@ const serveBaqlWithGl = () =>
   serveBaql(
     [raidListItem(GL_TOTAL_ASSAULT_89)],
     [raidListItem(JP_TOTAL_ASSAULT_92)],
-    [raidDetail(GL_TOTAL_ASSAULT_89)],
+    [raidDetail(GL_TOTAL_ASSAULT_89), raidDetail(JP_TOTAL_ASSAULT_92)],
   );
 /** BAQL once it dropped the forecast `gl` schedule: the season is shown from its JP schedule. */
 const serveBaqlWithoutGl = () => serveBaql([], [raidListItem(JP_TOTAL_ASSAULT_92)], [raidDetail(JP_TOTAL_ASSAULT_92)]);
@@ -100,7 +103,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   const { raidSeason: _raidSeason, ...timelineRow } = row;
   jest.mocked(getTimelineContents).mockResolvedValue([timelineRow]);
-  jest.mocked(getFutureRaidRows).mockResolvedValue([row]);
+  jest.mocked(getAllRaidRows).mockResolvedValue([row]);
 });
 
 describe("the futures return from a raid season page", () => {
@@ -138,8 +141,13 @@ describe("the futures return from a raid season page", () => {
   it("is not verified on another season's page", async () => {
     serveBaql(
       [raidListItem(GL_TOTAL_ASSAULT_89), raidListItem(GL_TOTAL_ASSAULT_91)],
-      [raidListItem(JP_TOTAL_ASSAULT_92)],
-      [raidDetail(GL_TOTAL_ASSAULT_89), raidDetail(GL_TOTAL_ASSAULT_91)],
+      [raidListItem(JP_TOTAL_ASSAULT_92), raidListItem(JP_TOTAL_ASSAULT_94)],
+      [
+        raidDetail(GL_TOTAL_ASSAULT_89),
+        raidDetail(GL_TOTAL_ASSAULT_91),
+        raidDetail(JP_TOTAL_ASSAULT_92),
+        raidDetail(JP_TOTAL_ASSAULT_94),
+      ],
     );
 
     await expect(seasonPageVerifies(await futuresNavigationState(), 91)).resolves.toBe(false);

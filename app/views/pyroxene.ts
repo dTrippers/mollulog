@@ -6,7 +6,7 @@ import {
 import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import { buildRecruitmentPoolSnapshot, type SimulationRecruitmentGroup } from "~/domain/recruitment-simulator";
 import type { RecruitmentTypeEnum } from "~/graphql/graphql";
-import { compareInstantAsc, compareInstantDesc, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { compareInstantAsc, compareInstantDesc, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { bossImageUrl } from "~/models/assets";
 import type { RaidType } from "~/models/content.d";
 import { formatMainStoryVolumeTitle, type MainStoryPart, type MainStoryVolume } from "~/models/main-story";
@@ -28,12 +28,8 @@ import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-date
 import { getAllStudentsMap } from "~/models/student";
 import { getStudentDirectoryStudents } from "~/models/student-directory";
 import type { TimelineContent, TimelineContentType } from "~/models/timeline-content";
-import {
-  findEventsForRecruitmentStudent,
-  getFutureRaidRows,
-  getTimelineContent,
-  getTimelineContents,
-} from "~/models/timeline-content.server";
+import { findEventsForRecruitmentStudent } from "~/models/timeline-content.server";
+import { getFutureRaidRows, getTimelineContent, getTimelineContents } from "~/models/timeline-dates.server";
 
 const EVENT_CONTENT_TYPES: TimelineContentType[] = ["event", "main_story", "pickup"];
 const MAIN_STORY_PYROXENE_PER_EPISODE = 60;
@@ -207,12 +203,13 @@ export async function getPyroxenePlannerContents(
   forceRefresh = false,
   ctx?: ExecutionContext,
 ): Promise<PyroxenePlannerContent[]> {
+  const now = nowUtcIso();
   // Events require syncedAt (confirmed by BAQL); raids are fetched regardless of syncedAt
   const [eventContents, raidContents, mainStories, callChargeAnchor] = await Promise.all([
-    getTimelineContents(env, undefined, { ctx }),
-    getFutureRaidRows(env, { ctx }),
+    getTimelineContents(env, now, { forceRefresh, ctx }),
+    getFutureRaidRows(env, now, { forceRefresh, ctx }),
     getKoreanMainStories(env, { forceRefresh, ctx }),
-    getTimelineContent(env, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx }),
+    getTimelineContent(env, CALL_CHARGE_ANCHOR_TIMELINE_UID, { forceRefresh, ctx }),
   ]);
   if (!callChargeAnchor) {
     throw new Error(`call-charge anchor timeline is missing: ${CALL_CHARGE_ANCHOR_TIMELINE_UID}`);

@@ -16,7 +16,7 @@ import {
   readPageRecruitments,
 } from "~/models/recruitment-pages.server";
 import type { TimelineContent } from "~/models/timeline-content";
-import { getTimelineContents } from "~/models/timeline-content.server";
+import { getTimelineContents } from "~/models/timeline-dates.server";
 import { getUpcomingRaidContents, type RaidInfo } from "./raid-content";
 
 export type RecruitmentInfo = {
@@ -114,10 +114,10 @@ export async function getFutureContents(
   const allEnriched = await fetchRouteCached(
     env,
     ctx,
-    cacheKey("route", "futures", 7, "all"),
+    cacheKey("route", "futures", 8, "all"),
     async () => {
       const [contents, upcomingRaidContents] = await Promise.all([
-        getTimelineContents(env, nowUtcIso(), { ctx }),
+        getTimelineContents(env, nowUtcIso(), { forceRefresh, ctx }),
         getUpcomingRaidContents(env, { forceRefresh, ctx }),
       ]);
       const upcomingRaidMap = new Map(upcomingRaidContents.map((content) => [content.uid, content]));

@@ -4,6 +4,7 @@ import { buildEventShopStateIdentity } from "~/domain/event-shop-state-key";
 import { getJankenStudentGrowthUid, type JankenDefaultProgress } from "~/domain/event-shop/janken";
 import type { PlannerStateDocumentV1 } from "~/domain/planner-state";
 import type { PyroxenePlannerOptions } from "~/domain/pyroxene-planner";
+import { nowUtcIso } from "~/lib/date-time";
 import { defaultPyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import {
   buildRecruitmentOwnedSnapshot,
@@ -30,7 +31,7 @@ import type { RecruitmentGroup } from "~/models/recruitment";
 import { getRecruitmentGroupsByUids } from "~/models/recruitment";
 import { getRecruitmentResultsByRecruitmentGroupUids } from "~/models/recruitment-result.server";
 import type { TimelineContent } from "~/models/timeline-content.server";
-import { getTimelineContentDatesByContentUid, getTimelineContents } from "~/models/timeline-content.server";
+import { getTimelineContentDatesByContentUid, getTimelineContents } from "~/models/timeline-dates.server";
 import type { PyroxenePlannerContent } from "~/views/pyroxene";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
 
@@ -130,7 +131,7 @@ export async function getIntegratedPlannerData(
 ): Promise<IntegratedPlannerData> {
   const [pyroxeneSchedulesResult, timelineEventsResult, shopAvailableEventsResult] = await Promise.allSettled([
     getPyroxenePlannerContents(env, false, ctx),
-    getTimelineContents(env, undefined, { ctx }),
+    getTimelineContents(env, nowUtcIso(), { ctx }),
     getShopAvailableEvents(env, ctx),
   ]);
 

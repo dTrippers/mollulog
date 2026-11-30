@@ -6,7 +6,7 @@ import {
   readMainStoryScheduleRows,
   type SqlQuery,
 } from "@dtrippers/mollulog-sdk";
-import { and, asc, type Column, desc, eq, gt, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, type Column, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { pgTimelineContentsTable } from "~/db/postgres/schema";
 import type {
@@ -22,7 +22,7 @@ import {
   toTimelineContent,
 } from "~/domain/timeline-content";
 import { normalizeTimelineContentNames } from "~/domain/timeline-content-name-i18n";
-import { normalizeInstant, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { normalizeInstant, type UtcIsoString } from "~/lib/date-time";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
 
 type PostgresTimelineContentRow = typeof pgTimelineContentsTable.$inferSelect;
@@ -31,8 +31,6 @@ export type PostgresTimelineContentsOptions = {
   ctx?: ExecutionContext;
   createClient?: PostgresClientFactory;
 };
-
-type TimelineDates = { startAt: UtcIsoString; endAt: UtcIsoString | null };
 
 /** A raid row with its raid columns, which the general row shape leaves out. */
 export type TimelineRaidRow = TimelineContent & { raidSeason: RaidRowSeason };
@@ -139,52 +137,6 @@ export async function getPostgresTimelineContent(
   return rows[0] ? toDomain(rows[0]) : null;
 }
 
-export async function getPostgresTimelineContents(
-  env: Pick<Env, "HYPERDRIVE">,
-  now: UtcIsoString,
-  options: PostgresTimelineContentsOptions = {},
-): Promise<TimelineContent[]> {
-  return mapRows(
-    await selectRows(
-      env,
-      "get_future_timeline_contents",
-      (db) =>
-        db
-          .select()
-          .from(pgTimelineContentsTable)
-          .where(or(isNull(pgTimelineContentsTable.endAt), gte(pgTimelineContentsTable.endAt, new Date(now))))
-          .orderBy(asc(pgTimelineContentsTable.startAt), asc(pgTimelineContentsTable.uid)),
-      options,
-    ),
-  );
-}
-
-export async function getPostgresUpcomingEvent(
-  env: Pick<Env, "HYPERDRIVE">,
-  now: UtcIsoString,
-  options: PostgresTimelineContentsOptions = {},
-): Promise<TimelineContent | null> {
-  const rows = await selectRows(
-    env,
-    "get_upcoming_event",
-    (db) =>
-      db
-        .select()
-        .from(pgTimelineContentsTable)
-        .where(
-          and(
-            eq(pgTimelineContentsTable.contentType, "event"),
-            ne(pgTimelineContentsTable.runType, "permanent"),
-            gte(pgTimelineContentsTable.endAt, new Date(now)),
-          ),
-        )
-        .orderBy(asc(pgTimelineContentsTable.startAt), asc(pgTimelineContentsTable.uid))
-        .limit(1),
-    options,
-  );
-  return rows[0] ? toDomain(rows[0]) : null;
-}
-
 export async function getPostgresTimelineContentsByUids(
   env: Pick<Env, "HYPERDRIVE">,
   uids: string[],
@@ -207,24 +159,20 @@ export async function getPostgresTimelineContentsByUids(
   );
 }
 
-/** Raid rows with their raid columns. With `endAfter`, only rows that have not ended by then, as the futures read. */
+/** Every raid row with its raid columns. A reader of a period applies it to the dates the rule gives. */
 export async function getPostgresRaidRows(
   env: Pick<Env, "HYPERDRIVE">,
-  endAfter: UtcIsoString | null,
   options: PostgresTimelineContentsOptions = {},
 ): Promise<TimelineRaidRow[]> {
   const table = pgTimelineContentsTable;
-  const isRaid = eq(table.contentType, "raid");
   const rows = await selectRows(
     env,
-    endAfter === null ? "get_raid_rows" : "get_future_raid_rows",
+    "get_raid_rows",
     (db) =>
       db
         .select()
         .from(table)
-        .where(
-          endAfter === null ? isRaid : and(isRaid, or(isNull(table.endAt), gte(table.endAt, new Date(endAfter)))),
-        )
+        .where(eq(table.contentType, "raid"))
         .orderBy(asc(table.startAt), asc(table.uid)),
     options,
   );
@@ -238,40 +186,13 @@ export async function getPostgresRaidRows(
   }));
 }
 
-export async function getPostgresHomeMainStoryContent(
-  env: Pick<Env, "HYPERDRIVE">,
-  now: Date | UtcIsoString,
-  options: PostgresTimelineContentsOptions = {},
-): Promise<TimelineContent | null> {
-  const [row] = await selectRows(
-    env,
-    "get_latest_published_home_main_story",
-    (db) =>
-      db
-        .select()
-        .from(pgTimelineContentsTable)
-        .where(
-          and(
-            eq(pgTimelineContentsTable.contentType, "main_story"),
-            lte(pgTimelineContentsTable.startAt, new Date(toUtcIso(now))),
-          ),
-        )
-        .orderBy(desc(pgTimelineContentsTable.startAt), desc(pgTimelineContentsTable.uid))
-        .limit(1),
-    options,
-  );
-  return row ? toDomain(row) : null;
-}
-
+/** Every row of `contentTypes`. A reader of a period applies it to the dates the rule gives. */
 export async function getPostgresTimelineContentsByContentTypes(
   env: Pick<Env, "HYPERDRIVE">,
   contentTypes: TimelineContentType[],
-  endAfter?: Date | UtcIsoString,
   options: PostgresTimelineContentsOptions = {},
 ): Promise<TimelineContent[]> {
   if (contentTypes.length === 0) return [];
-  const conditions = [inArray(pgTimelineContentsTable.contentType, contentTypes)];
-  if (endAfter) conditions.push(gte(pgTimelineContentsTable.endAt, new Date(toUtcIso(endAfter))));
   return mapRows(
     await selectRows(
       env,
@@ -280,53 +201,11 @@ export async function getPostgresTimelineContentsByContentTypes(
         db
           .select()
           .from(pgTimelineContentsTable)
-          .where(and(...conditions))
+          .where(inArray(pgTimelineContentsTable.contentType, contentTypes))
           .orderBy(asc(pgTimelineContentsTable.startAt), asc(pgTimelineContentsTable.uid)),
       options,
     ),
   );
-}
-
-export async function getPostgresTimelineContentDatesByContentUids(
-  env: Pick<Env, "HYPERDRIVE">,
-  contentUids: string[],
-  options: PostgresTimelineContentsOptions = {},
-): Promise<Map<string, TimelineDates>> {
-  const uniqueContentUids = [...new Set(contentUids)];
-  if (uniqueContentUids.length === 0) return new Map();
-  const rows = await selectRows(
-    env,
-    "get_dates_by_content_uids",
-    (db) =>
-      db
-        .select({
-          contentUid: pgTimelineContentsTable.contentUid,
-          startAt: pgTimelineContentsTable.startAt,
-          endAt: pgTimelineContentsTable.endAt,
-        })
-        .from(pgTimelineContentsTable)
-        .where(inArray(pgTimelineContentsTable.contentUid, uniqueContentUids))
-        .orderBy(asc(pgTimelineContentsTable.contentUid), asc(pgTimelineContentsTable.startAt)),
-    options,
-  );
-  const datesByContentUid = new Map<string, TimelineDates>();
-  for (const row of rows) {
-    if (!row.contentUid) continue;
-    const startAt = normalizePostgresInstant(row.startAt);
-    const endAt = row.endAt ? normalizePostgresInstant(row.endAt) : null;
-    const existing = datesByContentUid.get(row.contentUid);
-    datesByContentUid.set(row.contentUid, {
-      startAt: !existing || startAt < existing.startAt ? startAt : existing.startAt,
-      endAt: !existing
-        ? endAt
-        : existing.endAt === null || endAt === null
-          ? null
-          : endAt > existing.endAt
-            ? endAt
-            : existing.endAt,
-    });
-  }
-  return datesByContentUid;
 }
 
 export async function getPostgresTimelineContentsByContentUids(
@@ -413,9 +292,6 @@ export async function getPostgresTimelineAutoSyncRows(
           startAt: pgTimelineContentsTable.startAt,
           endAt: pgTimelineContentsTable.endAt,
           endless: pgTimelineContentsTable.endless,
-          raidType: pgTimelineContentsTable.raidType,
-          jpRaidSeasonIndex: pgTimelineContentsTable.jpRaidSeasonIndex,
-          glRaidSeasonIndex: pgTimelineContentsTable.glRaidSeasonIndex,
         })
         .from(pgTimelineContentsTable)
         .where(uids.length > 0 ? or(ofType, inArray(pgTimelineContentsTable.uid, [...uids])) : ofType),
@@ -431,13 +307,6 @@ export async function getPostgresTimelineAutoSyncRows(
 /** The row is updated only while it still has the key the sync found it by. */
 function updateMatchCondition(match: TimelineAutoSyncUpdateMatch) {
   const table = pgTimelineContentsTable;
-  if (match.kind === "jpRaidSeason") {
-    return and(
-      eq(table.contentType, match.contentType),
-      eq(table.raidType, match.raidType),
-      eq(table.jpRaidSeasonIndex, match.seasonIndex),
-    );
-  }
   return and(
     eq(table.contentType, match.contentType),
     eq(table.contentUid, match.contentUid),
@@ -461,18 +330,15 @@ function readScheduleCondition(schedule: TimelineAutoSyncSchedule) {
   );
 }
 
-/**
- * Applies a plan and returns the uids of the rows it actually created and updated, and of the future rows without a
- * JP raid season that kept it from creating raid rows.
- */
+/** Applies a plan and returns the uids of the rows it actually created and updated. */
 export async function applyPostgresTimelineAutoSyncPlan(
   env: Pick<Env, "HYPERDRIVE">,
-  plan: Pick<TimelineAutoSyncPlan, "creates" | "updates" | "updateStartedRows" | "matchBy">,
+  plan: Pick<TimelineAutoSyncPlan, "creates" | "updates" | "updateStartedRows">,
   now: UtcIsoString,
   options: PostgresTimelineContentsOptions = {},
-): Promise<{ createdUids: string[]; updatedUids: string[]; creationBlockedByUids: string[] }> {
+): Promise<{ createdUids: string[]; updatedUids: string[] }> {
   if (plan.creates.length === 0 && plan.updates.length === 0) {
-    return { createdUids: [], updatedUids: [], creationBlockedByUids: [] };
+    return { createdUids: [], updatedUids: [] };
   }
 
   const { ctx, createClient = createPostgresClient } = options;
@@ -481,35 +347,7 @@ export async function applyPostgresTimelineAutoSyncPlan(
     env,
     (client) =>
       drizzle(client).transaction(async (tx) => {
-        let creates = plan.creates;
-        let creationBlockedByUids: string[] = [];
-        if (plan.matchBy === "jpRaidSeason" && creates.length > 0) {
-          // An admin may have added a raid row since the read. This narrows the window to the transaction; no lock.
-          const contentTypes = [...new Set(creates.map((row) => row.contentType))];
-          const futureRows = await tx
-            .select({
-              uid: pgTimelineContentsTable.uid,
-              raidType: pgTimelineContentsTable.raidType,
-              jpRaidSeasonIndex: pgTimelineContentsTable.jpRaidSeasonIndex,
-            })
-            .from(pgTimelineContentsTable)
-            .where(
-              and(
-                inArray(pgTimelineContentsTable.contentType, contentTypes),
-                gt(pgTimelineContentsTable.startAt, syncedAt),
-              ),
-            );
-          creationBlockedByUids = futureRows
-            .filter((row) => row.raidType === null || row.jpRaidSeasonIndex === null)
-            .map((row) => row.uid);
-          if (creationBlockedByUids.length > 0) {
-            creates = [];
-          } else {
-            const seasons = new Set(futureRows.map((row) => JSON.stringify([row.raidType, row.jpRaidSeasonIndex])));
-            creates = creates.filter((row) => !seasons.has(JSON.stringify([row.raidType, row.jpRaidSeasonIndex])));
-          }
-        }
-
+        const { creates } = plan;
         let createdUids: string[] = [];
         if (creates.length > 0) {
           const inserted = await tx
@@ -526,9 +364,6 @@ export async function applyPostgresTimelineAutoSyncPlan(
                 endAt: row.endAt ? new Date(row.endAt) : null,
                 endless: row.endless,
                 confirmed: row.confirmed,
-                raidType: row.raidType,
-                jpRaidSeasonIndex: row.jpRaidSeasonIndex,
-                glRaidSeasonIndex: row.glRaidSeasonIndex,
                 syncedAt,
                 createdAt: syncedAt,
                 updatedAt: syncedAt,
@@ -555,8 +390,6 @@ export async function applyPostgresTimelineAutoSyncPlan(
               startAt: new Date(row.startAt),
               endAt: row.endAt ? new Date(row.endAt) : null,
               endless: row.endless,
-              ...(row.contentUid !== undefined ? { contentUid: row.contentUid } : {}),
-              ...(row.glRaidSeasonIndex !== undefined ? { glRaidSeasonIndex: row.glRaidSeasonIndex } : {}),
               syncedAt,
               updatedAt: syncedAt,
             })
@@ -564,7 +397,7 @@ export async function applyPostgresTimelineAutoSyncPlan(
             .returning({ uid: pgTimelineContentsTable.uid });
           updatedUids.push(...updated.map((updatedRow) => updatedRow.uid));
         }
-        return { createdUids, updatedUids, creationBlockedByUids };
+        return { createdUids, updatedUids };
       }),
     createClient,
     ctx,

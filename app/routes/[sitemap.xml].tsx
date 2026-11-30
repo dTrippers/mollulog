@@ -5,6 +5,7 @@ import { raidTypeToParam } from "~/domain/raid";
 import { getRaidRowSeasonPages } from "~/models/raid-season.server";
 import { getAllStudents } from "~/models/student";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
+import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 
 type SitemapItem = {
   link: string;
@@ -50,7 +51,8 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
 
   const now = dayjs();
   const [contents, students] = await Promise.all([
-    getAllTimelineContentsMeta(publicReadEnv, { ctx }),
+    // `lastmod` follows each row's dates by the rule.
+    getAllTimelineContentsMeta(publicReadEnv, { ctx }).then((rows) => applyTimelineDateRule(env, rows, { ctx })),
     getAllStudents(env),
   ]);
   const raidSeasonPages = await getRaidRowSeasonPages(env, contents, { ctx });

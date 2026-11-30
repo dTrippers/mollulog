@@ -40,8 +40,8 @@ jest.mock("~/models/user-resource-inventory", () => ({
 jest.mock("~/models/recruitment", () => ({ getRecruitmentGroupsByUids: mockGetRecruitmentGroupsByUids }));
 jest.mock("~/models/pyroxene-planner", () => ({ getPyroxeneUserState: mockGetPyroxeneUserState }));
 jest.mock("~/views/pyroxene", () => ({ getPyroxenePlannerContents: mockGetPyroxenePlannerContents }));
-jest.mock("~/models/timeline-content.server", () => ({
-  getEventScheduleRows: mockGetEventScheduleRows,
+jest.mock("~/models/timeline-content.server", () => ({ getEventScheduleRows: mockGetEventScheduleRows }));
+jest.mock("~/models/timeline-dates.server", () => ({
   getTimelineContentDatesByContentUid: mockGetTimelineContentDatesByContentUid,
   getTimelineContents: mockGetTimelineContents,
 }));
@@ -163,7 +163,7 @@ describe("integrated planner view", () => {
 
     expect(result.timelineEventsStatus).toBe("available");
     expect(result.timelineEvents).toEqual([sourceEvent]);
-    expect(mockGetTimelineContents).toHaveBeenCalledWith(env, undefined, { ctx });
+    expect(mockGetTimelineContents).toHaveBeenCalledWith(env, expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), { ctx });
   });
 
   it("passes content and shop content UIDs through for events, main stories, and pickups", async () => {

@@ -9,7 +9,7 @@ import type { RaidSchedule, RaidScheduleListItem } from "~/models/raid";
 import { getAllRaidSchedules, getRaidSchedule } from "~/models/raid";
 import { getRaidRecordSeasons } from "~/models/raid-record";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
-import { getAllRaidRows, getFutureRaidRows } from "~/models/timeline-content.server";
+import { getAllRaidRows } from "~/models/timeline-content.server";
 import { handleRaidRecordFormAction } from "~/routes/$username.raids._components/raid-record-form.server";
 import { action as chartScoreAction } from "~/routes/api.raid-records.chart-score";
 import { loadRaidChartRecordContext, loadRaidRecordFormData } from "~/views/raid-records";
@@ -35,7 +35,7 @@ jest.mock("~/db/postgres/raid-records", () => ({
   updatePostgresRaidRecord: jest.fn(),
 }));
 jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn(), getRaidSchedule: jest.fn() }));
-jest.mock("~/models/timeline-content.server", () => ({ getFutureRaidRows: jest.fn(), getAllRaidRows: jest.fn() }));
+jest.mock("~/models/timeline-content.server", () => ({ getAllRaidRows: jest.fn() }));
 jest.mock("~/models/recruited-student", () => ({ getRecruitedStudents: jest.fn(async () => []) }));
 jest.mock("~/models/student", () => ({
   getAllStudents: jest.fn(async () => []),
@@ -66,7 +66,6 @@ const startedForecastRow = raidRow({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(getFutureRaidRows).mockResolvedValue([startedForecastRow]);
   jest.mocked(getAllRaidRows).mockResolvedValue([startedForecastRow]);
   serveBaql([], [raidListItem(JP_TOTAL_ASSAULT_92)], [raidDetail(JP_TOTAL_ASSAULT_92)]);
 });
@@ -116,7 +115,6 @@ describe("a started forecast season BAQL does not list yet", () => {
     const context = await loadRaidChartRecordContext(env, { id: 7, username: "sensei" }, "total_assault", 89, ctx);
     expect(context?.kr).toMatchObject({ seasonIndex: 89, started: false, scoreDefenseTypes: [] });
     // The page itself reads the forecast season for its JP record; the score API must not.
-    jest.mocked(getFutureRaidRows).mockClear();
     jest.mocked(getAllRaidRows).mockClear();
 
     const result = (await chartScoreAction({
@@ -137,7 +135,6 @@ describe("a started forecast season BAQL does not list yet", () => {
 
     expect(result.init?.status).toBe(400);
     expect(applyPostgresRaidRecordChartScore).not.toHaveBeenCalled();
-    expect(getFutureRaidRows).not.toHaveBeenCalled();
     expect(getAllRaidRows).not.toHaveBeenCalled();
   });
 
@@ -202,7 +199,7 @@ describe("the season page's record context of a forecast season", () => {
       kr: expect.objectContaining({ server: "kr", seasonIndex: 89, started: true, record: null }),
       jp: jpView,
     });
-    expect(getFutureRaidRows).not.toHaveBeenCalled();
+    expect(getAllRaidRows).not.toHaveBeenCalled();
   });
 });
 
@@ -212,7 +209,7 @@ describe("a JP season's Korean counterpart number", () => {
       seasons.find((season) => season.raidType === "total_assault" && season.seasonIndex === 92);
 
     expect(jpSeasonOf92(await getRaidRecordSeasons(env, "jp"))?.counterpartSeasonIndex).toBeNull();
-    expect(getFutureRaidRows).not.toHaveBeenCalled();
+    expect(getAllRaidRows).not.toHaveBeenCalled();
     expect(
       jpSeasonOf92(await getRaidRecordSeasons(env, "jp", { forecastCounterparts: true }))?.counterpartSeasonIndex,
     ).toBe(89);

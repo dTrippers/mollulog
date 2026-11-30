@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { RaidSchedule, RaidScheduleListItem } from "~/models/raid";
 import { getAllRaidSchedules, getRaidSchedule } from "~/models/raid";
-import { getFutureRaidRows } from "~/models/timeline-content.server";
+import { getAllRaidRows } from "~/models/timeline-content.server";
 import { loadTimelineEditorOptions } from "~/routes/timelines._components/timeline-route-data.server";
 import {
   GL_TOTAL_ASSAULT_89,
   JP_TOTAL_ASSAULT_92,
+  JP_TOTAL_ASSAULT_95,
   OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95,
   raidDetail,
   raidListItem,
@@ -13,7 +14,7 @@ import {
 } from "../../helpers/raid-season-fixtures";
 
 jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn(), getRaidSchedule: jest.fn() }));
-jest.mock("~/models/timeline-content.server", () => ({ getFutureRaidRows: jest.fn(), getAllRaidRows: jest.fn() }));
+jest.mock("~/models/timeline-content.server", () => ({ getAllRaidRows: jest.fn() }));
 jest.mock("~/models/student", () => ({ getAllStudents: jest.fn(async () => []) }));
 jest.mock("~/models/raid-record", () => ({ getRaidRecordRecruitedSnapshots: jest.fn(async () => []) }));
 
@@ -44,7 +45,7 @@ const schedulesByBoss = async () =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(getFutureRaidRows).mockResolvedValue([forecastRowOf89]);
+  jest.mocked(getAllRaidRows).mockResolvedValue([forecastRowOf89]);
 });
 
 describe("loadTimelineEditorOptions season keys", () => {
@@ -63,7 +64,7 @@ describe("loadTimelineEditorOptions season keys", () => {
   it("gives the key to BAQL's official season when that number belongs to another JP season", async () => {
     serveBaql(
       [raidListItem(OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95)],
-      [raidListItem(JP_TOTAL_ASSAULT_92)],
+      [raidListItem(JP_TOTAL_ASSAULT_92), raidListItem(JP_TOTAL_ASSAULT_95)],
       [raidDetail(OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95), raidDetail(JP_TOTAL_ASSAULT_92)],
     );
 

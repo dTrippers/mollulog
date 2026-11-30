@@ -47,7 +47,7 @@ import {
 } from "~/models/recruitment-result.server";
 import { getAllStudents } from "~/models/student";
 import { getRecruitmentGroupTimelineContents } from "~/models/recruitment-pages.server";
-import { getTimelineContent } from "~/models/timeline-content.server";
+import { getTimelineContent } from "~/models/timeline-dates.server";
 import PickupEventPicker, { type PickupEventOption } from "./$username.pickups._components/PickupEventPicker";
 import PickupHistoryImporter from "./$username.pickups._components/PickupHistoryImporter";
 import PickupStudentPicker, { FieldError } from "./$username.pickups._components/PickupStudentPicker";

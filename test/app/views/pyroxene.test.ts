@@ -9,6 +9,7 @@ import { buildMainStoryRewardContents, getPyroxenePlannerContents } from "~/view
 import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
 import {
   JP_TOTAL_ASSAULT_94,
+  JP_TOTAL_ASSAULT_95,
   OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95,
   raidDetail,
   raidListItem,
@@ -50,8 +51,7 @@ jest.mock("~/models/student-directory", () => ({
   getStudentDirectoryStudents: jest.fn(() => Promise.resolve([])),
 }));
 jest.mock("~/models/main-story.server", () => ({ getKoreanMainStories: jest.fn() }));
-jest.mock("~/models/timeline-content.server", () => ({
-  ...jest.requireActual<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
+jest.mock("~/models/timeline-dates.server", () => ({
   getFutureRaidRows: jest.fn(),
   getTimelineContent: jest.fn(),
   getTimelineContents: jest.fn(),
@@ -175,8 +175,8 @@ describe("getPyroxenePlannerContents main story rewards", () => {
     const { getKoreanMainStories } =
       jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
-      typeof import("~/models/timeline-content.server")
-    >("~/models/timeline-content.server");
+      typeof import("~/models/timeline-dates.server")
+    >("~/models/timeline-dates.server");
     const endAt = "2026-09-29T02:00:00.000Z";
 
     (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([
@@ -247,8 +247,8 @@ describe("getPyroxenePlannerContents forecast recruitment periods", () => {
     const { getKoreanMainStories } =
       jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
-      typeof import("~/models/timeline-content.server")
-    >("~/models/timeline-content.server");
+      typeof import("~/models/timeline-dates.server")
+    >("~/models/timeline-dates.server");
     const startAt = "2027-03-09T02:00:00.000Z";
     const endAt = "2027-03-23T02:00:00.000Z";
     (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([
@@ -307,8 +307,8 @@ describe("getPyroxenePlannerContents forecast recruitment periods", () => {
     const { getKoreanMainStories } =
       jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
-      typeof import("~/models/timeline-content.server")
-    >("~/models/timeline-content.server");
+      typeof import("~/models/timeline-dates.server")
+    >("~/models/timeline-dates.server");
     const startAt = "2027-03-09T02:00:00.000Z";
     const endAt = "2027-03-23T02:00:00.000Z";
     (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([
@@ -410,8 +410,8 @@ describe("getPyroxenePlannerContents with a recruitment group shared by two even
     const { getKoreanMainStories } =
       jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
-      typeof import("~/models/timeline-content.server")
-    >("~/models/timeline-content.server");
+      typeof import("~/models/timeline-dates.server")
+    >("~/models/timeline-dates.server");
 
     const eventA = timelineContent({
       uid: "event-a",
@@ -518,8 +518,8 @@ describe("getPyroxenePlannerContents with a group a GL banner confirms from a fo
     const { getKoreanMainStories } =
       jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
-      typeof import("~/models/timeline-content.server")
-    >("~/models/timeline-content.server");
+      typeof import("~/models/timeline-dates.server")
+    >("~/models/timeline-dates.server");
 
     const page = timelineContent({ uid: "period-page", name: "예정 이벤트", earnablePyroxene: 600 });
     (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([page]);
@@ -569,7 +569,7 @@ describe("getPyroxenePlannerContents raid season identity", () => {
     const { getKoreanMainStories } =
       jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getRaidSchedule, getTimelineContent, getTimelineContents } = {
-      ...jest.requireMock<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
+      ...jest.requireMock<typeof import("~/models/timeline-dates.server")>("~/models/timeline-dates.server"),
       ...jest.requireMock<typeof import("~/models/raid")>("~/models/raid"),
     };
 
@@ -616,7 +616,7 @@ describe("getPyroxenePlannerContents raid season identity", () => {
     const { getKoreanMainStories } =
       jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getRaidSchedule, getTimelineContent, getTimelineContents } = {
-      ...jest.requireMock<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
+      ...jest.requireMock<typeof import("~/models/timeline-dates.server")>("~/models/timeline-dates.server"),
       ...jest.requireMock<typeof import("~/models/raid")>("~/models/raid"),
     };
 
@@ -661,7 +661,7 @@ describe("getPyroxenePlannerContents forecast raid seasons", () => {
     const { getKoreanMainStories } =
       jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getAllRaidSchedules, getRaidSchedule, getTimelineContent, getTimelineContents } = {
-      ...jest.requireMock<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
+      ...jest.requireMock<typeof import("~/models/timeline-dates.server")>("~/models/timeline-dates.server"),
       ...jest.requireMock<typeof import("~/models/raid")>("~/models/raid"),
     };
 
@@ -685,7 +685,7 @@ describe("getPyroxenePlannerContents forecast raid seasons", () => {
     // BAQL once the forecast gl schedule is deleted: only the JP season is left.
     (getAllRaidSchedules as jest.MockedFunction<typeof getAllRaidSchedules>).mockImplementation(
       async (_env, _forceRefresh, options) =>
-        options?.region === "jp" ? [raidListItem(JP_TOTAL_ASSAULT_94)] : glSchedules,
+        options?.region === "jp" ? [JP_TOTAL_ASSAULT_94, JP_TOTAL_ASSAULT_95].map(raidListItem) : glSchedules,
     );
     (getRaidSchedule as jest.MockedFunction<typeof getRaidSchedule>).mockImplementation(async (_env, uid) =>
       uid === "jp_total_assault_94" ? raidDetail(JP_TOTAL_ASSAULT_94) : null,
@@ -766,8 +766,8 @@ describe("getPyroxenePlannerContents with an unregistered pickup student", () =>
     const { getKoreanMainStories } =
       jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
-      typeof import("~/models/timeline-content.server")
-    >("~/models/timeline-content.server");
+      typeof import("~/models/timeline-dates.server")
+    >("~/models/timeline-dates.server");
     const event = timelineContent({
       uid: "pandemonium-cruise-schedule",
       name: "판데모니엄 크루즈",
@@ -837,8 +837,8 @@ describe("getPyroxenePlannerContents 픽업 외 모집 가능 students", () => {
     const { getKoreanMainStories } =
       jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
     const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
-      typeof import("~/models/timeline-content.server")
-    >("~/models/timeline-content.server");
+      typeof import("~/models/timeline-dates.server")
+    >("~/models/timeline-dates.server");
     const since = "2026-11-10T02:00:00.000Z";
     const until = "2026-11-24T02:00:00.000Z";
 

@@ -6,6 +6,7 @@ import { getAllStudents } from "~/models/student";
 import { formatStudentFullName } from "~/models/student-name";
 import type { TimelineContent } from "~/models/timeline-content";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
+import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 
 const SEARCHABLE_TIMELINE_CONTENT_TYPES = ["event", "main_story", "pickup"] as const;
 const SEARCH_RESULT_LIMIT = 5;
@@ -126,7 +127,8 @@ async function getSearchIndex(env: Env, ctx?: ExecutionContext): Promise<SearchI
 async function buildSearchIndex(env: Env, ctx?: ExecutionContext): Promise<SearchIndexEntry[]> {
   const [students, timelineContents] = await Promise.all([
     getAllStudents(env, true),
-    getAllTimelineContentsMeta(env, { ctx }),
+    // The latest row of a content and the shown start follow the rows' dates by the rule.
+    getAllTimelineContentsMeta(env, { ctx }).then((contents) => applyTimelineDateRule(env, contents, { ctx })),
   ]);
 
   const studentEntries: SearchIndexEntry[] = students.map((student) => {

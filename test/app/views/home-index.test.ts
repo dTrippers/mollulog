@@ -13,11 +13,10 @@ import { readPageSimulationAvailable } from "~/models/recruitment-pages.server";
 import { getAllStudents, getStudentCharacterUids } from "~/models/student";
 import {
   findEventsForRecruitmentStudent,
-  getHomeMainStoryContent,
-  getTimelineContentsByContentTypes,
   getTimelineContentsByUids,
   groupTimelineContentsByRecruitmentGroupUid,
 } from "~/models/timeline-content.server";
+import { getHomeMainStoryContent, getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 import {
   getHomeBirthdaySource,
   getHomeFavoritedCounts,
@@ -49,10 +48,12 @@ jest.mock("~/lib/cache", () => ({
 jest.mock("~/lib/observability.server", () => ({ getLogger: jest.fn(() => mockLogger) }));
 jest.mock("~/models/timeline-content.server", () => ({
   findEventsForRecruitmentStudent: jest.fn(() => []),
-  getHomeMainStoryContent: jest.fn(),
-  getTimelineContentsByContentTypes: jest.fn(),
   getTimelineContentsByUids: jest.fn(async () => []),
   groupTimelineContentsByRecruitmentGroupUid: jest.fn(() => new Map()),
+}));
+jest.mock("~/models/timeline-dates.server", () => ({
+  getHomeMainStoryContent: jest.fn(),
+  getTimelineContentsByContentTypes: jest.fn(),
 }));
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupsOrThrow: jest.fn(),
@@ -91,13 +92,19 @@ afterEach(() => {
 });
 
 describe("getIndexContents", () => {
-  it("caches a complete snapshot under the route index version 9 key, without the favorited counts", async () => {
+  it("caches a complete snapshot under the route index version 10 key, without the favorited counts", async () => {
     healthySources();
     mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
 
     const result = await getIndexContents(env, false, ctx);
 
-    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v9::all", expect.any(Function), false);
+    expect(mockedFetchRouteCached).toHaveBeenCalledWith(
+      env,
+      ctx,
+      "route::index::v10::all",
+      expect.any(Function),
+      false,
+    );
     expect(result).not.toHaveProperty("favoritedCounts");
     expect(getFavoritedCounts).not.toHaveBeenCalled();
     expect(result.events).toEqual({
@@ -191,7 +198,7 @@ describe("refreshIndexContents", () => {
 
     const result = await refreshIndexContents(env, ctx);
 
-    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v9::all", expect.any(Function), true);
+    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v10::all", expect.any(Function), true);
     expect(result.news).toEqual({ status: "success", data: [] });
   });
 

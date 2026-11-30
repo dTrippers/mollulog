@@ -10,7 +10,7 @@ const mockUpdatePyroxenePlannerOptions = jest.fn<(...args: unknown[]) => Promise
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: mockGetActiveSensei }));
 jest.mock("~/models/event-content", () => ({ getEventMetadata: mockGetEventMetadata }));
-jest.mock("~/models/timeline-content.server", () => ({ getTimelineContent: mockGetTimelineContent }));
+jest.mock("~/models/timeline-dates.server", () => ({ getTimelineContent: mockGetTimelineContent }));
 jest.mock("~/models/planner-state", () => {
   const actual = jest.requireActual<typeof import("~/models/planner-state")>("~/models/planner-state");
   return { ...actual, updateApPlannerState: mockUpdateApPlannerState };

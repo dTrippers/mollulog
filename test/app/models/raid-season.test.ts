@@ -2,14 +2,16 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { RaidSchedule, RaidScheduleListItem } from "~/models/raid";
 import { getAllRaidSchedules, getRaidSchedule, warmRaidCache } from "~/models/raid";
 import type { TimelineRaidRow } from "~/models/timeline-content.server";
-import { getAllRaidRows, getFutureRaidRows } from "~/models/timeline-content.server";
+import { getAllRaidRows } from "~/models/timeline-content.server";
 import {
   GL_TOTAL_ASSAULT_89,
   GL_TOTAL_ASSAULT_91,
   GL_UNLIMIT_31,
   JP_TOTAL_ASSAULT_92,
   JP_TOTAL_ASSAULT_94,
+  JP_TOTAL_ASSAULT_95,
   JP_UNLIMIT_31,
+  koreanGl,
   OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95,
   raidDetail,
   raidListItem,
@@ -17,7 +19,6 @@ import {
 } from "../../helpers/raid-season-fixtures";
 
 jest.mock("~/models/timeline-content.server", () => ({
-  getFutureRaidRows: jest.fn(),
   getAllRaidRows: jest.fn(),
 }));
 jest.mock("~/models/raid", () => ({
@@ -45,7 +46,6 @@ import {
 } from "~/models/raid-season.server";
 
 const env = {} as Env;
-const mockedGetFutureRaidRows = jest.mocked(getFutureRaidRows);
 const mockedGetAllRaidRows = jest.mocked(getAllRaidRows);
 const mockedGetAllRaidSchedules = jest.mocked(getAllRaidSchedules);
 const mockedGetRaidSchedule = jest.mocked(getRaidSchedule);
@@ -66,8 +66,8 @@ function serveBaql(glSchedules: RaidScheduleListItem[], jpSchedules: RaidSchedul
 function serveBaqlWithOfficial89OfAnotherSeason() {
   serveBaql(
     [raidListItem(OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95)],
-    JP_RAWS.map(raidListItem),
-    [OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95, ...JP_RAWS].map(raidDetail),
+    [...JP_RAWS, JP_TOTAL_ASSAULT_95].map(raidListItem),
+    [OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95, ...JP_RAWS, JP_TOTAL_ASSAULT_95].map(raidDetail),
   );
 }
 
@@ -102,21 +102,51 @@ function rowOfNightmare(glRaidSeasonIndex: number | null = 91): TimelineRaidRow 
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockedGetFutureRaidRows.mockResolvedValue([rowOf89(), rowOfNightmare()]);
   mockedGetAllRaidRows.mockResolvedValue([rowOf89(), rowOfNightmare()]);
 });
 
+/** BAQL's gl list as the Korean server shows it: each season with its JP season's attributes. */
+const KOREAN_GL_RAWS = [
+  koreanGl(GL_TOTAL_ASSAULT_89, JP_TOTAL_ASSAULT_92),
+  koreanGl(GL_UNLIMIT_31, JP_UNLIMIT_31),
+  koreanGl(GL_TOTAL_ASSAULT_91, JP_TOTAL_ASSAULT_94, "nightmare"),
+];
+
 describe("Korean-server season lists", () => {
-  it("are BAQL's gl list while BAQL still lists every forecast", async () => {
+  it("are BAQL's gl list, with each season's JP attributes, while BAQL still lists every forecast", async () => {
     serveBaqlToday();
 
-    await expect(getKoreanRaidSchedules(env)).resolves.toEqual(GL_RAWS.map(raidListItem));
-    await expect(getNumberedKoreanRaidSchedules(env)).resolves.toEqual(GL_RAWS.map(raidListItem));
+    await expect(getKoreanRaidSchedules(env)).resolves.toEqual(KOREAN_GL_RAWS.map(raidListItem));
+    await expect(getNumberedKoreanRaidSchedules(env)).resolves.toEqual(KOREAN_GL_RAWS.map(raidListItem));
+  });
+
+  it("show a gl season's JP attributes where its gl schedule lists less, with its own number and dates", async () => {
+    serveBaqlToday();
+
+    const unlimit = (await getKoreanRaidSchedules(env)).find((schedule) => schedule.uid === "gl_unlimit_31");
+    expect(unlimit).toMatchObject({
+      seasonIndex: 31,
+      startAt: "2027-01-06T02:00:00.000Z",
+      endAt: "2027-02-08T19:00:00.000Z",
+      attackType: "piercing",
+      defenseTypes: [expect.objectContaining({ defenseType: "heavy" })],
+    });
+    await expect(getKoreanRaidScheduleByTypeAndSeason(env, "unlimit", 31)).resolves.toEqual(
+      raidDetail(koreanGl(GL_UNLIMIT_31, JP_UNLIMIT_31)),
+    );
+  });
+
+  it("fail a gl season whose JP detail BAQL does not return", async () => {
+    serveBaql(GL_RAWS.map(raidListItem), JP_RAWS.map(raidListItem), GL_RAWS.map(raidDetail));
+
+    await expect(getKoreanRaidScheduleByTypeAndSeason(env, "unlimit", 31)).rejects.toThrow(
+      "BAQL returns no JP raid schedule jp_unlimit_31 for the gl raid schedule gl_unlimit_31",
+    );
   });
 
   it("add the forecast seasons once BAQL drops their gl schedules", async () => {
     serveBaqlWithoutForecasts();
-    mockedGetFutureRaidRows.mockResolvedValue([rowOf89(), rowOfNightmare(null)]);
+    mockedGetAllRaidRows.mockResolvedValue([rowOf89(), rowOfNightmare(null)]);
 
     const all = await getKoreanRaidSchedules(env);
     expect(all.map((schedule) => [schedule.uid, schedule.seasonIndex, schedule.raidBoss.uid])).toEqual([
@@ -146,7 +176,7 @@ describe("getKoreanRaidScheduleByTypeAndSeason", () => {
     await expect(getKoreanRaidScheduleByTypeAndSeason(env, "total_assault", 89)).resolves.toEqual(
       raidDetail(GL_TOTAL_ASSAULT_89),
     );
-    expect(mockedGetFutureRaidRows).not.toHaveBeenCalled();
+    expect(mockedGetAllRaidRows).not.toHaveBeenCalled();
   });
 
   it("returns the forecast season of that number from its JP schedule once BAQL has no gl season", async () => {
@@ -182,7 +212,7 @@ describe("getKoreanRaidScheduleByTypeAndSeason", () => {
     await expect(getKoreanRaidScheduleByTypeAndSeason(env, "elimination", 89)).resolves.toBeNull();
     await expect(getKoreanRaidScheduleByTypeAndSeason(env, "total_assault", "x")).resolves.toBeNull();
 
-    mockedGetFutureRaidRows.mockResolvedValue([rowOf89(), rowOfNightmare(89)]);
+    mockedGetAllRaidRows.mockResolvedValue([rowOf89(), rowOfNightmare(89)]);
     await expect(getKoreanRaidScheduleByTypeAndSeason(env, "total_assault", 89)).resolves.toBeNull();
   });
 
@@ -192,7 +222,7 @@ describe("getKoreanRaidScheduleByTypeAndSeason", () => {
       JP_RAWS.map(raidListItem),
       [GL_TOTAL_ASSAULT_89, ...JP_RAWS].map(raidDetail),
     );
-    mockedGetFutureRaidRows.mockResolvedValue([rowOf89(), rowOfNightmare(89)]);
+    mockedGetAllRaidRows.mockResolvedValue([rowOf89(), rowOfNightmare(89)]);
 
     await expect(getKoreanRaidScheduleByTypeAndSeason(env, "total_assault", 89)).resolves.toEqual(
       raidDetail(GL_TOTAL_ASSAULT_89),
@@ -224,7 +254,7 @@ describe("getKoreanRaidScheduleByUid", () => {
 
   it("returns BAQL's schedule as before for a gl uid, a JP uid with neither a gl nor a forecast season, or none", async () => {
     serveBaqlToday();
-    mockedGetFutureRaidRows.mockResolvedValue([]);
+    mockedGetAllRaidRows.mockResolvedValue([]);
 
     await expect(getKoreanRaidScheduleByUid(env, "gl_total_assault_89")).resolves.toEqual(
       raidDetail(GL_TOTAL_ASSAULT_89),
@@ -267,7 +297,6 @@ describe("getRaidRowSeasonPages", () => {
     serveBaqlWithoutForecasts();
     const rows = [rowOf89(), rowOfNightmare(null)];
     mockedGetAllRaidRows.mockResolvedValue(rows);
-    mockedGetFutureRaidRows.mockResolvedValue(rows);
 
     const pages = await getRaidRowSeasonPages(env, rows);
 
@@ -279,7 +308,6 @@ describe("a forecast season whose number BAQL gives an official season of anothe
   it("is listed without a number, has no season page, and leaves the number's page to the official season", async () => {
     serveBaqlWithOfficial89OfAnotherSeason();
     const rows = [rowOf89()];
-    mockedGetFutureRaidRows.mockResolvedValue(rows);
     mockedGetAllRaidRows.mockResolvedValue(rows);
 
     const all = await getKoreanRaidSchedules(env);
@@ -309,7 +337,7 @@ describe("one read per request", () => {
 
     expect(current).toMatchObject({ uid: "jp_total_assault_92", seasonIndex: 89 });
     expect(list.map((schedule) => schedule.uid)).toEqual(["jp_total_assault_92", "jp_total_assault_94"]);
-    expect(mockedGetFutureRaidRows).toHaveBeenCalledTimes(1);
+    expect(mockedGetAllRaidRows).toHaveBeenCalledTimes(1);
     expect(mockedGetAllRaidSchedules.mock.calls.map(([, , options]) => options?.region ?? "gl")).toEqual(["gl", "jp"]);
   });
 
@@ -319,7 +347,6 @@ describe("one read per request", () => {
     await getRaidRowSeasonPages(env, [rowOf89()]);
 
     expect(mockedGetAllRaidRows).toHaveBeenCalledTimes(1);
-    expect(mockedGetFutureRaidRows).not.toHaveBeenCalled();
     expect(mockedGetAllRaidSchedules.mock.calls.map(([, , options]) => options?.region ?? "gl")).toEqual(["gl", "jp"]);
   });
 

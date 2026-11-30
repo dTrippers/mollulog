@@ -17,12 +17,13 @@ import type {
 import { ResourceTypeEnum, RunTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, cacheQuery, fetchLazySourceCached, fetchSourceCached } from "~/lib/cache";
-import { compareInstantAsc, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { compareInstantAsc, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { getAllRecruitmentGroups, getRecruitmentGroupsByUids, getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
 import { pageRecruitmentList, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { eventCardImageUrl } from "./assets";
 import type { RunType } from "./timeline-content";
-import { getEventScheduleRows, getTimelineContent, getTimelineContents } from "./timeline-content.server";
+import { getEventScheduleRows } from "./timeline-content.server";
+import { getTimelineContent, getTimelineContents } from "./timeline-dates.server";
 
 const EVENT_CONTENTS_LIST_CACHE_KEY = cacheKey("source", "event-content", 2, "list");
 const EVENT_STATIC_CONTENT_TTL = 7 * 24 * 60 * 60;
@@ -160,7 +161,7 @@ export async function getEventContentSchedule(
 }
 
 export async function getShopAvailableEvents(env: Env, ctx?: ExecutionContext): Promise<ShopAvailableEvent[]> {
-  const contents = await getTimelineContents(env, undefined, { ctx });
+  const contents = await getTimelineContents(env, nowUtcIso(), { ctx });
   const shopContents = contents.filter(
     (content) =>
       content.shopContentUid != null ||

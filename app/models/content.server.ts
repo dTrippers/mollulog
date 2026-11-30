@@ -16,7 +16,7 @@ import {
 import type { ConcurrencyGate } from "~/lib/concurrency";
 import { getRecruitmentGroupByUidStrict } from "~/models/recruitment";
 import { pagePrimaryRecruitmentPeriod, readPageRecruitments } from "~/models/recruitment-pages.server";
-import { getTimelineContent } from "~/models/timeline-content.server";
+import { getTimelineContentRow } from "~/models/timeline-content.server";
 import type { ContentCommentSummary, ContentCommentWithSensei, NestedComment } from "./content";
 import { nestComments } from "./content";
 import type { ContentCommentVisibility } from "./content-comment";
@@ -34,7 +34,7 @@ export async function getContentRecruitmentPeriod(
   contentId: string,
   options: { ctx?: ExecutionContext } = {},
 ) {
-  const content = await getTimelineContent(env, contentId, options);
+  const content = await getTimelineContentRow(env, contentId, options);
   if (!content) return null;
   // The period of the page's BAQL group, else of its earliest forecast period (or of a group one confirms).
   const legacyGroups = content.recruitmentGroupUid

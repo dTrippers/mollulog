@@ -82,7 +82,7 @@ jest.mock("~/models/timeline-content.server", () => ({
   getTimelineContentsByRecruitmentGroupUids: mockGetTimelineContentsByRecruitmentGroupUids,
   getTimelineContentsByUids: mockGetTimelineContentsByUids,
   // No raid row has a forecast season, so the Korean-server season list is BAQL's gl list.
-  getFutureRaidRows: jest.fn(async () => []),
+  getAllRaidRows: jest.fn(async () => []),
 }));
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({

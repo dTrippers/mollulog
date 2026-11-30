@@ -36,7 +36,7 @@ import { cn } from "~/lib/utils";
 import { getRecruitmentGroupByUid } from "~/models/recruitment";
 import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import { pageSimulationGroup, pageSimulationPeriod, readPageRecruitments } from "~/models/recruitment-pages.server";
-import { getTimelineContent } from "~/models/timeline-content.server";
+import { getTimelineContent } from "~/models/timeline-dates.server";
 
 type SimulatedResult = RecruitmentDrawResult & {
   // 1-based position across the whole simulation.

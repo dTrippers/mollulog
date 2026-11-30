@@ -5,12 +5,8 @@ import { RunTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { fetchLazySourceCached, fetchRouteCached, fetchSourceCached } from "~/lib/cache";
 import { readPageRecruitments } from "~/models/recruitment-pages.server";
-import {
-  getAllTimelineContentsMeta,
-  getEventScheduleRows,
-  getTimelineContent,
-  getTimelineContents,
-} from "~/models/timeline-content.server";
+import { getAllTimelineContentsMeta, getEventScheduleRows } from "~/models/timeline-content.server";
+import { getTimelineContent, getTimelineContents } from "~/models/timeline-dates.server";
 import {
   getEventContentSchedule,
   getEventMetadata,
@@ -26,6 +22,11 @@ import { janken860Fixture } from "../domain/fixtures/janken-860";
 jest.mock("~/models/timeline-content.server", () => ({
   getAllTimelineContentsMeta: jest.fn(),
   getEventScheduleRows: jest.fn(),
+}));
+
+// The rows these tests pass carry the dates the rule would give them.
+jest.mock("~/models/timeline-dates.server", () => ({
+  applyTimelineDateRule: jest.fn(async (_env: unknown, contents: unknown[]) => contents),
   getTimelineContent: jest.fn(),
   getTimelineContents: jest.fn(),
 }));
@@ -515,7 +516,7 @@ describe("getEventList", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::events::v5::list",
+      "route::events::v6::list",
       expect.any(Function),
       false,
     );
@@ -664,7 +665,7 @@ describe("getEventList", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::events::v5::list",
+      "route::events::v6::list",
       expect.any(Function),
       true,
     );

@@ -32,41 +32,9 @@ function row(overrides: Partial<TimelineAutoSyncExistingRow> = {}): TimelineAuto
     startAt: toUtcIso("2026-11-02T19:00:00Z"),
     endAt: toUtcIso("2026-11-09T19:00:00Z"),
     endless: false,
-    raidType: null,
-    jpRaidSeasonIndex: null,
-    glRaidSeasonIndex: null,
     ...overrides,
   };
 }
-
-function raidCandidate(overrides: Partial<TimelineAutoSyncCandidate> = {}): TimelineAutoSyncCandidate {
-  return candidate({
-    contentType: "raid",
-    contentUid: "gl_unlimit_30",
-    startAt: toUtcIso("2026-12-16T02:00:00Z"),
-    contentEndAt: toUtcIso("2027-01-11T19:00:00Z"),
-    create: { uid: "gl_unlimit_30", nameI18n: { ko: "호크마" }, confirmed: false },
-    jpRaidSeason: { raidType: "unlimit", seasonIndex: 30 },
-    glRaidSeasonIndex: 30,
-    ...overrides,
-  });
-}
-
-function raidRow(overrides: Partial<TimelineAutoSyncExistingRow> = {}): TimelineAutoSyncExistingRow {
-  return row({
-    uid: "unlimit_30",
-    contentType: "raid",
-    contentUid: "gl_unlimit_30",
-    startAt: toUtcIso("2026-12-16T02:00:00Z"),
-    endAt: toUtcIso("2027-01-11T19:00:00Z"),
-    raidType: "unlimit",
-    jpRaidSeasonIndex: 30,
-    glRaidSeasonIndex: 30,
-    ...overrides,
-  });
-}
-
-const RAID_POLICY = { updateStartedRows: false, keepOwnEndWithoutSourceEnd: true, matchBy: "jpRaidSeason" } as const;
 
 function eventCandidate(overrides: Partial<TimelineAutoSyncCandidate> = {}): TimelineAutoSyncCandidate {
   return candidate({ contentType: "event", contentUid: "844", runType: "rerun", create: null, ...overrides });
@@ -92,9 +60,6 @@ describe("planTimelineAutoSync", () => {
         startAt: toUtcIso("2026-11-02T19:00:00Z"),
         endAt: toUtcIso("2026-11-09T19:00:00Z"),
         endless: false,
-        raidType: null,
-        jpRaidSeasonIndex: null,
-        glRaidSeasonIndex: null,
       },
     ]);
     expect(plan.updates).toEqual([]);
@@ -110,15 +75,11 @@ describe("planTimelineAutoSync", () => {
 
     expect(plan).toEqual({
       updateStartedRows: false,
-      matchBy: "content",
       creates: [],
       updates: [],
       conflictUids: [],
       duplicateUids: [],
       missingUids: [],
-      withoutJpRaidSeasonContentUids: [],
-      unlinkedUids: [],
-      ambiguousJpRaidSeasonContentUids: [],
     });
   });
 
@@ -208,7 +169,7 @@ describe("planTimelineAutoSync", () => {
     expect(plan.updates).toEqual([
       {
         uid: "pandemic-hazard-rerun",
-        match: { kind: "content", contentType: "event", contentUid: "844", runType: "rerun", occurrence: null },
+        match: { contentType: "event", contentUid: "844", runType: "rerun", occurrence: null },
         readSchedule: {
           startAt: toUtcIso("2026-11-02T19:00:00Z"),
           endAt: toUtcIso("2026-11-09T19:00:00Z"),
@@ -273,15 +234,11 @@ describe("planTimelineAutoSync", () => {
 
     expect(plan).toEqual({
       updateStartedRows: false,
-      matchBy: "content",
       creates: [],
       updates: [],
       conflictUids: [],
       duplicateUids: [],
       missingUids: [],
-      withoutJpRaidSeasonContentUids: [],
-      unlinkedUids: [],
-      ambiguousJpRaidSeasonContentUids: [],
     });
   });
 
@@ -318,307 +275,8 @@ describe("planTimelineAutoSync", () => {
     expect(plan.updates).toEqual([]);
   });
 
-  describe("raids, matched by JP season", () => {
-    it("finds a row by its JP season, not by its GL uid, and copies the GL uid BAQL issued", () => {
-      const plan = planTimelineAutoSync(
-        "raid",
-        [raidCandidate({ startAt: toUtcIso("2026-12-17T02:00:00Z"), contentEndAt: toUtcIso("2027-01-12T19:00:00Z") })],
-        [raidRow({ contentUid: "gl_unlimit_29" })],
-        NOW,
-        RAID_POLICY,
-      );
-
-      expect(plan.creates).toEqual([]);
-      expect(plan.updates).toEqual([
-        {
-          uid: "unlimit_30",
-          match: { kind: "jpRaidSeason", contentType: "raid", raidType: "unlimit", seasonIndex: 30 },
-          readSchedule: {
-            startAt: toUtcIso("2026-12-16T02:00:00Z"),
-            endAt: toUtcIso("2027-01-11T19:00:00Z"),
-            endless: false,
-          },
-          startAt: toUtcIso("2026-12-17T02:00:00Z"),
-          endAt: toUtcIso("2027-01-12T19:00:00Z"),
-          endless: false,
-          contentUid: "gl_unlimit_30",
-        },
-      ]);
-      expect(plan.updates[0]).not.toHaveProperty("confirmed");
-    });
-
-    it("corrects only the GL uid when the dates already match", () => {
-      const plan = planTimelineAutoSync(
-        "raid",
-        [raidCandidate()],
-        [raidRow({ contentUid: "gl_unlimit_29" })],
-        NOW,
-        RAID_POLICY,
-      );
-
-      expect(plan.updates).toEqual([
-        {
-          uid: "unlimit_30",
-          match: expect.any(Object),
-          readSchedule: expect.any(Object),
-          startAt: toUtcIso("2026-12-16T02:00:00Z"),
-          endAt: toUtcIso("2027-01-11T19:00:00Z"),
-          endless: false,
-          contentUid: "gl_unlimit_30",
-        },
-      ]);
-      expect(planTimelineAutoSync("raid", [raidCandidate()], [raidRow()], NOW, RAID_POLICY).updates).toEqual([]);
-    });
-
-    it("never matches by content uid: a row with the same GL uid but another JP season is a different season", () => {
-      const plan = planTimelineAutoSync(
-        "raid",
-        [raidCandidate()],
-        [raidRow({ uid: "other-season", jpRaidSeasonIndex: 29 })],
-        NOW,
-        RAID_POLICY,
-      );
-
-      expect(plan.updates).toEqual([]);
-      expect(plan.missingUids).toEqual(["other-season"]);
-      expect(plan.creates.map((create) => create.uid)).toEqual(["gl_unlimit_30"]);
-    });
-
-    it("creates a row for an unmatched JP season with both JP columns filled", () => {
-      const plan = planTimelineAutoSync("raid", [raidCandidate()], [], NOW, RAID_POLICY);
-
-      expect(plan.creates).toEqual([
-        {
-          uid: "gl_unlimit_30",
-          contentType: "raid",
-          contentUid: "gl_unlimit_30",
-          runType: "first",
-          occurrence: null,
-          nameI18n: { ko: "호크마" },
-          confirmed: false,
-          startAt: toUtcIso("2026-12-16T02:00:00Z"),
-          endAt: toUtcIso("2027-01-11T19:00:00Z"),
-          endless: false,
-          raidType: "unlimit",
-          jpRaidSeasonIndex: 30,
-          glRaidSeasonIndex: 30,
-        },
-      ]);
-    });
-
-    it("copies the GL season number into a future row whose number differs or is missing, and only then", () => {
-      const update = (glRaidSeasonIndex: number | null) =>
-        planTimelineAutoSync("raid", [raidCandidate()], [raidRow({ glRaidSeasonIndex })], NOW, RAID_POLICY).updates;
-
-      expect(update(null)).toEqual([
-        {
-          uid: "unlimit_30",
-          match: { kind: "jpRaidSeason", contentType: "raid", raidType: "unlimit", seasonIndex: 30 },
-          readSchedule: {
-            startAt: toUtcIso("2026-12-16T02:00:00Z"),
-            endAt: toUtcIso("2027-01-11T19:00:00Z"),
-            endless: false,
-          },
-          startAt: toUtcIso("2026-12-16T02:00:00Z"),
-          endAt: toUtcIso("2027-01-11T19:00:00Z"),
-          endless: false,
-          glRaidSeasonIndex: 30,
-        },
-      ]);
-      expect(update(29)).toEqual([expect.objectContaining({ uid: "unlimit_30", glRaidSeasonIndex: 30 })]);
-      expect(update(30)).toEqual([]);
-    });
-
-    it("never writes the GL season number into a started row", () => {
-      const plan = planTimelineAutoSync(
-        "raid",
-        [raidCandidate({ startAt: toUtcIso("2026-10-01T02:00:00Z") })],
-        [raidRow({ startAt: toUtcIso("2026-10-01T02:00:00Z"), glRaidSeasonIndex: null })],
-        NOW,
-        RAID_POLICY,
-      );
-
-      expect(plan.updates).toEqual([]);
-    });
-
-    it("leaves the GL season number alone for a candidate that carries none", () => {
-      const { glRaidSeasonIndex: _omitted, ...withoutNumber } = raidCandidate();
-      const plan = planTimelineAutoSync(
-        "raid",
-        [withoutNumber],
-        [raidRow({ glRaidSeasonIndex: null })],
-        NOW,
-        RAID_POLICY,
-      );
-
-      expect(plan.updates).toEqual([]);
-    });
-
-    it("creates nothing while a future raid row has no JP season, but still updates matched rows", () => {
-      const plan = planTimelineAutoSync(
-        "raid",
-        [
-          raidCandidate({ startAt: toUtcIso("2026-12-17T02:00:00Z") }),
-          raidCandidate({
-            contentUid: "gl_unlimit_31",
-            jpRaidSeason: { raidType: "unlimit", seasonIndex: 31 },
-            create: { uid: "gl_unlimit_31", nameI18n: { ko: "티페레트" }, confirmed: false },
-          }),
-        ],
-        [
-          raidRow(),
-          raidRow({ uid: "unlimit_31", contentUid: "gl_unlimit_31", raidType: null, jpRaidSeasonIndex: null }),
-          raidRow({
-            uid: "past-unlinked",
-            startAt: toUtcIso("2026-10-01T02:00:00Z"),
-            raidType: null,
-            jpRaidSeasonIndex: null,
-          }),
-        ],
-        NOW,
-        RAID_POLICY,
-      );
-
-      expect(plan.unlinkedUids).toEqual(["unlimit_31"]);
-      expect(plan.creates).toEqual([]);
-      expect(plan.updates.map((update) => update.uid)).toEqual(["unlimit_30"]);
-      expect(plan.missingUids).toEqual([]);
-    });
-
-    it("lets a past row without a JP season not block creation", () => {
-      const plan = planTimelineAutoSync(
-        "raid",
-        [raidCandidate()],
-        [
-          raidRow({
-            uid: "past",
-            startAt: toUtcIso("2026-10-01T02:00:00Z"),
-            raidType: null,
-            jpRaidSeasonIndex: null,
-          }),
-        ],
-        NOW,
-        RAID_POLICY,
-      );
-
-      expect(plan.unlinkedUids).toEqual([]);
-      expect(plan.creates.map((create) => create.uid)).toEqual(["gl_unlimit_30"]);
-    });
-
-    it("leaves every future row sharing one JP season alone and reports them", () => {
-      const plan = planTimelineAutoSync(
-        "raid",
-        [raidCandidate({ startAt: toUtcIso("2026-12-17T02:00:00Z") })],
-        [raidRow(), raidRow({ uid: "gl_unlimit_30", contentUid: "gl_unlimit_29" })],
-        NOW,
-        RAID_POLICY,
-      );
-
-      expect(plan.duplicateUids).toEqual(["unlimit_30", "gl_unlimit_30"]);
-      expect(plan.creates).toEqual([]);
-      expect(plan.updates).toEqual([]);
-      expect(plan.missingUids).toEqual([]);
-    });
-
-    it("writes nothing for a JP season that several GL schedules refer to, and reports them", () => {
-      const sameSeason = raidCandidate({
-        contentUid: "gl_unlimit_31",
-        create: { uid: "raid-b", nameI18n: { ko: "호크마" }, confirmed: false },
-      });
-      const withRow = planTimelineAutoSync(
-        "raid",
-        [raidCandidate({ startAt: toUtcIso("2026-12-17T02:00:00Z") }), sameSeason],
-        [raidRow()],
-        NOW,
-        RAID_POLICY,
-      );
-      expect(withRow.ambiguousJpRaidSeasonContentUids).toEqual(["gl_unlimit_30", "gl_unlimit_31"]);
-      expect(withRow.updates).toEqual([]);
-      expect(withRow.creates).toEqual([]);
-      expect(withRow.missingUids).toEqual([]);
-
-      const withoutRow = planTimelineAutoSync("raid", [raidCandidate(), sameSeason], [], NOW, RAID_POLICY);
-      expect(withoutRow.ambiguousJpRaidSeasonContentUids).toEqual(["gl_unlimit_30", "gl_unlimit_31"]);
-      expect(withoutRow.creates).toEqual([]);
-    });
-
-    it("decides ambiguity from every GL schedule BAQL returned, including one that is not a candidate", () => {
-      const references = [
-        { contentUid: "gl_unlimit_30", jpRaidSeason: { raidType: "unlimit", seasonIndex: 30 } },
-        // A GL schedule without a start, which never becomes a candidate.
-        { contentUid: "gl_unlimit_31", jpRaidSeason: { raidType: "unlimit", seasonIndex: 30 } },
-      ];
-
-      const plan = planTimelineAutoSync(
-        "raid",
-        [raidCandidate({ startAt: toUtcIso("2026-12-17T02:00:00Z") })],
-        [raidRow()],
-        NOW,
-        RAID_POLICY,
-        references,
-      );
-
-      expect(plan.ambiguousJpRaidSeasonContentUids).toEqual(["gl_unlimit_30", "gl_unlimit_31"]);
-      expect(plan.updates).toEqual([]);
-      expect(plan.creates).toEqual([]);
-      expect(plan.missingUids).toEqual([]);
-
-      const created = planTimelineAutoSync("raid", [raidCandidate()], [], NOW, RAID_POLICY, references);
-      expect(created.creates).toEqual([]);
-    });
-
-    it("lets a started GL schedule update a row still dated in the future, but never a started row", () => {
-      const started = raidCandidate({
-        startAt: toUtcIso("2026-11-01T02:00:00Z"),
-        contentEndAt: toUtcIso("2026-11-27T19:00:00Z"),
-        create: null,
-      });
-
-      const future = planTimelineAutoSync("raid", [started], [raidRow()], NOW, RAID_POLICY);
-      expect(future.updates).toEqual([
-        {
-          uid: "unlimit_30",
-          startAt: toUtcIso("2026-11-01T02:00:00Z"),
-          endAt: toUtcIso("2026-11-27T19:00:00Z"),
-          endless: false,
-          match: { kind: "jpRaidSeason", contentType: "raid", raidType: "unlimit", seasonIndex: 30 },
-          readSchedule: {
-            startAt: toUtcIso("2026-12-16T02:00:00Z"),
-            endAt: toUtcIso("2027-01-11T19:00:00Z"),
-            endless: false,
-          },
-        },
-      ]);
-      expect(planTimelineAutoSync("raid", [started], [], NOW, RAID_POLICY).creates).toEqual([]);
-      expect(
-        planTimelineAutoSync(
-          "raid",
-          [started],
-          [raidRow({ startAt: toUtcIso("2026-11-01T02:00:00Z") })],
-          NOW,
-          RAID_POLICY,
-        ).updates,
-      ).toEqual([]);
-    });
-
-    it("writes nothing for a GL schedule without a JP schedule and reports it", () => {
-      const plan = planTimelineAutoSync(
-        "raid",
-        [raidCandidate({ jpRaidSeason: null, startAt: toUtcIso("2026-12-17T02:00:00Z") })],
-        [raidRow()],
-        NOW,
-        RAID_POLICY,
-      );
-
-      expect(plan.withoutJpRaidSeasonContentUids).toEqual(["gl_unlimit_30"]);
-      expect(plan.creates).toEqual([]);
-      expect(plan.updates).toEqual([]);
-      expect(plan.missingUids).toEqual(["unlimit_30"]);
-    });
-  });
-
-  describe("the update policy of campaigns and drills", () => {
-    const STARTED_ROWS = { updateStartedRows: true, keepOwnEndWithoutSourceEnd: false, matchBy: "content" } as const;
+  describe("the update policy of campaigns", () => {
+    const STARTED_ROWS = { updateStartedRows: true, keepOwnEndWithoutSourceEnd: false } as const;
 
     it("updates a matched row that has already started, such as a running campaign whose end changed", () => {
       const ongoing = row({ startAt: toUtcIso("2026-11-01T19:00:00Z") });
@@ -646,21 +304,18 @@ describe("planTimelineAutoSync", () => {
     });
 
     it("makes a non-endless row endless without an end when the source knows no end, as before", () => {
-      const drillRow = row({ uid: "jfd-56", contentType: "joint_firing_drill", contentUid: "56" });
-      const drillCandidate = candidate({ contentType: "joint_firing_drill", contentUid: "56", contentEndAt: null });
+      const campaignRow = row();
+      const campaignCandidate = candidate({ contentEndAt: null });
 
-      expect(
-        planTimelineAutoSync("joint_firing_drill", [drillCandidate], [drillRow], NOW, STARTED_ROWS).updates,
-      ).toEqual([
+      expect(planTimelineAutoSync("campaign", [campaignCandidate], [campaignRow], NOW, STARTED_ROWS).updates).toEqual([
         {
-          uid: "jfd-56",
+          uid: "campaign-20261103",
           startAt: toUtcIso("2026-11-02T19:00:00Z"),
           endAt: null,
           endless: true,
           match: {
-            kind: "content",
-            contentType: "joint_firing_drill",
-            contentUid: "56",
+            contentType: "campaign",
+            contentUid: "20261103",
             runType: "first",
             occurrence: null,
           },
@@ -673,9 +328,9 @@ describe("planTimelineAutoSync", () => {
       ]);
       expect(
         planTimelineAutoSync(
-          "joint_firing_drill",
-          [drillCandidate],
-          [drillRow],
+          "campaign",
+          [campaignCandidate],
+          [campaignRow],
           NOW,
           DEFAULT_TIMELINE_AUTO_SYNC_UPDATE_POLICY,
         ).updates,
@@ -705,96 +360,6 @@ describe("planTimelineAutoSync", () => {
 
       expect(plan.updates.map((update) => update.uid)).toEqual(["irregular-campaign-uid"]);
       expect(plan.creates.map((create) => create.uid)).toEqual(["campaign-20261104"]);
-    });
-  });
-
-  describe("a source that knows only a release time", () => {
-    function storyCandidate(startAt: string): TimelineAutoSyncCandidate {
-      return candidate({
-        contentType: "main_story",
-        contentUid: "2-1-1-1",
-        startAt: toUtcIso(startAt),
-        contentEndAt: "release",
-        create: null,
-      });
-    }
-
-    it("moves an endless row with its own exposure length", () => {
-      const plan = planTimelineAutoSync(
-        "main_story",
-        [storyCandidate("2026-12-02T02:00:00Z")],
-        [
-          row({
-            uid: "mainstory-s2-vol1-1",
-            contentType: "main_story",
-            contentUid: "2-1-1-1",
-            startAt: toUtcIso("2026-12-01T02:00:00Z"),
-            endAt: toUtcIso("2026-12-08T02:00:00Z"),
-            endless: true,
-          }),
-        ],
-        NOW,
-      );
-
-      expect(plan.updates).toEqual([
-        {
-          uid: "mainstory-s2-vol1-1",
-          match: expect.any(Object),
-          readSchedule: expect.any(Object),
-          startAt: toUtcIso("2026-12-02T02:00:00Z"),
-          endAt: new Date("2026-12-09T02:00:00Z").toISOString(),
-          endless: true,
-        },
-      ]);
-    });
-
-    it("keeps a non-endless row's end and length instead of clearing it", () => {
-      const plan = planTimelineAutoSync(
-        "mini_story",
-        [{ ...storyCandidate("2026-12-09T02:00:00Z"), contentType: "mini_story", contentUid: "ibukis-runaway" }],
-        [
-          row({
-            uid: "ibukis-runaway",
-            contentType: "mini_story",
-            contentUid: "ibukis-runaway",
-            startAt: toUtcIso("2026-12-08T02:00:00Z"),
-            endAt: toUtcIso("2026-12-15T02:00:00Z"),
-            endless: false,
-          }),
-        ],
-        NOW,
-      );
-
-      expect(plan.updates).toEqual([
-        {
-          uid: "ibukis-runaway",
-          match: expect.any(Object),
-          readSchedule: expect.any(Object),
-          startAt: toUtcIso("2026-12-09T02:00:00Z"),
-          endAt: new Date("2026-12-16T02:00:00Z").toISOString(),
-          endless: false,
-        },
-      ]);
-    });
-
-    it("leaves the row alone when the release time is unchanged", () => {
-      const plan = planTimelineAutoSync(
-        "main_story",
-        [storyCandidate("2026-12-01T02:00:00Z")],
-        [
-          row({
-            uid: "mainstory-s2-vol1-1",
-            contentType: "main_story",
-            contentUid: "2-1-1-1",
-            startAt: toUtcIso("2026-12-01T02:00:00Z"),
-            endAt: toUtcIso("2026-12-08T02:00:00Z"),
-            endless: true,
-          }),
-        ],
-        NOW,
-      );
-
-      expect(plan.updates).toEqual([]);
     });
   });
 });

@@ -6,7 +6,7 @@ const mockGetRecruitmentGroupByUid = jest.fn<(...args: unknown[]) => Promise<unk
 const mockGetRecruitmentPoolStudents = jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
 const mockBuildSnapshot = jest.fn<(...args: unknown[]) => RecruitmentPoolSnapshot>();
 
-jest.mock("~/models/timeline-content.server", () => ({ getTimelineContent: mockGetTimelineContent }));
+jest.mock("~/models/timeline-dates.server", () => ({ getTimelineContent: mockGetTimelineContent }));
 jest.mock("~/models/forecast-release-dates.server", () => ({
   getForecastReleaseDates: jest.fn(async () => new Map()),
   getKoreanRecruitmentPoolStudents: (...args: unknown[]) =>

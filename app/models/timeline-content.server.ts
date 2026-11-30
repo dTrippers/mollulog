@@ -4,19 +4,12 @@ import {
   getPostgresEventScheduleRows,
   getPostgresMainStoryScheduleRows,
   getPostgresRaidRows,
-  getPostgresHomeMainStoryContent,
   getPostgresTimelineContent,
-  getPostgresTimelineContentDatesByContentUids,
-  getPostgresTimelineContents,
-  getPostgresTimelineContentsByContentTypes,
   getPostgresTimelineContentsByContentUids,
   getPostgresTimelineContentsByRecruitmentGroupUids,
   getPostgresTimelineContentsByUids,
-  getPostgresUpcomingEvent,
 } from "~/db/postgres/timeline-contents";
-import type { TimelineContentType } from "~/domain/timeline-content";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
-import { nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 
 export type { TimelineRaidRow } from "~/db/postgres/timeline-contents";
 export type { RunType, TimelineContent, TimelineContentType, TimelineContentVideo } from "~/domain/timeline-content";
@@ -28,59 +21,21 @@ export type TimelineContentReadOptions = {
   ctx?: ExecutionContext;
 };
 
-export function getTimelineContent(env: Env, uid: string, options: TimelineContentReadOptions = {}) {
+/**
+ * One row with its stored dates, for a reader that shows none of them. A reader of the row's dates reads
+ * `getTimelineContent` of `~/models/timeline-dates.server`, which gives them by the rule.
+ */
+export function getTimelineContentRow(env: Env, uid: string, options: TimelineContentReadOptions = {}) {
   return getPostgresTimelineContent(env, uid, { ctx: options.ctx });
-}
-
-export function getTimelineContents(env: Env, now = nowUtcIso(), options: TimelineContentReadOptions = {}) {
-  return getPostgresTimelineContents(env, now, { ctx: options.ctx });
-}
-
-export function getUpcomingEvent(env: Env, options: TimelineContentReadOptions = {}) {
-  return getPostgresUpcomingEvent(env, nowUtcIso(), { ctx: options.ctx });
 }
 
 export function getTimelineContentsByUids(env: Env, uids: string[], options: TimelineContentReadOptions = {}) {
   return getPostgresTimelineContentsByUids(env, uids, { ctx: options.ctx });
 }
 
-/** Raid rows that have not ended, with their raid columns. */
-export function getFutureRaidRows(env: Env, options: TimelineContentReadOptions = {}) {
-  return getPostgresRaidRows(env, nowUtcIso(), { ctx: options.ctx });
-}
-
-/** Every raid row, with its raid columns. */
+/** Every raid row, with its raid columns and stored dates. */
 export function getAllRaidRows(env: Env, options: TimelineContentReadOptions = {}) {
-  return getPostgresRaidRows(env, null, { ctx: options.ctx });
-}
-
-export function getHomeMainStoryContent(env: Env, now = nowUtcIso(), options: TimelineContentReadOptions = {}) {
-  return getPostgresHomeMainStoryContent(env, now, { ctx: options.ctx });
-}
-
-export function getTimelineContentsByContentTypes(
-  env: Env,
-  contentTypes: TimelineContentType[],
-  endAfter?: Date | UtcIsoString,
-  options: TimelineContentReadOptions = {},
-) {
-  return getPostgresTimelineContentsByContentTypes(env, contentTypes, endAfter, { ctx: options.ctx });
-}
-
-export async function getTimelineContentDatesByContentUid(
-  env: Env,
-  contentUid: string,
-  options: TimelineContentReadOptions = {},
-): Promise<{ startAt: UtcIsoString; endAt: UtcIsoString | null } | null> {
-  return (await getTimelineContentDatesByContentUids(env, [contentUid], options)).get(contentUid) ?? null;
-}
-
-export function getTimelineContentDatesByContentUids(
-  env: Env,
-  contentUids: string[],
-  options: TimelineContentReadOptions = {},
-) {
-  return getPostgresTimelineContentDatesByContentUids(env, contentUids, { ctx: options.ctx });
+  return getPostgresRaidRows(env, { ctx: options.ctx });
 }
 
 export function getTimelineContentsByContentUids(

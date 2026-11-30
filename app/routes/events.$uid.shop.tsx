@@ -12,7 +12,7 @@ import { type EventShopState, getEventShopState } from "~/models/event-shop-stat
 import { getPlannerState } from "~/models/planner-state";
 import { getRecruitedStudents } from "~/models/recruited-student";
 import { getAllStudents } from "~/models/student";
-import { getTimelineContentDatesByContentUid } from "~/models/timeline-content.server";
+import { getTimelineContentDatesByContentUid } from "~/models/timeline-dates.server";
 import { getUserResourceInventoryMapByItemUids } from "~/models/user-resource-inventory";
 import { getEventShopOwnedQuantities } from "~/views/event-shop-owned-quantities";
 import EventShopController from "./events.$uid._components/EventShopController";

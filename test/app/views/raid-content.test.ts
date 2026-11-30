@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import type { RaidSchedule, RaidScheduleListItem } from "~/models/raid";
 import { getAllRaidSchedules, getRaidSchedule } from "~/models/raid";
 import type { TimelineRaidRow } from "~/models/timeline-content.server";
-import { getFutureRaidRows } from "~/models/timeline-content.server";
+import { getFutureRaidRows } from "~/models/timeline-dates.server";
 import { enrichRaidContents, getUpcomingRaidContents } from "../../../app/views/raid-content";
 import {
   GL_TOTAL_ASSAULT_89,
@@ -11,6 +11,7 @@ import {
   GL_UNLIMIT_31,
   JP_TOTAL_ASSAULT_92,
   JP_TOTAL_ASSAULT_94,
+  JP_TOTAL_ASSAULT_95,
   JP_UNLIMIT_31,
   OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95,
   raidDetail,
@@ -19,8 +20,11 @@ import {
 } from "../../helpers/raid-season-fixtures";
 
 jest.mock("~/models/timeline-content.server", () => ({
-  getFutureRaidRows: jest.fn(),
   getAllRaidRows: jest.fn(),
+}));
+// The rows these tests pass are the raid rows that have not ended, with the dates the rule gives them.
+jest.mock("~/models/timeline-dates.server", () => ({
+  getFutureRaidRows: jest.fn(),
 }));
 
 jest.mock("~/models/raid", () => ({
@@ -190,7 +194,7 @@ describe("getUpcomingRaidContents", () => {
     ];
 
     mockedGetFutureRaidRows.mockResolvedValueOnce(contents);
-    mockedGetAllRaidSchedules.mockResolvedValueOnce(schedules);
+    serveBaql(schedules, [], []);
 
     const result = await getUpcomingRaidContents(env, {
       limit: 3,
@@ -202,8 +206,9 @@ describe("getUpcomingRaidContents", () => {
       "gl_total_assault_83",
       "gl_elimination_31",
     ]);
-    expect(mockedGetAllRaidSchedules).toHaveBeenCalledTimes(1);
+    expect(mockedGetAllRaidSchedules).toHaveBeenCalledTimes(2);
     expect(mockedGetAllRaidSchedules).toHaveBeenCalledWith(env, false);
+    expect(mockedGetAllRaidSchedules).toHaveBeenCalledWith(env, false, { region: "jp" });
     expect(getRaidSchedule).not.toHaveBeenCalled();
   });
 
@@ -232,7 +237,7 @@ describe("getUpcomingRaidContents", () => {
     ];
 
     mockedGetFutureRaidRows.mockResolvedValueOnce(contents);
-    mockedGetAllRaidSchedules.mockResolvedValueOnce(schedules);
+    serveBaql(schedules, [], []);
 
     const result = await getUpcomingRaidContents(env, {
       limit: 3,
@@ -348,8 +353,8 @@ describe("getUpcomingRaidContents", () => {
       // BAQL lists an official #89 of JP season 95, while the row of JP season 92 still predicts #89.
       serveBaql(
         [raidListItem(OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95)],
-        JP_RAWS.map(raidListItem),
-        [OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95, ...JP_RAWS].map(raidDetail),
+        [...JP_RAWS, JP_TOTAL_ASSAULT_95].map(raidListItem),
+        [OFFICIAL_GL_TOTAL_ASSAULT_89_OF_JP_95, ...JP_RAWS, JP_TOTAL_ASSAULT_95].map(raidDetail),
       );
       mockedGetFutureRaidRows.mockResolvedValue(forecastRows({ withColumns: true }));
 

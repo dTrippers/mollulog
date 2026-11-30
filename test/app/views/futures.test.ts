@@ -7,7 +7,7 @@ import {
   normalizeRecruitmentGroupPeriod,
 } from "~/models/recruitment";
 import { readPageRecruitments } from "~/models/recruitment-pages.server";
-import { getTimelineContents } from "~/models/timeline-content.server";
+import { getTimelineContents } from "~/models/timeline-dates.server";
 import { getFutureContents } from "~/views/futures";
 import { getUpcomingRaidContents } from "~/views/raid-content";
 import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
@@ -40,7 +40,7 @@ jest.mock("~/models/event-content", () => ({
   getEventMinigameType: jest.fn(),
 }));
 
-jest.mock("~/models/timeline-content.server", () => ({
+jest.mock("~/models/timeline-dates.server", () => ({
   getTimelineContents: jest.fn(),
 }));
 
@@ -115,7 +115,7 @@ describe("getFutureContents recruitment periods", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::futures::v7::all",
+      "route::futures::v8::all",
       expect.any(Function),
       false,
     );

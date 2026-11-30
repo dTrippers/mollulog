@@ -3,7 +3,7 @@ import type { BaqlJointFiringDrill, HomeCampaign } from "~/domain/home-content";
 import { Defense, Terrain } from "~/graphql/graphql";
 import { fetchRouteCached } from "~/lib/cache";
 import { getHomeCampaigns, getHomeJointFiringDrills } from "~/models/home-overview";
-import { getHomeMainStoryContent, getTimelineContentsByContentTypes } from "~/models/timeline-content.server";
+import { getHomeMainStoryContent, getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 import { getHomeOverviewSources } from "~/views/home";
 
 const mockLogger = { error: jest.fn(), warn: jest.fn() };
@@ -27,9 +27,11 @@ jest.mock("~/models/home-overview", () => ({
 }));
 jest.mock("~/models/timeline-content.server", () => ({
   findEventsForRecruitmentStudent: jest.fn(),
+  groupTimelineContentsByRecruitmentGroupUid: jest.fn(),
+}));
+jest.mock("~/models/timeline-dates.server", () => ({
   getHomeMainStoryContent: jest.fn(),
   getTimelineContentsByContentTypes: jest.fn(),
-  groupTimelineContentsByRecruitmentGroupUid: jest.fn(),
 }));
 
 const mockedGetHomeCampaigns = getHomeCampaigns as jest.MockedFunction<typeof getHomeCampaigns>;
@@ -132,7 +134,7 @@ describe("getHomeOverviewSources", () => {
     expect(mockLogger.error).toHaveBeenCalledWith("Failed to load home joint firing drills", expect.any(Error));
     expect(mockedGetHomeCampaigns).toHaveBeenCalledWith(env, false);
     expect(mockedGetHomeJointFiringDrills).toHaveBeenCalledWith(env, false);
-    expect(mockedGetHomeMainStoryContent).toHaveBeenCalledWith(env, expect.any(String), { ctx });
+    expect(mockedGetHomeMainStoryContent).toHaveBeenCalledWith(env, expect.any(String), { forceRefresh: false, ctx });
     expect(mockedFetchRouteCached).not.toHaveBeenCalled();
   });
 
