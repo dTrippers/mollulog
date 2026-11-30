@@ -138,7 +138,10 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
         (content): content is Extract<PyroxenePlannerContent, { kind: "event" }> =>
           content.kind === "event" && content.uid === eventUid,
       );
-      if (!event?.recruitmentGroupUid) return response(false, "선택한 모집 일정을 확인할 수 없어요.", 404);
+      // A content with a BAQL group, or with a recruitment of its own (a forecast period or a handed-out student).
+      if (!event || (!event.recruitmentGroupUid && event.recruitments.length === 0)) {
+        return response(false, "선택한 모집 일정을 확인할 수 없어요.", 404);
+      }
       const availableStudentUids = new Set(
         contents.flatMap((content) =>
           content.kind !== "event"

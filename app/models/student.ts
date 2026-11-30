@@ -9,7 +9,8 @@ import {
   fetchLazySourceCachedBatch,
   fetchSourceCached,
 } from "~/lib/cache";
-import { toUtcIso } from "~/lib/date-time";
+import { toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { getForecastReleaseDates, koreanReleaseAt } from "~/models/forecast-release-dates.server";
 import type { Position, TacticRole } from "./content.d";
 
 export type Role = "striker" | "special";
@@ -329,23 +330,34 @@ async function fetchStudentsFromBaql(): Promise<CachedStudent[]> {
   );
 }
 
-function toStudents(cachedStudents: CachedStudent[], now = Date.now()): Student[] {
+function toStudents(
+  cachedStudents: CachedStudent[],
+  forecastDates: ReadonlyMap<string, UtcIsoString>,
+  now = Date.now(),
+): Student[] {
   return cachedStudents.map(({ releaseAt, ...student }) => ({
     ...student,
-    released: isStudentReleased(releaseAt, now),
+    // The Korean release time: BAQL's, else the forecast's (rule 7).
+    released: isStudentReleased(koreanReleaseAt(releaseAt, forecastDates, student.uid), now),
   }));
 }
 
 export async function syncRawStudents(env: Env, forceRefresh = true): Promise<Student[]> {
-  return toStudents(
-    await fetchSourceCached(env, rawStudentsKey, fetchStudentsFromBaql, forceRefresh, {
+  const [students, forecastDates] = await Promise.all([
+    fetchSourceCached(env, rawStudentsKey, fetchStudentsFromBaql, forceRefresh, {
       rejectOnForcedRefresh: true,
     }),
-  );
+    getForecastReleaseDates(env),
+  ]);
+  return toStudents(students, forecastDates);
 }
 
 async function getRawStudents(env: Env): Promise<Student[]> {
-  return toStudents(await fetchSourceCached(env, rawStudentsKey, fetchStudentsFromBaql, false));
+  const [students, forecastDates] = await Promise.all([
+    fetchSourceCached(env, rawStudentsKey, fetchStudentsFromBaql, false),
+    getForecastReleaseDates(env),
+  ]);
+  return toStudents(students, forecastDates);
 }
 
 export async function getStudentDetail(env: Env, uid: string) {

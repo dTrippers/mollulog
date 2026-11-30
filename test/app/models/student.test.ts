@@ -15,6 +15,14 @@ jest.mock("~/lib/baql", () => ({
   runQuery: jest.fn(),
 }));
 
+const mockForecastReleaseDates = jest.fn<() => Promise<ReadonlyMap<string, string>>>(async () => new Map());
+jest.mock("~/models/forecast-release-dates.server", () => ({
+  ...jest.requireActual<typeof import("~/models/forecast-release-dates.server")>(
+    "~/models/forecast-release-dates.server",
+  ),
+  getForecastReleaseDates: () => mockForecastReleaseDates(),
+}));
+
 const mockedRunQuery = runQuery as jest.MockedFunction<typeof runQuery>;
 
 describe("student weapon availability", () => {
@@ -222,6 +230,29 @@ describe("student release state", () => {
       ["no-release-time", false],
     ]);
     expect(all[0]).not.toHaveProperty("releaseAt");
+  });
+
+  it("releases a student without a GL release time at its forecast release date", async () => {
+    mockedRunQuery.mockReset();
+    mockedRunQuery.mockResolvedValue({
+      data: { students: [baqlStudent("forecast-fes", null), baqlStudent("later", "2026-12-01T00:00:00.000Z")] },
+      error: undefined,
+    } as never);
+    mockForecastReleaseDates.mockResolvedValue(
+      new Map([
+        ["forecast-fes", releaseAt],
+        // BAQL's GL release time wins over a forecast date.
+        ["later", "2026-01-01T00:00:00.000Z"],
+      ]),
+    );
+    const env = createKvEnv();
+    const now = jest.spyOn(Date, "now");
+
+    now.mockReturnValue(releaseTime - 1);
+    await expect(getAllStudents(env)).resolves.toEqual([]);
+    now.mockReturnValue(releaseTime + 1);
+    expect((await getAllStudents(env)).map(({ uid }) => uid)).toEqual(["forecast-fes"]);
+    mockForecastReleaseDates.mockResolvedValue(new Map());
   });
 
   it("caches the release time as a UTC ISO string instead of the release state", async () => {

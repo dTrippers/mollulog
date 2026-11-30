@@ -1,3 +1,4 @@
+import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import type { CacheRefreshTaskName, CacheRefreshTaskResult } from "~/domain/cache-refresh";
 import type { CacheRefreshScope } from "~/lib/cache/refresh-scope";
 import { runInCacheRefreshScope } from "~/lib/cache/refresh-scope.server";
@@ -9,7 +10,6 @@ import { getItemCatalogResources } from "~/models/item-catalog";
 import { getMainStories } from "~/models/main-story";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
-import { warmRecruitmentCache } from "~/models/recruitment";
 import { getAllStudentsFavoriteItems } from "~/models/resource";
 import { getCampaignFarmingStages } from "~/models/stage";
 import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/models/student";
@@ -31,7 +31,7 @@ async function executeCacheRefreshTask(env: Env, ctx: ExecutionContext, name: Ca
       await syncRawStudents(env);
       return;
     case "warmRecruitmentCache":
-      await warmRecruitmentCache(env);
+      await warmRecruitmentPagesCache(env);
       return;
     case "warmRaidCache":
       await warmKoreanRaidCache(env, true, ctx);

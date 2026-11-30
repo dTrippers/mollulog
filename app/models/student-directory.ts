@@ -3,7 +3,8 @@ import { graphql } from "~/graphql";
 import type { StudentDirectoryQuery, StudentTerrainAdaptationRank } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
-import { toUtcIso } from "~/lib/date-time";
+import { toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { getForecastReleaseDates, koreanReleaseAt } from "~/models/forecast-release-dates.server";
 import type { Student } from "./student";
 
 /**
@@ -140,25 +141,34 @@ async function fetchStudentDirectoryFromBaql(): Promise<CachedStudentDirectorySt
 
 function toStudentDirectoryStudents(
   cachedStudents: CachedStudentDirectoryStudent[],
+  forecastDates: ReadonlyMap<string, UtcIsoString>,
   now = Date.now(),
 ): StudentDirectoryStudent[] {
-  return cachedStudents.map((student) => ({ ...student, released: isStudentReleased(student.releaseAt, now) }));
+  // The Korean release time: BAQL's, else the forecast's (rule 7).
+  return cachedStudents.map((student) => ({
+    ...student,
+    released: isStudentReleased(koreanReleaseAt(student.releaseAt, forecastDates, student.uid), now),
+  }));
 }
 
 export async function syncStudentDirectory(env: Env, forceRefresh = true): Promise<StudentDirectoryStudent[]> {
-  return toStudentDirectoryStudents(
-    await fetchSourceCached(env, STUDENT_DIRECTORY_CACHE_KEY, fetchStudentDirectoryFromBaql, forceRefresh, {
+  const [students, forecastDates] = await Promise.all([
+    fetchSourceCached(env, STUDENT_DIRECTORY_CACHE_KEY, fetchStudentDirectoryFromBaql, forceRefresh, {
       rejectOnForcedRefresh: true,
     }),
-  );
+    getForecastReleaseDates(env),
+  ]);
+  return toStudentDirectoryStudents(students, forecastDates);
 }
 
 export async function getStudentDirectoryStudents(
   env: Env,
   includeUnreleased = false,
 ): Promise<StudentDirectoryStudent[]> {
-  const students = toStudentDirectoryStudents(
-    await fetchSourceCached(env, STUDENT_DIRECTORY_CACHE_KEY, fetchStudentDirectoryFromBaql, false),
-  );
+  const [cachedStudents, forecastDates] = await Promise.all([
+    fetchSourceCached(env, STUDENT_DIRECTORY_CACHE_KEY, fetchStudentDirectoryFromBaql, false),
+    getForecastReleaseDates(env),
+  ]);
+  const students = toStudentDirectoryStudents(cachedStudents, forecastDates);
   return includeUnreleased ? students : students.filter(({ released }) => released);
 }

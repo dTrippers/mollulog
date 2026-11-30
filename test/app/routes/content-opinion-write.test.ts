@@ -8,10 +8,11 @@ import {
   updatePostgresContentOpinion,
 } from "~/db/postgres/community";
 import { getContentRecruitmentPeriod, updateComment } from "~/models/content.server";
-import { getRecruitmentGroupByUidStrict, normalizeRecruitmentGroupPeriod } from "~/models/recruitment";
+import { getRecruitmentGroupByUidStrict } from "~/models/recruitment";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
 import { getTimelineContent } from "~/models/timeline-content.server";
 import { action } from "~/routes/api.contents.$uid.comments";
+import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
 jest.mock("~/db/postgres/community", () => ({
@@ -20,6 +21,11 @@ jest.mock("~/db/postgres/community", () => ({
   getPostgresContentComments: jest.fn(),
   updatePostgresCommunityComment: jest.fn(),
   updatePostgresContentOpinion: jest.fn(),
+}));
+jest.mock("~/models/recruitment-pages.server", () => ({
+  ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
+  readPageRecruitments: (...args: Parameters<ReturnType<typeof fakeReadPageRecruitments>>) =>
+    fakeReadPageRecruitments()(...args),
 }));
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupByUidStrict: jest.fn(),
@@ -96,10 +102,15 @@ describe("opinion write classification boundaries", () => {
     } as never);
     const job = { postUid: "opinion-1", body: "edited" };
     jest.mocked(updatePostgresContentOpinion).mockResolvedValue(job);
-    jest.mocked(getTimelineContent).mockResolvedValue({ recruitmentGroupUid: "group-1" } as never);
-    jest.mocked(getRecruitmentGroupByUidStrict).mockResolvedValue({ uid: "group-1" } as never);
-    const startAt = "2026-09-01T00:00:00Z";
-    jest.mocked(normalizeRecruitmentGroupPeriod).mockReturnValue({ startAt } as never);
+    jest.mocked(getTimelineContent).mockResolvedValue({ uid: "content-1", recruitmentGroupUid: "group-1" } as never);
+    const startAt = "2026-09-01T00:00:00.000Z";
+    jest.mocked(getRecruitmentGroupByUidStrict).mockResolvedValue({
+      uid: "group-1",
+      recruitmentType: "usual",
+      startAt,
+      endAt: "2026-09-08T00:00:00.000Z",
+      recruitments: [],
+    } as never);
     await expect(updateComment(env, 1, "content-1", "opinion-1", "edited", "public")).resolves.toEqual(job);
     expect(updatePostgresContentOpinion).toHaveBeenCalledWith(env, 1, "content-1", "opinion-1", "edited", "public", {
       recruitmentPeriodStartAt: startAt,

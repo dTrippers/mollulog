@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { fetchRouteCached } from "~/lib/cache";
 import { getEventMinigameType } from "~/models/event-content";
 import {
@@ -7,29 +6,19 @@ import {
   getRecruitmentPoolStudents,
   normalizeRecruitmentGroupPeriod,
 } from "~/models/recruitment";
+import { readPageRecruitments } from "~/models/recruitment-pages.server";
 import { getTimelineContents } from "~/models/timeline-content.server";
 import { getFutureContents } from "~/views/futures";
 import { getUpcomingRaidContents } from "~/views/raid-content";
-import { confirmedRowsFor } from "../../helpers/non-pickup-students";
+import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 
-jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
-  getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+jest.mock("~/models/recruitment-pages.server", () => ({
+  ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
+  readPageRecruitments: jest.fn(),
 }));
 
 beforeEach(() => {
-  jest
-    .mocked(getPostgresConfirmedRecruitmentGroupRows)
-    .mockImplementation(
-      confirmedRowsFor([
-        "future-event",
-        "treasure",
-        "cards",
-        "broadcast",
-        "raid",
-        "dubbing",
-        ...Array.from({ length: 9 }, (_, index) => `event-${index}`),
-      ]),
-    );
+  jest.mocked(readPageRecruitments).mockImplementation(fakeReadPageRecruitments());
 });
 
 jest.mock("~/lib/cache", () => ({
@@ -126,7 +115,7 @@ describe("getFutureContents recruitment periods", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::futures::v6::all",
+      "route::futures::v7::all",
       expect.any(Function),
       false,
     );
@@ -276,8 +265,10 @@ describe("getFutureContents 픽업 외 모집 가능 students", () => {
     ] as never);
     jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([kei] as never);
     jest
-      .mocked(getPostgresConfirmedRecruitmentGroupRows)
-      .mockImplementation(confirmedRowsFor(["future-event"], { "future-event:group-a": ["10135"] }));
+      .mocked(readPageRecruitments)
+      .mockImplementation(
+        fakeReadPageRecruitments({ lists: { "future-event:group-a": ["10135"] }, poolStudents: () => [kei] as never }),
+      );
 
     const [content] = await getFutureContents(env);
 

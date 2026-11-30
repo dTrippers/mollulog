@@ -606,6 +606,14 @@ export async function getPostgresEventScheduleRows(
   return readWithPackage(env, "get_event_schedule_rows", (query) => readEventScheduleRows(query, { eventUids }), options);
 }
 
+/** Every row that names an event (`readEventScheduleRows` of `@dtrippers/mollulog-sdk`, unfiltered). */
+export async function getPostgresAllEventScheduleRows(
+  env: Pick<Env, "HYPERDRIVE">,
+  options: PostgresTimelineContentsOptions = {},
+): Promise<EventScheduleRow[]> {
+  return readWithPackage(env, "get_all_event_schedule_rows", (query) => readEventScheduleRows(query), options);
+}
+
 /** The `main_story` rows with a `content_uid` (`readMainStoryScheduleRows` of `@dtrippers/mollulog-sdk`). */
 export async function getPostgresMainStoryScheduleRows(
   env: Pick<Env, "HYPERDRIVE">,

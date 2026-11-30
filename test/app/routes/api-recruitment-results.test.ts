@@ -63,7 +63,13 @@ function createActionArgs(body: Record<string, unknown>): Parameters<typeof acti
   } as never;
 }
 
-function futureRecruitmentContent({ recruitmentSince }: { recruitmentSince: string }) {
+function futureRecruitmentContent({
+  recruitmentSince,
+  recruitmentGroupUid = "group-a",
+}: {
+  recruitmentSince: string;
+  recruitmentGroupUid?: string | null;
+}) {
   return {
     uid: "content-a",
     contentUid: "timeline-content-a",
@@ -76,6 +82,7 @@ function futureRecruitmentContent({ recruitmentSince }: { recruitmentSince: stri
         since: recruitmentSince,
         until: "2026-06-15T00:00:00.000Z",
         studentName: "히나",
+        recruitmentGroupUid,
         student: {
           uid: "hina",
           initialTier: 3,
@@ -139,6 +146,31 @@ describe("api.recruitment-results", () => {
       tier: 3,
       pickup: true,
     });
+  });
+
+  it("rejects completeStudent for a forecast recruitment, which belongs to no BAQL group", async () => {
+    mockedGetFutureContents.mockResolvedValue([
+      futureRecruitmentContent({ recruitmentSince: "2026-06-07T00:00:00.000Z", recruitmentGroupUid: null }),
+    ] as unknown as Awaited<ReturnType<typeof getFutureContents>>);
+    mockedGetUserFavoritedStudents.mockResolvedValue([
+      { contentId: "content-a", studentId: "hina", uid: "favorite-a" },
+    ] as Awaited<ReturnType<typeof getUserFavoritedStudents>>);
+
+    const response = expectDataResult<{ error: string }>(
+      await action(
+        createActionArgs({
+          action: "completeStudent",
+          recruitmentGroupUid: "group-a",
+          contentUid: "content-a",
+          studentUid: "hina",
+          tier: 3,
+          pickup: true,
+        }),
+      ),
+    );
+
+    expect(response.init?.status).toBe(400);
+    expect(mockedAddRecruitedStudentToResult).not.toHaveBeenCalled();
   });
 
   it("rejects completeStudent before recruitment start", async () => {

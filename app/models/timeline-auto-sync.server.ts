@@ -12,7 +12,7 @@ import { graphql } from "~/graphql";
 import { runQuery } from "~/lib/baql";
 import { isInstantAfter, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { getLogger } from "~/lib/observability.server";
-import { campaignCategoryLocale, drillTypeLocale } from "~/locales/ko";
+import { campaignCategoryLocale } from "~/locales/ko";
 
 // BAQL names the Korean server's schedules "gl". The sync never falls back to another region's schedule.
 const AUTO_SYNC_REGION = "gl";
@@ -140,8 +140,6 @@ const timelineAutoSyncJointFiringDrillsQuery = graphql(`
   query TimelineAutoSyncJointFiringDrills($endAfter: ISO8601DateTime) {
     jointFiringDrills(endAfter: $endAfter) {
       uid
-      season
-      drillType
       schedules {
         region
         startAt
@@ -168,12 +166,6 @@ const jointFiringDrillSource: TimelineAutoSyncSource = {
       const contentEndAt = schedule.endAt ? toUtcIso(schedule.endAt) : null;
       if (contentEndAt !== null && !isInstantAfter(contentEndAt, now)) continue;
 
-      const drillTypeName = drillTypeLocale[drill.drillType];
-      if (!drillTypeName) {
-        result.rejected.push({ contentUid: drill.uid, reason: `unknown drill type: ${drill.drillType}` });
-        continue;
-      }
-
       result.candidates.push({
         contentType: "joint_firing_drill",
         contentUid: drill.uid,
@@ -181,13 +173,9 @@ const jointFiringDrillSource: TimelineAutoSyncSource = {
         occurrence: null,
         startAt: toUtcIso(schedule.startAt),
         contentEndAt,
-        // BAQL lists drills before they are announced, and its `confirmed` is deprecated as not authoritative.
-        // A new row stays unconfirmed until an admin confirms it; updates never change `confirmed`.
-        create: {
-          uid: `jfd-${drill.uid}`,
-          nameI18n: { ko: `${drill.season}차: ${drillTypeName}시험` },
-          confirmed: false,
-        },
+        // BAQL holds a drill's Korean schedule only once the Korean server announces it; a drill not yet announced is a
+        // forecast row an admin enters, naming the BAQL drill by `content_uid`. So the job only updates existing rows.
+        create: null,
       });
     }
     return result;

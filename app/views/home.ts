@@ -1,4 +1,4 @@
-import type { HomeCampaign, HomeJointFiringDrill } from "~/domain/home-content";
+import { type HomeCampaign, type HomeJointFiringDrill, koreanJointFiringDrills } from "~/domain/home-content";
 import {
   getHomeBirthdayMonthDays,
   getHomeRecruitmentKindLabel,
@@ -19,8 +19,12 @@ import { getEventMinigameType } from "~/models/event-content";
 import { getFavoritedCounts } from "~/models/favorite-students";
 import { getHomeCampaigns, getHomeJointFiringDrills } from "~/models/home-overview";
 import { getNewsPosts, type Post } from "~/models/post";
-import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
-import { getRecruitmentGroupsOrThrow, type ShownRecruitmentGroup } from "~/models/recruitment";
+import { getRecruitmentGroupsOrThrow } from "~/models/recruitment";
+import {
+  readShownRecruitmentGroups,
+  type ShownForecastPeriod,
+  type ShownGroupWithPages,
+} from "~/models/recruitment-pages.server";
 import { getAllStudents, getStudentCharacterUids } from "~/models/student";
 import type { TimelineContent } from "~/models/timeline-content";
 import {
@@ -61,7 +65,14 @@ export async function getHomeOverviewSources(env: Env, forceRefresh = false, ctx
       (error) => logger.error("Failed to load home campaigns", error),
     ),
     loadHomeSource(
-      () => getHomeJointFiringDrills(env, forceRefresh),
+      // A drill the Korean server has not announced is a MolluLog row naming the BAQL drill.
+      async () => {
+        const [drills, rows] = await Promise.all([
+          getHomeJointFiringDrills(env, forceRefresh),
+          getTimelineContentsByContentTypes(env, ["joint_firing_drill"], now, { ctx }),
+        ]);
+        return koreanJointFiringDrills(drills, rows);
+      },
       (error) => logger.error("Failed to load home joint firing drills", error),
     ),
     loadHomeSource(
@@ -128,18 +139,39 @@ const TOTAL_RAID_TYPES = new Set(["total_assault", "elimination"]);
 
 // The content a student's favorite and count belong to: the event that lists the student, else the group's first event,
 // else the group itself.
-function recruitmentContentUid(groupEvents: TimelineContent[], studentUid: string | null, groupUid: string): string {
-  return findEventsForRecruitmentStudent(groupEvents, studentUid)[0]?.uid ?? groupEvents[0]?.uid ?? groupUid;
+function recruitmentContentUid(groupEvents: TimelineContent[], studentUid: string | null, fallbackUid: string): string {
+  return findEventsForRecruitmentStudent(groupEvents, studentUid)[0]?.uid ?? groupEvents[0]?.uid ?? fallbackUid;
 }
 
 // Recruitment groups on screen: archives are never shown.
+// A BAQL group shows with its contents (`recruitment_group_uid`, or a forecast period it confirms); a forecast part,
+// which has no BAQL uid, shows with its own content and takes no record, keyed by its row id.
 function buildRecruitmentGroups(
-  groups: ShownRecruitmentGroup[],
+  shown: { groups: ShownGroupWithPages[]; forecasts: ShownForecastPeriod[] },
   timelineContents: TimelineContent[],
   now: UtcIsoString,
 ): HomeRecruitmentGroup[] {
   const eventsByGroupUid = groupTimelineContentsByRecruitmentGroupUid(timelineContents);
-  return groups.flatMap((group) => {
+  const entries = [
+    ...shown.groups.map(({ group, pageUids }) => ({
+      uid: group.uid,
+      favoriteContentUid: group.uid,
+      recruitments: group.recruitments,
+      events: [
+        ...new Set([
+          ...(eventsByGroupUid.get(group.uid) ?? []),
+          ...timelineContents.filter((content) => pageUids.includes(content.uid)),
+        ]),
+      ],
+    })),
+    ...shown.forecasts.map((forecast) => ({
+      uid: `forecast-period-${forecast.rowId}`,
+      favoriteContentUid: forecast.timelineContentUid,
+      recruitments: forecast.recruitments,
+      events: timelineContents.filter((content) => content.uid === forecast.timelineContentUid),
+    })),
+  ];
+  return entries.flatMap((group) => {
     const recruitments = group.recruitments.filter(
       (recruitment) =>
         recruitment.recruitmentType !== "archive" &&
@@ -149,7 +181,7 @@ function buildRecruitmentGroups(
     if (recruitments.length === 0) {
       return [];
     }
-    const groupEvents = eventsByGroupUid.get(group.uid) ?? [];
+    const groupEvents = group.events;
     const firstStudentUid = recruitments.find((recruitment) => recruitment.student)?.student?.uid ?? null;
     const event = findEventsForRecruitmentStudent(groupEvents, firstStudentUid)[0] ?? groupEvents[0] ?? null;
     const sinces = recruitments.map((recruitment) => toUtcIso(recruitment.since)).sort();
@@ -176,7 +208,7 @@ function buildRecruitmentGroups(
                 }
               : null,
             favoriteKey: getRecruitmentFavoriteKey(recruitment),
-            contentUid: recruitmentContentUid(groupEvents, recruitment.student?.uid ?? null, group.uid),
+            contentUid: recruitmentContentUid(groupEvents, recruitment.student?.uid ?? null, group.favoriteContentUid),
             recruitmentType: recruitment.recruitmentType,
             pickup: recruitment.pickup,
             rerun: recruitment.rerun,
@@ -245,9 +277,10 @@ async function loadHomeIndexContents(
     ),
     loadHomeSource(
       // A group's "픽업 외 모집 가능" students come from MolluLog's lists, merged over the contents that show it.
+      // Forecast periods add their forecast parts; BAQL's `given` rows give way to the students the pages' runs hand out.
       () =>
         getRecruitmentGroupsOrThrow(env, forceRefresh).then((groups) =>
-          showRecruitmentGroups(env, groups, { ctx, forceRefresh }),
+          readShownRecruitmentGroups(env, groups, { ctx, forceRefresh }),
         ),
       (error) => logger.error("Failed to load home recruitment groups", error),
     ),

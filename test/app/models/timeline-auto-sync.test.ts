@@ -203,7 +203,17 @@ describe("syncTimelineContentsFromSources", () => {
     );
   });
 
-  it("creates unconfirmed joint firing drill rows in the existing uid and name format from the GL schedule", async () => {
+  const drillRow = (uid: string) =>
+    existingRow({
+      uid: `jfd-${uid}`,
+      contentType: "joint_firing_drill",
+      contentUid: uid,
+      startAt: toUtcIso("2099-11-17T02:00:00Z"),
+      endAt: toUtcIso("2099-11-23T19:00:00Z"),
+    });
+
+  it("creates no joint firing drill row from a GL schedule, and moves the drill's existing row to it", async () => {
+    mockRows({ joint_firing_drill: [drillRow("98")] });
     mockBaql({
       jointFiringDrills: {
         data: {
@@ -212,6 +222,7 @@ describe("syncTimelineContentsFromSources", () => {
               { region: "jp", startAt: "2099-10-01T02:00:00Z", endAt: "2099-10-07T19:00:00Z" },
               { region: "gl", startAt: "2099-11-24T02:00:00Z", endAt: "2099-11-30T19:00:00Z" },
             ]),
+            drill("99", "shooting"),
           ],
         },
       },
@@ -220,26 +231,18 @@ describe("syncTimelineContentsFromSources", () => {
     await syncTimelineContentsFromSources(env);
 
     expect(queryVariables("TimelineAutoSyncJointFiringDrills")).toEqual({ endAfter: expect.any(Date) });
-    expect(planFor("joint_firing_drill")?.creates).toEqual([
-      {
+    expect(planFor("joint_firing_drill")?.creates).toEqual([]);
+    expect(planFor("joint_firing_drill")?.updates).toEqual([
+      expect.objectContaining({
         uid: "jfd-98",
-        contentType: "joint_firing_drill",
-        contentUid: "98",
-        runType: "first",
-        occurrence: null,
-        nameI18n: { ko: "98차: 호위시험" },
         startAt: toUtcIso("2099-11-24T02:00:00Z"),
         endAt: toUtcIso("2099-11-30T19:00:00Z"),
-        endless: false,
-        confirmed: false,
-        raidType: null,
-        jpRaidSeasonIndex: null,
-        glRaidSeasonIndex: null,
-      },
+      }),
     ]);
   });
 
   it("skips drills without a GL schedule or whose GL schedule has ended", async () => {
+    mockRows({ joint_firing_drill: [drillRow("95"), drillRow("96"), drillRow("97")] });
     mockBaql({
       jointFiringDrills: {
         data: {
@@ -257,23 +260,8 @@ describe("syncTimelineContentsFromSources", () => {
 
     await syncTimelineContentsFromSources(env);
 
-    expect(planFor("joint_firing_drill")?.creates.map((row) => row.uid)).toEqual(["jfd-95"]);
+    expect(planFor("joint_firing_drill")?.updates.map((row) => row.uid)).toEqual(["jfd-95"]);
     expect(mockLoggerError).not.toHaveBeenCalled();
-  });
-
-  it("syncs valid drills but fails the run for an unknown drill type instead of inventing a name", async () => {
-    mockBaql({
-      jointFiringDrills: { data: { jointFiringDrills: [drill("95", "assault"), drill("94", "new_type")] } },
-    });
-
-    await expect(syncTimelineContentsFromSources(env)).rejects.toThrow(AggregateError);
-
-    expect(planFor("joint_firing_drill")?.creates.map((row) => row.uid)).toEqual(["jfd-95"]);
-    expect(mockLoggerError).toHaveBeenCalledWith(
-      "Timeline auto sync rejected source items",
-      expect.objectContaining({ message: expect.stringContaining("94 (unknown drill type: new_type)") }),
-      { contentType: "joint_firing_drill" },
-    );
   });
 
   it("writes nothing for a source and fails the run when its BAQL query fails", async () => {
@@ -285,7 +273,7 @@ describe("syncTimelineContentsFromSources", () => {
     await expect(syncTimelineContentsFromSources(env)).rejects.toThrow(AggregateError);
 
     expect(planFor("campaign")).toBeUndefined();
-    expect(planFor("joint_firing_drill")?.creates.map((row) => row.uid)).toEqual(["jfd-95"]);
+    expect(planFor("joint_firing_drill")?.creates).toEqual([]);
     expect(mockLoggerError).toHaveBeenCalledWith(
       "Timeline auto sync source failed",
       expect.objectContaining({ message: "baql down" }),

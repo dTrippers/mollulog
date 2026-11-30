@@ -43,7 +43,9 @@ export function selectHomeCampaigns(campaigns: HomeCampaign[], now: UtcIsoString
   return { status: "success", campaigns: campaignSummaries };
 }
 
-export type HomeJointFiringDrill = {
+/** A BAQL joint firing drill with its schedules in every region. */
+export type BaqlJointFiringDrill = {
+  uid: string;
   season: number;
   drillType: string;
   terrain: Terrain;
@@ -54,6 +56,47 @@ export type HomeJointFiringDrill = {
     endAt: UtcIsoString | null;
   }[];
 };
+
+/** A MolluLog `joint_firing_drill` timeline row: a Korean-server drill schedule, naming its BAQL drill by `content_uid`. */
+export type JointFiringDrillRow = Pick<TimelineContent, "uid" | "contentUid" | "startAt" | "endAt">;
+
+/** A drill with its Korean-server schedules (`koreanJointFiringDrills`). */
+export type HomeJointFiringDrill = {
+  season: number;
+  drillType: string;
+  terrain: Terrain;
+  defenseType: Defense;
+  schedules: {
+    startAt: UtcIsoString;
+    endAt: UtcIsoString | null;
+  }[];
+};
+
+/**
+ * The Korean server's drills: each BAQL drill with its `gl` schedules when BAQL has any (the Korean server announced
+ * it), otherwise with the dates of the MolluLog rows that name it (forecasts). The type, terrain and defense type are
+ * BAQL's. A row that names no BAQL drill, or none at all, throws: its drill cannot be shown.
+ */
+export function koreanJointFiringDrills(
+  drills: readonly BaqlJointFiringDrill[],
+  rows: readonly JointFiringDrillRow[],
+): HomeJointFiringDrill[] {
+  const drillUids = new Set(drills.map((drill) => drill.uid));
+  for (const row of rows) {
+    if (row.contentUid === null || !drillUids.has(row.contentUid)) {
+      throw new Error(`joint firing drill row ${row.uid} names no BAQL drill: ${row.contentUid ?? "null"}`);
+    }
+  }
+  return drills.flatMap((drill) => {
+    const glSchedules = drill.schedules.filter(({ region }) => region === "gl");
+    const schedules =
+      glSchedules.length > 0
+        ? glSchedules.map(({ startAt, endAt }) => ({ startAt, endAt }))
+        : rows.filter((row) => row.contentUid === drill.uid).map(({ startAt, endAt }) => ({ startAt, endAt }));
+    if (schedules.length === 0) return [];
+    return [{ season: drill.season, drillType: drill.drillType, terrain: drill.terrain, defenseType: drill.defenseType, schedules }];
+  });
+}
 
 export type HomeJointFiringDrillSelection =
   | {
@@ -81,7 +124,6 @@ export function selectHomeJointFiringDrill(
 ): HomeJointFiringDrillSelection {
   const glSchedules = drills.flatMap((drill) =>
     drill.schedules
-      .filter(({ region }) => region === "gl")
       .map((schedule) => ({
         ...schedule,
         season: drill.season,

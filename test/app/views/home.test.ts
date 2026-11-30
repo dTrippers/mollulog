@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import type { HomeCampaign, HomeJointFiringDrill } from "~/domain/home-content";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import type { BaqlJointFiringDrill, HomeCampaign } from "~/domain/home-content";
 import { fetchRouteCached } from "~/lib/cache";
 import { getHomeCampaigns, getHomeJointFiringDrills } from "~/models/home-overview";
-import { getHomeMainStoryContent } from "~/models/timeline-content.server";
+import { getHomeMainStoryContent, getTimelineContentsByContentTypes } from "~/models/timeline-content.server";
 import { getHomeOverviewSources } from "~/views/home";
 
 const mockLogger = { error: jest.fn() };
@@ -38,13 +38,17 @@ const mockedFetchRouteCached = fetchRouteCached as jest.MockedFunction<typeof fe
 const env = {} as Env;
 const ctx = {} as ExecutionContext;
 
+beforeEach(() => {
+  jest.mocked(getTimelineContentsByContentTypes).mockResolvedValue([]);
+});
+
 afterEach(() => {
   jest.clearAllMocks();
 });
 
 describe("getHomeOverviewSources", () => {
   it("isolates a campaign source failure while keeping the other new sources available", async () => {
-    const drills: HomeJointFiringDrill[] = [];
+    const drills: BaqlJointFiringDrill[] = [];
     const story = null;
     mockedGetHomeCampaigns.mockRejectedValue(new Error("BAQL unavailable"));
     mockedGetHomeJointFiringDrills.mockResolvedValue(drills);
@@ -94,7 +98,7 @@ describe("getHomeOverviewSources", () => {
 
   it("reports a failed main story source independently from other home overview sources", async () => {
     const campaigns: HomeCampaign[] = [];
-    const drills: HomeJointFiringDrill[] = [];
+    const drills: BaqlJointFiringDrill[] = [];
     mockedGetHomeCampaigns.mockResolvedValue(campaigns);
     mockedGetHomeJointFiringDrills.mockResolvedValue(drills);
     mockedGetHomeMainStoryContent.mockRejectedValue(new Error("PostgreSQL unavailable"));

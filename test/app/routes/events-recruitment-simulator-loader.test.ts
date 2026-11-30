@@ -7,6 +7,14 @@ const mockGetRecruitmentPoolStudents = jest.fn<(...args: unknown[]) => Promise<u
 const mockBuildSnapshot = jest.fn<(...args: unknown[]) => RecruitmentPoolSnapshot>();
 
 jest.mock("~/models/timeline-content.server", () => ({ getTimelineContent: mockGetTimelineContent }));
+jest.mock("~/models/forecast-release-dates.server", () => ({
+  getForecastReleaseDates: jest.fn(async () => new Map()),
+  getKoreanRecruitmentPoolStudents: (...args: unknown[]) =>
+    (
+      jest.requireMock("~/models/recruitment") as { getRecruitmentPoolStudents: (...args: unknown[]) => unknown }
+    ).getRecruitmentPoolStudents(...args),
+  koreanReleaseAt: (releaseAt: string | null) => releaseAt,
+}));
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupByUid: mockGetRecruitmentGroupByUid,
   getRecruitmentPoolStudents: mockGetRecruitmentPoolStudents,
@@ -16,17 +24,18 @@ jest.mock("~/domain/recruitment-simulator", () => ({
   buildRecruitmentPoolSnapshotFromBaql: mockBuildSnapshot,
 }));
 
-import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { CALL_CHARGE_ANCHOR_TIMELINE_UID } from "~/domain/recruitment-cost";
+import { readPageRecruitments } from "~/models/recruitment-pages.server";
 import { loader } from "~/routes/events.$uid.recruitment-simulator";
-import { confirmedRowsFor } from "../../helpers/non-pickup-students";
+import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 
-jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
-  getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+jest.mock("~/models/recruitment-pages.server", () => ({
+  ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
+  readPageRecruitments: jest.fn(),
 }));
 
 beforeEach(() => {
-  jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor(["event-1"]));
+  jest.mocked(readPageRecruitments).mockImplementation(fakeReadPageRecruitments());
 });
 
 const env = {} as Env;
@@ -67,7 +76,7 @@ function runLoader() {
 beforeEach(() => {
   jest.clearAllMocks();
   anchor = { startAt: ANCHOR_START };
-  eventContent = { name: "이벤트", contentType: "event", recruitmentGroupUid: "group-1" };
+  eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: "group-1" };
   mockGetTimelineContent.mockImplementation(async (_env, uid) =>
     uid === CALL_CHARGE_ANCHOR_TIMELINE_UID ? anchor : eventContent,
   );
@@ -116,11 +125,81 @@ describe("recruitment simulator loader", () => {
   });
 
   it("responds 404 when the event has no recruitment period", async () => {
-    eventContent = { name: "이벤트", contentType: "event", recruitmentGroupUid: null };
+    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null };
 
     const error = await runLoader().catch((thrown: unknown) => thrown);
     expect(error).toBeInstanceOf(Response);
     expect((error as Response).status).toBe(404);
+  });
+
+  it("responds 404 when BAQL lacks the event's group", async () => {
+    mockGetRecruitmentGroupByUid.mockResolvedValue(null);
+
+    const error = await runLoader().catch((thrown: unknown) => thrown);
+    expect((error as Response).status).toBe(404);
+  });
+
+  it("simulates a forecast period of a page without a BAQL group", async () => {
+    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null };
+    const featured = {
+      recruitmentType: "fes",
+      pickup: true,
+      rerun: false,
+      since: "2026-12-01T02:00:00.000Z",
+      until: "2026-12-08T02:00:00.000Z",
+      studentName: "키사키(수영복)",
+      student: { uid: "kisaki" },
+    };
+    jest.mocked(readPageRecruitments).mockImplementation(
+      fakeReadPageRecruitments({
+        periods: {
+          "event-1": [
+            {
+              kind: "forecast",
+              rowId: 7,
+              period: {
+                startAt: "2026-12-01T02:00:00.000Z",
+                endAt: "2026-12-08T02:00:00.000Z",
+                recruitmentType: "fes" as never,
+              },
+              recruitments: [featured as never],
+            },
+          ],
+        },
+      }),
+    );
+    mockBuildSnapshot.mockReturnValue(snapshot("2026-12-01T02:00:00.000Z", "fes"));
+
+    await expect(runLoader()).resolves.toMatchObject({ ruleSet: "call_charge_v1" });
+    expect(mockGetRecruitmentGroupByUid).not.toHaveBeenCalled();
+    expect(mockBuildSnapshot.mock.calls[0]?.[0]).toMatchObject({
+      recruitmentGroup: {
+        uid: "forecast-period-7",
+        recruitmentType: "fes",
+        startAt: "2026-12-01T02:00:00.000Z",
+        recruitments: [featured],
+      },
+    });
+  });
+
+  it("fails on a forecast period without a recruitment type", async () => {
+    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null };
+    jest.mocked(readPageRecruitments).mockImplementation(
+      fakeReadPageRecruitments({
+        periods: {
+          "event-1": [
+            {
+              kind: "forecast",
+              rowId: 7,
+              period: { startAt: "2026-12-01T02:00:00.000Z", endAt: null },
+              recruitments: [],
+            },
+          ],
+        },
+      }),
+    );
+
+    await expect(runLoader()).rejects.toThrow("forecast recruitment period 7 has no recruitment type");
   });
 });
 
@@ -159,8 +238,10 @@ describe("recruitment simulator loader 픽업 외 모집 가능 students", () =>
     });
     mockGetRecruitmentPoolStudents.mockResolvedValue([kei]);
     jest
-      .mocked(getPostgresConfirmedRecruitmentGroupRows)
-      .mockImplementation(confirmedRowsFor(["event-1"], { "event-1:group-1": ["10135"] }));
+      .mocked(readPageRecruitments)
+      .mockImplementation(
+        fakeReadPageRecruitments({ lists: { "event-1:group-1": ["10135"] }, poolStudents: () => [kei] as never }),
+      );
     mockBuildSnapshot.mockReturnValue(snapshot("2026-01-01T00:00:00.000Z"));
 
     await runLoader();

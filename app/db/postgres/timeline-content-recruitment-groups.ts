@@ -1,3 +1,4 @@
+import { type RecruitmentGroupRow, readRecruitmentGroupRows, type SqlQuery } from "@dtrippers/mollulog-sdk";
 import { and, arrayContains, asc, inArray, isNotNull, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { pgTimelineContentRecruitmentGroupsTable } from "~/db/postgres/schema";
@@ -81,5 +82,36 @@ export async function getPostgresConfirmedRecruitmentGroupRowsListingStudent(
     "postgres.timeline_content_recruitment_groups.get_confirmed_rows_listing_student",
     arrayContains(pgTimelineContentRecruitmentGroupsTable.nonPickupStudentUids, [studentUid]),
     options,
+  );
+}
+
+/**
+ * Every `timeline_content_recruitment_groups` row as `@dtrippers/mollulog-sdk` reads it (`readRecruitmentGroupRows`):
+ * link rows, forecast periods named by JP banners, and the older forecast groups, by id. One statement; a row the
+ * package rejects throws.
+ */
+export async function getPostgresRecruitmentGroupRows(
+  env: Pick<Env, "HYPERDRIVE">,
+  options: PostgresTimelineContentRecruitmentGroupsOptions = {},
+): Promise<RecruitmentGroupRow[]> {
+  const { ctx, createClient = createPostgresClient } = options;
+  return withPostgresClient(
+    env,
+    async (client) => {
+      const query: SqlQuery = async (text, params) => (await client.query(text, [...params])).rows;
+      const execute = async (span?: { setAttribute(name: string, value: string | number | boolean): void }) => {
+        span?.setAttribute("db.system.name", "postgresql");
+        span?.setAttribute("db.operation.name", "select");
+        span?.setAttribute("db.collection.name", "timeline_content_recruitment_groups");
+        const rows = await readRecruitmentGroupRows(query);
+        span?.setAttribute("db.response.returned_rows", rows.length);
+        return rows;
+      };
+      return ctx
+        ? ctx.tracing.enterSpan("postgres.timeline_content_recruitment_groups.get_rows", execute)
+        : execute();
+    },
+    createClient,
+    ctx,
   );
 }

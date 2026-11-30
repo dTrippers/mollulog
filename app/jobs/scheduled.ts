@@ -1,3 +1,4 @@
+import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { getIoWatchdogContext, watchIo } from "~/lib/io-watchdog";
@@ -12,7 +13,6 @@ import { getMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
-import { warmRecruitmentCache } from "~/models/recruitment";
 import { getAllStudentsFavoriteItems } from "~/models/resource";
 import { getCampaignFarmingStages } from "~/models/stage";
 import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/models/student";
@@ -113,7 +113,7 @@ async function refreshForcedSourceCaches(env: Env, ctx?: ExecutionContext): Prom
   const tasks: Array<() => Promise<unknown>> = [
     () => syncRawStudents(env, true),
     () => syncStudentDirectory(env, true),
-    () => warmRecruitmentCache(env, true),
+    () => warmRecruitmentPagesCache(env, true),
     () => warmKoreanRaidCache(env, true, ctx),
     () => getMainStories(env, true),
     () => getAllStudentsFavoriteItems(env, true),

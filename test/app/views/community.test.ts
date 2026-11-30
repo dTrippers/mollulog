@@ -3,18 +3,25 @@ import { getPostgresRecruitmentStatsRows } from "~/db/postgres/community";
 import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import type { CommunityFeedPost } from "~/models/community";
 import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
+import { readPageRecruitments } from "~/models/recruitment-pages.server";
 import { getAllStudentsMap } from "~/models/student";
 import { getGradingTagsByGradingUids } from "~/models/student-grading-tag.server";
 import { getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { enrichCommunityFeedPosts } from "~/views/community.server";
 import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
 }));
+jest.mock("~/models/recruitment-pages.server", () => ({
+  ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
+  readPageRecruitments: jest.fn(),
+}));
 
 beforeEach(() => {
   jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
+  jest.mocked(readPageRecruitments).mockImplementation(fakeReadPageRecruitments());
 });
 
 jest.mock("~/models/student", () => ({
@@ -299,6 +306,12 @@ describe("enrichCommunityFeedPosts 픽업 외 모집 가능 students", () => {
     jest
       .mocked(getPostgresConfirmedRecruitmentGroupRows)
       .mockImplementation(confirmedRowsFor(["content-1"], { "content-1:fes-group": ["k"] }));
+    jest.mocked(readPageRecruitments).mockImplementation(
+      fakeReadPageRecruitments({
+        lists: { "content-1:fes-group": ["k"] },
+        poolStudents: () => getRecruitmentPoolStudents({} as Env),
+      }),
+    );
     jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([poolStudent("k")]);
 
     const enriched = await enrichCommunityFeedPosts(env, [createRecruitmentResultPost()]);
@@ -318,6 +331,12 @@ describe("enrichCommunityFeedPosts 픽업 외 모집 가능 students", () => {
     jest
       .mocked(getPostgresConfirmedRecruitmentGroupRows)
       .mockImplementation(confirmedRowsFor(["content-1"], { "content-1:fes-group": ["x"] }));
+    jest.mocked(readPageRecruitments).mockImplementation(
+      fakeReadPageRecruitments({
+        lists: { "content-1:fes-group": ["x"] },
+        poolStudents: () => getRecruitmentPoolStudents({} as Env),
+      }),
+    );
     jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([]);
 
     await expect(enrichCommunityFeedPosts(env, [createRecruitmentResultPost()])).rejects.toThrow(

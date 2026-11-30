@@ -59,7 +59,7 @@ describe("home BAQL source models", () => {
     );
   });
 
-  it("loads only the GL schedule fields needed for joint firing drill status", async () => {
+  it("loads every drill with its schedules of both regions, for drill rows to name by uid", async () => {
     mockedRunQuery.mockResolvedValue({
       data: {
         jointFiringDrills: [
@@ -81,6 +81,7 @@ describe("home BAQL source models", () => {
 
     await expect(getHomeJointFiringDrills(env)).resolves.toEqual([
       {
+        uid: "52",
         season: 52,
         drillType: "shooting",
         terrain: "outdoor",
@@ -91,13 +92,10 @@ describe("home BAQL source models", () => {
         ],
       },
     ]);
-    expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), {
-      endAfter: expect.any(Date),
-      startBefore: null,
-    });
+    expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), {});
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::home-joint-firing-drills::v2::region=gl",
+      "source::home-joint-firing-drills::v3::all",
       expect.any(Function),
       ROUTE_CACHE_FRESH_TTL,
       false,

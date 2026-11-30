@@ -8,6 +8,14 @@ jest.mock("~/lib/baql", () => ({
   runQuery: jest.fn(),
 }));
 
+const mockForecastReleaseDates = jest.fn<() => Promise<ReadonlyMap<string, string>>>(async () => new Map());
+jest.mock("~/models/forecast-release-dates.server", () => ({
+  ...jest.requireActual<typeof import("~/models/forecast-release-dates.server")>(
+    "~/models/forecast-release-dates.server",
+  ),
+  getForecastReleaseDates: () => mockForecastReleaseDates(),
+}));
+
 const env = { DISABLE_CACHE: "true" } as unknown as Env;
 
 function rawStudent(overrides: Record<string, unknown> = {}) {

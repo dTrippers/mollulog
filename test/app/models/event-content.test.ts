@@ -4,6 +4,7 @@ import { print } from "graphql";
 import { RunTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { fetchLazySourceCached, fetchRouteCached, fetchSourceCached } from "~/lib/cache";
+import { readPageRecruitments } from "~/models/recruitment-pages.server";
 import {
   getAllTimelineContentsMeta,
   getEventScheduleRows,
@@ -19,6 +20,7 @@ import {
   getShopAvailableEvents,
 } from "../../../app/models/event-content";
 import { getEventList } from "../../../app/views/events";
+import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 import { janken860Fixture } from "../domain/fixtures/janken-860";
 
 jest.mock("~/models/timeline-content.server", () => ({
@@ -44,6 +46,17 @@ jest.mock("~/lib/cache", () => ({
 
 jest.mock("~/lib/baql", () => ({
   runQuery: jest.fn(),
+}));
+
+// The pages module imports this one, so its actual functions are read when called, not while the mock is made.
+jest.mock("~/models/recruitment-pages.server", () => ({
+  pageRecruitmentList: (...args: Parameters<typeof import("~/models/recruitment-pages.server").pageRecruitmentList>) =>
+    jest
+      .requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server")
+      .pageRecruitmentList(...args),
+  readPageRecruitments: jest.fn((...args: Parameters<ReturnType<typeof fakeReadPageRecruitments>>) =>
+    fakeReadPageRecruitments()(...args),
+  ),
 }));
 
 const mockedGetTimelineContent = getTimelineContent as jest.MockedFunction<typeof getTimelineContent>;
@@ -737,6 +750,57 @@ describe("getShopAvailableEvents", () => {
         uid: "shop-event",
         recruitments: [{ pickup: true, student: { uid: "pickup-student", name: "키사키" } }],
       },
+    ]);
+  });
+
+  it("lists the featured students of a forecast period on a shop event without a BAQL group", async () => {
+    mockedGetTimelineContents.mockResolvedValue([
+      createTimelineContent({
+        uid: "art-on-strings",
+        name: "예정 이벤트",
+        contentType: "event",
+        runType: "first",
+        contentUid: "870",
+        recruitmentGroupUid: null,
+      }),
+    ]);
+    mockedRunQuery.mockResolvedValue(queryResult({ recruitmentGroups: [] }) as never);
+    jest.mocked(readPageRecruitments).mockImplementationOnce(
+      fakeReadPageRecruitments({
+        periods: {
+          "art-on-strings": [
+            {
+              kind: "forecast",
+              rowId: 40,
+              period: { startAt: "2027-03-09T02:00:00.000Z", endAt: null },
+              recruitments: [
+                {
+                  recruitmentType: "limited",
+                  pickup: true,
+                  rerun: false,
+                  since: "2027-03-09T02:00:00.000Z",
+                  until: null,
+                  studentName: "마코토(수영복)",
+                  student: { uid: "10146", name: "마코토(수영복)" },
+                } as never,
+                {
+                  recruitmentType: "limited",
+                  pickup: false,
+                  rerun: true,
+                  since: "2027-03-09T02:00:00.000Z",
+                  until: null,
+                  studentName: "목록 학생",
+                  student: { uid: "10155", name: "목록 학생" },
+                } as never,
+              ],
+            },
+          ],
+        },
+      }),
+    );
+
+    await expect(getShopAvailableEvents(env)).resolves.toMatchObject([
+      { uid: "art-on-strings", recruitments: [{ pickup: true, student: { uid: "10146", name: "마코토(수영복)" } }] },
     ]);
   });
 });

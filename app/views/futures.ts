@@ -1,7 +1,6 @@
 import { getRaidSeasonIdentityUid } from "@dtrippers/mollulog-sdk";
 import type { MinigameConfig } from "~/domain/event-shop";
-import { filterRecruitmentsByStudentUids, getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
-import { isPickupUnavailableRecruitment } from "~/domain/recruitment-notice";
+import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import type { RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
@@ -9,12 +8,13 @@ import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { isInstantAfter, normalizeInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { Role } from "~/models/content.d";
 import { getEventMinigameType } from "~/models/event-content";
-import { readNonPickupStudentLists, showGroupOfTimelineContent } from "~/models/non-pickup-students.server";
+import { getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
 import {
-  getRecruitmentGroupsByUidsStrict,
-  normalizeRecruitmentGroupPeriod,
-  type ShownRecruitmentGroup,
-} from "~/models/recruitment";
+  type PageShownRecruitment,
+  pagePrimaryRecruitmentPeriod,
+  pageRecruitmentList,
+  readPageRecruitments,
+} from "~/models/recruitment-pages.server";
 import type { TimelineContent } from "~/models/timeline-content";
 import { getTimelineContents } from "~/models/timeline-content.server";
 import { getUpcomingRaidContents, type RaidInfo } from "./raid-content";
@@ -27,6 +27,8 @@ export type RecruitmentInfo = {
   until: UtcIsoString | null;
   studentName: string;
   favoriteKey: string;
+  /** The BAQL group a record of this recruitment belongs to; null for a forecast, which takes no record. */
+  recruitmentGroupUid: string | null;
   student: {
     uid: string;
     attackType?: Attack;
@@ -79,17 +81,9 @@ export function normalizeFutureContentDates(content: FutureContent): FutureConte
   };
 }
 
-// `group` as the content shows it (`showGroupOfTimelineContent`). `studentUids` limits BAQL's recruitments; the content's
-// "픽업 외 모집 가능" list is its own and is not limited.
-export function toRecruitmentInfos(group: ShownRecruitmentGroup | null, studentUids: string[] | null = null): RecruitmentInfo[] {
-  const recruitments = group?.recruitments ?? [];
-  return [
-    ...filterRecruitmentsByStudentUids(
-      recruitments.filter((recruitment) => !isPickupUnavailableRecruitment(recruitment)),
-      studentUids,
-    ),
-    ...recruitments.filter(isPickupUnavailableRecruitment),
-  ]
+// A page's recruitments as it shows them (`pageRecruitmentList`), 신규 before 복각.
+export function toRecruitmentInfos(recruitments: readonly PageShownRecruitment[]): RecruitmentInfo[] {
+  return [...recruitments]
     .sort((a, b) => Number(a.rerun) - Number(b.rerun))
     .map((r) => ({
       recruitmentType: r.recruitmentType,
@@ -99,6 +93,7 @@ export function toRecruitmentInfos(group: ShownRecruitmentGroup | null, studentU
       until: r.until ? toUtcIso(r.until) : null,
       studentName: r.studentName,
       favoriteKey: getRecruitmentFavoriteKey(r),
+      recruitmentGroupUid: r.recruitmentGroupUid,
       student: r.student
         ? {
             uid: r.student.uid,
@@ -119,7 +114,7 @@ export async function getFutureContents(
   const allEnriched = await fetchRouteCached(
     env,
     ctx,
-    cacheKey("route", "futures", 6, "all"),
+    cacheKey("route", "futures", 7, "all"),
     async () => {
       const [contents, upcomingRaidContents] = await Promise.all([
         getTimelineContents(env, nowUtcIso(), { ctx }),
@@ -129,21 +124,19 @@ export async function getFutureContents(
       const recruitmentGroupUids = contents
         .map((content) => content.recruitmentGroupUid)
         .filter((uid) => uid !== null) as string[];
-      const [recruitmentGroups, nonPickupStudentLists] = await Promise.all([
-        getRecruitmentGroupsByUidsStrict(env, recruitmentGroupUids, forceRefresh),
-        readNonPickupStudentLists(env, recruitmentGroupUids, { ctx, forceRefresh }),
-      ]);
-      const recruitmentGroupMap = new Map(recruitmentGroups.map((group) => [group.uid, group]));
+      // A content that names a BAQL group BAQL does not have fails the read; a forecast period needs no group.
+      const recruitmentGroups = await getRecruitmentGroupsByUidsStrict(env, recruitmentGroupUids, forceRefresh);
+      const pages = await readPageRecruitments(
+        env,
+        contents,
+        new Map(recruitmentGroups.map((group) => [group.uid, group])),
+        { ctx, forceRefresh },
+      );
 
       // Enrich only when rebuilding the shared route cache, with bounded source lookups.
       return mapWithConcurrencyLimit(contents, 4, async (content) => {
-        const group = content.recruitmentGroupUid
-          ? (recruitmentGroupMap.get(content.recruitmentGroupUid) ?? null)
-          : null;
-        if (content.recruitmentGroupUid && !group) {
-          throw new Error(`recruitment group not found: ${content.recruitmentGroupUid}`);
-        }
-        const recruitmentPeriod = group ? normalizeRecruitmentGroupPeriod(group) : null;
+        const page = pages.get(content.uid);
+        const recruitmentPeriod = pagePrimaryRecruitmentPeriod(page);
 
         if (content.contentType === "raid") {
           const raidSchedule = upcomingRaidMap.get(content.uid)?.raidSchedule;
@@ -163,19 +156,12 @@ export async function getFutureContents(
             ? null
             : await getEventMinigameType(env, content, forceRefresh);
 
-        if (group) {
-          return {
-            ...content,
-            minigameType,
-            recruitments: toRecruitmentInfos(
-              showGroupOfTimelineContent(nonPickupStudentLists, group, content.uid),
-              content.recruitmentStudentUids,
-            ),
-            recruitmentPeriod,
-          };
-        }
-
-        return { ...content, minigameType, recruitments: [], recruitmentPeriod };
+        return {
+          ...content,
+          minigameType,
+          recruitments: toRecruitmentInfos(pageRecruitmentList(page, content.recruitmentStudentUids)),
+          recruitmentPeriod,
+        };
       });
     },
     forceRefresh,

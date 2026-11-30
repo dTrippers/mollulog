@@ -113,48 +113,38 @@ describe("normalizeFutureContentDates", () => {
 });
 
 describe("toRecruitmentInfos", () => {
-  const group = {
-    uid: "shared-group",
-    recruitments: [
-      {
-        recruitmentType: "usual",
-        pickup: true,
-        rerun: false,
-        since: "2026-11-10T02:00:00.000Z",
-        until: null,
-        studentName: "학생A",
-        student: { uid: "a" },
-      },
-      {
-        recruitmentType: "usual",
-        pickup: true,
-        rerun: false,
-        since: "2026-11-10T02:00:00.000Z",
-        until: null,
-        studentName: "학생B",
-        student: { uid: "b" },
-      },
-      {
-        recruitmentType: "usual",
-        pickup: true,
-        rerun: true,
-        since: "2026-11-10T02:00:00.000Z",
-        until: null,
-        studentName: "학생C",
-        student: { uid: "c" },
-      },
-    ],
-  } as unknown as Parameters<typeof toRecruitmentInfos>[0];
+  const recruitments = [
+    {
+      recruitmentType: "usual",
+      pickup: true,
+      rerun: true,
+      since: "2026-11-10T02:00:00.000Z",
+      until: null,
+      studentName: "학생C",
+      student: { uid: "c" },
+      recruitmentGroupUid: "shared-group",
+    },
+    {
+      recruitmentType: "limited",
+      pickup: true,
+      rerun: false,
+      since: "2026-11-17T02:00:00.000Z",
+      until: "2026-11-24T02:00:00.000Z",
+      studentName: "학생A",
+      student: { uid: "a" },
+      recruitmentGroupUid: null,
+    },
+  ] as unknown as Parameters<typeof toRecruitmentInfos>[0];
 
-  it("returns every recruitment when no student filter is given", () => {
-    expect(toRecruitmentInfos(group).map((r) => r.student?.uid)).toEqual(["a", "b", "c"]);
+  it("lists new recruitments before reruns", () => {
+    expect(toRecruitmentInfos(recruitments).map((r) => r.student?.uid)).toEqual(["a", "c"]);
   });
 
-  it("keeps only the recruitments whose student uid is in the filter", () => {
-    expect(toRecruitmentInfos(group, ["a", "b"]).map((r) => r.student?.uid)).toEqual(["a", "b"]);
+  it("keeps each recruitment's BAQL group, null for a forecast", () => {
+    expect(toRecruitmentInfos(recruitments).map((r) => r.recruitmentGroupUid)).toEqual([null, "shared-group"]);
   });
 
-  it("returns an empty list when the group is missing", () => {
-    expect(toRecruitmentInfos(null, ["a"])).toEqual([]);
+  it("returns an empty list for a page without recruitments", () => {
+    expect(toRecruitmentInfos([])).toEqual([]);
   });
 });

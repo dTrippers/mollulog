@@ -1,7 +1,8 @@
 import { type RecruitmentRecordSummary, summarizeRecruitmentRecords } from "~/domain/recruitment-record-summary";
 import { isRecordedRecruitmentResult } from "~/domain/recruitment-result";
 import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
-import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
+import { getRecruitmentGroupsByUids } from "~/models/recruitment";
+import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import { getRecruitmentResults } from "~/models/recruitment-result.server";
 import { getAllStudentsMap } from "~/models/student";
 
@@ -21,7 +22,7 @@ export async function getRecruitmentRecordSummary(env: Env, userId: number): Pro
       env,
       results.map((result) => result.recruitmentGroupUid),
     ).then((groups) => showRecruitmentGroups(env, groups)),
-    getRecruitmentPoolStudents(env),
+    getKoreanRecruitmentPoolStudents(env),
     getAllStudentsMap(env, true),
   ]);
   const groupMap = new Map(groups.map((group) => [group.uid, group] as const));

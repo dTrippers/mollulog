@@ -13,7 +13,8 @@ import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
 import { socialMeta } from "~/lib/seo";
 import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
-import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
+import { getRecruitmentGroupsByUids } from "~/models/recruitment";
+import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import {
   deleteRecruitmentResult,
   getRecruitmentResultComments,
@@ -84,7 +85,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists, not BAQL's.
     getRecruitmentGroupsByUids(env, eventUids).then((groups) => showRecruitmentGroups(env, groups, { ctx })),
     getTimelineContentsByRecruitmentGroupUids(publicReadEnv, eventUids, { ctx }),
-    getRecruitmentPoolStudents(env),
+    getKoreanRecruitmentPoolStudents(env),
   ]);
   const commentMap = await getRecruitmentResultComments(
     env,

@@ -14,7 +14,8 @@ import {
   updatePostgresContentOpinion,
 } from "~/db/postgres/community";
 import type { ConcurrencyGate } from "~/lib/concurrency";
-import { getRecruitmentGroupByUidStrict, normalizeRecruitmentGroupPeriod } from "~/models/recruitment";
+import { getRecruitmentGroupByUidStrict } from "~/models/recruitment";
+import { pagePrimaryRecruitmentPeriod, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { getTimelineContent } from "~/models/timeline-content.server";
 import type { ContentCommentSummary, ContentCommentWithSensei, NestedComment } from "./content";
 import { nestComments } from "./content";
@@ -34,9 +35,13 @@ export async function getContentRecruitmentPeriod(
   options: { ctx?: ExecutionContext } = {},
 ) {
   const content = await getTimelineContent(env, contentId, options);
-  if (!content?.recruitmentGroupUid) return null;
-  const recruitmentGroup = await getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid);
-  return normalizeRecruitmentGroupPeriod(recruitmentGroup);
+  if (!content) return null;
+  // The period of the page's BAQL group, else of its earliest forecast period (or of a group one confirms).
+  const legacyGroups = content.recruitmentGroupUid
+    ? [await getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid)]
+    : [];
+  const pages = await readPageRecruitments(env, [content], new Map(legacyGroups.map((group) => [group.uid, group])), options);
+  return pagePrimaryRecruitmentPeriod(pages.get(content.uid));
 }
 
 export async function getContentComments(

@@ -33,8 +33,9 @@ import {
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { socialMeta } from "~/lib/seo";
 import { cn } from "~/lib/utils";
-import { readNonPickupStudentLists, showGroupOfTimelineContent } from "~/models/non-pickup-students.server";
-import { getRecruitmentGroupByUid, getRecruitmentPoolStudents } from "~/models/recruitment";
+import { getRecruitmentGroupByUid } from "~/models/recruitment";
+import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
+import { pageSimulationGroup, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { getTimelineContent } from "~/models/timeline-content.server";
 
 type SimulatedResult = RecruitmentDrawResult & {
@@ -70,16 +71,21 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const content = await getTimelineContent(env, timelineUid, { ctx });
   if (content?.contentType === "live")
     return redirect(`/lives/${timelineUid}${new URL(request.url).search}`, { status: 301 });
-  if (!content?.recruitmentGroupUid) throw new Response("Not Found", { status: 404 });
+  if (!content) throw new Response("Not Found", { status: 404 });
 
-  const [baqlRecruitmentGroup, students, callChargeAnchor, nonPickupStudentLists] = await Promise.all([
-    getRecruitmentGroupByUid(env, content.recruitmentGroupUid),
-    getRecruitmentPoolStudents(env),
+  const [legacyGroup, students, callChargeAnchor] = await Promise.all([
+    content.recruitmentGroupUid ? getRecruitmentGroupByUid(env, content.recruitmentGroupUid) : null,
+    getKoreanRecruitmentPoolStudents(env),
     getTimelineContent(env, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx }),
-    readNonPickupStudentLists(env, [content.recruitmentGroupUid], { ctx }),
   ]);
-  if (!baqlRecruitmentGroup) throw new Response("Not Found", { status: 404 });
-  const recruitmentGroup = showGroupOfTimelineContent(nonPickupStudentLists, baqlRecruitmentGroup, timelineUid);
+  if (content.recruitmentGroupUid && !legacyGroup) throw new Response("Not Found", { status: 404 });
+  const pages = await readPageRecruitments(env, [content], new Map(legacyGroup ? [[legacyGroup.uid, legacyGroup]] : []), {
+    ctx,
+  });
+  // The page's first recruitment period: its BAQL group, else its first forecast period.
+  const period = pages.get(timelineUid)?.periods[0];
+  if (!period) throw new Response("Not Found", { status: 404 });
+  const recruitmentGroup = pageSimulationGroup(period);
   if (!callChargeAnchor) {
     throw new Error(`call-charge anchor timeline is missing: ${CALL_CHARGE_ANCHOR_TIMELINE_UID}`);
   }

@@ -12,7 +12,7 @@ import { HintChip } from "~/components/v2/primitives/HintChip";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { calendarDayDifference } from "~/domain/home-portal";
-import { filterRecruitmentsByStudentUids, getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
+import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import {
   getAvailableFreeRecruitmentPulls,
   isPickupUnavailableRecruitment,
@@ -33,12 +33,13 @@ import {
   getUserFavoritedStudents,
   unfavoriteStudent,
 } from "~/models/favorite-students";
-import { readNonPickupStudentLists, showGroupOfTimelineContent } from "~/models/non-pickup-students.server";
+import { getRecruitmentGroupByUidStrict } from "~/models/recruitment";
 import {
-  getRecruitmentGroupByUidStrict,
-  normalizeRecruitmentGroupPeriod,
-  type ShownRecruitmentGroup,
-} from "~/models/recruitment";
+  type PageRecruitment,
+  pagePrimaryRecruitmentPeriod,
+  pageRecruitmentList,
+  readPageRecruitments,
+} from "~/models/recruitment-pages.server";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
 import { getTimelineContent, getTimelineContentsByRecruitmentGroupUids } from "~/models/timeline-content.server";
 import { EventOpinions } from "./events.$uid._components/EventOpinions";
@@ -57,46 +58,40 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   if (content.contentType === "live")
     return redirect(`/lives/${timelineUid}${new URL(request.url).search}`, { status: 301 });
 
-  let recruitmentGroup: ShownRecruitmentGroup | null = null;
+  // The page's BAQL group, the groups GL banners confirm from its forecast periods, their forecast parts, and the
+  // students its run hands out. A failure shows the recruitment as unavailable.
+  let page: PageRecruitment | undefined;
   let recruitmentUnavailable = false;
-  if (content.recruitmentGroupUid) {
-    try {
-      const [group, nonPickupStudentLists] = await Promise.all([
-        getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid),
-        readNonPickupStudentLists(env, [content.recruitmentGroupUid], { ctx }),
-      ]);
-      recruitmentGroup = showGroupOfTimelineContent(nonPickupStudentLists, group, timelineUid);
-    } catch (error) {
-      recruitmentUnavailable = true;
-      logger.error("Failed to load event recruitment data", error, {
-        route: "events.$uid._index.loader",
-        operation: "recruitment",
-        contentUid: timelineUid,
-      });
-      captureServerError(error, {
-        route: "events.$uid._index.loader",
-        operation: "recruitment",
-        contentUid: timelineUid,
-      });
-    }
+  try {
+    const legacyGroups = content.recruitmentGroupUid
+      ? [await getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid)]
+      : [];
+    page = (await readPageRecruitments(env, [content], new Map(legacyGroups.map((group) => [group.uid, group])), { ctx })).get(
+      content.uid,
+    );
+  } catch (error) {
+    recruitmentUnavailable = true;
+    logger.error("Failed to load event recruitment data", error, {
+      route: "events.$uid._index.loader",
+      operation: "recruitment",
+      contentUid: timelineUid,
+    });
+    captureServerError(error, {
+      route: "events.$uid._index.loader",
+      operation: "recruitment",
+      contentUid: timelineUid,
+    });
   }
 
-  // The page's student limit applies to BAQL's recruitments; its "픽업 외 모집 가능" list is its own.
-  const recruitments = [
-    ...filterRecruitmentsByStudentUids(
-      (recruitmentGroup?.recruitments ?? []).filter((recruitment) => !isPickupUnavailableRecruitment(recruitment)),
-      content.recruitmentStudentUids,
-    ),
-    ...(recruitmentGroup?.recruitments ?? []).filter(isPickupUnavailableRecruitment),
-  ];
+  const recruitments = pageRecruitmentList(page, content.recruitmentStudentUids);
   const siblingEvents = content.recruitmentGroupUid
     ? (await getTimelineContentsByRecruitmentGroupUids(env, [content.recruitmentGroupUid], { ctx })).filter(
         (sibling) => sibling.uid !== content.uid,
       )
     : [];
   const currentUser = await getActiveSensei(env, request);
-  const canFilterRecruitmentOpinions = recruitmentGroup !== null;
-  const recruitmentPeriod = recruitmentGroup ? normalizeRecruitmentGroupPeriod(recruitmentGroup) : null;
+  const canFilterRecruitmentOpinions = (page?.periods.length ?? 0) > 0;
+  const recruitmentPeriod = pagePrimaryRecruitmentPeriod(page);
   const hideRecruitmentOpinions =
     canFilterRecruitmentOpinions && (await getHideRecruitmentOpinions(env, currentUser, { ctx }));
   const studentUids = recruitments.map(getRecruitmentFavoriteKey);

@@ -28,7 +28,8 @@ import { getStudentDetailData } from "~/models/student";
 import { saveStudentBasicInfo } from "~/models/student-basic-info";
 import { getStudentGradingsByStudentWithUsers } from "~/models/student-grading.server";
 import { getTagCountsByStudent } from "~/models/student-grading-tag.server";
-import { getTimelineContentsByRecruitmentGroupUids } from "~/models/timeline-content.server";
+import { readStudentRecruitmentPageUids } from "~/models/recruitment-pages.server";
+import { getTimelineContentsByRecruitmentGroupUids, getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { getStudentDetailContent } from "~/views/student-detail-content.server";
 import { getStudentRelevantTimelineContents } from "./students.$id";
 import StudentAiSummaryCard from "./students.$id._components/StudentAiSummaryCard";
@@ -147,9 +148,14 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const writeModePromise = currentUser ? getStudentStateWriteMode(env) : Promise.resolve("legacy" as const);
   const primaryStudent = student.studentVariant.primaryStudent;
   // BAQL's pool-only recruitments stop counting: a student's "픽업 외 모집 가능" appearances are the rows that list it.
+  // BAQL's `given` recruitments stop counting too: a handed-out student appears on the pages whose run hands it out.
   const recruitmentGroupUids = primaryStudent.recruitments
-    .filter((recruitment) => !isPickupUnavailableRecruitment(recruitment))
+    .filter((recruitment) => !isPickupUnavailableRecruitment(recruitment) && recruitment.recruitmentType !== "given")
     .map(({ recruitmentGroup }) => recruitmentGroup.uid);
+  // The pages of forecast periods (featuring or listing the student, or confirmed into its groups) and of its runs.
+  const extraPageUidsPromise = readStudentRecruitmentPageUids(publicReadEnv, primaryStudent.uid, recruitmentGroupUids, {
+    ctx,
+  });
   const nonPickupRowsPromise = getPostgresConfirmedRecruitmentGroupRowsListingStudent(
     publicReadEnv,
     primaryStudent.uid,
@@ -157,12 +163,18 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       ctx,
     },
   );
-  const timelineContentsPromise = nonPickupRowsPromise.then((rows) =>
-    getTimelineContentsByRecruitmentGroupUids(
-      publicReadEnv,
-      [...recruitmentGroupUids, ...rows.map((row) => row.recruitmentGroupUid)],
-      { ctx },
-    ),
+  const timelineContentsPromise = Promise.all([nonPickupRowsPromise, extraPageUidsPromise]).then(
+    async ([rows, extraPageUids]) => {
+      const [byGroup, extra] = await Promise.all([
+        getTimelineContentsByRecruitmentGroupUids(
+          publicReadEnv,
+          [...recruitmentGroupUids, ...rows.map((row) => row.recruitmentGroupUid)],
+          { ctx },
+        ),
+        extraPageUids.length > 0 ? getTimelineContentsByUids(publicReadEnv, extraPageUids, { ctx }) : [],
+      ]);
+      return [...byGroup, ...extra.filter((content) => !byGroup.some((candidate) => candidate.uid === content.uid))];
+    },
   );
   const variantPrimaryStudentUids = student.character.studentVariants.map((variant) => variant.primaryStudent.uid);
   const recruitedStudentsPromise = currentUser ? getRecruitedStudents(env, currentUser.id) : Promise.resolve([]);
@@ -172,6 +184,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 
   const [
     nonPickupRows,
+    extraPageUids,
     timelineContents,
     tagCounts,
     allGradings,
@@ -182,6 +195,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     writeMode,
   ] = await Promise.all([
     nonPickupRowsPromise,
+    extraPageUidsPromise,
     timelineContentsPromise,
     getTagCountsByStudent(env, primaryStudent.uid),
     getStudentGradingsByStudentWithUsers(env, primaryStudent.uid, true, currentUser?.id),
@@ -229,7 +243,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       timelineContents,
       recruitmentGroupUids,
       primaryStudent.uid,
-      nonPickupRows.map((row) => row.timelineContentUid),
+      [...nonPickupRows.map((row) => row.timelineContentUid), ...extraPageUids],
     ).map((content) => ({
       uid: content.uid,
       name: content.name,

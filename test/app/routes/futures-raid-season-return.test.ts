@@ -20,6 +20,7 @@ import {
   raidListItem,
   raidRow,
 } from "../../helpers/raid-season-fixtures";
+import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 
 jest.mock("~/lib/cache", () => ({
   ...jest.requireActual<typeof import("~/lib/cache")>("~/lib/cache"),
@@ -30,6 +31,11 @@ jest.mock("~/models/timeline-content.server", () => ({
   getTimelineContents: jest.fn(),
   getFutureRaidRows: jest.fn(),
   getAllRaidRows: jest.fn(),
+}));
+jest.mock("~/models/recruitment-pages.server", () => ({
+  ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
+  readPageRecruitments: (...args: Parameters<ReturnType<typeof fakeReadPageRecruitments>>) =>
+    fakeReadPageRecruitments()(...args),
 }));
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupsByUidsStrict: jest.fn(async () => []),

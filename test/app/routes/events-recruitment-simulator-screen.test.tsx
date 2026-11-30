@@ -50,14 +50,21 @@ jest.mock("~/components/v2/features/pyroxene/pyroxene-ui", () => ({
   RECRUITMENT_STACK_LABELS: { regular: "모집 스택", limited: "특별 스택" },
   ResourceIcon: () => createElement("img", { alt: "청휘석" }),
 }));
+jest.mock("~/models/forecast-release-dates.server", () => ({
+  getForecastReleaseDates: jest.fn(async () => new Map()),
+  getKoreanRecruitmentPoolStudents: (...args: unknown[]) =>
+    (jest.requireMock("~/models/recruitment") as { getRecruitmentPoolStudents: (...args: unknown[]) => unknown })
+      .getRecruitmentPoolStudents(...args),
+  koreanReleaseAt: (releaseAt: string | null) => releaseAt,
+}));
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupByUid: jest.fn(),
   getRecruitmentPoolStudents: jest.fn(),
 }));
 jest.mock("~/models/timeline-content.server", () => ({ getTimelineContent: jest.fn() }));
-jest.mock("~/models/non-pickup-students.server", () => ({
-  readNonPickupStudentLists: jest.fn(),
-  showGroupOfTimelineContent: jest.fn(),
+jest.mock("~/models/recruitment-pages.server", () => ({
+  pageSimulationGroup: jest.fn(),
+  readPageRecruitments: jest.fn(),
 }));
 jest.mock("~/lib/google-analytics-events.client", () => ({ trackGoogleAnalyticsEvent: jest.fn() }));
 

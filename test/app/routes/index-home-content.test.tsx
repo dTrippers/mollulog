@@ -630,7 +630,7 @@ describe("home joint firing drill and channel links", () => {
                 drillType: "assault",
                 terrain: Terrain.Outdoor,
                 defenseType: Defense.Elastic,
-                schedules: [{ region: "gl", startAt: "2026-10-27T02:00:00.000Z", endAt: null }],
+                schedules: [{ startAt: "2026-10-27T02:00:00.000Z", endAt: null }],
               },
             ],
           },

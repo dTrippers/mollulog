@@ -3,6 +3,7 @@ import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline
 import { bossImageUrl } from "~/models/assets";
 import type { MainStoryVolume } from "~/models/main-story";
 import type { RaidScheduleListItem } from "~/models/raid";
+import { readPageRecruitments } from "~/models/recruitment-pages.server";
 import type { TimelineContent, TimelineRaidRow } from "~/models/timeline-content.server";
 import { buildMainStoryRewardContents, getPyroxenePlannerContents } from "~/views/pyroxene";
 import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
@@ -13,15 +14,30 @@ import {
   raidListItem,
   raidRow,
 } from "../../helpers/raid-season-fixtures";
+import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
 }));
 
+jest.mock("~/models/recruitment-pages.server", () => ({
+  ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
+  readPageRecruitments: jest.fn(),
+}));
+
 beforeEach(() => {
   jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
+  jest.mocked(readPageRecruitments).mockImplementation(fakeReadPageRecruitments());
 });
 
+jest.mock("~/models/forecast-release-dates.server", () => ({
+  getForecastReleaseDates: jest.fn(async () => new Map()),
+  getKoreanRecruitmentPoolStudents: (...args: unknown[]) =>
+    (
+      jest.requireMock("~/models/recruitment") as { getRecruitmentPoolStudents: (...args: unknown[]) => unknown }
+    ).getRecruitmentPoolStudents(...args),
+  koreanReleaseAt: (releaseAt: string | null) => releaseAt,
+}));
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupsByUids: jest.fn(),
   getRecruitmentPoolStudents: jest.fn(),
@@ -218,6 +234,69 @@ describe("getPyroxenePlannerContents main story rewards", () => {
       earnablePyroxene: 660,
     });
     expect(contentReward?.uid).not.toBe(readingReward?.uid);
+  });
+});
+
+describe("getPyroxenePlannerContents forecast recruitment periods", () => {
+  it("plans the featured students of a page's forecast period, with its dates and rule set, and no BAQL group", async () => {
+    const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
+      jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
+    const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
+    const { getKoreanMainStories } =
+      jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
+    const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
+      typeof import("~/models/timeline-content.server")
+    >("~/models/timeline-content.server");
+    const startAt = "2027-03-09T02:00:00.000Z";
+    const endAt = "2027-03-23T02:00:00.000Z";
+    (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([
+      timelineContent({ uid: "art-on-strings", contentType: "event", startAt, endAt, recruitmentGroupUid: null }),
+    ]);
+    (getFutureRaidRows as jest.MockedFunction<typeof getFutureRaidRows>).mockResolvedValue([]);
+    (getTimelineContent as jest.MockedFunction<typeof getTimelineContent>).mockResolvedValue(
+      timelineContent({ uid: "pandemonium-cruise", startAt: "2026-11-10T02:00:00.000Z" }),
+    );
+    (getKoreanMainStories as jest.MockedFunction<typeof getKoreanMainStories>).mockResolvedValue([]);
+    (getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>).mockResolvedValue({});
+    (getRecruitmentPoolStudents as jest.MockedFunction<typeof getRecruitmentPoolStudents>).mockResolvedValue([]);
+    (getRecruitmentGroupsByUids as jest.MockedFunction<typeof getRecruitmentGroupsByUids>).mockResolvedValue([]);
+    const featured = {
+      recruitmentType: "limited",
+      pickup: true,
+      rerun: false,
+      since: startAt,
+      until: endAt,
+      studentName: "마코토(수영복)",
+      student: { uid: "10146", name: "마코토(수영복)", initialTier: 3 },
+    };
+    jest.mocked(readPageRecruitments).mockImplementation(
+      fakeReadPageRecruitments({
+        periods: {
+          "art-on-strings": [
+            {
+              kind: "forecast",
+              rowId: 40,
+              period: { startAt, endAt, recruitmentType: "limited" as never },
+              recruitments: [featured as never],
+            },
+          ],
+        },
+      }),
+    );
+
+    const contents = await getPyroxenePlannerContents({} as Env);
+
+    expect(contents.find((content) => content.uid === "art-on-strings")).toMatchObject({
+      kind: "event",
+      recruitmentGroupUid: null,
+      since: startAt,
+      until: endAt,
+      recruitmentRuleSet: "call_charge_v1",
+      recruitments: [
+        { recruitmentType: "limited", pickup: true, rerun: false, student: { uid: "10146", initialTier: 3 } },
+      ],
+      recruitmentPool: { tier2Count: 0, tier3Count: 1 },
+    });
   });
 });
 
@@ -688,6 +767,11 @@ describe("getPyroxenePlannerContents 픽업 외 모집 가능 students", () => {
     jest
       .mocked(getPostgresConfirmedRecruitmentGroupRows)
       .mockImplementation(confirmedRowsFor(["fes-event"], { "fes-event:fes-group": ["k"] }));
+    jest
+      .mocked(readPageRecruitments)
+      .mockImplementation(
+        fakeReadPageRecruitments({ lists: { "fes-event:fes-group": ["k"] }, poolStudents: () => [poolStudent("k")] }),
+      );
 
     const contents = await getPyroxenePlannerContents({} as Env);
     return contents.find((content) => content.uid === "fes-event");

@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
+import {
+  getPostgresConfirmedRecruitmentGroupRows,
+  getPostgresRecruitmentGroupRows,
+} from "~/db/postgres/timeline-content-recruitment-groups";
 import { fetchRouteCached } from "~/lib/cache";
 import { getEventMinigameType } from "~/models/event-content";
 import { getFavoritedCounts } from "~/models/favorite-students";
@@ -11,6 +14,7 @@ import {
   findEventsForRecruitmentStudent,
   getHomeMainStoryContent,
   getTimelineContentsByContentTypes,
+  getTimelineContentsByUids,
   groupTimelineContentsByRecruitmentGroupUid,
 } from "~/models/timeline-content.server";
 import {
@@ -22,13 +26,16 @@ import {
 } from "~/views/home";
 import { getUpcomingRaidContents } from "~/views/raid-content";
 import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+import { recruitmentRowsFor } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+  getPostgresRecruitmentGroupRows: jest.fn(),
 }));
 
 beforeEach(() => {
   jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
+  jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(recruitmentRowsFor([]));
 });
 
 const mockLogger = { error: jest.fn() };
@@ -43,6 +50,7 @@ jest.mock("~/models/timeline-content.server", () => ({
   findEventsForRecruitmentStudent: jest.fn(() => []),
   getHomeMainStoryContent: jest.fn(),
   getTimelineContentsByContentTypes: jest.fn(),
+  getTimelineContentsByUids: jest.fn(async () => []),
   groupTimelineContentsByRecruitmentGroupUid: jest.fn(() => new Map()),
 }));
 jest.mock("~/models/recruitment", () => ({
@@ -61,7 +69,9 @@ const env = {} as Env;
 const ctx = {} as ExecutionContext;
 
 function healthySources() {
-  jest.mocked(getTimelineContentsByContentTypes).mockResolvedValue([]);
+  jest
+    .mocked(getTimelineContentsByContentTypes)
+    .mockImplementation(async (_env, types) => (types.includes("joint_firing_drill") ? [] : []));
   jest.mocked(getRecruitmentGroupsOrThrow).mockResolvedValue([]);
   jest.mocked(getFavoritedCounts).mockResolvedValue([]);
   jest.mocked(getUpcomingRaidContents).mockResolvedValue([]);
@@ -174,6 +184,8 @@ describe("getIndexContents recruitment groups", () => {
       uid,
       name: uid,
       contentType: "event",
+      // No BAQL event, so no run hands a student out.
+      contentUid: null,
       startAt: "2020-01-01T00:00:00.000Z",
       endAt: "2099-01-01T00:00:00.000Z",
       imageUrl: null,
@@ -197,7 +209,9 @@ describe("getIndexContents recruitment groups", () => {
     healthySources();
     const eventA = timelineEvent("event-a", ["student-a"]);
     const eventB = timelineEvent("event-b", ["student-b"]);
-    jest.mocked(getTimelineContentsByContentTypes).mockResolvedValue([eventA, eventB]);
+    jest
+      .mocked(getTimelineContentsByContentTypes)
+      .mockImplementation(async (_env, types) => (types.includes("joint_firing_drill") ? [] : [eventA, eventB]));
     jest
       .mocked(groupTimelineContentsByRecruitmentGroupUid)
       .mockReturnValue(new Map([["group-1", [eventA, eventB]]]) as never);
@@ -209,11 +223,21 @@ describe("getIndexContents recruitment groups", () => {
       );
       return matches.length > 0 ? matches : events;
     });
-    jest
-      .mocked(getRecruitmentGroupsOrThrow)
-      .mockResolvedValue([
-        { uid: "group-1", recruitments: [recruitment("student-a"), recruitment("student-b")] },
-      ] as never);
+    jest.mocked(getRecruitmentGroupsOrThrow).mockResolvedValue([
+      {
+        uid: "group-1",
+        startAt: "2020-01-01T00:00:00.000Z",
+        endAt: "2099-01-01T00:00:00.000Z",
+        recruitments: [recruitment("student-a"), recruitment("student-b")],
+      },
+    ] as never);
+    jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(
+      recruitmentRowsFor([
+        ["event-a", "group-1"],
+        ["event-b", "group-1"],
+      ]),
+    );
+    jest.mocked(getTimelineContentsByUids).mockResolvedValue([eventA, eventB]);
     mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
 
     const result = await getIndexContents(env, false, ctx);
@@ -235,7 +259,9 @@ describe("getIndexContents recruitment groups", () => {
     it("shows the group's merged 픽업 외 모집 가능 list after its featured students", async () => {
       healthySources();
       const event = timelineEvent("event-a", null);
-      jest.mocked(getTimelineContentsByContentTypes).mockResolvedValue([event]);
+      jest
+        .mocked(getTimelineContentsByContentTypes)
+        .mockImplementation(async (_env, types) => (types.includes("joint_firing_drill") ? [] : [event]));
       jest.mocked(groupTimelineContentsByRecruitmentGroupUid).mockReturnValue(new Map([["group-1", [event]]]) as never);
       const since = "2020-01-01T00:00:00.000Z";
       const until = "2099-01-01T00:00:00.000Z";
@@ -252,8 +278,9 @@ describe("getIndexContents recruitment groups", () => {
         },
       ] as never);
       jest
-        .mocked(getPostgresConfirmedRecruitmentGroupRows)
-        .mockImplementation(confirmedRowsFor(["event-a"], { "event-a:group-1": ["student-k"] }));
+        .mocked(getPostgresRecruitmentGroupRows)
+        .mockImplementation(recruitmentRowsFor([["event-a", "group-1"]], { "event-a:group-1": ["student-k"] }));
+      jest.mocked(getTimelineContentsByUids).mockResolvedValue([event]);
       jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([poolStudent("student-k")]);
       mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
 
@@ -282,8 +309,8 @@ describe("getIndexContents recruitment groups", () => {
       },
     ] as never);
     jest
-      .mocked(getPostgresConfirmedRecruitmentGroupRows)
-      .mockImplementation(confirmedRowsFor(["event-a"], { "event-a:group-1": ["student-x"] }));
+      .mocked(getPostgresRecruitmentGroupRows)
+      .mockImplementation(recruitmentRowsFor([["event-a", "group-1"]], { "event-a:group-1": ["student-x"] }));
     jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([]);
     mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
 

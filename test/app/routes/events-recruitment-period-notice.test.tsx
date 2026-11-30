@@ -17,15 +17,16 @@ import { getTimelineContent, getTimelineContentsByRecruitmentGroupUids } from "~
 import { getEventShopPortalData } from "~/routes/events.$uid._components/event-shop-availability";
 import { buildEventScreens, type EventLayoutContext } from "~/routes/events.$uid._components/event-screens";
 import EventIndex, { loader } from "~/routes/events.$uid._index";
-import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
-import { confirmedRowsFor } from "../../helpers/non-pickup-students";
+import { getPostgresRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
+import { recruitmentRowsFor } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+  getPostgresRecruitmentGroupRows: jest.fn(),
 }));
 
 beforeEach(() => {
-  jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor(["future-event"]));
+  jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(recruitmentRowsFor([["future-event", "group-a"]]));
 });
 
 jest.mock("react-router", () => {
@@ -70,7 +71,11 @@ jest.mock("../../../app/routes/events.$uid._components/EventOpinions", () => {
 });
 jest.mock("~/models/event-content", () => {
   const actual = jest.requireActual<typeof import("~/models/event-content")>("~/models/event-content");
-  return { ...actual, getEventMinigameType: jest.fn<typeof getEventMinigameType>().mockResolvedValue(null) };
+  return {
+    ...actual,
+    getEventContentsList: jest.fn(async () => []),
+    getEventMinigameType: jest.fn<typeof getEventMinigameType>().mockResolvedValue(null),
+  };
 });
 jest.mock("../../../app/routes/events.$uid._components/event-shop-availability", () => ({
   getEventShopPortalData: jest.fn<typeof getEventShopPortalData>().mockResolvedValue({
@@ -107,6 +112,7 @@ jest.mock("~/models/sensei", () => ({
 }));
 
 jest.mock("~/models/timeline-content.server", () => ({
+  getEventScheduleRows: jest.fn(async () => []),
   getTimelineContent: jest.fn(),
   getTimelineContentsByRecruitmentGroupUids: jest.fn(),
 }));
@@ -242,7 +248,6 @@ describe("event recruitment period notice loader", () => {
       recruitments: [],
     });
     expect(mockedGetRecruitmentGroupByUidStrict).toHaveBeenCalledWith(env, "group-a");
-    expect(mockedNormalizeRecruitmentGroupPeriod).toHaveBeenCalledWith(recruitmentGroup as never);
     expect(result).toMatchObject({
       hideRecruitmentOpinions: true,
       canFilterRecruitmentOpinions: true,
@@ -519,8 +524,8 @@ describe("event page 픽업 외 모집 가능 students", () => {
     mockedGetRecruitmentGroupByUidStrict.mockResolvedValue(fesGroup(recruitments) as never);
     mockedGetRecruitmentPoolStudents.mockResolvedValue([kei] as never);
     jest
-      .mocked(getPostgresConfirmedRecruitmentGroupRows)
-      .mockImplementation(confirmedRowsFor(["future-event"], { "future-event:group-a": ["10135"] }));
+      .mocked(getPostgresRecruitmentGroupRows)
+      .mockImplementation(recruitmentRowsFor([["future-event", "group-a"]], { "future-event:group-a": ["10135"] }));
 
     const result = await loadEventData();
 
@@ -553,8 +558,8 @@ describe("event page 픽업 외 모집 가능 students", () => {
     mockedGetRecruitmentGroupByUidStrict.mockResolvedValue(fesGroup([featured]) as never);
     mockedGetRecruitmentPoolStudents.mockResolvedValue([] as never);
     jest
-      .mocked(getPostgresConfirmedRecruitmentGroupRows)
-      .mockImplementation(confirmedRowsFor(["future-event"], { "future-event:group-a": ["10135"] }));
+      .mocked(getPostgresRecruitmentGroupRows)
+      .mockImplementation(recruitmentRowsFor([["future-event", "group-a"]], { "future-event:group-a": ["10135"] }));
 
     const result = await loadEventData();
 
@@ -563,7 +568,7 @@ describe("event page 픽업 외 모집 가능 students", () => {
   });
 
   it("shows the recruitment failure state when the page has no row for its group", async () => {
-    jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
+    jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(recruitmentRowsFor([]));
 
     const result = await loadEventData();
 

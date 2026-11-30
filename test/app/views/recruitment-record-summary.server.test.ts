@@ -9,6 +9,14 @@ import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../he
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
 }));
+jest.mock("~/models/forecast-release-dates.server", () => ({
+  getForecastReleaseDates: jest.fn(async () => new Map()),
+  getKoreanRecruitmentPoolStudents: (...args: unknown[]) =>
+    (
+      jest.requireMock("~/models/recruitment") as { getRecruitmentPoolStudents: (...args: unknown[]) => unknown }
+    ).getRecruitmentPoolStudents(...args),
+  koreanReleaseAt: (releaseAt: string | null) => releaseAt,
+}));
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupsByUids: jest.fn(),
   getRecruitmentPoolStudents: jest.fn(),

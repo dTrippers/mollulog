@@ -1,5 +1,4 @@
 import { getPostgresWalkthroughTimelineLikeSummaries } from "~/db/postgres/walkthrough-timeline-likes";
-import { filterRecruitmentsByStudentUids } from "~/domain/recruitment-identity";
 import type { CommunityFeedPost } from "~/models/community";
 import {
   type CommunityFeedStatsRecruitmentGroup,
@@ -9,6 +8,7 @@ import {
 import { renderMarkdownToSafeHtml } from "~/lib/markdown.server";
 import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import { getRecruitmentGroupsByUids } from "~/models/recruitment";
+import { type PageRecruitment, pageRecruitmentList, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { getAllStudentsMap } from "~/models/student";
 import { getGradingTagsByGradingUids } from "~/models/student-grading-tag.server";
 import { getTimelineContentsByUids } from "~/models/timeline-content.server";
@@ -53,18 +53,27 @@ export async function enrichCommunityFeedPosts(
     .map((content) => content.recruitmentGroupUid)
     .filter((uid): uid is string => uid !== null);
   // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists, not BAQL's.
-  const recruitmentGroups =
-    recruitmentGroupUids.length > 0
-      ? await showRecruitmentGroups(env, await getRecruitmentGroupsByUids(env, recruitmentGroupUids))
-      : [];
+  const baqlRecruitmentGroups = recruitmentGroupUids.length > 0 ? await getRecruitmentGroupsByUids(env, recruitmentGroupUids) : [];
+  const recruitmentGroups = await showRecruitmentGroups(env, baqlRecruitmentGroups);
   const recruitmentGroupMap = new Map<string, CommunityFeedStatsRecruitmentGroup>(
     recruitmentGroups.map((group) => [group.uid, group]),
   );
-  const recruitmentStatsByPostUid = await getRecruitmentFeedStatsByPostUid(env, posts, {
-    allStudentsMap,
-    recruitmentGroupMap,
-    timelineContentMap,
-  });
+  // A subject's pickups: its BAQL group's, and those of the forecast periods of its page.
+  const [recruitmentStatsByPostUid, pages] = await Promise.all([
+    getRecruitmentFeedStatsByPostUid(env, posts, {
+      allStudentsMap,
+      recruitmentGroupMap,
+      timelineContentMap,
+    }),
+    timelineContents.length > 0
+      ? readPageRecruitments(
+          env,
+          timelineContents,
+          new Map(baqlRecruitmentGroups.map((group) => [group.uid, group])),
+          { ctx },
+        )
+      : new Map<string, PageRecruitment>(),
+  ]);
 
   return {
     studentsByUid: Object.fromEntries(
@@ -104,9 +113,8 @@ export async function enrichCommunityFeedPosts(
         pickupStudents: post.subjectContentUid
           ? (() => {
               const subjectContent = timelineContentMap.get(post.subjectContentUid);
-              const group = recruitmentGroupMap.get(subjectContent?.recruitmentGroupUid ?? "");
-              return filterRecruitmentsByStudentUids(
-                group?.recruitments ?? [],
+              return pageRecruitmentList(
+                pages.get(post.subjectContentUid),
                 subjectContent?.recruitmentStudentUids ?? null,
               )
                 .filter(

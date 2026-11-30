@@ -3,8 +3,8 @@ import {
   getRecruitmentRuleSet,
   type RecruitmentRuleSet,
 } from "~/domain/recruitment-cost";
-import { filterRecruitmentsByStudentUids, getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
-import { buildRecruitmentPoolSnapshot } from "~/domain/recruitment-simulator";
+import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
+import { buildRecruitmentPoolSnapshot, type SimulationRecruitmentGroup } from "~/domain/recruitment-simulator";
 import type { RecruitmentTypeEnum } from "~/graphql/graphql";
 import { compareInstantAsc, compareInstantDesc, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { bossImageUrl } from "~/models/assets";
@@ -18,10 +18,16 @@ import { getKoreanMainStories } from "~/models/main-story.server";
 import { getRaidRowScheduleDetail, loadRaidRowResolver } from "~/models/raid-season.server";
 import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import {
+  type PageRecruitment,
+  pageRecruitmentList,
+  pageSimulationGroup,
+  readPageRecruitments,
+} from "~/models/recruitment-pages.server";
+import {
   getRecruitmentGroupsByUids,
-  getRecruitmentPoolStudents,
   type ShownRecruitmentGroup as RecruitmentGroup,
 } from "~/models/recruitment";
+import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import { getAllStudentsMap } from "~/models/student";
 import { getStudentDirectoryStudents } from "~/models/student-directory";
 import type { TimelineContent, TimelineContentType } from "~/models/timeline-content";
@@ -179,8 +185,8 @@ function toRecruitmentDetail(
 }
 
 function buildRecruitmentPoolInfo(
-  group: RecruitmentGroup,
-  recruitmentPoolStudents: Awaited<ReturnType<typeof getRecruitmentPoolStudents>>,
+  group: SimulationRecruitmentGroup,
+  recruitmentPoolStudents: Awaited<ReturnType<typeof getKoreanRecruitmentPoolStudents>>,
 ): PyroxeneEventVariant["recruitmentPool"] {
   const snapshot = buildRecruitmentPoolSnapshot({ recruitmentGroup: group, students: recruitmentPoolStudents });
   const provisionalTier3PickupCount = group.recruitments.filter(
@@ -217,14 +223,33 @@ export async function getPyroxenePlannerContents(
   ].sort((a, b) => compareInstantAsc(getContentStartAt(a), getContentStartAt(b)));
 
   const recruitmentGroupUids = allContents.map(getContentRecruitmentGroupUid).filter((uid) => uid !== null) as string[];
-  const [recruitmentGroups, studentsMap, recruitmentPoolStudents, directoryStudents, { resolve: resolveRaidRow }] =
-    await Promise.all([
-      // A group's "픽업 외 모집 가능" students come from MolluLog's lists, merged over the contents that show it.
-      getRecruitmentGroupsByUids(env, recruitmentGroupUids, forceRefresh).then((groups) =>
+  const recruitmentPagesPromise = getRecruitmentGroupsByUids(env, recruitmentGroupUids, forceRefresh).then(
+    async (groups): Promise<[RecruitmentGroup[], Map<string, PageRecruitment>]> => {
+      const pageContents = eventContents.filter(
+        (content) => !raidUids.has(content.uid) && EVENT_CONTENT_TYPES.includes(content.contentType),
+      );
+      return Promise.all([
+        // A shared group's "픽업 외 모집 가능" students come from MolluLog's lists, merged over the contents that show it.
         showRecruitmentGroups(env, groups, { ctx, forceRefresh }),
-      ),
+        // A content's own recruitment: its group, its forecast periods and the students its run hands out.
+        readPageRecruitments(env, pageContents, new Map(groups.map((group) => [group.uid, group])), {
+          ctx,
+          forceRefresh,
+        }),
+      ]);
+    },
+  );
+  const [
+    [recruitmentGroups, recruitmentPages],
+    studentsMap,
+    recruitmentPoolStudents,
+    directoryStudents,
+    { resolve: resolveRaidRow },
+  ] =
+    await Promise.all([
+      recruitmentPagesPromise,
       getAllStudentsMap(env, true),
-      getRecruitmentPoolStudents(env, forceRefresh),
+      getKoreanRecruitmentPoolStudents(env, forceRefresh),
       getStudentDirectoryStudents(env, true),
       loadRaidRowResolver(env, raidContents, { forceRefresh }),
     ]);
@@ -246,26 +271,38 @@ export async function getPyroxenePlannerContents(
 
       if (EVENT_CONTENT_TYPES.includes(content.contentType)) {
         const group = content.recruitmentGroupUid ? recruitmentGroupMap.get(content.recruitmentGroupUid) : undefined;
+        const page = recruitmentPages.get(content.uid);
+        const earnablePyroxene = content.earnablePyroxene ?? null;
+        const siblingEvents = content.recruitmentGroupUid
+          ? (eventsByRecruitmentGroupUid.get(content.recruitmentGroupUid) ?? [])
+          : [];
+        const shared = siblingEvents.length > 1;
+        // A shared group is surfaced once, as the merged entry below; the content keeps its other periods.
+        const ownPage: PageRecruitment | undefined =
+          page && shared
+            ? {
+                ...page,
+                periods: page.periods.filter(
+                  (period) => !(period.kind === "group" && period.group.uid === content.recruitmentGroupUid),
+                ),
+                handedOut: [],
+              }
+            : page;
+        const ownRecruitments = pageRecruitmentList(ownPage, content.recruitmentStudentUids);
+        const ownPrimaryPeriod = ownPage?.periods[0];
+        const ownRecruitmentGroup = ownPrimaryPeriod ? pageSimulationGroup(ownPrimaryPeriod) : undefined;
 
         // Use the latest recruitment until date when endAt is missing.
         const until =
           content.endAt ??
-          group?.recruitments.reduce<UtcIsoString | null>(
+          [...(shared ? (group?.recruitments ?? []) : []), ...ownRecruitments].reduce<UtcIsoString | null>(
             (max, r) => (r.until ? (max && compareInstantDesc(max, r.until) < 0 ? max : toUtcIso(r.until)) : max),
             null,
           );
         if (!until) return [];
 
-        const earnablePyroxene = content.earnablePyroxene ?? null;
-        const siblingEvents = content.recruitmentGroupUid
-          ? (eventsByRecruitmentGroupUid.get(content.recruitmentGroupUid) ?? [])
-          : [];
-
-        if (siblingEvents.length <= 1) {
-          const recruitments = filterRecruitmentsByStudentUids(
-            group?.recruitments ?? [],
-            content.recruitmentStudentUids,
-          ).map((r) => toRecruitmentDetail(r, studentsMap, acquisitionTypes));
+        if (!shared) {
+          const recruitments = ownRecruitments.map((r) => toRecruitmentDetail(r, studentsMap, acquisitionTypes));
 
           return [
             {
@@ -278,11 +315,13 @@ export async function getPyroxenePlannerContents(
               until,
               earnablePyroxene,
               tags: content.tags,
-              recruitmentRuleSet: group
-                ? getRecruitmentRuleSet(group.startAt, callChargeAnchor.startAt)
+              recruitmentRuleSet: ownRecruitmentGroup
+                ? getRecruitmentRuleSet(ownRecruitmentGroup.startAt, callChargeAnchor.startAt)
                 : "legacy_points",
               recruitments,
-              recruitmentPool: group ? buildRecruitmentPoolInfo(group, recruitmentPoolStudents) : undefined,
+              recruitmentPool: ownRecruitmentGroup
+                ? buildRecruitmentPoolInfo(ownRecruitmentGroup, recruitmentPoolStudents)
+                : undefined,
             },
           ];
         }
@@ -297,8 +336,13 @@ export async function getPyroxenePlannerContents(
           until,
           earnablePyroxene,
           tags: content.tags,
-          recruitmentRuleSet: "legacy_points",
-          recruitments: [],
+          recruitmentRuleSet: ownRecruitmentGroup
+            ? getRecruitmentRuleSet(ownRecruitmentGroup.startAt, callChargeAnchor.startAt)
+            : "legacy_points",
+          recruitments: ownRecruitments.map((r) => toRecruitmentDetail(r, studentsMap, acquisitionTypes)),
+          ...(ownRecruitmentGroup
+            ? { recruitmentPool: buildRecruitmentPoolInfo(ownRecruitmentGroup, recruitmentPoolStudents) }
+            : {}),
         };
 
         const recruitmentGroupUid = content.recruitmentGroupUid as string;

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
 import {
+  type BaqlJointFiringDrill,
   type HomeCampaign,
   type HomeJointFiringDrill,
+  koreanJointFiringDrills,
   selectHomeCampaigns,
   selectHomeJointFiringDrill,
   selectHomeMainStory,
@@ -89,7 +91,6 @@ function drill(overrides: Partial<HomeJointFiringDrill> = {}): HomeJointFiringDr
     defenseType: Defense.Elastic,
     schedules: [
       {
-        region: "gl",
         startAt: "2026-08-20T00:00:00.000Z",
         endAt: "2026-08-23T00:00:00.000Z",
       },
@@ -99,19 +100,15 @@ function drill(overrides: Partial<HomeJointFiringDrill> = {}): HomeJointFiringDr
 }
 
 describe("selectHomeJointFiringDrill", () => {
-  it("prefers an ongoing GL schedule over a closer upcoming schedule", () => {
+  it("prefers an ongoing schedule over a closer upcoming schedule", () => {
     expect(
       selectHomeJointFiringDrill(
         [
           drill({
             season: 51,
-            schedules: [{ region: "gl", startAt: "2026-08-10T00:00:00.000Z", endAt: "2026-08-19T00:00:00.000Z" }],
+            schedules: [{ startAt: "2026-08-10T00:00:00.000Z", endAt: "2026-08-19T00:00:00.000Z" }],
           }),
           drill(),
-          drill({
-            season: 99,
-            schedules: [{ region: "jp", startAt: "2026-08-18T00:00:00.000Z", endAt: "2026-08-20T00:00:00.000Z" }],
-          }),
         ],
         now,
       ),
@@ -125,14 +122,14 @@ describe("selectHomeJointFiringDrill", () => {
     });
   });
 
-  it("selects the closest upcoming GL schedule and distinguishes no schedule", () => {
+  it("selects the closest upcoming schedule and distinguishes no schedule", () => {
     const closest = drill({
       season: 53,
-      schedules: [{ region: "gl", startAt: "2026-08-19T00:00:00.000Z", endAt: null }],
+      schedules: [{ startAt: "2026-08-19T00:00:00.000Z", endAt: null }],
     });
     const farther = drill({
       season: 54,
-      schedules: [{ region: "gl", startAt: "2026-08-25T00:00:00.000Z", endAt: null }],
+      schedules: [{ startAt: "2026-08-25T00:00:00.000Z", endAt: null }],
     });
 
     expect(selectHomeJointFiringDrill([farther, closest], now)).toEqual({
@@ -148,12 +145,63 @@ describe("selectHomeJointFiringDrill", () => {
 
   it("treats an active schedule without an end or a type label as an error", () => {
     expect(
-      selectHomeJointFiringDrill(
-        [drill({ schedules: [{ region: "gl", startAt: "2026-08-18T00:00:00.000Z", endAt: null }] })],
-        now,
-      ),
+      selectHomeJointFiringDrill([drill({ schedules: [{ startAt: "2026-08-18T00:00:00.000Z", endAt: null }] })], now),
     ).toEqual({ kind: "error" });
     expect(selectHomeJointFiringDrill([drill({ drillType: "future_type" })], now)).toEqual({ kind: "error" });
+  });
+});
+
+describe("koreanJointFiringDrills", () => {
+  function baqlDrill(overrides: Partial<BaqlJointFiringDrill> = {}): BaqlJointFiringDrill {
+    return {
+      uid: "jfd-55",
+      season: 55,
+      drillType: "shooting",
+      terrain: Terrain.Outdoor,
+      defenseType: Defense.Elastic,
+      schedules: [{ region: "jp", startAt: "2026-05-01T00:00:00.000Z", endAt: "2026-05-04T00:00:00.000Z" }],
+      ...overrides,
+    };
+  }
+  const row = {
+    uid: "row-55",
+    contentUid: "jfd-55",
+    startAt: "2026-08-20T00:00:00.000Z",
+    endAt: "2026-08-23T00:00:00.000Z",
+  };
+
+  it("takes the type, terrain and defense type from BAQL and the dates from the drill row while BAQL has no GL schedule", () => {
+    expect(koreanJointFiringDrills([baqlDrill()], [row])).toEqual([
+      {
+        season: 55,
+        drillType: "shooting",
+        terrain: Terrain.Outdoor,
+        defenseType: Defense.Elastic,
+        schedules: [{ startAt: "2026-08-20T00:00:00.000Z", endAt: "2026-08-23T00:00:00.000Z" }],
+      },
+    ]);
+  });
+
+  it("takes BAQL's GL schedules over the drill row once BAQL has them", () => {
+    const drill = baqlDrill({
+      schedules: [
+        { region: "jp", startAt: "2026-05-01T00:00:00.000Z", endAt: "2026-05-04T00:00:00.000Z" },
+        { region: "gl", startAt: "2026-08-21T00:00:00.000Z", endAt: "2026-08-24T00:00:00.000Z" },
+      ],
+    });
+    expect(koreanJointFiringDrills([drill], [row])[0]?.schedules).toEqual([
+      { startAt: "2026-08-21T00:00:00.000Z", endAt: "2026-08-24T00:00:00.000Z" },
+    ]);
+  });
+
+  it("leaves out a drill with neither a GL schedule nor a drill row", () => {
+    expect(koreanJointFiringDrills([baqlDrill()], [])).toEqual([]);
+  });
+
+  it("fails on a drill row that names no BAQL drill", () => {
+    expect(() => koreanJointFiringDrills([baqlDrill()], [{ ...row, contentUid: "jfd-99" }])).toThrow(
+      "joint firing drill row row-55 names no BAQL drill: jfd-99",
+    );
   });
 });
 

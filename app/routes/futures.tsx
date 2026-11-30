@@ -217,9 +217,16 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
 
     const currentUserId = currentUser?.id;
     const signedIn = currentUser !== null;
-    const recruitmentGroupUids = contents
-      .map((content) => content.recruitmentGroupUid)
-      .filter((uid): uid is string => uid !== null);
+    // The BAQL groups the shown recruitments belong to: a content's own, and the groups its forecast periods confirm.
+    const recruitmentGroupUids = [
+      ...new Set(
+        contents.flatMap((content) =>
+          content.recruitments.flatMap((recruitment) =>
+            recruitment.recruitmentGroupUid ? [recruitment.recruitmentGroupUid] : [],
+          ),
+        ),
+      ),
+    ];
     const commentSummariesPromise: Promise<CommentSummariesState> = ctx.tracing
       .enterSpan("comment_summaries", () =>
         getContentsCommentSummaries(
@@ -1244,12 +1251,12 @@ function FutureContentsScreen({
     const effectiveType = (content.raidInfo?.raidType ?? content.contentType) as EventType | RaidType;
     const students: FutureStudentEntry[] = content.recruitments.map((recruitment) => {
       const studentUid = recruitment.student?.uid ?? null;
+      // A record belongs to the recruitment's BAQL group; a forecast has none, so it takes no completion.
+      const recruitmentGroupUid = recruitment.recruitmentGroupUid ?? null;
       const favorited = favoritedSet.has(favoriteKeyOf(content.uid, recruitment.favoriteKey));
       const favoritedCount = favoriteCountByKey.get(favoriteKeyOf(content.uid, recruitment.favoriteKey)) ?? 0;
       const completed = Boolean(
-        content.recruitmentGroupUid &&
-          studentUid &&
-          completedSet.has(`${content.recruitmentGroupUid}\u0000${studentUid}`),
+        recruitmentGroupUid && studentUid && completedSet.has(`${recruitmentGroupUid}\u0000${studentUid}`),
       );
       // The loader carries no initial tier, so completion records the default tier, as the 1.x timeline did.
       const completionMeta: RecruitmentCompletionMeta = {
@@ -1259,7 +1266,8 @@ function FutureContentsScreen({
       };
       const canComplete = Boolean(
         completed ||
-          (studentUid &&
+          (recruitmentGroupUid &&
+            studentUid &&
             canCompleteRecruitmentStudent({
               recruitmentSince: recruitment.since,
               favorited,
@@ -1292,13 +1300,11 @@ function FutureContentsScreen({
             aiMarkKeys.has(recruitPickupKey(studentUid, recruitment.since)),
         ),
         completionMeta,
-        resultEditLink: content.recruitmentGroupUid
-          ? (resultLinkByGroup.get(content.recruitmentGroupUid) ?? null)
-          : null,
+        resultEditLink: recruitmentGroupUid ? (resultLinkByGroup.get(recruitmentGroupUid) ?? null) : null,
         onToggleFavorite: (next) => toggleFavorite(content.uid, recruitment.favoriteKey, next),
         onToggleComplete: (next) => {
-          if (content.recruitmentGroupUid && studentUid) {
-            setRecruitmentCompleted(content.uid, content.recruitmentGroupUid, studentUid, next, completionMeta);
+          if (recruitmentGroupUid && studentUid) {
+            setRecruitmentCompleted(content.uid, recruitmentGroupUid, studentUid, next, completionMeta);
           }
         },
       };
@@ -1320,9 +1326,7 @@ function FutureContentsScreen({
                   : null,
           }
         : null;
-    const completedAny = students.some((student) => student.completed);
-    const resultEditLink =
-      completedAny && content.recruitmentGroupUid ? (resultLinkByGroup.get(content.recruitmentGroupUid) ?? null) : null;
+    const resultEditLink = students.find((student) => student.completed)?.resultEditLink ?? null;
 
     return {
       uid: content.uid,

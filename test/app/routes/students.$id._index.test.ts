@@ -41,6 +41,12 @@ const mockGetRowsListingStudent =
       }>
     >
   >();
+const mockReadStudentRecruitmentPageUids = jest.fn<
+  (env: Env, studentUid: string, groupUids: readonly string[], options: { ctx?: unknown }) => Promise<string[]>
+>(async () => []);
+const mockGetTimelineContentsByUids = jest.fn<
+  (env: Env, uids: string[], options: { ctx?: unknown }) => Promise<unknown[]>
+>(async () => []);
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 
 jest.mock("~/auth/authenticator.server", () => ({
@@ -74,12 +80,17 @@ jest.mock("~/models/student-grading-tag.server", () => ({
 
 jest.mock("~/models/timeline-content.server", () => ({
   getTimelineContentsByRecruitmentGroupUids: mockGetTimelineContentsByRecruitmentGroupUids,
+  getTimelineContentsByUids: mockGetTimelineContentsByUids,
   // No raid row has a forecast season, so the Korean-server season list is BAQL's gl list.
   getFutureRaidRows: jest.fn(async () => []),
 }));
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRowsListingStudent: mockGetRowsListingStudent,
+}));
+
+jest.mock("~/models/recruitment-pages.server", () => ({
+  readStudentRecruitmentPageUids: mockReadStudentRecruitmentPageUids,
 }));
 
 jest.mock("~/views/student-detail-content.server", () => ({
@@ -331,6 +342,30 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
 
     expect(mockGetTimelineContentsByRecruitmentGroupUids).toHaveBeenCalledWith(env, ["5th-fes"], { ctx: undefined });
     expect(result.recruitments.map(({ uid }) => uid)).toEqual(["5th-fes"]);
+  });
+
+  it("lists the pages of forecast periods and handed-out runs, and leaves BAQL's given recruitments out", async () => {
+    const given = { pickup: true, recruitmentType: "given", recruitmentGroup: { uid: "given-group" } };
+    const forecastPage = {
+      uid: "art-on-strings",
+      name: "예정 이벤트",
+      startAt: "2027-03-09T02:00:00.000Z",
+      endAt: "2027-03-23T02:00:00.000Z",
+      imageUrl: null,
+      recruitmentGroupUid: null,
+      recruitmentStudentUids: null,
+    };
+    mockGetStudentDetailData.mockResolvedValueOnce(student([featured, given]));
+    mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([contents[0]]);
+    mockReadStudentRecruitmentPageUids.mockResolvedValueOnce(["art-on-strings"]);
+    mockGetTimelineContentsByUids.mockResolvedValueOnce([forecastPage]);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockReadStudentRecruitmentPageUids).toHaveBeenCalledWith(env, "10135", ["5th-fes"], { ctx: undefined });
+    expect(mockGetTimelineContentsByRecruitmentGroupUids).toHaveBeenCalledWith(env, ["5th-fes"], { ctx: undefined });
+    expect(mockGetTimelineContentsByUids).toHaveBeenCalledWith(env, ["art-on-strings"], { ctx: undefined });
+    expect(result.recruitments.map(({ uid }) => uid)).toEqual(["5th-fes", "art-on-strings"]);
   });
 
   it("fails the page when the rows cannot be read", async () => {

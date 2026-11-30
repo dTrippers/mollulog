@@ -19,6 +19,7 @@ import { runQuery } from "~/lib/baql";
 import { cacheKey, cacheQuery, fetchLazySourceCached, fetchSourceCached } from "~/lib/cache";
 import { compareInstantAsc, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { getAllRecruitmentGroups, getRecruitmentGroupsByUids, getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
+import { pageRecruitmentList, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { eventCardImageUrl } from "./assets";
 import type { RunType } from "./timeline-content";
 import { getEventScheduleRows, getTimelineContent, getTimelineContents } from "./timeline-content.server";
@@ -169,21 +170,22 @@ export async function getShopAvailableEvents(env: Env, ctx?: ExecutionContext): 
     env,
     shopContents.flatMap(({ recruitmentGroupUid }) => recruitmentGroupUid ? [recruitmentGroupUid] : []),
   );
-  const groupsByUid = new Map(groups.map((group) => [group.uid, group]));
+  // The page's BAQL groups and the featured students of its forecast periods, and the students its run hands out.
+  const pages = await readPageRecruitments(env, shopContents, new Map(groups.map((group) => [group.uid, group])), { ctx });
 
   return shopContents
     .map((content) => {
-      const group = content.recruitmentGroupUid ? groupsByUid.get(content.recruitmentGroupUid) : undefined;
-      const studentUids = content.recruitmentStudentUids;
+      const page = pages.get(content.uid);
+      const shown = page && (page.periods.length > 0 || page.handedOut.length > 0);
       return {
         uid: content.uid,
         name: content.name,
         since: content.startAt,
         until: content.endAt,
         isSpoiler: content.isSpoiler,
-        ...(group ? {
-          recruitments: group.recruitments
-            .filter(({ pickup, student }) => pickup && student && (studentUids === null || studentUids.includes(student.uid)))
+        ...(shown ? {
+          recruitments: pageRecruitmentList(page, content.recruitmentStudentUids)
+            .filter(({ pickup, student }) => pickup && student)
             .map(({ pickup, recruitmentType, student, studentName }) => ({
               pickup,
               recruitmentType,

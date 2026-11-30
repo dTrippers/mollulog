@@ -3,7 +3,7 @@ import { graphql } from "~/graphql";
 import type { RecruitmentGroupsListQuery, RecruitmentPoolStudentsQuery } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
-import { toUtcIso } from "~/lib/date-time";
+import { toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 
 const RECRUITMENT_GROUPS_CACHE_KEY = cacheKey("source", "recruitment-group", 1, "endAfterDays=7");
@@ -14,7 +14,7 @@ const BAQL_HISTORY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const recruitmentGroupsQuery = graphql(`
   query RecruitmentGroupsList($endAfter: ISO8601DateTime, $uids: [String!]) {
     recruitmentGroups(endAfter: $endAfter, uids: $uids) {
-      uid contentType contentUid startAt endAt recruitmentType
+      uid startAt endAt recruitmentType
       recruitments {
         recruitmentType pickup rerun since until studentName
         student { uid attackType defenseType role name schaleDbId initialTier releaseAt archiveAt }
@@ -43,7 +43,10 @@ type BaqlGroupRecruitment = RecruitmentGroup["recruitments"][number];
  * A recruitment a screen shows for a group: one of BAQL's, or a student of MolluLog's "픽업 외 모집 가능" list
  * (`non_pickup_student_uids`), which is read from BAQL's student list and so has no `schaleDbId`.
  */
-export type ShownRecruitment = Omit<BaqlGroupRecruitment, "student"> & {
+export type ShownRecruitment = Omit<BaqlGroupRecruitment, "student" | "since" | "until"> & {
+  /** BAQL's instant as it arrives (a string on the wire, typed `Date` by codegen), or a forecast's UTC instant. */
+  since: BaqlGroupRecruitment["since"] | UtcIsoString;
+  until: BaqlGroupRecruitment["until"] | UtcIsoString;
   student:
     | (Omit<NonNullable<BaqlGroupRecruitment["student"]>, "schaleDbId"> & {
         schaleDbId?: string | null;
@@ -108,6 +111,11 @@ export async function getAllRecruitmentGroups(env: Env, forceRefresh = false): P
     console.error("[getAllRecruitmentGroups] Failed", sanitizeErrorForLogging(error));
     return [];
   }
+}
+
+// Unlike getAllHistoricalRecruitmentGroups, a read failure rejects.
+export function getAllHistoricalRecruitmentGroupsOrThrow(env: Env, forceRefresh = false): Promise<RecruitmentGroup[]> {
+  return fetchAllHistoricalRecruitmentGroups(env, forceRefresh);
 }
 
 export async function getAllHistoricalRecruitmentGroups(env: Env, forceRefresh = false): Promise<RecruitmentGroup[]> {
