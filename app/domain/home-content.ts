@@ -191,6 +191,19 @@ export function selectHomeJointFiringDrill(
   return { kind: "upcoming", ...selected, startAt: schedule.startAt };
 }
 
+/**
+ * The name the home tile gives a selected drill (decision 1.1.62): a forecast drill by its MolluLog row's Korean title
+ * as stored (`name_i18n.ko`, such as "55차: 사격시험"), whether or not BAQL has its season; an announced drill by BAQL's
+ * season and type ("55차 사격시험"). Null when there is no name to show: a forecast row without a Korean title, or an
+ * announced drill without a season (which the selection already reports as an error).
+ */
+export function homeJointFiringDrillName(
+  selection: Extract<HomeJointFiringDrillSelection, { kind: "ongoing" | "upcoming" }>,
+): string | null {
+  if (selection.forecastRow !== null) return selection.forecastRow.nameI18n.ko || null;
+  return selection.season === null ? null : `${selection.season}차 ${selection.drillTypeLabel}시험`;
+}
+
 export function selectHomeMainStory(content: TimelineContent | null, now: UtcIsoString) {
   return content && !isInstantAfter(content.startAt, now) ? content : null;
 }

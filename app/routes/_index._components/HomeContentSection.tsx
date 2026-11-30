@@ -4,7 +4,12 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { RaidSummary } from "~/components/v2/features/futures/FutureTimeline";
 import { TrailingIconText } from "~/components/v2/primitives/TrailingIconText";
-import { selectHomeCampaigns, selectHomeJointFiringDrill, selectHomeMainStory } from "~/domain/home-content";
+import {
+  homeJointFiringDrillName,
+  selectHomeCampaigns,
+  selectHomeJointFiringDrill,
+  selectHomeMainStory,
+} from "~/domain/home-content";
 import {
   getHomeOngoingChip,
   getHomePublishChip,
@@ -48,12 +53,16 @@ function JointFiringDrillTile({
     return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
   const selection = selectHomeJointFiringDrill(result.data, now);
-  // A forecast drill without BAQL's season has no name the tile can show yet; it shows the failure state, never "null차".
-  if (selection.kind === "error" || (selection.kind !== "none" && selection.season === null)) {
+  if (selection.kind === "error") {
     return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
   if (selection.kind === "none") {
     return <HomeTile dense label={label} icon={icon} name="예정된 시즌이 없어요" />;
+  }
+  // A drill without a name to show (a forecast row without a Korean title) shows the failure state; no name is made up.
+  const name = homeJointFiringDrillName(selection);
+  if (name === null) {
+    return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
   const chip: HomeTimeChipValue =
     selection.kind === "ongoing"
@@ -65,7 +74,7 @@ function JointFiringDrillTile({
       label={label}
       icon={icon}
       chip={chip}
-      name={`${selection.season}차 ${selection.drillTypeLabel}시험`}
+      name={name}
       detail={
         <RaidSummary
           raid={{

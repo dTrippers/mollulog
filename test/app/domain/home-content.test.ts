@@ -3,6 +3,7 @@ import {
   type BaqlJointFiringDrill,
   type HomeCampaign,
   type HomeJointFiringDrill,
+  homeJointFiringDrillName,
   koreanJointFiringDrills,
   selectHomeCampaigns,
   selectHomeJointFiringDrill,
@@ -181,6 +182,41 @@ describe("selectHomeJointFiringDrill", () => {
       startAt: "2026-08-20T00:00:00.000Z",
     });
     expect(selectHomeJointFiringDrill([forecast(55)], now)).toMatchObject({ season: 55, forecastRow: row });
+  });
+});
+
+describe("homeJointFiringDrillName", () => {
+  const selected = {
+    kind: "upcoming" as const,
+    drillTypeLabel: "사격",
+    terrain: Terrain.Outdoor,
+    defenseType: Defense.Elastic,
+    startAt: "2026-08-20T00:00:00.000Z",
+  };
+  const row = (nameI18n: { ko?: string }) => ({
+    uid: "jfd-55",
+    contentUid: "jfd-55",
+    startAt: "2026-08-20T00:00:00.000Z",
+    endAt: "2026-08-23T00:00:00.000Z",
+    nameI18n,
+  });
+
+  it("names a forecast drill by its row's Korean title, with or without BAQL's season", () => {
+    expect(homeJointFiringDrillName({ ...selected, season: null, forecastRow: row({ ko: "55차: 사격시험" }) })).toBe(
+      "55차: 사격시험",
+    );
+    expect(homeJointFiringDrillName({ ...selected, season: 55, forecastRow: row({ ko: "55차: 사격시험" }) })).toBe(
+      "55차: 사격시험",
+    );
+  });
+
+  it("names an announced drill by BAQL's season and type", () => {
+    expect(homeJointFiringDrillName({ ...selected, season: 55, forecastRow: null })).toBe("55차 사격시험");
+  });
+
+  it("gives no name for a forecast row without a Korean title or an announced drill without a season", () => {
+    expect(homeJointFiringDrillName({ ...selected, season: 55, forecastRow: row({}) })).toBeNull();
+    expect(homeJointFiringDrillName({ ...selected, season: null, forecastRow: null })).toBeNull();
   });
 });
 

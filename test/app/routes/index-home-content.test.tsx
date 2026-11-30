@@ -649,15 +649,15 @@ describe("home joint firing drill and channel links", () => {
     expect(markup).toContain("탄력장갑");
   });
 
-  it("never names a forecast drill without BAQL's season as \"null차\", and shows the failure state instead", () => {
+  function renderDrill(drill: { season: number | null; ko?: string; forecast: boolean }) {
     const row = {
-      uid: "row-56",
-      contentUid: "jfd-56",
+      uid: "jfd-55",
+      contentUid: "jfd-55",
       startAt: "2026-10-27T02:00:00.000Z",
       endAt: "2026-10-30T02:00:00.000Z",
-      nameI18n: { ko: "56차: 돌파시험" },
+      nameI18n: drill.ko === undefined ? {} : { ko: drill.ko },
     };
-    const markup = render(
+    return render(
       <HomeContentSection
         overview={{
           campaigns: { status: "success", data: [] },
@@ -665,11 +665,11 @@ describe("home joint firing drill and channel links", () => {
             status: "success",
             data: [
               {
-                season: null,
-                drillType: "assault",
+                season: drill.season,
+                drillType: "shooting",
                 terrain: Terrain.Outdoor,
                 defenseType: Defense.Elastic,
-                schedules: [{ startAt: row.startAt, endAt: row.endAt, row }],
+                schedules: [{ startAt: row.startAt, endAt: row.endAt, row: drill.forecast ? row : null }],
               },
             ],
           },
@@ -680,8 +680,32 @@ describe("home joint firing drill and channel links", () => {
         onRetry={noop}
       />,
     );
+  }
+
+  it("names a forecast drill without BAQL's season by its MolluLog row's Korean title", () => {
+    const markup = renderDrill({ season: null, ko: "55차: 사격시험", forecast: true });
+    expect(markup).toContain("55차: 사격시험");
     expect(markup).not.toContain("null차");
+    expect(markup).toContain("야외");
+    expect(markup).toContain("탄력장갑");
+  });
+
+  it("names a forecast drill by its row's title even when BAQL has its season", () => {
+    const markup = renderDrill({ season: 55, ko: "55차: 사격시험", forecast: true });
+    expect(markup).toContain("55차: 사격시험");
+    expect(markup).not.toContain("55차 사격시험");
+  });
+
+  it("shows the failure state for a forecast row without a Korean title, with no made-up name", () => {
+    const markup = renderDrill({ season: 55, forecast: true });
     expect(markup).toContain("일정을 불러오지 못했어요");
+    expect(markup).not.toContain("55차");
+  });
+
+  it("shows the failure state for a drill with a GL schedule but no BAQL season", () => {
+    const markup = renderDrill({ season: null, forecast: false });
+    expect(markup).toContain("일정을 불러오지 못했어요");
+    expect(markup).not.toContain("null차");
   });
 
   it("links both official channels in a new window, from the static channel list", () => {
