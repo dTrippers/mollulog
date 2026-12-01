@@ -399,7 +399,8 @@ export async function getPyroxenePlannerContents(
         let until: UtcIsoString | null = content.endAt;
         let raidBossImageUrl: string | null = null;
 
-        // A raid row read with its raid columns resolves by its JP season; any other keeps the content uid lookup.
+        // A raid row resolves by the JP schedule its `content_uid` names; read with its raid columns, a forecast season
+        // also gets the Korean-server season number it owns.
         const raidRow = raidRowsByUid.get(content.uid) ?? content;
         const schedule = await getRaidRowScheduleDetail(env, raidRow, resolveRaidRow(raidRow), forceRefresh);
         if (schedule) {

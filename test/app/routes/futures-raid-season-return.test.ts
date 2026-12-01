@@ -60,7 +60,7 @@ function serveBaql(glSchedules: RaidScheduleListItem[], jpSchedules: RaidSchedul
 // The row's `content_uid` still names the forecast `gl` schedule BAQL lists today.
 const row = raidRow({
   uid: "raid-89",
-  contentUid: "gl_total_assault_89",
+  contentUid: "jp_total_assault_92",
   startAt: "2099-12-22T02:00:00Z",
   endAt: "2099-12-28T19:00:00Z",
   raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 92, glRaidSeasonIndex: 89 },

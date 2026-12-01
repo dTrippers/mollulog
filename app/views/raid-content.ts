@@ -1,5 +1,5 @@
 import type { Attack, Defense, Terrain } from "~/graphql/graphql";
-import { compareInstantAsc, getInstantTime, nowUtcIso } from "~/lib/date-time";
+import { compareInstantAsc, nowUtcIso } from "~/lib/date-time";
 import type { RaidType } from "~/models/content.d";
 import type { RaidSchedule, RaidScheduleListItem } from "~/models/raid";
 import {
@@ -124,9 +124,9 @@ export async function getUpcomingRaidContents(
 }
 
 /**
- * The rows of the raid types that have a season with a Korean-server season number. A row with a JP season shows the
- * schedule the rule resolves; a row without one keeps the lookup by its `content_uid` or, failing that, by its start.
- * Seasons come in BAQL's order, then forecast seasons in row order, each stably sorted by start.
+ * The rows of the raid types that have a season with a Korean-server season number, each with the schedule the rule
+ * resolves. A row that names no JP schedule has no season and is left out. Seasons come in BAQL's order, then forecast
+ * seasons in row order, each stably sorted by start.
  */
 async function selectRaidContentsOfTypes(
   env: Env,
@@ -140,12 +140,9 @@ async function selectRaidContentsOfTypes(
 
   const rowsByGlUid = new Map<string, TimelineRaidRow[]>();
   const forecastContents: TimelineRaidContent[] = [];
-  const unlinkedRows: TimelineRaidRow[] = [];
   for (const row of sortedRows) {
     const resolution = resolve(row);
-    if (resolution.kind === "unlinked") {
-      unlinkedRows.push(row);
-    } else if (resolution.kind === "gl") {
+    if (resolution.kind === "gl") {
       rowsByGlUid.set(resolution.schedule.uid, [...(rowsByGlUid.get(resolution.schedule.uid) ?? []), row]);
     } else if (resolution.kind === "jp") {
       const schedule = toRaidRowListSchedule(row, resolution);
@@ -157,35 +154,9 @@ async function selectRaidContentsOfTypes(
 
   const scheduledContents = glSchedules
     .filter((schedule) => raidTypeSet.has(schedule.raidType))
-    .flatMap((schedule) => {
-      const linkedRows = rowsByGlUid.get(schedule.uid);
-      if (linkedRows) {
-        return linkedRows.map((row) => toTimelineRaidContent(withoutRaidSeason(row), schedule));
-      }
-      // Only a row without a JP season is looked up by its `content_uid`: a linked row's may hold a `gl` uid of another
-      // season until M2 (stage 4 design 6.1).
-      const matchingContent = findRaidContentForSchedule(unlinkedRows, schedule);
-      if (!matchingContent) {
-        return [];
-      }
-      return [toTimelineRaidContent(withoutRaidSeason(matchingContent), schedule)];
-    });
+    .flatMap((schedule) =>
+      (rowsByGlUid.get(schedule.uid) ?? []).map((row) => toTimelineRaidContent(withoutRaidSeason(row), schedule)),
+    );
 
   return [...scheduledContents, ...forecastContents].sort((a, b) => compareInstantAsc(a.startAt, b.startAt));
-}
-
-/** How a row without a JP season finds its `gl` schedule: by its `content_uid`, otherwise by a unique start. */
-function findRaidContentForSchedule<T extends TimelineContent>(contents: T[], schedule: RaidScheduleMeta) {
-  const scheduleStartAt = schedule.startAt ? getInstantTime(schedule.startAt) : null;
-  const matchingContentByUid = contents.find((content) => content.contentUid === schedule.uid);
-  if (matchingContentByUid) {
-    return matchingContentByUid;
-  }
-
-  if (scheduleStartAt === null) {
-    return undefined;
-  }
-
-  const matchingContentsByStartAt = contents.filter((content) => getInstantTime(content.startAt) === scheduleStartAt);
-  return matchingContentsByStartAt.length === 1 ? matchingContentsByStartAt[0] : undefined;
 }

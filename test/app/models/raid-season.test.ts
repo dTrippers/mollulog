@@ -82,7 +82,7 @@ function serveBaqlWithoutForecasts() {
 function rowOf89(overrides: Partial<Parameters<typeof raidRow>[0]> = {}): TimelineRaidRow {
   return raidRow({
     uid: "gl_total_assault_89",
-    contentUid: "gl_total_assault_89",
+    contentUid: "jp_total_assault_92",
     startAt: "2026-12-22T02:00:00Z",
     endAt: "2026-12-28T19:00:00Z",
     raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 92, glRaidSeasonIndex: 89 },
@@ -93,7 +93,7 @@ function rowOf89(overrides: Partial<Parameters<typeof raidRow>[0]> = {}): Timeli
 function rowOfNightmare(glRaidSeasonIndex: number | null = 91): TimelineRaidRow {
   return raidRow({
     uid: "raid-nightmare",
-    contentUid: "gl_total_assault_91",
+    contentUid: "jp_total_assault_94",
     startAt: "2027-02-23T02:00:00Z",
     endAt: "2027-03-01T19:00:00Z",
     raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 94, glRaidSeasonIndex },
@@ -277,10 +277,12 @@ describe("getRaidRowSeasonPages", () => {
   const contents = () => [
     rowOf89(),
     rowOfNightmare(),
-    raidRow({ uid: "legacy", contentUid: "gl_unlimit_31", startAt: "2027-01-13T02:00:00Z", endAt: null }),
+    // The shape M3 gives the old unlimit and elimination rows: a JP schedule uid and no raid columns.
+    raidRow({ uid: "raid-tiphareth", contentUid: "jp_unlimit_31", startAt: "2027-01-06T02:00:00Z", endAt: null }),
+    raidRow({ uid: "no-schedule", startAt: "2027-01-13T02:00:00Z", endAt: null }),
   ];
 
-  it("links every row to the season page its content uid linked to while BAQL still lists every forecast", async () => {
+  it("links every row to the season of the JP schedule its content uid names while BAQL lists every forecast", async () => {
     serveBaqlToday();
     mockedGetAllRaidRows.mockResolvedValue(contents());
 
@@ -289,8 +291,27 @@ describe("getRaidRowSeasonPages", () => {
     expect(Object.fromEntries(pages)).toEqual({
       gl_total_assault_89: { raidType: "total_assault", seasonIndex: 89 },
       "raid-nightmare": { raidType: "total_assault", seasonIndex: 91 },
-      legacy: { raidType: "unlimit", seasonIndex: 31 },
+      "raid-tiphareth": { raidType: "unlimit", seasonIndex: 31 },
     });
+  });
+
+  it("does not read a row's raid columns: a row whose content uid names another JP schedule links to that season", async () => {
+    serveBaqlToday();
+    // A JP schedule uid that disagrees with the stored raid type and JP season (JP 92): the uid decides.
+    const rows = [rowOf89({ contentUid: "jp_unlimit_31" })];
+    mockedGetAllRaidRows.mockResolvedValue(rows);
+
+    const pages = await getRaidRowSeasonPages(env, rows);
+
+    expect(Object.fromEntries(pages)).toEqual({ gl_total_assault_89: { raidType: "unlimit", seasonIndex: 31 } });
+  });
+
+  it("links a row whose content uid is a gl uid nowhere", async () => {
+    serveBaqlToday();
+    const rows = [rowOf89({ contentUid: "gl_total_assault_89" })];
+    mockedGetAllRaidRows.mockResolvedValue(rows);
+
+    await expect(getRaidRowSeasonPages(env, rows)).resolves.toEqual(new Map());
   });
 
   it("links a forecast row by its own season number once BAQL drops the gl forecast, and no page without one", async () => {
@@ -301,6 +322,21 @@ describe("getRaidRowSeasonPages", () => {
     const pages = await getRaidRowSeasonPages(env, rows);
 
     expect(Object.fromEntries(pages)).toEqual({ gl_total_assault_89: { raidType: "total_assault", seasonIndex: 89 } });
+  });
+
+  it("links a forecast row without raid type and JP season by its JP schedule and its own season number", async () => {
+    serveBaqlWithoutForecasts();
+    const rows = [
+      rowOf89({
+        uid: "m3-shape",
+        raidSeason: { raidType: null, jpRaidSeasonIndex: null, glRaidSeasonIndex: 89 },
+      }),
+    ];
+    mockedGetAllRaidRows.mockResolvedValue(rows);
+
+    const pages = await getRaidRowSeasonPages(env, rows);
+
+    expect(Object.fromEntries(pages)).toEqual({ "m3-shape": { raidType: "total_assault", seasonIndex: 89 } });
   });
 });
 

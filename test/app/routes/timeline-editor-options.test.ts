@@ -32,7 +32,7 @@ function serveBaql(glSchedules: RaidScheduleListItem[], jpSchedules: RaidSchedul
 /** The forecast row of total assault #89, predicted from JP season 92 (페로로지라). */
 const forecastRowOf89 = raidRow({
   uid: "raid-89",
-  contentUid: "gl_total_assault_89",
+  contentUid: "jp_total_assault_92",
   startAt: "2026-12-22T02:00:00Z",
   endAt: "2026-12-28T19:00:00Z",
   raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 92, glRaidSeasonIndex: 89 },

@@ -58,7 +58,7 @@ function serveBaql(glSchedules: RaidScheduleListItem[], jpSchedules: RaidSchedul
 // The forecast row of total assault #89 has started; BAQL lags and lists no `gl` schedule for it, only JP season 92.
 const startedForecastRow = raidRow({
   uid: "raid-89",
-  contentUid: "gl_total_assault_89",
+  contentUid: "jp_total_assault_92",
   startAt: "2026-01-06T02:00:00Z",
   endAt: "2099-01-12T19:00:00Z",
   raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 92, glRaidSeasonIndex: 89 },

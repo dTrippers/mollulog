@@ -60,10 +60,13 @@ function createRaidSchedule({
   uid,
   raidType,
   startAt,
+  jpUid = null,
 }: {
   uid: string;
   raidType: string;
   startAt: string;
+  /** The uid of the JP schedule a `gl` schedule names; null for a JP schedule. */
+  jpUid?: string | null;
 }): RaidSchedule {
   return {
     uid,
@@ -77,7 +80,7 @@ function createRaidSchedule({
     raidBoss: { uid, name: uid },
     defenseTypeSets: [],
     defenseTypes: [],
-    jpSchedule: null,
+    jpSchedule: jpUid === null ? null : { uid: jpUid, seasonIndex: 1, startAt },
   } as unknown as RaidSchedule;
 }
 
@@ -103,32 +106,36 @@ function serveBaqlWithoutForecasts() {
   serveBaql([], JP_RAWS.map(raidListItem), JP_RAWS.map(raidDetail));
 }
 
-/** The MolluLog rows of the three forecast seasons, the way production stores them. Dates differ from BAQL's. */
+/**
+ * The MolluLog rows of the three forecast seasons, each naming its JP schedule by `content_uid`. Dates differ from
+ * BAQL's. `withColumns` keeps the raid type and JP season production stores after M2; without them a row has the shape
+ * M3 gives the old rows and Yuuka writes after ML-2. The Korean-server season number is kept either way.
+ */
 function forecastRows(seasons: { withColumns: boolean; glRaidSeasonIndexes?: Record<string, number | null> }) {
   const season = (raidType: string, jpRaidSeasonIndex: number, glRaidSeasonIndex: number | null): RaidRowSeason =>
     seasons.withColumns
       ? { raidType, jpRaidSeasonIndex, glRaidSeasonIndex }
-      : { raidType: null, jpRaidSeasonIndex: null, glRaidSeasonIndex: null };
+      : { raidType: null, jpRaidSeasonIndex: null, glRaidSeasonIndex };
   const glIndex = (uid: string, fallback: number) =>
     seasons.glRaidSeasonIndexes && uid in seasons.glRaidSeasonIndexes ? seasons.glRaidSeasonIndexes[uid] : fallback;
   return [
     raidRow({
       uid: "gl_total_assault_89",
-      contentUid: "gl_total_assault_89",
+      contentUid: "jp_total_assault_92",
       startAt: "2026-12-22T02:00:00Z",
       endAt: "2026-12-28T19:00:00Z",
       raidSeason: season("total_assault", 92, glIndex("gl_total_assault_89", 89)),
     }),
     raidRow({
       uid: "unlimit_31",
-      contentUid: "gl_unlimit_31",
+      contentUid: "jp_unlimit_31",
       startAt: "2027-01-13T02:00:00Z",
       endAt: "2027-02-15T19:00:00Z",
       raidSeason: season("unlimit", 31, glIndex("unlimit_31", 31)),
     }),
     raidRow({
       uid: "raid-nightmare",
-      contentUid: "gl_total_assault_91",
+      contentUid: "jp_total_assault_94",
       startAt: "2027-02-23T02:00:00Z",
       endAt: "2027-03-01T19:00:00Z",
       raidSeason: season("total_assault", 94, glIndex("raid-nightmare", 91)),
@@ -152,49 +159,49 @@ describe("getUpcomingRaidContents", () => {
     const contents = [
       createTimelineRaidContent({
         uid: "gl_allied_12",
-        contentUid: "gl_allied_12",
+        contentUid: "jp_allied_12",
         startAt: "2024-12-03T02:00:00.000Z",
         endAt: null,
       }),
       createTimelineRaidContent({
         uid: "gl_unlimit_24",
-        contentUid: "gl_unlimit_24",
+        contentUid: "jp_unlimit_24",
         startAt: "2026-06-24T02:00:00.000Z",
         endAt: "2026-07-20T19:00:00.000Z",
       }),
       createTimelineRaidContent({
         uid: "gl_allied_17",
-        contentUid: "gl_allied_17",
+        contentUid: "jp_allied_17",
         startAt: "2026-06-24T02:00:00.000Z",
         endAt: "2026-06-30T02:00:00.000Z",
       }),
       createTimelineRaidContent({
         uid: "raid-202607-binah",
-        contentUid: "gl_total_assault_83",
+        contentUid: "jp_total_assault_86",
         startAt: "2026-06-30T02:00:00.000Z",
         endAt: "2026-07-06T19:00:00.000Z",
       }),
       createTimelineRaidContent({
         uid: "gl_elimination_31",
-        contentUid: "gl_elimination_31",
+        contentUid: "jp_elimination_31",
         startAt: "2026-07-07T02:00:00.000Z",
         endAt: "2026-07-13T19:00:00.000Z",
       }),
     ];
     const schedules = [
-      createRaidSchedule({ uid: "gl_allied_12", raidType: "allied", startAt: "2024-12-03T02:00:00.000Z" }),
-      createRaidSchedule({ uid: "gl_unlimit_24", raidType: "unlimit", startAt: "2026-06-24T02:00:00.000Z" }),
-      createRaidSchedule({ uid: "gl_allied_17", raidType: "allied", startAt: "2026-06-24T02:00:00.000Z" }),
-      createRaidSchedule({
-        uid: "gl_total_assault_83",
-        raidType: "total_assault",
-        startAt: "2026-06-30T02:00:00.000Z",
-      }),
-      createRaidSchedule({ uid: "gl_elimination_31", raidType: "elimination", startAt: "2026-07-07T02:00:00.000Z" }),
-    ];
+      ["gl_allied_12", "jp_allied_12", "allied", "2024-12-03T02:00:00.000Z"],
+      ["gl_unlimit_24", "jp_unlimit_24", "unlimit", "2026-06-24T02:00:00.000Z"],
+      ["gl_allied_17", "jp_allied_17", "allied", "2026-06-24T02:00:00.000Z"],
+      ["gl_total_assault_83", "jp_total_assault_86", "total_assault", "2026-06-30T02:00:00.000Z"],
+      ["gl_elimination_31", "jp_elimination_31", "elimination", "2026-07-07T02:00:00.000Z"],
+    ] as const;
 
     mockedGetFutureRaidRows.mockResolvedValueOnce(contents);
-    serveBaql(schedules, [], []);
+    serveBaql(
+      schedules.map(([uid, jpUid, raidType, startAt]) => createRaidSchedule({ uid, raidType, startAt, jpUid })),
+      schedules.map(([, uid, raidType, startAt]) => createRaidSchedule({ uid, raidType, startAt })),
+      [],
+    );
 
     const result = await getUpcomingRaidContents(env, {
       limit: 3,
@@ -212,7 +219,7 @@ describe("getUpcomingRaidContents", () => {
     expect(getRaidSchedule).not.toHaveBeenCalled();
   });
 
-  it("does not attach raid metadata by start time when multiple raid contents share the same start time", async () => {
+  it("attaches no raid metadata to rows whose content uid names no BAQL JP schedule, even by start time", async () => {
     const env = {} as Env;
     const contents = [
       createTimelineRaidContent({
@@ -245,50 +252,69 @@ describe("getUpcomingRaidContents", () => {
     });
 
     expect(result).toEqual([]);
+    expect(getRaidSchedule).not.toHaveBeenCalled();
   });
 
   describe("rows with a JP season", () => {
     const env = {} as Env;
     const raidTypes = ["total_assault", "elimination", "unlimit"] as const;
 
-    it("show what their content uid showed while BAQL still lists the gl forecasts", async () => {
+    it("show the gl season of the JP schedule their content uid names, with or without the raid columns", async () => {
       serveBaqlToday();
-      mockedGetFutureRaidRows.mockResolvedValue(forecastRows({ withColumns: false }));
-      const before = {
-        home: await getUpcomingRaidContents(env, { raidTypes }),
-        futures: await getUpcomingRaidContents(env),
-      };
-
       mockedGetFutureRaidRows.mockResolvedValue(forecastRows({ withColumns: true }));
-      const after = {
+      const withColumns = {
         home: await getUpcomingRaidContents(env, { raidTypes }),
         futures: await getUpcomingRaidContents(env),
       };
 
-      expect(before.home.map((content) => content.raidSchedule?.uid)).toEqual([
+      mockedGetFutureRaidRows.mockResolvedValue(forecastRows({ withColumns: false }));
+      const withoutColumns = {
+        home: await getUpcomingRaidContents(env, { raidTypes }),
+        futures: await getUpcomingRaidContents(env),
+      };
+
+      expect(withColumns.home.map((content) => content.raidSchedule?.uid)).toEqual([
         "gl_total_assault_89",
         "gl_unlimit_31",
         "gl_total_assault_91",
       ]);
-      expect(before.futures.map((content) => content.raidInfo?.seasonIndex)).toEqual([89, 31, 91]);
-      expect(after).toEqual(before);
+      expect(withColumns.futures.map((content) => content.raidInfo?.seasonIndex)).toEqual([89, 31, 91]);
+      expect(withoutColumns).toEqual(withColumns);
     });
 
-    it("never use their content uid to choose the season", async () => {
+    it("never use their raid columns to choose the season", async () => {
       serveBaqlToday();
+      // The row's raid columns name JP season 92; its content uid names JP season 94.
       const rows = forecastRows({ withColumns: true }).map((row) =>
-        row.uid === "gl_total_assault_89" ? { ...row, contentUid: "gl_total_assault_91" } : row,
+        row.uid === "gl_total_assault_89" ? { ...row, contentUid: "jp_total_assault_94" } : row,
       );
       mockedGetFutureRaidRows.mockResolvedValue(rows);
 
       const futures = await getUpcomingRaidContents(env);
 
-      expect(futures[0]?.raidSchedule).toMatchObject({ uid: "gl_total_assault_89", seasonIndex: 89 });
+      expect(futures[0]?.raidSchedule).toMatchObject({ uid: "gl_total_assault_91", seasonIndex: 91 });
     });
 
-    it("show the JP schedule with the row's dates and season number once BAQL has no gl forecast", async () => {
+    it("show nothing for a row whose content uid is a gl uid", async () => {
+      serveBaqlToday();
+      const rows = forecastRows({ withColumns: true }).map((row) =>
+        row.uid === "gl_total_assault_89" ? { ...row, contentUid: "gl_total_assault_89" } : row,
+      );
+      mockedGetFutureRaidRows.mockResolvedValue(rows);
+
+      const futures = await getUpcomingRaidContents(env);
+
+      expect(futures[0]).toMatchObject({ uid: "gl_total_assault_89" });
+      expect(futures[0]?.raidInfo).toBeUndefined();
+      expect(futures[0]?.raidSchedule).toBeUndefined();
+    });
+
+    it.each([
+      true,
+      false,
+    ])("show the JP schedule with the row's dates and season number once BAQL has no gl forecast (raid columns: %s)", async (withColumns) => {
       serveBaqlWithoutForecasts();
-      mockedGetFutureRaidRows.mockResolvedValue(forecastRows({ withColumns: true }));
+      mockedGetFutureRaidRows.mockResolvedValue(forecastRows({ withColumns }));
 
       const [home, futures] = [await getUpcomingRaidContents(env, { raidTypes }), await getUpcomingRaidContents(env)];
 
@@ -388,13 +414,24 @@ describe("getUpcomingRaidContents", () => {
 });
 
 describe("enrichRaidContents", () => {
-  it("reads the detail of a row without a JP season by its content uid, as before", async () => {
+  it("reads the detail of the gl season of a row in the M3 shape, with the row's dates", async () => {
     serveBaqlToday();
 
     const [content] = await enrichRaidContents({} as Env, forecastRows({ withColumns: false }).slice(0, 1));
 
-    expect(mockedGetAllRaidSchedules).not.toHaveBeenCalled();
     expect(mockedGetRaidSchedule).toHaveBeenCalledWith({} as Env, "gl_total_assault_89", false);
     expect(content?.raidSchedule).toMatchObject({ uid: "gl_total_assault_89", startAt: "2026-12-22T02:00:00.000Z" });
+  });
+
+  it("reads nothing from BAQL for a row without a content uid, and shows it without schedule data", async () => {
+    serveBaqlToday();
+    const row = raidRow({ uid: "no-schedule", startAt: "2026-12-22T02:00:00Z", endAt: "2026-12-28T19:00:00Z" });
+
+    const [content] = await enrichRaidContents({} as Env, [row]);
+
+    expect(mockedGetAllRaidSchedules).not.toHaveBeenCalled();
+    expect(mockedGetRaidSchedule).not.toHaveBeenCalled();
+    expect(content).toMatchObject({ uid: "no-schedule" });
+    expect(content?.raidInfo).toBeUndefined();
   });
 });
