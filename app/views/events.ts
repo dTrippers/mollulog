@@ -1,4 +1,5 @@
 import { type KoreanEventSchedule, toKoreanEventSchedules } from "@dtrippers/mollulog-sdk";
+import { eventImage } from "~/domain/event-image";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import {
@@ -9,6 +10,7 @@ import {
   toUtcIso,
   type UtcIsoString,
 } from "~/lib/date-time";
+import { eventLogoImageUrls } from "~/models/assets";
 import { getEventContentGlSchedules, getEventContentsList, getEventShopContent } from "~/models/event-content";
 import type { RunType } from "~/models/timeline-content";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
@@ -26,7 +28,7 @@ export type EventListSchedule = {
   status: EventListScheduleStatus;
 };
 export type CachedEventListSchedule = Omit<EventListSchedule, "status">;
-export type CachedEventListItem = Omit<EventListItem, "schedules"> & {
+export type CachedEventListItem = Omit<EventListItem, "schedules" | "imageUrl" | "fallbackImageUrl"> & {
   schedules: Partial<Record<RunType, CachedEventListSchedule>>;
 };
 export type EventListItem = {
@@ -39,10 +41,6 @@ export type EventListItem = {
   latestTimelineUid: string;
   schedules: Partial<Record<RunType, EventListSchedule>>;
 };
-
-function getEventLogoImageUrl(eventUid: string, locale: "jp" | "kr"): string {
-  return `https://assets.baql.net/images/events/logo/${encodeURIComponent(eventUid)}_${locale}.webp`;
-}
 
 function parseEventListRunType(runType: string): RunType | null {
   if (runType === "first" || runType === "rerun" || runType === "permanent") {
@@ -111,9 +109,13 @@ function addEventListScheduleStatuses(event: CachedEventListItem, now: UtcIsoStr
       },
     ]),
   ) as EventListItem["schedules"];
+  // The Korean logo is published once a Korean run has started; an event whose every run is still upcoming has the
+  // Japanese one only.
+  const koreanRunStarted = Object.values(schedules).some((schedule) => schedule.status !== "upcoming");
 
   return {
     ...event,
+    ...eventLogoImageUrls(eventImage(event.uid, koreanRunStarted)),
     schedules,
   };
 }
@@ -126,7 +128,7 @@ async function getEventListCachedItems(
   return fetchRouteCached<CachedEventListItem[]>(
     env,
     ctx,
-    cacheKey("route", "events", 6, "list"),
+    cacheKey("route", "events", 7, "list"),
     async () => {
       const [eventContents, timelineContents] = await Promise.all([
         getEventContentsList(env, forceRefresh),
@@ -198,8 +200,6 @@ async function getEventListCachedItems(
           return {
             uid: eventContent.uid,
             name: timelineContent.first.name || eventContent.name,
-            imageUrl: getEventLogoImageUrl(eventContent.uid, "kr"),
-            fallbackImageUrl: getEventLogoImageUrl(eventContent.uid, "jp"),
             timelineImageUrl: timelineContent.timelineImage?.imageUrl ?? null,
             timelineImageBlurhash: timelineContent.timelineImage?.imageBlurhash ?? null,
             latestTimelineUid: timelineContent.latest.uid,

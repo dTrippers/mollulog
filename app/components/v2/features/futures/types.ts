@@ -1,3 +1,4 @@
+import type { EventImage } from "~/domain/event-image";
 import type { RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import type { Attack, Defense, Terrain } from "~/graphql/graphql";
 import type { UtcIsoString } from "~/lib/date-time";
@@ -35,8 +36,8 @@ export type FutureViewContent = {
   isSpoiler: boolean;
   tags: string[];
   minigameType: string | null;
-  // Content uid of the event logo. Raids use the boss image instead.
-  logoContentUid: string | null;
+  // The BAQL event image (`timelineContentEventImage`). Raids use the boss image instead.
+  eventImage: EventImage | null;
   raid: FutureRaidView | null;
   link: string;
   linkable: boolean;

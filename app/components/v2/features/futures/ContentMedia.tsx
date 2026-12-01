@@ -59,7 +59,7 @@ export function getContentTypeIcon(contentType: EventType | RaidType) {
   return typeIcon[contentType] ?? CalendarDaysIcon;
 }
 
-// Square media. A logo falls back from kr to jp, then to the type icon. A boss image crops to a fixed focus. A hidden
+// Square media. A logo tries its files in order (`EventImage.locales`), then falls back to the type icon. A boss image crops to a fixed focus. A hidden
 // spoiler shows an empty neutral placeholder, never a blurred image. Every failure, including one that happened before
 // hydration, resolves to the next source, so a broken image is never left on the page. The type icon fills the frame
 // while an image loads, then disappears when the image is ready; a transparent logo never sits on a filled square.
@@ -75,27 +75,38 @@ export function ContentMedia({
   typeLabel: string;
   size: ContentMediaSize;
 }) {
-  const [logoLocale, setLogoLocale] = useState<"kr" | "jp">("kr");
-  const [exhausted, setExhausted] = useState(false);
+  // The fallback state belongs to one image. A new source, such as another event picked while the frame stays mounted,
+  // starts again from its first file instead of inheriting the previous image's position or failure.
+  const sourceKey =
+    source.kind === "logo"
+      ? `logo:${source.image.eventUid}:${source.image.locales.join(",")}`
+      : source.kind === "boss"
+        ? `boss:${source.boss}`
+        : source.kind;
+  const [fallback, setFallback] = useState({ sourceKey, logoLocaleIndex: 0, exhausted: false });
+  const { logoLocaleIndex, exhausted } =
+    fallback.sourceKey === sourceKey ? fallback : { logoLocaleIndex: 0, exhausted: false };
+  const logoLocale = source.kind === "logo" ? source.image.locales[logoLocaleIndex] : undefined;
   const src =
     source.kind === "boss"
       ? bossImageUrl(source.boss)
-      : source.kind === "logo"
-        ? (eventIconImageUrl(source.contentUid, logoLocale) ?? null)
+      : source.kind === "logo" && logoLocale
+        ? eventIconImageUrl(source.image.eventUid, logoLocale)
         : null;
   const image = useImageFailure(src);
   const frameClassName = cn("relative block shrink-0 overflow-hidden rounded-md", sizeClassName[size]);
   const boxClassName = cn(frameClassName, "bg-v2-inset");
   const Icon = getContentTypeIcon(contentType);
 
+  const hasNextLogo = source.kind === "logo" && logoLocaleIndex + 1 < source.image.locales.length;
   useEffect(() => {
     if (!image.failed) return;
-    if (source.kind === "logo" && logoLocale === "kr") {
-      setLogoLocale("jp");
-      return;
-    }
-    setExhausted(true);
-  }, [image.failed, source.kind, logoLocale]);
+    setFallback(
+      hasNextLogo
+        ? { sourceKey, logoLocaleIndex: logoLocaleIndex + 1, exhausted: false }
+        : { sourceKey, logoLocaleIndex, exhausted: true },
+    );
+  }, [image.failed, hasNextLogo, sourceKey, logoLocaleIndex]);
 
   if (source.kind === "placeholder") {
     return <span aria-hidden="true" className={boxClassName} />;

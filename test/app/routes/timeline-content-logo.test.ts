@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { timelineContentLogoUid } from "~/domain/timeline-content";
 import { getFavoritedCounts } from "~/models/favorite-students";
 import { getRecruitGoal } from "~/models/recruit-recommendation-profile";
 import { loader as recruitLoader } from "~/routes/ai.recruit";
@@ -15,21 +14,6 @@ jest.mock("~/models/favorite-students", () => ({ getFavoritedCounts: jest.fn(), 
 jest.mock("~/models/recruit-recommendation-profile", () => ({ getRecruitGoal: jest.fn() }));
 jest.mock("~/views/futures", () => ({ getFutureContents: jest.fn() }));
 
-describe("timelineContentLogoUid", () => {
-  it("takes a row's own content_uid when it has one, even next to a shop_content_uid", () => {
-    expect(timelineContentLogoUid({ contentUid: "854", shopContentUid: "854" })).toBe("854");
-    expect(timelineContentLogoUid({ contentUid: "2-ex-3-1", shopContentUid: "863" })).toBe("2-ex-3-1");
-  });
-
-  it("takes the shop event's uid for a row without content_uid", () => {
-    expect(timelineContentLogoUid({ contentUid: null, shopContentUid: "854" })).toBe("854");
-  });
-
-  it("has no logo for a row with neither", () => {
-    expect(timelineContentLogoUid({ contentUid: null, shopContentUid: null })).toBeNull();
-  });
-});
-
 describe("/ai/recruit content logos", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -38,11 +22,11 @@ describe("/ai/recruit content logos", () => {
     jest.mocked(getFavoritedCounts).mockResolvedValue([]);
   });
 
-  function futureContent(uid: string, contentUid: string | null, shopContentUid: string | null) {
+  function futureContent(uid: string, contentType: string, contentUid: string | null, shopContentUid: string | null) {
     return {
       uid,
       name: uid,
-      contentType: "event",
+      contentType,
       runType: "first",
       startAt: "2099-06-09T02:00:00.000Z",
       endAt: "2099-06-23T02:00:00.000Z",
@@ -69,13 +53,13 @@ describe("/ai/recruit content logos", () => {
     };
   }
 
-  it("shows the shop event's logo for a row without content_uid and keeps a row's own logo otherwise", async () => {
+  it("shows the shop event's image for a row without content_uid and an event row's own image", async () => {
     jest
       .mocked(getFutureContents)
       .mockResolvedValue([
-        futureContent("steel-continent-malkuth", null, "854"),
-        futureContent("steel-continent", "854", null),
-        futureContent("mainstory-s2-ex-3-1", "2-ex-3-1", "863"),
+        futureContent("steel-continent-malkuth", "event", null, "854"),
+        futureContent("steel-continent", "event", "854", null),
+        futureContent("mainstory-s2-ex-3-1", "main_story", "2-ex-3-1", "863"),
       ] as never);
 
     const result = await recruitLoader({
@@ -85,10 +69,12 @@ describe("/ai/recruit content logos", () => {
     } as never);
 
     if (result.status !== "available") throw new Error("expected the recruit page data");
-    expect(result.contents.map(({ uid, logoContentUid }) => ({ uid, logoContentUid }))).toEqual([
-      { uid: "steel-continent-malkuth", logoContentUid: "854" },
-      { uid: "steel-continent", logoContentUid: "854" },
-      { uid: "mainstory-s2-ex-3-1", logoContentUid: "2-ex-3-1" },
+    // The rows are first runs starting in 2099: the event row's own image is Japanese only, and a shop event's image
+    // keeps the Korean file first. A main story row's own content_uid names no image.
+    expect(result.contents.map(({ uid, eventImage }) => ({ uid, eventImage }))).toEqual([
+      { uid: "steel-continent-malkuth", eventImage: { eventUid: "854", locales: ["kr", "jp"] } },
+      { uid: "steel-continent", eventImage: { eventUid: "854", locales: ["jp"] } },
+      { uid: "mainstory-s2-ex-3-1", eventImage: null },
     ]);
   });
 });

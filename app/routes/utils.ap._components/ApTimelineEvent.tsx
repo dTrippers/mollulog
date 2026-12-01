@@ -5,9 +5,10 @@ import { BottomSheet, Button, Callout, Input, SectionCard } from "~/components/p
 import type { ApPlannerCalculation, ApPlannerEvent, ApPlannerEventPlan, ApRefillSuggestion } from "~/domain/ap-planner";
 import { formatApDate, formatApShortDate } from "~/domain/ap-planner";
 import type { PyroxenePlannerOptions } from "~/domain/pyroxene-planner";
-import { type RunType, timelineContentLogoUid } from "~/domain/timeline-content";
+import type { EventImage } from "~/domain/event-image";
+import type { RunType } from "~/domain/timeline-content";
 import dayjs from "~/lib/dayjs";
-import { eventIconImageUrl } from "~/models/assets";
+import { eventIconImageUrls } from "~/models/assets";
 import PlannerEventThumbnail from "~/components/features/planner/PlannerEventThumbnail";
 import ApComparisonBar from "./ApComparisonBar";
 import ApDisclosureButton from "./ApDisclosureButton";
@@ -27,8 +28,7 @@ type Props = {
   event: Pick<ApPlannerEvent, "timelineUid" | "name" | "startAt" | "exchangeUntil"> & {
     runType?: RunType | null;
     endAt: string | null;
-    contentUid: string | null;
-    shopContentUid: string | null;
+    eventImage: EventImage | null;
   };
   calculation: ApPlannerCalculation | null;
   calculationError?: string | null;
@@ -138,8 +138,7 @@ function CalculationBasisRows({
 }
 
 function EventIdentity({ event, planned }: { event: Props["event"]; planned: boolean }) {
-  const imageUrl = eventIconImageUrl(timelineContentLogoUid(event), "kr");
-  const fallbackImageUrl = eventIconImageUrl(timelineContentLogoUid(event), "jp");
+  const { imageUrl, fallbackImageUrl } = eventIconImageUrls(event.eventImage);
   const runTypeLabel = eventRunTypeLabel(event.runType);
   return (
     <div className="flex min-w-0 items-start gap-3">
@@ -268,8 +267,7 @@ export default function ApTimelineEvent({
         <SectionCard className="p-3 md:p-4">
           <div className="flex min-w-0 items-start gap-3">
             <PlannerEventThumbnail
-              imageUrl={eventIconImageUrl(timelineContentLogoUid(event), "kr")}
-              fallbackImageUrl={eventIconImageUrl(timelineContentLogoUid(event), "jp")}
+              {...eventIconImageUrls(event.eventImage)}
               recoverPreloadedFailure
               showSurfaceUntilLoaded
               className="md:size-12"

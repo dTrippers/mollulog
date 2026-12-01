@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
+import { eventImage } from "~/domain/event-image";
 import {
   formatContentPeriod,
   formatFavoriteCount,
@@ -98,27 +99,31 @@ describe("getFavoriteLabelState", () => {
 
 describe("selectFutureMediaSource", () => {
   it("shows an empty placeholder for a hidden spoiler", () => {
-    expect(selectFutureMediaSource({ hidden: true, isRaid: false, boss: "A", logoContentUid: "x" })).toEqual({
+    expect(
+      selectFutureMediaSource({ hidden: true, isRaid: false, boss: "A", eventImage: eventImage("x", true) }),
+    ).toEqual({
       kind: "placeholder",
     });
   });
 
   it("uses the boss image for a raid and the type icon when the boss is missing", () => {
-    expect(selectFutureMediaSource({ hidden: false, isRaid: true, boss: "Hoshino", logoContentUid: null })).toEqual({
+    expect(selectFutureMediaSource({ hidden: false, isRaid: true, boss: "Hoshino", eventImage: null })).toEqual({
       kind: "boss",
       boss: "Hoshino",
     });
-    expect(selectFutureMediaSource({ hidden: false, isRaid: true, boss: null, logoContentUid: null })).toEqual({
+    expect(selectFutureMediaSource({ hidden: false, isRaid: true, boss: null, eventImage: null })).toEqual({
       kind: "type",
     });
   });
 
   it("uses the event logo when one exists and the type icon otherwise", () => {
-    expect(selectFutureMediaSource({ hidden: false, isRaid: false, boss: null, logoContentUid: "uid-1" })).toEqual({
+    expect(
+      selectFutureMediaSource({ hidden: false, isRaid: false, boss: null, eventImage: eventImage("uid-1", false) }),
+    ).toEqual({
       kind: "logo",
-      contentUid: "uid-1",
+      image: { eventUid: "uid-1", locales: ["jp"] },
     });
-    expect(selectFutureMediaSource({ hidden: false, isRaid: false, boss: null, logoContentUid: null })).toEqual({
+    expect(selectFutureMediaSource({ hidden: false, isRaid: false, boss: null, eventImage: null })).toEqual({
       kind: "type",
     });
   });

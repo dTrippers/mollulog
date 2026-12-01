@@ -1,3 +1,4 @@
+import type { EventImage } from "~/domain/event-image";
 import { raidSeasonPagePath } from "~/domain/raid";
 import { getAvailableFreeRecruitmentPulls } from "~/domain/recruitment-notice";
 import { getRecruitmentPeriodNoticeKind, type RecruitmentPeriod } from "~/domain/recruitment-period-notice";
@@ -82,21 +83,21 @@ export function isNewRecruitment({ recruitmentType, rerun }: { recruitmentType: 
 export type FutureMediaSource =
   | { kind: "placeholder" }
   | { kind: "boss"; boss: string }
-  | { kind: "logo"; contentUid: string }
+  | { kind: "logo"; image: EventImage }
   | { kind: "type" };
 
-// Raids show the boss image. Events show their logo when one exists. Anything else shows the type icon. A hidden
-// spoiler shows an empty placeholder.
+// Raids show the boss image. Events show their BAQL event image when they have one (`timelineContentEventImage`).
+// Anything else shows the type icon. A hidden spoiler shows an empty placeholder.
 export function selectFutureMediaSource({
   hidden,
   isRaid,
   boss,
-  logoContentUid,
+  eventImage,
 }: {
   hidden: boolean;
   isRaid: boolean;
   boss: string | null;
-  logoContentUid: string | null;
+  eventImage: EventImage | null;
 }): FutureMediaSource {
   if (hidden) {
     return { kind: "placeholder" };
@@ -104,7 +105,7 @@ export function selectFutureMediaSource({
   if (isRaid) {
     return boss ? { kind: "boss", boss } : { kind: "type" };
   }
-  return logoContentUid ? { kind: "logo", contentUid: logoContentUid } : { kind: "type" };
+  return eventImage ? { kind: "logo", image: eventImage } : { kind: "type" };
 }
 
 export function getFutureContentLink(content: {

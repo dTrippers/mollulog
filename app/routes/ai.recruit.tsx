@@ -1,5 +1,5 @@
 import { CalendarIcon, CreditCardIcon, FlagIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
-import { timelineContentLogoUid } from "~/domain/timeline-content";
+import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   type LoaderFunctionArgs,
@@ -139,7 +139,7 @@ type RecruitContentLoaderData = {
   isSpoiler: boolean;
   tags: string[];
   recruitmentPeriod: FutureContent["recruitmentPeriod"];
-  logoContentUid: string | null;
+  eventImage: EventImage | null;
   boss: string | null;
   link: string;
   linkable: boolean;
@@ -195,7 +195,7 @@ function toRecruitContents(contents: FutureContent[], now: UtcIsoString): Recrui
         isSpoiler: content.isSpoiler,
         tags: content.tags,
         recruitmentPeriod: content.recruitmentPeriod,
-        logoContentUid: content.contentType !== "raid" ? timelineContentLogoUid(content) : null,
+        eventImage: content.contentType !== "raid" ? timelineContentEventImage(content, now) : null,
         boss: content.raidInfo?.boss ?? null,
         link: getFutureContentLink({ contentType: content.contentType, raidInfo: content.raidInfo, uid: content.uid }),
         linkable: isFutureContentLinkable({ contentType, raidInfo: content.raidInfo }),
@@ -466,7 +466,7 @@ export default function RecruitRecommendationPage() {
         hidden,
         isRaid: content.boss !== null,
         boss: content.boss,
-        logoContentUid: content.logoContentUid,
+        eventImage: content.eventImage,
       }),
       link: content.link,
       linkable: content.linkable && !hidden,

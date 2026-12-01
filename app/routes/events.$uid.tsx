@@ -1,5 +1,5 @@
 import { ArrowPathIcon, ExclamationTriangleIcon } from "@heroicons/react/16/solid";
-import { timelineContentLogoUid } from "~/domain/timeline-content";
+import { timelineContentEventImage } from "~/domain/event-image";
 import {
   type LoaderFunctionArgs,
   Outlet,
@@ -18,7 +18,7 @@ import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { selectFutureMediaSource } from "~/domain/futures/futures-view-model";
-import { compareInstantAsc } from "~/lib/date-time";
+import { compareInstantAsc, nowUtcIso } from "~/lib/date-time";
 import { isEventShopStateSubmission } from "~/lib/revalidation";
 import { timelineContentTypeLocale } from "~/locales/ko";
 import { getEventMetadata, getEventMinigameType, getShopAvailableEvents } from "~/models/event-content";
@@ -105,6 +105,8 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
   return {
     status: "ready" as const,
     eventMetadata,
+    // Decided from the server's clock, so the server render and the hydration read the same image files.
+    eventImage: timelineContentEventImage({ ...eventMetadata, startAt: eventMetadata.since }, nowUtcIso()),
     minigameType,
     minigameUnavailable,
     shopAvailability,
@@ -222,7 +224,7 @@ export default function EventPage() {
                 hidden: false,
                 isRaid: false,
                 boss: null,
-                logoContentUid: timelineContentLogoUid(eventMetadata),
+                eventImage: loaderData.eventImage,
               })}
               contentType={eventMetadata.contentType}
               typeLabel={timelineContentTypeLocale[eventMetadata.contentType]}

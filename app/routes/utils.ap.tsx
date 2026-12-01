@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import { calculateShopApRequirement } from "~/domain/event-shop/calculations/calculate-shop-ap";
 import { calculateResourceLedger } from "~/domain/event-shop/calculations/ledger";
 import {
@@ -85,8 +86,7 @@ type ApConditionField = "accountLevel" | "cafeRank" | "comfort" | "tacticalApSho
 type ApDisplayEvent = Pick<ApPlannerEvent, "timelineUid" | "name" | "startAt" | "exchangeUntil"> & {
   runType?: IntegratedPlannerTimelineEvent["runType"] | null;
   endAt: string | null;
-  contentUid: string | null;
-  shopContentUid: string | null;
+  eventImage: EventImage | null;
   shop: IntegratedPlannerShopEvent;
 };
 
@@ -770,14 +770,14 @@ export default function ApPlannerRoute() {
             endAt: timeline.endAt,
             runType: timeline.runType,
             exchangeUntil: shop.endAt,
-            contentUid: timeline.contentUid,
-            shopContentUid: timeline.shopContentUid,
+            // The loader's clock, so the server render and the hydration read the same image files.
+            eventImage: timelineContentEventImage(timeline, loaderData.now),
             shop,
           },
         ];
       })
       .sort((left, right) => Date.parse(left.startAt) - Date.parse(right.startAt));
-  }, [loaderData.shopEvents, loaderData.timelineEvents]);
+  }, [loaderData.now, loaderData.shopEvents, loaderData.timelineEvents]);
   const events = useMemo(
     () => allEvents.filter((entry) => !entry.endAt || Date.parse(entry.endAt) > Date.parse(loaderData.now)),
     [allEvents, loaderData.now],

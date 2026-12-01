@@ -363,7 +363,7 @@ function HeldContent({
           hidden: false,
           isRaid: view.raid !== null,
           boss: view.raid?.boss ?? null,
-          logoContentUid: view.logoContentUid,
+          eventImage: view.eventImage,
         })}
         contentType={view.contentType}
         typeLabel={typeLabel}

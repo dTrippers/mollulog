@@ -7,6 +7,7 @@ import { useGuestPlanner, usePyroxeneScheduleItems } from "~/components/features
 import { usePyroxeneTimeline } from "~/components/features/futures/usePyroxeneTimeline";
 import Page from "~/components/features/layout/Page";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { timelineContentEventImage } from "~/domain/event-image";
 import { createDefaultEventShopState, type EventShopState } from "~/domain/event-shop-state";
 import {
   type AccountEventShopPlanLookup,
@@ -47,8 +48,7 @@ import { EMPTY_RECRUITMENT_STACKS } from "~/domain/pyroxene-recruitment-goal";
 import { extractPyroxeneTimelineBaseUid, getPyroxeneGameDayStartAt } from "~/domain/pyroxene-sources";
 import type { PyroxeneTimelineEventData } from "~/domain/pyroxene-timeline";
 import type { GuestPlannerSnapshot } from "~/lib/guest-planner.client";
-import { timelineContentLogoUid } from "~/domain/timeline-content";
-import { eventIconImageUrl } from "~/models/assets";
+import { eventIconImageUrls } from "~/models/assets";
 import { saveIntegratedPlannerRecruitmentPlan } from "~/models/integrated-planner";
 import { isPlannerStateRevisionConflictError, PLANNER_STATE_REVISION_CONFLICT_MESSAGE } from "~/models/planner-state";
 import {
@@ -661,8 +661,8 @@ export default function IntegratedPlannerRoute() {
     const getTimelineImages = (event: (typeof loaderData.timelineEvents)[number]) =>
       event.contentType === "event"
         ? {
-            imageUrl: eventIconImageUrl(timelineContentLogoUid(event), "kr"),
-            fallbackImageUrl: eventIconImageUrl(timelineContentLogoUid(event), "jp"),
+            // The loader's clock, so the server render and the hydration read the same image files.
+            ...eventIconImageUrls(timelineContentEventImage(event, loaderData.now)),
             imageIsTimeline: false,
           }
         : {
@@ -719,7 +719,7 @@ export default function IntegratedPlannerRoute() {
         tags: event.tags,
       }));
     return [...scheduleContents, ...supplementalEvents];
-  }, [loaderData.pyroxeneSchedules, loaderData.timelineEvents, loaderData.timelineEventsStatus]);
+  }, [loaderData.now, loaderData.pyroxeneSchedules, loaderData.timelineEvents, loaderData.timelineEventsStatus]);
   const calculationTimelineItems = useMemo(
     () =>
       localTimelineItems.map((item) => {

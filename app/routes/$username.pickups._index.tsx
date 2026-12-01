@@ -1,5 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
-import { timelineContentLogoUid } from "~/domain/timeline-content";
+import { timelineContentEventImage } from "~/domain/event-image";
 import { data, redirect, useLoaderData, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
@@ -8,7 +8,7 @@ import {
   isRecordedRecruitmentResult,
   resolveRecruitmentResultStudents,
 } from "~/domain/recruitment-result";
-import { compareInstantAsc, compareInstantDesc, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { compareInstantAsc, compareInstantDesc, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
 import { socialMeta } from "~/lib/seo";
@@ -92,6 +92,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   );
 
   const groupMap = new Map(groups.map((group) => [group.uid, group] as const));
+  const now = nowUtcIso();
   const poolStudentsMap = new Map(poolStudents.map((student) => [student.uid, student] as const));
 
   const logger = getLogger(env, ctx, { route: "$username.pickups" });
@@ -158,7 +159,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
           uid: result.uid,
           event: {
             events: timelineContents.map((content) => ({ uid: content.uid, name: content.name })),
-            logoContentUid: timelineContentLogoUid(firstTimelineContent),
+            eventImage: timelineContentEventImage(firstTimelineContent, now),
             type: group?.recruitmentType ?? "pickup",
             since: firstTimelineContent.startAt,
           },
