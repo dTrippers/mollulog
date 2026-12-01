@@ -95,13 +95,13 @@ describe("RecruitmentStudentCard", () => {
 
   it("allows favoriting a uid-less recruitment by its favorite key", () => {
     const onToggleFavorite = jest.fn();
-    renderCard(true, onToggleFavorite, { studentUid: null, favoriteKey: "provisional:abc" });
+    renderCard(true, onToggleFavorite, { studentUid: null, favoriteKey: "pending-student" });
 
     const favoriteButton = screen.getByRole("button", { name: "관심 12명" });
     expect(favoriteButton.hasAttribute("disabled")).toBe(false);
     fireEvent.click(favoriteButton);
 
-    expect(onToggleFavorite).toHaveBeenCalledWith("provisional:abc", true);
+    expect(onToggleFavorite).toHaveBeenCalledWith("pending-student", true);
     expect(screen.queryByRole("link", { name: "평가/통계" })).toBeNull();
   });
 
