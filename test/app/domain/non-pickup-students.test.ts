@@ -46,7 +46,7 @@ const listedBefore = {
   rerun: true,
   ...period,
   studentName: "케이",
-  student: { ...student("10135", "케이"), schaleDbId: "10135" },
+  student: student("10135", "케이"),
 };
 
 function group(recruitments: unknown[]): RecruitmentGroup {

@@ -213,7 +213,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
       const baqlRecruitmentGroup = allGroups.find(
         (group) => group.uid === currentRecruitmentResult.recruitmentGroupUid,
       );
-      // A stored student's pickup reads the group's "픽업 외 모집 가능" students from MolluLog's lists, not BAQL's.
+      // A stored student's pickup reads the group's "픽업 외 모집 가능" students from MolluLog's lists.
       const recruitmentGroup = baqlRecruitmentGroup
         ? (await showRecruitmentGroups(env, [baqlRecruitmentGroup], { ctx }))[0]
         : undefined;
