@@ -16,6 +16,7 @@ import { getAllStudentsMap, getStudentForms } from "~/models/student";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import RaidVideosPanel from "./raids.$raidType.$seasonIndex._components/RaidVideosPanel";
 import { useRaidVideosFeed } from "./raids.$raidType.$seasonIndex._components/useRaidVideosFeed";
+import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 
 function createErrorResponse(message: string, status: number) {
   return new Response(JSON.stringify({ error: { message } }), {
@@ -25,6 +26,7 @@ function createErrorResponse(message: string, status: number) {
 }
 
 export const loader = async ({ params, request, context }: LoaderFunctionArgs) => {
+  assertRaidSeasonPageType(params.raidType);
   const { env } = context.cloudflare;
   const { raidType, seasonIndex } = params;
   if (!raidType || !seasonIndex) {

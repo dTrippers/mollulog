@@ -23,8 +23,10 @@ import {
   normalizeRaidRankFilterSettings,
   useRaidRankFilterSettings,
 } from "./raids.$raidType.$seasonIndex._components/rank-filter-settings";
+import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 
-export const loader = async ({ context, request }: LoaderFunctionArgs) => {
+export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
+  assertRaidSeasonPageType(params.raidType);
   const { env } = context.cloudflare;
   const [rawAllStudents, studentForms] = await Promise.all([getAllStudentsMap(env, true), getStudentForms(env)]);
   const allStudents = buildRaidPartyStudentMap(rawAllStudents, studentForms);

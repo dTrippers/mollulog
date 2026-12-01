@@ -142,6 +142,9 @@ describe("links and filters", () => {
     expect(getFutureContentLink({ contentType: "raid", uid: "r1", raidInfo: { raidType: "total_assault" } })).toBe(
       "/raids",
     );
+    expect(
+      getFutureContentLink({ contentType: "raid", uid: "r2", raidInfo: { raidType: "allied", seasonIndex: 21 } }),
+    ).toBe("/raids");
     expect(getFutureContentLink({ contentType: "event", uid: "e1" })).toBe("/events/e1");
   });
 

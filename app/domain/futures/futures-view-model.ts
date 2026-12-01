@@ -1,4 +1,4 @@
-import { raidTypeToParam } from "~/domain/raid";
+import { raidSeasonPagePath } from "~/domain/raid";
 import { getAvailableFreeRecruitmentPulls } from "~/domain/recruitment-notice";
 import { getRecruitmentPeriodNoticeKind, type RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import {
@@ -117,9 +117,12 @@ export function getFutureContentLink(content: {
     return `/events/${content.uid}`;
   }
 
-  return content.raidInfo?.seasonIndex != null
-    ? `/raids/${raidTypeToParam(content.raidInfo.raidType)}/${content.raidInfo.seasonIndex}`
-    : "/raids";
+  const seasonIndex = content.raidInfo?.seasonIndex;
+  const seasonPagePath =
+    content.raidInfo && seasonIndex != null
+      ? raidSeasonPagePath({ raidType: content.raidInfo.raidType, seasonIndex })
+      : null;
+  return seasonPagePath ?? "/raids";
 }
 
 // A title links to the detail page only for linkable types, and never while a spoiler is hidden.

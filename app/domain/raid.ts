@@ -20,6 +20,21 @@ export function raidTypeToParam(raidType: string): string {
   return RAID_TYPE_TO_PARAM[raidType] ?? raidType;
 }
 
+/**
+ * Internal raid types whose seasons have a page at `/raids/:raidType/:seasonIndex`. An allied season has none: BAQL gives
+ * it no defense type sets, which the season page needs.
+ */
+export const SEASON_PAGE_RAID_TYPES: readonly string[] = ["total_assault", "elimination", "unlimit"];
+
+export function hasRaidSeasonPage(raidType: string): boolean {
+  return SEASON_PAGE_RAID_TYPES.includes(raidType);
+}
+
+/** The season page path of a raid season, or null when its raid type has no season page. */
+export function raidSeasonPagePath(raid: { raidType: string; seasonIndex: number }): string | null {
+  return hasRaidSeasonPage(raid.raidType) ? `/raids/${raidTypeToParam(raid.raidType)}/${raid.seasonIndex}` : null;
+}
+
 type RaidSchedulePeriod = {
   raidType: string;
   startAt: UtcIsoString | Date | null;

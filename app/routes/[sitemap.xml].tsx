@@ -1,7 +1,7 @@
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import type { LoaderFunctionArgs } from "react-router";
-import { raidTypeToParam } from "~/domain/raid";
+import { raidSeasonPagePath } from "~/domain/raid";
 import { getRaidRowSeasonPages } from "~/models/raid-season.server";
 import { getAllStudents } from "~/models/student";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
@@ -61,8 +61,9 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
     let link: string | null = null;
     if (content.contentType === "raid") {
       const seasonPage = raidSeasonPages.get(content.uid);
-      if (seasonPage) {
-        link = `${HOST}/raids/${raidTypeToParam(seasonPage.raidType)}/${seasonPage.seasonIndex}`;
+      const seasonPagePath = seasonPage ? raidSeasonPagePath(seasonPage) : null;
+      if (seasonPagePath) {
+        link = `${HOST}${seasonPagePath}`;
       }
     } else if (content.contentType === "live") {
       link = `${HOST}/lives/${content.uid}`;

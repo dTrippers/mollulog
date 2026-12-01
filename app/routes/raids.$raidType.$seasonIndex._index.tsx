@@ -8,7 +8,7 @@ import {
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { buildRaidPartyStudentMap, RaidListItem } from "~/components/features/raids";
 import { EmptyView, HorizontalScroll, LoadingSkeleton, SubTitle } from "~/components/primitives";
-import { raidTypeFromParam, raidTypeToParam } from "~/domain/raid";
+import { raidSeasonPagePath, raidTypeFromParam, raidTypeToParam } from "~/domain/raid";
 import { getSameOccurrenceRaids } from "~/domain/raid-group";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
 import type { RaidType } from "~/models/content.d";
@@ -23,8 +23,10 @@ import {
   MY_SCORE_STORAGE_PREFIX,
   useRaidChartMyScore,
 } from "./raids.$raidType.$seasonIndex._components/use-raid-chart-my-score";
+import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
+  assertRaidSeasonPageType(params.raidType);
   const { env, ctx } = context.cloudflare;
   const [rawAllStudents, studentForms, sensei] = await Promise.all([
     getAllStudentsMap(env, true),
@@ -172,9 +174,9 @@ export default function RaidSummary() {
                 ({ primaryDefenseType }) => primaryDefenseType === defenseType,
               );
 
-              const actions = [
-                { text: "시즌 정보", to: `/raids/${raidTypeToParam(raid.raidType)}/${raid.seasonIndex}` },
-              ];
+              // A raid type without season pages, such as allied, gets no season link.
+              const seasonPagePath = raidSeasonPagePath(raid);
+              const actions = seasonPagePath ? [{ text: "시즌 정보", to: seasonPagePath }] : [];
               if (hasMatchingDefenseType) {
                 actions.push({
                   text: "비교",

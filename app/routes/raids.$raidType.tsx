@@ -1,11 +1,11 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { Outlet, redirect } from "react-router";
 import { createPageErrorBoundary } from "~/components/features/layout";
-import { raidTypeToParam } from "~/domain/raid";
+import { raidTypeToParam, SEASON_PAGE_RAID_TYPES } from "~/domain/raid";
 import { routeError } from "~/lib/http-errors";
 
-// Valid URL path params (dash-format)
-const VALID_URL_PARAMS = ["total-assault", "grand-assault", "unlimit", "allied"];
+// Valid URL path params (dash-format): the raid types that have season pages. Any other type, such as `allied`, is 404.
+const VALID_URL_PARAMS = SEASON_PAGE_RAID_TYPES.map(raidTypeToParam);
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
   const { raidType, seasonIndex } = params;

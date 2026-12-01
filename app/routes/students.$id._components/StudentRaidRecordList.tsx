@@ -2,7 +2,7 @@ import { PhotoIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import { raidTypeToParam } from "~/domain/raid";
+import { raidSeasonPagePath } from "~/domain/raid";
 import type { Defense } from "~/graphql/graphql";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
 import { defenseTypeLocale, difficultyLocale, raidTypeLocale, tacticRoleLocale, terrainLocale } from "~/locales/ko";
@@ -100,8 +100,10 @@ export function StudentRaidRecordList({
 }) {
   const timeZone = useDisplayTimeZone();
   const visible = showMore ? records : records.slice(0, 5);
+  // A raid type without season pages, such as allied, shows its name without a link.
   const detailHref = (record: StudentRaidRecord) => {
-    const path = `/raids/${raidTypeToParam(record.raid.raidType)}/${record.raid.seasonIndex}`;
+    const path = raidSeasonPagePath(record.raid);
+    if (!path) return null;
     return record.raid.raidType === "elimination" ? `${path}?${new URLSearchParams({ defenseType: record.raid.defenseType })}` : path;
   };
 
@@ -129,7 +131,7 @@ export function StudentRaidRecordList({
   );
 }
 
-function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid }: { record: StudentRaidRecord; timeZone: string; detailHref: string; forms: StudentFormLabel[]; currentStudentUid: string }) {
+function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid }: { record: StudentRaidRecord; timeZone: string; detailHref: string | null; forms: StudentFormLabel[]; currentStudentUid: string }) {
   const [mode, setMode] = useState<RecordMode>("all");
   const { raid } = record;
   const recordEyebrow = [raidTypeLocale[raid.raidType], raid.difficulty ? difficultyLocale[raid.difficulty] : null].filter(Boolean).join(" · ");
@@ -148,7 +150,7 @@ function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid
     own: record.slotsCount,
     assist: record.assistsCount,
   };
-  const href = detailHref + (raid.raidType === "elimination" && !detailHref.includes("?") ? `?${new URLSearchParams({ defenseType: raid.defenseType })}` : "");
+  const href = detailHref && detailHref + (raid.raidType === "elimination" && !detailHref.includes("?") ? `?${new URLSearchParams({ defenseType: raid.defenseType })}` : "");
   const maxCount = Math.max(...tierCounts.values(), 1);
   const formUsageItems = buildFormUsageItems({ forms, usage: record.formUsage, currentStudentUid });
 
@@ -158,9 +160,13 @@ function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid
         <RaidBossThumb boss={raid.boss} />
         <div className="min-w-0 flex-1">
           <p className="text-xs leading-[1.43] text-v2-fg-secondary">{recordEyebrow}</p>
-          <Link to={href} {...getV2LinkTransitionProps("crossfade")} className="block truncate text-base leading-[1.4] font-semibold text-v2-fg underline decoration-transparent hover:decoration-current v2-interaction-transition">
-            {raid.name}
-          </Link>
+          {href ? (
+            <Link to={href} {...getV2LinkTransitionProps("crossfade")} className="block truncate text-base leading-[1.4] font-semibold text-v2-fg underline decoration-transparent hover:decoration-current v2-interaction-transition">
+              {raid.name}
+            </Link>
+          ) : (
+            <p className="truncate text-base leading-[1.4] font-semibold text-v2-fg">{raid.name}</p>
+          )}
           <p className="text-xs leading-[1.43] text-v2-fg-tertiary tabular-nums">{recordMetadata}</p>
         </div>
       </div>

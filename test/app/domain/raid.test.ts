@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { findCurrentOrClosestRaidSchedule } from "../../../app/domain/raid";
+import { findCurrentOrClosestRaidSchedule, raidSeasonPagePath } from "../../../app/domain/raid";
 
 type TestSchedule = {
   uid: string;
@@ -62,5 +62,17 @@ describe("findCurrentOrClosestRaidSchedule", () => {
 
   it("falls back to the most recently completed total or grand assault", () => {
     expect(findCurrentOrClosestRaidSchedule(schedules, "2026-08-20T00:00:00.000Z")?.uid).toBe("next-total-assault");
+  });
+});
+
+describe("raidSeasonPagePath", () => {
+  it("builds the season page path of total assault, grand assault, and unlimit seasons", () => {
+    expect(raidSeasonPagePath({ raidType: "total_assault", seasonIndex: 80 })).toBe("/raids/total-assault/80");
+    expect(raidSeasonPagePath({ raidType: "elimination", seasonIndex: 36 })).toBe("/raids/grand-assault/36");
+    expect(raidSeasonPagePath({ raidType: "unlimit", seasonIndex: 29 })).toBe("/raids/unlimit/29");
+  });
+
+  it("gives an allied season no season page path", () => {
+    expect(raidSeasonPagePath({ raidType: "allied", seasonIndex: 21 })).toBeNull();
   });
 });

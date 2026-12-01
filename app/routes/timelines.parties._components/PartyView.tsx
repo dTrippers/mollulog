@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { ActionCard } from "~/components/features/editor";
 import { StudentCards } from "~/components/features/students";
 import { ProfileImage, SubTitle } from "~/components/primitives";
-import { raidTypeToParam } from "~/domain/raid";
+import { raidSeasonPagePath } from "~/domain/raid";
 import { raidTypeLocale, terrainLocale } from "~/locales/ko";
 import { bossImageUrl } from "~/models/assets";
 import type { RaidType } from "~/models/content.d";
@@ -36,6 +36,9 @@ export default function PartyView({ party, sensei, students, raids }: PartyViewP
           (candidate) => candidate.raidType === party.raidType && candidate.seasonIndex === party.seasonIndex,
         ) ?? null)
       : null;
+  // A raid type without season pages, such as allied, shows the raid without a link.
+  const raidPath = raid ? raidSeasonPagePath(raid) : null;
+  const raidClassName = "group flex items-center my-4 md:my-8 -mx-4 md:-mx-6";
   let raidText = "";
   if (raid) {
     raidText = [
@@ -46,6 +49,28 @@ export default function PartyView({ party, sensei, students, raids }: PartyViewP
       .filter((text) => text)
       .join(" | ");
   }
+
+  const raidContent = raid ? (
+    <>
+      <img
+        className="h-12 md:h-24 w-36 md:w-fit object-cover object-left bg-linear-to-l from-white dark:from-neutral-800 rounded-r-lg"
+        src={bossImageUrl(raid.raidBoss.uid)}
+        alt={`${raid.raidBoss.name} 레이드`}
+      />
+      <div className="px-4 md:px-6 w-full">
+        <p className={raidPath ? "font-bold group-hover:underline" : "font-bold"}>
+          {raidTypeLocale[raid.raidType as RaidType] ?? raid.raidType} {raid.raidBoss.name}
+        </p>
+        <p className="text-xs md:text-sm text-neutral-500 dark:text-neutral-300">{raidText}</p>
+        {party.showAsRaidTip && (
+          <p className="flex my-1 text-xs md:text-sm text-neutral-500 dark:text-neutral-300 items-center">
+            <CheckCircleIcon className="mr-1 size-4 inline-block" />
+            컨텐츠 공략으로 공개중
+          </p>
+        )}
+      </div>
+    </>
+  ) : null;
 
   return (
     <ActionCard actions={[]}>
@@ -60,30 +85,14 @@ export default function PartyView({ party, sensei, students, raids }: PartyViewP
         </Link>
       )}
 
-      {raid && (
-        <Link
-          className="group flex items-center my-4 md:my-8 -mx-4 md:-mx-6"
-          to={`/raids/${raidTypeToParam(raid.raidType)}/${raid.seasonIndex}`}
-        >
-          <img
-            className="h-12 md:h-24 w-36 md:w-fit object-cover object-left bg-linear-to-l from-white dark:from-neutral-800 rounded-r-lg"
-            src={bossImageUrl(raid.raidBoss.uid)}
-            alt={`${raid.raidBoss.name} 레이드`}
-          />
-          <div className="px-4 md:px-6 w-full">
-            <p className="font-bold group-hover:underline">
-              {raidTypeLocale[raid.raidType as RaidType] ?? raid.raidType} {raid.raidBoss.name}
-            </p>
-            <p className="text-xs md:text-sm text-neutral-500 dark:text-neutral-300">{raidText}</p>
-            {party.showAsRaidTip && (
-              <p className="flex my-1 text-xs md:text-sm text-neutral-500 dark:text-neutral-300 items-center">
-                <CheckCircleIcon className="mr-1 size-4 inline-block" />
-                컨텐츠 공략으로 공개중
-              </p>
-            )}
-          </div>
-        </Link>
-      )}
+      {raidContent &&
+        (raidPath ? (
+          <Link className={raidClassName} to={raidPath}>
+            {raidContent}
+          </Link>
+        ) : (
+          <div className={raidClassName}>{raidContent}</div>
+        ))}
 
       {party.studentIds.map((squad, index) => (
         <div

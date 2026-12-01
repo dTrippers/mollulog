@@ -1,0 +1,53 @@
+import { describe, expect, it, jest } from "@jest/globals";
+import type { LoaderFunctionArgs } from "react-router";
+
+const raidRows = [
+  { uid: "raid-total-assault", contentType: "raid", endAt: null },
+  { uid: "raid-elimination", contentType: "raid", endAt: null },
+  { uid: "raid-unlimit", contentType: "raid", endAt: null },
+  { uid: "raid-allied", contentType: "raid", endAt: null },
+];
+const seasonPages = new Map([
+  ["raid-total-assault", { raidType: "total_assault", seasonIndex: 80 }],
+  ["raid-elimination", { raidType: "elimination", seasonIndex: 36 }],
+  ["raid-unlimit", { raidType: "unlimit", seasonIndex: 29 }],
+  ["raid-allied", { raidType: "allied", seasonIndex: 21 }],
+]);
+
+jest.mock("~/models/timeline-content.server", () => ({ getAllTimelineContentsMeta: async () => raidRows }));
+jest.mock("~/models/timeline-dates.server", () => ({
+  applyTimelineDateRule: async (_env: unknown, rows: unknown) => rows,
+}));
+jest.mock("~/models/student", () => ({ getAllStudents: async () => [] }));
+jest.mock("~/models/raid-season.server", () => ({ getRaidRowSeasonPages: async () => seasonPages }));
+
+import { loader } from "~/routes/[sitemap.xml]";
+
+async function sitemapLocations() {
+  const response = await loader({
+    request: new Request("https://mollulog.net/sitemap.xml"),
+    params: {},
+    context: { cloudflare: { env: {}, ctx: {} } },
+  } as unknown as LoaderFunctionArgs);
+  const xml = await response.text();
+  return Array.from(xml.matchAll(/<loc>([^<]+)<\/loc>/g), (match) => match[1]);
+}
+
+describe("sitemap loader", () => {
+  it("lists the season pages of total assault, grand assault, and unlimit raid rows", async () => {
+    const locations = await sitemapLocations();
+    expect(locations).toEqual(
+      expect.arrayContaining([
+        "https://mollulog.net/raids/total-assault/80",
+        "https://mollulog.net/raids/grand-assault/36",
+        "https://mollulog.net/raids/unlimit/29",
+      ]),
+    );
+  });
+
+  // An allied season has no season page, so the sitemap must not send crawlers to its 404.
+  it("leaves allied raid rows out", async () => {
+    const locations = await sitemapLocations();
+    expect(locations.filter((location) => location.includes("/raids/allied/"))).toEqual([]);
+  });
+});

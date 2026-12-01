@@ -4,8 +4,10 @@ import { raidTypeFromParam } from "~/domain/raid";
 import { routeError } from "~/lib/http-errors";
 import { getRaidDefenseTypeSetByQuery } from "~/models/raid";
 import { getKoreanRaidScheduleByTypeAndSeason } from "~/models/raid-season.server";
+import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 
 export const loader = async ({ context, params, request }: LoaderFunctionArgs) => {
+  assertRaidSeasonPageType(params.raidType);
   const raidType = params.raidType ? raidTypeFromParam(params.raidType) : null;
   const seasonIndex = Number.parseInt(params.seasonIndex ?? "", 10);
   if (!raidType || Number.isNaN(seasonIndex)) {

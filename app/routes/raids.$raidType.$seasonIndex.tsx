@@ -24,6 +24,7 @@ import { buildRaidYoutubeSearchUrl, getVideoDateRange } from "~/models/raid-vide
 import { loadRaidSeasonPage } from "~/views/raid";
 import { getRaidSeasonReturnUid, readFutureDetailNavigationState } from "./futures._components/futures-navigation";
 import { useFutureDetailReturn } from "./futures._components/use-futures-navigation";
+import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 
 function getDefenseTypeSetLabel(defenseTypeSet: RaidDefenseTypeSet) {
   return defenseTypeSet.defenseTypes.map((defenseType) => defenseTypeLocale[defenseType]).join(" / ");
@@ -41,8 +42,9 @@ function getAvailableDefenseTypeSet(
 
 export const loader = async ({ request, context, params }: LoaderFunctionArgs) => {
   const { env } = context.cloudflare;
+  assertRaidSeasonPageType(params.raidType);
   const { raidType, seasonIndex } = params;
-  if (!raidType || !seasonIndex) {
+  if (!seasonIndex) {
     throw routeError(404, "raid.not_found", "총력전/대결전 정보를 찾을 수 없어요");
   }
 

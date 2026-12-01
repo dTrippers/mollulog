@@ -14,8 +14,10 @@ import { getRaidDefenseTypeSetKey } from "~/models/raid";
 import { getKoreanRaidScheduleByTypeAndSeason, getKoreanRaidScheduleByUid } from "~/models/raid-season.server";
 import { getAllStudentsMap } from "~/models/student";
 import RaidComparisonHeader from "./raids.$raidType.$seasonIndex._components/RaidComparisonHeader";
+import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 
 export const loader = async ({ context, params, request }: LoaderFunctionArgs) => {
+  assertRaidSeasonPageType(params.raidType);
   const { env } = context.cloudflare;
   const { raidType, seasonIndex } = params;
   if (!raidType || !seasonIndex) {
