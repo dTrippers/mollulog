@@ -20,6 +20,9 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/v1", "/v1/*", "/llms.txt", "/llms-full.txt"]
   },
+  // Traces and logs go to the OTel Collector gateway in lynlab-cluster, named by Cloudflare destinations
+  // (Workers Observability > Destinations). persist: false keeps no copy in Cloudflare, which bills stored
+  // observability data by GB.
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
@@ -29,13 +32,13 @@
     "traces": {
       "enabled": true,
       "head_sampling_rate": 1,
-      "destinations": ["axiom-traces"],
-      "persist": true
+      "destinations": ["lynlab-cluster-traces"],
+      "persist": false
     },
     "logs": {
       "head_sampling_rate": 1,
-      "destinations": ["axiom-logs"],
-      "persist": true
+      "destinations": ["lynlab-cluster-logs"],
+      "persist": false
     }
   },
 
@@ -99,23 +102,6 @@
   // - FRONT_SENTRY_DSN
   "env": {
     "staging": {
-      // Staging sends to the OTel Collector gateway in lynlab-cluster instead of Axiom. A Cloudflare destination
-      // name refers to an endpoint configured in the dashboard (Workers Observability > Destinations).
-      "observability": {
-        "enabled": true,
-        "head_sampling_rate": 1,
-        "traces": {
-          "enabled": true,
-          "head_sampling_rate": 1,
-          "destinations": ["lynlab-cluster-traces"],
-          "persist": true
-        },
-        "logs": {
-          "head_sampling_rate": 1,
-          "destinations": ["lynlab-cluster-logs"],
-          "persist": true
-        }
-      },
       "triggers": {
         "crons": []
       },

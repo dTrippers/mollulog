@@ -9,19 +9,22 @@
   // Keep them off so builds and deploys match the earlier plugin; enabling them is a separate decision.
   "upload_source_maps": false,
 
+  // Traces and logs go to the OTel Collector gateway in lynlab-cluster, named by Cloudflare destinations
+  // (Workers Observability > Destinations). persist: false keeps no copy in Cloudflare, which bills stored
+  // observability data by GB.
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
     "traces": {
       "enabled": true,
       "head_sampling_rate": 1,
-      "destinations": ["axiom-traces"],
-      "persist": true
+      "destinations": ["lynlab-cluster-traces"],
+      "persist": false
     },
     "logs": {
       "head_sampling_rate": 1,
-      "destinations": ["axiom-logs"],
-      "persist": true
+      "destinations": ["lynlab-cluster-logs"],
+      "persist": false
     }
   },
   "triggers": {
@@ -46,23 +49,6 @@
   // - SERVER_SENTRY_DSN
   "env": {
     "staging": {
-      // Staging sends to the OTel Collector gateway in lynlab-cluster instead of Axiom. A Cloudflare destination
-      // name refers to an endpoint configured in the dashboard (Workers Observability > Destinations).
-      "observability": {
-        "enabled": true,
-        "head_sampling_rate": 1,
-        "traces": {
-          "enabled": true,
-          "head_sampling_rate": 1,
-          "destinations": ["lynlab-cluster-traces"],
-          "persist": true
-        },
-        "logs": {
-          "head_sampling_rate": 1,
-          "destinations": ["lynlab-cluster-logs"],
-          "persist": true
-        }
-      },
       // Do not duplicate the production cache warm and YouTube sync load on
       // the same schedule.
       "triggers": {
