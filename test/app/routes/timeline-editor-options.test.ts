@@ -35,7 +35,7 @@ const forecastRowOf89 = raidRow({
   contentUid: "jp_total_assault_92",
   startAt: "2026-12-22T02:00:00Z",
   endAt: "2026-12-28T19:00:00Z",
-  raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 92, glRaidSeasonIndex: 89 },
+  raidSeason: { glRaidSeasonIndex: 89 },
 });
 
 const schedulesByBoss = async () =>

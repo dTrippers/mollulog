@@ -74,6 +74,12 @@ function resolveStudentPickup(student: RecruitmentResultStudent, lookup: Student
 
   const groupRecruitment = getGroupRecruitment(lookup.group, student.studentUid);
   if (!groupRecruitment) {
+    // A student content runs hand out on the Korean server is not a pickup of the group, whatever the record stored.
+    // The group's recruitments are its GL banners' students, which never hand a student out.
+    const poolStudent = lookup.poolStudentsMap?.get(student.studentUid);
+    if (poolStudent && "acquisitionType" in poolStudent && poolStudent.acquisitionType === "event_reward") {
+      return false;
+    }
     return student.pickup;
   }
 

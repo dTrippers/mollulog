@@ -213,7 +213,7 @@ describe("refreshIndexContents", () => {
 
 describe("getIndexContents recruitment groups", () => {
   // An event that stays ongoing for the test, listing the recruitment students it shows.
-  function timelineEvent(uid: string, recruitmentStudentUids: string[] | null) {
+  function timelineEvent(uid: string, recruitmentGroupStudentUids: string[] | null) {
     return {
       uid,
       name: uid,
@@ -223,7 +223,7 @@ describe("getIndexContents recruitment groups", () => {
       startAt: "2020-01-01T00:00:00.000Z",
       endAt: "2099-01-01T00:00:00.000Z",
       imageUrl: null,
-      recruitmentStudentUids,
+      recruitmentGroupStudentUids,
     } as never;
   }
 
@@ -252,8 +252,8 @@ describe("getIndexContents recruitment groups", () => {
     jest.mocked(findEventsForRecruitmentStudent).mockImplementation((events, studentUid) => {
       const matches = events.filter(
         (event) =>
-          event.recruitmentStudentUids === null ||
-          (studentUid !== null && event.recruitmentStudentUids.includes(studentUid)),
+          event.recruitmentGroupStudentUids === null ||
+          (studentUid !== null && event.recruitmentGroupStudentUids.includes(studentUid)),
       );
       return matches.length > 0 ? matches : events;
     });

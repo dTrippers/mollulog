@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getPostgresRecruitmentStatsRows } from "~/db/postgres/community";
-import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
+import {
+  getPostgresConfirmedRecruitmentGroupRows,
+  getPostgresRecruitmentGroupRows,
+} from "~/db/postgres/timeline-content-recruitment-groups";
 import type { CommunityFeedPost } from "~/models/community";
 import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
 import { readPageRecruitments, readRecruitmentGroupPageIndex } from "~/models/recruitment-pages.server";
@@ -9,7 +12,7 @@ import { getGradingTagsByGradingUids } from "~/models/student-grading-tag.server
 import { getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { enrichCommunityFeedPosts } from "~/views/community.server";
 import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
-import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
+import { fakeReadPageRecruitments, linkedPages } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
@@ -27,6 +30,11 @@ jest.mock("~/models/recruitment-pages.server", () => ({
 beforeEach(() => {
   jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
   jest.mocked(readPageRecruitments).mockImplementation(fakeReadPageRecruitments());
+  // A subject page's group comes from its confirmed link row: one row for each content the test's read gave.
+  jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(async () => {
+    const read = jest.mocked(getTimelineContentsByUids).mock.results.at(-1)?.value;
+    return linkedPages(((await read) ?? []) as never).rows();
+  });
 });
 
 jest.mock("~/models/student", () => ({
@@ -43,7 +51,7 @@ jest.mock("~/models/timeline-content.server", () => ({
 
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupsByUids: jest.fn(),
-  getRecruitmentPoolStudents: jest.fn(),
+  getRecruitmentPoolStudents: jest.fn(async () => []),
 }));
 jest.mock("~/db/postgres/community", () => ({
   getPostgresRecruitmentStatsRows: jest.fn(),
@@ -260,14 +268,13 @@ describe("enrichCommunityFeedPosts", () => {
             recruitmentType: "limited",
             student: { uid: "20054", name: "히마리(무장)", initialTier: 3 },
           },
-          {
-            pickup: true,
-            recruitmentType: "given",
-            student: { uid: "16019", name: "토키(무장)", initialTier: 1 },
-          },
         ],
       },
     ]);
+    // 토키(무장) is handed out by the run, not a student of the group's GL banners.
+    jest
+      .mocked(getRecruitmentPoolStudents)
+      .mockResolvedValueOnce([{ ...(poolStudent("16019") as object), acquisitionType: "event_reward" }] as never);
 
     const enriched = await enrichCommunityFeedPosts(env, [createRecruitmentResultPost()]);
 
@@ -279,7 +286,7 @@ describe("enrichCommunityFeedPosts", () => {
     expect(enriched.posts[0].pickupStudents.map((student) => student.uid)).toEqual(["10133", "20054"]);
   });
 
-  it("restricts pickupStudents to the subject event's recruitmentStudentUids when a group is shared", async () => {
+  it("restricts pickupStudents to the subject event's recruitmentGroupStudentUids when a group is shared", async () => {
     mockedGetAllStudentsMap.mockResolvedValue({});
     mockedGetGradingTagsByGradingUids.mockResolvedValue({});
     mockedGetTimelineContentsByUids.mockResolvedValue([
@@ -287,7 +294,7 @@ describe("enrichCommunityFeedPosts", () => {
         uid: "content-1",
         name: "이벤트#1",
         recruitmentGroupUid: "shared-group",
-        recruitmentStudentUids: ["a"],
+        recruitmentGroupStudentUids: ["a"],
       },
     ] as Awaited<ReturnType<typeof getTimelineContentsByUids>>);
     mockedGetRecruitmentGroupsByUids.mockResolvedValue([

@@ -220,7 +220,7 @@ export async function loadTimelineDateRule(
     })),
     recruitmentPeriods: recruitment?.[1].periods,
     jointFiringDrills: drills,
-    raids: raid ? { resolve: raid.resolve, key: raid.key } : undefined,
+    raids: raid,
   });
 
   const recruitmentRows = recruitment?.[1].byContent;
@@ -235,7 +235,6 @@ export async function loadTimelineDateRule(
       endAt: content.endAt,
       endless: content.endless,
       confirmed: content.confirmed,
-      ...(content.contentType === "raid" && raid ? raid.raidColumns(content.uid) : {}),
       ...(content.contentType === "pickup" ? { recruitmentGroups: recruitmentRows?.get(content.uid) ?? [] } : {}),
     };
     return resolveRow(row);
@@ -244,8 +243,7 @@ export async function loadTimelineDateRule(
 
 /**
  * The raid rule's input: the Korean-server seasons (`loadKoreanRaidSeasons` over the raid rows that have not ended, as
- * `toKoreanRaidSeasons` reads them), which name a row's JP season by its `content_uid`, and every raid row's raid
- * columns, which the general row shape leaves out (only their Korean-server season number is read).
+ * `toKoreanRaidSeasons` reads them), which name a row's JP season by its `content_uid`.
  */
 async function loadRaidDateSource(env: Env, { forceRefresh = false, ctx, raidRows }: TimelineDateReadOptions) {
   const rows = raidRows ?? (await getAllRaidRows(env, { ctx }));
@@ -255,15 +253,7 @@ async function loadRaidDateSource(env: Env, { forceRefresh = false, ctx, raidRow
     ctx,
     rows: rows.filter((row) => hasRaidRowNotEnded(row, now)),
   });
-  const columns = new Map(rows.map((row) => [row.uid, row.raidSeason]));
-  return {
-    resolve: seasons.resolve,
-    key: seasons.key,
-    raidColumns: (uid: string) => {
-      const raidSeason = columns.get(uid);
-      return raidSeason ? { raidSeason } : {};
-    },
-  };
+  return { resolve: seasons.resolve };
 }
 
 /**

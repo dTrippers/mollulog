@@ -7,7 +7,7 @@ import {
 } from "~/models/community-feed.server";
 import { renderMarkdownToSafeHtml } from "~/lib/markdown.server";
 import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
-import { getRecruitmentGroupsByUids } from "~/models/recruitment";
+import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
 import {
   type PageRecruitment,
   pageRecruitmentGroupUids,
@@ -55,7 +55,7 @@ export async function enrichCommunityFeedPosts(
   const timelineContentMap = new Map<string, CommunityFeedStatsTimelineContent>(
     timelineContents.map((content) => [content.uid, content]),
   );
-  // The BAQL groups the subject pages show: their columns, link rows and the forecast periods GL banners confirm.
+  // The BAQL groups the subject pages show: their confirmed link rows and the forecast periods GL banners confirm.
   const index = timelineContents.length > 0 ? await readRecruitmentGroupPageIndex(env, { ctx }) : null;
   const recruitmentGroupUids = index
     ? [...new Set(timelineContents.flatMap((content) => pageRecruitmentGroupUids(index, content)))]
@@ -71,6 +71,11 @@ export async function enrichCommunityFeedPosts(
   const [recruitmentStatsByPostUid, pages] = await Promise.all([
     getRecruitmentFeedStatsByPostUid(env, posts, {
       allStudentsMap,
+      poolStudentsMap: new Map(
+        (posts.some((post) => post.postType === "recruitment_result") ? await getRecruitmentPoolStudents(env) : []).map(
+          (student) => [student.uid, student],
+        ),
+      ),
       recruitmentGroupMap,
       timelineContentMap,
     }),
@@ -121,7 +126,7 @@ export async function enrichCommunityFeedPosts(
               const subjectContent = timelineContentMap.get(post.subjectContentUid);
               return pageRecruitmentList(
                 pages.get(post.subjectContentUid),
-                subjectContent?.recruitmentStudentUids ?? null,
+                subjectContent?.recruitmentGroupStudentUids ?? null,
               )
                 .filter(
                   (recruitment) => recruitment.pickup && recruitment.recruitmentType !== "given" && recruitment.student,

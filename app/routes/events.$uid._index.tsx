@@ -12,7 +12,6 @@ import { HintChip } from "~/components/v2/primitives/HintChip";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { calendarDayDifference } from "~/domain/home-portal";
-import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import {
   getAvailableFreeRecruitmentPulls,
   isPickupUnavailableRecruitment,
@@ -69,14 +68,14 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   let siblingEvents: TimelineContent[] = [];
   let recruitmentUnavailable = false;
   try {
-    const legacyGroups = content.recruitmentGroupUid
+    const confirmedGroups = content.recruitmentGroupUid
       ? [await getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid)]
       : [];
     // One read of the rows and banners serves the page's recruitment and its siblings.
     const index = await readRecruitmentGroupPageIndex(env, { ctx });
     const source = await readRecruitmentPagesSource(env, { ctx, index });
     page = (
-      await readPageRecruitments(env, [content], new Map(legacyGroups.map((group) => [group.uid, group])), {
+      await readPageRecruitments(env, [content], new Map(confirmedGroups.map((group) => [group.uid, group])), {
         ctx,
         source,
       })
@@ -114,13 +113,13 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     });
   }
 
-  const recruitments = pageRecruitmentList(page, content.recruitmentStudentUids);
+  const recruitments = pageRecruitmentList(page, content.recruitmentGroupStudentUids);
   const currentUser = await getActiveSensei(env, request);
   const canFilterRecruitmentOpinions = (page?.periods.length ?? 0) > 0;
   const recruitmentPeriod = pagePrimaryRecruitmentPeriod(page);
   const hideRecruitmentOpinions =
     canFilterRecruitmentOpinions && (await getHideRecruitmentOpinions(env, currentUser, { ctx }));
-  const studentUids = recruitments.map(getRecruitmentFavoriteKey);
+  const studentUids = recruitments.map((recruitment) => recruitment.student.uid);
   const commentsPromise = getNestedContentComments(env, timelineUid, currentUser, {
     hideRecruitmentOpinions,
     ctx,
@@ -166,7 +165,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 
   const recruitmentsWithFavorites = recruitments.map((recruitment) => {
     const studentUid = recruitment.student?.uid ?? null;
-    const favoriteKey = getRecruitmentFavoriteKey(recruitment);
+    const favoriteKey = recruitment.student.uid;
     return {
       ...recruitment,
       since: toUtcIso(recruitment.since),

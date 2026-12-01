@@ -91,12 +91,6 @@ const studentDetailQuery = graphql(`
         isMulticlass
         primaryStudent {
           uid name
-          # A multiclass form is recruited as its primary form, so a non-primary form has no recruitments of its own.
-          recruitments {
-            pickup
-            recruitmentType
-            recruitmentGroup { uid }
-          }
         }
         students { uid name position tacticRole }
       }

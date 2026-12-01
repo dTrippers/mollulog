@@ -6,9 +6,9 @@ import {
   readMainStoryScheduleRows,
   type SqlQuery,
 } from "@dtrippers/mollulog-sdk";
-import { and, asc, type Column, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, type Column, eq, gt, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { pgTimelineContentsTable } from "~/db/postgres/schema";
+import { pgTimelineContentRecruitmentGroupsTable, pgTimelineContentsTable } from "~/db/postgres/schema";
 import type {
   TimelineAutoSyncExistingRow,
   TimelineAutoSyncPlan,
@@ -27,6 +27,11 @@ import { createPostgresClient, type PostgresClientFactory, withPostgresClient } 
 
 type PostgresTimelineContentRow = typeof pgTimelineContentsTable.$inferSelect;
 
+/** A content's confirmed `timeline_content_recruitment_groups` row, as `selectContents` reads it. */
+type ConfirmedGroupColumns = { id: number | null; recruitmentGroupUid: string | null; studentUids: string[] | null };
+
+type ContentWithConfirmedGroup = { content: PostgresTimelineContentRow; group: ConfirmedGroupColumns };
+
 export type PostgresTimelineContentsOptions = {
   ctx?: ExecutionContext;
   createClient?: PostgresClientFactory;
@@ -39,7 +44,7 @@ function normalizePostgresInstant(value: string | Date): UtcIsoString {
   return normalizeInstant(value instanceof Date ? value.toISOString() : value);
 }
 
-function toDomain(row: PostgresTimelineContentRow): TimelineContent {
+function toDomain({ content: row, group }: ContentWithConfirmedGroup): TimelineContent {
   return toTimelineContent({
     uid: row.uid,
     nameI18n: normalizeTimelineContentNames(row.nameI18n),
@@ -54,15 +59,45 @@ function toDomain(row: PostgresTimelineContentRow): TimelineContent {
     occurrence: row.occurrence,
     contentUid: row.contentUid,
     shopContentUid: row.shopContentUid,
-    recruitmentGroupUid: row.recruitmentGroupUid,
-    recruitmentStudentUids: row.recruitmentStudentUids,
+    recruitmentGroupUid: group.recruitmentGroupUid,
+    recruitmentGroupStudentUids: group.recruitmentGroupUid === null ? null : group.studentUids,
     confirmed: row.confirmed,
     isSpoiler: row.isSpoiler,
     tags: row.tags,
     earnablePyroxene: row.earnablePyroxene,
     featuredUntil: row.featuredUntil ? normalizePostgresInstant(row.featuredUntil) : null,
-    syncedAt: row.syncedAt ? normalizePostgresInstant(row.syncedAt) : null,
   });
+}
+
+/**
+ * The rows of `timeline_contents` that match `where`, each with its confirmed `timeline_content_recruitment_groups`
+ * row (a row with a `recruitment_group_uid`), in start and uid order. A content's confirmed group is read only from
+ * that table. A content with more than one confirmed row breaks the rule Yuuka's form keeps, and the read fails.
+ */
+async function selectContents(db: NodePgDatabase, where: SQL | undefined): Promise<ContentWithConfirmedGroup[]> {
+  const table = pgTimelineContentsTable;
+  const link = pgTimelineContentRecruitmentGroupsTable;
+  const rows = await db
+    .select({
+      content: table,
+      group: { id: link.id, recruitmentGroupUid: link.recruitmentGroupUid, studentUids: link.studentUids },
+    })
+    .from(table)
+    .leftJoin(link, and(eq(link.timelineContentUid, table.uid), isNotNull(link.recruitmentGroupUid)))
+    .where(where)
+    .orderBy(asc(table.startAt), asc(table.uid), asc(link.id));
+  const byUid = new Map<string, ContentWithConfirmedGroup>();
+  for (const row of rows) {
+    const group = row.group ?? { id: null, recruitmentGroupUid: null, studentUids: null };
+    const existing = byUid.get(row.content.uid);
+    if (existing) {
+      throw new Error(
+        `timeline content ${row.content.uid} has more than one confirmed timeline_content_recruitment_groups row: ${existing.group.id}, ${group.id}`,
+      );
+    }
+    byUid.set(row.content.uid, { content: row.content, group });
+  }
+  return [...byUid.values()];
 }
 
 async function selectRows<T>(
@@ -119,7 +154,7 @@ async function readWithPackage<T extends unknown[]>(
   );
 }
 
-function mapRows(rows: PostgresTimelineContentRow[]): TimelineContent[] {
+function mapRows(rows: ContentWithConfirmedGroup[]): TimelineContent[] {
   return rows.map(toDomain);
 }
 
@@ -131,7 +166,7 @@ export async function getPostgresTimelineContent(
   const rows = await selectRows(
     env,
     "get_by_uid",
-    (db) => db.select().from(pgTimelineContentsTable).where(eq(pgTimelineContentsTable.uid, uid)).limit(1),
+    (db) => selectContents(db, eq(pgTimelineContentsTable.uid, uid)),
     options,
   );
   return rows[0] ? toDomain(rows[0]) : null;
@@ -148,12 +183,7 @@ export async function getPostgresTimelineContentsByUids(
     await selectRows(
       env,
       "get_by_uids",
-      (db) =>
-        db
-          .select()
-          .from(pgTimelineContentsTable)
-          .where(inArray(pgTimelineContentsTable.uid, uniqueUids))
-          .orderBy(asc(pgTimelineContentsTable.startAt), asc(pgTimelineContentsTable.uid)),
+      (db) => selectContents(db, inArray(pgTimelineContentsTable.uid, uniqueUids)),
       options,
     ),
   );
@@ -168,21 +198,12 @@ export async function getPostgresRaidRows(
   const rows = await selectRows(
     env,
     "get_raid_rows",
-    (db) =>
-      db
-        .select()
-        .from(table)
-        .where(eq(table.contentType, "raid"))
-        .orderBy(asc(table.startAt), asc(table.uid)),
+    (db) => selectContents(db, eq(table.contentType, "raid")),
     options,
   );
   return rows.map((row) => ({
     ...toDomain(row),
-    raidSeason: {
-      raidType: row.raidType,
-      jpRaidSeasonIndex: row.jpRaidSeasonIndex,
-      glRaidSeasonIndex: row.glRaidSeasonIndex,
-    },
+    raidSeason: { glRaidSeasonIndex: row.content.glRaidSeasonIndex },
   }));
 }
 
@@ -197,12 +218,7 @@ export async function getPostgresTimelineContentsByContentTypes(
     await selectRows(
       env,
       "get_by_content_types",
-      (db) =>
-        db
-          .select()
-          .from(pgTimelineContentsTable)
-          .where(inArray(pgTimelineContentsTable.contentType, contentTypes))
-          .orderBy(asc(pgTimelineContentsTable.startAt), asc(pgTimelineContentsTable.uid)),
+      (db) => selectContents(db, inArray(pgTimelineContentsTable.contentType, contentTypes)),
       options,
     ),
   );
@@ -219,17 +235,15 @@ export async function getPostgresTimelineContentsByContentUids(
     await selectRows(
       env,
       "get_by_content_uids",
-      (db) =>
-        db
-          .select()
-          .from(pgTimelineContentsTable)
-          .where(inArray(pgTimelineContentsTable.contentUid, uniqueContentUids))
-          .orderBy(asc(pgTimelineContentsTable.startAt), asc(pgTimelineContentsTable.uid)),
+      (db) => selectContents(db, inArray(pgTimelineContentsTable.contentUid, uniqueContentUids)),
       options,
     ),
   );
 }
 
+/**
+ * The contents whose confirmed `timeline_content_recruitment_groups` row names any of `recruitmentGroupUids`.
+ */
 export async function getPostgresTimelineContentsByRecruitmentGroupUids(
   env: Pick<Env, "HYPERDRIVE">,
   recruitmentGroupUids: string[],
@@ -242,11 +256,16 @@ export async function getPostgresTimelineContentsByRecruitmentGroupUids(
       env,
       "get_by_recruitment_group_uids",
       (db) =>
-        db
-          .select()
-          .from(pgTimelineContentsTable)
-          .where(inArray(pgTimelineContentsTable.recruitmentGroupUid, uniqueUids))
-          .orderBy(asc(pgTimelineContentsTable.startAt), asc(pgTimelineContentsTable.uid)),
+        selectContents(
+          db,
+          inArray(
+            pgTimelineContentsTable.uid,
+            db
+              .select({ uid: pgTimelineContentRecruitmentGroupsTable.timelineContentUid })
+              .from(pgTimelineContentRecruitmentGroupsTable)
+              .where(inArray(pgTimelineContentRecruitmentGroupsTable.recruitmentGroupUid, uniqueUids)),
+          ),
+        ),
       options,
     ),
   );
@@ -256,18 +275,7 @@ export async function getPostgresAllTimelineContentsMeta(
   env: Pick<Env, "HYPERDRIVE">,
   options: PostgresTimelineContentsOptions = {},
 ): Promise<TimelineContent[]> {
-  return mapRows(
-    await selectRows(
-      env,
-      "get_all_meta",
-      (db) =>
-        db
-          .select()
-          .from(pgTimelineContentsTable)
-          .orderBy(asc(pgTimelineContentsTable.startAt), asc(pgTimelineContentsTable.uid)),
-      options,
-    ),
-  );
+  return mapRows(await selectRows(env, "get_all_meta", (db) => selectContents(db, undefined), options));
 }
 
 /** Rows the auto sync compares against: every row of the content type, and the rows holding `uids`. */
@@ -342,7 +350,7 @@ export async function applyPostgresTimelineAutoSyncPlan(
   }
 
   const { ctx, createClient = createPostgresClient } = options;
-  const syncedAt = new Date(now);
+  const writtenAt = new Date(now);
   return withPostgresClient(
     env,
     (client) =>
@@ -364,9 +372,8 @@ export async function applyPostgresTimelineAutoSyncPlan(
                 endAt: row.endAt ? new Date(row.endAt) : null,
                 endless: row.endless,
                 confirmed: row.confirmed,
-                syncedAt,
-                createdAt: syncedAt,
-                updatedAt: syncedAt,
+                createdAt: writtenAt,
+                updatedAt: writtenAt,
               })),
             )
             // An admin may create the same uid between the read and this write; their row wins.
@@ -383,15 +390,14 @@ export async function applyPostgresTimelineAutoSyncPlan(
             readScheduleCondition(row.readSchedule),
           ];
           // Unless the source updates started rows, a row that started meanwhile is history and stays as it is.
-          if (!plan.updateStartedRows) conditions.push(gt(pgTimelineContentsTable.startAt, syncedAt));
+          if (!plan.updateStartedRows) conditions.push(gt(pgTimelineContentsTable.startAt, writtenAt));
           const updated = await tx
             .update(pgTimelineContentsTable)
             .set({
               startAt: new Date(row.startAt),
               endAt: row.endAt ? new Date(row.endAt) : null,
               endless: row.endless,
-              syncedAt,
-              updatedAt: syncedAt,
+              updatedAt: writtenAt,
             })
             .where(and(...conditions))
             .returning({ uid: pgTimelineContentsTable.uid });

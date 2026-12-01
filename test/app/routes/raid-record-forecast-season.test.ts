@@ -61,7 +61,7 @@ const startedForecastRow = raidRow({
   contentUid: "jp_total_assault_92",
   startAt: "2026-01-06T02:00:00Z",
   endAt: "2099-01-12T19:00:00Z",
-  raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 92, glRaidSeasonIndex: 89 },
+  raidSeason: { glRaidSeasonIndex: 89 },
 });
 
 beforeEach(() => {

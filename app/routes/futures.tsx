@@ -65,7 +65,6 @@ import {
 } from "~/domain/futures/futures-view-model";
 import { isRecruitGoal, RECRUIT_GOAL_STORAGE_KEY } from "~/domain/recruit-recommendation";
 import { recruitPickupKey } from "~/domain/recruit-recommendation-timeline";
-import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import {
   applyRecruitmentResultStudentCompletion,
   canCompleteRecruitmentStudent,
@@ -204,7 +203,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
       isSpoiler: content.isSpoiler,
       tags: content.tags,
       minigameType: content.minigameType,
-      recruitments: content.recruitments.map(normalizeFutureRecruitment),
+      recruitments: content.recruitments,
       raidInfo: content.raidInfo,
       raidSeasonUid: content.raidSeasonUid ?? null,
     }));
@@ -350,13 +349,6 @@ function toFavoritedCountEntries(counts: FavoritedCountLoaderData[]): FavoritedC
     studentUid: favorite.studentId,
     count: favorite.count,
   }));
-}
-
-function normalizeFutureRecruitment(recruitment: FutureRecruitment): FutureRecruitment {
-  return {
-    ...recruitment,
-    favoriteKey: recruitment.favoriteKey ?? getRecruitmentFavoriteKey(recruitment),
-  };
 }
 
 type FavoritedStudentState = { contentUid: string; studentUid: string };

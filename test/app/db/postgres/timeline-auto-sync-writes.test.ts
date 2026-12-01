@@ -115,11 +115,11 @@ describe("applyPostgresTimelineAutoSyncPlan", () => {
 
     const updates = statements().filter((statement) => statement.text.startsWith("update"));
     expect(updates.map((statement) => statement.text.slice(statement.text.indexOf(" where ")))).toEqual([
-      ` where ("timeline_contents"."uid" = $6 and ("timeline_contents"."content_type" = $7 and "timeline_contents"."content_uid" = $8 and "timeline_contents"."run_type" = $9 and "timeline_contents"."occurrence" is null) and (date_trunc('milliseconds', "timeline_contents"."start_at") = $10::timestamptz and "timeline_contents"."end_at" is null and "timeline_contents"."endless" = $11) and "timeline_contents"."start_at" > $12) returning "uid"`,
-      ` where ("timeline_contents"."uid" = $6 and ("timeline_contents"."content_type" = $7 and "timeline_contents"."content_uid" = $8 and "timeline_contents"."run_type" = $9 and "timeline_contents"."occurrence" = $10) and (date_trunc('milliseconds', "timeline_contents"."start_at") = $11::timestamptz and date_trunc('milliseconds', "timeline_contents"."end_at") = $12::timestamptz and "timeline_contents"."endless" = $13) and "timeline_contents"."start_at" > $14) returning "uid"`,
+      ` where ("timeline_contents"."uid" = $5 and ("timeline_contents"."content_type" = $6 and "timeline_contents"."content_uid" = $7 and "timeline_contents"."run_type" = $8 and "timeline_contents"."occurrence" is null) and (date_trunc('milliseconds', "timeline_contents"."start_at") = $9::timestamptz and "timeline_contents"."end_at" is null and "timeline_contents"."endless" = $10) and "timeline_contents"."start_at" > $11) returning "uid"`,
+      ` where ("timeline_contents"."uid" = $5 and ("timeline_contents"."content_type" = $6 and "timeline_contents"."content_uid" = $7 and "timeline_contents"."run_type" = $8 and "timeline_contents"."occurrence" = $9) and (date_trunc('milliseconds', "timeline_contents"."start_at") = $10::timestamptz and date_trunc('milliseconds', "timeline_contents"."end_at") = $11::timestamptz and "timeline_contents"."endless" = $12) and "timeline_contents"."start_at" > $13) returning "uid"`,
     ]);
-    expect(updates[0]?.values.slice(9, 11)).toEqual(["2099-12-01T02:00:00.000Z", true]);
-    expect(updates[1]?.values.slice(5, 13)).toEqual([
+    expect(updates[0]?.values.slice(8, 10)).toEqual(["2099-12-01T02:00:00.000Z", true]);
+    expect(updates[1]?.values.slice(4, 12)).toEqual([
       "schale_settlement_20",
       "mini_event",
       "60000",
@@ -159,7 +159,7 @@ describe("applyPostgresTimelineAutoSyncPlan", () => {
         .filter((statement) => statement.text.startsWith("update"))
         .map((s) => s.text),
     ).toEqual([
-      `update "timeline_contents" set "start_at" = $1, "end_at" = $2, "endless" = $3, "synced_at" = $4, "updated_at" = $5 where ("timeline_contents"."uid" = $6 and ("timeline_contents"."content_type" = $7 and "timeline_contents"."content_uid" = $8 and "timeline_contents"."run_type" = $9 and "timeline_contents"."occurrence" is null) and (date_trunc('milliseconds', "timeline_contents"."start_at") = $10::timestamptz and "timeline_contents"."end_at" is null and "timeline_contents"."endless" = $11)) returning "uid"`,
+      `update "timeline_contents" set "start_at" = $1, "end_at" = $2, "endless" = $3, "updated_at" = $4 where ("timeline_contents"."uid" = $5 and ("timeline_contents"."content_type" = $6 and "timeline_contents"."content_uid" = $7 and "timeline_contents"."run_type" = $8 and "timeline_contents"."occurrence" is null) and (date_trunc('milliseconds', "timeline_contents"."start_at") = $9::timestamptz and "timeline_contents"."end_at" is null and "timeline_contents"."endless" = $10)) returning "uid"`,
     ]);
   });
 

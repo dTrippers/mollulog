@@ -31,7 +31,7 @@ export function groupTimelineContentsByRecruitmentGroupUid(
 
 /**
  * Picks which of a shared recruitment group's events a given student "belongs to", based on
- * each event's recruitmentStudentUids allowlist. Events with no allowlist (null) match every
+ * each event's recruitmentGroupStudentUids allowlist. Events with no allowlist (null) match every
  * student, which keeps the common one-event-per-group case working unchanged. Falls back to
  * every candidate event when nothing matches, since a student is expected to always be listed
  * under at least one event.
@@ -44,8 +44,8 @@ export function findEventsForRecruitmentStudent(
 
   const matches = events.filter(
     (event) =>
-      event.recruitmentStudentUids === null ||
-      (studentUid !== null && event.recruitmentStudentUids.includes(studentUid)),
+      event.recruitmentGroupStudentUids === null ||
+      (studentUid !== null && event.recruitmentGroupStudentUids.includes(studentUid)),
   );
   return matches.length > 0 ? matches : events;
 }

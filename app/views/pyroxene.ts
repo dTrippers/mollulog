@@ -3,7 +3,6 @@ import {
   getRecruitmentRuleSet,
   type RecruitmentRuleSet,
 } from "~/domain/recruitment-cost";
-import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import { buildRecruitmentPoolSnapshot, type SimulationRecruitmentGroup } from "~/domain/recruitment-simulator";
 import type { RecruitmentTypeEnum } from "~/graphql/graphql";
 import { compareInstantAsc, compareInstantDesc, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
@@ -139,9 +138,9 @@ function getContentStartAt(content: TimelineContent | PyroxenePlannerContent) {
 }
 
 /**
- * The BAQL group a planner entry of `content` belongs to, which its record and completion match: the group its
- * `recruitment_group_uid` names, else the first group of its link rows and of the forecast periods GL banners confirm
- * (`pageRecruitmentGroupUids`). A page that shows several groups takes the first.
+ * The BAQL group a planner entry of `content` belongs to, which its record and completion match: the first group of its
+ * link rows, else of the forecast periods GL banners confirm (`pageRecruitmentGroupUids`). A page that shows several
+ * groups takes the first.
  */
 function getContentRecruitmentGroupUid(
   index: RecruitmentGroupPageIndex,
@@ -170,14 +169,11 @@ function toRecruitmentDetail(
     until: recruitment.until ? toUtcIso(recruitment.until) : null,
     student: recruitment.pickup
       ? {
-          uid: getRecruitmentFavoriteKey(recruitment),
-          imageUid: recruitment.student?.uid ?? null,
-          name: recruitment.student?.name ?? recruitment.studentName,
-          // A pickup whose student is not in the catalog yet has no confirmed tier.
-          initialTier: recruitment.student
-            ? (studentsMap[recruitment.student.uid]?.initialTier ?? recruitment.student.initialTier ?? null)
-            : null,
-          acquisitionType: recruitment.student ? (acquisitionTypes.get(recruitment.student.uid) ?? null) : null,
+          uid: recruitment.student.uid,
+          imageUid: recruitment.student.uid,
+          name: recruitment.student.name,
+          initialTier: studentsMap[recruitment.student.uid]?.initialTier ?? recruitment.student.initialTier ?? null,
+          acquisitionType: acquisitionTypes.get(recruitment.student.uid) ?? null,
         }
       : null,
     ...(sourceContentUid ? { sourceContentUid } : {}),
@@ -189,12 +185,9 @@ function buildRecruitmentPoolInfo(
   recruitmentPoolStudents: Awaited<ReturnType<typeof getKoreanRecruitmentPoolStudents>>,
 ): PyroxeneEventVariant["recruitmentPool"] {
   const snapshot = buildRecruitmentPoolSnapshot({ recruitmentGroup: group, students: recruitmentPoolStudents });
-  const provisionalTier3PickupCount = group.recruitments.filter(
-    (recruitment) => recruitment.pickup && recruitment.recruitmentType !== "given" && recruitment.student === null,
-  ).length;
   return {
     tier2Count: snapshot.nonPickupStudentsByTier.tier2.length,
-    tier3Count: snapshot.nonPickupStudentsByTier.tier3.length + provisionalTier3PickupCount,
+    tier3Count: snapshot.nonPickupStudentsByTier.tier3.length,
   };
 }
 
@@ -204,7 +197,6 @@ export async function getPyroxenePlannerContents(
   ctx?: ExecutionContext,
 ): Promise<PyroxenePlannerContent[]> {
   const now = nowUtcIso();
-  // Events require syncedAt (confirmed by BAQL); raids are fetched regardless of syncedAt
   const [eventContents, raidContents, mainStories, callChargeAnchor] = await Promise.all([
     getTimelineContents(env, now, { forceRefresh, ctx }),
     getFutureRaidRows(env, now, { forceRefresh, ctx }),
@@ -298,7 +290,7 @@ export async function getPyroxenePlannerContents(
                 handedOut: [],
               }
             : page;
-        const ownRecruitments = pageRecruitmentList(ownPage, content.recruitmentStudentUids);
+        const ownRecruitments = pageRecruitmentList(ownPage, content.recruitmentGroupStudentUids);
         // The period the simulator runs on (`pageSimulationPeriod`); an untyped forecast part gives no rule set or pool.
         const ownPrimaryPeriod = pageSimulationPeriod(ownPage);
         const ownRecruitmentGroup = ownPrimaryPeriod ? pageSimulationGroup(ownPrimaryPeriod) : undefined;
@@ -368,7 +360,7 @@ export async function getPyroxenePlannerContents(
             r,
             studentsMap,
             acquisitionTypes,
-            findEventsForRecruitmentStudent(siblingEvents, r.student?.uid ?? null)[0]?.uid,
+            findEventsForRecruitmentStudent(siblingEvents, r.student.uid)[0]?.uid,
           ),
         );
 

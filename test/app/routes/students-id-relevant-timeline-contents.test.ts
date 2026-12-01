@@ -30,13 +30,12 @@ function timelineContent(overrides: Partial<TimelineContent> & { uid: string }):
     contentUid: null,
     shopContentUid: null,
     recruitmentGroupUid: null,
-    recruitmentStudentUids: null,
+    recruitmentGroupStudentUids: null,
     confirmed: true,
     isSpoiler: false,
     tags: [],
     earnablePyroxene: null,
     featuredUntil: null,
-    syncedAt: null,
     ...overrides,
   };
 }
@@ -46,12 +45,12 @@ describe("getStudentRelevantTimelineContents", () => {
     const eventA = timelineContent({
       uid: "event-a",
       recruitmentGroupUid: "shared-group",
-      recruitmentStudentUids: ["a", "b"],
+      recruitmentGroupStudentUids: ["a", "b"],
     });
     const eventB = timelineContent({
       uid: "event-b",
       recruitmentGroupUid: "shared-group",
-      recruitmentStudentUids: ["c", "d"],
+      recruitmentGroupStudentUids: ["c", "d"],
     });
 
     const resultForA = getStudentRelevantTimelineContents([eventA, eventB], ["shared-group"], "a", []);
@@ -87,7 +86,7 @@ describe("getStudentRelevantTimelineContents", () => {
     const fes = timelineContent({
       uid: "5-5th-fes",
       recruitmentGroupUid: "5-5th-fes",
-      recruitmentStudentUids: ["20060"],
+      recruitmentGroupStudentUids: ["20060"],
     });
     const featured = timelineContent({ uid: "5th-fes", recruitmentGroupUid: "5th-fes" });
 

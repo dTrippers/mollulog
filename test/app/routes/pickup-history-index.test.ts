@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
+import {
+  getPostgresConfirmedRecruitmentGroupRows,
+  getPostgresRecruitmentGroupRows,
+} from "~/db/postgres/timeline-content-recruitment-groups";
 import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
 import { getRecruitmentGroupTimelineContents } from "~/models/recruitment-pages.server";
 import {
@@ -10,9 +13,10 @@ import {
 } from "~/models/recruitment-result.server";
 import { getSenseiByUsername } from "~/models/sensei";
 import { getAllStudentsMap } from "~/models/student";
-import { getTimelineContentsByRecruitmentGroupUids } from "~/models/timeline-content.server";
+import { getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { action, loader } from "../../../app/routes/$username.pickups._index";
 import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+import { linkedPages } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
@@ -69,7 +73,7 @@ jest.mock("~/models/timeline-dates.server", () => ({
 
 jest.mock("~/models/timeline-content.server", () => ({
   ...jest.requireActual<typeof import("~/models/timeline-content.server")>("~/models/timeline-content.server"),
-  getTimelineContentsByRecruitmentGroupUids: jest.fn(),
+  getTimelineContentsByUids: jest.fn(),
 }));
 
 jest.mock("~/models/forecast-release-dates.server", () => ({
@@ -93,8 +97,12 @@ const mockedGetRecruitmentResults = getRecruitmentResults as jest.MockedFunction
 const mockedDeleteRecruitmentResult = deleteRecruitmentResult as jest.MockedFunction<typeof deleteRecruitmentResult>;
 const mockedGetSenseiByUsername = getSenseiByUsername as jest.MockedFunction<typeof getSenseiByUsername>;
 const mockedGetAllStudentsMap = getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>;
-const mockedGetTimelineContentsByRecruitmentGroupUids =
-  getTimelineContentsByRecruitmentGroupUids as jest.MockedFunction<typeof getTimelineContentsByRecruitmentGroupUids>;
+/** Gives each group the contents that name it as their pages, through their confirmed link rows. */
+function givePagesOfGroups(contents: unknown[]) {
+  const pages = linkedPages(contents as never);
+  jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(pages.rows);
+  jest.mocked(getTimelineContentsByUids).mockImplementation(pages.byUids as never);
+}
 const mockedGetRecruitmentGroupsByUids = getRecruitmentGroupsByUids as unknown as jest.MockedFunction<
   (...args: unknown[]) => Promise<unknown[]>
 >;
@@ -176,14 +184,14 @@ describe("pickup history index loader", () => {
         recruitments: [{ pickup: true, student: { uid: "101" } }],
       },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+    givePagesOfGroups([
       {
         uid: "content-hidden-heritage-rerun",
         name: "숨겨진 유산을 찾아서 ~트리니티 과외 활동~",
         recruitmentGroupUid: "hidden-heritage-rerun",
         startAt: "2025-03-04T02:00:00.000Z",
       },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    ]);
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -227,7 +235,7 @@ describe("pickup history index loader", () => {
       },
     ]);
     // The page names no group in `recruitment_group_uid`; only its forecast period shows the group.
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([]);
+    givePagesOfGroups([]);
     jest.mocked(getRecruitmentGroupTimelineContents).mockResolvedValueOnce(
       new Map([
         [
@@ -284,7 +292,7 @@ describe("pickup history index loader", () => {
     mockedGetRecruitmentGroupsByUids.mockResolvedValue([
       { uid: "group-854", recruitmentType: "usual", recruitments: [] },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+    givePagesOfGroups([
       {
         uid: "steel-continent-malkuth",
         name: "강철의 대륙 말쿠트",
@@ -293,7 +301,7 @@ describe("pickup history index loader", () => {
         contentUid,
         shopContentUid,
       },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    ]);
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -337,7 +345,7 @@ describe("pickup history index loader", () => {
         recruitments: [{ pickup: true, student: { uid: "a" } }],
       },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+    givePagesOfGroups([
       {
         uid: "event-b",
         name: "이벤트B",
@@ -350,7 +358,7 @@ describe("pickup history index loader", () => {
         recruitmentGroupUid: "shared-group",
         startAt: "2026-11-10T02:00:00.000Z",
       },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    ]);
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -401,14 +409,14 @@ describe("pickup history index loader", () => {
         recruitments: [{ pickup: true, student: { uid: "101" } }],
       },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+    givePagesOfGroups([
       {
         uid: "content-hidden-heritage-rerun",
         name: "숨겨진 유산을 찾아서 ~트리니티 과외 활동~",
         recruitmentGroupUid: "hidden-heritage-rerun",
         startAt: "2025-03-04T02:00:00.000Z",
       },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    ]);
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -464,14 +472,14 @@ describe("pickup history index loader", () => {
         recruitments: [{ pickup: true, student: { uid: "101", name: "히나", initialTier: 3 } }],
       },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+    givePagesOfGroups([
       {
         uid: "content-decagrammaton-armed",
         name: "데카그라마톤 무장",
         recruitmentGroupUid: "decagrammaton-armed",
         startAt: "2026-05-26T02:00:00.000Z",
       },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    ]);
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -521,14 +529,14 @@ describe("pickup history index loader", () => {
         recruitments: [],
       },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+    givePagesOfGroups([
       {
         uid: "content-decagrammaton-armed",
         name: "데카그라마톤 무장",
         recruitmentGroupUid: "decagrammaton-armed",
         startAt: "2026-05-26T02:00:00.000Z",
       },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    ]);
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -586,14 +594,14 @@ describe("pickup history index loader", () => {
         recruitments: [],
       },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+    givePagesOfGroups([
       {
         uid: "content-hidden-heritage-rerun",
         name: "숨겨진 유산을 찾아서 ~트리니티 과외 활동~",
         recruitmentGroupUid: "hidden-heritage-rerun",
         startAt: "2025-03-04T02:00:00.000Z",
       },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    ]);
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -646,14 +654,14 @@ describe("pickup history index loader", () => {
         recruitments: [],
       },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+    givePagesOfGroups([
       {
         uid: "content-hidden-heritage-rerun",
         name: "숨겨진 유산을 찾아서 ~트리니티 과외 활동~",
         recruitmentGroupUid: "hidden-heritage-rerun",
         startAt: "2025-03-04T02:00:00.000Z",
       },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    ]);
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -688,7 +696,7 @@ describe("pickup history index loader", () => {
     ]);
     mockedGetAllStudentsMap.mockResolvedValue({} as Awaited<ReturnType<typeof getAllStudentsMap>>);
     mockedGetRecruitmentGroupsByUids.mockResolvedValue([]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([]);
+    givePagesOfGroups([]);
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -763,7 +771,7 @@ describe("pickup history index loader", () => {
         recruitments: [{ pickup: true, student: { uid: "102" } }],
       },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+    givePagesOfGroups([
       {
         uid: "content-known-trial-group",
         name: "총 횟수 입력됨",
@@ -776,7 +784,7 @@ describe("pickup history index loader", () => {
         recruitmentGroupUid: "missing-trial-group",
         startAt: "2025-03-11T02:00:00.000Z",
       },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    ]);
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -840,14 +848,14 @@ describe("pickup history index loader", () => {
         ],
       },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+    givePagesOfGroups([
       {
         uid: "content-armed-rio-group",
         name: "1부 Ex. 데카그라마톤 편",
         recruitmentGroupUid: "armed-rio-group",
         startAt: "2026-05-26T02:00:00.000Z",
       },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    ]);
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -938,14 +946,14 @@ describe("pickup history index loader", () => {
         ],
       },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+    givePagesOfGroups([
       {
         uid: "main-story-decagrammaton-3-2",
         name: "1부 Ex. 데카그라마톤 편",
         recruitmentGroupUid: "main-story-decagrammaton-3-2",
         startAt: "2026-05-27T02:00:00.000Z",
       },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    ]);
 
     const result = await loader({
       ...createLoaderArgs(),
@@ -1010,9 +1018,7 @@ describe("pickup history index loader 픽업 외 모집 가능 students", () => 
         ],
       },
     ]);
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
-      { uid: "fes-event", name: "페스", recruitmentGroupUid: "fes-group", startAt: since },
-    ] as Awaited<ReturnType<typeof getTimelineContentsByRecruitmentGroupUids>>);
+    givePagesOfGroups([{ uid: "fes-event", name: "페스", recruitmentGroupUid: "fes-group", startAt: since }]);
     jest
       .mocked(getPostgresConfirmedRecruitmentGroupRows)
       .mockImplementation(confirmedRowsFor(["fes-event"], { "fes-event:fes-group": [listedUid] }));

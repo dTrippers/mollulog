@@ -33,13 +33,12 @@ function content(overrides: Partial<TimelineContent> & Pick<TimelineContent, "ui
     contentUid: "event-content",
     shopContentUid: null,
     recruitmentGroupUid: null,
-    recruitmentStudentUids: null,
+    recruitmentGroupStudentUids: null,
     confirmed: true,
     isSpoiler: false,
     tags: [],
     earnablePyroxene: null,
     featuredUntil: null,
-    syncedAt: null,
     ...overrides,
   };
 }

@@ -9,7 +9,6 @@ import {
   selectHomeScheduleSlot,
   toBirthdayMonthDay,
 } from "~/domain/home-portal";
-import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
 import { formatInstantDateKey, isInstantAfter, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
@@ -154,7 +153,7 @@ function recruitmentContentUid(groupEvents: TimelineContent[], studentUid: strin
 }
 
 // Recruitment groups on screen: archives are never shown.
-// A BAQL group shows with its contents (`recruitment_group_uid`, or a forecast period it confirms); a forecast part,
+// A BAQL group shows with its contents (its link rows, or a forecast period it confirms); a forecast part,
 // which has no BAQL uid, shows with its own content and takes no record, keyed by its row id.
 function buildRecruitmentGroups(
   shown: { groups: ShownGroupWithPages[]; forecasts: ShownForecastPeriod[] },
@@ -217,7 +216,7 @@ function buildRecruitmentGroups(
                   role: recruitment.student.role,
                 }
               : null,
-            favoriteKey: getRecruitmentFavoriteKey(recruitment),
+            favoriteKey: recruitment.student.uid,
             contentUid: recruitmentContentUid(groupEvents, recruitment.student?.uid ?? null, group.favoriteContentUid),
             recruitmentType: recruitment.recruitmentType,
             pickup: recruitment.pickup,

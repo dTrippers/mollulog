@@ -74,9 +74,8 @@ function row(overrides: Partial<TimelineContent> & Pick<TimelineContent, "uid">)
     isSpoiler: false,
     earnablePyroxene: null,
     shopContentUid: null,
-    recruitmentStudentUids: [],
+    recruitmentGroupStudentUids: [],
     featuredUntil: null,
-    syncedAt: null,
     ...overrides,
   } as TimelineContent;
 }

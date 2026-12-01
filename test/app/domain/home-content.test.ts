@@ -31,13 +31,12 @@ function content(overrides: Partial<TimelineContent> & { uid: string }): Timelin
     contentUid: null,
     shopContentUid: null,
     recruitmentGroupUid: null,
-    recruitmentStudentUids: null,
+    recruitmentGroupStudentUids: null,
     confirmed: true,
     isSpoiler: false,
     tags: [],
     earnablePyroxene: null,
     featuredUntil: null,
-    syncedAt: null,
     ...overrides,
   };
 }

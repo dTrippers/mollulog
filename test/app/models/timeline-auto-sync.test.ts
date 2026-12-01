@@ -91,7 +91,7 @@ beforeEach(() => {
 });
 
 describe("syncTimelineContentsFromSources", () => {
-  it("creates confirmed campaign rows in the existing uid and name format, asking BAQL for GL campaigns", async () => {
+  it("creates campaign rows in the existing uid and name format, asking BAQL for GL campaigns", async () => {
     mockBaql({ data: { campaigns: [campaign("20991103", ["mission_normal", "mission_hard"])] } });
 
     await syncTimelineContentsFromSources(env);
@@ -109,7 +109,7 @@ describe("syncTimelineContentsFromSources", () => {
         startAt: toUtcIso("2099-11-02T19:00:00Z"),
         endAt: toUtcIso("2099-11-09T19:00:00Z"),
         endless: false,
-        confirmed: true,
+        confirmed: false,
       },
     ]);
   });

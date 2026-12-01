@@ -24,5 +24,5 @@ export type CommunityFeedStatsTimelineContent = {
   name: string;
   contentType: string;
   recruitmentGroupUid: string | null;
-  recruitmentStudentUids: string[] | null;
+  recruitmentGroupStudentUids: string[] | null;
 };

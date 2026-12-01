@@ -1,11 +1,11 @@
 import type {
   Attack,
   Defense,
-  RecruitmentPoolStudentsQuery,
   RecruitmentTypeEnum,
+  StudentAcquisitionType,
 } from "~/graphql/graphql";
 import type { Role } from "~/models/content.d";
-import type { ShownRecruitmentGroup } from "~/models/recruitment";
+import type { RecruitmentPoolStudent as BaqlRecruitmentPoolStudent, ShownRecruitmentGroup } from "~/models/recruitment";
 
 export type SimulationStudent = {
   uid: string;
@@ -19,9 +19,12 @@ export type SimulationStudent = {
 export type RecruitmentPoolStudent = SimulationStudent & {
   releaseAt: string | Date | null;
   archiveAt: string | Date | null;
+  /** The type of each of the student's GL banners (BAQL's Korean recruitments). */
   recruitments: {
     recruitmentType: RecruitmentTypeEnum;
   }[];
+  /** BAQL's GL acquisition type of the student. */
+  acquisitionType: StudentAcquisitionType;
 };
 
 export type RecruitmentPoolGroup = {
@@ -93,7 +96,6 @@ export type SimulationRecruitmentGroup = Pick<ShownRecruitmentGroup, "uid" | "re
   startAt: string | Date;
 };
 type BaqlRecruitmentGroup = SimulationRecruitmentGroup;
-type BaqlRecruitmentPoolStudent = RecruitmentPoolStudentsQuery["students"][number];
 
 const EXCLUDED_RECRUITMENT_POOL_STUDENT_UIDS = new Set(["13004"]);
 
@@ -142,6 +144,7 @@ function toPoolStudentFromBaql(student: BaqlRecruitmentPoolStudent): Recruitment
     recruitments: student.recruitments.map((recruitment) => ({
       recruitmentType: recruitment.recruitmentType,
     })),
+    acquisitionType: student.acquisitionType,
   };
 }
 
@@ -190,6 +193,11 @@ function canAppearInNonPickupPool(student: RecruitmentPoolStudent, recruitmentGr
 
   if (student.recruitments.some((recruitment) => isUsualRecruitmentType(recruitment.recruitmentType))) {
     return true;
+  }
+
+  // A student content runs hand out on the Korean server is not recruited (decision record 1.1.67).
+  if (student.acquisitionType === "event_reward") {
+    return false;
   }
 
   return (student.initialTier === 1 || student.initialTier === 2) && student.recruitments.length === 0;

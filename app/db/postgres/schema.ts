@@ -229,19 +229,14 @@ export const pgTimelineContentsTable = pgTable(
     contentType: text("content_type").notNull(),
     runType: text("run_type").notNull().default("first"),
     contentUid: text("content_uid"),
-    recruitmentGroupUid: text("recruitment_group_uid"),
     confirmed: boolean().notNull().default(false),
     tags: jsonb().$type<string[]>().notNull().default([]),
     occurrence: integer(),
-    syncedAt: timestamptz("synced_at"),
     isSpoiler: boolean("is_spoiler").notNull().default(false),
     earnablePyroxene: integer("earnable_pyroxene"),
     shopContentUid: text("shop_content_uid"),
     nameI18n: jsonb("name_i18n").$type<TimelineContentNameI18n>().notNull().default({}),
-    recruitmentStudentUids: text("recruitment_student_uids").array(),
     featuredUntil: timestamptz("featured_until"),
-    raidType: text("raid_type"),
-    jpRaidSeasonIndex: integer("jp_raid_season_index"),
     glRaidSeasonIndex: integer("gl_raid_season_index"),
     createdAt: timestamptz("created_at").notNull(),
     updatedAt: timestamptz("updated_at").notNull(),
@@ -251,30 +246,16 @@ export const pgTimelineContentsTable = pgTable(
     index("timeline_contents_start_at_uid_idx").on(table.startAt, table.uid),
     index("timeline_contents_end_at_idx").on(table.endAt),
     index("timeline_contents_reward_exchange_end_at_idx").on(table.rewardExchangeEndAt),
-    index("timeline_contents_recruitment_group_uid_idx")
-      .on(table.recruitmentGroupUid)
-      .where(sql`${table.recruitmentGroupUid} is not null`),
   ],
 );
 
-// The recruitment types a forecast group or a forecast student can have: BAQL's recruitment type values without
-// `given`, which is a student `kind` here. A group and each of its students store their own type.
-export type TimelineContentForecastRecruitmentType =
-  | "usual"
-  | "limited"
-  | "fes"
-  | "archive"
-  | "encore"
-  | "recollect"
-  | "premium_dash";
-
-// One row per recruitment banner set shown on a timeline content. A row with `recruitmentGroupUid` is a confirmed
-// BAQL group: BAQL owns its period, type, and students, so `startAt`, `endAt`, and `recruitmentType` stay null, and
-// `studentUids` limits it to those students (null means all of them). A row without it is a forecast group that
-// exists only in MolluLog, with its own period, `recruitmentType`, and forecast students. On a forecast group, a null
-// `endAt` means the recruitment has no end date; a per-player period (as for `premium_dash`) is not stored as dates
-// and follows from the type. On either kind, `nonPickupStudentUids` lists the students the period shows as "픽업 외
-// 모집 가능" (pool students that are not featured), in order; null means none. It is MolluLog's choice, not BAQL data.
+// One row per recruitment banner set shown on a timeline content: a timeline content's confirmed group and its forecast
+// periods are read only from here. A row with `recruitmentGroupUid` is a confirmed BAQL group: BAQL owns its period,
+// type, and students, so `startAt` and `endAt` stay null, and `studentUids` limits it to those students (null means all
+// of them). A row without it is a forecast period named by the JP banners `jpRecruitmentBannerUids`, with its own
+// period; a null `endAt` means the recruitment has no end date. On either kind, `nonPickupStudentUids` lists the
+// students the period shows as "픽업 외 모집 가능" (pool students that are not featured), in order; null means none. It
+// is MolluLog's choice, not BAQL data.
 export const pgTimelineContentRecruitmentGroupsTable = pgTable(
   "timeline_content_recruitment_groups",
   {
@@ -286,7 +267,6 @@ export const pgTimelineContentRecruitmentGroupsTable = pgTable(
     studentUids: text("student_uids").array(),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
     updatedAt: timestamptz("updated_at").notNull().defaultNow(),
-    recruitmentType: text("recruitment_type").$type<TimelineContentForecastRecruitmentType>(),
     nonPickupStudentUids: text("non_pickup_student_uids").array(),
     jpRecruitmentBannerUids: text("jp_recruitment_banner_uids").array(),
   },
@@ -298,40 +278,6 @@ export const pgTimelineContentRecruitmentGroupsTable = pgTable(
     uniqueIndex("timeline_content_recruitment_groups_content_group_uidx")
       .on(table.timelineContentUid, table.recruitmentGroupUid)
       .where(sql`${table.recruitmentGroupUid} is not null`),
-  ],
-);
-
-// `recruitment`: recruited from a forecast banner set (`timelineContentRecruitmentGroupId` set), with a
-// `recruitmentType` of the same values as the group's. `given`: handed out by the timeline content itself (group id
-// and `recruitmentType` null).
-export type TimelineContentForecastStudentKind = "recruitment" | "given";
-
-export const pgTimelineContentForecastStudentsTable = pgTable(
-  "timeline_content_forecast_students",
-  {
-    id: integer().primaryKey().generatedByDefaultAsIdentity(),
-    timelineContentUid: text("timeline_content_uid").notNull(),
-    kind: text().$type<TimelineContentForecastStudentKind>().notNull(),
-    studentUid: text("student_uid"),
-    studentName: text("student_name").notNull(),
-    recruitmentType: text("recruitment_type").$type<TimelineContentForecastRecruitmentType>(),
-    rerun: boolean().notNull().default(false),
-    createdAt: timestamptz("created_at").notNull().defaultNow(),
-    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
-    // The `id` of a `timeline_content_recruitment_groups` row, without a foreign key: the code that deletes a group
-    // deletes its forecast students.
-    timelineContentRecruitmentGroupId: integer("timeline_content_recruitment_group_id"),
-    pickup: boolean().notNull().default(true),
-  },
-  (table) => [
-    index("timeline_content_forecast_students_content_uid_idx").on(table.timelineContentUid),
-    index("timeline_content_forecast_students_group_id_idx").on(table.timelineContentRecruitmentGroupId),
-    uniqueIndex("timeline_content_forecast_students_group_student_uidx")
-      .on(table.timelineContentRecruitmentGroupId, table.studentUid)
-      .where(sql`${table.timelineContentRecruitmentGroupId} is not null and ${table.studentUid} is not null`),
-    uniqueIndex("timeline_content_forecast_students_given_student_uidx")
-      .on(table.timelineContentUid, table.studentUid)
-      .where(sql`${table.timelineContentRecruitmentGroupId} is null and ${table.studentUid} is not null`),
   ],
 );
 

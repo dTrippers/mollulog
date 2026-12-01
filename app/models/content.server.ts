@@ -37,10 +37,15 @@ export async function getContentRecruitmentPeriod(
   const content = await getTimelineContentRow(env, contentId, options);
   if (!content) return null;
   // The period of the page's BAQL group, else of its earliest forecast period (or of a group one confirms).
-  const legacyGroups = content.recruitmentGroupUid
+  const confirmedGroups = content.recruitmentGroupUid
     ? [await getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid)]
     : [];
-  const pages = await readPageRecruitments(env, [content], new Map(legacyGroups.map((group) => [group.uid, group])), options);
+  const pages = await readPageRecruitments(
+    env,
+    [content],
+    new Map(confirmedGroups.map((group) => [group.uid, group])),
+    options,
+  );
   return pagePrimaryRecruitmentPeriod(pages.get(content.uid));
 }
 

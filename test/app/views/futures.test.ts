@@ -80,13 +80,12 @@ const timelineContent = {
   contentUid: "event-1",
   shopContentUid: null,
   recruitmentGroupUid: "group-a",
-  recruitmentStudentUids: null,
+  recruitmentGroupStudentUids: null,
   confirmed: true,
   isSpoiler: false,
   tags: [],
   earnablePyroxene: null,
   featuredUntil: "2030-01-18T00:00:00.000Z",
-  syncedAt: "2029-12-01T00:00:00.000Z",
 };
 
 const recruitmentGroup = {

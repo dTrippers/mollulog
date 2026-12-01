@@ -74,6 +74,27 @@ describe("recruitment-result", () => {
     });
   });
 
+  it("counts a student content runs hand out as no pickup of a group whose GL banners do not have it", () => {
+    const stored = { recruitedStudents: [{ studentUid: "16019", tier: 3, pickup: true }], tier3Count: null, trial: 10 };
+    const group = {
+      recruitmentType: RecruitmentTypeEnum.Limited,
+      recruitments: [
+        {
+          pickup: true,
+          recruitmentType: RecruitmentTypeEnum.Limited,
+          student: { uid: "10133", name: "리오(무장)", initialTier: 3 },
+        },
+      ],
+    };
+    const handedOut = { uid: "16019", name: "토키(무장)", initialTier: 3, acquisitionType: "event_reward" };
+
+    expect(
+      getRecruitmentResultCountStats(stored, { group, poolStudentsMap: new Map([["16019", handedOut as never]]) }),
+    ).toMatchObject({ pickupCount: 0 });
+    // Without BAQL's acquisition type, the stored flag stands.
+    expect(getRecruitmentResultCountStats(stored, { group })).toMatchObject({ pickupCount: 1 });
+  });
+
   it("deduplicates only for recruited_students projection sync", () => {
     expect(
       normalizeRecruitmentResultStudents([

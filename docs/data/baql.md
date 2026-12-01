@@ -113,8 +113,7 @@ from a JP season links that season through `jpSchedule`, and BAQL can drop such 
 forecast. Raid timeline rows therefore carry their own link to the season: their
 `content_uid` holds the uid of BAQL's JP schedule, and `gl_raid_season_index` the
 Korean season number (nullable). An operator chooses the JP schedule and enters
-the number in Yuuka; no job writes them. The older columns `raid_type` and
-`jp_raid_season_index` are not read.
+the number in Yuuka; no job writes them.
 
 A row with a `content_uid` shows, in this order:
 
@@ -125,8 +124,7 @@ A row with a `content_uid` shows, in this order:
 3. otherwise no schedule data.
 
 A row without a `content_uid` shows no schedule data. The rule lives in the
-package `@dtrippers/mollulog-sdk`, without I/O, and `raid-season.server.ts` reads
-rows with its `contentUid` key. A match that more than one schedule claims
+package `@dtrippers/mollulog-sdk`, without I/O. A match that more than one schedule claims
 resolves to no schedule. Never build or parse a schedule uid.
 
 A forecast season (rule 2) owns its number only when its row has not ended, no

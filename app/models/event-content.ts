@@ -12,13 +12,18 @@ import { graphql } from "~/graphql";
 import type {
   EventContentShopContentQuery,
   EventContentsListQuery,
-  RecruitmentGroupsListQuery,
+  RecruitmentTypeEnum,
 } from "~/graphql/graphql";
 import { ResourceTypeEnum, RunTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, cacheQuery, fetchLazySourceCached, fetchSourceCached } from "~/lib/cache";
 import { compareInstantAsc, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
-import { getAllRecruitmentGroups, getRecruitmentGroupsByUids, getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
+import {
+  getAllRecruitmentGroups,
+  getRecruitmentGroupsByUids,
+  getRecruitmentGroupsByUidsStrict,
+  type RecruitmentGroup,
+} from "~/models/recruitment";
 import { pageRecruitmentList, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { eventCardImageUrl } from "./assets";
 import type { RunType } from "./timeline-content";
@@ -72,7 +77,7 @@ export type ShopAvailableEvent = {
   since: UtcIsoString;
   until: UtcIsoString | null;
   isSpoiler: boolean;
-  recruitments?: { student: { uid: string; name: string } | null; pickup: boolean; recruitmentType?: RecruitmentGroupsListQuery["recruitmentGroups"][number]["recruitments"][number]["recruitmentType"] }[];
+  recruitments?: { student: { uid: string; name: string } | null; pickup: boolean; recruitmentType?: RecruitmentTypeEnum }[];
 };
 
 const eventContentScheduleQuery = graphql(`
@@ -185,7 +190,7 @@ export async function getShopAvailableEvents(env: Env, ctx?: ExecutionContext): 
         until: content.endAt,
         isSpoiler: content.isSpoiler,
         ...(shown ? {
-          recruitments: pageRecruitmentList(page, content.recruitmentStudentUids)
+          recruitments: pageRecruitmentList(page, content.recruitmentGroupStudentUids)
             .filter(({ pickup, student }) => pickup && student)
             .map(({ pickup, recruitmentType, student, studentName }) => ({
               pickup,
@@ -242,7 +247,7 @@ export function syncEventContentsList(env: Env, forceRefresh = true): Promise<Ev
 //
 // Get Recruitment Groups (plural)
 //
-export type RecruitmentGroupsResult = RecruitmentGroupsListQuery["recruitmentGroups"];
+export type RecruitmentGroupsResult = RecruitmentGroup[];
 
 export async function getRecruitmentGroups(
   env: Env,

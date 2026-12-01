@@ -4,7 +4,7 @@ import type { RecruitmentGroup, RecruitmentPoolStudent, ShownRecruitment } from 
 import type { PageRecruitment, PageRecruitmentPeriod } from "~/models/recruitment-pages.server";
 import type { TimelineContent } from "~/models/timeline-content";
 
-/** What a fake `readPageRecruitments` gives each page besides the BAQL group of its `recruitment_group_uid`. */
+/** What a fake `readPageRecruitments` gives each page besides the BAQL group of its confirmed link row. */
 export type FakeRecruitmentPages = {
   /** The "픽업 외 모집 가능" list of a page's link row, by `content:group`, else null. */
   lists?: Record<string, string[] | null>;
@@ -24,12 +24,12 @@ export function fakeReadPageRecruitments(spec: FakeRecruitmentPages = {}) {
   return async (
     _env: unknown,
     contents: readonly TimelineContent[],
-    legacyGroups: ReadonlyMap<string, RecruitmentGroup>,
+    confirmedGroups: ReadonlyMap<string, RecruitmentGroup>,
   ): Promise<Map<string, PageRecruitment>> => {
     const students = new Map((await (spec.poolStudents?.() ?? [])).map((student) => [student.uid, student]));
     return new Map(
       contents.map((content) => {
-        const group = content.recruitmentGroupUid ? legacyGroups.get(content.recruitmentGroupUid) : undefined;
+        const group = content.recruitmentGroupUid ? confirmedGroups.get(content.recruitmentGroupUid) : undefined;
         const periods: PageRecruitmentPeriod[] = [
           ...(group
             ? [
@@ -76,4 +76,19 @@ export function recruitmentRowsFor(
     ),
     ...forecastPeriods,
   ];
+}
+
+/**
+ * Fakes for reading a group's pages: one confirmed link row per content of `contents` that names a group in
+ * `recruitmentGroupUid` (for `getPostgresRecruitmentGroupRows`), and the contents by uid (for `getTimelineContentsByUids`).
+ */
+export function linkedPages(contents: ReadonlyArray<Pick<TimelineContent, "uid" | "recruitmentGroupUid">>) {
+  return {
+    rows: recruitmentRowsFor(
+      contents.flatMap((content) =>
+        content.recruitmentGroupUid ? [[content.uid, content.recruitmentGroupUid] as const] : [],
+      ),
+    ),
+    byUids: async (_env: unknown, uids: readonly string[]) => contents.filter((content) => uids.includes(content.uid)),
+  };
 }

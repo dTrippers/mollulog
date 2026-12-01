@@ -28,36 +28,44 @@ const defaultTimelineContentRow = {
   contentType: "event",
   runType: "first",
   contentUid: "event-1",
-  recruitmentGroupUid: "group-1",
   confirmed: true,
   tags: ["event"],
   occurrence: null,
-  syncedAt: null,
   isSpoiler: false,
   earnablePyroxene: 1200,
   shopContentUid: null,
   nameI18n: { ko: "미래 이벤트" },
-  recruitmentStudentUids: ["student-a"],
   featuredUntil: new Date("2026-08-01T00:00:00.000Z"),
-  raidType: null,
-  jpRaidSeasonIndex: null,
   glRaidSeasonIndex: null,
   createdAt: new Date("2026-07-13T00:00:00.000Z"),
   updatedAt: new Date("2026-07-13T00:00:00.000Z"),
 } satisfies TimelineContentRow;
 
-function postgresRow(overrides: Partial<TimelineContentRow> = {}): unknown[] {
+/** The content's confirmed `timeline_content_recruitment_groups` row, as the read joins it; null for none. */
+type ConfirmedGroup = { id: number; recruitmentGroupUid: string; studentUids: string[] | null } | null;
+
+const defaultConfirmedGroup: ConfirmedGroup = { id: 10, recruitmentGroupUid: "group-1", studentUids: ["student-a"] };
+
+function postgresRow(
+  overrides: Partial<TimelineContentRow> = {},
+  group: ConfirmedGroup = defaultConfirmedGroup,
+): unknown[] {
   const row: TimelineContentRow = { ...defaultTimelineContentRow, ...overrides };
-  return Object.keys(pgTimelineContentsTable).flatMap((key) => {
-    if (!(key in row)) return [];
-    return [row[key as keyof TimelineContentRow]];
-  });
+  return [
+    ...Object.keys(pgTimelineContentsTable).flatMap((key) => {
+      if (!(key in row)) return [];
+      return [row[key as keyof TimelineContentRow]];
+    }),
+    group?.id ?? null,
+    group?.recruitmentGroupUid ?? null,
+    group?.studentUids ?? null,
+  ];
 }
 
 /*
- * `rowMode: "array"` follows the schema's column order. Derive the test
- * driver's array from the typed row so adding a column requires a compile-time
- * fixture update instead of a silently shifted magic index.
+ * `rowMode: "array"` follows the selection's column order: the schema's columns, then the joined row's `id`,
+ * `recruitment_group_uid` and `student_uids`. Derive the test driver's array from the typed row so adding a column
+ * requires a compile-time fixture update instead of a silently shifted magic index.
  */
 
 describe("PostgreSQL timeline contents read", () => {
@@ -87,6 +95,9 @@ describe("PostgreSQL timeline contents read", () => {
     const [statement, values] = query.mock.calls[0] ?? [];
     const sql = (statement as { text: string; rowMode: string }).text;
     expect((statement as { rowMode: string }).rowMode).toBe("array");
+    expect(sql).toContain(
+      'left join "timeline_content_recruitment_groups" on ("timeline_content_recruitment_groups"."timeline_content_uid" = "timeline_contents"."uid" and "timeline_content_recruitment_groups"."recruitment_group_uid" is not null)',
+    );
     expect(sql).toContain('where "timeline_contents"."content_type" in ($1, $2) order by');
     expect(sql).not.toContain('"end_at" >=');
     expect(values).toEqual(["event", "pickup"]);
@@ -97,7 +108,8 @@ describe("PostgreSQL timeline contents read", () => {
         startAt: "2099-08-25T02:00:00.000Z",
         endAt: "2099-09-15T02:00:00.000Z",
         featuredUntil: "2026-08-01T00:00:00.000Z",
-        recruitmentStudentUids: ["student-a"],
+        recruitmentGroupUid: "group-1",
+        recruitmentGroupStudentUids: ["student-a"],
         confirmed: true,
         tags: ["event"],
       }),
@@ -127,17 +139,18 @@ describe("PostgreSQL timeline contents read", () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
-  it("reads every raid row with its raid columns, whatever their dates", async () => {
+  it("reads every raid row with its Korean-server season number, whatever their dates", async () => {
     const query = jest.fn(async (_query: unknown, _values: unknown[]) => ({
       rows: [
-        postgresRow({
-          uid: "raid-row",
-          contentType: "raid",
-          contentUid: "gl_total_assault_89",
-          raidType: "total_assault",
-          jpRaidSeasonIndex: 92,
-          glRaidSeasonIndex: 89,
-        }),
+        postgresRow(
+          {
+            uid: "raid-row",
+            contentType: "raid",
+            contentUid: "jp_total_assault_92",
+            glRaidSeasonIndex: 89,
+          },
+          null,
+        ),
       ],
       rowCount: 1,
     }));
@@ -146,8 +159,14 @@ describe("PostgreSQL timeline contents read", () => {
     const env = { HYPERDRIVE: { connectionString: "postgres://unused" } as Hyperdrive };
 
     const [row] = await getPostgresRaidRows(env, options);
-    expect(row).toMatchObject({ uid: "raid-row", contentType: "raid", contentUid: "gl_total_assault_89" });
-    expect(row?.raidSeason).toEqual({ raidType: "total_assault", jpRaidSeasonIndex: 92, glRaidSeasonIndex: 89 });
+    expect(row).toMatchObject({
+      uid: "raid-row",
+      contentType: "raid",
+      contentUid: "jp_total_assault_92",
+      recruitmentGroupUid: null,
+      recruitmentGroupStudentUids: null,
+    });
+    expect(row?.raidSeason).toEqual({ glRaidSeasonIndex: 89 });
     expect(query).toHaveBeenLastCalledWith(
       expect.objectContaining({
         text: expect.stringContaining('where "timeline_contents"."content_type" = $1 order by'),
@@ -181,7 +200,9 @@ describe("PostgreSQL timeline contents read", () => {
         expect.stringContaining('"timeline_contents"."uid" in ($1)'),
         expect.stringContaining('"timeline_contents"."content_type" in ($1)'),
         expect.stringContaining('"timeline_contents"."content_uid" in ($1)'),
-        expect.stringContaining('"timeline_contents"."recruitment_group_uid" in ($1)'),
+        expect.stringContaining(
+          '"timeline_contents"."uid" in (select "timeline_content_uid" from "timeline_content_recruitment_groups" where "timeline_content_recruitment_groups"."recruitment_group_uid" in ($1))',
+        ),
       ]),
     );
     expect(connect).toHaveBeenCalledTimes(7);

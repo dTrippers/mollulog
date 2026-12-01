@@ -92,8 +92,9 @@ const campaignSource: TimelineAutoSyncSource = {
         occurrence: null,
         startAt: toUtcIso(campaign.startAt),
         contentEndAt: toUtcIso(campaign.endAt),
-        // BAQL lists only confirmed campaigns.
-        create: { uid: `campaign-${campaign.uid}`, nameI18n: { ko: name }, confirmed: true },
+        // A campaign row points at BAQL content, so its dates and their confirmation come from BAQL by the timeline
+        // date rule; no reader reads the stored `confirmed` of such a row.
+        create: { uid: `campaign-${campaign.uid}`, nameI18n: { ko: name }, confirmed: false },
       });
     }
     return result;

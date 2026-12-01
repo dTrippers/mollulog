@@ -25,7 +25,6 @@ import {
   getAllEventScheduleRows,
   getEventScheduleRows,
   getMainStoryScheduleRows,
-  getTimelineContentsByRecruitmentGroupUids,
   getTimelineContentsByUids,
 } from "~/models/timeline-content.server";
 import { recruitmentRowsFor } from "../../helpers/recruitment-pages";
@@ -47,7 +46,6 @@ jest.mock("~/models/timeline-content.server", () => ({
   getAllEventScheduleRows: jest.fn(),
   getEventScheduleRows: jest.fn(),
   getMainStoryScheduleRows: jest.fn(async () => []),
-  getTimelineContentsByRecruitmentGroupUids: jest.fn(async () => []),
   getTimelineContentsByUids: jest.fn(),
 }));
 
@@ -66,7 +64,7 @@ const page = {
   startAt: START,
   endAt: END,
   recruitmentGroupUid: null,
-  recruitmentStudentUids: null,
+  recruitmentGroupStudentUids: null,
 } as never;
 const eventRow = {
   uid: "art-on-strings",
@@ -241,16 +239,6 @@ describe("readPageRecruitments", () => {
             studentName: "사츠키(수영복)",
             student: student("10147", "사츠키(수영복)"),
           },
-          // BAQL's `given` rows give way to the run's handed-out students.
-          {
-            recruitmentType: "given",
-            pickup: true,
-            rerun: false,
-            since: "2027-03-10T02:00:00.000Z",
-            until: null,
-            studentName: "배포",
-            student: student("16020", "배포 학생"),
-          },
         ],
       },
     ] as never);
@@ -290,13 +278,22 @@ describe("readPageRecruitments", () => {
     await expect(readPageRecruitments(env, [page], new Map())).rejects.toBeInstanceOf(UnresolvedForecastPeriodError);
   });
 
-  it("fails on a page whose BAQL group has no row of its own", async () => {
-    const linked = { ...(page as object), recruitmentGroupUid: "group-a" } as never;
+  it("shows the group of the page's confirmed link row, with the row's list", async () => {
+    jest
+      .mocked(getPostgresRecruitmentGroupRows)
+      .mockImplementation(recruitmentRowsFor([["art-on-strings", "group-a"]], { "art-on-strings:group-a": ["10155"] }));
     const group = { uid: "group-a", recruitmentType: "usual", startAt: START, endAt: END, recruitments: [] };
 
-    await expect(readPageRecruitments(env, [linked], new Map([["group-a", group as never]]))).rejects.toThrow(
-      "timeline content art-on-strings names recruitment group group-a without a timeline_content_recruitment_groups row",
+    const shown = (await readPageRecruitments(env, [page], new Map([["group-a", group as never]]))).get(
+      "art-on-strings",
     );
+
+    expect(shown?.periods.map((item) => (item.kind === "group" ? item.group.uid : `forecast ${item.rowId}`))).toEqual([
+      "group-a",
+    ]);
+    expect(
+      shown?.periods[0]?.kind === "group" && shown.periods[0].group.recruitments.map(({ student: s }) => s?.uid),
+    ).toEqual(["10155"]);
   });
 
   it("reads no BAQL banner while no row is a forecast period, and hands the run's students out on a page without one", async () => {
@@ -378,36 +375,38 @@ describe("readForecastReleaseDates", () => {
 });
 
 describe("the pages of a BAQL group (C1 A)", () => {
-  const linked = { uid: "linked-page", recruitmentGroupUid: "summer-limited", startAt: "2027-03-01T02:00:00.000Z" };
+  const linked = { uid: "linked-page", startAt: "2027-03-01T02:00:00.000Z" };
 
   beforeEach(() => {
-    // The page names no group in `recruitment_group_uid`; GL banner gl_1 confirms its JP banner jp_51041.
+    // GL banner gl_1 confirms JP banner jp_51041 of the page's period.
     glBanners = [{ uid: "gl_1", jpBanner: { uid: "jp_51041" }, recruitmentGroup: { uid: "summer-limited" } }];
   });
 
-  it("gives a page the groups GL banners confirm from its periods, after the group its column names", async () => {
-    const index = await readRecruitmentGroupPageIndex(env);
+  it("gives a page the group of its confirmed link row, then the groups GL banners confirm from its periods", async () => {
+    expect(pageRecruitmentGroupUids(await readRecruitmentGroupPageIndex(env), page)).toEqual(["summer-limited"]);
 
-    expect(pageRecruitmentGroupUids(index, page)).toEqual(["summer-limited"]);
-    expect(pageRecruitmentGroupUids(index, { uid: "art-on-strings", recruitmentGroupUid: "older" })).toEqual([
-      "older",
-      "summer-limited",
-    ]);
-    expect(pageRecruitmentGroupUids(index, { uid: "other", recruitmentGroupUid: null })).toEqual([]);
+    jest
+      .mocked(getPostgresRecruitmentGroupRows)
+      .mockImplementation(recruitmentRowsFor([["art-on-strings", "older"]], {}, [period]));
+    const index = await readRecruitmentGroupPageIndex(env);
+    expect(pageRecruitmentGroupUids(index, page)).toEqual(["older", "summer-limited"]);
+    expect(pageRecruitmentGroupUids(index, { uid: "other" })).toEqual([]);
   });
 
-  it("gives a group the contents its column names and the pages of the periods it confirms", async () => {
-    jest.mocked(getTimelineContentsByRecruitmentGroupUids).mockResolvedValue([linked] as never);
+  it("gives a group the pages of its confirmed link rows and of the periods it confirms", async () => {
+    jest
+      .mocked(getPostgresRecruitmentGroupRows)
+      .mockImplementation(recruitmentRowsFor([["linked-page", "summer-limited"]], {}, [period]));
+    jest.mocked(getTimelineContentsByUids).mockResolvedValue([linked, page] as never);
 
     const contents = await getRecruitmentGroupTimelineContents(env, ["summer-limited", "unknown"]);
 
     expect([...contents.keys()]).toEqual(["summer-limited"]);
     expect(contents.get("summer-limited")?.map((content) => content.uid)).toEqual(["linked-page", "art-on-strings"]);
-    expect(getTimelineContentsByUids).toHaveBeenCalledWith(env, ["art-on-strings"], { ctx: undefined });
+    expect(getTimelineContentsByUids).toHaveBeenCalledWith(env, ["linked-page", "art-on-strings"], { ctx: undefined });
   });
 
   it("finds a group the pages of its confirmed periods alone", async () => {
-    jest.mocked(getTimelineContentsByRecruitmentGroupUids).mockResolvedValue([]);
     const contents = await getRecruitmentGroupTimelineContents(env, ["summer-limited"]);
 
     expect(contents.get("summer-limited")?.map((content) => content.uid)).toEqual(["art-on-strings"]);
@@ -422,8 +421,12 @@ describe("the pages of a BAQL group (C1 A)", () => {
     banners = jpBanners.map((banner, index) => ({ ...banner, recruitmentType: index === 0 ? "archive" : "encore" }));
     const untyped = await readRecruitmentGroupPageIndex(env);
     expect(pageSimulationAvailable(untyped, page)).toBe(false);
-    expect(pageSimulationAvailable(untyped, { uid: "art-on-strings", recruitmentGroupUid: "named" })).toBe(true);
-    expect(pageSimulationAvailable(untyped, { uid: "other", recruitmentGroupUid: null })).toBe(false);
+    expect(pageSimulationAvailable(untyped, { uid: "other" })).toBe(false);
+
+    jest
+      .mocked(getPostgresRecruitmentGroupRows)
+      .mockImplementation(recruitmentRowsFor([["art-on-strings", "named"]], {}, [period]));
+    expect(pageSimulationAvailable(await readRecruitmentGroupPageIndex(env), page)).toBe(true);
   });
 
   it("takes the simulator's period from the page's first period when it can run", () => {

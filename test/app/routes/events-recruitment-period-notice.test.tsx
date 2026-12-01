@@ -13,7 +13,7 @@ import {
   normalizeRecruitmentGroupPeriod,
 } from "~/models/recruitment";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
-import { getTimelineContentsByRecruitmentGroupUids, getTimelineContentsByUids } from "~/models/timeline-content.server";
+import { getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { getTimelineContent } from "~/models/timeline-dates.server";
 import { getEventShopPortalData } from "~/routes/events.$uid._components/event-shop-availability";
 import { buildEventScreens, type EventLayoutContext } from "~/routes/events.$uid._components/event-screens";
@@ -114,7 +114,6 @@ jest.mock("~/models/sensei", () => ({
 
 jest.mock("~/models/timeline-content.server", () => ({
   getEventScheduleRows: jest.fn(async () => []),
-  getTimelineContentsByRecruitmentGroupUids: jest.fn(),
   getTimelineContentsByUids: jest.fn(async () => []),
 }));
 jest.mock("~/models/timeline-dates.server", () => ({
@@ -151,8 +150,6 @@ const mockedGetHideRecruitmentOpinions = getHideRecruitmentOpinions as jest.Mock
   typeof getHideRecruitmentOpinions
 >;
 const mockedGetTimelineContent = getTimelineContent as jest.MockedFunction<typeof getTimelineContent>;
-const mockedGetTimelineContentsByRecruitmentGroupUids =
-  getTimelineContentsByRecruitmentGroupUids as jest.MockedFunction<typeof getTimelineContentsByRecruitmentGroupUids>;
 
 const recruitmentPeriod = {
   startAt: "2030-01-11T00:00:00.000Z",
@@ -188,13 +185,12 @@ const timelineContent = {
   contentUid: "event-1",
   shopContentUid: null,
   recruitmentGroupUid: "group-a",
-  recruitmentStudentUids: null,
+  recruitmentGroupStudentUids: null,
   confirmed: true,
   isSpoiler: false,
   tags: [],
   earnablePyroxene: null,
   featuredUntil: null,
-  syncedAt: "2029-12-01T00:00:00.000Z",
 };
 
 const recruitmentGroup = {
@@ -246,7 +242,6 @@ beforeEach(() => {
   mockedGetRecruitmentGroupByUidStrict.mockResolvedValue(recruitmentGroup as never);
   mockedGetRecruitmentPoolStudents.mockResolvedValue([]);
   mockedNormalizeRecruitmentGroupPeriod.mockReturnValue(recruitmentPeriod);
-  mockedGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([] as never);
   mockedUseNavigate.mockReturnValue((() => undefined) as ReturnType<typeof useNavigate>);
 });
 
@@ -348,7 +343,7 @@ describe("event recruitment period notice loader", () => {
 
   it("drops the recruitment read before a later failure, so only the unavailable state shows", async () => {
     // The page's recruitment is read first; the read of the contents that share its group then fails.
-    mockedGetTimelineContentsByRecruitmentGroupUids.mockRejectedValue(new Error("database unavailable"));
+    jest.mocked(getTimelineContentsByUids).mockRejectedValueOnce(new Error("database unavailable"));
 
     const result = await loadEventData();
 
@@ -644,13 +639,5 @@ describe("event page 픽업 외 모집 가능 students", () => {
 
     expect(result.recruitmentUnavailable).toBe(true);
     expect(result.eventContent.recruitments).toEqual([]);
-  });
-
-  it("shows the recruitment failure state when the page has no row for its group", async () => {
-    jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(recruitmentRowsFor([]));
-
-    const result = await loadEventData();
-
-    expect(result.recruitmentUnavailable).toBe(true);
   });
 });

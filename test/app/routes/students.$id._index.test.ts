@@ -47,6 +47,7 @@ const mockReadStudentRecruitmentPageUids = jest.fn<
 const mockGetTimelineContentsByUids = jest.fn<
   (env: Env, uids: string[], options: { ctx?: unknown }) => Promise<unknown[]>
 >(async () => []);
+const mockGetStudentRecruitmentGroupUids = jest.fn<(env: Env, studentUid: string) => Promise<string[]>>(async () => []);
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const mockGetEventContentsList = jest.fn<(env: Env) => Promise<unknown[]>>(async () => []);
 
@@ -94,6 +95,10 @@ jest.mock("~/models/recruitment-pages.server", () => ({
   readStudentRecruitmentPageUids: mockReadStudentRecruitmentPageUids,
 }));
 
+jest.mock("~/models/recruitment", () => ({
+  getStudentRecruitmentGroupUids: mockGetStudentRecruitmentGroupUids,
+}));
+
 jest.mock("~/views/student-detail-content.server", () => ({
   getStudentDetailContent: mockGetStudentDetailContent,
 }));
@@ -126,7 +131,7 @@ beforeEach(() => {
     student: {
       uid: "student-a",
       released: true,
-      studentVariant: { primaryStudent: { uid: "student-a", recruitments: [] } },
+      studentVariant: { primaryStudent: { uid: "student-a" } },
       character: { studentVariants: [{ primaryStudent: { uid: "student-a" } }] },
     },
   });
@@ -156,14 +161,12 @@ describe("student detail loader for a multiclass form", () => {
         name: "폼 2",
         released: true,
         studentVariant: {
-          primaryStudent: {
-            uid: "form-1",
-            recruitments: [{ pickup: true, recruitmentType: "usual", recruitmentGroup: { uid: "group-1" } }],
-          },
+          primaryStudent: { uid: "form-1" },
         },
         character: { studentVariants: [{ primaryStudent: { uid: "form-1" } }] },
       },
     });
+    mockGetStudentRecruitmentGroupUids.mockResolvedValueOnce(["group-1"]);
     mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([
       {
         uid: "pickup-1",
@@ -172,7 +175,7 @@ describe("student detail loader for a multiclass form", () => {
         endAt: "2026-10-27T02:00:00.000Z",
         imageUrl: null,
         recruitmentGroupUid: "group-1",
-        recruitmentStudentUids: ["form-1"],
+        recruitmentGroupStudentUids: ["form-1"],
       },
     ]);
 
@@ -182,6 +185,7 @@ describe("student detail loader for a multiclass form", () => {
       request: new Request("https://mollulog.test/students/form-2"),
     } as never);
 
+    expect(mockGetStudentRecruitmentGroupUids).toHaveBeenCalledWith(env, "form-1");
     expect(mockGetTimelineContentsByRecruitmentGroupUids).toHaveBeenCalledWith(env, ["group-1"], { ctx: undefined });
     expect(result.recruitments.map(({ uid }) => uid)).toEqual(["pickup-1"]);
     expect(mockGetTagCountsByStudent).toHaveBeenCalledWith(env, "form-1");
@@ -282,10 +286,7 @@ describe("student detail loader published summary", () => {
 });
 
 describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 student", () => {
-  // 케이 (10135) as BAQL lists it on 2026-11-30: featured by 5th-fes, and a pool-only recruitment of 5-5th-fes, whose
-  // MolluLog row 71 lists 케이.
-  const featured = { pickup: true, recruitmentType: "fes", recruitmentGroup: { uid: "5th-fes" } };
-  const baqlPoolOnly = { pickup: false, recruitmentType: "fes", recruitmentGroup: { uid: "5-5th-fes" } };
+  // 케이 (10135): a student of a GL banner of 5th-fes, and listed by MolluLog's row 71 of 5-5th-fes.
   const contents = [
     {
       uid: "5th-fes",
@@ -294,7 +295,7 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
       endAt: "2026-06-16T02:00:00.000Z",
       imageUrl: null,
       recruitmentGroupUid: "5th-fes",
-      recruitmentStudentUids: null,
+      recruitmentGroupStudentUids: null,
     },
     {
       uid: "5-5th-fes",
@@ -303,28 +304,25 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
       endAt: "2026-12-01T02:00:00.000Z",
       imageUrl: null,
       recruitmentGroupUid: "5-5th-fes",
-      recruitmentStudentUids: null,
+      recruitmentGroupStudentUids: null,
     },
   ];
 
-  function student(recruitments: unknown[]) {
-    return {
+  beforeEach(() => {
+    mockGetStudentDetailData.mockResolvedValue({
       studentCatalog: {},
       student: {
         uid: "10135",
         name: "케이",
         released: true,
-        studentVariant: { primaryStudent: { uid: "10135", recruitments } },
+        studentVariant: { primaryStudent: { uid: "10135" } },
         character: { studentVariants: [{ primaryStudent: { uid: "10135" } }] },
       },
-    };
-  }
+    });
+    mockGetStudentRecruitmentGroupUids.mockResolvedValue(["5th-fes"]);
+  });
 
-  it.each([
-    ["present", [featured, baqlPoolOnly]],
-    ["absent", [featured]],
-  ])("lists the content whose row lists the student, and no other pool-only group (BAQL's row %s)", async (_, recruitments) => {
-    mockGetStudentDetailData.mockResolvedValueOnce(student(recruitments));
+  it("lists the pages of the student's GL banner groups and of the rows that list it", async () => {
     mockGetRowsListingStudent.mockResolvedValueOnce([
       { id: 71, timelineContentUid: "5-5th-fes", recruitmentGroupUid: "5-5th-fes", nonPickupStudentUids: ["10135"] },
     ]);
@@ -339,8 +337,7 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
     expect(result.recruitments.map(({ uid }) => uid)).toEqual(["5th-fes", "5-5th-fes"]);
   });
 
-  it("does not list a group from BAQL's pool-only row when no row lists the student", async () => {
-    mockGetStudentDetailData.mockResolvedValueOnce(student([featured, baqlPoolOnly]));
+  it("lists only the pages of the student's GL banner groups when no row lists the student", async () => {
     mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([contents[0]]);
 
     const result = await loader(createLoaderArgs());
@@ -349,8 +346,7 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
     expect(result.recruitments.map(({ uid }) => uid)).toEqual(["5th-fes"]);
   });
 
-  it("lists the pages of forecast periods and handed-out runs, and leaves BAQL's given recruitments out", async () => {
-    const given = { pickup: true, recruitmentType: "given", recruitmentGroup: { uid: "given-group" } };
+  it("lists the pages of forecast periods and handed-out runs", async () => {
     const forecastPage = {
       uid: "art-on-strings",
       name: "예정 이벤트",
@@ -358,9 +354,8 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
       endAt: "2027-03-23T02:00:00.000Z",
       imageUrl: null,
       recruitmentGroupUid: null,
-      recruitmentStudentUids: null,
+      recruitmentGroupStudentUids: null,
     };
-    mockGetStudentDetailData.mockResolvedValueOnce(student([featured, given]));
     mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([contents[0]]);
     mockReadStudentRecruitmentPageUids.mockResolvedValueOnce(["art-on-strings"]);
     mockGetTimelineContentsByUids.mockResolvedValueOnce([forecastPage]);
@@ -384,7 +379,6 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
       endless: false,
       confirmed: false,
     };
-    mockGetStudentDetailData.mockResolvedValueOnce(student([featured]));
     mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([linked]);
     mockGetEventContentsList.mockResolvedValueOnce([
       {
@@ -409,7 +403,6 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
   });
 
   it("fails the page when the rows cannot be read", async () => {
-    mockGetStudentDetailData.mockResolvedValueOnce(student([featured]));
     mockGetRowsListingStudent.mockRejectedValueOnce(new Error("database unavailable"));
 
     await expect(loader(createLoaderArgs())).rejects.toThrow("database unavailable");

@@ -85,7 +85,7 @@ function rowOf89(overrides: Partial<Parameters<typeof raidRow>[0]> = {}): Timeli
     contentUid: "jp_total_assault_92",
     startAt: "2026-12-22T02:00:00Z",
     endAt: "2026-12-28T19:00:00Z",
-    raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 92, glRaidSeasonIndex: 89 },
+    raidSeason: { glRaidSeasonIndex: 89 },
     ...overrides,
   });
 }
@@ -96,7 +96,7 @@ function rowOfNightmare(glRaidSeasonIndex: number | null = 91): TimelineRaidRow 
     contentUid: "jp_total_assault_94",
     startAt: "2027-02-23T02:00:00Z",
     endAt: "2027-03-01T19:00:00Z",
-    raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 94, glRaidSeasonIndex },
+    raidSeason: { glRaidSeasonIndex },
   });
 }
 
@@ -329,7 +329,7 @@ describe("getRaidRowSeasonPages", () => {
     const rows = [
       rowOf89({
         uid: "m3-shape",
-        raidSeason: { raidType: null, jpRaidSeasonIndex: null, glRaidSeasonIndex: 89 },
+        raidSeason: { glRaidSeasonIndex: 89 },
       }),
     ];
     mockedGetAllRaidRows.mockResolvedValue(rows);

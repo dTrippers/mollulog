@@ -123,7 +123,6 @@ function createTimelineContent(overrides: Partial<NonNullable<Awaited<ReturnType
     tags: ["shop"],
     earnablePyroxene: null,
     featuredUntil: null,
-    syncedAt: null,
     ...overrides,
   } as NonNullable<Awaited<ReturnType<typeof getTimelineContent>>>;
 }
@@ -729,7 +728,7 @@ describe("getShopAvailableEvents", () => {
         contentUid: "event-content",
         shopContentUid: "shop-content",
         recruitmentGroupUid: "banner-1",
-        recruitmentStudentUids: ["pickup-student"],
+        recruitmentGroupStudentUids: ["pickup-student"],
       }),
     ]);
     mockedRunQuery.mockResolvedValue(
@@ -737,9 +736,17 @@ describe("getShopAvailableEvents", () => {
         recruitmentGroups: [
           {
             uid: "banner-1",
-            recruitments: [
-              { pickup: true, studentName: "키사키", student: { uid: "pickup-student", name: "키사키" } },
-              { pickup: false, studentName: "다른 학생", student: { uid: "other-student", name: "다른 학생" } },
+            recruitmentBanners: [
+              {
+                uid: "gl_1",
+                recruitmentType: "limited",
+                startAt: "2026-06-09T02:00:00.000Z",
+                endAt: "2026-06-23T02:00:00.000Z",
+                students: [
+                  { studentUid: "pickup-student", rerun: false, student: { uid: "pickup-student", name: "키사키" } },
+                  { studentUid: "other-student", rerun: false, student: { uid: "other-student", name: "다른 학생" } },
+                ],
+              },
             ],
           },
         ],

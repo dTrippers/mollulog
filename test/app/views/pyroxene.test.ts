@@ -1,3 +1,4 @@
+import { recruitmentGroupPages } from "@dtrippers/mollulog-sdk";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getPostgresConfirmedRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { bossImageUrl } from "~/models/assets";
@@ -5,6 +6,7 @@ import type { MainStoryVolume } from "~/models/main-story";
 import type { RaidScheduleListItem } from "~/models/raid";
 import { readPageRecruitments, readRecruitmentGroupPageIndex } from "~/models/recruitment-pages.server";
 import type { TimelineContent, TimelineRaidRow } from "~/models/timeline-content.server";
+import { getTimelineContents } from "~/models/timeline-dates.server";
 import { buildMainStoryRewardContents, getPyroxenePlannerContents } from "~/views/pyroxene";
 import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
 import {
@@ -15,7 +17,7 @@ import {
   raidListItem,
   raidRow,
 } from "../../helpers/raid-season-fixtures";
-import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
+import { fakeReadPageRecruitments, linkedPages } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
@@ -31,6 +33,12 @@ jest.mock("~/models/recruitment-pages.server", () => ({
 beforeEach(() => {
   jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
   jest.mocked(readPageRecruitments).mockImplementation(fakeReadPageRecruitments());
+  // A page's group comes from its confirmed link row: one row for each content the test's read gave.
+  jest.mocked(readRecruitmentGroupPageIndex).mockImplementation(async () => {
+    const read = jest.mocked(getTimelineContents).mock.results.at(-1)?.value;
+    const rows = await linkedPages(((await read) ?? []) as never).rows();
+    return { rows, periods: [], groupPages: recruitmentGroupPages(rows, []) };
+  });
 });
 
 jest.mock("~/models/forecast-release-dates.server", () => ({
@@ -359,7 +367,7 @@ describe("getPyroxenePlannerContents forecast recruitment periods", () => {
 function rowWithoutRaidColumns(overrides: Partial<TimelineContent> & { uid: string }): TimelineRaidRow {
   return {
     ...timelineContent(overrides),
-    raidSeason: { raidType: null, jpRaidSeasonIndex: null, glRaidSeasonIndex: null },
+    raidSeason: { glRaidSeasonIndex: null },
   };
 }
 
@@ -379,13 +387,12 @@ function timelineContent(overrides: Partial<TimelineContent> & { uid: string }):
     contentUid: null,
     shopContentUid: null,
     recruitmentGroupUid: null,
-    recruitmentStudentUids: null,
+    recruitmentGroupStudentUids: null,
     confirmed: true,
     isSpoiler: false,
     tags: [],
     earnablePyroxene: null,
     featuredUntil: null,
-    syncedAt: null,
     ...overrides,
   };
 }
@@ -422,7 +429,7 @@ describe("getPyroxenePlannerContents with a recruitment group shared by two even
       earnablePyroxene: 600,
       tags: ["tag-a"],
       recruitmentGroupUid: "shared-group",
-      recruitmentStudentUids: ["a", "b"],
+      recruitmentGroupStudentUids: ["a", "b"],
     });
     const eventB = timelineContent({
       uid: "event-b",
@@ -432,7 +439,7 @@ describe("getPyroxenePlannerContents with a recruitment group shared by two even
       earnablePyroxene: 500,
       tags: ["tag-b"],
       recruitmentGroupUid: "shared-group",
-      recruitmentStudentUids: ["c", "d"],
+      recruitmentGroupStudentUids: ["c", "d"],
     });
 
     (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([eventA, eventB]);
@@ -700,7 +707,7 @@ describe("getPyroxenePlannerContents forecast raid seasons", () => {
         contentUid: "jp_total_assault_94",
         startAt: "2027-02-23T02:00:00Z",
         endAt: "2027-03-01T19:00:00Z",
-        raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 94, glRaidSeasonIndex },
+        raidSeason: { glRaidSeasonIndex },
       }),
     ]);
     (getTimelineContent as jest.MockedFunction<typeof getTimelineContent>).mockResolvedValue(
@@ -783,77 +790,6 @@ describe("getPyroxenePlannerContents forecast raid seasons", () => {
     expect(await plannerRaidEntries(null)).toEqual([
       expect.objectContaining({ uid: "raid-nightmare", seasonIndex: null }),
     ]);
-  });
-});
-
-describe("getPyroxenePlannerContents with an unregistered pickup student", () => {
-  it("leaves the tier unconfirmed, keeps the provisional three-star pool, and switches rules at the anchor event", async () => {
-    const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
-      jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
-    const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
-    const { getKoreanMainStories } =
-      jest.requireMock<typeof import("~/models/main-story.server")>("~/models/main-story.server");
-    const { getFutureRaidRows, getTimelineContent, getTimelineContents } = jest.requireMock<
-      typeof import("~/models/timeline-dates.server")
-    >("~/models/timeline-dates.server");
-    const event = timelineContent({
-      uid: "pandemonium-cruise-schedule",
-      name: "판데모니엄 크루즈",
-      startAt: "2026-11-24T02:00:00.000Z",
-      endAt: "2026-12-08T02:00:00.000Z",
-      recruitmentGroupUid: "anchor-group",
-    });
-
-    (getTimelineContents as jest.MockedFunction<typeof getTimelineContents>).mockResolvedValue([event]);
-    (getFutureRaidRows as jest.MockedFunction<typeof getFutureRaidRows>).mockResolvedValue([]);
-    (getTimelineContent as jest.MockedFunction<typeof getTimelineContent>).mockResolvedValue(
-      timelineContent({
-        uid: "pandemonium-cruise",
-        startAt: "2026-11-24T02:00:00.000Z",
-        endAt: "2026-12-08T02:00:00.000Z",
-      }),
-    );
-    (getKoreanMainStories as jest.MockedFunction<typeof getKoreanMainStories>).mockResolvedValue([]);
-    (getAllStudentsMap as jest.MockedFunction<typeof getAllStudentsMap>).mockResolvedValue({});
-    (getRecruitmentPoolStudents as jest.MockedFunction<typeof getRecruitmentPoolStudents>).mockResolvedValue([]);
-    (getRecruitmentGroupsByUids as jest.MockedFunction<typeof getRecruitmentGroupsByUids>).mockResolvedValue([
-      {
-        uid: "anchor-group",
-        startAt: "2026-11-24T02:00:00.000Z",
-        endAt: "2026-12-08T02:00:00.000Z",
-        recruitmentType: "usual",
-        recruitments: [
-          {
-            recruitmentType: "usual",
-            pickup: true,
-            rerun: false,
-            since: "2026-11-24T02:00:00.000Z",
-            until: null,
-            studentName: "미등록 학생",
-            student: null,
-          },
-        ],
-      },
-    ] as unknown as Awaited<ReturnType<typeof getRecruitmentGroupsByUids>>);
-
-    const content = (await getPyroxenePlannerContents({} as Env)).find(
-      (candidate) => candidate.kind === "event" && candidate.uid === event.uid,
-    );
-
-    expect(content).toMatchObject({
-      recruitmentRuleSet: "call_charge_v1",
-      recruitmentPool: { tier3Count: 1 },
-      recruitments: [
-        {
-          student: {
-            uid: expect.stringMatching(/^provisional:/),
-            imageUid: null,
-            name: "미등록 학생",
-            initialTier: null,
-          },
-        },
-      ],
-    });
   });
 });
 

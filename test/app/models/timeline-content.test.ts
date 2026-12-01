@@ -21,13 +21,12 @@ function timelineContent(overrides: Partial<TimelineContent> & { uid: string }):
     contentUid: null,
     shopContentUid: null,
     recruitmentGroupUid: null,
-    recruitmentStudentUids: null,
+    recruitmentGroupStudentUids: null,
     confirmed: true,
     isSpoiler: false,
     tags: [],
     earnablePyroxene: null,
     featuredUntil: null,
-    syncedAt: null,
     ...overrides,
   };
 }
@@ -54,12 +53,12 @@ describe("findEventsForRecruitmentStudent", () => {
   const eventA = timelineContent({
     uid: "event-a",
     recruitmentGroupUid: "shared-group",
-    recruitmentStudentUids: ["a", "b"],
+    recruitmentGroupStudentUids: ["a", "b"],
   });
   const eventB = timelineContent({
     uid: "event-b",
     recruitmentGroupUid: "shared-group",
-    recruitmentStudentUids: ["c", "d"],
+    recruitmentGroupStudentUids: ["c", "d"],
   });
 
   it("returns the event whose allowlist includes the student", () => {

@@ -73,16 +73,16 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     return redirect(`/lives/${timelineUid}${new URL(request.url).search}`, { status: 301 });
   if (!content) throw new Response("Not Found", { status: 404 });
 
-  const [legacyGroup, students, callChargeAnchor] = await Promise.all([
+  const [confirmedGroup, students, callChargeAnchor] = await Promise.all([
     content.recruitmentGroupUid ? getRecruitmentGroupByUid(env, content.recruitmentGroupUid) : null,
     getKoreanRecruitmentPoolStudents(env),
     getTimelineContent(env, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx }),
   ]);
-  if (content.recruitmentGroupUid && !legacyGroup) throw new Response("Not Found", { status: 404 });
+  if (content.recruitmentGroupUid && !confirmedGroup) throw new Response("Not Found", { status: 404 });
   const pages = await readPageRecruitments(
     env,
     [content],
-    new Map(legacyGroup ? [[legacyGroup.uid, legacyGroup]] : []),
+    new Map(confirmedGroup ? [[confirmedGroup.uid, confirmedGroup]] : []),
     {
       ctx,
     },

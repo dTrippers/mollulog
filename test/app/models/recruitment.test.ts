@@ -6,6 +6,7 @@ import {
   getRecruitmentGroupByUidStrict,
   getRecruitmentGroupsByUids,
   getRecruitmentGroupsByUidsStrict,
+  getStudentRecruitmentGroupUids,
   normalizeRecruitmentGroupPeriod,
   warmRecruitmentCache,
 } from "../../../app/models/recruitment";
@@ -47,7 +48,7 @@ function createResult(groups: unknown[]) {
 
 function createPoolResult(students: unknown[]) {
   return {
-    data: { students },
+    data: { students, recruitmentBanners: [] },
     error: undefined,
     extensions: undefined,
     operation: {} as never,
@@ -69,6 +70,12 @@ async function waitForRunQueryCall() {
     }
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
+}
+
+/** A BAQL group as the models read it: its banners' students as its recruitments. */
+function read(group: { recruitmentBanners: unknown[] }) {
+  const { recruitmentBanners: _banners, ...rest } = group;
+  return { ...rest, recruitments: [] };
 }
 
 afterEach(() => {
@@ -95,10 +102,8 @@ describe("warmRecruitmentCache", () => {
         uid: "pickup-a",
         startAt: "2026-04-01T00:00:00Z",
         endAt: null,
-        contentType: "pickup",
-        contentUid: null,
         recruitmentType: "pickup",
-        recruitments: [],
+        recruitmentBanners: [],
       },
     ];
     const secondGroups = [
@@ -106,10 +111,8 @@ describe("warmRecruitmentCache", () => {
         uid: "pickup-b",
         startAt: "2026-04-02T00:00:00Z",
         endAt: null,
-        contentType: "pickup",
-        contentUid: null,
         recruitmentType: "pickup",
-        recruitments: [],
+        recruitmentBanners: [],
       },
     ];
     mockRefreshResults(firstGroups);
@@ -117,8 +120,8 @@ describe("warmRecruitmentCache", () => {
 
     const env = createEnv();
 
-    await expect(warmRecruitmentCache(env)).resolves.toEqual(firstGroups);
-    await expect(warmRecruitmentCache(env)).resolves.toEqual(secondGroups);
+    await expect(warmRecruitmentCache(env)).resolves.toEqual(firstGroups.map(read));
+    await expect(warmRecruitmentCache(env)).resolves.toEqual(secondGroups.map(read));
 
     expect(runQuery).toHaveBeenCalledTimes(6);
   });
@@ -143,10 +146,8 @@ describe("warmRecruitmentCache", () => {
         uid: "pickup-a",
         startAt: "2026-04-01T00:00:00Z",
         endAt: null,
-        contentType: "pickup",
-        contentUid: null,
         recruitmentType: "pickup",
-        recruitments: [],
+        recruitmentBanners: [],
       },
     ];
 
@@ -158,7 +159,10 @@ describe("warmRecruitmentCache", () => {
 
     releaseListPromise(createResult(expectedGroups));
 
-    await expect(Promise.all([firstRequest, secondRequest])).resolves.toEqual([expectedGroups, expectedGroups]);
+    await expect(Promise.all([firstRequest, secondRequest])).resolves.toEqual([
+      expectedGroups.map(read),
+      expectedGroups.map(read),
+    ]);
     expect(runQuery).toHaveBeenCalledTimes(1);
   });
 });
@@ -175,43 +179,84 @@ describe("recruitment historical lookups", () => {
     });
   });
 
-  it("resolves requested uids from historical groups so old pickup histories keep their pickup metadata", async () => {
-    const oldPickupGroup = {
+  it("reads a group's recruitments from its GL banners' students, each a pickup with its banner's type and dates", async () => {
+    const student = {
+      uid: "10129",
+      attackType: "explosive",
+      defenseType: "light",
+      role: "striker",
+      name: "스즈미(매지컬)",
+      schaleDbId: null,
+      initialTier: 3,
+      releaseAt: null,
+      archiveAt: null,
+    };
+    const group = {
       uid: "magical-heavy-caliber",
       startAt: "2026-03-10T02:00:00Z",
       endAt: "2026-03-24T02:00:00Z",
-      contentType: "event",
-      contentUid: "851",
       recruitmentType: "usual",
-      recruitments: [
+      recruitmentBanners: [
         {
-          recruitmentType: "usual",
-          pickup: true,
-          rerun: false,
-          since: "2026-03-10T02:00:00Z",
-          until: "2026-03-24T02:00:00Z",
-          studentName: "스즈미(매지컬)",
-          student: {
-            uid: "10129",
-            attackType: "explosive",
-            defenseType: "light",
-            role: "striker",
-            name: "스즈미(매지컬)",
-            schaleDbId: null,
-            initialTier: 3,
-            releaseAt: null,
-            archiveAt: null,
-          },
+          uid: "gl_1",
+          recruitmentType: "limited",
+          startAt: "2026-03-10T02:00:00Z",
+          endAt: "2026-03-24T02:00:00Z",
+          students: [{ studentUid: "10129", rerun: true, student }],
         },
       ],
     };
-    mockedRunQuery.mockResolvedValueOnce(createResult([oldPickupGroup]));
+    mockedRunQuery.mockResolvedValueOnce(createResult([group]));
 
-    await expect(getRecruitmentGroupsByUids(createEnv(), ["magical-heavy-caliber"])).resolves.toEqual([oldPickupGroup]);
+    await expect(getRecruitmentGroupsByUids(createEnv(), ["magical-heavy-caliber"])).resolves.toEqual([
+      {
+        uid: "magical-heavy-caliber",
+        startAt: "2026-03-10T02:00:00Z",
+        endAt: "2026-03-24T02:00:00Z",
+        recruitmentType: "usual",
+        recruitments: [
+          {
+            recruitmentType: "limited",
+            pickup: true,
+            rerun: true,
+            since: "2026-03-10T02:00:00Z",
+            until: "2026-03-24T02:00:00Z",
+            studentName: "스즈미(매지컬)",
+            student,
+          },
+        ],
+      },
+    ]);
     expect(runQuery).toHaveBeenCalledWith(expect.anything(), {
       endAfter: null,
       uids: null,
     });
+  });
+
+  it("fails on a banner without a recruitment type", async () => {
+    mockedRunQuery.mockResolvedValueOnce(
+      createResult([
+        {
+          uid: "group-a",
+          startAt: "2026-03-10T02:00:00Z",
+          endAt: null,
+          recruitmentType: "usual",
+          recruitmentBanners: [
+            {
+              uid: "gl_1",
+              recruitmentType: null,
+              startAt: "2026-03-10T02:00:00Z",
+              endAt: null,
+              students: [{ studentUid: "10129", rerun: false, student: { uid: "10129", name: "스즈미(매지컬)" } }],
+            },
+          ],
+        },
+      ]),
+    );
+
+    await expect(getRecruitmentGroupsByUidsStrict(createEnv(), ["group-a"])).rejects.toThrow(
+      "GL recruitment banner gl_1 has no recruitment type",
+    );
   });
 
   it("resolves a single requested uid from historical groups", async () => {
@@ -219,14 +264,12 @@ describe("recruitment historical lookups", () => {
       uid: "magical-heavy-caliber",
       startAt: "2026-03-10T02:00:00Z",
       endAt: "2026-03-24T02:00:00Z",
-      contentType: "event",
-      contentUid: "851",
       recruitmentType: "usual",
-      recruitments: [],
+      recruitmentBanners: [],
     };
     mockedRunQuery.mockResolvedValueOnce(createResult([oldPickupGroup]));
 
-    await expect(getRecruitmentGroupByUid(createEnv(), "magical-heavy-caliber")).resolves.toEqual(oldPickupGroup);
+    await expect(getRecruitmentGroupByUid(createEnv(), "magical-heavy-caliber")).resolves.toEqual(read(oldPickupGroup));
     expect(runQuery).toHaveBeenCalledWith(expect.anything(), {
       endAfter: null,
       uids: null,
@@ -269,10 +312,8 @@ describe("recruitment historical lookups", () => {
           uid: "present-group",
           startAt: "2026-03-10T00:00:00Z",
           endAt: null,
-          contentType: "event",
-          contentUid: null,
           recruitmentType: "usual",
-          recruitments: [],
+          recruitmentBanners: [],
         },
       ]),
     );
@@ -288,26 +329,64 @@ describe("recruitment historical lookups", () => {
         uid: "group-b",
         startAt: "2026-03-11T00:00:00Z",
         endAt: null,
-        contentType: "event",
-        contentUid: null,
         recruitmentType: "usual",
-        recruitments: [],
+        recruitmentBanners: [],
       },
       {
         uid: "group-a",
         startAt: "2026-03-10T00:00:00Z",
         endAt: null,
-        contentType: "event",
-        contentUid: null,
         recruitmentType: "usual",
-        recruitments: [],
+        recruitmentBanners: [],
       },
     ];
     mockedRunQuery.mockResolvedValueOnce(createResult(groups));
 
     await expect(getRecruitmentGroupsByUidsStrict(createEnv(), ["group-a", "group-b", "group-a"])).resolves.toEqual([
-      groups[1],
-      groups[0],
+      read(groups[1]),
+      read(groups[0]),
     ]);
+  });
+});
+
+describe("getStudentRecruitmentGroupUids", () => {
+  function banner(uid: string, startAt: string, studentUids: string[]) {
+    return {
+      uid,
+      recruitmentType: "usual",
+      startAt,
+      endAt: null,
+      students: studentUids.map((studentUid) => ({
+        studentUid,
+        rerun: false,
+        student: { uid: studentUid, name: `name-${studentUid}` },
+      })),
+    };
+  }
+
+  it("gives the groups of the GL banners that have the student, by the banner's start", async () => {
+    mockedRunQuery.mockResolvedValueOnce(
+      createResult([
+        {
+          uid: "later",
+          startAt: "2026-05-01T00:00:00Z",
+          endAt: null,
+          recruitmentType: "usual",
+          recruitmentBanners: [banner("gl_3", "2026-05-01T00:00:00Z", ["10001"])],
+        },
+        {
+          uid: "earlier",
+          startAt: "2026-04-01T00:00:00Z",
+          endAt: null,
+          recruitmentType: "usual",
+          recruitmentBanners: [
+            banner("gl_1", "2026-04-01T00:00:00Z", ["10001", "10002"]),
+            banner("gl_2", "2026-04-08T00:00:00Z", ["10002"]),
+          ],
+        },
+      ]),
+    );
+
+    await expect(getStudentRecruitmentGroupUids(createEnv(), "10001")).resolves.toEqual(["earlier", "later"]);
   });
 });

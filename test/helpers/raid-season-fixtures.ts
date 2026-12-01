@@ -200,7 +200,7 @@ export function raidRow({
   contentUid = null,
   startAt,
   endAt,
-  raidSeason = { raidType: null, jpRaidSeasonIndex: null, glRaidSeasonIndex: null },
+  raidSeason = { glRaidSeasonIndex: null },
 }: {
   uid: string;
   contentUid?: string | null;
@@ -224,13 +224,12 @@ export function raidRow({
     occurrence: null,
     shopContentUid: null,
     recruitmentGroupUid: null,
-    recruitmentStudentUids: null,
+    recruitmentGroupStudentUids: null,
     confirmed: false,
     isSpoiler: false,
     tags: [],
     earnablePyroxene: null,
     featuredUntil: null,
-    syncedAt: null,
     raidSeason,
   };
 }

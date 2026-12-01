@@ -8,7 +8,6 @@ import { RecruitmentHistoryList } from "~/components/v2/features/students/Recrui
 import { StudentPreparingState } from "~/components/v2/features/students/StudentPreparingState";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { getPostgresConfirmedRecruitmentGroupRowsListingStudent } from "~/db/postgres/timeline-content-recruitment-groups";
-import { isPickupUnavailableRecruitment } from "~/domain/recruitment-notice";
 import { validateStudentEquipmentLevels } from "~/domain/student-calculator";
 import {
   isStaleStudentStateRequestError,
@@ -22,6 +21,7 @@ import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
 import { fetchRaidStatisticsByStudent, type RaidStatistics } from "~/lib/ranks/stats";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
+import { getStudentRecruitmentGroupUids } from "~/models/recruitment";
 import { getRecruitedStudents, type RecruitedStudentCurrentStateInput } from "~/models/recruited-student";
 import { getRelationshipLevels, getStudentStateWriteMode } from "~/models/relationship-level";
 import { getStudentDetailData } from "~/models/student";
@@ -148,11 +148,9 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const currentUser = await currentUserPromise;
   const writeModePromise = currentUser ? getStudentStateWriteMode(env) : Promise.resolve("legacy" as const);
   const primaryStudent = student.studentVariant.primaryStudent;
-  // BAQL's pool-only recruitments stop counting: a student's "픽업 외 모집 가능" appearances are the rows that list it.
-  // BAQL's `given` recruitments stop counting too: a handed-out student appears on the pages whose run hands it out.
-  const recruitmentGroupUids = primaryStudent.recruitments
-    .filter((recruitment) => !isPickupUnavailableRecruitment(recruitment) && recruitment.recruitmentType !== "given")
-    .map(({ recruitmentGroup }) => recruitmentGroup.uid);
+  // The groups of the student's GL banners. A student's "픽업 외 모집 가능" appearances are the rows that list it, and a
+  // handed-out student appears on the pages whose run hands it out.
+  const recruitmentGroupUids = await getStudentRecruitmentGroupUids(publicReadEnv, primaryStudent.uid);
   // The pages of forecast periods (featuring or listing the student, or confirmed into its groups) and of its runs.
   const extraPageUidsPromise = readStudentRecruitmentPageUids(publicReadEnv, primaryStudent.uid, recruitmentGroupUids, {
     ctx,

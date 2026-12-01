@@ -1,6 +1,5 @@
 import { getRaidSeasonIdentityUid } from "@dtrippers/mollulog-sdk";
 import type { MinigameConfig } from "~/domain/event-shop";
-import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import type { RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
@@ -64,7 +63,6 @@ export function normalizeFutureContentDates(content: FutureContent): FutureConte
     startAt: normalizeInstantValue(content.startAt) ?? normalizeInstant(content.startAt),
     endAt: normalizeInstantValue(content.endAt),
     featuredUntil: normalizeInstantValue(content.featuredUntil),
-    syncedAt: normalizeInstantValue(content.syncedAt),
     recruitmentPeriod: content.recruitmentPeriod
       ? {
           startAt:
@@ -92,7 +90,7 @@ export function toRecruitmentInfos(recruitments: readonly PageShownRecruitment[]
       since: toUtcIso(r.since),
       until: r.until ? toUtcIso(r.until) : null,
       studentName: r.studentName,
-      favoriteKey: getRecruitmentFavoriteKey(r),
+      favoriteKey: r.student.uid,
       recruitmentGroupUid: r.recruitmentGroupUid,
       student: r.student
         ? {
@@ -159,7 +157,7 @@ export async function getFutureContents(
         return {
           ...content,
           minigameType,
-          recruitments: toRecruitmentInfos(pageRecruitmentList(page, content.recruitmentStudentUids)),
+          recruitments: toRecruitmentInfos(pageRecruitmentList(page, content.recruitmentGroupStudentUids)),
           recruitmentPeriod,
         };
       });

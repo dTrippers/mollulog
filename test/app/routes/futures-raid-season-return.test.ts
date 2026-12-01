@@ -63,7 +63,7 @@ const row = raidRow({
   contentUid: "jp_total_assault_92",
   startAt: "2099-12-22T02:00:00Z",
   endAt: "2099-12-28T19:00:00Z",
-  raidSeason: { raidType: "total_assault", jpRaidSeasonIndex: 92, glRaidSeasonIndex: 89 },
+  raidSeason: { glRaidSeasonIndex: 89 },
 });
 
 /** BAQL while it lists the forecast `gl` schedule of the season. */
