@@ -99,6 +99,23 @@
   // - FRONT_SENTRY_DSN
   "env": {
     "staging": {
+      // Staging sends to the OTel Collector gateway in lynlab-cluster instead of Axiom. A Cloudflare destination
+      // name refers to an endpoint configured in the dashboard (Workers Observability > Destinations).
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "traces": {
+          "enabled": true,
+          "head_sampling_rate": 1,
+          "destinations": ["lynlab-cluster-traces"],
+          "persist": true
+        },
+        "logs": {
+          "head_sampling_rate": 1,
+          "destinations": ["lynlab-cluster-logs"],
+          "persist": true
+        }
+      },
       "triggers": {
         "crons": []
       },
