@@ -515,7 +515,7 @@ describe("getEventList", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::events::v6::list",
+      "route::events::v7::list",
       expect.any(Function),
       false,
     );
@@ -626,8 +626,6 @@ describe("getEventList", () => {
       {
         uid: "20",
         name: "스무 번째 이벤트",
-        imageUrl: "https://assets.baql.net/images/events/logo/20_kr.webp",
-        fallbackImageUrl: "https://assets.baql.net/images/events/logo/20_jp.webp",
         timelineImageUrl: null,
         timelineImageBlurhash: null,
         latestTimelineUid: "event-20",
@@ -636,6 +634,20 @@ describe("getEventList", () => {
             runType: "first",
             since: "2026-06-10T02:00:00.000Z",
             until: "2026-06-20T01:59:59.000Z",
+          },
+        },
+      },
+      {
+        uid: "21",
+        name: "스물한 번째 이벤트",
+        timelineImageUrl: null,
+        timelineImageBlurhash: null,
+        latestTimelineUid: "event-21",
+        schedules: {
+          first: {
+            runType: "first",
+            since: "2026-06-20T02:00:00.000Z",
+            until: "2026-06-30T01:59:59.000Z",
           },
         },
       },
@@ -660,11 +672,30 @@ describe("getEventList", () => {
           },
         },
       },
+      {
+        // BAQL publishes the Korean logo only after a Korean run starts, so an event whose runs are all upcoming
+        // requests the Japanese logo alone.
+        uid: "21",
+        name: "스물한 번째 이벤트",
+        imageUrl: "https://assets.baql.net/images/events/logo/21_jp.webp",
+        fallbackImageUrl: null,
+        timelineImageUrl: null,
+        timelineImageBlurhash: null,
+        latestTimelineUid: "event-21",
+        schedules: {
+          first: {
+            runType: "first",
+            since: "2026-06-20T02:00:00.000Z",
+            until: "2026-06-30T01:59:59.000Z",
+            status: "upcoming",
+          },
+        },
+      },
     ]);
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::events::v6::list",
+      "route::events::v7::list",
       expect.any(Function),
       true,
     );

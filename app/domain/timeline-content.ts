@@ -70,11 +70,3 @@ export function toTimelineContent(raw: RawTimelineContent): TimelineContent {
 
   return { ...raw, name };
 }
-
-/**
- * The BAQL event uid whose logo a non-raid timeline row shows: its `content_uid`, or, for a row without one, the event
- * whose shop it carries (`shop_content_uid`).
- */
-export function timelineContentLogoUid(content: Pick<TimelineContent, "contentUid" | "shopContentUid">): string | null {
-  return content.contentUid ?? content.shopContentUid;
-}

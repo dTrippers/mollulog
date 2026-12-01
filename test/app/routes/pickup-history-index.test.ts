@@ -258,13 +258,14 @@ describe("pickup history index loader", () => {
   });
 
   it.each([
-    { contentUid: null, shopContentUid: "854", logoContentUid: "854" },
-    { contentUid: "854", shopContentUid: "854", logoContentUid: "854" },
-    { contentUid: "2-ex-3-1", shopContentUid: "863", logoContentUid: "2-ex-3-1" },
-  ])("shows the logo of content_uid $contentUid / shop_content_uid $shopContentUid as $logoContentUid", async ({
+    { contentType: "event", contentUid: null, shopContentUid: "854", eventUid: "854" },
+    { contentType: "event", contentUid: "854", shopContentUid: "854", eventUid: "854" },
+    { contentType: "main_story", contentUid: "2-ex-3-1", shopContentUid: "863", eventUid: null },
+  ])("shows the image of $contentType content_uid $contentUid / shop_content_uid $shopContentUid as $eventUid", async ({
+    contentType,
     contentUid,
     shopContentUid,
-    logoContentUid,
+    eventUid,
   }) => {
     mockedGetSenseiByUsername.mockResolvedValue({
       id: 1,
@@ -298,6 +299,8 @@ describe("pickup history index loader", () => {
         name: "강철의 대륙 말쿠트",
         recruitmentGroupUid: "group-854",
         startAt: "2026-06-09T02:00:00.000Z",
+        contentType,
+        runType: "first",
         contentUid,
         shopContentUid,
       },
@@ -305,7 +308,10 @@ describe("pickup history index loader", () => {
 
     const result = await loader(createLoaderArgs() as never);
 
-    expect(result.recruitmentHistories[0].event.logoContentUid).toBe(logoContentUid);
+    // The row's first run started in the past, so the Korean file comes first.
+    expect(result.recruitmentHistories[0].event.eventImage).toEqual(
+      eventUid ? { eventUid, locales: ["kr", "jp"] } : null,
+    );
   });
 
   it("lists every event sharing a recruitment group instead of dropping all but one", async () => {

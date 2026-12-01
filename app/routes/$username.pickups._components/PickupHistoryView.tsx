@@ -5,6 +5,7 @@ import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Dialog } from "~/components/v2/primitives/Dialog";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import type { EventImage } from "~/domain/event-image";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
 import PickupStudentList from "./PickupStudentList";
@@ -15,8 +16,8 @@ export type PickupHistoryViewProps = {
   uid: string;
   event: {
     events: { uid: string; name: string }[];
-    // The game content whose logo is the event image; null when the record has no content.
-    logoContentUid: string | null;
+    // The BAQL event image of the record's first timeline entry (`timelineContentEventImage`).
+    eventImage: EventImage | null;
     type: string;
     since: UtcIsoString;
   };
@@ -85,12 +86,12 @@ export default function PickupHistoryView({
 
 function PickupHeader({ event, typeLabel }: { event: PickupHistoryViewProps["event"]; typeLabel: string }) {
   const displayTimeZone = useDisplayTimeZone();
-  const logoContentUid = event.logoContentUid;
+  const eventImage = event.eventImage;
 
   return (
     <div className="flex min-w-0 items-center gap-v2-media-gap md:col-start-1">
       <ContentMedia
-        source={logoContentUid ? { kind: "logo", contentUid: logoContentUid } : { kind: "type" }}
+        source={eventImage ? { kind: "logo", image: eventImage } : { kind: "type" }}
         contentType="pickup"
         typeLabel={typeLabel}
         size="timeline"

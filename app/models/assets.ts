@@ -1,3 +1,5 @@
+import type { EventImage, EventImageLocale } from "~/domain/event-image";
+
 export function bossImageUrl(boss: string): string {
   return `https://assets.mollulog.net/assets/images/boss/${boss}`;
 }
@@ -17,9 +19,39 @@ export function studentStandingImageUrl(uid: string): string {
   return `https://assets.baql.net/images/students/standing/${uid}.webp`;
 }
 
-export function eventIconImageUrl(contentUid: string | null, locale: "kr" | "jp" = "kr"): string | null {
-  if (!contentUid) return null;
-  return `https://assets.baql.net/images/events/icon/${encodeURIComponent(contentUid)}_${locale}.webp`;
+function eventIconUrl(eventUid: string, locale: EventImageLocale): string {
+  return `https://assets.baql.net/images/events/icon/${encodeURIComponent(eventUid)}_${locale}.webp`;
+}
+
+export function eventIconImageUrl(contentUid: string | null, locale: EventImageLocale = "kr"): string | null {
+  return contentUid ? eventIconUrl(contentUid, locale) : null;
+}
+
+export function eventLogoImageUrl(eventUid: string, locale: EventImageLocale): string {
+  return `https://assets.baql.net/images/events/logo/${encodeURIComponent(eventUid)}_${locale}.webp`;
+}
+
+export type EventImageUrls = { imageUrl: string | null; fallbackImageUrl: string | null };
+
+// The first file of an event image to try, and the one after it, for a thumbnail with a single fallback.
+function eventImageUrls(
+  image: EventImage | null,
+  url: (eventUid: string, locale: EventImageLocale) => string,
+): EventImageUrls {
+  if (!image) return { imageUrl: null, fallbackImageUrl: null };
+  const [first, second] = image.locales;
+  return {
+    imageUrl: url(image.eventUid, first),
+    fallbackImageUrl: second ? url(image.eventUid, second) : null,
+  };
+}
+
+export function eventIconImageUrls(image: EventImage | null): EventImageUrls {
+  return eventImageUrls(image, eventIconUrl);
+}
+
+export function eventLogoImageUrls(image: EventImage | null): EventImageUrls {
+  return eventImageUrls(image, eventLogoImageUrl);
 }
 
 export function eventCardImageUrl(cardGroupUid: string): string {

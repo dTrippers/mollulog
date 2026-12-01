@@ -347,6 +347,7 @@ describe("pickup history editor loader", () => {
         uid: "steel-continent-malkuth",
         name: "강철의 대륙 말쿠트",
         recruitmentGroupUid: "group-854-malkuth",
+        contentType: "event",
         contentUid: null,
         shopContentUid: "854",
       },
@@ -354,6 +355,7 @@ describe("pickup history editor loader", () => {
         uid: "mainstory-s2-ex-3-1",
         name: "메인 스토리",
         recruitmentGroupUid: "group-2-ex-3-1",
+        contentType: "main_story",
         contentUid: "2-ex-3-1",
         shopContentUid: "863",
       },
@@ -368,12 +370,10 @@ describe("pickup history editor loader", () => {
       throw new Error(`Expected pickup history editor data, got redirect to ${result.headers.get("Location")}`);
     }
 
-    expect(
-      result.events.map((event: { uid: string; logoContentUid: string | null }) => [event.uid, event.logoContentUid]),
-    ).toEqual(
+    expect(result.events.map((event: { uid: string; eventImage: unknown }) => [event.uid, event.eventImage])).toEqual(
       expect.arrayContaining([
-        ["group-854-malkuth", "854"],
-        ["group-2-ex-3-1", "2-ex-3-1"],
+        ["group-854-malkuth", { eventUid: "854", locales: ["kr", "jp"] }],
+        ["group-2-ex-3-1", null],
       ]),
     );
   });

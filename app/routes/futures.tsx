@@ -1,5 +1,5 @@
 import { Bars3BottomLeftIcon, CalendarDaysIcon, TableCellsIcon } from "@heroicons/react/24/outline";
-import { timelineContentLogoUid } from "~/domain/timeline-content";
+import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import { FunnelIcon } from "@heroicons/react/24/solid";
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -186,6 +186,9 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
         },
       );
     const hideRecruitmentOpinions = hideRecruitmentOpinionsResult.value;
+    // The event image depends on whether a first run has started, so it is decided here, once, from the server's clock:
+    // the server render and the hydration then read the same files.
+    const now = nowUtcIso();
     const contents: FutureContentsLoaderContent[] = rawContents.map((content: FutureContent) => ({
       uid: content.uid,
       name: content.name,
@@ -206,6 +209,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
       recruitments: content.recruitments,
       raidInfo: content.raidInfo,
       raidSeasonUid: content.raidSeasonUid ?? null,
+      eventImage: content.contentType !== "raid" ? timelineContentEventImage(content, now) : null,
     }));
 
     const allStudentUids = contents
@@ -371,7 +375,9 @@ type FutureContentForView = Pick<
   | "raidInfo"
 >;
 type FutureContentsLoaderContent = FutureContentForView &
-  Pick<FutureContent, "contentUid" | "shopContentUid" | "recruitmentGroupUid" | "raidSeasonUid">;
+  Pick<FutureContent, "contentUid" | "shopContentUid" | "recruitmentGroupUid" | "raidSeasonUid"> & {
+    eventImage: EventImage | null;
+  };
 type RecruitmentResultState = {
   uid: string;
   recruitmentGroupUid: string;
@@ -1332,7 +1338,7 @@ function FutureContentsScreen({
       isSpoiler: content.isSpoiler,
       tags: content.tags,
       minigameType: content.minigameType ?? null,
-      logoContentUid: content.contentType !== "raid" ? timelineContentLogoUid(content) : null,
+      eventImage: content.eventImage,
       raid: content.raidInfo ?? null,
       link: getFutureContentLink({ contentType: content.contentType, raidInfo: content.raidInfo, uid: content.uid }),
       linkable,

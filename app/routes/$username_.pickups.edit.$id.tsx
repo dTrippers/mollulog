@@ -1,5 +1,5 @@
 import { DocumentArrowDownIcon } from "@heroicons/react/16/solid";
-import { timelineContentLogoUid } from "~/domain/timeline-content";
+import { timelineContentEventImage } from "~/domain/event-image";
 import { useState } from "react";
 import {
   type ActionFunctionArgs,
@@ -188,7 +188,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
     return {
       uid: group.uid,
-      logoContentUid: timelineContentLogoUid(groupTimelineContents[0]),
+      eventImage: timelineContentEventImage(groupTimelineContents[0], now),
       type: group.recruitmentType ?? "pickup",
       name: groupTimelineContents.map((content) => content.name).join(" / "),
       since: toUtcIso(group.startAt),

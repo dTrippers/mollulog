@@ -5,6 +5,7 @@ import "../components/v2/layout/layout-test-polyfills";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { cleanup, render, screen } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
+import { timelineContentEventImage } from "~/domain/event-image";
 import type { EventShopMetadata } from "~/models/event-content";
 import EventPage from "~/routes/events.$uid";
 import { installLayoutTestEnv } from "../components/v2/layout/layout-test-env";
@@ -50,6 +51,10 @@ function renderEventShopPage(eventMetadata: EventShopMetadata) {
       loader: () => ({
         status: "ready" as const,
         eventMetadata,
+        eventImage: timelineContentEventImage(
+          { ...eventMetadata, startAt: eventMetadata.since },
+          "2026-12-02T00:00:00.000Z",
+        ),
         minigameType: null,
         minigameUnavailable: false,
         shopAvailability: "ready" as const,
@@ -76,11 +81,20 @@ describe("event page header logo", () => {
     expect(await headerLogoSources()).toContain("https://assets.baql.net/images/events/icon/854_kr.webp");
   });
 
-  it("keeps the logo of the row's own content_uid when it also has a shop_content_uid", async () => {
+  it("shows the type icon, not the shop event's logo, for a main story row with its own content_uid", async () => {
     renderEventShopPage(metadata({ uid: "mainstory-s2-ex-3-1", contentType: "main_story", contentUid: "2-ex-3-1", shopContentUid: "863" }));
 
     const sources = await headerLogoSources();
-    expect(sources).toContain("https://assets.baql.net/images/events/icon/2-ex-3-1_kr.webp");
-    expect(sources).not.toContain("https://assets.baql.net/images/events/icon/863_kr.webp");
+    expect(sources.filter((source) => source?.includes("/images/events/"))).toEqual([]);
+    expect(screen.getByRole("img", { name: "메인 스토리" })).toBeTruthy();
+  });
+
+  it("requests only the Japanese logo of an event whose first run has not started", async () => {
+    renderEventShopPage(
+      metadata({ uid: "dive-into-ocean", contentUid: "861", shopContentUid: null, since: "2026-12-08T02:00:00.000Z" }),
+    );
+
+    const sources = (await headerLogoSources()).filter((source) => source?.includes("/images/events/"));
+    expect(sources).toEqual(["https://assets.baql.net/images/events/icon/861_jp.webp"]);
   });
 });

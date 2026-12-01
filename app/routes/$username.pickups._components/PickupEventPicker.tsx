@@ -7,6 +7,7 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import type { EventImage } from "~/domain/event-image";
 import { formatInstant } from "~/lib/date-time";
 import { futuresRevealedSpoilerKey, parseRevealedSpoilerContentUids } from "~/lib/future-spoilers";
 import { cn } from "~/lib/utils";
@@ -15,8 +16,8 @@ import { getPickupTypeLabel } from "./pickup-record";
 export type PickupEventOption = {
   // The recruitment group the record belongs to.
   uid: string;
-  // The game content of the group's first timeline entry. Its logo is the event image.
-  logoContentUid: string | null;
+  // The BAQL event image of the group's first timeline entry (`timelineContentEventImage`).
+  eventImage: EventImage | null;
   name: string;
   type: string;
   since: string;
@@ -86,8 +87,8 @@ function EventSummary({
         source={
           hidden
             ? { kind: "placeholder" }
-            : event.logoContentUid
-              ? { kind: "logo", contentUid: event.logoContentUid }
+            : event.eventImage
+              ? { kind: "logo", image: event.eventImage }
               : { kind: "type" }
         }
         contentType="pickup"

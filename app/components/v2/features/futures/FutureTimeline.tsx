@@ -168,7 +168,7 @@ function TimelineItem({
     hidden,
     isRaid,
     boss: content.raid?.boss ?? null,
-    logoContentUid: content.logoContentUid,
+    eventImage: content.eventImage,
   });
   const studentAnalysisKey = content.studentAnalysisFavoriteKey;
   const pendingKey = content.pendingFavoriteKey;

@@ -155,7 +155,7 @@ function ListRow({
         hidden,
         isRaid: content.raid !== null,
         boss: content.raid?.boss ?? null,
-        logoContentUid: content.logoContentUid,
+        eventImage: content.eventImage,
       })}
       contentType={content.contentType}
       typeLabel={typeLabel}
