@@ -15,7 +15,8 @@ export type { TimelineRaidRow } from "~/db/postgres/timeline-contents";
 export type { RunType, TimelineContent, TimelineContentType, TimelineContentVideo } from "~/domain/timeline-content";
 export { findEventsForRecruitmentStudent, groupTimelineContentsByRecruitmentGroupUid } from "~/models/timeline-content";
 
-const ALL_TIMELINE_CONTENTS_META_CACHE_KEY = cacheKey("source", "timeline-content", 4, "all");
+// Version 5: a content carries its link row's `recruitmentGroupStudentUids` and no `syncedAt`.
+const ALL_TIMELINE_CONTENTS_META_CACHE_KEY = cacheKey("source", "timeline-content", 5, "all");
 
 export type TimelineContentReadOptions = {
   ctx?: ExecutionContext;

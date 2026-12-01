@@ -92,7 +92,7 @@ afterEach(() => {
 });
 
 describe("getIndexContents", () => {
-  it("caches a complete snapshot under the route index version 10 key, without the favorited counts", async () => {
+  it("caches a complete snapshot under the route index version 11 key, without the favorited counts", async () => {
     healthySources();
     mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
 
@@ -101,7 +101,7 @@ describe("getIndexContents", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       ctx,
-      "route::index::v10::all",
+      "route::index::v11::all",
       expect.any(Function),
       false,
     );
@@ -198,7 +198,7 @@ describe("refreshIndexContents", () => {
 
     const result = await refreshIndexContents(env, ctx);
 
-    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v10::all", expect.any(Function), true);
+    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v11::all", expect.any(Function), true);
     expect(result.news).toEqual({ status: "success", data: [] });
   });
 

@@ -114,7 +114,7 @@ describe("getFutureContents recruitment periods", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::futures::v8::all",
+      "route::futures::v9::all",
       expect.any(Function),
       false,
     );
