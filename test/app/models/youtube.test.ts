@@ -60,15 +60,31 @@ afterEach(() => {
 });
 
 describe("fetchYoutubeFeedVideos", () => {
-  it("throws when all channel fetches fail", async () => {
-    jest.spyOn(global, "fetch").mockImplementation(async () => {
-      throw new Error("youtube unavailable");
+  it("throws when all channel fetches fail and warns with each channel's reason", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    jest.spyOn(global, "fetch").mockImplementation(async (input) => {
+      if (input.toString().includes("UCmgf8DJrAXFnU7j3u0kklUQ")) {
+        throw new Error("youtube unavailable");
+      }
+      return { ok: false, status: 404, statusText: "Not Found", text: async () => "" } as Response;
     });
 
     await expect(fetchYoutubeFeedVideos()).rejects.toThrow("All YouTube channel fetches failed or returned no videos");
+
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith("[youtube] channel feed fetch failed", {
+      channelKey: "jp",
+      reason: "youtube unavailable",
+    });
+    expect(warn).toHaveBeenCalledWith("[youtube] channel feed fetch failed", {
+      channelKey: "kr",
+      status: 404,
+      reason: "failed to fetch youtube feed: UCj0iColXMAjPA92rH-AXVGQ (404 Not Found)",
+    });
   });
 
   it("returns successful channel videos with channel metadata when one channel fails", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     jest.spyOn(global, "fetch").mockImplementation(async (input) => {
       const url = input.toString();
       if (url.includes("UCmgf8DJrAXFnU7j3u0kklUQ")) {
@@ -101,6 +117,13 @@ describe("fetchYoutubeFeedVideos", () => {
         channelUrl: "https://www.youtube.com/@bluearchive_kr",
       },
     ]);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith("[youtube] channel feed fetch failed", {
+      channelKey: "jp",
+      status: 500,
+      reason: "failed to fetch youtube feed: UCmgf8DJrAXFnU7j3u0kklUQ (500 Internal Server Error)",
+    });
   });
 });
 
