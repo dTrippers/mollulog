@@ -89,11 +89,14 @@ jest.mock("~/models/raid-season.server", () => ({
   warmKoreanRaidCache: jest.fn(),
 }));
 
+const mockLogger = {
+  info: jest.fn(),
+  warn: jest.fn(),
+  error: jest.fn(),
+};
+
 jest.mock("~/lib/observability.server", () => ({
-  getLogger: jest.fn(() => ({
-    info: jest.fn(),
-    error: jest.fn(),
-  })),
+  getLogger: jest.fn(() => mockLogger),
 }));
 
 import { runScheduledJobs } from "~/jobs/scheduled";
@@ -102,6 +105,7 @@ const SOURCE_WARM_MARKER_KEY = "source::cron-source-warm::v1::name=students-even
 const SOURCE_FORCED_REFRESH_MARKER_KEY = "source::cron-source-refresh::v1::name=baql-sources";
 
 const TIMELINE_AUTO_SYNC_MARKER_KEY = "source::cron-timeline-auto-sync::v1::name=timeline-contents";
+const YOUTUBE_SYNC_MARKER_KEY = "source::cron-youtube-sync::v1::name=youtube-community-posts";
 
 const mockedSyncTimelineContentsFromSources = syncTimelineContentsFromSources as jest.MockedFunction<
   typeof syncTimelineContentsFromSources
@@ -364,14 +368,106 @@ describe("runScheduledJobs", () => {
     expect(mockedSyncTimelineContentsFromSources).not.toHaveBeenCalled();
   });
 
-  it("raises scheduled job failures", async () => {
+  it("syncs YouTube posts and records the hourly marker when the marker is missing", async () => {
+    const now = 1_800_000_000_000;
+    jest.spyOn(Date, "now").mockReturnValue(now);
+    const { env, kv } = createEnv();
+    const ctx = {} as ExecutionContext;
+
+    await runScheduledJobs(env, ctx);
+
+    expect(mockedSyncYoutubeCommunityPosts).toHaveBeenCalledWith(env, ctx);
+    expect(kv.put).toHaveBeenCalledWith(
+      YOUTUBE_SYNC_MARKER_KEY,
+      JSON.stringify({ _ver: 2, data: true, cachedAt: now }),
+      { expirationTtl: 30 * 24 * 60 * 60 },
+    );
+  });
+
+  it("skips the YouTube sync while its marker is fresh", async () => {
+    const now = 1_800_000_000_000;
+    jest.spyOn(Date, "now").mockReturnValue(now);
+    const { env, kv } = createEnv({
+      [YOUTUBE_SYNC_MARKER_KEY]: JSON.stringify({ _ver: 2, data: true, cachedAt: now - 59 * 60 * 1000 }),
+    });
+
+    await runScheduledJobs(env, {} as ExecutionContext);
+
+    expect(mockedSyncYoutubeCommunityPosts).not.toHaveBeenCalled();
+    expect(kv.put).not.toHaveBeenCalledWith(YOUTUBE_SYNC_MARKER_KEY, expect.anything(), expect.anything());
+  });
+
+  it("runs the YouTube sync once its marker is older than an hour", async () => {
+    const now = 1_800_000_000_000;
+    jest.spyOn(Date, "now").mockReturnValue(now);
+    const { env, kv } = createEnv({
+      [YOUTUBE_SYNC_MARKER_KEY]: JSON.stringify({ _ver: 2, data: true, cachedAt: now - 61 * 60 * 1000 }),
+    });
+
+    await runScheduledJobs(env, {} as ExecutionContext);
+
+    expect(mockedSyncYoutubeCommunityPosts).toHaveBeenCalledTimes(1);
+    expect(kv.put).toHaveBeenCalledWith(
+      YOUTUBE_SYNC_MARKER_KEY,
+      JSON.stringify({ _ver: 2, data: true, cachedAt: now }),
+      { expirationTtl: 30 * 24 * 60 * 60 },
+    );
+  });
+
+  it("records the YouTube marker on failure and reports the failure as a warning without failing the run", async () => {
+    const now = 1_800_000_000_000;
+    jest.spyOn(Date, "now").mockReturnValue(now);
     mockedSyncYoutubeCommunityPosts.mockRejectedValue(new Error("youtube failed"));
+    const { env, kv } = createEnv();
+
+    await expect(runScheduledJobs(env, {} as ExecutionContext)).resolves.toBeUndefined();
+
+    expect(mockedSyncYoutubeCommunityPosts).toHaveBeenCalledTimes(1);
+    // The failed attempt still holds the window, so the next 10-minute cron does not retry it.
+    expect(kv.put).toHaveBeenCalledWith(
+      YOUTUBE_SYNC_MARKER_KEY,
+      JSON.stringify({ _ver: 2, data: true, cachedAt: now }),
+      { expirationTtl: 30 * 24 * 60 * 60 },
+    );
+    expect(mockLogger.error).not.toHaveBeenCalled();
+    expect(mockLogger.warn).toHaveBeenCalledWith(
+      "Scheduled job failed softly",
+      expect.objectContaining({
+        scheduledJob: "syncYoutubeCommunityPosts",
+        error: expect.objectContaining({ message: "youtube failed" }),
+      }),
+    );
+    expect(mockedSyncAllTimelineContentsMeta).toHaveBeenCalledTimes(1);
+    expect(mockedSyncRawStudents).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry the YouTube sync on the next cron after a failed attempt", async () => {
+    const firstTick = 1_800_000_000_000;
+    const dateNow = jest.spyOn(Date, "now").mockReturnValue(firstTick);
+    mockedSyncYoutubeCommunityPosts.mockRejectedValue(new Error("youtube failed"));
+    const store = new Map<string, string>();
+    const { env, kv } = createEnv();
+    kv.get.mockImplementation(async (key: string) => store.get(key) ?? null);
+    kv.put.mockImplementation(async (key: string, value: string) => {
+      store.set(key, value);
+    });
+
+    await runScheduledJobs(env, {} as ExecutionContext);
+    dateNow.mockReturnValue(firstTick + 10 * 60 * 1000);
+    await runScheduledJobs(env, {} as ExecutionContext);
+
+    expect(mockedSyncYoutubeCommunityPosts).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports other scheduled job failures as errors and fails the run", async () => {
+    mockedSyncTimelineContentsFromSources.mockRejectedValue(new Error("timeline failed"));
     const { env } = createEnv();
 
     await expect(runScheduledJobs(env, {} as ExecutionContext)).rejects.toThrow("One or more scheduled jobs failed");
-    expect(mockedSyncYoutubeCommunityPosts).toHaveBeenCalledTimes(1);
-    expect(mockedSyncAllTimelineContentsMeta).toHaveBeenCalledTimes(1);
-    expect(mockedSyncRawStudents).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith("Scheduled job failed", expect.any(Error), {
+      scheduledJob: "syncTimelineContents",
+    });
+    expect(mockLogger.warn).not.toHaveBeenCalled();
   });
 
   it("raises a scheduled job failure when the student directory refresh fails", async () => {

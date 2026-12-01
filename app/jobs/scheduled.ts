@@ -3,6 +3,7 @@ import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { getIoWatchdogContext, watchIo } from "~/lib/io-watchdog";
 import { getLogger } from "~/lib/observability.server";
+import { serializeErrorForLogging } from "~/lib/privacy-scrub";
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
 import { isTimeoutError, withTimeout } from "~/lib/with-timeout";
 import { syncEventContentsList } from "~/models/event-content";
@@ -31,6 +32,8 @@ type ScheduledJobName =
 type ScheduledJob = {
   name: ScheduledJobName;
   run: () => Promise<unknown>;
+  // A soft-failing job logs its failure at warn level and does not fail the scheduled run.
+  softFailure?: boolean;
 };
 
 type ScheduledRunContext = {
@@ -57,6 +60,9 @@ const TIMELINE_AUTO_SYNC_MARKER_KEY = cacheKey(
   1,
   cacheQuery({ name: "timeline-contents" }),
 );
+
+const YOUTUBE_SYNC_WINDOW_SECONDS = 60 * 60;
+const YOUTUBE_SYNC_MARKER_KEY = cacheKey("source", "cron-youtube-sync", 1, cacheQuery({ name: "youtube-community-posts" }));
 
 async function runSourceRefreshTasks(tasks: Array<() => Promise<unknown>>, errorMessage: string): Promise<void> {
   const errors: unknown[] = [];
@@ -148,6 +154,18 @@ async function syncTimelineContentsHourly(env: Env, ctx?: ExecutionContext): Pro
   await markKvCacheWindow(env, TIMELINE_AUTO_SYNC_MARKER_KEY);
 }
 
+async function syncYoutubeCommunityPostsHourly(env: Env, ctx?: ExecutionContext): Promise<void> {
+  if (await isKvCacheWindowFresh(env, YOUTUBE_SYNC_MARKER_KEY, YOUTUBE_SYNC_WINDOW_SECONDS)) {
+    return;
+  }
+
+  // Unlike the other hourly jobs, record the window before the attempt: a failed sync waits for
+  // the next hourly window instead of retrying on every 10-minute cron, since YouTube's feed
+  // endpoint fails intermittently and the data is not time-sensitive.
+  await markKvCacheWindow(env, YOUTUBE_SYNC_MARKER_KEY);
+  await syncYoutubeCommunityPosts(env, ctx);
+}
+
 export async function runScheduledJobs(
   env: Env,
   ctx?: ExecutionContext,
@@ -166,7 +184,11 @@ export async function runScheduledJobs(
           },
         ]
       : [
-          { name: "syncYoutubeCommunityPosts", run: () => syncYoutubeCommunityPosts(env, ctx) },
+          {
+            name: "syncYoutubeCommunityPosts",
+            run: () => syncYoutubeCommunityPostsHourly(env, ctx),
+            softFailure: true,
+          },
           { name: "refreshSourceCaches", run: () => refreshSourceCaches(env, ctx) },
           { name: "syncTimelineContents", run: () => syncTimelineContentsHourly(env, ctx) },
         ];
@@ -195,6 +217,16 @@ export async function runScheduledJobs(
             "[io-watchdog] timeout",
             getIoWatchdogContext({ label: "scheduled.job", timeoutMs: SCHEDULED_JOB_TIMEOUT_MS, ...context }),
           );
+        }
+        if (job.softFailure) {
+          logger.warn("Scheduled job failed softly", {
+            scheduledJob: job.name,
+            durationMs: Date.now() - startedAt,
+            cron: runContext.cron,
+            scheduledTime: runContext.scheduledTime,
+            error: serializeErrorForLogging(error),
+          });
+          return;
         }
         throw error;
       }
