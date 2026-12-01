@@ -41,8 +41,8 @@ import { StudentDetailErrorBoundary } from "./students.$id._components/StudentDe
  * since a recruitment group can be shared by multiple events (e.g. a rerun and its permanent
  * counterpart) that each only feature a subset of the group's students.
  *
- * `recruitmentGroupUids` are the groups of the student's BAQL recruitments other than BAQL's pool-only ones (`pickup`
- * false, not `given`). The student's "픽업 외 모집 가능" appearances are the timeline contents whose
+ * `recruitmentGroupUids` are the groups whose GL banners have the student (`getStudentRecruitmentGroupUids`). The
+ * student's "픽업 외 모집 가능" appearances are the timeline contents whose
  * `timeline_content_recruitment_groups` row lists the student (`nonPickupTimelineContentUids`), whatever the content's
  * student limit; each must be in `timelineContents`, or the read is inconsistent and this throws.
  */

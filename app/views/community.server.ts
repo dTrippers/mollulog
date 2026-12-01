@@ -60,7 +60,7 @@ export async function enrichCommunityFeedPosts(
   const recruitmentGroupUids = index
     ? [...new Set(timelineContents.flatMap((content) => pageRecruitmentGroupUids(index, content)))]
     : [];
-  // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists, not BAQL's.
+  // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists.
   const baqlRecruitmentGroups =
     recruitmentGroupUids.length > 0 ? await getRecruitmentGroupsByUids(env, recruitmentGroupUids) : [];
   const recruitmentGroups = await showRecruitmentGroups(env, baqlRecruitmentGroups);

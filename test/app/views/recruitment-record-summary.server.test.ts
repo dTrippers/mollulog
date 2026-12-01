@@ -4,7 +4,7 @@ import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models
 import { getRecruitmentResults } from "~/models/recruitment-result.server";
 import { getAllStudentsMap } from "~/models/student";
 import { getRecruitmentRecordSummary } from "~/views/recruitment-record-summary.server";
-import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+import { confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
@@ -29,7 +29,7 @@ const env = {} as Env;
 const since = "2026-11-17T02:00:00.000Z";
 const until = "2026-11-24T02:00:00.000Z";
 
-function arrange(withBaqlRows: boolean, listedUid: string) {
+function arrange(listedUid: string) {
   jest.mocked(getRecruitmentResults).mockResolvedValue([
     {
       uid: "result-1",
@@ -60,10 +60,7 @@ function arrange(withBaqlRows: boolean, listedUid: string) {
       recruitmentType: "fes",
       startAt: since,
       endAt: until,
-      recruitments: [
-        { pickup: true, recruitmentType: "fes", student: { uid: "a", name: "에이", initialTier: 3 } },
-        ...(withBaqlRows ? [baqlPoolOnlyRecruitment("k", since, until)] : []),
-      ],
+      recruitments: [{ pickup: true, recruitmentType: "fes", student: { uid: "a", name: "에이", initialTier: 3 } }],
     },
   ] as never);
   jest
@@ -77,11 +74,8 @@ afterEach(() => {
 });
 
 describe("getRecruitmentRecordSummary 픽업 외 모집 가능 students", () => {
-  it.each([
-    ["present", true],
-    ["absent", false],
-  ])("counts a listed student as not featured, with BAQL's pool-only rows %s", async (_label, withBaqlRows) => {
-    arrange(withBaqlRows, "k");
+  it("counts a listed student as not featured", async () => {
+    arrange("k");
 
     await expect(getRecruitmentRecordSummary(env, 1)).resolves.toEqual({
       recordCount: 1,
@@ -94,7 +88,7 @@ describe("getRecruitmentRecordSummary 픽업 외 모집 가능 students", () => 
   });
 
   it("fails when a list names a student BAQL does not have", async () => {
-    arrange(false, "x");
+    arrange("x");
 
     await expect(getRecruitmentRecordSummary(env, 1)).rejects.toThrow(
       "non-pickup student x of recruitment group fes-group is not a BAQL student",

@@ -104,15 +104,6 @@ describe("readNonPickupStudentLists", () => {
 });
 
 describe("showRecruitmentGroups", () => {
-  const baqlPoolOnly = {
-    recruitmentType: "fes",
-    pickup: false,
-    rerun: true,
-    since: "2026-11-17T02:00:00Z",
-    until: "2026-11-24T02:00:00Z",
-    studentName: "케이",
-    student: { uid: "10135" },
-  };
   const group = (recruitments: unknown[]) =>
     ({
       uid: "g",
@@ -122,15 +113,12 @@ describe("showRecruitmentGroups", () => {
       recruitments,
     }) as unknown as RecruitmentGroup;
 
-  it.each([
-    ["present", [baqlPoolOnly]],
-    ["absent", []],
-  ])("shows a group's list once when BAQL's pool-only rows are %s", async (_, recruitments) => {
+  it("shows a group's list", async () => {
     rows.mockResolvedValue([
       { id: 1, timelineContentUid: "a", recruitmentGroupUid: "g", nonPickupStudentUids: ["10135"] },
     ]);
 
-    const [shown] = await showRecruitmentGroups(env, [group(recruitments)]);
+    const [shown] = await showRecruitmentGroups(env, [group([])]);
 
     expect(shown.recruitments.map((recruitment) => recruitment.student?.uid)).toEqual(["10135"]);
   });

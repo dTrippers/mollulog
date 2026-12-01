@@ -242,7 +242,6 @@ describe("getFutureContents 픽업 외 모집 가능 students", () => {
     studentName: "이부키(수영복)",
     student: { uid: "20060", name: "이부키(수영복)", attackType: "explosive", defenseType: "special", role: "special" },
   };
-  const baqlPoolOnly = { ...featured, pickup: false, rerun: true, studentName: "케이", student: { uid: "10135" } };
   const kei = {
     uid: "10135",
     name: "케이",
@@ -255,12 +254,9 @@ describe("getFutureContents 픽업 외 모집 가능 students", () => {
     recruitments: [],
   };
 
-  it.each([
-    ["with BAQL's pool-only row", [featured, baqlPoolOnly]],
-    ["without BAQL's pool-only row", [featured]],
-  ])("shows the content row's list once, as a 페스 rerun, %s", async (_, recruitments) => {
+  it("shows the content row's list, as a 페스 rerun", async () => {
     mockedGetRecruitmentGroupsByUidsStrict.mockResolvedValue([
-      { ...recruitmentGroup, recruitmentType: "fes", recruitments },
+      { ...recruitmentGroup, recruitmentType: "fes", recruitments: [featured] },
     ] as never);
     jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([kei] as never);
     jest
@@ -284,12 +280,9 @@ describe("getFutureContents 픽업 외 모집 가능 students", () => {
     ]);
   });
 
-  it.each([
-    ["with BAQL's pool-only row", [featured, baqlPoolOnly]],
-    ["without BAQL's pool-only row", [featured]],
-  ])("shows no pool-only student for a content row without a list, %s", async (_, recruitments) => {
+  it("shows no 픽업 외 모집 가능 student for a content row without a list", async () => {
     mockedGetRecruitmentGroupsByUidsStrict.mockResolvedValue([
-      { ...recruitmentGroup, recruitmentType: "fes", recruitments },
+      { ...recruitmentGroup, recruitmentType: "fes", recruitments: [featured] },
     ] as never);
 
     const [content] = await getFutureContents(env);

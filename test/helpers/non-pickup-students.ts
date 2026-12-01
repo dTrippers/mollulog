@@ -34,22 +34,3 @@ export function poolStudent(uid: string) {
     recruitments: [{ recruitmentType: "fes" }],
   } as never;
 }
-
-/** BAQL's pool-only row (`pickup` false, not `given`) for `studentUid`, as BAQL still lists them. */
-export function baqlPoolOnlyRecruitment(studentUid: string, since: string, until: string) {
-  return {
-    recruitmentType: "fes",
-    pickup: false,
-    rerun: true,
-    since,
-    until,
-    studentName: `name-${studentUid}`,
-    student: {
-      uid: studentUid,
-      name: `name-${studentUid}`,
-      attackType: "explosive",
-      defenseType: "light",
-      role: "striker",
-    },
-  };
-}

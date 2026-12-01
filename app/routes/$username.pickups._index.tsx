@@ -79,7 +79,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const eventUids = recruitmentResults.map((result) => result.recruitmentGroupUid);
 
   const [groups, timelineContentsByGroupUid, poolStudents] = await Promise.all([
-    // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists, not BAQL's.
+    // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists.
     getRecruitmentGroupsByUids(env, eventUids).then((groups) => showRecruitmentGroups(env, groups, { ctx })),
     // A group's pages: the contents that name it, its link rows, and the forecast periods GL banners confirm for it.
     getDatedRecruitmentGroupTimelineContents(publicReadEnv, eventUids, { ctx }),

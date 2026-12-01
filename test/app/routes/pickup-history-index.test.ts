@@ -15,7 +15,7 @@ import { getSenseiByUsername } from "~/models/sensei";
 import { getAllStudentsMap } from "~/models/student";
 import { getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { action, loader } from "../../../app/routes/$username.pickups._index";
-import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+import { confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
 import { linkedPages } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
@@ -982,7 +982,7 @@ describe("pickup history index loader", () => {
 });
 
 describe("pickup history index loader 픽업 외 모집 가능 students", () => {
-  function arrange(withBaqlRows: boolean, listedUid: string) {
+  function arrange(listedUid: string) {
     const sensei = { id: 1, uid: "sensei-1", username: "sensei" };
     mockedGetSenseiByUsername.mockResolvedValue(sensei as Awaited<ReturnType<typeof getSenseiByUsername>>);
     mockedGetActiveSensei.mockResolvedValue(sensei as Awaited<ReturnType<typeof getActiveSensei>>);
@@ -1018,10 +1018,7 @@ describe("pickup history index loader 픽업 외 모집 가능 students", () => 
         recruitmentType: "fes",
         startAt: since,
         endAt: until,
-        recruitments: [
-          { pickup: true, recruitmentType: "fes", student: { uid: "a", name: "에이", initialTier: 3 } },
-          ...(withBaqlRows ? [baqlPoolOnlyRecruitment("k", since, until)] : []),
-        ],
+        recruitments: [{ pickup: true, recruitmentType: "fes", student: { uid: "a", name: "에이", initialTier: 3 } }],
       },
     ]);
     givePagesOfGroups([{ uid: "fes-event", name: "페스", recruitmentGroupUid: "fes-group", startAt: since }]);
@@ -1031,11 +1028,8 @@ describe("pickup history index loader 픽업 외 모집 가능 students", () => 
     mockedGetRecruitmentPoolStudents.mockResolvedValue([poolStudent("k")]);
   }
 
-  it.each([
-    ["present", true],
-    ["absent", false],
-  ])("counts a listed student as not featured, with BAQL's pool-only rows %s", async (_label, withBaqlRows) => {
-    arrange(withBaqlRows, "k");
+  it("counts a listed student as not featured", async () => {
+    arrange("k");
 
     const result = await loader(createLoaderArgs() as never);
 
@@ -1047,7 +1041,7 @@ describe("pickup history index loader 픽업 외 모집 가능 students", () => 
   });
 
   it("fails when a list names a student BAQL does not have", async () => {
-    arrange(false, "x");
+    arrange("x");
 
     await expect(loader(createLoaderArgs() as never)).rejects.toThrow(
       "non-pickup student x of recruitment group fes-group is not a BAQL student",

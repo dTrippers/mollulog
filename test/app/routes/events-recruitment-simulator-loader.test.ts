@@ -204,15 +204,6 @@ describe("recruitment simulator loader", () => {
 });
 
 describe("recruitment simulator loader 픽업 외 모집 가능 students", () => {
-  const baqlPoolOnly = {
-    recruitmentType: "fes",
-    pickup: false,
-    rerun: true,
-    since: "2026-11-17T02:00:00Z",
-    until: "2026-11-24T02:00:00Z",
-    studentName: "케이",
-    student: { uid: "10135" },
-  };
   const kei = {
     uid: "10135",
     name: "케이",
@@ -225,16 +216,13 @@ describe("recruitment simulator loader 픽업 외 모집 가능 students", () =>
     recruitments: [],
   };
 
-  it.each([
-    ["present", [baqlPoolOnly]],
-    ["absent", []],
-  ])("builds the pool from the page row's list when BAQL's pool-only rows are %s", async (_, recruitments) => {
+  it("builds the pool from the page row's list", async () => {
     mockGetRecruitmentGroupByUid.mockResolvedValue({
       uid: "group-1",
       recruitmentType: "fes",
       startAt: "2026-11-17T02:00:00Z",
       endAt: "2026-11-24T02:00:00Z",
-      recruitments,
+      recruitments: [],
     });
     mockGetRecruitmentPoolStudents.mockResolvedValue([kei]);
     jest

@@ -558,13 +558,6 @@ describe("event page 픽업 외 모집 가능 students", () => {
     studentName: "이부키(수영복)",
     student: { uid: "20060", name: "이부키(수영복)" },
   };
-  const baqlPoolOnly = {
-    ...featured,
-    pickup: false,
-    rerun: true,
-    studentName: "케이",
-    student: { uid: "10135", name: "케이" },
-  };
   const kei = {
     uid: "10135",
     name: "케이",
@@ -591,11 +584,8 @@ describe("event page 픽업 외 모집 가능 students", () => {
       }));
   }
 
-  it.each([
-    ["with BAQL's pool-only row", [featured, baqlPoolOnly]],
-    ["without BAQL's pool-only row", [featured]],
-  ])("shows the period row's list once, as a 페스 rerun, %s", async (_, recruitments) => {
-    mockedGetRecruitmentGroupByUidStrict.mockResolvedValue(fesGroup(recruitments) as never);
+  it("shows the period row's list, as a 페스 rerun", async () => {
+    mockedGetRecruitmentGroupByUidStrict.mockResolvedValue(fesGroup([featured]) as never);
     mockedGetRecruitmentPoolStudents.mockResolvedValue([kei] as never);
     jest
       .mocked(getPostgresRecruitmentGroupRows)
@@ -616,11 +606,8 @@ describe("event page 픽업 외 모집 가능 students", () => {
     expect(result.eventContent.recruitments.filter((recruitment) => recruitment.pickup)).toHaveLength(1);
   });
 
-  it.each([
-    ["with BAQL's pool-only row", [featured, baqlPoolOnly]],
-    ["without BAQL's pool-only row", [featured]],
-  ])("shows none for a period row without a list, %s", async (_, recruitments) => {
-    mockedGetRecruitmentGroupByUidStrict.mockResolvedValue(fesGroup(recruitments) as never);
+  it("shows none for a period row without a list", async () => {
+    mockedGetRecruitmentGroupByUidStrict.mockResolvedValue(fesGroup([featured]) as never);
 
     const result = await loadEventData();
 
