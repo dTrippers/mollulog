@@ -97,6 +97,7 @@
   // - OCR_R2_SECRET_ACCESS_KEY
   // - OCR_WORKER_TOKEN
   // - FRONT_SENTRY_DSN
+  // - BAQL_API_KEY (optional; BAQL public GraphQL key with the `query` permission)
   "env": {
     "staging": {
       "triggers": {

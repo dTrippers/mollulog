@@ -9,6 +9,16 @@ from missing data.
 - Default endpoint: `https://api.baql.net/graphql`
 - Development override: `VITE_BAQL_URL`
 - Shared execution function: `runQuery` in [`app/lib/baql/index.ts`](../../app/lib/baql/index.ts)
+- Authentication: `runQuery` sends the `BAQL_API_KEY` Worker secret as
+  `Authorization: Bearer <key>`. `app/lib/baql/index.ts` is reachable from browser
+  code, so it never reads the Worker env: each Worker entry module
+  (`workers/app.ts`, `workers/cron.ts`) hands the secret over with
+  `configureBaqlApiKey` when it loads. The value is trimmed, an empty value sends
+  requests without a key, and any other value that is not letters, digits, and
+  underscores fails the request with an error that names `BAQL_API_KEY` but not the
+  value ([`app/lib/baql/api-key.ts`](../../app/lib/baql/api-key.ts)). The key needs
+  BAQL's `query` permission; `pnpm codegen` sends `BAQL_API_KEY` from the process
+  environment by the same rule and needs `introspection` as well.
 
 `runQuery` accepts a `TypedDocumentNode` and its variables and returns urql's
 `OperationResult`. A GraphQL operation can return an `error`, and transport or

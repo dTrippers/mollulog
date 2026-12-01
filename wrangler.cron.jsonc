@@ -44,6 +44,7 @@
   },
   // Secrets configuration
   // - SERVER_SENTRY_DSN
+  // - BAQL_API_KEY (optional; BAQL public GraphQL key with the `query` permission)
   "env": {
     "staging": {
       // Do not duplicate the production cache warm and YouTube sync load on

@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/cloudflare";
+import { env as workerEnv } from "cloudflare:workers";
 import { createRequestHandler } from "react-router";
 import * as serverBuild from "virtual:react-router/server-build";
 import {
@@ -8,6 +9,7 @@ import {
 import { watchIo } from "~/lib/io-watchdog";
 import { createServerSentryOptions } from "~/lib/observability.server";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
+import { configureBaqlApiKey } from "~/lib/baql";
 import { createRequestDiagnostics, type RequestDiagnostics } from "~/lib/request-diagnostics";
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
 import { handleMolluLogApiRequest } from "~/api/mollulog-api.server";
@@ -30,6 +32,8 @@ declare module "react-router" {
     };
   }
 }
+
+configureBaqlApiKey((workerEnv as unknown as Partial<Pick<Env, "BAQL_API_KEY">>).BAQL_API_KEY);
 
 const requestHandler = createRequestHandler(serverBuild, import.meta.env.MODE);
 

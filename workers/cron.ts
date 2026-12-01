@@ -1,4 +1,6 @@
 import * as Sentry from "@sentry/cloudflare";
+import { env as workerEnv } from "cloudflare:workers";
+import { configureBaqlApiKey } from "~/lib/baql";
 import { getIoWatchdogContext, watchIo } from "~/lib/io-watchdog";
 import { createServerSentryOptions } from "~/lib/observability.server";
 import { serializeErrorForLogging } from "~/lib/privacy-scrub";
@@ -9,6 +11,8 @@ import { runScheduledJobs } from "~/jobs/scheduled";
 type ObservabilityEnv = Env & {
   SERVER_SENTRY_DSN?: string;
 };
+
+configureBaqlApiKey((workerEnv as unknown as Partial<Pick<Env, "BAQL_API_KEY">>).BAQL_API_KEY);
 
 const handler: ExportedHandler<ObservabilityEnv> = {
   scheduled(controller, env, ctx) {
