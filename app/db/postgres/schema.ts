@@ -246,6 +246,18 @@ export const pgTimelineContentsTable = pgTable(
     index("timeline_contents_start_at_uid_idx").on(table.startAt, table.uid),
     index("timeline_contents_end_at_idx").on(table.endAt),
     index("timeline_contents_reward_exchange_end_at_idx").on(table.rewardExchangeEndAt),
+    // At most one row links to each BAQL record: an event by its run type, a mini event by its occurrence, any other
+    // type by its content uid alone; a pickup links through its recruitment groups and is not covered. The migration
+    // declares it NULLS NOT DISTINCT (a null occurrence equals another null), which Drizzle's index builder cannot
+    // express.
+    uniqueIndex("timeline_contents_content_run_uidx")
+      .on(
+        table.contentType,
+        table.contentUid,
+        sql`(case when ${table.contentType} = 'event' then ${table.runType} end)`,
+        sql`(case when ${table.contentType} = 'mini_event' then ${table.occurrence} end)`,
+      )
+      .where(sql`${table.contentUid} is not null and ${table.contentType} <> 'pickup'`),
   ],
 );
 
