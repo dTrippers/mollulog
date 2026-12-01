@@ -25,7 +25,7 @@ import {
   refreshIndexContents,
 } from "~/views/home";
 import { getUpcomingRaidContents } from "~/views/raid-content";
-import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+import { confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
 import { recruitmentRowsFor } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
@@ -286,49 +286,42 @@ describe("getIndexContents recruitment groups", () => {
       ["student-b", "event-b"],
     ]);
   });
-  describe.each([
-    ["present", true],
-    ["absent", false],
-  ])("with BAQL's pool-only rows %s", (_label, withBaqlRows) => {
-    it("shows the group's merged 픽업 외 모집 가능 list after its featured students", async () => {
-      healthySources();
-      const event = timelineEvent("event-a", null);
-      jest
-        .mocked(getTimelineContentsByContentTypes)
-        .mockImplementation(async (_env, types) => (types.includes("joint_firing_drill") ? [] : [event]));
-      jest.mocked(groupTimelineContentsByRecruitmentGroupUid).mockReturnValue(new Map([["group-1", [event]]]) as never);
-      const since = "2020-01-01T00:00:00.000Z";
-      const until = "2099-01-01T00:00:00.000Z";
-      jest.mocked(getRecruitmentGroupsOrThrow).mockResolvedValue([
-        {
-          uid: "group-1",
-          recruitmentType: "fes",
-          startAt: since,
-          endAt: until,
-          recruitments: [
-            { ...recruitment("student-a"), recruitmentType: "fes" },
-            ...(withBaqlRows ? [baqlPoolOnlyRecruitment("student-k", since, until)] : []),
-          ],
-        },
-      ] as never);
-      jest
-        .mocked(getPostgresRecruitmentGroupRows)
-        .mockImplementation(recruitmentRowsFor([["event-a", "group-1"]], { "event-a:group-1": ["student-k"] }));
-      jest.mocked(getTimelineContentsByUids).mockResolvedValue([event]);
-      jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([poolStudent("student-k")]);
-      mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
 
-      const result = await getIndexContents(env, false, ctx);
+  it("shows the group's merged 픽업 외 모집 가능 list after its featured students", async () => {
+    healthySources();
+    const event = timelineEvent("event-a", null);
+    jest
+      .mocked(getTimelineContentsByContentTypes)
+      .mockImplementation(async (_env, types) => (types.includes("joint_firing_drill") ? [] : [event]));
+    jest.mocked(groupTimelineContentsByRecruitmentGroupUid).mockReturnValue(new Map([["group-1", [event]]]) as never);
+    const since = "2020-01-01T00:00:00.000Z";
+    const until = "2099-01-01T00:00:00.000Z";
+    jest.mocked(getRecruitmentGroupsOrThrow).mockResolvedValue([
+      {
+        uid: "group-1",
+        recruitmentType: "fes",
+        startAt: since,
+        endAt: until,
+        recruitments: [{ ...recruitment("student-a"), recruitmentType: "fes" }],
+      },
+    ] as never);
+    jest
+      .mocked(getPostgresRecruitmentGroupRows)
+      .mockImplementation(recruitmentRowsFor([["event-a", "group-1"]], { "event-a:group-1": ["student-k"] }));
+    jest.mocked(getTimelineContentsByUids).mockResolvedValue([event]);
+    jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([poolStudent("student-k")]);
+    mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
 
-      expect(result.recruitmentGroups.status).toBe("success");
-      if (result.recruitmentGroups.status !== "success") return;
-      expect(
-        result.recruitmentGroups.data[0].recruitments.map((item) => [item.student?.uid, item.pickup, item.rerun]),
-      ).toEqual([
-        ["student-a", true, false],
-        ["student-k", false, true],
-      ]);
-    });
+    const result = await getIndexContents(env, false, ctx);
+
+    expect(result.recruitmentGroups.status).toBe("success");
+    if (result.recruitmentGroups.status !== "success") return;
+    expect(
+      result.recruitmentGroups.data[0].recruitments.map((item) => [item.student?.uid, item.pickup, item.rerun]),
+    ).toEqual([
+      ["student-a", true, false],
+      ["student-k", false, true],
+    ]);
   });
 
   it("reports the groups as failed when a list names a student BAQL does not have", async () => {

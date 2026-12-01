@@ -39,7 +39,8 @@ const given = {
   studentName: "배포 학생",
   student: { ...student("16019", "배포 학생", 1), schaleDbId: null },
 };
-const baqlPoolOnly = {
+// A student a group already lists as 픽업 외 모집 가능, as `withNonPickupStudents` shows it.
+const listedBefore = {
   recruitmentType: "fes",
   pickup: false,
   rerun: true,
@@ -66,15 +67,16 @@ const students = new Map<string, RecruitmentPoolStudent>(
   ),
 );
 
-const withPoolRow = group([featured, given, baqlPoolOnly]);
-const withoutPoolRow = group([featured, given]);
+// `withNonPickupStudents` also takes a group that already holds a list; the new list takes its place.
+const alreadyListed = group([featured, given, listedBefore]);
+const notListed = group([featured, given]);
 
 describe("withNonPickupStudents", () => {
   it.each([
-    ["present", withPoolRow],
-    ["absent", withoutPoolRow],
-  ])("shows a link row's list after BAQL's other recruitments when BAQL's pool-only rows are %s", (_, baqlGroup) => {
-    const shown = withNonPickupStudents(baqlGroup, ["10134", "10135"], students);
+    ["a group that already holds a list", alreadyListed],
+    ["a group without one", notListed],
+  ])("shows a link row's list after the group's other recruitments, for %s", (_, shownGroup) => {
+    const shown = withNonPickupStudents(shownGroup, ["10134", "10135"], students);
 
     expect(shown.recruitments.map((recruitment) => recruitment.student?.uid)).toEqual([
       "20060",
@@ -103,14 +105,14 @@ describe("withNonPickupStudents", () => {
   });
 
   it.each([
-    ["present", withPoolRow],
-    ["absent", withoutPoolRow],
-  ])("shows no pool-only student for a link row without a list when BAQL's rows are %s", (_, baqlGroup) => {
-    expect(withNonPickupStudents(baqlGroup, null, new Map()).recruitments).toEqual([featured, given]);
+    ["a group that already holds a list", alreadyListed],
+    ["a group without one", notListed],
+  ])("shows no 픽업 외 모집 가능 student for a link row without a list, for %s", (_, shownGroup) => {
+    expect(withNonPickupStudents(shownGroup, null, new Map()).recruitments).toEqual([featured, given]);
   });
 
   it("fails when a listed uid names no BAQL student", () => {
-    expect(() => withNonPickupStudents(withoutPoolRow, ["99999"], students)).toThrow(UnknownNonPickupStudentError);
+    expect(() => withNonPickupStudents(notListed, ["99999"], students)).toThrow(UnknownNonPickupStudentError);
   });
 });
 
@@ -127,11 +129,11 @@ describe("mergeNonPickupStudentLists", () => {
 
 describe("recruitment simulator pool", () => {
   it.each([
-    ["present", withPoolRow],
-    ["absent", withoutPoolRow],
-  ])("draws a listed student from the ★3 pool when BAQL's pool-only rows are %s", (_, baqlGroup) => {
+    ["a group that already holds a list", alreadyListed],
+    ["a group without one", notListed],
+  ])("draws a listed student from the ★3 pool, for %s", (_, shownGroup) => {
     const snapshot = buildRecruitmentPoolSnapshotFromBaql({
-      recruitmentGroup: withNonPickupStudents(baqlGroup, ["10135"], students),
+      recruitmentGroup: withNonPickupStudents(shownGroup, ["10135"], students),
       students: [],
     });
 
@@ -139,9 +141,9 @@ describe("recruitment simulator pool", () => {
     expect(snapshot.nonPickupStudentsByTier.tier3.map((value) => value.uid)).toEqual(["10135", "20060"]);
   });
 
-  it("leaves BAQL's pool-only rows out when the link row has no list", () => {
+  it("leaves a group's earlier list out of the pool when the link row has no list", () => {
     const snapshot = buildRecruitmentPoolSnapshotFromBaql({
-      recruitmentGroup: withNonPickupStudents(withPoolRow, null, students),
+      recruitmentGroup: withNonPickupStudents(alreadyListed, null, students),
       students: [],
     });
 
@@ -153,12 +155,12 @@ describe("recruitment record pickup", () => {
   const stored = [{ studentUid: "10135", tier: 3, pickup: true }];
 
   it.each([
-    ["present", withPoolRow],
-    ["absent", withoutPoolRow],
-  ])("reads a listed student as no pickup when BAQL's pool-only rows are %s", (_, baqlGroup) => {
+    ["a group that already holds a list", alreadyListed],
+    ["a group without one", notListed],
+  ])("reads a listed student as no pickup, for %s", (_, shownGroup) => {
     const [resolved] = resolveRecruitmentResultStudents(stored, {
       poolStudentsMap: students,
-      group: withNonPickupStudents(baqlGroup, ["10135"], students),
+      group: withNonPickupStudents(shownGroup, ["10135"], students),
     });
 
     expect(resolved).toMatchObject({ uid: "10135", pickup: false });

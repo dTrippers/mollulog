@@ -7,9 +7,9 @@ import type {
 } from "~/models/recruitment";
 
 // The students a recruitment period shows as "픽업 외 모집 가능" (pool students that are not featured) are MolluLog's
-// choice, kept on the period's `timeline_content_recruitment_groups` row (`non_pickup_student_uids`). BAQL also lists
-// such students as recruitments with `pickup` false until they are deleted there; a screen never reads those, so a
-// student never shows twice and nothing depends on BAQL keeping them.
+// choice, kept on the period's `timeline_content_recruitment_groups` row (`non_pickup_student_uids`). A BAQL group's
+// recruitments are the students of its GL banners, featured students and select candidates alike, all read with
+// `pickup` true (`~/models/recruitment`), so these lists are the only `pickup` false recruitments that are not `given`.
 
 /** A listed uid that names no student BAQL returns. */
 export class UnknownNonPickupStudentError extends Error {
@@ -23,10 +23,11 @@ export class UnknownNonPickupStudentError extends Error {
 }
 
 /**
- * `group` with BAQL's pool-only recruitments (`pickup` false, not `given`) replaced by the students of
- * `nonPickupStudentUids`, in that order, after BAQL's other recruitments. A listed student is shown as BAQL's pool-only
- * rows were: with the period's recruitment type, as a rerun, for the period's dates. Featured (`pickup` true) and
- * handed-out (`given`) recruitments stay as BAQL lists them. A listed uid missing from `students` throws.
+ * `group` with the students of `nonPickupStudentUids`, in that order, after its other recruitments. A listed student is
+ * shown with the period's recruitment type, as a rerun, for the period's dates. Featured (`pickup` true) and handed-out
+ * (`given`) recruitments stay as they are. Any other `pickup` false recruitment of `group` is dropped first: a BAQL
+ * group has none, but a group that already holds a list (`ShownRecruitmentGroup`) gets `nonPickupStudentUids` in place
+ * of that list rather than both. A listed uid missing from `students` throws.
  */
 export function withNonPickupStudents(
   group: RecruitmentGroup | ShownRecruitmentGroup,

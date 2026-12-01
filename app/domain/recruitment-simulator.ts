@@ -90,8 +90,8 @@ type DrawRecruitmentTenPullArgs = {
   random?: () => number;
 };
 
-// A page's recruitment period in a BAQL group's shape: a BAQL group as its page shows it (BAQL's pool-only
-// recruitments replaced by the page's "픽업 외 모집 가능" list), or a forecast period (`pageSimulationGroup`).
+// A page's recruitment period in a BAQL group's shape: a BAQL group as its page shows it (its GL banners' students,
+// then the page's "픽업 외 모집 가능" list), or a forecast period (`pageSimulationGroup`).
 export type SimulationRecruitmentGroup = Pick<ShownRecruitmentGroup, "uid" | "recruitmentType" | "recruitments"> & {
   startAt: string | Date;
 };

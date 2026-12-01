@@ -11,7 +11,7 @@ import { getAllStudentsMap } from "~/models/student";
 import { getGradingTagsByGradingUids } from "~/models/student-grading-tag.server";
 import { getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { enrichCommunityFeedPosts } from "~/views/community.server";
-import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+import { confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
 import { fakeReadPageRecruitments, linkedPages } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
@@ -314,10 +314,7 @@ describe("enrichCommunityFeedPosts", () => {
 });
 
 describe("enrichCommunityFeedPosts 픽업 외 모집 가능 students", () => {
-  it.each([
-    ["present", true],
-    ["absent", false],
-  ])("counts a listed student as not featured, with BAQL's pool-only rows %s", async (_label, withBaqlRows) => {
+  it("counts a listed student as not featured", async () => {
     // A record that stored the listed student as featured: the group's list decides, not the stored flag.
     mockedGetPostgresRecruitmentStatsRows.mockResolvedValue([
       {
@@ -345,10 +342,7 @@ describe("enrichCommunityFeedPosts 픽업 외 모집 가능 students", () => {
         recruitmentType: "fes",
         startAt: since,
         endAt: until,
-        recruitments: [
-          { recruitmentType: "fes", pickup: true, student: { uid: "a", name: "에이", initialTier: 3 } },
-          ...(withBaqlRows ? [baqlPoolOnlyRecruitment("k", since, until)] : []),
-        ],
+        recruitments: [{ recruitmentType: "fes", pickup: true, student: { uid: "a", name: "에이", initialTier: 3 } }],
       },
     ]);
     jest

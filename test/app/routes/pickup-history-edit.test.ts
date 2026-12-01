@@ -28,7 +28,7 @@ import {
   reconcileOffPickupFlags,
   shouldSkipTier3StudentListInitially,
 } from "../../../app/routes/$username_.pickups.edit.$id";
-import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+import { confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
 import { linkedPages } from "../../helpers/recruitment-pages";
 
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
@@ -1108,21 +1108,12 @@ describe("pickup history editor loader for a group a GL banner confirms from a f
 });
 
 describe("pickup history editor loader 픽업 외 모집 가능 students", () => {
-  async function loadStoredRecord(withBaqlRows: boolean, listedUid: string) {
+  async function loadStoredRecord(listedUid: string) {
     jest.useFakeTimers();
     jest.setSystemTime(new Date("2026-11-25T00:00:00.000Z").getTime());
 
     const group = createGroup("fes-group", "2026-11-17T02:00:00Z");
     group.recruitmentType = "fes";
-    if (withBaqlRows) {
-      group.recruitments.push(
-        baqlPoolOnlyRecruitment(
-          "k",
-          "2026-11-17T02:00:00Z",
-          "2026-11-24T02:00:00Z",
-        ) as unknown as (typeof group.recruitments)[number],
-      );
-    }
     mockedGetAllHistoricalRecruitmentGroups.mockResolvedValue([group]);
     mockedGetActiveSensei.mockResolvedValue({
       id: 1,
@@ -1159,11 +1150,8 @@ describe("pickup history editor loader 픽업 외 모집 가능 students", () =>
     } as never);
   }
 
-  it.each([
-    ["present", true],
-    ["absent", false],
-  ])("resolves a stored student from the group's list, with BAQL's pool-only rows %s", async (_label, withBaqlRows) => {
-    const result = await loadStoredRecord(withBaqlRows, "k");
+  it("resolves a stored student from the group's list", async () => {
+    const result = await loadStoredRecord("k");
     if (result instanceof Response) throw new Error("Expected pickup history editor data");
 
     expect(result.currentPickupHistory?.result).toEqual([
@@ -1172,7 +1160,7 @@ describe("pickup history editor loader 픽업 외 모집 가능 students", () =>
   });
 
   it("fails when a list names a student BAQL does not have", async () => {
-    await expect(loadStoredRecord(false, "x")).rejects.toThrow(
+    await expect(loadStoredRecord("x")).rejects.toThrow(
       "non-pickup student x of recruitment group fes-group is not a BAQL student",
     );
   });

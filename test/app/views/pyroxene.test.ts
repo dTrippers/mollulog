@@ -8,7 +8,7 @@ import { readPageRecruitments, readRecruitmentGroupPageIndex } from "~/models/re
 import type { TimelineContent, TimelineRaidRow } from "~/models/timeline-content.server";
 import { getTimelineContents } from "~/models/timeline-dates.server";
 import { buildMainStoryRewardContents, getPyroxenePlannerContents } from "~/views/pyroxene";
-import { baqlPoolOnlyRecruitment, confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+import { confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
 import {
   JP_TOTAL_ASSAULT_94,
   JP_TOTAL_ASSAULT_95,
@@ -794,7 +794,7 @@ describe("getPyroxenePlannerContents forecast raid seasons", () => {
 });
 
 describe("getPyroxenePlannerContents 픽업 외 모집 가능 students", () => {
-  async function plannerEvent(withBaqlRows: boolean) {
+  async function plannerEvent() {
     const { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } =
       jest.requireMock<typeof import("~/models/recruitment")>("~/models/recruitment");
     const { getAllStudentsMap } = jest.requireMock<typeof import("~/models/student")>("~/models/student");
@@ -828,10 +828,7 @@ describe("getPyroxenePlannerContents 픽업 외 모집 가능 students", () => {
         startAt: since,
         endAt: until,
         recruitmentType: "fes",
-        recruitments: [
-          { ...sharedGroupRecruitment("a"), recruitmentType: "fes" },
-          ...(withBaqlRows ? [baqlPoolOnlyRecruitment("k", since, until)] : []),
-        ],
+        recruitments: [{ ...sharedGroupRecruitment("a"), recruitmentType: "fes" }],
       },
     ] as unknown as Awaited<ReturnType<typeof getRecruitmentGroupsByUids>>);
     jest
@@ -847,11 +844,8 @@ describe("getPyroxenePlannerContents 픽업 외 모집 가능 students", () => {
     return contents.find((content) => content.uid === "fes-event");
   }
 
-  it.each([
-    ["present", true],
-    ["absent", false],
-  ])("counts the listed student in the pool once, with BAQL's pool-only rows %s", async (_label, withBaqlRows) => {
-    const event = await plannerEvent(withBaqlRows);
+  it("counts the listed student in the pool once", async () => {
+    const event = await plannerEvent();
 
     expect(event).toMatchObject({ recruitmentPool: { tier2Count: 0, tier3Count: 1 } });
     expect(
