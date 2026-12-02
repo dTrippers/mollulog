@@ -2,6 +2,7 @@ import { type HomeCampaign, type HomeJointFiringDrill, koreanJointFiringDrills }
 import {
   getHomeBirthdayMonthDays,
   getHomeRecruitmentKindLabel,
+  HOME_NEWS_LIMIT,
   type HomeBirthday,
   type HomeBirthdayCandidate,
   selectHomeBirthdays,
@@ -299,7 +300,7 @@ async function loadHomeIndexContents(
       (error) => logger.error("Failed to load home raids", error),
     ),
     loadHomeSource(
-      () => getNewsPosts(env, 1, 3, { ctx }).then((page) => page.items),
+      () => getNewsPosts(env, 1, HOME_NEWS_LIMIT, { ctx }).then((page) => page.items),
       (error) => logger.error("Failed to load home news", error),
     ),
     getHomeOverviewSources(env, forceRefresh, ctx),
@@ -412,7 +413,7 @@ function fetchIndexContents(env: Env, forceRefresh: boolean, ctx?: ExecutionCont
   return fetchRouteCached<HomeIndexContents>(
     env,
     ctx,
-    cacheKey("route", "index", 11, "all"),
+    cacheKey("route", "index", 12, "all"),
     async () => {
       const contents = await loadHomeIndexContents(env, forceRefresh, ctx);
       if (!isCompleteHomeIndexContents(contents)) {

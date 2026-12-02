@@ -176,6 +176,9 @@ export function toBirthdayMonthDay(birthday: Date | string | null): string | nul
 export const HOME_BIRTHDAY_WINDOW_DAYS = 30;
 export const HOME_BIRTHDAY_LIMIT = 5;
 
+// The home shows up to this many of the newest news posts.
+export const HOME_NEWS_LIMIT = 5;
+
 // The "MM-DD" values inside the birthday window. The route uses them to pick the students to look up.
 export function getHomeBirthdayMonthDays(todayKey: string, windowDays = HOME_BIRTHDAY_WINDOW_DAYS): string[] {
   return Array.from({ length: windowDays }, (_, offset) => addDaysToDateKey(todayKey, offset).slice(5));

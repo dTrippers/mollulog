@@ -14,7 +14,6 @@ function birthdayDateLabel(monthDay: string) {
   return monthDay.replace("-", "/");
 }
 
-// Birthdays and news share a row from md up, so each block fills its section's height.
 export function HomeBirthdaysBlock({
   birthdays,
   onRetry,
@@ -23,10 +22,10 @@ export function HomeBirthdaysBlock({
   onRetry: () => void;
 }) {
   if (birthdays.status === "error") {
-    return <HomeFailureBlock className="flex-1" message="생일을 불러오지 못했어요" onRetry={onRetry} />;
+    return <HomeFailureBlock message="생일을 불러오지 못했어요" onRetry={onRetry} />;
   }
   if (birthdays.data.length === 0) {
-    return <HomeEmpty className="flex-1">30일 안에 생일인 학생이 없어요</HomeEmpty>;
+    return <HomeEmpty>30일 안에 생일인 학생이 없어요</HomeEmpty>;
   }
   // A full list of HOME_BIRTHDAY_LIMIT entries spreads across the block width, one column each. A shorter list stays
   // left-aligned at its fixed item width. From md up the portraits are 64px, and 40px when the block is too narrow for
@@ -35,7 +34,7 @@ export function HomeBirthdaysBlock({
   return (
     <ul
       className={cn(
-        "@container/home-birthdays flex-1 content-center gap-1 rounded-lg bg-v2-surface p-v2-block-p",
+        "@container/home-birthdays gap-1 rounded-lg bg-v2-surface p-v2-block-p",
         spread ? "grid grid-cols-5" : "flex flex-wrap",
       )}
     >
@@ -88,13 +87,13 @@ export function HomeNewsBlock({
   onRetry: () => void;
 }) {
   if (news.status === "error") {
-    return <HomeFailureBlock className="flex-1" message="소식을 불러오지 못했어요" onRetry={onRetry} />;
+    return <HomeFailureBlock message="소식을 불러오지 못했어요" onRetry={onRetry} />;
   }
   if (news.data.length === 0) {
-    return <HomeEmpty className="flex-1">등록된 소식이 없어요</HomeEmpty>;
+    return <HomeEmpty>등록된 소식이 없어요</HomeEmpty>;
   }
   return (
-    <ul className="flex-1 rounded-lg bg-v2-surface px-2 py-1.5">
+    <ul className="rounded-lg bg-v2-surface px-2 py-1.5">
       {news.data.map((post) => (
         <li key={post.uid}>
           <Link
@@ -114,7 +113,7 @@ export function HomeNewsBlock({
   );
 }
 
-// Birthdays and news sit side by side from md up, at the height of the taller one, and stack on mobile.
+// Birthdays and news sit side by side from md up, each at its own height, and stack on mobile.
 export function HomeBottomSection({
   birthdays,
   news,
@@ -129,7 +128,7 @@ export function HomeBottomSection({
   onRetryNews: () => void;
 }) {
   return (
-    <div className="grid gap-v2-section-gap md:grid-cols-2 md:gap-6">
+    <div className="grid gap-v2-section-gap md:grid-cols-2 md:items-start md:gap-6">
       <HomeSection id="home-birthdays" title="다가오는 생일">
         <HomeBirthdaysBlock birthdays={birthdays} onRetry={onRetryBirthdays} />
       </HomeSection>

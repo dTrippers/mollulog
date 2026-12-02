@@ -55,7 +55,7 @@ function TileSkeleton() {
 // Five birthday entries: a portrait, the name, and the date, in the loaded grid.
 function BirthdaySkeleton() {
   return (
-    <div className="@container/home-birthdays grid flex-1 grid-cols-5 content-center gap-1 rounded-lg bg-v2-surface p-v2-block-p">
+    <div className="@container/home-birthdays grid grid-cols-5 gap-1 rounded-lg bg-v2-surface p-v2-block-p">
       {[0, 1, 2, 3, 4].map((index) => (
         <div key={index} className="flex min-w-0 flex-col items-center py-1">
           <Skeleton className="size-14 rounded-full md:size-16 md:@max-[21rem]/home-birthdays:size-10" />
@@ -67,11 +67,11 @@ function BirthdaySkeleton() {
   );
 }
 
-// Three news rows: a title on the left and the date on the right.
+// Five news rows: a title on the left and the date on the right.
 function NewsSkeleton() {
   return (
-    <div className="flex-1 rounded-lg bg-v2-surface px-2 py-1.5">
-      {[0, 1, 2].map((index) => (
+    <div className="rounded-lg bg-v2-surface px-2 py-1.5">
+      {[0, 1, 2, 3, 4].map((index) => (
         <div key={index} className="flex min-h-9 items-center justify-between gap-3 px-2 py-1.5">
           <Skeleton className="h-3.5 w-[70%] rounded-md" />
           <Skeleton className="h-3 w-9 shrink-0 rounded-md" />
@@ -109,10 +109,10 @@ export function HomeMainSkeleton() {
   );
 }
 
-// The birthdays and news pair: side by side from md up at one height, stacked on mobile, with the real section titles.
+// The birthdays and news pair: side by side from md up, each at its own height, stacked on mobile, with the real section titles.
 export function HomeBottomSkeleton() {
   return (
-    <div aria-hidden="true" className="grid gap-v2-section-gap md:grid-cols-2 md:gap-6">
+    <div aria-hidden="true" className="grid gap-v2-section-gap md:grid-cols-2 md:items-start md:gap-6">
       <HomeSection id="home-skeleton-birthdays" title="다가오는 생일">
         <BirthdaySkeleton />
       </HomeSection>

@@ -81,7 +81,7 @@ function healthySources() {
   jest.mocked(getRecruitmentGroupsOrThrow).mockResolvedValue([]);
   jest.mocked(getFavoritedCounts).mockResolvedValue([]);
   jest.mocked(getUpcomingRaidContents).mockResolvedValue([]);
-  jest.mocked(getNewsPosts).mockResolvedValue({ items: [], page: 1, pageSize: 3, totalCount: 0 } as never);
+  jest.mocked(getNewsPosts).mockResolvedValue({ items: [], page: 1, pageSize: 5, totalCount: 0 } as never);
   jest.mocked(getHomeCampaigns).mockResolvedValue([]);
   jest.mocked(getHomeJointFiringDrills).mockResolvedValue([]);
   jest.mocked(getHomeMainStoryContent).mockResolvedValue(null);
@@ -92,7 +92,7 @@ afterEach(() => {
 });
 
 describe("getIndexContents", () => {
-  it("caches a complete snapshot under the route index version 11 key, without the favorited counts", async () => {
+  it("caches a complete snapshot under the route index version 12 key, without the favorited counts", async () => {
     healthySources();
     mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
 
@@ -101,7 +101,7 @@ describe("getIndexContents", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       ctx,
-      "route::index::v11::all",
+      "route::index::v12::all",
       expect.any(Function),
       false,
     );
@@ -116,6 +116,7 @@ describe("getIndexContents", () => {
       data: { total: { ongoing: [], upcoming: null }, unlimit: { ongoing: [], upcoming: null } },
     });
     expect(result.news).toEqual({ status: "success", data: [] });
+    expect(getNewsPosts).toHaveBeenCalledWith(env, 1, 5, { ctx });
   });
 
   it("tells whether the hero event has a recruitment period the simulator runs on", async () => {
@@ -198,7 +199,7 @@ describe("refreshIndexContents", () => {
 
     const result = await refreshIndexContents(env, ctx);
 
-    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v11::all", expect.any(Function), true);
+    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v12::all", expect.any(Function), true);
     expect(result.news).toEqual({ status: "success", data: [] });
   });
 

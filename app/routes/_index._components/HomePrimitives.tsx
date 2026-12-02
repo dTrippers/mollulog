@@ -60,8 +60,7 @@ export function HomeFailureBlock({
   );
 }
 
-// A section: the h2 title, an optional action on the right, then its blocks. The blocks fill the section's height, so
-// sections that share a row end at the same line.
+// A section: the h2 title, an optional action on the right, then its blocks.
 export function HomeSection({
   id,
   title,
@@ -83,7 +82,7 @@ export function HomeSection({
         </h2>
         {action}
       </div>
-      <div className="mt-v2-block-gap flex flex-1 flex-col gap-2">{children}</div>
+      <div className="mt-v2-block-gap flex flex-col gap-2">{children}</div>
     </section>
   );
 }
