@@ -158,13 +158,18 @@ type RecruitPageLoaderData =
       favorites: Promise<ViewerLoaded<FavoriteKey[] | null>>;
     };
 
-// The contents with a pickup student that can still be recruited. The pickups keep the content's order.
+// The contents with a pickup student that can still be recruited. The pickups keep the content's order. A 배포 pickup
+// (`given`: an event hands the student out) is not a recruitment, so it is left out, and a content with only 배포
+// pickups is not shown.
 function toRecruitContents(contents: FutureContent[], now: UtcIsoString): RecruitContentLoaderData[] {
   return contents.flatMap((content): RecruitContentLoaderData[] => {
     if (content.endAt !== null && !isInstantAfter(content.endAt, now)) return [];
     const pickups = content.recruitments
       .filter(
-        (recruitment) => recruitment.pickup && (recruitment.until === null || isInstantAfter(recruitment.until, now)),
+        (recruitment) =>
+          recruitment.pickup &&
+          recruitment.recruitmentType !== "given" &&
+          (recruitment.until === null || isInstantAfter(recruitment.until, now)),
       )
       .map(
         (recruitment): RecruitPickupLoaderData => ({

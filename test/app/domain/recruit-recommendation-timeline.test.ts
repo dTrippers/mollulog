@@ -2,7 +2,9 @@ import { describe, expect, it } from "@jest/globals";
 import { hasRecruitRecommendation, recruitVerdictLabel } from "~/domain/recruit-recommendation";
 import {
   buildRecruitTimeline,
+  isRecruitPickupMarked,
   type RecruitTimelinePickup,
+  recruitPickupKey,
   selectRecruitMarks,
 } from "~/domain/recruit-recommendation-timeline";
 import type { UtcIsoString } from "~/lib/date-time";
@@ -239,5 +241,16 @@ describe("미래시 recruit marks", () => {
         new Set(["10002"]),
       ),
     ).toEqual([{ studentUid: "10001", startAt: since }]);
+  });
+
+  it("marks a marked pickup, but never a 배포 (given) one or a recruitment that is not a pickup", () => {
+    const marks = new Set([recruitPickupKey("10001", since)]);
+    const marked = { studentUid: "10001", pickup: true, recruitmentType: "usual", since };
+
+    expect(isRecruitPickupMarked(marks, marked)).toBe(true);
+    expect(isRecruitPickupMarked(marks, { ...marked, recruitmentType: "given" })).toBe(false);
+    expect(isRecruitPickupMarked(marks, { ...marked, pickup: false })).toBe(false);
+    expect(isRecruitPickupMarked(marks, { ...marked, studentUid: null })).toBe(false);
+    expect(isRecruitPickupMarked(null, marked)).toBe(false);
   });
 });

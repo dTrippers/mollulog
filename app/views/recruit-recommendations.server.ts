@@ -25,13 +25,16 @@ export type RecruitRecommendationView =
     }
   | { status: "unavailable" };
 
-/** The pickups the answer marks: every pickup student that can still be recruited, in a content that has not ended. */
+/**
+ * The pickups the answer marks: every pickup student that can still be recruited, in a content that has not ended. A
+ * 배포 pickup (`given`) is handed out, not recruited, so it is not asked for.
+ */
 export function collectRecommendationPickups(contents: FutureContent[], now: string = nowUtcIso()) {
   const pickups = new Map<string, { studentUid: string; startAt: string }>();
   for (const content of contents) {
     if (content.endAt !== null && !isInstantAfter(content.endAt, now)) continue;
     for (const recruitment of content.recruitments) {
-      if (!recruitment.pickup || !recruitment.student) continue;
+      if (!recruitment.pickup || recruitment.recruitmentType === "given" || !recruitment.student) continue;
       if (recruitment.until !== null && !isInstantAfter(recruitment.until, now)) continue;
       const pickup = { studentUid: recruitment.student.uid, startAt: recruitment.since };
       pickups.set(`${pickup.studentUid}\u0000${pickup.startAt}`, pickup);

@@ -64,6 +64,21 @@ export function selectRecruitMarks(
 }
 
 /**
+ * Whether 미래시 marks one recruitment "AI 추천": a pickup of a known student whose key is among the marks. A 배포 pickup
+ * (`given`: an event hands the student out) is not a recruitment, so it is never marked. Null marks (not read, or hidden)
+ * mark nothing.
+ */
+export function isRecruitPickupMarked(
+  markKeys: ReadonlySet<string> | null,
+  recruitment: { studentUid: string | null; pickup: boolean; recruitmentType: string; since: string },
+): boolean {
+  if (!markKeys || !recruitment.studentUid || !recruitment.pickup || recruitment.recruitmentType === "given") {
+    return false;
+  }
+  return markKeys.has(recruitPickupKey(recruitment.studentUid, recruitment.since));
+}
+
+/**
  * Places the pickup students that can still be recruited, in the contents that have not ended. A recruited student is
  * placed as recruited, a content with no student left is left out, and a student the answer does not have is pending.
  */

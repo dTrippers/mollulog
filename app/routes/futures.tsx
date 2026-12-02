@@ -64,7 +64,7 @@ import {
   matchesContentFilter,
 } from "~/domain/futures/futures-view-model";
 import { isRecruitGoal, RECRUIT_GOAL_STORAGE_KEY } from "~/domain/recruit-recommendation";
-import { recruitPickupKey } from "~/domain/recruit-recommendation-timeline";
+import { isRecruitPickupMarked, recruitPickupKey } from "~/domain/recruit-recommendation-timeline";
 import {
   applyRecruitmentResultStudentCompletion,
   canCompleteRecruitmentStudent,
@@ -1291,12 +1291,12 @@ function FutureContentsScreen({
         canComplete,
         viewerPending: viewerStatus === "pending",
         viewerUnavailable: viewerStatus === "failed",
-        aiRecommended: Boolean(
-          aiMarkKeys &&
-            studentUid &&
-            recruitment.pickup &&
-            aiMarkKeys.has(recruitPickupKey(studentUid, recruitment.since)),
-        ),
+        aiRecommended: isRecruitPickupMarked(aiMarkKeys, {
+          studentUid,
+          pickup: recruitment.pickup,
+          recruitmentType: recruitment.recruitmentType,
+          since: recruitment.since,
+        }),
         completionMeta,
         resultEditLink: recruitmentGroupUid ? (resultLinkByGroup.get(recruitmentGroupUid) ?? null) : null,
         onToggleFavorite: (next) => toggleFavorite(content.uid, recruitment.favoriteKey, next),

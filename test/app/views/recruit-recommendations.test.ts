@@ -86,6 +86,23 @@ describe("recruit recommendation pickups", () => {
       { studentUid: "10001", startAt: "2027-01-05T02:00:00.000Z" },
     ]);
   });
+
+  it("does not ask for a 배포 (given) pickup, while the same student's real pickup stays", () => {
+    const pickups = collectRecommendationPickups(
+      [
+        content({
+          recruitments: [
+            recruitment("10004", { recruitmentType: "given" }),
+            recruitment("10005", { recruitmentType: "given" }),
+            recruitment("10005", { recruitmentType: "usual", since: "2026-11-26T02:00:00.000Z" }),
+          ],
+        }),
+      ],
+      now,
+    );
+
+    expect(pickups).toEqual([{ studentUid: "10005", startAt: "2026-11-26T02:00:00.000Z" }]);
+  });
 });
 
 describe("recruit recommendation view", () => {
