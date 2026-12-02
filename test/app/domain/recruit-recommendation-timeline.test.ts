@@ -188,6 +188,43 @@ describe("recruit recommendation timeline", () => {
     expect(timeline.contents[0].recommended.map(({ pickup }) => pickup.studentUid)).toEqual(["10002", "10001"]);
     expect(timeline.contents[0].notRecommended.map(({ pickup }) => pickup.studentUid)).toEqual(["10003"]);
   });
+
+  it("orders the other goals' students by verdict, the AI-recommended boss picks first, then by the content's order", () => {
+    const verdict = (kind: "general" | "boss", level: 1 | 2) => ({
+      verdict: { kind, level, evidence: "window" as const },
+    });
+    const uids = ["10001", "10002", "10003", "10004", "10005", "10006", "10007"];
+    const timeline = build(
+      [{ uid: "fes", until, pickups: uids.map((uid) => pickup(uid)) }],
+      {
+        students: [
+          student("10001", verdict("boss", 1)),
+          student("10002", verdict("general", 1)),
+          student("10003", verdict("boss", 2)),
+          student("10004", verdict("boss", 2)),
+          student("10005", verdict("general", 2)),
+          student("10006", verdict("general", 2)),
+          student("10007", verdict("boss", 2)),
+        ],
+        pickups: [
+          { studentUid: "10005", startAt: since, aiRecommended: true },
+          { studentUid: "10006", startAt: since, aiRecommended: true },
+          { studentUid: "10004", startAt: since, aiRecommended: true },
+        ],
+      },
+      { goal: "platinum" },
+    );
+
+    expect(timeline.contents[0].recommended.map(({ pickup }) => pickup.studentUid)).toEqual([
+      "10005",
+      "10006",
+      "10004",
+      "10003",
+      "10007",
+      "10002",
+      "10001",
+    ]);
+  });
 });
 
 describe("미래시 recruit marks", () => {

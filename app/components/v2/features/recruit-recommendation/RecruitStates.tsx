@@ -1,5 +1,5 @@
 import { ChevronRightIcon } from "@heroicons/react/16/solid";
-import { ArrowPathIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
+import { ArrowPathIcon, CheckCircleIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
 import { RECRUIT_GOALS, type RecruitGoal, recruitGoalLabels } from "~/domain/recruit-recommendation";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
@@ -81,12 +81,13 @@ export function RecruitViewerNotice({ message, onRetry }: { message: string; onR
   );
 }
 
-// The beta disclaimer at the top of the timeline.
+// The beta disclaimer, one quiet line under the page header.
 export function RecruitBetaNotice() {
   return (
-    <StatusNotice tone="warning" boxed className="mb-3 break-keep">
+    <p className="inline-flex items-center gap-[0.3125rem] text-xs break-keep text-v2-fg-tertiary">
+      <InformationCircleIcon className="size-3.5 shrink-0" aria-hidden="true" />
       아직 베타 단계라 추천이 정확하지 않을 수 있어요. 참고용으로만 봐주세요.
-    </StatusNotice>
+    </p>
   );
 }
 
@@ -108,44 +109,37 @@ export function RecruitNoPickups() {
 }
 
 const skeletonContents = [
-  { key: "first", tiles: ["a", "b"] },
-  { key: "second", tiles: ["a"] },
+  { key: "first", rows: ["a", "b"] },
+  { key: "second", rows: ["a"] },
 ];
 
-// The timeline's shape while the recommendations load: content headers and tiles in their final sizes, so nothing moves
-// when the values arrive.
+// The timeline's shape while the recommendations load: a date, content headers and rows in their final sizes, so nothing
+// moves when the values arrive.
 export function RecruitTimelineSkeleton() {
   return (
-    <div role="status" aria-busy="true" className="@container">
+    <div role="status" aria-busy="true" className="@container/timeline">
       <span className="sr-only">추천 결과를 불러오는 중</span>
+      <Skeleton className="mt-1 mb-3 h-4 w-24" />
       {skeletonContents.map((content) => (
         <div
           key={content.key}
           aria-hidden="true"
-          className="mb-5 grid grid-cols-[minmax(0,1fr)] @md:grid-cols-[2.5rem_minmax(0,1fr)] @md:gap-x-3"
+          className="grid grid-cols-[minmax(0,1fr)] pb-6 @min-[40rem]/timeline:grid-cols-[2.75rem_minmax(0,1fr)] @min-[40rem]/timeline:gap-x-3.5"
         >
-          <Skeleton className="hidden size-10 rounded-md @md:block" />
+          <Skeleton className="hidden size-11 rounded-md @min-[40rem]/timeline:block" />
           <div className="min-w-0">
-            <Skeleton className="mt-1 h-3.5 w-24" />
-            <Skeleton className="mt-3 h-5 w-48" />
+            <Skeleton className="mt-0.5 h-5 w-48" />
             <Skeleton className="mt-1.5 h-3.5 w-40" />
-            <div className="mt-3 flex flex-col gap-2">
-              {content.tiles.map((tile) => (
-                <div key={tile} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-lg bg-v2-surface p-3">
-                  <div className="w-14 sm:w-16">
-                    <Skeleton className="aspect-[5/6] w-full" />
-                    <Skeleton className="mx-auto mt-1 h-3 w-10" />
-                  </div>
+            <div className="mt-2.5 flex max-w-[47.5rem] flex-col gap-1.5">
+              {content.rows.map((row) => (
+                <div
+                  key={row}
+                  className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg bg-v2-surface px-3 py-2.5"
+                >
+                  <Skeleton className="aspect-[5/6] w-14 sm:w-16" />
                   <div className="min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <Skeleton className="h-6 w-14" />
-                      <Skeleton className="h-7 w-14" />
-                    </div>
-                    <div className="mt-2 grid grid-cols-3 gap-3">
-                      <Skeleton className="h-9" />
-                      <Skeleton className="h-9" />
-                      <Skeleton className="h-9" />
-                    </div>
+                    <Skeleton className="h-5 w-28" />
+                    <Skeleton className="mt-1 h-[1.375rem] w-16" />
                   </div>
                 </div>
               ))}

@@ -1,8 +1,68 @@
+import { CalendarIcon, CreditCardIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
 import type { ReactNode } from "react";
 import { RECRUIT_GOALS, type RecruitGoal, recruitGoalLabels } from "~/domain/recruit-recommendation";
+import { cn } from "~/lib/utils";
+import { type AsideLinkItem, AsideLinks } from "../../layout/AsideLinks";
+import { v2FocusRing } from "../../layout/styles";
+import { useV2Page } from "../../layout/V2Page";
 import { SegmentedChoice } from "../pyroxene/PickupBasis";
 
-// The goal, chosen in the Aside panel and in the stacked plan sheet. Nothing is selected until the Sensei picks one.
+export const RECRUIT_CRITERIA_PANEL_ID = "criteria";
+
+export const recruitRelatedLinks: AsideLinkItem[] = [
+  { key: "futures", title: "미래시", description: "다가오는 컨텐츠 일정", Icon: CalendarIcon, to: "/futures" },
+  {
+    key: "pyroxene",
+    title: "청휘석 플래너",
+    description: "모집 시점의 청휘석 계산",
+    Icon: CreditCardIcon,
+    to: "/utils/pyroxene",
+  },
+];
+
+// The related links where the Aside is hidden: in the criteria sheet and at the end of the timeline.
+export function RecruitStackedLinks({ className }: { className?: string }) {
+  const { stacked } = useV2Page();
+  if (!stacked) return null;
+  return (
+    // v2-stacked-only also hides it in the server render of a side-by-side page, before V2Page measures its width.
+    <div className={cn("v2-stacked-only", className)}>
+      <AsideLinks items={recruitRelatedLinks} />
+    </div>
+  );
+}
+
+// The stacked layout's toolbar: the goal, and a button that opens the criteria sheet.
+export function RecruitMobileToolbar({
+  goal,
+  onGoalChange,
+}: {
+  goal: RecruitGoal | null;
+  onGoalChange: (goal: RecruitGoal) => void;
+}) {
+  const { openSheet } = useV2Page();
+  return (
+    <div className="flex items-center gap-2 px-[var(--v2-gutter)] py-1.5">
+      <div className="min-w-0 flex-1">
+        <RecruitGoalChoice value={goal} onChange={onGoalChange} />
+      </div>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => openSheet(RECRUIT_CRITERIA_PANEL_ID)}
+        className={cn(
+          "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-v2-inset px-2.5 text-xs font-medium whitespace-nowrap text-v2-fg-secondary hover:bg-v2-filled-hover hover:text-v2-fg v2-interaction-transition",
+          v2FocusRing,
+        )}
+      >
+        <InformationCircleIcon className="size-[0.9375rem] shrink-0" aria-hidden="true" />
+        추천 기준
+      </button>
+    </div>
+  );
+}
+
+// The goal, chosen in the Aside panel and in the stacked toolbar. Nothing is selected until the Sensei picks one.
 export function RecruitGoalChoice({
   value,
   onChange,

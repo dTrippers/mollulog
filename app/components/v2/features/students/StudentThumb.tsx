@@ -18,9 +18,14 @@ export type StudentThumbProps = {
   isNew?: boolean;
   favorite?: FavoriteLabelState;
   personalStatePending?: boolean;
+  // A control of its own on the thumbnail's top-right edge, in place of the display-only favorite label, such as a
+  // favorite toggle. It sits beside the thumbnail's button, not inside it, so both stay separate controls.
+  favoriteControl?: ReactNode;
   // Clicking opens the quick panel. Hover and focus styling belong to the button. Without it the thumbnail is not interactive:
   // it has no button role and cannot take focus.
   onOpen?: () => void;
+  // What opening shows, as the button's accessible name says it after the student's name. The default is "상세".
+  openActionLabel?: string;
   // Selection is opt-in. It turns the thumbnail into a pressed button without changing passive and quick-panel uses.
   onSelect?: () => void;
   selected?: boolean;
@@ -81,7 +86,9 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
     isNew,
     favorite,
     personalStatePending = false,
+    favoriteControl,
     onOpen,
+    openActionLabel = "상세",
     onSelect,
     selected = false,
     selectionActionLabel,
@@ -111,7 +118,7 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
 ) {
   // The button's aria-label replaces the names of its children, so the favorite label's count and own state join the
   // button's own name. A hidden label (no count, no own state) adds nothing.
-  const actionLabel = onSelect ? (selectionActionLabel ?? "상세") : "상세";
+  const actionLabel = onSelect ? (selectionActionLabel ?? "상세") : openActionLabel;
   const detailName = `${name}${variant ? `(${variant})` : ""} ${actionLabel}`;
   const selectionName = onSelect ? (selected ? "선택됨" : "선택 안 됨") : null;
   const showAiMark = aiRecommended && showCaption && captionPlacement === "below";
@@ -216,6 +223,42 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
       </>
     ) : null;
 
+  const interactiveFrame = linkTo ? (
+    <Link
+      to={linkTo}
+      prefetch="intent"
+      aria-label={accessibleName}
+      {...getV2LinkTransitionProps("forward")}
+      className={cn(
+        "block w-full rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
+        pressableClassName,
+      )}
+    >
+      <span className={frameClassName}>{frame}</span>
+      {caption}
+    </Link>
+  ) : onOpen || onSelect ? (
+    <button
+      ref={ref}
+      type="button"
+      aria-haspopup={onOpen ? "dialog" : undefined}
+      aria-expanded={onOpen ? expanded : undefined}
+      aria-pressed={onSelect ? selected : undefined}
+      aria-label={accessibleName}
+      onClick={onSelect ?? onOpen}
+      className={cn(
+        frameClassName,
+        mutedWhenUnselected && onSelect && !selected && "opacity-50",
+        "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
+        pressableClassName,
+      )}
+    >
+      {frame}
+    </button>
+  ) : (
+    <span className={frameClassName}>{frame}</span>
+  );
+
   return (
     <div
       className={cn(
@@ -235,40 +278,13 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
                     : "w-14 sm:w-16",
       )}
     >
-      {linkTo ? (
-        <Link
-          to={linkTo}
-          prefetch="intent"
-          aria-label={accessibleName}
-          {...getV2LinkTransitionProps("forward")}
-          className={cn(
-            "block w-full rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
-            pressableClassName,
-          )}
-        >
-          <span className={frameClassName}>{frame}</span>
-          {caption}
-        </Link>
-      ) : onOpen || onSelect ? (
-        <button
-          ref={ref}
-          type="button"
-          aria-haspopup={onOpen ? "dialog" : undefined}
-          aria-expanded={onOpen ? expanded : undefined}
-          aria-pressed={onSelect ? selected : undefined}
-          aria-label={accessibleName}
-          onClick={onSelect ?? onOpen}
-          className={cn(
-            frameClassName,
-            mutedWhenUnselected && onSelect && !selected && "opacity-50",
-            "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
-            pressableClassName,
-          )}
-        >
-          {frame}
-        </button>
+      {favoriteControl ? (
+        <span className="relative block w-full">
+          {interactiveFrame}
+          {favoriteControl}
+        </span>
       ) : (
-        <span className={frameClassName}>{frame}</span>
+        interactiveFrame
       )}
       {!linkTo ? caption : null}
     </div>

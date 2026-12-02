@@ -34,6 +34,18 @@ export function recruitVerdictLabel(goal: RecruitGoal, verdict: RecruitVerdict):
   return null;
 }
 
+/**
+ * Where a recommended student stands among the rows of one content: 최우선/우선 first, then the AI-recommended 특정 보스
+ * 특화, the other 특정 보스 특화, 여유 시, and 특정 보스 기용. A lower value comes first.
+ */
+export function recruitVerdictOrder(verdict: RecruitVerdict, aiRecommended: boolean): number {
+  if (verdict.kind === "general" && verdict.level === 2) return 0;
+  if (verdict.kind === "boss" && verdict.level === 2) return aiRecommended ? 1 : 2;
+  if (verdict.kind === "general" && verdict.level === 1) return 3;
+  if (verdict.kind === "boss" && verdict.level === 1) return 4;
+  return 5;
+}
+
 /** The verdict's evidence, as the detail view names it. */
 export const recruitEvidenceLabels: Record<NonNullable<RecruitVerdict["evidence"]>, string> = {
   window: "이번 일정 통계 기준",
@@ -46,7 +58,7 @@ export const communityLevelLabels: Record<0 | 1 | 2, string> = { 0: "낮음", 1:
 export const newbieGroupLabels: Record<"limited_support" | "limited" | "usual", string> = {
   limited_support: "한정 서포터",
   limited: "한정",
-  usual: "상시",
+  usual: "통상",
 };
 
 /** The name of the rate column: whose usage the value is. */

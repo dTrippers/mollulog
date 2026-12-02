@@ -3,7 +3,7 @@
  */
 import "../../layout/layout-test-polyfills";
 import { describe, expect, it } from "@jest/globals";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { RecruitTimeline } from "~/components/v2/features/recruit-recommendation/RecruitTimeline";
 import type { RecruitContentView, RecruitPickupView } from "~/components/v2/features/recruit-recommendation/types";
@@ -13,6 +13,8 @@ import type { RecruitRecommendationStudent } from "~/models/recruit-recommendati
 const now = "2026-11-24T00:00:00.000Z" as UtcIsoString;
 const since = "2026-11-25T02:00:00.000Z" as UtcIsoString;
 const until = "2026-12-02T02:00:00.000Z" as UtcIsoString;
+
+const toggles: { studentUid: string; favorited: boolean }[] = [];
 
 function pickup(studentUid: string, name: string, variant: string | null): RecruitPickupView {
   return {
@@ -24,7 +26,12 @@ function pickup(studentUid: string, name: string, variant: string | null): Recru
     isNew: false,
     since,
     until,
-    favorite: { count: null, favorited: false, ownState: "guest", onToggle: () => {} },
+    favorite: {
+      count: 12,
+      favorited: false,
+      ownState: "ready",
+      onToggle: (favorited) => toggles.push({ studentUid, favorited }),
+    },
   };
 }
 
@@ -46,6 +53,7 @@ function judged(studentUid: string): RecruitRecommendationStudent {
 const juri = pickup("10001", "주리", "아르바이트");
 const nagusa = pickup("10002", "나구사", null);
 const niya = pickup("10003", "니야", null);
+const ichika = pickup("10004", "이치카", "수영복");
 
 const content: RecruitContentView = {
   uid: "event-1",
@@ -61,7 +69,7 @@ const content: RecruitContentView = {
   linkable: false,
   cautionText: null,
   hidden: false,
-  pickups: [juri, nagusa, niya],
+  pickups: [juri, nagusa, niya, ichika],
 };
 
 // jsdom lacks matchMedia, which the evidence panel reads to choose between a popover and a sheet.
@@ -78,7 +86,10 @@ function stubMatchMedia() {
   });
 }
 
-function renderTimeline() {
+function renderTimeline({
+  hidden = false,
+  onRevealSpoiler = () => {},
+}: { hidden?: boolean; onRevealSpoiler?: (uid: string) => void } = {}) {
   stubMatchMedia();
   return render(
     <MemoryRouter>
@@ -86,10 +97,10 @@ function renderTimeline() {
         goal="platinum"
         contents={[
           {
-            content,
+            content: { ...content, hidden },
             recommended: [],
             notRecommended: [{ pickup: juri, student: judged("10001") }],
-            pending: [],
+            pending: [ichika],
             // 니야 was recruited after the last daily computation, so the answer does not have her yet.
             recruited: [
               { pickup: nagusa, student: judged("10002") },
@@ -100,37 +111,58 @@ function renderTimeline() {
         substituteNames={new Map()}
         now={now}
         timeZone="Asia/Seoul"
-        onRevealSpoiler={() => {}}
+        onRevealSpoiler={onRevealSpoiler}
       />
     </MemoryRouter>,
   );
 }
 
-function chipOf(name: string): HTMLElement {
-  const chip = screen.getByText(name).closest("li");
-  if (!chip) throw new Error(`no chip for ${name}`);
-  return chip;
+function thumbOf(name: string): HTMLElement {
+  const thumb = screen.getByText(name).closest("li");
+  if (!thumb) throw new Error(`no thumbnail for ${name}`);
+  return thumb;
 }
 
-describe("RecruitTimeline student chips", () => {
-  it("puts the variant and the recruitment label on lines of their own, and the label right under a name without a variant", () => {
+describe("RecruitTimeline student thumbnails", () => {
+  it("opens the evidence and toggles the favorite as two controls with names of their own", () => {
+    toggles.length = 0;
     renderTimeline();
-    const juriLines = [...chipOf("주리").querySelectorAll("span.truncate")].map((line) => line.textContent);
-    expect(juriLines).toEqual(["주리", "아르바이트", "복각"]);
-    const nagusaLines = [...chipOf("나구사").querySelectorAll("span.truncate")].map((line) => line.textContent);
-    expect(nagusaLines).toEqual(["나구사", "복각"]);
+    const thumb = thumbOf("주리");
+    const open = within(thumb).getByRole("button", { name: "주리(아르바이트) 근거" });
+    const favorite = within(thumb).getByRole("button", { name: "주리(아르바이트) 관심 학생에 등록, 12명 등록" });
+    expect(open.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(favorite);
+    expect(toggles).toEqual([{ studentUid: "10001", favorited: true }]);
+    expect(open.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(open);
+    expect(open.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("marks a chip that opens its evidence with a chevron, and keeps only the chevron's space on one without evidence", () => {
+  it("keeps the favorite toggle on a recruited student the answer does not have yet, without evidence to open", () => {
     renderTimeline();
-    for (const name of ["주리", "나구사"]) {
-      const chip = chipOf(name);
-      expect(within(chip).getByRole("button", { name: new RegExp(`${name}.* 근거`) })).toBeTruthy();
-      const chevron = chip.querySelector("svg.text-v2-fg-tertiary");
-      expect(chevron?.classList.contains("invisible")).toBe(false);
-    }
-    const niyaChip = chipOf("니야");
-    expect(within(niyaChip).queryByRole("button", { name: /근거/ })).toBeNull();
-    expect(niyaChip.querySelector("svg.text-v2-fg-tertiary")?.classList.contains("invisible")).toBe(true);
+    const thumb = thumbOf("니야");
+    expect(within(thumb).queryByRole("button", { name: /근거/ })).toBeNull();
+    expect(within(thumb).getByRole("button", { name: /니야 관심 학생에 등록/ })).toBeTruthy();
+  });
+
+  it("keeps the favorite toggle on a student not judged yet, without evidence to open", () => {
+    renderTimeline();
+    const thumb = thumbOf("이치카");
+    expect(within(thumb).queryByRole("button", { name: /근거/ })).toBeNull();
+    expect(within(thumb).getByRole("button", { name: "이치카(수영복) 관심 학생에 등록, 12명 등록" })).toBeTruthy();
+  });
+
+  it("hides a content with spoilers behind a button that reveals it", () => {
+    const revealed: string[] = [];
+    renderTimeline({
+      hidden: true,
+      onRevealSpoiler: (uid) => {
+        revealed.push(uid);
+      },
+    });
+    expect(screen.getByText("스포일러가 포함되어 있어요")).toBeTruthy();
+    expect(screen.queryByText("주리")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "내용 보기" }));
+    expect(revealed).toEqual(["event-1"]);
   });
 });

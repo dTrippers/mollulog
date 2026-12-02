@@ -186,6 +186,7 @@ These rules come from the product owner's reviews of design proposals and implem
 - A step in the user's plan belongs in Main, not in an Aside.
 - A notice about something the user will lose or cannot do (unspent currency, a pickup that cannot be recruited) uses the warning style, not a neutral information line.
 - A calculated value or range carries a short label that says what it measures (필요 소탕, 예상 범위 (80%)); a number with only its unit ("n회 (x~y)") is not enough. A status such as 충분 or 부족 sits beside the value it qualifies, on mobile as well.
+- Value cells in one row label their values the same way (for example a small label above each value), not some unlabelled, some to the left, and some above. A statistic that cannot be read from its value alone, such as the most common growth tier, gets a short label (최다 편성).
 - On a calculator with many optional inputs, the result can come first and the detailed inputs open on demand (for example a student list that expands for entry). Keep fixed or always-visible space for what the primary task needs; secondary details open from a compact action such as a bottom sheet. This is a choice by importance, not a rule to fold every input.
 - A calculated result that is not ready or failed shows that state. Never show it as 0, 충분, or any other value it does not have.
 - A result for a currency allows several acquisition and consumption sources. A display with one slot per currency is a defect.
@@ -211,6 +212,7 @@ UI copy uses these terms for these game and product concepts. Add a term here on
 | 관심 학생 | A student the user marked; removing it is 관심 학생에서 제외 | 목표 해제 |
 | 보유 수량, 현재 성급, 목표 성급 | What the user owns now, and the tier they have and want | 현재, 목표 (alone) |
 | 모집한 학생, 모집하지 않은 학생 (미모집) | Whether the account has recruited a student | 보유 학생, 미보유 |
+| 통상 | A student whose acquisition type is regular (BAQL `acquisitionType` `regular`): not limited, fes, event reward, or archive | 상시 |
 
 ### Icons and images
 
@@ -218,6 +220,7 @@ UI copy uses these terms for these game and product concepts. Add a term here on
 - Show a value that belongs to a game object next to that object's game image, such as a boss's usage rate next to the boss image. Do not invent a new visual notation, such as pictograms or a custom chart, for a value that an existing image and a number can show.
 - When readers compare the same value across the rows of a list, a plain bar or level dots in a neutral color may sit next to the number or label so the rows compare at a glance. Use the same bar or dots in every row, and keep the number or label.
 - Keep status, category, and count labels as text. Do not replace them with icons.
+- A group of icons that can overflow shows a fixed number of icons, then +N for the rest, as the 미래시 list does. Do not replace the icons with a count phrase such as "9개 보스".
 - Game icon images carry transparent padding, so they look smaller than their box. Size them by the visible object, next to the text they go with.
 - Growth-tier stars use `text-v2-star`, and the exclusive weapon uses its game icon (`TierInput`, `GrowthTier`).
 - Show a student with `StudentThumb`'s name and variant (이격명) presentation rather than a new one: the caption under a thumbnail is two lines, the name and then the variant. Wherever a student is identified, including dialogs and lists, keep the variant; a name without it can mean a different student.
@@ -234,11 +237,12 @@ UI copy uses these terms for these game and product concepts. Add a term here on
 - Items in a list have no borders between them; keep a divider only where it separates a different kind of row, such as the row that adds a goal. A total row is not a different kind of row: set it apart with spacing and weight, not a line above it.
 - A border, outline, ring, or divider appears only where this guide names it: the input boundary (`border-v2-control-border`, and `-strong` on focus or hover), the bordered field for values of one domain (below), the focus ring, the quick-view outline and its action divider, the upload drop zone, the recognized-cell marker over a screenshot, the 내 학생 row's hairline ring, the `SectionTabs` underline, row and column lines in a data table, timeline lines, the divider before a different kind of row, and the scanner review's compact row actions. Any other one is a departure the owner approves first. A border in existing code is not a precedent.
 - One page uses one content width. Sections, banners, and notices in Main share the same maximum width, so their edges line up.
+- A wide screen gets its own composition, not a stretched version of the desktop one. When extra width would only lengthen rows or widen gaps, use it to show more at once: more columns of cards, lists side by side, or a detail beside its list. Each page decides at which width its wide composition starts and how far it may grow (its `V2Page` width). A design proposal shows its wide composition next to the desktop and mobile ones.
 - Elements of the same kind keep one width and even spacing whatever their number: three tier targets do not stretch to fill a row, and a column of owned currencies is evenly spaced.
 - Text from game data, such as an event title, keeps its own line breaks. Do not split a short title onto two lines to fill a layout.
 - Inputs for values of one domain, such as skill levels or equipment slots, share one bordered field split by internal dividers, as in the scanner review. A hint below a field, such as the current value, sits in its own row so the fields stay aligned.
 - A horizontal bar list with a label column and a value column lays all rows out on one shared grid: the label and value columns take the width of their widest content, and the bar takes all the remaining width. Do not reserve fixed-width label or value columns, which leave the bar short and a wide gap before short values.
-- In a list of separate rows that show numbers, such as a schedule of amounts and balances, the number columns keep the same position in every row at every width. Reserve an action column's width in rows without an action too, so a row with a delete button lines up with one without.
+- In a list of separate rows that show values, such as a schedule of amounts and balances or the evidence cells of a recommendation row, each value cell keeps the same position in every row at every width. A row without a value leaves that cell empty; do not move the other cells to close the gap. Reserve an action column's width in rows without an action too, so a row with a delete button lines up with one without.
 - Mark the row that holds the Sensei's own student (내 학생) by highlighting the whole row with a faint fill and hairline ring, with a "내 학생 성장도" legend below the list, as in the student statistics growth chart. Do not add inline "내 학생" text or a separate marker on the bar.
 
 ## Motion

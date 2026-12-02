@@ -9,7 +9,6 @@ import type { RecruitGrowthTier } from "~/models/recruit-recommendation-contract
 import { v2FocusRing } from "../../layout/styles";
 import { Skeleton } from "../../primitives/Skeleton";
 import { useImageFailure } from "../../primitives/use-image-failure";
-import { TierFace, tierMeaning } from "../students/TierFace";
 import type { RecruitPickupFavorite } from "./types";
 
 /** The growth tier on the 1–9 scale of `TierFace`: stars up to 5, then the exclusive weapon levels. */
@@ -53,31 +52,42 @@ export function BossIcon({ bossUid, bossName, size }: { bossUid: string; bossNam
   );
 }
 
-const verdictToneClassName: Record<"top" | "high" | "special" | "use", string> = {
-  top: "bg-v2-accent-solid text-v2-on-accent-solid",
-  high: "bg-v2-accent-subtle text-v2-accent",
-  special: "bg-v2-inset text-v2-fg",
-  use: "bg-v2-inset text-v2-fg-secondary",
+const verdictToneClassName: Record<"top" | "special" | "optional" | "niche", string> = {
+  top: "bg-v2-accent-solid font-semibold text-v2-on-accent-solid",
+  special: "bg-v2-accent-subtle font-semibold text-v2-accent",
+  optional: "bg-v2-inset font-medium text-v2-fg-secondary",
+  niche: "bg-v2-inset font-medium text-v2-fg-tertiary",
 };
 
-function verdictTone(goal: RecruitGoal, verdict: RecruitVerdict): keyof typeof verdictToneClassName {
-  if (verdict.kind === "general" && verdict.level === 2) return goal === "top" ? "top" : "high";
-  if (verdict.kind === "boss" && verdict.level === 2) return "special";
-  return "use";
+function verdictTone(verdict: RecruitVerdict): keyof typeof verdictToneClassName {
+  if (verdict.kind === "general") return verdict.level === 2 ? "top" : "optional";
+  return verdict.level === 2 ? "special" : "niche";
 }
 
-// The verdict's name in a pill: 최우선 stands out, 우선 a step below, the boss picks and 여유 시 stay neutral.
+const chipClassName =
+  "inline-flex h-[1.375rem] shrink-0 items-center rounded px-[0.4375rem] text-xs leading-none whitespace-nowrap";
+
+// The verdict's name in a chip: 최우선 and 우선 stand out, 특정 보스 특화 a step below, 여유 시 and 특정 보스 기용 stay
+// neutral.
 export function VerdictPill({ goal, verdict }: { goal: RecruitGoal; verdict: RecruitVerdict }) {
   const label = recruitVerdictLabel(goal, verdict);
   if (label === null) return null;
+  return <span className={cn(chipClassName, verdictToneClassName[verdictTone(verdict)])}>{label}</span>;
+}
+
+// The newbie goal's rank before the name: the first three stand out, the rest a step below.
+export function NewbieRankPill({ rank }: { rank: number }) {
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center rounded px-2 text-[0.8125rem] font-semibold whitespace-nowrap",
-        verdictToneClassName[verdictTone(goal, verdict)],
+        chipClassName,
+        "justify-center tabular-nums",
+        rank <= 3
+          ? "bg-v2-accent-solid font-bold text-v2-on-accent-solid"
+          : "bg-v2-accent-subtle font-semibold text-v2-accent",
       )}
     >
-      {label}
+      {rank}위
     </span>
   );
 }
@@ -102,39 +112,7 @@ export function CommunityLevel({ level, dotClassName = "w-4" }: { level: 0 | 1 |
   );
 }
 
-// The most common growth tier, a neutral bar of its share, and the share below. The bar grows with a wide tile.
-export function GrowthSummary({ modal }: { modal: (RecruitGrowthTier & { share: number }) | null }) {
-  if (modal === null) {
-    return <span className="text-xs leading-4 text-v2-fg-secondary">표본 부족</span>;
-  }
-  const tier = growthTierValue(modal);
-  return (
-    <>
-      <span className="flex items-center gap-1.5">
-        <span className="text-[0.8125rem] font-semibold text-v2-fg">
-          <span className="sr-only">{tierMeaning(tier)}</span>
-          <span aria-hidden="true">
-            <TierFace tier={tier} iconClassName="size-4" />
-          </span>
-        </span>
-        <span
-          aria-hidden="true"
-          className="relative h-1.5 w-11 rounded-full bg-v2-inset @lg:w-auto @lg:max-w-40 @lg:flex-1"
-        >
-          <i
-            className="absolute inset-y-0 left-0 rounded-full bg-v2-fg-tertiary"
-            style={{ width: formatShare(modal.share) }}
-          />
-        </span>
-      </span>
-      <span className="mt-1 block text-xs leading-4 font-semibold text-v2-fg tabular-nums">
-        {formatShare(modal.share)}
-      </span>
-    </>
-  );
-}
-
-// The favorite toggle of a tile or a chip: a heart with the public count. The own state is unknown while it loads or
+// The favorite toggle of a row: a heart with the public count. The own state is unknown while it loads or
 // after it failed, so the heart stays empty and the button is off. A guest's press opens the sign-in prompt.
 export function FavoriteToggle({
   favorite,
@@ -179,6 +157,45 @@ export function FavoriteToggle({
           strokeWidth={favorited ? undefined : 2}
           aria-hidden="true"
         />
+      )}
+      {countText ? <span aria-hidden="true">{countText}</span> : null}
+    </button>
+  );
+}
+
+// The favorite toggle on a thumbnail's top-right edge, in the shape of the thumbnail's favorite label: a heart with the
+// public count on a dark badge, red once it is the viewer's favorite. It works as the row's toggle does.
+export function ThumbFavoriteToggle({
+  favorite,
+  studentLabel,
+}: {
+  favorite: RecruitPickupFavorite;
+  studentLabel: string;
+}) {
+  const known = favorite.ownState === "ready";
+  const favorited = known && favorite.favorited;
+  const disabled = favorite.ownState === "pending" || favorite.ownState === "unavailable";
+  const countText = favorite.count !== null && favorite.count > 0 ? formatFavoriteCount(favorite.count) : null;
+  const countName = favorite.count === null ? "" : `, ${formatThousands(favorite.count)}명 등록`;
+  const Heart = favorited ? SolidHeartIcon : OutlineHeartIcon;
+  return (
+    <button
+      type="button"
+      aria-pressed={known ? favorited : undefined}
+      aria-label={`${studentLabel} ${favorited ? "관심 학생에서 해제" : "관심 학생에 등록"}${countName}`}
+      disabled={disabled}
+      onClick={() => favorite.onToggle(!favorited)}
+      className={cn(
+        // The badge is small, so an invisible margin around it widens the area a press reaches.
+        "absolute top-0.5 right-0.5 z-10 flex max-w-[calc(100%-0.25rem)] cursor-pointer items-center gap-px rounded-full px-[3px] text-[0.6875rem] leading-4 font-bold text-v2-on-media tabular-nums before:absolute before:-inset-1 before:content-[''] [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-60 v2-interaction-transition",
+        favorited ? "bg-v2-favorite-badge" : "bg-v2-favorite-neutral-badge",
+        v2FocusRing,
+      )}
+    >
+      {favorite.ownState === "pending" ? (
+        <Skeleton className="size-2.5 rounded-full bg-v2-hover" />
+      ) : (
+        <Heart className="size-3 shrink-0" strokeWidth={favorited ? undefined : 2} aria-hidden="true" />
       )}
       {countText ? <span aria-hidden="true">{countText}</span> : null}
     </button>

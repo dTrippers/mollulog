@@ -6,7 +6,7 @@ import type {
   RecruitRecommendationAnswer,
   RecruitRecommendationStudent,
 } from "~/models/recruit-recommendation-contract";
-import { hasRecruitRecommendation, type RecruitGoal } from "./recruit-recommendation";
+import { hasRecruitRecommendation, type RecruitGoal, recruitVerdictOrder } from "./recruit-recommendation";
 
 export type RecruitTimelinePickup = {
   favoriteKey: string;
@@ -29,7 +29,8 @@ export type RecruitedPickup<P> = { pickup: P; student: RecruitRecommendationStud
 
 export type RecruitTimelineContent<C, P> = {
   content: C;
-  // A row each, in the content's order; for the newbie goal, in the order of the newbie rank.
+  // A row each, by verdict (see `recruitVerdictOrder`) and then in the content's order; for the newbie goal, in the order
+  // of the newbie rank.
   recommended: RecommendedPickup<P>[];
   // Judged, with no recommendation under the goal.
   notRecommended: JudgedPickup<P>[];
@@ -122,6 +123,12 @@ export function buildRecruitTimeline<C extends RecruitTimelineContentInput<P>, P
     if (goal === "newbie") {
       recommended.sort(
         (a, b) => (a.student.recommendation.newbie?.rank ?? 0) - (b.student.recommendation.newbie?.rank ?? 0),
+      );
+    } else {
+      recommended.sort(
+        (a, b) =>
+          recruitVerdictOrder(a.student.recommendation.verdict, a.aiRecommended) -
+          recruitVerdictOrder(b.student.recommendation.verdict, b.aiRecommended),
       );
     }
     remainingRecommended += recommended.length;

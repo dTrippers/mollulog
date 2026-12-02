@@ -20,18 +20,19 @@ import { Button } from "../../primitives/Button";
 import { TrailingIconText } from "../../primitives/TrailingIconText";
 import { ContentMedia } from "../futures/ContentMedia";
 import { RemainingLabel } from "../futures/RemainingLabel";
-import StudentPortrait from "../students/StudentPortrait";
 import { StudentThumb } from "../students/StudentThumb";
+import { StudentThumbList } from "../students/StudentThumbList";
 import { RecruitEvidencePanel } from "./RecruitEvidencePanel";
 import { RecruitStudentDetail } from "./RecruitStudentDetail";
-import { RecruitStudentTile } from "./RecruitStudentTile";
-import { FavoriteToggle } from "./RecruitValues";
+import { RecruitStudentRow } from "./RecruitStudentRow";
+import { ThumbFavoriteToggle } from "./RecruitValues";
 import type { RecruitContentView, RecruitPickupView } from "./types";
 
 type TimelineContent = RecruitTimelineContent<RecruitContentView, RecruitPickupView>;
 
-// The upcoming pickups by date, each with its recommended students as tiles, then the students without a recommendation,
-// the recruited ones, and the ones not judged yet. One student's evidence is open at a time.
+// The upcoming pickups by date, as 미래시 lays out its feed: each content with its recommended students as rows, then the
+// students without a recommendation, the recruited ones, and the ones not judged yet as thumbnails. One student's
+// evidence is open at a time.
 export function RecruitTimeline({
   goal,
   contents,
@@ -61,26 +62,20 @@ export function RecruitTimeline({
     now,
   );
   return (
-    <div className="@container relative">
-      {/* Starts at the first content's image, below the first date heading (mt-1, one text-xs line, mb-3). */}
-      <span
-        aria-hidden="true"
-        className="absolute top-8 bottom-0 left-[1.1875rem] hidden w-0.5 bg-v2-inset @md:block"
-      />
-      {/* Date groups sit further apart than the contents of one date, so a date heading reads as the start of its group. */}
+    <div className="@container/timeline flex flex-col gap-1">
       {groups.map((group, index) => (
         <section
           key={group.groupDate ? formatInstantDateKey(group.groupDate, timeZone) : "live"}
           aria-label={group.groupDate ? undefined : "진행 중"}
-          className={index > 0 ? "mt-12" : undefined}
         >
-          <DateDivider groupDate={group.groupDate} now={now} timeZone={timeZone} />
-          <ol className="flex flex-col gap-8">
-            {group.contents.map((entry) => (
+          <DateDivider groupDate={group.groupDate} now={now} timeZone={timeZone} first={index === 0} />
+          <ol>
+            {group.contents.map((entry, contentIndex) => (
               <li key={entry.content.uid}>
                 <TimelineItem
                   goal={goal}
                   entry={entry}
+                  connectsNext={contentIndex < group.contents.length - 1}
                   substituteNames={substituteNames}
                   now={now}
                   timeZone={timeZone}
@@ -97,36 +92,47 @@ export function RecruitTimeline({
   );
 }
 
+// As 미래시: the date and a rule to the right edge. The first date sits closer to the top.
 function DateDivider({
   groupDate,
   now,
   timeZone,
+  first,
 }: {
   groupDate: UtcIsoString | null;
   now: UtcIsoString;
   timeZone: string;
+  first: boolean;
 }) {
-  const className = "relative mt-1 mb-3 text-xs @md:ml-[3.25rem]";
+  const className = cn("flex items-center gap-3 pb-3 text-xs leading-[1.125rem]", first ? "pt-1" : "pt-3");
+  const rule = <span aria-hidden="true" className="h-px flex-1 bg-v2-divider" />;
   if (groupDate === null) {
     return (
-      <p className={cn(className, "flex items-center gap-1.5 font-semibold text-v2-live")}>
-        <span aria-hidden="true" className="size-[0.4375rem] rounded-full bg-v2-live" />
-        진행 중
-      </p>
+      <div className={className}>
+        <span className="flex shrink-0 items-center gap-1.5 font-semibold text-v2-live">
+          <span aria-hidden="true" className="size-[0.4375rem] rounded-full bg-v2-live" />
+          진행 중
+        </span>
+        {rule}
+      </div>
     );
   }
   const parts = getDayDividerParts(groupDate, now, timeZone);
   return (
-    <p className={cn(className, "flex items-baseline gap-2 text-v2-fg")}>
-      <span className="font-semibold tabular-nums">{parts.dateText}</span>
-      <span className="text-v2-fg-tertiary tabular-nums">{parts.relativeText}</span>
-    </p>
+    <div className={className}>
+      <p className="flex shrink-0 items-baseline gap-2 text-v2-fg">
+        <span className="font-semibold tabular-nums">{parts.dateText}</span>
+        <span className="text-v2-fg-tertiary tabular-nums">{parts.relativeText}</span>
+      </p>
+      {rule}
+    </div>
   );
 }
 
 function TimelineItem({
   goal,
   entry,
+  connectsNext,
   substituteNames,
   now,
   timeZone,
@@ -136,6 +142,7 @@ function TimelineItem({
 }: {
   goal: RecruitGoal;
   entry: TimelineContent;
+  connectsNext: boolean;
   substituteNames: ReadonlyMap<string, string>;
   now: UtcIsoString;
   timeZone: string;
@@ -148,21 +155,35 @@ function TimelineItem({
   const remaining =
     ongoing && content.until && !content.endless ? getRemainingTime(content.until, now, timeZone) : null;
   const tileKey = (pickup: RecruitPickupView) => `${content.uid}\u0000${pickup.favoriteKey}`;
+  // A content without a recommended student takes less space below it.
+  const quiet = content.hidden || entry.recommended.length === 0;
 
   return (
-    <article className="relative grid grid-cols-[minmax(0,1fr)] @md:grid-cols-[2.5rem_minmax(0,1fr)] @md:gap-x-3">
-      <div className="relative z-10 hidden self-start rounded-md shadow-[0_0_0_4px_var(--color-v2-canvas)] @md:block">
+    <article
+      className={cn(
+        "relative grid grid-cols-[minmax(0,1fr)] @min-[40rem]/timeline:grid-cols-[2.75rem_minmax(0,1fr)] @min-[40rem]/timeline:gap-x-3.5",
+        quiet ? "pb-4 @min-[40rem]/timeline:pb-[1.125rem]" : "pb-6",
+      )}
+    >
+      {/* The contents of one date join on the image column; the join ends at the next date. */}
+      {connectsNext ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-[2.875rem] -bottom-1 left-[1.375rem] hidden w-px bg-v2-divider @min-[40rem]/timeline:block"
+        />
+      ) : null}
+      <div className="relative z-10 hidden self-start @min-[40rem]/timeline:block">
         <ContentMedia
           source={content.hidden ? { kind: "placeholder" } : content.mediaSource}
           contentType={content.contentType}
           typeLabel={content.typeLabel}
-          size="feed"
+          size="rail"
         />
       </div>
       <div className="min-w-0">
-        {/* Below the side column the image sits beside the title, so the tiles keep the full width. */}
-        <div className="flex items-start gap-3">
-          <div className="shrink-0 @md:hidden">
+        {/* Below the image column the image sits beside the title, so the rows keep the full width. */}
+        <div className="flex items-start gap-2.5">
+          <div className="shrink-0 @min-[40rem]/timeline:hidden">
             <ContentMedia
               source={content.hidden ? { kind: "placeholder" } : content.mediaSource}
               contentType={content.contentType}
@@ -214,10 +235,10 @@ function TimelineItem({
         {content.hidden ? null : (
           <>
             {entry.recommended.length > 0 ? (
-              <ul className="mt-3 flex flex-col gap-2">
+              <ul className="@container/rows mt-2.5 flex max-w-[47.5rem] flex-col gap-1.5">
                 {entry.recommended.map(({ pickup, student, aiRecommended }) => (
                   <li key={pickup.favoriteKey}>
-                    <RecruitStudentTile
+                    <RecruitStudentRow
                       goal={goal}
                       pickup={pickup}
                       student={student}
@@ -236,14 +257,10 @@ function TimelineItem({
               { title: "모집한 학생", pickups: entry.recruited },
             ].map(({ title, pickups }) =>
               pickups.length > 0 ? (
-                <StudentGroup
-                  key={title}
-                  title={title}
-                  listClassName="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-1.5"
-                >
+                <StudentGroup key={title} title={title}>
                   {pickups.map(({ pickup, student }) => (
                     <li key={pickup.favoriteKey}>
-                      <PickupStudentChip
+                      <PickupStudentThumb
                         goal={goal}
                         pickup={pickup}
                         student={student}
@@ -258,16 +275,17 @@ function TimelineItem({
               ) : null,
             )}
             {entry.pending.length > 0 ? (
-              <StudentGroup title="판정 준비 중" listClassName="flex flex-wrap items-start gap-3">
+              <StudentGroup title="판정 준비 중">
                 {entry.pending.map((pickup) => (
-                  <li key={pickup.favoriteKey} className="w-12">
-                    <StudentThumb
-                      studentUid={pickup.studentUid}
-                      name={pickup.name}
-                      variant={pickup.variant}
-                      recruitmentLabel={pickup.recruitmentLabel}
-                      isNew={pickup.isNew}
-                      fluid
+                  <li key={pickup.favoriteKey}>
+                    <PickupStudentThumb
+                      goal={goal}
+                      pickup={pickup}
+                      student={null}
+                      substituteNames={substituteNames}
+                      timeZone={timeZone}
+                      open={false}
+                      onOpenChange={() => {}}
                     />
                   </li>
                 ))}
@@ -312,29 +330,19 @@ function Separated({ children }: { children: ReactNode }) {
   );
 }
 
-function StudentGroup({
-  title,
-  listClassName,
-  children,
-}: {
-  title: string;
-  listClassName: string;
-  children: ReactNode;
-}) {
+function StudentGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-2.5" aria-label={title}>
       <h3 className="mb-1.5 text-xs font-normal text-v2-fg-tertiary">{title}</h3>
-      <ul className={listClassName}>{children}</ul>
+      <StudentThumbList>{children}</StudentThumbList>
     </section>
   );
 }
 
-// A pickup student without a recommendation, or one already recruited: the portrait, the name, the variant and the
-// recruitment label on lines of their own (the label follows the name when there is no variant), and the heart. Every
-// chip in a group has the same width, and a long name is cut short. A student the answer has opens its evidence, marked
-// by the same chevron as a recommended tile; a chip without evidence keeps the chevron's space so the hearts line up. The heart button sits above the chip's
-// own button, so it stays a separate control.
-function PickupStudentChip({
+// A pickup student without a recommendation, one already recruited, or one not judged yet: the thumbnail with its
+// recruitment label, the name and variant below, and the favorite toggle on its top-right edge. A student the answer has
+// opens its evidence. One not judged yet has no evidence to open but keeps its favorite toggle.
+function PickupStudentThumb({
   goal,
   pickup,
   student,
@@ -351,58 +359,29 @@ function PickupStudentChip({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const chipRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const studentLabel = pickup.variant ? `${pickup.name}(${pickup.variant})` : pickup.name;
   return (
-    <div
-      ref={chipRef}
-      className={cn(
-        "relative flex h-full items-center gap-2 rounded-lg py-1 pr-1 pl-1 v2-interaction-transition",
-        open ? "bg-v2-inset" : "bg-v2-surface",
-      )}
-    >
-      {student ? (
-        <button
-          ref={triggerRef}
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-label={`${studentLabel} 근거`}
-          onClick={() => onOpenChange(!open)}
-          className={cn(
-            "absolute inset-0 cursor-pointer rounded-lg [@media(hover:hover)_and_(pointer:fine)]:hover:bg-v2-hover v2-interaction-transition",
-            v2FocusRing,
-          )}
-        />
-      ) : null}
-      <span className="pointer-events-none relative h-12 w-10 shrink-0 overflow-hidden rounded bg-v2-inset">
-        <StudentPortrait
-          uid={pickup.studentUid ?? "unlisted"}
-          className="absolute inset-0 size-full object-cover"
-          haloScale="72%"
-        />
-      </span>
-      <span className="pointer-events-none relative min-w-0 flex-1 leading-4">
-        <span className="block truncate text-xs text-v2-fg">{pickup.name}</span>
-        {pickup.variant ? (
-          <span className="block truncate text-[0.6875rem] text-v2-fg-tertiary">{pickup.variant}</span>
-        ) : null}
-        <span className={cn("block truncate text-[0.6875rem] text-v2-fg-tertiary", pickup.isNew && "text-v2-new")}>
-          {pickup.recruitmentLabel}
-        </span>
-      </span>
-      <FavoriteToggle favorite={pickup.favorite} studentLabel={studentLabel} size="sm" />
-      <ChevronRightIcon
-        aria-hidden="true"
-        className={cn("pointer-events-none -ml-1 size-4 shrink-0 text-v2-fg-tertiary", !student && "invisible")}
+    <div ref={anchorRef}>
+      <StudentThumb
+        ref={triggerRef}
+        studentUid={pickup.studentUid}
+        name={pickup.name}
+        variant={pickup.variant}
+        recruitmentLabel={pickup.recruitmentLabel}
+        isNew={pickup.isNew}
+        favoriteControl={<ThumbFavoriteToggle favorite={pickup.favorite} studentLabel={studentLabel} />}
+        onOpen={student ? () => onOpenChange(!open) : undefined}
+        openActionLabel="근거"
+        expanded={open}
       />
       {student ? (
         <RecruitEvidencePanel
           open={open}
           onClose={() => onOpenChange(false)}
           studentLabel={studentLabel}
-          anchorRef={chipRef}
+          anchorRef={anchorRef}
           triggerRef={triggerRef}
           detail={(showHeader) => (
             <RecruitStudentDetail

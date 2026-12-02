@@ -1,5 +1,4 @@
-import { CalendarIcon, CreditCardIcon, FlagIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
-import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
+import { FlagIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   type LoaderFunctionArgs,
@@ -13,7 +12,14 @@ import {
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getFutureMediaTypeLabel } from "~/components/v2/features/futures/labels";
-import { RecruitCriteria, RecruitGoalChoice } from "~/components/v2/features/recruit-recommendation/RecruitPanels";
+import {
+  RECRUIT_CRITERIA_PANEL_ID,
+  RecruitCriteria,
+  RecruitGoalChoice,
+  RecruitMobileToolbar,
+  RecruitStackedLinks,
+  recruitRelatedLinks,
+} from "~/components/v2/features/recruit-recommendation/RecruitPanels";
 import {
   RecruitAllRecruited,
   RecruitBetaNotice,
@@ -30,19 +36,10 @@ import type {
   RecruitPickupView,
 } from "~/components/v2/features/recruit-recommendation/types";
 import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
-import {
-  AsideLinks,
-  MobileActionBar,
-  PageAside,
-  PageHeader,
-  PageMain,
-  PanelSheet,
-  PLAN_SHEET_PANEL_ID,
-  PlanSheet,
-  V2Page,
-} from "~/components/v2/layout";
+import { AsideLinks, PageAside, PageHeader, PageMain, PageToolbar, PanelSheet, V2Page } from "~/components/v2/layout";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import {
   getCautionText,
   getFutureContentLink,
@@ -56,7 +53,6 @@ import {
   RECRUIT_GOAL_STORAGE_KEY,
   type RecruitGoal,
   recruitCriteriaSummary,
-  recruitGoalLabels,
 } from "~/domain/recruit-recommendation";
 import { buildRecruitTimeline } from "~/domain/recruit-recommendation-timeline";
 import { isInstantAfter, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
@@ -110,7 +106,7 @@ export function ErrorBoundary() {
 
   return (
     <V2Page width="wide">
-      <PageHeader title={PAGE_TITLE} description={PAGE_DESCRIPTION} />
+      <PageHeader title={PAGE_TITLE} description={PAGE_DESCRIPTION} meta={<RecruitBetaNotice />} />
       <RecruitLoadFailure onRetry={() => navigate(pathWithSearch, { replace: true })} />
     </V2Page>
   );
@@ -521,7 +517,12 @@ export default function RecruitRecommendationPage() {
   } else if (!goalReady) {
     main = <RecruitTimelineSkeleton />;
   } else if (goal === null) {
-    main = <RecruitGoalCards onSelect={handleGoalChange} />;
+    main = (
+      <>
+        <RecruitGoalCards onSelect={handleGoalChange} />
+        <RecruitStackedLinks className="mt-4 pt-3" />
+      </>
+    );
   } else if (!recommendationsReady) {
     main = <RecruitTimelineSkeleton />;
   } else if (answer === null || timeline === null) {
@@ -535,7 +536,6 @@ export default function RecruitRecommendationPage() {
           : null;
     main = (
       <>
-        <RecruitBetaNotice />
         {goalSaveFailed ? (
           <RecruitViewerNotice message="목표를 저장하지 못했어요" onRetry={() => saveGoal(goal)} />
         ) : null}
@@ -553,62 +553,41 @@ export default function RecruitRecommendationPage() {
             onRevealSpoiler={revealSpoiler}
           />
         )}
+        <RecruitStackedLinks className="mt-4 pt-3" />
       </>
     );
   }
 
-  const goalChoice = <RecruitGoalChoice value={goal} onChange={handleGoalChange} />;
-  const criteria = <RecruitCriteria />;
+  const showGoalControls = goal !== null || !goalReady;
   return (
     <V2Page width="wide">
-      <PageHeader title={PAGE_TITLE} description={PAGE_DESCRIPTION} />
+      <PageHeader title={PAGE_TITLE} description={PAGE_DESCRIPTION} meta={<RecruitBetaNotice />} />
+      {/* Once the page knows no goal was chosen, the goal cards are the only picker, so the toolbar and the goal panel
+          leave. While a guest's goal is still being read they stay, so the layout does not move when it arrives. */}
+      {showGoalControls ? (
+        <PageToolbar stackedOnly>
+          <RecruitMobileToolbar goal={goal} onGoalChange={handleGoalChange} />
+        </PageToolbar>
+      ) : null}
       <PageMain>{main}</PageMain>
       <PageAside>
-        <PanelSheet panelId={GOAL_PANEL_ID} title="목표" Icon={FlagIcon}>
-          {goalChoice}
-        </PanelSheet>
+        {showGoalControls ? (
+          <PanelSheet panelId={GOAL_PANEL_ID} title="목표" Icon={FlagIcon}>
+            <RecruitGoalChoice value={goal} onChange={handleGoalChange} />
+          </PanelSheet>
+        ) : null}
         <PanelSheet
-          panelId="criteria"
+          panelId={RECRUIT_CRITERIA_PANEL_ID}
           title="추천 기준"
           description={goal ? recruitCriteriaSummary(goal) : undefined}
           Icon={InformationCircleIcon}
           collapsible
         >
-          {criteria}
+          <RecruitCriteria />
+          <RecruitStackedLinks className="mt-5 pt-3" />
         </PanelSheet>
-        <AsideLinks
-          items={[
-            {
-              key: "futures",
-              title: "미래시",
-              description: "다가오는 컨텐츠 일정",
-              Icon: CalendarIcon,
-              to: "/futures",
-            },
-            {
-              key: "pyroxene",
-              title: "청휘석 플래너",
-              description: "모집 시점의 청휘석 계산",
-              Icon: CreditCardIcon,
-              to: "/utils/pyroxene",
-            },
-          ]}
-        />
+        <AsideLinks items={recruitRelatedLinks} />
       </PageAside>
-      <MobileActionBar
-        links={[{ key: "futures", title: "미래시", Icon: CalendarIcon, to: "/futures" }]}
-        panels={[
-          { panelId: PLAN_SHEET_PANEL_ID, title: goal ? `목표: ${recruitGoalLabels[goal]}` : "목표", Icon: FlagIcon },
-        ]}
-      />
-      <PlanSheet
-        title="목표"
-        Icon={FlagIcon}
-        sections={[
-          { key: "goal", content: goalChoice },
-          { key: "criteria", title: "추천 기준", Icon: InformationCircleIcon, content: criteria },
-        ]}
-      />
     </V2Page>
   );
 }
