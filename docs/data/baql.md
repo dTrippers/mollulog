@@ -24,6 +24,33 @@ from missing data.
 `OperationResult`. A GraphQL operation can return an `error`, and transport or
 timeout failures can throw; callers must preserve both failure paths.
 
+## Data rules
+
+- BAQL holds only neutral facts: what the game client states, or what an
+  official channel confirms, for JP and GL alike. What MolluLog chooses to show,
+  such as which students a page lists and under which heading, is MolluLog's own
+  data even when it is about a game entity. Keep it in MolluLog; never put it in
+  BAQL.
+- Refer to a BAQL entity only by its BAQL `uid`, as BAQL returned it. BAQL's
+  `client_uid` (the in-game id) stays inside BAQL; MolluLog never stores or keys
+  on it.
+- Match game records only by stored identifiers and in-game values: a BAQL
+  record by its `uid` as BAQL returned it (with a qualifier such as `run_type` or
+  `occurrence` where its type has one), a raid season by its raid type and season
+  index, a MolluLog row by its stored key (its `uid`, or its auto-increment `id`
+  where it has no `uid`). Never build a BAQL `uid` from a rule (such as
+  `gl_{type}_{season}`) or parse one, and never find or deduplicate game records
+  by an identifier assembled from a rule. Equal attributes do not make two
+  records the same: a joint firing drill season with the same type, terrain and
+  defense type is not the same season.
+- BAQL holds the confirmed JP and GL data on equal terms, in the same shape and
+  with the same derivation; that the GL client gives less data decides only where
+  BAQL's GL rows come from. MolluLog chooses per screen which region's data it
+  shows, and its Korean-server reading rules and forecasts live in MolluLog and
+  the package `@dtrippers/mollulog-sdk`, not in BAQL.
+- New identifiers for 페스 use `fes`. An existing public value `festival` (such
+  as BAQL's student acquisition type) stays for backward compatibility.
+
 ## Writing queries
 
 - Define GraphQL queries with `graphql(...)` inside `app/**/*.{ts,tsx}`.
@@ -118,12 +145,12 @@ is a data result and should remain distinct from an upstream failure.
 
 ## Korean-server raid seasons
 
-BAQL names Korean-server raid schedules `gl`. A `gl` schedule that BAQL forecast
-from a JP season links that season through `jpSchedule`, and BAQL can drop such a
-forecast. Raid timeline rows therefore carry their own link to the season: their
-`content_uid` holds the uid of BAQL's JP schedule, and `gl_raid_season_index` the
-Korean season number (nullable). An operator chooses the JP schedule and enters
-the number in Yuuka; no job writes them.
+BAQL names Korean-server raid schedules `gl`, and a `gl` schedule can link the
+JP season it repeats through `jpSchedule` (null when BAQL has no such link). Raid
+timeline rows carry their own link to the season: their `content_uid` holds the
+uid of BAQL's JP schedule, and `gl_raid_season_index` the Korean season number
+(nullable). An operator chooses the JP schedule and enters the number in Yuuka; no
+job writes them.
 
 A row with a `content_uid` shows, in this order:
 

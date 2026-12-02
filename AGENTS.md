@@ -9,7 +9,7 @@ activities, and plan events.
 - Local setup, the shared PostgreSQL database, and environment diagnosis:
   [development](docs/development.md).
 - PostgreSQL models, schemas, and migrations: [database](docs/data/database.md).
-- BAQL queries, codegen, and timestamps: [BAQL](docs/data/baql.md) and
+- BAQL data rules, queries, codegen, and timestamps: [BAQL](docs/data/baql.md) and
   [date and time](docs/data/date-time.md).
 - User-visible UI: read only the relevant [design](docs/frontend/design.md),
   [components](docs/frontend/components.md), [patterns](docs/frontend/patterns.md),
