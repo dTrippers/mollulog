@@ -4,7 +4,6 @@ import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import {
   countRecruitedClubStudents,
   formatEpisodeCount,
-  formatGroupStoryUnlockClub,
   type GroupStoryListItem,
   getGroupStoryUnlockStatus,
 } from "~/domain/story";
@@ -44,10 +43,7 @@ export function GroupStoryBlock({
         <div className="col-span-2 @min-[32rem]:col-span-1 @min-[32rem]:mt-1">
           <div className="flex min-h-5 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-v2-fg-secondary">
             <span className="text-v2-fg-tertiary">해금 조건</span>
-            <span>
-              모집한 {formatGroupStoryUnlockClub(story.title, story.unlockClubName)} 학생 {story.unlockStudentCount}명
-              이상
-            </span>
+            <span>{story.unlockStudentCount}명 이상 모집</span>
             {status?.kind === "met" ? (
               <span className={cn(pillClassName, "bg-v2-success-subtle text-v2-success")}>
                 <CheckIcon className="size-3.5" aria-hidden="true" />

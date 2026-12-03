@@ -101,7 +101,6 @@ export async function getGroupStoryList(
     uid: story.uid,
     title: story.title,
     episodeCount: story.episodeCount,
-    unlockClubName: story.unlockClub.name,
     unlockStudentCount: story.unlockStudentCount,
     releasedAt: firstRegionRelease(story.schedules),
     students: sortClubStudents(releasedByClub.get(story.unlockClub.uid) ?? []).map((student) => ({

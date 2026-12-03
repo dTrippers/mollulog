@@ -187,15 +187,6 @@ export function buildReleaseOrder(volumes: readonly MainStoryVolume[], timeZone:
 // ---------------------------------------------------------------------------------------------------------------------
 // Group story: unlock condition
 
-/**
- * The club named in the unlock line. A club named as its story is "동아리", since the title just above names it; a
- * club named otherwise, such as 오컬트 연구회's 오컬연 (4동 404호), is named.
- */
-export function formatGroupStoryUnlockClub(title: string | null, clubName: string | null): string {
-  if (!clubName || clubName === title) return "동아리";
-  return clubName;
-}
-
 export type GroupStoryUnlockStatus = { kind: "met" } | { kind: "short"; missing: number };
 
 /**
@@ -238,7 +229,6 @@ export type GroupStoryListItem = {
   uid: string;
   title: string | null;
   episodeCount: number;
-  unlockClubName: string | null;
   unlockStudentCount: number;
   /** The first Global-server release; null before the story is out there. */
   releasedAt: UtcIsoString | null;

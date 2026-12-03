@@ -279,7 +279,6 @@ const groupStories = (recruited: [boolean | null, boolean | null, boolean | null
     uid: "countermeasure",
     title: "대책위원회",
     episodeCount: 2,
-    unlockClubName: "대책위원회",
     unlockStudentCount: 4,
     releasedAt: "2021-11-09T02:00:00.000Z",
     students: [
@@ -292,7 +291,6 @@ const groupStories = (recruited: [boolean | null, boolean | null, boolean | null
     uid: "occult",
     title: "오컬트 연구회",
     episodeCount: 3,
-    unlockClubName: "오컬연 (4동 404호)",
     unlockStudentCount: 1,
     releasedAt: null,
     students: [{ uid: "kanoe", name: "카노에", recruited: recruited[0] === null ? null : true }],
@@ -307,8 +305,8 @@ describe("group story screen", () => {
 
     expect(await screen.findByText("2명 부족")).toBeTruthy();
     expect(screen.getByText("조건 충족")).toBeTruthy();
-    expect(screen.getByText("모집한 동아리 학생 4명 이상")).toBeTruthy();
-    expect(screen.getByText("모집한 오컬연 (4동 404호) 학생 1명 이상")).toBeTruthy();
+    expect(screen.getByText("4명 이상 모집")).toBeTruthy();
+    expect(screen.getByText("1명 이상 모집")).toBeTruthy();
     const unrecruited = screen.getByRole("img", { name: "세리카 (미모집)" });
     expect(unrecruited.getAttribute("class")).toContain("grayscale");
     expect(screen.getByRole("img", { name: "호시노(수영복)" }).getAttribute("class")).not.toContain("grayscale");

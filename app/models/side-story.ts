@@ -23,7 +23,7 @@ export type BaqlGroupStory = {
   uid: string;
   title: string | null;
   episodeCount: number;
-  unlockClub: { uid: string; name: string | null };
+  unlockClub: { uid: string };
   unlockStudentCount: number;
   schedules: StorySchedule[];
 };
@@ -59,7 +59,6 @@ const groupStoriesQuery = graphql(`
       episodeCount
       unlockClub {
         uid
-        name
       }
       unlockStudentCount
       schedules {
@@ -124,7 +123,7 @@ export async function getGroupStories(env: Env, forceRefresh = false): Promise<B
         uid: story.uid,
         title: story.title ?? null,
         episodeCount: story.episodeCount,
-        unlockClub: { uid: story.unlockClub.uid, name: story.unlockClub.name ?? null },
+        unlockClub: { uid: story.unlockClub.uid },
         unlockStudentCount: story.unlockStudentCount,
         schedules: toSchedules(story.schedules),
       }));

@@ -68,13 +68,12 @@ function groupStory(
   clubUid: string,
   unlockStudentCount: number,
   schedules: BaqlGroupStory["schedules"],
-  clubName: string = uid,
 ): BaqlGroupStory {
   return {
     uid,
     title: uid,
     episodeCount: 2,
-    unlockClub: { uid: clubUid, name: clubName },
+    unlockClub: { uid: clubUid },
     unlockStudentCount,
     schedules,
   };
@@ -85,13 +84,7 @@ function clubStudent(uid: string, name: string, clubUid: string, releasedGl = tr
 }
 
 const stories = [
-  groupStory(
-    "occult",
-    "occultclub",
-    1,
-    [{ region: "jp", releasedAt: "2026-10-07T02:00:00.000Z" }],
-    "오컬연 (4동 404호)",
-  ),
+  groupStory("occult", "occultclub", 1, [{ region: "jp", releasedAt: "2026-10-07T02:00:00.000Z" }]),
   groupStory("abydos", "countermeasure", 4, [{ region: "gl", releasedAt: "2021-11-09T02:00:00.000Z" }]),
 ];
 
@@ -119,9 +112,9 @@ describe("getGroupStoryList", () => {
 
     expect(load).not.toHaveBeenCalled();
     expect(list.personalStatus).toBe("signed-out");
-    expect(list.stories.map((story) => [story.uid, story.releasedAt, story.unlockClubName])).toEqual([
-      ["abydos", "2021-11-09T02:00:00.000Z", "abydos"],
-      ["occult", null, "오컬연 (4동 404호)"],
+    expect(list.stories.map((story) => [story.uid, story.releasedAt])).toEqual([
+      ["abydos", "2021-11-09T02:00:00.000Z"],
+      ["occult", null],
     ]);
     expect(list.stories[0]?.students).toEqual([
       { uid: "serika", name: "세리카", recruited: null },

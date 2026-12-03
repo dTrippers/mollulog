@@ -6,7 +6,6 @@ import {
   firstRegionRelease,
   formatEpisodeCount,
   formatEpisodeRange,
-  formatGroupStoryUnlockClub,
   getGroupStoryUnlockStatus,
   getStoryScreen,
   isUpcomingRelease,
@@ -227,12 +226,6 @@ describe("release order", () => {
 });
 
 describe("group story unlock condition", () => {
-  it("names the club only when it is not the story's own name", () => {
-    expect(formatGroupStoryUnlockClub("미식연구회", "미식연구회")).toBe("동아리");
-    expect(formatGroupStoryUnlockClub("오컬트 연구회", "오컬연 (4동 404호)")).toBe("오컬연 (4동 404호)");
-    expect(formatGroupStoryUnlockClub("이름", null)).toBe("동아리");
-  });
-
   it("is met at the required count and short by the difference below it", () => {
     expect(getGroupStoryUnlockStatus(3, 3)).toEqual({ kind: "met" });
     expect(getGroupStoryUnlockStatus(1, 4)).toEqual({ kind: "met" });
