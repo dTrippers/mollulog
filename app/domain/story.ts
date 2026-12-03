@@ -11,9 +11,12 @@ export const STORY_SCREEN_PATHS: Record<StoryScreen, string> = {
   group: "/story/group",
 };
 
-/** The story screen a pathname under `/story` shows, or null for any other path. */
+/**
+ * The story screen a pathname under `/story` shows, or null for any other path. Case-insensitive, as the router matches
+ * routes, so `/story/Group` names the group screen it renders.
+ */
 export function getStoryScreen(pathname: string): StoryScreen | null {
-  const normalized = pathname.replace(/\/+$/, "");
+  const normalized = pathname.replace(/\/+$/, "").toLowerCase();
   for (const [screen, path] of Object.entries(STORY_SCREEN_PATHS) as [StoryScreen, string][]) {
     if (normalized === path) return screen;
   }

@@ -104,6 +104,7 @@ describe("story screens", () => {
   it("reads the screen from the pathname", () => {
     expect(getStoryScreen("/story/main")).toBe("main");
     expect(getStoryScreen("/story/mini/")).toBe("mini");
+    expect(getStoryScreen("/story/Group")).toBe("group");
     expect(getStoryScreen("/story/group")).toBe("group");
     expect(getStoryScreen("/story")).toBeNull();
   });
