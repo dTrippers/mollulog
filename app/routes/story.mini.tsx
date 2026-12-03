@@ -10,6 +10,7 @@ import {
   StoryDateCell,
   StoryEmptyState,
   StoryListBlock,
+  StoryListReveal,
   StoryLoadFailure,
   StoryName,
   StoryRowSkeleton,
@@ -53,7 +54,9 @@ export default function MiniStoryScreen() {
   return (
     <div className="@container min-w-0">
       <Suspense fallback={<MiniStorySkeleton />}>
-        <MiniStoryResolved data={data} />
+        <StoryListReveal animate={"pending" in data}>
+          <MiniStoryResolved data={data} />
+        </StoryListReveal>
       </Suspense>
     </div>
   );

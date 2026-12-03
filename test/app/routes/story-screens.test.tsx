@@ -21,7 +21,11 @@ jest.mock("~/views/stories.server", () => ({ getMiniStoryList: jest.fn(), getGro
 
 import StoryLayout from "~/routes/story";
 import GroupStoryScreen, { type GroupStoryLoaderData } from "~/routes/story.group";
-import MainStoryScreen, { loader as mainStoryLoader, type MainStoryLoaderData } from "~/routes/story.main";
+import MainStoryScreen, {
+  loader as mainStoryLoader,
+  type MainStoryLoaderData,
+  shouldRevalidate as mainStoryShouldRevalidate,
+} from "~/routes/story.main";
 import MiniStoryScreen, { type MiniStoryLoaderData } from "~/routes/story.mini";
 
 const NOW = "2026-12-04T00:00:00.000Z";
@@ -182,6 +186,52 @@ describe("main story screen", () => {
     renderStory("/story/main?view=release", { main: { status: "loaded", mainStories: volumes, now: NOW } });
     expect(await screen.findByRole("heading", { level: 2, name: "2021년" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "공개순" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("loads the list again on 다시 시도 after a failure", async () => {
+    const results: MainStoryLoaderData[] = [
+      { status: "failed", now: NOW },
+      { status: "loaded", mainStories: volumes, now: NOW },
+    ];
+    let calls = 0;
+    const Stub = createRoutesStub([
+      {
+        path: "/story",
+        Component: StoryLayout,
+        HydrateFallback: () => null,
+        children: [
+          {
+            path: "main",
+            loader: () => results[Math.min(calls++, results.length - 1)],
+            shouldRevalidate: mainStoryShouldRevalidate,
+            Component: MainStoryScreen,
+          },
+        ],
+      },
+    ]);
+    render(
+      <SignInProvider>
+        <Stub initialEntries={["/story/main"]} />
+      </SignInProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "다시 시도" }));
+
+    expect(await screen.findByRole("heading", { level: 2, name: "2부" })).toBeTruthy();
+    expect(calls).toBe(2);
+  });
+
+  it("keeps the loaded list when only the view changes", () => {
+    const args = (current: string, next: string) =>
+      ({
+        currentUrl: new URL(current, "https://mollulog.net"),
+        nextUrl: new URL(next, "https://mollulog.net"),
+        defaultShouldRevalidate: true,
+      }) as Parameters<typeof mainStoryShouldRevalidate>[0];
+    expect(mainStoryShouldRevalidate(args("/story/main", "/story/main?view=release"))).toBe(false);
+    expect(mainStoryShouldRevalidate(args("/story/main?view=release", "/story/main"))).toBe(false);
+    expect(mainStoryShouldRevalidate(args("/story/main", "/story/main"))).toBe(true);
+    expect(mainStoryShouldRevalidate(args("/story/main?view=release", "/story/main?view=release"))).toBe(true);
   });
 
   it("shows the failure in place of the list, with the views kept", async () => {

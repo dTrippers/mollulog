@@ -80,6 +80,22 @@ export function StoryListBlock({ children, className }: { children: ReactNode; c
   return <div className={cn("flex flex-col gap-v2-list-gap rounded-lg bg-v2-surface p-2", className)}>{children}</div>;
 }
 
+/**
+ * The list that replaces the skeleton. When it arrives after a client navigation (`animate`), it fades in, the
+ * crossfade of the approved design; a server render shows it at once.
+ */
+export function StoryListReveal({ animate, children }: { animate: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        animate && "motion-safe:animate-[v2-fade-in_var(--transition-duration-v2-base)_var(--ease-v2-enter)_both]",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function StoryLoadFailure({ title, onRetry }: { title: string; onRetry: () => void }) {
   return <LoadFailureState title={title} onRetry={onRetry} />;
 }

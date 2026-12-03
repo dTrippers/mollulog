@@ -10,7 +10,7 @@ import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { type GroupStoryListItem, type GroupStoryPersonalStatus, getGroupStoryList } from "~/views/stories.server";
 import { GroupStoryBlock, GroupStorySkeleton } from "./story._components/GroupStoryBlock";
-import { StoryEmptyState, StoryLoadFailure } from "./story._components/StoryParts";
+import { StoryEmptyState, StoryListReveal, StoryLoadFailure } from "./story._components/StoryParts";
 import { storyScreenMeta } from "./story._components/story-screens";
 
 export const meta: MetaFunction = () => storyScreenMeta("group");
@@ -63,7 +63,9 @@ export default function GroupStoryScreen() {
   return (
     <div className="@container min-w-0">
       <Suspense fallback={<GroupStorySkeleton />}>
-        <GroupStoryResolved data={data} />
+        <StoryListReveal animate={"pending" in data}>
+          <GroupStoryResolved data={data} />
+        </StoryListReveal>
       </Suspense>
     </div>
   );

@@ -16,7 +16,7 @@ import type { MainStoryVolume } from "~/models/main-story";
 import { getKoreanMainStories } from "~/models/main-story.server";
 import { MainStoryReleaseOrder, MainStoryReleaseOrderSkeleton } from "./story._components/MainStoryReleaseOrder";
 import { MainStoryStoryOrder, MainStoryStoryOrderSkeleton } from "./story._components/MainStoryStoryOrder";
-import { StoryEmptyState, StoryLoadFailure } from "./story._components/StoryParts";
+import { StoryEmptyState, StoryListReveal, StoryLoadFailure } from "./story._components/StoryParts";
 import { storyScreenMeta } from "./story._components/story-screens";
 
 export const meta: MetaFunction = () => storyScreenMeta("main");
@@ -51,9 +51,11 @@ export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs): Pendin
   }),
 });
 
-// Switching the view changes only `?view`, which the loaded list already serves.
+// Switching the view changes only `?view`, which the loaded list already serves. Any other revalidation, such as
+// "다시 시도" on the same URL, loads the list again.
 export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl, defaultShouldRevalidate }) => {
-  if (currentUrl.pathname === nextUrl.pathname) {
+  const viewChanged = currentUrl.searchParams.get("view") !== nextUrl.searchParams.get("view");
+  if (viewChanged && currentUrl.pathname === nextUrl.pathname) {
     const current = new URLSearchParams(currentUrl.search);
     const next = new URLSearchParams(nextUrl.search);
     current.delete("view");
@@ -90,7 +92,9 @@ export default function MainStoryScreen() {
         <SectionTabs label="메인 스토리 정렬 기준" items={VIEW_TABS} selectedId={view} onChange={setView} />
       </div>
       <Suspense fallback={<MainStorySkeleton view={view} />}>
-        <MainStoryResolved data={data} view={view} />
+        <StoryListReveal animate={"pending" in data}>
+          <MainStoryResolved data={data} view={view} />
+        </StoryListReveal>
       </Suspense>
     </div>
   );
