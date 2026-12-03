@@ -156,7 +156,7 @@ function MainStoryTile({
       chip={getHomePublishChip(story.startAt, timeZone)}
       name={
         <Link
-          to="/mainstory"
+          to="/story/main"
           className="-mx-1 rounded-md px-1 whitespace-pre-line hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
         >
           <TrailingIconText text={story.name}>

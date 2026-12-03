@@ -306,7 +306,7 @@ describe("home clickable tiles", () => {
         onRetry={noop}
       />,
     );
-    expect(linkWith(story, "/mainstory")).toContain(CHEVRON);
+    expect(linkWith(story, "/story/main")).toContain(CHEVRON);
     // Only the main story tile is a link here, so it is the only chevron in the section.
     expect(countChevrons(story)).toBe(1);
   });

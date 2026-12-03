@@ -230,7 +230,7 @@ describe("global navigation catalog", () => {
       "/events",
       "/raids",
       "/students",
-      "/mainstory",
+      "/story/main",
       "/furniture",
       "/products/recruit-tickets",
       "/coupons",
@@ -290,7 +290,7 @@ describe("global navigation catalog", () => {
       "학생부",
       "이벤트",
       "총력전",
-      "메인 스토리",
+      "스토리",
       "가구 도감",
       "통합 플래너",
       "청휘석 플래너",
@@ -322,7 +322,7 @@ describe("global navigation catalog", () => {
       "이벤트",
       "총력전 / 대결전",
       "학생부",
-      "메인 스토리",
+      "스토리",
       "가구 도감",
       "상품 / 패키지",
       "쿠폰",
@@ -377,6 +377,21 @@ describe("global navigation catalog", () => {
       requiresSignIn: true,
     });
     expect(catalog.some(({ menuId }) => (menuId as string) === "external-data")).toBe(false);
+  });
+
+  it.each(["/story/main", "/story/mini", "/story/group"])("activates the one story entry at %s", (pathname) => {
+    const catalog = getNavigationCatalog({ ...guestOptions, pathname });
+    expect(catalog.find(({ menuId }) => menuId === "main-story")).toMatchObject({
+      to: "/story/main",
+      name: "스토리",
+      description: "스토리 읽는 순서와 공개 일정을 확인해보세요",
+      isActive: true,
+    });
+  });
+
+  it("does not activate the story entry on a lookalike path", () => {
+    const catalog = getNavigationCatalog({ ...guestOptions, pathname: "/stories" });
+    expect(catalog.find(({ menuId }) => menuId === "main-story")?.isActive).toBe(false);
   });
 
   it("does not activate the entry on unrelated or lookalike paths", () => {

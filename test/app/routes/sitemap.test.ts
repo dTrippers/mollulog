@@ -45,6 +45,18 @@ describe("sitemap loader", () => {
     );
   });
 
+  it("lists the three story screens and not the old main story path", async () => {
+    const locations = await sitemapLocations();
+    expect(locations).toEqual(
+      expect.arrayContaining([
+        "https://mollulog.net/story/main",
+        "https://mollulog.net/story/mini",
+        "https://mollulog.net/story/group",
+      ]),
+    );
+    expect(locations).not.toContain("https://mollulog.net/mainstory");
+  });
+
   // An allied season has no season page, so the sitemap must not send crawlers to its 404.
   it("leaves allied raid rows out", async () => {
     const locations = await sitemapLocations();

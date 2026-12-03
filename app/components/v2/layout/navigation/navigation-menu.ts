@@ -229,7 +229,7 @@ function itemIsActive(menuId: NavigationMenuId, pathname: string, currentUsernam
     case "students":
       return pathname.startsWith("/students");
     case "main-story":
-      return pathname.startsWith("/mainstory");
+      return pathname === "/story" || pathname.startsWith("/story/");
     case "furniture-catalog":
       return pathname === "/furniture" || pathname.startsWith("/furniture/");
     case "products":
@@ -411,11 +411,11 @@ export function getNavigationCatalog({
       menuId: "main-story",
       group: "game",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
-      to: "/mainstory",
-      name: "메인 스토리",
+      to: "/story/main",
+      name: "스토리",
       mobileNavigationId: "main-story",
       favoriteId: "main-story",
-      description: "메인 스토리 공개 일정을 확인해보세요",
+      description: "스토리 읽는 순서와 공개 일정을 확인해보세요",
       OutlineIcon: BookOpenIconOutline,
       SolidIcon: BookOpenIconSolid,
       isActive: itemIsActive("main-story", pathname, currentUsername),
