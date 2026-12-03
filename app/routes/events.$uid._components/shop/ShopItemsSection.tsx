@@ -23,8 +23,8 @@ type ShopItem = EventShopPlanContext["shopResources"][number];
 
 const noFavorite = { visible: false, icon: "unfavorited" as const, countText: null, accessibleName: "관심 학생" };
 
-// Under 40rem of section width (the `items` container), tiles use the compact layout: a centered icon, a stepper
-// without the min and max ends, and a row of min and max buttons under it.
+// Under 40rem of section width (the `items` container), tiles use the compact layout: a centered icon and a stepper
+// without the min and max ends.
 
 export function ShopItemsSection({ plan }: { plan: EventShopPlanContext }) {
   const paymentResources = plan.collectableResources.filter(({ forPayment }) => forPayment);
@@ -206,32 +206,13 @@ function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanConte
             showMax={maxQuantity !== undefined}
             className={cn(
               "w-full",
-              // The compact tile moves the min and max ends to their own row below.
+              // The compact tile is too narrow for the min and max ends, so it shows only − / value / +.
               "[&>button:first-of-type]:hidden @min-[40rem]/items:[&>button:first-of-type]:flex",
               maxQuantity !== undefined &&
                 "[&>button:last-of-type]:hidden @min-[40rem]/items:[&>button:last-of-type]:flex",
             )}
             onValueChange={(value) => plan.actions.updateItemQuantity(item.uid, value)}
           />
-          <div className={cn("grid grid-cols-2 gap-1", `@min-[40rem]/items:hidden`)}>
-            <Button
-              size="sm"
-              className="min-h-6 px-1"
-              aria-label={`${name} 구매량 최소`}
-              onClick={() => plan.actions.updateItemQuantity(item.uid, 0)}
-            >
-              최소
-            </Button>
-            <Button
-              size="sm"
-              className="min-h-6 px-1"
-              aria-label={`${name} 구매량 최대`}
-              disabled={maxQuantity === undefined}
-              onClick={() => maxQuantity !== undefined && plan.actions.updateItemQuantity(item.uid, maxQuantity)}
-            >
-              최대
-            </Button>
-          </div>
         </div>
       )}
     </article>
