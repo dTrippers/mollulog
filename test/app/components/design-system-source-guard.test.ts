@@ -258,6 +258,16 @@ const migratedRouteFiles: string[] = [
   "routes/timelines.$uid.tsx",
   "routes/timelines._index.tsx",
   "routes/more._index.tsx",
+  "routes/story.tsx",
+  "routes/story._index.tsx",
+  "routes/story.main.tsx",
+  "routes/story.mini.tsx",
+  "routes/story.group.tsx",
+  "routes/story._components/GroupStoryBlock.tsx",
+  "routes/story._components/MainStoryReleaseOrder.tsx",
+  "routes/story._components/MainStoryStoryOrder.tsx",
+  "routes/story._components/StoryParts.tsx",
+  "routes/story._components/story-screens.ts",
 ];
 // Allowed exceptions: the file, the line pattern, and the reason.
 const v2GuardExceptions: { file: string; pattern: RegExp; reason: string }[] = [
