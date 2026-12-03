@@ -370,6 +370,72 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   }
 }
 
+/* The Arona Intelligence mark's flutter (`animated` on AronaMark and AronaGradientMark): each loop sways from its
+   base, the right one 0.45s further into its cycle than the left, and the halo bobs in SVG user units. It runs only
+   when the viewer allows motion, like `motion-safe:`. */
+@keyframes v2-arona-loop-left {
+  0%,
+  100% {
+    transform: rotate(0) skewX(0);
+  }
+  25% {
+    transform: rotate(-6deg) skewX(4deg);
+  }
+  50% {
+    transform: rotate(-1.5deg) skewX(-1.5deg);
+  }
+  75% {
+    transform: rotate(-4.5deg) skewX(2.5deg);
+  }
+}
+
+@keyframes v2-arona-loop-right {
+  0%,
+  100% {
+    transform: rotate(0) skewX(0);
+  }
+  25% {
+    transform: rotate(6deg) skewX(-4deg);
+  }
+  50% {
+    transform: rotate(1.5deg) skewX(1.5deg);
+  }
+  75% {
+    transform: rotate(4.5deg) skewX(-2.5deg);
+  }
+}
+
+@keyframes v2-arona-halo {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.6px);
+  }
+}
+
+.v2-arona-loop-left,
+.v2-arona-loop-right {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v2-arona-loop-left {
+    animation: v2-arona-loop-left 2.4s ease-in-out infinite;
+  }
+
+  .v2-arona-loop-right {
+    animation: v2-arona-loop-right 2.4s ease-in-out infinite;
+    animation-delay: -0.45s;
+  }
+
+  .v2-arona-halo {
+    animation: v2-arona-halo 2.4s ease-in-out infinite;
+  }
+}
+
 /*
   ---break---
 */
@@ -728,6 +794,8 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   --v2-on-start-skill-late: oklch(0.379 0.146 265.522);
   --v2-ai-from: oklch(0.623 0.214 259.815);
   --v2-ai-to: oklch(0.606 0.25 292.717);
+  /* Arona sky for the gradient Arona Intelligence mark, which runs it into --v2-ai-to. */
+  --v2-ai-sky: oklch(0.685 0.169 237.323);
   --v2-info: var(--v2-accent);
   --v2-ai-glow: oklch(0.606 0.25 292.717 / 16%);
   --v2-nav: oklch(0.945 0 0);
@@ -856,6 +924,7 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   --v2-on-start-skill-late: oklch(0.882 0.059 254.128);
   --v2-ai-from: oklch(0.707 0.165 254.624);
   --v2-ai-to: oklch(0.702 0.183 293.541);
+  --v2-ai-sky: oklch(0.746 0.16 232.661);
   --v2-info: var(--v2-accent);
   --v2-ai-glow: oklch(0.702 0.183 293.541 / 24%);
   --v2-nav: oklch(0.205 0 0);
