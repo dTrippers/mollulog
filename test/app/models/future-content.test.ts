@@ -1,5 +1,11 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { type FutureContent, normalizeFutureContentDates, toRecruitmentInfos } from "../../../app/views/futures";
+import type { PageRecruitment } from "~/models/recruitment-pages.server";
+import {
+  type FutureContent,
+  futureRecruitmentList,
+  normalizeFutureContentDates,
+  toRecruitmentInfos,
+} from "../../../app/views/futures";
 
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupByUid: jest.fn(),
@@ -133,15 +139,79 @@ describe("toRecruitmentInfos", () => {
     },
   ] as unknown as Parameters<typeof toRecruitmentInfos>[0];
 
-  it("lists new recruitments before reruns", () => {
-    expect(toRecruitmentInfos(recruitments).map((r) => r.student?.uid)).toEqual(["a", "c"]);
+  it("keeps the order it is given", () => {
+    expect(toRecruitmentInfos(recruitments).map((r) => r.student?.uid)).toEqual(["c", "a"]);
   });
 
   it("keeps each recruitment's BAQL group, null for a forecast", () => {
-    expect(toRecruitmentInfos(recruitments).map((r) => r.recruitmentGroupUid)).toEqual([null, "shared-group"]);
+    expect(toRecruitmentInfos(recruitments).map((r) => r.recruitmentGroupUid)).toEqual(["shared-group", null]);
   });
 
   it("returns an empty list for a page without recruitments", () => {
     expect(toRecruitmentInfos([])).toEqual([]);
+  });
+});
+
+describe("futureRecruitmentList", () => {
+  const FIRST = { startAt: "2026-11-17T02:00:00.000Z", endAt: "2026-11-24T02:00:00.000Z" };
+  const SECOND = { startAt: "2026-11-24T02:00:00.000Z", endAt: "2026-12-01T02:00:00.000Z" };
+
+  function shown(uid: string, rerun: boolean, dates: { startAt: string; endAt: string }, given = false) {
+    return {
+      recruitmentType: given ? "given" : "limited",
+      pickup: true,
+      rerun,
+      since: dates.startAt,
+      until: dates.endAt,
+      studentName: uid,
+      student: { uid },
+    };
+  }
+
+  function forecast(rowId: number, dates: { startAt: string; endAt: string }, recruitments: unknown[]) {
+    return { kind: "forecast", rowId, period: { ...dates, recruitmentType: "limited" }, recruitments };
+  }
+
+  function uidsOf(page: unknown): string[] {
+    return futureRecruitmentList(page as PageRecruitment, null).map((r) => r.student.uid);
+  }
+
+  it("lists 신규 before 복각, each with the run's handed-out students before the period's in the period's order", () => {
+    const page = {
+      timelineContentUid: "page",
+      periods: [
+        forecast(1, FIRST, [shown("new-a", false, FIRST), shown("rerun-b", true, FIRST), shown("new-c", false, FIRST)]),
+      ],
+      handedOut: [shown("given-new", false, FIRST, true), shown("given-rerun", true, FIRST, true)],
+    };
+
+    expect(uidsOf(page)).toEqual(["given-new", "new-a", "new-c", "given-rerun", "rerun-b"]);
+  });
+
+  it("sorts inside each period: a later period's 신규 stays below an earlier period's 복각", () => {
+    const page = {
+      timelineContentUid: "page",
+      periods: [
+        forecast(1, FIRST, [shown("first-rerun", true, FIRST), shown("first-new", false, FIRST)]),
+        forecast(2, SECOND, [shown("second-rerun", true, SECOND), shown("second-new", false, SECOND)]),
+      ],
+      handedOut: [shown("given-rerun", true, FIRST, true)],
+    };
+
+    expect(uidsOf(page)).toEqual(["first-new", "given-rerun", "first-rerun", "second-new", "second-rerun"]);
+  });
+
+  it("lists a run's handed-out students alone on a page without a period", () => {
+    const page = {
+      timelineContentUid: "page",
+      periods: [],
+      handedOut: [shown("given-rerun", true, FIRST, true), shown("given-new", false, FIRST, true)],
+    };
+
+    expect(uidsOf(page)).toEqual(["given-new", "given-rerun"]);
+  });
+
+  it("returns an empty list without a page", () => {
+    expect(futureRecruitmentList(undefined, null)).toEqual([]);
   });
 });

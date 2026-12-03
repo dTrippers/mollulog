@@ -123,6 +123,7 @@ const poolStudent = { ...student("10155", "목록 학생"), recruitments: [] };
 
 let glBanners: unknown[];
 let banners: typeof jpBanners;
+let jpRunStudents: unknown[];
 const requests: string[] = [];
 
 function operationName(document: DocumentNode): string {
@@ -135,6 +136,7 @@ beforeEach(() => {
   requests.length = 0;
   glBanners = [];
   banners = jpBanners;
+  jpRunStudents = [handedOutRow];
   jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(recruitmentRowsFor([], {}, [period]));
   jest.mocked(getEventContentsList).mockResolvedValue([
     {
@@ -159,7 +161,7 @@ beforeEach(() => {
       };
     }
     if (name === "PageContentRunStudents") {
-      return { data: { contentRunStudents: variables.region === "jp" ? [handedOutRow] : [] } };
+      return { data: { contentRunStudents: variables.region === "jp" ? jpRunStudents : [] } };
     }
     throw new Error(`unexpected BAQL operation ${name}`);
   }) as never);
@@ -307,6 +309,39 @@ describe("readPageRecruitments", () => {
       expect.objectContaining({ since: START, until: END, student: expect.objectContaining({ uid: "16020" }) }),
     ]);
     expect(requests).toEqual(["PageContentRunStudents"]);
+  });
+
+  it("shows a handed-out student as 복각 on a rerun or permanent page and as 신규 on a first page", async () => {
+    // The rerun and permanent pages of event 870, forecast runs of their own (BAQL has their JP schedules only).
+    const rerunPage = { ...(page as object), uid: "art-on-strings-rerun", runType: "rerun" } as never;
+    const permanentPage = { ...(page as object), uid: "art-on-strings-permanent", runType: "permanent" } as never;
+    jest
+      .mocked(getEventScheduleRows)
+      .mockResolvedValue([
+        eventRow,
+        { ...eventRow, uid: "art-on-strings-rerun", runType: "rerun" },
+        { ...eventRow, uid: "art-on-strings-permanent", runType: "permanent" },
+      ]);
+    jest.mocked(getEventContentsList).mockResolvedValue([
+      {
+        uid: "870",
+        name: "예정 이벤트",
+        schedules: [
+          { region: "jp", runType: "first", startAt: "2026-07-01T02:00:00.000Z", endAt: null },
+          { region: "jp", runType: "rerun", startAt: "2027-01-01T02:00:00.000Z", endAt: null },
+          { region: "jp", runType: "permanent", startAt: "2027-06-01T02:00:00.000Z", endAt: null },
+        ],
+      },
+    ] as never);
+    jpRunStudents = [handedOutRow, { ...handedOutRow, runType: "rerun" }, { ...handedOutRow, runType: "permanent" }];
+
+    const pages = await readPageRecruitments(env, [page, rerunPage, permanentPage], new Map());
+
+    expect(
+      ["art-on-strings", "art-on-strings-rerun", "art-on-strings-permanent"].map((uid) =>
+        pages.get(uid)?.handedOut.map(({ student: s, rerun }) => [s?.uid, rerun]),
+      ),
+    ).toEqual([[["16020", false]], [["16020", true]], [["16020", true]]]);
   });
 
   it("reads the handed-out students in gl once BAQL has the run's Korean schedule", async () => {

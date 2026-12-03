@@ -641,7 +641,8 @@ export async function readPageRecruitments(
         handedOut.push({
           recruitmentType: RecruitmentTypeEnum.Given,
           pickup: true,
-          rerun: false,
+          // 신규 on a page of a first run; 복각 on a rerun or permanent page, for event and main story pages alike.
+          rerun: content.runType !== "first",
           since: dates.since,
           until: dates.until,
           studentName: student.name,
@@ -670,10 +671,22 @@ export function pageRecruitmentList(
   page: PageRecruitment | undefined,
   studentUids: string[] | null,
 ): PageShownRecruitment[] {
-  if (!page) return [];
+  const { periods, handedOut } = pageRecruitmentListsByPeriod(page, studentUids);
+  return [...periods.flat(), ...handedOut];
+}
+
+/**
+ * The recruitments of `pageRecruitmentList`, kept apart: each period's in the page's period order, and the students
+ * the page's run hands out (they take the first period's dates).
+ */
+export function pageRecruitmentListsByPeriod(
+  page: PageRecruitment | undefined,
+  studentUids: string[] | null,
+): { periods: PageShownRecruitment[][]; handedOut: PageShownRecruitment[] } {
+  if (!page) return { periods: [], handedOut: [] };
   const firstGroupUid = page.periods.find((period) => period.kind === "group")?.group.uid ?? null;
-  return [
-    ...page.periods.flatMap((period): PageShownRecruitment[] => {
+  return {
+    periods: page.periods.map((period): PageShownRecruitment[] => {
       if (period.kind === "forecast")
         return period.recruitments.map((recruitment) => ({ ...recruitment, recruitmentGroupUid: null }));
       const recruitmentGroupUid = period.group.uid;
@@ -685,8 +698,8 @@ export function pageRecruitmentList(
         ...period.group.recruitments.filter(isPickupUnavailableRecruitment),
       ].map((recruitment) => ({ ...recruitment, recruitmentGroupUid }));
     }),
-    ...page.handedOut.map((recruitment) => ({ ...recruitment, recruitmentGroupUid: firstGroupUid })),
-  ];
+    handedOut: page.handedOut.map((recruitment) => ({ ...recruitment, recruitmentGroupUid: firstGroupUid })),
+  };
 }
 
 /** The dates and type of a period a page shows, as screens show a recruitment period. */

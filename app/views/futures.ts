@@ -9,9 +9,10 @@ import type { Role } from "~/models/content.d";
 import { getEventMinigameType } from "~/models/event-content";
 import { getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
 import {
+  type PageRecruitment,
   type PageShownRecruitment,
   pagePrimaryRecruitmentPeriod,
-  pageRecruitmentList,
+  pageRecruitmentListsByPeriod,
   readPageRecruitments,
 } from "~/models/recruitment-pages.server";
 import type { TimelineContent } from "~/models/timeline-content";
@@ -79,29 +80,44 @@ export function normalizeFutureContentDates(content: FutureContent): FutureConte
   };
 }
 
-// A page's recruitments as it shows them (`pageRecruitmentList`), 신규 before 복각.
+/**
+ * A page's recruitments in 미래시's order: within each recruitment period, 신규 before 복각 (stable), and within each
+ * of the two, the students the page's run hands out first, then the period's students in the period's order. The
+ * handed-out students belong with the page's first period, whose dates they take; with no period they stand alone.
+ * Each period is sorted on its own, so a later period never rises above an earlier one.
+ */
+export function futureRecruitmentList(
+  page: PageRecruitment | undefined,
+  studentUids: string[] | null,
+): PageShownRecruitment[] {
+  const { periods, handedOut } = pageRecruitmentListsByPeriod(page, studentUids);
+  const [first = [], ...rest] = periods;
+  return [[...handedOut, ...first], ...rest].flatMap((recruitments) =>
+    [...recruitments].sort((a, b) => Number(a.rerun) - Number(b.rerun)),
+  );
+}
+
+// Recruitments as 미래시 shows them, in the given order (`futureRecruitmentList`).
 export function toRecruitmentInfos(recruitments: readonly PageShownRecruitment[]): RecruitmentInfo[] {
-  return [...recruitments]
-    .sort((a, b) => Number(a.rerun) - Number(b.rerun))
-    .map((r) => ({
-      recruitmentType: r.recruitmentType,
-      pickup: r.pickup,
-      rerun: r.rerun,
-      since: toUtcIso(r.since),
-      until: r.until ? toUtcIso(r.until) : null,
-      studentName: r.studentName,
-      favoriteKey: r.student.uid,
-      recruitmentGroupUid: r.recruitmentGroupUid,
-      student: r.student
-        ? {
-            uid: r.student.uid,
-            attackType: r.student.attackType,
-            defenseType: r.student.defenseType,
-            role: r.student.role as Role | undefined,
-            schaleDbId: r.student.schaleDbId,
-          }
-        : null,
-    }));
+  return recruitments.map((r) => ({
+    recruitmentType: r.recruitmentType,
+    pickup: r.pickup,
+    rerun: r.rerun,
+    since: toUtcIso(r.since),
+    until: r.until ? toUtcIso(r.until) : null,
+    studentName: r.studentName,
+    favoriteKey: r.student.uid,
+    recruitmentGroupUid: r.recruitmentGroupUid,
+    student: r.student
+      ? {
+          uid: r.student.uid,
+          attackType: r.student.attackType,
+          defenseType: r.student.defenseType,
+          role: r.student.role as Role | undefined,
+          schaleDbId: r.student.schaleDbId,
+        }
+      : null,
+  }));
 }
 
 export async function getFutureContents(
@@ -112,7 +128,7 @@ export async function getFutureContents(
   const allEnriched = await fetchRouteCached(
     env,
     ctx,
-    cacheKey("route", "futures", 9, "all"),
+    cacheKey("route", "futures", 10, "all"),
     async () => {
       const [contents, upcomingRaidContents] = await Promise.all([
         getTimelineContents(env, nowUtcIso(), { forceRefresh, ctx }),
@@ -157,7 +173,7 @@ export async function getFutureContents(
         return {
           ...content,
           minigameType,
-          recruitments: toRecruitmentInfos(pageRecruitmentList(page, content.recruitmentGroupStudentUids)),
+          recruitments: toRecruitmentInfos(futureRecruitmentList(page, content.recruitmentGroupStudentUids)),
           recruitmentPeriod,
         };
       });
