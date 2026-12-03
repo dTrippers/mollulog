@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 const mockGetActiveSensei = jest.fn<(env: Env, request: Request) => Promise<{ id: number } | null>>();
 const mockGetStudentDetailData = jest.fn<(env: Env, uid: string) => Promise<unknown>>();
 const mockGetRecruitedStudents = jest.fn<(env: Env, senseiId: number) => Promise<unknown[]>>();
+const mockGetStudentRelationshipStoryRows = jest.fn<(uid: string) => Promise<unknown>>();
 const mockGetRelationshipLevels =
   jest.fn<(env: Env, senseiId: number, studentIds: readonly string[]) => Promise<unknown[]>>();
 const mockGetStudentStateWriteMode = jest.fn<(env: Env) => Promise<"legacy" | "nullable">>();
@@ -57,6 +58,7 @@ jest.mock("~/auth/authenticator.server", () => ({
 
 jest.mock("~/models/student", () => ({
   getStudentDetailData: mockGetStudentDetailData,
+  getStudentRelationshipStoryRows: mockGetStudentRelationshipStoryRows,
 }));
 
 jest.mock("~/models/recruited-student", () => ({
@@ -135,6 +137,7 @@ beforeEach(() => {
       character: { studentVariants: [{ primaryStudent: { uid: "student-a" } }] },
     },
   });
+  mockGetStudentRelationshipStoryRows.mockResolvedValue([]);
   mockGetRecruitedStudents.mockResolvedValue([]);
   mockGetRelationshipLevels.mockResolvedValue([]);
   mockGetStudentStateWriteMode.mockResolvedValue("legacy");
@@ -406,5 +409,136 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
     mockGetRowsListingStudent.mockRejectedValueOnce(new Error("database unavailable"));
 
     await expect(loader(createLoaderArgs())).rejects.toThrow("database unavailable");
+  });
+});
+
+describe("student detail loader 인연 스토리", () => {
+  function withStudent(released: boolean) {
+    mockGetStudentDetailData.mockResolvedValueOnce({
+      studentCatalog: {},
+      student: {
+        uid: "student-a",
+        released,
+        studentVariant: { primaryStudent: { uid: "student-a" } },
+        character: { studentVariants: [{ primaryStudent: { uid: "student-a" } }] },
+      },
+    });
+  }
+  const row = (uid: string, episode: number, title: string | null) => ({
+    uid,
+    episode,
+    favorRank: episode * 5,
+    pyroxeneAmount: 40,
+    memoryLobby: false,
+    title,
+  });
+
+  it("returns the JP episodes in BAQL's order", async () => {
+    withStudent(true);
+    mockGetStudentRelationshipStoryRows.mockResolvedValueOnce([row("jp-1", 1, "첫 화"), row("jp-2", 2, "둘째 화")]);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockGetStudentRelationshipStoryRows).toHaveBeenCalledWith("student-a");
+    expect(result.relationshipStoriesStatus).toBe("available");
+    expect(result.relationshipStories).toEqual([
+      { uid: "jp-1", episode: 1, title: "첫 화", favorRank: 5, pyroxeneAmount: 40, memoryLobby: false },
+      { uid: "jp-2", episode: 2, title: "둘째 화", favorRank: 10, pyroxeneAmount: 40, memoryLobby: false },
+    ]);
+  });
+
+  it("lists the episodes of a student not released on the Korean server the same way, with no mark", async () => {
+    withStudent(false);
+    mockGetStudentRelationshipStoryRows.mockResolvedValueOnce([row("jp-1", 1, "첫 화")]);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.relationshipStoriesStatus).toBe("available");
+    expect(result.relationshipStories).toEqual([
+      { uid: "jp-1", episode: 1, title: "첫 화", favorRank: 5, pyroxeneAmount: 40, memoryLobby: false },
+    ]);
+  });
+
+  it.each([
+    [
+      "a GraphQL error",
+      () => Promise.reject(new Error("Field 'relationshipStories' doesn't exist on type 'StudentVariant'")),
+    ],
+    ["a transport failure", () => Promise.reject(new TypeError("fetch failed"))],
+    ["a timeout", () => Promise.reject(new DOMException("The operation timed out.", "TimeoutError"))],
+    ["no student where StudentDetail returned one", () => Promise.resolve(null)],
+    ["an episode without a Korean title", () => Promise.resolve([row("jp-1", 1, null)])],
+    ["an episode with a blank Korean title", () => Promise.resolve([row("jp-1", 1, " ")])],
+  ])("keeps the page and marks only the stories failed on %s", async (_, read) => {
+    withStudent(true);
+    mockGetStudentRelationshipStoryRows.mockImplementationOnce(read);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.relationshipStoriesStatus).toBe("failed");
+    expect(result.relationshipStories).toBeNull();
+    expect(result.student.uid).toBe("student-a");
+    expect(logger.error).toHaveBeenCalledWith("Failed to load student relationship stories", expect.anything());
+  });
+
+  it("reports the stories available with their list when the read succeeds", async () => {
+    withStudent(true);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.relationshipStoriesStatus).toBe("available");
+    expect(result.relationshipStories).toEqual([]);
+  });
+
+  it("starts the page's other reads while the story read is still pending", async () => {
+    withStudent(true);
+    let resolveStories: (value: unknown) => void = () => {};
+    mockGetStudentRelationshipStoryRows.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveStories = resolve;
+        }),
+    );
+
+    const pending = loader(createLoaderArgs());
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(mockGetStudentDetailContent).toHaveBeenCalled();
+    expect(mockGetStudentGradingsByStudentWithUsers).toHaveBeenCalled();
+    expect(mockGetTagCountsByStudent).toHaveBeenCalled();
+
+    resolveStories([]);
+    await expect(pending).resolves.toMatchObject({ relationshipStoriesStatus: "available", relationshipStories: [] });
+  });
+
+  it("returns 404 without an unhandled rejection when the story read fails before an absent student resolves", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      let resolveDetail: (value: unknown) => void = () => {};
+      mockGetStudentDetailData.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveDetail = resolve;
+          }),
+      );
+      mockGetStudentRelationshipStoryRows.mockRejectedValueOnce(new Error("story read failed"));
+
+      const pending = loader(createLoaderArgs());
+      // Let the story read reject while StudentDetail is still pending.
+      await new Promise((resolve) => setImmediate(resolve));
+      resolveDetail({ studentCatalog: {}, student: null });
+
+      await expect(pending).rejects.toMatchObject({
+        data: { error: { code: "student.not_found" } },
+        init: { status: 404 },
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 });

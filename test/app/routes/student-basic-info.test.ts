@@ -4,6 +4,7 @@ import type { RecruitedStudentCurrentStateInput } from "~/models/recruited-stude
 const mockGetActiveSensei = jest.fn<(env: Env, request: Request) => Promise<{ id: number } | null>>();
 const mockGetStudentDetailData = jest.fn<(env: Env, uid: string) => Promise<unknown>>();
 const mockGetRecruitedStudents = jest.fn<(env: Env, senseiId: number) => Promise<unknown[]>>();
+const mockGetStudentRelationshipStoryRows = jest.fn<(uid: string) => Promise<unknown>>();
 const mockSaveStudentBasicInfo =
   jest.fn<
     (
@@ -44,6 +45,7 @@ jest.mock("~/auth/authenticator.server", () => ({
 
 jest.mock("~/models/student", () => ({
   getStudentDetailData: mockGetStudentDetailData,
+  getStudentRelationshipStoryRows: mockGetStudentRelationshipStoryRows,
 }));
 
 jest.mock("~/models/recruited-student", () => ({
@@ -250,6 +252,24 @@ describe("student basic info equipment-level action", () => {
       }),
       { requestMode: "legacy" },
     );
+  });
+
+  it("saves without reading the relationship stories, so a failure of only that read does not block a save", async () => {
+    mockGetStudentRelationshipStoryRows.mockRejectedValue(new Error("Field 'relationshipStories' doesn't exist"));
+
+    const response = await action({
+      params: { id: "student-a" },
+      context: { cloudflare: { env } },
+      request: new Request("https://mollulog.test/students/student-a", {
+        method: "POST",
+        body: JSON.stringify({ tier: 3, equip1: 1, equip1Level: 10 }),
+        headers: { "Content-Type": "application/json" },
+      }),
+    } as never);
+
+    expect(response).toMatchObject({ data: { ok: true } });
+    expect(mockSaveStudentBasicInfo).toHaveBeenCalledTimes(1);
+    expect(mockGetStudentRelationshipStoryRows).not.toHaveBeenCalled();
   });
 
   it("defers nullable equipment validation to the locked save with catalog metadata", async () => {

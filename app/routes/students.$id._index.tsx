@@ -1,5 +1,5 @@
 import { ArrowRightIcon } from "@heroicons/react/24/outline";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, Link, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
@@ -9,6 +9,7 @@ import { StudentPreparingState } from "~/components/v2/features/students/Student
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { getPostgresConfirmedRecruitmentGroupRowsListingStudent } from "~/db/postgres/timeline-content-recruitment-groups";
 import { validateStudentEquipmentLevels } from "~/domain/student-calculator";
+import { buildStudentRelationshipStories } from "~/domain/student-relationship-stories";
 import {
   isStaleStudentStateRequestError,
   STUDENT_STATE_STALE_CODE,
@@ -24,7 +25,7 @@ import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getStudentRecruitmentGroupUids } from "~/models/recruitment";
 import { getRecruitedStudents, type RecruitedStudentCurrentStateInput } from "~/models/recruited-student";
 import { getRelationshipLevels, getStudentStateWriteMode } from "~/models/relationship-level";
-import { getStudentDetailData } from "~/models/student";
+import { getStudentDetailData, getStudentRelationshipStoryRows } from "~/models/student";
 import { saveStudentBasicInfo } from "~/models/student-basic-info";
 import { getStudentGradingsByStudentWithUsers } from "~/models/student-grading.server";
 import { getTagCountsByStudent } from "~/models/student-grading-tag.server";
@@ -35,6 +36,7 @@ import { getStudentDetailContent } from "~/views/student-detail-content.server";
 import { getStudentRelevantTimelineContents } from "./students.$id";
 import StudentAiSummaryCard from "./students.$id._components/StudentAiSummaryCard";
 import StudentBasicInfo from "./students.$id._components/StudentBasicInfo";
+import { StudentRelationshipStorySection } from "./students.$id._components/StudentRelationshipStoryList";
 import StudentGradingChart from "./students.$id._components/StudentGradingChart";
 import { StudentKnowledgePopoverProvider } from "./students.$id._components/StudentKnowledgeAnnotations";
 import StudentRaidUsageChart from "./students.$id._components/StudentRaidUsageChart";
@@ -120,8 +122,10 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   });
   const currentUserPromise = getActiveSensei(env, request);
   const allRaidsPromise = getNumberedKoreanRaidSchedules(env);
+  const relationshipStoryRowsPromise = getStudentRelationshipStoryRows(uid);
   currentUserPromise.catch(() => {});
   allRaidsPromise.catch(() => {});
+  relationshipStoryRowsPromise.catch(() => {});
 
   let studentDetailData: Awaited<ReturnType<typeof getStudentDetailData>>;
   try {
@@ -142,6 +146,23 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   if (!student) {
     throw routeError(404, "student.not_found", "해당하는 학생 정보가 없어요");
   }
+
+  // A failed story read fails only its section: the rest of the page, and a save's revalidation, keep working.
+  // Null when the read failed, so a failure never reads as a student without episodes. Joined in the final
+  // Promise.all below, so a slow story read does not hold back the page's other reads.
+  const relationshipStoriesResultPromise = relationshipStoryRowsPromise
+    .then((rows) => {
+      // StudentDetail returned the student, so a missing student here is an inconsistent BAQL read, not absent data.
+      if (!rows) throw new Error("relationship story read returned no student");
+      return {
+        relationshipStories: buildStudentRelationshipStories(rows),
+        relationshipStoriesStatus: "available" as const,
+      };
+    })
+    .catch((error: unknown) => {
+      logger.error("Failed to load student relationship stories", error);
+      return { relationshipStories: null, relationshipStoriesStatus: "failed" as const };
+    });
 
   const studentDetailContentPromise = getStudentDetailContent(publicReadEnv, uid, { ctx });
 
@@ -197,6 +218,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     relationshipLevels,
     studentDetailContent,
     writeMode,
+    { relationshipStories, relationshipStoriesStatus },
   ] = await Promise.all([
     nonPickupRowsPromise,
     extraPageUidsPromise,
@@ -208,6 +230,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     relationshipLevelsPromise,
     studentDetailContentPromise,
     writeModePromise,
+    relationshipStoriesResultPromise,
   ]);
 
   if (studentDetailContent.publishedSummaryError) {
@@ -236,6 +259,8 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       releaseAt: student.releaseAt ? toUtcIso(student.releaseAt) : null,
     },
     studentCatalog: studentDetailData.studentCatalog,
+    relationshipStories,
+    relationshipStoriesStatus,
     myStudentState,
     myRelationshipLevels: Object.fromEntries(
       (relationshipLevels ?? []).map((relationshipLevel) => [
@@ -409,6 +434,8 @@ export default function StudentDetail() {
     studentCatalog,
     myStudentState,
     myRelationshipLevels,
+    relationshipStories,
+    relationshipStoriesStatus,
     initialWriteMode,
     publishedSummary,
     knowledgeEntries,
@@ -450,6 +477,16 @@ export default function StudentDetail() {
     (grading) => currentUser && grading.user.username === currentUser.username,
   );
   const studentInfoReady = Boolean(studentCatalog && student.catalog);
+  // The page's current 인연 랭크 as StudentBasicInfo holds it, saved or not, for the 인연 스토리 section below. It is
+  // kept with the student it belongs to: after moving to another student the route stays mounted, so until that
+  // student's StudentBasicInfo reports its rank the section uses the new student's saved rank, not the last one's.
+  const savedBond = myRelationshipLevels[student.studentVariant.primaryStudent.uid] ?? null;
+  const [reportedBond, setReportedBond] = useState<{ studentUid: string; bond: number | null } | null>(null);
+  const currentBond = reportedBond?.studentUid === student.uid ? reportedBond.bond : savedBond;
+  const handleBondChange = useCallback(
+    (bond: number | null) => setReportedBond({ studentUid: student.uid, bond }),
+    [student.uid],
+  );
 
   return (
     <>
@@ -466,6 +503,7 @@ export default function StudentDetail() {
               released={student.released}
               recruited={myStudentState !== null}
               relatedRelationshipLevels={myRelationshipLevels}
+              onBondChange={handleBondChange}
               nullableSemantics={writeMode === "nullable"}
               knowledgeEntries={knowledgeEntries}
               knowledgeLookupStatus={knowledgeLookupStatus}
@@ -563,6 +601,10 @@ export default function StudentDetail() {
           )}
         </div>
       </div>
+
+      {studentInfoReady ? (
+        <StudentRelationshipStorySection stories={relationshipStories} status={relationshipStoriesStatus} bond={currentBond} />
+      ) : null}
 
       {recruitments.length > 0 && <RecruitmentHistoryList recruitments={recruitments} />}
     </>

@@ -32,6 +32,8 @@ type StudentBasicInfoProps = {
   recruited: boolean;
   savedState: StudentCalculatorState;
   relatedRelationshipLevels: Record<string, number | null>;
+  /** Called with the page's current 인연 랭크 (`state.bond`) whenever it changes, saved or not. */
+  onBondChange?: (bond: number | null) => void;
   nullableSemantics: boolean;
   knowledgeEntries: PublicKnowledgeEntry[];
   knowledgeLookupStatus: "available" | "failed";
@@ -89,7 +91,7 @@ export function getAbilityReleaseDisabledReason(tier: number, level = 90): strin
 
 export default function StudentBasicInfo({
   student, catalog, signedIn, currentUserId, released, recruited, savedState,
-  relatedRelationshipLevels, nullableSemantics, knowledgeEntries, knowledgeLookupStatus, aiSummary, gradingSummary,
+  relatedRelationshipLevels, onBondChange, nullableSemantics, knowledgeEntries, knowledgeLookupStatus, aiSummary, gradingSummary,
 }: StudentBasicInfoProps) {
   const fetcher = useFetcher<SaveResult>();
   const { hash } = useLocation();
@@ -110,6 +112,9 @@ export default function StudentBasicInfo({
     [currentUserId, stateStudentUid],
   );
   const resolved = useMemo(() => resolveStudentCalculatorState(student, state, catalog), [student, state, catalog]);
+  useEffect(() => {
+    onBondChange?.(state.bond);
+  }, [onBondChange, state.bond]);
   const selectedGearTier = student.catalog?.gear?.tiers.find((tier) => tier.tier === resolved.equipSpecial);
   const relatedFavorStates = useMemo(
     () => student.character.studentVariants.flatMap((variant) => {

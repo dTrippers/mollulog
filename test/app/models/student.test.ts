@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { type DocumentNode, print } from "graphql";
 import { Attack, Defense, RoleEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import {
@@ -8,6 +9,7 @@ import {
   getStudentDetailData,
   getStudentForms,
   getStudentHeader,
+  getStudentRelationshipStoryRows,
   getStudentSkillItemsBatch,
   getStudentWeaponAvailability,
   syncRawStudents,
@@ -314,5 +316,61 @@ describe("student detail and header release", () => {
       released: false,
     });
     mockForecastReleaseDates.mockResolvedValue(new Map());
+  });
+});
+
+describe("getStudentRelationshipStoryRows", () => {
+  const jpRows = [
+    { uid: "jp-1", episode: 1, favorRank: 2, pyroxeneAmount: 40, memoryLobby: false, title: "첫 화" },
+    { uid: "jp-2", episode: 2, favorRank: 5, pyroxeneAmount: 40, memoryLobby: false, title: "둘째 화" },
+  ];
+
+  it("returns the variant's JP rows in BAQL's order", async () => {
+    mockedRunQuery.mockResolvedValueOnce({
+      data: { student: { studentVariant: { relationshipStories: jpRows } } },
+      error: undefined,
+    } as never);
+
+    await expect(getStudentRelationshipStoryRows("10000")).resolves.toEqual(jpRows);
+    expect(mockedRunQuery).toHaveBeenLastCalledWith(expect.anything(), { uid: "10000" });
+  });
+
+  it("reads only the JP rows", async () => {
+    mockedRunQuery.mockResolvedValueOnce({ data: { student: null }, error: undefined } as never);
+    await getStudentRelationshipStoryRows("10000");
+
+    const document = mockedRunQuery.mock.lastCall?.[0];
+    expect(document).toBeDefined();
+    const query = print(document as DocumentNode);
+    expect(query).toContain("relationshipStories(region: jp)");
+    expect(query).not.toContain("region: gl");
+    expect(query).not.toContain("jpRelationshipStoryUid");
+  });
+
+  it("returns null for a student BAQL does not return", async () => {
+    mockedRunQuery.mockResolvedValueOnce({ data: { student: null }, error: undefined } as never);
+
+    await expect(getStudentRelationshipStoryRows("missing")).resolves.toBeNull();
+  });
+
+  it("throws a GraphQL error instead of returning no rows", async () => {
+    const error = new Error("Field 'relationshipStories' doesn't exist on type 'StudentVariant'");
+    mockedRunQuery.mockResolvedValueOnce({ data: undefined, error } as never);
+
+    await expect(getStudentRelationshipStoryRows("10000")).rejects.toBe(error);
+  });
+
+  it("throws when BAQL returns no data", async () => {
+    mockedRunQuery.mockResolvedValueOnce({ data: undefined, error: undefined } as never);
+
+    await expect(getStudentRelationshipStoryRows("10000")).rejects.toThrow(
+      "failed to fetch student relationship stories",
+    );
+  });
+
+  it("passes a transport failure through", async () => {
+    mockedRunQuery.mockRejectedValueOnce(new Error("network down"));
+
+    await expect(getStudentRelationshipStoryRows("10000")).rejects.toThrow("network down");
   });
 });

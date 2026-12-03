@@ -393,6 +393,32 @@ export async function getStudentDetailData(env: Env, uid: string) {
   return { ...data, student: withKoreanRelease(data.student, forecastDates) };
 }
 
+const studentRelationshipStoriesQuery = graphql(`
+  query StudentRelationshipStories($uid: String!) {
+    student(uid: $uid) {
+      studentVariant {
+        relationshipStories(region: jp) {
+          uid episode favorRank pyroxeneAmount memoryLobby
+          title(language: ko)
+        }
+      }
+    }
+  }
+`);
+
+/**
+ * The JP relationship story rows of the student's variant, in BAQL's order (by episode), read apart from
+ * `StudentDetail` so that a failure of these fields fails only the readers that show them. A GraphQL error or a
+ * transport failure throws; a student BAQL does not return is `null`.
+ */
+export async function getStudentRelationshipStoryRows(uid: string) {
+  const { data, error } = await runQuery(studentRelationshipStoriesQuery, { uid });
+  if (error) throw error;
+  if (!data) throw new Error("failed to fetch student relationship stories");
+  if (!data.student) return null;
+  return data.student.studentVariant.relationshipStories;
+}
+
 export type StudentGrowthVisuals = {
   skillConfigurations: NonNullable<
     NonNullable<StudentGrowthVisualsQuery["students"][number]["catalog"]>
