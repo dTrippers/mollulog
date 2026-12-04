@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import {
+  buildCellApplyPayload,
   buildCellReviewAttentionCounts,
   buildCellReviewPreviewSummary,
   CellReviewPanel,
@@ -118,6 +119,24 @@ describe("resource cell review preview", () => {
         },
       ),
     ).toEqual({ applicableChanged: 1, unchangedSafe: 0, omitted: 1, omittedReasons: { outvoted: 1 } });
+  });
+
+  it("excludes a cell whose quantity was cleared without blocking the apply payload", () => {
+    const edits = {
+      "0:0": { quantity: "", quantityTouched: true, excluded: true, exclusionTouched: true },
+      "0:1": { quantity: "7", quantityTouched: true },
+    };
+
+    expect(buildCellApplyPayload(cells, edits)).toEqual([
+      { imageIndex: 0, position: 0, excluded: true },
+      { imageIndex: 0, position: 1, quantity: 7 },
+    ]);
+    expect(buildCellReviewPreviewSummary(cells, edits, { "100": 2, "200": 3 })).toEqual({
+      applicableChanged: 1,
+      unchangedSafe: 0,
+      omitted: 2,
+      omittedReasons: { excluded: 1, unresolved_item: 1 },
+    });
   });
 
   it("treats a quantity still being typed as unread", () => {

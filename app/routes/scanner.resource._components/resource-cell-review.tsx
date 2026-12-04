@@ -106,7 +106,9 @@ function toCellPatch(cell: ReviewCell, edit: CellEdit | undefined, quantity: num
 export function buildCellApplyPayload(cells: ReviewCell[], edits: Record<string, CellEdit>): OcrCellPatch[] {
   return cells.flatMap((cell) => {
     const edit = edits[cellAddressKey(cell)];
-    const quantity = edit?.quantityTouched ? parseEditedCellQuantity(edit.quantity) : undefined;
+    // An excluded cell's quantity is never read, so a cleared quantity does not block the apply.
+    const excluded = edit?.exclusionTouched === true && edit.excluded === true;
+    const quantity = edit?.quantityTouched && !excluded ? parseEditedCellQuantity(edit.quantity) : undefined;
     const patch = toCellPatch(cell, edit, quantity);
     return patch ? [patch] : [];
   });

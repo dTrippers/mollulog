@@ -483,7 +483,13 @@ export function evaluateOcrInventoryReview(
     const decision = decideUid(cells);
     if (decision.kind === "unresolved") {
       unresolvedUids.push({ itemUid, reason: decision.reason });
-      for (const cell of cells) omittedCells.push(omitCell(cell, "unresolved_uid", itemUid));
+      for (const cell of cells) {
+        omittedCells.push(
+          cell.effectiveQuantity === null
+            ? omitCell(cell, "unresolved_quantity")
+            : omitCell(cell, "unresolved_uid", itemUid),
+        );
+      }
       continue;
     }
     if (decision.kind === "no_quantity") {

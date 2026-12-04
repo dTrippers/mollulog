@@ -157,6 +157,20 @@ describe("OCR inventory cell review", () => {
     expect(evaluation.unresolvedUids).toEqual([{ itemUid: "100", reason: "split_within_image" }]);
   });
 
+  it("keeps an unread cell of an unresolved UID as an unread quantity", () => {
+    const evaluation = evaluate(
+      reviewOf([{ observations: [item(5)] }, { observations: [item(6)] }, { observations: [item(null)] }]),
+    );
+
+    expect(evaluation.unresolvedUids).toEqual([{ itemUid: "100", reason: "no_majority" }]);
+    expect(evaluation.omittedCells.map(({ imageIndex, reason }) => [imageIndex, reason])).toEqual([
+      [0, "unresolved_uid"],
+      [1, "unresolved_uid"],
+      [2, "unresolved_quantity"],
+    ]);
+    expect(evaluation.omittedCells[2]).not.toHaveProperty("unresolvedUid");
+  });
+
   it("treats an approximate and an exact reading of one value as the same vote value", () => {
     const evaluation = evaluate(
       reviewOf([{ observations: [item(20_000, false)] }, { observations: [item(20_000, true)] }]),
