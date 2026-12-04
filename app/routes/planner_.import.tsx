@@ -58,6 +58,7 @@ import { getTimelineContents } from "~/models/timeline-dates.server";
 import { nowUtcIso } from "~/lib/date-time";
 import type { EventShopPlanDisplayCatalog, EventShopStateLookupResponse } from "~/routes/api.planner.event-shop-states";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 type GuestPlannerSelection = {
   resources: boolean;
@@ -198,6 +199,9 @@ const emptySelection = (): GuestPlannerSelection => ({
 });
 
 export const meta: MetaFunction = () => [{ title: "데이터 가져오기 | 몰루로그" }];
+
+// Imports guest data into the signed-in person's account.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

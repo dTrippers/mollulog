@@ -17,6 +17,10 @@ import { deleteStudentGrading, getStudentGrading, upsertStudentGrading } from "~
 import { STUDENT_GRADING_TAG_DISPLAY, type StudentGradingTagValue } from "~/models/student-grading-tag";
 import { StudentDetailErrorBoundary } from "./students.$id._components/StudentDetailErrorBoundary";
 import { socialMeta } from "~/lib/seo";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+
+// The signed-in person's own grading of a student; signed out, it sends the visitor to the student page.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ params, request, context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

@@ -9,6 +9,7 @@ import { WALKTHROUGH_TIMELINE_SCHEMA_VERSION } from "~/domain/walkthrough-timeli
 import { isActionValidationError } from "~/lib/action-errors";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { getAllStudentsMap } from "~/models/student";
 import {
   loadTimelineEditorOptions,
@@ -20,6 +21,9 @@ type ActionData = { error: string };
 
 export const meta: MetaFunction = () => [{ title: "공략/타임라인 작성 | 몰루로그" }];
 export const ErrorBoundary = WalkthroughRouteError;
+
+// Writes a new timeline as the signed-in person.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const env = context.cloudflare.env;

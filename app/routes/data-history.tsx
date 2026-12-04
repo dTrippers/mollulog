@@ -9,6 +9,7 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import { API_AUDIT_HISTORY_FILTERS, type ApiAuditHistoryFilter } from "~/domain/api-audit-history";
 import type { ApiScope } from "~/domain/mollulog-api-spec";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import type { ApiAuditEvent } from "~/models/mollulog-api";
 import { getDataHistoryView } from "~/views/data-history.server";
@@ -33,6 +34,9 @@ const filterLabels: Record<ApiAuditHistoryFilter, string> = {
   api: "API",
 };
 const historyFilters = API_AUDIT_HISTORY_FILTERS;
+
+// The signed-in person's own data change history.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;

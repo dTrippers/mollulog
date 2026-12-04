@@ -6,6 +6,7 @@ import { PageMain } from "~/components/v2/layout/PageMain";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { getDeveloperScopeSummary } from "~/domain/mollulog-api-spec";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { getOAuthApplications } from "~/models/mollulog-oauth";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
@@ -18,6 +19,9 @@ export const headers: HeadersFunction = ({ parentHeaders }) => {
   responseHeaders.set("Cache-Control", privateHeaders["Cache-Control"]);
   return responseHeaders;
 };
+
+// The signed-in person's own OAuth applications.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;
@@ -60,7 +64,7 @@ export default function DeveloperApplications() {
             애플리케이션 목록을 불러오지 못했어요.
           </p>
         ) : applications.length === 0 ? (
-            <section className="flex flex-col items-center justify-center gap-3 rounded-lg bg-v2-surface px-v2-block-p py-8 text-center">
+          <section className="flex flex-col items-center justify-center gap-3 rounded-lg bg-v2-surface px-v2-block-p py-8 text-center">
             <Squares2X2Icon aria-hidden="true" className="size-8 text-v2-fg-tertiary" />
             <h3 className="text-base font-semibold">애플리케이션이 없어요</h3>
           </section>

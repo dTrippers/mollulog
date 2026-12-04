@@ -72,6 +72,7 @@ import {
   toWalkthroughRouteStudent,
   walkthroughReferencedStudentUids,
 } from "./timelines._components/timeline-route-data.server";
+import { hideOnOwnerOnlyTimeline, type PageShareHandle } from "~/lib/page-share";
 
 const NOT_FOUND_MESSAGE = "공략/타임라인을 찾을 수 없어요.";
 const FEEDBACK_TITLE = "의견/오류 제보";
@@ -88,6 +89,9 @@ export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
 export const ErrorBoundary = WalkthroughRouteError;
 
 type ActionData = { error: string };
+
+// Only the author can open a private timeline, or any timeline of a private profile.
+export const handle = { pageShare: hideOnOwnerOnlyTimeline } satisfies PageShareHandle;
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
@@ -138,6 +142,9 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     demo,
     signedIn: currentUser !== null,
     author: author ? { username: author.username } : null,
+    // For the share button rule; a private value only reaches the author, the one viewer who can open this page.
+    timelineVisibility: timeline.visibility,
+    authorProfileVisibility: author?.profileVisibility ?? null,
     bossName: bossName ?? (demo ? DEMO_WALKTHROUGH_BOSS_NAME : null),
     otherGuidesPath: latestBossSchedule
       ? `/timelines?${new URLSearchParams({

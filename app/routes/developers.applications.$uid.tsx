@@ -22,6 +22,7 @@ import {
 } from "~/models/mollulog-oauth";
 import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction = () => [{ title: "애플리케이션 | 몰루로그" }];
 
@@ -36,6 +37,9 @@ type ApplicationView = Pick<OAuthApplication, "uid" | "name" | "clientId" | "red
   updatedAt: string;
   clientSecretIssuedAt: string;
 };
+
+// An OAuth application of the signed-in person only (`getOwnedOAuthApplication`).
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export async function loader({ context, request, params }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;

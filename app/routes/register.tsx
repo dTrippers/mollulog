@@ -17,6 +17,7 @@ import { deletePendingSenseiRegistration, getPendingSenseiRegistration } from "~
 import { getSenseiById, getSenseiByUsername } from "~/models/sensei";
 import { getAllStudents } from "~/models/student";
 import { rememberPendingAuthEvent } from "~/lib/google-analytics-events.client";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction = () => [{ title: "선생님 등록 | 몰루로그" }];
 
@@ -34,6 +35,9 @@ type ActionData = {
     bio: string | null;
   };
 };
+
+// Registration of the signed-in account.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

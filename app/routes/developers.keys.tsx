@@ -19,6 +19,7 @@ import {
   revokePersonalApiKey,
 } from "~/models/mollulog-api";
 import { formatKeyExpiryRemaining } from "./developers._components/api-key-expiry";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction = () => [{ title: "API 키 | 몰루로그" }];
 
@@ -35,6 +36,9 @@ type PersonalApiKeyView = Omit<PersonalApiKey, "createdAt" | "expiresAt" | "last
   lastUsedAt: string | null;
   revokedAt: string | null;
 };
+
+// The signed-in person's own API keys.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;

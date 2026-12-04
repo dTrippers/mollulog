@@ -8,8 +8,12 @@ import { parseRaidRecordListQuery, raidRecordListTo } from "./$username.raids._c
 import { requireRaidRecordOwner } from "./$username.raids._components/raid-record-owner.server";
 import { handleRaidRecordTableAction } from "./$username.raids._components/raid-record-table.server";
 import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction = () => [{ title: "총력전·대결전 기록 표로 입력 | 몰루로그" }];
+
+// An editor of the signed-in person's own records; anyone else is sent elsewhere.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

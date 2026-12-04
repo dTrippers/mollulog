@@ -55,6 +55,7 @@ import {
   getPickupRecordIssues,
   type PickupRecordField,
 } from "./$username.pickups._components/pickup-record-validation";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => [
   { title: `${data?.currentPickupHistory ? "모집 기록 편집" : "모집 기록 추가"} | 몰루로그` },
@@ -115,6 +116,9 @@ export function getVisibleTier3StudentUids(studentUids: string[], tier3Count?: n
 export function shouldSkipTier3StudentListInitially(tier3Count?: number, tier3StudentUids: string[] = []) {
   return (tier3Count ?? 0) > 0 && tier3StudentUids.length === 0;
 }
+
+// An editor of the signed-in person's own records; anyone else is sent elsewhere.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

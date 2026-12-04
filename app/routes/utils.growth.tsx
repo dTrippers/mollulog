@@ -6,6 +6,7 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { AsideLinks, LinkTarget, MobileActionBar, PageAside, PageHeader, V2Page } from "~/components/v2/layout";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { getLogger } from "~/lib/observability.server";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { socialMeta } from "~/lib/seo";
 import { loadDeferredGrowthPlannerData } from "./utils.growth._components/growth-data.server";
 import { mergeGrowthStudentUpdate } from "./utils.growth._components/growth-student-update";
@@ -44,6 +45,9 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
 
   return defaultShouldRevalidate;
 };
+
+// The signed-in person's own growth plans; the layout loader needs sign-in for every screen under it.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const env = context.cloudflare.env;

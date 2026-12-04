@@ -10,6 +10,7 @@ import {
 import { getPostgresWalkthroughTimeline } from "~/db/postgres/walkthrough-timelines";
 import { DEMO_WALKTHROUGH_TIMELINE, isDemoWalkthroughTimelineUid } from "~/domain/walkthrough-timeline-demo";
 import { routeError } from "~/lib/http-errors";
+import { hideOnOwnerOnlyTimeline, type PageShareHandle } from "~/lib/page-share";
 import { socialMeta } from "~/lib/seo";
 import { getSenseiById, isSenseiProfileVisibleTo } from "~/models/sensei";
 import { getAllStudentsMap } from "~/models/student";
@@ -22,6 +23,9 @@ export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
     ...socialMeta({ title, pathname: location.pathname }),
   ];
 };
+
+// Only the author can open a private timeline, or any timeline of a private profile.
+export const handle = { pageShare: hideOnOwnerOnlyTimeline } satisfies PageShareHandle;
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
@@ -42,6 +46,9 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   return {
     uid: timeline.uid,
     title: timeline.title,
+    // For the share button rule; a private value only reaches the author, the one viewer who can open this page.
+    timelineVisibility: timeline.visibility,
+    authorProfileVisibility: author?.profileVisibility ?? null,
     parties: timeline.document.parties,
     studentsByUid: Object.fromEntries(Object.entries(students).map(([uid, student]) => [uid, { name: student.name }])),
   };

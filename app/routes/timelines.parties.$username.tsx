@@ -4,6 +4,7 @@ import { useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { Page, RouteErrorBoundary } from "~/components/features/layout";
 import { Callout } from "~/components/primitives";
+import { hideOnPrivateProfile, type PageShareHandle } from "~/lib/page-share";
 import { socialMeta } from "~/lib/seo";
 import { getUserParties } from "~/models/party.server";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
@@ -23,6 +24,9 @@ export const meta: MetaFunction = ({ params, location }) => {
 
 export const ErrorBoundary = RouteErrorBoundary;
 
+// Outside the `$username` layout, so it declares the profile rule itself.
+export const handle = { pageShare: hideOnPrivateProfile } satisfies PageShareHandle;
+
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const currentUser = await getActiveSensei(env, request, ctx);
@@ -38,6 +42,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
   return {
     username: sensei.username,
+    profileVisibility: sensei.profileVisibility,
     parties: userParties.reverse(),
     students: allStudents.map((student) => ({
       uid: student.uid,

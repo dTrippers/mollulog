@@ -14,6 +14,7 @@ import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { createOAuthApplication, getOAuthApplications, OAuthApplicationInputError } from "~/models/mollulog-oauth";
 import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction = () => [{ title: "새 애플리케이션 | 몰루로그" }];
 
@@ -23,6 +24,9 @@ export const headers: HeadersFunction = ({ parentHeaders }) => {
   responseHeaders.set("Cache-Control", privateHeaders["Cache-Control"]);
   return responseHeaders;
 };
+
+// Creates an OAuth application for the signed-in person.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;

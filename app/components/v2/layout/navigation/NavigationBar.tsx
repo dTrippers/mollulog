@@ -36,6 +36,7 @@ import { cn } from "~/lib/utils";
 import { timelineContentTypeLocale } from "~/locales/ko";
 import type { SearchResponse, SearchResult } from "~/routes/api.search";
 import { v2FocusRing } from "../styles";
+import { MobilePageShareButton } from "./MobilePageShareButton";
 import {
   mobileNavigationSettingsPath,
   mobileNavigationTutorialStorageKey,
@@ -1000,7 +1001,10 @@ function MobileBrandHeader({
   }, [searchResetKey]);
 
   return (
-    <header data-v2-fixed-bar="top" className="lg:hidden fixed inset-x-0 top-0 z-layer-navigation flex flex-col bg-v2-nav">
+    <header
+      data-v2-fixed-bar="top"
+      className="lg:hidden fixed inset-x-0 top-0 z-layer-navigation flex flex-col bg-v2-nav"
+    >
       <div className="flex h-[var(--mobile-header-row-height)] w-full items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
         <Link
           to="/"
@@ -1012,6 +1016,7 @@ function MobileBrandHeader({
         </Link>
 
         <div className="-mr-1 flex items-center gap-1">
+          <MobilePageShareButton />
           <button
             type="button"
             className={cn(

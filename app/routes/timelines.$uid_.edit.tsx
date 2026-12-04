@@ -10,6 +10,7 @@ import {
 import { isActionValidationError } from "~/lib/action-errors";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { getAllStudentsMap } from "~/models/student";
 import {
   loadTimelineEditorOptions,
@@ -26,6 +27,9 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => [
 ];
 export const ErrorBoundary = WalkthroughRouteError;
 
+// Edits a timeline of the signed-in person only.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
+
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const env = context.cloudflare.env;
   const currentUser = await getActiveSensei(env, request);
@@ -34,7 +38,8 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     ? await getPostgresWalkthroughTimeline(env, params.uid, { ctx: context.cloudflare.ctx })
     : null;
   if (!timeline) throw routeError(404, "timeline.not_found", NOT_FOUND_MESSAGE);
-  if (timeline.userId !== currentUser.id) throw routeError(403, "timeline.forbidden", "이 타임라인을 수정할 수 없어요.");
+  if (timeline.userId !== currentUser.id)
+    throw routeError(403, "timeline.forbidden", "이 타임라인을 수정할 수 없어요.");
   return { timeline, ...(await loadTimelineEditorOptions(env, currentUser.id)) };
 };
 

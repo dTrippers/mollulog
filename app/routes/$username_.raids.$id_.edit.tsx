@@ -16,6 +16,7 @@ import { loadRaidRecordFormData } from "~/views/raid-records";
 import { handleRaidRecordFormAction, raidRecordListPath } from "./$username.raids._components/raid-record-form.server";
 import { requireRaidRecordOwner } from "./$username.raids._components/raid-record-owner.server";
 import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction = () => [{ title: "총력전·대결전 기록 수정 | 몰루로그" }];
 
@@ -24,6 +25,9 @@ async function loadOwnRecord(env: Env, userId: number, uid: string | undefined, 
   if (!record) throw routeError(404, "raid_record.not_found", "기록을 찾을 수 없어요");
   return record;
 }
+
+// An editor of the signed-in person's own records; anyone else is sent elsewhere.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

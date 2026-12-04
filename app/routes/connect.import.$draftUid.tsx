@@ -23,6 +23,7 @@ import {
 import { createAnalyticsEventsCookie } from "~/lib/analytics-redirect.server";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { isServerRouteError, normalizeRouteError } from "~/lib/route-error";
 import { cn } from "~/lib/utils";
 import { getStudentGearData } from "~/models/growth-resource";
@@ -61,6 +62,9 @@ type ActionData = SyncDraftReviewActionData;
 export const meta: MetaFunction = () => [{ title: "가져온 데이터 검토 | 몰루로그" }];
 
 const DRAFT_NOT_FOUND_MESSAGE = "가져온 데이터를 찾을 수 없어요";
+
+// An import draft of the signed-in person.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const env = context.cloudflare.env;
