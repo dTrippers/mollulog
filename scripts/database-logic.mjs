@@ -257,7 +257,7 @@ const DROP_TRIGGER = sqlPattern(String.raw`^\s*DROP\s+TRIGGER\s+(?:IF\s+EXISTS\s
 const DROP_ROUTINE = /^\s*DROP\s+(FUNCTION|PROCEDURE)\s+(?:IF\s+EXISTS\s+)?([\s\S]*)$/i;
 const DROP_TABLE = /^\s*DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\s\S]*)$/i;
 const CREATE_INDEX = sqlPattern(
-  String.raw`^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:(?:IF\s+NOT\s+EXISTS\s+)?(IDENT)\s+)?ON\s+(?:ONLY\s+)?(IDENT)\s*(?:USING\s+[A-Za-z_]\w*\s*)?\(`,
+  String.raw`^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:(?:IF\s+NOT\s+EXISTS\s+)?(IDENT)\s+)?ON\s+(?:ONLY\s+)?(IDENT)\s*(?:USING\s+IDENT\s*)?\(`,
 );
 const DROP_INDEX = /^\s*DROP\s+INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+EXISTS\s+)?([\s\S]*)$/i;
 const ALTER_INDEX_RENAME = sqlPattern(
@@ -269,8 +269,9 @@ const PLAIN_INDEX_ELEMENT = sqlPattern(
   String.raw`^\s*(IDENT)(?:\s+COLLATE\s+IDENT)?(?:\s+(?!ASC\b|DESC\b|NULLS\b)IDENT)?(?:\s+(?:ASC|DESC))?(?:\s+NULLS\s+(?:FIRST|LAST))?\s*$`,
 );
 const CONSTRAINT_KEYWORD = /\bREFERENCES\b|\bFOREIGN\s+KEY\b|\bCHECK\s*\(/i;
+// A CREATE INDEX that CREATE_INDEX cannot read, such as one inside a DO block, is reported as unparsed.
 const LOGIC_KEYWORD =
-  /\bREFERENCES\b|\bFOREIGN\s+KEY\b|\bCHECK\s*\(|\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?(?:TRIGGER|FUNCTION|PROCEDURE)\b/i;
+  /\bREFERENCES\b|\bFOREIGN\s+KEY\b|\bCHECK\s*\(|\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?(?:TRIGGER|FUNCTION|PROCEDURE)\b|\bCREATE\s+(?:UNIQUE\s+)?INDEX\b/i;
 
 function droppedNames(list) {
   return splitTopLevel(list.replace(/\b(?:CASCADE|RESTRICT)\s*$/i, ""), 0, ",").map((part) =>
@@ -556,8 +557,9 @@ function chainedCalls(masked, close) {
   }
 }
 
-// Reads the indexes (index(), uniqueIndex()) and unique constraints (unique()) of a Drizzle schema whose chain carries
-// an expression, a WHERE clause or NULLS NOT DISTINCT. A name given by a string constant of the same file is resolved.
+// Reads the indexes (index(), uniqueIndex()) and unique constraints (unique(), a column's .unique()) of a Drizzle schema
+// that carry an expression, a WHERE clause or NULLS NOT DISTINCT. A name given by a string constant of the same file is
+// resolved; a column's unnamed .unique() has Drizzle's name `<table>_<column>_unique`.
 function drizzleIndexItems({ masked, source, filename, tableAt, location }) {
   const constants = new Map(
     [...masked.matchAll(/\bconst\s+(\w+)\s*=\s*"([^"]+)"\s*;/g)].map((match) => [match[1], match[2]]),
@@ -588,6 +590,32 @@ function drizzleIndexItems({ masked, source, filename, tableAt, location }) {
       table && name
         ? { kind: "index", table: table.name, constraintName: name, reasons, location: location(match.index) }
         : unparsed(`${match[1]}(`, filename, source, match.index),
+    );
+  }
+  for (const match of masked.matchAll(/\.unique\s*\(/g)) {
+    const open = match.index + match[0].length - 1;
+    const close = closingParenthesis(masked, open);
+    if (close === -1) continue;
+    const [nameArgument, config] = splitTopLevel(masked.slice(open + 1, close), 0, ",").map((part) => part.text.trim());
+    const options = nameArgument?.startsWith("{") ? nameArgument : config;
+    if (!options || !/\bnulls\s*:\s*["']not distinct["']/.test(options)) continue;
+    const table = tableAt(match.index);
+    const before = table ? masked.slice(table.index, match.index) : "";
+    const property = [...before.matchAll(/(?:^|[{,\n])\s*(\w+)\s*:\s*\w+\(\s*(?:"([^"]+)")?/g)].at(-1);
+    const name =
+      nameArgument === options || nameArgument === undefined || nameArgument === "undefined"
+        ? property && `${table.name}_${property[2] ?? property[1]}_unique`
+        : (nameArgument.match(/^"([^"]+)"$/)?.[1] ?? constants.get(nameArgument));
+    items.push(
+      table && name
+        ? {
+            kind: "index",
+            table: table.name,
+            constraintName: name,
+            reasons: ["NULLS NOT DISTINCT"],
+            location: location(match.index),
+          }
+        : unparsed(".unique(", filename, source, match.index),
     );
   }
   return items;

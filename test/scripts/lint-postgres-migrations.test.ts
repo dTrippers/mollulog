@@ -166,6 +166,16 @@ describe("PostgreSQL migration lint", () => {
       ].join("\n"),
       "index timeline_contents.example_content_run_uidx [expression, NULLS NOT DISTINCT, WHERE]",
     ],
+    [
+      "an index with a quoted method",
+      'CREATE UNIQUE INDEX example_active_uidx ON example USING "btree" (user_id) WHERE archived_at IS NULL;\n',
+      "index example.example_active_uidx [WHERE]",
+    ],
+    [
+      "an index inside a DO block",
+      "DO $$\nBEGIN\n  CREATE UNIQUE INDEX example_active_uidx ON example (user_id) WHERE archived_at IS NULL;\nEND $$;\n",
+      "unparsed CREATE UNIQUE INDEX at 20261201000100_new.sql:3",
+    ],
   ])("rejects %s in a migration", (_name, sql, key) => {
     const result = lintFixture({ migrations: { "20261201000100_new.sql": sql } });
     expect(result.status).toBe(1);
@@ -377,6 +387,24 @@ export const pgCouponRegistrationsTable = pgTable(
 );
 `,
       "index coupon_registrations.coupon_registrations_pair_key [NULLS NOT DISTINCT]",
+    ],
+    [
+      "column-level NULLS NOT DISTINCT unique",
+      `
+export const pgCouponRegistrationsTable = pgTable("coupon_registrations", {
+  code: text().unique("coupon_registrations_code_key", { nulls: "not distinct" }),
+});
+`,
+      "index coupon_registrations.coupon_registrations_code_key [NULLS NOT DISTINCT]",
+    ],
+    [
+      "unnamed column-level NULLS NOT DISTINCT unique",
+      `
+export const pgCouponRegistrationsTable = pgTable("coupon_registrations", {
+  couponCode: text("coupon_code").unique(undefined, { nulls: "not distinct" }),
+});
+`,
+      "index coupon_registrations.coupon_registrations_coupon_code_unique [NULLS NOT DISTINCT]",
     ],
   ])("rejects a Drizzle schema %s declaration", (_name, declaration, key) => {
     const result = lintFixture({ schema: couponsSchema + declaration });
