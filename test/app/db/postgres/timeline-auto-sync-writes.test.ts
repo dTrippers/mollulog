@@ -60,7 +60,7 @@ describe("applyPostgresTimelineAutoSyncPlan", () => {
 
     const [insert, ...others] = statements().filter((statement) => statement.text.startsWith("insert"));
     expect(others).toEqual([]);
-    expect(insert?.text).toContain('on conflict do nothing returning "uid"');
+    expect(insert?.text).toContain('on conflict ("uid") do nothing returning "uid"');
     expect(insert?.values).toEqual(
       expect.arrayContaining([
         "campaign-21000210",
@@ -71,41 +71,6 @@ describe("applyPostgresTimelineAutoSyncPlan", () => {
       ]),
     );
     expect(result).toEqual({ createdUids: ["campaign-21000210"], updatedUids: [] });
-  });
-
-  it("skips a planned row that an admin's row for the same campaign took meanwhile, and still writes the rest", async () => {
-    // PostgreSQL inserts nothing for the conflicting row, under either unique key, so the insert returns no uid.
-    const { options, statements } = recordingClient((text) => {
-      if (text.startsWith('insert into "timeline_contents"')) return [];
-      if (text.startsWith('update "timeline_contents"')) return [["event-844-rerun"]];
-      return [];
-    });
-
-    const result = await applyPostgresTimelineAutoSyncPlan(
-      env,
-      {
-        updateStartedRows: true,
-        creates: [campaignCreate()],
-        updates: [
-          {
-            uid: "event-844-rerun",
-            startAt: toUtcIso("2099-12-02T02:00:00Z"),
-            endAt: null,
-            endless: true,
-            match: { contentType: "event", contentUid: "844", runType: "rerun", occurrence: null },
-            readSchedule: READ_SCHEDULE,
-          },
-        ],
-      },
-      NOW,
-      options,
-    );
-
-    const insert = statements().find((statement) => statement.text.startsWith('insert into "timeline_contents"'));
-    // No conflict target: the content-key index is skipped like the uid key, instead of aborting the transaction.
-    expect(insert?.text).toMatch(/ on conflict do nothing returning "uid"$/);
-    expect(statements().map((statement) => statement.text)).toContain("commit");
-    expect(result).toEqual({ createdUids: [], updatedUids: ["event-844-rerun"] });
   });
 
   it("updates a content-key row only while it still has the matched content, comparing a null occurrence", async () => {

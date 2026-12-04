@@ -376,10 +376,8 @@ export async function applyPostgresTimelineAutoSyncPlan(
                 updatedAt: writtenAt,
               })),
             )
-            // An admin may create a row between the read and this write, with the same uid or with another uid for the
-            // same BAQL record (`timeline_contents_content_run_uidx`); their row wins either way, and the rest of the
-            // run is written.
-            .onConflictDoNothing()
+            // An admin may create the same uid between the read and this write; their row wins.
+            .onConflictDoNothing({ target: pgTimelineContentsTable.uid })
             .returning({ uid: pgTimelineContentsTable.uid });
           createdUids = inserted.map((row) => row.uid);
         }

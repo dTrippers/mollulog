@@ -10,7 +10,24 @@
     "foreign key ocr_job_results(attempt_uid) references ocr_attempts",
     "foreign key chat_messages(conversation_id) references chat_conversations",
     "trigger api_keys_sync_legacy_scopes_before_insert on api_keys",
-    "function sync_api_key_scopes_from_legacy_columns"
+    "function sync_api_key_scopes_from_legacy_columns",
+    "index timeline_contents.timeline_contents_recruitment_group_uid_idx",
+    "index community_posts.community_posts_feed_order_idx",
+    "index community_posts.community_posts_student_review_per_user_uidx",
+    "index sync_drafts.sync_drafts_user_source_ref_uidx",
+    "index ocr_jobs.ocr_jobs_pending_storage_purge_idx",
+    "index cache_refresh_jobs.cache_refresh_jobs_active_slot_uidx",
+    "index student_summary_revisions.student_summary_revisions_identity_uidx",
+    "index knowledge_entries.knowledge_entries_active_published_idx",
+    "index knowledge_entry_revisions.knowledge_entry_revisions_draft_entry_idx",
+    "index oauth_grants.oauth_grants_active_user_application_uidx",
+    "index recruit_tickets.recruit_tickets_product_item_uidx",
+    "index recruit_tickets.recruit_tickets_item_uidx",
+    "index posts.posts_board_published_at_uid_idx",
+    "index timeline_content_recruitment_groups.timeline_content_recruitment_groups_group_uid_idx",
+    "index timeline_content_recruitment_groups.timeline_content_recruitment_groups_content_group_uidx",
+    "index zzz_timeline_content_forecast_students.timeline_content_forecast_students_group_student_uidx",
+    "index zzz_timeline_content_forecast_students.timeline_content_forecast_students_given_student_uidx"
   ],
   "schema": [
     "foreign key coupon_registrations(coupon_id) references coupons",
@@ -21,6 +38,20 @@
     "foreign key ocr_image_results(attempt_uid) references ocr_attempts",
     "foreign key ocr_job_results(job_uid) references ocr_jobs",
     "foreign key ocr_job_results(attempt_uid) references ocr_attempts",
-    "foreign key chat_messages(conversation_id) references chat_conversations"
+    "foreign key chat_messages(conversation_id) references chat_conversations",
+    "index cache_refresh_jobs.cache_refresh_jobs_active_slot_uidx",
+    "index timeline_content_recruitment_groups.timeline_content_recruitment_groups_group_uid_idx",
+    "index timeline_content_recruitment_groups.timeline_content_recruitment_groups_content_group_uidx",
+    "index posts.posts_board_published_at_uid_idx",
+    "index community_posts.community_posts_feed_order_idx",
+    "index community_posts.community_posts_student_review_per_user_uidx",
+    "index oauth_grants.oauth_grants_active_user_application_uidx",
+    "index sync_drafts.sync_drafts_user_source_ref_uidx",
+    "index ocr_jobs.ocr_jobs_pending_storage_purge_idx",
+    "index student_summary_revisions.student_summary_revisions_identity_uidx",
+    "index knowledge_entry_revisions.knowledge_entry_revisions_draft_entry_idx",
+    "index knowledge_entries.knowledge_entries_active_published_idx",
+    "index recruit_tickets.recruit_tickets_product_item_uidx",
+    "index recruit_tickets.recruit_tickets_item_uidx"
   ]
 }

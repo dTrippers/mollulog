@@ -8,9 +8,10 @@ import {
   readExistingItems,
 } from "./database-logic.mjs";
 
-// Fails on a foreign key, CHECK constraint, trigger, function or procedure that the migrations leave in the database
-// or that the Drizzle schema declares, unless it is one of the existing items listed in the list file, and fails on a
-// listed item that no longer exists.
+// Fails on a foreign key, CHECK constraint, trigger, function, procedure, or index or unique constraint with an
+// expression, a WHERE clause or NULLS NOT DISTINCT that the migrations leave in the database or that the Drizzle schema
+// declares, unless it is one of the existing items listed in the list file, and fails on a listed item that no longer
+// exists.
 export function lintPostgresMigrations({ migrationsDirectory, schemaFile, listFile }) {
   const existing = readExistingItems(listFile);
   return [

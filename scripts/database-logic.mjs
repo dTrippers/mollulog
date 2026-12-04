@@ -1,7 +1,8 @@
-// Finds database logic (foreign keys, CHECK constraints, triggers, functions and procedures) in SQL migrations and
-// Drizzle schemas, and compares it with a list of the items that already exist. MolluLog's databases hold no business
-// logic: validation and cascades belong in application code. Only node built-ins are used, so the file runs without
-// installing any dependency.
+// Finds database logic (foreign keys, CHECK constraints, triggers, functions, procedures, and indexes or unique
+// constraints with an expression, a WHERE clause or NULLS NOT DISTINCT) in SQL migrations and Drizzle schemas, and
+// compares it with a list of the items that already exist. MolluLog's databases hold no business logic: validation and
+// cascades belong in application code, and an index covers plain columns only. Only node built-ins are used, so the
+// file runs without installing any dependency.
 import { readFileSync, readdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
@@ -132,6 +133,8 @@ export function itemKey(item) {
       return `foreign key ${item.table}(${item.columns.join(", ")}) references ${item.referencedTable}`;
     case "check":
       return `check ${item.table}.${item.constraintName}`;
+    case "index":
+      return `index ${item.table}.${item.constraintName}`;
     case "trigger":
       return `trigger ${item.name} on ${item.table}`;
     default:
@@ -167,6 +170,26 @@ function constraintsInElement(table, element, context) {
   const column = isTableConstraint
     ? undefined
     : normalizeIdentifier(head.match(new RegExp(`^${IDENTIFIER}`))?.[0] ?? "");
+
+  // A unique constraint is backed by an index of the same name; NULLS NOT DISTINCT is logic like an index's.
+  const uniqueNullsNotDistinct = text.match(
+    new RegExp(
+      String.raw`(?:\bCONSTRAINT\s+(${IDENTIFIER})\s+)?\bUNIQUE\s+NULLS\s+NOT\s+DISTINCT\b(?:\s*\(([^)]*)\))?`,
+      "i",
+    ),
+  );
+  if (uniqueNullsNotDistinct) {
+    const [, name, uniqueColumns] = uniqueNullsNotDistinct;
+    const columns = uniqueColumns === undefined ? (column ? [column] : []) : identifierList(uniqueColumns);
+    items.push({
+      kind: "index",
+      table,
+      columns,
+      constraintName: name ? normalizeIdentifier(name) : postgresConstraintName(table, columns, "key"),
+      reasons: ["NULLS NOT DISTINCT"],
+      location: location(uniqueNullsNotDistinct.index),
+    });
+  }
 
   const constraintPattern = new RegExp(
     String.raw`(?:\bCONSTRAINT\s+(${IDENTIFIER})\s+)?(?:\bFOREIGN\s+KEY\s*\(([^)]*)\)\s*)?\bREFERENCES\s+(${IDENTIFIER})|(?:\bCONSTRAINT\s+(${IDENTIFIER})\s+)?\bCHECK\s*\(|\bFOREIGN\s+KEY\b`,
@@ -233,6 +256,18 @@ const CREATE_ROUTINE = sqlPattern(String.raw`^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(F
 const DROP_TRIGGER = sqlPattern(String.raw`^\s*DROP\s+TRIGGER\s+(?:IF\s+EXISTS\s+)?(IDENT)(?:\s+ON\s+(IDENT))?`);
 const DROP_ROUTINE = /^\s*DROP\s+(FUNCTION|PROCEDURE)\s+(?:IF\s+EXISTS\s+)?([\s\S]*)$/i;
 const DROP_TABLE = /^\s*DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\s\S]*)$/i;
+const CREATE_INDEX = sqlPattern(
+  String.raw`^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:(?:IF\s+NOT\s+EXISTS\s+)?(IDENT)\s+)?ON\s+(?:ONLY\s+)?(IDENT)\s*(?:USING\s+[A-Za-z_]\w*\s*)?\(`,
+);
+const DROP_INDEX = /^\s*DROP\s+INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+EXISTS\s+)?([\s\S]*)$/i;
+const ALTER_INDEX_RENAME = sqlPattern(
+  String.raw`^\s*ALTER\s+INDEX\s+(?:IF\s+EXISTS\s+)?(IDENT)\s+RENAME\s+TO\s+(IDENT)`,
+);
+// One element of an index's column list that names a plain column, with an optional collation, operator class, order
+// and nulls order. Anything else is an expression.
+const PLAIN_INDEX_ELEMENT = sqlPattern(
+  String.raw`^\s*(IDENT)(?:\s+COLLATE\s+IDENT)?(?:\s+(?!ASC\b|DESC\b|NULLS\b)IDENT)?(?:\s+(?:ASC|DESC))?(?:\s+NULLS\s+(?:FIRST|LAST))?\s*$`,
+);
 const CONSTRAINT_KEYWORD = /\bREFERENCES\b|\bFOREIGN\s+KEY\b|\bCHECK\s*\(/i;
 const LOGIC_KEYWORD =
   /\bREFERENCES\b|\bFOREIGN\s+KEY\b|\bCHECK\s*\(|\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?(?:TRIGGER|FUNCTION|PROCEDURE)\b/i;
@@ -302,6 +337,36 @@ function applyAlterTableAction(state, table, action) {
   return table;
 }
 
+// The identifiers an index's text mentions, as the columns it depends on: PostgreSQL drops an index with any column its
+// key, expression or predicate uses. Keywords are included too; they never match a dropped column's name.
+function mentionedIdentifiers(text) {
+  return [...text.matchAll(/"(?:[^"]|"")+"|[A-Za-z_][\w$]*/g)].map((match) => normalizeIdentifier(match[0]));
+}
+
+// Reads CREATE INDEX and returns an item when the index has an expression, a WHERE clause or NULLS NOT DISTINCT, null
+// for an index over plain columns, or an unparsed item when its column list cannot be read.
+function indexItem(text, match, location, context, offset) {
+  const open = match[0].length - 1;
+  const close = closingParenthesis(text, open);
+  if (close === -1) return unparsed("CREATE INDEX", context.filename, context.source, offset + text.search(/\S/));
+  const elements = splitTopLevel(text.slice(open + 1, close), 0, ",");
+  const rest = text.slice(close + 1);
+  const reasons = [];
+  if (elements.some((element) => !PLAIN_INDEX_ELEMENT.test(element.text))) reasons.push("expression");
+  if (/\bNULLS\s+NOT\s+DISTINCT\b/i.test(rest)) reasons.push("NULLS NOT DISTINCT");
+  if (/\bWHERE\b/i.test(rest)) reasons.push("WHERE");
+  if (reasons.length === 0) return null;
+  if (!match[1]) return unparsed("CREATE INDEX without a name", context.filename, context.source, offset);
+  return {
+    kind: "index",
+    table: normalizeIdentifier(match[2]),
+    columns: mentionedIdentifiers(text.slice(open)),
+    constraintName: normalizeIdentifier(match[1]),
+    reasons,
+    location: location(),
+  };
+}
+
 // Applies one statement to the items found so far. Returns false for a statement it does not handle.
 function applyStatement(state, statement) {
   const { text, offset } = statement;
@@ -327,6 +392,28 @@ function applyStatement(state, statement) {
     let table = normalizeIdentifier(alterTable[1]);
     for (const action of splitTopLevel(text.slice(alterTable[0].length), offset + alterTable[0].length, ",")) {
       table = applyAlterTableAction(state, table, action);
+    }
+    return true;
+  }
+  const createIndex = text.match(CREATE_INDEX);
+  if (createIndex) {
+    const item = indexItem(text, createIndex, location, state.context, offset);
+    if (item) state.items.push(item);
+    return true;
+  }
+  const dropIndex = text.match(DROP_INDEX);
+  if (dropIndex) {
+    const names = droppedNames(dropIndex[1]);
+    state.items = state.items.filter((item) => !(item.kind === "index" && names.includes(item.constraintName)));
+    return true;
+  }
+  const alterIndexRename = text.match(ALTER_INDEX_RENAME);
+  if (alterIndexRename) {
+    const from = normalizeIdentifier(alterIndexRename[1]);
+    for (const item of state.items) {
+      if (item.kind === "index" && item.constraintName === from) {
+        item.constraintName = normalizeIdentifier(alterIndexRename[2]);
+      }
     }
     return true;
   }
@@ -380,9 +467,9 @@ function applyStatement(state, statement) {
 }
 
 // Replays the migrations in filename order and returns the database logic that remains after the last one: an item
-// that a later migration drops (DROP CONSTRAINT, DROP COLUMN, DROP TABLE, DROP TRIGGER, DROP FUNCTION) is gone, and a
-// renamed table, column or constraint is followed. A constraint name that a migration does not state is PostgreSQL's
-// generated one.
+// that a later migration drops (DROP CONSTRAINT, DROP COLUMN, DROP TABLE, DROP TRIGGER, DROP FUNCTION, DROP INDEX) is
+// gone, and a renamed table, column, constraint or index is followed. A constraint name that a migration does not state
+// is PostgreSQL's generated one.
 export function findSqlDatabaseLogic(directory) {
   const state = { items: [], context: undefined };
   for (const filename of sqlFiles(directory)) {
@@ -449,7 +536,65 @@ function drizzleTables(masked) {
   return tables;
 }
 
-// Reads the foreign keys (.references(), foreignKey()) and CHECK constraints (check()) of a Drizzle schema file.
+// One argument of a Drizzle index's .on(), .onOnly() or .using() that names a plain column, such as `table.id` or
+// `table.id.desc()`. Anything else, such as sql`...`, is an expression.
+const PLAIN_DRIZZLE_INDEX_COLUMN =
+  /^\s*\w+\s*\.\s*\w+(?:\s*\.\s*(?:(?:asc|desc|nullsFirst|nullsLast)\(\s*\)|op\(\s*"[^"]*"\s*\)))*\s*$/;
+
+// The methods chained after a call that ends at `close`, such as .on(...).where(...), with their argument text.
+function chainedCalls(masked, close) {
+  const calls = [];
+  let index = close + 1;
+  for (;;) {
+    const next = masked.slice(index).match(/^\s*\.\s*(\w+)\s*\(/);
+    if (!next) return calls;
+    const open = index + next[0].length - 1;
+    const end = closingParenthesis(masked, open);
+    if (end === -1) return calls;
+    calls.push({ method: next[1], args: masked.slice(open + 1, end) });
+    index = end + 1;
+  }
+}
+
+// Reads the indexes (index(), uniqueIndex()) and unique constraints (unique()) of a Drizzle schema whose chain carries
+// an expression, a WHERE clause or NULLS NOT DISTINCT. A name given by a string constant of the same file is resolved.
+function drizzleIndexItems({ masked, source, filename, tableAt, location }) {
+  const constants = new Map(
+    [...masked.matchAll(/\bconst\s+(\w+)\s*=\s*"([^"]+)"\s*;/g)].map((match) => [match[1], match[2]]),
+  );
+  const items = [];
+  for (const match of masked.matchAll(/(?<![.\w$])(uniqueIndex|index|unique)\s*\(/g)) {
+    const open = match.index + match[0].length - 1;
+    const close = closingParenthesis(masked, open);
+    if (close === -1) continue;
+    const reasons = [];
+    for (const { method, args } of chainedCalls(masked, close)) {
+      if (method === "on" || method === "onOnly" || method === "using") {
+        const columns = splitTopLevel(args, 0, ",").slice(method === "using" ? 1 : 0);
+        if (
+          columns.some((column) => !PLAIN_DRIZZLE_INDEX_COLUMN.test(column.text)) &&
+          !reasons.includes("expression")
+        ) {
+          reasons.push("expression");
+        }
+      } else if (method === "nullsNotDistinct") reasons.push("NULLS NOT DISTINCT");
+      else if (method === "where") reasons.push("WHERE");
+    }
+    if (reasons.length === 0) continue;
+    const table = tableAt(match.index);
+    const nameArgument = masked.slice(open + 1, close).trim();
+    const name = nameArgument.match(/^"([^"]+)"$/)?.[1] ?? constants.get(nameArgument);
+    items.push(
+      table && name
+        ? { kind: "index", table: table.name, constraintName: name, reasons, location: location(match.index) }
+        : unparsed(`${match[1]}(`, filename, source, match.index),
+    );
+  }
+  return items;
+}
+
+// Reads the foreign keys (.references(), foreignKey()), CHECK constraints (check()), and indexes and unique constraints
+// with an expression, a WHERE clause or NULLS NOT DISTINCT of a Drizzle schema file.
 export function findDrizzleDatabaseLogic(schemaFile) {
   const source = readFileSync(schemaFile, "utf8");
   const { masked, templates } = maskTypeScript(source);
@@ -517,6 +662,8 @@ export function findDrizzleDatabaseLogic(schemaFile) {
     }
   }
 
+  items.push(...drizzleIndexItems({ masked, source, filename, tableAt, location }));
+
   // Raw SQL inside a template literal, such as sql`CREATE TRIGGER ...`.
   for (const template of templates) {
     const text = source.slice(template.start, template.end);
@@ -550,11 +697,14 @@ export function formatProblems({ source, listFile, newItems, staleKeys }) {
   const lines = [];
   if (newItems.length > 0) {
     lines.push(
-      `${source[0].toUpperCase()}${source.slice(1)} must not add foreign keys, CHECK constraints, triggers, functions or procedures. Validate and cascade in application code instead:`,
+      `${source[0].toUpperCase()}${source.slice(1)} must not add foreign keys, CHECK constraints, triggers, functions or procedures, or indexes with an expression, a WHERE clause or NULLS NOT DISTINCT. Validate and cascade in application code instead, and index plain columns:`,
     );
     for (const item of newItems) {
       const { filename, lineNumber, line } = item.location;
-      lines.push(`- ${itemKey(item)} (${item.kind === "unparsed" ? line : `${filename}:${lineNumber} ${line}`})`);
+      const reasons = item.reasons ? ` [${item.reasons.join(", ")}]` : "";
+      lines.push(
+        `- ${itemKey(item)}${reasons} (${item.kind === "unparsed" ? line : `${filename}:${lineNumber} ${line}`})`,
+      );
     }
   }
   if (staleKeys.length > 0) {

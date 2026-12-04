@@ -120,6 +120,102 @@ describe("PostgreSQL migration lint", () => {
     expect(result.stderr).toContain(`- ${key} (`);
   });
 
+  it.each([
+    [
+      "an index with an expression",
+      "CREATE INDEX example_lower_name_idx ON example (lower(name));\n",
+      "index example.example_lower_name_idx [expression]",
+    ],
+    [
+      "an index with a parenthesized expression",
+      "CREATE INDEX example_order_idx ON example ((coalesce(shown_at, created_at)) DESC, id DESC);\n",
+      "index example.example_order_idx [expression]",
+    ],
+    [
+      "a partial index",
+      "CREATE UNIQUE INDEX example_active_uidx ON example (user_id) WHERE archived_at IS NULL;\n",
+      "index example.example_active_uidx [WHERE]",
+    ],
+    [
+      "a NULLS NOT DISTINCT index",
+      "CREATE UNIQUE INDEX example_pair_uidx ON example (a, b) NULLS NOT DISTINCT;\n",
+      "index example.example_pair_uidx [NULLS NOT DISTINCT]",
+    ],
+    [
+      "a NULLS NOT DISTINCT unique constraint",
+      "ALTER TABLE example ADD CONSTRAINT example_pair_key UNIQUE NULLS NOT DISTINCT (a, b);\n",
+      "index example.example_pair_key [NULLS NOT DISTINCT]",
+    ],
+    [
+      "an unnamed NULLS NOT DISTINCT unique constraint",
+      "CREATE TABLE example (\n  a integer,\n  b integer,\n  UNIQUE NULLS NOT DISTINCT (a, b)\n);\n",
+      "index example.example_a_b_key [NULLS NOT DISTINCT]",
+    ],
+    [
+      "an index with CASE, NULLS NOT DISTINCT and WHERE",
+      [
+        "CREATE UNIQUE INDEX example_content_run_uidx",
+        "  ON timeline_contents (",
+        "    content_type,",
+        "    content_uid,",
+        "    (CASE WHEN content_type = 'event' THEN run_type END),",
+        "    (CASE WHEN content_type = 'mini_event' THEN occurrence END)",
+        "  ) NULLS NOT DISTINCT",
+        "  WHERE content_uid IS NOT NULL AND content_type <> 'pickup';",
+        "",
+      ].join("\n"),
+      "index timeline_contents.example_content_run_uidx [expression, NULLS NOT DISTINCT, WHERE]",
+    ],
+  ])("rejects %s in a migration", (_name, sql, key) => {
+    const result = lintFixture({ migrations: { "20261201000100_new.sql": sql } });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("or indexes with an expression, a WHERE clause or NULLS NOT DISTINCT");
+    expect(result.stderr).toContain(`- ${key} (`);
+  });
+
+  it("allows indexes and unique constraints over plain columns", () => {
+    const result = lintFixture({
+      migrations: {
+        "20261201000100_create.sql": [
+          "CREATE TABLE example (id integer PRIMARY KEY, a text UNIQUE, b text, c text, UNIQUE (b, c));",
+          "CREATE INDEX example_a_idx ON example (a DESC NULLS LAST, id);",
+          'CREATE UNIQUE INDEX IF NOT EXISTS example_b_uidx ON ONLY example USING btree (b COLLATE "C" text_pattern_ops);',
+          "CREATE INDEX CONCURRENTLY example_c_idx ON public.example (c) INCLUDE (a);",
+          "",
+        ].join("\n"),
+      },
+    });
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+  });
+
+  it("does not report indexes that a later migration drops, and follows a renamed index", () => {
+    const result = lintFixture({
+      migrations: {
+        "20261201000100_create.sql": [
+          "CREATE TABLE a (id integer, b integer, c integer, CONSTRAINT a_pair_key UNIQUE NULLS NOT DISTINCT (b, c));",
+          "CREATE INDEX a_b_idx ON a (b) WHERE b IS NOT NULL;",
+          "CREATE INDEX a_c_idx ON a (lower(c::text));",
+          "CREATE INDEX a_id_idx ON a (id) WHERE id > 0;",
+          "CREATE TABLE d (id integer);",
+          "CREATE INDEX d_id_idx ON d (id) WHERE id > 0;",
+          "",
+        ].join("\n"),
+        "20261201000200_drop.sql": [
+          "ALTER TABLE a DROP CONSTRAINT a_pair_key;",
+          "DROP INDEX IF EXISTS a_b_idx;",
+          "ALTER TABLE a DROP COLUMN c;",
+          "DROP TABLE d;",
+          "ALTER INDEX a_id_idx RENAME TO a_positive_id_idx;",
+          "",
+        ].join("\n"),
+      },
+      existing: { migrations: ["index a.a_positive_id_idx"] },
+    });
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+  });
+
   it("ignores keywords inside comments, strings and function bodies", () => {
     const result = lintFixture({
       migrations: {
@@ -149,6 +245,15 @@ describe("PostgreSQL migration lint", () => {
           "DROP FUNCTION IF EXISTS fill();",
           "",
         ].join("\n"),
+      },
+      // The partial indexes of the real pair below, which stay.
+      existing: {
+        migrations: [
+          "index timeline_content_recruitment_groups.timeline_content_recruitment_groups_group_uid_idx",
+          "index timeline_content_recruitment_groups.timeline_content_recruitment_groups_content_group_uidx",
+          "index timeline_content_forecast_students.timeline_content_forecast_students_group_student_uidx",
+          "index timeline_content_forecast_students.timeline_content_forecast_students_given_student_uidx",
+        ],
       },
     });
     // The real pair whose dropped constraint has a name PostgreSQL shortened to 63 characters.
@@ -239,11 +344,63 @@ export const trigger = sql\`CREATE TRIGGER coupon_fill BEFORE INSERT ON coupon_r
 `,
       "unparsed SQL CREATE TRIGGER at schema.ts:7",
     ],
+    [
+      "index with an sql expression",
+      `
+export const pgCouponRegistrationsTable = pgTable(
+  "coupon_registrations",
+  { name: text().notNull() },
+  (table) => [index("coupon_registrations_name_idx").on(sql\`lower(\${table.name})\`)],
+);
+`,
+      "index coupon_registrations.coupon_registrations_name_idx [expression]",
+    ],
+    [
+      "partial index with a constant name",
+      `
+const ACTIVE_INDEX = "coupon_registrations_active_uidx";
+export const pgCouponRegistrationsTable = pgTable(
+  "coupon_registrations",
+  { userId: integer("user_id"), archivedAt: timestamptz("archived_at") },
+  (table) => [uniqueIndex(ACTIVE_INDEX).on(table.userId).where(sql\`\${table.archivedAt} is null\`)],
+);
+`,
+      "index coupon_registrations.coupon_registrations_active_uidx [WHERE]",
+    ],
+    [
+      "NULLS NOT DISTINCT unique constraint",
+      `
+export const pgCouponRegistrationsTable = pgTable(
+  "coupon_registrations",
+  { a: integer(), b: integer() },
+  (table) => [unique("coupon_registrations_pair_key").on(table.a, table.b).nullsNotDistinct()],
+);
+`,
+      "index coupon_registrations.coupon_registrations_pair_key [NULLS NOT DISTINCT]",
+    ],
   ])("rejects a Drizzle schema %s declaration", (_name, declaration, key) => {
     const result = lintFixture({ schema: couponsSchema + declaration });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("The Drizzle schema must not add foreign keys, CHECK constraints, triggers");
     expect(result.stderr).toContain(`- ${key} (`);
+  });
+
+  it("allows Drizzle indexes and unique constraints over plain columns", () => {
+    const result = lintFixture({
+      schema: `${couponsSchema}
+export const pgCouponRegistrationsTable = pgTable(
+  "coupon_registrations",
+  { uid: text().notNull().unique(), a: integer(), b: integer() },
+  (table) => [
+    index("coupon_registrations_a_idx").on(table.a.desc(), table.b),
+    uniqueIndex("coupon_registrations_b_uidx").using("btree", table.b.op("int4_ops")),
+    unique("coupon_registrations_pair_key").on(table.a, table.b),
+  ],
+);
+`,
+    });
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
   });
 
   it("ignores Drizzle keywords inside comments", () => {
