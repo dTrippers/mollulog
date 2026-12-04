@@ -6,6 +6,12 @@ import { Button } from "~/components/v2/primitives/Button";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { Sheet } from "~/components/v2/primitives/Sheet";
+import {
+  evaluateOcrInventoryReview,
+  type OcrCellPatch,
+  type OcrInventoryReviewCell,
+  type OcrReviewOmissionReason,
+} from "~/domain/ocr-inventory-review";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { cn } from "~/lib/utils";
 import { requestScannerJson, toScannerErrorMessage } from "../scanner._components/scanner-client";
@@ -25,6 +31,7 @@ export type ReviewCell = {
   position: number;
   imageUid: string;
   filename: string;
+  imageContentKey: string;
   width: number | null;
   height: number | null;
   bbox: { x: number; y: number; width: number; height: number } | null;
@@ -80,22 +87,28 @@ export function hasCellEditChanges(edit: CellEdit): boolean {
   return edit.itemTouched === true || edit.quantityTouched === true || edit.exclusionTouched === true;
 }
 
-export function buildCellApplyPayload(cells: ReviewCell[], edits: Record<string, CellEdit>) {
+function toCellPatch(cell: ReviewCell, edit: CellEdit | undefined, quantity: number | undefined): OcrCellPatch | null {
+  if (!edit || !hasCellEditChanges(edit)) return null;
+  if (edit.exclusionTouched && edit.excluded) {
+    return { imageIndex: cell.imageIndex, position: cell.position, excluded: true };
+  }
+  return {
+    imageIndex: cell.imageIndex,
+    position: cell.position,
+    ...(edit.itemTouched && (edit.itemUid ?? cell.itemUid)
+      ? { itemUid: (edit.itemUid ?? cell.itemUid) as string }
+      : {}),
+    ...(quantity === undefined ? {} : { quantity }),
+    ...(edit.exclusionTouched ? { excluded: false } : {}),
+  };
+}
+
+export function buildCellApplyPayload(cells: ReviewCell[], edits: Record<string, CellEdit>): OcrCellPatch[] {
   return cells.flatMap((cell) => {
     const edit = edits[cellAddressKey(cell)];
-    if (!edit || !hasCellEditChanges(edit)) return [];
-    if (edit.exclusionTouched && edit.excluded) {
-      return [{ imageIndex: cell.imageIndex, position: cell.position, excluded: true }];
-    }
-    const quantity = edit.quantityTouched ? parseEditedCellQuantity(edit.quantity) : undefined;
-    const patch = {
-      imageIndex: cell.imageIndex,
-      position: cell.position,
-      ...(edit.itemTouched && (edit.itemUid ?? cell.itemUid) ? { itemUid: edit.itemUid ?? cell.itemUid } : {}),
-      ...(quantity === undefined ? {} : { quantity }),
-      ...(edit.exclusionTouched ? { excluded: false } : {}),
-    };
-    return [patch];
+    const quantity = edit?.quantityTouched ? parseEditedCellQuantity(edit.quantity) : undefined;
+    const patch = toCellPatch(cell, edit, quantity);
+    return patch ? [patch] : [];
   });
 }
 
@@ -120,54 +133,53 @@ type CellReviewPreviewSummary = {
   applicableChanged: number;
   unchangedSafe: number;
   omitted: number;
-  omittedReasons: Record<string, number>;
+  omittedReasons: Partial<Record<OcrReviewOmissionReason, number>>;
 };
 
+/**
+ * Preview what the apply request would change, with the same evaluation the server runs.
+ * A quantity being typed that is not yet a valid number counts as an unread quantity.
+ */
 export function buildCellReviewPreviewSummary(
   cells: ReviewCell[],
   edits: Record<string, CellEdit>,
   currentQuantities: Record<string, number>,
 ): CellReviewPreviewSummary {
-  const effective = cells.map((cell) => {
-    const edit = edits[cellAddressKey(cell)] ?? {};
-    const itemUid = edit.itemUid ?? cell.itemUid;
-    const quantity = edit.quantityTouched ? parsePreviewQuantity(edit.quantity) : cell.quantity;
-    const unavailableStoredResource =
-      cell.resource?.unavailable === true && itemUid === cell.itemUid && itemUid !== null;
-    return { cell, edit, itemUid, quantity, unavailableStoredResource };
-  });
-  const includedByUid = new Map<string, typeof effective>();
-  for (const entry of effective) {
-    if (entry.edit.excluded || !entry.itemUid || entry.unavailableStoredResource) continue;
-    includedByUid.set(entry.itemUid, [...(includedByUid.get(entry.itemUid) ?? []), entry]);
-  }
-  const duplicateUids = new Set(
-    [...includedByUid.entries()].filter(([, entries]) => entries.length > 1).map(([itemUid]) => itemUid),
-  );
-  const omittedReasons: Record<string, number> = {};
-  let applicableChanged = 0;
-  let unchangedSafe = 0;
-  for (const entry of effective) {
-    let reason: string | null = null;
-    if (entry.edit.excluded) reason = "사용자 제외";
-    else if (!entry.itemUid || entry.unavailableStoredResource) reason = "아이템 확인 필요";
-    else if (duplicateUids.has(entry.itemUid)) reason = "아이템 중복";
-    else if (entry.quantity === null) reason = "수량 확인 필요";
-
-    if (reason) {
-      omittedReasons[reason] = (omittedReasons[reason] ?? 0) + 1;
-      continue;
+  const reviewCells: OcrInventoryReviewCell[] = [];
+  const patches: OcrCellPatch[] = [];
+  const catalogUids = new Set<string>();
+  for (const cell of cells) {
+    const edit = edits[cellAddressKey(cell)];
+    const typedQuantity = edit?.quantityTouched ? parsePreviewQuantity(edit.quantity) : undefined;
+    const quantityUnreadable = typedQuantity === null;
+    reviewCells.push({
+      ...cell,
+      quantity: quantityUnreadable ? null : cell.quantity,
+      quantityKnown: quantityUnreadable ? false : cell.quantityKnown,
+      observedQuantities: [],
+      candidates: cell.candidates ?? [],
+      observationId: null,
+    });
+    const patch = toCellPatch(cell, edit, typedQuantity ?? undefined);
+    if (patch) patches.push(patch);
+    // The server marks a stored resource that is missing from the catalog as unavailable.
+    if (cell.itemUid && cell.resource?.unavailable !== true) catalogUids.add(cell.itemUid);
+    if (patch?.itemUid && !(patch.itemUid === cell.itemUid && cell.resource?.unavailable === true)) {
+      catalogUids.add(patch.itemUid);
     }
-    const currentQuantity =
-      currentQuantities[entry.itemUid as string] ??
-      (entry.itemUid === entry.cell.itemUid ? (entry.cell.currentQuantity ?? 0) : 0);
-    if (entry.quantity === currentQuantity) unchangedSafe += 1;
-    else applicableChanged += 1;
   }
+  const evaluation = evaluateOcrInventoryReview(
+    { reviewMode: "cells", cells: reviewCells, reason: null },
+    patches,
+    catalogUids,
+    currentQuantities,
+  );
+  const omittedReasons: Partial<Record<OcrReviewOmissionReason, number>> = {};
+  for (const cell of evaluation.omittedCells) omittedReasons[cell.reason] = (omittedReasons[cell.reason] ?? 0) + 1;
   return {
-    applicableChanged,
-    unchangedSafe,
-    omitted: Object.values(omittedReasons).reduce((sum, count) => sum + count, 0),
+    applicableChanged: evaluation.changedEntries.length,
+    unchangedSafe: evaluation.unchangedEntries.length,
+    omitted: evaluation.omittedCells.length,
     omittedReasons,
   };
 }
@@ -251,9 +263,7 @@ export function CellReviewPanel({
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <p className="text-sm font-semibold text-v2-fg tabular-nums">검토할 칸 {visibleCells.length}개</p>
-        {hasExistingValuesBelow ? (
-          <p className="text-xs text-v2-fg-tertiary">입력칸 아래 숫자는 기존 보유량</p>
-        ) : null}
+        {hasExistingValuesBelow ? <p className="text-xs text-v2-fg-tertiary">입력칸 아래 숫자는 기존 보유량</p> : null}
       </div>
       <div className="grid grid-cols-5 gap-x-2 gap-y-1">
         {visibleCells.map((cell) => (
@@ -307,7 +317,8 @@ function CellReviewTile({
   const currentQuantity = getSelectedCurrentQuantity(cell, selectedUid, details);
   const showCurrentQuantity =
     !excluded && currentQuantity != null && quantity !== "" && Number(quantity) < currentQuantity;
-  const matchesExisting = !excluded && currentQuantity != null && quantity !== "" && Number(quantity) === currentQuantity;
+  const matchesExisting =
+    !excluded && currentQuantity != null && quantity !== "" && Number(quantity) === currentQuantity;
   const unavailable = currentResource && "unavailable" in currentResource && currentResource.unavailable === true;
   const sameAppearanceCandidateCount = cell.sameAppearanceCandidateCount ?? 0;
   const requiresSameAppearanceSelection =

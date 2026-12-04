@@ -1,11 +1,21 @@
 import { OCR_CANDIDATE_SELECTION_LIMIT } from "./ocr";
 import { buildOcrInventoryUidResolver, type OcrInventoryCatalogResource } from "./ocr-resource-identity";
 
+/**
+ * The version of the rule that turns reviewed cells into applied quantities. The
+ * apply request carries the version the page computed its preview with, and the
+ * server rejects any other version, so a page opened before a rule change cannot
+ * apply quantities it did not show.
+ */
+export const OCR_INVENTORY_REVIEW_RULE_VERSION = "uid-majority.v1";
+
 /** A small subset of the image row returned by `getOcrJob`. */
 export type OcrReviewImageRow = {
   uid: string;
   filename: string;
   status: string;
+  /** SHA-256 of the uploaded bytes: images with the same digest count as one image. */
+  inputSha256: string;
 };
 
 export type OcrReviewBoundingBox = {
@@ -27,6 +37,8 @@ export type OcrInventoryReviewCell = {
   position: number;
   imageUid: string;
   filename: string;
+  /** Cells of images with identical content share this key. */
+  imageContentKey: string;
   width: number | null;
   height: number | null;
   bbox: OcrReviewBoundingBox | null;
@@ -78,14 +90,27 @@ export type OcrEffectiveCell = OcrInventoryReviewCell & {
   candidateScore: number | null;
 };
 
-export type OcrReviewOmissionReason = "unresolved_item" | "unresolved_quantity" | "excluded" | "duplicate_uid";
+/**
+ * Why a cell's value is not applied. `unresolved_uid`: its UID is not decided.
+ * `outvoted`: its UID is decided with another quantity.
+ */
+export type OcrReviewOmissionReason =
+  | "unresolved_item"
+  | "unresolved_quantity"
+  | "excluded"
+  | "unresolved_uid"
+  | "outvoted";
 
 export type OcrReviewOmittedCell = OcrCellAddress & {
   imageUid: string;
   filename: string;
   reason: OcrReviewOmissionReason;
-  duplicateUid?: string;
+  unresolvedUid?: string;
 };
+
+export type OcrUnresolvedUidReason = "split_within_image" | "no_majority" | "user_quantity_conflict";
+
+export type OcrUnresolvedUid = { itemUid: string; reason: OcrUnresolvedUidReason };
 
 export type OcrReviewSafeEntry = {
   itemUid: string;
@@ -97,6 +122,7 @@ export type OcrReviewSafeEntry = {
   candidateScore: number | null;
   reviewReasons: string[];
   quantityExact: boolean;
+  /** The quantities behind the decision: one value per vote (or per user-set value). */
   observedQuantities: number[];
   sourceImages: string[];
   imageUids: string[];
@@ -107,7 +133,7 @@ export type OcrInventoryReviewEvaluation = {
   changedEntries: OcrReviewSafeEntry[];
   unchangedEntries: OcrReviewSafeEntry[];
   omittedCells: OcrReviewOmittedCell[];
-  duplicateUids: string[];
+  unresolvedUids: OcrUnresolvedUid[];
 };
 
 type RawRecord = Record<string, unknown>;
@@ -189,6 +215,7 @@ function parseCell(
     position,
     imageUid: imageRow.uid,
     filename: imageRow.filename,
+    imageContentKey: imageRow.inputSha256,
     width,
     height,
     bbox: parseBoundingBox(observation.bbox),
@@ -347,7 +374,7 @@ function cellAddressKey(cell: OcrCellAddress): string {
 function omitCell(
   cell: OcrEffectiveCell,
   reason: OcrReviewOmissionReason,
-  duplicateUid?: string,
+  unresolvedUid?: string,
 ): OcrReviewOmittedCell {
   return {
     imageIndex: cell.imageIndex,
@@ -355,13 +382,78 @@ function omitCell(
     imageUid: cell.imageUid,
     filename: cell.filename,
     reason,
-    ...(duplicateUid ? { duplicateUid } : {}),
+    ...(unresolvedUid ? { unresolvedUid } : {}),
   };
 }
 
+type UidDecision =
+  | { kind: "decided"; quantity: number; winners: OcrEffectiveCell[]; userSet: boolean; observedQuantities: number[] }
+  | { kind: "unresolved"; reason: OcrUnresolvedUidReason }
+  | { kind: "no_quantity" };
+
+/** Group cells by image content: images with identical content count as one image. */
+function groupByImageContent(cells: OcrEffectiveCell[]): OcrEffectiveCell[][] {
+  const groups = new Map<string, OcrEffectiveCell[]>();
+  for (const cell of cells) groups.set(cell.imageContentKey, [...(groups.get(cell.imageContentKey) ?? []), cell]);
+  return [...groups.values()];
+}
+
 /**
- * Evaluate the complete effective raw-cell set. No representative or auto-dedupe is
- * selected: an included UID that occurs more than once makes every member unsafe.
+ * Decide one UID from its included cells.
+ *
+ * A quantity the user set on any cell decides; different user-set values leave the
+ * UID unresolved. Otherwise each image (identical content counted once) casts one
+ * vote with the quantity it shows; an image showing the UID with different
+ * quantities leaves it unresolved, and a value needs strictly more than half of the
+ * votes. Cells without a quantity do not vote.
+ */
+function decideUid(cells: OcrEffectiveCell[]): UidDecision {
+  const userSetCells = cells.filter((cell) => cell.patch?.quantity !== undefined);
+  if (userSetCells.length > 0) {
+    const values = [...new Set(userSetCells.map((cell) => cell.effectiveQuantity as number))];
+    if (values.length > 1) return { kind: "unresolved", reason: "user_quantity_conflict" };
+    const [quantity] = values;
+    return {
+      kind: "decided",
+      quantity,
+      winners: cells.filter((cell) => cell.effectiveQuantity === quantity),
+      userSet: true,
+      observedQuantities: [quantity],
+    };
+  }
+
+  const votingCells = cells.filter((cell) => cell.effectiveQuantity !== null);
+  if (votingCells.length === 0) return { kind: "no_quantity" };
+  const votes: number[] = [];
+  for (const imageCells of groupByImageContent(votingCells)) {
+    const values = new Set(imageCells.map((cell) => cell.effectiveQuantity as number));
+    if (values.size > 1) return { kind: "unresolved", reason: "split_within_image" };
+    votes.push(imageCells[0].effectiveQuantity as number);
+  }
+  const voteCounts = new Map<number, number>();
+  for (const vote of votes) voteCounts.set(vote, (voteCounts.get(vote) ?? 0) + 1);
+  const winner = [...voteCounts.entries()].find(([, count]) => count * 2 > votes.length);
+  if (!winner) return { kind: "unresolved", reason: "no_majority" };
+  const [quantity] = winner;
+  return {
+    kind: "decided",
+    quantity,
+    winners: votingCells.filter((cell) => cell.effectiveQuantity === quantity),
+    userSet: false,
+    observedQuantities: votes.sort((left, right) => left - right),
+  };
+}
+
+function aggregateSelectionSource(cells: OcrEffectiveCell[]): OcrCellSelectionSource {
+  const sources = new Set(cells.map((cell) => cell.selectionSource));
+  if (sources.has("catalog_search")) return "catalog_search";
+  if (sources.has("ocr_candidate")) return "ocr_candidate";
+  return "stored_recognition";
+}
+
+/**
+ * Evaluate the complete effective raw-cell set: cells are merged by UID, never by
+ * position. Each UID is decided by `decideUid`; an undecided UID is not applied.
  */
 export function evaluateOcrInventoryReview(
   review: OcrInventoryReview,
@@ -385,58 +477,63 @@ export function evaluateOcrInventoryReview(
     includedByUid.set(cell.effectiveItemUid, [...(includedByUid.get(cell.effectiveItemUid) ?? []), cell]);
   }
 
-  const duplicateUids = [...includedByUid.entries()]
-    .filter(([, cells]) => cells.length > 1)
-    .map(([itemUid]) => itemUid)
-    .sort();
-  const duplicateUidSet = new Set(duplicateUids);
-  const safeCells: OcrEffectiveCell[] = [];
-
+  const unresolvedUids: OcrUnresolvedUid[] = [];
+  const safeEntries: OcrReviewSafeEntry[] = [];
   for (const [itemUid, cells] of includedByUid) {
-    if (duplicateUidSet.has(itemUid)) {
-      for (const cell of cells) omittedCells.push(omitCell(cell, "duplicate_uid", itemUid));
+    const decision = decideUid(cells);
+    if (decision.kind === "unresolved") {
+      unresolvedUids.push({ itemUid, reason: decision.reason });
+      for (const cell of cells) omittedCells.push(omitCell(cell, "unresolved_uid", itemUid));
       continue;
     }
-    const cell = cells[0];
-    const quantityUnresolved = cell.effectiveQuantity === null;
-    if (quantityUnresolved) {
-      omittedCells.push(omitCell(cell, "unresolved_quantity"));
+    if (decision.kind === "no_quantity") {
+      for (const cell of cells) omittedCells.push(omitCell(cell, "unresolved_quantity"));
       continue;
     }
-    safeCells.push(cell);
+
+    const winners = new Set(decision.winners);
+    for (const cell of cells) {
+      if (winners.has(cell)) continue;
+      omittedCells.push(omitCell(cell, cell.effectiveQuantity === null ? "unresolved_quantity" : "outvoted"));
+    }
+    const manuallyEnteredQuantity =
+      decision.userSet &&
+      decision.winners.some(
+        (cell) =>
+          cell.patch?.quantity !== undefined &&
+          (cell.patch.quantity !== cell.quantity || !cell.quantityKnown || cell.status === "quantity_failure"),
+      );
+    const quantityExact =
+      !manuallyEnteredQuantity && decision.winners.some((cell) => cell.quantityKnown && cell.quantityExact);
+    const selectionSource = aggregateSelectionSource(decision.winners);
+    const candidateScores = decision.winners.flatMap((cell) =>
+      cell.candidateScore === null ? [] : [cell.candidateScore],
+    );
+    const currentQuantity = currentQuantities[itemUid] ?? 0;
+    safeEntries.push({
+      itemUid,
+      quantity: decision.quantity,
+      currentQuantity,
+      changed: decision.quantity !== currentQuantity,
+      cells: decision.winners.map((cell) => ({ imageIndex: cell.imageIndex, position: cell.position })),
+      selectionSource,
+      candidateScore: candidateScores.length > 0 ? Math.min(...candidateScores) : null,
+      reviewReasons: [
+        ...(selectionSource === "catalog_search" ? ["resource_selected_manually"] : []),
+        ...(manuallyEnteredQuantity ? ["quantity_entered_manually"] : []),
+        ...(!manuallyEnteredQuantity && !quantityExact ? ["quantity_approximate"] : []),
+      ],
+      quantityExact,
+      observedQuantities: decision.observedQuantities,
+      sourceImages: [...new Set(decision.winners.map((cell) => cell.filename))],
+      imageUids: [...new Set(decision.winners.map((cell) => cell.imageUid))],
+    });
   }
 
-  const safeEntries = safeCells.map((cell) => {
-    const itemUid = cell.effectiveItemUid as string;
-    const quantity = cell.effectiveQuantity as number;
-    const currentQuantity = currentQuantities[itemUid] ?? 0;
-    const manuallyEnteredQuantity =
-      cell.patch?.quantity !== undefined &&
-      (cell.patch.quantity !== cell.quantity || !cell.quantityKnown || cell.status === "quantity_failure");
-    const reviewReasons = [
-      ...(cell.selectionSource === "catalog_search" ? ["resource_selected_manually"] : []),
-      ...(manuallyEnteredQuantity || !cell.quantityKnown ? ["quantity_entered_manually"] : []),
-      ...(cell.quantityKnown && !cell.quantityExact ? ["quantity_approximate"] : []),
-    ];
-    return {
-      itemUid,
-      quantity,
-      currentQuantity,
-      changed: quantity !== currentQuantity,
-      cells: [{ imageIndex: cell.imageIndex, position: cell.position }],
-      selectionSource: cell.selectionSource ?? "stored_recognition",
-      candidateScore: cell.candidateScore,
-      reviewReasons,
-      quantityExact: cell.quantityExact && !manuallyEnteredQuantity,
-      observedQuantities: cell.observedQuantities,
-      sourceImages: [cell.filename],
-      imageUids: [cell.imageUid],
-    } satisfies OcrReviewSafeEntry;
-  });
-
+  unresolvedUids.sort((left, right) => left.itemUid.localeCompare(right.itemUid));
   const changedEntries = safeEntries.filter((entry) => entry.changed);
   const unchangedEntries = safeEntries.filter((entry) => !entry.changed);
-  return { safeEntries, changedEntries, unchangedEntries, omittedCells, duplicateUids };
+  return { safeEntries, changedEntries, unchangedEntries, omittedCells, unresolvedUids };
 }
 
 /** Normalize raw recognition and candidate identities before review, comparison, or apply. */

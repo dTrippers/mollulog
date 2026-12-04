@@ -120,6 +120,7 @@ export type OcrApplyRejectionReason =
   | "cells_missing"
   | "cells_invalid"
   | "result_generation_stale"
+  | "review_rule_version_stale"
   | "review_mode_unsupported"
   | "cell_not_found"
   | "item_not_in_catalog"

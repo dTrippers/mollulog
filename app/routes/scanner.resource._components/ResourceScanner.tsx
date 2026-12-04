@@ -24,6 +24,7 @@ import { Popover } from "~/components/v2/primitives/Popover";
 import { ProgressBar } from "~/components/v2/primitives/ProgressBar";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { OCR_ALLOWED_CONTENT_TYPES } from "~/domain/ocr";
+import { OCR_INVENTORY_REVIEW_RULE_VERSION } from "~/domain/ocr-inventory-review";
 import type { ResourceTypeEnum } from "~/graphql/graphql";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { cn } from "~/lib/utils";
@@ -98,6 +99,7 @@ type JobStatus = {
   progress: { completed: number; failed: number; total: number };
   images: ScannerImageStatus[];
   reviewMode?: "cells";
+  reviewRuleVersion?: string;
   reviewError?: boolean;
   cells?: ReviewCell[];
   currentQuantities: Record<string, number>;
@@ -523,7 +525,12 @@ export default function ResourceScanner() {
         application: NonNullable<JobApplication>;
       }>(`/api/ocr/jobs/${job.uid}/apply`, {
         method: "POST",
-        body: JSON.stringify({ resultGeneration: job.generation, cells }),
+        // The rule this page's preview was computed with; the server rejects a different one.
+        body: JSON.stringify({
+          resultGeneration: job.generation,
+          reviewRuleVersion: OCR_INVENTORY_REVIEW_RULE_VERSION,
+          cells,
+        }),
       });
       // The summary is read again with the job detail below; until then the completion view shows it is loading.
       updateJob((currentJob) =>

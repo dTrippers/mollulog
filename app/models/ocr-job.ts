@@ -71,6 +71,7 @@ export type OcrJobView = {
     uid: string;
     filename: string;
     status: string;
+    inputSha256: string;
     error: { code: string; message: string } | null;
   }>;
   video: {
@@ -525,6 +526,7 @@ export async function getOcrJob(
         uid: image.uid,
         filename: image.originalFilename,
         status: image.status,
+        inputSha256: image.inputSha256,
         error: image.lastErrorCode
           ? image.lastErrorCode === STUDENT_IMAGE_DIMENSIONS_EXCEEDED_CODE
             ? {

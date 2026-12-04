@@ -7,6 +7,7 @@ import {
   evaluateOcrInventoryReview,
   getOcrReviewCell,
   normalizeOcrInventoryReviewResourceUids,
+  OCR_INVENTORY_REVIEW_RULE_VERSION,
   type OcrCellPatch,
   type OcrInventoryReviewEvaluation,
   parseOcrCellPatches,
@@ -114,6 +115,12 @@ async function applyCellReview(
       reason: "result_generation_stale",
     });
   }
+  // A page computed its preview with the rule it was built with; a different rule could apply other quantities.
+  if (body.reviewRuleVersion !== OCR_INVENTORY_REVIEW_RULE_VERSION) {
+    throw new OcrPublicError("인식 결과가 최신 상태가 아니에요. 결과를 새로고침해 주세요", 409, {
+      reason: "review_rule_version_stale",
+    });
+  }
   const resources = buildOcrInventoryCatalogResources(await getItemCatalogResources(env));
   const review = normalizeOcrInventoryReviewResourceUids(buildOcrInventoryReview(job.result, job.images), resources);
   if (review.reviewMode !== "cells") {
@@ -198,7 +205,7 @@ function toReviewSummary(evaluation: OcrInventoryReviewEvaluation) {
     unchanged: evaluation.unchangedEntries.length,
     omitted: evaluation.omittedCells.length,
     omittedCells: evaluation.omittedCells,
-    duplicateUids: evaluation.duplicateUids,
+    unresolvedUids: evaluation.unresolvedUids,
     appliedItemUids: evaluation.changedEntries.map((entry) => entry.itemUid),
     unchangedItemUids: evaluation.unchangedEntries.map((entry) => entry.itemUid),
   };

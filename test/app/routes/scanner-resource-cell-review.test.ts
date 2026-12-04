@@ -16,6 +16,7 @@ const cells: ReviewCell[] = [
     position: 0,
     imageUid: "image-1",
     filename: "screen.png",
+    imageContentKey: "a".repeat(64),
     width: 100,
     height: 100,
     bbox: null,
@@ -34,6 +35,7 @@ const cells: ReviewCell[] = [
     position: 1,
     imageUid: "image-1",
     filename: "screen.png",
+    imageContentKey: "a".repeat(64),
     width: 100,
     height: 100,
     bbox: null,
@@ -52,6 +54,7 @@ const cells: ReviewCell[] = [
     position: 2,
     imageUid: "image-1",
     filename: "screen.png",
+    imageContentKey: "a".repeat(64),
     width: 100,
     height: 100,
     bbox: null,
@@ -73,8 +76,54 @@ describe("resource cell review preview", () => {
       applicableChanged: 1,
       unchangedSafe: 1,
       omitted: 1,
-      omittedReasons: { "아이템 확인 필요": 1 },
+      omittedReasons: { unresolved_item: 1 },
     });
+  });
+
+  it("applies agreeing cells of one UID across images once, as the server does", () => {
+    const secondImage: ReviewCell = {
+      ...cells[0],
+      imageIndex: 1,
+      imageUid: "image-2",
+      imageContentKey: "b".repeat(64),
+    };
+    expect(buildCellReviewPreviewSummary([...cells, secondImage], {}, { "100": 2, "200": 3 })).toEqual({
+      applicableChanged: 1,
+      unchangedSafe: 1,
+      omitted: 1,
+      omittedReasons: { unresolved_item: 1 },
+    });
+  });
+
+  it("omits a UID whose images disagree without a majority and lets a user-set value decide it", () => {
+    const secondImage: ReviewCell = {
+      ...cells[0],
+      imageIndex: 1,
+      imageUid: "image-2",
+      imageContentKey: "b".repeat(64),
+      quantity: 6,
+    };
+    expect(buildCellReviewPreviewSummary([cells[0], secondImage], {}, { "100": 2 })).toEqual({
+      applicableChanged: 0,
+      unchangedSafe: 0,
+      omitted: 2,
+      omittedReasons: { unresolved_uid: 2 },
+    });
+    expect(
+      buildCellReviewPreviewSummary(
+        [cells[0], secondImage],
+        { "1:0": { quantity: "6", quantityTouched: true } },
+        {
+          "100": 2,
+        },
+      ),
+    ).toEqual({ applicableChanged: 1, unchangedSafe: 0, omitted: 1, omittedReasons: { outvoted: 1 } });
+  });
+
+  it("treats a quantity still being typed as unread", () => {
+    expect(
+      buildCellReviewPreviewSummary([cells[0]], { "0:0": { quantity: "", quantityTouched: true } }, { "100": 2 }),
+    ).toEqual({ applicableChanged: 0, unchangedSafe: 0, omitted: 1, omittedReasons: { unresolved_quantity: 1 } });
   });
 
   it("renders the current recognition once and keeps search results distinct", () => {
