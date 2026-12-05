@@ -120,6 +120,28 @@ describe("internal OCR task routes", () => {
     expect(mockedPublish.mock.calls.map(([, , options]) => Boolean(options?.liveOnly))).toEqual([true, false]);
   });
 
+  it("publishes a queued scan finalizer before it answers, and says so", async () => {
+    mockedCommit.mockResolvedValue({ accepted: true, duplicate: false, liveScan: true, finalizeQueued: true });
+
+    const response = await resultAction(createActionArgs(validResult));
+
+    // Published before the answer, not in waitUntil.
+    expect(mockedPublish.mock.calls.map(([, , options]) => Boolean(options?.liveOnly))).toEqual([true, false]);
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    expect(response).toMatchObject({ data: { accepted: true, duplicate: false, finalizeQueued: true } });
+    expect(JSON.stringify(response)).not.toContain("liveScan");
+  });
+
+  it("still answers a queued scan finalizer whose publish failed; the outbox keeps it", async () => {
+    mockedCommit.mockResolvedValue({ accepted: true, duplicate: false, liveScan: true, finalizeQueued: true });
+    mockedPublish.mockRejectedValueOnce(new Error("database down"));
+
+    const response = await resultAction(createActionArgs(validResult));
+
+    expect(response).toMatchObject({ data: { accepted: true, duplicate: false, finalizeQueued: true } });
+    expect(logger.warn).toHaveBeenCalledWith("OCR screen-share finalizer publish failed", { error: "database down" });
+  });
+
   it("publishes the oldest pending tasks after a screenshot result", async () => {
     mockedCommit.mockResolvedValue({ accepted: true, duplicate: false });
 

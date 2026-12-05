@@ -29,9 +29,21 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   }
 
   try {
-    const { liveScan, ...result } = await commitOcrTaskResult(env, task, resultEnvelope, { ctx });
-    // A screen-share result may have queued its scan's finalizer: screen-share tasks are published first, so the
-    // finalizer does not wait behind older batch rows.
+    const { liveScan, finalizeQueued, ...result } = await commitOcrTaskResult(env, task, resultEnvelope, { ctx });
+    if (finalizeQueued) {
+      // This frame result ended the scan's last frame. Its finalizer is published before the answer, and the answer
+      // says so, so the runner looks for it on the screen-share Queue before it starts batch work.
+      try {
+        await publishPendingOcrOutbox(env, 25, { ctx, liveOnly: true });
+      } catch (error) {
+        logger.warn("OCR screen-share finalizer publish failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+      ctx.waitUntil(publishPendingOcrOutbox(env, 25, { ctx }));
+      return data({ ...result, finalizeQueued: true });
+    }
+    // Other screen-share results publish screen-share tasks first, so they do not wait behind older batch rows.
     ctx.waitUntil(
       liveScan
         ? publishPendingOcrOutbox(env, 25, { ctx, liveOnly: true }).then(() =>

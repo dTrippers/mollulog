@@ -133,6 +133,8 @@ export class LiveScanSession {
   private readonly pendingHashes = new Set<string>();
   // The SHA-256 of each frame this page reserved, so a frame whose recognition failed can be sent again.
   private readonly hashByImageUid = new Map<string, string>();
+  // Frames the poll reported failed, kept so a send still waiting for its confirm does not mark the frame sent.
+  private readonly failedImageUids = new Set<string>();
   private readonly queue: LivePickedFrame[] = [];
   private sending: Promise<void> | null = null;
   private failedUploads = 0;
@@ -217,7 +219,17 @@ export class LiveScanSession {
    * same stop.
    */
   stop(): Promise<void> {
-    this.stopRequested ??= this.runStop();
+    if (this.stopRequested) return this.stopRequested;
+    // The stop is stored before it starts: ending the capture inside it calls `stop()` again (the capture's end
+    // handler), and that call must get this same stop rather than start a second one.
+    let settle: { resolve: () => void; reject: (error: unknown) => void } = {
+      resolve: () => undefined,
+      reject: () => undefined,
+    };
+    this.stopRequested = new Promise<void>((resolve, reject) => {
+      settle = { resolve, reject };
+    });
+    this.runStop().then(settle.resolve, settle.reject);
     return this.stopRequested;
   }
 
@@ -303,7 +315,8 @@ export class LiveScanSession {
           });
         }
         this.pendingHashes.delete(frame.sha256);
-        this.sentHashes.add(frame.sha256);
+        // A frame whose failure the poll reported before this send finished stays sendable again.
+        if (!this.failedImageUids.has(reserved.frame.imageUid)) this.sentHashes.add(frame.sha256);
         this.refreshWaiting();
         if (reserved.quota.remaining === 0 && this.isTakingFrames()) {
           // That frame used the last image of the quota: no more frames are taken, and the scan stops with what it has.
@@ -408,6 +421,7 @@ export class LiveScanSession {
       if (image.status !== "failed") continue;
       const sha256 = this.hashByImageUid.get(image.uid);
       if (sha256 === undefined) continue;
+      this.failedImageUids.add(image.uid);
       this.hashByImageUid.delete(image.uid);
       this.sentHashes.delete(sha256);
     }

@@ -405,7 +405,7 @@ describe("screen-share finalization", () => {
       return [];
     });
 
-    await commitOcrTaskResult(
+    const committed = await commitOcrTaskResult(
       createEnv(),
       { type: "ocr.image.recognize.v1", taskUid: "frame-1", generation: 1, scanUid: "scan-1" },
       {
@@ -421,6 +421,7 @@ describe("screen-share finalization", () => {
     );
 
     expect(query.mock.calls.some(([, values]) => values?.includes("ocr.job.finalize.v1"))).toBe(false);
+    expect(committed).toEqual({ accepted: true, duplicate: false, liveScan: true });
   });
 
   it("publishes the finalizer of a stopped scan on the live queue", async () => {
@@ -438,7 +439,7 @@ describe("screen-share finalization", () => {
       return [];
     });
 
-    await commitOcrTaskResult(
+    const committed = await commitOcrTaskResult(
       createEnv(),
       { type: "ocr.image.recognize.v1", taskUid: "frame-1", generation: 1, scanUid: "scan-1" },
       {
@@ -453,6 +454,7 @@ describe("screen-share finalization", () => {
       { createClient: () => client },
     );
 
+    expect(committed).toEqual({ accepted: true, duplicate: false, liveScan: true, finalizeQueued: true });
     expect(outboxPayload(query)).toEqual({
       type: "ocr.job.finalize.v1",
       taskUid: "scan-1",

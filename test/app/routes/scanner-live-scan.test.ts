@@ -473,6 +473,65 @@ describe("screen-share session", () => {
     expect(reservations(server.calls)).toHaveLength(2);
   });
 
+  it("sends the uploading and the queued frame before the server stop when the page is left", async () => {
+    const upload = deferred<void>();
+    const putFrame = jest.fn<(url: string, blob: Blob) => Promise<void>>();
+    putFrame.mockReturnValueOnce(upload.promise).mockResolvedValue(undefined);
+    const { session, server } = createSession({}, putFrame);
+    // Wired as the page wires it: any end of the capture stops the scan.
+    const capture = { stop: jest.fn(() => void session.stop()) };
+    session.attachCapture(capture);
+    await session.begin();
+    session.offer({ blob: frameBlob(), sha256: "uploading" });
+    await flush();
+    session.offer({ blob: frameBlob(), sha256: "queued" });
+    await flush();
+
+    // The page's cleanup when it is left.
+    const left = session.stop().finally(() => session.dispose());
+    await flush();
+    expect(server.calls.some((call) => call.url.endsWith("/stop"))).toBe(false);
+    upload.resolve();
+    await left;
+
+    const sent = server.calls
+      .filter((call) => call.method === "POST" && call.url !== "/api/ocr/jobs")
+      .map((call) => (call.url.endsWith("/stop") ? "stop" : call.url.endsWith("/confirm") ? "confirm" : "reserve"));
+    expect(sent).toEqual(["reserve", "confirm", "reserve", "confirm", "stop"]);
+    expect(reservations(server.calls).map((call) => (call.body as { sha256: string }).sha256)).toEqual([
+      "uploading",
+      "queued",
+    ]);
+    expect(capture.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a frame again when the poll reports its failure before the confirm answers", async () => {
+    const confirmed = deferred<unknown>();
+    let confirms = 0;
+    const { session, server, timers } = createSession({
+      "POST /api/ocr/jobs/scan-1/frames/": () => {
+        confirms += 1;
+        return confirms === 1 ? confirmed.promise : { imageUid: "frame", status: "queued" };
+      },
+      "GET /api/ocr/jobs/scan-1/frames": () => ({
+        ...progress("capturing"),
+        images: [{ uid: "frame-a", filename: "frame-0001.webp", status: "failed" }],
+      }),
+    });
+    await session.begin();
+    session.offer({ blob: frameBlob(), sha256: "a" });
+    await flush();
+    // The poll sees the failure while the confirm request is still waiting for its answer.
+    await timers.runAll();
+    confirmed.resolve({ imageUid: "frame-a", status: "queued" });
+    await flush();
+
+    session.offer({ blob: frameBlob(), sha256: "a" });
+    await flush();
+
+    expect(reservations(server.calls)).toHaveLength(2);
+  });
+
   it("stops taking frames right after a reservation used the last image of the quota", async () => {
     const capture = { stop: jest.fn() };
     const { session, server, snapshots } = createSession({

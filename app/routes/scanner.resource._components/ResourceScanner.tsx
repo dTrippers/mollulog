@@ -1027,6 +1027,8 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
       </>
     ) : null;
 
+  // A screen share shows progress only: no failure count, notice, or per-frame list (owner's decision, 2026-12-05).
+  const showsFailures = job?.inputSource !== "screen_share";
   const waitingStep =
     job && phase === "waiting" ? (
       <>
@@ -1037,7 +1039,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
             <>
               <ScannerStepTitle
                 title="아이템 인식 중"
-                meta={`처리 ${processedCountOf(job)}/${job.progress.total}${job.progress.failed > 0 ? ` · 실패 ${job.progress.failed}` : ""}`}
+                meta={`처리 ${processedCountOf(job)}/${job.progress.total}${showsFailures && job.progress.failed > 0 ? ` · 실패 ${job.progress.failed}` : ""}`}
               />
               <ProgressBar value={processedCountOf(job)} max={job.progress.total} label="인식 진행률" />
             </>
@@ -1047,14 +1049,13 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
               ? "페이지를 닫아도 차례가 오면 인식을 시작해요."
               : "페이지를 닫아도 인식은 계속돼요."}
           </p>
-          {/* A screen share shows no failure notice (owner's decision, 2026-12-05). */}
-          {job.progress.failed > 0 && job.inputSource !== "screen_share" ? (
+          {showsFailures && job.progress.failed > 0 ? (
             <ScannerFailureNotice>
               스크린샷 {job.progress.failed}장을 인식하지 못했어요. 나머지 스크린샷은 계속 인식해요.
             </ScannerFailureNotice>
           ) : null}
         </ScannerStepHeader>
-        <ScannerFileStatusList items={toFileStatusItems(job)} />
+        {showsFailures ? <ScannerFileStatusList items={toFileStatusItems(job)} /> : null}
       </>
     ) : null;
 

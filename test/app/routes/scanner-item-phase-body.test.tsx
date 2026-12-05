@@ -139,7 +139,7 @@ describe("item scanner step body", () => {
     mockSearch = "job=job-1";
   });
 
-  describe("failure notice while recognizing", () => {
+  describe("failures while recognizing", () => {
     const NOTICE = "스크린샷 1장을 인식하지 못했어요. 나머지 스크린샷은 계속 인식해요.";
     const partlyFailed = {
       ...baseJob,
@@ -154,19 +154,27 @@ describe("item scanner step body", () => {
       cells: undefined,
     };
 
-    it("tells a screenshot job how many screenshots failed", async () => {
+    it("tells a screenshot job how many screenshots failed, and which", async () => {
       mockRequestScannerJson.mockResolvedValue(partlyFailed);
-      render(<ResourceScanner />);
+      const { container } = render(<ResourceScanner />);
 
       await waitFor(() => expect(screen.queryByText(NOTICE)).not.toBeNull());
+      expect(screen.queryByText("처리 2/3 · 실패 1")).not.toBeNull();
+      expect(screen.queryByText("shot-2.png")).not.toBeNull();
+      expect(container.querySelectorAll("progress")).toHaveLength(1);
     });
 
-    it("shows no failure notice for a screen-share job", async () => {
+    it("shows a screen-share job its progress only: no failure count, notice, or frame list", async () => {
       mockRequestScannerJson.mockResolvedValue({ ...partlyFailed, inputSource: "screen_share" });
-      render(<ResourceScanner />);
+      const { container } = render(<ResourceScanner />);
 
       await waitFor(() => expect(screen.queryByText("아이템 인식 중")).not.toBeNull());
+      expect(screen.queryByText("처리 2/3")).not.toBeNull();
+      expect(screen.queryByText(/실패/)).toBeNull();
       expect(screen.queryByText(NOTICE)).toBeNull();
+      for (const image of partlyFailed.images) expect(screen.queryByText(image.filename)).toBeNull();
+      expect(container.querySelectorAll("progress")).toHaveLength(1);
+      expect(screen.queryByText("페이지를 닫아도 인식은 계속돼요.")).not.toBeNull();
     });
   });
 

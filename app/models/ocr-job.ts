@@ -1527,6 +1527,8 @@ export async function commitOcrTaskResult(
   duplicate: boolean;
   /** Set when the result belongs to a screen-share scan, whose next task (its finalizer) goes to the live queue. */
   liveScan?: true;
+  /** Set when this screen-share frame result ended the scan's last frame and queued the scan's finalizer. */
+  finalizeQueued?: true;
 }> {
   const verifiedVideoEnvelope =
     task.type === "ocr.student_detail_video.recognize.v1" && envelope.status === "succeeded"
@@ -1820,8 +1822,13 @@ export async function commitOcrTaskResult(
           })
           .where(and(eq(pgOcrAttemptsTable.uid, envelope.attemptUid), eq(pgOcrAttemptsTable.status, "processing")));
         await updateJobCounts(tx, image.jobUid);
-        await finalizeIfTerminal(tx, image.jobUid, task.generation);
-        return { accepted: true, duplicate: false, ...liveScan } as const;
+        const finalizeQueued = await finalizeIfTerminal(tx, image.jobUid, task.generation);
+        return {
+          accepted: true,
+          duplicate: false,
+          ...liveScan,
+          ...(finalizeQueued && liveScan.liveScan ? { finalizeQueued: true as const } : {}),
+        } as const;
       }
 
       const existing = await tx
@@ -2607,17 +2614,18 @@ async function updateJobCounts(db: OcrDatabase, jobUid: string) {
     .where(eq(pgOcrJobsTable.uid, jobUid));
 }
 
-async function finalizeIfTerminal(db: OcrDatabase, jobUid: string, generation: number) {
+/** Queues the job's finalizer once every image ended; returns whether the finalizer is queued (now or before). */
+async function finalizeIfTerminal(db: OcrDatabase, jobUid: string, generation: number): Promise<boolean> {
   const jobs = await db
     .select({ status: pgOcrJobsTable.status, inputSource: pgOcrJobsTable.inputSource })
     .from(pgOcrJobsTable)
     .where(and(eq(pgOcrJobsTable.uid, jobUid), eq(pgOcrJobsTable.generation, generation)))
     .for("update");
-  if (!jobs[0]) return;
+  if (!jobs[0]) return false;
   // Between two frames of a screen share no image is active, but more frames may follow until the user stops.
-  if (jobs[0].status === "capturing") return;
+  if (jobs[0].status === "capturing") return false;
   const state = await readJobImageCounts(db, jobUid);
-  if (state.active > 0) return;
+  if (state.active > 0) return false;
   if (state.succeeded === 0) {
     const completedAt = new Date();
     await db
@@ -2630,7 +2638,7 @@ async function finalizeIfTerminal(db: OcrDatabase, jobUid: string, generation: n
           notInArray(pgOcrJobsTable.status, ["review_ready", "cancelled", "expired"]),
         ),
       );
-    return;
+    return false;
   }
   await insertOutbox(db, {
     type: "ocr.job.finalize.v1",
@@ -2649,6 +2657,7 @@ async function finalizeIfTerminal(db: OcrDatabase, jobUid: string, generation: n
         inArray(pgOcrJobsTable.status, ["queued", "processing", "finalizing"]),
       ),
     );
+  return true;
 }
 
 async function withSerializableRetry<T>(operation: () => Promise<T>): Promise<T> {
