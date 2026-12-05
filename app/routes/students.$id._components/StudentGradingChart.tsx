@@ -1,10 +1,12 @@
-import { ArrowRightIcon } from "@heroicons/react/24/outline";
-import { Link } from "react-router";
+import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import type { ReactNode } from "react";
-import { useSignIn } from "~/contexts/SignInProvider";
+import { Link } from "react-router";
 import { GradingTagIcon } from "~/components/v2/features/students/GradingTagIcon";
 import type { StudentGradingTimelineItem } from "~/components/v2/features/students/StudentGradingTimeline";
+import { v2FocusRing } from "~/components/v2/layout/styles";
 import { ProgressBar } from "~/components/v2/primitives/ProgressBar";
+import { useSignIn } from "~/contexts/SignInProvider";
+import { cn } from "~/lib/utils";
 import { STUDENT_GRADING_TAG_DISPLAY, type StudentGradingTagValue } from "~/models/student-grading-tag";
 
 type StudentGradingChartProps = {
@@ -29,10 +31,12 @@ export default function StudentGradingChart({
   variant = "default",
 }: StudentGradingChartProps) {
   const maxCount = Math.max(...tagCounts.map(({ count }) => count), 1);
+  // Embedded, the tag rows share one grid: the name and count columns take their widest content and the bar takes the
+  // rest (design-system-v2.md, horizontal bar lists).
   const meters = (
-    <div className={variant === "embedded" ? "space-y-2" : "grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-6"}>
+    <div className={variant === "embedded" ? "grid grid-cols-[max-content_minmax(3rem,1fr)_max-content] content-center items-center gap-2" : "grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-6"}>
       {tagCounts.map(({ tag, displayName, count }) => (
-        <div key={tag} className="grid min-w-0 grid-cols-[8.75rem_minmax(3rem,1fr)_1.75rem] items-center gap-2 text-xs leading-[1.43]">
+        <div key={tag} className={variant === "embedded" ? "contents text-xs leading-[1.43]" : "grid min-w-0 grid-cols-[8.75rem_minmax(3rem,1fr)_1.75rem] items-center gap-2 text-xs leading-[1.43]"}>
           <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-v2-fg-secondary">
             <GradingTagIcon tag={tag} size="sm" />
             <span>{displayName}</span>
@@ -43,88 +47,130 @@ export default function StudentGradingChart({
       ))}
     </div>
   );
-  const myReview = currentUserReview ? (
-    <ReviewSummary review={currentUserReview} reviewerName="" to={`/students/${student.uid}/grade`} />
-  ) : (
-    <NewGrading
-      title={signedIn ? (noGrading ? "아무도 평가를 남기지 않았어요" : "아직 평가를 작성하지 않았어요") : "로그인 후 학생 평가를 공유해보세요"}
-      message={noGrading ? "첫 번째 평가를 남겨보세요!" : "평가 작성"}
-      studentUid={student.uid}
-      signedIn={signedIn}
-    />
+  const reviews = (
+    <div className="flex min-w-0 flex-col gap-4">
+      {showRecentReview && recentReview ? (
+        <ReviewGroup label="최근 평가">
+          <RecentReview review={recentReview} />
+        </ReviewGroup>
+      ) : null}
+      <ReviewGroup label="나의 평가">
+        <MyReviewRow
+          studentUid={student.uid}
+          signedIn={signedIn}
+          noGrading={noGrading}
+          review={currentUserReview}
+        />
+      </ReviewGroup>
+    </div>
   );
 
   return (
     <div className="rounded-lg bg-v2-surface p-v2-block-p">
       {variant === "embedded" ? (
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-6">
-          <div>
-            {showRecentReview && (recentReview || !noGrading) ? (
-              <ReviewSummaryRow label="최근 평가">
-                {recentReview ? <ReviewSummary review={recentReview} reviewerName={`@${recentReview.user.username}`} /> : null}
-              </ReviewSummaryRow>
-            ) : null}
-            <ReviewSummaryRow label="나의 평가">{myReview}</ReviewSummaryRow>
-          </div>
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-6">
+          {reviews}
           {meters}
         </div>
       ) : (
         <div className="space-y-3">
           {meters}
-          <ReviewSummaryRow label="나의 평가" className="border-t border-v2-divider pt-2">{myReview}</ReviewSummaryRow>
+          <div className="border-t border-v2-divider pt-3">{reviews}</div>
         </div>
       )}
     </div>
   );
 }
 
-function ReviewSummaryRow({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+/** A small heading over its group: "최근 평가" over the latest review, "나의 평가" over the user's own row. */
+function ReviewGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className={`flex min-h-9 items-center gap-3 ${className ?? ""}`}>
-      <span className="w-14 shrink-0 text-xs leading-[1.43] text-v2-fg-tertiary">{label}</span>
-      <div className="min-w-0 flex-1">{children}</div>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-xs leading-[1.43] text-v2-fg-tertiary">{label}</span>
+      {children}
     </div>
   );
 }
 
-function ReviewSummary({
-  review,
-  reviewerName,
-  to,
-}: {
-  review: StudentGradingTimelineItem;
-  reviewerName: string;
-  to?: string;
-}) {
-  const content = (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-[1.43]">
-      {reviewerName ? <span className="truncate font-medium text-v2-fg">{reviewerName}</span> : null}
-      {review.comment ? <span className="line-clamp-1 text-v2-fg-secondary">{review.comment.trim()}</span> : null}
-      {review.tags && review.tags.length > 0 ? (
-        <span className="flex flex-wrap gap-x-2 gap-y-1 text-xs leading-[1.43] text-v2-fg-secondary">
-          {review.tags.map((tag) => (
-            <span key={tag} className="inline-flex items-center gap-1">
-              <GradingTagIcon tag={tag} size="xs" />
-              {STUDENT_GRADING_TAG_DISPLAY[tag]}
-            </span>
-          ))}
+function ReviewTags({ tags }: { tags: StudentGradingTimelineItem["tags"] }) {
+  if (!tags || tags.length === 0) return null;
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs leading-[1.43] text-v2-fg-secondary">
+      {tags.map((tag) => (
+        <span key={tag} className="inline-flex items-center gap-1">
+          <GradingTagIcon tag={tag} size="xs" />
+          {STUDENT_GRADING_TAG_DISPLAY[tag]}
         </span>
-      ) : null}
+      ))}
     </span>
   );
-  const isEmptyReview = !reviewerName && !review.comment?.trim() && !(review.tags?.length);
-  return to ? <Link to={to} aria-label={isEmptyReview ? "내 평가 수정" : undefined} className="rounded-md hover:bg-v2-hover v2-interaction-transition">{content}</Link> : content;
 }
 
-function NewGrading({ title, message, studentUid, signedIn }: { title: string; message: string; studentUid: string; signedIn: boolean }) {
-  const { showSignIn } = useSignIn();
-  const content = (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-[10px] gap-y-1 text-sm leading-[1.43] text-v2-fg-secondary">
-      <span className="min-w-0 break-keep">{title}</span>
-      <span className="inline-flex min-w-0 max-w-full items-center gap-1 break-keep font-medium text-v2-fg">
-        {message}<ArrowRightIcon className="size-3.5 shrink-0" aria-hidden="true" />
-      </span>
-    </span>
+/** The latest review as the 평가 tab lists one: the name line, the comment, then the tags. Not pressable. */
+function RecentReview({ review }: { review: StudentGradingTimelineItem }) {
+  const comment = review.comment?.trim();
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 text-sm leading-[1.43]">
+      <span className="truncate font-medium text-v2-fg">{`@${review.user.username}`}</span>
+      {comment ? <span className="truncate text-v2-fg">{comment}</span> : null}
+      <ReviewTags tags={review.tags} />
+    </div>
   );
-  return signedIn ? <Link to={`/students/${studentUid}/grade`} className="block min-w-0">{content}</Link> : <button type="button" className="block w-full min-w-0 text-left" onClick={() => showSignIn()}>{content}</button>;
+}
+
+/**
+ * The user's own review as one pressable row with a trailing chevron: the review's comment and tags, "내 평가 수정"
+ * when the review has neither, or the guide sentence and its action when there is no review. Signed out, it opens the
+ * sign-in dialog; otherwise it goes to the grading page.
+ */
+function MyReviewRow({
+  studentUid,
+  signedIn,
+  noGrading,
+  review,
+}: {
+  studentUid: string;
+  signedIn: boolean;
+  noGrading: boolean;
+  review?: StudentGradingTimelineItem;
+}) {
+  const { showSignIn } = useSignIn();
+  let content: ReactNode;
+  if (review) {
+    const comment = review.comment?.trim();
+    const hasTags = Boolean(review.tags && review.tags.length > 0);
+    content =
+      comment || hasTags ? (
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {comment ? <span className="truncate text-v2-fg">{comment}</span> : null}
+          <ReviewTags tags={review.tags} />
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1 text-v2-fg-secondary">내 평가 수정</span>
+      );
+  } else {
+    const title = signedIn ? (noGrading ? "아무도 평가를 남기지 않았어요" : "아직 평가를 작성하지 않았어요") : "로그인 후 학생 평가를 공유해보세요";
+    content = (
+      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+        <span className="min-w-0 break-keep text-v2-fg-secondary">{title}</span>
+        <span className="min-w-0 break-keep font-medium text-v2-fg">{noGrading ? "첫 번째 평가를 남겨보세요!" : "평가 작성"}</span>
+      </span>
+    );
+  }
+  const className = cn(
+    "flex min-h-v2-row-min w-full min-w-0 cursor-pointer items-center gap-2 rounded-md bg-v2-inset py-2 pr-2 pl-3 text-left text-sm leading-[1.43] hover:bg-v2-filled-hover active:bg-v2-filled-hover v2-interaction-transition",
+    v2FocusRing,
+  );
+  const chevron = <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />;
+  return signedIn ? (
+    <Link to={`/students/${studentUid}/grade`} className={className}>
+      {content}
+      {chevron}
+    </Link>
+  ) : (
+    <button type="button" className={className} onClick={() => showSignIn()}>
+      {content}
+      {chevron}
+    </button>
+  );
 }

@@ -18,7 +18,7 @@ import {
   readPageRecruitments,
   readRecruitmentGroupPageIndex,
   readShownRecruitmentGroups,
-  readStudentRecruitmentPageUids,
+  readStudentRecruitmentPages,
   UnresolvedForecastPeriodError,
 } from "~/models/recruitment-pages.server";
 import {
@@ -361,16 +361,32 @@ describe("readPageRecruitments", () => {
   });
 });
 
-describe("readStudentRecruitmentPageUids", () => {
+describe("readStudentRecruitmentPages", () => {
+  const page = (pickup: boolean) => [{ timelineContentUid: "art-on-strings", pickup }];
+
   it.each([
-    ["a featured student", "10146"],
-    ["a listed student", "10155"],
-    ["a handed-out student", "16020"],
-  ])("finds the forecast page of %s", async (_label, studentUid) => {
-    await expect(readStudentRecruitmentPageUids(env, studentUid, [])).resolves.toEqual(["art-on-strings"]);
+    ["a forecast featured student, as pickup", "10146", true],
+    ["a student the forecast period lists as 픽업 외 모집 가능, as not pickup", "10155", false],
+    ["a student the forecast run hands out (배포), as not pickup", "16020", false],
+  ])("finds the forecast page of %s", async (_label, studentUid, pickup) => {
+    await expect(readStudentRecruitmentPages(env, studentUid, [])).resolves.toEqual(page(pickup));
   });
 
-  it("finds the page of a period that a GL banner confirms into one of the student's groups", async () => {
+  it("finds the forecast page of a select-banner candidate as pickup", async () => {
+    // A candidate of a select JP banner (BAQL pickup false) is a pickup, as the event page shows it with the featured.
+    banners = [
+      {
+        uid: "jp_51040",
+        recruitmentType: "archive",
+        students: [{ studentUid: "10005", pickup: false, rerun: true, student: student("10005", "호시노") }],
+      },
+      jpBanners[1],
+    ];
+
+    await expect(readStudentRecruitmentPages(env, "10005", [])).resolves.toEqual(page(true));
+  });
+
+  it("finds the page of a period that a GL banner confirms into one of the student's groups, as pickup", async () => {
     glBanners = [{ uid: "gl_1", jpBanner: { uid: "jp_51041" }, recruitmentGroup: { uid: "summer-limited" } }];
     jest
       .mocked(getAllHistoricalRecruitmentGroupsOrThrow)
@@ -378,10 +394,10 @@ describe("readStudentRecruitmentPageUids", () => {
         { uid: "summer-limited", recruitmentType: "limited", startAt: START, endAt: END, recruitments: [] },
       ] as never);
 
-    await expect(readStudentRecruitmentPageUids(env, "10147", ["summer-limited"])).resolves.toEqual(["art-on-strings"]);
+    await expect(readStudentRecruitmentPages(env, "10147", ["summer-limited"])).resolves.toEqual(page(true));
   });
 
-  it("finds the page that lists the student after a GL banner confirms every banner of the period", async () => {
+  it("finds the page that lists the student after a GL banner confirms every banner of the period, as not pickup", async () => {
     // The list then goes with the confirmed group (sdk), and the page has no forecast part left.
     glBanners = [
       { uid: "gl_1", jpBanner: { uid: "jp_51040" }, recruitmentGroup: { uid: "summer-limited" } },
@@ -393,11 +409,36 @@ describe("readStudentRecruitmentPageUids", () => {
         { uid: "summer-limited", recruitmentType: "limited", startAt: START, endAt: END, recruitments: [] },
       ] as never);
 
-    await expect(readStudentRecruitmentPageUids(env, "10155", [])).resolves.toEqual(["art-on-strings"]);
+    await expect(readStudentRecruitmentPages(env, "10155", [])).resolves.toEqual(page(false));
+  });
+
+  it("finds the page whose confirmed run hands the student out (배포) as not pickup", async () => {
+    // BAQL has the run's Korean schedule, so its handed-out students are read in gl.
+    jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(recruitmentRowsFor([]));
+    jest
+      .mocked(getEventContentsList)
+      .mockResolvedValue([
+        { uid: "870", name: "이벤트", schedules: [{ region: "gl", runType: "first", startAt: START, endAt: END }] },
+      ] as never);
+    jest
+      .mocked(runQuery)
+      .mockResolvedValue({ data: { contentRunStudents: [{ ...handedOutRow, region: "gl" }] } } as never);
+
+    await expect(readStudentRecruitmentPages(env, "16020", [])).resolves.toEqual(page(false));
+  });
+
+  it("returns a page with two roles once, as pickup when any role is", async () => {
+    // 10146 is featured by the forecast banner and also handed out by the page's run.
+    jpRunStudents = [
+      handedOutRow,
+      { ...handedOutRow, studentUid: "10146", student: student("10146", "마코토(수영복)") },
+    ];
+
+    await expect(readStudentRecruitmentPages(env, "10146", [])).resolves.toEqual(page(true));
   });
 
   it("finds no page for another student", async () => {
-    await expect(readStudentRecruitmentPageUids(env, "10001", [])).resolves.toEqual([]);
+    await expect(readStudentRecruitmentPages(env, "10001", [])).resolves.toEqual([]);
   });
 });
 

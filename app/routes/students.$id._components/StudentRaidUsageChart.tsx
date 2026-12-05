@@ -36,8 +36,11 @@ export default function StudentRaidUsageChart({ releaseAt, raids, statistics, ti
   const yAxisMax = Math.max(24000, Math.ceil(chartData.yAxisMax / 8000) * 8000);
   const yAxisTicks = Array.from({ length: yAxisMax / 8000 + 1 }, (_, index) => index * 8000);
   const barTierKeys = chartData.tierKeys.filter((key) => chartData.rows.some((row) => row[key as `tier${number}`] > 0));
-  if (chartData.rows.length === 0) {
-    return <p className="rounded-lg bg-v2-surface p-v2-block-p text-sm leading-[1.43] text-v2-fg-secondary">표시할 총력전/대결전 통계가 없어요</p>;
+  const emptyCopy = "표시할 총력전/대결전 통계가 없어요";
+  // With a defense type chosen, an empty result keeps the select, so the Sensei can go back to another type or 전체.
+  const filteredOut = chartData.rows.length === 0 && selectedDefenseType !== "all";
+  if (chartData.rows.length === 0 && !filteredOut) {
+    return <p className="rounded-lg bg-v2-surface p-v2-block-p text-sm leading-[1.43] text-v2-fg-secondary">{emptyCopy}</p>;
   }
 
   return (
@@ -49,6 +52,12 @@ export default function StudentRaidUsageChart({ releaseAt, raids, statistics, ti
           <span className="text-xs leading-[1.43] text-v2-fg-tertiary" aria-hidden="true">방어 타입</span>
           <Select label="방어 타입" value={selectedDefenseType} options={DEFENSE_FILTERS} onChange={setSelectedDefenseType} className="[&>select]:!h-8 [&>select]:!min-h-8 [&>select]:!py-0" />
         </div>
+        {filteredOut ? (
+          <div className="flex h-30 items-center justify-center rounded-md bg-v2-canvas">
+            <p className="text-sm leading-[1.43] text-v2-fg-secondary">{emptyCopy}</p>
+          </div>
+        ) : (
+        <>
         <section className="relative w-full overflow-visible" aria-label="총력전·대결전 시즌별 편성 횟수 차트">
           <Suspense fallback={<div className="h-[226px] w-full" />}>
             <StudentRaidUsageBarChart chartData={chartData} tierKeys={barTierKeys} yAxisMax={yAxisMax} yAxisTicks={yAxisTicks} chartRootRef={chartRootRef} />
@@ -82,6 +91,8 @@ export default function StudentRaidUsageChart({ releaseAt, raids, statistics, ti
             ))}</tbody>
           </table>
         </div>
+        </>
+        )}
         </div>
       </div>
     </section>

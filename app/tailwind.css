@@ -1271,7 +1271,8 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
       "aside main";
   }
 
-  [data-v2-layout][data-width="reading"]:has(> .v2-aside:not([data-reveal="extra-wide"])) {
+  [data-v2-layout][data-width="reading"]:has(> .v2-aside:not([data-reveal="extra-wide"])),
+  [data-v2-layout][data-width="reading-columns"]:has(> .v2-aside:not([data-reveal="extra-wide"])) {
     grid-template-columns: var(--v2-aside-w) minmax(0, 48rem);
   }
 
@@ -1323,6 +1324,35 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
     position: sticky;
     top: 0;
     z-index: 20;
+  }
+}
+
+/* A "reading-columns" screen (V2Page width) wraps its content in .v2-main-columns: the 48rem main column, then a right
+   column. They stack below 90rem of page-available width. From 90rem (Aside 18rem + 48rem + 20rem + two column gaps) Main
+   takes the width beside the Aside, so the toolbar spans both columns, and the right column grows from 20rem to 30rem
+   as the page grows to its 100rem of content. */
+.v2-main-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+@container page-available (width >= 90rem) {
+  [data-v2-layout][data-width="reading-columns"]:has(> .v2-aside:not([data-reveal="extra-wide"])):has(> .v2-main > .v2-main-columns) {
+    grid-template-columns: var(--v2-aside-w) minmax(0, 1fr);
+  }
+
+  [data-v2-layout][data-width="reading-columns"]:has(> .v2-aside:not([data-reveal="extra-wide"])) > .v2-main:has(> .v2-main-columns) {
+    max-width: none;
+  }
+
+  [data-v2-layout][data-width="reading-columns"]:has(> .v2-aside:not([data-reveal="extra-wide"])) > .v2-main > .v2-main-columns {
+    display: grid;
+    /* The main column stays 48rem; the right column takes what is left, from 20rem up to 30rem. A flexible main
+       column would share the free space with the right one and shrink below 48rem. */
+    grid-template-columns: 48rem minmax(20rem, 30rem);
+    column-gap: var(--spacing-v2-column-gap);
+    align-items: start;
   }
 }
 

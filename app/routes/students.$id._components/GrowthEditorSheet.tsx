@@ -86,8 +86,8 @@ export default function GrowthEditorSheet({
     <Button className="-my-1" variant="text" size="sm" onClick={onClick}><ArrowPathIcon className="size-3.5" aria-hidden="true" />{label}</Button>
   );
   const footer = (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-      <span aria-hidden="true" className="mb-0.5 block h-px w-full shrink-0 bg-v2-divider" style={{ marginInline: "calc(var(--spacing-v2-block-p) * -1)", width: "calc(100% + var(--spacing-v2-block-p) + var(--spacing-v2-block-p))" }} />
+    // Space, not a divider, separates the sheet body from its footer (design-system-v2.md, borders).
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 pt-1">
       {released && saveError ? (
         <StatusNotice
           className="min-w-0 flex-[1_1_18rem] [&>svg]:hidden"

@@ -29,7 +29,7 @@ import { getStudentDetailData, getStudentRelationshipStoryRows } from "~/models/
 import { saveStudentBasicInfo } from "~/models/student-basic-info";
 import { getStudentGradingsByStudentWithUsers } from "~/models/student-grading.server";
 import { getTagCountsByStudent } from "~/models/student-grading-tag.server";
-import { readStudentRecruitmentPageUids } from "~/models/recruitment-pages.server";
+import { readStudentRecruitmentPages } from "~/models/recruitment-pages.server";
 import { getTimelineContentsByRecruitmentGroupUids, getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 import { getStudentDetailContent } from "~/views/student-detail-content.server";
@@ -173,7 +173,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   // handed-out student appears on the pages whose run hands it out.
   const recruitmentGroupUids = await getStudentRecruitmentGroupUids(publicReadEnv, primaryStudent.uid);
   // The pages of forecast periods (featuring or listing the student, or confirmed into its groups) and of its runs.
-  const extraPageUidsPromise = readStudentRecruitmentPageUids(publicReadEnv, primaryStudent.uid, recruitmentGroupUids, {
+  const extraPagesPromise = readStudentRecruitmentPages(publicReadEnv, primaryStudent.uid, recruitmentGroupUids, {
     ctx,
   });
   const nonPickupRowsPromise = getPostgresConfirmedRecruitmentGroupRowsListingStudent(
@@ -183,8 +183,9 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       ctx,
     },
   );
-  const timelineContentsPromise = Promise.all([nonPickupRowsPromise, extraPageUidsPromise]).then(
-    async ([rows, extraPageUids]) => {
+  const timelineContentsPromise = Promise.all([nonPickupRowsPromise, extraPagesPromise]).then(
+    async ([rows, extraPages]) => {
+      const extraPageUids = extraPages.map((page) => page.timelineContentUid);
       const [byGroup, extra] = await Promise.all([
         getTimelineContentsByRecruitmentGroupUids(
           publicReadEnv,
@@ -209,7 +210,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 
   const [
     nonPickupRows,
-    extraPageUids,
+    extraPages,
     timelineContents,
     tagCounts,
     allGradings,
@@ -221,7 +222,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     { relationshipStories, relationshipStoriesStatus },
   ] = await Promise.all([
     nonPickupRowsPromise,
-    extraPageUidsPromise,
+    extraPagesPromise,
     timelineContentsPromise,
     getTagCountsByStudent(env, primaryStudent.uid),
     getStudentGradingsByStudentWithUsers(env, primaryStudent.uid, true, currentUser?.id),
@@ -272,13 +273,17 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       timelineContents,
       recruitmentGroupUids,
       primaryStudent.uid,
-      [...nonPickupRows.map((row) => row.timelineContentUid), ...extraPageUids],
-    ).map((content) => ({
+      [...nonPickupRows.map((row) => ({ timelineContentUid: row.timelineContentUid, pickup: false })), ...extraPages],
+    ).map(({ content, pickup }) => ({
       uid: content.uid,
       name: content.name,
       since: content.startAt,
       until: content.endAt,
+      // An endless content's endAt is when it leaves the timeline, not when its recruitment ends.
+      endless: content.endless,
       imageUrl: content.imageUrl ?? null,
+      contentType: content.contentType,
+      pickup,
     })),
     tagCounts,
     allGradings: sortedGradings.map((grading) => ({
@@ -488,9 +493,11 @@ export default function StudentDetail() {
     [student.uid],
   );
 
+  // The first five sections, then the last three: the main column and, from 90rem of page width, the right column
+  // (students.$id.tsx's V2Page width "reading-columns"). Narrower, they stack in this same order.
   return (
-    <>
-      <div className={studentInfoReady ? undefined : "space-y-6"}>
+    <div className="v2-main-columns">
+      <div className={studentInfoReady ? "min-w-0" : "min-w-0 space-y-6"}>
         <StudentKnowledgePopoverProvider>
           {studentInfoReady && studentCatalog && student.catalog ? (
             <StudentBasicInfo
@@ -552,9 +559,10 @@ export default function StudentDetail() {
                   <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">학생 평가 요약</h2>
                   <Link
                     to={`/students/${student.uid}/gradings`}
-                    className="inline-flex min-h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition"
+                    className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg active:bg-v2-filled-hover v2-interaction-transition"
                   >
                     전체 평가 보기
+                    <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                   </Link>
                 </div>
                 <StudentGradingChart
@@ -572,41 +580,43 @@ export default function StudentDetail() {
         </StudentKnowledgePopoverProvider>
       </div>
 
-      <div className="mt-6">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">역대 편성 통계</h2>
-          <Link
-            to={`/students/${student.uid}/statistics`}
-            {...getV2LinkTransitionProps("crossfade")}
-            className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition"
-          >
-            상세 통계 보기
-            <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-          </Link>
-        </div>
+      <div className="flex min-w-0 flex-col gap-6">
         <div>
-          {statisticsLoading ? (
-            <StudentStatisticsState state="loading" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
-          ) : statisticsFailed ? (
-            <StudentStatisticsState state="failed" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
-          ) : rawStatistics.length === 0 ? (
-            <StudentStatisticsState state="empty" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
-          ) : (
-            <StudentRaidUsageChart
-              releaseAt={student.releaseAt}
-              raids={allRaids}
-              statistics={rawStatistics}
-              title={null}
-            />
-          )}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">역대 편성 통계</h2>
+            <Link
+              to={`/students/${student.uid}/statistics`}
+              {...getV2LinkTransitionProps("crossfade")}
+              className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg active:bg-v2-filled-hover v2-interaction-transition"
+            >
+              상세 통계 보기
+              <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <div>
+            {statisticsLoading ? (
+              <StudentStatisticsState state="loading" variant="chart" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
+            ) : statisticsFailed ? (
+              <StudentStatisticsState state="failed" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
+            ) : rawStatistics.length === 0 ? (
+              <StudentStatisticsState state="empty" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
+            ) : (
+              <StudentRaidUsageChart
+                releaseAt={student.releaseAt}
+                raids={allRaids}
+                statistics={rawStatistics}
+                title={null}
+              />
+            )}
+          </div>
         </div>
+
+        {studentInfoReady ? (
+          <StudentRelationshipStorySection stories={relationshipStories} status={relationshipStoriesStatus} bond={currentBond} />
+        ) : null}
+
+        {recruitments.length > 0 && <RecruitmentHistoryList recruitments={recruitments} />}
       </div>
-
-      {studentInfoReady ? (
-        <StudentRelationshipStorySection stories={relationshipStories} status={relationshipStoriesStatus} bond={currentBond} />
-      ) : null}
-
-      {recruitments.length > 0 && <RecruitmentHistoryList recruitments={recruitments} />}
-    </>
+    </div>
   );
 }

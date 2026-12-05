@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
+import { SignInProvider, useSignIn } from "~/contexts/SignInProvider";
 import { Defense } from "~/graphql/graphql";
 import { StudentPreparingState } from "~/components/v2/features/students/StudentPreparingState";
 import GrowthEditorSheet from "~/routes/students.$id._components/GrowthEditorSheet";
@@ -27,6 +28,17 @@ describe("student statistics states", () => {
     const empty = render(<StudentStatisticsState state="empty" onRetry={onRetry} />);
     expect(screen.getByText("편성된 총력전/대결전 정보가 없어요")).toBeTruthy();
     empty.unmount();
+  });
+
+  it("shows only the chart card's shape while loading under the 학생 정보 tab's own heading", () => {
+    const { container } = render(<StudentStatisticsState state="loading" variant="chart" onRetry={jest.fn()} />);
+
+    expect(screen.getByRole("status").textContent).toBe("불러오는 중");
+    // One card: the select, the chart, and the legend, with no skeleton heading and no summary tables.
+    expect(container.querySelectorAll(".rounded-lg")).toHaveLength(1);
+    expect(container.querySelector(".h-52")).not.toBeNull();
+    expect(container.querySelectorAll(".h-4.w-28")).toHaveLength(0);
+    expect(container.querySelector(".flex-wrap")).not.toBeNull();
   });
 
   it("retries a failed statistics request without displaying the empty state", () => {
@@ -87,60 +99,145 @@ describe("student basic information state", () => {
   });
 });
 
-describe("student grading empty and signed-out state", () => {
-  it("keeps the existing empty-review and sign-in copy", () => {
-    render(
-      <StudentGradingChart
-        student={{ uid: "student-a", name: "학생" }}
-        tagCounts={[]}
-        noGrading
-        signedIn={false}
-        showRecentReview={false}
-      />,
-    );
-    expect(screen.getByText("로그인 후 학생 평가를 공유해보세요")).toBeTruthy();
-    expect(screen.getByText("첫 번째 평가를 남겨보세요!")).toBeTruthy();
-  });
+describe("student grading summary: 최근 평가 and 나의 평가", () => {
+  type Review = NonNullable<Parameters<typeof StudentGradingChart>[0]["currentUserReview"]>;
+  function review(overrides: Partial<Review> = {}): Review {
+    return {
+      uid: "review-a",
+      studentUid: "student-a",
+      comment: null,
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-01T00:00:00.000Z",
+      tags: [],
+      user: { username: "sensei", profileStudentId: null },
+      student: { uid: "student-a", name: "학생" },
+      ...overrides,
+    };
+  }
+  const variants = ["embedded", "default"] as const;
+  const recentReview = review({ uid: "review-b", user: { username: "black_fox", profileStudentId: null }, comment: "  리콜 픽뚫  ", tags: ["love"] });
 
-  it("shows the empty review sentence once with the grading action", () => {
-    render(
+  function SignInProbe() {
+    const { isSignInVisible } = useSignIn();
+    return <output aria-label="로그인 창">{isSignInVisible ? "열림" : "닫힘"}</output>;
+  }
+
+  function renderChart(props: Partial<Parameters<typeof StudentGradingChart>[0]>) {
+    return render(
       <MemoryRouter>
-        <StudentGradingChart
-          student={{ uid: "student-a", name: "학생" }}
-          tagCounts={[]}
-          noGrading
-          signedIn
-        />
+        <SignInProvider>
+          <StudentGradingChart student={{ uid: "student-a", name: "학생" }} tagCounts={[]} noGrading={false} signedIn {...props} />
+          <SignInProbe />
+        </SignInProvider>
       </MemoryRouter>,
     );
-    expect(screen.getAllByText("아무도 평가를 남기지 않았어요")).toHaveLength(1);
+  }
+
+  /** The 나의 평가 group's one pressable row. */
+  function myReviewRow(): HTMLElement {
+    const heading = screen.getByText("나의 평가");
+    const row = heading.nextElementSibling as HTMLElement | null;
+    if (!row) throw new Error("no 나의 평가 row");
+    return row;
+  }
+
+  function expectPressableRow(row: HTMLElement) {
+    expect(row.className.split(" ")).toEqual(
+      expect.arrayContaining(["bg-v2-inset", "hover:bg-v2-filled-hover", "active:bg-v2-filled-hover", "min-h-v2-row-min", "rounded-md"]),
+    );
+    // The trailing chevron is the row's last child.
+    expect(row.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+  }
+
+  it.each(variants)("signed out (%s): the row shows the guide and the action, and opens the sign-in dialog", (variant) => {
+    renderChart({ variant, signedIn: false });
+
+    const row = myReviewRow();
+    expect(row.tagName).toBe("BUTTON");
+    expect(row.textContent).toBe("로그인 후 학생 평가를 공유해보세요평가 작성");
+    expectPressableRow(row);
+    fireEvent.click(row);
+    expect(screen.getByLabelText("로그인 창").textContent).toBe("열림");
   });
 
-  it("keeps an accessible edit action when the current review has no comment or tags", () => {
-    render(
-      <MemoryRouter>
-        <StudentGradingChart
-          student={{ uid: "student-a", name: "학생" }}
-          tagCounts={[]}
-          noGrading={false}
-          signedIn
-          showRecentReview={false}
-          currentUserReview={{
-            uid: "review-a",
-            studentUid: "student-a",
-            comment: null,
-            createdAt: "2026-10-01T00:00:00.000Z",
-            updatedAt: "2026-10-01T00:00:00.000Z",
-            tags: [],
-            user: { username: "sensei", profileStudentId: null },
-            student: { uid: "student-a", name: "학생" },
-          }}
-        />
-      </MemoryRouter>,
-    );
+  it.each(variants)("signed out with no gradings at all (%s): the row asks for the first review", (variant) => {
+    renderChart({ variant, signedIn: false, noGrading: true });
 
-    const editLink = screen.getByRole("link", { name: "내 평가 수정" });
-    expect(editLink.textContent?.trim()).toBe("");
+    expect(myReviewRow().textContent).toBe("로그인 후 학생 평가를 공유해보세요첫 번째 평가를 남겨보세요!");
+    expect(screen.queryByText("최근 평가")).toBeNull();
+  });
+
+  it.each(variants)("signed in with no gradings at all (%s): the row says nobody has reviewed yet", (variant) => {
+    renderChart({ variant, noGrading: true });
+
+    const row = myReviewRow();
+    expect(row.getAttribute("href")).toBe("/students/student-a/grade");
+    expect(row.textContent).toBe("아무도 평가를 남기지 않았어요첫 번째 평가를 남겨보세요!");
+    expect(screen.queryByText("최근 평가")).toBeNull();
+  });
+
+  it.each(variants)("signed in without an own review (%s): the row links to the grading page", (variant) => {
+    renderChart({ variant });
+
+    const row = myReviewRow();
+    expect(row.getAttribute("href")).toBe("/students/student-a/grade");
+    expect(row.textContent).toBe("아직 평가를 작성하지 않았어요평가 작성");
+    expectPressableRow(row);
+  });
+
+  it.each(variants)("with an own review (%s): the row shows its comment and tags", (variant) => {
+    renderChart({ variant, currentUserReview: review({ comment: "탱커로 오래 버텨 줘요", tags: ["universal", "love"] }) });
+
+    const row = myReviewRow();
+    expect(row.getAttribute("href")).toBe("/students/student-a/grade");
+    expect(row.textContent).toBe("탱커로 오래 버텨 줘요범용적으로 활약해요애정해요");
+    expectPressableRow(row);
+  });
+
+  it.each(variants)("with an own review that has only tags (%s): the row shows the tags, not 내 평가 수정", (variant) => {
+    renderChart({ variant, currentUserReview: review({ tags: ["love"] }) });
+
+    const row = myReviewRow();
+    expect(row.getAttribute("href")).toBe("/students/student-a/grade");
+    expect(row.textContent).toBe("애정해요");
+    expect(screen.queryByText("내 평가 수정")).toBeNull();
+    expectPressableRow(row);
+  });
+
+  it.each(variants)("with an own review that has only a comment (%s): the row shows the comment, not 내 평가 수정", (variant) => {
+    renderChart({ variant, currentUserReview: review({ comment: "탱커로 오래 버텨 줘요" }) });
+
+    const row = myReviewRow();
+    expect(row.getAttribute("href")).toBe("/students/student-a/grade");
+    expect(row.textContent).toBe("탱커로 오래 버텨 줘요");
+    expect(screen.queryByText("내 평가 수정")).toBeNull();
+    expectPressableRow(row);
+  });
+
+  it.each(variants)("with an own review that has neither comment nor tag (%s): the row shows 내 평가 수정", (variant) => {
+    renderChart({ variant, currentUserReview: review() });
+
+    const row = screen.getByRole("link", { name: "내 평가 수정" });
+    expect(row).toBe(myReviewRow());
+    expect(row.textContent).toBe("내 평가 수정");
+    expectPressableRow(row);
+  });
+
+  it("shows the latest review under its own heading as the name line, the comment and the tags, not pressable", () => {
+    renderChart({ variant: "embedded", recentReview });
+
+    const group = screen.getByText("최근 평가").nextElementSibling as HTMLElement;
+    expect([...group.children].map((child) => child.textContent)).toEqual(["@black_fox", "리콜 픽뚫", "애정해요"]);
+    expect(group.querySelector("a, button")).toBeNull();
+    // 최근 평가 comes before 나의 평가.
+    expect(screen.getByText("최근 평가").compareDocumentPosition(screen.getByText("나의 평가")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("leaves 최근 평가 out on the 평가 tab", () => {
+    renderChart({ variant: "default", recentReview, showRecentReview: false });
+
+    expect(screen.queryByText("최근 평가")).toBeNull();
+    expect(screen.queryByText("@black_fox")).toBeNull();
   });
 });
 

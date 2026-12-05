@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { raidSeasonPagePath } from "~/domain/raid";
 import type { Defense } from "~/graphql/graphql";
-import { formatInstant, type UtcIsoString } from "~/lib/date-time";
+import { formatInstantPeriod, type UtcIsoString } from "~/lib/date-time";
 import { defenseTypeLocale, difficultyLocale, raidTypeLocale, tacticRoleLocale, terrainLocale } from "~/locales/ko";
 import { bossImageUrl } from "~/models/assets";
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
@@ -74,11 +74,7 @@ export function buildFormUsageItems({
 }
 
 export function formatRaidRecordDateRange(startAt: UtcIsoString, endAt: UtcIsoString, timeZone: string): string {
-  const startDate = formatInstant(startAt, { timeZone, format: "YYYY/MM/DD" });
-  const endDate = formatInstant(endAt, { timeZone, format: "YYYY/MM/DD" });
-  return startDate.slice(0, 4) === endDate.slice(0, 4)
-    ? `${startDate} ~ ${endDate.slice(5)}`
-    : `${startDate} ~ ${endDate}`;
+  return formatInstantPeriod(startAt, endAt, timeZone);
 }
 
 export function StudentRaidRecordList({

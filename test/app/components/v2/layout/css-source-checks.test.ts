@@ -425,3 +425,38 @@ describe("corr-2 component values", () => {
     );
   });
 });
+
+describe("reading-columns page width", () => {
+  const rootSource = readFileSync(join(process.cwd(), "app/root.tsx"), "utf8");
+  const sideBySide = '[data-v2-layout][data-width="reading-columns"]:has(> .v2-aside:not([data-reveal="extra-wide"]))';
+
+  it("caps the page at 104rem, so its content is at most 100rem", () => {
+    expect(rootSource).toContain("has-[[data-page-max-width=reading-columns]]:max-w-[104rem]");
+  });
+
+  it("keeps the Aside and a 48rem Main below 90rem of page-available width", () => {
+    const rule = css.indexOf(`  ${sideBySide} {`);
+    expect(rule).toBeGreaterThan(css.lastIndexOf("@container page-available (width >= 48rem) {", rule));
+    expect(
+      ruleBody(
+        css,
+        `  [data-v2-layout][data-width="reading"]:has(> .v2-aside:not([data-reveal="extra-wide"])),\n  ${sideBySide}`,
+      ),
+    ).toContain("grid-template-columns: var(--v2-aside-w) minmax(0, 48rem);");
+    expect(ruleBody(css, ".v2-main-columns")).toContain("flex-direction: column;");
+  });
+
+  it("from 90rem gives a .v2-main-columns screen its 48rem column and a 20-30rem right column beside the Aside", () => {
+    const columns = `  ${sideBySide} > .v2-main > .v2-main-columns`;
+    const block = css.lastIndexOf("@container page-available (width >= 90rem) {", css.indexOf(`${columns} {`));
+
+    expect(block).toBeGreaterThan(-1);
+    expect(ruleBody(css, `  ${sideBySide}:has(> .v2-main > .v2-main-columns)`)).toContain(
+      "grid-template-columns: var(--v2-aside-w) minmax(0, 1fr);",
+    );
+    expect(ruleBody(css, `  ${sideBySide} > .v2-main:has(> .v2-main-columns)`)).toContain("max-width: none;");
+    const body = ruleBody(css, columns);
+    expect(body).toContain("grid-template-columns: 48rem minmax(20rem, 30rem);");
+    expect(body).toContain("column-gap: var(--spacing-v2-column-gap);");
+  });
+});

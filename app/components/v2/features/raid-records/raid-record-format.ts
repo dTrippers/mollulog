@@ -1,5 +1,5 @@
 import { formatRaidClearTime, type RaidRecordRaidType, type RaidRecordServer } from "~/domain/raid-record";
-import { formatInstant } from "~/lib/date-time";
+import { formatInstant, formatInstantPeriod } from "~/lib/date-time";
 import { difficultyLocale } from "~/locales/ko";
 
 export const RAID_RECORD_SERVER_LABEL: Record<RaidRecordServer, string> = { kr: "한국 서버", jp: "일본 서버" };
@@ -31,10 +31,7 @@ export function formatRaidClearResult(difficulty: string | null, clearTimeMs: nu
 
 // "2023/08/29 ~ 09/05": the end carries its year only when it differs, as in "2023/12/26 ~ 2024/01/02".
 export function formatRaidSeasonPeriod(startAt: string, endAt: string | null, timeZone: string): string {
-  const start = formatInstant(startAt, { timeZone, format: "YYYY/MM/DD" });
-  if (!endAt) return start;
-  const sameYear = formatInstant(startAt, { timeZone, format: "YYYY" }) === formatInstant(endAt, { timeZone, format: "YYYY" });
-  return `${start} ~ ${formatInstant(endAt, { timeZone, format: sameYear ? "MM/DD" : "YYYY/MM/DD" })}`;
+  return formatInstantPeriod(startAt, endAt, timeZone);
 }
 
 // "11/25 0시"

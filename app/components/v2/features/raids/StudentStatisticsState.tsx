@@ -11,22 +11,49 @@ const rowSkeletonKeys = {
   6: ["summary-1", "summary-2", "summary-3", "summary-4", "summary-5", "summary-6"],
 } as const;
 
-export function StudentStatisticsState({ state, onRetry }: { state: StudentStatisticsStateKind; onRetry: () => void }) {
+/** The loaded chart card's shape: the defense type select, the chart, and the legend. */
+function ChartCardSkeleton({ legendWrap }: { legendWrap: boolean }) {
+  return (
+    <div className="rounded-lg bg-v2-surface p-v2-block-p">
+      <div className="mb-[10px] flex justify-end gap-2">
+        <Skeleton className="h-8 w-36" />
+      </div>
+      <Skeleton className="h-52 w-full" />
+      <div className={`mt-[10px] flex gap-x-3 gap-y-1 ${legendWrap ? "flex-wrap" : "flex-nowrap"}`}>
+        {legendSkeletonKeys.map((key) => <Skeleton key={key} className="h-3 w-11" />)}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The statistics states. `variant="chart"` is for a screen that shows only the chart card under its own section
+ * heading (the 학생 정보 tab), so its skeleton is that card alone; the default is the 편성/통계 tab's whole screen.
+ */
+export function StudentStatisticsState({
+  state,
+  onRetry,
+  variant = "screen",
+}: {
+  state: StudentStatisticsStateKind;
+  onRetry: () => void;
+  variant?: "screen" | "chart";
+}) {
+  if (state === "loading" && variant === "chart") {
+    return (
+      <div aria-busy="true">
+        <span role="status" className="sr-only">불러오는 중</span>
+        <ChartCardSkeleton legendWrap />
+      </div>
+    );
+  }
   if (state === "loading") {
     return (
       <div aria-busy="true">
         <span role="status" className="sr-only">불러오는 중</span>
         <section>
           <div className="mb-2 flex min-h-7 items-center"><Skeleton className="h-4 w-28" /></div>
-          <div className="rounded-lg bg-v2-surface p-v2-block-p">
-            <div className="mb-[10px] flex justify-end gap-2">
-              <Skeleton className="h-8 w-36" />
-            </div>
-            <Skeleton className="h-52 w-full" />
-            <div className="mt-[10px] flex flex-nowrap gap-x-3 gap-y-1">
-              {legendSkeletonKeys.map((key) => <Skeleton key={key} className="h-3 w-11" />)}
-            </div>
-          </div>
+          <ChartCardSkeleton legendWrap={false} />
         </section>
         <div className="mt-6 grid gap-6 md:grid-cols-2 md:gap-x-4">
           {[3, 6].map((rowCount) => (

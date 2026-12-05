@@ -9,14 +9,16 @@ import {
   getRaidDetailPath,
   getStudentRaidUsageChartLayout,
   observeStudentRaidUsageChartFrameWidth,
+  STUDENT_RAID_USAGE_RIGHT_MARGIN,
+  STUDENT_RAID_USAGE_Y_AXIS_WIDTH,
   type StudentRaidUsageChartData,
   type StudentRaidUsageChartRow,
 } from "./StudentRaidUsageChartModel";
 
 // Split from StudentRaidUsageChart and loaded lazily so recharts is not part of the route's initial bundle.
+// Chart axes show full digits with a thousands separator ("32,000"), not K or M (design-system-v2.md).
 function formatCount(value: number) {
-  if (value >= 1000) return `${Math.round(value / 1000)}k`;
-  return value.toString();
+  return value.toLocaleString("ko-KR");
 }
 
 function getTooltipPayload(payload: unknown): StudentRaidUsageChartRow | null {
@@ -93,7 +95,7 @@ export default function StudentRaidUsageBarChart({ chartData, tierKeys, yAxisMax
   return (
     <div ref={chartFrameRef} className="relative h-[226px] w-full [&_.recharts-surface]:overflow-visible">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={chartData.rows} margin={{ top: 0, right: 4, bottom: 0, left: 0 }} barCategoryGap={0} barGap={0} onMouseLeave={clearBarHover}>
+        <BarChart data={chartData.rows} margin={{ top: 0, right: STUDENT_RAID_USAGE_RIGHT_MARGIN, bottom: 0, left: 0 }} barCategoryGap={0} barGap={0} onMouseLeave={clearBarHover}>
           <CartesianGrid vertical={false} stroke="var(--v2-inset)" strokeDasharray="0" />
           <XAxis
             dataKey="id"
@@ -105,7 +107,7 @@ export default function StudentRaidUsageBarChart({ chartData, tierKeys, yAxisMax
             interval={0}
           />
           <YAxis
-            width={30}
+            width={STUDENT_RAID_USAGE_Y_AXIS_WIDTH}
             orientation="right"
             domain={[0, yAxisMax]}
             ticks={yAxisTicks}

@@ -12,7 +12,9 @@ import {
 import { useLocation, useNavigationType } from "react-router";
 import { commitV2Navigation, handleV2PopState, settleV2LinkTransition } from "./screen-transition";
 
-export type V2PageWidth = "reading" | "wide" | "full";
+// "reading-columns" is a reading page (Main 48rem) whose screen may add a right column beside Main from 90rem of
+// page-available width, by wrapping its content in `.v2-main-columns`; the page grows to 104rem (100rem of content).
+export type V2PageWidth = "reading" | "reading-columns" | "wide" | "full";
 
 export type V2PanelRequest = { panelId: string; requestId: number };
 
@@ -47,7 +49,7 @@ function getSideBySideBreakpointPx(): number {
 // Layout effects run before the browser paints. Server render has no layout, so it uses useEffect.
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-function getPageMaxWidth(width: V2PageWidth): "default" | "wide" | "full" {
+function getPageMaxWidth(width: V2PageWidth): "default" | "reading-columns" | "wide" | "full" {
   if (width === "reading") {
     return "default";
   }

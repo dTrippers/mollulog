@@ -50,9 +50,14 @@ const DEFAULT_TIER_KEYS = [9, 8, 7, 6, 5, 4, 3].map((tier) => `tier${tier}`);
 const MAX_RAID_USAGE_COUNT = 20000;
 const RANKS_STATISTICS_AVAILABLE_FROM = "2024-03-01T00:00:00.000Z" as UtcIsoString;
 export const STUDENT_RAID_USAGE_MAX_BAR_SIZE = 32;
+// The right-hand value axis, wide enough for full digits with a thousands separator ("32,000"), and the chart's right
+// margin beside it. The bars take the rest of the frame.
+export const STUDENT_RAID_USAGE_Y_AXIS_WIDTH = 44;
+export const STUDENT_RAID_USAGE_RIGHT_MARGIN = 4;
 
 export function getStudentRaidUsageChartLayout(frameWidth: number, rowCount: number) {
-  const categorySlotWidth = rowCount > 0 ? Math.max(0, (frameWidth - 34) / rowCount) : 0;
+  const plotWidth = frameWidth - STUDENT_RAID_USAGE_Y_AXIS_WIDTH - STUDENT_RAID_USAGE_RIGHT_MARGIN;
+  const categorySlotWidth = rowCount > 0 ? Math.max(0, plotWidth / rowCount) : 0;
   const compactBarSlots = categorySlotWidth < 6;
   const barSize = frameWidth > 0
     ? Math.min(STUDENT_RAID_USAGE_MAX_BAR_SIZE, compactBarSlots

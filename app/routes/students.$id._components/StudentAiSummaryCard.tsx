@@ -4,11 +4,11 @@ import { KnowledgeAnnotatedText } from "./StudentKnowledgeAnnotations";
 
 export default function StudentAiSummaryCard({ summary, entries }: { summary: string; entries: PublicKnowledgeEntry[] }) {
   return (
-    <section className="mt-3 rounded-lg bg-v2-surface p-3 md:p-v2-block-p" aria-labelledby="student-ai-summary-title">
-      <h3 id="student-ai-summary-title" className="flex items-center gap-1.5 text-sm leading-[1.43] font-semibold">
+    <section className="mt-6 rounded-lg bg-v2-surface p-3 md:p-v2-block-p" aria-labelledby="student-ai-summary-title">
+      <h2 id="student-ai-summary-title" className="flex items-center gap-1.5 text-sm leading-[1.43] font-semibold">
         <AronaGradientMark className="size-4" />
         <span className="bg-v2-ai-gradient bg-clip-text text-transparent">AI 요약</span>
-      </h3>
+      </h2>
       <p className="mt-2 whitespace-pre-line text-sm leading-[1.43] text-v2-fg-secondary">
         <KnowledgeAnnotatedText text={summary} entries={entries} />
       </p>

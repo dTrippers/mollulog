@@ -743,17 +743,28 @@ export async function readForecastReleaseDates(
   return new Map([...dates].map(([uid, date]) => [uid, toUtcIso(date)]));
 }
 
+/** A page that shows a student beyond its BAQL groups' link rows, and whether the student is a pickup there. */
+export type StudentRecruitmentPage = {
+  timelineContentUid: string;
+  /**
+   * True when the page features the student or offers it as a select-banner candidate, confirmed or forecast; false
+   * when the page shows it only as "픽업 외 모집 가능" or because its run hands it out (배포).
+   */
+  pickup: boolean;
+};
+
 /**
  * The timeline contents that show `studentUid` beyond the pages of its BAQL groups' link rows: the pages
  * whose forecast periods a group of `recruitmentGroupUids` confirms, the pages whose forecast part features it or whose
  * forecast period lists it as "픽업 외 모집 가능" (confirmed or not), and the pages whose run hands it out (BAQL's `contentRunStudents`, in place of BAQL's `given` recruitments).
+ * Each page is returned once; it is a pickup page when any of its roles is.
  */
-export async function readStudentRecruitmentPageUids(
+export async function readStudentRecruitmentPages(
   env: Env,
   studentUid: string,
   recruitmentGroupUids: readonly string[],
   options: ReadOptions = {},
-): Promise<string[]> {
+): Promise<StudentRecruitmentPage[]> {
   const [source, contents] = await Promise.all([
     readRecruitmentPagesSource(env, options),
     readAllRunContents(env, options),
@@ -761,22 +772,37 @@ export async function readStudentRecruitmentPageUids(
   const groupPages = recruitmentGroupPages(source.rows, source.periods);
   const pageRuns = await readPageRuns(env, contents, options);
   const { entries } = await readHandedOut(env, pageRuns, options);
-  return [
-    ...new Set([
-      ...recruitmentGroupUids.flatMap((uid) =>
-        (groupPages.get(uid) ?? []).flatMap((page) => (page.via === "period" ? [page.timelineContentUid] : [])),
+  const pages: StudentRecruitmentPage[] = [
+    // A group of `recruitmentGroupUids` has a GL banner that features the student or offers it as a select candidate.
+    ...recruitmentGroupUids.flatMap((uid) =>
+      (groupPages.get(uid) ?? []).flatMap((page) =>
+        page.via === "period" ? [{ timelineContentUid: page.timelineContentUid, pickup: true }] : [],
       ),
-      ...source.periods.flatMap((period) =>
-        period.kind === "resolved" &&
-        (period.forecast?.recruitments.some((recruitment) => recruitment.studentUid === studentUid) ||
-          // Once a group confirms the period, its list goes with that group, and the page still lists the student.
-          (period.nonPickupStudentUids ?? []).includes(studentUid))
-          ? [period.row.timelineContentUid]
-          : [],
-      ),
-      ...[...entries].flatMap(([uid, entry]) => (entry.studentUids.includes(studentUid) ? [uid] : [])),
-    ]),
+    ),
+    ...source.periods.flatMap((period) => {
+      if (period.kind !== "resolved") return [];
+      const forecastKinds = (period.forecast?.recruitments ?? []).flatMap((recruitment) =>
+        recruitment.studentUid === studentUid ? [recruitment.kind] : [],
+      );
+      // Once a group confirms the period, its list goes with that group, and the page still lists the student.
+      const listed = (period.nonPickupStudentUids ?? []).includes(studentUid);
+      if (forecastKinds.length === 0 && !listed) return [];
+      return [
+        {
+          timelineContentUid: period.row.timelineContentUid,
+          pickup: forecastKinds.some((kind) => kind === "featured" || kind === "selectCandidate"),
+        },
+      ];
+    }),
+    ...[...entries].flatMap(([uid, entry]) =>
+      entry.studentUids.includes(studentUid) ? [{ timelineContentUid: uid, pickup: false }] : [],
+    ),
   ];
+  const pickupByUid = new Map<string, boolean>();
+  for (const page of pages) {
+    pickupByUid.set(page.timelineContentUid, (pickupByUid.get(page.timelineContentUid) ?? false) || page.pickup);
+  }
+  return [...pickupByUid].map(([timelineContentUid, pickup]) => ({ timelineContentUid, pickup }));
 }
 
 /** A BAQL group as a reader that works per group shows it, with the pages that show it. */

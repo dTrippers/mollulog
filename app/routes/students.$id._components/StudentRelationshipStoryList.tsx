@@ -1,4 +1,4 @@
-import { HeartIcon } from "@heroicons/react/16/solid";
+import { CheckIcon, HeartIcon } from "@heroicons/react/16/solid";
 import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import {
@@ -11,9 +11,10 @@ import { ResourceTypeEnum } from "~/graphql/graphql";
 /** BAQL Currency 3, the free pyroxene a relationship story gives. */
 const PYROXENE_CURRENCY_UID = "3";
 
+/** The rank's color: dimmed while the student's relationship rank is below it. Met is marked by a check instead. */
 const unlockStateClassNames: Record<RelationshipStoryUnlockState, string> = {
   neutral: "text-v2-fg-secondary",
-  met: "font-medium text-v2-success",
+  met: "text-v2-fg-secondary",
   unmet: "text-v2-fg-tertiary",
 };
 
@@ -23,7 +24,10 @@ const unlockStateSuffixes: Record<RelationshipStoryUnlockState, string> = {
   unmet: " 필요",
 };
 
-/** The accessible name of an episode's requirement; the visible face is the relationship heart, the rank and the suffix. */
+/**
+ * The accessible name of an episode's requirement. The visible face is the relationship heart and the rank, followed by
+ * a check when the rank is met; the suffix is read by screen readers only.
+ */
 export function getRelationshipStoryUnlockLabel(favorRank: number, state: RelationshipStoryUnlockState): string {
   return `인연 랭크 ${favorRank}${unlockStateSuffixes[state]}`;
 }
@@ -44,7 +48,7 @@ export function StudentRelationshipStorySection({
   const failed = status === "failed" || stories === null;
   if (!failed && stories.length === 0) return null;
   return (
-    <section className="mt-6" aria-labelledby="relationship-stories-title">
+    <section className="@container/relationship-stories" aria-labelledby="relationship-stories-title">
       <div className="mb-2 flex min-h-7 items-center">
         <h2 id="relationship-stories-title" className="text-base leading-[1.4] font-semibold text-v2-fg">
           인연 스토리
@@ -62,8 +66,11 @@ export function StudentRelationshipStorySection({
 }
 
 /**
- * The episodes on one grid, so the unlock and reward cells keep their positions in every row. On mobile a row is its
- * title line over the three value cells; from `md` the episode, title and values share one line.
+ * The episodes on one grid, so the unlock and reward cells keep their positions in every row. In a column narrower than
+ * 28rem (the section's own width, so the right column of the wide layout as well as mobile) a row is its title line over
+ * the value cells; from 28rem the episode, title and values share one line. The 메모리얼 로비 reward, which only one
+ * episode per student carries, follows the title instead of taking the row's outer edge, so every row ends at its
+ * 청휘석 cell.
  */
 export default function StudentRelationshipStoryList({
   stories,
@@ -73,20 +80,24 @@ export default function StudentRelationshipStoryList({
   bond: number | null;
 }) {
   return (
-    <ul className="grid grid-cols-[max-content_max-content_minmax(0,1fr)] gap-x-3 gap-y-3 rounded-lg bg-v2-surface p-v2-block-p text-[13px] leading-[1.43] md:grid-cols-[max-content_minmax(0,1fr)_max-content_max-content_max-content] md:gap-x-4">
+    <ul className="grid grid-cols-[max-content_max-content_minmax(0,1fr)] gap-x-3 gap-y-3 rounded-lg bg-v2-surface p-v2-block-p text-[13px] leading-[1.43] @min-[28rem]/relationship-stories:grid-cols-[max-content_minmax(0,1fr)_max-content_max-content] @min-[28rem]/relationship-stories:gap-x-4">
       {stories.map((story) => {
         const unlockState = getRelationshipStoryUnlockState(story, bond);
         return (
           <li key={story.uid} className="col-span-full grid grid-cols-subgrid items-center gap-y-0.5">
-            <div className="col-span-full flex min-w-0 items-baseline gap-2 md:contents">
-              <span className="shrink-0 text-xs text-v2-fg-tertiary tabular-nums md:text-[13px]">{story.episode}화</span>
-              <span className="min-w-0 text-sm font-semibold text-v2-fg">{story.title}</span>
+            <div className="col-span-full flex min-w-0 items-baseline gap-2 @min-[28rem]/relationship-stories:contents">
+              <span className="shrink-0 text-xs text-v2-fg-tertiary tabular-nums @min-[28rem]/relationship-stories:text-[13px]">{story.episode}화</span>
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <span className="min-w-0 text-sm font-semibold text-v2-fg">{story.title}</span>
+                {story.memoryLobby ? <span className="whitespace-nowrap text-v2-fg-secondary">메모리얼 로비</span> : null}
+              </span>
             </div>
             <span className={`inline-flex items-center gap-0.5 whitespace-nowrap tabular-nums ${unlockStateClassNames[unlockState]}`}>
               <span className="sr-only">{getRelationshipStoryUnlockLabel(story.favorRank, unlockState)}</span>
               <span aria-hidden="true" className="inline-flex items-center gap-0.5">
                 <HeartIcon className="size-3.5 shrink-0 text-v2-relationship" />
-                {`${story.favorRank}${unlockStateSuffixes[unlockState]}`}
+                {story.favorRank}
+                {unlockState === "met" ? <CheckIcon className="ml-1 size-3.5 shrink-0 text-v2-success" /> : null}
               </span>
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap text-v2-fg-secondary tabular-nums">
@@ -104,7 +115,6 @@ export default function StudentRelationshipStoryList({
                 </>
               ) : null}
             </span>
-            <span className="whitespace-nowrap text-v2-fg-secondary">{story.memoryLobby ? "메모리얼 로비" : null}</span>
           </li>
         );
       })}

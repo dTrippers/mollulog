@@ -229,6 +229,7 @@ UI copy uses these terms for these game and product concepts. Add a term here on
 - Never crop a student image arbitrarily. A name overlay sits in the bottom-left corner and does not cover the face or outfit.
 - The selected mark on a portrait is small: `bg-v2-selected-on-media` with a white check and no border.
 - Do not show event progress as a progress bar.
+- A list row whose content image is missing keeps the bg-v2-inset box and shows the content-type icon of getContentTypeIcon (ContentMedia) in text-v2-fg-tertiary. Do not leave an empty box.
 
 ### Layout and spacing
 
@@ -244,6 +245,7 @@ UI copy uses these terms for these game and product concepts. Add a term here on
 - Text from game data, such as an event title, keeps its own line breaks. Do not split a short title onto two lines to fill a layout.
 - Inputs for values of one domain, such as skill levels or equipment slots, share one bordered field split by internal dividers, as in the scanner review. A hint below a field, such as the current value, sits in its own row so the fields stay aligned.
 - A horizontal bar list with a label column and a value column lays all rows out on one shared grid: the label and value columns take the width of their widest content, and the bar takes all the remaining width. Do not reserve fixed-width label or value columns, which leave the bar short and a wide gap before short values.
+- A cell or label that only some rows carry, such as the 메모리얼 로비 reward (one episode per student) or the 예정 mark on a date, does not take the outer edge of the row. It sits before the cells that every row fills, for example after the title or left of a flush-right date, so each row ends at a filled cell and the space of rows without it joins the row's flexible space instead of leaving an empty strip at the edge. The cells every row fills keep their positions, as the value-cell rule below requires.
 - In a list of separate rows that show values, such as a schedule of amounts and balances or the evidence cells of a recommendation row, each value cell keeps the same position in every row at every width. A row without a value leaves that cell empty; do not move the other cells to close the gap. Reserve an action column's width in rows without an action too, so a row with a delete button lines up with one without.
 - Mark the row that holds the Sensei's own student (내 학생) by highlighting the whole row with a faint fill and hairline ring, with a "내 학생 성장도" legend below the list, as in the student statistics growth chart. Do not add inline "내 학생" text or a separate marker on the bar.
 
@@ -342,6 +344,7 @@ Layout parts live in `app/components/v2/layout/`. A screen composes the regions 
 | `width` | Main | Root `data-page-max-width` |
 |---|---|---|
 | `reading` | At most 48rem (`max-w-3xl`), left aligned | `default` |
+| `reading-columns` | As `reading`; from 90rem of `page-available`, a screen that wraps its content in `.v2-main-columns` gets its 48rem column and a 20–30rem right column beside it | `reading-columns` (root caps the page at 104rem) |
 | `wide` | Fills the available width | `wide` (root caps the page at `max-w-screen-2xl`) |
 | `full` | Fills the available width | `full` (passed through, no cap) |
 

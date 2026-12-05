@@ -523,7 +523,7 @@ export default function App() {
               className={`page-available-width-container @container/page-available mx-auto flex w-full shrink-0 grow flex-col transition-all duration-300 ease-out motion-reduce:transition-none ${
                 isOAuthAuthorizeRoute
                   ? "min-h-dvh max-w-none p-0"
-                  : "max-w-7xl px-4 pt-2 pb-6 has-[[data-page-max-width=wide]]:max-w-screen-2xl has-[[data-page-max-width=full]]:max-w-none md:px-8 lg:py-6"
+                  : "max-w-7xl px-4 pt-2 pb-6 has-[[data-page-max-width=wide]]:max-w-screen-2xl has-[[data-page-max-width=reading-columns]]:max-w-[104rem] has-[[data-page-max-width=full]]:max-w-none md:px-8 lg:py-6"
               }`}
             >
               <div className="grow">

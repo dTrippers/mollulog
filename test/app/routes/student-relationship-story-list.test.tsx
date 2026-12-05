@@ -60,20 +60,40 @@ describe("StudentRelationshipStoryList", () => {
     }
   });
 
-  it("gives every episode met or not met once a rank is set, and follows a changed rank", () => {
+  /** The visible face's state: the rank's color, and whether a check follows the rank. */
+  function requirementState(title: string) {
+    const face = visibleRequirement(title);
+    const svgs = [...face.querySelectorAll("svg")];
+    return {
+      text: face.textContent,
+      color: (face.parentElement?.className.split(" ") ?? []).filter((name) => name.startsWith("text-v2-")),
+      check: svgs.length === 2 && (svgs[1]?.getAttribute("class") ?? "").includes("text-v2-success"),
+    };
+  }
+
+  it("shows the requirement without a rank in the secondary color, with no check", () => {
+    render(<StudentRelationshipStoryList stories={stories} bond={null} />);
+
+    expect(requirementState("첫 화")).toEqual({ text: "2", color: ["text-v2-fg-secondary"], check: false });
+    requirementName("첫 화", "인연 랭크 2");
+  });
+
+  it("marks a met episode with a green check after the rank and dims an unmet one, with no 달성 or 필요 text", () => {
     const { rerender } = render(<StudentRelationshipStoryList stories={stories} bond={5} />);
 
-    expect(visibleRequirement("첫 화").textContent).toBe("2 달성");
+    expect(requirementState("첫 화")).toEqual({ text: "2", color: ["text-v2-fg-secondary"], check: true });
     requirementName("첫 화", "인연 랭크 2 달성");
-    expect(visibleRequirement("셋째 화").textContent).toBe("10 필요");
+    expect(requirementState("셋째 화")).toEqual({ text: "10", color: ["text-v2-fg-tertiary"], check: false });
     requirementName("셋째 화", "인연 랭크 10 필요");
-    expect(visibleRequirement("일곱째 화").textContent).toBe("30 필요");
+    expect(requirementState("일곱째 화")).toEqual({ text: "30", color: ["text-v2-fg-tertiary"], check: false });
     requirementName("일곱째 화", "인연 랭크 30 필요");
+    // The heart keeps its color in every state.
+    expect(visibleRequirement("셋째 화").querySelector("svg")?.getAttribute("class")).toContain("text-v2-relationship");
 
     rerender(<StudentRelationshipStoryList stories={stories} bond={30} />);
 
-    expect(visibleRequirement("셋째 화").textContent).toBe("10 달성");
-    expect(visibleRequirement("일곱째 화").textContent).toBe("30 달성");
+    expect(requirementState("셋째 화")).toEqual({ text: "10", color: ["text-v2-fg-secondary"], check: true });
+    expect(requirementState("일곱째 화")).toEqual({ text: "30", color: ["text-v2-fg-secondary"], check: true });
     requirementName("일곱째 화", "인연 랭크 30 달성");
   });
 
@@ -85,6 +105,53 @@ describe("StudentRelationshipStoryList", () => {
     expect(pyroxene.closest("[title]")?.getAttribute("title")).toBe("청휘석");
     expect(pyroxene.closest("span.relative")?.parentElement?.textContent).toBe("1,200");
     expect(within(rowOf("셋째 화")).queryByRole("img", { name: "청휘석" })).toBeNull();
+  });
+});
+
+describe("StudentRelationshipStoryList 메모리얼 로비", () => {
+  /** The row's own grid cells: on one line the episode, title, 인연 랭크 and 청휘석; the title line wraps the first two. */
+  function cellsOf(title: string): Element[] {
+    const row = rowOf(title);
+    const titleLine = row.firstElementChild;
+    if (!titleLine) throw new Error(`no title line for ${title}`);
+    return [...titleLine.children, ...[...row.children].slice(1)];
+  }
+
+  it("lays every row on four columns, 화 | title | 인연 랭크 | 청휘석", () => {
+    render(<StudentRelationshipStoryList stories={stories} bond={null} />);
+
+    const list = screen.getByRole("list");
+    expect(list.className).toContain(
+      "@min-[28rem]/relationship-stories:grid-cols-[max-content_minmax(0,1fr)_max-content_max-content]",
+    );
+    for (const title of ["첫 화", "셋째 화", "일곱째 화"]) {
+      expect(cellsOf(title)).toHaveLength(4);
+      expect(rowOf(title).children).toHaveLength(3);
+    }
+  });
+
+  it("puts 메모리얼 로비 right after the title in the title cell, so every row ends at its 청휘석 cell", () => {
+    render(<StudentRelationshipStoryList stories={stories} bond={null} />);
+
+    const lobby = within(rowOf("셋째 화")).getByText("메모리얼 로비");
+    const title = within(rowOf("셋째 화")).getByText("셋째 화");
+    expect(lobby.parentElement).toBe(title.parentElement);
+    expect(title.nextElementSibling).toBe(lobby);
+    // The title cell is the second cell of the row, before the 인연 랭크 and 청휘석 cells.
+    expect(cellsOf("셋째 화")[1]).toBe(title.parentElement);
+    expect(cellsOf("셋째 화")[3]?.textContent).not.toContain("메모리얼 로비");
+    expect(within(rowOf("첫 화")).queryByText("메모리얼 로비")).toBeNull();
+    expect(cellsOf("첫 화")[3]?.textContent).toBe("1,200");
+  });
+
+  it("switches between the two-line and one-line rows by the section's width, not the screen's", () => {
+    render(<StudentRelationshipStorySection stories={stories} status="available" bond={null} />);
+
+    const section = screen.getByRole("region", { name: "인연 스토리" });
+    expect(section.className).toContain("@container/relationship-stories");
+    const list = within(section).getByRole("list");
+    expect(list.className).not.toMatch(/(^|\s)md:/);
+    expect(rowOf("첫 화").firstElementChild?.className).toContain("@min-[28rem]/relationship-stories:contents");
   });
 });
 

@@ -102,3 +102,18 @@ export function formatInstant(
 ): string {
   return parseUtcTimestamp(instant).tz(normalizeTimeZone(timeZone)).format(format);
 }
+
+/**
+ * A past period whose year may differ, such as a raid season: "2023/08/29 ~ 09/05". The end carries its year only when
+ * it differs, as in "2023/12/26 ~ 2024/01/02", and a period without an end is its start date alone.
+ */
+export function formatInstantPeriod(
+  startAt: string | Date,
+  endAt: string | Date | null,
+  timeZone: string | null | undefined,
+): string {
+  const start = formatInstant(startAt, { timeZone, format: "YYYY/MM/DD" });
+  if (!endAt) return start;
+  const sameYear = formatInstant(startAt, { timeZone, format: "YYYY" }) === formatInstant(endAt, { timeZone, format: "YYYY" });
+  return `${start} ~ ${formatInstant(endAt, { timeZone, format: sameYear ? "MM/DD" : "YYYY/MM/DD" })}`;
+}

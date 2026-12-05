@@ -42,8 +42,13 @@ const mockGetRowsListingStudent =
       }>
     >
   >();
-const mockReadStudentRecruitmentPageUids = jest.fn<
-  (env: Env, studentUid: string, groupUids: readonly string[], options: { ctx?: unknown }) => Promise<string[]>
+const mockReadStudentRecruitmentPages = jest.fn<
+  (
+    env: Env,
+    studentUid: string,
+    groupUids: readonly string[],
+    options: { ctx?: unknown },
+  ) => Promise<Array<{ timelineContentUid: string; pickup: boolean }>>
 >(async () => []);
 const mockGetTimelineContentsByUids = jest.fn<
   (env: Env, uids: string[], options: { ctx?: unknown }) => Promise<unknown[]>
@@ -94,7 +99,7 @@ jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
 }));
 
 jest.mock("~/models/recruitment-pages.server", () => ({
-  readStudentRecruitmentPageUids: mockReadStudentRecruitmentPageUids,
+  readStudentRecruitmentPages: mockReadStudentRecruitmentPages,
 }));
 
 jest.mock("~/models/recruitment", () => ({
@@ -338,6 +343,11 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
       ctx: undefined,
     });
     expect(result.recruitments.map(({ uid }) => uid)).toEqual(["5th-fes", "5-5th-fes"]);
+    // Featured by its GL banner on 5th-fes, only listed as 픽업 외 모집 가능 on 5-5th-fes.
+    expect(result.recruitments.map(({ uid, pickup }) => [uid, pickup])).toEqual([
+      ["5th-fes", true],
+      ["5-5th-fes", false],
+    ]);
   });
 
   it("lists only the pages of the student's GL banner groups when no row lists the student", async () => {
@@ -356,19 +366,44 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
       startAt: "2027-03-09T02:00:00.000Z",
       endAt: "2027-03-23T02:00:00.000Z",
       imageUrl: null,
+      contentType: "event",
       recruitmentGroupUid: null,
       recruitmentGroupStudentUids: null,
     };
     mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([contents[0]]);
-    mockReadStudentRecruitmentPageUids.mockResolvedValueOnce(["art-on-strings"]);
+    mockReadStudentRecruitmentPages.mockResolvedValueOnce([{ timelineContentUid: "art-on-strings", pickup: true }]);
     mockGetTimelineContentsByUids.mockResolvedValueOnce([forecastPage]);
 
     const result = await loader(createLoaderArgs());
 
-    expect(mockReadStudentRecruitmentPageUids).toHaveBeenCalledWith(env, "10135", ["5th-fes"], { ctx: undefined });
+    expect(mockReadStudentRecruitmentPages).toHaveBeenCalledWith(env, "10135", ["5th-fes"], { ctx: undefined });
     expect(mockGetTimelineContentsByRecruitmentGroupUids).toHaveBeenCalledWith(env, ["5th-fes"], { ctx: undefined });
     expect(mockGetTimelineContentsByUids).toHaveBeenCalledWith(env, ["art-on-strings"], { ctx: undefined });
     expect(result.recruitments.map(({ uid }) => uid)).toEqual(["5th-fes", "art-on-strings"]);
+    // The forecast page features the student, and its content type picks the icon of a row without an image.
+    expect(result.recruitments[1]).toEqual(
+      expect.objectContaining({ uid: "art-on-strings", pickup: true, contentType: "event" }),
+    );
+  });
+
+  it("passes whether each page is endless, so 모집 일정 does not read an endless page's timeline end as its end", async () => {
+    // 호시노 "아카이브 모집" (archive-pickup-1) is endless, with a timeline end of 2025-09-30.
+    const archive = {
+      ...contents[0],
+      uid: "archive-pickup-1",
+      name: "아카이브 모집",
+      startAt: "2025-09-23T02:00:00.000Z",
+      endAt: "2025-09-30T02:00:00.000Z",
+      endless: true,
+    };
+    mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([{ ...contents[0], endless: false }, archive]);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.recruitments).toEqual([
+      expect.objectContaining({ uid: "5th-fes", until: "2026-06-16T02:00:00.000Z", endless: false }),
+      expect.objectContaining({ uid: "archive-pickup-1", until: "2025-09-30T02:00:00.000Z", endless: true }),
+    ]);
   });
 
   it("shows a page that points at BAQL content with the rule's dates, not the stored ones", async () => {

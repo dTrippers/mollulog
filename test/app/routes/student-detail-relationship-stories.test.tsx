@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 const mockGetStudentDetailData = jest.fn<(env: Env, uid: string) => Promise<unknown>>();
 const mockGetStudentRelationshipStoryRows = jest.fn<(uid: string) => Promise<unknown>>();
 const mockAction = jest.fn<() => Promise<unknown>>();
+const mockPublishedSummary = jest.fn<() => { summary: string } | null>(() => null);
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: async () => ({ id: 1 }) }));
@@ -41,12 +42,12 @@ jest.mock("~/models/timeline-dates.server", () => ({ applyTimelineDateRule: asyn
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
   getPostgresConfirmedRecruitmentGroupRowsListingStudent: async () => [],
 }));
-jest.mock("~/models/recruitment-pages.server", () => ({ readStudentRecruitmentPageUids: async () => [] }));
+jest.mock("~/models/recruitment-pages.server", () => ({ readStudentRecruitmentPages: async () => [] }));
 jest.mock("~/models/recruitment", () => ({ getStudentRecruitmentGroupUids: async () => ["group-1"] }));
 jest.mock("~/lib/ranks/stats", () => ({ fetchRaidStatisticsByStudent: async () => [] }));
 jest.mock("~/views/student-detail-content.server", () => ({
   getStudentDetailContent: async () => ({
-    publishedSummary: null,
+    publishedSummary: mockPublishedSummary(),
     publishedSummaryError: null,
     knowledgeEntries: [],
     knowledgeLookupStatus: "available",
@@ -69,6 +70,7 @@ beforeEach(() => {
     student: { ...student, schaleDbId: null, released: true, releaseAt: null },
   });
   mockAction.mockResolvedValue({ ok: true });
+  mockPublishedSummary.mockReturnValue(null);
 });
 
 const row = { uid: "jp-3", episode: 3, favorRank: 10, pyroxeneAmount: 0, memoryLobby: true, title: "셋째 화" };
@@ -97,6 +99,78 @@ function storyRow(title: string): HTMLElement {
   if (!element) throw new Error(`no row for ${title}`);
   return element;
 }
+
+describe("the centre column's order", () => {
+  /** The section headings and the AI 요약 card's heading, in document order. */
+  function headingOrder(): string[] {
+    return screen.getAllByRole("heading").map((heading) => heading.textContent ?? "");
+  }
+
+  it("puts 학생 평가 요약 after the in-game sections, 능력치 to 장비", async () => {
+    mockGetStudentRelationshipStoryRows.mockResolvedValue([row]);
+    renderPage();
+    await screen.findByRole("heading", { name: "학생 평가 요약" });
+
+    const headings = headingOrder();
+    expect(headings.slice(headings.indexOf("스킬"), headings.indexOf("학생 평가 요약") + 1)).toEqual([
+      "스킬",
+      "고유무기",
+      "장비",
+      "학생 평가 요약",
+    ]);
+    expect(headings).toEqual([
+      "능력치",
+      "스킬",
+      "고유무기",
+      "장비",
+      "학생 평가 요약",
+      "역대 편성 통계",
+      "인연 스토리",
+      "모집 일정",
+    ]);
+
+    // The whole section moves: its heading, "전체 평가 보기" and the chart, after 장비.
+    const gradingSection = screen.getByRole("heading", { level: 2, name: "학생 평가 요약" }).closest("section");
+    if (!gradingSection) throw new Error("no 학생 평가 요약 section");
+    expect(within(gradingSection).getByRole("link", { name: "전체 평가 보기" })).toBeTruthy();
+    expect(within(gradingSection).getByText("아무도 평가를 남기지 않았어요")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "전체 평가 보기" })).toHaveLength(1);
+    expect(screen.getAllByText("아무도 평가를 남기지 않았어요")).toHaveLength(1);
+    const gear = screen.getByRole("heading", { level: 2, name: "장비" });
+    expect(gear.compareDocumentPosition(gradingSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the AI 요약 card after 능력치 and before 스킬 when there is a published summary", async () => {
+    mockPublishedSummary.mockReturnValue({ summary: "요약 본문" });
+    mockGetStudentRelationshipStoryRows.mockResolvedValue([row]);
+    renderPage();
+    // A block of its own between the sections, so a heading of their level.
+    await screen.findByRole("heading", { level: 2, name: "AI 요약" });
+
+    const headings = headingOrder();
+    const ai = headings.indexOf("AI 요약");
+    expect(headings[ai + 1]).toBe("스킬");
+    expect(headings.slice(ai + 1, headings.indexOf("학생 평가 요약") + 1)).toEqual([
+      "스킬",
+      "고유무기",
+      "장비",
+      "학생 평가 요약",
+    ]);
+    // The card is a block of the column, spaced as the sections are.
+    expect(screen.getByRole("region", { name: "AI 요약" }).className.split(" ")).toContain("mt-6");
+    expect(headings).toEqual([
+      "능력치",
+      "AI 요약",
+      "스킬",
+      "고유무기",
+      "장비",
+      "학생 평가 요약",
+      "역대 편성 통계",
+      "인연 스토리",
+      "모집 일정",
+    ]);
+  });
+});
 
 describe("인연 스토리 on the student page", () => {
   it("sits after 역대 편성 통계 and before 모집 일정, outside the basic info", async () => {
