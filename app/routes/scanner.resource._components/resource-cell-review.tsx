@@ -412,6 +412,7 @@ function CellReviewTile({
               itemUid={currentResource.assetUid ?? selectedUid ?? ""}
               resourceType={currentResource.resourceType}
               name={currentResource.name}
+              rarity={currentResource.rarity}
               size="lg"
             />
           ) : requiresSameAppearanceSelection && cell.sameAppearanceResource?.assetUid ? (
@@ -419,6 +420,7 @@ function CellReviewTile({
               <ResourceThumb
                 itemUid={cell.sameAppearanceResource.assetUid}
                 resourceType={cell.sameAppearanceResource.resourceType}
+                rarity={cell.sameAppearanceResource.rarity}
                 size="lg"
               />
               <span
@@ -809,6 +811,7 @@ function CandidateChoiceButton({
         itemUid={candidate.assetUid}
         resourceType={candidate.resourceType}
         name={candidate.name}
+        rarity={candidate.rarity}
         size="sm"
       />
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-v2-fg">{candidate.name}</span>

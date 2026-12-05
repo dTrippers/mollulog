@@ -19,8 +19,13 @@ import { cn } from "~/lib/utils";
 import { isLiveScanSupported, type LiveResourceSummary, type LiveScanSnapshot } from "./live-scan-session";
 import type { CellResourceSummary, ReviewCell, UidPicks } from "./resource-cell-review";
 
-/** The resource shown for an item UID: the catalog's image key and type, and its name. */
-export type LiveItemResource = { assetUid?: string; resourceType?: ResourceTypeEnum | string; name?: string };
+/** The resource shown for an item UID: the catalog's image key and type, its name and its rarity. */
+export type LiveItemResource = {
+  assetUid?: string;
+  resourceType?: ResourceTypeEnum | string;
+  name?: string;
+  rarity?: number;
+};
 
 /** The screen-share entry. Rendered only after mounting, and only in a browser that has what the capture uses. */
 export function LiveScanEntry({ disabled, onStart }: { disabled: boolean; onStart: () => void }) {
@@ -79,6 +84,7 @@ function LiveItemThumb({
       itemUid={resource?.assetUid ?? itemUid}
       resourceType={(resource?.resourceType as ResourceTypeEnum | undefined) ?? ResourceTypeEnum.Item}
       name={resource?.name}
+      rarity={resource?.rarity}
       size="md"
       quantity={quantity}
       labelPlacement="inset"
@@ -87,14 +93,48 @@ function LiveItemThumb({
   );
 }
 
+/**
+ * The live list in the order its items were first shown, so the newest item is the last one. The evaluation lists
+ * UIDs by the first frame cell that read them, and a UID read early but decided late would land in the middle. A UID
+ * that changes its quantity, or leaves and comes back, keeps its place. `shown` is the order so far; the result adds
+ * the UIDs shown for the first time and names the last of them.
+ */
+export function orderLiveProgressEntries<T extends { itemUid: string }>(
+  entries: readonly T[],
+  shown: readonly string[],
+): { entries: T[]; shown: string[]; newest: string | null } {
+  const known = new Set(shown);
+  const added = entries.filter((entry) => !known.has(entry.itemUid)).map((entry) => entry.itemUid);
+  const order = [...shown, ...added];
+  const rank = new Map(order.map((itemUid, index) => [itemUid, index]));
+  return {
+    entries: [...entries].sort((left, right) => (rank.get(left.itemUid) ?? 0) - (rank.get(right.itemUid) ?? 0)),
+    shown: order,
+    newest: added.at(-1) ?? null,
+  };
+}
+
 export function LiveScanProgressList({ snapshot }: { snapshot: Pick<LiveScanSnapshot, "frames" | "resources"> }) {
   const evaluation = useMemo(() => buildLiveProgressEvaluation(snapshot), [snapshot]);
-  if (evaluation.safeEntries.length === 0) return null;
+  const shownRef = useRef<string[]>([]);
+  const listRef = useRef<HTMLUListElement>(null);
+  const ordered = useMemo(() => orderLiveProgressEntries(evaluation.safeEntries, shownRef.current), [evaluation]);
+  useEffect(() => {
+    shownRef.current = ordered.shown;
+    if (!ordered.newest) return;
+    // The newest item comes into view by scrolling the page, as little as needed.
+    const item = Array.from(listRef.current?.children ?? []).find(
+      (element) => element.getAttribute("data-item-uid") === ordered.newest,
+    );
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    item?.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+  }, [ordered]);
+  if (ordered.entries.length === 0) return null;
   return (
     <section className="rounded-lg bg-v2-surface p-v2-block-p">
-      <ul className="flex flex-wrap gap-1">
-        {evaluation.safeEntries.map((entry) => (
-          <li key={entry.itemUid}>
+      <ul ref={listRef} className="flex flex-wrap gap-1">
+        {ordered.entries.map((entry) => (
+          <li key={entry.itemUid} data-item-uid={entry.itemUid}>
             <LiveItemThumb
               itemUid={entry.itemUid}
               resource={snapshot.resources[entry.itemUid] as LiveResourceSummary | undefined}

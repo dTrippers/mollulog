@@ -336,6 +336,7 @@ describe("item scanner screen-share entry", () => {
   type CaptureCallbacks = {
     onFrame: (frame: { blob: Blob; sha256: string }) => void;
     onFrameError: () => void;
+    onGuide?: (state: "next" | "hold" | "captured") => void;
     onEnded: () => void;
   };
   const liveQuota = { limit: 200, used: 0, remaining: 200, windowDays: 7, nextAvailableAt: null };
@@ -365,6 +366,9 @@ describe("item scanner screen-share entry", () => {
         };
       }
       if (method === "GET" && url.includes("/frames?after=")) return liveProgress(pollStatus());
+      if (method === "GET" && url === "/api/ocr/jobs/scan-1") {
+        return { ...baseJob, uid: "scan-1", inputSource: "screen_share", images: [] };
+      }
       return null;
     });
   }
@@ -442,5 +446,102 @@ describe("item scanner screen-share entry", () => {
     expect(screen.queryByText(UPLOAD_TITLE)).not.toBeNull();
     expect(screen.queryByText("아이템 인식 중")).toBeNull();
     expect(screen.queryByRole("button", { name: "공유 종료" })).toBeNull();
+  });
+
+  describe("guide window", () => {
+    const scope = window as unknown as Record<string, unknown>;
+
+    // A Document Picture-in-Picture window: its own document; closing it fires its pagehide.
+    function fakePipWindow() {
+      const pipDocument = document.implementation.createHTMLDocument("");
+      const listeners: Array<() => void> = [];
+      const pip = {
+        document: pipDocument,
+        focus: jest.fn(),
+        close: jest.fn(() => {
+          for (const listener of listeners) listener();
+        }),
+        addEventListener: (_type: string, listener: () => void) => listeners.push(listener),
+      };
+      return pip;
+    }
+
+    afterEach(() => {
+      delete scope.documentPictureInPicture;
+    });
+
+    it("offers no 안내 창 보기 where the browser has no Document Picture-in-Picture", async () => {
+      serveLiveScan(
+        () => ({ status: "cancelled", progress: { completed: 0, failed: 0, total: 0 } }),
+        () => "capturing",
+      );
+      await startScan();
+      expect(screen.queryByRole("button", { name: "공유 종료" })).not.toBeNull();
+      expect(screen.queryByRole("button", { name: "안내 창 보기" })).toBeNull();
+    });
+
+    it("opens with the scan and shows the guide line by state above the page's progress line", async () => {
+      const pip = fakePipWindow();
+      const requestWindow = jest.fn(async () => pip);
+      scope.documentPictureInPicture = { requestWindow };
+      let answerStop: (value: unknown) => void = () => undefined;
+      serveLiveScan(
+        () =>
+          new Promise((resolve) => {
+            answerStop = resolve;
+          }),
+        () => "capturing",
+      );
+      const capture = await startScan();
+
+      await waitFor(() => expect(pip.document.body.textContent).toContain("화면 공유를 기다리고 있어요"));
+      expect(requestWindow).toHaveBeenCalledTimes(1);
+      expect(pip.document.title).toBe("아이템 인식 안내");
+      expect(pip.document.body.textContent).toBe(
+        "화면 공유를 기다리고 있어요캡처 0장 · 처리 완료 0장 · 처리 중 0장",
+      );
+
+      for (const [state, line] of [
+        ["next", "다음 화면까지 스크롤해 주세요"],
+        ["hold", "화면을 잠시 그대로 두면 돼요"],
+        ["captured", "캡처했어요"],
+      ] as const) {
+        act(() => capture.onGuide?.(state));
+        expect(pip.document.body.querySelector("p")?.textContent).toBe(line);
+      }
+
+      // "안내 창 보기" brings the open window to the front instead of opening another one.
+      fireEvent.click(screen.getByRole("button", { name: "안내 창 보기" }));
+      await waitFor(() => expect(pip.focus).toHaveBeenCalledTimes(1));
+      expect(requestWindow).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByRole("button", { name: "공유 종료" }));
+      await waitFor(() =>
+        expect(pip.document.body.querySelector("p")?.textContent).toBe("캡처한 화면을 인식하고 있어요"),
+      );
+
+      await act(async () => {
+        answerStop({ status: "review_ready", progress: { completed: 1, failed: 0, total: 1 } });
+      });
+      await waitFor(() => expect(pip.document.body.querySelector("p")?.textContent).toBe("인식이 끝났어요"));
+      expect(pip.close).not.toHaveBeenCalled();
+    });
+
+    it("closes when the scan ends without a result and is not reopened by itself", async () => {
+      const pip = fakePipWindow();
+      const requestWindow = jest.fn(async () => pip);
+      scope.documentPictureInPicture = { requestWindow };
+      serveLiveScan(
+        () => ({ status: "cancelled", progress: { completed: 0, failed: 0, total: 0 } }),
+        () => "capturing",
+      );
+      await startScan();
+      await waitFor(() => expect(requestWindow).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByRole("button", { name: "공유 종료" }));
+
+      await waitFor(() => expect(screen.queryByText(UPLOAD_TITLE)).not.toBeNull());
+      expect(pip.close).toHaveBeenCalledTimes(1);
+      expect(requestWindow).toHaveBeenCalledTimes(1);
+    });
   });
 });

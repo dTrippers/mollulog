@@ -92,6 +92,8 @@ import {
   type UidQuantityEdits,
   UnresolvedUidPicker,
 } from "./LiveScan";
+import { LiveGuidePortal, LiveGuideWindowButton, useLiveGuideWindow } from "./LiveGuideWindow";
+import type { LiveCaptureGuideState, LiveGuideState } from "./live-guide";
 import { LiveScanSession, type LiveScanSnapshot, startLiveCapture } from "./live-scan-session";
 
 type ScannerImageStatus = {
@@ -403,6 +405,12 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   const [liveQuantityEdits, setLiveQuantityEdits] = useState<UidQuantityEdits>({});
   const [liveSnapshot, setLiveSnapshot] = useState<LiveScanSnapshot | null>(null);
   const liveSessionRef = useRef<LiveScanSession | null>(null);
+  // The guide window: what the capture reports while sharing, and whether the page shows the scan's result.
+  const guideWindow = useLiveGuideWindow();
+  const [captureGuide, setCaptureGuide] = useState<LiveCaptureGuideState | null>(null);
+  const [liveResultShown, setLiveResultShown] = useState(false);
+  const lastLiveProgressRef = useRef("");
+  if (liveSnapshot) lastLiveProgressRef.current = formatLiveScanProgress(liveSnapshot);
 
   const handleJob = useCallback((next: JobStatus) => {
     const partialRecognitionReviewImageUids = getPartialRecognitionReviewImageUids(next);
@@ -631,12 +639,15 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     if (liveSessionRef.current) return;
     beginNewUpload();
     setError(null);
+    setCaptureGuide(null);
+    setLiveResultShown(false);
     const session = new LiveScanSession(setLiveSnapshot, setUploadQuota);
     let capture: { stop: () => void };
     try {
       capture = await startLiveCapture({
         onFrame: (frame) => session.offer(frame),
         onFrameError: () => session.frameFailed(),
+        onGuide: setCaptureGuide,
         onEnded: () => void session.stop(),
       });
     } catch (captureError) {
@@ -649,6 +660,9 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     session.attachCapture(capture);
     liveSessionRef.current = session;
     setLiveSnapshot(session.current);
+    // The guide window opens with the scan while the start click still counts as the user's activation (opening it
+    // before the screen picker would take the focus the picker needs). Without it, "안내 창 보기" opens the window.
+    void guideWindow.open().catch(() => undefined);
     await session.begin();
   }
 
@@ -665,6 +679,8 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
       liveSessionRef.current = null;
       setLiveSnapshot(null);
       setError(liveSnapshot.error ?? LIVE_SCAN_START_ERROR);
+      // The guide window has nothing to show for a scan that ended without a result.
+      guideWindow.close();
       return;
     }
     if (liveState !== "done" || !liveSnapshot.jobUid) return;
@@ -675,15 +691,20 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     if (liveSnapshot.jobStatus === "cancelled") {
       setLiveSnapshot(null);
       if (liveSnapshot.error) setError(liveSnapshot.error);
+      guideWindow.close();
       return;
     }
     void requestScannerJson<JobStatus>(`/api/ocr/jobs/${encodeURIComponent(jobUid)}`)
       .then((next) => {
         setSearchParams({ job: jobUid }, { replace: true });
         acceptJob(next);
+        setLiveResultShown(true);
         notifyScannerJobsChanged();
       })
-      .catch((loadError) => setError(toScannerErrorMessage(loadError)))
+      .catch((loadError) => {
+        setError(toScannerErrorMessage(loadError));
+        guideWindow.close();
+      })
       .finally(() => setLiveSnapshot(null));
   }, [liveState]);
 
@@ -1104,10 +1125,13 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
         states={["done", "active", "pending", "pending"]}
         firstStepLabel={LIVE_STEP_LABEL}
         action={
-          <LiveScanStopButton
-            disabled={liveSnapshot.state !== "capturing" && liveSnapshot.state !== "starting"}
-            onStop={stopLiveScan}
-          />
+          <div className="flex flex-wrap justify-end gap-2">
+            <LiveGuideWindowButton onOpen={() => void guideWindow.open().catch(() => undefined)} />
+            <LiveScanStopButton
+              disabled={liveSnapshot.state !== "capturing" && liveSnapshot.state !== "starting"}
+              onStop={stopLiveScan}
+            />
+          </div>
         }
       >
         <ScannerStepTitle
@@ -1201,6 +1225,11 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
       {stepBody === "completion" ? completionStep : null}
       {stepBody === "terminal" ? endStep : null}
       {stepBody === "review" ? reviewActionBar : null}
+      <LiveGuidePortal
+        pipWindow={guideWindow.pipWindow}
+        state={liveGuideState(liveSnapshot, captureGuide, liveResultShown)}
+        progress={lastLiveProgressRef.current}
+      />
       {job && selectedImage ? (
         <ScannerImageDialog
           open={isImageExpanded}
@@ -1212,6 +1241,18 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
       ) : null}
     </div>
   );
+}
+
+// What the guide window shows: the capture's guide while frames are taken (waiting until its first frame), finishing
+// from the stop until the result is ready, and done once the page shows the result.
+function liveGuideState(
+  snapshot: LiveScanSnapshot | null,
+  captureGuide: LiveCaptureGuideState | null,
+  resultShown: boolean,
+): LiveGuideState {
+  if (resultShown) return "done";
+  if (snapshot && (snapshot.state === "starting" || snapshot.state === "capturing")) return captureGuide ?? "waiting";
+  return "finishing";
 }
 
 function processedCountOf(job: JobStatus): number {

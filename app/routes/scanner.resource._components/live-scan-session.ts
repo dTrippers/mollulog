@@ -4,6 +4,7 @@ import type { ResourceTypeEnum } from "~/graphql/graphql";
 import { requestScannerJson, ScannerApiRequestError } from "../scanner._components/scanner-client";
 import type { ScannerUploadQuota } from "../scanner._components/UploadQuotaMeter";
 import type { LiveCaptureWorkerMessage, LiveCaptureWorkerRequest } from "./live-capture.worker";
+import type { LiveCaptureGuideState } from "./live-guide";
 
 /** A frame the worker picked and encoded. */
 export type LivePickedFrame = { blob: Blob; sha256: string };
@@ -495,10 +496,11 @@ function requestErrorMessage(error: unknown): string {
     : "화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요.";
 }
 
-/** What the capture reports: each picked frame, a picked frame it could not encode, and its end. */
+/** What the capture reports: each picked frame, a picked frame it could not encode, the guide state, and its end. */
 export type LiveCaptureCallbacks = {
   onFrame: (frame: LivePickedFrame) => void;
   onFrameError: () => void;
+  onGuide?: (state: LiveCaptureGuideState) => void;
   onEnded: () => void;
 };
 
@@ -507,7 +509,7 @@ export type LiveCaptureCallbacks = {
  * returned `stop` is called, when the user stops sharing in the browser, or when the worker's frame stream ends. If
  * anything after the screen is chosen fails, the shared screen is released before the error is thrown.
  */
-export async function startLiveCapture({ onFrame, onFrameError, onEnded }: LiveCaptureCallbacks) {
+export async function startLiveCapture({ onFrame, onFrameError, onGuide, onEnded }: LiveCaptureCallbacks) {
   const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
   const releaseTracks = () => {
     for (const each of stream.getTracks()) each.stop();
@@ -536,6 +538,7 @@ export async function startLiveCapture({ onFrame, onFrameError, onEnded }: LiveC
     frameWorker.onmessage = (event: MessageEvent<LiveCaptureWorkerMessage>) => {
       if (event.data.type === "frame") onFrame({ blob: event.data.blob, sha256: event.data.sha256 });
       else if (event.data.type === "frame-error") onFrameError();
+      else if (event.data.type === "guide") onGuide?.(event.data.state);
       else if (event.data.type === "ended") end();
     };
     frameWorker.onerror = () => end();

@@ -1,5 +1,7 @@
 // Reads the shared screen's frames, picks still frames after a scroll, and encodes each picked frame as WebP with its
-// SHA-256. Frame reading and encoding run here so a busy page affects them as little as possible.
+// SHA-256. It also reports the guide state for the Picture-in-Picture window, whose timers run here because a hidden
+// page throttles its own. Frame reading and encoding run here so a busy page affects them as little as possible.
+import { type LiveCaptureGuideState, LiveGuide } from "./live-guide";
 import {
   analyzeLiveFrame,
   DEFAULT_LIVE_FRAME_PICKER_CONFIG,
@@ -12,6 +14,7 @@ export type LiveCaptureWorkerRequest = { type: "start"; readable: ReadableStream
 export type LiveCaptureWorkerMessage =
   | { type: "frame"; blob: Blob; sha256: string; width: number; height: number }
   | { type: "frame-error" }
+  | { type: "guide"; state: LiveCaptureGuideState }
   | { type: "ended" };
 
 // The PoC's default encoding, measured with the owner's recording (WebP p50 334 KB).
@@ -42,6 +45,7 @@ async function encode(frame: VideoFrame): Promise<{ blob: Blob; sha256: string; 
 
 async function run(readable: ReadableStream<VideoFrame>) {
   const picker = new LiveFramePicker(DEFAULT_LIVE_FRAME_PICKER_CONFIG);
+  const guide = new LiveGuide((state) => workerScope.postMessage({ type: "guide", state }));
   let small: OffscreenCanvas | null = null;
   let smallContext: OffscreenCanvasRenderingContext2D | null = null;
   let previousLuma: Float32Array | null = null;
@@ -62,7 +66,10 @@ async function run(readable: ReadableStream<VideoFrame>) {
       const pixels = smallContext.getImageData(0, 0, LIVE_FRAME_ANALYSIS_WIDTH, height).data;
       const analysis = analyzeLiveFrame(pixels, LIVE_FRAME_ANALYSIS_WIDTH * height, previousLuma);
       previousLuma = analysis.luma;
-      if (picker.offer(analysis, arrival)) {
+      const picked = picker.offer(analysis, arrival);
+      // The guide reads the picker's state after the frame; it never changes what is picked.
+      guide.frame(picker.state);
+      if (picked) {
         try {
           workerScope.postMessage({ type: "frame", ...(await encode(frame)) });
         } catch {
@@ -73,6 +80,7 @@ async function run(readable: ReadableStream<VideoFrame>) {
       frame.close();
     }
   }
+  guide.end();
   workerScope.postMessage({ type: "ended" });
 }
 

@@ -55,6 +55,8 @@ export function analyzeLiveFrame(
   };
 }
 
+export type LivePickerState = "moving" | "settling" | "picked";
+
 export class LiveFramePicker {
   private moving = true;
   private stillSince: number | null = null;
@@ -62,6 +64,16 @@ export class LiveFramePicker {
   private lastPickAt = 0;
 
   constructor(private readonly config: LiveFramePickerConfig = DEFAULT_LIVE_FRAME_PICKER_CONFIG) {}
+
+  /**
+   * What the picker waits for, read from the variables `offer` uses and never changing them: "moving" while the
+   * screen changes, "settling" while it is still but not picked, "picked" once this still screen was picked.
+   */
+  get state(): LivePickerState {
+    if (this.pickedThisStill) return "picked";
+    if (this.stillSince === null) return "moving";
+    return "settling";
+  }
 
   /** True when the frame that arrived at `arrivalMs` with this analysis should be picked. */
   offer(analysis: LiveFrameAnalysis, arrivalMs: number): boolean {
