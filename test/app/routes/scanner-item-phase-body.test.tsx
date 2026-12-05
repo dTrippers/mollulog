@@ -4,7 +4,10 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { render, screen, waitFor } from "@testing-library/react";
 import ResourceScanner from "~/routes/scanner.resource._components/ResourceScanner";
-import { getScannerTerminalJobTitle } from "~/routes/scanner._components/scanner-messages";
+import {
+  getScannerTerminalJobDescription,
+  getScannerTerminalJobTitle,
+} from "~/routes/scanner._components/scanner-messages";
 
 const mockRequestScannerJson = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockSetSearchParams = jest.fn();
@@ -175,6 +178,42 @@ describe("item scanner step body", () => {
       for (const image of partlyFailed.images) expect(screen.queryByText(image.filename)).toBeNull();
       expect(container.querySelectorAll("progress")).toHaveLength(1);
       expect(screen.queryByText("페이지를 닫아도 인식은 계속돼요.")).not.toBeNull();
+    });
+  });
+
+  describe("a failed job's end screen", () => {
+    const allFailed = {
+      ...baseJob,
+      status: "failed",
+      progress: { completed: 0, failed: 2, total: 2 },
+      images: [
+        { uid: "image-1", filename: "frame-0001.webp", status: "failed" },
+        { uid: "image-2", filename: "frame-0002.webp", status: "failed" },
+      ],
+      reviewMode: undefined,
+      cells: undefined,
+    };
+
+    it("lists a screenshot job's images with their state", async () => {
+      mockRequestScannerJson.mockResolvedValue(allFailed);
+      const { container } = render(<ResourceScanner />);
+
+      await waitFor(() => expect(screen.queryByText("frame-0001.webp")).not.toBeNull());
+      expect(container.querySelector('[aria-labelledby="scanner-file-status"]')).not.toBeNull();
+      expect(screen.queryByText(getScannerTerminalJobTitle("failed", "item_inventory_images_v1"))).not.toBeNull();
+    });
+
+    it("says a screen-share job failed without listing its frames", async () => {
+      mockRequestScannerJson.mockResolvedValue({ ...allFailed, inputSource: "screen_share" });
+      const { container } = render(<ResourceScanner />);
+
+      await waitFor(() =>
+        expect(screen.queryByText(getScannerTerminalJobTitle("failed", "item_inventory_images_v1"))).not.toBeNull(),
+      );
+      expect(screen.queryByText(getScannerTerminalJobDescription("failed", "item_inventory_images_v1"))).not.toBeNull();
+      expect(screen.queryByText("캡처 2장", { exact: false })).not.toBeNull();
+      for (const image of allFailed.images) expect(screen.queryByText(image.filename)).toBeNull();
+      expect(container.querySelector('[aria-labelledby="scanner-file-status"]')).toBeNull();
     });
   });
 

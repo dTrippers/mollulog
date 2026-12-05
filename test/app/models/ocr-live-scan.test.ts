@@ -454,13 +454,15 @@ describe("screen-share finalization", () => {
       { createClient: () => client },
     );
 
-    expect(committed).toEqual({ accepted: true, duplicate: false, liveScan: true, finalizeQueued: true });
-    expect(outboxPayload(query)).toEqual({
-      type: "ocr.job.finalize.v1",
-      taskUid: "scan-1",
-      generation: 1,
-      scanUid: "scan-1",
-    });
+    const finalizeTask = { type: "ocr.job.finalize.v1", taskUid: "scan-1", generation: 1, scanUid: "scan-1" };
+    expect(outboxPayload(query)).toEqual(finalizeTask);
+    // The answer hands the same finalizer to the runner, and only once the transaction that queued it committed.
+    expect(committed).toEqual({ accepted: true, duplicate: false, liveScan: true, finalizeTask });
+    const statements = query.mock.calls.map(([config]) => queryText(config).toLowerCase());
+    const inserted = statements.findIndex((sql) => sql.startsWith('insert into "ocr_outbox"'));
+    const committedAt = statements.findIndex((sql, index) => index > inserted && sql.startsWith("commit"));
+    expect(committedAt).toBeGreaterThan(inserted);
+    expect(statements.at(-1)).toMatch(/^commit/);
   });
 
   it("expires a scan left capturing with no frame for 15 minutes", async () => {

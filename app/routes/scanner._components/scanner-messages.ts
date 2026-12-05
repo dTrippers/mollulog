@@ -111,3 +111,8 @@ export function getScannerJobStatusView(kind: ScannerJobStatusErrorKind): {
   if (kind === "not_found") return { title: "작업을 찾을 수 없어요", action: "startNew" };
   return { title: "인식 작업 상태를 확인하지 못했어요.", action: "retry" };
 }
+
+/** An image count: a screen-share job counts captures, an upload job screenshots. */
+export function getScannerImageCountLabel(inputSource: string | undefined, count: number): string {
+  return inputSource === "screen_share" ? `캡처 ${count}장` : `스크린샷 ${count}장`;
+}

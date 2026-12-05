@@ -50,6 +50,7 @@ import {
 import {
   formatScannerRelativeTime,
   getScannerCompletionState,
+  getScannerImageCountLabel,
   getScannerJobStatusView,
   getScannerTerminalJobDescription,
   getScannerTerminalJobTitle,
@@ -128,7 +129,7 @@ type JobStatus = {
 
 /** The image count in a job's step title: a screen-share job counts captures, an upload job screenshots. */
 export function jobImageCountLabel(job: Pick<JobStatus, "inputSource" | "images">): string {
-  return job.inputSource === "screen_share" ? `캡처 ${job.images.length}장` : `스크린샷 ${job.images.length}장`;
+  return getScannerImageCountLabel(job.inputSource, job.images.length);
 }
 
 const LIVE_SCAN_START_ERROR = "화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요.";
@@ -1002,6 +1003,9 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
       </>
     ) : null;
 
+  // A screen share shows no per-frame failures: while it is recognized it shows progress only, and a failed one says
+  // the job failed without the per-frame list (owner's decision, 2026-12-05).
+  const showsFailures = job?.inputSource !== "screen_share";
   const endStep =
     job && isTerminal ? (
       <>
@@ -1011,7 +1015,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
             meta={`${jobImageCountLabel(job)} · ${formatScannerRelativeTime(job.createdAt)}`}
           />
         </ScannerStepHeader>
-        {job.images.length > 0 && job.status === "failed" ? (
+        {showsFailures && job.images.length > 0 && job.status === "failed" ? (
           <ScannerFileStatusList items={toFileStatusItems(job)} />
         ) : null}
         <ScannerEndBlock
@@ -1027,8 +1031,6 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
       </>
     ) : null;
 
-  // A screen share shows progress only: no failure count, notice, or per-frame list (owner's decision, 2026-12-05).
-  const showsFailures = job?.inputSource !== "screen_share";
   const waitingStep =
     job && phase === "waiting" ? (
       <>

@@ -106,7 +106,7 @@ export type OcrJobView = {
 
 export type OcrJobSummary = Pick<
   OcrJobView,
-  "uid" | "jobKind" | "status" | "progress" | "createdAt" | "updatedAt" | "expiresAt"
+  "uid" | "jobKind" | "inputSource" | "status" | "progress" | "createdAt" | "updatedAt" | "expiresAt"
 >;
 
 export type OcrUploadQuota = {
@@ -940,6 +940,7 @@ export async function listRecentOcrJobs(
     return jobs.map((job) => ({
       uid: job.uid,
       jobKind: job.jobKind,
+      inputSource: job.inputSource ?? "upload",
       status: job.status,
       progress: { completed: job.completedImages, failed: job.failedImages, total: job.totalImages },
       createdAt: toIso(job.createdAt),
@@ -1527,8 +1528,11 @@ export async function commitOcrTaskResult(
   duplicate: boolean;
   /** Set when the result belongs to a screen-share scan, whose next task (its finalizer) goes to the live queue. */
   liveScan?: true;
-  /** Set when this screen-share frame result ended the scan's last frame and queued the scan's finalizer. */
-  finalizeQueued?: true;
+  /**
+   * The scan's finalizer, when this screen-share frame result ended the scan's last frame and queued it. Returned only
+   * after the transaction that wrote its outbox row committed, so the runner can run it right away.
+   */
+  finalizeTask?: OcrTaskMessage;
 }> {
   const verifiedVideoEnvelope =
     task.type === "ocr.student_detail_video.recognize.v1" && envelope.status === "succeeded"
@@ -1822,12 +1826,12 @@ export async function commitOcrTaskResult(
           })
           .where(and(eq(pgOcrAttemptsTable.uid, envelope.attemptUid), eq(pgOcrAttemptsTable.status, "processing")));
         await updateJobCounts(tx, image.jobUid);
-        const finalizeQueued = await finalizeIfTerminal(tx, image.jobUid, task.generation);
+        const finalizeTask = await finalizeIfTerminal(tx, image.jobUid, task.generation);
         return {
           accepted: true,
           duplicate: false,
           ...liveScan,
-          ...(finalizeQueued && liveScan.liveScan ? { finalizeQueued: true as const } : {}),
+          ...(finalizeTask?.scanUid !== undefined ? { finalizeTask } : {}),
         } as const;
       }
 
@@ -2614,18 +2618,22 @@ async function updateJobCounts(db: OcrDatabase, jobUid: string) {
     .where(eq(pgOcrJobsTable.uid, jobUid));
 }
 
-/** Queues the job's finalizer once every image ended; returns whether the finalizer is queued (now or before). */
-async function finalizeIfTerminal(db: OcrDatabase, jobUid: string, generation: number): Promise<boolean> {
+/** Queues the job's finalizer once every image ended; returns it when it is queued (now or before), else null. */
+async function finalizeIfTerminal(
+  db: OcrDatabase,
+  jobUid: string,
+  generation: number,
+): Promise<OcrTaskMessage | null> {
   const jobs = await db
     .select({ status: pgOcrJobsTable.status, inputSource: pgOcrJobsTable.inputSource })
     .from(pgOcrJobsTable)
     .where(and(eq(pgOcrJobsTable.uid, jobUid), eq(pgOcrJobsTable.generation, generation)))
     .for("update");
-  if (!jobs[0]) return false;
+  if (!jobs[0]) return null;
   // Between two frames of a screen share no image is active, but more frames may follow until the user stops.
-  if (jobs[0].status === "capturing") return false;
+  if (jobs[0].status === "capturing") return null;
   const state = await readJobImageCounts(db, jobUid);
-  if (state.active > 0) return false;
+  if (state.active > 0) return null;
   if (state.succeeded === 0) {
     const completedAt = new Date();
     await db
@@ -2638,15 +2646,16 @@ async function finalizeIfTerminal(db: OcrDatabase, jobUid: string, generation: n
           notInArray(pgOcrJobsTable.status, ["review_ready", "cancelled", "expired"]),
         ),
       );
-    return false;
+    return null;
   }
-  await insertOutbox(db, {
+  const finalizeTask: OcrTaskMessage = {
     type: "ocr.job.finalize.v1",
     taskUid: jobUid,
     generation,
     // A screen share is finalized on the live queue, together with its frames.
     ...(jobs[0].inputSource === "screen_share" ? { scanUid: jobUid } : {}),
-  });
+  };
+  await insertOutbox(db, finalizeTask);
   await db
     .update(pgOcrJobsTable)
     .set({ status: "finalizing", updatedAt: new Date() })
@@ -2657,7 +2666,7 @@ async function finalizeIfTerminal(db: OcrDatabase, jobUid: string, generation: n
         inArray(pgOcrJobsTable.status, ["queued", "processing", "finalizing"]),
       ),
     );
-  return true;
+  return finalizeTask;
 }
 
 async function withSerializableRetry<T>(operation: () => Promise<T>): Promise<T> {
