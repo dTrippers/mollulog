@@ -17,6 +17,11 @@ interface Env {
   OCR_R2_SECRET_ACCESS_KEY?: string;
   OCR_R2_BUCKET_NAME?: string;
   OCR_WORKER_TOKEN?: string;
+  /**
+   * "true" turns on screen-share scans (the entry on the item scanner and the create API). Off by default, so the web
+   * deploys before the live queue, its consumer and the runner are in place.
+   */
+  OCR_LIVE_SCAN_ENABLED?: string;
   STAGE?: "staging" | "prod";
   DISABLE_CACHE?: string;
   SESSION_SECRET: string;

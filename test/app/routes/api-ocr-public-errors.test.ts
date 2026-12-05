@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getLogger } from "~/lib/observability.server";
-import { cancelOcrJob, createOcrJob, getOcrJob, submitOcrJob } from "~/models/ocr-job";
+import { cancelOcrJob, createOcrJob, createOcrLiveScan, getOcrJob, submitOcrJob } from "~/models/ocr-job";
 import { getSyncDraftBySourceRef } from "~/models/sync-draft";
 import { action as createAction } from "~/routes/api.ocr.jobs";
 import { action as applyAction } from "~/routes/api.ocr.jobs.$jobUid.apply";
@@ -20,6 +20,7 @@ jest.mock("~/models/ocr-job", () => ({
   OcrQuotaExceededError: class OcrQuotaExceededError extends Error {},
   cancelOcrJob: jest.fn(),
   createOcrJob: jest.fn(),
+  createOcrLiveScan: jest.fn(),
   getOcrJob: jest.fn(),
   getOcrUploadQuota: jest.fn(),
   listRecentOcrJobs: jest.fn(),
@@ -99,6 +100,32 @@ describe("public OCR API errors", () => {
     jest.clearAllMocks();
     mockedGetActiveSensei.mockResolvedValue({ id: 7 } as never);
     mockedGetLogger.mockReturnValue(logger);
+  });
+
+  it("refuses a screen-share scan while screen-share scans are off", async () => {
+    const response = expectDataResult<{ error: string }>(
+      await createAction(createArgs("/api/ocr/jobs", { inputSource: "screen_share" })),
+    );
+
+    expect(response.init?.status).toBe(403);
+    expect(response.data.error).toBe("화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    expect(createOcrLiveScan).not.toHaveBeenCalled();
+  });
+
+  it("starts a screen-share scan once screen-share scans are on", async () => {
+    (createOcrLiveScan as jest.MockedFunction<typeof createOcrLiveScan>).mockResolvedValue({
+      jobUid: "scan-1",
+      quota: { limit: 200, used: 0, remaining: 200, nextAvailableAt: null },
+    } as never);
+    const args = createArgs("/api/ocr/jobs", { inputSource: "screen_share" }) as unknown as {
+      context: { cloudflare: { env: Env } };
+    };
+    args.context.cloudflare.env = { ...env, OCR_LIVE_SCAN_ENABLED: "true" } as Env;
+
+    const response = expectDataResult<{ jobUid: string }>(await createAction(args as never));
+
+    expect(response.init?.status).toBe(201);
+    expect(response.data.jobUid).toBe("scan-1");
   });
 
   it("keeps actionable upload validation messages public", async () => {

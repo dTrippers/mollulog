@@ -1,7 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { parseOcrUploadRequest, toPublicOcrError } from "~/domain/ocr";
+import { isOcrLiveScanEnabled, parseOcrUploadRequest, toPublicOcrError } from "~/domain/ocr";
 import { getLogger } from "~/lib/observability.server";
 import {
   createOcrJob,
@@ -54,6 +54,10 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     const body: unknown = await request.json();
     // A screen share starts with no frame: its frames are reserved one by one while it captures.
     if (body && typeof body === "object" && (body as { inputSource?: unknown }).inputSource === "screen_share") {
+      // While screen-share scans are off, a page that still shows the entry gets the screen-share start error.
+      if (!isOcrLiveScanEnabled(env)) {
+        return data({ error: "화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요." }, { status: 403 });
+      }
       return data(await createOcrLiveScan(env, sensei.id, { ctx }), { status: 201 });
     }
     const input = parseOcrUploadRequest(body);

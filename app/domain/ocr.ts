@@ -125,6 +125,11 @@ export type OcrResultEnvelope =
       result?: never;
     };
 
+/** Whether screen-share scans are on in this deployment (`OCR_LIVE_SCAN_ENABLED`, off unless "true"). */
+export function isOcrLiveScanEnabled(env: Pick<Env, "OCR_LIVE_SCAN_ENABLED">): boolean {
+  return env.OCR_LIVE_SCAN_ENABLED === "true";
+}
+
 export class OcrTaskResultRejectedError extends Error {
   override readonly name = "OcrTaskResultRejectedError";
 }
@@ -339,15 +344,15 @@ export function parseOcrTaskMessage(value: unknown): OcrTaskMessage {
 }
 
 export function parseOcrLiveFrameReservation(value: unknown): OcrLiveFrameReservationInput {
-  if (!value || typeof value !== "object") throw new OcrPublicError("화면 정보를 확인해주세요");
+  if (!value || typeof value !== "object") throw new OcrPublicError("캡처한 화면 정보를 확인하지 못했어요");
   const input = value as Record<string, unknown>;
   const byteSize = input.byteSize;
   const sha256 = typeof input.sha256 === "string" ? input.sha256.toLowerCase() : "";
-  if (input.contentType !== OCR_LIVE_FRAME_CONTENT_TYPE) throw new OcrPublicError("화면 정보를 확인해주세요");
+  if (input.contentType !== OCR_LIVE_FRAME_CONTENT_TYPE) throw new OcrPublicError("캡처한 화면 정보를 확인하지 못했어요");
   if (!Number.isInteger(byteSize) || (byteSize as number) <= 0 || (byteSize as number) > OCR_MAX_IMAGE_BYTES) {
     throw new OcrPublicError("이미지 한 장은 10MB를 넘을 수 없어요");
   }
-  if (!/^[a-f0-9]{64}$/.test(sha256)) throw new OcrPublicError("화면 정보를 확인해주세요");
+  if (!/^[a-f0-9]{64}$/.test(sha256)) throw new OcrPublicError("캡처한 화면 정보를 확인하지 못했어요");
   return { contentType: OCR_LIVE_FRAME_CONTENT_TYPE, byteSize: byteSize as number, sha256 };
 }
 

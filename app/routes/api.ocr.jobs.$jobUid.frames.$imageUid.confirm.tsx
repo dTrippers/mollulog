@@ -18,7 +18,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
     ctx.waitUntil(publishPendingOcrOutbox(env, 25, { ctx, liveOnly: true }));
     return data(frame);
   } catch (error) {
-    const publicError = toPublicOcrError(error, "화면을 올리지 못했어요. 잠시 후 다시 시도해 주세요.");
+    const publicError = toPublicOcrError(error, "캡처한 화면을 올리지 못했어요. 잠시 후 다시 시도해 주세요.");
     if (!publicError.expected) logger.error("OCR screen-share frame confirmation failed", error);
     return data({ error: publicError.message }, { status: publicError.status });
   }

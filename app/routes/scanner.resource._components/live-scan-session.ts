@@ -26,6 +26,7 @@ type LiveProgressResponse = {
   generation: number;
   progress: { completed: number; failed: number; total: number };
   frames: Array<LiveFrameCells & { cursor: number }>;
+  images?: Array<{ uid: string; status: string }>;
   resources: Record<string, LiveResourceSummary>;
   cursor: number;
 };
@@ -98,9 +99,22 @@ export function isLiveScanSupported(scope: unknown = typeof window === "undefine
   );
 }
 
+/** The capture a session ends when it stops taking frames. */
+export type LiveCaptureHandle = { stop: () => void };
+
+const LIVE_STOP_ATTEMPTS = 3;
+const LIVE_STOP_RETRY_MS = 1000;
+// An encoder that fails this many picked frames in a row (no WebP support, a lost context) is not going to recover.
+const LIVE_FRAME_ERROR_LIMIT = 3;
+// The quota message the server gives when no image is left, shown the same way when a reservation used the last one.
+const LIVE_QUOTA_USED_UP_MESSAGE = "최근 7일 동안 업로드할 수 있는 스크린샷 수를 모두 사용했어요";
+
 /**
  * One screen-share scan on the page: it sends each picked frame (reserve, upload, confirm; one at a time, in pick
  * order), polls the scan about once a second, and after a stop waits until the scan's result is final.
+ *
+ * Frames picked while the scan is being created wait and are sent once it exists. Whatever ends the scan's frame
+ * taking (the user, the browser's own stop button, a used-up quota, an expiry) ends the attached capture.
  */
 export class LiveScanSession {
   private snapshot: LiveScanSnapshot = {
@@ -117,6 +131,8 @@ export class LiveScanSession {
   };
   private readonly sentHashes = new Set<string>();
   private readonly pendingHashes = new Set<string>();
+  // The SHA-256 of each frame this page reserved, so a frame whose recognition failed can be sent again.
+  private readonly hashByImageUid = new Map<string, string>();
   private readonly queue: LivePickedFrame[] = [];
   private sending: Promise<void> | null = null;
   private failedUploads = 0;
@@ -126,6 +142,14 @@ export class LiveScanSession {
   private stopRequested: Promise<void> | null = null;
   private acceptingFrames = true;
   private serverDone = 0;
+  private consecutiveFrameErrors = 0;
+  private capture: LiveCaptureHandle | null = null;
+  private captureEnded = false;
+  private resolveStarted: () => void = () => undefined;
+  // Settles once `begin()` has its answer (or the session is disposed), so a stop asked for during the start waits.
+  private readonly started = new Promise<void>((resolve) => {
+    this.resolveStarted = resolve;
+  });
 
   constructor(
     private readonly onChange: (snapshot: LiveScanSnapshot) => void,
@@ -135,6 +159,12 @@ export class LiveScanSession {
 
   get current(): LiveScanSnapshot {
     return this.snapshot;
+  }
+
+  /** Ties the screen capture to this scan: it is stopped once the scan takes no more frames. */
+  attachCapture(capture: LiveCaptureHandle): void {
+    this.capture = capture;
+    if (!this.isTakingFrames()) this.endCapture();
   }
 
   /** Creates the scan. A refused start (such as a used-up quota) leaves the session failed with the server's message. */
@@ -147,30 +177,44 @@ export class LiveScanSession {
       this.onQuota(created.quota);
       this.update({ state: "capturing", jobUid: created.jobUid });
       this.schedulePoll(0);
+      // Frames picked while the scan was being created are sent now.
+      this.startSending();
       return true;
     } catch (error) {
       if (error instanceof ScannerApiRequestError && error.quota) this.onQuota(error.quota);
+      this.dropQueued();
       this.update({ state: "failed", error: requestErrorMessage(error) });
       return false;
+    } finally {
+      this.resolveStarted();
     }
   }
 
   /** Takes one picked frame. A frame identical to one already sent in this scan is not sent again. */
   offer(frame: LivePickedFrame): void {
-    if (!this.acceptingFrames || this.snapshot.state !== "capturing") return;
+    if (!this.acceptingFrames || !this.isTakingFrames()) return;
+    this.consecutiveFrameErrors = 0;
     if (this.sentHashes.has(frame.sha256) || this.pendingHashes.has(frame.sha256)) return;
     this.pendingHashes.add(frame.sha256);
     this.queue.push(frame);
     this.update({ picked: this.snapshot.picked + 1 });
     this.refreshWaiting();
-    this.sending ??= this.drain().finally(() => {
-      this.sending = null;
-    });
+    if (this.snapshot.state === "capturing") this.startSending();
+  }
+
+  /** A picked frame the capture could not encode. Several in a row end the scan with what it has. */
+  frameFailed(): void {
+    if (!this.isTakingFrames()) return;
+    this.consecutiveFrameErrors += 1;
+    if (this.consecutiveFrameErrors < LIVE_FRAME_ERROR_LIMIT) return;
+    this.update({ error: requestErrorMessage(null) });
+    void this.stop();
   }
 
   /**
    * Stops taking frames, sends the frames already taken, then stops the scan on the server and waits for its final
-   * result. Calling it again returns the same stop.
+   * result. A stop asked for while the scan is being created stops it once it exists. Calling it again returns the
+   * same stop.
    */
   stop(): Promise<void> {
     this.stopRequested ??= this.runStop();
@@ -184,28 +228,47 @@ export class LiveScanSession {
     if (this.pollTimer !== null) this.deps.clearTimeout(this.pollTimer);
     this.pollTimer = null;
     this.snapshot = { ...this.snapshot, state: this.snapshot.state === "done" ? "done" : "failed" };
+    this.endCapture();
+    this.resolveStarted();
   }
 
   private async runStop(): Promise<void> {
-    if (this.snapshot.state !== "capturing") return;
     this.acceptingFrames = false;
+    this.endCapture();
+    if (this.state() === "starting") await this.started;
+    if (this.state() !== "capturing") return;
     this.update({ state: "stopping" });
     while (this.sending) await this.sending;
     const jobUid = this.snapshot.jobUid as string;
-    try {
-      const stopped = await this.deps.requestJson<{
-        status: string;
-        progress: LiveProgressResponse["progress"];
-        quota?: ScannerUploadQuota;
-      }>(`/api/ocr/jobs/${encodeURIComponent(jobUid)}/stop`, { method: "POST" });
-      if (stopped.quota) this.onQuota(stopped.quota);
-      this.applyProgress(stopped.status, stopped.progress);
-      this.update({ state: TERMINAL_STATUSES.has(stopped.status) ? "done" : "finishing" });
-    } catch (error) {
-      this.update({ state: "failed", error: requestErrorMessage(error) });
-      return;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const stopped = await this.deps.requestJson<{
+          status: string;
+          progress: LiveProgressResponse["progress"];
+          quota?: ScannerUploadQuota;
+        }>(`/api/ocr/jobs/${encodeURIComponent(jobUid)}/stop`, { method: "POST" });
+        if (stopped.quota) this.onQuota(stopped.quota);
+        this.applyProgress(stopped.status, stopped.progress);
+        this.update({ state: TERMINAL_STATUSES.has(stopped.status) ? "done" : "finishing" });
+        break;
+      } catch (error) {
+        // A stop that did not get through is sent again for the same scan; a scan that no longer exists is not.
+        const missing = error instanceof ScannerApiRequestError && error.status === 404;
+        if (missing || attempt === LIVE_STOP_ATTEMPTS) {
+          this.update({ state: "failed", error: requestErrorMessage(error) });
+          return;
+        }
+        await this.wait(LIVE_STOP_RETRY_MS * attempt);
+      }
     }
     if (this.state() === "finishing") this.schedulePoll(0);
+  }
+
+  private startSending() {
+    if (this.queue.length === 0) return;
+    this.sending ??= this.drain().finally(() => {
+      this.sending = null;
+    });
   }
 
   private async drain(): Promise<void> {
@@ -232,6 +295,7 @@ export class LiveScanSession {
           }),
         });
         this.onQuota(reserved.quota);
+        this.hashByImageUid.set(reserved.frame.imageUid, frame.sha256);
         if (reserved.frame.uploadUrl) {
           await this.deps.putFrame(reserved.frame.uploadUrl, frame.blob);
           await this.deps.requestJson(`${base}/${encodeURIComponent(reserved.frame.imageUid)}/confirm`, {
@@ -241,6 +305,11 @@ export class LiveScanSession {
         this.pendingHashes.delete(frame.sha256);
         this.sentHashes.add(frame.sha256);
         this.refreshWaiting();
+        if (reserved.quota.remaining === 0 && this.isTakingFrames()) {
+          // That frame used the last image of the quota: no more frames are taken, and the scan stops with what it has.
+          this.endFrames(null, LIVE_QUOTA_USED_UP_MESSAGE);
+          void this.stop();
+        }
         return;
       } catch (error) {
         if (error instanceof ScannerApiRequestError && (error.status === 429 || error.status === 413)) {
@@ -265,14 +334,22 @@ export class LiveScanSession {
     this.refreshWaiting();
   }
 
-  private endFrames(frame: LivePickedFrame, limitMessage: string | null) {
+  private endFrames(frame: LivePickedFrame | null, limitMessage: string | null) {
     this.acceptingFrames = false;
-    const dropped = [frame, ...this.queue.splice(0)];
+    this.endCapture();
+    const dropped = [...(frame ? [frame] : []), ...this.queue.splice(0)];
     for (const entry of dropped) this.pendingHashes.delete(entry.sha256);
     this.update({
       picked: this.snapshot.picked - dropped.length,
       ...(limitMessage ? { limitMessage } : {}),
     });
+    this.refreshWaiting();
+  }
+
+  private dropQueued() {
+    const dropped = this.queue.splice(0);
+    for (const entry of dropped) this.pendingHashes.delete(entry.sha256);
+    this.update({ picked: this.snapshot.picked - dropped.length });
     this.refreshWaiting();
   }
 
@@ -294,6 +371,7 @@ export class LiveScanSession {
         `/api/ocr/jobs/${encodeURIComponent(this.snapshot.jobUid)}/frames?after=${this.cursor}`,
       );
       this.cursor = progress.cursor;
+      this.forgetFailedFrames(progress.images ?? []);
       this.update({
         frames: [...this.snapshot.frames, ...progress.frames.map(({ imageUid, cells }) => ({ imageUid, cells }))],
         resources: { ...this.snapshot.resources, ...progress.resources },
@@ -324,6 +402,17 @@ export class LiveScanSession {
     if (state !== "done" && state !== "failed") this.schedulePoll(delay);
   }
 
+  // A frame whose recognition failed may be sent again when the same screen is picked again.
+  private forgetFailedFrames(images: Array<{ uid: string; status: string }>) {
+    for (const image of images) {
+      if (image.status !== "failed") continue;
+      const sha256 = this.hashByImageUid.get(image.uid);
+      if (sha256 === undefined) continue;
+      this.hashByImageUid.delete(image.uid);
+      this.sentHashes.delete(sha256);
+    }
+  }
+
   private applyProgress(status: string, progress: LiveProgressResponse["progress"]) {
     this.serverDone = progress.completed + progress.failed;
     this.update({ jobStatus: status, recognized: this.serverDone });
@@ -334,6 +423,23 @@ export class LiveScanSession {
     this.update({ waiting: Math.max(0, this.snapshot.picked - this.failedUploads - this.serverDone) });
   }
 
+  private isTakingFrames(): boolean {
+    const state = this.state();
+    return state === "starting" || state === "capturing";
+  }
+
+  private endCapture() {
+    if (this.captureEnded || !this.capture) return;
+    this.captureEnded = true;
+    this.capture.stop();
+  }
+
+  private wait(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      this.deps.setTimeout(resolve, ms);
+    });
+  }
+
   // Read through a method: the state changes inside awaited calls, which narrowing on the property does not see.
   private state(): LiveScanState {
     return this.snapshot.state;
@@ -341,44 +447,69 @@ export class LiveScanSession {
 
   private update(patch: Partial<LiveScanSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch };
+    if (!this.isTakingFrames()) this.endCapture();
     this.onChange(this.snapshot);
   }
 }
 
 function requestErrorMessage(error: unknown): string {
-  return error instanceof ScannerApiRequestError ? error.message : "화면 공유 인식을 진행하지 못했어요. 잠시 후 다시 시도해 주세요.";
+  return error instanceof ScannerApiRequestError
+    ? error.message
+    : "화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요.";
 }
 
-/** Asks the browser for a screen and starts the frame worker on its video track. */
-export async function startLiveCapture(onFrame: (frame: LivePickedFrame) => void, onEnded: () => void) {
+/** What the capture reports: each picked frame, a picked frame it could not encode, and its end. */
+export type LiveCaptureCallbacks = {
+  onFrame: (frame: LivePickedFrame) => void;
+  onFrameError: () => void;
+  onEnded: () => void;
+};
+
+/**
+ * Asks the browser for a screen and starts the frame worker on its video track. The capture ends once: when the
+ * returned `stop` is called, when the user stops sharing in the browser, or when the worker's frame stream ends. If
+ * anything after the screen is chosen fails, the shared screen is released before the error is thrown.
+ */
+export async function startLiveCapture({ onFrame, onFrameError, onEnded }: LiveCaptureCallbacks) {
   const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
-  const [track] = stream.getVideoTracks();
-  if (!track) {
+  const releaseTracks = () => {
     for (const each of stream.getTracks()) each.stop();
-    throw new Error("no video track");
+  };
+  let worker: Worker | null = null;
+  try {
+    const [track] = stream.getVideoTracks();
+    if (!track) throw new Error("no video track");
+    const Processor = (
+      window as unknown as {
+        MediaStreamTrackProcessor: new (init: { track: MediaStreamTrack }) => { readable: ReadableStream<VideoFrame> };
+      }
+    ).MediaStreamTrackProcessor;
+    const processor = new Processor({ track });
+    const frameWorker = new Worker(new URL("./live-capture.worker.ts", import.meta.url), { type: "module" });
+    worker = frameWorker;
+    let ended = false;
+    const end = () => {
+      if (ended) return;
+      ended = true;
+      frameWorker.postMessage({ type: "stop" } satisfies LiveCaptureWorkerRequest);
+      releaseTracks();
+      window.setTimeout(() => frameWorker.terminate(), 1000);
+      onEnded();
+    };
+    frameWorker.onmessage = (event: MessageEvent<LiveCaptureWorkerMessage>) => {
+      if (event.data.type === "frame") onFrame({ blob: event.data.blob, sha256: event.data.sha256 });
+      else if (event.data.type === "frame-error") onFrameError();
+      else if (event.data.type === "ended") end();
+    };
+    frameWorker.onerror = () => end();
+    track.addEventListener("ended", end);
+    frameWorker.postMessage({ type: "start", readable: processor.readable } satisfies LiveCaptureWorkerRequest, [
+      processor.readable as unknown as Transferable,
+    ]);
+    return { stop: end };
+  } catch (error) {
+    worker?.terminate();
+    releaseTracks();
+    throw error;
   }
-  const Processor = (
-    window as unknown as {
-      MediaStreamTrackProcessor: new (init: { track: MediaStreamTrack }) => { readable: ReadableStream<VideoFrame> };
-    }
-  ).MediaStreamTrackProcessor;
-  const processor = new Processor({ track });
-  const worker = new Worker(new URL("./live-capture.worker.ts", import.meta.url), { type: "module" });
-  let ended = false;
-  const end = () => {
-    if (ended) return;
-    ended = true;
-    worker.postMessage({ type: "stop" } satisfies LiveCaptureWorkerRequest);
-    for (const each of stream.getTracks()) each.stop();
-    window.setTimeout(() => worker.terminate(), 1000);
-    onEnded();
-  };
-  worker.onmessage = (event: MessageEvent<LiveCaptureWorkerMessage>) => {
-    if (event.data.type === "frame") onFrame({ blob: event.data.blob, sha256: event.data.sha256 });
-  };
-  track.addEventListener("ended", end);
-  worker.postMessage({ type: "start", readable: processor.readable } satisfies LiveCaptureWorkerRequest, [
-    processor.readable as unknown as Transferable,
-  ]);
-  return { stop: end };
 }

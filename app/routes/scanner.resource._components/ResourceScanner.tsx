@@ -126,7 +126,12 @@ type JobStatus = {
   expiresAt: string;
 };
 
-const LIVE_SCAN_START_ERROR = "화면 공유 인식을 진행하지 못했어요. 잠시 후 다시 시도해 주세요.";
+/** The image count in a job's step title: a screen-share job counts captures, an upload job screenshots. */
+export function jobImageCountLabel(job: Pick<JobStatus, "inputSource" | "images">): string {
+  return job.inputSource === "screen_share" ? `캡처 ${job.images.length}장` : `스크린샷 ${job.images.length}장`;
+}
+
+const LIVE_SCAN_START_ERROR = "화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요.";
 
 type JobApplication = { status: "pending" | "applied" | "discarded" | "expired"; appliedAt: string | null } | null;
 
@@ -372,7 +377,7 @@ export async function submitResourceUploadSelection(
   return submitted;
 }
 
-export default function ResourceScanner() {
+export default function ResourceScanner({ liveScanEnabled = false }: { liveScanEnabled?: boolean }) {
   const {
     imageUploadQuota: uploadQuota,
     setImageUploadQuota: setUploadQuota,
@@ -394,7 +399,6 @@ export default function ResourceScanner() {
   const [liveQuantityEdits, setLiveQuantityEdits] = useState<UidQuantityEdits>({});
   const [liveSnapshot, setLiveSnapshot] = useState<LiveScanSnapshot | null>(null);
   const liveSessionRef = useRef<LiveScanSession | null>(null);
-  const liveCaptureRef = useRef<{ stop: () => void } | null>(null);
 
   const handleJob = useCallback((next: JobStatus) => {
     const partialRecognitionReviewImageUids = getPartialRecognitionReviewImageUids(next);
@@ -617,17 +621,20 @@ export default function ResourceScanner() {
   }
 
   // The screen picker has to open from the click itself, so the capture starts before the scan is created; frames
-  // offered before the scan exists are not taken.
+  // picked meanwhile wait in the session until the scan exists. The session ends the capture whenever the scan stops
+  // taking frames, and any end of the capture stops the scan.
   async function startLiveScan() {
     if (liveSessionRef.current) return;
     beginNewUpload();
     setError(null);
     const session = new LiveScanSession(setLiveSnapshot, setUploadQuota);
+    let capture: { stop: () => void };
     try {
-      liveCaptureRef.current = await startLiveCapture(
-        (frame) => session.offer(frame),
-        () => void session.stop(),
-      );
+      capture = await startLiveCapture({
+        onFrame: (frame) => session.offer(frame),
+        onFrameError: () => session.frameFailed(),
+        onEnded: () => void session.stop(),
+      });
     } catch (captureError) {
       // Closing the browser's screen picker is not an error.
       if (!(captureError instanceof DOMException && captureError.name === "NotAllowedError")) {
@@ -635,15 +642,14 @@ export default function ResourceScanner() {
       }
       return;
     }
+    session.attachCapture(capture);
     liveSessionRef.current = session;
     setLiveSnapshot(session.current);
-    if (!(await session.begin())) liveCaptureRef.current?.stop();
+    await session.begin();
   }
 
   function stopLiveScan() {
-    // Ending the capture stops the session through the track's end.
-    if (liveCaptureRef.current) liveCaptureRef.current.stop();
-    else void liveSessionRef.current?.stop();
+    void liveSessionRef.current?.stop();
   }
 
   const liveState = liveSnapshot?.state;
@@ -652,8 +658,6 @@ export default function ResourceScanner() {
     const session = liveSessionRef.current;
     if (!session || !liveSnapshot) return;
     if (liveState === "failed") {
-      liveCaptureRef.current?.stop();
-      liveCaptureRef.current = null;
       liveSessionRef.current = null;
       setLiveSnapshot(null);
       setError(liveSnapshot.error ?? LIVE_SCAN_START_ERROR);
@@ -661,11 +665,12 @@ export default function ResourceScanner() {
     }
     if (liveState !== "done" || !liveSnapshot.jobUid) return;
     const jobUid = liveSnapshot.jobUid;
-    liveCaptureRef.current = null;
     liveSessionRef.current = null;
-    // A scan stopped before any frame was sent has nothing to review; the upload step comes back.
+    // A scan stopped before any frame was sent has nothing to review; the upload step comes back, with the reason when
+    // the capture itself failed.
     if (liveSnapshot.jobStatus === "cancelled") {
       setLiveSnapshot(null);
+      if (liveSnapshot.error) setError(liveSnapshot.error);
       return;
     }
     void requestScannerJson<JobStatus>(`/api/ocr/jobs/${encodeURIComponent(jobUid)}`)
@@ -692,7 +697,6 @@ export default function ResourceScanner() {
     return () => {
       window.removeEventListener("pagehide", onPageHide);
       const session = liveSessionRef.current;
-      liveCaptureRef.current?.stop();
       if (session) void session.stop().finally(() => session.dispose());
     };
   }, []);
@@ -1004,7 +1008,7 @@ export default function ResourceScanner() {
         <ScannerStepHeader states={stepStates}>
           <ScannerStepTitle
             title={getScannerTerminalJobTitle(job.status, "item_inventory_images_v1")}
-            meta={`스크린샷 ${job.images.length}장 · ${formatScannerRelativeTime(job.createdAt)}`}
+            meta={`${jobImageCountLabel(job)} · ${formatScannerRelativeTime(job.createdAt)}`}
           />
         </ScannerStepHeader>
         {job.images.length > 0 && job.status === "failed" ? (
@@ -1028,7 +1032,7 @@ export default function ResourceScanner() {
       <>
         <ScannerStepHeader states={stepStates} action={headerAction}>
           {job.status === "queued" ? (
-            <ScannerStepTitle title="인식 대기 중" meta={`스크린샷 ${job.images.length}장`} />
+            <ScannerStepTitle title="인식 대기 중" meta={jobImageCountLabel(job)} />
           ) : (
             <>
               <ScannerStepTitle
@@ -1088,7 +1092,10 @@ export default function ResourceScanner() {
       <ScannerStepHeader
         states={["done", "active", "pending", "pending"]}
         action={
-          <LiveScanStopButton disabled={liveSnapshot.state !== "capturing"} onStop={stopLiveScan} />
+          <LiveScanStopButton
+            disabled={liveSnapshot.state !== "capturing" && liveSnapshot.state !== "starting"}
+            onStop={stopLiveScan}
+          />
         }
       >
         <ScannerStepTitle
@@ -1138,7 +1145,12 @@ export default function ResourceScanner() {
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <ScannerStepTitle title="스크린샷을 선택해 주세요" />
-            <LiveScanEntry disabled={isFileSelectionDisabled || files.length > 0} onStart={() => void startLiveScan()} />
+            {liveScanEnabled ? (
+              <LiveScanEntry
+                disabled={isFileSelectionDisabled || files.length > 0}
+                onStart={() => void startLiveScan()}
+              />
+            ) : null}
           </div>
         )}
       </ScannerStepHeader>

@@ -87,11 +87,7 @@ function LiveItemThumb({
   );
 }
 
-export function LiveScanProgressList({
-  snapshot,
-}: {
-  snapshot: Pick<LiveScanSnapshot, "frames" | "resources">;
-}) {
+export function LiveScanProgressList({ snapshot }: { snapshot: Pick<LiveScanSnapshot, "frames" | "resources"> }) {
   const evaluation = useMemo(() => buildLiveProgressEvaluation(snapshot), [snapshot]);
   if (evaluation.safeEntries.length === 0) return null;
   return (
@@ -121,7 +117,7 @@ export function LiveScanStopButton({ disabled, onStop }: { disabled: boolean; on
 }
 
 export function formatLiveScanProgress(snapshot: Pick<LiveScanSnapshot, "picked" | "recognized" | "waiting">): string {
-  return `선택 ${snapshot.picked} · 인식 ${snapshot.recognized} · 대기 ${snapshot.waiting}`;
+  return `캡처 ${snapshot.picked}장 · 처리 완료 ${snapshot.recognized}장 · 처리 중 ${snapshot.waiting}장`;
 }
 
 /** UIDs whose cells read different quantities, each with the values read; nothing is applied until one is picked. */
@@ -141,7 +137,7 @@ export function UnresolvedUidPicker({
   if (unresolved.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs font-medium text-v2-fg-tertiary tabular-nums">수량 선택 {unresolved.length}개</p>
+      <p className="text-xs font-medium text-v2-fg-tertiary tabular-nums">수량을 선택할 아이템 {unresolved.length}개</p>
       <ul className="flex flex-col gap-2">
         {unresolved.map((uid) => {
           const resource = resources[uid.itemUid];
@@ -169,6 +165,19 @@ export function UnresolvedUidPicker({
       </ul>
     </div>
   );
+}
+
+/**
+ * The quantity a decided item shows and 반영 applies: the typed one, or the recognized one when the input is empty
+ * (an empty input is no edit).
+ */
+export function liveEditableQuantity(recognizedQuantity: number, value: string | undefined): number {
+  return parseTypedQuantity(value) ?? recognizedQuantity;
+}
+
+/** An item tile's accessible name: its name and the quantity it shows, or only the name when it shows none. */
+export function liveQuantityLabel(name: string, quantity: number | null | undefined): string {
+  return quantity == null ? `${name} 수량` : `${name} 수량 ${quantity.toLocaleString()}개`;
 }
 
 function parseTypedQuantity(value: string | undefined): number | null {
@@ -268,7 +277,9 @@ export function LiveScanResultList({
       />
       {base.unreadUids.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-medium text-v2-fg-tertiary tabular-nums">수량 입력 {base.unreadUids.length}개</p>
+          <p className="text-xs font-medium text-v2-fg-tertiary tabular-nums">
+            수량을 입력할 아이템 {base.unreadUids.length}개
+          </p>
           <ul className="flex flex-wrap gap-2">
             {base.unreadUids.map((itemUid) => (
               <li key={itemUid} className="flex w-20 flex-col items-center gap-1">
@@ -293,7 +304,7 @@ export function LiveScanResultList({
       {base.safeEntries.length > 0 ? (
         <div className="flex flex-col gap-2">
           <p className="text-xs font-medium text-v2-fg-tertiary tabular-nums">
-            인식한 아이템 {base.safeEntries.length}개
+            수량이 확인된 아이템 {base.safeEntries.length}개
           </p>
           <ul className="flex flex-wrap gap-1">
             {base.safeEntries.map((entry) => (
@@ -333,7 +344,7 @@ function LiveEditableItem({
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const typed = parseTypedQuantity(value);
-  const shown = value === undefined ? recognizedQuantity : typed;
+  const shown = liveEditableQuantity(recognizedQuantity, value);
   const name = resource?.name ?? itemUid;
   return (
     <>
@@ -342,15 +353,12 @@ function LiveEditableItem({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`${name} 수량 ${shown === null ? "" : shown.toLocaleString()}`}
+        aria-label={liveQuantityLabel(name, shown)}
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
-        className={cn(
-          "block cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
-          shown === null && "ring-1 ring-v2-warning",
-        )}
+        className="block cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
       >
-        <LiveItemThumb itemUid={itemUid} resource={resource} quantity={shown ?? undefined} />
+        <LiveItemThumb itemUid={itemUid} resource={resource} quantity={shown} />
       </button>
       <Popover
         open={open}
@@ -368,7 +376,7 @@ function LiveEditableItem({
           aria-label={`${name} 수량`}
           className={cn("mt-2 w-28", scannerNumberInputClassName)}
           value={value ?? String(recognizedQuantity)}
-          warning={typed === null && value !== undefined}
+          warning={typed === null && value !== undefined && value.trim() !== ""}
           onChange={(event) => onChange(event.currentTarget.value)}
         />
       </Popover>

@@ -1,13 +1,14 @@
 /**
  * @jest-environment jsdom
  */
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { render, screen, waitFor } from "@testing-library/react";
 import ResourceScanner from "~/routes/scanner.resource._components/ResourceScanner";
 import { getScannerTerminalJobTitle } from "~/routes/scanner._components/scanner-messages";
 
 const mockRequestScannerJson = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockSetSearchParams = jest.fn();
+let mockSearch = "job=job-1";
 const mockOutletContext = {
   imageUploadQuota: { limit: 200, remaining: 150, nextAvailableAt: null },
   setImageUploadQuota: jest.fn(),
@@ -21,7 +22,7 @@ const mockOutletContext = {
 jest.mock("react-router", () => ({
   Link: "a",
   useOutletContext: () => mockOutletContext,
-  useSearchParams: () => [new URLSearchParams("job=job-1"), mockSetSearchParams],
+  useSearchParams: () => [new URLSearchParams(mockSearch), mockSetSearchParams],
 }));
 
 jest.mock("~/routes/scanner._components/scanner-client", () => {
@@ -135,6 +136,15 @@ describe("item scanner step body", () => {
   beforeEach(() => {
     mockRequestScannerJson.mockReset();
     mockSetSearchParams.mockReset();
+    mockSearch = "job=job-1";
+  });
+
+  it("counts a waiting screen-share job's images as captures", async () => {
+    mockRequestScannerJson.mockResolvedValue({ ...phaseCases[0].job, inputSource: "screen_share" });
+    render(<ResourceScanner />);
+
+    await waitFor(() => expect(screen.queryByText("캡처 1장")).not.toBeNull());
+    expect(screen.queryByText("스크린샷 1장")).toBeNull();
   });
 
   for (const phaseCase of phaseCases) {
@@ -152,4 +162,39 @@ describe("item scanner step body", () => {
       }
     });
   }
+});
+
+describe("item scanner screen-share entry", () => {
+  const scope = window as unknown as Record<string, unknown>;
+  const saved: Record<string, unknown> = {};
+  const capabilities: Record<string, unknown> = {
+    MediaStreamTrackProcessor: function MediaStreamTrackProcessor() {},
+    Worker: function Worker() {},
+    OffscreenCanvas: function OffscreenCanvas() {},
+  };
+
+  beforeEach(() => {
+    mockSearch = "";
+    mockRequestScannerJson.mockReset();
+    for (const [key, value] of Object.entries(capabilities)) {
+      saved[key] = scope[key];
+      scope[key] = value;
+    }
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getDisplayMedia: () => null } });
+    Object.defineProperty(window, "crypto", { configurable: true, value: { subtle: {} } });
+  });
+
+  afterEach(() => {
+    for (const key of Object.keys(capabilities)) scope[key] = saved[key];
+  });
+
+  it("shows the entry only while screen-share scans are on", async () => {
+    const { unmount } = render(<ResourceScanner liveScanEnabled />);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "화면 공유로 인식" })).not.toBeNull());
+    unmount();
+
+    render(<ResourceScanner liveScanEnabled={false} />);
+    await waitFor(() => expect(screen.queryByText(UPLOAD_TITLE)).not.toBeNull());
+    expect(screen.queryByRole("button", { name: "화면 공유로 인식" })).toBeNull();
+  });
 });

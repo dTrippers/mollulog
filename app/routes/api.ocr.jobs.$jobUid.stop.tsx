@@ -19,7 +19,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
     ctx.waitUntil(publishPendingOcrOutbox(env, 25, { ctx, liveOnly: true }));
     return data({ ...job, quota });
   } catch (error) {
-    const publicError = toPublicOcrError(error, "화면 공유를 마치지 못했어요. 잠시 후 다시 시도해 주세요.");
+    const publicError = toPublicOcrError(error, "화면 공유 인식을 마치지 못했어요. 잠시 후 다시 시도해 주세요.");
     if (!publicError.expected) logger.error("OCR screen-share stop failed", error);
     return data({ error: publicError.message }, { status: publicError.status });
   }

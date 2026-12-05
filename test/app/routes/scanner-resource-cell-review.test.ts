@@ -330,6 +330,25 @@ describe("screenshot review quantity picks", () => {
     expect(buildCellReviewPreviewSummary(split, {}, { "100": 0 }, { "100": 6 }).applicableChanged).toBe(1);
   });
 
+  it("makes every quantity the user set on a UID agree with the picked one", () => {
+    // Two cells of one UID edited to different quantities leave the UID undecided (a manual conflict).
+    const edits = {
+      "0:0": { quantity: "10", quantityTouched: true },
+      "1:0": { quantity: "20", quantityTouched: true },
+    };
+    const { undecided, evaluation } = evaluateCellReview(split, edits, { "100": 10 }, { "100": 0 });
+
+    expect(undecided.unresolvedUids).toEqual([
+      expect.objectContaining({ itemUid: "100", reason: "user_quantity_conflict" }),
+    ]);
+    expect(evaluation.unresolvedUids).toEqual([]);
+    expect(evaluation.changedEntries.map(({ itemUid, quantity }) => [itemUid, quantity])).toEqual([["100", 10]]);
+    expect(buildCellApplyPayload(split, edits, { "100": 10 })).toEqual([
+      { imageUid: "shot-0", position: 0, quantity: 10 },
+      { imageUid: "shot-1", position: 0, quantity: 10 },
+    ]);
+  });
+
   it("ignores a pick for a UID that the cells already decide", () => {
     const agreeing = [screenshotCell(0, 5), screenshotCell(1, 5)];
 

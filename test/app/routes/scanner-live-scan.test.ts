@@ -4,6 +4,8 @@ import {
   buildLiveProgressEvaluation,
   evaluateLiveScanResult,
   formatLiveScanProgress,
+  liveEditableQuantity,
+  liveQuantityLabel,
 } from "~/routes/scanner.resource._components/LiveScan";
 import {
   analyzeLiveFrame,
@@ -15,6 +17,7 @@ import {
   type LiveFrameCells,
   LiveScanSession,
   type LiveScanSnapshot,
+  startLiveCapture,
 } from "~/routes/scanner.resource._components/live-scan-session";
 import type { ReviewCell } from "~/routes/scanner.resource._components/resource-cell-review";
 
@@ -66,6 +69,18 @@ function manualTimers() {
 
 async function flush() {
   for (let i = 0; i < 20; i += 1) await Promise.resolve();
+}
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+function reservations<T extends { method: string; url: string }>(calls: T[]): T[] {
+  return calls.filter((call) => call.method === "POST" && call.url.endsWith("/frames"));
 }
 
 function progress(status: string, frames: Array<LiveFrameCells & { cursor: number }> = [], done = 0) {
@@ -176,6 +191,37 @@ describe("screen-share support", () => {
   });
 });
 
+describe("screen-share capture", () => {
+  it("releases the shared screen when the frame worker cannot start", async () => {
+    const track = { stop: jest.fn(), addEventListener: jest.fn() };
+    const stream = { getVideoTracks: () => [track], getTracks: () => [track] };
+    const scope = globalThis as unknown as Record<string, unknown>;
+    const saved = { navigator: scope.navigator, window: scope.window, Worker: scope.Worker };
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { mediaDevices: { getDisplayMedia: async () => stream } },
+    });
+    scope.window = {
+      MediaStreamTrackProcessor: function MediaStreamTrackProcessor() {
+        return { readable: {} };
+      },
+    };
+    scope.Worker = function Worker() {
+      throw new Error("worker blocked");
+    };
+    try {
+      await expect(
+        startLiveCapture({ onFrame: () => undefined, onFrameError: () => undefined, onEnded: () => undefined }),
+      ).rejects.toThrow("worker blocked");
+      expect(track.stop).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(globalThis, "navigator", { configurable: true, value: saved.navigator });
+      scope.window = saved.window;
+      scope.Worker = saved.Worker;
+    }
+  });
+});
+
 describe("screen-share session", () => {
   it("does not send a frame identical to one already sent", async () => {
     const { session, server, snapshots } = createSession({});
@@ -273,8 +319,187 @@ describe("screen-share session", () => {
     expect(polls).toEqual(["/api/ocr/jobs/scan-1/frames?after=0", "/api/ocr/jobs/scan-1/frames?after=3"]);
   });
 
+  it("sends a frame picked while the scan was still being created", async () => {
+    const created = deferred<unknown>();
+    const { session, server } = createSession({ "POST /api/ocr/jobs": () => created.promise });
+    const starting = session.begin();
+    // The first screen is picked before the create request answers.
+    session.offer({ blob: frameBlob(), sha256: "first" });
+    await flush();
+    expect(reservations(server.calls)).toHaveLength(0);
+
+    created.resolve({ jobUid: "scan-1", quota });
+    await starting;
+    await flush();
+
+    expect(reservations(server.calls).map((call) => (call.body as { sha256: string }).sha256)).toEqual(["first"]);
+    expect(server.calls.filter((call) => call.url.endsWith("/confirm"))).toHaveLength(1);
+  });
+
+  it("drops the frames picked during a start the server refused", async () => {
+    const { session, server, snapshots } = createSession({
+      "POST /api/ocr/jobs": () => {
+        throw new ScannerApiRequestError("최근 7일 동안 업로드할 수 있는 스크린샷 수를 모두 사용했어요", quota, 429);
+      },
+    });
+    const capture = { stop: jest.fn() };
+    session.attachCapture(capture);
+    session.offer({ blob: frameBlob(), sha256: "first" });
+
+    expect(await session.begin()).toBe(false);
+    await flush();
+
+    expect(reservations(server.calls)).toHaveLength(0);
+    expect(snapshots.at(-1)).toMatchObject({ state: "failed", picked: 0 });
+    expect(capture.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends the capture when the image quota stops the scan", async () => {
+    const { session } = createSession({
+      "POST /api/ocr/jobs/scan-1/frames": () => {
+        throw new ScannerApiRequestError("used up", { ...quota, used: 200, remaining: 0 }, 429);
+      },
+    });
+    const capture = { stop: jest.fn() };
+    session.attachCapture(capture);
+    await session.begin();
+    session.offer({ blob: frameBlob(), sha256: "c" });
+    await flush();
+
+    expect(capture.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends the capture when the scan ends elsewhere", async () => {
+    const { session, timers } = createSession({ "GET /api/ocr/jobs/scan-1/frames": () => progress("expired") });
+    const capture = { stop: jest.fn() };
+    session.attachCapture(capture);
+    await session.begin();
+    await timers.runAll();
+
+    expect(session.current.state).toBe("done");
+    expect(capture.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops the scan once it exists when sharing ends during the start", async () => {
+    const created = deferred<unknown>();
+    const { session, server, timers } = createSession({ "POST /api/ocr/jobs": () => created.promise });
+    const capture = { stop: jest.fn() };
+    session.attachCapture(capture);
+    const starting = session.begin();
+    // The browser's own stop button, before the create request answers.
+    const stopping = session.stop();
+    expect(capture.stop).toHaveBeenCalledTimes(1);
+
+    created.resolve({ jobUid: "scan-1", quota });
+    await starting;
+    await timers.runAll();
+    await stopping;
+
+    expect(server.calls.filter((call) => call.url.endsWith("/stop"))).toHaveLength(1);
+    expect(session.current.state).toBe("finishing");
+  });
+
+  it("stops the scan with what it has when the capture cannot encode frames", async () => {
+    const { session, server } = createSession({});
+    await session.begin();
+    session.frameFailed();
+    session.frameFailed();
+    expect(server.calls.some((call) => call.url.endsWith("/stop"))).toBe(false);
+    session.frameFailed();
+    await flush();
+
+    expect(server.calls.some((call) => call.url.endsWith("/stop"))).toBe(true);
+    expect(session.current.error).toBe("화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요.");
+  });
+
+  it("sends a stop again when it did not get through", async () => {
+    let stops = 0;
+    const { session, server, timers } = createSession({
+      "POST /api/ocr/jobs/scan-1/stop": () => {
+        stops += 1;
+        if (stops === 1) throw new Error("network");
+        return { status: "processing", progress: progress("processing").progress };
+      },
+    });
+    await session.begin();
+    const stopping = session.stop();
+    await flush();
+    await timers.runAll();
+    await stopping;
+
+    expect(server.calls.filter((call) => call.url.endsWith("/stop"))).toHaveLength(2);
+    expect(session.current.state).toBe("finishing");
+  });
+
+  it("fails after the stop did not get through three times", async () => {
+    const { session, server, timers } = createSession({
+      "POST /api/ocr/jobs/scan-1/stop": () => {
+        throw new Error("network");
+      },
+    });
+    await session.begin();
+    const stopping = session.stop();
+    for (let i = 0; i < 3; i += 1) {
+      await flush();
+      await timers.runAll();
+    }
+    await stopping;
+
+    expect(server.calls.filter((call) => call.url.endsWith("/stop"))).toHaveLength(3);
+    expect(session.current.state).toBe("failed");
+  });
+
+  it("sends a frame again once the poll reports that its recognition failed", async () => {
+    let failed = false;
+    const { session, server, timers } = createSession({
+      "GET /api/ocr/jobs/scan-1/frames": () => ({
+        ...progress("capturing"),
+        images: [{ uid: "frame-a", filename: "frame-0001.webp", status: failed ? "failed" : "queued" }],
+      }),
+    });
+    await session.begin();
+    session.offer({ blob: frameBlob(), sha256: "a" });
+    await flush();
+    await timers.runAll();
+    session.offer({ blob: frameBlob(), sha256: "a" });
+    await flush();
+    expect(reservations(server.calls)).toHaveLength(1);
+
+    failed = true;
+    await timers.runAll();
+    session.offer({ blob: frameBlob(), sha256: "a" });
+    await flush();
+
+    expect(reservations(server.calls)).toHaveLength(2);
+  });
+
+  it("stops taking frames right after a reservation used the last image of the quota", async () => {
+    const capture = { stop: jest.fn() };
+    const { session, server, snapshots } = createSession({
+      "POST /api/ocr/jobs/scan-1/frames": () => ({
+        frame: { imageUid: "frame-last", status: "pending_upload", uploadUrl: "https://r2.test/put" },
+        quota: { ...quota, used: 200, remaining: 0 },
+      }),
+    });
+    session.attachCapture(capture);
+    await session.begin();
+    session.offer({ blob: frameBlob(), sha256: "last" });
+    await flush();
+    session.offer({ blob: frameBlob(), sha256: "next" });
+    await flush();
+
+    expect(reservations(server.calls)).toHaveLength(1);
+    expect(server.calls.filter((call) => call.url.endsWith("/confirm"))).toHaveLength(1);
+    expect(server.calls.some((call) => call.url.endsWith("/stop"))).toBe(true);
+    expect(capture.stop).toHaveBeenCalledTimes(1);
+    expect(snapshots.at(-1)?.limitMessage).toBe("최근 7일 동안 업로드할 수 있는 스크린샷 수를 모두 사용했어요");
+    expect(snapshots.at(-1)?.picked).toBe(1);
+  });
+
   it("formats the progress counts", () => {
-    expect(formatLiveScanProgress({ picked: 5, recognized: 3, waiting: 2 })).toBe("선택 5 · 인식 3 · 대기 2");
+    expect(formatLiveScanProgress({ picked: 5, recognized: 3, waiting: 2 })).toBe(
+      "캡처 5장 · 처리 완료 3장 · 처리 중 2장",
+    );
   });
 });
 
@@ -378,6 +603,14 @@ describe("screen-share result", () => {
     expect(patches.every((patch) => !("imageIndex" in patch))).toBe(true);
   });
 
+  it("decides an undecided UID with the picked reading on every frame cell it is applied through", () => {
+    const { evaluation, patches } = evaluateLiveScanResult(cells, {}, { "200": 1 }, current);
+
+    expect(evaluation.unresolvedUids).toEqual([]);
+    expect(evaluation.changedEntries.find(({ itemUid }) => itemUid === "200")?.quantity).toBe(1);
+    expect(patches).toEqual([{ imageUid: "frame-3", position: 0, quantity: 1 }]);
+  });
+
   it("applies an edited quantity of a decided UID", () => {
     const { evaluation, patches } = evaluateLiveScanResult(cells, { "100": "9" }, {}, current);
 
@@ -390,6 +623,24 @@ describe("screen-share result", () => {
       const { evaluation } = evaluateLiveScanResult(cells, { "300": typed }, {}, current);
       expect(evaluation.changedEntries.some(({ itemUid }) => itemUid === "300")).toBe(false);
     }
+  });
+
+  it("applies the recognized quantity of a decided item whose input was cleared, and shows it again", () => {
+    const { evaluation, patches } = evaluateLiveScanResult(cells, { "100": "" }, {}, current);
+
+    expect(evaluation.changedEntries.find(({ itemUid }) => itemUid === "100")?.quantity).toBe(5);
+    expect(patches).toEqual([]);
+    expect(liveEditableQuantity(5, "")).toBe(5);
+    expect(liveEditableQuantity(5, "8")).toBe(8);
+    expect(liveQuantityLabel("활동 보고서", liveEditableQuantity(5, ""))).toBe("활동 보고서 수량 5개");
+  });
+
+  it("keeps an unread item with an empty input out of 반영, and names it without a quantity", () => {
+    const { evaluation } = evaluateLiveScanResult(cells, { "300": "" }, {}, current);
+
+    expect(evaluation.unreadUids).toEqual(["300"]);
+    expect(evaluation.changedEntries.some(({ itemUid }) => itemUid === "300")).toBe(false);
+    expect(liveQuantityLabel("활동 보고서", null)).toBe("활동 보고서 수량");
   });
 
   it("accepts a UID read in only one frame", () => {

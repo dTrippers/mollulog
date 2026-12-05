@@ -381,7 +381,7 @@ describe("OCR cell apply", () => {
         env,
         7,
         expect.objectContaining({
-          toolName: "아이템 화면 공유 인식",
+          toolName: "화면 공유로 아이템 인식",
           entries: [expect.objectContaining({ entryKey: "300", value: 5 })],
         }),
       );

@@ -480,13 +480,14 @@ async function getOwnedLiveScanRow(db: OcrDatabase, userId: number, jobUid: stri
 }
 
 function liveScanStoppedError(): OcrPublicError {
-  return new OcrPublicError("화면 공유가 끝난 작업이에요", 409);
+  return new OcrPublicError("화면 공유가 이미 끝났어요", 409);
 }
 
 /**
  * Reserves one picked frame of a capturing scan and returns where to upload it. A frame whose SHA-256 the scan
- * already has, or a retried request for it, returns that frame instead of a new one. Reservation, confirmation and
- * stop take the job row lock, so they never interleave.
+ * already has, or a retried request for it, returns that frame instead of a new one; a frame whose recognition
+ * failed is reserved again as a new frame (the failed one stays failed), so a scan has at most one frame per SHA-256
+ * that is not cancelled or failed. Reservation, confirmation and stop take the job row lock, so they never interleave.
  */
 export async function reserveOcrLiveFrame(
   env: Env,
@@ -503,14 +504,16 @@ export async function reserveOcrLiveFrame(
           const job = await getOwnedLiveScanRow(tx, userId, jobUid, true);
           if (job.status !== "capturing") throw liveScanStoppedError();
           const images = await listImageRows(tx, jobUid);
-          const existing = images.find((image) => image.inputSha256 === input.sha256 && image.status !== "cancelled");
+          const existing = images.find(
+            (image) => image.inputSha256 === input.sha256 && image.status !== "cancelled" && image.status !== "failed",
+          );
           const currentQuota = await readOcrUploadQuota(tx, userId);
           if (existing) return { image: existing, existing: true, quota: currentQuota };
           if (currentQuota.remaining === 0) throw new OcrQuotaExceededError(currentQuota);
           const activeImages = images.filter((image) => image.status !== "cancelled");
           const jobBytes = activeImages.reduce((total, image) => total + image.byteSize, 0);
           if (jobBytes + input.byteSize > OCR_MAX_JOB_BYTES) {
-            throw new OcrPublicError("한 작업의 이미지 전체 용량은 120MB를 넘을 수 없어요", 413);
+            throw new OcrPublicError("캡처한 화면은 한 번에 총 120MB까지 올릴 수 있어요.", 413);
           }
           const now = new Date();
           const uid = nanoid(16);
@@ -582,7 +585,7 @@ export async function confirmOcrLiveFrame(
       .limit(1);
     return rows[0] ?? null;
   });
-  if (!image || image.status === "cancelled") throw new OcrPublicError("화면 정보를 찾을 수 없어요", 404);
+  if (!image || image.status === "cancelled") throw new OcrPublicError("캡처한 화면을 찾을 수 없어요", 404);
   if (image.status !== "pending_upload") return { imageUid: image.uid, status: image.status };
 
   const response = await (options.fetch ?? fetch)(
@@ -592,11 +595,11 @@ export async function confirmOcrLiveFrame(
   const uploadedLength = response.headers.get("content-length");
   const uploadedSize = uploadedLength === null ? Number.NaN : Number(uploadedLength);
   if (!response.ok || !Number.isSafeInteger(uploadedSize) || uploadedSize !== image.byteSize) {
-    throw new OcrPublicError("화면 업로드를 확인할 수 없어요");
+    throw new OcrPublicError("캡처한 화면이 제대로 올라갔는지 확인하지 못했어요");
   }
   const uploadedType = response.headers.get("content-type");
   if (uploadedType && uploadedType !== image.contentType) {
-    throw new OcrPublicError("화면 업로드를 확인할 수 없어요");
+    throw new OcrPublicError("캡처한 화면이 제대로 올라갔는지 확인하지 못했어요");
   }
 
   return withOcrDatabase(env, options, (db) =>
@@ -608,7 +611,7 @@ export async function confirmOcrLiveFrame(
         .where(and(eq(pgOcrImagesTable.uid, imageUid), eq(pgOcrImagesTable.jobUid, job.uid)))
         .limit(1);
       const current = rows[0];
-      if (!current || current.status === "cancelled") throw new OcrPublicError("화면 정보를 찾을 수 없어요", 404);
+      if (!current || current.status === "cancelled") throw new OcrPublicError("캡처한 화면을 찾을 수 없어요", 404);
       if (current.status !== "pending_upload") return { imageUid: current.uid, status: current.status };
       if (job.status !== "capturing") throw liveScanStoppedError();
       const now = new Date();
@@ -701,6 +704,7 @@ export async function getOcrLiveScanProgress(
   afterCursor: number,
   options: OcrRepositoryOptions = {},
 ): Promise<{ job: OcrJobView; results: OcrLiveFrameResult[]; cursor: number } | null> {
+  await withOcrDatabase(env, options, (db) => touchCapturingLiveScan(db, userId, jobUid));
   const job = await getOcrJob(env, userId, jobUid, options);
   if (job?.inputSource !== "screen_share") return null;
   const rows = await withOcrDatabase(env, options, (db) =>
@@ -729,6 +733,30 @@ export async function getOcrLiveScanProgress(
       .limit(OCR_LIVE_RESULT_PAGE_SIZE),
   );
   return { job, results: rows, cursor: rows.at(-1)?.cursor ?? afterCursor };
+}
+
+// A page polls a scan about once a second while it shares; this often, a poll marks the scan as still in use.
+const OCR_LIVE_ACTIVITY_REFRESH_SECONDS = 60;
+
+/**
+ * Marks a capturing scan as still in use by a page, at most once a minute. The idle expiry in `reconcileOcrJobs` reads
+ * this time, so a scan whose page is open (and polling) does not expire while the user pauses; one whose page went
+ * away does.
+ */
+async function touchCapturingLiveScan(db: OcrDatabase, userId: number, jobUid: string) {
+  const now = new Date();
+  await db
+    .update(pgOcrJobsTable)
+    .set({ updatedAt: now })
+    .where(
+      and(
+        eq(pgOcrJobsTable.uid, jobUid),
+        eq(pgOcrJobsTable.userId, userId),
+        eq(pgOcrJobsTable.inputSource, "screen_share"),
+        eq(pgOcrJobsTable.status, "capturing"),
+        lt(pgOcrJobsTable.updatedAt, new Date(now.getTime() - OCR_LIVE_ACTIVITY_REFRESH_SECONDS * 1000)),
+      ),
+    );
 }
 
 async function submitStudentVideoOcrJob(
@@ -1494,7 +1522,12 @@ export async function commitOcrTaskResult(
   task: OcrTaskMessage,
   envelope: OcrResultEnvelope,
   options: OcrRepositoryOptions = {},
-): Promise<{ accepted: true; duplicate: boolean }> {
+): Promise<{
+  accepted: true;
+  duplicate: boolean;
+  /** Set when the result belongs to a screen-share scan, whose next task (its finalizer) goes to the live queue. */
+  liveScan?: true;
+}> {
   const verifiedVideoEnvelope =
     task.type === "ocr.student_detail_video.recognize.v1" && envelope.status === "succeeded"
       ? await verifyStudentVideoArtifacts(env, task, parseStudentDetailVideoEnvelope(envelope), options)
@@ -1697,7 +1730,11 @@ export async function commitOcrTaskResult(
         // lock, two final images can each observe the other as still active
         // and both skip the terminal transition.
         const jobs = await tx
-          .select({ jobKind: pgOcrJobsTable.jobKind })
+          .select({
+            jobKind: pgOcrJobsTable.jobKind,
+            status: pgOcrJobsTable.status,
+            inputSource: pgOcrJobsTable.inputSource,
+          })
           .from(pgOcrJobsTable)
           .where(and(eq(pgOcrJobsTable.uid, image.jobUid), eq(pgOcrJobsTable.generation, task.generation)))
           .for("update");
@@ -1706,6 +1743,16 @@ export async function commitOcrTaskResult(
         }
         if (jobs[0].jobKind !== expectedImageJobKind) {
           throw new OcrTaskResultRejectedError("OCR 이미지 작업 종류가 일치하지 않아요");
+        }
+        const liveScan = jobs[0].inputSource === "screen_share" ? { liveScan: true as const } : {};
+        if (jobs[0].status === "expired" || jobs[0].status === "cancelled") {
+          // The job ended (an abandoned screen share expired, or the job was cancelled) while this image was being
+          // recognized: its result is not recorded. The attempt ends, and the runner acknowledges the message.
+          await tx
+            .update(pgOcrAttemptsTable)
+            .set({ status: "failed", finishedAt: new Date(), updatedAt: new Date() })
+            .where(and(eq(pgOcrAttemptsTable.uid, envelope.attemptUid), eq(pgOcrAttemptsTable.status, "processing")));
+          return { accepted: true, duplicate: true, ...liveScan } as const;
         }
         const existing = await tx
           .select({ uid: pgOcrImageResultsTable.uid })
@@ -1774,7 +1821,7 @@ export async function commitOcrTaskResult(
           .where(and(eq(pgOcrAttemptsTable.uid, envelope.attemptUid), eq(pgOcrAttemptsTable.status, "processing")));
         await updateJobCounts(tx, image.jobUid);
         await finalizeIfTerminal(tx, image.jobUid, task.generation);
-        return { accepted: true, duplicate: false } as const;
+        return { accepted: true, duplicate: false, ...liveScan } as const;
       }
 
       const existing = await tx
@@ -2441,10 +2488,14 @@ async function readOcrUploadQuota(db: OcrDatabase, userId: number): Promise<OcrU
     })),
   ];
   const used = usages.reduce((sum, usage) => sum + usage.totalImages, 0);
-  const nextAvailableAt = usages.reduce<Date | null>(
-    (earliest, usage) => (!earliest || usage.releasesAt < earliest ? usage.releasesAt : earliest),
-    null,
-  );
+  // A job that holds no image (a screen share stopped before any frame was confirmed) frees nothing when it leaves
+  // the window, so it does not set when images become available again.
+  const nextAvailableAt = usages
+    .filter((usage) => usage.totalImages > 0)
+    .reduce<Date | null>(
+      (earliest, usage) => (!earliest || usage.releasesAt < earliest ? usage.releasesAt : earliest),
+      null,
+    );
   return {
     limit: OCR_ROLLING_IMAGE_LIMIT,
     used,

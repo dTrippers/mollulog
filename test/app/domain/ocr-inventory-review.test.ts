@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import {
+  addOcrUidQuantityPatches,
   buildOcrInventoryReview,
   evaluateOcrInventoryReview,
   parseOcrCellPatches,
@@ -196,6 +197,31 @@ describe("OCR inventory cell review", () => {
       [2, "unresolved_quantity"],
     ]);
     expect(evaluation.omittedCells[2]).not.toHaveProperty("unresolvedUid");
+  });
+
+  it("sets a UID quantity on every cell the user set, so a manual conflict is resolved by one value", () => {
+    const review = reviewOf([{ observations: [item(5)] }, { observations: [item(6)] }, { observations: [item(5)] }]);
+    const conflict = parseOcrCellPatches([
+      { imageUid: "image-1", position: 0, quantity: 10 },
+      { imageUid: "image-2", position: 0, quantity: 20 },
+    ]);
+    expect(evaluate(review, conflict).unresolvedUids).toEqual([
+      expect.objectContaining({ itemUid: "100", reason: "user_quantity_conflict" }),
+    ]);
+
+    const patches = addOcrUidQuantityPatches(review, conflict, { "100": 10 }, new Set(["100", "200"]));
+
+    expect(patches).toEqual(
+      expect.arrayContaining([
+        { imageUid: "image-0", position: 0, quantity: 10 },
+        { imageUid: "image-1", position: 0, quantity: 10 },
+        { imageUid: "image-2", position: 0, quantity: 10 },
+      ]),
+    );
+    expect(patches).toHaveLength(3);
+    const evaluation = evaluate(review, patches);
+    expect(evaluation.unresolvedUids).toEqual([]);
+    expect(evaluation.changedEntries.map(({ itemUid, quantity }) => [itemUid, quantity])).toEqual([["100", 10]]);
   });
 
   it("lists a UID seen only without a readable quantity as unread", () => {

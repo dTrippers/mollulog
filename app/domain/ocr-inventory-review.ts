@@ -622,7 +622,8 @@ export function normalizeOcrInventoryReviewResourceUids(
 /**
  * Adds the quantities the user gave per UID (a value picked for an undecided UID, a quantity typed for a UID whose
  * quantity was not read, or an edited quantity) to the cell patches. Each one becomes the quantity of the UID's first
- * included cell, so it decides the UID by the rule's user-set quantity. A UID with no included cell is skipped.
+ * included cell and of every included cell of the UID the user already set a quantity on, so the user-set quantities
+ * agree and decide the UID by the rule's user-set quantity. A UID with no included cell is skipped.
  */
 export function addOcrUidQuantityPatches(
   review: OcrInventoryReview,
@@ -632,16 +633,21 @@ export function addOcrUidQuantityPatches(
 ): OcrCellPatch[] {
   if (review.reviewMode !== "cells") return basePatches;
   const patches = new Map(basePatches.map((patch) => [patchAddressKey(patch), patch]));
-  const anchors = new Map<string, OcrEffectiveCell>();
+  // Per UID: its first included cell, then every other included cell with a user-set quantity.
+  const targets = new Map<string, OcrEffectiveCell[]>();
   for (const cell of applyOcrCellPatches(review, basePatches)) {
     if (cell.excluded || !cell.effectiveItemUid || !catalogUids.has(cell.effectiveItemUid)) continue;
-    if (!anchors.has(cell.effectiveItemUid)) anchors.set(cell.effectiveItemUid, cell);
+    const cells = targets.get(cell.effectiveItemUid);
+    if (!cells) targets.set(cell.effectiveItemUid, [cell]);
+    else if (cell.patch?.quantity !== undefined) cells.push(cell);
   }
   for (const [itemUid, quantity] of Object.entries(quantities)) {
-    const anchor = anchors.get(itemUid);
-    if (!anchor || !Number.isSafeInteger(quantity) || quantity < 0) continue;
-    const key = patchAddressKey(anchor);
-    patches.set(key, { ...(patches.get(key) ?? { imageUid: anchor.imageUid, position: anchor.position }), quantity });
+    const cells = targets.get(itemUid);
+    if (!cells || !Number.isSafeInteger(quantity) || quantity < 0) continue;
+    for (const cell of cells) {
+      const key = patchAddressKey(cell);
+      patches.set(key, { ...(patches.get(key) ?? { imageUid: cell.imageUid, position: cell.position }), quantity });
+    }
   }
   return [...patches.values()];
 }

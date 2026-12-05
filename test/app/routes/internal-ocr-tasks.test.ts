@@ -109,6 +109,26 @@ describe("internal OCR task routes", () => {
     });
   });
 
+  it("publishes screen-share tasks first after a screen-share result, and keeps the flag out of the response", async () => {
+    mockedCommit.mockResolvedValue({ accepted: true, duplicate: false, liveScan: true });
+
+    const response = await resultAction(createActionArgs(validResult));
+    await Promise.all(waitUntil.mock.calls.map(([promise]) => promise));
+
+    expect(response).toMatchObject({ data: { accepted: true, duplicate: false } });
+    expect(JSON.stringify(response)).not.toContain("liveScan");
+    expect(mockedPublish.mock.calls.map(([, , options]) => Boolean(options?.liveOnly))).toEqual([true, false]);
+  });
+
+  it("publishes the oldest pending tasks after a screenshot result", async () => {
+    mockedCommit.mockResolvedValue({ accepted: true, duplicate: false });
+
+    await resultAction(createActionArgs(validResult));
+    await Promise.all(waitUntil.mock.calls.map(([promise]) => promise));
+
+    expect(mockedPublish.mock.calls.map(([, , options]) => Boolean(options?.liveOnly))).toEqual([false]);
+  });
+
   it("returns a stable 400 response when the result is rejected", async () => {
     mockedCommit.mockRejectedValue(new OcrTaskResultRejectedError("input hash mismatch"));
 

@@ -70,6 +70,11 @@
       "class_name": "CacheRefreshWorkflow"
     }
   ],
+  // Screen-share scans stay off until the live queue, its DLQ, the runner secret and the runner are in place (see the
+  // deploy order in aoi/README.md). Local development turns them on with OCR_LIVE_SCAN_ENABLED in the local env file.
+  "vars": {
+    "OCR_LIVE_SCAN_ENABLED": "false"
+  },
   "queues": {
     "producers": [
       { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-dev" },
@@ -121,7 +126,8 @@
       "vars": {
         "HOST": "https://staging.mollulog.net",
         "STAGE": "staging",
-        "OCR_R2_BUCKET_NAME": "mollulog-aoi-uploads-prod"
+        "OCR_R2_BUCKET_NAME": "mollulog-aoi-uploads-prod",
+        "OCR_LIVE_SCAN_ENABLED": "false"
       },
       "kv_namespaces": [
         { "binding": "KV_CACHE", "id": "b957557c116a41168c42136666ef5808" },
@@ -178,7 +184,8 @@
         "HOST": "https://mollulog.net",
         "API_HOST": "api.mollulog.net",
         "STAGE": "prod",
-        "OCR_R2_BUCKET_NAME": "mollulog-aoi-uploads-prod"
+        "OCR_R2_BUCKET_NAME": "mollulog-aoi-uploads-prod",
+        "OCR_LIVE_SCAN_ENABLED": "false"
       },
       "kv_namespaces": [
         { "binding": "KV_CACHE", "id": "a613bc84ffeb4362b3deaa05c617a7b3"},

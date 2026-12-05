@@ -20,7 +20,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
   try {
     const progress = await getOcrLiveScanProgress(env, sensei.id, params.jobUid, after, { ctx });
-    if (!progress) return data({ error: "OCR 작업을 찾을 수 없어요" }, { status: 404 });
+    if (!progress) return data({ error: "인식 작업을 찾을 수 없어요" }, { status: 404 });
     const { job } = progress;
     const catalogResourceMap = await getItemCatalogResourceMap(env);
     const imagesByUid = new Map(job.images.map((image) => [image.uid, image]));
@@ -98,7 +98,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
     if (error instanceof OcrQuotaExceededError) {
       return data({ error: error.message, quota: error.quota }, { status: 429 });
     }
-    const publicError = toPublicOcrError(error, "화면을 올리지 못했어요. 잠시 후 다시 시도해 주세요.");
+    const publicError = toPublicOcrError(error, "캡처한 화면을 올리지 못했어요. 잠시 후 다시 시도해 주세요.");
     if (!publicError.expected) logger.error("OCR screen-share frame reservation failed", error);
     return data({ error: publicError.message }, { status: publicError.status });
   }

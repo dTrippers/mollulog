@@ -162,7 +162,7 @@ async function applyCellReview(
     source: "first_party_ocr",
     sourceRef: job.uid,
     type: "item_inventory",
-    toolName: job.inputSource === "screen_share" ? "아이템 화면 공유 인식" : "아이템 스크린샷 인식",
+    toolName: job.inputSource === "screen_share" ? "화면 공유로 아이템 인식" : "아이템 스크린샷 인식",
     toolVersion: job.versions?.model,
     catalogVersion: job.versions?.catalog,
     entries: evaluation.changedEntries.map((entry) => ({

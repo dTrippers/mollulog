@@ -4,6 +4,8 @@ import {
   claimOcrTask,
   commitOcrTaskResult,
   confirmOcrLiveFrame,
+  getOcrLiveScanProgress,
+  getOcrUploadQuota,
   OcrQuotaExceededError,
   publishPendingOcrOutbox,
   reconcileOcrJobs,
@@ -174,6 +176,31 @@ describe("screen-share frame reservation", () => {
     expect(sqlOf(query)).not.toContain('insert into "ocr_images"');
   });
 
+  it("reserves a new frame for a SHA-256 whose earlier frame failed recognition", async () => {
+    const { client, query } = createClient(
+      scanRows({
+        frames: [frameDatabaseRow({ status: "failed" })],
+        returning: [frameDatabaseRow({ uid: "frame-2", status: "pending_upload" })],
+      }),
+    );
+
+    const reserved = await reserveOcrLiveFrame(
+      createEnv(),
+      7,
+      "scan-1",
+      { contentType: "image/webp", byteSize: 1200, sha256: FRAME_SHA },
+      { createClient: () => client },
+    );
+
+    expect(reserved.frame).toEqual(expect.objectContaining({ imageUid: "frame-2", existing: false }));
+    expect(sqlOf(query)).toContain('insert into "ocr_images"');
+    // The failed frame stays in the scan, so the count includes it and the new frame.
+    const update = query.mock.calls.find(([config]) =>
+      queryText(config).startsWith('update "ocr_jobs" set "total_images"'),
+    );
+    expect(update?.[1]?.[0]).toBe(2);
+  });
+
   it("signs the upload again for a retried reservation that was never uploaded", async () => {
     const { client } = createClient(scanRows({ frames: [frameDatabaseRow({ status: "pending_upload" })] }));
 
@@ -239,7 +266,7 @@ describe("screen-share frame reservation", () => {
         { contentType: "image/webp", byteSize: 1200, sha256: "e".repeat(64) },
         { createClient: () => client },
       ),
-    ).rejects.toMatchObject({ status: 409, message: "화면 공유가 끝난 작업이에요" });
+    ).rejects.toMatchObject({ status: 409, message: "화면 공유가 이미 끝났어요" });
   });
 
   it("does not treat a screenshot job as a screen share", async () => {
@@ -301,7 +328,7 @@ describe("screen-share frame confirmation", () => {
         createClient: () => client,
         fetch: fetchHead as unknown as typeof fetch,
       }),
-    ).rejects.toThrow("화면 업로드를 확인할 수 없어요");
+    ).rejects.toThrow("캡처한 화면이 제대로 올라갔는지 확인하지 못했어요");
   });
 });
 
@@ -370,7 +397,7 @@ describe("screen-share finalization", () => {
         return [frameDatabaseRow({ status: "processing" })];
       }
       if (sql.includes('from "ocr_jobs"') && sql.includes("for update")) {
-        if (sql.includes('"job_kind"')) return [["item_inventory_images_v1"]];
+        if (sql.includes('"job_kind"')) return [["item_inventory_images_v1", "capturing", "screen_share"]];
         if (sql.includes('"input_source"')) return [["capturing", "screen_share"]];
         return [["capturing"]];
       }
@@ -403,7 +430,7 @@ describe("screen-share finalization", () => {
         return [frameDatabaseRow({ status: "processing" })];
       }
       if (sql.includes('from "ocr_jobs"') && sql.includes("for update")) {
-        if (sql.includes('"job_kind"')) return [["item_inventory_images_v1"]];
+        if (sql.includes('"job_kind"')) return [["item_inventory_images_v1", "processing", "screen_share"]];
         if (sql.includes('"input_source"')) return [["processing", "screen_share"]];
         return [["processing"]];
       }
@@ -446,6 +473,85 @@ describe("screen-share finalization", () => {
     expect(expire?.[1]?.[0]).toBe("expired");
     expect(expire?.[1]).toContain("capturing");
     expect(expire?.[1]).toContain("2026-12-05T00:45:00.000Z");
+  });
+});
+
+describe("screen-share scan lifetime", () => {
+  const frameResult = {
+    attemptUid: "attempt-1",
+    status: "succeeded" as const,
+    inputSha256: FRAME_SHA,
+    modelVersion: "model-1",
+    catalogVersion: "catalog-1",
+    schemaVersion: "3",
+    result: { observations: [] },
+  };
+  const frameTask = { type: "ocr.image.recognize.v1", taskUid: "frame-1", generation: 1, scanUid: "scan-1" } as const;
+
+  function commitRows(jobStatus: string) {
+    return (sql: string) => {
+      if (sql.includes('select "uid" from "ocr_attempts"')) return [["attempt-1"]];
+      if (sql.includes('from "ocr_images"') && sql.includes('"ocr_images"."uid" = $1')) {
+        return [frameDatabaseRow({ status: "processing" })];
+      }
+      if (sql.includes('from "ocr_jobs"') && sql.includes('"job_kind"')) {
+        return [["item_inventory_images_v1", jobStatus, "screen_share"]];
+      }
+      return [];
+    };
+  }
+
+  it("marks a capturing scan as in use when its page polls, at most once a minute", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-05T01:00:00Z"));
+    const { client, query } = createClient(() => []);
+
+    await getOcrLiveScanProgress(createEnv(), 7, "scan-1", 0, { createClient: () => client });
+
+    const touch = query.mock.calls.find(([config]) =>
+      queryText(config).startsWith('update "ocr_jobs" set "updated_at"'),
+    );
+    expect(touch?.[1]).toEqual(
+      expect.arrayContaining(["scan-1", 7, "screen_share", "capturing", "2026-12-05T00:59:00.000Z"]),
+    );
+  });
+
+  it("does not record a frame result that arrives after its scan expired", async () => {
+    const { client, query } = createClient(commitRows("expired"));
+
+    const committed = await commitOcrTaskResult(createEnv(), frameTask, frameResult, { createClient: () => client });
+
+    expect(committed).toEqual({ accepted: true, duplicate: true, liveScan: true });
+    const sql = sqlOf(query);
+    expect(sql).not.toContain('insert into "ocr_image_results"');
+    expect(sql).not.toContain('update "ocr_images"');
+    const attempt = query.mock.calls.find(([config]) => queryText(config).startsWith('update "ocr_attempts"'));
+    expect(attempt?.[1]?.[0]).toBe("failed");
+  });
+
+  it("tells the result route that a recorded frame result belongs to a screen share", async () => {
+    const { client } = createClient(commitRows("capturing"));
+
+    const committed = await commitOcrTaskResult(createEnv(), frameTask, frameResult, { createClient: () => client });
+
+    expect(committed).toEqual({ accepted: true, duplicate: false, liveScan: true });
+  });
+
+  it("does not let a job without images set when images become available again", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-05T01:00:00Z"));
+    const { client } = createClient((sql) => {
+      if (sql.startsWith('select "total_images", "submitted_at" from "ocr_jobs"')) {
+        return [
+          [0, new Date("2026-11-30T00:00:00Z")],
+          [3, new Date("2026-12-01T00:00:00Z")],
+        ];
+      }
+      return [];
+    });
+
+    const quota = await getOcrUploadQuota(createEnv(), 7, { createClient: () => client });
+
+    expect(quota.used).toBe(3);
+    expect(quota.nextAvailableAt).toBe("2026-12-08T00:00:00.000Z");
   });
 });
 
