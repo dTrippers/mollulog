@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import ResourceScanner from "~/routes/scanner.resource._components/ResourceScanner";
 import { ScannerApiRequestError } from "~/routes/scanner._components/scanner-client";
 import {
@@ -32,6 +32,13 @@ jest.mock("react-router", () => ({
 jest.mock("~/routes/scanner._components/scanner-client", () => {
   const actual = jest.requireActual<Record<string, unknown>>("~/routes/scanner._components/scanner-client");
   return { ...actual, requestScannerJson: (...args: unknown[]) => mockRequestScannerJson(...args) };
+});
+
+const mockStartLiveCapture = jest.fn<(...args: unknown[]) => Promise<{ stop: () => void }>>();
+
+jest.mock("~/routes/scanner.resource._components/live-scan-session", () => {
+  const actual = jest.requireActual<Record<string, unknown>>("~/routes/scanner.resource._components/live-scan-session");
+  return { ...actual, startLiveCapture: (...args: unknown[]) => mockStartLiveCapture(...args) };
 });
 
 const STEPPER_SELECTOR = 'ol[aria-label="진행 단계"]';
@@ -324,5 +331,116 @@ describe("item scanner screen-share entry", () => {
     render(<ResourceScanner liveScanEnabled={false} />);
     await waitFor(() => expect(screen.queryByText(UPLOAD_TITLE)).not.toBeNull());
     expect(screen.queryByRole("button", { name: "화면 공유로 인식" })).toBeNull();
+  });
+
+  type CaptureCallbacks = {
+    onFrame: (frame: { blob: Blob; sha256: string }) => void;
+    onFrameError: () => void;
+    onEnded: () => void;
+  };
+  const liveQuota = { limit: 200, used: 0, remaining: 200, windowDays: 7, nextAvailableAt: null };
+  const liveProgress = (status: string) => ({
+    uid: "scan-1",
+    status,
+    generation: 1,
+    progress: { completed: 0, failed: 0, total: 0 },
+    frames: [],
+    resources: {},
+    cursor: 0,
+  });
+  const LIVE_FAILURE_MESSAGE = "화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요.";
+
+  // Serves the scan's requests; `stop` answers the stop request and `pollStatus` the scan's status on each poll.
+  function serveLiveScan(stop: () => unknown, pollStatus: () => string) {
+    mockRequestScannerJson.mockImplementation(async (...args: unknown[]) => {
+      const [url, init] = args as [string, RequestInit | undefined];
+      const method = init?.method ?? "GET";
+      if (method === "POST" && url === "/api/ocr/jobs") return { jobUid: "scan-1", quota: liveQuota };
+      if (method === "POST" && url.endsWith("/stop")) return stop();
+      if (method === "POST" && url.endsWith("/frames")) {
+        const { sha256 } = JSON.parse(String(init?.body));
+        return {
+          frame: { imageUid: `frame-${sha256}`, status: "pending_upload", uploadUrl: `https://r2.test/${sha256}` },
+          quota: liveQuota,
+        };
+      }
+      if (method === "GET" && url.includes("/frames?after=")) return liveProgress(pollStatus());
+      return null;
+    });
+  }
+
+  // Starts a screen-share scan on the page with a capture the test drives.
+  async function startScan(): Promise<CaptureCallbacks> {
+    let callbacks: CaptureCallbacks | null = null;
+    mockStartLiveCapture.mockImplementation(async (...args: unknown[]) => {
+      const given = args[0] as CaptureCallbacks;
+      callbacks = given;
+      let ended = false;
+      return {
+        stop: () => {
+          if (ended) return;
+          ended = true;
+          given.onEnded();
+        },
+      };
+    });
+    render(<ResourceScanner liveScanEnabled />);
+    const entry = await screen.findByRole("button", { name: "화면 공유로 인식" });
+    fireEvent.click(entry);
+    await waitFor(() => expect(screen.queryByText("화면 공유 중")).not.toBeNull());
+    if (!callbacks) throw new Error("the capture did not start");
+    return callbacks;
+  }
+
+  it("returns to the start screen with the failure message once three frames in a row could not be uploaded", async () => {
+    const savedFetch = globalThis.fetch;
+    globalThis.fetch = jest.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    }) as unknown as typeof fetch;
+    try {
+      serveLiveScan(
+        () => ({ status: "cancelled", progress: { completed: 0, failed: 0, total: 0 } }),
+        () => "capturing",
+      );
+      const capture = await startScan();
+      act(() => {
+        for (const sha256 of ["a", "b", "c"]) capture.onFrame({ blob: new Blob([new Uint8Array([1])]), sha256 });
+      });
+
+      await waitFor(() => expect(screen.queryByText(LIVE_FAILURE_MESSAGE)).not.toBeNull());
+      expect(screen.queryByText(UPLOAD_TITLE)).not.toBeNull();
+      expect(screen.queryByText("화면 공유 중")).toBeNull();
+      expect(screen.queryByText("아이템 인식 중")).toBeNull();
+    } finally {
+      globalThis.fetch = savedFetch;
+    }
+  });
+
+  it("stays on the start screen when the stop answers after the poll already saw the scan cancelled", async () => {
+    let answerStop: (value: unknown) => void = () => undefined;
+    let status = "capturing";
+    serveLiveScan(
+      () =>
+        new Promise((resolve) => {
+          answerStop = resolve;
+        }),
+      () => status,
+    );
+    await startScan();
+    fireEvent.click(screen.getByRole("button", { name: "공유 종료" }));
+    await waitFor(() => expect(screen.queryByText("아이템 인식 중")).not.toBeNull());
+
+    // The server has cancelled the scan; the next poll sees it while the stop request is still waiting.
+    status = "cancelled";
+    await waitFor(() => expect(screen.queryByText(UPLOAD_TITLE)).not.toBeNull(), { timeout: 3000 });
+
+    await act(async () => {
+      answerStop({ status: "cancelled", progress: { completed: 0, failed: 0, total: 0 } });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(screen.queryByText(UPLOAD_TITLE)).not.toBeNull();
+    expect(screen.queryByText("아이템 인식 중")).toBeNull();
+    expect(screen.queryByRole("button", { name: "공유 종료" })).toBeNull();
   });
 });

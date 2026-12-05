@@ -106,6 +106,8 @@ const LIVE_STOP_ATTEMPTS = 3;
 const LIVE_STOP_RETRY_MS = 1000;
 // An encoder that fails this many picked frames in a row (no WebP support, a lost context) is not going to recover.
 const LIVE_FRAME_ERROR_LIMIT = 3;
+// Frames that could not be sent, in a row, after which the scan ends the same way (storage refusing every upload).
+const LIVE_UPLOAD_FAILURE_LIMIT = 3;
 // The quota message the server gives when no image is left, shown the same way when a reservation used the last one.
 const LIVE_QUOTA_USED_UP_MESSAGE = "최근 7일간 인식에 사용할 수 있는 이미지 한도를 모두 사용했어요";
 
@@ -138,6 +140,7 @@ export class LiveScanSession {
   private readonly queue: LivePickedFrame[] = [];
   private sending: Promise<void> | null = null;
   private failedUploads = 0;
+  private consecutiveUploadFailures = 0;
   private cursor = 0;
   private pollTimer: unknown = null;
   private polling = false;
@@ -209,6 +212,11 @@ export class LiveScanSession {
     if (!this.isTakingFrames()) return;
     this.consecutiveFrameErrors += 1;
     if (this.consecutiveFrameErrors < LIVE_FRAME_ERROR_LIMIT) return;
+    this.endWithError();
+  }
+
+  // Ends the scan with what it has and the general failure message, which the page shows once the scan has ended.
+  private endWithError() {
     this.update({ error: requestErrorMessage(null) });
     void this.stop();
   }
@@ -315,6 +323,7 @@ export class LiveScanSession {
           });
         }
         this.pendingHashes.delete(frame.sha256);
+        this.consecutiveUploadFailures = 0;
         // A frame whose failure the poll reported before this send finished stays sendable again.
         if (!this.failedImageUids.has(reserved.frame.imageUid)) this.sentHashes.add(frame.sha256);
         this.refreshWaiting();
@@ -345,6 +354,12 @@ export class LiveScanSession {
     this.pendingHashes.delete(frame.sha256);
     this.failedUploads += 1;
     this.refreshWaiting();
+    this.consecutiveUploadFailures += 1;
+    if (this.consecutiveUploadFailures >= LIVE_UPLOAD_FAILURE_LIMIT && this.isTakingFrames()) {
+      // Uploads keep failing: the frames still queued would fail the same way, so they are dropped with the capture.
+      this.endFrames(null, null);
+      this.endWithError();
+    }
   }
 
   private endFrames(frame: LivePickedFrame | null, limitMessage: string | null) {
@@ -437,6 +452,11 @@ export class LiveScanSession {
     this.update({ waiting: Math.max(0, this.snapshot.picked - this.failedUploads - this.serverDone) });
   }
 
+  private isEnded(): boolean {
+    const state = this.state();
+    return state === "done" || state === "failed";
+  }
+
   private isTakingFrames(): boolean {
     const state = this.state();
     return state === "starting" || state === "capturing";
@@ -460,6 +480,9 @@ export class LiveScanSession {
   }
 
   private update(patch: Partial<LiveScanSnapshot>) {
+    // An ended scan is final: the page handles its end once and lets the session go, so an answer that arrives later
+    // (a stop answered after the poll already saw the scan end) must not bring the scan back on the page.
+    if (this.isEnded()) return;
     this.snapshot = { ...this.snapshot, ...patch };
     if (!this.isTakingFrames()) this.endCapture();
     this.onChange(this.snapshot);

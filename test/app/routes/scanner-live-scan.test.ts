@@ -555,6 +555,99 @@ describe("screen-share session", () => {
     expect(snapshots.at(-1)?.picked).toBe(1);
   });
 
+  it("ends the scan with the failure message once three frames in a row could not be sent", async () => {
+    const putFrame = jest.fn<(url: string, blob: Blob) => Promise<void>>(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const { session, server } = createSession(
+      {
+        "POST /api/ocr/jobs/scan-1/stop": () => ({ status: "cancelled", progress: progress("cancelled").progress }),
+      },
+      putFrame,
+    );
+    const capture = { stop: jest.fn() };
+    session.attachCapture(capture);
+    await session.begin();
+    session.offer({ blob: frameBlob(), sha256: "a" });
+    await flush();
+    session.offer({ blob: frameBlob(), sha256: "b" });
+    await flush();
+    expect(server.calls.some((call) => call.url.endsWith("/stop"))).toBe(false);
+    expect(session.current.error).toBeNull();
+
+    session.offer({ blob: frameBlob(), sha256: "c" });
+    await flush();
+
+    expect(putFrame).toHaveBeenCalledTimes(9);
+    expect(server.calls.filter((call) => call.url.endsWith("/confirm"))).toHaveLength(0);
+    expect(server.calls.filter((call) => call.url.endsWith("/stop"))).toHaveLength(1);
+    expect(capture.stop).toHaveBeenCalledTimes(1);
+    expect(session.current).toMatchObject({
+      state: "done",
+      jobStatus: "cancelled",
+      error: "화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요.",
+    });
+  });
+
+  it("counts frames that could not be sent again from zero after a frame was sent", async () => {
+    const putFrame = jest.fn<(url: string, blob: Blob) => Promise<void>>(async (url) => {
+      if (!url.endsWith("/sent")) throw new TypeError("Failed to fetch");
+    });
+    const { session, server } = createSession(
+      {
+        "POST /api/ocr/jobs/scan-1/frames": (_url, init) => {
+          const { sha256 } = JSON.parse(String(init?.body));
+          return {
+            frame: { imageUid: `frame-${sha256}`, status: "pending_upload", uploadUrl: `https://r2.test/${sha256}` },
+            quota,
+          };
+        },
+      },
+      putFrame,
+    );
+    await session.begin();
+    for (const sha256 of ["lost-1", "lost-2", "sent", "lost-3", "lost-4"]) {
+      session.offer({ blob: frameBlob(), sha256 });
+      await flush();
+    }
+    expect(server.calls.some((call) => call.url.endsWith("/stop"))).toBe(false);
+    expect(session.current.error).toBeNull();
+
+    session.offer({ blob: frameBlob(), sha256: "lost-5" });
+    await flush();
+
+    expect(server.calls.filter((call) => call.url.endsWith("/confirm"))).toHaveLength(1);
+    expect(server.calls.some((call) => call.url.endsWith("/stop"))).toBe(true);
+    expect(session.current.error).toBe("화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요.");
+  });
+
+  it("stays ended when the stop answers after the poll already saw the scan cancelled", async () => {
+    const stopped = deferred<unknown>();
+    let status = "capturing";
+    const { session, timers, snapshots } = createSession({
+      "POST /api/ocr/jobs/scan-1/stop": () => stopped.promise,
+      "GET /api/ocr/jobs/scan-1/frames": () => progress(status),
+    });
+    await session.begin();
+    await timers.runAll();
+    const stopping = session.stop();
+    await flush();
+    expect(session.current.state).toBe("stopping");
+
+    // The server has cancelled the scan; the poll sees it before the stop request answers.
+    status = "cancelled";
+    await timers.runAll();
+    expect(session.current).toMatchObject({ state: "done", jobStatus: "cancelled" });
+    const notified = snapshots.length;
+
+    stopped.resolve({ status: "cancelled", progress: progress("cancelled").progress });
+    await stopping;
+    await timers.runAll();
+
+    expect(snapshots).toHaveLength(notified);
+    expect(session.current).toMatchObject({ state: "done", jobStatus: "cancelled" });
+  });
+
   it("formats the progress counts", () => {
     expect(formatLiveScanProgress({ picked: 5, recognized: 3, waiting: 2 })).toBe(
       "캡처 5장 · 처리 완료 3장 · 처리 중 2장",
