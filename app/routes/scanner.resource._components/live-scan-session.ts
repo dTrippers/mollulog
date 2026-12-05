@@ -107,7 +107,7 @@ const LIVE_STOP_RETRY_MS = 1000;
 // An encoder that fails this many picked frames in a row (no WebP support, a lost context) is not going to recover.
 const LIVE_FRAME_ERROR_LIMIT = 3;
 // The quota message the server gives when no image is left, shown the same way when a reservation used the last one.
-const LIVE_QUOTA_USED_UP_MESSAGE = "최근 7일 동안 업로드할 수 있는 스크린샷 수를 모두 사용했어요";
+const LIVE_QUOTA_USED_UP_MESSAGE = "최근 7일간 인식에 사용할 수 있는 이미지 한도를 모두 사용했어요";
 
 /**
  * One screen-share scan on the page: it sends each picked frame (reserve, upload, confirm; one at a time, in pick

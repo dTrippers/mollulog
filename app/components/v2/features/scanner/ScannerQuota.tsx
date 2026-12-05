@@ -18,6 +18,13 @@ export type ScannerQuotaMeterProps = {
   state: ScannerQuotaMeterState;
 };
 
+// Screen-share captures count against the same image quota as uploads, so the label names a quota, not uploads.
+function quotaMeterLabel(subject: string, remaining: number, limit: number): string {
+  if (subject === "영상") return `남은 영상 한도, ${remaining} / ${limit}개`;
+  if (subject === "이미지") return `남은 이미지 한도, ${remaining} / ${limit}장`;
+  return `남은 ${subject} 한도, ${remaining} / ${limit}`;
+}
+
 export function formatScannerQuotaAvailability(value: string): string {
   return dayjs(value).format("MM/DD HH:mm");
 }
@@ -72,7 +79,7 @@ export function ScannerQuotaMeter({ subject, state }: ScannerQuotaMeterProps) {
       <ProgressBar
         value={state.remaining}
         max={state.limit}
-        label={`${subject} 업로드 가능 횟수, ${state.remaining} / ${state.limit}`}
+        label={quotaMeterLabel(subject, state.remaining, state.limit)}
         tone={barTone}
         track={isExhausted ? "danger" : "default"}
       />
@@ -90,10 +97,10 @@ export function ScannerQuotaMeter({ subject, state }: ScannerQuotaMeterProps) {
 export function ScannerQuota({ children }: { children: ReactNode }) {
   return (
     <section
-      aria-label="남은 업로드 횟수 (7일간)"
+      aria-label="남은 인식 한도 (최근 7일)"
       className="flex w-full max-w-[26rem] flex-col gap-2 rounded-lg bg-v2-surface p-v2-block-p"
     >
-      <p className="text-xs font-medium text-v2-fg-tertiary">남은 업로드 횟수 (7일간)</p>
+      <p className="text-xs font-medium text-v2-fg-tertiary">남은 인식 한도 (최근 7일)</p>
       <div className="flex gap-x-v2-column-gap">{children}</div>
     </section>
   );

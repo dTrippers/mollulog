@@ -15,6 +15,7 @@ export type ScannerJobLike = {
   status: string;
   updatedAt: string;
   application?: { status?: string } | null;
+  inputSource?: string;
 };
 
 export type ScannerJobTransition = { phase: ScannerPhase; error?: string | null };
@@ -206,7 +207,7 @@ export function useScannerJob<T extends ScannerJobLike>({
   const resetForNewUpload = useCallback(
     (confirmUnapplied = true) => {
       if (confirmUnapplied && shouldConfirmScannerReset(job)) {
-        if (!window.confirm(getScannerNewUploadConfirmation())) return false;
+        if (!window.confirm(getScannerNewUploadConfirmation(job?.inputSource))) return false;
       }
       setSearchParams(removeScannerJobParam, { replace: true });
       selectionGenerationRef.current += 1;

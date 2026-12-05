@@ -1,9 +1,13 @@
 import { describe, expect, it } from "@jest/globals";
 import {
   getScannerJobStatusLabel,
+  getScannerNewUploadConfirmation,
   getScannerTerminalJobDescription,
   getScannerTerminalJobTitle,
+  getScannerUnavailableResultMessage,
+  scannerMessages,
 } from "~/routes/scanner._components/scanner-messages";
+import { meta } from "~/routes/scanner.resource";
 
 describe("shared scanner terminal messages", () => {
   it("keeps status and job-kind copy explicit without exposing internal identifiers", () => {
@@ -40,5 +44,49 @@ describe("shared scanner terminal messages", () => {
 describe("scanner job list labels", () => {
   it("labels a cancelled job as deleted", () => {
     expect(getScannerJobStatusLabel("cancelled", false)).toBe("삭제됨");
+  });
+});
+
+describe("screen-share job copy", () => {
+  const item = "item_inventory_images_v1" as const;
+
+  it("does not ask a screen-share job for an upload", () => {
+    expect(getScannerTerminalJobTitle("failed", item, "screen_share")).toBe("화면 공유로 아이템을 인식하지 못했어요");
+    expect(getScannerTerminalJobDescription("failed", item, [], "screen_share")).toBe(
+      "화면 공유로 다시 인식해 주세요.",
+    );
+    expect(getScannerTerminalJobTitle("cancelled", item, "screen_share")).toBe("삭제한 인식 결과예요");
+    expect(getScannerTerminalJobDescription("cancelled", item, [], "screen_share")).toBe(
+      "다시 인식하려면 ‘새 인식 시작’을 눌러 주세요.",
+    );
+    expect(getScannerNewUploadConfirmation("screen_share")).toBe(
+      "현재 인식 결과를 반영하지 않고 새 인식을 시작할까요?",
+    );
+    expect(getScannerUnavailableResultMessage("screen_share")).toBe(
+      "인식 결과를 확인하지 못했어요. 새 인식을 시작해 주세요.",
+    );
+    expect(scannerMessages.item.newScanAction).toBe("새 인식 시작");
+  });
+
+  it("keeps the upload wording for a screenshot job", () => {
+    for (const inputSource of [undefined, "upload"]) {
+      expect(getScannerTerminalJobTitle("failed", item, inputSource)).toBe("아이템 스크린샷을 인식하지 못했어요");
+      expect(getScannerTerminalJobDescription("failed", item, [], inputSource)).toBe(
+        "인식하지 못한 스크린샷이 있어요. 새로 업로드해 다시 시도해 주세요.",
+      );
+      expect(getScannerTerminalJobDescription("cancelled", item, [], inputSource)).toBe(
+        "새로 업로드해 다시 인식을 시작해 주세요.",
+      );
+      expect(getScannerNewUploadConfirmation(inputSource)).toBe("현재 인식 결과를 반영하지 않고 새로 업로드할까요?");
+      expect(getScannerUnavailableResultMessage(inputSource)).toBe(
+        "인식 결과를 안전하게 확인하지 못했어요. 새로 업로드해 주세요.",
+      );
+    }
+    expect(scannerMessages.item.uploadAction).toBe("새로 업로드");
+    expect(scannerMessages.student.uploadAction).toBe("새로 업로드");
+  });
+
+  it("titles the item scanner tab for both inputs", () => {
+    expect(meta({} as never)).toEqual([{ title: "아이템 인식 | 몰루로그" }]);
   });
 });

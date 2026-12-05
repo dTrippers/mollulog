@@ -15,6 +15,10 @@ import {
 
 const FRAME_SHA = "f".repeat(64);
 
+function quotaOf(used: number) {
+  return { limit: 200, used, remaining: 200 - used, windowDays: 7, nextAvailableAt: null };
+}
+
 const jobRow = {
   uid: "scan-1",
   userId: 7,
@@ -251,8 +255,18 @@ describe("screen-share frame reservation", () => {
         { contentType: "image/webp", byteSize: 1200, sha256: "e".repeat(64) },
         { createClient: () => client },
       ),
-    ).rejects.toBeInstanceOf(OcrQuotaExceededError);
+    ).rejects.toThrow(new OcrQuotaExceededError(quotaOf(200), "screen_share"));
     expect(sqlOf(query)).not.toContain('insert into "ocr_images"');
+  });
+
+  it("names the image quota, not uploads, when a screen share runs out of it", () => {
+    expect(new OcrQuotaExceededError(quotaOf(200), "screen_share").message).toBe(
+      "최근 7일간 인식에 사용할 수 있는 이미지 한도를 모두 사용했어요",
+    );
+    // Screenshot and student uploads keep the upload wording.
+    expect(new OcrQuotaExceededError(quotaOf(200)).message).toBe(
+      "최근 7일 동안 업로드할 수 있는 스크린샷 수를 모두 사용했어요",
+    );
   });
 
   it("refuses a frame for a scan that is no longer capturing", async () => {

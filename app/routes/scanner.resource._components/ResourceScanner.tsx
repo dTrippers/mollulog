@@ -127,6 +127,9 @@ type JobStatus = {
   expiresAt: string;
 };
 
+// The first step of a screen share, which is not an upload.
+const LIVE_STEP_LABEL = "화면 공유";
+
 /** The image count in a job's step title: a screen-share job counts captures, an upload job screenshots. */
 export function jobImageCountLabel(job: Pick<JobStatus, "inputSource" | "images">): string {
   return getScannerImageCountLabel(job.inputSource, job.images.length);
@@ -264,7 +267,7 @@ export function getResourceJobTransition(job: JobStatus): { phase: ScannerPhase;
   if (["capturing", "queued", "processing", "finalizing"].includes(job.status)) return { phase: "waiting" };
   if (job.status === "failed" && job.images.some((image) => image.status === "failed")) return { phase: "review" };
   if (TERMINAL_JOB_STATUSES.has(job.status)) return { phase: "idle" };
-  return { phase: "idle", error: getScannerUnavailableResultMessage() };
+  return { phase: "idle", error: getScannerUnavailableResultMessage(job.inputSource) };
 }
 
 export function getResourceStepStates(phase: ScannerPhase, job: JobStatus | null): ScannerStepStates {
@@ -578,7 +581,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   async function applyResult() {
     if (!job) return;
     if (job.reviewError || job.reviewMode !== "cells") {
-      setError(getScannerUnavailableResultMessage());
+      setError(getScannerUnavailableResultMessage(job.inputSource));
       setPhase("review");
       return;
     }
@@ -714,6 +717,10 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   }, [hidesMobileActionBar, setMobileActionBarHidden]);
 
   const stepStates = getResourceStepStates(phase, job);
+  // A screen-share job was not uploaded: its first step and its new-scan button say so.
+  const isScreenShareJob = job?.inputSource === "screen_share";
+  const firstStepLabel = isScreenShareJob ? LIVE_STEP_LABEL : undefined;
+  const newScanLabel = isScreenShareJob ? scannerMessages.item.newScanAction : scannerMessages.item.uploadAction;
   const failedImageCount = job?.images.filter((image) => image.status !== "succeeded").length ?? 0;
   const isTerminal = job ? TERMINAL_JOB_STATUSES.has(job.status) : false;
   const isApplied = job?.application?.status === "applied";
@@ -739,7 +746,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={() => resetForNewUpload()}>
           <ArrowUpTrayIcon className="size-4" aria-hidden="true" />
-          {scannerMessages.item.uploadAction}
+          {newScanLabel}
         </Button>
         {recentJobsButton}
       </div>
@@ -887,12 +894,12 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
 
   const reviewStep = job ? (
     <>
-      <ScannerStepHeader states={stepStates} action={headerAction}>
+      <ScannerStepHeader states={stepStates} firstStepLabel={firstStepLabel} action={headerAction}>
         <ScannerStepTitle title="인식 결과" />
         {error ? (
           <StatusNotice tone="danger">{error}</StatusNotice>
         ) : job.reviewError ? (
-          <StatusNotice tone="danger">{getScannerUnavailableResultMessage()}</StatusNotice>
+          <StatusNotice tone="danger">{getScannerUnavailableResultMessage(job?.inputSource)}</StatusNotice>
         ) : isLiveJob ? null : failedImageCount > 0 ? (
           <StatusNotice
             tone="danger"
@@ -939,7 +946,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   const completionStep =
     job && isApplied ? (
       <>
-        <ScannerStepHeader states={stepStates} action={headerAction}>
+        <ScannerStepHeader states={stepStates} firstStepLabel={firstStepLabel} action={headerAction}>
           <ScannerStepTitle title="반영했어요" meta={formatScannerQuotaAvailability(job.updatedAt)} />
         </ScannerStepHeader>
         {completionState.kind === "summary" ? (
@@ -951,7 +958,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
               <>
                 <Button variant="primary" className="w-full sm:w-auto" onClick={() => resetForNewUpload()}>
                   <ArrowUpTrayIcon className="size-4" aria-hidden="true" />
-                  {scannerMessages.item.uploadAction}
+                  {newScanLabel}
                 </Button>
                 <Link
                   to="/utils/resources/inventory"
@@ -979,7 +986,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
             action={
               <Button variant="primary" onClick={() => resetForNewUpload()}>
                 <ArrowUpTrayIcon className="size-4" aria-hidden="true" />
-                {scannerMessages.item.uploadAction}
+                {newScanLabel}
               </Button>
             }
           >
@@ -993,7 +1000,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
             action={
               <Button variant="primary" onClick={() => resetForNewUpload()}>
                 <ArrowUpTrayIcon className="size-4" aria-hidden="true" />
-                {scannerMessages.item.uploadAction}
+                {newScanLabel}
               </Button>
             }
           >
@@ -1009,9 +1016,9 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   const endStep =
     job && isTerminal ? (
       <>
-        <ScannerStepHeader states={stepStates}>
+        <ScannerStepHeader states={stepStates} firstStepLabel={firstStepLabel}>
           <ScannerStepTitle
-            title={getScannerTerminalJobTitle(job.status, "item_inventory_images_v1")}
+            title={getScannerTerminalJobTitle(job.status, "item_inventory_images_v1", job.inputSource)}
             meta={`${jobImageCountLabel(job)} · ${formatScannerRelativeTime(job.createdAt)}`}
           />
         </ScannerStepHeader>
@@ -1022,11 +1029,11 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
           action={
             <Button variant="primary" onClick={() => resetForNewUpload()}>
               <ArrowUpTrayIcon className="size-4" aria-hidden="true" />
-              {scannerMessages.item.uploadAction}
+              {newScanLabel}
             </Button>
           }
         >
-          {getScannerTerminalJobDescription(job.status, "item_inventory_images_v1")}
+          {getScannerTerminalJobDescription(job.status, "item_inventory_images_v1", job.images, job.inputSource)}
         </ScannerEndBlock>
       </>
     ) : null;
@@ -1034,7 +1041,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   const waitingStep =
     job && phase === "waiting" ? (
       <>
-        <ScannerStepHeader states={stepStates} action={headerAction}>
+        <ScannerStepHeader states={stepStates} firstStepLabel={firstStepLabel} action={headerAction}>
           {job.status === "queued" ? (
             <ScannerStepTitle title="인식 대기 중" meta={jobImageCountLabel(job)} />
           ) : (
@@ -1095,6 +1102,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     <>
       <ScannerStepHeader
         states={["done", "active", "pending", "pending"]}
+        firstStepLabel={LIVE_STEP_LABEL}
         action={
           <LiveScanStopButton
             disabled={liveSnapshot.state !== "capturing" && liveSnapshot.state !== "starting"}
@@ -1124,7 +1132,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   const showsUploadBar = stacked && !job && files.length > 0 && !selectedJobUid;
   const uploadStep = !selectedJobUid ? (
     <>
-      <ScannerStepHeader states={stepStates} action={headerAction}>
+      <ScannerStepHeader states={stepStates} firstStepLabel={firstStepLabel} action={headerAction}>
         {phase === "uploading" ? (
           <>
             <ScannerStepTitle title="파일 업로드 중" />
@@ -1139,10 +1147,10 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
           </>
         ) : isUploadQuotaExhausted && uploadQuota ? (
           <ScannerStepTitle
-            title="이미지 업로드 가능 횟수를 모두 사용했어요"
+            title="최근 7일간 인식에 사용할 수 있는 이미지 한도를 모두 사용했어요"
             meta={
               uploadQuota.nextAvailableAt
-                ? `${formatScannerQuotaAvailability(uploadQuota.nextAvailableAt)}부터 다시 올릴 수 있어요`
+                ? `${formatScannerQuotaAvailability(uploadQuota.nextAvailableAt)}부터 이미지를 다시 사용할 수 있어요`
                 : undefined
             }
           />
@@ -1183,7 +1191,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
           action={getScannerJobStatusView(statusError.kind).action}
           onRetry={() => void refreshJob()}
           onStartNew={() => resetForNewUpload(false)}
-          startNewLabel={scannerMessages.item.uploadAction}
+          startNewLabel={scannerMessages.item.newScanAction}
         />
       ) : null}
       {selectedJobUid && !job && !statusError ? <ScannerJobSkeleton /> : null}

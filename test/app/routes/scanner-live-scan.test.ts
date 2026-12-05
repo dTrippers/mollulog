@@ -339,7 +339,7 @@ describe("screen-share session", () => {
   it("drops the frames picked during a start the server refused", async () => {
     const { session, server, snapshots } = createSession({
       "POST /api/ocr/jobs": () => {
-        throw new ScannerApiRequestError("최근 7일 동안 업로드할 수 있는 스크린샷 수를 모두 사용했어요", quota, 429);
+        throw new ScannerApiRequestError("최근 7일간 인식에 사용할 수 있는 이미지 한도를 모두 사용했어요", quota, 429);
       },
     });
     const capture = { stop: jest.fn() };
@@ -551,7 +551,7 @@ describe("screen-share session", () => {
     expect(server.calls.filter((call) => call.url.endsWith("/confirm"))).toHaveLength(1);
     expect(server.calls.some((call) => call.url.endsWith("/stop"))).toBe(true);
     expect(capture.stop).toHaveBeenCalledTimes(1);
-    expect(snapshots.at(-1)?.limitMessage).toBe("최근 7일 동안 업로드할 수 있는 스크린샷 수를 모두 사용했어요");
+    expect(snapshots.at(-1)?.limitMessage).toBe("최근 7일간 인식에 사용할 수 있는 이미지 한도를 모두 사용했어요");
     expect(snapshots.at(-1)?.picked).toBe(1);
   });
 

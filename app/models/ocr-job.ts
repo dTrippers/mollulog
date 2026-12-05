@@ -119,13 +119,16 @@ export type OcrUploadQuota = {
 export class OcrQuotaExceededError extends Error {
   constructor(
     readonly quota: OcrUploadQuota,
-    kind: "image" | "video" = "image",
+    kind: "image" | "video" | "screen_share" = "image",
   ) {
     super(
       kind === "video"
         ? "최근 7일 동안 업로드할 수 있는 영상을 모두 사용했어요"
-        : quota.remaining === 0
-          ? "최근 7일 동안 업로드할 수 있는 스크린샷 수를 모두 사용했어요"
+        : kind === "screen_share"
+          ? // Screen-share captures use the image quota without an upload.
+            "최근 7일간 인식에 사용할 수 있는 이미지 한도를 모두 사용했어요"
+          : quota.remaining === 0
+            ? "최근 7일 동안 업로드할 수 있는 스크린샷 수를 모두 사용했어요"
           : `현재 업로드할 수 있는 스크린샷은 ${quota.remaining}장이에요`,
     );
     this.name = "OcrQuotaExceededError";
@@ -446,7 +449,7 @@ export async function createOcrLiveScan(
       db.transaction(
         async (tx) => {
           const currentQuota = await readOcrUploadQuota(tx, userId);
-          if (currentQuota.remaining === 0) throw new OcrQuotaExceededError(currentQuota);
+          if (currentQuota.remaining === 0) throw new OcrQuotaExceededError(currentQuota, "screen_share");
           const now = new Date();
           const expiresAt = new Date(now.getTime() + OCR_JOB_VISIBILITY_DAYS * 24 * 60 * 60 * 1000);
           await tx.insert(pgOcrJobsTable).values({
@@ -509,7 +512,7 @@ export async function reserveOcrLiveFrame(
           );
           const currentQuota = await readOcrUploadQuota(tx, userId);
           if (existing) return { image: existing, existing: true, quota: currentQuota };
-          if (currentQuota.remaining === 0) throw new OcrQuotaExceededError(currentQuota);
+          if (currentQuota.remaining === 0) throw new OcrQuotaExceededError(currentQuota, "screen_share");
           const activeImages = images.filter((image) => image.status !== "cancelled");
           const jobBytes = activeImages.reduce((total, image) => total + image.byteSize, 0);
           if (jobBytes + input.byteSize > OCR_MAX_JOB_BYTES) {

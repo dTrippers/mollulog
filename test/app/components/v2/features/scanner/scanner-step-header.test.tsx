@@ -9,6 +9,23 @@ function countOf(markup: string, pattern: RegExp): number {
 }
 
 describe("scanner step header", () => {
+  it("names the first step after the input: an upload by default, or a screen share", () => {
+    const upload = renderToStaticMarkup(
+      <ScannerStepHeader states={["active", "pending", "pending", "pending"]}>
+        <ScannerStepTitle title="스크린샷을 선택해 주세요" />
+      </ScannerStepHeader>,
+    );
+    const shared = renderToStaticMarkup(
+      <ScannerStepHeader states={["done", "active", "pending", "pending"]} firstStepLabel="화면 공유">
+        <ScannerStepTitle title="화면 공유 중" />
+      </ScannerStepHeader>,
+    );
+    expect(upload).toContain(">업로드<");
+    expect(shared).toContain(">화면 공유<");
+    expect(shared).not.toContain(">업로드<");
+    for (const label of ["인식", "검토", "반영"]) expect(shared).toContain(`>${label}<`);
+  });
+
   it("marks the active step and announces failure in text, not only in color", () => {
     const markup = renderToStaticMarkup(
       <ScannerStepHeader states={["done", "failed", "pending", "pending"]}>
