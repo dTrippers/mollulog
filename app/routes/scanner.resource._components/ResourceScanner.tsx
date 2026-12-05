@@ -76,8 +76,22 @@ import {
   CellReviewPanel,
   cellAddressKey,
   mergeCellCandidateQuantities,
+  evaluateCellReview,
   type ReviewCell,
+  type UidPicks,
 } from "./resource-cell-review";
+import {
+  evaluateLiveScanResult,
+  formatLiveScanProgress,
+  LiveScanEntry,
+  LiveScanProgressList,
+  LiveScanResultList,
+  LiveScanStopButton,
+  liveResultResources,
+  type UidQuantityEdits,
+  UnresolvedUidPicker,
+} from "./LiveScan";
+import { LiveScanSession, type LiveScanSnapshot, startLiveCapture } from "./live-scan-session";
 
 type ScannerImageStatus = {
   uid: string;
@@ -96,6 +110,8 @@ type JobStatus = {
   uid: string;
   generation: number;
   status: string;
+  /** How the images came in: chosen screenshots, or frames taken from a shared screen. */
+  inputSource?: "upload" | "screen_share";
   progress: { completed: number; failed: number; total: number };
   images: ScannerImageStatus[];
   reviewMode?: "cells";
@@ -109,6 +125,8 @@ type JobStatus = {
   updatedAt: string;
   expiresAt: string;
 };
+
+const LIVE_SCAN_START_ERROR = "화면 공유 인식을 진행하지 못했어요. 잠시 후 다시 시도해 주세요.";
 
 type JobApplication = { status: "pending" | "applied" | "discarded" | "expired"; appliedAt: string | null } | null;
 
@@ -236,7 +254,8 @@ export function getResourceJobTransition(job: JobStatus): { phase: ScannerPhase;
   if (job.status === "review_ready") {
     return { phase: job.application?.status === "applied" ? "applied" : "review" };
   }
-  if (["queued", "processing", "finalizing"].includes(job.status)) return { phase: "waiting" };
+  // A scan still taking frames (opened from its address) waits like a submitted job until it is stopped or expires.
+  if (["capturing", "queued", "processing", "finalizing"].includes(job.status)) return { phase: "waiting" };
   if (job.status === "failed" && job.images.some((image) => image.status === "failed")) return { phase: "review" };
   if (TERMINAL_JOB_STATUSES.has(job.status)) return { phase: "idle" };
   return { phase: "idle", error: getScannerUnavailableResultMessage() };
@@ -247,7 +266,9 @@ export function getResourceStepStates(phase: ScannerPhase, job: JobStatus | null
   if (job.status === "expired") return ["failed", "pending", "pending", "pending"];
   if (job.status === "cancelled") return ["pending", "pending", "pending", "pending"];
   if (job.status === "failed") return ["done", "failed", "pending", "pending"];
-  if (["queued", "processing", "finalizing"].includes(job.status)) return ["done", "active", "pending", "pending"];
+  if (["capturing", "queued", "processing", "finalizing"].includes(job.status)) {
+    return ["done", "active", "pending", "pending"];
+  }
   if (job.reviewError) return ["done", "done", "failed", "pending"];
   if (job.application?.status === "applied") return ["done", "done", "done", "done"];
   if (phase === "applying") return ["done", "done", "done", "active"];
@@ -369,6 +390,11 @@ export default function ResourceScanner() {
   const [cellEdits, setCellEdits] = useState<Record<string, CellEdit>>({});
   const [cellCandidateDetails, setCellCandidateDetails] = useState<Record<string, CandidateDetails>>({});
   const [isImageExpanded, setIsImageExpanded] = useState(false);
+  const [uidPicks, setUidPicks] = useState<UidPicks>({});
+  const [liveQuantityEdits, setLiveQuantityEdits] = useState<UidQuantityEdits>({});
+  const [liveSnapshot, setLiveSnapshot] = useState<LiveScanSnapshot | null>(null);
+  const liveSessionRef = useRef<LiveScanSession | null>(null);
+  const liveCaptureRef = useRef<{ stop: () => void } | null>(null);
 
   const handleJob = useCallback((next: JobStatus) => {
     const partialRecognitionReviewImageUids = getPartialRecognitionReviewImageUids(next);
@@ -382,6 +408,8 @@ export default function ResourceScanner() {
     setIsImageExpanded(false);
     setCellEdits({});
     setCellCandidateDetails({});
+    setUidPicks({});
+    setLiveQuantityEdits({});
   }, []);
 
   const handleReset = useCallback(() => {
@@ -393,6 +421,8 @@ export default function ResourceScanner() {
     setCellCandidateDetails({});
     setIsImageExpanded(false);
     setAllowsTrainingDataUse(false);
+    setUidPicks({});
+    setLiveQuantityEdits({});
   }, []);
 
   const lifecycle = useScannerJob<JobStatus>({
@@ -450,12 +480,42 @@ export default function ResourceScanner() {
     [cellEdits, job],
   );
 
+  const isLiveJob = job?.inputSource === "screen_share";
+
   const cellReviewPreview = useMemo(
-    () => (job ? buildCellReviewPreviewSummary(job.cells ?? [], cellEdits, job.currentQuantities) : null),
-    [cellEdits, job],
+    () => (job ? buildCellReviewPreviewSummary(job.cells ?? [], cellEdits, job.currentQuantities, uidPicks) : null),
+    [cellEdits, job, uidPicks],
+  );
+  // UIDs read with different quantities in the screenshots; listed (with any pick) until a cell edit settles them.
+  const unresolvedScreenshotUids = useMemo(
+    () =>
+      job && !isLiveJob
+        ? evaluateCellReview(job.cells ?? [], cellEdits, uidPicks, job.currentQuantities).undecided.unresolvedUids
+        : [],
+    [cellEdits, isLiveJob, job, uidPicks],
+  );
+  const reviewResources = useMemo(() => liveResultResources(job?.cells ?? []), [job]);
+  const liveResult = useMemo(
+    () =>
+      job && isLiveJob
+        ? evaluateLiveScanResult(job.cells ?? [], liveQuantityEdits, uidPicks, job.currentQuantities)
+        : null,
+    [isLiveJob, job, liveQuantityEdits, uidPicks],
   );
 
-  const hasChanges = (cellReviewPreview?.applicableChanged ?? 0) > 0;
+  const applicableChanged = liveResult
+    ? liveResult.evaluation.changedEntries.length
+    : (cellReviewPreview?.applicableChanged ?? 0);
+  const hasChanges = applicableChanged > 0;
+
+  function pickUidQuantity(itemUid: string, quantity: number | null) {
+    setUidPicks((current) => {
+      const next = { ...current };
+      if (quantity === null) delete next[itemUid];
+      else next[itemUid] = quantity;
+      return next;
+    });
+  }
 
   const isUploadLocked = phase === "uploading" || phase === "applying";
   const isFileSelectionDisabled = isUploadLocked || uploadQuota?.remaining === 0;
@@ -520,7 +580,7 @@ export default function ResourceScanner() {
     setError(null);
     setPhase("applying");
     try {
-      const cells = buildCellApplyPayload(job.cells ?? [], cellEdits);
+      const cells = liveResult ? liveResult.patches : buildCellApplyPayload(job.cells ?? [], cellEdits, uidPicks);
       const response = await requestScannerJson<{
         application: NonNullable<JobApplication>;
       }>(`/api/ocr/jobs/${job.uid}/apply`, {
@@ -538,6 +598,8 @@ export default function ResourceScanner() {
       );
       setCellEdits({});
       setCellCandidateDetails({});
+      setUidPicks({});
+      setLiveQuantityEdits({});
       setSelectedImageUid(null);
       setHighlightedSources([]);
       setHighlightedReviewPosition(null);
@@ -553,6 +615,87 @@ export default function ResourceScanner() {
       setPhase("review");
     }
   }
+
+  // The screen picker has to open from the click itself, so the capture starts before the scan is created; frames
+  // offered before the scan exists are not taken.
+  async function startLiveScan() {
+    if (liveSessionRef.current) return;
+    beginNewUpload();
+    setError(null);
+    const session = new LiveScanSession(setLiveSnapshot, setUploadQuota);
+    try {
+      liveCaptureRef.current = await startLiveCapture(
+        (frame) => session.offer(frame),
+        () => void session.stop(),
+      );
+    } catch (captureError) {
+      // Closing the browser's screen picker is not an error.
+      if (!(captureError instanceof DOMException && captureError.name === "NotAllowedError")) {
+        setError(LIVE_SCAN_START_ERROR);
+      }
+      return;
+    }
+    liveSessionRef.current = session;
+    setLiveSnapshot(session.current);
+    if (!(await session.begin())) liveCaptureRef.current?.stop();
+  }
+
+  function stopLiveScan() {
+    // Ending the capture stops the session through the track's end.
+    if (liveCaptureRef.current) liveCaptureRef.current.stop();
+    else void liveSessionRef.current?.stop();
+  }
+
+  const liveState = liveSnapshot?.state;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the scan's end is handled once, when its state settles.
+  useEffect(() => {
+    const session = liveSessionRef.current;
+    if (!session || !liveSnapshot) return;
+    if (liveState === "failed") {
+      liveCaptureRef.current?.stop();
+      liveCaptureRef.current = null;
+      liveSessionRef.current = null;
+      setLiveSnapshot(null);
+      setError(liveSnapshot.error ?? LIVE_SCAN_START_ERROR);
+      return;
+    }
+    if (liveState !== "done" || !liveSnapshot.jobUid) return;
+    const jobUid = liveSnapshot.jobUid;
+    liveCaptureRef.current = null;
+    liveSessionRef.current = null;
+    // A scan stopped before any frame was sent has nothing to review; the upload step comes back.
+    if (liveSnapshot.jobStatus === "cancelled") {
+      setLiveSnapshot(null);
+      return;
+    }
+    void requestScannerJson<JobStatus>(`/api/ocr/jobs/${encodeURIComponent(jobUid)}`)
+      .then((next) => {
+        setSearchParams({ job: jobUid }, { replace: true });
+        acceptJob(next);
+        notifyScannerJobsChanged();
+      })
+      .catch((loadError) => setError(toScannerErrorMessage(loadError)))
+      .finally(() => setLiveSnapshot(null));
+  }, [liveState]);
+
+  // Leaving the page stops a scan that is still taking frames, so the frames already sent are still recognized and
+  // the result waits in the recent jobs.
+  useEffect(() => {
+    const onPageHide = () => {
+      const session = liveSessionRef.current;
+      const jobUid = session?.current.jobUid;
+      if (session?.current.state === "capturing" && jobUid) {
+        navigator.sendBeacon(`/api/ocr/jobs/${encodeURIComponent(jobUid)}/stop`);
+      }
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      const session = liveSessionRef.current;
+      liveCaptureRef.current?.stop();
+      if (session) void session.stop().finally(() => session.dispose());
+    };
+  }, []);
 
   function selectFirstFailedImage(current: JobStatus) {
     const failedImage = current.images.find((image) => image.status !== "succeeded");
@@ -599,8 +742,22 @@ export default function ResourceScanner() {
       recentJobsButton
     );
 
-  const reviewBody =
-    job && !job.reviewError ? (
+  const liveReviewBody =
+    job && !job.reviewError && isLiveJob ? (
+      <section className="flex min-w-0 flex-col gap-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p">
+        <LiveScanResultList
+          cells={job.cells ?? []}
+          currentQuantities={job.currentQuantities}
+          quantityEdits={liveQuantityEdits}
+          picks={uidPicks}
+          disabled={phase === "applying"}
+          onEditQuantity={(itemUid, value) => setLiveQuantityEdits((current) => ({ ...current, [itemUid]: value }))}
+          onPick={pickUidQuantity}
+        />
+      </section>
+    ) : null;
+
+  const reviewBody = isLiveJob ? liveReviewBody : job && !job.reviewError ? (
       <div className="flex flex-col gap-v2-block-gap lg:grid lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] lg:items-start">
         {selectedImage ? (
           <section className="flex min-w-0 flex-col gap-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p lg:sticky lg:top-[calc(var(--v2-toolbar-sticky-height,0px)+1rem)]">
@@ -684,6 +841,13 @@ export default function ResourceScanner() {
           </section>
         ) : (
           <section className="flex min-w-0 flex-col gap-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p">
+            <UnresolvedUidPicker
+              unresolved={unresolvedScreenshotUids}
+              resources={reviewResources}
+              picks={uidPicks}
+              disabled={phase === "applying"}
+              onPick={pickUidQuantity}
+            />
             <CellReviewPanel
               jobUid={job.uid}
               stacked={stacked}
@@ -724,7 +888,7 @@ export default function ResourceScanner() {
           <StatusNotice tone="danger">{error}</StatusNotice>
         ) : job.reviewError ? (
           <StatusNotice tone="danger">{getScannerUnavailableResultMessage()}</StatusNotice>
-        ) : failedImageCount > 0 ? (
+        ) : isLiveJob ? null : failedImageCount > 0 ? (
           <StatusNotice
             tone="danger"
             action={
@@ -756,7 +920,7 @@ export default function ResourceScanner() {
         {shouldShowScannerResultActions(job.status, job.reviewMode, job.reviewError) ? (
           <Button
             variant="primary"
-            aria-label={`${cellReviewPreview?.applicableChanged ?? 0}개 반영`}
+            aria-label={`${applicableChanged}개 반영`}
             disabled={phase === "applying" || isCancelling || !hasChanges}
             onClick={applyResult}
           >
@@ -919,6 +1083,24 @@ export default function ResourceScanner() {
     </ScannerUploadSection>
   );
 
+  const liveStep = liveSnapshot ? (
+    <>
+      <ScannerStepHeader
+        states={["done", "active", "pending", "pending"]}
+        action={
+          <LiveScanStopButton disabled={liveSnapshot.state !== "capturing"} onStop={stopLiveScan} />
+        }
+      >
+        <ScannerStepTitle
+          title={liveSnapshot.state === "capturing" || liveSnapshot.state === "starting" ? "화면 공유 중" : "아이템 인식 중"}
+          meta={formatLiveScanProgress(liveSnapshot)}
+        />
+        {liveSnapshot.limitMessage ? <StatusNotice tone="warning">{liveSnapshot.limitMessage}</StatusNotice> : null}
+      </ScannerStepHeader>
+      <LiveScanProgressList snapshot={liveSnapshot} />
+    </>
+  ) : null;
+
   // One body per job state. Each step below renders only when it is the body.
   const stepBody = getScannerStepBody({
     hasSelectedJob: selectedJobUid !== null,
@@ -954,7 +1136,10 @@ export default function ResourceScanner() {
             }
           />
         ) : (
-          <ScannerStepTitle title="스크린샷을 선택해 주세요" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ScannerStepTitle title="스크린샷을 선택해 주세요" />
+            <LiveScanEntry disabled={isFileSelectionDisabled || files.length > 0} onStart={() => void startLiveScan()} />
+          </div>
         )}
       </ScannerStepHeader>
       {uploadBody}
@@ -986,7 +1171,7 @@ export default function ResourceScanner() {
         />
       ) : null}
       {selectedJobUid && !job && !statusError ? <ScannerJobSkeleton /> : null}
-      {stepBody === "upload" ? uploadStep : null}
+      {stepBody === "upload" ? (liveStep ?? uploadStep) : null}
       {stepBody === "waiting" ? waitingStep : null}
       {stepBody === "review" ? reviewStep : null}
       {stepBody === "completion" ? completionStep : null}

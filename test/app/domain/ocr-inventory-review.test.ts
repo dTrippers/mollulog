@@ -116,7 +116,7 @@ describe("OCR inventory cell review", () => {
         { observations: [item(6)] },
         { observations: [item(6)] },
       ]),
-      [{ imageIndex: 0, position: 0, excluded: true }],
+      [{ imageUid: "image-0", position: 0, excluded: true }],
     );
 
     expect(evaluation.changedEntries).toEqual([expect.objectContaining({ itemUid: "100", quantity: 6 })]);
@@ -144,7 +144,16 @@ describe("OCR inventory cell review", () => {
     );
 
     expect(evaluation.changedEntries).toEqual([]);
-    expect(evaluation.unresolvedUids).toEqual([{ itemUid: "100", reason: "no_majority" }]);
+    expect(evaluation.unresolvedUids).toEqual([
+      {
+        itemUid: "100",
+        reason: "no_majority",
+        readings: [
+          { quantity: 5, images: 1 },
+          { quantity: 6, images: 1 },
+        ],
+      },
+    ]);
     expect(evaluation.omittedCells.filter((cell) => cell.reason === "unresolved_uid")).toHaveLength(3);
   });
 
@@ -154,7 +163,16 @@ describe("OCR inventory cell review", () => {
     );
 
     expect(evaluation.changedEntries).toEqual([]);
-    expect(evaluation.unresolvedUids).toEqual([{ itemUid: "100", reason: "split_within_image" }]);
+    expect(evaluation.unresolvedUids).toEqual([
+      {
+        itemUid: "100",
+        reason: "split_within_image",
+        readings: [
+          { quantity: 5, images: 3 },
+          { quantity: 6, images: 1 },
+        ],
+      },
+    ]);
   });
 
   it("keeps an unread cell of an unresolved UID as an unread quantity", () => {
@@ -162,13 +180,36 @@ describe("OCR inventory cell review", () => {
       reviewOf([{ observations: [item(5)] }, { observations: [item(6)] }, { observations: [item(null)] }]),
     );
 
-    expect(evaluation.unresolvedUids).toEqual([{ itemUid: "100", reason: "no_majority" }]);
+    expect(evaluation.unresolvedUids).toEqual([
+      {
+        itemUid: "100",
+        reason: "no_majority",
+        readings: [
+          { quantity: 5, images: 1 },
+          { quantity: 6, images: 1 },
+        ],
+      },
+    ]);
     expect(evaluation.omittedCells.map(({ imageIndex, reason }) => [imageIndex, reason])).toEqual([
       [0, "unresolved_uid"],
       [1, "unresolved_uid"],
       [2, "unresolved_quantity"],
     ]);
     expect(evaluation.omittedCells[2]).not.toHaveProperty("unresolvedUid");
+  });
+
+  it("lists a UID seen only without a readable quantity as unread", () => {
+    const evaluation = evaluate(reviewOf([{ observations: [item(null)] }, { observations: [item(null)] }]));
+
+    expect(evaluation.changedEntries).toEqual([]);
+    expect(evaluation.unresolvedUids).toEqual([]);
+    expect(evaluation.unreadUids).toEqual(["100"]);
+  });
+
+  it("does not list a UID with any readable quantity as unread", () => {
+    const evaluation = evaluate(reviewOf([{ observations: [item(null)] }, { observations: [item(5)] }]));
+
+    expect(evaluation.unreadUids).toEqual([]);
   });
 
   it("treats an approximate and an exact reading of one value as the same vote value", () => {
@@ -211,13 +252,23 @@ describe("OCR inventory cell review", () => {
     );
 
     expect(evaluation.changedEntries).toEqual([]);
-    expect(evaluation.unresolvedUids).toEqual([{ itemUid: "100", reason: "no_majority" }]);
+    expect(evaluation.unresolvedUids).toEqual([
+      {
+        itemUid: "100",
+        reason: "no_majority",
+        readings: [
+          { quantity: 5, images: 2 },
+          { quantity: 6, images: 1 },
+          { quantity: 7, images: 1 },
+        ],
+      },
+    ]);
   });
 
   it("lets a quantity the user set decide over the votes", () => {
     const evaluation = evaluate(
       reviewOf([{ observations: [item(5)] }, { observations: [item(5)] }, { observations: [item(6)] }]),
-      [{ imageIndex: 2, position: 0, quantity: 6 }],
+      [{ imageUid: "image-2", position: 0, quantity: 6 }],
     );
 
     expect(evaluation.changedEntries).toEqual([
@@ -232,7 +283,9 @@ describe("OCR inventory cell review", () => {
   });
 
   it("marks a user-set quantity that differs from the reading as entered manually", () => {
-    const evaluation = evaluate(reviewOf([{ observations: [item(5)] }]), [{ imageIndex: 0, position: 0, quantity: 8 }]);
+    const evaluation = evaluate(reviewOf([{ observations: [item(5)] }]), [
+      { imageUid: "image-0", position: 0, quantity: 8 },
+    ]);
 
     expect(evaluation.changedEntries).toEqual([
       expect.objectContaining({ quantity: 8, quantityExact: false, reviewReasons: ["quantity_entered_manually"] }),
@@ -241,12 +294,21 @@ describe("OCR inventory cell review", () => {
 
   it("leaves a UID unresolved when the user set different quantities on its cells", () => {
     const evaluation = evaluate(reviewOf([{ observations: [item(5)] }, { observations: [item(5)] }]), [
-      { imageIndex: 0, position: 0, quantity: 5 },
-      { imageIndex: 1, position: 0, quantity: 6 },
+      { imageUid: "image-0", position: 0, quantity: 5 },
+      { imageUid: "image-1", position: 0, quantity: 6 },
     ]);
 
     expect(evaluation.changedEntries).toEqual([]);
-    expect(evaluation.unresolvedUids).toEqual([{ itemUid: "100", reason: "user_quantity_conflict" }]);
+    expect(evaluation.unresolvedUids).toEqual([
+      {
+        itemUid: "100",
+        reason: "user_quantity_conflict",
+        readings: [
+          { quantity: 5, images: 1 },
+          { quantity: 6, images: 1 },
+        ],
+      },
+    ]);
   });
 
   it("evaluates untouched safe cells when the sparse patch array is empty", () => {
@@ -277,13 +339,13 @@ describe("OCR inventory cell review", () => {
   it("rejects duplicate addresses and unsafe quantities", () => {
     expect(() =>
       parseOcrCellPatches([
-        { imageIndex: 0, position: 0, quantity: 1 },
-        { imageIndex: 0, position: 0, quantity: 2 },
+        { imageUid: "image-0", position: 0, quantity: 1 },
+        { imageUid: "image-0", position: 0, quantity: 2 },
       ]),
     ).toThrow();
     expect(() =>
-      parseOcrCellPatches([{ imageIndex: 0, position: 0, quantity: Number.MAX_SAFE_INTEGER + 1 }]),
+      parseOcrCellPatches([{ imageUid: "image-0", position: 0, quantity: Number.MAX_SAFE_INTEGER + 1 }]),
     ).toThrow();
-    expect(() => parseOcrCellPatches([{ imageIndex: 0, position: 0, excluded: true, quantity: 1 }])).toThrow();
+    expect(() => parseOcrCellPatches([{ imageUid: "image-0", position: 0, excluded: true, quantity: 1 }])).toThrow();
   });
 });

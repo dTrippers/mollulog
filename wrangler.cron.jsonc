@@ -43,7 +43,8 @@
   "queues": {
     "producers": [
       { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-dev" },
-      { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-dev" }
+      { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-dev" },
+      { "binding": "OCR_LIVE_TASKS", "queue": "mollulog-aoi-live-tasks-dev" }
     ]
   },
   // Secrets configuration
@@ -72,7 +73,8 @@
       "queues": {
         "producers": [
           { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-prod" },
-          { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-prod" }
+          { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-prod" },
+          { "binding": "OCR_LIVE_TASKS", "queue": "mollulog-aoi-live-tasks-prod" }
         ]
       }
     },
@@ -92,7 +94,8 @@
       "queues": {
         "producers": [
           { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-prod" },
-          { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-prod" }
+          { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-prod" },
+          { "binding": "OCR_LIVE_TASKS", "queue": "mollulog-aoi-live-tasks-prod" }
         ]
       },
       "federated_credentials": [

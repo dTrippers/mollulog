@@ -5,7 +5,7 @@ import { OcrPublicError, rejectOcrApply, toPublicOcrError } from "~/domain/ocr";
 import {
   buildOcrInventoryReview,
   evaluateOcrInventoryReview,
-  getOcrReviewCell,
+  getOcrReviewCellByPatchAddress,
   normalizeOcrInventoryReviewResourceUids,
   OCR_INVENTORY_REVIEW_RULE_VERSION,
   type OcrCellPatch,
@@ -133,7 +133,7 @@ async function applyCellReview(
     throw rejectOcrApply("반영할 셀 정보를 확인해주세요", "cells_invalid");
   }
   for (const patch of patches) {
-    if (!getOcrReviewCell(review, patch)) throw rejectOcrApply("존재하지 않는 셀은 반영할 수 없어요", "cell_not_found");
+    if (!getOcrReviewCellByPatchAddress(review, patch)) throw rejectOcrApply("존재하지 않는 셀은 반영할 수 없어요", "cell_not_found");
   }
 
   const catalogUids = new Set(resources.map((resource) => resource.inventoryUid));
@@ -162,7 +162,7 @@ async function applyCellReview(
     source: "first_party_ocr",
     sourceRef: job.uid,
     type: "item_inventory",
-    toolName: "아이템 스크린샷 인식",
+    toolName: job.inputSource === "screen_share" ? "아이템 화면 공유 인식" : "아이템 스크린샷 인식",
     toolVersion: job.versions?.model,
     catalogVersion: job.versions?.catalog,
     entries: evaluation.changedEntries.map((entry) => ({
@@ -206,6 +206,7 @@ function toReviewSummary(evaluation: OcrInventoryReviewEvaluation) {
     omitted: evaluation.omittedCells.length,
     omittedCells: evaluation.omittedCells,
     unresolvedUids: evaluation.unresolvedUids,
+    unreadUids: evaluation.unreadUids,
     appliedItemUids: evaluation.changedEntries.map((entry) => entry.itemUid),
     unchangedItemUids: evaluation.unchangedEntries.map((entry) => entry.itemUid),
   };

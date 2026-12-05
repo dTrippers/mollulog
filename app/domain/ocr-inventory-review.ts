@@ -7,7 +7,8 @@ import { buildOcrInventoryUidResolver, type OcrInventoryCatalogResource } from "
  * server rejects any other version, so a page opened before a rule change cannot
  * apply quantities it did not show.
  */
-export const OCR_INVENTORY_REVIEW_RULE_VERSION = "uid-majority.v1";
+// v2: a cell patch names its image by the image UID, not by its index among the succeeded images.
+export const OCR_INVENTORY_REVIEW_RULE_VERSION = "uid-majority.v2";
 
 /** A small subset of the image row returned by `getOcrJob`. */
 export type OcrReviewImageRow = {
@@ -68,7 +69,13 @@ export type OcrInventoryReview =
 
 export type OcrCellAddress = Pick<OcrInventoryReviewCell, "imageIndex" | "position">;
 
-export type OcrCellPatch = OcrCellAddress & {
+/**
+ * A patch names its cell by the image UID and the cell's position in that image. The image UID stays the same
+ * whatever order the images were recognized in; an index among the succeeded images does not.
+ */
+export type OcrCellPatchAddress = Pick<OcrInventoryReviewCell, "imageUid" | "position">;
+
+export type OcrCellPatch = OcrCellPatchAddress & {
   itemUid?: string;
   quantity?: number;
   excluded?: boolean;
@@ -110,7 +117,15 @@ export type OcrReviewOmittedCell = OcrCellAddress & {
 
 export type OcrUnresolvedUidReason = "split_within_image" | "no_majority" | "user_quantity_conflict";
 
-export type OcrUnresolvedUid = { itemUid: string; reason: OcrUnresolvedUidReason };
+/** One value read for an undecided UID, with the number of images (identical content counted once) that read it. */
+export type OcrUidReading = { quantity: number; images: number };
+
+export type OcrUnresolvedUid = {
+  itemUid: string;
+  reason: OcrUnresolvedUidReason;
+  /** The values read, most-read first, so the user can pick one. */
+  readings: OcrUidReading[];
+};
 
 export type OcrReviewSafeEntry = {
   itemUid: string;
@@ -134,6 +149,8 @@ export type OcrInventoryReviewEvaluation = {
   unchangedEntries: OcrReviewSafeEntry[];
   omittedCells: OcrReviewOmittedCell[];
   unresolvedUids: OcrUnresolvedUid[];
+  /** UIDs seen only in cells whose quantity was not read: applied only once the user enters a quantity. */
+  unreadUids: string[];
 };
 
 type RawRecord = Record<string, unknown>;
@@ -268,11 +285,38 @@ export function buildOcrInventoryReview(result: unknown, imageRows: OcrReviewIma
   return { reviewMode: "cells", cells, reason: null };
 }
 
+/**
+ * The cells of one stored image result, for a screen share's progress list while it is capturing. Null when the result
+ * cannot be read. `imageIndex` is 0; the caller numbers the frames.
+ */
+export function buildOcrInventoryImageCells(
+  result: unknown,
+  imageRow: OcrReviewImageRow,
+): OcrInventoryReviewCell[] | null {
+  const image = asRecord(result);
+  if (!image || !Array.isArray(image.observations)) return null;
+  const cells: OcrInventoryReviewCell[] = [];
+  for (const [position] of image.observations.entries()) {
+    const cell = parseCell(image, 0, position, imageRow);
+    if (!cell) return null;
+    cells.push(cell);
+  }
+  return cells;
+}
+
 export function getOcrReviewCell(review: OcrInventoryReview, address: OcrCellAddress): OcrInventoryReviewCell | null {
   if (review.reviewMode !== "cells") return null;
   return (
     review.cells.find((cell) => cell.imageIndex === address.imageIndex && cell.position === address.position) ?? null
   );
+}
+
+export function getOcrReviewCellByPatchAddress(
+  review: OcrInventoryReview,
+  address: OcrCellPatchAddress,
+): OcrInventoryReviewCell | null {
+  if (review.reviewMode !== "cells") return null;
+  return review.cells.find((cell) => cell.imageUid === address.imageUid && cell.position === address.position) ?? null;
 }
 
 export function parseOcrCellPatches(value: unknown): OcrCellPatch[] {
@@ -282,12 +326,11 @@ export function parseOcrCellPatches(value: unknown): OcrCellPatch[] {
   return rawPatches.map((patchValue) => {
     const patch = asRecord(patchValue);
     if (!patch) throw new Error("cell patch must be an object");
-    const imageIndex = patch.imageIndex;
+    const imageUid = asNonEmptyString(patch.imageUid);
     const position = patch.position;
-    if (!Number.isSafeInteger(imageIndex) || (imageIndex as number) < 0)
-      throw new Error("imageIndex must be safe integer");
+    if (imageUid === null) throw new Error("imageUid must be a non-empty string");
     if (!Number.isSafeInteger(position) || (position as number) < 0) throw new Error("position must be safe integer");
-    const addressKey = `${imageIndex}:${position}`;
+    const addressKey = `${imageUid}:${position}`;
     if (addresses.has(addressKey)) throw new Error("duplicate cell patch");
     addresses.add(addressKey);
 
@@ -308,7 +351,7 @@ export function parseOcrCellPatches(value: unknown): OcrCellPatch[] {
     }
 
     return {
-      imageIndex: imageIndex as number,
+      imageUid,
       position: position as number,
       ...(itemUidValue === undefined ? {} : { itemUid: (itemUidValue as string).trim() }),
       ...(quantityValue === undefined ? {} : { quantity: quantityValue as number }),
@@ -330,9 +373,9 @@ export function parseOcrInventoryCellApplyRequest(value: unknown): OcrInventoryC
 
 export function applyOcrCellPatches(review: OcrInventoryReview, patches: OcrCellPatch[]): OcrEffectiveCell[] {
   if (review.reviewMode !== "cells") throw new Error("cell review is unavailable");
-  const patchByAddress = new Map(patches.map((patch) => [cellAddressKey(patch), patch]));
+  const patchByAddress = new Map(patches.map((patch) => [patchAddressKey(patch), patch]));
   return review.cells.map((cell) => {
-    const patch = patchByAddress.get(cellAddressKey(cell)) ?? null;
+    const patch = patchByAddress.get(patchAddressKey(cell)) ?? null;
     const excluded = patch?.excluded === true;
     const effectiveItemUid = patch?.itemUid ?? cell.itemUid;
     const effectiveQuantity = patch?.quantity ?? cell.quantity;
@@ -367,8 +410,8 @@ function resolveSelectionSource(
     : { selectionSource: "catalog_search", candidateScore: null };
 }
 
-function cellAddressKey(cell: OcrCellAddress): string {
-  return `${cell.imageIndex}:${cell.position}`;
+function patchAddressKey(cell: OcrCellPatchAddress): string {
+  return `${cell.imageUid}:${cell.position}`;
 }
 
 function omitCell(
@@ -388,8 +431,22 @@ function omitCell(
 
 type UidDecision =
   | { kind: "decided"; quantity: number; winners: OcrEffectiveCell[]; userSet: boolean; observedQuantities: number[] }
-  | { kind: "unresolved"; reason: OcrUnresolvedUidReason }
+  | { kind: "unresolved"; reason: OcrUnresolvedUidReason; readings: OcrUidReading[] }
   | { kind: "no_quantity" };
+
+/** The values the given cells read, each with the number of distinct image contents that read it. */
+function readingsOf(cells: OcrEffectiveCell[]): OcrUidReading[] {
+  const imagesByQuantity = new Map<number, Set<string>>();
+  for (const cell of cells) {
+    if (cell.effectiveQuantity === null) continue;
+    const images = imagesByQuantity.get(cell.effectiveQuantity) ?? new Set<string>();
+    images.add(cell.imageContentKey);
+    imagesByQuantity.set(cell.effectiveQuantity, images);
+  }
+  return [...imagesByQuantity.entries()]
+    .map(([quantity, images]) => ({ quantity, images: images.size }))
+    .sort((left, right) => right.images - left.images || left.quantity - right.quantity);
+}
 
 /** Group cells by image content: images with identical content count as one image. */
 function groupByImageContent(cells: OcrEffectiveCell[]): OcrEffectiveCell[][] {
@@ -411,7 +468,7 @@ function decideUid(cells: OcrEffectiveCell[]): UidDecision {
   const userSetCells = cells.filter((cell) => cell.patch?.quantity !== undefined);
   if (userSetCells.length > 0) {
     const values = [...new Set(userSetCells.map((cell) => cell.effectiveQuantity as number))];
-    if (values.length > 1) return { kind: "unresolved", reason: "user_quantity_conflict" };
+    if (values.length > 1) return { kind: "unresolved", reason: "user_quantity_conflict", readings: readingsOf(userSetCells) };
     const [quantity] = values;
     return {
       kind: "decided",
@@ -427,13 +484,13 @@ function decideUid(cells: OcrEffectiveCell[]): UidDecision {
   const votes: number[] = [];
   for (const imageCells of groupByImageContent(votingCells)) {
     const values = new Set(imageCells.map((cell) => cell.effectiveQuantity as number));
-    if (values.size > 1) return { kind: "unresolved", reason: "split_within_image" };
+    if (values.size > 1) return { kind: "unresolved", reason: "split_within_image", readings: readingsOf(votingCells) };
     votes.push(imageCells[0].effectiveQuantity as number);
   }
   const voteCounts = new Map<number, number>();
   for (const vote of votes) voteCounts.set(vote, (voteCounts.get(vote) ?? 0) + 1);
   const winner = [...voteCounts.entries()].find(([, count]) => count * 2 > votes.length);
-  if (!winner) return { kind: "unresolved", reason: "no_majority" };
+  if (!winner) return { kind: "unresolved", reason: "no_majority", readings: readingsOf(votingCells) };
   const [quantity] = winner;
   return {
     kind: "decided",
@@ -478,11 +535,12 @@ export function evaluateOcrInventoryReview(
   }
 
   const unresolvedUids: OcrUnresolvedUid[] = [];
+  const unreadUids: string[] = [];
   const safeEntries: OcrReviewSafeEntry[] = [];
   for (const [itemUid, cells] of includedByUid) {
     const decision = decideUid(cells);
     if (decision.kind === "unresolved") {
-      unresolvedUids.push({ itemUid, reason: decision.reason });
+      unresolvedUids.push({ itemUid, reason: decision.reason, readings: decision.readings });
       for (const cell of cells) {
         omittedCells.push(
           cell.effectiveQuantity === null
@@ -493,6 +551,7 @@ export function evaluateOcrInventoryReview(
       continue;
     }
     if (decision.kind === "no_quantity") {
+      unreadUids.push(itemUid);
       for (const cell of cells) omittedCells.push(omitCell(cell, "unresolved_quantity"));
       continue;
     }
@@ -537,9 +596,10 @@ export function evaluateOcrInventoryReview(
   }
 
   unresolvedUids.sort((left, right) => left.itemUid.localeCompare(right.itemUid));
+  unreadUids.sort((left, right) => left.localeCompare(right));
   const changedEntries = safeEntries.filter((entry) => entry.changed);
   const unchangedEntries = safeEntries.filter((entry) => !entry.changed);
-  return { safeEntries, changedEntries, unchangedEntries, omittedCells, unresolvedUids };
+  return { safeEntries, changedEntries, unchangedEntries, omittedCells, unresolvedUids, unreadUids };
 }
 
 /** Normalize raw recognition and candidate identities before review, comparison, or apply. */
@@ -557,4 +617,31 @@ export function normalizeOcrInventoryReviewResourceUids(
       candidates: cell.candidates.map((candidate) => ({ ...candidate, uid: resolveUid(candidate.uid) })),
     })),
   };
+}
+
+/**
+ * Adds the quantities the user gave per UID (a value picked for an undecided UID, a quantity typed for a UID whose
+ * quantity was not read, or an edited quantity) to the cell patches. Each one becomes the quantity of the UID's first
+ * included cell, so it decides the UID by the rule's user-set quantity. A UID with no included cell is skipped.
+ */
+export function addOcrUidQuantityPatches(
+  review: OcrInventoryReview,
+  basePatches: OcrCellPatch[],
+  quantities: Readonly<Record<string, number>>,
+  catalogUids: ReadonlySet<string>,
+): OcrCellPatch[] {
+  if (review.reviewMode !== "cells") return basePatches;
+  const patches = new Map(basePatches.map((patch) => [patchAddressKey(patch), patch]));
+  const anchors = new Map<string, OcrEffectiveCell>();
+  for (const cell of applyOcrCellPatches(review, basePatches)) {
+    if (cell.excluded || !cell.effectiveItemUid || !catalogUids.has(cell.effectiveItemUid)) continue;
+    if (!anchors.has(cell.effectiveItemUid)) anchors.set(cell.effectiveItemUid, cell);
+  }
+  for (const [itemUid, quantity] of Object.entries(quantities)) {
+    const anchor = anchors.get(itemUid);
+    if (!anchor || !Number.isSafeInteger(quantity) || quantity < 0) continue;
+    const key = patchAddressKey(anchor);
+    patches.set(key, { ...(patches.get(key) ?? { imageUid: anchor.imageUid, position: anchor.position }), quantity });
+  }
+  return [...patches.values()];
 }

@@ -3,7 +3,13 @@ import { data } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { parseOcrUploadRequest, toPublicOcrError } from "~/domain/ocr";
 import { getLogger } from "~/lib/observability.server";
-import { createOcrJob, getOcrUploadQuota, listRecentOcrJobs, OcrQuotaExceededError } from "~/models/ocr-job";
+import {
+  createOcrJob,
+  createOcrLiveScan,
+  getOcrUploadQuota,
+  listRecentOcrJobs,
+  OcrQuotaExceededError,
+} from "~/models/ocr-job";
 import { listSyncDraftsBySourceRefs } from "~/models/sync-draft";
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
@@ -45,7 +51,12 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
   const sensei = await getActiveSensei(env, request);
   if (!sensei) return data({ error: "로그인이 필요해요" }, { status: 401 });
   try {
-    const input = parseOcrUploadRequest(await request.json());
+    const body: unknown = await request.json();
+    // A screen share starts with no frame: its frames are reserved one by one while it captures.
+    if (body && typeof body === "object" && (body as { inputSource?: unknown }).inputSource === "screen_share") {
+      return data(await createOcrLiveScan(env, sensei.id, { ctx }), { status: 201 });
+    }
+    const input = parseOcrUploadRequest(body);
     return data(await createOcrJob(env, sensei.id, input, { ctx }), { status: 201 });
   } catch (error) {
     if (error instanceof OcrQuotaExceededError) {

@@ -35,6 +35,7 @@ const jobRow = {
   expiresAt: new Date("2026-07-21T00:00:00Z"),
   purgeAfter: new Date("2026-07-24T00:00:00Z"),
   storagePurgedAt: null as Date | null,
+  inputSource: "upload" as "upload" | "screen_share",
 };
 
 const imageRow = {
@@ -107,6 +108,7 @@ function jobDatabaseRow(overrides: Partial<typeof jobRow> = {}): unknown[] {
     row.storagePurgedAt,
     null,
     null,
+    row.inputSource,
   ];
 }
 
@@ -436,9 +438,10 @@ describe("PostgreSQL OCR control plane", () => {
         progress: { completed: 0, failed: 0, total: 1 },
       }),
     ]);
-    expect(queryText(query.mock.calls[0][0])).toContain('"ocr_jobs"."status" <> $2');
-    expect(queryText(query.mock.calls[0][0])).toContain('"ocr_jobs"."expires_at" > $3');
-    expect(query.mock.calls[0][1]?.slice(0, 2)).toEqual([7, "uploading"]);
+    // A screen share still taking frames is not listed either: it has no result to open yet.
+    expect(queryText(query.mock.calls[0][0])).toContain('"ocr_jobs"."status" not in ($2, $3)');
+    expect(queryText(query.mock.calls[0][0])).toContain('"ocr_jobs"."expires_at" > $4');
+    expect(query.mock.calls[0][1]?.slice(0, 3)).toEqual([7, "uploading", "capturing"]);
   });
 
   it("reports the rolling seven-day image quota", async () => {

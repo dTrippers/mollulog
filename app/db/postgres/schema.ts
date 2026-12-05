@@ -17,7 +17,7 @@ import type { CacheRefreshJobStatus, CacheRefreshTaskName, CacheRefreshTaskResul
 import type { CouponReward } from "~/domain/coupon";
 import type { FeedbackAdditional } from "~/domain/feedback";
 import type { GuideBody } from "~/domain/guide-body";
-import type { OcrJobKind, OcrTaskMessage } from "~/domain/ocr";
+import type { OcrInputSource, OcrJobKind, OcrTaskMessage } from "~/domain/ocr";
 import type { PlannerStateDocumentV1 } from "~/domain/planner-state";
 import type {
   RaidRecordParty,
@@ -1350,6 +1350,8 @@ export const pgOcrJobsTable = pgTable(
     storagePurgedAt: timestamptz("storage_purged_at"),
     trainingConsentAt: timestamptz("training_consent_at"),
     trainingConsentVersion: text("training_consent_version"),
+    // "upload": screenshots chosen as files. "screen_share": frames picked from a shared screen while capturing.
+    inputSource: text("input_source").$type<OcrInputSource>().notNull().default("upload"),
   },
   (table) => [
     index("ocr_jobs_user_created_idx").on(table.userId, table.createdAt.desc()),

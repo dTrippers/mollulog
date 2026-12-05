@@ -7,9 +7,12 @@ import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { Sheet } from "~/components/v2/primitives/Sheet";
 import {
+  addOcrUidQuantityPatches,
   evaluateOcrInventoryReview,
   type OcrCellPatch,
+  type OcrInventoryReview,
   type OcrInventoryReviewCell,
+  type OcrInventoryReviewEvaluation,
   type OcrReviewOmissionReason,
 } from "~/domain/ocr-inventory-review";
 import { ResourceTypeEnum } from "~/graphql/graphql";
@@ -90,10 +93,10 @@ export function hasCellEditChanges(edit: CellEdit): boolean {
 function toCellPatch(cell: ReviewCell, edit: CellEdit | undefined, quantity: number | undefined): OcrCellPatch | null {
   if (!edit || !hasCellEditChanges(edit)) return null;
   if (edit.exclusionTouched && edit.excluded) {
-    return { imageIndex: cell.imageIndex, position: cell.position, excluded: true };
+    return { imageUid: cell.imageUid, position: cell.position, excluded: true };
   }
   return {
-    imageIndex: cell.imageIndex,
+    imageUid: cell.imageUid,
     position: cell.position,
     ...(edit.itemTouched && (edit.itemUid ?? cell.itemUid)
       ? { itemUid: (edit.itemUid ?? cell.itemUid) as string }
@@ -103,8 +106,15 @@ function toCellPatch(cell: ReviewCell, edit: CellEdit | undefined, quantity: num
   };
 }
 
-export function buildCellApplyPayload(cells: ReviewCell[], edits: Record<string, CellEdit>): OcrCellPatch[] {
-  return cells.flatMap((cell) => {
+/** A value the user picked for each UID whose cells read different quantities, keyed by item UID. */
+export type UidPicks = Record<string, number>;
+
+export function buildCellApplyPayload(
+  cells: ReviewCell[],
+  edits: Record<string, CellEdit>,
+  picks: UidPicks = {},
+): OcrCellPatch[] {
+  const patches = cells.flatMap((cell) => {
     const edit = edits[cellAddressKey(cell)];
     // An excluded cell's quantity is never read, so a cleared quantity does not block the apply.
     const excluded = edit?.exclusionTouched === true && edit.excluded === true;
@@ -112,6 +122,74 @@ export function buildCellApplyPayload(cells: ReviewCell[], edits: Record<string,
     const patch = toCellPatch(cell, edit, quantity);
     return patch ? [patch] : [];
   });
+  const { review, catalogUids } = toCellReviewInput(cells, edits);
+  return addOcrUidQuantityPatches(review, patches, activePicks(review, patches, catalogUids, picks), catalogUids);
+}
+
+/** The cells as the shared evaluation reads them, with the edits as patches and the UIDs the catalog has. */
+function toCellReviewInput(
+  cells: ReviewCell[],
+  edits: Record<string, CellEdit>,
+): { review: OcrInventoryReview; patches: OcrCellPatch[]; catalogUids: Set<string> } {
+  const reviewCells: OcrInventoryReviewCell[] = [];
+  const patches: OcrCellPatch[] = [];
+  const catalogUids = new Set<string>();
+  for (const cell of cells) {
+    const edit = edits[cellAddressKey(cell)];
+    const typedQuantity = edit?.quantityTouched ? parsePreviewQuantity(edit.quantity) : undefined;
+    const quantityUnreadable = typedQuantity === null;
+    reviewCells.push({
+      ...cell,
+      quantity: quantityUnreadable ? null : cell.quantity,
+      quantityKnown: quantityUnreadable ? false : cell.quantityKnown,
+      observedQuantities: [],
+      candidates: cell.candidates ?? [],
+      observationId: null,
+    });
+    const patch = toCellPatch(cell, edit, typedQuantity ?? undefined);
+    if (patch) patches.push(patch);
+    // The server marks a stored resource that is missing from the catalog as unavailable.
+    if (cell.itemUid && cell.resource?.unavailable !== true) catalogUids.add(cell.itemUid);
+    if (patch?.itemUid && !(patch.itemUid === cell.itemUid && cell.resource?.unavailable === true)) {
+      catalogUids.add(patch.itemUid);
+    }
+  }
+  return { review: { reviewMode: "cells", cells: reviewCells, reason: null }, patches, catalogUids };
+}
+
+/** Picks count only for UIDs the cells and edits alone leave undecided. */
+function activePicks(
+  review: OcrInventoryReview,
+  patches: OcrCellPatch[],
+  catalogUids: ReadonlySet<string>,
+  picks: UidPicks,
+): UidPicks {
+  if (Object.keys(picks).length === 0) return {};
+  const unresolved = new Set(
+    evaluateOcrInventoryReview(review, patches, catalogUids, {}).unresolvedUids.map(({ itemUid }) => itemUid),
+  );
+  return Object.fromEntries(Object.entries(picks).filter(([itemUid]) => unresolved.has(itemUid)));
+}
+
+/**
+ * The shared evaluation of the cells with the edits and picks. `undecided` is the evaluation without the picks, so a
+ * picked UID stays listed with its readings and the pick can be changed.
+ */
+export function evaluateCellReview(
+  cells: ReviewCell[],
+  edits: Record<string, CellEdit>,
+  picks: UidPicks,
+  currentQuantities: Record<string, number>,
+): { evaluation: OcrInventoryReviewEvaluation; undecided: OcrInventoryReviewEvaluation } {
+  const { review, patches, catalogUids } = toCellReviewInput(cells, edits);
+  const undecided = evaluateOcrInventoryReview(review, patches, catalogUids, currentQuantities);
+  const withPicks = addOcrUidQuantityPatches(
+    review,
+    patches,
+    activePicks(review, patches, catalogUids, picks),
+    catalogUids,
+  );
+  return { evaluation: evaluateOcrInventoryReview(review, withPicks, catalogUids, currentQuantities), undecided };
 }
 
 export function mergeCellCandidateQuantities(
@@ -146,36 +224,9 @@ export function buildCellReviewPreviewSummary(
   cells: ReviewCell[],
   edits: Record<string, CellEdit>,
   currentQuantities: Record<string, number>,
+  picks: UidPicks = {},
 ): CellReviewPreviewSummary {
-  const reviewCells: OcrInventoryReviewCell[] = [];
-  const patches: OcrCellPatch[] = [];
-  const catalogUids = new Set<string>();
-  for (const cell of cells) {
-    const edit = edits[cellAddressKey(cell)];
-    const typedQuantity = edit?.quantityTouched ? parsePreviewQuantity(edit.quantity) : undefined;
-    const quantityUnreadable = typedQuantity === null;
-    reviewCells.push({
-      ...cell,
-      quantity: quantityUnreadable ? null : cell.quantity,
-      quantityKnown: quantityUnreadable ? false : cell.quantityKnown,
-      observedQuantities: [],
-      candidates: cell.candidates ?? [],
-      observationId: null,
-    });
-    const patch = toCellPatch(cell, edit, typedQuantity ?? undefined);
-    if (patch) patches.push(patch);
-    // The server marks a stored resource that is missing from the catalog as unavailable.
-    if (cell.itemUid && cell.resource?.unavailable !== true) catalogUids.add(cell.itemUid);
-    if (patch?.itemUid && !(patch.itemUid === cell.itemUid && cell.resource?.unavailable === true)) {
-      catalogUids.add(patch.itemUid);
-    }
-  }
-  const evaluation = evaluateOcrInventoryReview(
-    { reviewMode: "cells", cells: reviewCells, reason: null },
-    patches,
-    catalogUids,
-    currentQuantities,
-  );
+  const { evaluation } = evaluateCellReview(cells, edits, picks, currentQuantities);
   const omittedReasons: Partial<Record<OcrReviewOmissionReason, number>> = {};
   for (const cell of evaluation.omittedCells) omittedReasons[cell.reason] = (omittedReasons[cell.reason] ?? 0) + 1;
   return {

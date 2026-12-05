@@ -17,7 +17,9 @@ import {
   OCR_DOWNLOAD_EXPIRES_SECONDS,
   OCR_JOB_PURGE_GRACE_DAYS,
   OCR_JOB_VISIBILITY_DAYS,
+  OCR_LIVE_FRAME_CONTENT_TYPE,
   OCR_MAX_ARTIFACT_BYTES,
+  OCR_MAX_JOB_BYTES,
   OCR_QUOTA_WINDOW_DAYS,
   OCR_ROLLING_IMAGE_LIMIT,
   OCR_ROLLING_VIDEO_LIMIT,
@@ -26,7 +28,9 @@ import {
   OCR_TRAINING_CONSENT_VERSION,
   OCR_UPLOAD_EXPIRES_SECONDS,
   type OcrArtifactPreparationRequest,
+  type OcrInputSource,
   type OcrJobKind,
+  type OcrLiveFrameReservationInput,
   OcrPublicError,
   type OcrResultEnvelope,
   type OcrStudentVideoUploadRequest,
@@ -57,6 +61,10 @@ type OcrRepositoryOptions = {
 const OCR_HEAD_EXPIRES_SECONDS = 60;
 const OCR_SERIALIZABLE_RETRY_LIMIT = 3;
 const OCR_VIDEO_RAW_INPUT_GRACE_MS = 24 * 60 * 60 * 1000;
+// A screen share that has seen no frame, result or stop for this long expires, as an upload does when it is not
+// submitted in time. The page reserves a frame whenever the shared screen settles after a scroll.
+const OCR_LIVE_CAPTURE_IDLE_SECONDS = OCR_UPLOAD_EXPIRES_SECONDS;
+const OCR_LIVE_RESULT_PAGE_SIZE = 30;
 
 type OcrImageRow = typeof pgOcrImagesTable.$inferSelect;
 type OcrDatabase = Pick<NodePgDatabase, "select" | "insert" | "update" | "delete">;
@@ -64,6 +72,7 @@ type OcrDatabase = Pick<NodePgDatabase, "select" | "insert" | "update" | "delete
 export type OcrJobView = {
   uid: string;
   jobKind: OcrJobKind;
+  inputSource: OcrInputSource;
   status: string;
   generation: number;
   progress: { completed: number; failed: number; total: number };
@@ -412,6 +421,316 @@ export async function cancelOcrJob(
   );
 }
 
+export type OcrLiveFrame = {
+  imageUid: string;
+  status: string;
+  /** A presigned PUT URL while the frame still waits for its upload; null once it is confirmed. */
+  uploadUrl: string | null;
+  /** True when the scan already had a frame with this SHA-256: the existing frame is returned, not a new one. */
+  existing: boolean;
+};
+
+/**
+ * Starts a screen-share scan: an item inventory job that takes frames while it is capturing. Its frames count against
+ * the rolling image quota as they are reserved, so the scan is counted from now (`submittedAt`).
+ */
+export async function createOcrLiveScan(
+  env: Env,
+  userId: number,
+  options: OcrRepositoryOptions = {},
+): Promise<{ jobUid: string; quota: OcrUploadQuota }> {
+  assertR2PresignConfig(env);
+  const jobUid = nanoid(16);
+  const quota = await withOcrDatabase(env, options, (db) =>
+    withSerializableRetry(() =>
+      db.transaction(
+        async (tx) => {
+          const currentQuota = await readOcrUploadQuota(tx, userId);
+          if (currentQuota.remaining === 0) throw new OcrQuotaExceededError(currentQuota);
+          const now = new Date();
+          const expiresAt = new Date(now.getTime() + OCR_JOB_VISIBILITY_DAYS * 24 * 60 * 60 * 1000);
+          await tx.insert(pgOcrJobsTable).values({
+            uid: jobUid,
+            userId,
+            jobKind: "item_inventory_images_v1",
+            inputSource: "screen_share",
+            status: "capturing",
+            generation: 1,
+            totalImages: 0,
+            submittedAt: now,
+            expiresAt,
+            purgeAfter: new Date(expiresAt.getTime() + OCR_JOB_PURGE_GRACE_DAYS * 24 * 60 * 60 * 1000),
+            // Shared-screen frames never go to the training dataset, so the scan records no consent.
+            trainingConsentAt: null,
+            trainingConsentVersion: null,
+          });
+          return currentQuota;
+        },
+        { isolationLevel: "serializable" },
+      ),
+    ),
+  );
+  return { jobUid, quota };
+}
+
+async function getOwnedLiveScanRow(db: OcrDatabase, userId: number, jobUid: string, lock = false) {
+  const job = await getOwnedJobRow(db, userId, jobUid, lock);
+  if (job?.inputSource !== "screen_share") throw new OcrPublicError("인식 작업을 찾을 수 없어요", 404);
+  return job;
+}
+
+function liveScanStoppedError(): OcrPublicError {
+  return new OcrPublicError("화면 공유가 끝난 작업이에요", 409);
+}
+
+/**
+ * Reserves one picked frame of a capturing scan and returns where to upload it. A frame whose SHA-256 the scan
+ * already has, or a retried request for it, returns that frame instead of a new one. Reservation, confirmation and
+ * stop take the job row lock, so they never interleave.
+ */
+export async function reserveOcrLiveFrame(
+  env: Env,
+  userId: number,
+  jobUid: string,
+  input: OcrLiveFrameReservationInput,
+  options: OcrRepositoryOptions = {},
+): Promise<{ frame: OcrLiveFrame; quota: OcrUploadQuota }> {
+  assertR2PresignConfig(env);
+  const reserved = await withOcrDatabase(env, options, (db) =>
+    withSerializableRetry(() =>
+      db.transaction(
+        async (tx) => {
+          const job = await getOwnedLiveScanRow(tx, userId, jobUid, true);
+          if (job.status !== "capturing") throw liveScanStoppedError();
+          const images = await listImageRows(tx, jobUid);
+          const existing = images.find((image) => image.inputSha256 === input.sha256 && image.status !== "cancelled");
+          const currentQuota = await readOcrUploadQuota(tx, userId);
+          if (existing) return { image: existing, existing: true, quota: currentQuota };
+          if (currentQuota.remaining === 0) throw new OcrQuotaExceededError(currentQuota);
+          const activeImages = images.filter((image) => image.status !== "cancelled");
+          const jobBytes = activeImages.reduce((total, image) => total + image.byteSize, 0);
+          if (jobBytes + input.byteSize > OCR_MAX_JOB_BYTES) {
+            throw new OcrPublicError("한 작업의 이미지 전체 용량은 120MB를 넘을 수 없어요", 413);
+          }
+          const now = new Date();
+          const uid = nanoid(16);
+          const [image] = await tx
+            .insert(pgOcrImagesTable)
+            .values({
+              uid,
+              jobUid,
+              objectKey: `ocr/${getOcrObjectStage(env)}/${jobUid}/${uid}`,
+              // The frame's number in the scan: frames are never renumbered, so it names the same frame throughout.
+              originalFilename: `frame-${String(images.length + 1).padStart(4, "0")}.webp`,
+              contentType: OCR_LIVE_FRAME_CONTENT_TYPE,
+              byteSize: input.byteSize,
+              inputSha256: input.sha256,
+              status: "pending_upload",
+              generation: job.generation,
+            })
+            .returning();
+          await tx
+            .update(pgOcrJobsTable)
+            .set({ totalImages: activeImages.length + 1, updatedAt: now })
+            .where(and(eq(pgOcrJobsTable.uid, jobUid), eq(pgOcrJobsTable.status, "capturing")));
+          return {
+            image,
+            existing: false,
+            quota: applyQuotaUsage(
+              currentQuota,
+              1,
+              new Date(now.getTime() + OCR_QUOTA_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+            ),
+          };
+        },
+        { isolationLevel: "serializable" },
+      ),
+    ),
+  );
+  const { image } = reserved;
+  return {
+    frame: {
+      imageUid: image.uid,
+      status: image.status,
+      uploadUrl:
+        image.status === "pending_upload"
+          ? await createR2Url(env, image.objectKey, "PUT", OCR_UPLOAD_EXPIRES_SECONDS)
+          : null,
+      existing: reserved.existing,
+    },
+    quota: reserved.quota,
+  };
+}
+
+/**
+ * Confirms that a reserved frame reached storage and queues its recognition on the live queue. Confirming a frame
+ * that is already confirmed returns its current state.
+ */
+export async function confirmOcrLiveFrame(
+  env: Env,
+  userId: number,
+  jobUid: string,
+  imageUid: string,
+  options: OcrRepositoryOptions = {},
+): Promise<{ imageUid: string; status: string }> {
+  const image = await withOcrDatabase(env, options, async (db) => {
+    const job = await getOwnedLiveScanRow(db, userId, jobUid);
+    const rows = await db
+      .select()
+      .from(pgOcrImagesTable)
+      .where(and(eq(pgOcrImagesTable.uid, imageUid), eq(pgOcrImagesTable.jobUid, job.uid)))
+      .limit(1);
+    return rows[0] ?? null;
+  });
+  if (!image || image.status === "cancelled") throw new OcrPublicError("화면 정보를 찾을 수 없어요", 404);
+  if (image.status !== "pending_upload") return { imageUid: image.uid, status: image.status };
+
+  const response = await (options.fetch ?? fetch)(
+    await createR2Url(env, image.objectKey, "HEAD", OCR_HEAD_EXPIRES_SECONDS),
+    { method: "HEAD" },
+  );
+  const uploadedLength = response.headers.get("content-length");
+  const uploadedSize = uploadedLength === null ? Number.NaN : Number(uploadedLength);
+  if (!response.ok || !Number.isSafeInteger(uploadedSize) || uploadedSize !== image.byteSize) {
+    throw new OcrPublicError("화면 업로드를 확인할 수 없어요");
+  }
+  const uploadedType = response.headers.get("content-type");
+  if (uploadedType && uploadedType !== image.contentType) {
+    throw new OcrPublicError("화면 업로드를 확인할 수 없어요");
+  }
+
+  return withOcrDatabase(env, options, (db) =>
+    db.transaction(async (tx) => {
+      const job = await getOwnedLiveScanRow(tx, userId, jobUid, true);
+      const rows = await tx
+        .select()
+        .from(pgOcrImagesTable)
+        .where(and(eq(pgOcrImagesTable.uid, imageUid), eq(pgOcrImagesTable.jobUid, job.uid)))
+        .limit(1);
+      const current = rows[0];
+      if (!current || current.status === "cancelled") throw new OcrPublicError("화면 정보를 찾을 수 없어요", 404);
+      if (current.status !== "pending_upload") return { imageUid: current.uid, status: current.status };
+      if (job.status !== "capturing") throw liveScanStoppedError();
+      const now = new Date();
+      await tx
+        .update(pgOcrImagesTable)
+        .set({ status: "queued", updatedAt: now })
+        .where(and(eq(pgOcrImagesTable.uid, current.uid), eq(pgOcrImagesTable.status, "pending_upload")));
+      await tx
+        .update(pgOcrJobsTable)
+        .set({ updatedAt: now })
+        .where(and(eq(pgOcrJobsTable.uid, job.uid), eq(pgOcrJobsTable.status, "capturing")));
+      await insertOutbox(tx, {
+        type: "ocr.image.recognize.v1",
+        taskUid: current.uid,
+        generation: current.generation,
+        scanUid: job.uid,
+      });
+      return { imageUid: current.uid, status: "queued" };
+    }),
+  );
+}
+
+/**
+ * Stops a capturing scan and fixes its input set: unconfirmed frames leave the job, `totalImages` becomes the number of
+ * confirmed frames, and the scan is finalized once when every confirmed frame has ended. A scan stopped before any
+ * frame was confirmed has nothing to review and ends cancelled. Stopping a scan that is no longer capturing returns
+ * its current state.
+ */
+export async function stopOcrLiveScan(
+  env: Env,
+  userId: number,
+  jobUid: string,
+  options: OcrRepositoryOptions = {},
+): Promise<OcrJobView> {
+  const removedObjectKeys = await withOcrDatabase(env, options, (db) =>
+    db.transaction(async (tx) => {
+      const job = await getOwnedLiveScanRow(tx, userId, jobUid, true);
+      if (job.status !== "capturing") return [];
+      const now = new Date();
+      const removed = await tx
+        .update(pgOcrImagesTable)
+        .set({ status: "cancelled", updatedAt: now })
+        .where(and(eq(pgOcrImagesTable.jobUid, job.uid), eq(pgOcrImagesTable.status, "pending_upload")))
+        .returning({ objectKey: pgOcrImagesTable.objectKey });
+      const confirmed = (await listImageRows(tx, job.uid)).filter((image) => image.status !== "cancelled");
+      if (confirmed.length === 0) {
+        await tx
+          .update(pgOcrJobsTable)
+          .set({ status: "cancelled", totalImages: 0, expiresAt: now, completedAt: now, updatedAt: now })
+          .where(and(eq(pgOcrJobsTable.uid, job.uid), eq(pgOcrJobsTable.status, "capturing")));
+        return removed.map(({ objectKey }) => objectKey);
+      }
+      await tx
+        .update(pgOcrJobsTable)
+        .set({ status: "processing", totalImages: confirmed.length, updatedAt: now })
+        .where(and(eq(pgOcrJobsTable.uid, job.uid), eq(pgOcrJobsTable.status, "capturing")));
+      await updateJobCounts(tx, job.uid);
+      await finalizeIfTerminal(tx, job.uid, job.generation);
+      return removed.map(({ objectKey }) => objectKey);
+    }),
+  );
+  // The rows stay (cancelled), so the scheduled purge deletes these objects too if this delete fails.
+  if (removedObjectKeys.length > 0) {
+    await deleteR2Objects(env.OCR_UPLOADS, removedObjectKeys).catch((error) => {
+      getLogger(env, options.ctx, { job: "ocr-live-scan" }).warn("Unconfirmed screen-share frames were not deleted", {
+        jobUid,
+        frameCount: removedObjectKeys.length,
+        error: error instanceof Error ? error.message : "unknown",
+      });
+    });
+  }
+  return (await getOcrJob(env, userId, jobUid, options)) as OcrJobView;
+}
+
+export type OcrLiveFrameResult = {
+  /** Increases with every stored result; the page asks for results after the last cursor it has. */
+  cursor: number;
+  imageUid: string;
+  result: unknown;
+};
+
+/**
+ * The scan's state and the frame results stored after `afterCursor`, in the order they were stored. A page polls this
+ * while it shares the screen and builds its progress list from the results.
+ */
+export async function getOcrLiveScanProgress(
+  env: Pick<Env, "HYPERDRIVE">,
+  userId: number,
+  jobUid: string,
+  afterCursor: number,
+  options: OcrRepositoryOptions = {},
+): Promise<{ job: OcrJobView; results: OcrLiveFrameResult[]; cursor: number } | null> {
+  const job = await getOcrJob(env, userId, jobUid, options);
+  if (job?.inputSource !== "screen_share") return null;
+  const rows = await withOcrDatabase(env, options, (db) =>
+    db
+      .select({
+        cursor: pgOcrImageResultsTable.id,
+        imageUid: pgOcrImagesTable.uid,
+        result: pgOcrImageResultsTable.resultJson,
+      })
+      .from(pgOcrImageResultsTable)
+      .innerJoin(
+        pgOcrImagesTable,
+        and(
+          eq(pgOcrImagesTable.uid, pgOcrImageResultsTable.imageUid),
+          eq(pgOcrImagesTable.generation, pgOcrImageResultsTable.generation),
+        ),
+      )
+      .where(
+        and(
+          eq(pgOcrImagesTable.jobUid, jobUid),
+          eq(pgOcrImagesTable.status, "succeeded"),
+          gt(pgOcrImageResultsTable.id, afterCursor),
+        ),
+      )
+      .orderBy(asc(pgOcrImageResultsTable.id))
+      .limit(OCR_LIVE_RESULT_PAGE_SIZE),
+  );
+  return { job, results: rows, cursor: rows.at(-1)?.cursor ?? afterCursor };
+}
+
 async function submitStudentVideoOcrJob(
   env: Env,
   userId: number,
@@ -519,10 +838,12 @@ export async function getOcrJob(
     return {
       uid: job.uid,
       jobKind: job.jobKind,
+      inputSource: job.inputSource ?? "upload",
       status: job.status,
       generation: job.generation,
       progress: { completed: job.completedImages, failed: job.failedImages, total: job.totalImages },
-      images: images.map((image) => ({
+      // A screen-share frame left unconfirmed when the capture stopped is no longer part of the job.
+      images: images.filter((image) => image.status !== "cancelled").map((image) => ({
         uid: image.uid,
         filename: image.originalFilename,
         status: image.status,
@@ -582,7 +903,8 @@ export async function listRecentOcrJobs(
         and(
           eq(pgOcrJobsTable.userId, userId),
           options.jobKind ? eq(pgOcrJobsTable.jobKind, options.jobKind) : undefined,
-          ne(pgOcrJobsTable.status, "uploading"),
+          // Like an upload, a screen share still capturing has no fixed input set yet.
+          notInArray(pgOcrJobsTable.status, ["uploading", "capturing"]),
           gt(pgOcrJobsTable.expiresAt, new Date()),
         ),
       )
@@ -977,6 +1299,8 @@ export async function claimOcrTask(
         if (!job || job.generation !== task.generation) return { disposition: "stale" };
         if (["cancelled", "expired", "failed"].includes(job.status)) return { disposition: "cancelled" };
         if (job.status === "review_ready") return { disposition: "already_completed" };
+        // A screen share still capturing has no fixed input set: it is finalized only after it stops.
+        if (job.status === "capturing") return { disposition: "stale" };
         const results = await tx
           .select({
             uid: pgOcrImagesTable.uid,
@@ -1532,7 +1856,7 @@ export async function commitOcrTaskResult(
 export async function publishPendingOcrOutbox(
   env: Env,
   limit = 25,
-  options: OcrRepositoryOptions = {},
+  options: OcrRepositoryOptions & { liveOnly?: boolean } = {},
 ): Promise<number> {
   if (!env.OCR_TASKS) return 0;
   const rows = await withOcrDatabase(env, options, (db) =>
@@ -1540,7 +1864,14 @@ export async function publishPendingOcrOutbox(
       const candidates = await tx
         .select({ id: pgOcrOutboxTable.id })
         .from(pgOcrOutboxTable)
-        .where(and(eq(pgOcrOutboxTable.status, "pending"), lte(pgOcrOutboxTable.availableAt, new Date())))
+        .where(
+          and(
+            eq(pgOcrOutboxTable.status, "pending"),
+            lte(pgOcrOutboxTable.availableAt, new Date()),
+            // A screen-share wake-up publishes only screen-share tasks, so batch rows ahead of them do not delay them.
+            options.liveOnly ? sql`${pgOcrOutboxTable.payload}->>'scanUid' is not null` : undefined,
+          ),
+        )
         .orderBy(asc(pgOcrOutboxTable.id))
         .limit(limit)
         .for("update", { skipLocked: true });
@@ -1599,16 +1930,22 @@ export async function publishPendingOcrOutbox(
   return published;
 }
 
-// Student video tasks go to the video queue, which a runner of their own reads, so a long video never holds up image
-// recognition; every other task goes to the OCR task queue.
+// Screen-share tasks (those with a scanUid) go to the live queue; student video tasks go to the video queue, which a
+// runner of their own reads, so a long video never holds up image recognition; every other task goes to the OCR task
+// queue.
 async function publishOcrTask(env: Env, task: OcrTaskMessage, fetcher: typeof fetch): Promise<void> {
-  const video = task.type === "ocr.student_detail_video.recognize.v1";
+  const live = task.scanUid !== undefined;
+  const video = !live && task.type === "ocr.student_detail_video.recognize.v1";
   if (env.OCR_QUEUE_API_URL || env.OCR_QUEUE_API_TOKEN) {
     if (!env.OCR_QUEUE_API_URL || !env.OCR_QUEUE_API_TOKEN) {
       throw new Error("로컬 OCR Queue REST 설정이 완료되지 않았어요");
     }
-    const queueUrl = video ? env.OCR_VIDEO_QUEUE_API_URL : env.OCR_QUEUE_API_URL;
-    if (!queueUrl) throw new Error("로컬 OCR 동영상 Queue REST 설정이 완료되지 않았어요");
+    const queueUrl = live ? env.OCR_LIVE_QUEUE_API_URL : video ? env.OCR_VIDEO_QUEUE_API_URL : env.OCR_QUEUE_API_URL;
+    if (!queueUrl) {
+      throw new Error(
+        live ? "로컬 OCR 화면 공유 Queue REST 설정이 완료되지 않았어요" : "로컬 OCR 동영상 Queue REST 설정이 완료되지 않았어요",
+      );
+    }
     const response = await fetcher(`${queueUrl.replace(/\/$/, "")}/messages`, {
       method: "POST",
       headers: {
@@ -1621,6 +1958,11 @@ async function publishOcrTask(env: Env, task: OcrTaskMessage, fetcher: typeof fe
     if (!response.ok || result?.success !== true) {
       throw new Error(`Cloudflare Queue publish failed: HTTP ${response.status}`);
     }
+    return;
+  }
+  if (live) {
+    if (!env.OCR_LIVE_TASKS) throw new Error("OCR 화면 공유 Queue binding을 찾을 수 없어요");
+    await env.OCR_LIVE_TASKS.send(task, { contentType: "json" });
     return;
   }
   if (video) {
@@ -1757,6 +2099,24 @@ export async function reconcileOcrJobs(env: Env, options: OcrRepositoryOptions =
           createdAt: pgOcrJobsTable.createdAt,
           totalImages: pgOcrJobsTable.totalImages,
         });
+      // A screen share with no frame, result or stop for as long as an upload may take was abandoned (tab closed,
+      // connection lost). It expires like an unfinished upload; only its confirmed frames count against the quota.
+      await tx
+        .update(pgOcrJobsTable)
+        .set({
+          status: "expired",
+          totalImages: sql`(select count(*)::integer from ${pgOcrImagesTable} where ${pgOcrImagesTable.jobUid} = ${pgOcrJobsTable.uid} and ${pgOcrImagesTable.status} not in ('pending_upload', 'cancelled'))`,
+          expiresAt: now,
+          purgeAfter: now,
+          updatedAt: now,
+          completedAt: now,
+        })
+        .where(
+          and(
+            eq(pgOcrJobsTable.status, "capturing"),
+            lt(pgOcrJobsTable.updatedAt, new Date(now.getTime() - OCR_LIVE_CAPTURE_IDLE_SECONDS * 1000)),
+          ),
+        );
       const terminalJobs = await tx
         .select({ uid: pgOcrJobsTable.uid, generation: pgOcrJobsTable.generation })
         .from(pgOcrJobsTable)
@@ -2198,11 +2558,13 @@ async function updateJobCounts(db: OcrDatabase, jobUid: string) {
 
 async function finalizeIfTerminal(db: OcrDatabase, jobUid: string, generation: number) {
   const jobs = await db
-    .select({ status: pgOcrJobsTable.status })
+    .select({ status: pgOcrJobsTable.status, inputSource: pgOcrJobsTable.inputSource })
     .from(pgOcrJobsTable)
     .where(and(eq(pgOcrJobsTable.uid, jobUid), eq(pgOcrJobsTable.generation, generation)))
     .for("update");
   if (!jobs[0]) return;
+  // Between two frames of a screen share no image is active, but more frames may follow until the user stops.
+  if (jobs[0].status === "capturing") return;
   const state = await readJobImageCounts(db, jobUid);
   if (state.active > 0) return;
   if (state.succeeded === 0) {
@@ -2219,7 +2581,13 @@ async function finalizeIfTerminal(db: OcrDatabase, jobUid: string, generation: n
       );
     return;
   }
-  await insertOutbox(db, { type: "ocr.job.finalize.v1", taskUid: jobUid, generation });
+  await insertOutbox(db, {
+    type: "ocr.job.finalize.v1",
+    taskUid: jobUid,
+    generation,
+    // A screen share is finalized on the live queue, together with its frames.
+    ...(jobs[0].inputSource === "screen_share" ? { scanUid: jobUid } : {}),
+  });
   await db
     .update(pgOcrJobsTable)
     .set({ status: "finalizing", updatedAt: new Date() })

@@ -12,6 +12,8 @@ declare global {
     OCR_QUEUE_API_URL?: string;
     /** Cloudflare Queue REST endpoint of the student video queue, used only by local E2E development. */
     OCR_VIDEO_QUEUE_API_URL?: string;
+    /** Cloudflare Queue REST endpoint of the live (screen-share) queue, used only by local E2E development. */
+    OCR_LIVE_QUEUE_API_URL?: string;
     /** Cloudflare API token with Queues Write permission, used only by local E2E development. */
     OCR_QUEUE_API_TOKEN?: string;
     /** Federated credential binding for api.anthropic.com, declared only in the production environments. */

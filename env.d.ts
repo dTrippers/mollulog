@@ -6,6 +6,8 @@ interface Env {
   OCR_TASKS?: Queue<OcrTaskMessage>;
   /** Student detail video tasks: read by the AOI pod's video runner, so videos never wait behind images or block them. */
   OCR_VIDEO_TASKS?: Queue<OcrTaskMessage>;
+  /** Screen-share frames and finalizers: the AOI runner serves this queue before OCR_TASKS. */
+  OCR_LIVE_TASKS?: Queue<OcrTaskMessage>;
   DISCORD_NOTIFICATIONS_QUEUE?: Queue<DiscordConnectionRequestQueueMessage>;
   OCR_UPLOADS: R2Bucket;
   HOST: string;

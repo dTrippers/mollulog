@@ -108,7 +108,7 @@ describe("OCR cell apply", () => {
       versions: { ...job.versions, schema: "2" },
     } as never);
     const response = expectDataResult<{ summary: { applicableChanged: number } }>(
-      await action(createArgs({ resultGeneration: 4, cells: [{ imageIndex: 0, position: 3, itemUid: "100" }] })),
+      await action(createArgs({ resultGeneration: 4, cells: [{ imageUid: "image-1", position: 3, itemUid: "100" }] })),
     );
     expect(response.init?.status).toBe(201);
     expect(mockedGetInventory).toHaveBeenCalledWith(env, 7, ["23", "equipment:23", "501000", "100"]);
@@ -179,7 +179,7 @@ describe("OCR cell apply", () => {
 
   it("rejects a stale generation before applying", async () => {
     const response = expectDataResult<{ error: string }>(
-      await action(createArgs({ resultGeneration: 3, cells: [{ imageIndex: 0, position: 0, quantity: 2 }] })),
+      await action(createArgs({ resultGeneration: 3, cells: [{ imageUid: "image-1", position: 0, quantity: 2 }] })),
     );
     expect(response.init?.status).toBe(409);
     expect(mockedCreateAndApply).not.toHaveBeenCalled();
@@ -198,9 +198,9 @@ describe("OCR cell apply", () => {
         createArgs({
           resultGeneration: 4,
           cells: [
-            { imageIndex: 0, position: 0, quantity: 2 },
-            { imageIndex: 0, position: 1, itemUid: "100", quantity: 3 },
-            { imageIndex: 0, position: 2, itemUid: "300", quantity: 7 },
+            { imageUid: "image-1", position: 0, quantity: 2 },
+            { imageUid: "image-1", position: 1, itemUid: "100", quantity: 3 },
+            { imageUid: "image-1", position: 2, itemUid: "300", quantity: 7 },
           ],
         }),
       ),
@@ -297,7 +297,7 @@ describe("OCR cell apply", () => {
     await action(
       createArgs({
         resultGeneration: 4,
-        cells: [{ imageIndex: 0, position: 2, itemUid: "equipment:23", quantity: 4 }],
+        cells: [{ imageUid: "image-1", position: 2, itemUid: "equipment:23", quantity: 4 }],
       }),
     );
 
@@ -314,7 +314,7 @@ describe("OCR cell apply", () => {
     await action(
       createArgs({
         resultGeneration: 4,
-        cells: [{ imageIndex: 0, position: 2, itemUid: "501000", quantity: 4 }],
+        cells: [{ imageUid: "image-1", position: 2, itemUid: "501000", quantity: 4 }],
       }),
     );
 
@@ -329,7 +329,7 @@ describe("OCR cell apply", () => {
 
   it("rejects unknown catalog UIDs and duplicate patch addresses", async () => {
     const unknown = expectDataResult<{ error: string }>(
-      await action(createArgs({ resultGeneration: 4, cells: [{ imageIndex: 0, position: 2, itemUid: "999" }] })),
+      await action(createArgs({ resultGeneration: 4, cells: [{ imageUid: "image-1", position: 2, itemUid: "999" }] })),
     );
     expect(unknown.init?.status).toBe(400);
     const duplicate = expectDataResult<{ error: string }>(
@@ -337,12 +337,76 @@ describe("OCR cell apply", () => {
         createArgs({
           resultGeneration: 4,
           cells: [
-            { imageIndex: 0, position: 2, quantity: 1 },
-            { imageIndex: 0, position: 2, quantity: 2 },
+            { imageUid: "image-1", position: 2, quantity: 1 },
+            { imageUid: "image-1", position: 2, quantity: 2 },
           ],
         }),
       ),
     );
     expect(duplicate.init?.status).toBe(400);
+  });
+
+  describe("screen-share result", () => {
+    const scan = {
+      ...job,
+      uid: "scan-1",
+      inputSource: "screen_share",
+      images: [
+        { uid: "frame-1", filename: "frame-0001.webp", status: "succeeded", inputSha256: "a".repeat(64) },
+        { uid: "frame-2", filename: "frame-0002.webp", status: "succeeded", inputSha256: "b".repeat(64) },
+      ],
+      result: {
+        images: [
+          {
+            filename: "frame-0001.webp",
+            observations: [{ resource_uid: "300", quantity: 4, quantity_exact: true, candidates: [] }],
+          },
+          {
+            filename: "frame-0002.webp",
+            observations: [{ resource_uid: "300", quantity: 5, quantity_exact: true, candidates: [] }],
+          },
+        ],
+      },
+    };
+
+    it("applies the quantity picked for an undecided UID, addressed by frame UID, after the scan stopped", async () => {
+      mockedGetOcrJob.mockResolvedValue(scan as never);
+
+      const response = expectDataResult<{ summary: { applicableChanged: number } }>(
+        await action(createArgs({ resultGeneration: 4, cells: [{ imageUid: "frame-2", position: 0, quantity: 5 }] })),
+      );
+
+      expect(response.init?.status).toBe(201);
+      expect(mockedCreateAndApply).toHaveBeenCalledWith(
+        env,
+        7,
+        expect.objectContaining({
+          toolName: "아이템 화면 공유 인식",
+          entries: [expect.objectContaining({ entryKey: "300", value: 5 })],
+        }),
+      );
+    });
+
+    it("applies nothing for an undecided UID that was not picked", async () => {
+      mockedGetOcrJob.mockResolvedValue(scan as never);
+
+      const response = expectDataResult<{ error: string }>(
+        await action(createArgs({ resultGeneration: 4, cells: [] })),
+      );
+
+      expect(response.init?.status).toBe(400);
+      expect(mockedCreateAndApply).not.toHaveBeenCalled();
+    });
+
+    it("rejects a cell addressed by image position instead of image UID", async () => {
+      mockedGetOcrJob.mockResolvedValue(scan as never);
+
+      const response = expectDataResult<{ error: string }>(
+        await action(createArgs({ resultGeneration: 4, cells: [{ imageIndex: 1, position: 0, quantity: 5 }] })),
+      );
+
+      expect(response.init?.status).toBe(400);
+      expect(response.data.error).toBe("반영할 셀 정보를 확인해주세요");
+    });
   });
 });

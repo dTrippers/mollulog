@@ -33,6 +33,7 @@ export const workerEnvKeys = [
   "SERVER_SENTRY_DSN",
   "OCR_QUEUE_API_URL",
   "OCR_VIDEO_QUEUE_API_URL",
+  "OCR_LIVE_QUEUE_API_URL",
   "OCR_QUEUE_API_TOKEN",
   "BAQL_API_KEY",
 ];

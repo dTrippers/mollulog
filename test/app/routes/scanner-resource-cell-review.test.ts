@@ -7,6 +7,7 @@ import {
   buildCellReviewAttentionCounts,
   buildCellReviewPreviewSummary,
   CellReviewPanel,
+  evaluateCellReview,
   getCellReviewCandidateList,
   type ReviewCell,
 } from "~/routes/scanner.resource._components/resource-cell-review";
@@ -128,8 +129,8 @@ describe("resource cell review preview", () => {
     };
 
     expect(buildCellApplyPayload(cells, edits)).toEqual([
-      { imageIndex: 0, position: 0, excluded: true },
-      { imageIndex: 0, position: 1, quantity: 7 },
+      { imageUid: "image-1", position: 0, excluded: true },
+      { imageUid: "image-1", position: 1, quantity: 7 },
     ]);
     expect(buildCellReviewPreviewSummary(cells, edits, { "100": 2, "200": 3 })).toEqual({
       applicableChanged: 1,
@@ -277,5 +278,61 @@ describe("resource cell review preview", () => {
     );
 
     expect(markup).toContain('aria-label="A 같은 모양의 아이템 선택"');
+  });
+});
+
+describe("screenshot review quantity picks", () => {
+  function screenshotCell(imageIndex: number, quantity: number): ReviewCell {
+    return {
+      imageIndex,
+      position: 0,
+      imageUid: `shot-${imageIndex}`,
+      filename: `shot-${imageIndex}.png`,
+      imageContentKey: String(imageIndex).repeat(64),
+      width: 100,
+      height: 100,
+      bbox: null,
+      status: "recognized",
+      itemUid: "100",
+      resource: { uid: "100", name: "A", rarity: 1 },
+      currentQuantity: 0,
+      quantity,
+      quantityExact: true,
+      quantityKnown: true,
+      candidates: [],
+      reasons: [],
+    };
+  }
+  const split = [screenshotCell(0, 5), screenshotCell(1, 6)];
+
+  it("lists an undecided UID with its readings and applies nothing for it until one is picked", () => {
+    const { evaluation, undecided } = evaluateCellReview(split, {}, {}, { "100": 0 });
+
+    expect(undecided.unresolvedUids).toEqual([
+      expect.objectContaining({
+        itemUid: "100",
+        readings: [
+          { quantity: 5, images: 1 },
+          { quantity: 6, images: 1 },
+        ],
+      }),
+    ]);
+    expect(evaluation.changedEntries).toEqual([]);
+    expect(buildCellApplyPayload(split, {})).toEqual([]);
+  });
+
+  it("applies the picked reading through the image UID of one of its cells", () => {
+    const { evaluation, undecided } = evaluateCellReview(split, {}, { "100": 6 }, { "100": 0 });
+
+    expect(undecided.unresolvedUids.map(({ itemUid }) => itemUid)).toEqual(["100"]);
+    expect(evaluation.changedEntries.map(({ itemUid, quantity }) => [itemUid, quantity])).toEqual([["100", 6]]);
+    expect(buildCellApplyPayload(split, {}, { "100": 6 })).toEqual([{ imageUid: "shot-0", position: 0, quantity: 6 }]);
+    expect(buildCellReviewPreviewSummary(split, {}, { "100": 0 }, { "100": 6 }).applicableChanged).toBe(1);
+  });
+
+  it("ignores a pick for a UID that the cells already decide", () => {
+    const agreeing = [screenshotCell(0, 5), screenshotCell(1, 5)];
+
+    expect(buildCellApplyPayload(agreeing, {}, { "100": 9 })).toEqual([]);
   });
 });
