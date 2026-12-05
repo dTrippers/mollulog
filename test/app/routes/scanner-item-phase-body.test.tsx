@@ -139,6 +139,37 @@ describe("item scanner step body", () => {
     mockSearch = "job=job-1";
   });
 
+  describe("failure notice while recognizing", () => {
+    const NOTICE = "스크린샷 1장을 인식하지 못했어요. 나머지 스크린샷은 계속 인식해요.";
+    const partlyFailed = {
+      ...baseJob,
+      status: "processing",
+      progress: { completed: 1, failed: 1, total: 3 },
+      images: [
+        { uid: "image-1", filename: "shot-1.png", status: "succeeded" },
+        { uid: "image-2", filename: "shot-2.png", status: "failed" },
+        { uid: "image-3", filename: "shot-3.png", status: "processing" },
+      ],
+      reviewMode: undefined,
+      cells: undefined,
+    };
+
+    it("tells a screenshot job how many screenshots failed", async () => {
+      mockRequestScannerJson.mockResolvedValue(partlyFailed);
+      render(<ResourceScanner />);
+
+      await waitFor(() => expect(screen.queryByText(NOTICE)).not.toBeNull());
+    });
+
+    it("shows no failure notice for a screen-share job", async () => {
+      mockRequestScannerJson.mockResolvedValue({ ...partlyFailed, inputSource: "screen_share" });
+      render(<ResourceScanner />);
+
+      await waitFor(() => expect(screen.queryByText("아이템 인식 중")).not.toBeNull());
+      expect(screen.queryByText(NOTICE)).toBeNull();
+    });
+  });
+
   it("counts a waiting screen-share job's images as captures", async () => {
     mockRequestScannerJson.mockResolvedValue({ ...phaseCases[0].job, inputSource: "screen_share" });
     render(<ResourceScanner />);

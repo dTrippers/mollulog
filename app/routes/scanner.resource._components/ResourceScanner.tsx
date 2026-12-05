@@ -1047,7 +1047,8 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
               ? "페이지를 닫아도 차례가 오면 인식을 시작해요."
               : "페이지를 닫아도 인식은 계속돼요."}
           </p>
-          {job.progress.failed > 0 ? (
+          {/* A screen share shows no failure notice (owner's decision, 2026-12-05). */}
+          {job.progress.failed > 0 && job.inputSource !== "screen_share" ? (
             <ScannerFailureNotice>
               스크린샷 {job.progress.failed}장을 인식하지 못했어요. 나머지 스크린샷은 계속 인식해요.
             </ScannerFailureNotice>
