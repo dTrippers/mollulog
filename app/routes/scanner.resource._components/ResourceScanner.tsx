@@ -1107,8 +1107,8 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
       </>
     ) : null;
 
-  // A screen share shows no per-frame failures: while it is recognized it shows progress only, and a failed one says
-  // the job failed without the per-frame list (owner's decision, 2026-12-05).
+  // A screen share shows no per-frame failures: no failure notice (owner's decision, 2026-12-05); progress only while it
+  // is recognized, and a failed one says the job failed without the per-frame list (Coordinator decisions L10, L11).
   const showsFailures = job?.inputSource !== "screen_share";
   const endStep =
     job && isTerminal ? (
