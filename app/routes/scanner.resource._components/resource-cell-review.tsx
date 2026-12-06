@@ -396,7 +396,8 @@ function CellReviewTile({
         }
       : !selectedUid || unavailable
         ? { label: "확인 필요", title: "아이템을 확인해 주세요", tone: "destructive" as const }
-        : quantity === ""
+        : // Empty, negative, fractional or anything else that is not a quantity: the cell is left out of the apply.
+          parsePreviewQuantity(quantity) === null
           ? { label: "수량 확인", title: "수량을 확인해 주세요", tone: "destructive" as const }
           : !cell.quantityExact && !edit.quantityTouched
             ? { label: "근사 수량", title: "근사 수량으로 인식됐어요", tone: "attention" as const }

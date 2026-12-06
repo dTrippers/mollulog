@@ -165,6 +165,44 @@ describe("resource cell review preview", () => {
     ).toEqual({ applicableChanged: 0, unchangedSafe: 0, omitted: 1, omittedReasons: { excluded: 1 } });
   });
 
+  it("marks a typed quantity that is not a quantity and leaves its cell out, as an empty one", () => {
+    const secondImage: ReviewCell = {
+      ...cells[0],
+      imageIndex: 1,
+      imageUid: "image-2",
+      imageContentKey: "b".repeat(64),
+    };
+    const badge = (typed: string) =>
+      renderToStaticMarkup(
+        createElement(CellReviewPanel, {
+          jobUid: "job-1",
+          selectedImageUid: null,
+          cells: [cells[0]],
+          edits: { "0:0": { quantity: typed, quantityTouched: true } },
+          candidateDetails: {},
+          disabled: false,
+          onHighlightChange: () => {},
+          onLoadCandidates: () => {},
+          onEdit: () => {},
+        }),
+      ).includes("수량 확인");
+
+    expect(badge("7")).toBe(false);
+    for (const typed of ["", "-3", "1.5"]) {
+      expect(badge(typed)).toBe(true);
+      const edits = { "0:0": { quantity: typed, quantityTouched: true } };
+      expect(buildCellApplyPayload([cells[0], secondImage], edits)).toEqual([
+        { imageUid: "image-1", position: 0, excluded: true },
+      ]);
+      expect(buildCellReviewPreviewSummary([cells[0], secondImage], edits, { "100": 2 })).toEqual({
+        applicableChanged: 1,
+        unchangedSafe: 0,
+        omitted: 1,
+        omittedReasons: { excluded: 1 },
+      });
+    }
+  });
+
   it("holds no user quantity for a cell typed back to its own exact reading", () => {
     const secondImage: ReviewCell = {
       ...cells[0],
