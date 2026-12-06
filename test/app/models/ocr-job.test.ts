@@ -1930,3 +1930,96 @@ describe("PostgreSQL OCR control plane", () => {
     });
   });
 });
+
+describe("publishing next to the video and screen-share queues", () => {
+  // A frame of a scan, a student video and every other task, each with all three queues configured.
+  const routed = [
+    {
+      kind: "a screen-share frame",
+      task: { type: "ocr.image.recognize.v1", taskUid: "frame-1", generation: 1, scanUid: "scan-1" },
+      queue: "live",
+    },
+    {
+      kind: "a screen-share finalizer",
+      task: { type: "ocr.job.finalize.v1", taskUid: "job-1", generation: 1, scanUid: "scan-1" },
+      queue: "live",
+    },
+    {
+      kind: "a student video",
+      task: { type: "ocr.student_detail_video.recognize.v1", taskUid: "video-1", generation: 1 },
+      queue: "video",
+    },
+    {
+      kind: "an uploaded image",
+      task: { type: "ocr.image.recognize.v1", taskUid: "image-1", generation: 1 },
+      queue: "shared",
+    },
+    {
+      kind: "a student image",
+      task: { type: "ocr.student_detail_image.recognize.v1", taskUid: "student-image-1", generation: 1 },
+      queue: "shared",
+    },
+  ] as const;
+
+  function outboxClient(task: unknown) {
+    return createClient((sql) => {
+      if (sql.includes('select "id" from "ocr_outbox"')) return [[1]];
+      if (sql.includes('returning "uid", "payload", "attempts"')) return [["outbox-1", task, 0]];
+      return [];
+    }).client;
+  }
+
+  it.each(routed)("sends $kind to the $queue queue binding only", async ({ task, queue }) => {
+    const sends = {
+      shared: jest.fn(async (_body: unknown, _options?: unknown) => undefined),
+      video: jest.fn(async (_body: unknown, _options?: unknown) => undefined),
+      live: jest.fn(async (_body: unknown, _options?: unknown) => undefined),
+    };
+    const client = outboxClient(task);
+
+    await expect(
+      publishPendingOcrOutbox(
+        createEnv({
+          OCR_TASKS: { send: sends.shared } as unknown as Queue,
+          OCR_VIDEO_TASKS: { send: sends.video } as unknown as Queue,
+          OCR_LIVE_TASKS: { send: sends.live } as unknown as Queue,
+        }),
+        25,
+        { createClient: () => client },
+      ),
+    ).resolves.toBe(1);
+
+    for (const [name, send] of Object.entries(sends)) {
+      if (name === queue) expect(send).toHaveBeenCalledWith(task, { contentType: "json" });
+      else expect(send).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each(routed)("posts $kind to the $queue Queue REST endpoint in local E2E development", async ({ task, queue }) => {
+    const fetchQueue = jest.fn(async (_input: Parameters<typeof fetch>[0], _init?: Parameters<typeof fetch>[1]) =>
+      Response.json({ success: true }),
+    );
+    const client = outboxClient(task);
+    const base = "https://api.cloudflare.com/client/v4/accounts/account/queues";
+
+    await expect(
+      publishPendingOcrOutbox(
+        createEnv({
+          OCR_TASKS: { send: jest.fn() } as unknown as Queue,
+          OCR_QUEUE_API_URL: `${base}/shared`,
+          OCR_VIDEO_QUEUE_API_URL: `${base}/video`,
+          OCR_LIVE_QUEUE_API_URL: `${base}/live`,
+          OCR_QUEUE_API_TOKEN: "queue-token",
+        }),
+        25,
+        { createClient: () => client, fetch: fetchQueue as unknown as typeof fetch },
+      ),
+    ).resolves.toBe(1);
+
+    expect(fetchQueue).toHaveBeenCalledTimes(1);
+    expect(fetchQueue).toHaveBeenCalledWith(
+      `${base}/${queue}/messages`,
+      expect.objectContaining({ body: JSON.stringify({ body: task, content_type: "json" }) }),
+    );
+  });
+});
