@@ -5,6 +5,7 @@ import { requestScannerJson, ScannerApiRequestError } from "../scanner._componen
 import type { ScannerUploadQuota } from "../scanner._components/UploadQuotaMeter";
 import type { LiveCaptureWorkerMessage, LiveCaptureWorkerRequest } from "./live-capture.worker";
 import type { LiveCaptureGuideState } from "./live-guide";
+import { holdLiveScanStop, liveScanStopUrl, releaseLiveScanStop } from "./live-scan-stops";
 
 /** A frame the worker picked and encoded. */
 export type LivePickedFrame = { blob: Blob; sha256: string };
@@ -103,8 +104,20 @@ export function isLiveScanSupported(scope: unknown = typeof window === "undefine
 /** The capture a session ends when it stops taking frames. */
 export type LiveCaptureHandle = { stop: () => void };
 
+// Stop attempts after which the page shows the scan failed; the stop is still retried for as long as the page lives.
 const LIVE_STOP_ATTEMPTS = 3;
 const LIVE_STOP_RETRY_MS = 1000;
+const LIVE_STOP_RETRY_MAX_MS = 30_000;
+
+/** The wait before stop attempt `attempt + 1`: 1 s, 2 s, then doubling up to 30 s. */
+export function liveStopRetryDelay(attempt: number): number {
+  return Math.min(LIVE_STOP_RETRY_MS * 2 ** (attempt - 1), LIVE_STOP_RETRY_MAX_MS);
+}
+
+/** Whether the server answered a stop (any HTTP status but a 5xx); a network error or a 5xx is tried again. */
+function stopAnswered(error: unknown): boolean {
+  return error instanceof ScannerApiRequestError && error.status !== undefined && error.status < 500;
+}
 // An encoder that fails this many picked frames in a row (no WebP support, a lost context) is not going to recover.
 const LIVE_FRAME_ERROR_LIMIT = 3;
 // Frames that could not be sent, in a row, after which the scan ends the same way (storage refusing every upload).
@@ -181,6 +194,7 @@ export class LiveScanSession {
         body: JSON.stringify({ inputSource: "screen_share" }),
       });
       this.onQuota(created.quota);
+      holdLiveScanStop(created.jobUid);
       this.update({ state: "capturing", jobUid: created.jobUid });
       this.schedulePoll(0);
       // Frames picked while the scan was being created are sent now.
@@ -263,26 +277,55 @@ export class LiveScanSession {
     const jobUid = this.snapshot.jobUid as string;
     for (let attempt = 1; ; attempt += 1) {
       try {
-        const stopped = await this.deps.requestJson<{
-          status: string;
-          progress: LiveProgressResponse["progress"];
-          quota?: ScannerUploadQuota;
-        }>(`/api/ocr/jobs/${encodeURIComponent(jobUid)}/stop`, { method: "POST" });
+        const stopped = await this.requestStop(jobUid);
+        releaseLiveScanStop(jobUid);
         if (stopped.quota) this.onQuota(stopped.quota);
         this.applyProgress(stopped.status, stopped.progress);
         this.update({ state: TERMINAL_STATUSES.has(stopped.status) ? "done" : "finishing" });
         break;
       } catch (error) {
-        // A stop that did not get through is sent again for the same scan; a scan that no longer exists is not.
-        const missing = error instanceof ScannerApiRequestError && error.status === 404;
-        if (missing || attempt === LIVE_STOP_ATTEMPTS) {
+        // A stop the server answered with an error (a scan that no longer exists, for one) is not sent again.
+        if (stopAnswered(error)) {
+          releaseLiveScanStop(jobUid);
           this.update({ state: "failed", error: requestErrorMessage(error) });
           return;
         }
-        await this.wait(LIVE_STOP_RETRY_MS * attempt);
+        // A stop that did not get through is sent again for the same scan. After a few attempts the page shows the
+        // scan failed, and the stop keeps being retried apart from the page.
+        if (attempt === LIVE_STOP_ATTEMPTS) {
+          this.update({ state: "failed", error: requestErrorMessage(error) });
+          void this.keepStopping(jobUid, attempt);
+          return;
+        }
+        await this.wait(liveStopRetryDelay(attempt));
       }
     }
     if (this.state() === "finishing") this.schedulePoll(0);
+  }
+
+  private requestStop(jobUid: string) {
+    return this.deps.requestJson<{
+      status: string;
+      progress: LiveProgressResponse["progress"];
+      quota?: ScannerUploadQuota;
+    }>(liveScanStopUrl(jobUid), { method: "POST" });
+  }
+
+  // Retries a stop that has not got through, with a growing wait, until the server answers it.
+  private async keepStopping(jobUid: string, attempts: number): Promise<void> {
+    for (let attempt = attempts; ; attempt += 1) {
+      await this.wait(liveStopRetryDelay(attempt));
+      try {
+        await this.requestStop(jobUid);
+        releaseLiveScanStop(jobUid);
+        return;
+      } catch (error) {
+        if (stopAnswered(error)) {
+          releaseLiveScanStop(jobUid);
+          return;
+        }
+      }
+    }
   }
 
   private startSending() {
@@ -413,12 +456,15 @@ export class LiveScanSession {
         return;
       }
       if (this.snapshot.state === "capturing" && progress.status !== "capturing") {
-        // Stopped elsewhere or expired: no frame is taken any more.
+        // Stopped elsewhere or expired: no frame is taken any more, and no stop is needed.
+        if (this.snapshot.jobUid) releaseLiveScanStop(this.snapshot.jobUid);
         this.acceptingFrames = false;
         this.update({ state: TERMINAL_STATUSES.has(progress.status) ? "done" : "finishing" });
       }
     } catch (error) {
       if (error instanceof ScannerApiRequestError && error.status === 404) {
+        // A scan that no longer exists needs no stop.
+        if (this.snapshot.jobUid) releaseLiveScanStop(this.snapshot.jobUid);
         this.acceptingFrames = false;
         this.update({ state: "failed", error: error.message });
         return;

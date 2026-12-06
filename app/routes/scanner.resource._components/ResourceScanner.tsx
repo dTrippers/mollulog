@@ -1,6 +1,6 @@
 import { ArrowPathIcon, ArrowRightIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigation, useOutletContext } from "react-router";
+import { Link, useLocation, useNavigation, useOutletContext } from "react-router";
 import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb";
 import { ScannerCompletionSummary } from "~/components/v2/features/scanner/ScannerCompletionSummary";
 import { ScannerEndBlock } from "~/components/v2/features/scanner/ScannerEndBlock";
@@ -423,9 +423,6 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   // The server refused an apply of this job because this page has another review rule.
   const [applyRuleStale, setApplyRuleStale] = useState(false);
   const liveSessionRef = useRef<LiveScanSession | null>(null);
-  // Scans the page let go of (another job was opened) until their stop is answered, so leaving the page still stops
-  // them.
-  const stoppingSessionsRef = useRef(new Set<LiveScanSession>());
   // The guide window: what the capture reports while sharing, and whether the page shows the scan's result.
   const guideWindow = useLiveGuideWindow();
   const [captureGuide, setCaptureGuide] = useState<LiveCaptureGuideState | null>(null);
@@ -488,10 +485,14 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
 
   const selectedJobUidRef = useRef(selectedJobUid);
   selectedJobUidRef.current = selectedJobUid;
-  // A navigation still loading (another job opened from the recent jobs) is the user's choice as much as an opened job.
+  // A navigation still loading to another address (another job opened from the recent jobs) is the user's choice as
+  // much as an opened job; one to the address already shown (the current tab clicked again) is not.
   const navigation = useNavigation();
+  const location = useLocation();
   const navigationPendingRef = useRef(false);
-  navigationPendingRef.current = navigation.location !== undefined;
+  navigationPendingRef.current =
+    navigation.location !== undefined &&
+    (navigation.location.pathname !== location.pathname || navigation.location.search !== location.search);
 
   const unknownCount = useMemo(() => (job?.cells ?? []).filter((cell) => cell.status !== "recognized").length, [job]);
 
@@ -762,22 +763,11 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
       .finally(() => setLiveSnapshot(null));
   }, [liveState]);
 
-  // Leaving the page stops a scan that is still taking frames, so the frames already sent are still recognized and
-  // the result waits in the recent jobs.
+  // Leaving this page (another scanner tab, another site) stops a scan that is still taking frames, so the frames
+  // already sent are still recognized and the result waits in the recent jobs. Closing the tab is covered by the
+  // document's own pagehide listener (`live-scan-stops.ts`), which beacons every scan whose stop is not answered yet.
   useEffect(() => {
-    const onPageHide = () => {
-      // A stop still on its way may not finish before the page is gone; the server's stop is idempotent.
-      for (const session of [liveSessionRef.current, ...stoppingSessionsRef.current]) {
-        const jobUid = session?.current.jobUid;
-        const state = session?.current.state;
-        if ((state === "capturing" || state === "stopping") && jobUid) {
-          navigator.sendBeacon(`/api/ocr/jobs/${encodeURIComponent(jobUid)}/stop`);
-        }
-      }
-    };
-    window.addEventListener("pagehide", onPageHide);
     return () => {
-      window.removeEventListener("pagehide", onPageHide);
       const session = liveSessionRef.current;
       if (session) void session.stop().finally(() => session.dispose());
     };
@@ -790,16 +780,12 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     const session = liveSessionRef.current;
     if (!session || !selectedJobUid || selectedJobUid === session.current.jobUid) return;
     liveSessionRef.current = null;
-    stoppingSessionsRef.current.add(session);
     setLiveSnapshot(null);
     setCaptureGuide(null);
     guideWindow.close();
     void session
       .stop()
-      .finally(() => {
-        stoppingSessionsRef.current.delete(session);
-        session.dispose();
-      })
+      .finally(() => session.dispose())
       .then(() => notifyScannerJobsChanged());
   }, [selectedJobUid]);
 

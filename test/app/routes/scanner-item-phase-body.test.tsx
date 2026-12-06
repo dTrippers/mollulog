@@ -2,8 +2,9 @@
  * @jest-environment jsdom
  */
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { OCR_INVENTORY_REVIEW_RULE_VERSION } from "~/domain/ocr-inventory-review";
+import { forgetLiveScanStops } from "~/routes/scanner.resource._components/live-scan-stops";
 import ResourceScanner, {
   isScannerReviewRuleStale,
   isScannerReviewRuleStaleError,
@@ -18,7 +19,7 @@ const mockRequestScannerJson = jest.fn<(...args: unknown[]) => Promise<unknown>>
 const mockSetSearchParams = jest.fn();
 let mockSearch = "job=job-1";
 // React Router's navigation: `location` is set while a navigation is loading.
-let mockNavigation: { state: string; location?: { search: string } } = { state: "idle" };
+let mockNavigation: { state: string; location?: { pathname: string; search: string } } = { state: "idle" };
 const mockOutletContext = {
   imageUploadQuota: { limit: 200, remaining: 150, nextAvailableAt: null as string | null },
   setImageUploadQuota: jest.fn(),
@@ -34,6 +35,7 @@ jest.mock("react-router", () => ({
   useOutletContext: () => mockOutletContext,
   useSearchParams: () => [new URLSearchParams(mockSearch), mockSetSearchParams],
   useNavigation: () => mockNavigation,
+  useLocation: () => ({ pathname: "/scanner/resource", search: mockSearch ? `?${mockSearch}` : "" }),
 }));
 
 jest.mock("~/routes/scanner._components/scanner-client", () => {
@@ -463,6 +465,7 @@ describe("item scanner screen-share entry", () => {
   beforeEach(() => {
     mockSearch = "";
     mockNavigation = { state: "idle" };
+    forgetLiveScanStops();
     mockRequestScannerJson.mockReset();
     for (const [key, value] of Object.entries(capabilities)) {
       saved[key] = scope[key];
@@ -732,7 +735,7 @@ describe("item scanner screen-share entry", () => {
     );
 
     // The user picked another job from the recent jobs; its navigation is still loading.
-    mockNavigation = { state: "loading", location: { search: "?job=job-2" } };
+    mockNavigation = { state: "loading", location: { pathname: "/scanner/resource", search: "?job=job-2" } };
     act(() => rerenderPage());
     await act(async () => {
       answerLoad(scanJob);
@@ -741,6 +744,82 @@ describe("item scanner screen-share entry", () => {
 
     expect(mockSetSearchParams).not.toHaveBeenCalledWith({ job: "scan-1" }, expect.anything());
     expect(screen.queryByText(REVIEW_TITLE)).toBeNull();
+  });
+
+  it("opens the ended scan's result while a navigation to the address already shown is loading", async () => {
+    let answerLoad: (value: unknown) => void = () => undefined;
+    serveLiveScan(
+      () => ({ status: "review_ready", progress: { completed: 1, failed: 0, total: 1 } }),
+      () => "capturing",
+      () =>
+        new Promise((resolve) => {
+          answerLoad = resolve;
+        }),
+    );
+    await startScan();
+    fireEvent.click(screen.getByRole("button", { name: "공유 종료" }));
+    await waitFor(() =>
+      expect(mockRequestScannerJson.mock.calls.some(([url]) => url === "/api/ocr/jobs/scan-1")).toBe(true),
+    );
+
+    // The current 아이템 tab clicked again: a navigation to the same address.
+    mockNavigation = { state: "loading", location: { pathname: "/scanner/resource", search: "" } };
+    act(() => rerenderPage());
+    await act(async () => {
+      answerLoad(scanJob);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(mockSetSearchParams).toHaveBeenCalledWith({ job: "scan-1" }, { replace: true });
+  });
+
+  describe("leaving the scanner while a stop waits for an upload", () => {
+    const savedFetch = globalThis.fetch;
+    let sendBeacon: jest.Mock<(url: string) => boolean>;
+
+    beforeEach(() => {
+      sendBeacon = jest.fn((_url: string) => true);
+      Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: sendBeacon });
+      // The frame's upload never answers, so a stop waits for it before it is sent.
+      globalThis.fetch = jest.fn(() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
+      serveLiveScan(
+        () => ({ status: "processing", progress: { completed: 0, failed: 0, total: 1 } }),
+        () => "capturing",
+      );
+    });
+
+    afterEach(() => {
+      globalThis.fetch = savedFetch;
+    });
+
+    async function scanWithUploadPending() {
+      const capture = await startScan();
+      act(() => capture.onFrame({ blob: new Blob([new Uint8Array([1])]), sha256: "a" }));
+      await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+    }
+
+    it("stops a scan let go of for another job after the page itself is gone", async () => {
+      await scanWithUploadPending();
+      act(() => openOtherJob());
+      await waitFor(() => expect(screen.queryByText(REVIEW_TITLE)).not.toBeNull());
+      // Another scanner tab (학생 성장도) replaces the page, then the tab is closed.
+      cleanup();
+
+      window.dispatchEvent(new Event("pagehide"));
+
+      expect(stopRequests()).toBe(0);
+      expect(sendBeacon).toHaveBeenCalledWith("/api/ocr/jobs/scan-1/stop");
+    });
+
+    it("stops the scan being shared after the page itself is gone", async () => {
+      await scanWithUploadPending();
+      cleanup();
+
+      window.dispatchEvent(new Event("pagehide"));
+
+      expect(stopRequests()).toBe(0);
+      expect(sendBeacon).toHaveBeenCalledWith("/api/ocr/jobs/scan-1/stop");
+    });
   });
 
   describe("guide window", () => {

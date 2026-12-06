@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { ScannerApiRequestError } from "~/routes/scanner._components/scanner-client";
 import {
   buildLiveProgressEvaluation,
@@ -17,8 +17,14 @@ import {
   type LiveFrameCells,
   LiveScanSession,
   type LiveScanSnapshot,
+  liveStopRetryDelay,
   startLiveCapture,
 } from "~/routes/scanner.resource._components/live-scan-session";
+import {
+  beaconLiveScanStops,
+  forgetLiveScanStops,
+  unansweredLiveScanStops,
+} from "~/routes/scanner.resource._components/live-scan-stops";
 import type { ReviewCell } from "~/routes/scanner.resource._components/resource-cell-review";
 
 const quota = { limit: 200, used: 0, remaining: 200, windowDays: 7, nextAvailableAt: null };
@@ -431,7 +437,7 @@ describe("screen-share session", () => {
     expect(session.current.state).toBe("finishing");
   });
 
-  it("fails after the stop did not get through three times", async () => {
+  it("shows the scan failed after the stop did not get through three times", async () => {
     const { session, server, timers } = createSession({
       "POST /api/ocr/jobs/scan-1/stop": () => {
         throw new Error("network");
@@ -439,7 +445,7 @@ describe("screen-share session", () => {
     });
     await session.begin();
     const stopping = session.stop();
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < 2; i += 1) {
       await flush();
       await timers.runAll();
     }
@@ -447,6 +453,89 @@ describe("screen-share session", () => {
 
     expect(server.calls.filter((call) => call.url.endsWith("/stop"))).toHaveLength(3);
     expect(session.current.state).toBe("failed");
+  });
+
+  describe("a stop that is not answered", () => {
+    beforeEach(() => forgetLiveScanStops());
+
+    function stopServer(answers: Array<() => unknown>) {
+      let stops = 0;
+      return {
+        "POST /api/ocr/jobs/scan-1/stop": () => {
+          const answer = answers[Math.min(stops, answers.length - 1)];
+          stops += 1;
+          return answer();
+        },
+      };
+    }
+    const network = () => {
+      throw new TypeError("Failed to fetch");
+    };
+    const unavailable = () => {
+      throw new ScannerApiRequestError("요청을 처리하지 못했어요", undefined, 503);
+    };
+    const accepted = () => ({ status: "processing", progress: progress("processing").progress });
+
+    it("holds a scan from its start until its stop is answered", async () => {
+      const { session, timers } = createSession({});
+      await session.begin();
+      expect(unansweredLiveScanStops()).toEqual(["scan-1"]);
+      const stopping = session.stop();
+      await flush();
+      await timers.runAll();
+      await stopping;
+      expect(unansweredLiveScanStops()).toEqual([]);
+    });
+
+    it("keeps retrying after the page shows the scan failed, and beacons it on leaving until it is answered", async () => {
+      const sendBeacon = jest.fn((_url: string) => true);
+      Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: sendBeacon });
+      const { session, server, timers } = createSession(
+        stopServer([network, unavailable, network, unavailable, network, accepted]),
+      );
+      await session.begin();
+      const stopping = session.stop();
+      for (let i = 0; i < 2; i += 1) {
+        await flush();
+        await timers.runAll();
+      }
+      await stopping;
+      // What the page shows today after three failed stops.
+      expect(session.current.state).toBe("failed");
+      expect(session.current.error).toBe("화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      session.dispose();
+      expect(unansweredLiveScanStops()).toEqual(["scan-1"]);
+
+      // What the document's pagehide listener sends.
+      beaconLiveScanStops();
+      expect(sendBeacon).toHaveBeenCalledWith("/api/ocr/jobs/scan-1/stop");
+
+      // Retried in the background, past the three attempts, until the server answers.
+      for (let i = 0; i < 3; i += 1) await timers.runAll();
+      expect(server.calls.filter((call) => call.url.endsWith("/stop"))).toHaveLength(6);
+      expect(unansweredLiveScanStops()).toEqual([]);
+      expect(session.current.state).toBe("failed");
+    });
+
+    it("lets a scan go when its stop is answered with an error", async () => {
+      const { session, server, timers } = createSession(
+        stopServer([
+          () => {
+            throw new ScannerApiRequestError("인식 작업을 찾을 수 없어요", undefined, 404);
+          },
+        ]),
+      );
+      await session.begin();
+      await session.stop();
+      await timers.runAll();
+      expect(server.calls.filter((call) => call.url.endsWith("/stop"))).toHaveLength(1);
+      expect(unansweredLiveScanStops()).toEqual([]);
+      expect(session.current.state).toBe("failed");
+    });
+
+    it("waits longer between retries, up to about 30 s", () => {
+      expect([1, 2, 3, 4, 5, 6, 7].map(liveStopRetryDelay)).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000]);
+    });
   });
 
   it("sends a frame again once the poll reports that its recognition failed", async () => {
