@@ -17,7 +17,7 @@ export type LiveCaptureWorkerMessage =
   | { type: "guide"; state: LiveCaptureGuideState }
   | { type: "ended" };
 
-// The PoC's default encoding, measured with the owner's recording (WebP p50 334 KB).
+// The PoC's default encoding, measured on the owner's PoC live runs (89 WebP 0.92 frames, 2756 px wide; p50 334 KB).
 const FRAME_CONTENT_TYPE = "image/webp";
 const FRAME_QUALITY = 0.92;
 
