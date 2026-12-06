@@ -2,6 +2,7 @@ import { OCR_LIVE_FRAME_CONTENT_TYPE } from "~/domain/ocr";
 import type { OcrInventoryReviewCell } from "~/domain/ocr-inventory-review";
 import type { ResourceTypeEnum } from "~/graphql/graphql";
 import { requestScannerJson, ScannerApiRequestError } from "../scanner._components/scanner-client";
+import { notifyScannerJobsChanged } from "../scanner._components/scanner-jobs-events";
 import type { ScannerUploadQuota } from "../scanner._components/UploadQuotaMeter";
 import type { LiveCaptureWorkerMessage, LiveCaptureWorkerRequest } from "./live-capture.worker";
 import type { LiveCaptureGuideState } from "./live-guide";
@@ -59,23 +60,27 @@ const TERMINAL_STATUSES = new Set(["review_ready", "failed", "cancelled", "expir
 
 type LiveScanDeps = {
   requestJson: typeof requestScannerJson;
-  putFrame: (url: string, blob: Blob) => Promise<void>;
+  putFrame: (url: string, blob: Blob, signal?: AbortSignal) => Promise<void>;
   setTimeout: (callback: () => void, ms: number) => unknown;
   clearTimeout: (handle: unknown) => void;
+  /** Tells the recent jobs on the page, if any, to read the jobs again. */
+  notifyJobsChanged: () => void;
 };
 
 const defaultDeps: LiveScanDeps = {
   requestJson: requestScannerJson,
-  putFrame: async (url, blob) => {
+  putFrame: async (url, blob, signal) => {
     const response = await fetch(url, {
       method: "PUT",
       body: blob,
       headers: { "content-type": OCR_LIVE_FRAME_CONTENT_TYPE },
+      signal,
     });
     if (!response.ok) throw new Error(`frame upload failed: ${response.status}`);
   },
   setTimeout: (callback, ms) => window.setTimeout(callback, ms),
   clearTimeout: (handle) => window.clearTimeout(handle as number),
+  notifyJobsChanged: () => notifyScannerJobsChanged(),
 };
 
 /**
@@ -108,6 +113,9 @@ export type LiveCaptureHandle = { stop: () => void };
 const LIVE_STOP_ATTEMPTS = 3;
 const LIVE_STOP_RETRY_MS = 1000;
 const LIVE_STOP_RETRY_MAX_MS = 30_000;
+// How long a stop waits for frames still being sent; then their uploads are aborted and the stop is sent (the server's
+// stop drops frames whose upload was not confirmed).
+export const LIVE_STOP_SEND_WAIT_MS = 30_000;
 
 /** The wait before stop attempt `attempt + 1`: 1 s, 2 s, then doubling up to 30 s. */
 export function liveStopRetryDelay(attempt: number): number {
@@ -152,6 +160,8 @@ export class LiveScanSession {
   // Frames the poll reported failed, kept so a send still waiting for its confirm does not mark the frame sent.
   private readonly failedImageUids = new Set<string>();
   private readonly queue: LivePickedFrame[] = [];
+  // Aborts the frame uploads still running once a stop gave up waiting for them.
+  private readonly uploads = new AbortController();
   private sending: Promise<void> | null = null;
   private failedUploads = 0;
   private consecutiveUploadFailures = 0;
@@ -273,7 +283,7 @@ export class LiveScanSession {
     if (this.state() === "starting") await this.started;
     if (this.state() !== "capturing") return;
     this.update({ state: "stopping" });
-    while (this.sending) await this.sending;
+    await this.finishSending();
     const jobUid = this.snapshot.jobUid as string;
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -303,6 +313,19 @@ export class LiveScanSession {
     if (this.state() === "finishing") this.schedulePoll(0);
   }
 
+  // Waits for the frames still being sent, at most LIVE_STOP_SEND_WAIT_MS; what is left then is dropped and aborted.
+  private async finishSending(): Promise<void> {
+    if (!this.sending) return;
+    const sent = async () => {
+      while (this.sending) await this.sending;
+      return true;
+    };
+    const finished = await Promise.race([sent(), this.wait(LIVE_STOP_SEND_WAIT_MS).then(() => false)]);
+    if (finished) return;
+    this.queue.length = 0;
+    this.uploads.abort();
+  }
+
   private requestStop(jobUid: string) {
     return this.deps.requestJson<{
       status: string;
@@ -316,8 +339,12 @@ export class LiveScanSession {
     for (let attempt = attempts; ; attempt += 1) {
       await this.wait(liveStopRetryDelay(attempt));
       try {
-        await this.requestStop(jobUid);
+        const stopped = await this.requestStop(jobUid);
         releaseLiveScanStop(jobUid);
+        // The page already shows the scan failed and is left as it is; the recent jobs and the quota catch up, as
+        // after an ordinary stop (one that drops unconfirmed uploads gives images back).
+        if (stopped.quota) this.onQuota(stopped.quota);
+        this.deps.notifyJobsChanged();
         return;
       } catch (error) {
         if (stopAnswered(error)) {
@@ -346,6 +373,7 @@ export class LiveScanSession {
     const jobUid = this.snapshot.jobUid as string;
     const base = `/api/ocr/jobs/${encodeURIComponent(jobUid)}/frames`;
     for (let attempt = 1; attempt <= LIVE_FRAME_ATTEMPTS; attempt += 1) {
+      if (this.uploads.signal.aborted) return;
       try {
         const reserved = await this.deps.requestJson<{
           frame: { imageUid: string; status: string; uploadUrl: string | null };
@@ -361,7 +389,7 @@ export class LiveScanSession {
         this.onQuota(reserved.quota);
         this.hashByImageUid.set(reserved.frame.imageUid, frame.sha256);
         if (reserved.frame.uploadUrl) {
-          await this.deps.putFrame(reserved.frame.uploadUrl, frame.blob);
+          await this.deps.putFrame(reserved.frame.uploadUrl, frame.blob, this.uploads.signal);
           await this.deps.requestJson(`${base}/${encodeURIComponent(reserved.frame.imageUid)}/confirm`, {
             method: "POST",
           });
@@ -378,6 +406,8 @@ export class LiveScanSession {
         }
         return;
       } catch (error) {
+        // A stop gave up waiting for this frame: it is not sent again.
+        if (this.uploads.signal.aborted) return;
         if (error instanceof ScannerApiRequestError && (error.status === 429 || error.status === 413)) {
           // The image quota or the job size is used up: no more frames are taken, and the scan stops with what it has.
           if (error.quota) this.onQuota(error.quota);

@@ -8,9 +8,11 @@ import {
 import { Button } from "~/components/v2/primitives/Button";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { SCANNER_JOBS_UPDATED_EVENT } from "./scanner-jobs-events";
 import { formatScannerRelativeTime, getScannerImageCountLabel, getScannerJobStatusLabel } from "./scanner-messages";
 
-const SCANNER_JOBS_UPDATED_EVENT = "scanner-jobs-updated";
+export { notifyScannerJobsChanged } from "./scanner-jobs-events";
+
 const ACTIVE_JOB_STATUSES = new Set(["queued", "processing", "finalizing"]);
 
 export type ScannerJobSummary = {
@@ -76,12 +78,6 @@ export function mergeScannerJobsPreservingSelected(
     const currentJob = currentByUid.get(job.uid);
     return currentJob && isScannerJobStateNewer(currentJob, job) ? currentJob : job;
   });
-}
-
-export function notifyScannerJobsChanged(update?: ScannerJobStatusUpdate) {
-  window.dispatchEvent(
-    new CustomEvent<ScannerJobStatusUpdate | undefined>(SCANNER_JOBS_UPDATED_EVENT, { detail: update }),
-  );
 }
 
 // The list tone follows the same split as the label: an expired upload is a failure, and so is a failed recognition.

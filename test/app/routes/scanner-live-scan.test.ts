@@ -103,7 +103,7 @@ function progress(status: string, frames: Array<LiveFrameCells & { cursor: numbe
 
 function createSession(
   routes: Record<string, Route>,
-  putFrame: (url: string, blob: Blob) => Promise<void> = jest.fn(async () => undefined),
+  putFrame: (url: string, blob: Blob, signal?: AbortSignal) => Promise<void> = jest.fn(async () => undefined),
 ) {
   const server = fakeServer({
     "POST /api/ocr/jobs/scan-1/frames/": () => ({ imageUid: "frame", status: "queued" }),
@@ -122,6 +122,7 @@ function createSession(
   const timers = manualTimers();
   const snapshots: LiveScanSnapshot[] = [];
   const quotas: unknown[] = [];
+  const notifyJobsChanged = jest.fn();
   const session = new LiveScanSession(
     (snapshot) => snapshots.push(snapshot),
     (next) => quotas.push(next),
@@ -130,9 +131,10 @@ function createSession(
       putFrame,
       setTimeout: timers.setTimeout,
       clearTimeout: timers.clearTimeout,
+      notifyJobsChanged,
     },
   );
-  return { session, server, timers, snapshots, quotas, putFrame };
+  return { session, server, timers, snapshots, quotas, putFrame, notifyJobsChanged };
 }
 
 describe("screen-share frame picker", () => {
@@ -517,6 +519,31 @@ describe("screen-share session", () => {
       expect(session.current.state).toBe("failed");
     });
 
+    it("refreshes the recent jobs and the quota when a stop retried in the background gets through", async () => {
+      const returned = { ...quota, used: 3, remaining: 197 };
+      const { session, timers, quotas, snapshots, notifyJobsChanged } = createSession(
+        stopServer([network, network, network, () => ({ ...accepted(), quota: returned })]),
+      );
+      await session.begin();
+      const stopping = session.stop();
+      for (let i = 0; i < 2; i += 1) {
+        await flush();
+        await timers.runAll();
+      }
+      await stopping;
+      session.dispose();
+      const shown = snapshots.length;
+      expect(notifyJobsChanged).not.toHaveBeenCalled();
+
+      await timers.runAll();
+
+      expect(notifyJobsChanged).toHaveBeenCalledTimes(1);
+      expect(quotas.at(-1)).toEqual(returned);
+      // The page keeps what it shows: no new state, and the scan is not opened.
+      expect(snapshots).toHaveLength(shown);
+      expect(session.current.state).toBe("failed");
+    });
+
     it("lets a scan go when its stop is answered with an error", async () => {
       const { session, server, timers } = createSession(
         stopServer([
@@ -536,6 +563,36 @@ describe("screen-share session", () => {
     it("waits longer between retries, up to about 30 s", () => {
       expect([1, 2, 3, 4, 5, 6, 7].map(liveStopRetryDelay)).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000]);
     });
+  });
+
+  it("sends the stop after waiting a bounded time for an upload that never answers, and aborts the upload", async () => {
+    const signals: AbortSignal[] = [];
+    const putFrame = jest.fn(
+      (_url: string, _blob: Blob, signal?: AbortSignal) =>
+        new Promise<void>((_resolve, reject) => {
+          if (signal) signals.push(signal);
+          signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+        }),
+    );
+    const { session, server, timers } = createSession({}, putFrame);
+    await session.begin();
+    session.offer({ blob: frameBlob(), sha256: "a" });
+    await flush();
+    expect(putFrame).toHaveBeenCalledTimes(1);
+
+    const stopping = session.stop();
+    await flush();
+    expect(server.calls.some((call) => call.url.endsWith("/stop"))).toBe(false);
+
+    // The wait for frames still being sent runs out.
+    await timers.runAll();
+    await stopping;
+
+    expect(signals[0]?.aborted).toBe(true);
+    expect(putFrame).toHaveBeenCalledTimes(1);
+    expect(server.calls.filter((call) => call.url.endsWith("/stop"))).toHaveLength(1);
+    expect(server.calls.some((call) => call.url.endsWith("/confirm"))).toBe(false);
+    expect(session.current.state).toBe("finishing");
   });
 
   it("sends a frame again once the poll reports that its recognition failed", async () => {
