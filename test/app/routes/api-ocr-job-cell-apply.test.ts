@@ -184,6 +184,7 @@ describe("OCR cell apply", () => {
     expect(response.init?.status).toBe(409);
     // Only another review rule is answered with a code; a stale generation keeps its message alone.
     expect(response.data.code).toBeUndefined();
+    expect(response.data.error).toBe("인식 결과가 최신 상태가 아니에요. 결과를 새로고침해 주세요");
     expect(mockedCreateAndApply).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith("OCR job application rejected", {
       jobKind: "item_inventory_images_v1",
@@ -227,6 +228,10 @@ describe("OCR cell apply", () => {
       const response = expectDataResult<{ error: string; code?: string }>(await action(createRawArgs(body)));
       expect(response.init?.status).toBe(409);
       expect(response.data.code).toBe("review_rule_version_stale");
+      // A page built before the rule check shows this text as is: it asks for a reload, not a result refresh.
+      expect(response.data.error).toBe(
+        "페이지가 최신 상태가 아니라 반영할 수 없어요. 새로고침한 뒤 다시 확인해 주세요.",
+      );
     }
     expect(mockedCreateAndApply).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith("OCR job application rejected", {

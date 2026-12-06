@@ -8,6 +8,7 @@ import {
   getOcrReviewCellByPatchAddress,
   normalizeOcrInventoryReviewResourceUids,
   OCR_INVENTORY_REVIEW_RULE_VERSION,
+  OCR_REVIEW_RULE_STALE_MESSAGE,
   OCR_REVIEW_RULE_VERSION_STALE_CODE,
   type OcrCellPatch,
   type OcrInventoryReviewEvaluation,
@@ -123,7 +124,7 @@ async function applyCellReview(
   }
   // A page computed its preview with the rule it was built with; a different rule could apply other quantities.
   if (body.reviewRuleVersion !== OCR_INVENTORY_REVIEW_RULE_VERSION) {
-    throw new OcrPublicError("인식 결과가 최신 상태가 아니에요. 결과를 새로고침해 주세요", 409, {
+    throw new OcrPublicError(OCR_REVIEW_RULE_STALE_MESSAGE, 409, {
       reason: OCR_REVIEW_RULE_VERSION_STALE_CODE,
     });
   }

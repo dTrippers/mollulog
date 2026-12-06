@@ -17,6 +17,8 @@ import {
 const mockRequestScannerJson = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockSetSearchParams = jest.fn();
 let mockSearch = "job=job-1";
+// React Router's navigation: `location` is set while a navigation is loading.
+let mockNavigation: { state: string; location?: { search: string } } = { state: "idle" };
 const mockOutletContext = {
   imageUploadQuota: { limit: 200, remaining: 150, nextAvailableAt: null as string | null },
   setImageUploadQuota: jest.fn(),
@@ -31,6 +33,7 @@ jest.mock("react-router", () => ({
   Link: "a",
   useOutletContext: () => mockOutletContext,
   useSearchParams: () => [new URLSearchParams(mockSearch), mockSetSearchParams],
+  useNavigation: () => mockNavigation,
 }));
 
 jest.mock("~/routes/scanner._components/scanner-client", () => {
@@ -459,6 +462,7 @@ describe("item scanner screen-share entry", () => {
 
   beforeEach(() => {
     mockSearch = "";
+    mockNavigation = { state: "idle" };
     mockRequestScannerJson.mockReset();
     for (const [key, value] of Object.entries(capabilities)) {
       saved[key] = scope[key];
@@ -682,6 +686,61 @@ describe("item scanner screen-share entry", () => {
     expect(mockSetSearchParams).not.toHaveBeenCalledWith({ job: "scan-1" }, expect.anything());
     await waitFor(() => expect(screen.queryByText(REVIEW_TITLE)).not.toBeNull());
     expect(screen.queryByRole("button", { name: "공유 종료" })).toBeNull();
+  });
+
+  it("sends the stop on leaving the page for a scan let go of while its upload is still on its way", async () => {
+    const sendBeacon = jest.fn((_url: string) => true);
+    Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: sendBeacon });
+    const savedFetch = globalThis.fetch;
+    // The frame's upload never answers, so the stop waits for it before it is sent.
+    globalThis.fetch = jest.fn(() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
+    try {
+      serveLiveScan(
+        () => ({ status: "processing", progress: { completed: 0, failed: 0, total: 1 } }),
+        () => "capturing",
+      );
+      const capture = await startScan();
+      act(() => capture.onFrame({ blob: new Blob([new Uint8Array([1])]), sha256: "a" }));
+      await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+
+      act(() => openOtherJob());
+      await waitFor(() => expect(screen.queryByText(REVIEW_TITLE)).not.toBeNull());
+      expect(stopRequests()).toBe(0);
+
+      window.dispatchEvent(new Event("pagehide"));
+
+      expect(sendBeacon).toHaveBeenCalledWith("/api/ocr/jobs/scan-1/stop");
+    } finally {
+      globalThis.fetch = savedFetch;
+    }
+  });
+
+  it("keeps a navigation to another job that is loading when the ended scan's result arrives", async () => {
+    let answerLoad: (value: unknown) => void = () => undefined;
+    serveLiveScan(
+      () => ({ status: "review_ready", progress: { completed: 1, failed: 0, total: 1 } }),
+      () => "capturing",
+      () =>
+        new Promise((resolve) => {
+          answerLoad = resolve;
+        }),
+    );
+    await startScan();
+    fireEvent.click(screen.getByRole("button", { name: "공유 종료" }));
+    await waitFor(() =>
+      expect(mockRequestScannerJson.mock.calls.some(([url]) => url === "/api/ocr/jobs/scan-1")).toBe(true),
+    );
+
+    // The user picked another job from the recent jobs; its navigation is still loading.
+    mockNavigation = { state: "loading", location: { search: "?job=job-2" } };
+    act(() => rerenderPage());
+    await act(async () => {
+      answerLoad(scanJob);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(mockSetSearchParams).not.toHaveBeenCalledWith({ job: "scan-1" }, expect.anything());
+    expect(screen.queryByText(REVIEW_TITLE)).toBeNull();
   });
 
   describe("guide window", () => {

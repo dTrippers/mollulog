@@ -1,6 +1,6 @@
 import { ArrowPathIcon, ArrowRightIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useOutletContext } from "react-router";
+import { Link, useNavigation, useOutletContext } from "react-router";
 import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb";
 import { ScannerCompletionSummary } from "~/components/v2/features/scanner/ScannerCompletionSummary";
 import { ScannerEndBlock } from "~/components/v2/features/scanner/ScannerEndBlock";
@@ -423,6 +423,9 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   // The server refused an apply of this job because this page has another review rule.
   const [applyRuleStale, setApplyRuleStale] = useState(false);
   const liveSessionRef = useRef<LiveScanSession | null>(null);
+  // Scans the page let go of (another job was opened) until their stop is answered, so leaving the page still stops
+  // them.
+  const stoppingSessionsRef = useRef(new Set<LiveScanSession>());
   // The guide window: what the capture reports while sharing, and whether the page shows the scan's result.
   const guideWindow = useLiveGuideWindow();
   const [captureGuide, setCaptureGuide] = useState<LiveCaptureGuideState | null>(null);
@@ -485,6 +488,10 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
 
   const selectedJobUidRef = useRef(selectedJobUid);
   selectedJobUidRef.current = selectedJobUid;
+  // A navigation still loading (another job opened from the recent jobs) is the user's choice as much as an opened job.
+  const navigation = useNavigation();
+  const navigationPendingRef = useRef(false);
+  navigationPendingRef.current = navigation.location !== undefined;
 
   const unknownCount = useMemo(() => (job?.cells ?? []).filter((cell) => cell.status !== "recognized").length, [job]);
 
@@ -734,7 +741,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
       .then((next) => {
         notifyScannerJobsChanged();
         // A job the user opened while the scan ended stays; the scan's result waits in the recent jobs.
-        if (selectedJobUidRef.current !== openedJobUid) {
+        if (selectedJobUidRef.current !== openedJobUid || navigationPendingRef.current) {
           guideWindow.close();
           return;
         }
@@ -759,12 +766,13 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   // the result waits in the recent jobs.
   useEffect(() => {
     const onPageHide = () => {
-      const session = liveSessionRef.current;
-      const jobUid = session?.current.jobUid;
-      const state = session?.current.state;
       // A stop still on its way may not finish before the page is gone; the server's stop is idempotent.
-      if ((state === "capturing" || state === "stopping") && jobUid) {
-        navigator.sendBeacon(`/api/ocr/jobs/${encodeURIComponent(jobUid)}/stop`);
+      for (const session of [liveSessionRef.current, ...stoppingSessionsRef.current]) {
+        const jobUid = session?.current.jobUid;
+        const state = session?.current.state;
+        if ((state === "capturing" || state === "stopping") && jobUid) {
+          navigator.sendBeacon(`/api/ocr/jobs/${encodeURIComponent(jobUid)}/stop`);
+        }
       }
     };
     window.addEventListener("pagehide", onPageHide);
@@ -782,12 +790,16 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     const session = liveSessionRef.current;
     if (!session || !selectedJobUid || selectedJobUid === session.current.jobUid) return;
     liveSessionRef.current = null;
+    stoppingSessionsRef.current.add(session);
     setLiveSnapshot(null);
     setCaptureGuide(null);
     guideWindow.close();
     void session
       .stop()
-      .finally(() => session.dispose())
+      .finally(() => {
+        stoppingSessionsRef.current.delete(session);
+        session.dispose();
+      })
       .then(() => notifyScannerJobsChanged());
   }, [selectedJobUid]);
 

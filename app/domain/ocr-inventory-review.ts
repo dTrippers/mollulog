@@ -13,6 +13,12 @@ export const OCR_INVENTORY_REVIEW_RULE_VERSION = "uid-majority.v2";
 /** The `code` of the apply's 409 answer to a page built with another review rule; the page then asks for a reload. */
 export const OCR_REVIEW_RULE_VERSION_STALE_CODE = "review_rule_version_stale";
 
+/**
+ * What a page built with another review rule shows: the apply's 409 text (read as is by pages built before the rule
+ * check) and the page's own notice. Refreshing the result does not help; reloading the page does.
+ */
+export const OCR_REVIEW_RULE_STALE_MESSAGE = "페이지가 최신 상태가 아니라 반영할 수 없어요. 새로고침한 뒤 다시 확인해 주세요.";
+
 /** A small subset of the image row returned by `getOcrJob`. */
 export type OcrReviewImageRow = {
   uid: string;
