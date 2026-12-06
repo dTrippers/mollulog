@@ -1597,12 +1597,17 @@ export async function publishPendingOcrOutbox(
   return published;
 }
 
+// Student video tasks go to the video queue, which a runner of their own reads, so a long video never holds up image
+// recognition; every other task goes to the OCR task queue.
 async function publishOcrTask(env: Env, task: OcrTaskMessage, fetcher: typeof fetch): Promise<void> {
+  const video = task.type === "ocr.student_detail_video.recognize.v1";
   if (env.OCR_QUEUE_API_URL || env.OCR_QUEUE_API_TOKEN) {
     if (!env.OCR_QUEUE_API_URL || !env.OCR_QUEUE_API_TOKEN) {
       throw new Error("로컬 OCR Queue REST 설정이 완료되지 않았어요");
     }
-    const response = await fetcher(`${env.OCR_QUEUE_API_URL.replace(/\/$/, "")}/messages`, {
+    const queueUrl = video ? env.OCR_VIDEO_QUEUE_API_URL : env.OCR_QUEUE_API_URL;
+    if (!queueUrl) throw new Error("로컬 OCR 동영상 Queue REST 설정이 완료되지 않았어요");
+    const response = await fetcher(`${queueUrl.replace(/\/$/, "")}/messages`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${env.OCR_QUEUE_API_TOKEN}`,
@@ -1614,6 +1619,11 @@ async function publishOcrTask(env: Env, task: OcrTaskMessage, fetcher: typeof fe
     if (!response.ok || result?.success !== true) {
       throw new Error(`Cloudflare Queue publish failed: HTTP ${response.status}`);
     }
+    return;
+  }
+  if (video) {
+    if (!env.OCR_VIDEO_TASKS) throw new Error("OCR 동영상 Queue binding을 찾을 수 없어요");
+    await env.OCR_VIDEO_TASKS.send(task, { contentType: "json" });
     return;
   }
   if (!env.OCR_TASKS) throw new Error("OCR Queue binding을 찾을 수 없어요");

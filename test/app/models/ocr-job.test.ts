@@ -1423,7 +1423,7 @@ describe("PostgreSQL OCR control plane", () => {
     );
   });
 
-  it("publishes student video tasks to the existing OCR queue", async () => {
+  it("publishes student video tasks to the video queue and nothing else", async () => {
     const task = {
       type: "ocr.student_detail_video.recognize.v1",
       taskUid: "job-1",
@@ -1435,11 +1435,41 @@ describe("PostgreSQL OCR control plane", () => {
       return [];
     });
     const send = jest.fn(async (_body: unknown, _options?: unknown) => undefined);
+    const sendVideo = jest.fn(async (_body: unknown, _options?: unknown) => undefined);
 
     await expect(
       publishPendingOcrOutbox(
         createEnv({
           OCR_TASKS: { send } as unknown as Queue,
+          OCR_VIDEO_TASKS: { send: sendVideo } as unknown as Queue,
+        }),
+        25,
+        { createClient: () => client },
+      ),
+    ).resolves.toBe(1);
+
+    expect(sendVideo).toHaveBeenCalledWith(task, { contentType: "json" });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { type: "ocr.image.recognize.v1", taskUid: "image-1", generation: 1 },
+    { type: "ocr.job.finalize.v1", taskUid: "job-1", generation: 1 },
+    { type: "ocr.student_detail_image.recognize.v1", taskUid: "student-image-1", generation: 1 },
+  ] as const)("keeps $type on the OCR task queue", async (task) => {
+    const { client } = createClient((sql) => {
+      if (sql.includes('select "id" from "ocr_outbox"')) return [[1]];
+      if (sql.includes('returning "uid", "payload", "attempts"')) return [["outbox-1", task, 0]];
+      return [];
+    });
+    const send = jest.fn(async (_body: unknown, _options?: unknown) => undefined);
+    const sendVideo = jest.fn(async (_body: unknown, _options?: unknown) => undefined);
+
+    await expect(
+      publishPendingOcrOutbox(
+        createEnv({
+          OCR_TASKS: { send } as unknown as Queue,
+          OCR_VIDEO_TASKS: { send: sendVideo } as unknown as Queue,
         }),
         25,
         { createClient: () => client },
@@ -1447,6 +1477,104 @@ describe("PostgreSQL OCR control plane", () => {
     ).resolves.toBe(1);
 
     expect(send).toHaveBeenCalledWith(task, { contentType: "json" });
+    expect(sendVideo).not.toHaveBeenCalled();
+  });
+
+  it("keeps a video task pending when the video queue binding is missing", async () => {
+    const task = {
+      type: "ocr.student_detail_video.recognize.v1",
+      taskUid: "job-1",
+      generation: 1,
+    } as const;
+    const { client, query } = createClient((sql) => {
+      if (sql.includes('select "id" from "ocr_outbox"')) return [[1]];
+      if (sql.includes('returning "uid", "payload", "attempts"')) return [["outbox-video", task, 0]];
+      return [];
+    });
+    const send = jest.fn(async (_body: unknown, _options?: unknown) => undefined);
+
+    await expect(
+      publishPendingOcrOutbox(createEnv({ OCR_TASKS: { send } as unknown as Queue }), 25, {
+        createClient: () => client,
+      }),
+    ).resolves.toBe(0);
+
+    expect(send).not.toHaveBeenCalled();
+    const retryUpdate = query.mock.calls.find(
+      ([queryConfig, values]) =>
+        queryText(queryConfig).startsWith('update "ocr_outbox" set') &&
+        values?.includes("OCR 동영상 Queue binding을 찾을 수 없어요"),
+    );
+    expect(retryUpdate).toBeDefined();
+  });
+
+  it("sends a video task to the video Queue REST endpoint in local E2E development", async () => {
+    const task = {
+      type: "ocr.student_detail_video.recognize.v1",
+      taskUid: "job-1",
+      generation: 1,
+    } as const;
+    const { client } = createClient((sql) => {
+      if (sql.includes('select "id" from "ocr_outbox"')) return [[1]];
+      if (sql.includes('returning "uid", "payload", "attempts"')) return [["outbox-video", task, 0]];
+      return [];
+    });
+    const fetchQueue = jest.fn(async (_input: Parameters<typeof fetch>[0], _init?: Parameters<typeof fetch>[1]) =>
+      Response.json({ success: true }),
+    );
+
+    await expect(
+      publishPendingOcrOutbox(
+        createEnv({
+          OCR_TASKS: { send: jest.fn() } as unknown as Queue,
+          OCR_QUEUE_API_URL: "https://api.cloudflare.com/client/v4/accounts/account/queues/queue",
+          OCR_VIDEO_QUEUE_API_URL: "https://api.cloudflare.com/client/v4/accounts/account/queues/video-queue/",
+          OCR_QUEUE_API_TOKEN: "queue-token",
+        }),
+        25,
+        { createClient: () => client, fetch: fetchQueue as unknown as typeof fetch },
+      ),
+    ).resolves.toBe(1);
+
+    expect(fetchQueue).toHaveBeenCalledTimes(1);
+    expect(fetchQueue).toHaveBeenCalledWith(
+      "https://api.cloudflare.com/client/v4/accounts/account/queues/video-queue/messages",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ authorization: "Bearer queue-token" }),
+        body: JSON.stringify({ body: task, content_type: "json" }),
+      }),
+    );
+  });
+
+  it("never sends a video task to the OCR task Queue REST endpoint", async () => {
+    const task = {
+      type: "ocr.student_detail_video.recognize.v1",
+      taskUid: "job-1",
+      generation: 1,
+    } as const;
+    const { client } = createClient((sql) => {
+      if (sql.includes('select "id" from "ocr_outbox"')) return [[1]];
+      if (sql.includes('returning "uid", "payload", "attempts"')) return [["outbox-video", task, 0]];
+      return [];
+    });
+    const fetchQueue = jest.fn(async (_input: Parameters<typeof fetch>[0], _init?: Parameters<typeof fetch>[1]) =>
+      Response.json({ success: true }),
+    );
+
+    await expect(
+      publishPendingOcrOutbox(
+        createEnv({
+          OCR_TASKS: { send: jest.fn() } as unknown as Queue,
+          OCR_QUEUE_API_URL: "https://api.cloudflare.com/client/v4/accounts/account/queues/queue",
+          OCR_QUEUE_API_TOKEN: "queue-token",
+        }),
+        25,
+        { createClient: () => client, fetch: fetchQueue as unknown as typeof fetch },
+      ),
+    ).resolves.toBe(0);
+
+    expect(fetchQueue).not.toHaveBeenCalled();
   });
 
   it("deletes expired source images while preserving their control-plane records", async () => {

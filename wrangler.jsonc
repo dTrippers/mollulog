@@ -73,11 +73,17 @@
   "queues": {
     "producers": [
       { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-dev" },
+      { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-dev" },
       { "binding": "DISCORD_NOTIFICATIONS_QUEUE", "queue": "mollulog-discord-notifications-local" }
     ],
     "consumers": [
       {
         "queue": "mollulog-aoi-dlq-dev",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5
+      },
+      {
+        "queue": "mollulog-aoi-video-dlq-dev",
         "max_batch_size": 10,
         "max_batch_timeout": 5
       }
@@ -142,6 +148,7 @@
       "queues": {
         "producers": [
           { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-prod" },
+          { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-prod" },
           { "binding": "DISCORD_NOTIFICATIONS_QUEUE", "queue": "mollulog-discord-notifications-staging" }
         ]
       }
@@ -197,11 +204,17 @@
       "queues": {
         "producers": [
           { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-prod" },
+          { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-prod" },
           { "binding": "DISCORD_NOTIFICATIONS_QUEUE", "queue": "mollulog-discord-notifications" }
         ],
         "consumers": [
           {
             "queue": "mollulog-aoi-dlq-prod",
+            "max_batch_size": 10,
+            "max_batch_timeout": 5
+          },
+          {
+            "queue": "mollulog-aoi-video-dlq-prod",
             "max_batch_size": 10,
             "max_batch_timeout": 5
           }

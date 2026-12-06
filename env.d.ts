@@ -4,6 +4,8 @@ interface Env {
   HYPERDRIVE: Hyperdrive;
   CACHE_REFRESH_WORKFLOW: Workflow<{ requestedBy: number }>;
   OCR_TASKS?: Queue<OcrTaskMessage>;
+  /** Student detail video tasks: read by the AOI pod's video runner, so videos never wait behind images or block them. */
+  OCR_VIDEO_TASKS?: Queue<OcrTaskMessage>;
   DISCORD_NOTIFICATIONS_QUEUE?: Queue<DiscordConnectionRequestQueueMessage>;
   OCR_UPLOADS: R2Bucket;
   HOST: string;
