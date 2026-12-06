@@ -17,6 +17,9 @@ export const scannerMessages = {
   },
 } as const;
 
+// A review page built with another review rule than the server's: its preview may differ from what would be applied.
+export const SCANNER_REVIEW_RULE_STALE_MESSAGE = "페이지가 최신 상태가 아니라 반영할 수 없어요. 새로고침한 뒤 다시 확인해 주세요.";
+
 export type ScannerTerminalJobKind =
   | "item_inventory_images_v1"
   | "student_detail_images_v1"

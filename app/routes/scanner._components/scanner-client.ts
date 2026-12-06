@@ -9,9 +9,11 @@ export async function requestScannerJson<T>(input: string, init?: RequestInit): 
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
-  const body = (await response.json().catch(() => null)) as ({ error?: string; quota?: ScannerUploadQuota } & T) | null;
+  const body = (await response.json().catch(() => null)) as
+    | ({ error?: string; quota?: ScannerUploadQuota; code?: string } & T)
+    | null;
   if (!response.ok) {
-    throw new ScannerApiRequestError(body?.error ?? "요청을 처리하지 못했어요", body?.quota, response.status);
+    throw new ScannerApiRequestError(body?.error ?? "요청을 처리하지 못했어요", body?.quota, response.status, body?.code);
   }
   return body as T;
 }
@@ -166,6 +168,8 @@ export class ScannerApiRequestError extends Error {
     readonly quota?: ScannerUploadQuota,
     // The HTTP status, so a status read can tell a missing job (404) from a transient failure.
     readonly status?: number,
+    // A fixed code some answers carry with the message, for a page that acts on the case.
+    readonly code?: string,
   ) {
     super(message);
     this.name = "ScannerApiRequestError";

@@ -106,6 +106,36 @@ function toCellPatch(cell: ReviewCell, edit: CellEdit | undefined, quantity: num
   };
 }
 
+/**
+ * A quantity typed back to the cell's own reading (the same value, read exactly) is the reading again, not a value the
+ * user set: the cell then holds no user quantity, in the preview and in the apply request alike.
+ */
+function withoutRestoredQuantity(cell: ReviewCell, edit: CellEdit | undefined): CellEdit | undefined {
+  if (!edit?.quantityTouched) return edit;
+  const restored =
+    cell.quantityKnown &&
+    cell.quantityExact &&
+    cell.quantity !== null &&
+    parsePreviewQuantity(edit.quantity) === cell.quantity;
+  return restored ? { ...edit, quantityTouched: false } : edit;
+}
+
+/**
+ * The patch of one cell, as the apply request sends it and the preview evaluates it. A cleared quantity (or one that
+ * is not yet a valid number) leaves the cell without a quantity, so it is not applied. A patch cannot clear a reading,
+ * so such a cell is sent as excluded, which the evaluation also counts among the cells not applied.
+ */
+function cellPatchOf(cell: ReviewCell, rawEdit: CellEdit | undefined): OcrCellPatch | null {
+  const edit = withoutRestoredQuantity(cell, rawEdit);
+  const excluded = edit?.exclusionTouched === true && edit.excluded === true;
+  if (edit?.quantityTouched && !excluded) {
+    const quantity = parsePreviewQuantity(edit.quantity);
+    if (quantity === null) return { imageUid: cell.imageUid, position: cell.position, excluded: true };
+    return toCellPatch(cell, edit, quantity);
+  }
+  return toCellPatch(cell, edit, undefined);
+}
+
 /** A value the user picked for each UID whose cells read different quantities, keyed by item UID. */
 export type UidPicks = Record<string, number>;
 
@@ -114,15 +144,7 @@ export function buildCellApplyPayload(
   edits: Record<string, CellEdit>,
   picks: UidPicks = {},
 ): OcrCellPatch[] {
-  const patches = cells.flatMap((cell) => {
-    const edit = edits[cellAddressKey(cell)];
-    // An excluded cell's quantity is never read, so a cleared quantity does not block the apply.
-    const excluded = edit?.exclusionTouched === true && edit.excluded === true;
-    const quantity = edit?.quantityTouched && !excluded ? parseEditedCellQuantity(edit.quantity) : undefined;
-    const patch = toCellPatch(cell, edit, quantity);
-    return patch ? [patch] : [];
-  });
-  const { review, catalogUids } = toCellReviewInput(cells, edits);
+  const { review, patches, catalogUids } = toCellReviewInput(cells, edits);
   return addOcrUidQuantityPatches(review, patches, activePicks(review, patches, catalogUids, picks), catalogUids);
 }
 
@@ -135,18 +157,13 @@ function toCellReviewInput(
   const patches: OcrCellPatch[] = [];
   const catalogUids = new Set<string>();
   for (const cell of cells) {
-    const edit = edits[cellAddressKey(cell)];
-    const typedQuantity = edit?.quantityTouched ? parsePreviewQuantity(edit.quantity) : undefined;
-    const quantityUnreadable = typedQuantity === null;
     reviewCells.push({
       ...cell,
-      quantity: quantityUnreadable ? null : cell.quantity,
-      quantityKnown: quantityUnreadable ? false : cell.quantityKnown,
       observedQuantities: [],
       candidates: cell.candidates ?? [],
       observationId: null,
     });
-    const patch = toCellPatch(cell, edit, typedQuantity ?? undefined);
+    const patch = cellPatchOf(cell, edits[cellAddressKey(cell)]);
     if (patch) patches.push(patch);
     // The server marks a stored resource that is missing from the catalog as unavailable.
     if (cell.itemUid && cell.resource?.unavailable !== true) catalogUids.add(cell.itemUid);
@@ -202,13 +219,6 @@ export function mergeCellCandidateQuantities(
   return next;
 }
 
-function parseEditedCellQuantity(value: string | undefined): number {
-  if (value == null || !value.trim()) throw new Error("수량을 입력해 주세요");
-  const quantity = Number(value);
-  if (!Number.isSafeInteger(quantity) || quantity < 0) throw new Error("수량은 0 이상의 정수여야 해요");
-  return quantity;
-}
-
 type CellReviewPreviewSummary = {
   applicableChanged: number;
   unchangedSafe: number;
@@ -217,8 +227,8 @@ type CellReviewPreviewSummary = {
 };
 
 /**
- * Preview what the apply request would change, with the same evaluation the server runs.
- * A quantity being typed that is not yet a valid number counts as an unread quantity.
+ * Preview what the apply request would change, with the same evaluation the server runs on the same patches.
+ * A cleared quantity, or one being typed that is not yet a valid number, leaves its cell out of the apply.
  */
 export function buildCellReviewPreviewSummary(
   cells: ReviewCell[],

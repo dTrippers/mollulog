@@ -8,6 +8,7 @@ import {
   getOcrReviewCellByPatchAddress,
   normalizeOcrInventoryReviewResourceUids,
   OCR_INVENTORY_REVIEW_RULE_VERSION,
+  OCR_REVIEW_RULE_VERSION_STALE_CODE,
   type OcrCellPatch,
   type OcrInventoryReviewEvaluation,
   parseOcrCellPatches,
@@ -98,7 +99,12 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
         field: details.field,
       });
     }
-    return data({ error: publicError.message }, { status: publicError.status });
+    // A page built with another review rule is told so, apart from a stale result generation, so it asks for a reload.
+    const ruleStale = error instanceof OcrPublicError && error.details.reason === OCR_REVIEW_RULE_VERSION_STALE_CODE;
+    return data(
+      { error: publicError.message, ...(ruleStale ? { code: OCR_REVIEW_RULE_VERSION_STALE_CODE } : {}) },
+      { status: publicError.status },
+    );
   }
 };
 
@@ -118,7 +124,7 @@ async function applyCellReview(
   // A page computed its preview with the rule it was built with; a different rule could apply other quantities.
   if (body.reviewRuleVersion !== OCR_INVENTORY_REVIEW_RULE_VERSION) {
     throw new OcrPublicError("인식 결과가 최신 상태가 아니에요. 결과를 새로고침해 주세요", 409, {
-      reason: "review_rule_version_stale",
+      reason: OCR_REVIEW_RULE_VERSION_STALE_CODE,
     });
   }
   const resources = buildOcrInventoryCatalogResources(await getItemCatalogResources(env));

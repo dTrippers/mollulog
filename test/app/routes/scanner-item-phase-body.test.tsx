@@ -3,7 +3,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import ResourceScanner from "~/routes/scanner.resource._components/ResourceScanner";
+import { OCR_INVENTORY_REVIEW_RULE_VERSION } from "~/domain/ocr-inventory-review";
+import ResourceScanner, {
+  isScannerReviewRuleStale,
+  isScannerReviewRuleStaleError,
+} from "~/routes/scanner.resource._components/ResourceScanner";
 import { ScannerApiRequestError } from "~/routes/scanner._components/scanner-client";
 import {
   getScannerTerminalJobDescription,
@@ -51,6 +55,7 @@ const baseJob = {
   progress: { completed: 1, failed: 0, total: 1 },
   images: [{ uid: "image-1", filename: "shot.png", status: "succeeded" }],
   reviewMode: "cells",
+  reviewRuleVersion: OCR_INVENTORY_REVIEW_RULE_VERSION,
   cells: [],
   currentQuantities: {},
   application: null,
@@ -230,6 +235,60 @@ describe("item scanner step body", () => {
     });
   });
 
+  it("lists the undecided UIDs while a screenshot that was not recognized is selected", async () => {
+    const reading = (imageIndex: number, imageUid: string, quantity: number) => ({
+      imageIndex,
+      position: 0,
+      imageUid,
+      filename: `${imageUid}.png`,
+      imageContentKey: imageUid.padEnd(64, "0"),
+      width: 100,
+      height: 100,
+      bbox: null,
+      status: "recognized",
+      itemUid: "100",
+      resource: { uid: "100", assetUid: "asset-100", name: "아이템 A", rarity: 1 },
+      currentQuantity: 0,
+      quantity,
+      quantityExact: true,
+      quantityKnown: true,
+      candidates: [],
+      reasons: [],
+    });
+    mockRequestScannerJson.mockResolvedValue({
+      ...baseJob,
+      progress: { completed: 2, failed: 1, total: 3 },
+      images: [
+        { uid: "image-1", filename: "image-1.png", status: "succeeded" },
+        { uid: "image-2", filename: "image-2.png", status: "succeeded" },
+        { uid: "image-3", filename: "image-3.png", status: "failed" },
+      ],
+      cells: [reading(0, "image-1", 5), reading(1, "image-2", 6)],
+    });
+    // jsdom has no ResizeObserver; the selected screenshot's view observes its size.
+    const scope = globalThis as unknown as Record<string, unknown>;
+    const savedResizeObserver = scope.ResizeObserver;
+    scope.ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    };
+    try {
+      render(<ResourceScanner />);
+
+      await waitFor(() => expect(screen.queryByRole("group", { name: "아이템 A 수량 선택" })).not.toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: "보기" }));
+
+      await waitFor(() =>
+        expect(
+          screen.queryByText("이 스크린샷은 인식하지 못했어요. 이 스크린샷의 아이템은 반영되지 않아요."),
+        ).not.toBeNull(),
+      );
+      expect(screen.queryByRole("group", { name: "아이템 A 수량 선택" })).not.toBeNull();
+    } finally {
+      scope.ResizeObserver = savedResizeObserver;
+    }
+  });
+
   it("offers a new scan, not an upload, while a screen-share job is reviewed", async () => {
     mockRequestScannerJson.mockResolvedValue({ ...baseJob, inputSource: "screen_share" });
     render(<ResourceScanner />);
@@ -299,6 +358,96 @@ describe("item scanner step body", () => {
   }
 });
 
+describe("item scanner review rule version", () => {
+  const RULE_STALE_NOTICE = "페이지가 최신 상태가 아니라 반영할 수 없어요. 새로고침한 뒤 다시 확인해 주세요.";
+  const GENERATION_STALE = "인식 결과가 최신 상태가 아니에요. 결과를 새로고침해 주세요";
+  // A result with one cell whose quantity changes, so 반영 is offered.
+  const changingJob = {
+    ...baseJob,
+    cells: [
+      {
+        imageIndex: 0,
+        position: 0,
+        imageUid: "image-1",
+        filename: "shot.png",
+        imageContentKey: "a".repeat(64),
+        width: 100,
+        height: 100,
+        bbox: null,
+        status: "recognized",
+        itemUid: "100",
+        resource: { uid: "100", assetUid: "asset-100", name: "아이템 A", rarity: 1 },
+        currentQuantity: 0,
+        quantity: 5,
+        quantityExact: true,
+        quantityKnown: true,
+        candidates: [],
+        reasons: [],
+      },
+    ],
+  };
+  const savedResizeObserver = (globalThis as Record<string, unknown>).ResizeObserver;
+
+  beforeEach(() => {
+    mockRequestScannerJson.mockReset();
+    mockSearch = "job=job-1";
+    // jsdom has no ResizeObserver; the selected screenshot's view observes its size.
+    (globalThis as Record<string, unknown>).ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    };
+  });
+
+  afterEach(() => {
+    (globalThis as Record<string, unknown>).ResizeObserver = savedResizeObserver;
+  });
+
+  it("compares the job's review rule with the page's", () => {
+    expect(isScannerReviewRuleStale({ reviewRuleVersion: OCR_INVENTORY_REVIEW_RULE_VERSION })).toBe(false);
+    expect(isScannerReviewRuleStale({ reviewRuleVersion: "duplicate-omission.v0" })).toBe(true);
+    // A server without the field predates the rule check.
+    expect(isScannerReviewRuleStale({})).toBe(true);
+  });
+
+  it("tells another review rule's 409 from a stale result's", () => {
+    expect(isScannerReviewRuleStaleError(new ScannerApiRequestError("x", undefined, 409, "review_rule_version_stale"))).toBe(
+      true,
+    );
+    expect(isScannerReviewRuleStaleError(new ScannerApiRequestError(GENERATION_STALE, undefined, 409))).toBe(false);
+    expect(isScannerReviewRuleStaleError(new ScannerApiRequestError("x", undefined, 400, "review_rule_version_stale"))).toBe(
+      false,
+    );
+  });
+
+  it("blocks 반영 and asks for a reload when the job has another review rule", async () => {
+    mockRequestScannerJson.mockResolvedValue({ ...changingJob, reviewRuleVersion: "duplicate-omission.v0" });
+    render(<ResourceScanner />);
+
+    await waitFor(() => expect(screen.queryByText(RULE_STALE_NOTICE)).not.toBeNull());
+    expect(screen.getByRole("button", { name: "새로고침" })).not.toBeNull();
+    expect((screen.getByRole("button", { name: "1개 반영" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows the reload notice, not the stale result's message, when the apply is refused for another rule", async () => {
+    mockRequestScannerJson.mockImplementation(async (...args: unknown[]) => {
+      const [url, init] = args as [string, RequestInit | undefined];
+      if (init?.method === "POST" && url.endsWith("/apply")) {
+        throw new ScannerApiRequestError(GENERATION_STALE, undefined, 409, "review_rule_version_stale");
+      }
+      return changingJob;
+    });
+    render(<ResourceScanner />);
+
+    const apply = await screen.findByRole("button", { name: "1개 반영" });
+    expect((apply as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(apply);
+
+    await waitFor(() => expect(screen.queryByText(RULE_STALE_NOTICE)).not.toBeNull());
+    expect(screen.queryByText(GENERATION_STALE)).toBeNull();
+    expect((screen.getByRole("button", { name: "1개 반영" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe("item scanner screen-share entry", () => {
   const scope = window as unknown as Record<string, unknown>;
   const saved: Record<string, unknown> = {};
@@ -351,8 +500,12 @@ describe("item scanner screen-share entry", () => {
   });
   const LIVE_FAILURE_MESSAGE = "화면 공유로 아이템을 인식하지 못했어요. 잠시 후 다시 시도해 주세요.";
 
-  // Serves the scan's requests; `stop` answers the stop request and `pollStatus` the scan's status on each poll.
-  function serveLiveScan(stop: () => unknown, pollStatus: () => string) {
+  const scanJob = { ...baseJob, uid: "scan-1", inputSource: "screen_share", images: [] };
+  const otherJob = { ...baseJob, uid: "job-2" };
+
+  // Serves the scan's requests; `stop` answers the stop request, `pollStatus` the scan's status on each poll, and
+  // `loadScan` the scan's job once it ended.
+  function serveLiveScan(stop: () => unknown, pollStatus: () => string, loadScan: () => unknown = () => scanJob) {
     mockRequestScannerJson.mockImplementation(async (...args: unknown[]) => {
       const [url, init] = args as [string, RequestInit | undefined];
       const method = init?.method ?? "GET";
@@ -366,11 +519,22 @@ describe("item scanner screen-share entry", () => {
         };
       }
       if (method === "GET" && url.includes("/frames?after=")) return liveProgress(pollStatus());
-      if (method === "GET" && url === "/api/ocr/jobs/scan-1") {
-        return { ...baseJob, uid: "scan-1", inputSource: "screen_share", images: [] };
-      }
+      if (method === "GET" && url === "/api/ocr/jobs/scan-1") return loadScan();
+      if (method === "GET" && url === "/api/ocr/jobs/job-2") return otherJob;
       return null;
     });
+  }
+
+  let rerenderPage: () => void = () => undefined;
+
+  // Opens another job from the recent jobs while the page is shown.
+  function openOtherJob() {
+    mockSearch = "job=job-2";
+    rerenderPage();
+  }
+
+  function stopRequests(): number {
+    return mockRequestScannerJson.mock.calls.filter(([url]) => String(url).endsWith("/stop")).length;
   }
 
   // Starts a screen-share scan on the page with a capture the test drives.
@@ -388,7 +552,8 @@ describe("item scanner screen-share entry", () => {
         },
       };
     });
-    render(<ResourceScanner liveScanEnabled />);
+    const view = render(<ResourceScanner liveScanEnabled />);
+    rerenderPage = () => view.rerender(<ResourceScanner liveScanEnabled />);
     const entry = await screen.findByRole("button", { name: "화면 공유로 인식" });
     fireEvent.click(entry);
     await waitFor(() => expect(screen.queryByText("화면 공유 중")).not.toBeNull());
@@ -445,6 +610,77 @@ describe("item scanner screen-share entry", () => {
 
     expect(screen.queryByText(UPLOAD_TITLE)).not.toBeNull();
     expect(screen.queryByText("아이템 인식 중")).toBeNull();
+    expect(screen.queryByRole("button", { name: "공유 종료" })).toBeNull();
+  });
+
+  it("sends the stop when the page goes away while a stop is still on its way", async () => {
+    const sendBeacon = jest.fn((_url: string) => true);
+    Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: sendBeacon });
+    serveLiveScan(
+      () => new Promise(() => undefined),
+      () => "capturing",
+    );
+    await startScan();
+    fireEvent.click(screen.getByRole("button", { name: "공유 종료" }));
+    await waitFor(() => expect(screen.queryByText("아이템 인식 중")).not.toBeNull());
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(sendBeacon).toHaveBeenCalledWith("/api/ocr/jobs/scan-1/stop");
+  });
+
+  it("stops the scan when another job is opened, and keeps that job when the stop answers", async () => {
+    let answerStop: (value: unknown) => void = () => undefined;
+    serveLiveScan(
+      () =>
+        new Promise((resolve) => {
+          answerStop = resolve;
+        }),
+      () => "capturing",
+    );
+    await startScan();
+
+    act(() => openOtherJob());
+
+    await waitFor(() => expect(screen.queryByText(REVIEW_TITLE)).not.toBeNull());
+    expect(stopRequests()).toBe(1);
+    expect(screen.queryByText("화면 공유 중")).toBeNull();
+    expect(screen.queryByText("아이템 인식 중")).toBeNull();
+
+    await act(async () => {
+      answerStop({ status: "review_ready", progress: { completed: 1, failed: 0, total: 1 } });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(mockSetSearchParams).not.toHaveBeenCalledWith({ job: "scan-1" }, expect.anything());
+    expect(screen.queryByText(REVIEW_TITLE)).not.toBeNull();
+    expect(screen.queryByText("아이템 인식 중")).toBeNull();
+  });
+
+  it("keeps a job opened while the ended scan's result is loaded", async () => {
+    let answerLoad: (value: unknown) => void = () => undefined;
+    serveLiveScan(
+      () => ({ status: "review_ready", progress: { completed: 1, failed: 0, total: 1 } }),
+      () => "capturing",
+      () =>
+        new Promise((resolve) => {
+          answerLoad = resolve;
+        }),
+    );
+    await startScan();
+    fireEvent.click(screen.getByRole("button", { name: "공유 종료" }));
+    await waitFor(() =>
+      expect(mockRequestScannerJson.mock.calls.some(([url]) => url === "/api/ocr/jobs/scan-1")).toBe(true),
+    );
+
+    act(() => openOtherJob());
+    await act(async () => {
+      answerLoad(scanJob);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(mockSetSearchParams).not.toHaveBeenCalledWith({ job: "scan-1" }, expect.anything());
+    await waitFor(() => expect(screen.queryByText(REVIEW_TITLE)).not.toBeNull());
     expect(screen.queryByRole("button", { name: "공유 종료" })).toBeNull();
   });
 
@@ -525,6 +761,29 @@ describe("item scanner screen-share entry", () => {
       });
       await waitFor(() => expect(pip.document.body.querySelector("p")?.textContent).toBe("인식이 끝났어요"));
       expect(pip.close).not.toHaveBeenCalled();
+    });
+
+    it("closes when the scan's job failed", async () => {
+      const pip = fakePipWindow();
+      const requestWindow = jest.fn(async () => pip);
+      scope.documentPictureInPicture = { requestWindow };
+      serveLiveScan(
+        () => ({ status: "failed", progress: { completed: 0, failed: 1, total: 1 } }),
+        () => "capturing",
+        () => ({
+          ...scanJob,
+          status: "failed",
+          progress: { completed: 0, failed: 1, total: 1 },
+          images: [{ uid: "frame-a", filename: "frame-0001.webp", status: "failed" }],
+        }),
+      );
+      await startScan();
+      await waitFor(() => expect(requestWindow).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByRole("button", { name: "공유 종료" }));
+
+      await waitFor(() => expect(pip.close).toHaveBeenCalledTimes(1));
+      expect(mockSetSearchParams).toHaveBeenCalledWith({ job: "scan-1" }, { replace: true });
+      expect(pip.document.body.textContent).not.toContain("인식이 끝났어요");
     });
 
     it("closes when the scan ends without a result and is not reopened by itself", async () => {

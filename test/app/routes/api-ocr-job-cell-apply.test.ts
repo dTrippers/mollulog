@@ -178,10 +178,12 @@ describe("OCR cell apply", () => {
   });
 
   it("rejects a stale generation before applying", async () => {
-    const response = expectDataResult<{ error: string }>(
+    const response = expectDataResult<{ error: string; code?: string }>(
       await action(createArgs({ resultGeneration: 3, cells: [{ imageUid: "image-1", position: 0, quantity: 2 }] })),
     );
     expect(response.init?.status).toBe(409);
+    // Only another review rule is answered with a code; a stale generation keeps its message alone.
+    expect(response.data.code).toBeUndefined();
     expect(mockedCreateAndApply).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith("OCR job application rejected", {
       jobKind: "item_inventory_images_v1",
@@ -222,8 +224,9 @@ describe("OCR cell apply", () => {
       { resultGeneration: 4, cells: [] },
       { resultGeneration: 4, reviewRuleVersion: "duplicate-omission.v0", cells: [] },
     ]) {
-      const response = expectDataResult<{ error: string }>(await action(createRawArgs(body)));
+      const response = expectDataResult<{ error: string; code?: string }>(await action(createRawArgs(body)));
       expect(response.init?.status).toBe(409);
+      expect(response.data.code).toBe("review_rule_version_stale");
     }
     expect(mockedCreateAndApply).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith("OCR job application rejected", {

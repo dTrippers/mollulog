@@ -10,6 +10,9 @@ import { buildOcrInventoryUidResolver, type OcrInventoryCatalogResource } from "
 // v2: a cell patch names its image by the image UID, not by its index among the succeeded images.
 export const OCR_INVENTORY_REVIEW_RULE_VERSION = "uid-majority.v2";
 
+/** The `code` of the apply's 409 answer to a page built with another review rule; the page then asks for a reload. */
+export const OCR_REVIEW_RULE_VERSION_STALE_CODE = "review_rule_version_stale";
+
 /** A small subset of the image row returned by `getOcrJob`. */
 export type OcrReviewImageRow = {
   uid: string;

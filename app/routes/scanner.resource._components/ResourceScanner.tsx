@@ -1,4 +1,4 @@
-import { ArrowRightIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon } from "@heroicons/react/24/outline";
+import { ArrowPathIcon, ArrowRightIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router";
 import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb";
@@ -24,7 +24,7 @@ import { Popover } from "~/components/v2/primitives/Popover";
 import { ProgressBar } from "~/components/v2/primitives/ProgressBar";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { OCR_ALLOWED_CONTENT_TYPES } from "~/domain/ocr";
-import { OCR_INVENTORY_REVIEW_RULE_VERSION } from "~/domain/ocr-inventory-review";
+import { OCR_INVENTORY_REVIEW_RULE_VERSION, OCR_REVIEW_RULE_VERSION_STALE_CODE } from "~/domain/ocr-inventory-review";
 import type { ResourceTypeEnum } from "~/graphql/graphql";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { cn } from "~/lib/utils";
@@ -55,6 +55,7 @@ import {
   getScannerTerminalJobDescription,
   getScannerTerminalJobTitle,
   getScannerUnavailableResultMessage,
+  SCANNER_REVIEW_RULE_STALE_MESSAGE,
   scannerMessages,
 } from "../scanner._components/scanner-messages";
 import { getScannerStepBody } from "../scanner._components/scanner-step-body";
@@ -256,6 +257,21 @@ export function shouldShowScannerResultActions(
   return jobStatus === "review_ready" && reviewMode === "cells" && !reviewError;
 }
 
+/**
+ * Whether a job's review was computed with another review rule than this page's. A job from a server without the
+ * field predates the rule check and applies with its own rule, so it counts as another rule too.
+ */
+export function isScannerReviewRuleStale(job: Pick<JobStatus, "reviewRuleVersion">): boolean {
+  return job.reviewRuleVersion !== OCR_INVENTORY_REVIEW_RULE_VERSION;
+}
+
+/** Whether an apply was refused because this page was built with another review rule than the server's. */
+export function isScannerReviewRuleStaleError(error: unknown): boolean {
+  return (
+    error instanceof ScannerApiRequestError && error.status === 409 && error.code === OCR_REVIEW_RULE_VERSION_STALE_CODE
+  );
+}
+
 export function shouldShowScannerCancelAction(jobStatus: string | undefined): boolean {
   return jobStatus === "review_ready";
 }
@@ -404,6 +420,8 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   const [uidPicks, setUidPicks] = useState<UidPicks>({});
   const [liveQuantityEdits, setLiveQuantityEdits] = useState<UidQuantityEdits>({});
   const [liveSnapshot, setLiveSnapshot] = useState<LiveScanSnapshot | null>(null);
+  // The server refused an apply of this job because this page has another review rule.
+  const [applyRuleStale, setApplyRuleStale] = useState(false);
   const liveSessionRef = useRef<LiveScanSession | null>(null);
   // The guide window: what the capture reports while sharing, and whether the page shows the scan's result.
   const guideWindow = useLiveGuideWindow();
@@ -426,6 +444,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     setCellCandidateDetails({});
     setUidPicks({});
     setLiveQuantityEdits({});
+    setApplyRuleStale(false);
   }, []);
 
   const handleReset = useCallback(() => {
@@ -463,6 +482,9 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     statusError,
     cancelResult,
   } = lifecycle;
+
+  const selectedJobUidRef = useRef(selectedJobUid);
+  selectedJobUidRef.current = selectedJobUid;
 
   const unknownCount = useMemo(() => (job?.cells ?? []).filter((cell) => cell.status !== "recognized").length, [job]);
 
@@ -523,6 +545,12 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     ? liveResult.evaluation.changedEntries.length
     : (cellReviewPreview?.applicableChanged ?? 0);
   const hasChanges = applicableChanged > 0;
+  // A result to review whose preview this page computes with another rule than the server's applies nothing: the page
+  // asks for a reload instead.
+  const reviewRuleStale =
+    job !== null &&
+    shouldShowScannerResultActions(job.status, job.reviewMode, job.reviewError) &&
+    (applyRuleStale || isScannerReviewRuleStale(job));
 
   function pickUidQuantity(itemUid: string, quantity: number | null) {
     setUidPicks((current) => {
@@ -587,7 +615,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   }
 
   async function applyResult() {
-    if (!job) return;
+    if (!job || reviewRuleStale) return;
     if (job.reviewError || job.reviewMode !== "cells") {
       setError(getScannerUnavailableResultMessage(job.inputSource));
       setPhase("review");
@@ -627,7 +655,11 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
         updateJob((currentJob) => (currentJob ? { ...currentJob, completionSummary: null } : null));
       }
     } catch (applyError) {
-      setError(toScannerErrorMessage(applyError));
+      if (isScannerReviewRuleStaleError(applyError)) {
+        setApplyRuleStale(true);
+      } else {
+        setError(toScannerErrorMessage(applyError));
+      }
       setPhase("review");
     }
   }
@@ -641,7 +673,10 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     setError(null);
     setCaptureGuide(null);
     setLiveResultShown(false);
-    const session = new LiveScanSession(setLiveSnapshot, setUploadQuota);
+    // A scan the page let go of (another job was opened) still stops; its later states are not shown.
+    const session: LiveScanSession = new LiveScanSession((snapshot) => {
+      if (liveSessionRef.current === session) setLiveSnapshot(snapshot);
+    }, setUploadQuota);
     let capture: { stop: () => void };
     try {
       capture = await startLiveCapture({
@@ -685,6 +720,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     }
     if (liveState !== "done" || !liveSnapshot.jobUid) return;
     const jobUid = liveSnapshot.jobUid;
+    const openedJobUid = selectedJobUid;
     liveSessionRef.current = null;
     // A scan stopped before any frame was sent has nothing to review; the upload step comes back, with the reason when
     // the capture itself failed.
@@ -696,10 +732,21 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     }
     void requestScannerJson<JobStatus>(`/api/ocr/jobs/${encodeURIComponent(jobUid)}`)
       .then((next) => {
+        notifyScannerJobsChanged();
+        // A job the user opened while the scan ended stays; the scan's result waits in the recent jobs.
+        if (selectedJobUidRef.current !== openedJobUid) {
+          guideWindow.close();
+          return;
+        }
         setSearchParams({ job: jobUid }, { replace: true });
         acceptJob(next);
-        setLiveResultShown(true);
-        notifyScannerJobsChanged();
+        // The guide window says the scan is done only for a result to review; a failed scan's window closes, as a
+        // cancelled one's does.
+        if (next.status === "failed") {
+          guideWindow.close();
+        } else {
+          setLiveResultShown(true);
+        }
       })
       .catch((loadError) => {
         setError(toScannerErrorMessage(loadError));
@@ -714,7 +761,9 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     const onPageHide = () => {
       const session = liveSessionRef.current;
       const jobUid = session?.current.jobUid;
-      if (session?.current.state === "capturing" && jobUid) {
+      const state = session?.current.state;
+      // A stop still on its way may not finish before the page is gone; the server's stop is idempotent.
+      if ((state === "capturing" || state === "stopping") && jobUid) {
         navigator.sendBeacon(`/api/ocr/jobs/${encodeURIComponent(jobUid)}/stop`);
       }
     };
@@ -725,6 +774,22 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
       if (session) void session.stop().finally(() => session.dispose());
     };
   }, []);
+
+  // Opening another job (from the recent jobs) leaves the scan as leaving the page does: it is stopped, and its result
+  // waits in the recent jobs.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of the opened job lets the scan go.
+  useEffect(() => {
+    const session = liveSessionRef.current;
+    if (!session || !selectedJobUid || selectedJobUid === session.current.jobUid) return;
+    liveSessionRef.current = null;
+    setLiveSnapshot(null);
+    setCaptureGuide(null);
+    guideWindow.close();
+    void session
+      .stop()
+      .finally(() => session.dispose())
+      .then(() => notifyScannerJobsChanged());
+  }, [selectedJobUid]);
 
   function selectFirstFailedImage(current: JobStatus) {
     const failedImage = current.images.find((image) => image.status !== "succeeded");
@@ -864,23 +929,22 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
             </div>
           </section>
         ) : null}
-        {/* A screenshot that was not recognized keeps the source and the screenshot strip, so another one can be chosen;
-            only the cell area says that it has no result. */}
-        {selectedImageHasNoResult ? (
-          <section className="flex min-w-0 flex-col gap-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p">
+        <section className="flex min-w-0 flex-col gap-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p">
+          {/* The undecided UIDs belong to the whole job, so they are listed whichever screenshot is selected. */}
+          <UnresolvedUidPicker
+            unresolved={unresolvedScreenshotUids}
+            resources={reviewResources}
+            picks={uidPicks}
+            disabled={phase === "applying"}
+            onPick={pickUidQuantity}
+          />
+          {/* A screenshot that was not recognized keeps the source and the screenshot strip, so another one can be
+              chosen; only the cell area says that it has no result. */}
+          {selectedImageHasNoResult ? (
             <StatusNotice tone="danger">
               이 스크린샷은 인식하지 못했어요. 이 스크린샷의 아이템은 반영되지 않아요.
             </StatusNotice>
-          </section>
-        ) : (
-          <section className="flex min-w-0 flex-col gap-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p">
-            <UnresolvedUidPicker
-              unresolved={unresolvedScreenshotUids}
-              resources={reviewResources}
-              picks={uidPicks}
-              disabled={phase === "applying"}
-              onPick={pickUidQuantity}
-            />
+          ) : (
             <CellReviewPanel
               jobUid={job.uid}
               stacked={stacked}
@@ -908,8 +972,8 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
                 }))
               }
             />
-          </section>
-        )}
+          )}
+        </section>
       </div>
     ) : null;
 
@@ -917,7 +981,19 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
     <>
       <ScannerStepHeader states={stepStates} firstStepLabel={firstStepLabel} action={headerAction}>
         <ScannerStepTitle title="인식 결과" />
-        {error ? (
+        {reviewRuleStale ? (
+          <StatusNotice
+            tone="warning"
+            action={
+              <Button variant="text" onClick={() => window.location.reload()}>
+                <ArrowPathIcon className="size-4" aria-hidden="true" />
+                새로고침
+              </Button>
+            }
+          >
+            {SCANNER_REVIEW_RULE_STALE_MESSAGE}
+          </StatusNotice>
+        ) : error ? (
           <StatusNotice tone="danger">{error}</StatusNotice>
         ) : job.reviewError ? (
           <StatusNotice tone="danger">{getScannerUnavailableResultMessage(job?.inputSource)}</StatusNotice>
@@ -954,7 +1030,7 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
           <Button
             variant="primary"
             aria-label={`${applicableChanged}개 반영`}
-            disabled={phase === "applying" || isCancelling || !hasChanges}
+            disabled={phase === "applying" || isCancelling || !hasChanges || reviewRuleStale}
             onClick={applyResult}
           >
             반영

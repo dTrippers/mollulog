@@ -114,7 +114,7 @@ describe("resource cell review preview", () => {
     expect(
       buildCellReviewPreviewSummary(
         [cells[0], secondImage],
-        { "1:0": { quantity: "6", quantityTouched: true } },
+        { "1:0": { quantity: "7", quantityTouched: true } },
         {
           "100": 2,
         },
@@ -140,10 +140,65 @@ describe("resource cell review preview", () => {
     });
   });
 
-  it("treats a quantity still being typed as unread", () => {
+  it("leaves a cleared quantity out of the apply, in the preview and the apply request alike", () => {
+    const secondImage: ReviewCell = {
+      ...cells[0],
+      imageIndex: 1,
+      imageUid: "image-2",
+      imageContentKey: "b".repeat(64),
+    };
+    for (const typed of ["", "-1"]) {
+      const edits = { "0:0": { quantity: typed, quantityTouched: true } };
+      // The cell's own reading no longer counts; the other image's reading of the UID still applies.
+      expect(buildCellApplyPayload([cells[0], secondImage], edits)).toEqual([
+        { imageUid: "image-1", position: 0, excluded: true },
+      ]);
+      expect(buildCellReviewPreviewSummary([cells[0], secondImage], edits, { "100": 2 })).toEqual({
+        applicableChanged: 1,
+        unchangedSafe: 0,
+        omitted: 1,
+        omittedReasons: { excluded: 1 },
+      });
+    }
     expect(
       buildCellReviewPreviewSummary([cells[0]], { "0:0": { quantity: "", quantityTouched: true } }, { "100": 2 }),
-    ).toEqual({ applicableChanged: 0, unchangedSafe: 0, omitted: 1, omittedReasons: { unresolved_quantity: 1 } });
+    ).toEqual({ applicableChanged: 0, unchangedSafe: 0, omitted: 1, omittedReasons: { excluded: 1 } });
+  });
+
+  it("holds no user quantity for a cell typed back to its own exact reading", () => {
+    const secondImage: ReviewCell = {
+      ...cells[0],
+      imageIndex: 1,
+      imageUid: "image-2",
+      imageContentKey: "b".repeat(64),
+      quantity: 6,
+    };
+    // Typed away and back to 6: the UID's two images still disagree, so nothing is applied and nothing is sent.
+    const edits = { "1:0": { quantity: "6", quantityTouched: true } };
+    expect(buildCellApplyPayload([cells[0], secondImage], edits)).toEqual([]);
+    expect(buildCellReviewPreviewSummary([cells[0], secondImage], edits, { "100": 2 })).toEqual({
+      applicableChanged: 0,
+      unchangedSafe: 0,
+      omitted: 2,
+      omittedReasons: { unresolved_uid: 2 },
+    });
+    expect(
+      evaluateCellReview([cells[0], secondImage], edits, {}, { "100": 2 }).undecided.unresolvedUids.map(
+        ({ itemUid }) => itemUid,
+      ),
+    ).toEqual(["100"]);
+
+    // An approximate reading typed as the same number is the user's exact value.
+    const approximate = { ...secondImage, quantityExact: false };
+    expect(buildCellApplyPayload([cells[0], approximate], edits)).toEqual([
+      { imageUid: "image-2", position: 0, quantity: 6 },
+    ]);
+    // With another edit on the cell, only the restored quantity is dropped.
+    expect(
+      buildCellApplyPayload([cells[0], secondImage], {
+        "1:0": { quantity: "6", quantityTouched: true, itemUid: "200", itemTouched: true },
+      }),
+    ).toEqual([{ imageUid: "image-2", position: 0, itemUid: "200" }]);
   });
 
   it("renders the current recognition once and keeps search results distinct", () => {
