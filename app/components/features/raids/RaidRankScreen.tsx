@@ -133,6 +133,8 @@ export default function RaidRankScreen({
     setLoading(true);
     setError(null);
 
+    const abortController = new AbortController();
+
     const loadRanks = async () => {
       try {
         const { exactParties, includeStudents, excludeStudents, maxBorrowedSlots } = apiFilter;
@@ -148,9 +150,10 @@ export default function RaidRankScreen({
           maxBorrowedSlots,
           perPage: ITEMS_PER_PAGE,
           page: currentPage,
+          signal: abortController.signal,
         });
 
-        if (cancelled) {
+        if (cancelled || abortController.signal.aborted) {
           return;
         }
 
@@ -158,7 +161,7 @@ export default function RaidRankScreen({
         setTotalCount(result.totalCount);
         setLoading(false);
       } catch (err) {
-        if (cancelled) {
+        if (cancelled || abortController.signal.aborted) {
           return;
         }
         setError(err instanceof Error ? err.message : "Failed to load ranks");
@@ -170,6 +173,7 @@ export default function RaidRankScreen({
 
     return () => {
       cancelled = true;
+      abortController.abort();
     };
   }, [apiFilter, currentPage, currentRaid.defenseType, currentRaid.raidType, currentRaid.seasonIndex, resetKey]);
 

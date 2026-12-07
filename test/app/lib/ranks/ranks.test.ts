@@ -114,4 +114,26 @@ describe("raid rank party conversion", () => {
       }),
     );
   });
+
+  it("forwards an AbortSignal to fetchProtobuf", async () => {
+    mockedFetchProtobuf.mockResolvedValue({ totalCount: 0, ranks: [] });
+    const controller = new AbortController();
+
+    await fetchRanks({
+      raidType: "elimination",
+      season: 36,
+      defenseType: Defense.Light,
+      includeStudents: [],
+      excludeStudents: [],
+      perPage: 10,
+      page: 1,
+      signal: controller.signal,
+    });
+
+    expect(mockedFetchProtobuf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        signal: controller.signal,
+      }),
+    );
+  });
 });

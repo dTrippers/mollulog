@@ -95,4 +95,37 @@ describe("rank response starting skill order protobuf field", () => {
 
     expect(response.ranks[0].parties[0].slots[0].startingSkillOrder).toBeUndefined();
   });
+
+  it("aborts the underlying fetch when the caller signal aborts without logging a timeout", async () => {
+    let observedSignal: AbortSignal | null | undefined;
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+      observedSignal = init?.signal;
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(init.signal?.reason ?? new DOMException("Aborted", "AbortError"));
+        });
+      });
+    });
+
+    const controller = new AbortController();
+    const pending = fetchRanks({
+      raidType: "elimination",
+      season: 36,
+      defenseType: Defense.Light,
+      includeStudents: [],
+      excludeStudents: [],
+      perPage: 10,
+      page: 1,
+      signal: controller.signal,
+    });
+
+    expect(observedSignal).toBeDefined();
+    expect(observedSignal?.aborted).toBe(false);
+
+    controller.abort();
+    await expect(pending).rejects.toBeDefined();
+    expect(observedSignal?.aborted).toBe(true);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
 });

@@ -216,9 +216,20 @@ export async function fetchRanks(params: {
   maxBorrowedSlots?: 0 | 1;
   perPage: number;
   page: number;
+  signal?: AbortSignal;
 }): Promise<{ totalCount: number; ranks: ParsedRaidRankDocument[] }> {
-  const { raidType, season, defenseType, score, exactParties, includeStudents, excludeStudents, perPage, page } =
-    params;
+  const {
+    raidType,
+    season,
+    defenseType,
+    score,
+    exactParties,
+    includeStudents,
+    excludeStudents,
+    perPage,
+    page,
+    signal,
+  } = params;
 
   const queryParams = new URLSearchParams({
     raidType,
@@ -269,6 +280,7 @@ export async function fetchRanks(params: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
+    signal,
     schema: RANKS_PROTO_SCHEMA,
     messageType: "ranks.RankResponse",
     getRoot: getProtobufRoot,

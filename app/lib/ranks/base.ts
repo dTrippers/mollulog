@@ -64,6 +64,7 @@ export async function fetchProtobuf<T>(params: {
   method?: "GET" | "POST";
   headers?: Record<string, string>;
   body?: string;
+  signal?: AbortSignal;
   schema: string;
   messageType: string;
   getRoot: (schema: string) => Promise<protobuf.Root>;
@@ -82,8 +83,9 @@ export async function fetchProtobufBytes(params: {
   method?: "GET" | "POST";
   headers?: Record<string, string>;
   body?: string;
+  signal?: AbortSignal;
 }): Promise<ArrayBuffer> {
-  const { url, method = "GET", headers = {}, body } = params;
+  const { url, method = "GET", headers = {}, body, signal } = params;
 
   const response = await fetchWithTimeout(
     url,
@@ -94,6 +96,7 @@ export async function fetchProtobufBytes(params: {
         ...headers,
       },
       body,
+      signal,
     },
     RANK_FETCH_TIMEOUT_MS,
     "ranks.fetch",
