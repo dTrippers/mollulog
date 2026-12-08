@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { getProvisionalRecruitmentStudentKey } from "~/domain/recruitment-identity";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, useLoaderData, useNavigate, useOutletContext } from "react-router";
@@ -637,7 +638,7 @@ describe("event page 픽업 외 모집 가능 students", () => {
     expect(mockedGetRecruitmentPoolStudents).not.toHaveBeenCalled();
   });
 
-  it("shows a featured student named only by name as 신규, without a favorite or count", async () => {
+  it("shows a featured student named only by name as 신규, with a provisional favorite key and its count", async () => {
     const named = {
       recruitmentType: "fes",
       pickup: true,
@@ -679,14 +680,18 @@ describe("event page 픽업 외 모집 가능 students", () => {
       {
         studentUid: null,
         studentName: "シミコ(マジカル)",
-        favoriteKey: null,
+        favoriteKey: getProvisionalRecruitmentStudentKey("シミコ(マジカル)"),
         entryKey: "featured-name gl_1 0 シミコ(マジカル)",
         favorited: false,
-        favoritedCount: null,
+        favoritedCount: 0,
         rerun: false,
       },
     ]);
-    expect(mockedGetFavoritedCounts).toHaveBeenCalledWith(env, ["20060"], { ctx });
+    expect(mockedGetFavoritedCounts).toHaveBeenCalledWith(
+      env,
+      ["20060", getProvisionalRecruitmentStudentKey("シミコ(マジカル)")],
+      { ctx },
+    );
   });
 
   it("shows the recruitment failure state when a listed uid names no BAQL student", async () => {

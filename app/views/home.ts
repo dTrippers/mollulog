@@ -10,7 +10,7 @@ import {
   selectHomeScheduleSlot,
   toBirthdayMonthDay,
 } from "~/domain/home-portal";
-import { recruitmentEntryKey } from "~/domain/recruitment-identity";
+import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
 import { formatInstantDateKey, isInstantAfter, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
@@ -105,8 +105,7 @@ export type HomeEventsSource = {
 
 export type IndexRecruitment = {
   student: { uid: string; name: string; attackType: Attack; defenseType: Defense; role: Role } | null;
-  // The student's uid a favorite takes; null for a featured student named only by name, which takes no favorite.
-  favoriteKey: string | null;
+  favoriteKey: string;
   // The list key on screen (`recruitmentEntryKey`); never a favorite or record key.
   entryKey: string;
   // The content the favorite count belongs to: the student's event, or the group when no event is linked.
@@ -221,7 +220,7 @@ function buildRecruitmentGroups(
                   role: recruitment.student.role,
                 }
               : null,
-            favoriteKey: recruitment.student?.uid ?? null,
+            favoriteKey: getRecruitmentFavoriteKey(recruitment),
             entryKey: recruitmentEntryKey(recruitment),
             contentUid: recruitmentContentUid(groupEvents, recruitment.student?.uid ?? null, group.favoriteContentUid),
             recruitmentType: recruitment.recruitmentType,
@@ -379,7 +378,7 @@ export async function getHomeFavoritedCounts(
       const recruitments = recruitmentGroups.data.flatMap((group) => group.recruitments);
       const counts = await getFavoritedCounts(
         env,
-        recruitments.flatMap((recruitment) => (recruitment.favoriteKey === null ? [] : [recruitment.favoriteKey])),
+        recruitments.map((recruitment) => recruitment.favoriteKey),
         { ctx },
       );
       return counts.filter((count) =>
@@ -420,8 +419,8 @@ function fetchIndexContents(env: Env, forceRefresh: boolean, ctx?: ExecutionCont
   return fetchRouteCached<HomeIndexContents>(
     env,
     ctx,
-    // Version 13: a recruitment may be a featured student named only by name (`entryKey`, null `favoriteKey`).
-    cacheKey("route", "index", 13, "all"),
+    // Version 14: a featured student named only by name has a provisional `favoriteKey`.
+    cacheKey("route", "index", 14, "all"),
     async () => {
       const contents = await loadHomeIndexContents(env, forceRefresh, ctx);
       if (!isCompleteHomeIndexContents(contents)) {

@@ -1251,11 +1251,8 @@ function FutureContentsScreen({
       const studentUid = recruitment.student?.uid ?? null;
       // A record belongs to the recruitment's BAQL group; a forecast has none, so it takes no completion.
       const recruitmentGroupUid = recruitment.recruitmentGroupUid ?? null;
-      // A student named only by name takes no favorite, so it has no favorite state or count.
-      const favoriteKey = recruitment.favoriteKey;
-      const favorited = favoriteKey !== null && favoritedSet.has(favoriteKeyOf(content.uid, favoriteKey));
-      const favoritedCount =
-        favoriteKey === null ? null : (favoriteCountByKey.get(favoriteKeyOf(content.uid, favoriteKey)) ?? 0);
+      const favorited = favoritedSet.has(favoriteKeyOf(content.uid, recruitment.favoriteKey));
+      const favoritedCount = favoriteCountByKey.get(favoriteKeyOf(content.uid, recruitment.favoriteKey)) ?? 0;
       const completed = Boolean(
         recruitmentGroupUid && studentUid && completedSet.has(`${recruitmentGroupUid}\u0000${studentUid}`),
       );
@@ -1276,7 +1273,7 @@ function FutureContentsScreen({
             })),
       );
       return {
-        favoriteKey,
+        favoriteKey: recruitment.favoriteKey,
         entryKey: recruitment.entryKey,
         studentUid,
         studentName: recruitment.studentName,
@@ -1305,9 +1302,7 @@ function FutureContentsScreen({
         // A student named only by name takes no record.
         resultEditLink:
           recruitmentGroupUid && studentUid ? (resultLinkByGroup.get(recruitmentGroupUid) ?? null) : null,
-        onToggleFavorite: (next) => {
-          if (favoriteKey !== null) toggleFavorite(content.uid, favoriteKey, next);
-        },
+        onToggleFavorite: (next) => toggleFavorite(content.uid, recruitment.favoriteKey, next),
         onToggleComplete: (next) => {
           if (recruitmentGroupUid && studentUid) {
             setRecruitmentCompleted(content.uid, recruitmentGroupUid, studentUid, next, completionMeta);

@@ -3,6 +3,7 @@ import {
   getPostgresConfirmedRecruitmentGroupRows,
   getPostgresRecruitmentGroupRows,
 } from "~/db/postgres/timeline-content-recruitment-groups";
+import { getProvisionalRecruitmentStudentKey } from "~/domain/recruitment-identity";
 import { fetchRouteCached } from "~/lib/cache";
 import { getEventMinigameType } from "~/models/event-content";
 import { getFavoritedCounts } from "~/models/favorite-students";
@@ -92,7 +93,7 @@ afterEach(() => {
 });
 
 describe("getIndexContents", () => {
-  it("caches a complete snapshot under the route index version 13 key, without the favorited counts", async () => {
+  it("caches a complete snapshot under the route index version 14 key, without the favorited counts", async () => {
     healthySources();
     mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, fn) => fn());
 
@@ -101,7 +102,7 @@ describe("getIndexContents", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       ctx,
-      "route::index::v13::all",
+      "route::index::v14::all",
       expect.any(Function),
       false,
     );
@@ -199,7 +200,7 @@ describe("refreshIndexContents", () => {
 
     const result = await refreshIndexContents(env, ctx);
 
-    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v13::all", expect.any(Function), true);
+    expect(mockedFetchRouteCached).toHaveBeenCalledWith(env, ctx, "route::index::v14::all", expect.any(Function), true);
     expect(result.news).toEqual({ status: "success", data: [] });
   });
 
@@ -325,7 +326,7 @@ describe("getIndexContents recruitment groups", () => {
     ]);
   });
 
-  it("shows a featured student named only by name, as 신규, with no student or favorite", async () => {
+  it("shows a featured student named only by name, as 신규, with no student and a provisional favorite key", async () => {
     healthySources();
     const event = timelineEvent("event-a", null);
     jest
@@ -374,7 +375,7 @@ describe("getIndexContents recruitment groups", () => {
     expect(nameOnly.recruitments).toEqual([
       {
         student: null,
-        favoriteKey: null,
+        favoriteKey: getProvisionalRecruitmentStudentKey("シミコ(マジカル)"),
         entryKey: "featured-name gl_1 0 シミコ(マジカル)",
         contentUid: "event-a",
         recruitmentType: "usual",
@@ -388,13 +389,14 @@ describe("getIndexContents recruitment groups", () => {
     // A name is 신규, so it takes the plain 픽업 모집 label.
     expect(nameOnly.kindLabel).toBe("픽업 모집");
     expect(mixed.recruitments.map((item) => [item.favoriteKey, item.entryKey])).toEqual([
-      [null, "featured-name gl_2 0 シミコ(マジカル)"],
+      [getProvisionalRecruitmentStudentKey("シミコ(マジカル)"), "featured-name gl_2 0 シミコ(マジカル)"],
       ["student-a", "student-a"],
     ]);
 
-    // The counts are read for the students only.
+    // The counts are read for every favorite key, a name's provisional one too.
     await getHomeFavoritedCounts(env, result.recruitmentGroups, ctx);
-    expect(getFavoritedCounts).toHaveBeenCalledWith(env, ["student-a"], { ctx });
+    const provisionalKey = getProvisionalRecruitmentStudentKey("シミコ(マジカル)");
+    expect(getFavoritedCounts).toHaveBeenCalledWith(env, [provisionalKey, provisionalKey, "student-a"], { ctx });
   });
 
   it("reports the groups as failed when a list names a student BAQL does not have", async () => {

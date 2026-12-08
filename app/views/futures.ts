@@ -7,7 +7,7 @@ import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { isInstantAfter, normalizeInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { Role } from "~/models/content.d";
 import { getEventMinigameType } from "~/models/event-content";
-import { recruitmentEntryKey } from "~/domain/recruitment-identity";
+import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
 import { getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
 import {
   type PageRecruitment,
@@ -27,8 +27,7 @@ export type RecruitmentInfo = {
   since: UtcIsoString;
   until: UtcIsoString | null;
   studentName: string;
-  /** The student's uid a favorite takes; null for a student named only by name, which takes no favorite. */
-  favoriteKey: string | null;
+  favoriteKey: string;
   /** The list key on screen (`recruitmentEntryKey`); never a favorite or record key. */
   entryKey: string;
   /** The BAQL group a record of this recruitment belongs to; null for a forecast, which takes no record. */
@@ -110,7 +109,7 @@ export function toRecruitmentInfos(recruitments: readonly PageShownRecruitment[]
     since: toUtcIso(r.since),
     until: r.until ? toUtcIso(r.until) : null,
     studentName: r.studentName,
-    favoriteKey: r.student?.uid ?? null,
+    favoriteKey: getRecruitmentFavoriteKey(r),
     entryKey: recruitmentEntryKey(r),
     recruitmentGroupUid: r.recruitmentGroupUid,
     student: r.student
@@ -133,8 +132,8 @@ export async function getFutureContents(
   const allEnriched = await fetchRouteCached(
     env,
     ctx,
-    // Version 11: a recruitment may be a featured student named only by name (`entryKey`, null `favoriteKey`).
-    cacheKey("route", "futures", 11, "all"),
+    // Version 12: a featured student named only by name has a provisional `favoriteKey`.
+    cacheKey("route", "futures", 12, "all"),
     async () => {
       const [contents, upcomingRaidContents] = await Promise.all([
         getTimelineContents(env, nowUtcIso(), { forceRefresh, ctx }),

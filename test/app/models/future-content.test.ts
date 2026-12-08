@@ -1,4 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
+import { getProvisionalRecruitmentStudentKey } from "~/domain/recruitment-identity";
 import type { PageRecruitment } from "~/models/recruitment-pages.server";
 import {
   type FutureContent,
@@ -144,7 +145,7 @@ describe("toRecruitmentInfos", () => {
     expect(toRecruitmentInfos([])).toEqual([]);
   });
 
-  it("gives a featured student named only by name no favorite key, a list key of its own, and no student", () => {
+  it("gives a featured student named only by name a provisional favorite key, a list key of its own, and no student", () => {
     const named = [
       {
         recruitmentType: "limited",
@@ -180,7 +181,7 @@ describe("toRecruitmentInfos", () => {
     ).toEqual([
       { favoriteKey: "a", entryKey: "a", student: "a", rerun: false, studentName: "학생A" },
       {
-        favoriteKey: null,
+        favoriteKey: getProvisionalRecruitmentStudentKey("シミコ(マジカル)"),
         entryKey: "featured-name gl_1 0 シミコ(マジカル)",
         student: null,
         rerun: false,

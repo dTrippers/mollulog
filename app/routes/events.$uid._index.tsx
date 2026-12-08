@@ -12,7 +12,7 @@ import { HintChip } from "~/components/v2/primitives/HintChip";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { calendarDayDifference } from "~/domain/home-portal";
-import { recruitmentEntryKey } from "~/domain/recruitment-identity";
+import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
 import {
   getAvailableFreeRecruitmentPulls,
   isPickupUnavailableRecruitment,
@@ -120,8 +120,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const recruitmentPeriod = pagePrimaryRecruitmentPeriod(page);
   const hideRecruitmentOpinions =
     canFilterRecruitmentOpinions && (await getHideRecruitmentOpinions(env, currentUser, { ctx }));
-  // A featured student named only by name takes no favorite, so it reads no count.
-  const studentUids = recruitments.flatMap((recruitment) => (recruitment.student ? [recruitment.student.uid] : []));
+  const studentUids = recruitments.map(getRecruitmentFavoriteKey);
   const commentsPromise = getNestedContentComments(env, timelineUid, currentUser, {
     hideRecruitmentOpinions,
     ctx,
@@ -167,20 +166,17 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 
   const recruitmentsWithFavorites = recruitments.map((recruitment) => {
     const studentUid = recruitment.student?.uid ?? null;
-    // Null for a featured student named only by name, which takes no favorite.
-    const favoriteKey = studentUid;
+    const favoriteKey = getRecruitmentFavoriteKey(recruitment);
     return {
       ...recruitment,
       since: toUtcIso(recruitment.since),
       until: recruitment.until ? toUtcIso(recruitment.until) : null,
       favoriteKey,
       entryKey: recruitmentEntryKey(recruitment),
-      favorited: favoriteKey !== null && favoritedStudents.some((favorite) => favorite.studentId === favoriteKey),
+      favorited: favoritedStudents.some((favorite) => favorite.studentId === favoriteKey),
       favoritedCount:
-        favoriteKey === null
-          ? null
-          : (favoritedCounts.find((favorite) => favorite.studentId === favoriteKey && favorite.contentId === timelineUid)
-              ?.count ?? 0),
+        favoritedCounts.find((favorite) => favorite.studentId === favoriteKey && favorite.contentId === timelineUid)
+          ?.count ?? 0,
       studentUid,
     };
   });

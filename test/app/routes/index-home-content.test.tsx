@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { getProvisionalRecruitmentStudentKey } from "~/domain/recruitment-identity";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { HaloModeProvider } from "~/contexts/HaloModeContext";
@@ -607,10 +608,10 @@ describe("home recruitment section", () => {
     expect(markup).not.toContain("명 등록");
   });
 
-  it("shows a featured student named only by name in the ongoing and next groups, without a student page or favorite", () => {
+  it("shows a featured student named only by name in the ongoing and next groups, with a favorite and without a student page", () => {
     const named = {
       student: null,
-      favoriteKey: null,
+      favoriteKey: getProvisionalRecruitmentStudentKey("シミコ(マジカル)"),
       entryKey: "featured-name gl_1 0 シミコ(マジカル)",
       contentUid: "ev-1",
       recruitmentType: "limited",
@@ -621,8 +622,8 @@ describe("home recruitment section", () => {
       studentName: "シミコ(マジカル)",
     };
     const nameOnly = { ...group, kindLabel: "픽업 모집", recruitments: [named] } as unknown as HomeRecruitmentGroup;
-    const isFavorited = jest.fn(() => true);
-    const favoriteCount = jest.fn(() => 5);
+    const isFavorited = jest.fn((_contentUid: string, _studentKey: string) => true);
+    const favoriteCount = jest.fn((_contentUid: string, _studentKey: string) => 5);
     const signedInViewer = { ...viewer, signedIn: true, isFavorited, favoriteCount } as unknown as HomeViewerState;
 
     const markup = render(
@@ -644,9 +645,10 @@ describe("home recruitment section", () => {
     expect(markup).toContain("다음 모집");
     expect(markup).not.toContain('href="/students/');
     expect(markup).not.toContain("평가/통계");
-    expect(markup).not.toContain("aria-pressed");
-    expect(isFavorited).not.toHaveBeenCalled();
-    expect(favoriteCount).not.toHaveBeenCalled();
+    expect(markup).toContain("aria-pressed");
+    const provisionalKey = getProvisionalRecruitmentStudentKey("シミコ(マジカル)");
+    expect(isFavorited).toHaveBeenCalledWith("ev-1", provisionalKey);
+    expect(favoriteCount).toHaveBeenCalledWith("ev-1", provisionalKey);
   });
 });
 

@@ -23,7 +23,7 @@ const rowClassName = cn(
 
 // Quick panel content for one student. The popover shows the name and attributes as its header. The sheet carries the name
 // and attributes in its own header, so its body shows only the rows. Rows: the 모집 추천 link of a recommended student, the
-// detail link, favorite (not for a student named only by name), completion, and the result edit link. The action rows wait for the viewer's own state. Guests get a sign-in note, and their actions open
+// detail link, favorite, completion, and the result edit link. The action rows wait for the viewer's own state. Guests get a sign-in note, and their actions open
 // the sign-in flow.
 export function StudentQuickPanelBody({
   entry,
@@ -87,26 +87,23 @@ export function StudentQuickPanelBody({
           </Link>
         ) : null}
         {detailHref ? <div aria-hidden="true" className="mx-2 my-1 border-t border-v2-popover-divider" /> : null}
-        {/* A featured student named only by name takes no favorite. */}
-        {entry.favoriteKey !== null ? (
-          <button
-            type="button"
-            className={rowClassName}
-            disabled={pending}
-            onClick={() => entry.onToggleFavorite(!entry.favorited)}
-          >
-            <FavoriteIcon
-              className={cn("size-4 shrink-0", entry.favorited && !pending ? "text-v2-favorite" : "text-v2-fg-tertiary")}
-              aria-hidden="true"
-            />
-            <span className="min-w-0 flex-1">{favoriteLabel}</span>
-            {entry.favoritedCount === null ? null : (
-              <span className="shrink-0 text-xs text-v2-fg-secondary tabular-nums">
-                {formatThousands(entry.favoritedCount)}명 등록
-              </span>
-            )}
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className={rowClassName}
+          disabled={pending}
+          onClick={() => entry.onToggleFavorite(!entry.favorited)}
+        >
+          <FavoriteIcon
+            className={cn("size-4 shrink-0", entry.favorited && !pending ? "text-v2-favorite" : "text-v2-fg-tertiary")}
+            aria-hidden="true"
+          />
+          <span className="min-w-0 flex-1">{favoriteLabel}</span>
+          {entry.favoritedCount === null ? null : (
+            <span className="shrink-0 text-xs text-v2-fg-secondary tabular-nums">
+              {formatThousands(entry.favoritedCount)}명 등록
+            </span>
+          )}
+        </button>
         {entry.canComplete && entry.studentUid ? (
           <button
             type="button"

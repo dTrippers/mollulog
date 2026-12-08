@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { getProvisionalRecruitmentStudentKey } from "~/domain/recruitment-identity";
 import "../../layout/layout-test-polyfills";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -143,19 +144,19 @@ describe("StudentSlot for a featured student named only by name", () => {
     installLayoutTestEnv();
   });
 
-  it("shows the name without a student page, favorite or completion", () => {
+  it("shows the name and takes a favorite, without a student page or completion", () => {
     setLayoutWidth(1024);
     const onToggleFavorite = jest.fn();
     const entry = {
       ...makeEntry(onToggleFavorite),
-      favoriteKey: null,
+      favoriteKey: getProvisionalRecruitmentStudentKey("シミコ(マジカル)"),
       entryKey: "featured-name gl_1 0 シミコ(マジカル)",
       studentUid: null,
       studentName: "シミコ(マジカル)",
       recruitmentLabel: "한정 신규",
       recruitmentType: "limited",
       rerun: false,
-      favoritedCount: null,
+      favoritedCount: 0,
       canComplete: true,
       resultEditLink: null,
     } as unknown as FutureStudentEntry;
@@ -170,7 +171,8 @@ describe("StudentSlot for a featured student named only by name", () => {
     const panel = screen.getByRole("dialog", { name: "シミコ 빠른 보기" });
     expect(within(panel).getByText("シミコ(マジカル)")).toBeTruthy();
     expect(within(panel).queryByRole("link")).toBeNull();
-    expect(within(panel).queryByRole("button", { name: /관심 학생/ })).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: /관심 학생/ }));
+    expect(onToggleFavorite).toHaveBeenCalledTimes(1);
     expect(within(panel).queryByRole("button", { name: /모집 완료/ })).toBeNull();
   });
 });

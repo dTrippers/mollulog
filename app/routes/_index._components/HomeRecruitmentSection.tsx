@@ -139,7 +139,7 @@ export function HomeRecruitmentSection({
       ) : (
         // Each group is its own surface, and spacing separates the groups.
         groups.data.map((group) => {
-          // A featured student named only by name shows without a student page, attributes or favorite.
+          // A featured student named only by name shows without a student page or attributes.
           const students = group.recruitments;
           return (
             <div key={group.groupUid} className="flex flex-col gap-2.5 rounded-lg bg-v2-surface p-v2-block-p md:gap-3">
@@ -177,7 +177,6 @@ export function HomeRecruitmentSection({
                 <RecruitmentStudentCardRail fadeFrom="surface" listClassName="gap-x-3 gap-y-4">
                   {students.map((recruitment) => {
                     const key = `${group.groupUid}:${recruitment.entryKey}`;
-                    const favoriteKey = recruitment.favoriteKey;
                     return (
                       <li key={key} className="list-none">
                         <RecruitmentStudentCard
@@ -193,13 +192,10 @@ export function HomeRecruitmentSection({
                           role={recruitment.student?.role}
                           tone="raised"
                           favorited={
-                            favoriteKey !== null &&
                             viewer.status === "ready" &&
-                            viewer.isFavorited(recruitment.contentUid, favoriteKey)
+                            viewer.isFavorited(recruitment.contentUid, recruitment.favoriteKey)
                           }
-                          favoritedCount={
-                            favoriteKey === null ? null : viewer.favoriteCount(recruitment.contentUid, favoriteKey)
-                          }
+                          favoritedCount={viewer.favoriteCount(recruitment.contentUid, recruitment.favoriteKey)}
                           signedIn={viewer.signedIn}
                           favoriteDisabled={viewer.signedIn && viewer.status !== "ready"}
                           onToggleFavorite={(favoriteKey, favorited) =>

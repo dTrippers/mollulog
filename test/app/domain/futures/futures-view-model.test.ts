@@ -390,12 +390,5 @@ describe("students", () => {
         { student: null, favoriteKey: "pending" },
       ]),
     ).toBe("pending");
-    // A featured student named only by name takes no favorite, so it gives no pending favorite key.
-    expect(
-      getFuturePendingStudentFavoriteKey([
-        { student: "s1", favoriteKey: "known" },
-        { student: null, favoriteKey: null },
-      ]),
-    ).toBeNull();
   });
 });

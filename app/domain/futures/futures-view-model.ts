@@ -296,9 +296,8 @@ export function getFutureSpecialCases({
   return cases;
 }
 
-// The key of a student with a student page (`student` set): its uid, which is also its list key (`entryKey`).
 export function getFutureFavoriteKeyForStudentAnalysis(
-  recruitments: { pickup: boolean; student: unknown; since: UtcIsoString; favoriteKey: string | null }[],
+  recruitments: { pickup: boolean; student: unknown; since: UtcIsoString; favoriteKey: string }[],
   now: UtcIsoString,
 ): string | null {
   const target = recruitments
@@ -309,9 +308,8 @@ export function getFutureFavoriteKeyForStudentAnalysis(
   return target?.favoriteKey ?? null;
 }
 
-// A student named only by name takes no favorite (null `favoriteKey`), so it never gives the key.
 export function getFuturePendingStudentFavoriteKey(
-  recruitments: { student: unknown; favoriteKey: string | null }[],
+  recruitments: { student: unknown; favoriteKey: string }[],
 ): string | null {
   return (
     recruitments.find((recruitment) => recruitment.student === null && recruitment.favoriteKey)?.favoriteKey ?? null

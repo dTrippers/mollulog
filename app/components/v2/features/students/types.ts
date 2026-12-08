@@ -5,8 +5,8 @@ import type { RecruitmentCompletionMeta } from "~/models/recruitment-result";
 
 // One recruited student in one recruitment group, with the viewer's state for the quick panel.
 export type FutureStudentEntry = {
-  // The student's uid a favorite takes. Null for a featured student named only by name, which takes no favorite.
-  favoriteKey: string | null;
+  // The student's uid, or the provisional key of a student named only by name.
+  favoriteKey: string;
   // The key that tells the entry apart in a list and opens its panel: the student's uid, or the name key of a student
   // named only by name. Never a favorite or record key.
   entryKey: string;

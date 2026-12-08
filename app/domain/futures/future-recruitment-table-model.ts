@@ -24,7 +24,7 @@ export type FutureRecruitmentTableRecruitment = {
   since: UtcIsoString;
   until: UtcIsoString | null;
   studentName: string;
-  favoriteKey: string | null;
+  favoriteKey: string;
   /** The list key of the recruitment's entry (`FutureStudentEntry.entryKey`). */
   entryKey: string;
   student: {
