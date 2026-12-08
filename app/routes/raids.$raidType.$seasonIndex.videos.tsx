@@ -63,6 +63,12 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
   const recruitedStudentTiers = sensei ? await getRecruitedStudentTiers(env, sensei.id) : {};
   const allStudents = buildRaidPartyStudentMap(rawAllStudents, studentForms);
 
+  // A season without defense type sets (a JP season created from a notice, before the client import gives its battles)
+  // renders the parent's unavailable state instead of this tab, so its videos are not fetched.
+  if (currentRaid.defenseTypeSets.length === 0) {
+    return { initialData: null, allStudents, recruitedStudentTiers, hasRecruitedStudentData: sensei !== null };
+  }
+
   try {
     const initialData = await fetchRaidVideos({
       raidType: currentRaid.raidType,

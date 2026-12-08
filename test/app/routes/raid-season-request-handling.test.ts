@@ -1,8 +1,14 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import type { EntryContext, ServerBuild } from "react-router";
 
-// The seasons BAQL has: an allied season comes without defense type sets, as BAQL returns every allied season.
+// The seasons BAQL has: an allied season comes without defense type sets, as BAQL returns every allied season, and so
+// does grand assault 40, a JP season created from a notice before the client import gives its battles.
+const SEASON_WITHOUT_BATTLES = { raidType: "elimination", seasonIndex: 40 };
+
 function seasonOf(raidType: string, seasonIndex: number) {
+  const withoutBattles =
+    raidType === "allied" ||
+    (raidType === SEASON_WITHOUT_BATTLES.raidType && seasonIndex === SEASON_WITHOUT_BATTLES.seasonIndex);
   return {
     uid: `gl_${raidType}_${seasonIndex}`,
     raidType,
@@ -10,8 +16,9 @@ function seasonOf(raidType: string, seasonIndex: number) {
     terrain: "outdoor",
     raidBoss: { uid: "boss", name: "boss", nameJa: "boss" },
     jpSchedule: { uid: `jp_${raidType}_${seasonIndex}`, seasonIndex },
-    defenseTypeSets:
-      raidType === "allied" ? [] : [{ difficulty: "torment", defenseTypes: ["heavy"], primaryDefenseType: "heavy" }],
+    defenseTypeSets: withoutBattles
+      ? []
+      : [{ difficulty: "torment", defenseTypes: ["heavy"], primaryDefenseType: "heavy" }],
   };
 }
 
@@ -177,5 +184,14 @@ describe("raid season request handling", () => {
     const ranks = await request(`/raids/total-assault/80/ranks.data?${routesParam(RANKS)}`);
     expect(ranks.status).toBe(200);
     expect(ranks.body).toContain("allStudents");
+  });
+
+  // Every request in this test that reached the ranks API would fail, so a fetched season would answer 500.
+  it("answers the videos tab of a season without defense type sets without fetching its videos", async () => {
+    const videos = await request(`/raids/grand-assault/40/videos.data?${routesParam(VIDEOS)}`);
+    expect(videos.status).toBe(200);
+    expect(videos.body).toContain("allStudents");
+    await expect(request("/raids/grand-assault/40/videos")).resolves.toMatchObject({ status: 200 });
+    expect(lastDocumentErrors).toBeNull();
   });
 });
