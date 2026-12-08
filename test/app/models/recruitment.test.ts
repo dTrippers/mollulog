@@ -239,7 +239,7 @@ describe("recruitment historical lookups", () => {
     });
   });
 
-  it("reads the featured students a GL banner names only by name after its students, without a student or 신규/복각", async () => {
+  it("reads the featured students a GL banner names only by name after its students, without a student and as 신규", async () => {
     const student = { uid: "10129", name: "스즈미(매지컬)" };
     mockedRunQuery.mockResolvedValueOnce(
       createResult([
@@ -286,7 +286,7 @@ describe("recruitment historical lookups", () => {
       {
         recruitmentType: "limited",
         pickup: true,
-        rerun: null,
+        rerun: false,
         since: "2026-12-09T02:00:00Z",
         until: "2026-12-23T02:00:00Z",
         studentName: "シミコ(マジカル)",
@@ -296,7 +296,7 @@ describe("recruitment historical lookups", () => {
       {
         recruitmentType: "usual",
         pickup: true,
-        rerun: null,
+        rerun: false,
         since: "2026-12-16T02:00:00Z",
         until: "2026-12-23T02:00:00Z",
         studentName: "A",
@@ -306,7 +306,7 @@ describe("recruitment historical lookups", () => {
       {
         recruitmentType: "usual",
         pickup: true,
-        rerun: null,
+        rerun: false,
         since: "2026-12-16T02:00:00Z",
         until: "2026-12-23T02:00:00Z",
         studentName: "B",

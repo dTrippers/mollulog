@@ -615,7 +615,7 @@ describe("home recruitment section", () => {
       contentUid: "ev-1",
       recruitmentType: "limited",
       pickup: true,
-      rerun: null,
+      rerun: false,
       since: "2026-10-16T00:00:00.000Z",
       until: "2026-10-27T00:00:00.000Z",
       studentName: "シミコ(マジカル)",
@@ -639,7 +639,7 @@ describe("home recruitment section", () => {
     // The ongoing group shows the card in place of its event banner, and the next group the unlisted portrait.
     expect(markup).toContain("シミコ");
     expect(markup).toContain("マジカル");
-    expect(markup).toContain("한정 모집");
+    expect(markup).toContain("한정 신규");
     expect(markup).toContain('alt="シミコ(マジカル)"');
     expect(markup).toContain("다음 모집");
     expect(markup).not.toContain('href="/students/');

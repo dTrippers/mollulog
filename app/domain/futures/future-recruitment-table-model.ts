@@ -20,7 +20,7 @@ import { formatOpenEndedStart, isReleaseDatedContentType } from "./futures-view-
 export type FutureRecruitmentTableRecruitment = {
   recruitmentType: RecruitmentTypeEnum;
   pickup: boolean;
-  rerun: boolean | null;
+  rerun: boolean;
   since: UtcIsoString;
   until: UtcIsoString | null;
   studentName: string;

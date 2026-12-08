@@ -19,8 +19,7 @@ export type FutureStudentEntry = {
   recruitmentLabel: string;
   recruitmentType: RecruitmentTypeEnum;
   pickup: boolean;
-  // Null for a student named only by name, whose 신규/복각 is not known.
-  rerun: boolean | null;
+  rerun: boolean;
   since: UtcIsoString;
   until: UtcIsoString | null;
   // Null when the public count is unknown (the count source failed). The label then shows no count, and the quick panel

@@ -325,7 +325,7 @@ describe("getIndexContents recruitment groups", () => {
     ]);
   });
 
-  it("shows a featured student named only by name, with no student, favorite or 신규/복각", async () => {
+  it("shows a featured student named only by name, as 신규, with no student or favorite", async () => {
     healthySources();
     const event = timelineEvent("event-a", null);
     jest
@@ -337,7 +337,7 @@ describe("getIndexContents recruitment groups", () => {
       ...recruitment("unused"),
       student: null,
       studentName: "シミコ(マジカル)",
-      rerun: null,
+      rerun: false,
       nameKey: "featured-name gl_1 0 シミコ(マジカル)",
     };
     jest.mocked(getRecruitmentGroupsOrThrow).mockResolvedValue([
@@ -379,13 +379,13 @@ describe("getIndexContents recruitment groups", () => {
         contentUid: "event-a",
         recruitmentType: "usual",
         pickup: true,
-        rerun: null,
+        rerun: false,
         since: "2020-01-01T00:00:00.000Z",
         until: "2099-01-01T00:00:00.000Z",
         studentName: "シミコ(マジカル)",
       },
     ]);
-    // The kind label claims no 신규/복각 for a name; it follows a student whose 신규/복각 is known.
+    // A name is 신규, so it takes the plain 픽업 모집 label.
     expect(nameOnly.kindLabel).toBe("픽업 모집");
     expect(mixed.recruitments.map((item) => [item.favoriteKey, item.entryKey])).toEqual([
       [null, "featured-name gl_2 0 シミコ(マジカル)"],

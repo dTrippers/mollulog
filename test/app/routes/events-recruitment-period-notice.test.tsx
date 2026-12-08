@@ -637,11 +637,11 @@ describe("event page 픽업 외 모집 가능 students", () => {
     expect(mockedGetRecruitmentPoolStudents).not.toHaveBeenCalled();
   });
 
-  it("shows a featured student named only by name without a favorite, count or 신규/복각", async () => {
+  it("shows a featured student named only by name as 신규, without a favorite or count", async () => {
     const named = {
       recruitmentType: "fes",
       pickup: true,
-      rerun: null,
+      rerun: false,
       since: "2030-01-11T00:00:00.000Z",
       until: "2030-01-21T00:00:00.000Z",
       studentName: "シミコ(マジカル)",
@@ -683,7 +683,7 @@ describe("event page 픽업 외 모집 가능 students", () => {
         entryKey: "featured-name gl_1 0 シミコ(マジカル)",
         favorited: false,
         favoritedCount: null,
-        rerun: null,
+        rerun: false,
       },
     ]);
     expect(mockedGetFavoritedCounts).toHaveBeenCalledWith(env, ["20060"], { ctx });

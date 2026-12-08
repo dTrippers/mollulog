@@ -293,16 +293,6 @@ describe("getHomeRecruitmentKindLabel", () => {
       "앙코르 모집",
     );
   });
-
-  it("claims no 신규/복각 from a featured student named only by name", () => {
-    expect(getHomeRecruitmentKindLabel([{ recruitmentType: "usual", pickup: true, rerun: null }])).toBe("픽업 모집");
-    expect(
-      getHomeRecruitmentKindLabel([
-        { recruitmentType: "usual", pickup: true, rerun: null },
-        { recruitmentType: "usual", pickup: true, rerun: true },
-      ]),
-    ).toBe("복각 픽업 모집");
-  });
 });
 
 describe("toBirthdayMonthDay", () => {

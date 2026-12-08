@@ -331,12 +331,6 @@ describe("isNewRecruitment", () => {
   it("accents a given recruitment such as an event reward student", () => {
     expect(isNewRecruitment({ recruitmentType: RecruitmentTypeEnum.Given, rerun: false })).toBe(true);
   });
-
-  it("does not accent a featured student named only by name, whose 신규/복각 is not known", () => {
-    for (const recruitmentType of types) {
-      expect([recruitmentType, isNewRecruitment({ recruitmentType, rerun: null })]).toEqual([recruitmentType, false]);
-    }
-  });
 });
 
 describe("open-ended start labels", () => {

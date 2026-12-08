@@ -50,8 +50,7 @@ export type PyroxenePlannerContent =
       recruitments: {
         recruitmentType: RecruitmentTypeEnum;
         pickup: boolean;
-        // Null for a featured student named only by name, whose 신규/복각 is not known.
-        rerun: boolean | null;
+        rerun: boolean;
         until: UtcIsoString | null;
         student: {
           uid: string;

@@ -57,13 +57,12 @@ type BaqlPoolStudent = RecruitmentPoolStudentsQuery["students"][number];
  *
  * A featured student the banner names only by its official name (`RecruitmentBanner.featuredStudentNames`, before BAQL
  * links a student) is a recruitment without a student (`unresolvedFeaturedRecruitments`): `studentName` is the official
- * name as BAQL gives it, `student` and `rerun` are null, and `nameKey` tells it apart on a screen.
+ * name as BAQL gives it, `student` is null, `rerun` is false (신규), and `nameKey` tells it apart on a screen.
  */
 export type GroupRecruitment = {
   recruitmentType: RecruitmentTypeEnum;
   pickup: boolean;
-  /** Null only for a student named only by name: its 신규/복각 is not known. */
-  rerun: boolean | null;
+  rerun: boolean;
   since: BaqlRecruitmentBanner["startAt"];
   until: BaqlRecruitmentBanner["endAt"];
   studentName: string;

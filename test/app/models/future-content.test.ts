@@ -159,7 +159,7 @@ describe("toRecruitmentInfos", () => {
       {
         recruitmentType: "limited",
         pickup: true,
-        rerun: null,
+        rerun: false,
         since: "2026-12-09T02:00:00.000Z",
         until: "2026-12-23T02:00:00.000Z",
         studentName: "シミコ(マジカル)",
@@ -183,7 +183,7 @@ describe("toRecruitmentInfos", () => {
         favoriteKey: null,
         entryKey: "featured-name gl_1 0 シミコ(マジカル)",
         student: null,
-        rerun: null,
+        rerun: false,
         studentName: "シミコ(マジカル)",
       },
     ]);
@@ -239,11 +239,11 @@ describe("futureRecruitmentList", () => {
     expect(uidsOf(page)).toEqual(["first-new", "given-rerun", "first-rerun", "second-new", "second-rerun"]);
   });
 
-  it("lists a featured student named only by name after 신규 and before 복각, keeping its place among its kind", () => {
+  it("lists a featured student named only by name among 신규, before 복각", () => {
     const named = (name: string) => ({
       recruitmentType: "limited",
       pickup: true,
-      rerun: null,
+      rerun: false,
       since: FIRST.startAt,
       until: FIRST.endAt,
       studentName: name,
@@ -263,7 +263,7 @@ describe("futureRecruitmentList", () => {
       handedOut: [],
     };
 
-    expect(uidsOf(page)).toEqual(["new-c", "name-b", "name-d", "rerun-a"]);
+    expect(uidsOf(page)).toEqual(["name-b", "new-c", "name-d", "rerun-a"]);
   });
 
   it("lists a run's handed-out students alone on a page without a period", () => {

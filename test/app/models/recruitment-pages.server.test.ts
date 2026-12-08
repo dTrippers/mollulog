@@ -300,15 +300,15 @@ describe("readPageRecruitments", () => {
       {
         recruitmentType: "limited",
         pickup: true,
-        rerun: null,
+        rerun: false,
         since: START,
         until: END,
         studentName: "シミコ(マジカル)",
         student: null,
         nameKey: unresolvedFeaturedNameKey("jp_51040", 0, "シミコ(マジカル)"),
       },
-      expect.objectContaining({ studentName: "A", student: null, rerun: null, pickup: true }),
-      expect.objectContaining({ studentName: "B", student: null, rerun: null, pickup: true }),
+      expect.objectContaining({ studentName: "A", student: null, rerun: false, pickup: true }),
+      expect.objectContaining({ studentName: "B", student: null, rerun: false, pickup: true }),
       expect.objectContaining({ student: expect.objectContaining({ uid: "10155" }), pickup: false }),
     ]);
     // A forecast takes no record, and a page's student limit leaves a name out (it names no student uid).
@@ -347,7 +347,7 @@ describe("readPageRecruitments", () => {
           {
             recruitmentType: "limited",
             pickup: true,
-            rerun: null,
+            rerun: false,
             since: START,
             until: END,
             studentName: "A",
@@ -627,7 +627,7 @@ describe("the pages of a BAQL group (C1 A)", () => {
         recruitmentType: "limited",
         startAt: START,
         endAt: END,
-        recruitments: [{ recruitmentType: "limited", pickup: true, rerun: null, studentName: "A", student: null }],
+        recruitments: [{ recruitmentType: "limited", pickup: true, rerun: false, studentName: "A", student: null }],
       },
     ] as never);
     await expect(readPageSimulationAvailability(env, page)).resolves.toBe("unresolved-students");

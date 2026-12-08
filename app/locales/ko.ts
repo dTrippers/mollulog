@@ -156,12 +156,8 @@ export function recruitmentLabelLocale({
   rerun,
 }: {
   recruitmentType: RecruitmentTypeEnum;
-  /** Null for a student named only by name: a type that tells 신규 from 복각 reads as its group type (`pickupGroupTypeLocale`). */
-  rerun: boolean | null;
+  rerun: boolean;
 }): string {
-  if (rerun === null && (type === "usual" || type === "limited" || type === "fes")) {
-    return pickupGroupTypeLocale[type];
-  }
   if (type === "archive") {
     return "아카이브";
   } else if (type === "recollect") {

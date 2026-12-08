@@ -217,10 +217,8 @@ function addDaysToDateKey(dateKey: string, days: number): string {
 }
 
 // The recruitment group kind label for a group row, such as "복각 픽업 모집". A group without a known kind reads 모집.
-// A featured student named only by name has no known 신규/복각 (`rerun` null), so the label follows the first pickup
-// whose 신규/복각 is known, and reads 픽업 모집 when none is.
 export function getHomeRecruitmentKindLabel(
-  recruitments: { recruitmentType: string; pickup: boolean; rerun: boolean | null }[],
+  recruitments: { recruitmentType: string; pickup: boolean; rerun: boolean }[],
 ): string {
   if (recruitments.some((recruitment) => recruitment.recruitmentType === "recollect")) {
     return "리콜렉트 모집";
@@ -228,11 +226,9 @@ export function getHomeRecruitmentKindLabel(
   if (recruitments.some((recruitment) => recruitment.recruitmentType === "encore")) {
     return "앙코르 모집";
   }
-  const pickup =
-    recruitments.find((recruitment) => recruitment.pickup && recruitment.rerun !== null) ??
-    recruitments.find((recruitment) => recruitment.pickup);
+  const pickup = recruitments.find((recruitment) => recruitment.pickup);
   if (pickup) {
-    return pickup.rerun === true ? "복각 픽업 모집" : "픽업 모집";
+    return pickup.rerun ? "복각 픽업 모집" : "픽업 모집";
   }
   return "모집";
 }

@@ -7,7 +7,7 @@ import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { isInstantAfter, normalizeInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { Role } from "~/models/content.d";
 import { getEventMinigameType } from "~/models/event-content";
-import { recruitmentEntryKey, rerunOrder } from "~/domain/recruitment-identity";
+import { recruitmentEntryKey } from "~/domain/recruitment-identity";
 import { getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
 import {
   type PageRecruitment,
@@ -23,8 +23,7 @@ import { getUpcomingRaidContents, type RaidInfo } from "./raid-content";
 export type RecruitmentInfo = {
   recruitmentType: RecruitmentTypeEnum;
   pickup: boolean;
-  /** Null for a student named only by name, whose 신규/복각 is not known. */
-  rerun: boolean | null;
+  rerun: boolean;
   since: UtcIsoString;
   until: UtcIsoString | null;
   studentName: string;
@@ -86,8 +85,8 @@ export function normalizeFutureContentDates(content: FutureContent): FutureConte
 }
 
 /**
- * A page's recruitments in 미래시's order: within each recruitment period, 신규, then a student named only by name
- * (`rerunOrder`), then 복각 (stable), and within each of these, the students the page's run hands out first, then the period's students in the period's order. The
+ * A page's recruitments in 미래시's order: within each recruitment period, 신규 before 복각 (stable), and within each
+ * of the two, the students the page's run hands out first, then the period's students in the period's order. The
  * handed-out students belong with the page's first period, whose dates they take; with no period they stand alone.
  * Each period is sorted on its own, so a later period never rises above an earlier one.
  */
@@ -98,7 +97,7 @@ export function futureRecruitmentList(
   const { periods, handedOut } = pageRecruitmentListsByPeriod(page, studentUids);
   const [first = [], ...rest] = periods;
   return [[...handedOut, ...first], ...rest].flatMap((recruitments) =>
-    [...recruitments].sort((a, b) => rerunOrder(a.rerun) - rerunOrder(b.rerun)),
+    [...recruitments].sort((a, b) => Number(a.rerun) - Number(b.rerun)),
   );
 }
 

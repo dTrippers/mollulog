@@ -76,15 +76,8 @@ export function getFavoriteLabelState({
 // rerun flag. Every other first-time recruitment, including a given or premium one, is accented as new.
 const RETURNING_RECRUITMENT_TYPES = ["archive", "recollect", "encore"];
 
-// A student named only by name (`rerun` null) is not known to be new, so it is not accented.
-export function isNewRecruitment({
-  recruitmentType,
-  rerun,
-}: {
-  recruitmentType: string;
-  rerun: boolean | null;
-}): boolean {
-  return rerun === false && !RETURNING_RECRUITMENT_TYPES.includes(recruitmentType);
+export function isNewRecruitment({ recruitmentType, rerun }: { recruitmentType: string; rerun: boolean }): boolean {
+  return !rerun && !RETURNING_RECRUITMENT_TYPES.includes(recruitmentType);
 }
 
 export type FutureMediaSource =

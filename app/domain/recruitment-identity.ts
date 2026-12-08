@@ -44,16 +44,9 @@ export function hasUnresolvedFeaturedRecruitment(recruitments: readonly { studen
 }
 
 /**
- * The order of 신규, then a student whose 신규/복각 is not known (named only by name), then 복각, for a list that puts
- * new students first.
- */
-export function rerunOrder(rerun: boolean | null): number {
-  return rerun === null ? 1 : rerun ? 2 : 0;
-}
-
-/**
  * The recruitments of a banner's featured students named only by name (`featuredStudentNames`), in BAQL's order: featured
- * (`pickup` true), of the banner's type and dates, without a student or 신규/복각.
+ * (`pickup` true), of the banner's type and dates, without a student, and 신규 (`rerun` false): a student BAQL has no
+ * record of yet cannot be a rerun.
  */
 export function unresolvedFeaturedRecruitments<Since, Until>(banner: {
   uid: string;
@@ -64,7 +57,7 @@ export function unresolvedFeaturedRecruitments<Since, Until>(banner: {
 }): {
   recruitmentType: RecruitmentTypeEnum;
   pickup: true;
-  rerun: null;
+  rerun: false;
   since: Since;
   until: Until;
   studentName: string;
@@ -74,7 +67,7 @@ export function unresolvedFeaturedRecruitments<Since, Until>(banner: {
   return banner.featuredStudentNames.map((name, position) => ({
     recruitmentType: banner.recruitmentType,
     pickup: true,
-    rerun: null,
+    rerun: false,
     since: banner.since,
     until: banner.until,
     studentName: name,

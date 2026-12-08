@@ -186,7 +186,7 @@ describe("recruitment simulator loader", () => {
     const named = {
       recruitmentType: "limited",
       pickup: true,
-      rerun: null,
+      rerun: false,
       since: "2026-12-09T02:00:00.000Z",
       until: "2026-12-23T02:00:00.000Z",
       studentName: "シミコ(マジカル)",

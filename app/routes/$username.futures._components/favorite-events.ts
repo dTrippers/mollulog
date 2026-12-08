@@ -50,7 +50,7 @@ type SourceContent = {
   endAt: UtcIsoString | null;
   recruitments: {
     recruitmentType: RecruitmentTypeEnum;
-    rerun: boolean | null;
+    rerun: boolean;
     studentName: string;
     // Null for a featured student named only by name, which takes no favorite.
     favoriteKey: string | null;

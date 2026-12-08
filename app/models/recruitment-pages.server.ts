@@ -64,7 +64,7 @@ import {
 //   banners confirm from the page's forecast periods (a period's JP banner is confirmed once a GL banner in BAQL names
 //   it; MolluLog stores no group for it). A group's students are those of its GL banners.
 // - The forecast part of each forecast period: its JP banners' featured students and select candidates, with BAQL's
-//   types and 신규/복각, and the featured students a banner names only by name (without a student or 신규/복각), for
+//   types and 신규/복각, and the featured students a banner names only by name (without a student, as 신규), for
 //   the period's own dates, then its "픽업 외 모집 가능" list while no group confirms a banner.
 // - The students the page's run hands out, read from BAQL's `contentRunStudents` by the run: `gl` once BAQL has the
 //   run's Korean schedule, `jp` while it is a forecast.

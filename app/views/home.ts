@@ -113,8 +113,7 @@ export type IndexRecruitment = {
   contentUid: string;
   recruitmentType: RecruitmentTypeEnum;
   pickup: boolean;
-  // Null for a student named only by name, whose 신규/복각 is not known.
-  rerun: boolean | null;
+  rerun: boolean;
   since: UtcIsoString;
   until: UtcIsoString | null;
   studentName: string;
