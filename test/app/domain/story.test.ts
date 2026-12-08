@@ -161,6 +161,8 @@ describe("episodes", () => {
     expect(formatEpisodeCount(1)).toBe("1화");
     expect(formatEpisodeCount(4)).toBe("1~4화");
     expect(formatEpisodeCount(0)).toBeNull();
+    // BAQL's null count of a story made from a notice: no episodes, not 0 of them.
+    expect(formatEpisodeCount(null)).toBeNull();
   });
 });
 

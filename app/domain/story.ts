@@ -70,9 +70,12 @@ export function formatEpisodeRange(start: number | null, end: number | null): st
   return start === end ? `${start}화` : `${start}~${end}화`;
 }
 
-/** A mini or group story's episodes from its count: every story's episodes are numbered from 1. */
-export function formatEpisodeCount(count: number): string | null {
-  if (count < 1) return null;
+/**
+ * A mini or group story's episodes from its count: every story's episodes are numbered from 1. Null when the count is
+ * unknown (BAQL's null) or not positive.
+ */
+export function formatEpisodeCount(count: number | null): string | null {
+  if (count === null || count < 1) return null;
   return formatEpisodeRange(1, count);
 }
 
@@ -213,7 +216,8 @@ export function sortClubStudents<T extends { name: string }>(students: readonly 
 export type MiniStoryListItem = {
   uid: string;
   title: string | null;
-  episodeCount: number;
+  /** Null while BAQL does not know the count: the episodes are not shown. */
+  episodeCount: number | null;
   /** The Global-server release, else the start of the story's 미래시 row; null without either. */
   releasedAt: UtcIsoString | null;
 };

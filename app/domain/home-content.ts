@@ -52,8 +52,10 @@ export type BaqlJointFiringDrill = {
    */
   season: number | null;
   drillType: string;
-  terrain: Terrain;
-  defenseType: Defense;
+  /** Null for a drill BAQL created from a notice that does not state it, until the client gives it. */
+  terrain: Terrain | null;
+  /** Null for a drill BAQL created from a notice that does not state it, until the client gives it. */
+  defenseType: Defense | null;
   schedules: {
     region: string;
     startAt: UtcIsoString;
@@ -82,8 +84,10 @@ export type HomeLinkedJointFiringDrill = {
   /** BAQL's Korean season number; null when BAQL has none. */
   season: number | null;
   drillType: string;
-  terrain: Terrain;
-  defenseType: Defense;
+  /** BAQL's terrain; null when BAQL does not know it yet. */
+  terrain: Terrain | null;
+  /** BAQL's defense type; null when BAQL does not know it yet. */
+  defenseType: Defense | null;
   schedules: HomeJointFiringDrillSchedule[];
 };
 
@@ -141,8 +145,10 @@ type HomeJointFiringDrillFields = {
   season: number | null;
   forecastRow: JointFiringDrillRow | null;
   drillTypeLabel: string;
-  terrain: Terrain;
-  defenseType: Defense;
+  /** Null when BAQL does not know it yet: the tile leaves it out. */
+  terrain: Terrain | null;
+  /** Null when BAQL does not know it yet: the tile leaves it out. */
+  defenseType: Defense | null;
 };
 
 export type HomeJointFiringDrillSelection =

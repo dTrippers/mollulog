@@ -23,7 +23,10 @@ export enum CategoryEnum {
   Scrimmage = 'scrimmage'
 }
 
-/** A content run: an event run (`event_content`, the event uid and its runType) or a main story part (`main_story_part`, the part uid, without runType). */
+/**
+ * A content run: an event run (`event_content`, the event uid and its runType) or
+ * a main story part (`main_story_part`, the part uid, without runType).
+ */
 export type ContentRunInput = {
   contentType: ContentTypeEnum;
   contentUid: string;
@@ -478,7 +481,7 @@ export type HomeCampaignsQuery = { campaigns: Array<{ uid: string, category: Arr
 export type HomeJointFiringDrillsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type HomeJointFiringDrillsQuery = { jointFiringDrills: Array<{ uid: string, season: number | null, drillType: DrillTypeEnum, terrain: Terrain, defenseType: Defense, schedules: Array<{ region: string, startAt: Date, endAt: Date | null }> }> };
+export type HomeJointFiringDrillsQuery = { jointFiringDrills: Array<{ uid: string, season: number | null, drillType: DrillTypeEnum, terrain: Terrain | null, defenseType: Defense | null, schedules: Array<{ region: string, startAt: Date, endAt: Date | null }> }> };
 
 export type UserResourceInventoryCatalogQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -592,7 +595,7 @@ export type StudentFavoriteItemQuery = { student: { uid: string, name: string, f
 export type StoryMiniStoriesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type StoryMiniStoriesQuery = { miniStories: Array<{ uid: string, title: string | null, episodeCount: number, schedules: Array<{ region: string, releasedAt: Date }> }> };
+export type StoryMiniStoriesQuery = { miniStories: Array<{ uid: string, title: string | null, episodeCount: number | null, schedules: Array<{ region: string, releasedAt: Date }> }> };
 
 export type StoryGroupStoriesQueryVariables = Exact<{ [key: string]: never; }>;
 

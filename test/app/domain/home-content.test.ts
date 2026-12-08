@@ -102,6 +102,18 @@ function drill(overrides: Partial<HomeLinkedJointFiringDrill> = {}): HomeJointFi
 }
 
 describe("selectHomeJointFiringDrill", () => {
+  it("selects a drill whose terrain and defense type BAQL does not know yet, keeping them null", () => {
+    expect(selectHomeJointFiringDrill([drill({ terrain: null, defenseType: null })], now)).toEqual({
+      kind: "upcoming",
+      season: 52,
+      forecastRow: null,
+      drillTypeLabel: "사격",
+      terrain: null,
+      defenseType: null,
+      startAt: "2026-08-20T00:00:00.000Z",
+    });
+  });
+
   it("prefers an ongoing schedule over a closer upcoming schedule", () => {
     expect(
       selectHomeJointFiringDrill(

@@ -72,6 +72,9 @@ function JointFiringDrillTile({
     selection.kind === "ongoing"
       ? getHomeOngoingChip(selection.endAt, now, timeZone)
       : getHomeUpcomingChip(selection.startAt, now, timeZone);
+  // BAQL leaves the terrain and the defense type empty for a drill made from a notice that does not state them: an empty
+  // one is left out, with no placeholder, and the detail line goes when both are.
+  const { terrain, defenseType } = selection;
   return (
     <HomeTile
       label={label}
@@ -79,13 +82,15 @@ function JointFiringDrillTile({
       chip={chip}
       name={name}
       detail={
-        <RaidSummary
-          raid={{
-            terrain: selection.terrain,
-            attackType: null,
-            defenseTypes: [{ defenseType: selection.defenseType, difficulty: null }],
-          }}
-        />
+        terrain === null && defenseType === null ? undefined : (
+          <RaidSummary
+            raid={{
+              terrain,
+              attackType: null,
+              defenseTypes: defenseType === null ? [] : [{ defenseType, difficulty: null }],
+            }}
+          />
+        )
       }
     />
   );

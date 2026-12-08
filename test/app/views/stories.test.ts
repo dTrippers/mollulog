@@ -56,6 +56,19 @@ describe("getMiniStoryList", () => {
     ]);
   });
 
+  it("passes BAQL's null episode count through to the screen", async () => {
+    jest
+      .mocked(getMiniStories)
+      .mockResolvedValue([
+        { ...miniStory("noticed", [{ region: "gl", releasedAt: "2026-12-16T02:00:00.000Z" }]), episodeCount: null },
+      ]);
+    jest.mocked(getTimelineContentsByContentTypes).mockResolvedValue([]);
+
+    expect(await getMiniStoryList(env)).toEqual([
+      { uid: "noticed", title: "noticed", episodeCount: null, releasedAt: "2026-12-16T02:00:00.000Z" },
+    ]);
+  });
+
   it("fails when a source fails, rather than listing the stories without dates", async () => {
     jest.mocked(getMiniStories).mockResolvedValue([miniStory("a", [])]);
     jest.mocked(getTimelineContentsByContentTypes).mockRejectedValue(new Error("db down"));

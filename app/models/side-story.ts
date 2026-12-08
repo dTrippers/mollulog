@@ -15,7 +15,8 @@ export type StorySchedule = { region: string; releasedAt: UtcIsoString };
 export type BaqlMiniStory = {
   uid: string;
   title: string | null;
-  episodeCount: number;
+  /** Null for a story BAQL created from a notice before the client gives the count. */
+  episodeCount: number | null;
   schedules: StorySchedule[];
 };
 

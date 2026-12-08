@@ -644,6 +644,54 @@ describe("home joint firing drill and channel links", () => {
     expect(markup).toContain("탄력장갑");
   });
 
+  function renderAnnouncedDrill(terrain: Terrain | null, defenseType: Defense | null) {
+    return render(
+      <HomeContentSection
+        overview={{
+          campaigns: { status: "success", data: [] },
+          jointFiringDrills: {
+            status: "success",
+            data: [
+              {
+                season: 56,
+                drillType: "shooting",
+                terrain,
+                defenseType,
+                schedules: [{ startAt: "2026-10-27T02:00:00.000Z", endAt: null, row: null }],
+              },
+            ],
+          },
+          mainStoryContent: { status: "success", data: null },
+        }}
+        now={NOW}
+        timeZone={TZ}
+        onRetry={noop}
+      />,
+    );
+  }
+
+  it("leaves out a terrain or defense type BAQL does not know yet, with no placeholder", () => {
+    const noTerrain = renderAnnouncedDrill(null, Defense.Elastic);
+    expect(noTerrain).toContain("56차 사격시험");
+    expect(noTerrain).toContain("탄력장갑");
+    expect(noTerrain).not.toContain("야외");
+    expect(noTerrain).not.toContain("<span></span>");
+
+    const noDefense = renderAnnouncedDrill(Terrain.Outdoor, null);
+    expect(noDefense).toContain("56차 사격시험");
+    expect(noDefense).toContain("야외");
+    expect(noDefense).not.toContain("탄력장갑");
+    expect(noDefense).not.toContain("bg-v2-attr-undefined");
+  });
+
+  it("drops the detail line of a drill when BAQL knows neither its terrain nor its defense type", () => {
+    const detailLines = (markup: string) => markup.split('class="text-xs text-v2-fg-secondary"').length - 1;
+    const markup = renderAnnouncedDrill(null, null);
+    expect(markup).toContain("56차 사격시험");
+    expect(markup).not.toContain("불러오지 못했어요");
+    expect(detailLines(markup)).toBe(detailLines(renderAnnouncedDrill(Terrain.Outdoor, Defense.Elastic)) - 1);
+  });
+
   function renderDrill(drill: { season: number | null; ko?: string; forecast: boolean; unlinkedStartAt?: string }) {
     const row = {
       uid: "jfd-55",

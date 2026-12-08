@@ -264,6 +264,19 @@ describe("mini story screen", () => {
     ]);
   });
 
+  it("leaves the episodes out, with no placeholder, while BAQL does not know a story's count", async () => {
+    renderStory("/story/mini", {
+      mini: {
+        status: "loaded",
+        now: NOW,
+        stories: [{ uid: "4", title: "공지로 만든 미니 스토리", episodeCount: null, releasedAt: "2026-12-29T02:00:00.000Z" }],
+      },
+    });
+
+    const name = await screen.findByText("공지로 만든 미니 스토리");
+    expect(name.closest("div.grid")?.textContent).toBe("공지로 만든 미니 스토리예정2026/12/29");
+  });
+
   it("tells an empty list from a failed one", async () => {
     renderStory("/story/mini", { mini: { status: "loaded", stories: [], now: NOW } });
     expect(await screen.findByText("등록된 미니 스토리가 없어요")).toBeTruthy();

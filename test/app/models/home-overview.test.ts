@@ -124,6 +124,28 @@ describe("home BAQL source models", () => {
     ]);
   });
 
+  it("passes through a drill whose terrain and defense type BAQL does not know yet", async () => {
+    mockedRunQuery.mockResolvedValue({
+      data: {
+        jointFiringDrills: [
+          {
+            uid: "rNoticed",
+            season: 56,
+            drillType: "shooting",
+            terrain: null,
+            defenseType: null,
+            schedules: [{ region: "gl", startAt: "2026-12-22T02:00:00Z", endAt: "2026-12-29T02:00:00Z" }],
+          },
+        ],
+      },
+      error: undefined,
+    } as never);
+
+    await expect(getHomeJointFiringDrills(env)).resolves.toEqual([
+      expect.objectContaining({ uid: "rNoticed", terrain: null, defenseType: null }),
+    ]);
+  });
+
   it("throws on a BAQL error instead of returning an empty successful source", async () => {
     const error = new Error("BAQL unavailable");
     mockedRunQuery.mockResolvedValue({ data: undefined, error } as never);

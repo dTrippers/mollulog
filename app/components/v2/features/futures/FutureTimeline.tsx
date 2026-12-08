@@ -394,15 +394,18 @@ function SpecialCaseChip({ specialCase }: { specialCase: FutureSpecialCase }) {
   return null;
 }
 
-// Terrain, attack, and defense of a raid. The home raid tiles and the timeline share it.
+// Terrain, attack, and defense of a raid. The home raid tiles and the timeline share it. A null terrain (a joint firing
+// drill whose terrain BAQL does not know yet) is left out.
 export function RaidSummary({
   raid,
 }: {
-  raid: Pick<NonNullable<FutureViewContent["raid"]>, "terrain" | "attackType" | "defenseTypes">;
+  raid: Pick<NonNullable<FutureViewContent["raid"]>, "attackType" | "defenseTypes"> & {
+    terrain: NonNullable<FutureViewContent["raid"]>["terrain"] | null;
+  };
 }) {
   return (
     <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-v2-fg-secondary">
-      <span>{terrainLocale[raid.terrain]}</span>
+      {raid.terrain ? <span>{terrainLocale[raid.terrain]}</span> : null}
       {raid.attackType ? (
         <span className="inline-flex items-center gap-1.5">
           <span
