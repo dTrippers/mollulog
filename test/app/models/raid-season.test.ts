@@ -195,6 +195,23 @@ describe("getKoreanRaidScheduleByTypeAndSeason", () => {
     });
   });
 
+  it("returns a forecast season whose JP schedule has no battles yet, with no defense types", async () => {
+    // shittim creates a JP schedule from a notice without its battles (decision 4g).
+    const jpWithoutBattles = { ...JP_TOTAL_ASSAULT_94, defenseTypeSets: [] };
+    serveBaql(
+      [],
+      [JP_TOTAL_ASSAULT_92, JP_UNLIMIT_31, jpWithoutBattles].map(raidListItem),
+      [JP_TOTAL_ASSAULT_92, JP_UNLIMIT_31, jpWithoutBattles].map(raidDetail),
+    );
+
+    await expect(getKoreanRaidScheduleByTypeAndSeason(env, "total_assault", 91)).resolves.toMatchObject({
+      uid: "jp_total_assault_94",
+      seasonIndex: 91,
+      defenseTypeSets: [],
+      defenseTypes: [],
+    });
+  });
+
   it("reads BAQL's gl list once when the number is a forecast season's", async () => {
     serveBaqlWithoutForecasts();
 

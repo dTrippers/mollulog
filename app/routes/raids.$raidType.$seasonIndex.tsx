@@ -20,24 +20,29 @@ import { routeError } from "~/lib/http-errors";
 import { canonicalLink, socialMeta } from "~/lib/seo";
 import { defenseTypeColor, defenseTypeLocale, difficultyLocale, raidTypeLocale } from "~/locales/ko";
 import { getRaidDefenseTypeSetByQuery, getRaidDefenseTypeSetKey, type RaidDefenseTypeSet } from "~/models/raid";
+import type { RaidType } from "~/models/content.d";
 import { buildRaidYoutubeSearchUrl, getVideoDateRange } from "~/models/raid-videos";
 import { loadRaidSeasonPage } from "~/views/raid";
 import { getRaidSeasonReturnUid, readFutureDetailNavigationState } from "./futures._components/futures-navigation";
 import { useFutureDetailReturn } from "./futures._components/use-futures-navigation";
+import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/RaidUnavailableState";
 import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 
 function getDefenseTypeSetLabel(defenseTypeSet: RaidDefenseTypeSet) {
   return defenseTypeSet.defenseTypes.map((defenseType) => defenseTypeLocale[defenseType]).join(" / ");
 }
 
+// Null for a season BAQL has no defense types for yet (a JP schedule created from a notice, before its battles).
 function getAvailableDefenseTypeSet(
   defenseTypeSets: RaidDefenseTypeSet[],
   requestedDefenseTypeSet: string | null,
   requestedDefenseType: string | null,
-): RaidDefenseTypeSet {
-  return (
-    getRaidDefenseTypeSetByQuery(defenseTypeSets, requestedDefenseTypeSet, requestedDefenseType) ?? defenseTypeSets[0]
-  );
+): RaidDefenseTypeSet | null {
+  return getRaidDefenseTypeSetByQuery(defenseTypeSets, requestedDefenseTypeSet, requestedDefenseType);
+}
+
+function defenseTypeSetKey(defenseTypeSet: RaidDefenseTypeSet | null): string | null {
+  return defenseTypeSet ? getRaidDefenseTypeSetKey(defenseTypeSet) : null;
 }
 
 export const loader = async ({ request, context, params }: LoaderFunctionArgs) => {
@@ -146,7 +151,7 @@ export default function RaidPage() {
     }
   }, [pathname, raidPath]);
 
-  const [selectedDefenseTypeSet, setDefenseTypeSet] = useState<RaidDefenseTypeSet>(() =>
+  const [selectedDefenseTypeSet, setDefenseTypeSet] = useState<RaidDefenseTypeSet | null>(() =>
     getAvailableDefenseTypeSet(
       currentRaid.defenseTypeSets,
       searchParams.get("defenseTypeSet"),
@@ -159,7 +164,7 @@ export default function RaidPage() {
       searchParams.get("defenseTypeSet"),
       searchParams.get("defenseType"),
     );
-    if (getRaidDefenseTypeSetKey(selectedDefenseTypeSet) !== getRaidDefenseTypeSetKey(nextDefenseTypeSet)) {
+    if (defenseTypeSetKey(selectedDefenseTypeSet) !== defenseTypeSetKey(nextDefenseTypeSet)) {
       setDefenseTypeSet(nextDefenseTypeSet);
     }
   }, [currentRaid.defenseTypeSets, searchParams, selectedDefenseTypeSet]);
@@ -179,22 +184,24 @@ export default function RaidPage() {
     );
     trackGoogleAnalyticsEvent("filter_apply", { scope: "raids", filter: "defenseTypeSet" });
   };
-  const selectedDefenseTypeSetKey = getRaidDefenseTypeSetKey(selectedDefenseTypeSet);
-  const selectedDefense = selectedDefenseTypeSet.primaryDefenseType;
-  const youtubeSearchUrl = youtubeSearchDateRange
-    ? buildRaidYoutubeSearchUrl({
-        raidType: currentRaid.raidType,
-        bossName: currentRaid.raidBoss.nameJa,
-        defenseType: selectedDefense,
-        from: youtubeSearchDateRange.from,
-        to: youtubeSearchDateRange.to,
-      })
-    : null;
+  const selectedDefenseTypeSetKey = defenseTypeSetKey(selectedDefenseTypeSet);
+  const selectedDefense = selectedDefenseTypeSet?.primaryDefenseType ?? null;
+  // The search names a defense type, so a season without one has no search link.
+  const youtubeSearchUrl =
+    youtubeSearchDateRange && selectedDefense
+      ? buildRaidYoutubeSearchUrl({
+          raidType: currentRaid.raidType,
+          bossName: currentRaid.raidBoss.nameJa,
+          defenseType: selectedDefense,
+          from: youtubeSearchDateRange.from,
+          to: youtubeSearchDateRange.to,
+        })
+      : null;
   const timelineSearchParams = new URLSearchParams({
     bossUid: currentRaid.raidBoss.uid,
     terrain: currentRaid.terrain,
-    defenseType: selectedDefense,
   });
+  if (selectedDefense) timelineSearchParams.set("defenseType", selectedDefense);
   const selectedDifficulty = searchParams.get("difficulty");
   if (selectedDifficulty && WALKTHROUGH_TIMELINE_DIFFICULTIES.some((difficulty) => difficulty === selectedDifficulty)) {
     timelineSearchParams.set("difficulty", selectedDifficulty);
@@ -290,18 +297,23 @@ export default function RaidPage() {
           />
         </div>
       )}
-      <Outlet
-        context={
-          {
-            currentRaid,
-            allRaids,
-            defenseType: selectedDefense,
-            defenseTypeSet: selectedDefenseTypeSet,
-            setPanel,
-            signedIn,
-          } satisfies RaidPageContext
-        }
-      />
+      {selectedDefenseTypeSet && selectedDefense ? (
+        <Outlet
+          context={
+            {
+              currentRaid,
+              allRaids,
+              defenseType: selectedDefense,
+              defenseTypeSet: selectedDefenseTypeSet,
+              setPanel,
+              signedIn,
+            } satisfies RaidPageContext
+          }
+        />
+      ) : (
+        // Every tab reads the season by a defense type: its statistics, top parties, videos and comparison.
+        <RaidUnavailableState raidType={currentRaid.raidType as RaidType} />
+      )}
     </Page>
   );
 }

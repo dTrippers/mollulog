@@ -14,6 +14,7 @@ export type StorySchedule = { region: string; releasedAt: UtcIsoString };
 
 export type BaqlMiniStory = {
   uid: string;
+  /** The Korean title, else the Japanese one (a story BAQL created from a JP notice has only that); null with neither. */
   title: string | null;
   /** Null for a story BAQL created from a notice before the client gives the count. */
   episodeCount: number | null;
@@ -43,6 +44,7 @@ const miniStoriesQuery = graphql(`
     miniStories {
       uid
       title
+      titleJa: title(language: ja)
       episodeCount
       schedules {
         region
@@ -102,7 +104,7 @@ export async function getMiniStories(env: Env, forceRefresh = false): Promise<Ba
       if (error || !data) throw error ?? new Error("failed to fetch mini stories");
       return data.miniStories.map((story) => ({
         uid: story.uid,
-        title: story.title ?? null,
+        title: story.title ?? story.titleJa ?? null,
         episodeCount: story.episodeCount,
         schedules: toSchedules(story.schedules),
       }));

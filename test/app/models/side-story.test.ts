@@ -45,4 +45,26 @@ describe("getMiniStories", () => {
       { uid: "known", title: "용궁으로 가는 길", episodeCount: 2, schedules: [] },
     ]);
   });
+
+  it("names a story by its Japanese title while BAQL has no Korean one, and by neither when it has none", async () => {
+    mockedRunQuery.mockResolvedValue({
+      data: {
+        miniStories: [
+          // The 2026-12-09 plan creates this story from a JP notice with its Japanese title alone.
+          { uid: "jp-only", title: null, titleJa: "怪しい配送業者", episodeCount: null, schedules: [] },
+          { uid: "both", title: "용궁으로 가는 길", titleJa: "竜宮への道", episodeCount: 2, schedules: [] },
+          { uid: "none", title: null, titleJa: null, episodeCount: null, schedules: [] },
+        ],
+      },
+      error: undefined,
+    } as never);
+
+    const stories = await getMiniStories(env);
+
+    expect(stories.map(({ uid, title }) => [uid, title])).toEqual([
+      ["jp-only", "怪しい配送業者"],
+      ["both", "용궁으로 가는 길"],
+      ["none", null],
+    ]);
+  });
 });
