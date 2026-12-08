@@ -23,10 +23,7 @@ export enum CategoryEnum {
   Scrimmage = 'scrimmage'
 }
 
-/**
- * A content run: an event run (`event_content`, the event uid and its runType) or
- * a main story part (`main_story_part`, the part uid, without runType).
- */
+/** A content run: an event run (`event_content`, the event uid and its runType) or a main story part (`main_story_part`, the part uid, without runType). */
 export type ContentRunInput = {
   contentType: ContentTypeEnum;
   contentUid: string;
