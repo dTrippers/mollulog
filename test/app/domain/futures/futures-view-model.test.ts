@@ -331,6 +331,12 @@ describe("isNewRecruitment", () => {
   it("accents a given recruitment such as an event reward student", () => {
     expect(isNewRecruitment({ recruitmentType: RecruitmentTypeEnum.Given, rerun: false })).toBe(true);
   });
+
+  it("does not accent a featured student named only by name, whose 신규/복각 is not known", () => {
+    for (const recruitmentType of types) {
+      expect([recruitmentType, isNewRecruitment({ recruitmentType, rerun: null })]).toEqual([recruitmentType, false]);
+    }
+  });
 });
 
 describe("open-ended start labels", () => {
@@ -390,5 +396,12 @@ describe("students", () => {
         { student: null, favoriteKey: "pending" },
       ]),
     ).toBe("pending");
+    // A featured student named only by name takes no favorite, so it gives no pending favorite key.
+    expect(
+      getFuturePendingStudentFavoriteKey([
+        { student: "s1", favoriteKey: "known" },
+        { student: null, favoriteKey: null },
+      ]),
+    ).toBeNull();
   });
 });

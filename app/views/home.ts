@@ -10,6 +10,7 @@ import {
   selectHomeScheduleSlot,
   toBirthdayMonthDay,
 } from "~/domain/home-portal";
+import { recruitmentEntryKey } from "~/domain/recruitment-identity";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
 import { formatInstantDateKey, isInstantAfter, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
@@ -21,7 +22,7 @@ import { getHomeCampaigns, getHomeJointFiringDrills } from "~/models/home-overvi
 import { getNewsPosts, type Post } from "~/models/post";
 import { getRecruitmentGroupsOrThrow } from "~/models/recruitment";
 import {
-  readPageSimulationAvailable,
+  readPageSimulationAvailability,
   readShownRecruitmentGroups,
   type ShownForecastPeriod,
   type ShownGroupWithPages,
@@ -104,12 +105,16 @@ export type HomeEventsSource = {
 
 export type IndexRecruitment = {
   student: { uid: string; name: string; attackType: Attack; defenseType: Defense; role: Role } | null;
-  favoriteKey: string;
+  // The student's uid a favorite takes; null for a featured student named only by name, which takes no favorite.
+  favoriteKey: string | null;
+  // The list key on screen (`recruitmentEntryKey`); never a favorite or record key.
+  entryKey: string;
   // The content the favorite count belongs to: the student's event, or the group when no event is linked.
   contentUid: string;
   recruitmentType: RecruitmentTypeEnum;
   pickup: boolean;
-  rerun: boolean;
+  // Null for a student named only by name, whose 신규/복각 is not known.
+  rerun: boolean | null;
   since: UtcIsoString;
   until: UtcIsoString | null;
   studentName: string;
@@ -217,7 +222,8 @@ function buildRecruitmentGroups(
                   role: recruitment.student.role,
                 }
               : null,
-            favoriteKey: recruitment.student.uid,
+            favoriteKey: recruitment.student?.uid ?? null,
+            entryKey: recruitmentEntryKey(recruitment),
             contentUid: recruitmentContentUid(groupEvents, recruitment.student?.uid ?? null, group.favoriteContentUid),
             recruitmentType: recruitment.recruitmentType,
             pickup: recruitment.pickup,
@@ -316,7 +322,9 @@ async function loadHomeIndexContents(
             const [minigameType, simulatorAvailable] = hero
               ? await Promise.all([
                   getEventMinigameType(env, hero, forceRefresh),
-                  readPageSimulationAvailable(env, hero, { ctx, forceRefresh }),
+                  readPageSimulationAvailability(env, hero, { ctx, forceRefresh }).then(
+                    (availability) => availability === "available",
+                  ),
                 ])
               : [null, false];
             return {
@@ -372,7 +380,7 @@ export async function getHomeFavoritedCounts(
       const recruitments = recruitmentGroups.data.flatMap((group) => group.recruitments);
       const counts = await getFavoritedCounts(
         env,
-        recruitments.map((recruitment) => recruitment.favoriteKey),
+        recruitments.flatMap((recruitment) => (recruitment.favoriteKey === null ? [] : [recruitment.favoriteKey])),
         { ctx },
       );
       return counts.filter((count) =>
@@ -413,7 +421,8 @@ function fetchIndexContents(env: Env, forceRefresh: boolean, ctx?: ExecutionCont
   return fetchRouteCached<HomeIndexContents>(
     env,
     ctx,
-    cacheKey("route", "index", 12, "all"),
+    // Version 13: a recruitment may be a featured student named only by name (`entryKey`, null `favoriteKey`).
+    cacheKey("route", "index", 13, "all"),
     async () => {
       const contents = await loadHomeIndexContents(env, forceRefresh, ctx);
       if (!isCompleteHomeIndexContents(contents)) {

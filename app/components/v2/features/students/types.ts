@@ -5,7 +5,11 @@ import type { RecruitmentCompletionMeta } from "~/models/recruitment-result";
 
 // One recruited student in one recruitment group, with the viewer's state for the quick panel.
 export type FutureStudentEntry = {
-  favoriteKey: string;
+  // The student's uid a favorite takes. Null for a featured student named only by name, which takes no favorite.
+  favoriteKey: string | null;
+  // The key that tells the entry apart in a list and opens its panel: the student's uid, or the name key of a student
+  // named only by name. Never a favorite or record key.
+  entryKey: string;
   studentUid: string | null;
   // Full recruitment name, including the variant in parentheses.
   studentName: string;
@@ -15,7 +19,8 @@ export type FutureStudentEntry = {
   recruitmentLabel: string;
   recruitmentType: RecruitmentTypeEnum;
   pickup: boolean;
-  rerun: boolean;
+  // Null for a student named only by name, whose 신규/복각 is not known.
+  rerun: boolean | null;
   since: UtcIsoString;
   until: UtcIsoString | null;
   // Null when the public count is unknown (the count source failed). The label then shows no count, and the quick panel

@@ -1251,8 +1251,11 @@ function FutureContentsScreen({
       const studentUid = recruitment.student?.uid ?? null;
       // A record belongs to the recruitment's BAQL group; a forecast has none, so it takes no completion.
       const recruitmentGroupUid = recruitment.recruitmentGroupUid ?? null;
-      const favorited = favoritedSet.has(favoriteKeyOf(content.uid, recruitment.favoriteKey));
-      const favoritedCount = favoriteCountByKey.get(favoriteKeyOf(content.uid, recruitment.favoriteKey)) ?? 0;
+      // A student named only by name takes no favorite, so it has no favorite state or count.
+      const favoriteKey = recruitment.favoriteKey;
+      const favorited = favoriteKey !== null && favoritedSet.has(favoriteKeyOf(content.uid, favoriteKey));
+      const favoritedCount =
+        favoriteKey === null ? null : (favoriteCountByKey.get(favoriteKeyOf(content.uid, favoriteKey)) ?? 0);
       const completed = Boolean(
         recruitmentGroupUid && studentUid && completedSet.has(`${recruitmentGroupUid}\u0000${studentUid}`),
       );
@@ -1273,7 +1276,8 @@ function FutureContentsScreen({
             })),
       );
       return {
-        favoriteKey: recruitment.favoriteKey,
+        favoriteKey,
+        entryKey: recruitment.entryKey,
         studentUid,
         studentName: recruitment.studentName,
         attackType: recruitment.student?.attackType,
@@ -1298,8 +1302,12 @@ function FutureContentsScreen({
           since: recruitment.since,
         }),
         completionMeta,
-        resultEditLink: recruitmentGroupUid ? (resultLinkByGroup.get(recruitmentGroupUid) ?? null) : null,
-        onToggleFavorite: (next) => toggleFavorite(content.uid, recruitment.favoriteKey, next),
+        // A student named only by name takes no record.
+        resultEditLink:
+          recruitmentGroupUid && studentUid ? (resultLinkByGroup.get(recruitmentGroupUid) ?? null) : null,
+        onToggleFavorite: (next) => {
+          if (favoriteKey !== null) toggleFavorite(content.uid, favoriteKey, next);
+        },
         onToggleComplete: (next) => {
           if (recruitmentGroupUid && studentUid) {
             setRecruitmentCompleted(content.uid, recruitmentGroupUid, studentUid, next, completionMeta);

@@ -50,7 +50,8 @@ export type PyroxenePlannerContent =
       recruitments: {
         recruitmentType: RecruitmentTypeEnum;
         pickup: boolean;
-        rerun: boolean;
+        // Null for a featured student named only by name, whose 신규/복각 is not known.
+        rerun: boolean | null;
         until: UtcIsoString | null;
         student: {
           uid: string;
@@ -167,7 +168,9 @@ function toRecruitmentDetail(
     pickup: recruitment.pickup,
     rerun: recruitment.rerun,
     until: recruitment.until ? toUtcIso(recruitment.until) : null,
-    student: recruitment.pickup
+    // A featured student named only by name has no student, so it is shown and planned as no student.
+    student:
+      recruitment.pickup && recruitment.student
       ? {
           uid: recruitment.student.uid,
           imageUid: recruitment.student.uid,
@@ -360,7 +363,7 @@ export async function getPyroxenePlannerContents(
             r,
             studentsMap,
             acquisitionTypes,
-            findEventsForRecruitmentStudent(siblingEvents, r.student.uid)[0]?.uid,
+            findEventsForRecruitmentStudent(siblingEvents, r.student?.uid ?? null)[0]?.uid,
           ),
         );
 

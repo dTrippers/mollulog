@@ -547,12 +547,12 @@ function StudentBlock({
       ) : null}
       <StudentThumbList>
         {entries.map((entry) => (
-          <li key={entry.favoriteKey} className="shrink-0">
+          <li key={entry.entryKey} className="shrink-0">
             <StudentSlot
               entry={entry}
               signedIn={signedIn}
-              open={openKey === entry.favoriteKey}
-              onOpenChange={(open) => onOpenKeyChange(open ? entry.favoriteKey : null)}
+              open={openKey === entry.entryKey}
+              onOpenChange={(open) => onOpenKeyChange(open ? entry.entryKey : null)}
               reserveVariantLine={reserveVariantLine}
             />
           </li>

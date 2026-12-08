@@ -76,8 +76,15 @@ export function getFavoriteLabelState({
 // rerun flag. Every other first-time recruitment, including a given or premium one, is accented as new.
 const RETURNING_RECRUITMENT_TYPES = ["archive", "recollect", "encore"];
 
-export function isNewRecruitment({ recruitmentType, rerun }: { recruitmentType: string; rerun: boolean }): boolean {
-  return !rerun && !RETURNING_RECRUITMENT_TYPES.includes(recruitmentType);
+// A student named only by name (`rerun` null) is not known to be new, so it is not accented.
+export function isNewRecruitment({
+  recruitmentType,
+  rerun,
+}: {
+  recruitmentType: string;
+  rerun: boolean | null;
+}): boolean {
+  return rerun === false && !RETURNING_RECRUITMENT_TYPES.includes(recruitmentType);
 }
 
 export type FutureMediaSource =
@@ -296,8 +303,9 @@ export function getFutureSpecialCases({
   return cases;
 }
 
+// The key of a student with a student page (`student` set): its uid, which is also its list key (`entryKey`).
 export function getFutureFavoriteKeyForStudentAnalysis(
-  recruitments: { pickup: boolean; student: unknown; since: UtcIsoString; favoriteKey: string }[],
+  recruitments: { pickup: boolean; student: unknown; since: UtcIsoString; favoriteKey: string | null }[],
   now: UtcIsoString,
 ): string | null {
   const target = recruitments
@@ -308,8 +316,9 @@ export function getFutureFavoriteKeyForStudentAnalysis(
   return target?.favoriteKey ?? null;
 }
 
+// A student named only by name takes no favorite (null `favoriteKey`), so it never gives the key.
 export function getFuturePendingStudentFavoriteKey(
-  recruitments: { student: unknown; favoriteKey: string }[],
+  recruitments: { student: unknown; favoriteKey: string | null }[],
 ): string | null {
   return (
     recruitments.find((recruitment) => recruitment.student === null && recruitment.favoriteKey)?.favoriteKey ?? null

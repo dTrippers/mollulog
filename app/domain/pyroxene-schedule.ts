@@ -22,7 +22,7 @@ export type PyroxeneScheduleContent =
       recruitments: {
         recruitmentType: RecruitmentTypeEnum;
         pickup: boolean;
-        rerun: boolean;
+        rerun: boolean | null;
         until: UtcIsoString | null;
         student: {
           uid: string;
@@ -71,7 +71,7 @@ export type PyroxeneScheduleItem = {
     recruitments: {
       recruitmentType: RecruitmentTypeEnum;
       pickup: boolean;
-      rerun: boolean;
+      rerun: boolean | null;
       until: UtcIsoString | null;
       student: {
         uid: string;

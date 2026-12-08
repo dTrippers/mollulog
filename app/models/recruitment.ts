@@ -1,3 +1,4 @@
+import { unresolvedFeaturedRecruitments } from "~/domain/recruitment-identity";
 import type { RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import { graphql } from "~/graphql";
 import type { RecruitmentGroupsListQuery, RecruitmentPoolStudentsQuery, RecruitmentTypeEnum } from "~/graphql/graphql";
@@ -6,20 +7,21 @@ import { cacheKey, fetchSourceCached } from "~/lib/cache";
 import { toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 
-// Version 2: a group's recruitments are its GL banners' students; BAQL's computed recruitments are not read.
-const RECRUITMENT_GROUPS_CACHE_KEY = cacheKey("source", "recruitment-group", 2, "endAfterDays=7");
-const HISTORICAL_RECRUITMENT_GROUPS_CACHE_KEY = cacheKey("source", "recruitment-group", 2, "all");
+// Version 3: a group's recruitments also hold the featured students its GL banners name only by name.
+const RECRUITMENT_GROUPS_CACHE_KEY = cacheKey("source", "recruitment-group", 3, "endAfterDays=7");
+const HISTORICAL_RECRUITMENT_GROUPS_CACHE_KEY = cacheKey("source", "recruitment-group", 3, "all");
 // Version 2: a student's recruitment types are read from GL banners, with its GL acquisition type.
 const RECRUITMENT_POOL_STUDENTS_CACHE_KEY = cacheKey("source", "recruitment-pool-student", 2, "all");
 const BAQL_HISTORY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-// A Korean recruitment period and its GL banners, in start and id order, each with its students by student uid.
+// A Korean recruitment period and its GL banners, in start and id order, each with its students by student uid and the
+// official names of its featured students BAQL has no student for yet.
 const recruitmentGroupsQuery = graphql(`
   query RecruitmentGroupsList($endAfter: ISO8601DateTime, $uids: [String!]) {
     recruitmentGroups(endAfter: $endAfter, uids: $uids) {
       uid startAt endAt recruitmentType
       recruitmentBanners {
-        uid recruitmentType startAt endAt
+        uid recruitmentType startAt endAt featuredStudentNames
         students {
           studentUid rerun
           student { uid attackType defenseType role name schaleDbId initialTier releaseAt archiveAt }
@@ -52,15 +54,25 @@ type BaqlPoolStudent = RecruitmentPoolStudentsQuery["students"][number];
  * A Korean recruitment of one student: a student of one of the group's GL banners, featured or a select candidate, as
  * BAQL's computed `RecruitmentGroup.recruitments` gave it (BAQL's `KoreanRecruitmentRows`): the banner's recruitment
  * type and period, `pickup` true, and the student's derived 신규/복각.
+ *
+ * A featured student the banner names only by its official name (`RecruitmentBanner.featuredStudentNames`, before BAQL
+ * links a student) is a recruitment without a student (`unresolvedFeaturedRecruitments`): `studentName` is the official
+ * name as BAQL gives it, `student` and `rerun` are null, and `nameKey` tells it apart on a screen.
  */
 export type GroupRecruitment = {
   recruitmentType: RecruitmentTypeEnum;
   pickup: boolean;
-  rerun: boolean;
+  /** Null only for a student named only by name: its 신규/복각 is not known. */
+  rerun: boolean | null;
   since: BaqlRecruitmentBanner["startAt"];
   until: BaqlRecruitmentBanner["endAt"];
   studentName: string;
-  student: BaqlRecruitmentBanner["students"][number]["student"];
+  student: BaqlRecruitmentBanner["students"][number]["student"] | null;
+  /**
+   * For a student named only by name, a key unique among a screen's recruitments (`unresolvedFeaturedNameKey`). It is
+   * a screen's list key only: never stored, sent, or used as a student, favorite or record key.
+   */
+  nameKey?: string;
 };
 
 /** A Korean recruitment period with its GL banners' students as recruitments, in banner and student order. */
@@ -89,8 +101,8 @@ function toRecruitmentGroup(group: BaqlRecruitmentGroup): RecruitmentGroup {
   const { recruitmentBanners, ...rest } = group;
   return {
     ...rest,
-    recruitments: recruitmentBanners.flatMap((banner) =>
-      banner.students.map(
+    recruitments: recruitmentBanners.flatMap((banner): GroupRecruitment[] => [
+      ...banner.students.map(
         (student): GroupRecruitment => ({
           recruitmentType: bannerRecruitmentType(banner),
           pickup: true,
@@ -101,7 +113,14 @@ function toRecruitmentGroup(group: BaqlRecruitmentGroup): RecruitmentGroup {
           student: student.student,
         }),
       ),
-    ),
+      ...unresolvedFeaturedRecruitments({
+        uid: banner.uid,
+        featuredStudentNames: banner.featuredStudentNames,
+        recruitmentType: bannerRecruitmentType(banner),
+        since: banner.startAt,
+        until: banner.endAt,
+      }),
+    ]),
   };
 }
 
@@ -125,7 +144,7 @@ export type ShownRecruitment = Omit<BaqlGroupRecruitment, "student" | "since" | 
   /** BAQL's instant as it arrives (a string on the wire, typed `Date` by codegen), or a forecast's UTC instant. */
   since: BaqlGroupRecruitment["since"] | UtcIsoString;
   until: BaqlGroupRecruitment["until"] | UtcIsoString;
-  student: Omit<BaqlGroupRecruitment["student"], "schaleDbId"> & { schaleDbId?: string | null };
+  student: (Omit<NonNullable<BaqlGroupRecruitment["student"]>, "schaleDbId"> & { schaleDbId?: string | null }) | null;
 };
 
 /** A BAQL group whose recruitments are what a screen shows (`withNonPickupStudents`). */
@@ -236,7 +255,7 @@ export async function getStudentRecruitmentGroupUids(
   return groups
     .flatMap((group) =>
       group.recruitments.flatMap((recruitment) =>
-        recruitment.student.uid === studentUid
+        recruitment.student?.uid === studentUid
           ? [{ groupUid: group.uid, since: new Date(recruitment.since).getTime() }]
           : [],
       ),

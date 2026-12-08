@@ -606,6 +606,48 @@ describe("home recruitment section", () => {
     expect(markup).not.toContain("—");
     expect(markup).not.toContain("명 등록");
   });
+
+  it("shows a featured student named only by name in the ongoing and next groups, without a student page or favorite", () => {
+    const named = {
+      student: null,
+      favoriteKey: null,
+      entryKey: "featured-name gl_1 0 シミコ(マジカル)",
+      contentUid: "ev-1",
+      recruitmentType: "limited",
+      pickup: true,
+      rerun: null,
+      since: "2026-10-16T00:00:00.000Z",
+      until: "2026-10-27T00:00:00.000Z",
+      studentName: "シミコ(マジカル)",
+    };
+    const nameOnly = { ...group, kindLabel: "픽업 모집", recruitments: [named] } as unknown as HomeRecruitmentGroup;
+    const isFavorited = jest.fn(() => true);
+    const favoriteCount = jest.fn(() => 5);
+    const signedInViewer = { ...viewer, signedIn: true, isFavorited, favoriteCount } as unknown as HomeViewerState;
+
+    const markup = render(
+      <HomeRecruitmentSection
+        groups={{ status: "success", data: [nameOnly] }}
+        upcomingGroups={[{ ...nameOnly, groupUid: "group-2", since: "2026-10-30T00:00:00.000Z" }]}
+        viewer={signedInViewer}
+        now={NOW}
+        timeZone={TZ}
+        onRetry={noop}
+      />,
+    );
+
+    // The ongoing group shows the card in place of its event banner, and the next group the unlisted portrait.
+    expect(markup).toContain("シミコ");
+    expect(markup).toContain("マジカル");
+    expect(markup).toContain("한정 모집");
+    expect(markup).toContain('alt="シミコ(マジカル)"');
+    expect(markup).toContain("다음 모집");
+    expect(markup).not.toContain('href="/students/');
+    expect(markup).not.toContain("평가/통계");
+    expect(markup).not.toContain("aria-pressed");
+    expect(isFavorited).not.toHaveBeenCalled();
+    expect(favoriteCount).not.toHaveBeenCalled();
+  });
 });
 
 describe("home account notice", () => {

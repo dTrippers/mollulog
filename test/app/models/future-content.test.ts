@@ -14,13 +14,6 @@ jest.mock("~/models/recruitment", () => ({
   normalizeRecruitmentGroupPeriod: jest.fn(),
 }));
 
-jest.mock("~/domain/recruitment-identity", () => ({
-  getRecruitmentFavoriteKey: jest.fn(),
-  filterRecruitmentsByStudentUids: jest.requireActual<typeof import("~/domain/recruitment-identity")>(
-    "~/domain/recruitment-identity",
-  ).filterRecruitmentsByStudentUids,
-}));
-
 jest.mock("~/models/timeline-content.server", () => ({
   getTimelineContents: jest.fn(),
 }));
@@ -150,6 +143,51 @@ describe("toRecruitmentInfos", () => {
   it("returns an empty list for a page without recruitments", () => {
     expect(toRecruitmentInfos([])).toEqual([]);
   });
+
+  it("gives a featured student named only by name no favorite key, a list key of its own, and no student", () => {
+    const named = [
+      {
+        recruitmentType: "limited",
+        pickup: true,
+        rerun: false,
+        since: "2026-12-09T02:00:00.000Z",
+        until: "2026-12-23T02:00:00.000Z",
+        studentName: "학생A",
+        student: { uid: "a" },
+        recruitmentGroupUid: "group",
+      },
+      {
+        recruitmentType: "limited",
+        pickup: true,
+        rerun: null,
+        since: "2026-12-09T02:00:00.000Z",
+        until: "2026-12-23T02:00:00.000Z",
+        studentName: "シミコ(マジカル)",
+        student: null,
+        nameKey: "featured-name gl_1 0 シミコ(マジカル)",
+        recruitmentGroupUid: "group",
+      },
+    ] as unknown as Parameters<typeof toRecruitmentInfos>[0];
+
+    expect(
+      toRecruitmentInfos(named).map(({ favoriteKey, entryKey, student, rerun, studentName }) => ({
+        favoriteKey,
+        entryKey,
+        student: student?.uid ?? null,
+        rerun,
+        studentName,
+      })),
+    ).toEqual([
+      { favoriteKey: "a", entryKey: "a", student: "a", rerun: false, studentName: "학생A" },
+      {
+        favoriteKey: null,
+        entryKey: "featured-name gl_1 0 シミコ(マジカル)",
+        student: null,
+        rerun: null,
+        studentName: "シミコ(マジカル)",
+      },
+    ]);
+  });
 });
 
 describe("futureRecruitmentList", () => {
@@ -173,7 +211,7 @@ describe("futureRecruitmentList", () => {
   }
 
   function uidsOf(page: unknown): string[] {
-    return futureRecruitmentList(page as PageRecruitment, null).map((r) => r.student.uid);
+    return futureRecruitmentList(page as PageRecruitment, null).map((r) => r.student?.uid ?? r.studentName);
   }
 
   it("lists 신규 before 복각, each with the run's handed-out students before the period's in the period's order", () => {
@@ -199,6 +237,33 @@ describe("futureRecruitmentList", () => {
     };
 
     expect(uidsOf(page)).toEqual(["first-new", "given-rerun", "first-rerun", "second-new", "second-rerun"]);
+  });
+
+  it("lists a featured student named only by name after 신규 and before 복각, keeping its place among its kind", () => {
+    const named = (name: string) => ({
+      recruitmentType: "limited",
+      pickup: true,
+      rerun: null,
+      since: FIRST.startAt,
+      until: FIRST.endAt,
+      studentName: name,
+      student: null,
+      nameKey: `featured-name jp_1 0 ${name}`,
+    });
+    const page = {
+      timelineContentUid: "page",
+      periods: [
+        forecast(1, FIRST, [
+          shown("rerun-a", true, FIRST),
+          named("name-b"),
+          shown("new-c", false, FIRST),
+          named("name-d"),
+        ]),
+      ],
+      handedOut: [],
+    };
+
+    expect(uidsOf(page)).toEqual(["new-c", "name-b", "name-d", "rerun-a"]);
   });
 
   it("lists a run's handed-out students alone on a page without a period", () => {

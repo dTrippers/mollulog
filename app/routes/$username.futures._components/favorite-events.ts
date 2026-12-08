@@ -50,9 +50,10 @@ type SourceContent = {
   endAt: UtcIsoString | null;
   recruitments: {
     recruitmentType: RecruitmentTypeEnum;
-    rerun: boolean;
+    rerun: boolean | null;
     studentName: string;
-    favoriteKey: string;
+    // Null for a featured student named only by name, which takes no favorite.
+    favoriteKey: string | null;
     student: { uid: string } | null;
   }[];
 };
@@ -82,7 +83,12 @@ export function selectFavoriteEventContents<Content extends SourceContent>(
   return contents.flatMap((content) => {
     const favoriteKeys = keysByContent.get(content.uid);
     if (RAID_CONTENT_TYPES.has(content.contentType) || !favoriteKeys) return [];
-    if (!content.recruitments.some((recruitment) => favoriteKeys.has(recruitment.favoriteKey))) return [];
+    if (
+      !content.recruitments.some(
+        (recruitment) => recruitment.favoriteKey !== null && favoriteKeys.has(recruitment.favoriteKey),
+      )
+    )
+      return [];
     return [{ content, favoriteKeys }];
   });
 }
@@ -106,13 +112,14 @@ export function buildFavoriteEvent({
 }): FavoriteEvent {
   const seen = new Set<string>();
   const students = content.recruitments.flatMap((recruitment): FavoriteEventStudent[] => {
-    if (!favoriteKeys.has(recruitment.favoriteKey) || seen.has(recruitment.favoriteKey)) return [];
-    seen.add(recruitment.favoriteKey);
+    const favoriteKey = recruitment.favoriteKey;
+    if (favoriteKey === null || !favoriteKeys.has(favoriteKey) || seen.has(favoriteKey)) return [];
+    seen.add(favoriteKey);
     const student = recruitment.student ? studentsByUid[recruitment.student.uid] : undefined;
     const skillItems = student ? (skillItemsByUid.get(student.uid)?.skillItems ?? []) : [];
     return [
       {
-        key: recruitment.favoriteKey,
+        key: favoriteKey,
         uid: student?.uid ?? null,
         name: student?.name ?? recruitment.studentName,
         recruitmentLabel: recruitmentLabelLocale(recruitment),

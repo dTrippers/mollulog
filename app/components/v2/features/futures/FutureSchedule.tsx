@@ -77,6 +77,7 @@ export function FutureSchedule({
           until: entry.until,
           studentName: entry.studentName,
           favoriteKey: entry.favoriteKey,
+          entryKey: entry.entryKey,
           student: entry.studentUid
             ? {
                 uid: entry.studentUid,
@@ -226,12 +227,12 @@ function ScheduleRow({
                       {section.title ? <p className="text-xs text-v2-fg-tertiary">{section.title}</p> : null}
                       <StudentThumbList>
                         {section.entries.map((entry) => (
-                          <li key={entry.favoriteKey}>
+                          <li key={entry.entryKey}>
                             <StudentSlot
                               entry={entry}
                               signedIn={signedIn}
-                              open={openKey === entry.favoriteKey}
-                              onOpenChange={(open) => onOpenKeyChange(open ? entry.favoriteKey : null)}
+                              open={openKey === entry.entryKey}
+                              onOpenChange={(open) => onOpenKeyChange(open ? entry.entryKey : null)}
                               reserveVariantLine={hasVariantName(section.entries)}
                             />
                           </li>
@@ -281,7 +282,7 @@ function groupRecruitmentsForRow(
     if (!content || !isFutureRecruitmentTableContentVisible(group.content, revealedSpoilers.has(group.content.uid))) {
       continue;
     }
-    const entry = content.students.find((student) => student.favoriteKey === group.recruitment.favoriteKey);
+    const entry = content.students.find((student) => student.entryKey === group.recruitment.entryKey);
     if (!entry) {
       continue;
     }

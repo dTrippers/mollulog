@@ -230,7 +230,7 @@ function ListRow({
       </div>
       <div className="hidden items-center lg:flex" aria-hidden="true">
         {faces.shown.map((entry, index) => (
-          <FaceImage key={entry.favoriteKey} studentUid={entry.studentUid} overlapped={index > 0} />
+          <FaceImage key={entry.entryKey} studentUid={entry.studentUid} overlapped={index > 0} />
         ))}
         {faces.extra > 0 ? <span className="ml-1 text-xs text-v2-fg-tertiary tabular-nums">+{faces.extra}</span> : null}
       </div>

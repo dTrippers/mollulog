@@ -773,6 +773,7 @@ describe("getShopAvailableEvents", () => {
                 recruitmentType: "limited",
                 startAt: "2026-06-09T02:00:00.000Z",
                 endAt: "2026-06-23T02:00:00.000Z",
+                featuredStudentNames: [],
                 students: [
                   { studentUid: "pickup-student", rerun: false, student: { uid: "pickup-student", name: "키사키" } },
                   { studentUid: "other-student", rerun: false, student: { uid: "other-student", name: "다른 학생" } },

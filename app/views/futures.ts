@@ -7,6 +7,7 @@ import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { isInstantAfter, normalizeInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { Role } from "~/models/content.d";
 import { getEventMinigameType } from "~/models/event-content";
+import { recruitmentEntryKey, rerunOrder } from "~/domain/recruitment-identity";
 import { getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
 import {
   type PageRecruitment,
@@ -22,11 +23,15 @@ import { getUpcomingRaidContents, type RaidInfo } from "./raid-content";
 export type RecruitmentInfo = {
   recruitmentType: RecruitmentTypeEnum;
   pickup: boolean;
-  rerun: boolean;
+  /** Null for a student named only by name, whose 신규/복각 is not known. */
+  rerun: boolean | null;
   since: UtcIsoString;
   until: UtcIsoString | null;
   studentName: string;
-  favoriteKey: string;
+  /** The student's uid a favorite takes; null for a student named only by name, which takes no favorite. */
+  favoriteKey: string | null;
+  /** The list key on screen (`recruitmentEntryKey`); never a favorite or record key. */
+  entryKey: string;
   /** The BAQL group a record of this recruitment belongs to; null for a forecast, which takes no record. */
   recruitmentGroupUid: string | null;
   student: {
@@ -81,8 +86,8 @@ export function normalizeFutureContentDates(content: FutureContent): FutureConte
 }
 
 /**
- * A page's recruitments in 미래시's order: within each recruitment period, 신규 before 복각 (stable), and within each
- * of the two, the students the page's run hands out first, then the period's students in the period's order. The
+ * A page's recruitments in 미래시's order: within each recruitment period, 신규, then a student named only by name
+ * (`rerunOrder`), then 복각 (stable), and within each of these, the students the page's run hands out first, then the period's students in the period's order. The
  * handed-out students belong with the page's first period, whose dates they take; with no period they stand alone.
  * Each period is sorted on its own, so a later period never rises above an earlier one.
  */
@@ -93,7 +98,7 @@ export function futureRecruitmentList(
   const { periods, handedOut } = pageRecruitmentListsByPeriod(page, studentUids);
   const [first = [], ...rest] = periods;
   return [[...handedOut, ...first], ...rest].flatMap((recruitments) =>
-    [...recruitments].sort((a, b) => Number(a.rerun) - Number(b.rerun)),
+    [...recruitments].sort((a, b) => rerunOrder(a.rerun) - rerunOrder(b.rerun)),
   );
 }
 
@@ -106,7 +111,8 @@ export function toRecruitmentInfos(recruitments: readonly PageShownRecruitment[]
     since: toUtcIso(r.since),
     until: r.until ? toUtcIso(r.until) : null,
     studentName: r.studentName,
-    favoriteKey: r.student.uid,
+    favoriteKey: r.student?.uid ?? null,
+    entryKey: recruitmentEntryKey(r),
     recruitmentGroupUid: r.recruitmentGroupUid,
     student: r.student
       ? {
@@ -128,7 +134,8 @@ export async function getFutureContents(
   const allEnriched = await fetchRouteCached(
     env,
     ctx,
-    cacheKey("route", "futures", 10, "all"),
+    // Version 11: a recruitment may be a featured student named only by name (`entryKey`, null `favoriteKey`).
+    cacheKey("route", "futures", 11, "all"),
     async () => {
       const [contents, upcomingRaidContents] = await Promise.all([
         getTimelineContents(env, nowUtcIso(), { forceRefresh, ctx }),

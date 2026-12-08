@@ -44,7 +44,9 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
   const contentUids = selected.map(({ content }) => content.uid);
   const studentUids = selected.flatMap(({ content, favoriteKeys }) =>
     content.recruitments.flatMap((recruitment) =>
-      recruitment.student && favoriteKeys.has(recruitment.favoriteKey) ? [recruitment.student.uid] : [],
+      recruitment.student && recruitment.favoriteKey !== null && favoriteKeys.has(recruitment.favoriteKey)
+        ? [recruitment.student.uid]
+        : [],
     ),
   );
 

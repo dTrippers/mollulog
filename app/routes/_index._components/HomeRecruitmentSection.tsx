@@ -12,7 +12,7 @@ import { formatInstant, formatInstantDateKey, type UtcIsoString } from "~/lib/da
 import { cn } from "~/lib/utils";
 import { recruitmentLabelLocale } from "~/locales/ko";
 import { uploadedImageProps } from "~/models/assets";
-import type { HomeRecruitmentGroup, HomeSourceResult, IndexRecruitment } from "~/views/home";
+import type { HomeRecruitmentGroup, HomeSourceResult } from "~/views/home";
 import {
   HomeEmpty,
   HomeFailure,
@@ -54,13 +54,6 @@ function GroupBanner({ group }: { group: HomeRecruitmentGroup }) {
   );
 }
 
-function studentRecruitments(group: HomeRecruitmentGroup) {
-  return group.recruitments.filter(
-    (recruitment): recruitment is IndexRecruitment & { student: NonNullable<IndexRecruitment["student"]> } =>
-      recruitment.student !== null,
-  );
-}
-
 function NextRecruitmentPreview({ groups, timeZone }: { groups: HomeRecruitmentGroup[]; timeZone: string }) {
   const firstGroup = groups[0];
   if (!firstGroup) return null;
@@ -77,15 +70,16 @@ function NextRecruitmentPreview({ groups, timeZone }: { groups: HomeRecruitmentG
         </p>
         <ul className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-2">
           {nextGroups.map((group) => {
-            const students = studentRecruitments(group);
+            // A featured student named only by name shows the unlisted portrait.
+            const students = group.recruitments;
             return (
               <li key={group.groupUid} className="col-span-2 grid min-w-0 grid-cols-subgrid items-center">
                 {students.length > 0 ? (
                   <div className="flex shrink-0 items-center gap-1">
                     {students.map((recruitment) => (
                       <StudentPortrait
-                        key={recruitment.favoriteKey}
-                        uid={recruitment.student.uid}
+                        key={recruitment.entryKey}
+                        uid={recruitment.student?.uid ?? "unlisted"}
                         alt={recruitment.studentName}
                         className="size-8 rounded-full object-cover"
                       />
@@ -145,10 +139,8 @@ export function HomeRecruitmentSection({
       ) : (
         // Each group is its own surface, and spacing separates the groups.
         groups.data.map((group) => {
-          const students = group.recruitments.filter(
-            (recruitment): recruitment is IndexRecruitment & { student: NonNullable<IndexRecruitment["student"]> } =>
-              recruitment.student !== null,
-          );
+          // A featured student named only by name shows without a student page, attributes or favorite.
+          const students = group.recruitments;
           return (
             <div key={group.groupUid} className="flex flex-col gap-2.5 rounded-lg bg-v2-surface p-v2-block-p md:gap-3">
               {/* The kind label shares the first row with the chip, and the event name takes the full width below. */}
@@ -184,26 +176,30 @@ export function HomeRecruitmentSection({
               ) : (
                 <RecruitmentStudentCardRail fadeFrom="surface" listClassName="gap-x-3 gap-y-4">
                   {students.map((recruitment) => {
-                    const key = `${group.groupUid}:${recruitment.favoriteKey}`;
+                    const key = `${group.groupUid}:${recruitment.entryKey}`;
+                    const favoriteKey = recruitment.favoriteKey;
                     return (
                       <li key={key} className="list-none">
                         <RecruitmentStudentCard
-                          studentUid={recruitment.student.uid}
+                          studentUid={recruitment.student?.uid ?? null}
                           favoriteKey={recruitment.favoriteKey}
                           studentName={recruitment.studentName}
                           label={recruitmentLabelLocale({
                             recruitmentType: recruitment.recruitmentType,
                             rerun: recruitment.rerun,
                           })}
-                          attackType={recruitment.student.attackType}
-                          defenseType={recruitment.student.defenseType}
-                          role={recruitment.student.role}
+                          attackType={recruitment.student?.attackType}
+                          defenseType={recruitment.student?.defenseType}
+                          role={recruitment.student?.role}
                           tone="raised"
                           favorited={
+                            favoriteKey !== null &&
                             viewer.status === "ready" &&
-                            viewer.isFavorited(recruitment.contentUid, recruitment.favoriteKey)
+                            viewer.isFavorited(recruitment.contentUid, favoriteKey)
                           }
-                          favoritedCount={viewer.favoriteCount(recruitment.contentUid, recruitment.favoriteKey)}
+                          favoritedCount={
+                            favoriteKey === null ? null : viewer.favoriteCount(recruitment.contentUid, favoriteKey)
+                          }
                           signedIn={viewer.signedIn}
                           favoriteDisabled={viewer.signedIn && viewer.status !== "ready"}
                           onToggleFavorite={(favoriteKey, favorited) =>

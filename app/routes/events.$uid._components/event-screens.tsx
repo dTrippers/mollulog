@@ -11,6 +11,7 @@ import { calendarDayDifference } from "~/domain/home-portal";
 import { formatInstant, isInstantAfter, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { cardFlipLocale, jankenLocale, roadPuzzleLocale, treasureHuntLocale } from "~/locales/ko";
 import type { ShopAvailableEvent } from "~/models/event-content";
+import type { PageSimulationAvailability } from "~/models/recruitment-pages.server";
 import type { EventShopAvailability } from "./event-shop-availability";
 
 export type EventDetailTabKey =
@@ -38,10 +39,15 @@ export function getActiveEventDetailTab(pathname: string, uid: string): EventDet
   return null;
 }
 
-/** Whether the page has a recruitment period the simulator runs on, or that it could not be read. */
-export type EventSimulatorAvailability = "available" | "none" | "unavailable";
+/** Whether the simulator runs on the page (`PageSimulationAvailability`), or that it could not be read. */
+export type EventSimulatorAvailability = PageSimulationAvailability | "unavailable";
 
 const UNAVAILABLE_REASON = "정보를 불러오지 못했어요";
+const SIMULATOR_DISABLED_REASONS: Record<Exclude<EventSimulatorAvailability, "available">, string> = {
+  none: "모집 시뮬레이션은 픽업이 있는 이벤트에서만 쓸 수 있어요.",
+  "unresolved-students": "아직 정보가 없는 픽업 학생이 있어요. 정보가 들어오면 바로 열려요.",
+  unavailable: UNAVAILABLE_REASON,
+};
 
 export function buildEventScreens({
   uid,
@@ -87,9 +93,7 @@ export function buildEventScreens({
       link: `/events/${uid}/recruitment-simulator`,
       disabled: simulatorAvailability !== "available",
       disabledReason:
-        simulatorAvailability === "unavailable"
-          ? UNAVAILABLE_REASON
-          : "모집 시뮬레이션은 픽업이 있는 이벤트에서만 쓸 수 있어요.",
+        simulatorAvailability === "available" ? undefined : SIMULATOR_DISABLED_REASONS[simulatorAvailability],
     },
   ];
   if (minigameType === "card_flip") {

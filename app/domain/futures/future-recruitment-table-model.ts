@@ -20,11 +20,13 @@ import { formatOpenEndedStart, isReleaseDatedContentType } from "./futures-view-
 export type FutureRecruitmentTableRecruitment = {
   recruitmentType: RecruitmentTypeEnum;
   pickup: boolean;
-  rerun: boolean;
+  rerun: boolean | null;
   since: UtcIsoString;
   until: UtcIsoString | null;
   studentName: string;
-  favoriteKey: string;
+  favoriteKey: string | null;
+  /** The list key of the recruitment's entry (`FutureStudentEntry.entryKey`). */
+  entryKey: string;
   student: {
     uid: string;
     attackType?: Attack;

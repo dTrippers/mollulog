@@ -182,6 +182,54 @@ describe("recruitment simulator loader", () => {
     });
   });
 
+  it("answers 404 for a period with a featured student named only by name, without building a pool", async () => {
+    const named = {
+      recruitmentType: "limited",
+      pickup: true,
+      rerun: null,
+      since: "2026-12-09T02:00:00.000Z",
+      until: "2026-12-23T02:00:00.000Z",
+      studentName: "シミコ(マジカル)",
+      student: null,
+      nameKey: "featured-name gl_1 0 シミコ(マジカル)",
+    };
+    // A group with a student and a name (mixed).
+    mockGetRecruitmentGroupByUid.mockResolvedValue({
+      uid: "group-1",
+      recruitmentType: "limited",
+      startAt: "2026-12-09T02:00:00.000Z",
+      endAt: "2026-12-23T02:00:00.000Z",
+      recruitments: [
+        { ...named, rerun: false, studentName: "키사키(수영복)", student: { uid: "kisaki" }, nameKey: undefined },
+        named,
+      ],
+    });
+    await expect(runLoader()).rejects.toMatchObject({ status: 404 });
+
+    // A forecast period whose banner names its student only by name.
+    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null };
+    jest.mocked(readPageRecruitments).mockImplementation(
+      fakeReadPageRecruitments({
+        periods: {
+          "event-1": [
+            {
+              kind: "forecast",
+              rowId: 7,
+              period: {
+                startAt: "2026-12-09T02:00:00.000Z",
+                endAt: "2026-12-23T02:00:00.000Z",
+                recruitmentType: "limited" as never,
+              },
+              recruitments: [named as never],
+            },
+          ],
+        },
+      }),
+    );
+    await expect(runLoader()).rejects.toMatchObject({ status: 404 });
+    expect(mockBuildSnapshot).not.toHaveBeenCalled();
+  });
+
   it("answers 404 for a forecast period without a recruitment type, which the simulator cannot run", async () => {
     eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null };
     jest.mocked(readPageRecruitments).mockImplementation(
