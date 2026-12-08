@@ -26,7 +26,7 @@ export type StudentRaidRecord = {
   raid: {
     raidType: RaidType;
     seasonIndex: number;
-    name: string;
+    name: string | null;
     boss: string;
     startAt: UtcIsoString;
     endAt: UtcIsoString;

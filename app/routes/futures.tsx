@@ -1328,7 +1328,8 @@ function FutureContentsScreen({
 
     return {
       uid: content.uid,
-      name: content.raidInfo ? content.raidInfo.name : content.name,
+      // A boss BAQL has no name for leaves the MolluLog row's own name.
+      name: content.raidInfo?.name ?? content.name,
       contentType: effectiveType,
       runType: content.runType,
       since: content.startAt,

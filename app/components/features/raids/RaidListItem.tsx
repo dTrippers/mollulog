@@ -10,7 +10,7 @@ import { bossImageUrl } from "~/models/assets";
 import type { RaidType, Terrain } from "~/models/content.d";
 
 export type RaidListItemRaid = {
-  raidBoss: { uid: string; name: string };
+  raidBoss: { uid: string; name: string | null };
   raidType: string;
   seasonIndex?: number;
   startAt: UtcIsoString | Date | null;

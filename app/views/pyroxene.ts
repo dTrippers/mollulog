@@ -396,7 +396,8 @@ export async function getPyroxenePlannerContents(
         const raidRow = raidRowsByUid.get(content.uid) ?? content;
         const schedule = await getRaidRowScheduleDetail(env, raidRow, resolveRaidRow(raidRow), forceRefresh);
         if (schedule) {
-          raidName = schedule.raidBoss.name;
+          // A boss BAQL has no name for in any language keeps the row's own name.
+          raidName = schedule.raidBoss.name ?? raidName;
           raidType = schedule.raidType as RaidType;
           seasonIndex = schedule.seasonIndex ?? null;
           until = until ?? schedule.endAt;

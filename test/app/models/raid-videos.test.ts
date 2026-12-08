@@ -44,6 +44,18 @@ describe("buildRaidYoutubeSearchUrl", () => {
     );
   });
 
+  it("makes no search for a boss BAQL has no Japanese name for", () => {
+    expect(
+      buildRaidYoutubeSearchUrl({
+        raidType: "elimination",
+        bossName: null,
+        defenseType: Defense.Special,
+        from: "2026-03-04",
+        to: "2026-03-14",
+      }),
+    ).toBeNull();
+  });
+
   it("does not expose an incomplete search when required labels cannot be resolved", () => {
     expect(
       buildRaidYoutubeSearchUrl({

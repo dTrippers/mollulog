@@ -17,7 +17,7 @@ export type StudentRaidUsageStat = {
 export type StudentRaidUsageRaid = {
   raidType: string;
   seasonIndex: number;
-  raidBoss: { uid?: string; name: string };
+  raidBoss: { uid?: string; name: string | null };
   startAt: UtcIsoString | null;
   jpSchedule: { seasonIndex: number; startAt: UtcIsoString | null } | null;
   defenseTypeSets?: { primaryDefenseType: Defense; difficulty?: string | null }[];
@@ -31,7 +31,7 @@ export type StudentRaidUsageChartRow = {
   jpSeasonIndex: number;
   defenseType: Defense;
   startAt: UtcIsoString;
-  bossName: string;
+  bossName: string | null;
   totalCount: number;
   slotCount: number;
   assistCount: number;
@@ -108,7 +108,7 @@ function createEmptyRow(params: {
   jpSeasonIndex: number;
   defenseType: Defense;
   startAt: UtcIsoString;
-  bossName: string;
+  bossName: string | null;
   xAxisLabel: string;
 }) {
   const row: StudentRaidUsageChartRow = {

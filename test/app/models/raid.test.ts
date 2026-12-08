@@ -48,6 +48,38 @@ describe("getAllRaidSchedules", () => {
     });
   });
 
+  it("names a boss by its Japanese name while BAQL has no Korean one, and by neither when it has none", async () => {
+    const node = (uid: string, name: string | null, nameJa: string | null) => ({
+      uid,
+      raidType: "total_assault",
+      seasonIndex: 1,
+      region: "gl",
+      terrain: "street",
+      startAt: "2026-12-01T02:00:00Z",
+      endAt: "2026-12-08T02:00:00Z",
+      attackType: null,
+      raidBoss: { uid: `boss-${uid}`, name, nameJa },
+      defenseTypeSets: [],
+      jpSchedule: null,
+    });
+    mockedRunQuery.mockResolvedValueOnce({
+      data: {
+        raidSchedules: {
+          nodes: [node("ko", "비나", "ビナー"), node("ja", null, "ビナー"), node("none", null, null)],
+        },
+      },
+      error: undefined,
+    } as never);
+
+    const schedules = await getAllRaidSchedules(createEnv(), true);
+
+    expect(schedules.map((schedule) => schedule.raidBoss)).toEqual([
+      { uid: "boss-ko", name: "비나", nameJa: "ビナー" },
+      { uid: "boss-ja", name: "ビナー", nameJa: "ビナー" },
+      { uid: "boss-none", name: null, nameJa: null },
+    ]);
+  });
+
   it("passes raidType when a schedule type filter is requested", async () => {
     mockedRunQuery.mockResolvedValueOnce({
       data: { raidSchedules: { nodes: [] } },

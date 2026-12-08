@@ -286,7 +286,7 @@ export default function UserRaidRecords() {
                   uid: row.uid,
                   rank: row.rank ?? 0,
                   season: row.season,
-                  summary: `${RAID_RECORD_RAID_TYPE_LABEL[row.season.raidType]} #${row.season.seasonIndex} ${row.season.boss.name} · ${RAID_RECORD_SERVER_LABEL[row.season.server]} · 잠정 ${formatRaidRank(row.rank ?? 0)}`,
+                  summary: `${[RAID_RECORD_RAID_TYPE_LABEL[row.season.raidType], `#${row.season.seasonIndex}`, row.season.boss.name].filter(Boolean).join(" ")} · ${RAID_RECORD_SERVER_LABEL[row.season.server]} · 잠정 ${formatRaidRank(row.rank ?? 0)}`,
                 })
               }
             />

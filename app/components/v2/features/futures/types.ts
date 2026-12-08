@@ -12,7 +12,8 @@ export type FutureRaidView = {
   raidType: RaidType;
   seasonIndex?: number;
   boss: string;
-  name: string;
+  /** The boss's Korean name, else its Japanese one; null with neither. */
+  name: string | null;
   terrain: Terrain;
   attackType: Attack | null;
   defenseTypes: { defenseType: Defense; difficulty: string | null }[];

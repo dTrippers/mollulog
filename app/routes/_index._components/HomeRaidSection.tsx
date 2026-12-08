@@ -43,14 +43,17 @@ function RaidTile({ content, now, timeZone }: { content: TimelineRaidContent; no
       <RaidBossBackdrop bossUid={schedule.raidBoss.uid} />
       <div className="relative flex min-h-24 min-w-0 flex-1 flex-col justify-center gap-1 px-3.5 py-3 md:p-4">
         <HomeTileLabelRow label={seasonLabel} chip={raidChip(content, now, timeZone)} />
-        <p className={cn("text-base leading-6 font-semibold break-keep text-v2-fg", homeCompactTileName)}>
-          <TrailingIconText text={schedule.raidBoss.name}>
-            <ChevronRightIcon
-              aria-hidden="true"
-              className="ml-0.5 inline-block size-4 align-middle text-v2-fg-tertiary"
-            />
-          </TrailingIconText>
-        </p>
+        {/* A boss BAQL has no name for in any language shows no name line. */}
+        {schedule.raidBoss.name === null ? null : (
+          <p className={cn("text-base leading-6 font-semibold break-keep text-v2-fg", homeCompactTileName)}>
+            <TrailingIconText text={schedule.raidBoss.name}>
+              <ChevronRightIcon
+                aria-hidden="true"
+                className="ml-0.5 inline-block size-4 align-middle text-v2-fg-tertiary"
+              />
+            </TrailingIconText>
+          </p>
+        )}
         <RaidSummary raid={schedule} />
       </div>
     </Link>

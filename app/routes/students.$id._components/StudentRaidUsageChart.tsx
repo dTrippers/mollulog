@@ -81,7 +81,7 @@ export default function StudentRaidUsageChart({ releaseAt, raids, statistics, ti
             <tbody>{chartData.rows.map((row) => (
               <tr key={row.id}>
                 <th scope="row" className="min-w-64 border-b border-v2-divider px-3 py-2 text-left font-medium whitespace-nowrap">
-                  <Link to={getRaidDetailPath(row)}>{raidTypeLocale[row.raidType]} #{row.seasonIndex} · {row.bossName} · {defenseTypeLocale[row.defenseType]}</Link>
+                  <Link to={getRaidDetailPath(row)}>{raidTypeLocale[row.raidType]} #{row.seasonIndex} · {row.bossName === null ? null : `${row.bossName} · `}{defenseTypeLocale[row.defenseType]}</Link>
                 </th>
                 <td className="border-b border-v2-divider px-3 py-2 text-right tabular-nums whitespace-nowrap">{row.totalCount.toLocaleString()}</td>
                 <td className="border-b border-v2-divider px-3 py-2 text-right tabular-nums whitespace-nowrap">{row.slotCount.toLocaleString()}</td>

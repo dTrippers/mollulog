@@ -83,8 +83,11 @@ export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
 
   const { currentRaid } = data;
   const since = dayjs(currentRaid.startAt);
-  const title = `${raidTypeLocale[currentRaid.raidType as keyof typeof raidTypeLocale] ?? currentRaid.raidType} 시즌 #${currentRaid.seasonIndex} ${currentRaid.raidBoss.name}(${since.year()}년 ${since.month() + 1}월) 정보`;
-  const description = `${since.year()}년 ${since.month() + 1}월에 진행${dayjs(currentRaid.endAt).isAfter(dayjs()) ? "될" : "된"} ${raidTypeLocale[currentRaid.raidType as keyof typeof raidTypeLocale] ?? currentRaid.raidType} ${currentRaid.raidBoss.name}의 상위권 순위, 학생 통계, 공략 영상 정보 등을 확인해보세요.`;
+  const raidTypeName = raidTypeLocale[currentRaid.raidType as keyof typeof raidTypeLocale] ?? currentRaid.raidType;
+  // A boss BAQL has no name for in any language leaves its name out.
+  const bossName = currentRaid.raidBoss.name;
+  const title = `${[raidTypeName, "시즌", `#${currentRaid.seasonIndex}`, bossName].filter(Boolean).join(" ")}(${since.year()}년 ${since.month() + 1}월) 정보`;
+  const description = `${since.year()}년 ${since.month() + 1}월에 진행${dayjs(currentRaid.endAt).isAfter(dayjs()) ? "될" : "된"} ${[raidTypeName, bossName].filter(Boolean).join(" ")}의 상위권 순위, 학생 통계, 공략 영상 정보 등을 확인해보세요.`;
   return [
     { title: `${title} | 몰루로그` },
     { name: "description", content: description },

@@ -69,7 +69,7 @@ export function RaidSeasonTitle({
   raidType?: RaidRecordRaidType;
   seasonIndex: number;
   counterpartSeasonIndex: number | null;
-  bossName: string;
+  bossName: string | null;
   ongoing: boolean;
   className?: string;
 }) {

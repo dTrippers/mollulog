@@ -31,7 +31,7 @@ export type RaidRecordSeasonView = {
   raidType: RaidRecordRaidType;
   seasonIndex: number;
   counterpartSeasonIndex: number | null;
-  boss: { uid: string; name: string };
+  boss: { uid: string; name: string | null };
   terrain: RaidRecordSeason["terrain"];
   startAt: UtcIsoString;
   endAt: UtcIsoString | null;

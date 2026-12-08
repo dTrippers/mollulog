@@ -64,6 +64,39 @@ function loaderArgs(url: string) {
   } as never;
 }
 
+describe("walkthrough timeline boss filter", () => {
+  it("lists only named bosses, a Japanese-only name included, and still filters by an unnamed boss's uid", async () => {
+    mockGetAllRaidSchedules.mockResolvedValue([
+      {
+        uid: "gl_total_assault_1",
+        raidType: "total_assault",
+        raidBoss: { uid: "boss-1", name: "보스" },
+        jpSchedule: null,
+      },
+      // BAQL's Japanese name stands in for a missing Korean one in the raid model.
+      {
+        uid: "gl_total_assault_2",
+        raidType: "total_assault",
+        raidBoss: { uid: "boss-2", name: "ボス" },
+        jpSchedule: null,
+      },
+      {
+        uid: "gl_total_assault_3",
+        raidType: "total_assault",
+        raidBoss: { uid: "boss-3", name: null },
+        jpSchedule: null,
+      },
+    ] as never);
+
+    const result = (await loader(loaderArgs("https://mollulog.test/timelines?bossUid=boss-3"))) as {
+      bosses: { uid: string; name: string }[];
+    };
+
+    expect(result.bosses.map((boss) => boss.uid).sort()).toEqual(["boss-1", "boss-2"]);
+    expect(mockListTimelines).toHaveBeenCalledWith(env, expect.objectContaining({ bossUid: "boss-3" }), { ctx });
+  });
+});
+
 describe("walkthrough timeline catalog auto filter", () => {
   it("applies auto=1 on the server alongside the existing filters for anonymous readers", async () => {
     const result = await loader(

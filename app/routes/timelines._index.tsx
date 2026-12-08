@@ -101,11 +101,20 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     getAllStudentsMap(env, true),
     getActiveSensei(env, request, ctx),
   ]);
+  const bossUids = new Set(
+    raids
+      .filter((raid) => ["total_assault", "elimination", "unlimit"].includes(raid.raidType))
+      .map((raid) => raid.raidBoss.uid),
+  );
+  // The boss filter lists bosses by name, so a boss BAQL has no name for in any language is not listed; a link that
+  // names it still filters by it.
   const bosses = [
     ...new Map(
-      raids
-        .filter((raid) => ["total_assault", "elimination", "unlimit"].includes(raid.raidType))
-        .map((raid) => [raid.raidBoss.uid, { uid: raid.raidBoss.uid, name: raid.raidBoss.name }]),
+      raids.flatMap((raid) =>
+        bossUids.has(raid.raidBoss.uid) && raid.raidBoss.name !== null
+          ? [[raid.raidBoss.uid, { uid: raid.raidBoss.uid, name: raid.raidBoss.name }] as const]
+          : [],
+      ),
     ).values(),
   ].sort((left, right) => left.name.localeCompare(right.name, "ko"));
 
@@ -114,7 +123,7 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const likedOnly = sensei !== null && searchParams.get("liked") === "1";
   const mineOnly = sensei !== null && searchParams.get("mine") === "1";
   const filters = {
-    bossUid: bosses.some((boss) => boss.uid === requestedBossUid) ? requestedBossUid : null,
+    bossUid: requestedBossUid !== null && bossUids.has(requestedBossUid) ? requestedBossUid : null,
     terrain: WALKTHROUGH_TIMELINE_TERRAINS.find((terrain) => terrain === searchParams.get("terrain")) ?? null,
     defenseType:
       WALKTHROUGH_TIMELINE_DEFENSE_TYPES.find((defenseType) => defenseType === searchParams.get("defenseType")) ?? null,

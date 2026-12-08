@@ -47,7 +47,7 @@ export type RaidRecordSeason = {
   server: RaidRecordServer;
   raidType: RaidRecordRaidType;
   seasonIndex: number;
-  boss: { uid: string; name: string };
+  boss: { uid: string; name: string | null };
   terrain: RaidScheduleListItem["terrain"];
   startAt: UtcIsoString;
   endAt: UtcIsoString | null;

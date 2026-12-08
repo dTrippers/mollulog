@@ -14,7 +14,7 @@ export type RaidRecordTrendPoint = {
   server: RaidRecordServer;
   raidType: RaidRecordRaidType;
   seasonIndex: number;
-  bossName: string;
+  bossName: string | null;
   // Orders the seasons: 총력전 and 대결전 number their seasons separately, so only the start time interleaves them.
   startAt: string;
   score: number;
@@ -210,7 +210,9 @@ export function RaidRecordTrendChart({ points }: { points: RaidRecordTrendPoint[
   const active = ordered.find((point) => point.key === activeKey) ?? null;
   const activeIndex = active ? ordered.indexOf(active) : -1;
   const seasonName = (point: RaidRecordTrendPoint) =>
-    `${mixed ? `${RAID_RECORD_RAID_TYPE_LABEL[point.raidType]} ` : ""}#${point.seasonIndex} ${point.bossName}`;
+    [mixed ? RAID_RECORD_RAID_TYPE_LABEL[point.raidType] : null, `#${point.seasonIndex}`, point.bossName]
+      .filter(Boolean)
+      .join(" ");
 
   return (
     <section aria-labelledby="raid-record-trend-title" className="rounded-lg bg-v2-surface p-v2-block-p">

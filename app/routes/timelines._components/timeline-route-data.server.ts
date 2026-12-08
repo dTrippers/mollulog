@@ -91,7 +91,7 @@ export async function loadTimelineEditorOptions(env: Env, userId: number) {
     string,
     {
       uid: string;
-      name: string;
+      name: string | null;
       defenseTypes: Set<WalkthroughTimelineDefenseType>;
       terrains: Set<WalkthroughTimelineTerrain>;
       partySizes: Set<6 | 10>;
@@ -123,8 +123,11 @@ export async function loadTimelineEditorOptions(env: Env, userId: number) {
   }
   return {
     students: students.map(toWalkthroughRouteStudent),
+    // A boss is picked by its name, so one BAQL has no name for in any language is not offered.
     bosses: [...bossesByUid.values()]
-      .filter((boss) => boss.defenseTypes.size > 0 && boss.terrains.size > 0)
+      .flatMap((boss) =>
+        boss.defenseTypes.size > 0 && boss.terrains.size > 0 && boss.name !== null ? [{ ...boss, name: boss.name }] : [],
+      )
       .map((boss) => {
         if (boss.partySizes.size !== 1) {
           throw new Error(`${boss.name}의 파티 인원 정보를 하나로 결정할 수 없어요.`);

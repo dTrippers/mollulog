@@ -55,7 +55,7 @@ export default function PartyView({ party, sensei, students, raids }: PartyViewP
       <img
         className="h-12 md:h-24 w-36 md:w-fit object-cover object-left bg-linear-to-l from-white dark:from-neutral-800 rounded-r-lg"
         src={bossImageUrl(raid.raidBoss.uid)}
-        alt={`${raid.raidBoss.name} 레이드`}
+        alt={raid.raidBoss.name === null ? "" : `${raid.raidBoss.name} 레이드`}
       />
       <div className="px-4 md:px-6 w-full">
         <p className={raidPath ? "font-bold group-hover:underline" : "font-bold"}>

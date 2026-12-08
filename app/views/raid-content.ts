@@ -18,7 +18,8 @@ import { getFutureRaidRows } from "~/models/timeline-dates.server";
 export type RaidInfo = {
   raidType: RaidType;
   boss: string;
-  name: string;
+  /** The boss's Korean name, else its Japanese one; null with neither. */
+  name: string | null;
   seasonIndex?: number;
   terrain: Terrain;
   attackType: Attack | null;

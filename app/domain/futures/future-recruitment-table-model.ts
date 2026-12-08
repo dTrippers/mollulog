@@ -53,7 +53,7 @@ export type FutureRecruitmentTableContent = {
   raidInfo?: {
     raidType: RaidType;
     boss: string;
-    name: string;
+    name: string | null;
     terrain: Terrain;
     attackType: Attack | null;
     defenseTypes: {

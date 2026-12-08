@@ -241,6 +241,38 @@ const countChevrons = (markup: string) => markup.split(CHEVRON).length - 1;
 const linkWith = (markup: string, href: string) =>
   markup.match(new RegExp(`<a [^>]*href="${href}"[^>]*>[\\s\\S]*?</a>`))?.[0] ?? "";
 
+describe("home raid tile without a boss name", () => {
+  it("shows the season without a name line when BAQL has no name for the boss in any language", () => {
+    const raid = {
+      uid: "raid-content-2",
+      name: "총력전",
+      startAt: "2026-10-10T00:00:00.000Z",
+      endAt: "2026-10-30T00:00:00.000Z",
+      raidSchedule: {
+        raidType: "total_assault",
+        seasonIndex: 88,
+        terrain: "street",
+        attackType: null,
+        defenseTypes: [],
+        raidBoss: { uid: "unnamed", name: null, nameJa: null },
+      },
+    } as unknown as TimelineRaidContent;
+
+    const markup = render(
+      <HomeRaidSection
+        raids={{ status: "success", data: { total: { ongoing: [raid], upcoming: null }, unlimit: { ongoing: [], upcoming: null } } }}
+        now={NOW}
+        timeZone={TZ}
+        onRetry={noop}
+      />,
+    );
+    const raidTile = linkWith(markup, "/raids/[^\"]+");
+    expect(raidTile).toContain("#88");
+    expect(raidTile).not.toContain("null");
+    expect(raidTile).not.toContain(CHEVRON);
+  });
+});
+
 describe("home clickable tiles", () => {
   it("puts a chevron inside each link tile, after the name", () => {
     const raid = {

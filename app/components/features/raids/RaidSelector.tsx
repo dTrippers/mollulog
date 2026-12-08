@@ -13,7 +13,7 @@ import RaidListItem from "./RaidListItem";
 type SelectableRaid = {
   uid: string;
   raidType: string;
-  raidBoss: { uid: string; name: string };
+  raidBoss: { uid: string; name: string | null };
   seasonIndex: number;
   startAt: UtcIsoString | Date | null;
   endAt: UtcIsoString | Date | null;

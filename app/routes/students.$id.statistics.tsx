@@ -43,7 +43,7 @@ type EnrichedRaidStatistics = Omit<RaidStatistics, "raid"> & {
   raid: {
     raidType: RaidType;
     seasonIndex: number;
-    name: string;
+    name: string | null;
     boss: string;
     jpSeasonIndex: number;
     startAt: UtcIsoString;

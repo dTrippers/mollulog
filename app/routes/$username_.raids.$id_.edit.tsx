@@ -102,7 +102,7 @@ export default function EditRaidRecord() {
       <DeleteRecordDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        summary={`#${season.seasonIndex} ${season.boss.name} · ${formatRaidScore(getRaidRecordShownTotalScore(record))}점`}
+        summary={`${[`#${season.seasonIndex}`, season.boss.name].filter(Boolean).join(" ")} · ${formatRaidScore(getRaidRecordShownTotalScore(record))}점`}
       />
     </V2Page>
   );

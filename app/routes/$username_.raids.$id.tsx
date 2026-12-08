@@ -31,7 +31,7 @@ import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPag
 
 export const meta: MetaFunction<typeof loader> = ({ data, params, location }) => {
   const title = data
-    ? `${params.username} - ${RAID_RECORD_RAID_TYPE_LABEL[data.row.season.raidType]} #${data.row.season.seasonIndex} ${data.row.season.boss.name} 기록 | 몰루로그`
+    ? `${params.username} - ${[RAID_RECORD_RAID_TYPE_LABEL[data.row.season.raidType], `#${data.row.season.seasonIndex}`, data.row.season.boss.name].filter(Boolean).join(" ")} 기록 | 몰루로그`
     : "총력전·대결전 기록 | 몰루로그";
   return [{ title }, ...socialMeta({ title, pathname: location.pathname })];
 };
@@ -83,7 +83,7 @@ export default function RaidRecordDetail() {
     <V2Page width="wide">
       <PageHeader
         back={{ title: `@${username}의 총력전·대결전 기록`, to: listTo }}
-        title={`#${season.seasonIndex} ${season.boss.name}`}
+        title={[`#${season.seasonIndex}`, season.boss.name].filter(Boolean).join(" ")}
         details={
           <span className="flex flex-col gap-0.5">
             <span className="text-xs text-v2-fg-secondary">

@@ -35,7 +35,7 @@ function raid({
     startAt,
     endAt,
     attackType: null,
-    raidBoss: { uid: `boss-${uid}`, name },
+    raidBoss: { uid: `boss-${uid}`, name, nameJa: null },
     defenseTypeSets: [
       {
         difficulty: null,

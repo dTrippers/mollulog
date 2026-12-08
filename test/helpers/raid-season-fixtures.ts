@@ -180,7 +180,7 @@ export function raidListItem(raw: RawRaidSchedule): RaidScheduleListItem {
     startAt: toUtcIso(raw.startAt),
     endAt: toUtcIso(raw.endAt),
     attackType: raw.attackType as Attack | null,
-    raidBoss: { ...raw.raidBoss },
+    raidBoss: { nameJa: null, ...raw.raidBoss },
     defenseTypeSets,
     defenseTypes: defenseTypeSets.flatMap(({ difficulty, defenseTypes }, setIndex) =>
       defenseTypes.map((defenseType, index) => ({ defenseType, difficulty, primary: index === 0, setIndex })),

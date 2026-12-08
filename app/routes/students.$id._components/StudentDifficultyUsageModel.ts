@@ -4,7 +4,7 @@ import type { StudentAnalysisResponse } from "~/lib/ranks/student-analysis";
 import type { RaidType, Terrain } from "~/models/content.d";
 
 export type StudentAnalysisScopeMetadata = {
-  bossName: string;
+  bossName: string | null;
   terrain: Terrain;
   defenseType: Defense;
   defenseTypes: Defense[];
@@ -18,7 +18,7 @@ export type StudentAnalysisRaidMetadataSource = {
   terrain: string;
   raidBoss: {
     uid: string;
-    name: string;
+    name: string | null;
   };
   jpSchedule: {
     seasonIndex: number;
@@ -40,7 +40,7 @@ export type StudentDifficultyUsage = {
 
 export type StudentBossUsage = {
   key: string;
-  bossName: string;
+  bossName: string | null;
   terrain: Terrain;
   defenseType: Defense;
   defenseTypes: Defense[];
@@ -202,7 +202,7 @@ export function aggregateBossUsage({
   const aggregate = new Map<
     string,
     {
-      bossName: string;
+      bossName: string | null;
       terrain: Terrain;
       defenseType: Defense;
       defenseTypes: Defense[];

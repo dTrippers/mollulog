@@ -86,14 +86,15 @@ export function buildRaidYoutubeSearchUrl({
   to,
 }: {
   raidType: string;
-  bossName: string;
+  /** The Japanese name the videos use; null when BAQL has none, which makes no search. */
+  bossName: string | null;
   defenseType: Defense;
   from: string;
   to: string;
 }): string | null {
   const raidTypeName = raidTypeSearchName[raidType];
   const defenseTypeName = defenseTypeSearchName[defenseType];
-  if (!raidTypeName || !bossName.trim() || !defenseTypeName) {
+  if (!raidTypeName || !bossName?.trim() || !defenseTypeName) {
     return null;
   }
 
