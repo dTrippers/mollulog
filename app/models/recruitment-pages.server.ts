@@ -18,7 +18,11 @@ import {
 } from "@dtrippers/mollulog-sdk";
 import { getPostgresRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { withNonPickupStudents } from "~/domain/non-pickup-students";
-import { filterRecruitmentsByStudentUids } from "~/domain/recruitment-identity";
+import {
+  filterRecruitmentsByStudentUids,
+  hasUnresolvedFeaturedRecruitment,
+  unresolvedFeaturedRecruitments,
+} from "~/domain/recruitment-identity";
 import { isPickupUnavailableRecruitment } from "~/domain/recruitment-notice";
 import type { RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import type { SimulationRecruitmentGroup } from "~/domain/recruitment-simulator";
@@ -37,6 +41,7 @@ import { compareInstantAsc, toUtcIso, type UtcIsoString } from "~/lib/date-time"
 import { getEventContentsList } from "~/models/event-content";
 import { getKoreanMainStories } from "~/models/main-story.server";
 import {
+  getAllHistoricalRecruitmentGroups,
   getAllHistoricalRecruitmentGroupsOrThrow,
   getRecruitmentPoolStudents,
   type RecruitmentGroup,
@@ -59,7 +64,8 @@ import {
 //   banners confirm from the page's forecast periods (a period's JP banner is confirmed once a GL banner in BAQL names
 //   it; MolluLog stores no group for it). A group's students are those of its GL banners.
 // - The forecast part of each forecast period: its JP banners' featured students and select candidates, with BAQL's
-//   types and 신규/복각, for the period's own dates, then its "픽업 외 모집 가능" list while no group confirms a banner.
+//   types and 신규/복각, and the featured students a banner names only by name (without a student, as 신규), for
+//   the period's own dates, then its "픽업 외 모집 가능" list while no group confirms a banner.
 // - The students the page's run hands out, read from BAQL's `contentRunStudents` by the run: `gl` once BAQL has the
 //   run's Korean schedule, `jp` while it is a forecast.
 //
@@ -78,7 +84,7 @@ const glRecruitmentBannersQuery = graphql(`
 const forecastJpRecruitmentBannersQuery = graphql(`
   query ForecastJpRecruitmentBanners($uids: [String!]!) {
     recruitmentBanners(region: jp, uids: $uids) {
-      uid recruitmentType
+      uid recruitmentType featuredStudentNames
       students {
         studentUid pickup rerun
         student { uid attackType defenseType role name schaleDbId initialTier releaseAt archiveAt }
@@ -100,10 +106,14 @@ type JpBanner = ForecastJpRecruitmentBannersQuery["recruitmentBanners"][number];
 type ContentRunStudent = PageContentRunStudentsQuery["contentRunStudents"][number];
 type ShownStudent = NonNullable<ShownRecruitment["student"]>;
 
-/** A period's JP banner as the rule reads it, with BAQL's students. */
+/**
+ * A period's JP banner as the rule reads it, with BAQL's students and the official names of its featured students BAQL
+ * has no student for yet.
+ */
 type ForecastJpBanner = {
   uid: string;
   recruitmentType: string | null;
+  featuredStudentNames: string[];
   students: { studentUid: string; pickup: boolean; rerun: boolean; student: ShownStudent }[];
 };
 
@@ -157,13 +167,15 @@ async function getForecastJpBanners(
   if (sorted.length === 0) return [];
   return fetchSourceCached(
     env,
-    cacheKey("source", "recruitment-banner", 1, cacheQuery({ region: "jp", uids: await digest(sorted) })),
+    // Version 2: a banner holds the names of its featured students BAQL has no student for yet.
+    cacheKey("source", "recruitment-banner", 2, cacheQuery({ region: "jp", uids: await digest(sorted) })),
     async () => {
       const { data, error } = await runQuery(forecastJpRecruitmentBannersQuery, { uids: sorted });
       if (error || !data) throw error ?? new Error("failed to fetch JP recruitment banners");
       return data.recruitmentBanners.map((banner) => ({
         uid: banner.uid,
         recruitmentType: banner.recruitmentType,
+        featuredStudentNames: banner.featuredStudentNames,
         students: banner.students.map((student) => ({
           studentUid: student.studentUid,
           pickup: student.pickup,
@@ -521,8 +533,8 @@ function forecastPeriodOf(
   );
   const startAt = toUtcIso(forecast.startAt);
   const endAt = forecast.endAt ? toUtcIso(forecast.endAt) : null;
-  const recruitments = forecast.recruitments.map((recruitment): ShownRecruitment => {
-    const label = `forecast recruitment period ${period.row.id}`;
+  const label = `forecast recruitment period ${period.row.id}`;
+  const known = forecast.recruitments.map((recruitment): ShownRecruitment => {
     let student: ShownStudent | undefined;
     if (recruitment.jpBannerUid !== null) {
       student = bannerStudents.get(`${recruitment.jpBannerUid} ${recruitment.studentUid}`);
@@ -552,6 +564,35 @@ function forecastPeriodOf(
       student,
     };
   });
+  // Each forecast banner's students, then the featured students it names only by name, banner by banner in the
+  // period's order; then the period's own "픽업 외 모집 가능" list.
+  const knownByBanner = new Map<string, ShownRecruitment[]>();
+  const nonPickup: ShownRecruitment[] = [];
+  forecast.recruitments.forEach((recruitment, index) => {
+    if (recruitment.jpBannerUid === null) nonPickup.push(known[index]);
+    else knownByBanner.set(recruitment.jpBannerUid, [...(knownByBanner.get(recruitment.jpBannerUid) ?? []), known[index]]);
+  });
+  const shownBannerUids = new Set<string>();
+  const recruitments = [
+    ...period.banners.flatMap((banner): ShownRecruitment[] => {
+      if (banner.state !== "forecast" || shownBannerUids.has(banner.jpBanner.uid)) return [];
+      shownBannerUids.add(banner.jpBanner.uid);
+      const named = banner.jpBanner.featuredStudentNames;
+      return [
+        ...(knownByBanner.get(banner.jpBanner.uid) ?? []),
+        ...(named.length === 0
+          ? []
+          : unresolvedFeaturedRecruitments({
+              uid: banner.jpBanner.uid,
+              featuredStudentNames: named,
+              recruitmentType: toRecruitmentType(banner.jpBanner.recruitmentType, label),
+              since: startAt,
+              until: endAt,
+            })),
+      ];
+    }),
+    ...nonPickup,
+  ];
   return {
     kind: "forecast",
     rowId: period.row.id,
@@ -943,13 +984,42 @@ export function pageSimulationAvailable(
   return false;
 }
 
-/** `pageSimulationAvailable` of one content, reading the index. */
-export async function readPageSimulationAvailable(
+/**
+ * Whether the recruitment simulator runs on a content's page. `unresolved-students` is a period it would run on but for a
+ * featured student named only by name (`hasUnresolvedFeaturedRecruitment`).
+ */
+export type PageSimulationAvailability = "available" | "none" | "unresolved-students";
+
+/**
+ * `pageSimulationAvailable` of one content, reading the index, then whether the period the simulator would run on has a
+ * featured student named only by name: a forecast part whose forecast JP banners name one, or a BAQL group that has one.
+ * A group BAQL's list does not return here is left to the simulator's own read.
+ */
+export async function readPageSimulationAvailability(
   env: Env,
   content: Pick<TimelineContent, "uid">,
   options: ReadOptions = {},
-): Promise<boolean> {
-  return pageSimulationAvailable(await readRecruitmentGroupPageIndex(env, options), content);
+): Promise<PageSimulationAvailability> {
+  const index = await readRecruitmentGroupPageIndex(env, options);
+  if (!pageSimulationAvailable(index, content)) return "none";
+  const link = index.rows.find((row) => row.kind === "confirmed" && row.timelineContentUid === content.uid);
+  let groupUid = link?.kind === "confirmed" ? link.recruitmentGroupUid : null;
+  if (groupUid === null) {
+    const period = index.periods.find(
+      (candidate) => candidate.kind === "resolved" && candidate.row.timelineContentUid === content.uid,
+    );
+    if (period?.kind !== "resolved") return "available";
+    groupUid = period.confirmedGroupUids[0] ?? null;
+    if (groupUid === null) {
+      const named = period.banners.some(
+        (banner) => banner.state === "forecast" && banner.jpBanner.featuredStudentNames.length > 0,
+      );
+      return named ? "unresolved-students" : "available";
+    }
+  }
+  const groups = await getAllHistoricalRecruitmentGroups(env, options.forceRefresh);
+  const group = groups.find((candidate) => candidate.uid === groupUid);
+  return group && hasUnresolvedFeaturedRecruitment(group.recruitments) ? "unresolved-students" : "available";
 }
 
 /**

@@ -12,6 +12,7 @@ import { HintChip } from "~/components/v2/primitives/HintChip";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { calendarDayDifference } from "~/domain/home-portal";
+import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
 import {
   getAvailableFreeRecruitmentPulls,
   isPickupUnavailableRecruitment,
@@ -119,7 +120,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const recruitmentPeriod = pagePrimaryRecruitmentPeriod(page);
   const hideRecruitmentOpinions =
     canFilterRecruitmentOpinions && (await getHideRecruitmentOpinions(env, currentUser, { ctx }));
-  const studentUids = recruitments.map((recruitment) => recruitment.student.uid);
+  const studentUids = recruitments.map(getRecruitmentFavoriteKey);
   const commentsPromise = getNestedContentComments(env, timelineUid, currentUser, {
     hideRecruitmentOpinions,
     ctx,
@@ -165,12 +166,13 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 
   const recruitmentsWithFavorites = recruitments.map((recruitment) => {
     const studentUid = recruitment.student?.uid ?? null;
-    const favoriteKey = recruitment.student.uid;
+    const favoriteKey = getRecruitmentFavoriteKey(recruitment);
     return {
       ...recruitment,
       since: toUtcIso(recruitment.since),
       until: recruitment.until ? toUtcIso(recruitment.until) : null,
       favoriteKey,
+      entryKey: recruitmentEntryKey(recruitment),
       favorited: favoritedStudents.some((favorite) => favorite.studentId === favoriteKey),
       favoritedCount:
         favoritedCounts.find((favorite) => favorite.studentId === favoriteKey && favorite.contentId === timelineUid)
@@ -653,7 +655,7 @@ function RecruitmentCardList({
   return (
     <ul className="flex flex-wrap gap-2">
       {recruitments.map((recruitment) => (
-        <li key={recruitment.favoriteKey} className="list-none">
+        <li key={recruitment.entryKey} className="list-none">
           <RecruitmentStudentCard
             studentUid={recruitment.studentUid}
             favoriteKey={recruitment.favoriteKey}

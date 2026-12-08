@@ -23,6 +23,7 @@ import {
   type RecruitmentChargeScope,
   type RecruitmentRuleSet,
 } from "~/domain/recruitment-cost";
+import { hasUnresolvedFeaturedRecruitment } from "~/domain/recruitment-identity";
 import {
   buildRecruitmentPoolSnapshotFromBaql,
   drawRecruitmentTenPull,
@@ -91,6 +92,8 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const period = pageSimulationPeriod(pages.get(timelineUid));
   if (!period) throw new Response("Not Found", { status: 404 });
   const recruitmentGroup = pageSimulationGroup(period);
+  // A featured student named only by name would be left out of the pickups, so the period is not simulated.
+  if (hasUnresolvedFeaturedRecruitment(recruitmentGroup.recruitments)) throw new Response("Not Found", { status: 404 });
   if (!callChargeAnchor) {
     throw new Error(`call-charge anchor timeline is missing: ${CALL_CHARGE_ANCHOR_TIMELINE_UID}`);
   }

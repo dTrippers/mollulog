@@ -1274,6 +1274,7 @@ function FutureContentsScreen({
       );
       return {
         favoriteKey: recruitment.favoriteKey,
+        entryKey: recruitment.entryKey,
         studentUid,
         studentName: recruitment.studentName,
         attackType: recruitment.student?.attackType,
@@ -1298,7 +1299,9 @@ function FutureContentsScreen({
           since: recruitment.since,
         }),
         completionMeta,
-        resultEditLink: recruitmentGroupUid ? (resultLinkByGroup.get(recruitmentGroupUid) ?? null) : null,
+        // A student named only by name takes no record.
+        resultEditLink:
+          recruitmentGroupUid && studentUid ? (resultLinkByGroup.get(recruitmentGroupUid) ?? null) : null,
         onToggleFavorite: (next) => toggleFavorite(content.uid, recruitment.favoriteKey, next),
         onToggleComplete: (next) => {
           if (recruitmentGroupUid && studentUid) {

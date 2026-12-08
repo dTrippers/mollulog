@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { LoaderFunctionArgs } from "react-router";
 import { getEventMetadata, getEventMinigameType, getShopAvailableEvents } from "~/models/event-content";
-import { readPageSimulationAvailable } from "~/models/recruitment-pages.server";
+import { readPageSimulationAvailability } from "~/models/recruitment-pages.server";
 import { getActiveEventDetailTab, loader } from "~/routes/events.$uid";
 import type { getEventShopAvailability } from "~/routes/events.$uid._components/event-shop-availability";
 
@@ -10,7 +10,7 @@ jest.mock("~/models/event-content", () => ({
   getEventMinigameType: jest.fn(),
   getShopAvailableEvents: jest.fn(),
 }));
-jest.mock("~/models/recruitment-pages.server", () => ({ readPageSimulationAvailable: jest.fn(async () => false) }));
+jest.mock("~/models/recruitment-pages.server", () => ({ readPageSimulationAvailability: jest.fn(async () => "none") }));
 jest.mock("~/routes/events.$uid._components/event-shop-availability", () => ({
   getEventShopAvailability: jest.fn<typeof getEventShopAvailability>().mockResolvedValue("ready"),
 }));
@@ -71,17 +71,20 @@ describe("event detail route loader minigame type", () => {
   it("offers the simulator when the page has a period it runs on, such as one a GL banner confirms", async () => {
     const metadata = createMetadata();
     mockGetEventMetadata.mockResolvedValue(metadata);
-    jest.mocked(readPageSimulationAvailable).mockResolvedValueOnce(true);
+    jest.mocked(readPageSimulationAvailability).mockResolvedValueOnce("available");
 
     await expect(loader(loaderArgs())).resolves.toMatchObject({ simulatorAvailability: "available" });
-    expect(readPageSimulationAvailable).toHaveBeenCalledWith(env, metadata, { ctx: expect.anything() });
+    expect(readPageSimulationAvailability).toHaveBeenCalledWith(env, metadata, { ctx: expect.anything() });
   });
 
   it("keeps the simulator closed without such a period, and marks it unavailable when the read fails", async () => {
     mockGetEventMetadata.mockResolvedValue(createMetadata());
     await expect(loader(loaderArgs())).resolves.toMatchObject({ simulatorAvailability: "none" });
 
-    jest.mocked(readPageSimulationAvailable).mockRejectedValueOnce(new Error("BAQL unavailable"));
+    jest.mocked(readPageSimulationAvailability).mockResolvedValueOnce("unresolved-students");
+    await expect(loader(loaderArgs())).resolves.toMatchObject({ simulatorAvailability: "unresolved-students" });
+
+    jest.mocked(readPageSimulationAvailability).mockRejectedValueOnce(new Error("BAQL unavailable"));
     await expect(loader(loaderArgs())).resolves.toMatchObject({ simulatorAvailability: "unavailable" });
   });
 

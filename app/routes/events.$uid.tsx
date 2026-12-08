@@ -22,7 +22,7 @@ import { compareInstantAsc, nowUtcIso } from "~/lib/date-time";
 import { isEventShopStateSubmission } from "~/lib/revalidation";
 import { timelineContentTypeLocale } from "~/locales/ko";
 import { getEventMetadata, getEventMinigameType, getShopAvailableEvents } from "~/models/event-content";
-import { readPageSimulationAvailable } from "~/models/recruitment-pages.server";
+import { readPageSimulationAvailability } from "~/models/recruitment-pages.server";
 import { CloudSlashIcon } from "./events.$uid._components/CloudSlashIcon";
 import {
   buildEventScreens,
@@ -72,7 +72,7 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
   // forecast periods, or a typed forecast part.
   let simulatorAvailability: EventSimulatorAvailability;
   try {
-    simulatorAvailability = (await readPageSimulationAvailable(env, eventMetadata, { ctx })) ? "available" : "none";
+    simulatorAvailability = await readPageSimulationAvailability(env, eventMetadata, { ctx });
   } catch {
     simulatorAvailability = "unavailable";
   }

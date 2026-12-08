@@ -1,3 +1,4 @@
+import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import {
   CALL_CHARGE_ANCHOR_TIMELINE_UID,
   getRecruitmentRuleSet,
@@ -167,13 +168,17 @@ function toRecruitmentDetail(
     pickup: recruitment.pickup,
     rerun: recruitment.rerun,
     until: recruitment.until ? toUtcIso(recruitment.until) : null,
+    // A featured student named only by name is listed under its provisional favorite key, with no image or attributes.
     student: recruitment.pickup
       ? {
-          uid: recruitment.student.uid,
-          imageUid: recruitment.student.uid,
-          name: recruitment.student.name,
-          initialTier: studentsMap[recruitment.student.uid]?.initialTier ?? recruitment.student.initialTier ?? null,
-          acquisitionType: acquisitionTypes.get(recruitment.student.uid) ?? null,
+          uid: getRecruitmentFavoriteKey(recruitment),
+          imageUid: recruitment.student?.uid ?? null,
+          name: recruitment.student?.name ?? recruitment.studentName,
+          // A featured student named only by name has no confirmed tier.
+          initialTier: recruitment.student
+            ? (studentsMap[recruitment.student.uid]?.initialTier ?? recruitment.student.initialTier ?? null)
+            : null,
+          acquisitionType: recruitment.student ? (acquisitionTypes.get(recruitment.student.uid) ?? null) : null,
         }
       : null,
     ...(sourceContentUid ? { sourceContentUid } : {}),
@@ -185,9 +190,13 @@ function buildRecruitmentPoolInfo(
   recruitmentPoolStudents: Awaited<ReturnType<typeof getKoreanRecruitmentPoolStudents>>,
 ): PyroxeneEventVariant["recruitmentPool"] {
   const snapshot = buildRecruitmentPoolSnapshot({ recruitmentGroup: group, students: recruitmentPoolStudents });
+  // A featured student named only by name is not in the pool's students, so it is counted here.
+  const namedTier3PickupCount = group.recruitments.filter(
+    (recruitment) => recruitment.pickup && recruitment.recruitmentType !== "given" && recruitment.student === null,
+  ).length;
   return {
     tier2Count: snapshot.nonPickupStudentsByTier.tier2.length,
-    tier3Count: snapshot.nonPickupStudentsByTier.tier3.length,
+    tier3Count: snapshot.nonPickupStudentsByTier.tier3.length + namedTier3PickupCount,
   };
 }
 
@@ -360,7 +369,7 @@ export async function getPyroxenePlannerContents(
             r,
             studentsMap,
             acquisitionTypes,
-            findEventsForRecruitmentStudent(siblingEvents, r.student.uid)[0]?.uid,
+            findEventsForRecruitmentStudent(siblingEvents, r.student?.uid ?? null)[0]?.uid,
           ),
         );
 

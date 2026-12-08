@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { getProvisionalRecruitmentStudentKey } from "~/domain/recruitment-identity";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { HaloModeProvider } from "~/contexts/HaloModeContext";
@@ -637,6 +638,49 @@ describe("home recruitment section", () => {
     expect(markup).toContain('aria-pressed="true"');
     expect(markup).not.toContain("—");
     expect(markup).not.toContain("명 등록");
+  });
+
+  it("shows a featured student named only by name in the ongoing and next groups, with a favorite and without a student page", () => {
+    const named = {
+      student: null,
+      favoriteKey: getProvisionalRecruitmentStudentKey("シミコ(マジカル)"),
+      entryKey: "featured-name gl_1 0 シミコ(マジカル)",
+      contentUid: "ev-1",
+      recruitmentType: "limited",
+      pickup: true,
+      rerun: false,
+      since: "2026-10-16T00:00:00.000Z",
+      until: "2026-10-27T00:00:00.000Z",
+      studentName: "シミコ(マジカル)",
+    };
+    const nameOnly = { ...group, kindLabel: "픽업 모집", recruitments: [named] } as unknown as HomeRecruitmentGroup;
+    const isFavorited = jest.fn((_contentUid: string, _studentKey: string) => true);
+    const favoriteCount = jest.fn((_contentUid: string, _studentKey: string) => 5);
+    const signedInViewer = { ...viewer, signedIn: true, isFavorited, favoriteCount } as unknown as HomeViewerState;
+
+    const markup = render(
+      <HomeRecruitmentSection
+        groups={{ status: "success", data: [nameOnly] }}
+        upcomingGroups={[{ ...nameOnly, groupUid: "group-2", since: "2026-10-30T00:00:00.000Z" }]}
+        viewer={signedInViewer}
+        now={NOW}
+        timeZone={TZ}
+        onRetry={noop}
+      />,
+    );
+
+    // The ongoing group shows the card in place of its event banner, and the next group the unlisted portrait.
+    expect(markup).toContain("シミコ");
+    expect(markup).toContain("マジカル");
+    expect(markup).toContain("한정 신규");
+    expect(markup).toContain('alt="シミコ(マジカル)"');
+    expect(markup).toContain("다음 모집");
+    expect(markup).not.toContain('href="/students/');
+    expect(markup).not.toContain("평가/통계");
+    expect(markup).toContain("aria-pressed");
+    const provisionalKey = getProvisionalRecruitmentStudentKey("シミコ(マジカル)");
+    expect(isFavorited).toHaveBeenCalledWith("ev-1", provisionalKey);
+    expect(favoriteCount).toHaveBeenCalledWith("ev-1", provisionalKey);
   });
 });
 

@@ -2,10 +2,15 @@ import type { ForecastPeriodRow } from "@dtrippers/mollulog-sdk";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { DocumentNode } from "graphql";
 import { getPostgresRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
+import { unresolvedFeaturedNameKey } from "~/domain/recruitment-identity";
 import { RecruitmentTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { getEventContentsList } from "~/models/event-content";
-import { getAllHistoricalRecruitmentGroupsOrThrow, getRecruitmentPoolStudents } from "~/models/recruitment";
+import {
+  getAllHistoricalRecruitmentGroups,
+  getAllHistoricalRecruitmentGroupsOrThrow,
+  getRecruitmentPoolStudents,
+} from "~/models/recruitment";
 import {
   getRecruitmentGroupTimelineContents,
   MissingConfirmedRecruitmentGroupError,
@@ -16,6 +21,7 @@ import {
   pageSimulationPeriod,
   readForecastReleaseDates,
   readPageRecruitments,
+  readPageSimulationAvailability,
   readRecruitmentGroupPageIndex,
   readShownRecruitmentGroups,
   readStudentRecruitmentPages,
@@ -38,6 +44,7 @@ jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({ getPostg
 jest.mock("~/models/event-content", () => ({ getEventContentsList: jest.fn() }));
 jest.mock("~/models/main-story.server", () => ({ getKoreanMainStories: jest.fn(async () => []) }));
 jest.mock("~/models/recruitment", () => ({
+  getAllHistoricalRecruitmentGroups: jest.fn(async () => []),
   getAllHistoricalRecruitmentGroupsOrThrow: jest.fn(async () => []),
   getRecruitmentPoolStudents: jest.fn(async () => []),
   warmRecruitmentCache: jest.fn(),
@@ -99,15 +106,22 @@ function student(uid: string, name: string) {
     archiveAt: null,
   };
 }
-const jpBanners = [
+const jpBanners: {
+  uid: string;
+  recruitmentType: string;
+  featuredStudentNames: string[];
+  students: unknown[];
+}[] = [
   {
     uid: "jp_51040",
     recruitmentType: "limited",
+    featuredStudentNames: [],
     students: [{ studentUid: "10146", pickup: true, rerun: false, student: student("10146", "마코토(수영복)") }],
   },
   {
     uid: "jp_51041",
     recruitmentType: "limited",
+    featuredStudentNames: [],
     students: [{ studentUid: "10147", pickup: true, rerun: false, student: student("10147", "사츠키(수영복)") }],
   },
 ];
@@ -266,6 +280,105 @@ describe("readPageRecruitments", () => {
     expect(pageRecruitmentList(shown, null).at(-1)?.recruitmentGroupUid).toBe("summer-limited");
   });
 
+  it("shows the featured students a forecast JP banner names only by name after its students, before the period's list", async () => {
+    // jp_51040 is mixed (a student and a name); jp_51041 names its students only by name.
+    banners = [
+      { ...jpBanners[0], featuredStudentNames: ["シミコ(マジカル)"] },
+      { ...jpBanners[1], featuredStudentNames: ["A", "B"], students: [] },
+    ];
+
+    const shown = (await readPageRecruitments(env, [page], new Map())).get("art-on-strings");
+    const [forecast] = shown?.periods ?? [];
+
+    expect(forecast?.kind === "forecast" && forecast.period).toEqual({
+      startAt: START,
+      endAt: END,
+      recruitmentType: "limited",
+    });
+    expect(forecast?.kind === "forecast" && forecast.recruitments).toEqual([
+      expect.objectContaining({ student: expect.objectContaining({ uid: "10146" }), rerun: false }),
+      {
+        recruitmentType: "limited",
+        pickup: true,
+        rerun: false,
+        since: START,
+        until: END,
+        studentName: "シミコ(マジカル)",
+        student: null,
+        nameKey: unresolvedFeaturedNameKey("jp_51040", 0, "シミコ(マジカル)"),
+      },
+      expect.objectContaining({ studentName: "A", student: null, rerun: false, pickup: true }),
+      expect.objectContaining({ studentName: "B", student: null, rerun: false, pickup: true }),
+      expect.objectContaining({ student: expect.objectContaining({ uid: "10155" }), pickup: false }),
+    ]);
+    // A forecast takes no record, and a page's student limit leaves a name out (it names no student uid).
+    expect(pageRecruitmentList(shown, null).map(({ studentName }) => studentName)).toEqual([
+      "마코토(수영복)",
+      "シミコ(マジカル)",
+      "A",
+      "B",
+      "목록 학생",
+      "배포 학생",
+    ]);
+    // The forecast part's list is the period's own, so the page's student limit does not apply to it.
+    expect(pageRecruitmentList(shown, ["10146"]).map(({ studentName }) => studentName)).toEqual([
+      "마코토(수영복)",
+      "シミコ(マジカル)",
+      "A",
+      "B",
+      "목록 학생",
+      "배포 학생",
+    ]);
+  });
+
+  it("shows only the names of the period's banners that are still a forecast", async () => {
+    banners = [
+      { ...jpBanners[0], featuredStudentNames: ["シミコ(マジカル)"] },
+      { ...jpBanners[1], featuredStudentNames: ["A"], students: [] },
+    ];
+    glBanners = [{ uid: "gl_1", jpBanner: { uid: "jp_51041" }, recruitmentGroup: { uid: "summer-limited" } }];
+    jest.mocked(getAllHistoricalRecruitmentGroupsOrThrow).mockResolvedValue([
+      {
+        uid: "summer-limited",
+        recruitmentType: "limited",
+        startAt: START,
+        endAt: END,
+        recruitments: [
+          {
+            recruitmentType: "limited",
+            pickup: true,
+            rerun: false,
+            since: START,
+            until: END,
+            studentName: "A",
+            student: null,
+            nameKey: unresolvedFeaturedNameKey("gl_1", 0, "A"),
+          },
+        ],
+      },
+    ] as never);
+
+    const shown = (await readPageRecruitments(env, [page], new Map())).get("art-on-strings");
+    const [group, forecast] = shown?.periods ?? [];
+
+    // The confirmed group's own GL banner gives its name; the forecast part keeps the other banner's.
+    expect(group?.kind === "group" && group.group.recruitments.map(({ studentName }) => studentName)).toEqual([
+      "A",
+      "목록 학생",
+    ]);
+    expect(forecast?.kind === "forecast" && forecast.recruitments.map(({ studentName }) => studentName)).toEqual([
+      "마코토(수영복)",
+      "シミコ(マジカル)",
+    ]);
+    // A group's student limit leaves its name out.
+    expect(pageRecruitmentList(shown, ["10146"]).map(({ studentName }) => studentName)).toEqual([
+      "목록 학생",
+      "마코토(수영복)",
+      "シミコ(マジカル)",
+      "배포 학생",
+    ]);
+  });
+
   it("fails on a confirmed group that BAQL's group list lacks", async () => {
     glBanners = [{ uid: "gl_1", jpBanner: { uid: "jp_51041" }, recruitmentGroup: { uid: "summer-limited" } }];
 
@@ -378,6 +491,7 @@ describe("readStudentRecruitmentPages", () => {
       {
         uid: "jp_51040",
         recruitmentType: "archive",
+        featuredStudentNames: [],
         students: [{ studentUid: "10005", pickup: false, rerun: true, student: student("10005", "호시노") }],
       },
       jpBanners[1],
@@ -503,6 +617,39 @@ describe("the pages of a BAQL group (C1 A)", () => {
       .mocked(getPostgresRecruitmentGroupRows)
       .mockImplementation(recruitmentRowsFor([["art-on-strings", "named"]], {}, [period]));
     expect(pageSimulationAvailable(await readRecruitmentGroupPageIndex(env), page)).toBe(true);
+  });
+
+  it("does not offer the simulator on a period with a featured student named only by name", async () => {
+    // The page's period: the group gl_1 confirms, with a name.
+    jest.mocked(getAllHistoricalRecruitmentGroups).mockResolvedValue([
+      {
+        uid: "summer-limited",
+        recruitmentType: "limited",
+        startAt: START,
+        endAt: END,
+        recruitments: [{ recruitmentType: "limited", pickup: true, rerun: false, studentName: "A", student: null }],
+      },
+    ] as never);
+    await expect(readPageSimulationAvailability(env, page)).resolves.toBe("unresolved-students");
+
+    jest.mocked(getAllHistoricalRecruitmentGroups).mockResolvedValue([
+      {
+        uid: "summer-limited",
+        recruitmentType: "limited",
+        startAt: START,
+        endAt: END,
+        recruitments: [
+          { recruitmentType: "limited", pickup: true, rerun: false, studentName: "x", student: student("1", "x") },
+        ],
+      },
+    ] as never);
+    await expect(readPageSimulationAvailability(env, page)).resolves.toBe("available");
+
+    // The forecast part: a name on a forecast banner, not on a confirmed one.
+    glBanners = [];
+    await expect(readPageSimulationAvailability(env, page)).resolves.toBe("available");
+    banners = [jpBanners[0], { ...jpBanners[1], featuredStudentNames: ["A"] }];
+    await expect(readPageSimulationAvailability(env, page)).resolves.toBe("unresolved-students");
   });
 
   it("takes the simulator's period from the page's first period when it can run", () => {

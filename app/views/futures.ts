@@ -7,6 +7,7 @@ import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { isInstantAfter, normalizeInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { Role } from "~/models/content.d";
 import { getEventMinigameType } from "~/models/event-content";
+import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
 import { getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
 import {
   type PageRecruitment,
@@ -27,6 +28,8 @@ export type RecruitmentInfo = {
   until: UtcIsoString | null;
   studentName: string;
   favoriteKey: string;
+  /** The list key on screen (`recruitmentEntryKey`); never a favorite or record key. */
+  entryKey: string;
   /** The BAQL group a record of this recruitment belongs to; null for a forecast, which takes no record. */
   recruitmentGroupUid: string | null;
   student: {
@@ -106,7 +109,8 @@ export function toRecruitmentInfos(recruitments: readonly PageShownRecruitment[]
     since: toUtcIso(r.since),
     until: r.until ? toUtcIso(r.until) : null,
     studentName: r.studentName,
-    favoriteKey: r.student.uid,
+    favoriteKey: getRecruitmentFavoriteKey(r),
+    entryKey: recruitmentEntryKey(r),
     recruitmentGroupUid: r.recruitmentGroupUid,
     student: r.student
       ? {
@@ -128,7 +132,8 @@ export async function getFutureContents(
   const allEnriched = await fetchRouteCached(
     env,
     ctx,
-    cacheKey("route", "futures", 10, "all"),
+    // Version 12: a featured student named only by name has a provisional `favoriteKey`.
+    cacheKey("route", "futures", 12, "all"),
     async () => {
       const [contents, upcomingRaidContents] = await Promise.all([
         getTimelineContents(env, nowUtcIso(), { forceRefresh, ctx }),

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { getProvisionalRecruitmentStudentKey } from "~/domain/recruitment-identity";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, useLoaderData, useNavigate, useOutletContext } from "react-router";
@@ -158,6 +159,7 @@ const recruitmentPeriod = {
 
 const pickupRecruitment = {
   favoriteKey: "pickup-student",
+  entryKey: "pickup-student",
   studentUid: "pickup-student",
   studentName: "픽업 학생",
   pickup: true,
@@ -548,6 +550,27 @@ describe("event recruitment period notice presentation", () => {
   });
 });
 
+describe("event page simulator disabled reason", () => {
+  const reason = (simulatorAvailability: Parameters<typeof buildEventScreens>[0]["simulatorAvailability"]) =>
+    buildEventScreens({
+      uid: "future-event",
+      simulatorAvailability,
+      minigameType: null,
+      shopAvailability: "no-data",
+      activeTab: "overview",
+      linkState: undefined,
+    }).find((screen) => screen.key === "simulator");
+
+  it("does not say there is no pickup when a pickup student is only named", () => {
+    expect(reason("unresolved-students")).toMatchObject({
+      disabled: true,
+      disabledReason: "아직 정보가 없는 픽업 학생이 있어요. 정보가 들어오면 바로 열려요.",
+    });
+    expect(reason("none")?.disabledReason).toBe("모집 시뮬레이션은 픽업이 있는 이벤트에서만 쓸 수 있어요.");
+    expect(reason("available")).toMatchObject({ disabled: false });
+  });
+});
+
 describe("event page 픽업 외 모집 가능 students", () => {
   const featured = {
     recruitmentType: "fes",
@@ -613,6 +636,62 @@ describe("event page 픽업 외 모집 가능 students", () => {
 
     expect(shownNonPickup(result)).toEqual([]);
     expect(mockedGetRecruitmentPoolStudents).not.toHaveBeenCalled();
+  });
+
+  it("shows a featured student named only by name as 신규, with a provisional favorite key and its count", async () => {
+    const named = {
+      recruitmentType: "fes",
+      pickup: true,
+      rerun: false,
+      since: "2030-01-11T00:00:00.000Z",
+      until: "2030-01-21T00:00:00.000Z",
+      studentName: "シミコ(マジカル)",
+      student: null,
+      nameKey: "featured-name gl_1 0 シミコ(マジカル)",
+    };
+    mockedGetRecruitmentGroupByUidStrict.mockResolvedValue(fesGroup([featured, named]) as never);
+    mockedGetActiveSensei.mockResolvedValue({ id: 1, username: "sensei" } as never);
+    mockedGetFavoritedCounts.mockResolvedValue([{ studentId: "20060", contentId: "future-event", count: 2 }] as never);
+
+    const result = await loadEventData();
+
+    expect(
+      result.eventContent.recruitments.map(
+        ({ studentUid, studentName, favoriteKey, entryKey, favorited, favoritedCount, rerun }) => ({
+          studentUid,
+          studentName,
+          favoriteKey,
+          entryKey,
+          favorited,
+          favoritedCount,
+          rerun,
+        }),
+      ),
+    ).toEqual([
+      {
+        studentUid: "20060",
+        studentName: "이부키(수영복)",
+        favoriteKey: "20060",
+        entryKey: "20060",
+        favorited: false,
+        favoritedCount: 2,
+        rerun: false,
+      },
+      {
+        studentUid: null,
+        studentName: "シミコ(マジカル)",
+        favoriteKey: getProvisionalRecruitmentStudentKey("シミコ(マジカル)"),
+        entryKey: "featured-name gl_1 0 シミコ(マジカル)",
+        favorited: false,
+        favoritedCount: 0,
+        rerun: false,
+      },
+    ]);
+    expect(mockedGetFavoritedCounts).toHaveBeenCalledWith(
+      env,
+      ["20060", getProvisionalRecruitmentStudentKey("シミコ(マジカル)")],
+      { ctx },
+    );
   });
 
   it("shows the recruitment failure state when a listed uid names no BAQL student", async () => {
