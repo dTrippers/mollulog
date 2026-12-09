@@ -36,7 +36,7 @@ import {
   Region,
 } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
-import { cacheKey, cacheQuery, fetchSourceCached } from "~/lib/cache";
+import { cacheKey, cacheQuery, fetchLazySourceCached, fetchSourceCached, ROUTE_CACHE_FRESH_TTL } from "~/lib/cache";
 import { compareInstantAsc, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { getEventContentsList } from "~/models/event-content";
 import { getKoreanMainStories } from "~/models/main-story.server";
@@ -157,7 +157,10 @@ function toShownStudent(student: JpBanner["students"][number]["student"] | Conte
   };
 }
 
-/** BAQL's JP banners of `uids` (none for an empty list), source cached by the list. */
+/**
+ * BAQL's JP banners of `uids` (none for an empty list), source cached by the list. No scheduled job warms a key made
+ * from MolluLog's periods, so it is kept as fresh as a route cache: a banner BAQL links to a student shows within it.
+ */
 async function getForecastJpBanners(
   env: Env,
   uids: readonly string[],
@@ -165,7 +168,7 @@ async function getForecastJpBanners(
 ): Promise<ForecastJpBanner[]> {
   const sorted = [...new Set(uids)].sort();
   if (sorted.length === 0) return [];
-  return fetchSourceCached(
+  return fetchLazySourceCached(
     env,
     // Version 2: a banner holds the names of its featured students BAQL has no student for yet.
     cacheKey("source", "recruitment-banner", 2, cacheQuery({ region: "jp", uids: await digest(sorted) })),
@@ -184,6 +187,7 @@ async function getForecastJpBanners(
         })),
       }));
     },
+    ROUTE_CACHE_FRESH_TTL,
     forceRefresh,
   );
 }
@@ -213,7 +217,10 @@ function runKey(run: ContentRun): string {
   return `${run.contentType} ${run.contentUid} ${run.runType ?? ""}`;
 }
 
-/** The students `runs` hand out in `region`, source cached by the region and the runs. */
+/**
+ * The students `runs` hand out in `region`, source cached by the region and the runs, as fresh as a route cache for the
+ * same reason as `getForecastJpBanners`.
+ */
 async function getContentRunStudents(
   env: Env,
   region: "gl" | "jp",
@@ -224,7 +231,7 @@ async function getContentRunStudents(
     runKey(left).localeCompare(runKey(right)),
   );
   if (unique.length === 0) return [];
-  return fetchSourceCached(
+  return fetchLazySourceCached(
     env,
     cacheKey("source", "content-run-student", 1, cacheQuery({ region, runs: await digest(unique.map(runKey)) })),
     async () => {
@@ -242,6 +249,7 @@ async function getContentRunStudents(
         student: toShownStudent(row.student),
       }));
     },
+    ROUTE_CACHE_FRESH_TTL,
     forceRefresh,
   );
 }

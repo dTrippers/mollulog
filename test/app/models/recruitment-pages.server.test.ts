@@ -5,6 +5,7 @@ import { getPostgresRecruitmentGroupRows } from "~/db/postgres/timeline-content-
 import { unresolvedFeaturedNameKey } from "~/domain/recruitment-identity";
 import { RecruitmentTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
+import { fetchLazySourceCached, ROUTE_CACHE_FRESH_TTL } from "~/lib/cache";
 import { getEventContentsList } from "~/models/event-content";
 import {
   getAllHistoricalRecruitmentGroups,
@@ -38,6 +39,7 @@ import { recruitmentRowsFor } from "../../helpers/recruitment-pages";
 jest.mock("~/lib/cache", () => ({
   ...jest.requireActual<typeof import("~/lib/cache")>("~/lib/cache"),
   fetchSourceCached: jest.fn((_env: unknown, _key: string, fn: () => Promise<unknown>) => fn()),
+  fetchLazySourceCached: jest.fn((_env: unknown, _key: string, fn: () => Promise<unknown>) => fn()),
 }));
 jest.mock("~/lib/baql", () => ({ runQuery: jest.fn() }));
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({ getPostgresRecruitmentGroupRows: jest.fn() }));
@@ -235,6 +237,17 @@ describe("readPageRecruitments", () => {
       ["16020", null],
     ]);
     expect(getAllHistoricalRecruitmentGroupsOrThrow).not.toHaveBeenCalled();
+    // No scheduled job warms the JP banners or the handed-out students, so both stay as fresh as a route cache.
+    const lazyKeys = jest
+      .mocked(fetchLazySourceCached)
+      .mock.calls.filter((call) => call[3] === ROUTE_CACHE_FRESH_TTL)
+      .map((call) => call[1].split(":").slice(0, 3).join(":"));
+    expect(lazyKeys).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("recruitment-banner"),
+        expect.stringContaining("content-run-student"),
+      ]),
+    );
   });
 
   it("shows the group a GL banner confirms from the period with the period's list, and keeps the rest a forecast", async () => {
