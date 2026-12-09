@@ -159,11 +159,11 @@ Density tokens are spacing tokens in a plain `@theme` block so utilities can rea
 
 ## Screen design rules
 
-These rules come from the product owner's reviews of design proposals and implemented screens. They apply to every v2 screen and to every design proposal for one.
+These rules come from the product owner's reviews of design proposals and implemented screens. They apply to every v2 screen and to every design proposal for one. Criteria that apply only to one kind of screen, such as a comparison list or a resource planner, are in [design criteria](./design-criteria/README.md); read the file for the kind of screen you design.
 
 - A designer who wants to depart from a rule marks the departure on the proposal with the reason, so the owner can approve or reject it. An implementation does not depart from a rule without that approval.
 - Each rule states its scope. Do not stretch a rule past it: the tier star color is for growth tiers, not for the free-recruit perk star.
-- When the owner states a preference in a review that applies beyond the screen under review, add it here once the owner approves the wording.
+- When the owner states a preference in a review that applies beyond the screen under review, add it here once the owner approves the wording. Merge it into the rule it sharpens before adding a new line.
 
 ### Keep what the current screen offers
 
@@ -172,29 +172,34 @@ These rules come from the product owner's reviews of design proposals and implem
 - Where MolluLog mirrors the game, follow the in-game layout and notation: the shop grid's columns, base and bonus drops as the same icon in different colors, tier stars, and the exclusive weapon icon.
 - Compare a redesign with the current screen. A new structure that reads worse than the current one is a regression, not a trade-off; keep the current structure for that part.
 
+### Sections and controls
+
+- Each section or card has one role. Do not put read-only status or a summary in the same card as the settings or actions that change it; a card that shows AP spending does not also hold the AP refill control.
+- A component offers at most two directly editable controls by default. When three or more parameters can change, the default view shows the result, and the inputs open from a compact action: a bottom sheet, a modal, or an edit mode. Keep fixed, always-visible space for what the primary task needs, such as a student list that expands for entry; which components stay on screen is a choice by importance, not a rule to fold every input.
+- A step in the user's plan belongs in Main, not in an Aside. Secondary content, such as a video list, does not take a large share of the screen.
+- A screen where the Sensei enters many values at once keeps unsaved input in the browser and restores it on the next visit with a notice and a 되돌리기 action.
+
 ### Information
 
-- Show a fact, notice, or label in one place. Do not repeat it inside and outside a card, in a tab and in the Aside beside it, or in a badge and the banner below it.
+- Show each fact once, with the fewest elements that carry it. Do not repeat it inside and outside a card, in a tab and in the Aside beside it, or in a badge and the banner below it. Do not split one fact, such as `2,180 AP → 보고서 109개`, across nested cards and lines of sub-labels.
 - Information that stays on screen must help a decision. Remove constants, values that are always zero, and rules that apply to every user, or move them behind an action (a tooltip, popover, or bottom sheet).
 - A screen shows labels, values, controls, and real errors. A description, caption, hint, note, tag, or placeholder is an exception, not a default part of a title, section, link, field, or row. A concise screen beats an explanatory one.
-- Do not add text that restates what the screen already shows: the title, a label, a value, the current state, where a value came from, or what a control obviously does. A total score shown alone already says that only the total was recorded, so a "합산만 기록" tag or a note saying so repeats it. A placeholder does not repeat its field's label.
-- Explain only what the user cannot infer and would otherwise get wrong: a control or value that is not intuitive, or an interaction that exists only on this screen. Use one short phrase where it is needed, and put anything longer behind a tooltip, `HintChip`, or help action.
-- Explain a type or category once, not on every item that has it: a type explained in a chip popover is not repeated on each card.
+- Do not add text that restates or narrates what the screen already shows: the title, a label, a value, the current state, where a value came from, what a control obviously does, or what neighbouring rows show. A total score shown alone already says that only the total was recorded, so a "합산만 기록" tag repeats it; a row marked "마지막 소탕" repeats what the next row shows by leaving that item out. A placeholder does not repeat its field's label.
+- Explain only what the user cannot infer and would otherwise get wrong: a control or value that is not intuitive, or an interaction that exists only on this screen. Use one short phrase where it is needed, and put anything longer behind a tooltip, `HintChip`, or help action. Explain a type or category once, not on every item that has it: a type explained in a chip popover is not repeated on each card.
 - A page header may carry one sentence that states what the page is for. It never explains how to operate the page.
 - An Aside link's description is a noun phrase that says what the linked screen does ("아이템 구매에 필요한 AP 계산"), not a sentence, and does not repeat the link title.
 - An error message is one short sentence that names what failed, or the field and the problem ("최대 점수(N)보다 높아요.", "점수를 확인해 주세요."). Do not tell the user how to fix it or add context the screen already shows; next to a retry action, do not add "잠시 후 다시 시도해 주세요" or "일시적인 문제일 수 있어요".
 - Do not show internal or system labels the user cannot interpret, such as IDs, code names, or internal cost terms.
-- Secondary content, such as a video list, does not take a large share of the screen.
-- A step in the user's plan belongs in Main, not in an Aside.
-- A notice about something the user will lose or cannot do (unspent currency, a pickup that cannot be recruited) uses the warning style, not a neutral information line.
-- A calculated value or range carries a short label that says what it measures (필요 소탕, 예상 범위 (80%)); a number with only its unit ("n회 (x~y)") is not enough. A status such as 충분 or 부족 sits beside the value it qualifies, on mobile as well.
+- A notice about something the user will lose or cannot do (unspent currency, a pickup that cannot be recruited) uses the warning style, not a neutral information line. A notice about one item (a student, a row) sits at that item, as an inline mark or icon beside its name, not as a notice at the top of the screen.
+
+### Labels and values
+
+- A section title or a calculated value carries a label that states exactly what it measures, readable from the screen alone (필요 소탕, 예상 범위 (80%)). A number with only its unit ("n회 (x~y)") is not enough, and neither is a name whose definition the screen does not show (기준 점수). The label follows the screen's subject and direction: on an AP screen, rewards obtained by spending AP are not 예상 수급, which reads as AP coming in.
+- A status such as 충분 or 부족 sits beside the value it qualifies, on mobile as well.
 - Value cells in one row label their values the same way (for example a small label above each value), not some unlabelled, some to the left, and some above. A statistic that cannot be read from its value alone, such as the most common growth tier, gets a short label (최다 편성).
-- On a calculator with many optional inputs, the result can come first and the detailed inputs open on demand (for example a student list that expands for entry). Keep fixed or always-visible space for what the primary task needs; secondary details open from a compact action such as a bottom sheet. This is a choice by importance, not a rule to fold every input.
 - A calculated result that is not ready or failed shows that state. Never show it as 0, 충분, or any other value it does not have.
 - A result for a currency allows several acquisition and consumption sources. A display with one slot per currency is a defect.
 - UI copy uses the domain terms below and polite, neutral wording. Avoid casual or condescending words (갖고 있는, 키운다) and labels that read as a judgment of the user (운).
-- A notice about one item (a student, a row) sits at that item, as an inline mark or icon beside its name, not as a notice at the top of the screen.
-- A screen where the Sensei enters many values at once keeps unsaved input in the browser and restores it on the next visit with a notice and a 되돌리기 action.
 
 ### Domain terms
 
@@ -236,9 +241,8 @@ UI copy uses these terms for these game and product concepts. Add a term here on
 - Density is two separate judgments. Controls stay compact (see `min-h-v2-control-min` and `min-h-v2-input-min`); do not enlarge them. Space between elements is generous enough that a block with many elements does not look cramped; when it does, add space between elements or quiet secondary ones, not larger controls.
 - UI that appears and disappears, such as a save status, never sits in the layout flow, where it pushes the content below it. Use an overlay: autosave status uses `primitives/SaveToast`.
 - An element that floats over content, such as a floating action bar, toolbar, toast, menu, popover, or tooltip, uses a translucent surface with a backdrop blur, so it reads as a layer above the content without hiding it. Use the floating surface tokens with `backdrop-blur-md`; do not make a new opaque floating surface. A popover, menu, or tooltip has no border or ring; `shadow-v2-popover` separates it from the content. A dialog panel is excluded: its backdrop already separates it from the page.
-- Group with spacing and surfaces, not borders. Borders, outlines, rings, and dividers are not used by default; separate things with spacing, surface fills, lightness steps, and shadow. Do not add a border to a card, section, button, chip, badge, list item, or floating surface, and do not add one to raise contrast.
+- Group with spacing, surface fills, lightness steps, and shadow, not borders. Do not add a border to a card, section, button, chip, badge, list item, or floating surface, or to raise contrast. A border, outline, ring, or divider appears only where this guide names it: the input boundary (`border-v2-control-border`, and `-strong` on focus or hover), the bordered field for values of one domain (below), the focus ring, the quick-view outline and its action divider, the upload drop zone, the recognized-cell marker over a screenshot, the 내 학생 row's hairline ring, the `SectionTabs` underline, row and column lines in a data table, timeline lines, the divider before a different kind of row, and the scanner review's compact row actions. Any other one is a departure the owner approves first. A border in existing code is not a precedent.
 - Items in a list have no borders between them; keep a divider only where it separates a different kind of row, such as the row that adds a goal. A total row is not a different kind of row: set it apart with spacing and weight, not a line above it.
-- A border, outline, ring, or divider appears only where this guide names it: the input boundary (`border-v2-control-border`, and `-strong` on focus or hover), the bordered field for values of one domain (below), the focus ring, the quick-view outline and its action divider, the upload drop zone, the recognized-cell marker over a screenshot, the 내 학생 row's hairline ring, the `SectionTabs` underline, row and column lines in a data table, timeline lines, the divider before a different kind of row, and the scanner review's compact row actions. Any other one is a departure the owner approves first. A border in existing code is not a precedent.
 - One page uses one content width. Sections, banners, and notices in Main share the same maximum width, so their edges line up.
 - A wide screen gets its own composition, not a stretched version of the desktop one. When extra width would only lengthen rows or widen gaps, use it to show more at once: more columns of cards, lists side by side, or a detail beside its list. Each page decides at which width its wide composition starts and how far it may grow (its `V2Page` width). A design proposal shows its wide composition next to the desktop and mobile ones.
 - Elements of the same kind keep one width and even spacing whatever their number: three tier targets do not stretch to fill a row, and a column of owned currencies is evenly spaced.
