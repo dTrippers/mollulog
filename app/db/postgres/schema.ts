@@ -1813,3 +1813,12 @@ export const pgRaidVideoCollectionRunsTable = pgTable(
   },
   (table) => [index("raid_video_collection_runs_completed_at_idx").on(table.completedAt)],
 );
+
+/** A collection source that answered 403/429; the daily job skips it while the row exists. Cleared by hand. */
+export const pgRaidVideoSourceBlocksTable = pgTable("raid_video_source_blocks", {
+  source: text().primaryKey(),
+  status: integer().notNull(),
+  message: text().notNull(),
+  blockedAt: exactTimestamptz("blocked_at").notNull(),
+  createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+});

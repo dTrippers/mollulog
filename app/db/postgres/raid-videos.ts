@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  gt,
   gte,
   inArray,
   isNotNull,
@@ -11,8 +12,8 @@ import {
   lt,
   notInArray,
   or,
-  sql,
   type SQL,
+  sql,
 } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
@@ -32,6 +33,7 @@ import {
   pgRaidVideoRankHintsTable,
   pgRaidVideoRankMatchesTable,
   pgRaidVideoSearchQueriesTable,
+  pgRaidVideoSourceBlocksTable,
   pgRaidVideoSourcePartiesTable,
   pgRaidVideosTable,
 } from "./schema";
@@ -276,23 +278,41 @@ export async function findOpenRaidVideoCollectionRun(
   );
 }
 
-export async function createRaidVideoCollectionRun(
+const RUN_START_LOCK_LABEL = "raid_video_collection_runs:start";
+
+/**
+ * The run this tick works on: the open run if there is one, else a new run unless one started within
+ * `windowSeconds` before `startedAt`, in which case null (the day's collection has already run). PostgreSQL decides
+ * under a transaction lock, so two ticks, or a lost KV marker, never start a second run in the same window.
+ */
+export async function startRaidVideoCollectionRun(
   env: Pick<Env, "HYPERDRIVE">,
   startedAt: string,
+  windowSeconds: number,
   progress: RaidVideoCollectionProgress,
   options: PostgresRaidVideoOptions = {},
-): Promise<RaidVideoCollectionRun> {
+): Promise<RaidVideoCollectionRun | null> {
   return withRaidVideoDatabase(
     env,
-    "create_run",
-    async (db) => {
-      const [row] = await db
-        .insert(pgRaidVideoCollectionRunsTable)
-        .values({ startedAt, progress })
-        .returning({ id: pgRaidVideoCollectionRunsTable.id });
-      if (!row) throw new Error("raid video collection run insert returned no row");
-      return { id: row.id, startedAt, progress };
-    },
+    "start_run",
+    async (db) =>
+      db.transaction(async (tx) => {
+        const t = pgRaidVideoCollectionRunsTable;
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${RUN_START_LOCK_LABEL}, 0))`);
+        const [open] = await tx
+          .select({ id: t.id, startedAt: t.startedAt, progress: t.progress })
+          .from(t)
+          .where(isNull(t.completedAt))
+          .orderBy(desc(t.id))
+          .limit(1);
+        if (open) return { ...open, startedAt: normalizeInstant(open.startedAt) };
+        const windowStart = new Date(Date.parse(startedAt) - windowSeconds * 1000).toISOString();
+        const [recent] = await tx.select({ id: t.id }).from(t).where(gt(t.startedAt, windowStart)).limit(1);
+        if (recent) return null;
+        const [row] = await tx.insert(t).values({ startedAt, progress }).returning({ id: t.id });
+        if (!row) throw new Error("raid video collection run insert returned no row");
+        return { id: row.id, startedAt, progress };
+      }),
     options,
   );
 }
@@ -453,22 +473,57 @@ export async function updateRaidVideoChannelUploads(
 // ---------------------------------------------------------------------------------------------------------------------
 // Videos
 
-export async function findStoredRaidVideoIds(
+/** Stored videos among `youtubeIds`, each with whether it has a description (a row copied from ranks has none). */
+export async function findStoredRaidVideos(
   env: Pick<Env, "HYPERDRIVE">,
   youtubeIds: string[],
   options: PostgresRaidVideoOptions = {},
-): Promise<Set<string>> {
-  if (youtubeIds.length === 0) return new Set();
+): Promise<Map<string, { hasDescription: boolean }>> {
+  if (youtubeIds.length === 0) return new Map();
   return withRaidVideoDatabase(
     env,
-    "find_stored_ids",
+    "find_stored_videos",
     async (db) => {
       const rows = await db
-        .select({ youtubeId: pgRaidVideosTable.youtubeId })
+        .select({ youtubeId: pgRaidVideosTable.youtubeId, hasDescription: isNotNull(pgRaidVideosTable.description) })
         .from(pgRaidVideosTable)
         .where(inArray(pgRaidVideosTable.youtubeId, [...new Set(youtubeIds)]));
-      return new Set(rows.map((row) => row.youtubeId));
+      return new Map(rows.map((row) => [row.youtubeId, { hasDescription: Boolean(row.hasDescription) }]));
     },
+    options,
+  );
+}
+
+export type RaidVideoDetailsFill = { youtubeId: string; description: string; channelId: string; channelTitle: string };
+
+/**
+ * Fills YouTube's details into stored videos that have no description yet (rows copied from ranks), so the
+ * description party step reads them. Every other value, the title classification among them, stays.
+ */
+export async function fillRaidVideoDetails(
+  env: Pick<Env, "HYPERDRIVE">,
+  details: RaidVideoDetailsFill[],
+  options: PostgresRaidVideoOptions = {},
+): Promise<void> {
+  if (details.length === 0) return;
+  await withRaidVideoDatabase(
+    env,
+    "fill_details",
+    async (db) =>
+      db.transaction(async (tx) => {
+        const t = pgRaidVideosTable;
+        for (const detail of details) {
+          await tx
+            .update(t)
+            .set({
+              description: detail.description,
+              channelId: sql`COALESCE(${t.channelId}, ${detail.channelId || null})`,
+              channelTitle: sql`CASE WHEN ${t.channelTitle} = '' THEN ${detail.channelTitle} ELSE ${t.channelTitle} END`,
+              updatedAt: sql`now()`,
+            })
+            .where(and(eq(t.youtubeId, detail.youtubeId), isNull(t.description)));
+        }
+      }),
     options,
   );
 }
@@ -558,17 +613,25 @@ export async function upsertRaidVideos(
   );
 }
 
+/**
+ * A video that gains a party set goes back to the next rank match request unless it has an exact match or ranks'
+ * answer was final without a season to match (rank_match_ranks_loaded null after an answer, which never changes).
+ */
+export function rankMatchResetCondition(youtubeIds: string[]) {
+  const t = pgRaidVideosTable;
+  return and(
+    inArray(t.youtubeId, [...new Set(youtubeIds)]),
+    isNotNull(t.rankMatchRanksLoaded),
+    sql`NOT EXISTS (SELECT 1 FROM ${pgRaidVideoRankMatchesTable} WHERE ${pgRaidVideoRankMatchesTable.youtubeId} = ${t.youtubeId})`,
+  );
+}
+
 async function resetRankMatchForNewParties(db: Pick<NodePgDatabase, "update" | "select">, youtubeIds: string[]) {
   if (youtubeIds.length === 0) return;
   await db
     .update(pgRaidVideosTable)
     .set({ rankMatchedAt: null, updatedAt: sql`now()` })
-    .where(
-      and(
-        inArray(pgRaidVideosTable.youtubeId, [...new Set(youtubeIds)]),
-        sql`NOT EXISTS (SELECT 1 FROM ${pgRaidVideoRankMatchesTable} WHERE ${pgRaidVideoRankMatchesTable.youtubeId} = ${pgRaidVideosTable.youtubeId})`,
-      ),
-    );
+    .where(rankMatchResetCondition(youtubeIds));
 }
 
 export type RaidVideoToClassify = { youtubeId: string; title: string; raidType: string; boss: string };
@@ -835,6 +898,52 @@ export async function saveRaidVideoRankMatches(
         );
         if (hints.length > 0) await tx.insert(pgRaidVideoRankHintsTable).values(hints);
       }),
+    options,
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Source blocks
+
+export type RaidVideoSourceBlock = { source: string; status: number; message: string; blockedAt: string };
+
+export async function findRaidVideoSourceBlock(
+  env: Pick<Env, "HYPERDRIVE">,
+  source: string,
+  options: PostgresRaidVideoOptions = {},
+): Promise<RaidVideoSourceBlock | null> {
+  return withRaidVideoDatabase(
+    env,
+    "find_source_block",
+    async (db) => {
+      const [row] = await db
+        .select({
+          source: pgRaidVideoSourceBlocksTable.source,
+          status: pgRaidVideoSourceBlocksTable.status,
+          message: pgRaidVideoSourceBlocksTable.message,
+          blockedAt: pgRaidVideoSourceBlocksTable.blockedAt,
+        })
+        .from(pgRaidVideoSourceBlocksTable)
+        .where(eq(pgRaidVideoSourceBlocksTable.source, source))
+        .limit(1);
+      return row ? { ...row, blockedAt: normalizeInstant(row.blockedAt) } : null;
+    },
+    options,
+  );
+}
+
+/** Records that a source answered 403/429. An existing block keeps its first answer. */
+export async function blockRaidVideoSource(
+  env: Pick<Env, "HYPERDRIVE">,
+  block: RaidVideoSourceBlock,
+  options: PostgresRaidVideoOptions = {},
+): Promise<void> {
+  await withRaidVideoDatabase(
+    env,
+    "block_source",
+    async (db) => {
+      await db.insert(pgRaidVideoSourceBlocksTable).values(block).onConflictDoNothing();
+    },
     options,
   );
 }

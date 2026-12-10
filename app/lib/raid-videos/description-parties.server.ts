@@ -70,26 +70,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Student uids per party, or null when the video has no party set worth storing: every party must name six students
- * that all map to a known student, or the whole set is dropped (a partial formation can match the wrong rank entry).
+ * Student uids per party, judged party by party: a party is kept only when it names six students that all map to a
+ * known student (a partial formation can match the wrong rank entry), and the others are dropped. Null when no party
+ * is left.
  */
 export function resolveDescriptionParties(
   parties: Array<{ students: string[] }>,
   uidByJaName: Map<string, string>,
 ): RaidVideoPartyStudentUids | null {
-  if (parties.length === 0) return null;
   const resolved: RaidVideoPartyStudentUids = [];
   for (const party of parties) {
-    if (party.students.length !== PARTY_SIZE) return null;
-    const uids: string[] = [];
-    for (const name of party.students) {
-      const uid = uidByJaName.get(name.trim());
-      if (!uid) return null;
-      uids.push(uid);
-    }
-    resolved.push(uids);
+    if (party.students.length !== PARTY_SIZE) continue;
+    const uids = party.students.map((name) => uidByJaName.get(name.trim()));
+    if (uids.every((uid): uid is string => uid !== undefined)) resolved.push(uids);
   }
-  return resolved;
+  return resolved.length > 0 ? resolved : null;
 }
 
 export type DescriptionPartiesInput = { youtubeId: string; title: string; description: string };
@@ -104,7 +99,12 @@ export function parseDescriptionParties(
   }
   const result = new Map<string, RaidVideoPartyStudentUids | null>();
   for (const item of parsed.items) {
-    if (!isRecord(item) || typeof item.n !== "number" || typeof item.has_parties !== "boolean" || !Array.isArray(item.parties)) {
+    if (
+      !isRecord(item) ||
+      typeof item.n !== "number" ||
+      typeof item.has_parties !== "boolean" ||
+      !Array.isArray(item.parties)
+    ) {
       throw new RaidVideoAnthropicError("Anthropic returned a malformed description parties item");
     }
     const input = inputs[item.n];
@@ -151,16 +151,13 @@ export async function extractDescriptionParties(
       description: input.description.slice(0, DESCRIPTION_MAX_CHARS),
     })),
   );
-  const parsed = await requestStructuredOutput(
-    env,
-    {
-      label: "description parties",
-      system: buildDescriptionPartiesPrompt(students),
-      content,
-      schema: DESCRIPTION_PARTIES_SCHEMA,
-      maxTokens: 8192,
-      timeoutMs: 25_000,
-    },
-  );
+  const parsed = await requestStructuredOutput(env, {
+    label: "description parties",
+    system: buildDescriptionPartiesPrompt(students),
+    content,
+    schema: DESCRIPTION_PARTIES_SCHEMA,
+    maxTokens: 8192,
+    timeoutMs: 25_000,
+  });
   return parseDescriptionParties(parsed, inputs, buildUidByJaName(students));
 }

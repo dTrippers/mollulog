@@ -68,10 +68,26 @@ export type RaidVideoSearchCandidate = {
   publishedAt: string;
 };
 
-/** Where the candidates waiting for classification came from. */
+/**
+ * Where the candidates waiting for classification came from. A search cut short by the tick's time budget keeps the
+ * page token it would have asked for next, so the next tick goes on from that page.
+ */
 export type RaidVideoCandidateOrigin =
-  | { kind: "search"; queryId: number; query: string; complete: boolean }
+  | { kind: "search"; queryId: number; query: string; complete: boolean; nextPageToken: string | null }
   | { kind: "channel"; channelRowId: number; playlistId: string };
+
+/** One TL Search boss page as read, kept until YouTube's details for its videos are stored. */
+export type RaidVideoTlSearchPending = {
+  boss: { uid: string; nameJa: string; raidType: string; terrain: string | null; startsAt: string };
+  videos: Array<{
+    youtubeId: string;
+    title: string;
+    thumbnailUrl: string;
+    defenseType: string;
+    searchQuery: string;
+    formations: string[][];
+  }>;
+};
 
 export type RaidVideoCollectionProgress = {
   step: RaidVideoCollectionStep;
@@ -79,12 +95,17 @@ export type RaidVideoCollectionProgress = {
   searchUnits: number;
   /** raid_video_search_queries ids finished in this run (searched, or stopped by the unit budget). */
   searchedQueryIds: number[];
+  /** The query a tick's time budget cut short, and the page the next tick reads first. */
+  searchResume: { queryId: number; pageToken: string } | null;
   /** raid_video_channels ids whose uploads were read in this run. */
   checkedChannelIds: number[];
-  /** The query or channel being read: its new videos wait here until their titles are classified and stored. */
-  pending: { origin: RaidVideoCandidateOrigin; candidates: RaidVideoSearchCandidate[] } | null;
+  /**
+   * The query or channel being read: its new videos wait here until their titles are classified and stored, and its
+   * already stored videos without a description (rows copied from ranks) wait for YouTube's details.
+   */
+  pending: { origin: RaidVideoCandidateOrigin; candidates: RaidVideoSearchCandidate[]; refill: string[] } | null;
   /** TL Search requests done in this run, as `boss uid:armor id`, including ones that failed. */
   tlSearchDone: RaidVideoTlSearchVariantKey[];
-  /** Set when TL Search answered 403/429: the rest of this run sends it nothing. */
-  tlSearchBlocked: { status: number; at: string } | null;
+  /** TL Search pages read and not yet stored. */
+  tlSearchPending: RaidVideoTlSearchPending[];
 };

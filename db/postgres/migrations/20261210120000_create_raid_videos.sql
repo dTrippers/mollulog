@@ -6,7 +6,8 @@
 -- classification: the title classifier's answer for the video, null for a copied row the classifier never read.
 -- rank_match_raid_type/rank_match_season: the JP season ranks matched the video against; null when ranks found none.
 -- rank_match_ranks_loaded: whether ranks had loaded the official ranks of that season when it answered; false
--- keeps the video in the daily re-match, true is final, null (no season) never matches.
+-- keeps the video in the daily re-match, true is final, null (no season, or a raid type ranks never loads) is final
+-- and stays final when the video later gains a party set.
 -- rank_matched_at: when ranks last answered a match request for the video (or the copy time for a copied row);
 -- null sends the video in the next match request.
 -- defense_type follows ranks: TL Search's armor filter sets it; otherwise a total_assault video stays unknown and an
@@ -131,3 +132,15 @@ CREATE TABLE raid_video_collection_runs (
 );
 
 CREATE INDEX raid_video_collection_runs_completed_at_idx ON raid_video_collection_runs (completed_at);
+
+-- A collection source that told the daily job to stop: TL Search answering 403 or 429. While a source has a row, the
+-- daily job sends it nothing and logs an error on every run; the job never removes the row. Clearing the block is a
+-- manual database update after checking with the site, for example
+-- DELETE FROM raid_video_source_blocks WHERE source = 'tl_search';
+CREATE TABLE raid_video_source_blocks (
+  source text PRIMARY KEY,
+  status integer NOT NULL,
+  message text NOT NULL,
+  blocked_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("~/db/postgres/raid-videos", () => ({
   addRaidVideoChannels: jest.fn(),
-  createRaidVideoCollectionRun: jest.fn(),
+  blockRaidVideoSource: jest.fn(),
+  fillRaidVideoDetails: jest.fn(),
   findOpenRaidVideoCollectionRun: jest.fn(),
-  findStoredRaidVideoIds: jest.fn(),
+  findRaidVideoSourceBlock: jest.fn(),
+  findStoredRaidVideos: jest.fn(),
   listRaidVideoChannels: jest.fn(),
   listRaidVideoSearchQueries: jest.fn(),
   listRaidVideosForDescriptionParties: jest.fn(),
@@ -15,6 +17,7 @@ jest.mock("~/db/postgres/raid-videos", () => ({
   saveRaidVideoCollectionProgress: jest.fn(),
   saveRaidVideoDescriptionParties: jest.fn(),
   saveRaidVideoRankMatches: jest.fn(),
+  startRaidVideoCollectionRun: jest.fn(),
   updateRaidVideoChannelUploads: jest.fn(),
   upsertRaidVideos: jest.fn(),
 }));
@@ -48,22 +51,50 @@ jest.mock("~/lib/raid-videos/tl-search.server", () => {
   return { ...actual, fetchTlSearchVariant: jest.fn() };
 });
 
+jest.mock("~/lib/raid-videos/youtube.server", () => {
+  const actual = jest.requireActual<typeof import("~/lib/raid-videos/youtube.server")>(
+    "~/lib/raid-videos/youtube.server",
+  );
+  return { ...actual, searchYoutubeVideos: jest.fn(), fetchYoutubeVideoDetails: jest.fn() };
+});
+
+jest.mock("~/lib/raid-videos/title-classifier.server", () => {
+  const actual = jest.requireActual<typeof import("~/lib/raid-videos/title-classifier.server")>(
+    "~/lib/raid-videos/title-classifier.server",
+  );
+  return { ...actual, classifyRaidVideoTitles: jest.fn() };
+});
+
 jest.mock("~/lib/observability.server", () => ({
-  getLogger: jest.fn(() => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() })),
+  getLogger: jest.fn(),
 }));
 
 import {
-  createRaidVideoCollectionRun,
+  blockRaidVideoSource,
+  fillRaidVideoDetails,
   findOpenRaidVideoCollectionRun,
+  findRaidVideoSourceBlock,
+  findStoredRaidVideos,
+  listRaidVideoChannels,
+  listRaidVideoSearchQueries,
+  listRaidVideosForDescriptionParties,
+  listRaidVideosToClassify,
   listRaidVideosToRankMatch,
+  markRaidVideoSearchQuerySearched,
   type RaidVideoToRankMatch,
   saveRaidVideoCollectionProgress,
   saveRaidVideoRankMatches,
+  startRaidVideoCollectionRun,
+  upsertRaidVideos,
 } from "~/db/postgres/raid-videos";
 import type { RaidVideoCollectionProgress } from "~/domain/raid-video";
-import { isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
+import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
+import { getLogger } from "~/lib/observability.server";
+import { fetchRaidVideoStudentNames } from "~/lib/raid-videos/baql.server";
 import { requestRankMatches } from "~/lib/raid-videos/rank-match.server";
-import { fetchTlSearchVariant, TlSearchError } from "~/lib/raid-videos/tl-search.server";
+import { classifyRaidVideoTitles } from "~/lib/raid-videos/title-classifier.server";
+import { fetchTlSearchVariant, TlSearchError, tlSearchVariantsFor } from "~/lib/raid-videos/tl-search.server";
+import { fetchYoutubeVideoDetails, searchYoutubeVideos } from "~/lib/raid-videos/youtube.server";
 import { getAllRaidSchedules, type RaidScheduleListItem } from "~/models/raid";
 import {
   collectRaidVideos,
@@ -99,6 +130,9 @@ function run(progress: Partial<RaidVideoCollectionProgress>) {
   };
 }
 
+const kaiten = schedule("kaiten", "total_assault", "2026-11-01T02:00:00Z", "2026-11-08T02:00:00Z");
+const firstVariantKey = `kaiten:${tlSearchVariantsFor("total_assault")[0]!.armorId}`;
+
 const storedVideo: RaidVideoToRankMatch = {
   youtubeId: "v1",
   raidType: "total_assault",
@@ -113,10 +147,43 @@ const storedVideo: RaidVideoToRankMatch = {
   ],
 };
 
+const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+
+/** Every step after the one under test finds nothing to do, so a run reaches done. */
+function emptyLaterSteps() {
+  jest.mocked(listRaidVideoChannels).mockResolvedValue([]);
+  jest.mocked(listRaidVideosToClassify).mockResolvedValue([]);
+  jest.mocked(listRaidVideosForDescriptionParties).mockResolvedValue([]);
+  jest.mocked(listRaidVideosToRankMatch).mockResolvedValue([]);
+}
+
+function lastSavedProgress(): RaidVideoCollectionProgress {
+  return jest.mocked(saveRaidVideoCollectionProgress).mock.lastCall![2];
+}
+
+function youtubeDetail(youtubeId: string) {
+  return {
+    youtubeId,
+    title: `title ${youtubeId}`,
+    description: `description ${youtubeId}`,
+    channelId: `channel-${youtubeId}`,
+    channelTitle: `channel ${youtubeId}`,
+    thumbnailUrl: `https://i.ytimg.com/${youtubeId}.jpg`,
+    publishedAt: "2026-11-02T00:00:00Z",
+  };
+}
+
 beforeEach(() => {
-  jest.clearAllMocks();
+  jest.resetAllMocks();
+  jest.mocked(cacheKey).mockReturnValue("marker");
+  jest.mocked(cacheQuery).mockReturnValue("");
+  jest.mocked(getLogger).mockReturnValue(logger as unknown as ReturnType<typeof getLogger>);
   jest.mocked(isKvCacheWindowFresh).mockResolvedValue(false);
+  jest.mocked(markKvCacheWindow).mockResolvedValue(undefined as never);
   jest.mocked(saveRaidVideoCollectionProgress).mockResolvedValue();
+  jest.mocked(findRaidVideoSourceBlock).mockResolvedValue(null);
+  jest.mocked(fetchRaidVideoStudentNames).mockResolvedValue([]);
+  jest.mocked(getAllRaidSchedules).mockResolvedValue([]);
 });
 
 describe("TL Search scope", () => {
@@ -178,7 +245,44 @@ describe("collectRaidVideos", () => {
     jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(null);
     jest.mocked(isKvCacheWindowFresh).mockResolvedValue(true);
     await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "skipped" });
-    expect(createRaidVideoCollectionRun).not.toHaveBeenCalled();
+    expect(startRaidVideoCollectionRun).not.toHaveBeenCalled();
+  });
+
+  it("starts no run when the database has one from the last day, whatever KV says", async () => {
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(null);
+    jest.mocked(startRaidVideoCollectionRun).mockResolvedValue(null);
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "skipped" });
+    expect(startRaidVideoCollectionRun).toHaveBeenCalledWith(
+      env,
+      "2026-12-10T00:00:00.000Z",
+      24 * 60 * 60,
+      initialRaidVideoCollectionProgress(),
+      expect.anything(),
+    );
+  });
+
+  it("asks the database when the KV marker cannot be read", async () => {
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(null);
+    jest.mocked(isKvCacheWindowFresh).mockRejectedValue(new Error("KV unavailable"));
+    jest.mocked(startRaidVideoCollectionRun).mockResolvedValue(null);
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "skipped" });
+    expect(startRaidVideoCollectionRun).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("could not be read"), expect.anything());
+  });
+
+  it("completes the run when the KV marker cannot be written", async () => {
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(run({ step: "rank_match" }));
+    jest.mocked(listRaidVideosToRankMatch).mockResolvedValue([]);
+    jest.mocked(markKvCacheWindow).mockRejectedValue(new Error("KV unavailable"));
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "completed", runId: 7 });
+    expect(saveRaidVideoCollectionProgress).toHaveBeenLastCalledWith(
+      env,
+      7,
+      expect.objectContaining({ step: "done" }),
+      "2026-12-10T00:00:00.000Z",
+      expect.anything(),
+    );
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("could not be written"), expect.anything());
   });
 
   it("matches ranks, stores a video ranks would reject as final, completes the run and marks the day", async () => {
@@ -232,27 +336,198 @@ describe("collectRaidVideos", () => {
     expect(markKvCacheWindow).not.toHaveBeenCalled();
   });
 
-  it("stops TL Search for the run on 429 and fails the tick without retrying", async () => {
+  it("blocks TL Search in the database on 429 and fails the tick without retrying", async () => {
     jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(run({ step: "tl_search" }));
-    jest
-      .mocked(getAllRaidSchedules)
-      .mockResolvedValue([schedule("kaiten", "total_assault", "2026-11-01T02:00:00Z", "2026-11-08T02:00:00Z")]);
+    jest.mocked(getAllRaidSchedules).mockResolvedValue([kaiten]);
     jest.mocked(fetchTlSearchVariant).mockRejectedValue(new TlSearchError("TL Search returned status 429", 429));
 
     await expect(collectRaidVideos(env, { now: () => NOW })).rejects.toThrow("HTTP 429");
 
     expect(fetchTlSearchVariant).toHaveBeenCalledTimes(1);
-    expect(saveRaidVideoCollectionProgress).toHaveBeenLastCalledWith(
+    expect(blockRaidVideoSource).toHaveBeenCalledWith(
       env,
-      7,
-      expect.objectContaining({
-        step: "classify",
-        tlSearchDone: ["kaiten:4"],
-        tlSearchBlocked: { status: 429, at: "2026-12-10T00:00:00.000Z" },
-      }),
-      null,
+      {
+        source: "tl_search",
+        status: 429,
+        message: "TL Search returned status 429",
+        blockedAt: "2026-12-10T00:00:00.000Z",
+      },
       expect.anything(),
     );
+    expect(lastSavedProgress()).toEqual(
+      expect.objectContaining({ step: "tl_search", tlSearchDone: [firstVariantKey] }),
+    );
     expect(markKvCacheWindow).not.toHaveBeenCalled();
+  });
+
+  it("skips TL Search with an error log while it is blocked and runs the rest", async () => {
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(run({ step: "tl_search" }));
+    jest.mocked(getAllRaidSchedules).mockResolvedValue([kaiten]);
+    jest.mocked(findRaidVideoSourceBlock).mockResolvedValue({
+      source: "tl_search",
+      status: 403,
+      message: "TL Search returned status 403",
+      blockedAt: "2026-12-01T00:00:00.000Z",
+    });
+    emptyLaterSteps();
+
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "completed", runId: 7 });
+
+    expect(fetchTlSearchVariant).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining("TL Search is blocked"),
+      expect.objectContaining({ status: 403 }),
+    );
+    expect(listRaidVideosToClassify).toHaveBeenCalled();
+  });
+
+  it("keeps TL Search results read before a failed videos.list call and never requests them again", async () => {
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(run({ step: "tl_search" }));
+    jest.mocked(getAllRaidSchedules).mockResolvedValue([kaiten]);
+    const found = {
+      youtubeId: "tl1",
+      title: "総力戦 KAITEN",
+      thumbnailUrl: "https://i.ytimg.com/tl1.jpg",
+      defenseType: "heavy",
+      searchQuery: "KAITEN",
+      formations: [],
+    };
+    jest.mocked(fetchTlSearchVariant).mockResolvedValueOnce([found]).mockResolvedValue([]);
+    jest.mocked(fetchYoutubeVideoDetails).mockRejectedValueOnce(new Error("YouTube videos.list returned HTTP 500"));
+
+    await expect(collectRaidVideos(env, { now: () => NOW })).rejects.toThrow("HTTP 500");
+    const saved = lastSavedProgress();
+    expect(saved.tlSearchDone).toEqual([firstVariantKey]);
+    expect(saved.tlSearchPending).toEqual([
+      {
+        boss: {
+          uid: "kaiten",
+          nameJa: "kaiten-ja",
+          raidType: "total_assault",
+          terrain: null,
+          startsAt: kaiten.startAt,
+        },
+        videos: [found],
+      },
+    ]);
+
+    // The next tick stores the kept results first and asks TL Search only for the variants it has not read.
+    jest
+      .mocked(findOpenRaidVideoCollectionRun)
+      .mockResolvedValue(
+        run({ step: "tl_search", tlSearchDone: saved.tlSearchDone, tlSearchPending: saved.tlSearchPending }),
+      );
+    jest.mocked(fetchTlSearchVariant).mockClear();
+    jest.mocked(fetchYoutubeVideoDetails).mockResolvedValue(new Map([["tl1", youtubeDetail("tl1")]]));
+    emptyLaterSteps();
+
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "completed", runId: 7 });
+    expect(fetchTlSearchVariant).toHaveBeenCalledTimes(tlSearchVariantsFor("total_assault").length - 1);
+    expect(jest.mocked(fetchTlSearchVariant).mock.calls.map(([, variant]) => variant.armorId)).not.toContain(
+      tlSearchVariantsFor("total_assault")[0]!.armorId,
+    );
+    expect(upsertRaidVideos).toHaveBeenCalledWith(
+      env,
+      [expect.objectContaining({ youtubeId: "tl1", source: "tl_search" })],
+      expect.anything(),
+    );
+    expect(lastSavedProgress().tlSearchPending).toEqual([]);
+  });
+});
+
+describe("collectRaidVideos search", () => {
+  const query = { id: 1, query: "総力戦", searchedUntil: null };
+  const candidate = (youtubeId: string) => ({
+    youtubeId,
+    title: `title ${youtubeId}`,
+    channelId: `channel-${youtubeId}`,
+    channelTitle: `channel ${youtubeId}`,
+    thumbnailUrl: `https://i.ytimg.com/${youtubeId}.jpg`,
+    publishedAt: "2026-11-02T00:00:00Z",
+  });
+
+  it("fills details into stored videos found again without a description, keeping their classification", async () => {
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(run({ step: "search" }));
+    jest.mocked(listRaidVideoSearchQueries).mockResolvedValue([query]);
+    jest.mocked(searchYoutubeVideos).mockResolvedValue({
+      candidates: [candidate("copied"), candidate("described"), candidate("new")],
+      nextPageToken: null,
+    } as Awaited<ReturnType<typeof searchYoutubeVideos>>);
+    jest.mocked(findStoredRaidVideos).mockResolvedValue(
+      new Map([
+        ["copied", { hasDescription: false }],
+        ["described", { hasDescription: true }],
+      ]),
+    );
+    jest.mocked(fetchYoutubeVideoDetails).mockResolvedValue(new Map([["copied", youtubeDetail("copied")]]));
+    jest
+      .mocked(classifyRaidVideoTitles)
+      .mockResolvedValue([
+        { kind: "other", raidType: null, boss: "unknown" } as unknown as Awaited<
+          ReturnType<typeof classifyRaidVideoTitles>
+        >[number],
+      ]);
+    emptyLaterSteps();
+
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "completed", runId: 7 });
+
+    expect(fetchYoutubeVideoDetails).toHaveBeenCalledWith("test-youtube", ["copied"]);
+    expect(fillRaidVideoDetails).toHaveBeenCalledWith(
+      env,
+      [
+        {
+          youtubeId: "copied",
+          description: "description copied",
+          channelId: "channel-copied",
+          channelTitle: "channel copied",
+        },
+      ],
+      expect.anything(),
+    );
+    expect(jest.mocked(classifyRaidVideoTitles).mock.calls.map(([, , titles]) => titles)).toEqual([["title new"]]);
+    expect(markRaidVideoSearchQuerySearched).toHaveBeenCalledWith(
+      env,
+      1,
+      "2026-12-09T23:00:00.000Z",
+      expect.anything(),
+    );
+  });
+
+  it("hands a query cut short by the tick's time to the next tick at the page it stopped on", async () => {
+    let clock = NOW;
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(run({ step: "search" }));
+    jest.mocked(listRaidVideoSearchQueries).mockResolvedValue([query]);
+    jest.mocked(findStoredRaidVideos).mockResolvedValue(new Map());
+    jest.mocked(searchYoutubeVideos).mockImplementation(async () => {
+      clock += 20_000;
+      return { candidates: [], nextPageToken: "page-2" } as Awaited<ReturnType<typeof searchYoutubeVideos>>;
+    });
+
+    await expect(collectRaidVideos(env, { now: () => clock })).resolves.toEqual({
+      status: "in_progress",
+      runId: 7,
+      step: "search",
+    });
+    expect(searchYoutubeVideos).toHaveBeenCalledTimes(1);
+    const saved = lastSavedProgress();
+    expect(saved).toEqual(
+      expect.objectContaining({
+        searchUnits: 100,
+        searchedQueryIds: [],
+        searchResume: { queryId: 1, pageToken: "page-2" },
+      }),
+    );
+    expect(markRaidVideoSearchQuerySearched).not.toHaveBeenCalled();
+
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(run(saved));
+    jest.mocked(searchYoutubeVideos).mockReset();
+    jest
+      .mocked(searchYoutubeVideos)
+      .mockResolvedValue({ candidates: [], nextPageToken: null } as Awaited<ReturnType<typeof searchYoutubeVideos>>);
+    emptyLaterSteps();
+
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "completed", runId: 7 });
+    expect(searchYoutubeVideos).toHaveBeenCalledWith("test-youtube", expect.objectContaining({ pageToken: "page-2" }));
+    expect(markRaidVideoSearchQuerySearched).toHaveBeenCalledTimes(1);
   });
 });

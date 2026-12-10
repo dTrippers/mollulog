@@ -82,14 +82,29 @@ describe("description parties", () => {
   ]);
   const full = ["A", "B", "C", "D", "E", "F"];
 
-  it("keeps a set only when every party has six known students", () => {
+  it("keeps each party of six known students and drops the others", () => {
     expect(resolveDescriptionParties([{ students: full }, { students: [...full].reverse() }], uids)).toEqual([
       ["1", "2", "3", "4", "5", "6"],
       ["6", "5", "4", "3", "2", "1"],
     ]);
+    expect(resolveDescriptionParties([{ students: full }, { students: ["A"] }], uids)).toEqual([
+      ["1", "2", "3", "4", "5", "6"],
+    ]);
+    // Parties 1 and 3 fully mapped, party 2 names a student the list does not know (as nzIuC8hVaXs in the PoC).
+    expect(
+      resolveDescriptionParties(
+        [{ students: full }, { students: [...full.slice(0, 5), "Z"] }, { students: [...full].reverse() }],
+        uids,
+      ),
+    ).toEqual([
+      ["1", "2", "3", "4", "5", "6"],
+      ["6", "5", "4", "3", "2", "1"],
+    ]);
+  });
+
+  it("stores nothing when every party is dropped", () => {
     expect(resolveDescriptionParties([{ students: full.slice(0, 5) }], uids)).toBeNull();
-    expect(resolveDescriptionParties([{ students: [...full.slice(0, 5), "Z"] }], uids)).toBeNull();
-    expect(resolveDescriptionParties([{ students: full }, { students: ["A"] }], uids)).toBeNull();
+    expect(resolveDescriptionParties([{ students: [...full.slice(0, 5), "Z"] }, { students: ["A"] }], uids)).toBeNull();
     expect(resolveDescriptionParties([], uids)).toBeNull();
   });
 
