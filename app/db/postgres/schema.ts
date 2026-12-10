@@ -25,6 +25,15 @@ import type {
   RaidRecordScoreMode,
   RaidRecordServer,
 } from "~/domain/raid-record";
+import type {
+  RaidVideoChannelFoundBy,
+  RaidVideoClassification,
+  RaidVideoCollectionProgress,
+  RaidVideoPartySource,
+  RaidVideoPartyStudentUids,
+  RaidVideoRankMatchParty,
+  RaidVideoSource,
+} from "~/domain/raid-video";
 import type { RecruitGoal } from "~/domain/recruit-recommendation";
 import type { SiteBannerPreset, SiteBannerScreen } from "~/domain/site-banner";
 import type {
@@ -1680,4 +1689,127 @@ export const pgRaidRecordsTable = pgTable(
       table.seasonIndex,
     ),
   ],
+);
+
+export const pgRaidVideosTable = pgTable(
+  "raid_videos",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    youtubeId: text("youtube_id").notNull(),
+    title: text().notNull(),
+    description: text(),
+    channelId: text("channel_id"),
+    channelTitle: text("channel_title").notNull(),
+    thumbnailUrl: text("thumbnail_url").notNull(),
+    publishedAt: exactTimestamptz("published_at").notNull(),
+    raidType: text("raid_type").notNull(),
+    boss: text().notNull(),
+    defenseType: text("defense_type").notNull(),
+    terrain: text(),
+    score: bigint({ mode: "number" }),
+    isMock: boolean("is_mock").notNull(),
+    source: text().$type<RaidVideoSource>().notNull(),
+    searchQuery: text("search_query"),
+    classification: jsonb().$type<RaidVideoClassification>(),
+    classifiedAt: exactTimestamptz("classified_at"),
+    descriptionPartiesCheckedAt: exactTimestamptz("description_parties_checked_at"),
+    rankMatchRaidType: text("rank_match_raid_type"),
+    rankMatchSeason: integer("rank_match_season"),
+    rankMatchRanksLoaded: boolean("rank_match_ranks_loaded"),
+    rankMatchedAt: exactTimestamptz("rank_matched_at"),
+    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("raid_videos_youtube_id_uidx").on(table.youtubeId),
+    index("raid_videos_raid_type_boss_published_at_idx").on(table.raidType, table.boss, table.publishedAt),
+    index("raid_videos_raid_type_boss_score_idx").on(table.raidType, table.boss, table.score),
+    index("raid_videos_classified_at_idx").on(table.classifiedAt),
+    index("raid_videos_description_parties_checked_at_idx").on(table.descriptionPartiesCheckedAt),
+    index("raid_videos_rank_matched_at_idx").on(table.rankMatchedAt),
+  ],
+);
+
+export const pgRaidVideoSourcePartiesTable = pgTable(
+  "raid_video_source_parties",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    youtubeId: text("youtube_id").notNull(),
+    source: text().$type<RaidVideoPartySource>().notNull(),
+    parties: jsonb().$type<RaidVideoPartyStudentUids>().notNull(),
+    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("raid_video_source_parties_youtube_id_source_uidx").on(table.youtubeId, table.source)],
+);
+
+export const pgRaidVideoRankMatchesTable = pgTable(
+  "raid_video_rank_matches",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    youtubeId: text("youtube_id").notNull(),
+    raidType: text("raid_type").notNull(),
+    season: integer().notNull(),
+    defenseType: text("defense_type").notNull(),
+    rank: integer().notNull(),
+    finalRank: integer("final_rank").notNull(),
+    parties: jsonb().$type<RaidVideoRankMatchParty[]>().notNull(),
+    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("raid_video_rank_matches_youtube_id_uidx").on(table.youtubeId)],
+);
+
+export const pgRaidVideoRankHintsTable = pgTable(
+  "raid_video_rank_hints",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    youtubeId: text("youtube_id").notNull(),
+    rank: integer().notNull(),
+    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("raid_video_rank_hints_youtube_id_uidx").on(table.youtubeId)],
+);
+
+export const pgRaidVideoChannelsTable = pgTable(
+  "raid_video_channels",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    channelId: text("channel_id").notNull(),
+    title: text().notNull(),
+    uploadsPlaylistId: text("uploads_playlist_id"),
+    foundBy: text("found_by").$type<RaidVideoChannelFoundBy>().notNull(),
+    foundByQuery: text("found_by_query"),
+    foundByYoutubeId: text("found_by_youtube_id"),
+    uploadsCheckedUntil: exactTimestamptz("uploads_checked_until"),
+    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("raid_video_channels_channel_id_uidx").on(table.channelId)],
+);
+
+export const pgRaidVideoSearchQueriesTable = pgTable(
+  "raid_video_search_queries",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    query: text().notNull(),
+    searchedUntil: exactTimestamptz("searched_until"),
+    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("raid_video_search_queries_query_uidx").on(table.query)],
+);
+
+export const pgRaidVideoCollectionRunsTable = pgTable(
+  "raid_video_collection_runs",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    startedAt: exactTimestamptz("started_at").notNull(),
+    completedAt: exactTimestamptz("completed_at"),
+    progress: jsonb().$type<RaidVideoCollectionProgress>().notNull(),
+    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("raid_video_collection_runs_completed_at_idx").on(table.completedAt)],
 );

@@ -1,9 +1,9 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { raidTypeFromParam } from "~/domain/raid";
 import { getFilterableRaidDifficulties, getRaidDifficultyScoreRange, parseDifficulty } from "~/domain/raid-score";
-import { fetchRaidVideos } from "~/lib/ranks";
 import { getRaidDefenseTypeSetByQuery } from "~/models/raid";
 import { getKoreanRaidScheduleByTypeAndSeason } from "~/models/raid-season.server";
+import { getRaidVideos } from "~/models/raid-videos.server";
 import { parseVideoSort, RAID_VIDEOS_PAGE_SIZE, type RaidVideosData } from "~/models/raid-videos";
 
 export type { RaidVideosData };
@@ -16,7 +16,7 @@ function createErrorResponse(message: string, status: number) {
 }
 
 export const loader = async ({ params, request, context }: LoaderFunctionArgs) => {
-  const { env } = context.cloudflare;
+  const { env, ctx } = context.cloudflare;
   const { raidType, seasonIndex } = params;
   if (!raidType || !seasonIndex) {
     throw createErrorResponse("총력전/대결전 정보를 찾을 수 없어요", 404);
@@ -49,16 +49,20 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
     requestedDifficulty && filterableDifficulties.includes(requestedDifficulty) ? requestedDifficulty : null;
   const scoreRange = getRaidDifficultyScoreRange(difficulty);
   try {
-    return await fetchRaidVideos({
-      raidType: currentRaid.raidType,
-      boss: currentRaid.raidBoss.uid,
-      defenseType: defenseTypeSet?.primaryDefenseType,
-      scoreGte: scoreRange?.gte,
-      scoreLt: scoreRange?.lt,
-      limit,
-      offset,
-      sort,
-    });
+    return await getRaidVideos(
+      env,
+      {
+        raidType: currentRaid.raidType,
+        boss: currentRaid.raidBoss.uid,
+        defenseType: defenseTypeSet?.primaryDefenseType,
+        scoreGte: scoreRange?.gte,
+        scoreLt: scoreRange?.lt,
+        limit,
+        offset,
+        sort,
+      },
+      { ctx },
+    );
   } catch {
     throw createErrorResponse("공략 영상을 불러오는 중 오류가 발생했어요", 500);
   }

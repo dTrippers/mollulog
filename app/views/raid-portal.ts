@@ -3,11 +3,11 @@ import type { Defense } from "~/graphql/graphql";
 import { cacheKey, cacheQuery, fetchRouteCached } from "~/lib/cache";
 import { compareInstantAsc, isInstantAfter, nowUtcIso } from "~/lib/date-time";
 import { fetchRaidOverviewStudentUsage } from "~/lib/ranks/overview-student-usage";
-import { fetchRaidVideos } from "~/lib/ranks/videos";
 import type { RaidType } from "~/models/content.d";
 import type { RaidScheduleListItem } from "~/models/raid";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getRaidVideoParties, getVideoDateRange, type RaidVideoItem } from "~/models/raid-videos";
+import { getRaidVideos } from "~/models/raid-videos.server";
 import { getAllStudentsMap, getStudentForms, type Student, type StudentForm } from "~/models/student";
 
 const SUPPORTED_RAID_TYPES = new Set(["total_assault", "elimination"]);
@@ -79,22 +79,26 @@ async function loadRecentPartyVideos(
     return await fetchRouteCached(
       env,
       ctx,
-      cacheKey("route", "raid-portal-videos", 2, cacheQuery({ uid: raid.uid })),
+      cacheKey("route", "raid-portal-videos", 3, cacheQuery({ uid: raid.uid })),
       async () => {
         const dateRange = await getVideoDateRange(env, raid, forceRefresh);
         if (!dateRange) {
           return { videos: [], status: "unavailable" as const };
         }
 
-        const result = await fetchRaidVideos({
-          raidType: raid.raidType,
-          boss: raid.raidBoss.uid,
-          from: dateRange.from,
-          to: dateRange.to,
-          limit: RECENT_VIDEO_FETCH_LIMIT,
-          offset: 0,
-          sort: "published_at_desc",
-        });
+        const result = await getRaidVideos(
+          env,
+          {
+            raidType: raid.raidType,
+            boss: raid.raidBoss.uid,
+            from: dateRange.from,
+            to: dateRange.to,
+            limit: RECENT_VIDEO_FETCH_LIMIT,
+            offset: 0,
+            sort: "published_at_desc",
+          },
+          { ctx },
+        );
         return {
           videos: result.videos.filter((video) => getRaidVideoParties(video).length > 0).slice(0, RECENT_VIDEO_LIMIT),
           status: "ready" as const,

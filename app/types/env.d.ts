@@ -13,6 +13,8 @@ declare global {
     /** Cloudflare API token with Queues Write permission, used only by local E2E development. */
     OCR_QUEUE_API_TOKEN?: string;
     ANTHROPIC_API_KEY?: string;
+    /** YouTube Data API v3 key for the raid video collection (mollulog-cron). */
+    YOUTUBE_API_KEY?: string;
     API_READ_RATE_LIMITER?: RateLimit;
     QUESTION_RATE_LIMITER: RateLimit;
     AL1S: Al1sBinding;

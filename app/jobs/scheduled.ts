@@ -12,6 +12,7 @@ import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resour
 import { getItemCatalogResources } from "~/models/item-catalog";
 import { getMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
+import { collectRaidVideos } from "~/models/raid-video-collection.server";
 import { migrateProvisionalFavorites } from "~/models/provisional-favorite-migration.server";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
@@ -29,7 +30,8 @@ type ScheduledJobName =
   | "syncYoutubeCommunityPosts"
   | "refreshSourceCaches"
   | "syncTimelineContents"
-  | "migrateProvisionalFavorites";
+  | "migrateProvisionalFavorites"
+  | "collectRaidVideos";
 
 type ScheduledJob = {
   name: ScheduledJobName;
@@ -196,6 +198,8 @@ export async function runScheduledJobs(
           // Every 10 minutes, as fresh as the forecast banners a page reads: a name BAQL links to a student keeps its
           // favorites. Favorites no single student takes over fail the job, so the cron failure alert fires.
           { name: "migrateProvisionalFavorites", run: () => migrateProvisionalFavorites(env, ctx) },
+          // Once a day (its own KV window, marked when a run completes), a bounded part of the run on each tick.
+          { name: "collectRaidVideos", run: () => collectRaidVideos(env, { ctx }) },
         ];
 
   const results = await Promise.allSettled(

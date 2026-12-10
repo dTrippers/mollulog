@@ -6,9 +6,9 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { buildRaidPartyStudentMap, getMaxLevelAt, RaidVideosScreen } from "~/components/features/raids";
 import { raidTypeFromParam, raidTypeToParam } from "~/domain/raid";
 import { getFilterableRaidDifficulties, getRaidDifficultyScoreRange, parseDifficulty } from "~/domain/raid-score";
-import { fetchRaidVideos } from "~/lib/ranks";
 import { getRaidDefenseTypeSetByQuery, getRaidDefenseTypeSetKey } from "~/models/raid";
 import { getKoreanRaidScheduleByTypeAndSeason } from "~/models/raid-season.server";
+import { getRaidVideos } from "~/models/raid-videos.server";
 import { getRaidVideoParties, parseVideoSort, RAID_VIDEOS_PAGE_SIZE } from "~/models/raid-videos";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
@@ -27,7 +27,7 @@ function createErrorResponse(message: string, status: number) {
 
 export const loader = async ({ params, request, context }: LoaderFunctionArgs) => {
   assertRaidSeasonPageType(params.raidType);
-  const { env } = context.cloudflare;
+  const { env, ctx } = context.cloudflare;
   const { raidType, seasonIndex } = params;
   if (!raidType || !seasonIndex) {
     throw createErrorResponse("총력전/대결전 정보를 찾을 수 없어요", 404);
@@ -70,16 +70,20 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
   }
 
   try {
-    const initialData = await fetchRaidVideos({
-      raidType: currentRaid.raidType,
-      boss: currentRaid.raidBoss.uid,
-      defenseType: defenseTypeSet?.primaryDefenseType,
-      scoreGte: scoreRange?.gte,
-      scoreLt: scoreRange?.lt,
-      limit: RAID_VIDEOS_PAGE_SIZE,
-      offset: 0,
-      sort,
-    });
+    const initialData = await getRaidVideos(
+      env,
+      {
+        raidType: currentRaid.raidType,
+        boss: currentRaid.raidBoss.uid,
+        defenseType: defenseTypeSet?.primaryDefenseType,
+        scoreGte: scoreRange?.gte,
+        scoreLt: scoreRange?.lt,
+        limit: RAID_VIDEOS_PAGE_SIZE,
+        offset: 0,
+        sort,
+      },
+      { ctx },
+    );
     return {
       initialData,
       allStudents,

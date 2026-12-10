@@ -48,6 +48,8 @@
   // Secrets configuration
   // - SERVER_SENTRY_DSN
   // - BAQL_API_KEY (optional; BAQL public GraphQL key with the `query` permission)
+  // - YOUTUBE_API_KEY (raid video collection: YouTube Data API v3 search/channels/playlistItems/videos)
+  // - ANTHROPIC_API_KEY (raid video collection: Haiku title classification and description parties)
   "env": {
     "staging": {
       // Do not duplicate the production cache warm and YouTube sync load on
