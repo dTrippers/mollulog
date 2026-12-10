@@ -2,14 +2,17 @@ import {
   addRaidVideoChannels,
   fillRaidVideoDetails,
   findOpenRaidVideoCollectionRun,
+  findRaidVideoTexts,
   findStoredRaidVideos,
   listRaidVideoChannels,
   listRaidVideosForDescriptionParties,
   listRaidVideosToClassify,
   listRaidVideosToRankMatch,
   type NewRaidVideo,
+  type RaidVideoClassificationUpdate,
   type RaidVideoCollectionRun,
   type RaidVideoRankMatchResult,
+  type RaidVideoText,
   type RaidVideoToRankMatch,
   saveRaidVideoClassifications,
   saveRaidVideoCollectionProgress,
@@ -22,19 +25,41 @@ import {
 } from "~/db/postgres/raid-videos";
 import {
   RAID_VIDEO_SEARCH_QUERIES,
+  type RaidVideoBatchFailure,
+  type RaidVideoBatchProgress,
+  type RaidVideoBatchRequest,
+  type RaidVideoBatchTask,
+  type RaidVideoCandidateDetails,
   type RaidVideoCandidateOrigin,
+  type RaidVideoClassification,
+  type RaidVideoClassifyCandidate,
   type RaidVideoCollectionProgress,
+  type RaidVideoMessageBatch,
+  type RaidVideoPartyStudentUids,
   type RaidVideoSearchCandidate,
   type RaidVideoTlSearchVariantKey,
 } from "~/domain/raid-video";
 import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
 import { getLogger } from "~/lib/observability.server";
-import { requireAnthropicApiKey } from "~/lib/raid-videos/anthropic.server";
+import {
+  addUsage,
+  createMessageBatch,
+  emptyUsage,
+  fetchMessageBatchResults,
+  type MessageBatchRequest,
+  type MessageBatchResult,
+  messageUsage,
+  parseStructuredResponse,
+  RaidVideoAnthropicError,
+  requireAnthropicApiKey,
+  retrieveMessageBatch,
+} from "~/lib/raid-videos/anthropic.server";
 import { fetchRaidVideoStudentNames } from "~/lib/raid-videos/baql.server";
 import {
   buildUidByJaName,
-  DESCRIPTION_PARTIES_BATCH_SIZE,
-  extractDescriptionParties,
+  DESCRIPTION_PARTIES_VIDEOS_PER_REQUEST,
+  descriptionPartiesRequestParams,
+  parseDescriptionParties,
   type RaidVideoStudentName,
 } from "~/lib/raid-videos/description-parties.server";
 import {
@@ -44,11 +69,14 @@ import {
   requestRankMatches,
 } from "~/lib/raid-videos/rank-match.server";
 import {
-  classifyRaidVideoTitles,
+  CLASSIFICATION_PROMPT_VERSION,
+  CLASSIFICATION_VIDEOS_PER_REQUEST,
+  type ClassificationInput,
+  classificationRequestParams,
   defenseTypeFromClassification,
   isCollectedClassification,
+  parseClassifications,
   type RaidVideoBoss,
-  TITLE_CLASSIFICATION_BATCH_SIZE,
 } from "~/lib/raid-videos/title-classifier.server";
 import {
   fetchTlSearchVariant,
@@ -64,6 +92,7 @@ import {
   fetchYoutubeUploadsPlaylists,
   fetchYoutubeVideoDetails,
   listYoutubeUploads,
+  RaidVideoYoutubeError,
   requireYoutubeApiKey,
   searchYoutubeVideos,
   YOUTUBE_PAGE_SIZE,
@@ -79,7 +108,10 @@ import { getAllRaidSchedules, type RaidScheduleListItem } from "~/models/raid";
 const COLLECTION_WINDOW_SECONDS = 24 * 60 * 60;
 const COLLECTION_MARKER_KEY = cacheKey("source", "cron-raid-video-collection", 1, cacheQuery({ name: "raid-videos" }));
 
-/** New work starts only this long after the tick starts; one unit of work (a Haiku call) takes at most 25s more. */
+/**
+ * New work starts only this long after the tick starts; one unit of work (a search page, a message batch submitted
+ * or read back) takes at most about 25s more.
+ */
 const TICK_WORK_BUDGET_MS = 15_000;
 export const SEARCH_UNITS_PER_DAY = 3_000;
 const SEARCH_OVERLAP_MS = 2 * 24 * 60 * 60 * 1000;
@@ -90,6 +122,17 @@ const UPLOADS_MAX_PAGES = 4;
 const TL_SEARCH_MONTHS = 6;
 const MOCK_TITLE_PATTERN = /模擬|모의/;
 const COLLECTED_RAID_TYPES = new Set(["total_assault", "elimination"]);
+/**
+ * Videos one message batch carries: 20 classification requests, or 50 description parties requests. A batch body stays
+ * at a few MB, and one tick submits two or three batches.
+ */
+const CLASSIFY_VIDEOS_PER_BATCH = 500;
+const DESCRIPTION_PARTIES_VIDEOS_PER_BATCH = 250;
+/**
+ * Submissions of one request, the first included, before a server error, expiry or cancellation fails the request for
+ * good, and with it the run.
+ */
+export const MESSAGE_BATCH_MAX_ATTEMPTS = 3;
 
 type CollectionEnv = Env;
 
@@ -124,6 +167,21 @@ export function initialRaidVideoCollectionProgress(): RaidVideoCollectionProgres
     tlSearchDone: [],
     tlSearchPending: [],
     tlSearchBlocked: null,
+    classifyCandidates: [],
+    batches: initialBatchProgress(),
+  };
+}
+
+function initialBatchProgress(): RaidVideoBatchProgress {
+  return {
+    inFlight: [],
+    resubmit: [],
+    classifyAfterId: null,
+    classifyListed: false,
+    descriptionPartiesAfterId: null,
+    descriptionPartiesListed: false,
+    usage: emptyUsage(),
+    youtubeDetailsBlocked: null,
   };
 }
 
@@ -148,6 +206,26 @@ class Tick {
 
   get progress() {
     return this.run.progress;
+  }
+
+  /** The run's message batch state; a run started before message batches gets it on first use. */
+  batches(): RaidVideoBatchProgress {
+    this.progress.batches ??= initialBatchProgress();
+    return this.progress.batches;
+  }
+
+  /** Whether a message batch request of the run failed for good. */
+  hasBatchFailures() {
+    return (this.batches().failures?.length ?? 0) > 0;
+  }
+
+  classifyCandidates(): RaidVideoClassifyCandidate[] {
+    this.progress.classifyCandidates ??= [];
+    return this.progress.classifyCandidates;
+  }
+
+  logger() {
+    return getLogger(this.env, this.options.ctx, { job: "collectRaidVideos" });
   }
 
   nowMs() {
@@ -207,7 +285,7 @@ class Tick {
     return this.glSchedules;
   }
 
-  /** Every boss of a JP or Korean-server raid schedule, for the title classifier's boss list. */
+  /** Every boss of a JP or Korean-server raid schedule, for the classifier's boss list. */
   async classifierBosses(): Promise<RaidVideoBoss[]> {
     if (this.bosses) return this.bosses;
     const byUid = new Map<string, RaidVideoBoss>();
@@ -229,75 +307,20 @@ class Tick {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Storing classified YouTube videos
+// Candidates from search and channel uploads
 
-async function storeClassifiedCandidates(
-  tick: Tick,
-  origin: RaidVideoCandidateOrigin,
-  batch: RaidVideoSearchCandidate[],
-) {
-  const classifications = await classifyRaidVideoTitles(
-    tick.env,
-    await tick.classifierBosses(),
-    batch.map((c) => c.title),
-  );
-  const collected = batch
-    .map((candidate, index) => ({ candidate, classification: classifications[index]! }))
-    .filter(({ classification }) => isCollectedClassification(classification));
-  if (collected.length === 0) return;
-
-  const details = await fetchYoutubeVideoDetails(
-    tick.youtubeKey(),
-    collected.map(({ candidate }) => candidate.youtubeId),
-  );
-  const classifiedAt = tick.nowIso();
-  const videos: NewRaidVideo[] = [];
-  for (const { candidate, classification } of collected) {
-    const detail = details.get(candidate.youtubeId);
-    // A video YouTube no longer returns (deleted or made private since the search) is not stored.
-    if (!detail) continue;
-    videos.push({
-      youtubeId: candidate.youtubeId,
-      title: detail.title || candidate.title,
-      description: detail.description,
-      channelId: detail.channelId || candidate.channelId,
-      channelTitle: detail.channelTitle || candidate.channelTitle,
-      thumbnailUrl: detail.thumbnailUrl || candidate.thumbnailUrl,
-      publishedAt: detail.publishedAt,
-      raidType: classification.raidType,
-      boss: classification.boss,
-      defenseType: defenseTypeFromClassification(classification),
-      terrain: classification.terrain,
-      score: classification.score,
-      isMock: classification.mock,
+/** Queues new videos for the classify step, once each, keeping the first query or channel that found them. */
+function queueCandidates(tick: Tick, origin: RaidVideoCandidateOrigin, candidates: RaidVideoSearchCandidate[]) {
+  const queue = tick.classifyCandidates();
+  const queued = new Set(queue.map((candidate) => candidate.youtubeId));
+  for (const candidate of candidates) {
+    if (queued.has(candidate.youtubeId)) continue;
+    queued.add(candidate.youtubeId);
+    queue.push({
+      ...candidate,
       source: origin.kind === "search" ? "youtube_search" : "youtube_channel",
       searchQuery: origin.kind === "search" ? origin.query : null,
-      classification,
-      classifiedAt,
-      tlSearchParties: null,
     });
-  }
-  await upsertRaidVideos(tick.env, videos, tick.db());
-
-  if (origin.kind === "search") {
-    // A channel joins the known list once one of its videos is a raid run or guide.
-    const channels = new Map<string, { title: string; youtubeId: string }>();
-    for (const video of videos) {
-      if (video.channelId && !channels.has(video.channelId)) {
-        channels.set(video.channelId, { title: video.channelTitle, youtubeId: video.youtubeId });
-      }
-    }
-    await addRaidVideoChannels(
-      tick.env,
-      [...channels].map(([channelId, { title, youtubeId }]) => ({
-        channelId,
-        title,
-        foundBy: "search" as const,
-        foundByQuery: origin.query,
-        foundByYoutubeId: youtubeId,
-      })),
-      tick.db(),
-    );
   }
 }
 
@@ -325,52 +348,58 @@ async function finishPending(tick: Tick, origin: RaidVideoCandidateOrigin) {
   await tick.save();
 }
 
+function detailsFill(detail: YoutubeVideoDetails) {
+  return {
+    youtubeId: detail.youtubeId,
+    description: detail.description,
+    channelId: detail.channelId,
+    channelTitle: detail.channelTitle,
+  };
+}
+
 /**
- * Fills YouTube's details into stored videos found again without a description, so the description party step reads
- * them; their title classification stays as it is.
+ * Fills YouTube's details into stored videos found again without a description, so the classify and description
+ * party steps read them.
  */
 async function fillStoredDetails(tick: Tick, youtubeIds: string[]) {
   const details = await fetchYoutubeVideoDetails(tick.youtubeKey(), youtubeIds);
-  await fillRaidVideoDetails(
-    tick.env,
-    [...details.values()].map((detail) => ({
-      youtubeId: detail.youtubeId,
-      description: detail.description,
-      channelId: detail.channelId,
-      channelTitle: detail.channelTitle,
-    })),
-    tick.db(),
-  );
+  await fillRaidVideoDetails(tick.env, [...details.values()].map(detailsFill), tick.db());
 }
 
-/** Classifies waiting candidates a batch at a time. Returns true when none are left. */
+/**
+ * Queues the read query's or channel's new videos for the classify step, which sends them in a message batch, and
+ * fills its stored videos' details. Returns true when nothing of it is left.
+ */
 async function drainPending(tick: Tick): Promise<boolean> {
-  while (tick.progress.pending) {
-    const pending = tick.progress.pending;
-    if (pending.refill.length > 0) {
-      if (!tick.hasTime()) return false;
-      const batch = pending.refill.slice(0, YOUTUBE_PAGE_SIZE);
-      await fillStoredDetails(tick, batch);
-      pending.refill = pending.refill.slice(batch.length);
-      await tick.save();
-      continue;
-    }
-    if (pending.candidates.length === 0) {
-      await finishPending(tick, pending.origin);
-      return true;
-    }
-    if (!tick.hasTime()) return false;
-    const batch = pending.candidates.slice(0, TITLE_CLASSIFICATION_BATCH_SIZE);
-    await storeClassifiedCandidates(tick, pending.origin, batch);
-    pending.candidates = pending.candidates.slice(batch.length);
+  const pending = tick.progress.pending;
+  if (!pending) return true;
+  if (pending.candidates.length > 0) {
+    // Runs started before message batches may hold candidates here.
+    queueCandidates(tick, pending.origin, pending.candidates);
+    pending.candidates = [];
     await tick.save();
   }
+  while (pending.refill.length > 0) {
+    if (!tick.hasTime()) return false;
+    const batch = pending.refill.slice(0, YOUTUBE_PAGE_SIZE);
+    await fillStoredDetails(tick, batch);
+    pending.refill = pending.refill.slice(batch.length);
+    await tick.save();
+  }
+  await finishPending(tick, pending.origin);
   return true;
 }
 
-/** New videos to classify, and stored videos without a description to fill from YouTube. */
+/** New videos to classify (not stored, not already queued), and stored videos without a description to fill. */
 async function sortCandidates(tick: Tick, candidates: RaidVideoSearchCandidate[]) {
-  const unique = [...new Map(candidates.map((candidate) => [candidate.youtubeId, candidate])).values()];
+  const queued = new Set(tick.classifyCandidates().map((candidate) => candidate.youtubeId));
+  const unique = [
+    ...new Map(
+      candidates
+        .filter((candidate) => !queued.has(candidate.youtubeId))
+        .map((candidate) => [candidate.youtubeId, candidate]),
+    ).values(),
+  ];
   const stored = await findStoredRaidVideos(
     tick.env,
     unique.map((candidate) => candidate.youtubeId),
@@ -662,53 +691,686 @@ async function runTlSearchStep(tick: Tick): Promise<boolean> {
   return true;
 }
 
-async function runClassifyStep(tick: Tick): Promise<boolean> {
-  while (tick.hasTime()) {
-    const videos = await listRaidVideosToClassify(tick.env, TITLE_CLASSIFICATION_BATCH_SIZE, tick.db());
-    if (videos.length === 0) return true;
-    const classifications = await classifyRaidVideoTitles(
+// ---------------------------------------------------------------------------------------------------------------------
+// Message batches (classify and description parties)
+//
+// A batch step submits its work as message batches and reads each one back once it has ended, matching results to
+// videos by custom_id. The step, and with it the run, stays open while any of its batches is in flight. A submission
+// changes the run's progress (cursor, resubmit queue, candidates' details) only in the save that records its batch id.
+// A request that fails for good is recorded and the rest of its batch is stored; the run then submits nothing more
+// and ends as failed once nothing is in flight, and the next day's run picks the videos up again.
+
+type BatchRequestDraft = Omit<RaidVideoBatchRequest, "customId"> & {
+  params: MessageBatchRequest["params"];
+};
+
+/** What one submission takes from the run's progress, applied only in the save that records its batch. */
+type SubmissionPlan = {
+  drafts: BatchRequestDraft[];
+  /** Entries of `batches.resubmit` this submission sends again (or leaves for the next run, see storedItems). */
+  resubmits: RaidVideoBatchProgress["resubmit"];
+  /** The stored videos' cursor after this submission, or null when it read none. */
+  cursor: { afterId: number | null; listed: boolean } | null;
+  /** YouTube's details of new candidates, read for this submission. */
+  candidateDetails: Map<string, RaidVideoCandidateDetails>;
+  /** New candidates YouTube no longer returns: dropped, as before classification. */
+  gone: Set<string>;
+};
+
+function emptyPlan(): SubmissionPlan {
+  return { drafts: [], resubmits: [], cursor: null, candidateDetails: new Map(), gone: new Set() };
+}
+
+const TASK_LABELS: Record<RaidVideoBatchTask, string> = {
+  classify: "classification",
+  description_parties: "description parties",
+};
+
+function inFlightYoutubeIds(tick: Tick, task: RaidVideoBatchTask): Set<string> {
+  const batches = tick.batches();
+  return new Set([
+    ...batches.inFlight
+      .filter((batch) => batch.task === task)
+      .flatMap((batch) => batch.requests.flatMap((r) => r.youtubeIds)),
+    ...batches.resubmit.filter((request) => request.task === task).flatMap((request) => request.youtubeIds),
+  ]);
+}
+
+/**
+ * Submits the plan's batch, if it has requests, and applies the plan to the run's progress in the save that records
+ * the batch id. Returns false when the plan changes nothing.
+ */
+async function commitSubmission(tick: Tick, task: RaidVideoBatchTask, plan: SubmissionPlan): Promise<boolean> {
+  if (plan.drafts.length === 0 && plan.resubmits.length === 0 && !plan.cursor && plan.gone.size === 0) return false;
+  const batches = tick.batches();
+  let batch: RaidVideoMessageBatch | null = null;
+  if (plan.drafts.length > 0) {
+    const requests: RaidVideoBatchRequest[] = plan.drafts.map((draft, index) => ({
+      customId: `${task === "classify" ? "c" : "d"}${index}`,
+      youtubeIds: draft.youtubeIds,
+      attempt: draft.attempt,
+      youtubeMissing: draft.youtubeMissing,
+    }));
+    const created = await createMessageBatch(
       tick.env,
-      await tick.classifierBosses(),
-      videos.map((video) => video.title),
+      plan.drafts.map((draft, index) => ({ customId: requests[index]!.customId, params: draft.params })),
     );
-    await saveRaidVideoClassifications(
+    batch = { id: created.id, task, submittedAt: tick.nowIso(), requests };
+    batches.inFlight.push(batch);
+  }
+  const taken = new Set(plan.resubmits);
+  batches.resubmit = batches.resubmit.filter((request) => !taken.has(request));
+  if (plan.cursor && task === "classify") {
+    batches.classifyAfterId = plan.cursor.afterId;
+    batches.classifyListed = plan.cursor.listed;
+  } else if (plan.cursor) {
+    batches.descriptionPartiesAfterId = plan.cursor.afterId;
+    batches.descriptionPartiesListed = plan.cursor.listed;
+  }
+  if (plan.candidateDetails.size > 0 || plan.gone.size > 0) {
+    tick.progress.classifyCandidates = tick.classifyCandidates().flatMap((candidate) => {
+      if (plan.gone.has(candidate.youtubeId)) return [];
+      const details = plan.candidateDetails.get(candidate.youtubeId);
+      return [details ? { ...candidate, details } : candidate];
+    });
+  }
+  await tick.save();
+  if (batch) {
+    tick.logger().info("Raid video message batch submitted", {
+      runId: tick.run.id,
+      batchId: batch.id,
+      task,
+      requests: batch.requests.length,
+      videos: batch.requests.reduce((sum, request) => sum + request.youtubeIds.length, 0),
+    });
+  }
+  if (plan.gone.size > 0) {
+    tick.logger().warn("Raid video candidates dropped before classification: no longer on YouTube", {
+      runId: tick.run.id,
+      count: plan.gone.size,
+    });
+  }
+  return true;
+}
+
+/**
+ * YouTube's details for `youtubeIds`, or null after videos.list answered 403/429 (quota). The run then asks it
+ * nothing more; only the block is saved here, never part of a submission still being prepared.
+ */
+async function fetchDetailsForBatch(
+  tick: Tick,
+  youtubeIds: string[],
+): Promise<Map<string, YoutubeVideoDetails> | null> {
+  const batches = tick.batches();
+  if (batches.youtubeDetailsBlocked) return null;
+  if (youtubeIds.length === 0) return new Map();
+  try {
+    return await fetchYoutubeVideoDetails(tick.youtubeKey(), youtubeIds);
+  } catch (error) {
+    if (!(error instanceof RaidVideoYoutubeError) || (error.status !== 403 && error.status !== 429)) throw error;
+    batches.youtubeDetailsBlocked = { status: error.status, message: error.message, at: tick.nowIso() };
+    await tick.save();
+    tick
+      .logger()
+      .error("YouTube videos.list answered 403/429; this run classifies only videos it has descriptions for", {
+        runId: tick.run.id,
+        ...batches.youtubeDetailsBlocked,
+      });
+    return null;
+  }
+}
+
+/** The task's requests to send again, about `maxVideos` videos' worth (at least one request), oldest first. */
+function pickResubmits(tick: Tick, task: RaidVideoBatchTask, maxVideos: number) {
+  const picked: RaidVideoBatchProgress["resubmit"] = [];
+  let videos = 0;
+  for (const request of tick.batches().resubmit) {
+    if (request.task !== task) continue;
+    if (picked.length > 0 && videos + request.youtubeIds.length > maxVideos) break;
+    picked.push(request);
+    videos += request.youtubeIds.length;
+  }
+  return picked;
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let start = 0; start < items.length; start += size) chunks.push(items.slice(start, start + size));
+  return chunks;
+}
+
+type ClassifyItem = ClassificationInput & { youtubeId: string; youtubeMissing: boolean };
+
+function classifyDrafts(bosses: RaidVideoBoss[], items: ClassifyItem[], attempt: number): BatchRequestDraft[] {
+  return chunk(items, CLASSIFICATION_VIDEOS_PER_REQUEST).map((group) => ({
+    youtubeIds: group.map((item) => item.youtubeId),
+    attempt,
+    youtubeMissing: group.filter((item) => item.youtubeMissing).map((item) => item.youtubeId),
+    params: classificationRequestParams(bosses, group),
+  }));
+}
+
+function candidateDetails(
+  detail: YoutubeVideoDetails,
+  candidate: RaidVideoClassifyCandidate,
+): RaidVideoCandidateDetails {
+  return {
+    title: detail.title || candidate.title,
+    description: detail.description,
+    channelId: detail.channelId || candidate.channelId,
+    channelTitle: detail.channelTitle || candidate.channelTitle,
+    thumbnailUrl: detail.thumbnailUrl || candidate.thumbnailUrl,
+    publishedAt: detail.publishedAt,
+  };
+}
+
+/**
+ * One page (at most one videos.list call) of stored videos as classification items. One without a description gets
+ * YouTube's details stored first, in one statement (only empty values are filled); one YouTube no longer returns is
+ * classified from its title and marked. While videos.list is blocked, videos without a description are left for the
+ * next run.
+ */
+async function storedItems(tick: Tick, rows: RaidVideoText[], missingBefore: Set<string>): Promise<ClassifyItem[]> {
+  const undescribed = rows.filter((row) => row.description === null && !missingBefore.has(row.youtubeId));
+  const details = await fetchDetailsForBatch(
+    tick,
+    undescribed.map((row) => row.youtubeId),
+  );
+  if (details && details.size > 0) {
+    await fillRaidVideoDetails(tick.env, [...details.values()].map(detailsFill), tick.db());
+  }
+  return rows.flatMap((row): ClassifyItem[] => {
+    if (row.description !== null) return [{ ...row, youtubeMissing: false }];
+    if (missingBefore.has(row.youtubeId)) return [{ ...row, youtubeMissing: true }];
+    if (!details) return [];
+    const detail = details.get(row.youtubeId);
+    return [
+      detail
+        ? { youtubeId: row.youtubeId, title: row.title, description: detail.description, youtubeMissing: false }
+        : { youtubeId: row.youtubeId, title: row.title, description: null, youtubeMissing: true },
+    ];
+  });
+}
+
+/**
+ * Candidates as classification items. One stored meanwhile (TL Search found it) is classified as a stored video and
+ * stays queued, so the query that found it can add its channel. A new one is classified from YouTube's details, read
+ * once and kept in the plan; while videos.list is blocked, one without them waits in the queue.
+ */
+async function candidateItems(
+  tick: Tick,
+  candidates: RaidVideoClassifyCandidate[],
+  plan: SubmissionPlan,
+): Promise<ClassifyItem[]> {
+  if (candidates.length === 0) return [];
+  const stored = await findStoredRaidVideos(
+    tick.env,
+    candidates.map((candidate) => candidate.youtubeId),
+    tick.db(),
+  );
+  const storedIds = candidates.map((candidate) => candidate.youtubeId).filter((id) => stored.has(id));
+  const storedRows =
+    storedIds.length > 0 ? await findRaidVideoTexts(tick.env, storedIds, tick.db()) : ([] as RaidVideoText[]);
+  const items = await storedItems(tick, storedRows, new Set());
+
+  // YouTube's details a videos.list page at a time while the tick has time; candidates not read stay queued.
+  const fresh = candidates.filter((candidate) => !stored.has(candidate.youtubeId));
+  const unread = fresh.filter((candidate) => !candidate.details);
+  const details = new Map<string, YoutubeVideoDetails>();
+  const read = new Set<string>();
+  for (const [index, page] of chunk(unread, YOUTUBE_PAGE_SIZE).entries()) {
+    if (index > 0 && !tick.hasTime()) break;
+    const pageIds = page.map((candidate) => candidate.youtubeId);
+    const pageDetails = await fetchDetailsForBatch(tick, pageIds);
+    if (!pageDetails) break;
+    for (const id of pageIds) read.add(id);
+    for (const [id, detail] of pageDetails) details.set(id, detail);
+  }
+  for (const candidate of fresh) {
+    let known = candidate.details;
+    if (!known && read.has(candidate.youtubeId)) {
+      const detail = details.get(candidate.youtubeId);
+      if (!detail) {
+        plan.gone.add(candidate.youtubeId);
+        continue;
+      }
+      known = candidateDetails(detail, candidate);
+      plan.candidateDetails.set(candidate.youtubeId, known);
+    }
+    if (!known) continue;
+    items.push({
+      youtubeId: candidate.youtubeId,
+      title: known.title,
+      description: known.description,
+      youtubeMissing: false,
+    });
+  }
+  return items;
+}
+
+/** Plans and submits the next classification batch. Returns false when nothing is left to submit. */
+async function submitClassifyBatch(tick: Tick): Promise<boolean> {
+  const batches = tick.batches();
+  const bosses = await tick.classifierBosses();
+  const plan = emptyPlan();
+  const queued = new Map(tick.classifyCandidates().map((candidate) => [candidate.youtubeId, candidate]));
+  const planned = inFlightYoutubeIds(tick, "classify");
+  let videos = 0;
+
+  // Requests to send again, rebuilt from their videos, up to a batch's worth. A request is at most 25 videos, one
+  // videos.list page.
+  plan.resubmits = pickResubmits(tick, "classify", CLASSIFY_VIDEOS_PER_BATCH);
+  for (const request of plan.resubmits) {
+    const fromCandidates = await candidateItems(
+      tick,
+      request.youtubeIds.flatMap((id) => queued.get(id) ?? []),
+      plan,
+    );
+    const rows = await findRaidVideoTexts(
       tick.env,
-      videos.map((video, index) => {
-        const classification = classifications[index]!;
-        const defenseType = defenseTypeFromClassification(classification);
-        return {
-          youtubeId: video.youtubeId,
-          classification,
-          isMock: classification.mock,
-          score: classification.score,
-          terrain: classification.terrain,
-          defenseType: defenseType === "unknown" ? null : defenseType,
-        };
-      }),
-      tick.nowIso(),
+      request.youtubeIds.filter((id) => !queued.has(id)),
       tick.db(),
     );
+    const items = [...fromCandidates, ...(await storedItems(tick, rows, new Set(request.youtubeMissing)))];
+    plan.drafts.push(...classifyDrafts(bosses, items, request.attempt));
+    videos += items.length;
+  }
+
+  // New videos from search and channel uploads; while videos.list is blocked, ones already read go first.
+  const waiting = [...queued.values()]
+    .filter((candidate) => !planned.has(candidate.youtubeId))
+    .sort((a, b) => (batches.youtubeDetailsBlocked ? Number(!a.details) - Number(!b.details) : 0))
+    .slice(0, Math.max(0, CLASSIFY_VIDEOS_PER_BATCH - videos));
+  if (waiting.length > 0) {
+    const items = await candidateItems(tick, waiting, plan);
+    plan.drafts.push(...classifyDrafts(bosses, items, 1));
+    videos += items.length;
+  }
+  for (const candidate of waiting) planned.add(candidate.youtubeId);
+
+  // Stored videos without a current classification, in id order, a videos.list page at a time while the tick has
+  // time; the cursor moves only past the pages read.
+  if (!batches.classifyListed && videos < CLASSIFY_VIDEOS_PER_BATCH) {
+    const rows = await listRaidVideosToClassify(
+      tick.env,
+      {
+        afterId: batches.classifyAfterId ?? 0,
+        promptVersion: CLASSIFICATION_PROMPT_VERSION,
+        limit: CLASSIFY_VIDEOS_PER_BATCH - videos,
+      },
+      tick.db(),
+    );
+    if (rows.length === 0) {
+      plan.cursor = { afterId: batches.classifyAfterId, listed: true };
+    } else {
+      const items: ClassifyItem[] = [];
+      let afterId: number | null = null;
+      for (const page of chunk(rows, YOUTUBE_PAGE_SIZE)) {
+        if (afterId !== null && !tick.hasTime()) break;
+        items.push(
+          ...(await storedItems(
+            tick,
+            page.filter((row) => !planned.has(row.youtubeId)),
+            new Set(),
+          )),
+        );
+        afterId = page[page.length - 1]!.id;
+      }
+      plan.drafts.push(...classifyDrafts(bosses, items, 1));
+      plan.cursor = { afterId, listed: false };
+    }
+  }
+
+  return commitSubmission(tick, "classify", plan);
+}
+
+/** Plans and submits the next description parties batch. Returns false when nothing is left to submit. */
+async function submitDescriptionPartiesBatch(tick: Tick): Promise<boolean> {
+  const batches = tick.batches();
+  const students = await tick.studentNames();
+  const plan = emptyPlan();
+  let videos = 0;
+  const draftsFor = (rows: RaidVideoText[], attempt: number) =>
+    chunk(
+      rows.map((row) => ({ youtubeId: row.youtubeId, title: row.title, description: row.description ?? "" })),
+      DESCRIPTION_PARTIES_VIDEOS_PER_REQUEST,
+    ).map((group) => ({
+      youtubeIds: group.map((input) => input.youtubeId),
+      attempt,
+      youtubeMissing: [],
+      params: descriptionPartiesRequestParams(students, group),
+    }));
+
+  plan.resubmits = pickResubmits(tick, "description_parties", DESCRIPTION_PARTIES_VIDEOS_PER_BATCH);
+  for (const request of plan.resubmits) {
+    const rows = await findRaidVideoTexts(tick.env, request.youtubeIds, tick.db());
+    plan.drafts.push(...draftsFor(rows, request.attempt));
+    videos += rows.length;
+  }
+
+  if (!batches.descriptionPartiesListed && videos < DESCRIPTION_PARTIES_VIDEOS_PER_BATCH) {
+    const rows = await listRaidVideosForDescriptionParties(
+      tick.env,
+      { afterId: batches.descriptionPartiesAfterId ?? 0, limit: DESCRIPTION_PARTIES_VIDEOS_PER_BATCH - videos },
+      tick.db(),
+    );
+    plan.cursor =
+      rows.length === 0
+        ? { afterId: batches.descriptionPartiesAfterId, listed: true }
+        : { afterId: rows[rows.length - 1]!.id, listed: false };
+    plan.drafts.push(...draftsFor(rows, 1));
+  }
+
+  return commitSubmission(tick, "description_parties", plan);
+}
+
+function batchFailure(
+  batch: RaidVideoMessageBatch,
+  request: RaidVideoBatchRequest,
+  errorType: string,
+  message: string,
+): RaidVideoBatchFailure {
+  return {
+    batchId: batch.id,
+    task: batch.task,
+    customId: request.customId,
+    youtubeIds: request.youtubeIds,
+    errorType,
+    message: message.slice(0, 300),
+    attempt: request.attempt,
+  };
+}
+
+/**
+ * Sorts every result of an ended batch: parsed outputs to store, server errors, expired and canceled requests to send
+ * again, and requests that failed for good: rejected as invalid, out of attempts, missing, or with an output that
+ * does not parse.
+ */
+function checkBatchResults<T>(
+  batch: RaidVideoMessageBatch,
+  results: Map<string, MessageBatchResult>,
+  parse: (request: RaidVideoBatchRequest, parsed: Record<string, unknown>) => T,
+) {
+  const succeeded: Array<{ request: RaidVideoBatchRequest; value: T }> = [];
+  const resubmit: RaidVideoBatchProgress["resubmit"] = [];
+  const failures: RaidVideoBatchFailure[] = [];
+  let usage = emptyUsage();
+  for (const request of batch.requests) {
+    const where = `message batch ${batch.id} request ${request.customId}`;
+    const result = results.get(request.customId);
+    if (!result) {
+      failures.push(batchFailure(batch, request, "missing_result", `Anthropic returned no result for ${where}`));
+      continue;
+    }
+    if (result.type === "succeeded") {
+      usage = addUsage(usage, messageUsage(result.message));
+      try {
+        const parsed = parseStructuredResponse(result.message, `${TASK_LABELS[batch.task]} (${where})`);
+        succeeded.push({ request, value: parse(request, parsed) });
+      } catch (error) {
+        if (!(error instanceof RaidVideoAnthropicError)) throw error;
+        failures.push(batchFailure(batch, request, "invalid_output", error.message));
+      }
+      continue;
+    }
+    const errorType = result.type === "errored" ? result.errorType : result.type;
+    const errorMessage = result.type === "errored" ? result.errorMessage : result.type;
+    if (errorType === "invalid_request_error") {
+      failures.push(batchFailure(batch, request, errorType, `Anthropic rejected ${where} as invalid: ${errorMessage}`));
+      continue;
+    }
+    if (request.attempt >= MESSAGE_BATCH_MAX_ATTEMPTS) {
+      failures.push(
+        batchFailure(batch, request, errorType, `Anthropic ${where} ${errorMessage} after ${request.attempt} attempts`),
+      );
+      continue;
+    }
+    resubmit.push({
+      task: batch.task,
+      youtubeIds: request.youtubeIds,
+      attempt: request.attempt + 1,
+      youtubeMissing: request.youtubeMissing,
+    });
+  }
+  return { succeeded, resubmit, failures, usage };
+}
+
+/** Stores new videos whose classification joins the collection, from the details read at submission. */
+async function storeNewCandidates(
+  tick: Tick,
+  classified: Array<{ candidate: RaidVideoClassifyCandidate; classification: RaidVideoClassification }>,
+): Promise<Set<string>> {
+  const kept = new Set<string>();
+  const classifiedAt = tick.nowIso();
+  const videos: NewRaidVideo[] = [];
+  for (const { candidate, classification } of classified) {
+    if (!isCollectedClassification(classification)) continue;
+    const details = candidate.details;
+    if (!details) {
+      // Not expected: a new candidate is submitted only with its details.
+      kept.add(candidate.youtubeId);
+      continue;
+    }
+    videos.push({
+      youtubeId: candidate.youtubeId,
+      title: details.title,
+      description: details.description,
+      channelId: details.channelId,
+      channelTitle: details.channelTitle,
+      thumbnailUrl: details.thumbnailUrl,
+      publishedAt: details.publishedAt,
+      raidType: classification.raidType,
+      boss: classification.boss,
+      defenseType: defenseTypeFromClassification(classification),
+      terrain: classification.terrain,
+      score: classification.score,
+      isMock: classification.mock,
+      source: candidate.source,
+      searchQuery: candidate.searchQuery,
+      classification,
+      classifiedAt,
+      tlSearchParties: null,
+    });
+  }
+  await upsertRaidVideos(tick.env, videos, tick.db());
+  if (kept.size > 0) {
+    tick.logger().warn("Raid video candidates classified without YouTube details; kept for the run's end", {
+      runId: tick.run.id,
+      count: kept.size,
+    });
+  }
+  return kept;
+}
+
+/**
+ * A channel joins the known list once one of its videos found by search is a raid run or guide, whatever source
+ * stored the video.
+ */
+async function addSearchChannels(
+  tick: Tick,
+  classified: Array<{ candidate: RaidVideoClassifyCandidate; classification: RaidVideoClassification }>,
+) {
+  const channels = new Map<string, { title: string; youtubeId: string; query: string }>();
+  for (const { candidate, classification } of classified) {
+    const channelId = candidate.details?.channelId || candidate.channelId;
+    if (candidate.source !== "youtube_search" || !candidate.searchQuery || !channelId) continue;
+    if (!isCollectedClassification(classification) || channels.has(channelId)) continue;
+    channels.set(channelId, {
+      title: candidate.details?.channelTitle || candidate.channelTitle,
+      youtubeId: candidate.youtubeId,
+      query: candidate.searchQuery,
+    });
+  }
+  await addRaidVideoChannels(
+    tick.env,
+    [...channels].map(([channelId, { title, youtubeId, query }]) => ({
+      channelId,
+      title,
+      foundBy: "search" as const,
+      foundByQuery: query,
+      foundByYoutubeId: youtubeId,
+    })),
+    tick.db(),
+  );
+}
+
+/**
+ * The stored row's update: the classification fills only empty values (see saveRaidVideoClassifications); the raid
+ * type only from a type MolluLog collects.
+ */
+export function classificationUpdate(
+  youtubeId: string,
+  classification: RaidVideoClassification,
+): RaidVideoClassificationUpdate {
+  const defenseType = defenseTypeFromClassification(classification);
+  return {
+    youtubeId,
+    classification,
+    raidType: COLLECTED_RAID_TYPES.has(classification.raidType) ? classification.raidType : null,
+    isMock: classification.mock,
+    score: classification.score,
+    terrain: classification.terrain,
+    defenseType: defenseType === "unknown" ? null : defenseType,
+  };
+}
+
+async function storeClassifyResults(
+  tick: Tick,
+  batch: RaidVideoMessageBatch,
+  results: Map<string, MessageBatchResult>,
+) {
+  const bossUids = new Set((await tick.classifierBosses()).map((boss) => boss.uid));
+  const checked = checkBatchResults(batch, results, (request, parsed) => {
+    const missing = new Set(request.youtubeMissing);
+    return parseClassifications(parsed, request.youtubeIds.length, bossUids).map((classification, index) => {
+      const youtubeId = request.youtubeIds[index]!;
+      return {
+        youtubeId,
+        classification: missing.has(youtubeId) ? { ...classification, youtubeMissing: true as const } : classification,
+      };
+    });
+  });
+  const classified = checked.succeeded.flatMap(({ value }) => value);
+  const queued = new Map(tick.classifyCandidates().map((candidate) => [candidate.youtubeId, candidate]));
+  const candidateIds = classified.flatMap(({ youtubeId }) => (queued.has(youtubeId) ? [youtubeId] : []));
+  // A candidate TL Search stored meanwhile is updated like any stored video.
+  const stored = candidateIds.length > 0 ? await findStoredRaidVideos(tick.env, candidateIds, tick.db()) : new Map();
+  await saveRaidVideoClassifications(
+    tick.env,
+    classified
+      .filter(({ youtubeId }) => !queued.has(youtubeId) || stored.has(youtubeId))
+      .map(({ youtubeId, classification }) => classificationUpdate(youtubeId, classification)),
+    tick.nowIso(),
+    tick.db(),
+  );
+  const ofCandidates = classified.flatMap(({ youtubeId, classification }) => {
+    const candidate = queued.get(youtubeId);
+    return candidate ? [{ candidate, classification }] : [];
+  });
+  const kept = await storeNewCandidates(
+    tick,
+    ofCandidates.filter(({ candidate }) => !stored.has(candidate.youtubeId)),
+  );
+  await addSearchChannels(
+    tick,
+    ofCandidates.filter(({ candidate }) => !kept.has(candidate.youtubeId)),
+  );
+  const done = new Set(classified.map(({ youtubeId }) => youtubeId).filter((id) => !kept.has(id)));
+  tick.progress.classifyCandidates = tick.classifyCandidates().filter((candidate) => !done.has(candidate.youtubeId));
+  return checked;
+}
+
+async function storeDescriptionPartiesResults(
+  tick: Tick,
+  batch: RaidVideoMessageBatch,
+  results: Map<string, MessageBatchResult>,
+) {
+  const uidByJaName = buildUidByJaName(await tick.studentNames());
+  const checked = checkBatchResults(batch, results, (request, parsed) =>
+    parseDescriptionParties(
+      parsed,
+      request.youtubeIds.map((youtubeId) => ({ youtubeId, title: "", description: "" })),
+      uidByJaName,
+    ),
+  );
+  const found: Array<{ youtubeId: string; parties: RaidVideoPartyStudentUids }> = [];
+  for (const { value } of checked.succeeded) {
+    for (const [youtubeId, parties] of value) if (parties) found.push({ youtubeId, parties });
+  }
+  await saveRaidVideoDescriptionParties(
+    tick.env,
+    checked.succeeded.flatMap(({ request }) => request.youtubeIds),
+    found,
+    tick.nowIso(),
+    tick.db(),
+  );
+  return checked;
+}
+
+/** Reads back the task's ended batches. Returns false when the tick ran out of time first. */
+async function collectEndedBatches(tick: Tick, task: RaidVideoBatchTask): Promise<boolean> {
+  for (const batch of tick.batches().inFlight.filter((b) => b.task === task)) {
+    if (!tick.hasTime()) return false;
+    const status = await retrieveMessageBatch(tick.env, batch.id);
+    if (status.processingStatus !== "ended") continue;
+    if (!status.resultsUrl)
+      throw new RaidVideoAnthropicError(`Anthropic message batch ${batch.id} ended without results`);
+    const results = await fetchMessageBatchResults(tick.env, status.resultsUrl);
+    const checked =
+      task === "classify"
+        ? await storeClassifyResults(tick, batch, results)
+        : await storeDescriptionPartiesResults(tick, batch, results);
+    const batches = tick.batches();
+    batches.usage = addUsage(batches.usage, checked.usage);
+    batches.resubmit.push(...checked.resubmit);
+    if (checked.failures.length > 0) batches.failures = [...(batches.failures ?? []), ...checked.failures];
+    batches.inFlight = batches.inFlight.filter((b) => b.id !== batch.id);
+    await tick.save();
+    tick.logger().info("Raid video message batch read", {
+      runId: tick.run.id,
+      batchId: batch.id,
+      task,
+      succeeded: checked.succeeded.length,
+      resubmitted: checked.resubmit.length,
+      failed: checked.failures.length,
+      usage: checked.usage,
+    });
+    if (checked.failures.length > 0) {
+      tick.logger().error("Raid video message batch requests failed for good; the run will end as failed", {
+        runId: tick.run.id,
+        batchId: batch.id,
+        task,
+        failures: checked.failures,
+      });
+    }
+  }
+  return true;
+}
+
+/**
+ * One batch step: reads back what has ended, then submits what is left while the tick has time. Done once nothing is
+ * left to submit, or a request has failed for good, and none of its batches is in flight.
+ */
+async function runBatchStep(
+  tick: Tick,
+  task: RaidVideoBatchTask,
+  submitNext: (tick: Tick) => Promise<boolean>,
+): Promise<boolean> {
+  if (!(await collectEndedBatches(tick, task))) return false;
+  const settled = () => !tick.batches().inFlight.some((batch) => batch.task === task);
+  if (tick.hasBatchFailures()) return settled();
+  while (tick.hasTime()) {
+    if (!(await submitNext(tick))) return settled();
   }
   return false;
 }
 
+async function runClassifyStep(tick: Tick): Promise<boolean> {
+  return runBatchStep(tick, "classify", submitClassifyBatch);
+}
+
 async function runDescriptionPartiesStep(tick: Tick): Promise<boolean> {
-  while (tick.hasTime()) {
-    const videos = await listRaidVideosForDescriptionParties(tick.env, DESCRIPTION_PARTIES_BATCH_SIZE, tick.db());
-    if (videos.length === 0) return true;
-    const parties = await extractDescriptionParties(tick.env, await tick.studentNames(), videos);
-    await saveRaidVideoDescriptionParties(
-      tick.env,
-      videos.map((video) => video.youtubeId),
-      videos.flatMap((video) => {
-        const found = parties.get(video.youtubeId);
-        return found ? [{ youtubeId: video.youtubeId, parties: found }] : [];
-      }),
-      tick.nowIso(),
-      tick.db(),
-    );
-  }
-  return false;
+  return runBatchStep(tick, "description_parties", submitDescriptionPartiesBatch);
 }
 
 /**
@@ -766,7 +1428,7 @@ async function runRankMatchStep(tick: Tick): Promise<boolean> {
 }
 
 const STEPS: Array<{
-  step: Exclude<RaidVideoCollectionProgress["step"], "done">;
+  step: Exclude<RaidVideoCollectionProgress["step"], "done" | "failed">;
   next: RaidVideoCollectionProgress["step"];
   run: (tick: Tick) => Promise<boolean>;
 }> = [
@@ -780,7 +1442,8 @@ const STEPS: Array<{
 
 /**
  * One cron tick of the daily collection. Missing YOUTUBE_API_KEY or ANTHROPIC_API_KEY fails before any work. Any
- * failure leaves the run open with its saved progress. PostgreSQL decides whether a new run starts: none starts while
+ * failure leaves the run open with its saved progress, except a message batch request that failed for good: once
+ * nothing is in flight the run ends as failed (`step: "failed"`, completed), and the tick throws. PostgreSQL decides whether a new run starts: none starts while
  * a run is open or within a day of the last start. The KV marker, set on completion and dated by the run's start, only
  * skips that check.
  */
@@ -813,6 +1476,14 @@ export async function collectRaidVideos(
       { ctx: options.ctx },
     );
     if (!run) return { status: "skipped" };
+    const carried = run.progress.classifyCandidates?.filter((candidate) => candidate.carriedFromRunId !== undefined);
+    if (carried && carried.length > 0) {
+      logger.info("Raid video candidates carried over from the previous run", {
+        runId: run.id,
+        fromRunId: carried[0]!.carriedFromRunId,
+        count: carried.length,
+      });
+    }
   }
 
   const tick = new Tick(env, run, options);
@@ -822,6 +1493,11 @@ export async function collectRaidVideos(
       if (!(await runStep(tick))) {
         await tick.save();
         return { status: "in_progress", runId: run.id, step };
+      }
+      if (tick.hasBatchFailures()) {
+        // Nothing of the run is in flight; what it did not reach is left for the next day's run.
+        tick.progress.step = "failed";
+        break;
       }
       tick.progress.step = next;
       await tick.save();
@@ -842,10 +1518,33 @@ export async function collectRaidVideos(
       error: error instanceof Error ? error.message : String(error),
     });
   }
+  const batches = tick.batches();
+  const unclassifiedCandidates = tick.classifyCandidates().length;
+  if (unclassifiedCandidates > 0) {
+    logger.warn("Raid video collection run ended with candidates left unclassified", {
+      runId: run.id,
+      count: unclassifiedCandidates,
+      youtubeDetailsBlocked: batches.youtubeDetailsBlocked,
+    });
+  }
+  if (tick.progress.step === "failed") {
+    const failures = batches.failures ?? [];
+    logger.error("Raid video collection run ended as failed", {
+      runId: run.id,
+      failures,
+      anthropicUsage: batches.usage,
+    });
+    throw new RaidVideoAnthropicError(
+      `Raid video collection run ${run.id} ended as failed: ${failures.length} message batch request(s) failed for good (${[
+        ...new Set(failures.map((failure) => failure.errorType)),
+      ].join(", ")})`,
+    );
+  }
   logger.info("Raid video collection run completed", {
     runId: run.id,
     searchUnits: tick.progress.searchUnits,
     tlSearchRequests: tick.progress.tlSearchDone.length,
+    anthropicUsage: batches.usage,
   });
   return { status: "completed", runId: run.id };
 }

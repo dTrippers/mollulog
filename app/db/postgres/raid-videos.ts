@@ -1,24 +1,9 @@
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  gt,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  notInArray,
-  or,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   RaidVideoChannelFoundBy,
   RaidVideoClassification,
+  RaidVideoClassifyCandidate,
   RaidVideoCollectionProgress,
   RaidVideoPartySource,
   RaidVideoPartyStudentUids,
@@ -280,7 +265,28 @@ export async function startRaidVideoCollectionRun(
           .where(sql`${t.progress} ? 'searchedUntil'`)
           .orderBy(desc(t.id))
           .limit(1);
-        const started = { ...progress, searchedUntil: { ...(latest?.searchedUntil ?? {}), ...progress.searchedUntil } };
+        // New videos the previous run left unclassified (videos.list blocked, or their request failed for good): the
+        // next search window no longer covers them. Only that run's, and only ones not carried over before.
+        const [previous] = await tx
+          .select({
+            id: t.id,
+            classifyCandidates: sql<RaidVideoClassifyCandidate[] | null>`${t.progress}->'classifyCandidates'`,
+          })
+          .from(t)
+          .orderBy(desc(t.id))
+          .limit(1);
+        const classifyCandidates = [...(progress.classifyCandidates ?? [])];
+        const queued = new Set(classifyCandidates.map((candidate) => candidate.youtubeId));
+        for (const candidate of previous?.classifyCandidates ?? []) {
+          if (candidate.carriedFromRunId !== undefined || queued.has(candidate.youtubeId)) continue;
+          queued.add(candidate.youtubeId);
+          classifyCandidates.push({ ...candidate, carriedFromRunId: previous!.id });
+        }
+        const started = {
+          ...progress,
+          searchedUntil: { ...(latest?.searchedUntil ?? {}), ...progress.searchedUntil },
+          classifyCandidates,
+        };
         const [row] = await tx.insert(t).values({ startedAt, progress: started }).returning({ id: t.id });
         if (!row) throw new Error("raid video collection run insert returned no row");
         return { id: row.id, startedAt, progress: started };
@@ -458,6 +464,8 @@ export type RaidVideoDetailsFill = { youtubeId: string; description: string; cha
  * Fills YouTube's details into stored videos that have no description yet (rows copied from ranks), so the
  * description party step reads them. Every other value, the title classification among them, stays.
  */
+const RAID_VIDEO_DETAILS_FILL_PAGE = 50;
+
 export async function fillRaidVideoDetails(
   env: Pick<Env, "HYPERDRIVE">,
   details: RaidVideoDetailsFill[],
@@ -470,16 +478,25 @@ export async function fillRaidVideoDetails(
     async (db) =>
       db.transaction(async (tx) => {
         const t = pgRaidVideosTable;
-        for (const detail of details) {
-          await tx
-            .update(t)
-            .set({
-              description: detail.description,
-              channelId: sql`COALESCE(${t.channelId}, ${detail.channelId || null})`,
-              channelTitle: sql`CASE WHEN ${t.channelTitle} = '' THEN ${detail.channelTitle} ELSE ${t.channelTitle} END`,
-              updatedAt: sql`now()`,
-            })
-            .where(and(eq(t.youtubeId, detail.youtubeId), isNull(t.description)));
+        // One statement per YouTube page of videos, not one per video.
+        for (let start = 0; start < details.length; start += RAID_VIDEO_DETAILS_FILL_PAGE) {
+          const rows = sql.join(
+            details
+              .slice(start, start + RAID_VIDEO_DETAILS_FILL_PAGE)
+              .map(
+                (detail) =>
+                  sql`(${detail.youtubeId}::text, ${detail.description}::text, ${detail.channelId || null}::text, ${detail.channelTitle}::text)`,
+              ),
+            sql`, `,
+          );
+          await tx.execute(sql`
+            UPDATE ${t}
+            SET description = v.description,
+                channel_id = COALESCE(${t.channelId}, v.channel_id),
+                channel_title = CASE WHEN ${t.channelTitle} = '' THEN v.channel_title ELSE ${t.channelTitle} END,
+                updated_at = now()
+            FROM (VALUES ${rows}) AS v(youtube_id, description, channel_id, channel_title)
+            WHERE ${t.youtubeId} = v.youtube_id AND ${t.description} IS NULL`);
         }
       }),
     options,
@@ -566,29 +583,62 @@ export function rankMatchedAtOnNewParties(gained: SQL): SQL {
   return sql`CASE WHEN (${gained}) AND ${t.rankMatch} IS NULL AND ${t.rankMatchRanksLoaded} IS NOT NULL THEN NULL ELSE ${t.rankMatchedAt} END`;
 }
 
-export type RaidVideoToClassify = { youtubeId: string; title: string; raidType: string; boss: string };
+export type RaidVideoText = { id: number; youtubeId: string; title: string; description: string | null };
 
-/** Videos collected without a title classification (TL Search finds them by boss page). */
+const raidVideoTextColumns = {
+  id: pgRaidVideosTable.id,
+  youtubeId: pgRaidVideosTable.youtubeId,
+  title: pgRaidVideosTable.title,
+  description: pgRaidVideosTable.description,
+};
+
+/**
+ * Stored videos after `afterId` (in id order) that have no classification or one of another prompt version, rows
+ * copied from ranks among them.
+ */
+export function raidVideosToClassifyWhere(afterId: number, promptVersion: string): SQL | undefined {
+  const t = pgRaidVideosTable;
+  return and(
+    gt(t.id, afterId),
+    or(isNull(t.classifiedAt), sql`${t.classification}->>'promptVersion' IS DISTINCT FROM ${promptVersion}`),
+  );
+}
+
 export async function listRaidVideosToClassify(
   env: Pick<Env, "HYPERDRIVE">,
-  limit: number,
+  { afterId, promptVersion, limit }: { afterId: number; promptVersion: string; limit: number },
   options: PostgresRaidVideoOptions = {},
-): Promise<RaidVideoToClassify[]> {
+): Promise<RaidVideoText[]> {
   return withRaidVideoDatabase(
     env,
     "list_to_classify",
     async (db) =>
       db
-        .select({
-          youtubeId: pgRaidVideosTable.youtubeId,
-          title: pgRaidVideosTable.title,
-          raidType: pgRaidVideosTable.raidType,
-          boss: pgRaidVideosTable.boss,
-        })
+        .select(raidVideoTextColumns)
         .from(pgRaidVideosTable)
-        .where(and(isNull(pgRaidVideosTable.classifiedAt), notInArray(pgRaidVideosTable.source, ["ranks_copy"])))
+        .where(raidVideosToClassifyWhere(afterId, promptVersion))
         .orderBy(asc(pgRaidVideosTable.id))
         .limit(limit),
+    options,
+  );
+}
+
+/** Stored videos' titles and descriptions, for a batch request sent again. */
+export async function findRaidVideoTexts(
+  env: Pick<Env, "HYPERDRIVE">,
+  youtubeIds: string[],
+  options: PostgresRaidVideoOptions = {},
+): Promise<RaidVideoText[]> {
+  if (youtubeIds.length === 0) return [];
+  return withRaidVideoDatabase(
+    env,
+    "find_texts",
+    async (db) =>
+      db
+        .select(raidVideoTextColumns)
+        .from(pgRaidVideosTable)
+        .where(inArray(pgRaidVideosTable.youtubeId, [...new Set(youtubeIds)]))
+        .orderBy(asc(pgRaidVideosTable.id)),
     options,
   );
 }
@@ -596,6 +646,9 @@ export async function listRaidVideosToClassify(
 export type RaidVideoClassificationUpdate = {
   youtubeId: string;
   classification: RaidVideoClassification;
+  /** Fills an empty raid type only; null leaves it. */
+  raidType: string | null;
+  /** Ors into the stored flag: a video stays a mock once anything said so. */
   isMock: boolean;
   score: number | null;
   terrain: string | null;
@@ -603,6 +656,10 @@ export type RaidVideoClassificationUpdate = {
   defenseType: string | null;
 };
 
+/**
+ * Stores classifications. The stored values win: the classification fills only what is empty (raid type, score,
+ * terrain, an unknown defense type), and the mock flag is the OR of both.
+ */
 export async function saveRaidVideoClassifications(
   env: Pick<Env, "HYPERDRIVE">,
   updates: RaidVideoClassificationUpdate[],
@@ -622,7 +679,10 @@ export async function saveRaidVideoClassifications(
             .set({
               classification: update.classification,
               classifiedAt,
-              isMock: update.isMock,
+              raidType: update.raidType
+                ? sql`CASE WHEN ${t.raidType} = '' THEN ${update.raidType} ELSE ${t.raidType} END`
+                : t.raidType,
+              isMock: sql`${t.isMock} OR ${update.isMock}`,
               score: sql`COALESCE(${t.score}, ${update.score})`,
               terrain: sql`COALESCE(${t.terrain}, ${update.terrain})`,
               defenseType: update.defenseType
@@ -637,27 +697,25 @@ export async function saveRaidVideoClassifications(
   );
 }
 
-export type RaidVideoForDescriptionParties = { youtubeId: string; title: string; description: string };
-
-/** Videos whose description was never read for parties and that have no TL Search formation. */
+/**
+ * Videos after `afterId` (in id order) whose description was never read for parties and that have no TL Search
+ * formation.
+ */
 export async function listRaidVideosForDescriptionParties(
   env: Pick<Env, "HYPERDRIVE">,
-  limit: number,
+  { afterId, limit }: { afterId: number; limit: number },
   options: PostgresRaidVideoOptions = {},
-): Promise<RaidVideoForDescriptionParties[]> {
+): Promise<RaidVideoText[]> {
   return withRaidVideoDatabase(
     env,
     "list_for_description_parties",
-    async (db) => {
-      const rows = await db
-        .select({
-          youtubeId: pgRaidVideosTable.youtubeId,
-          title: pgRaidVideosTable.title,
-          description: pgRaidVideosTable.description,
-        })
+    async (db) =>
+      db
+        .select(raidVideoTextColumns)
         .from(pgRaidVideosTable)
         .where(
           and(
+            gt(pgRaidVideosTable.id, afterId),
             isNull(pgRaidVideosTable.descriptionPartiesCheckedAt),
             isNotNull(pgRaidVideosTable.description),
             sql`${pgRaidVideosTable.description} <> ''`,
@@ -665,9 +723,7 @@ export async function listRaidVideosForDescriptionParties(
           ),
         )
         .orderBy(asc(pgRaidVideosTable.id))
-        .limit(limit);
-      return rows.map((row) => ({ ...row, description: row.description ?? "" }));
-    },
+        .limit(limit),
     options,
   );
 }

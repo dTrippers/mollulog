@@ -1,9 +1,10 @@
 import type { RaidVideoPartyStudentUids } from "~/domain/raid-video";
-import { RaidVideoAnthropicError, requestStructuredOutput } from "./anthropic.server";
+import { RaidVideoAnthropicError, structuredOutputParams } from "./anthropic.server";
 
 // The rules of the 2026-12 PoC (decisions/mollulog-video-pipeline.md), with the file inputs inlined.
 export const DESCRIPTION_PARTIES_PROMPT_VERSION = "description-poc-2026-12-v1";
-export const DESCRIPTION_PARTIES_BATCH_SIZE = 5;
+/** Videos per request: one message of a batch reads this many descriptions. */
+export const DESCRIPTION_PARTIES_VIDEOS_PER_REQUEST = 5;
 // A description longer than this is cut; party lists sit near the top of a description.
 const DESCRIPTION_MAX_CHARS = 6000;
 const PARTY_SIZE = 6;
@@ -133,14 +134,10 @@ export function buildUidByJaName(students: RaidVideoStudentName[]): Map<string, 
   return map;
 }
 
-export async function extractDescriptionParties(
-  env: Pick<Env, "ANTHROPIC_API_KEY">,
-  students: RaidVideoStudentName[],
-  inputs: DescriptionPartiesInput[],
-): Promise<Map<string, RaidVideoPartyStudentUids | null>> {
-  if (inputs.length === 0) return new Map();
-  if (inputs.length > DESCRIPTION_PARTIES_BATCH_SIZE) {
-    throw new Error(`extractDescriptionParties takes at most ${DESCRIPTION_PARTIES_BATCH_SIZE} videos`);
+/** The batch request body that reads `inputs`' descriptions (at most {@link DESCRIPTION_PARTIES_VIDEOS_PER_REQUEST}). */
+export function descriptionPartiesRequestParams(students: RaidVideoStudentName[], inputs: DescriptionPartiesInput[]) {
+  if (inputs.length === 0 || inputs.length > DESCRIPTION_PARTIES_VIDEOS_PER_REQUEST) {
+    throw new Error(`A description parties request takes 1 to ${DESCRIPTION_PARTIES_VIDEOS_PER_REQUEST} videos`);
   }
   const content = JSON.stringify(
     inputs.map((input, n) => ({
@@ -150,13 +147,10 @@ export async function extractDescriptionParties(
       description: input.description.slice(0, DESCRIPTION_MAX_CHARS),
     })),
   );
-  const parsed = await requestStructuredOutput(env, {
-    label: "description parties",
+  return structuredOutputParams({
     system: buildDescriptionPartiesPrompt(students),
     content,
     schema: DESCRIPTION_PARTIES_SCHEMA,
     maxTokens: 8192,
-    timeoutMs: 25_000,
   });
-  return parseDescriptionParties(parsed, inputs, buildUidByJaName(students));
 }

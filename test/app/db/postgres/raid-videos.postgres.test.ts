@@ -5,9 +5,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "@jest/glo
 import { Client } from "pg";
 import {
   fillRaidVideoDetails,
+  findRaidVideoTexts,
   findStoredRaidVideos,
+  listRaidVideosForDescriptionParties,
+  listRaidVideosToClassify,
   listRaidVideosToRankMatch,
   type NewRaidVideo,
+  saveRaidVideoClassifications,
   saveRaidVideoCollectionProgress,
   saveRaidVideoDescriptionParties,
   saveRaidVideoRankMatches,
@@ -15,7 +19,8 @@ import {
   startRaidVideoCollectionRun,
   upsertRaidVideos,
 } from "~/db/postgres/raid-videos";
-import { initialRaidVideoCollectionProgress } from "~/models/raid-video-collection.server";
+import type { RaidVideoClassification, RaidVideoClassifyCandidate } from "~/domain/raid-video";
+import { classificationUpdate, initialRaidVideoCollectionProgress } from "~/models/raid-video-collection.server";
 
 // Runs against a real PostgreSQL (the PG* environment), in a schema of its own that is dropped afterwards.
 const describeDatabase = process.env.MOLLULOG_RAID_VIDEOS_POSTGRES === "1" ? describe : describe.skip;
@@ -122,6 +127,75 @@ describeDatabase("raid videos on PostgreSQL", () => {
       `SELECT progress->'searchedUntil' AS s FROM raid_video_collection_runs WHERE id = ${second!.id}`,
     );
     expect(stored[0].s).toEqual(searchedUntil);
+  });
+
+  it("carries the previous run's unclassified candidates over once, keeping their query and details", async () => {
+    const day = 24 * 60 * 60;
+    const p = initialRaidVideoCollectionProgress();
+    const candidate = (
+      youtubeId: string,
+      extra: Partial<RaidVideoClassifyCandidate> = {},
+    ): RaidVideoClassifyCandidate => ({
+      youtubeId,
+      title: `title ${youtubeId}`,
+      channelId: `channel-${youtubeId}`,
+      channelTitle: `channel ${youtubeId}`,
+      thumbnailUrl: "",
+      publishedAt: "2026-12-09T00:00:00Z",
+      source: "youtube_search",
+      searchQuery: "総力戦",
+      ...extra,
+    });
+    const details = {
+      title: "title read",
+      description: "description read",
+      channelId: "channel-read",
+      channelTitle: "channel read",
+      thumbnailUrl: "",
+      publishedAt: "2026-12-09T00:00:00Z",
+    };
+    const finish = async (
+      run: Awaited<ReturnType<typeof startRaidVideoCollectionRun>>,
+      classifyCandidates: RaidVideoClassifyCandidate[],
+      completedAt: string,
+    ) =>
+      saveRaidVideoCollectionProgress(
+        env,
+        run!.id,
+        JSON.stringify(run!.progress),
+        { ...p, step: "failed", classifyCandidates },
+        completedAt,
+        options,
+      );
+
+    const first = await startRaidVideoCollectionRun(env, "2026-12-10T00:00:00.000Z", day, p, options);
+    expect(first!.progress.classifyCandidates).toEqual([]);
+    await finish(
+      first,
+      [candidate("read", { details }), candidate("unread"), candidate("unread", { searchQuery: "other" })],
+      "2026-12-10T05:00:00.000Z",
+    );
+
+    const second = await startRaidVideoCollectionRun(env, "2026-12-11T00:00:00.000Z", day, p, options);
+    expect(second!.progress.classifyCandidates).toEqual([
+      candidate("read", { details, carriedFromRunId: first!.id }),
+      candidate("unread", { carriedFromRunId: first!.id }),
+    ]);
+    const stored = await query(
+      `SELECT progress->'classifyCandidates' AS c FROM raid_video_collection_runs WHERE id = ${second!.id}`,
+    );
+    expect(stored[0].c).toEqual(second!.progress.classifyCandidates);
+
+    // Left again, a carried candidate goes no further; the second run's own leftovers are carried once.
+    await finish(
+      second,
+      [...second!.progress.classifyCandidates!, candidate("later", { source: "youtube_channel", searchQuery: null })],
+      "2026-12-11T05:00:00.000Z",
+    );
+    const third = await startRaidVideoCollectionRun(env, "2026-12-12T00:00:00.000Z", day, p, options);
+    expect(third!.progress.classifyCandidates).toEqual([
+      candidate("later", { source: "youtube_channel", searchQuery: null, carriedFromRunId: second!.id }),
+    ]);
   });
 
   it("saves progress only over what a tick read, and keeps a block a lost save carried", async () => {
@@ -241,6 +315,149 @@ describeDatabase("raid videos on PostgreSQL", () => {
     ).toEqual([
       { youtube_id: "final", description: "d", channel_id: "c1", channel_title: "ch", boss: "kaiten" },
       { youtube_id: "loaded", description: "kept", channel_id: "c0", channel_title: "kept", boss: "kaiten" },
+    ]);
+  });
+
+  it("fills details of more than a page of videos, one statement a page", async () => {
+    const ids = Array.from({ length: 120 }, (_, index) => `page-${index + 1}`);
+    await upsertRaidVideos(
+      env,
+      ids.map((id) => video(id)),
+      options,
+    );
+    await fillRaidVideoDetails(
+      env,
+      ids.map((id, index) => ({
+        youtubeId: id,
+        description: `it's ${id}`,
+        channelId: index === 0 ? "" : `c-${id}`,
+        channelTitle: `ch ${id}`,
+      })),
+      options,
+    );
+    expect(
+      await query(
+        "SELECT count(*)::int AS filled FROM raid_videos WHERE youtube_id LIKE 'page-%' AND description = 'it''s ' || youtube_id AND channel_title = 'ch ' || youtube_id",
+      ),
+    ).toEqual([{ filled: 120 }]);
+    expect(
+      await query(
+        "SELECT youtube_id, channel_id FROM raid_videos WHERE youtube_id IN ('page-1', 'page-51', 'page-120') ORDER BY id",
+      ),
+    ).toEqual([
+      { youtube_id: "page-1", channel_id: null },
+      { youtube_id: "page-51", channel_id: "c-page-51" },
+      { youtube_id: "page-120", channel_id: "c-page-120" },
+    ]);
+  });
+
+  it("lists videos to classify by cursor, ranks copies and older prompt versions included", async () => {
+    const classified = (promptVersion: string) =>
+      ({ promptVersion, kind: "run" }) as unknown as RaidVideoClassification;
+    await upsertRaidVideos(
+      env,
+      [
+        { ...video("copy"), description: "d" },
+        {
+          ...video("old"),
+          source: "youtube_search",
+          classification: classified("v1"),
+          classifiedAt: "2026-12-01T00:00:00Z",
+        },
+        {
+          ...video("current"),
+          source: "youtube_search",
+          classification: classified("v2"),
+          classifiedAt: "2026-12-01T00:00:00Z",
+        },
+        video("later"),
+      ],
+      options,
+    );
+    const rows = await query("SELECT id::int AS id, youtube_id FROM raid_videos ORDER BY id");
+    const idOf = (youtubeId: string) => rows.find((row) => row.youtube_id === youtubeId)!.id as number;
+
+    const first = await listRaidVideosToClassify(env, { afterId: 0, promptVersion: "v2", limit: 2 }, options);
+    expect(first).toEqual([
+      { id: idOf("copy"), youtubeId: "copy", title: "t", description: "d" },
+      { id: idOf("old"), youtubeId: "old", title: "t", description: null },
+    ]);
+    const next = await listRaidVideosToClassify(env, { afterId: first[1]!.id, promptVersion: "v2", limit: 2 }, options);
+    expect(next.map((row) => row.youtubeId)).toEqual(["later"]);
+    expect((await findRaidVideoTexts(env, ["later", "copy", "later"], options)).map((row) => row.youtubeId)).toEqual([
+      "copy",
+      "later",
+    ]);
+
+    const forParties = await listRaidVideosForDescriptionParties(env, { afterId: 0, limit: 10 }, options);
+    expect(forParties.map((row) => row.youtubeId)).toEqual(["copy"]);
+    expect(await listRaidVideosForDescriptionParties(env, { afterId: idOf("copy"), limit: 10 }, options)).toEqual([]);
+  });
+
+  it("keeps stored values when saving a classification, filling only empty ones", async () => {
+    await upsertRaidVideos(
+      env,
+      [
+        { ...video("typed"), score: 100, terrain: "indoor", defenseType: "light" },
+        { ...video("untyped"), raidType: "", isMock: true },
+      ],
+      options,
+    );
+    const classification = {
+      model: "m",
+      promptVersion: "v2",
+      kind: "run",
+      raidType: "elimination",
+      mock: false,
+      boss: "kaiten",
+      armors: ["heavy"],
+      difficulty: null,
+      score: 200,
+      terrain: "outdoor",
+      region: null,
+      auto: true,
+    } as RaidVideoClassification;
+    await saveRaidVideoClassifications(
+      env,
+      [classificationUpdate("typed", classification), classificationUpdate("untyped", classification)],
+      "2026-12-10T00:00:00.000Z",
+      options,
+    );
+    expect(
+      await query(
+        "SELECT youtube_id, raid_type, is_mock, score::int AS score, terrain, defense_type, classification->>'auto' AS auto FROM raid_videos ORDER BY id",
+      ),
+    ).toEqual([
+      {
+        youtube_id: "typed",
+        raid_type: "total_assault",
+        is_mock: false,
+        score: 100,
+        terrain: "indoor",
+        defense_type: "light",
+        auto: "true",
+      },
+      {
+        youtube_id: "untyped",
+        raid_type: "elimination",
+        is_mock: true,
+        score: 200,
+        terrain: "outdoor",
+        defense_type: "heavy",
+        auto: "true",
+      },
+    ]);
+
+    // A type MolluLog does not collect leaves an empty raid type empty; a mock flag is never cleared.
+    await query("UPDATE raid_videos SET raid_type = '', is_mock = false WHERE youtube_id = 'typed'");
+    await saveRaidVideoClassifications(
+      env,
+      [classificationUpdate("typed", { ...classification, raidType: "unlimit", mock: true })],
+      "2026-12-10T00:00:00.000Z",
+      options,
+    );
+    expect(await query("SELECT raid_type, is_mock FROM raid_videos WHERE youtube_id = 'typed'")).toEqual([
+      { raid_type: "", is_mock: true },
     ]);
   });
 });

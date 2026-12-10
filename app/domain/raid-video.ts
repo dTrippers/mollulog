@@ -17,7 +17,7 @@ export const RAID_VIDEO_CLASSIFIED_RAID_TYPES = [
   "unknown",
 ] as const;
 
-/** The title classifier's answer for one video, stored as raid_videos.classification. */
+/** The classifier's answer for one video (from its title and description), stored as raid_videos.classification. */
 export type RaidVideoClassification = {
   model: string;
   promptVersion: string;
@@ -30,6 +30,13 @@ export type RaidVideoClassification = {
   score: number | null;
   terrain: string | null;
   region: string | null;
+  /**
+   * True when the title or description states an auto clear, false when it states manual play, null when it says
+   * neither. Absent on classifications made before the title-description prompt.
+   */
+  auto?: boolean | null;
+  /** Set when YouTube no longer returned the video, so it was classified from its stored title alone. */
+  youtubeMissing?: true;
 };
 
 /** One party slot of an official rank entry, as ranks returns it in rankMatch. */
@@ -81,9 +88,11 @@ export type RaidVideoCollectionStep =
   | "classify"
   | "description_parties"
   | "rank_match"
-  | "done";
+  | "done"
+  /** Ended without finishing: a message batch request failed for good (see `batches.failures`). */
+  | "failed";
 
-/** A YouTube search or upload result kept between ticks while its titles are classified. */
+/** A YouTube search or upload result kept between ticks while it is classified. */
 export type RaidVideoSearchCandidate = {
   youtubeId: string;
   title: string;
@@ -114,6 +123,98 @@ export type RaidVideoTlSearchPending = {
   }>;
 };
 
+/** YouTube's videos.list details of a new video, read once when its classification is submitted. */
+export type RaidVideoCandidateDetails = {
+  title: string;
+  description: string;
+  channelId: string;
+  channelTitle: string;
+  thumbnailUrl: string;
+  publishedAt: string;
+};
+
+/**
+ * A video found by search or a channel's uploads, waiting in the run for its classification. It stays here until its
+ * classification is stored, also when TL Search stored the video meanwhile, so the query that found it can still add
+ * its channel.
+ */
+export type RaidVideoClassifyCandidate = RaidVideoSearchCandidate & {
+  source: "youtube_search" | "youtube_channel";
+  searchQuery: string | null;
+  /** Set when its classification is submitted, and used to store it, so storing asks YouTube nothing more. */
+  details?: RaidVideoCandidateDetails;
+  /**
+   * The run it was left unclassified in, when the next run took it over. A candidate is carried over once: one left
+   * again is not carried further.
+   */
+  carriedFromRunId?: number;
+};
+
+/** The two Haiku tasks of the collection, each sent through the Message Batches API. */
+export type RaidVideoBatchTask = "classify" | "description_parties";
+
+/** One request of a message batch: the videos it carries, matched to its result by `customId`. */
+export type RaidVideoBatchRequest = {
+  customId: string;
+  youtubeIds: string[];
+  /** 1 for the first submission; a resubmitted request counts up. */
+  attempt: number;
+  /** Videos YouTube no longer returned, classified from their stored titles alone. */
+  youtubeMissing: string[];
+};
+
+/** A message batch submitted and not yet read back. */
+export type RaidVideoMessageBatch = {
+  id: string;
+  task: RaidVideoBatchTask;
+  submittedAt: string;
+  requests: RaidVideoBatchRequest[];
+};
+
+/** Anthropic token usage, summed over succeeded batch results. */
+export type RaidVideoAnthropicUsage = {
+  requests: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadInputTokens: number;
+  cacheCreationInputTokens: number;
+};
+
+/** A batch request that failed for good: the run ends as failed, and its stored videos stay for the next run. */
+export type RaidVideoBatchFailure = {
+  batchId: string;
+  task: RaidVideoBatchTask;
+  customId: string;
+  youtubeIds: string[];
+  /** Anthropic's error type, `expired`/`canceled`, `missing_result` or `invalid_output`. */
+  errorType: string;
+  message: string;
+  attempt: number;
+};
+
+/** The Haiku work of a run: what waits to be sent, what is in flight, and what it cost. */
+export type RaidVideoBatchProgress = {
+  /** Batches submitted and not yet read back, oldest first. */
+  inFlight: RaidVideoMessageBatch[];
+  /** Requests whose result was a server error, expired or canceled, waiting to be submitted again. */
+  resubmit: Array<{ task: RaidVideoBatchTask } & Omit<RaidVideoBatchRequest, "customId">>;
+  /** The last raid_videos.id sent for classification in this run, or null before the first. */
+  classifyAfterId: number | null;
+  /** Whether every stored video to classify has been sent. */
+  classifyListed: boolean;
+  /** The last raid_videos.id sent for description parties in this run, or null before the first. */
+  descriptionPartiesAfterId: number | null;
+  descriptionPartiesListed: boolean;
+  usage: RaidVideoAnthropicUsage;
+  /**
+   * videos.list's 403/429 answer while preparing classification. While set, the run sends no video it has no
+   * description for: stored ones are left for the next run, and new ones wait in `classifyCandidates` to the run's end.
+   */
+  youtubeDetailsBlocked: { status: number; message: string; at: string } | null;
+  /** Requests that failed for good. Once any is here the run submits nothing more and ends as failed. */
+  failures?: RaidVideoBatchFailure[];
+};
+
 export type RaidVideoCollectionProgress = {
   step: RaidVideoCollectionStep;
   /** YouTube search.list units this run has spent (100 a page). */
@@ -130,8 +231,9 @@ export type RaidVideoCollectionProgress = {
   /** raid_video_channels ids whose uploads were read in this run. */
   checkedChannelIds: number[];
   /**
-   * The query or channel being read: its new videos wait here until their titles are classified and stored, and its
-   * already stored videos without a description (rows copied from ranks) wait for YouTube's details.
+   * The query or channel being read: its already stored videos without a description (rows copied from ranks) wait
+   * here for YouTube's details. Its new videos move to `classifyCandidates` (runs started before message batches may
+   * still hold some in `candidates`).
    */
   pending: { origin: RaidVideoCandidateOrigin; candidates: RaidVideoSearchCandidate[]; refill: string[] } | null;
   /** TL Search requests done in this run, as `boss uid:armor id`, including ones that failed. */
@@ -143,4 +245,11 @@ export type RaidVideoCollectionProgress = {
    * tick that reaches the step; the next day's run starts without it and tries again.
    */
   tlSearchBlocked: { status: number; message: string; at: string } | null;
+  /**
+   * New videos waiting for classification, from every query and channel read in this run. Absent in runs started
+   * before classification moved to message batches.
+   */
+  classifyCandidates?: RaidVideoClassifyCandidate[];
+  /** Absent in runs started before classification moved to message batches. */
+  batches?: RaidVideoBatchProgress;
 };
