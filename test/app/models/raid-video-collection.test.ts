@@ -91,7 +91,7 @@ import type { RaidVideoCollectionProgress } from "~/domain/raid-video";
 import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
 import { getLogger } from "~/lib/observability.server";
 import { fetchRaidVideoStudentNames } from "~/lib/raid-videos/baql.server";
-import { requestRankMatches } from "~/lib/raid-videos/rank-match.server";
+import { isRankMatchRequestable, requestRankMatches } from "~/lib/raid-videos/rank-match.server";
 import { classifyRaidVideoTitles } from "~/lib/raid-videos/title-classifier.server";
 import { fetchTlSearchVariant, TlSearchError, tlSearchVariantsFor } from "~/lib/raid-videos/tl-search.server";
 import { fetchYoutubeVideoDetails, searchYoutubeVideos } from "~/lib/raid-videos/youtube.server";
@@ -233,11 +233,11 @@ describe("rank match request", () => {
     ).toEqual([["1", "2", "3", "4", "5", "6"]]);
   });
 
-  it("leaves out the empty parties that only hold a dropped description party's place", () => {
+  it("sends no description formation that lost a party, since the rest would match another clear", () => {
     const parties = [["1", "2", "3", "4", "5", "6"], [], ["7", "8", "9", "10", "11", "12"]];
-    expect(
-      rankMatchRequestVideo({ ...storedVideo, sourceParties: [{ source: "description", parties }] }).parties,
-    ).toEqual([parties[0], parties[2]]);
+    const video = { ...storedVideo, sourceParties: [{ source: "description" as const, parties }] };
+    expect(rankMatchRequestVideo(video).parties).toEqual([]);
+    expect(isRankMatchRequestable(rankMatchRequestVideo(video))).toBe(false);
   });
 });
 
@@ -330,7 +330,8 @@ describe("collectRaidVideos", () => {
       "2026-12-10T00:00:00.000Z",
       expect.anything(),
     );
-    expect(markKvCacheWindow).toHaveBeenCalledWith(env, "marker");
+    // Dated by the run's start (23:00), not its completion (00:00), as PostgreSQL's one-a-day check is.
+    expect(markKvCacheWindow).toHaveBeenCalledWith(env, "marker", Date.parse("2026-12-09T23:00:00.000Z"));
   });
 
   it("leaves the run open and the day unmarked when ranks fails", async () => {

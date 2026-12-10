@@ -132,6 +132,18 @@ describe("TL Search", () => {
     expect(isTlSearchBlockStatus(500)).toBe(false);
   });
 
+  it("reports a 429 whose body breaks off as a block", async () => {
+    const body = new ReadableStream({
+      pull(controller) {
+        controller.error(new Error("connection reset"));
+      },
+    });
+    jest.spyOn(globalThis, "fetch").mockResolvedValue(new Response(body, { status: 429 }));
+    const error = await fetchTlSearchVariant(boss, { armorId: "4", defenseType: "light" }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TlSearchError);
+    expect((error as TlSearchError).status).toBe(429);
+  });
+
   it("rejects TL Search's generic search page", async () => {
     jest
       .spyOn(globalThis, "fetch")

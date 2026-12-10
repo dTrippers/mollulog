@@ -189,10 +189,12 @@ export async function fetchTlSearchVariant(boss: TlSearchBoss, variant: TlSearch
     headers: { "User-Agent": TL_SEARCH_USER_AGENT },
     signal: AbortSignal.timeout(TL_SEARCH_TIMEOUT_MS),
   });
-  const body = await response.text();
+  // The status decides a 403/429 block before the body is read, so a body that fails to arrive cannot hide it.
   if (response.status !== 200) {
+    await response.body?.cancel().catch(() => undefined);
     throw new TlSearchError(`TL Search returned status ${response.status} for ${url}`, response.status);
   }
+  const body = await response.text();
   if (body.includes(TL_SEARCH_FALLBACK_TITLE)) {
     throw new TlSearchError(`TL Search returned the generic search page for boss ${boss.nameJa}`);
   }

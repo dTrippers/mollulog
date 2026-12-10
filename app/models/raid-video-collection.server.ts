@@ -27,7 +27,6 @@ import type {
   RaidVideoCandidateOrigin,
   RaidVideoCollectionProgress,
   RaidVideoSearchCandidate,
-  RaidVideoTlSearchPending,
   RaidVideoTlSearchVariantKey,
 } from "~/domain/raid-video";
 import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
@@ -683,15 +682,15 @@ async function runDescriptionPartiesStep(tick: Tick): Promise<boolean> {
 }
 
 /**
- * The one formation sent to ranks: TL Search's when there is one, else the description's. Empty place-holding parties
- * are left out, since ranks rejects an empty party.
+ * The one formation sent to ranks: TL Search's when there is one, else the description's. A description set with a
+ * dropped party is not sent: ranks compares the whole formation with official entries (its season-wide hint needs no
+ * score), so the parties left would match another clear made with fewer parties.
  */
 export function rankMatchRequestVideo(video: RaidVideoToRankMatch): RankMatchRequestVideo {
-  const parties = (
-    video.sourceParties.find((set) => set.source === "tl_search")?.parties ??
-    video.sourceParties.find((set) => set.source === "description")?.parties ??
-    []
-  ).filter((party) => party.length > 0);
+  const tlSearch = video.sourceParties.find((set) => set.source === "tl_search")?.parties;
+  const description = video.sourceParties.find((set) => set.source === "description")?.parties;
+  const parties =
+    tlSearch ?? (description?.every((party) => party.length > 0) ? description : undefined) ?? [];
   return {
     youtubeId: video.youtubeId,
     raidType: video.raidType,
@@ -753,7 +752,8 @@ const STEPS: Array<{
 /**
  * One cron tick of the daily collection. Missing YOUTUBE_API_KEY or ANTHROPIC_API_KEY fails before any work. Any
  * failure leaves the run open with its saved progress. PostgreSQL decides whether a new run starts: none starts while
- * a run is open or within a day of the last start. The KV marker set on completion only skips that check.
+ * a run is open or within a day of the last start. The KV marker, set on completion and dated by the run's start, only
+ * skips that check.
  */
 export async function collectRaidVideos(
   env: CollectionEnv,
@@ -799,7 +799,8 @@ export async function collectRaidVideos(
 
   await tick.save(tick.nowIso());
   try {
-    await markKvCacheWindow(env, COLLECTION_MARKER_KEY);
+    // Dated by the run's start, as PostgreSQL's one-a-day check is, so a long run does not push the next day back.
+    await markKvCacheWindow(env, COLLECTION_MARKER_KEY, Date.parse(run.startedAt));
   } catch (error) {
     logger.warn("Raid video collection marker could not be written", {
       error: error instanceof Error ? error.message : String(error),
