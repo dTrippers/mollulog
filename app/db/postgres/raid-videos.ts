@@ -22,21 +22,12 @@ import type {
   RaidVideoCollectionProgress,
   RaidVideoPartySource,
   RaidVideoPartyStudentUids,
-  RaidVideoRankMatchParty,
+  RaidVideoRankMatch,
   RaidVideoSource,
 } from "~/domain/raid-video";
 import { normalizeInstant } from "~/lib/date-time";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
-import {
-  pgRaidVideoChannelsTable,
-  pgRaidVideoCollectionRunsTable,
-  pgRaidVideoRankHintsTable,
-  pgRaidVideoRankMatchesTable,
-  pgRaidVideoSearchQueriesTable,
-  pgRaidVideoSourceBlocksTable,
-  pgRaidVideoSourcePartiesTable,
-  pgRaidVideosTable,
-} from "./schema";
+import { pgRaidVideoChannelsTable, pgRaidVideoCollectionRunsTable, pgRaidVideosTable } from "./schema";
 
 export type PostgresRaidVideoOptions = {
   ctx?: ExecutionContext;
@@ -86,14 +77,7 @@ export type RaidVideoPageQuery = {
   sort?: "published_at_desc" | "score_desc";
 };
 
-export type StoredRaidVideoRankMatch = {
-  raidType: string;
-  season: number;
-  defenseType: string;
-  rank: number;
-  finalRank: number;
-  parties: RaidVideoRankMatchParty[];
-};
+export type StoredRaidVideoRankMatch = RaidVideoRankMatch;
 
 export type StoredRaidVideo = {
   youtubeId: string;
@@ -168,6 +152,10 @@ export async function queryPostgresRaidVideos(
           terrain: pgRaidVideosTable.terrain,
           score: pgRaidVideosTable.score,
           isMock: pgRaidVideosTable.isMock,
+          tlSearchParties: pgRaidVideosTable.tlSearchParties,
+          descriptionParties: pgRaidVideosTable.descriptionParties,
+          rankMatch: pgRaidVideosTable.rankMatch,
+          rankHint: pgRaidVideosTable.rankHint,
         })
         .from(pgRaidVideosTable)
         .where(where)
@@ -175,74 +163,49 @@ export async function queryPostgresRaidVideos(
         .limit(limit)
         .offset(offset);
 
-      const youtubeIds = rows.map((row) => row.youtubeId);
-      if (youtubeIds.length === 0) {
-        return { videos: [], total: Number(totalRow?.value ?? 0) };
-      }
-
-      // One pg client runs one query at a time.
-      const partyRows = await db
-        .select({
-          youtubeId: pgRaidVideoSourcePartiesTable.youtubeId,
-          source: pgRaidVideoSourcePartiesTable.source,
-          parties: pgRaidVideoSourcePartiesTable.parties,
-        })
-        .from(pgRaidVideoSourcePartiesTable)
-        .where(inArray(pgRaidVideoSourcePartiesTable.youtubeId, youtubeIds));
-      const matchRows = await db
-        .select()
-        .from(pgRaidVideoRankMatchesTable)
-        .where(inArray(pgRaidVideoRankMatchesTable.youtubeId, youtubeIds));
-      const hintRows = await db
-        .select({ youtubeId: pgRaidVideoRankHintsTable.youtubeId, rank: pgRaidVideoRankHintsTable.rank })
-        .from(pgRaidVideoRankHintsTable)
-        .where(inArray(pgRaidVideoRankHintsTable.youtubeId, youtubeIds));
-
-      const partiesById = new Map<string, StoredRaidVideo["sourceParties"]>();
-      for (const row of partyRows) {
-        if (row.parties.length === 0) continue;
-        const list = partiesById.get(row.youtubeId) ?? [];
-        list.push({ source: row.source, parties: row.parties });
-        partiesById.set(row.youtubeId, list);
-      }
-      for (const list of partiesById.values()) {
-        list.sort(compareSource);
-      }
-      const matchById = new Map(matchRows.map((row) => [row.youtubeId, row]));
-      const hintById = new Map(hintRows.map((row) => [row.youtubeId, row.rank]));
-
       return {
         total: Number(totalRow?.value ?? 0),
-        videos: rows.map((row): StoredRaidVideo => {
-          const match = matchById.get(row.youtubeId);
-          const hint = hintById.get(row.youtubeId);
-          return {
+        videos: rows.map(
+          ({ tlSearchParties, descriptionParties, rankMatch, rankHint, ...row }): StoredRaidVideo => ({
             ...row,
             // ranks gave RFC 3339 instants in whole seconds, as YouTube publishes them.
             publishedAt: normalizeInstant(row.publishedAt).replace(/\.000Z$/, "Z"),
-            sourceParties: partiesById.get(row.youtubeId) ?? [],
-            rankMatch: match
+            sourceParties: sourcePartySets({ tlSearchParties, descriptionParties }),
+            rankMatch: rankMatch
               ? {
-                  raidType: match.raidType,
-                  season: match.season,
-                  defenseType: match.defenseType,
-                  rank: match.rank,
-                  finalRank: match.finalRank,
-                  parties: match.parties,
+                  raidType: rankMatch.raidType,
+                  season: rankMatch.season,
+                  defenseType: rankMatch.defenseType,
+                  rank: rankMatch.rank,
+                  finalRank: rankMatch.finalRank,
+                  parties: rankMatch.parties,
                 }
               : null,
-            rankHint: !match && hint !== undefined ? { rank: hint } : null,
-          };
-        }),
+            rankHint: !rankMatch && rankHint !== null ? { rank: rankHint } : null,
+          }),
+        ),
       };
     },
     options,
   );
 }
 
-// ranks orders a video's party sets by source name; the page shows the first non-empty one.
-function compareSource(a: { source: string }, b: { source: string }): number {
-  return a.source < b.source ? -1 : a.source > b.source ? 1 : 0;
+/**
+ * A video's party sets as ranks listed them: ordered by source name (description before tl_search), each source only
+ * when it gave a set. The page shows the first non-empty one.
+ */
+function sourcePartySets(row: {
+  tlSearchParties: RaidVideoPartyStudentUids | null;
+  descriptionParties: RaidVideoPartyStudentUids | null;
+}): Array<{ source: RaidVideoPartySource; parties: RaidVideoPartyStudentUids }> {
+  const sets: Array<{ source: RaidVideoPartySource; parties: RaidVideoPartyStudentUids }> = [];
+  if (row.descriptionParties && row.descriptionParties.length > 0) {
+    sets.push({ source: "description", parties: row.descriptionParties });
+  }
+  if (row.tlSearchParties && row.tlSearchParties.length > 0) {
+    sets.push({ source: "tl_search", parties: row.tlSearchParties });
+  }
+  return sets;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -283,7 +246,8 @@ const RUN_START_LOCK_LABEL = "raid_video_collection_runs:start";
 /**
  * The run this tick works on: the open run if there is one, else a new run unless one started within
  * `windowSeconds` before `startedAt`, in which case null (the day's collection has already run). PostgreSQL decides
- * under a transaction lock, so two ticks, or a lost KV marker, never start a second run in the same window.
+ * under a transaction lock, so two ticks, or a lost KV marker, never start a second run in the same window. A new run
+ * takes the search queries' "searched until" times from the latest run.
  */
 export async function startRaidVideoCollectionRun(
   env: Pick<Env, "HYPERDRIVE">,
@@ -309,9 +273,17 @@ export async function startRaidVideoCollectionRun(
         const windowStart = new Date(Date.parse(startedAt) - windowSeconds * 1000).toISOString();
         const [recent] = await tx.select({ id: t.id }).from(t).where(gt(t.startedAt, windowStart)).limit(1);
         if (recent) return null;
-        const [row] = await tx.insert(t).values({ startedAt, progress }).returning({ id: t.id });
+        // Each search query looks back from where the latest run left it.
+        const [latest] = await tx
+          .select({ searchedUntil: sql<Record<string, string> | null>`${t.progress}->'searchedUntil'` })
+          .from(t)
+          .where(sql`${t.progress} ? 'searchedUntil'`)
+          .orderBy(desc(t.id))
+          .limit(1);
+        const started = { ...progress, searchedUntil: { ...(latest?.searchedUntil ?? {}), ...progress.searchedUntil } };
+        const [row] = await tx.insert(t).values({ startedAt, progress: started }).returning({ id: t.id });
         if (!row) throw new Error("raid video collection run insert returned no row");
-        return { id: row.id, startedAt, progress };
+        return { id: row.id, startedAt, progress: started };
       }),
     options,
   );
@@ -338,53 +310,7 @@ export async function saveRaidVideoCollectionProgress(
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Search queries and channels
-
-export type RaidVideoSearchQueryRow = { id: number; query: string; searchedUntil: string | null };
-
-export async function listRaidVideoSearchQueries(
-  env: Pick<Env, "HYPERDRIVE">,
-  options: PostgresRaidVideoOptions = {},
-): Promise<RaidVideoSearchQueryRow[]> {
-  return withRaidVideoDatabase(
-    env,
-    "list_search_queries",
-    async (db) => {
-      const rows = await db
-        .select({
-          id: pgRaidVideoSearchQueriesTable.id,
-          query: pgRaidVideoSearchQueriesTable.query,
-          searchedUntil: pgRaidVideoSearchQueriesTable.searchedUntil,
-        })
-        .from(pgRaidVideoSearchQueriesTable)
-        .orderBy(asc(pgRaidVideoSearchQueriesTable.id));
-      return rows.map((row) => ({
-        ...row,
-        searchedUntil: row.searchedUntil === null ? null : normalizeInstant(row.searchedUntil),
-      }));
-    },
-    options,
-  );
-}
-
-export async function markRaidVideoSearchQuerySearched(
-  env: Pick<Env, "HYPERDRIVE">,
-  queryId: number,
-  searchedUntil: string,
-  options: PostgresRaidVideoOptions = {},
-): Promise<void> {
-  await withRaidVideoDatabase(
-    env,
-    "mark_search_query",
-    async (db) => {
-      await db
-        .update(pgRaidVideoSearchQueriesTable)
-        .set({ searchedUntil, updatedAt: sql`now()` })
-        .where(eq(pgRaidVideoSearchQueriesTable.id, queryId));
-    },
-    options,
-  );
-}
+// Channels
 
 export type RaidVideoChannelRow = {
   id: number;
@@ -546,92 +472,66 @@ export type NewRaidVideo = {
   searchQuery: string | null;
   classification: RaidVideoClassification | null;
   classifiedAt: string | null;
-  sourceParties: Array<{ source: RaidVideoPartySource; parties: RaidVideoPartyStudentUids }>;
+  /** TL Search's formation, or null when TL Search gave none. */
+  tlSearchParties: RaidVideoPartyStudentUids | null;
 };
 
 /**
  * Stores collected videos. As in ranks, a stored video keeps its values: a later sighting only fills what is still
- * empty (a description, channel, score, terrain, or an unknown defense type), and a source's first party set stays.
- * A video that gains a party set and has no exact rank match goes back to the next rank match request.
+ * empty (a description, channel, score, terrain, an unknown defense type, or a missing TL Search formation). A video
+ * that gains a formation goes back to the next rank match request under the rule of `rankMatchedAtOnNewParties`.
  */
 export async function upsertRaidVideos(
   env: Pick<Env, "HYPERDRIVE">,
   videos: NewRaidVideo[],
   options: PostgresRaidVideoOptions = {},
-): Promise<{ inserted: number; partySetsAdded: number }> {
-  if (videos.length === 0) return { inserted: 0, partySetsAdded: 0 };
+): Promise<{ inserted: number }> {
+  if (videos.length === 0) return { inserted: 0 };
   return withRaidVideoDatabase(
     env,
     "upsert_videos",
-    async (db) =>
-      db.transaction(async (tx) => {
-        const t = pgRaidVideosTable;
-        const insertedRows = await tx
-          .insert(t)
-          .values(
-            videos.map(({ sourceParties: _sourceParties, ...video }) => ({
-              ...video,
-            })),
-          )
-          .onConflictDoUpdate({
-            target: t.youtubeId,
-            set: {
-              description: sql`COALESCE(${t.description}, excluded.description)`,
-              channelId: sql`COALESCE(${t.channelId}, excluded.channel_id)`,
-              channelTitle: sql`CASE WHEN ${t.channelTitle} = '' THEN excluded.channel_title ELSE ${t.channelTitle} END`,
-              defenseType: sql`CASE WHEN ${t.defenseType} = 'unknown' THEN excluded.defense_type ELSE ${t.defenseType} END`,
-              terrain: sql`COALESCE(${t.terrain}, excluded.terrain)`,
-              score: sql`COALESCE(${t.score}, excluded.score)`,
-              updatedAt: sql`now()`,
-            },
-          })
-          .returning({ youtubeId: t.youtubeId, inserted: sql<boolean>`(xmax = 0)` });
-
-        const partyValues = videos.flatMap((video) =>
-          video.sourceParties
-            .filter((set) => set.parties.length > 0)
-            .map((set) => ({ youtubeId: video.youtubeId, source: set.source, parties: set.parties })),
-        );
-        let partySetsAdded = 0;
-        if (partyValues.length > 0) {
-          const added = await tx
-            .insert(pgRaidVideoSourcePartiesTable)
-            .values(partyValues)
-            .onConflictDoNothing({
-              target: [pgRaidVideoSourcePartiesTable.youtubeId, pgRaidVideoSourcePartiesTable.source],
-            })
-            .returning({ youtubeId: pgRaidVideoSourcePartiesTable.youtubeId });
-          partySetsAdded = added.length;
-          await resetRankMatchForNewParties(
-            tx,
-            added.map((row) => row.youtubeId),
-          );
-        }
-        return { inserted: insertedRows.filter((row) => row.inserted).length, partySetsAdded };
-      }),
+    async (db) => {
+      const t = pgRaidVideosTable;
+      const rows = await db
+        .insert(t)
+        .values(
+          videos.map((video) => ({
+            ...video,
+            tlSearchParties: video.tlSearchParties && video.tlSearchParties.length > 0 ? video.tlSearchParties : null,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: t.youtubeId,
+          // Every expression reads the row as it was before this statement.
+          set: {
+            description: sql`COALESCE(${t.description}, excluded.description)`,
+            channelId: sql`COALESCE(${t.channelId}, excluded.channel_id)`,
+            channelTitle: sql`CASE WHEN ${t.channelTitle} = '' THEN excluded.channel_title ELSE ${t.channelTitle} END`,
+            defenseType: sql`CASE WHEN ${t.defenseType} = 'unknown' THEN excluded.defense_type ELSE ${t.defenseType} END`,
+            terrain: sql`COALESCE(${t.terrain}, excluded.terrain)`,
+            score: sql`COALESCE(${t.score}, excluded.score)`,
+            tlSearchParties: sql`COALESCE(${t.tlSearchParties}, excluded.tl_search_parties)`,
+            rankMatchedAt: rankMatchedAtOnNewParties(
+              sql`${t.tlSearchParties} IS NULL AND excluded.tl_search_parties IS NOT NULL`,
+            ),
+            updatedAt: sql`now()`,
+          },
+        })
+        .returning({ inserted: sql<boolean>`(xmax = 0)` });
+      return { inserted: rows.filter((row) => row.inserted).length };
+    },
     options,
   );
 }
 
 /**
- * A video that gains a party set goes back to the next rank match request unless it has an exact match or ranks'
- * answer was final without a season to match (rank_match_ranks_loaded null after an answer, which never changes).
+ * rank_matched_at after a write that may give the video a formation it did not have (`gained`): cleared, which sends
+ * the video in the next rank match request, unless it has an exact match or ranks' answer was final without a season
+ * to match (rank_match_ranks_loaded null after an answer, which never changes).
  */
-export function rankMatchResetCondition(youtubeIds: string[]) {
+export function rankMatchedAtOnNewParties(gained: SQL): SQL {
   const t = pgRaidVideosTable;
-  return and(
-    inArray(t.youtubeId, [...new Set(youtubeIds)]),
-    isNotNull(t.rankMatchRanksLoaded),
-    sql`NOT EXISTS (SELECT 1 FROM ${pgRaidVideoRankMatchesTable} WHERE ${pgRaidVideoRankMatchesTable.youtubeId} = ${t.youtubeId})`,
-  );
-}
-
-async function resetRankMatchForNewParties(db: Pick<NodePgDatabase, "update" | "select">, youtubeIds: string[]) {
-  if (youtubeIds.length === 0) return;
-  await db
-    .update(pgRaidVideosTable)
-    .set({ rankMatchedAt: null, updatedAt: sql`now()` })
-    .where(rankMatchResetCondition(youtubeIds));
+  return sql`CASE WHEN (${gained}) AND ${t.rankMatch} IS NULL AND ${t.rankMatchRanksLoaded} IS NOT NULL THEN NULL ELSE ${t.rankMatchedAt} END`;
 }
 
 export type RaidVideoToClassify = { youtubeId: string; title: string; raidType: string; boss: string };
@@ -729,7 +629,7 @@ export async function listRaidVideosForDescriptionParties(
             isNull(pgRaidVideosTable.descriptionPartiesCheckedAt),
             isNotNull(pgRaidVideosTable.description),
             sql`${pgRaidVideosTable.description} <> ''`,
-            sql`NOT EXISTS (SELECT 1 FROM ${pgRaidVideoSourcePartiesTable} WHERE ${pgRaidVideoSourcePartiesTable.youtubeId} = ${pgRaidVideosTable.youtubeId} AND ${pgRaidVideoSourcePartiesTable.source} = 'tl_search')`,
+            isNull(pgRaidVideosTable.tlSearchParties),
           ),
         )
         .orderBy(asc(pgRaidVideosTable.id))
@@ -740,6 +640,10 @@ export async function listRaidVideosForDescriptionParties(
   );
 }
 
+/**
+ * Marks videos' descriptions as read and stores the parties found. A video keeps the first description set it got;
+ * one that gains a set goes back to the next rank match request under the rule of `rankMatchedAtOnNewParties`.
+ */
 export async function saveRaidVideoDescriptionParties(
   env: Pick<Env, "HYPERDRIVE">,
   checkedYoutubeIds: string[],
@@ -753,28 +657,22 @@ export async function saveRaidVideoDescriptionParties(
     "save_description_parties",
     async (db) =>
       db.transaction(async (tx) => {
+        const t = pgRaidVideosTable;
         await tx
-          .update(pgRaidVideosTable)
+          .update(t)
           .set({ descriptionPartiesCheckedAt: checkedAt, updatedAt: sql`now()` })
-          .where(inArray(pgRaidVideosTable.youtubeId, checkedYoutubeIds));
-        if (found.length === 0) return;
-        const added = await tx
-          .insert(pgRaidVideoSourcePartiesTable)
-          .values(
-            found.map((entry) => ({
-              youtubeId: entry.youtubeId,
-              source: "description" as const,
-              parties: entry.parties,
-            })),
-          )
-          .onConflictDoNothing({
-            target: [pgRaidVideoSourcePartiesTable.youtubeId, pgRaidVideoSourcePartiesTable.source],
-          })
-          .returning({ youtubeId: pgRaidVideoSourcePartiesTable.youtubeId });
-        await resetRankMatchForNewParties(
-          tx,
-          added.map((row) => row.youtubeId),
-        );
+          .where(inArray(t.youtubeId, checkedYoutubeIds));
+        for (const entry of found) {
+          if (entry.parties.length === 0) continue;
+          await tx
+            .update(t)
+            .set({
+              descriptionParties: entry.parties,
+              rankMatchedAt: rankMatchedAtOnNewParties(sql`TRUE`),
+              updatedAt: sql`now()`,
+            })
+            .where(and(eq(t.youtubeId, entry.youtubeId), isNull(t.descriptionParties)));
+        }
       }),
     options,
   );
@@ -815,37 +713,22 @@ export async function listRaidVideosToRankMatch(
           publishedAt: t.publishedAt,
           title: t.title,
           description: t.description,
+          tlSearchParties: t.tlSearchParties,
+          descriptionParties: t.descriptionParties,
         })
         .from(t)
         .where(
           and(
-            sql`EXISTS (SELECT 1 FROM ${pgRaidVideoSourcePartiesTable} WHERE ${pgRaidVideoSourcePartiesTable.youtubeId} = ${t.youtubeId})`,
+            or(isNotNull(t.tlSearchParties), isNotNull(t.descriptionParties)),
             or(isNull(t.rankMatchedAt), and(eq(t.rankMatchRanksLoaded, false), lt(t.rankMatchedAt, runStartedAt))),
           ),
         )
         .orderBy(asc(t.id))
         .limit(limit);
-      if (rows.length === 0) return [];
-      const partyRows = await db
-        .select({
-          youtubeId: pgRaidVideoSourcePartiesTable.youtubeId,
-          source: pgRaidVideoSourcePartiesTable.source,
-          parties: pgRaidVideoSourcePartiesTable.parties,
-        })
-        .from(pgRaidVideoSourcePartiesTable)
-        .where(
-          inArray(
-            pgRaidVideoSourcePartiesTable.youtubeId,
-            rows.map((row) => row.youtubeId),
-          ),
-        );
-      return rows.map((row) => ({
+      return rows.map(({ tlSearchParties, descriptionParties, ...row }) => ({
         ...row,
         publishedAt: normalizeInstant(row.publishedAt),
-        sourceParties: partyRows
-          .filter((party) => party.youtubeId === row.youtubeId)
-          .sort(compareSource)
-          .map(({ source, parties }) => ({ source, parties })),
+        sourceParties: sourcePartySets({ tlSearchParties, descriptionParties }),
       }));
     },
     options,
@@ -874,9 +757,6 @@ export async function saveRaidVideoRankMatches(
     "save_rank_matches",
     async (db) =>
       db.transaction(async (tx) => {
-        const youtubeIds = results.map((result) => result.youtubeId);
-        await tx.delete(pgRaidVideoRankMatchesTable).where(inArray(pgRaidVideoRankMatchesTable.youtubeId, youtubeIds));
-        await tx.delete(pgRaidVideoRankHintsTable).where(inArray(pgRaidVideoRankHintsTable.youtubeId, youtubeIds));
         for (const result of results) {
           await tx
             .update(pgRaidVideosTable)
@@ -885,65 +765,13 @@ export async function saveRaidVideoRankMatches(
               rankMatchSeason: result.matchSeason,
               rankMatchRanksLoaded: result.ranksLoaded,
               rankMatchedAt: matchedAt,
+              rankMatch: result.rankMatch,
+              rankHint: !result.rankMatch && result.rankHint ? result.rankHint.rank : null,
               updatedAt: sql`now()`,
             })
             .where(eq(pgRaidVideosTable.youtubeId, result.youtubeId));
         }
-        const matches = results.flatMap((result) =>
-          result.rankMatch ? [{ youtubeId: result.youtubeId, ...result.rankMatch }] : [],
-        );
-        if (matches.length > 0) await tx.insert(pgRaidVideoRankMatchesTable).values(matches);
-        const hints = results.flatMap((result) =>
-          !result.rankMatch && result.rankHint ? [{ youtubeId: result.youtubeId, rank: result.rankHint.rank }] : [],
-        );
-        if (hints.length > 0) await tx.insert(pgRaidVideoRankHintsTable).values(hints);
       }),
-    options,
-  );
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Source blocks
-
-export type RaidVideoSourceBlock = { source: string; status: number; message: string; blockedAt: string };
-
-export async function findRaidVideoSourceBlock(
-  env: Pick<Env, "HYPERDRIVE">,
-  source: string,
-  options: PostgresRaidVideoOptions = {},
-): Promise<RaidVideoSourceBlock | null> {
-  return withRaidVideoDatabase(
-    env,
-    "find_source_block",
-    async (db) => {
-      const [row] = await db
-        .select({
-          source: pgRaidVideoSourceBlocksTable.source,
-          status: pgRaidVideoSourceBlocksTable.status,
-          message: pgRaidVideoSourceBlocksTable.message,
-          blockedAt: pgRaidVideoSourceBlocksTable.blockedAt,
-        })
-        .from(pgRaidVideoSourceBlocksTable)
-        .where(eq(pgRaidVideoSourceBlocksTable.source, source))
-        .limit(1);
-      return row ? { ...row, blockedAt: normalizeInstant(row.blockedAt) } : null;
-    },
-    options,
-  );
-}
-
-/** Records that a source answered 403/429. An existing block keeps its first answer. */
-export async function blockRaidVideoSource(
-  env: Pick<Env, "HYPERDRIVE">,
-  block: RaidVideoSourceBlock,
-  options: PostgresRaidVideoOptions = {},
-): Promise<void> {
-  await withRaidVideoDatabase(
-    env,
-    "block_source",
-    async (db) => {
-      await db.insert(pgRaidVideoSourceBlocksTable).values(block).onConflictDoNothing();
-    },
     options,
   );
 }

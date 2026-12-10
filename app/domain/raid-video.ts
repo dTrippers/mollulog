@@ -43,8 +43,33 @@ export type RaidVideoRankMatchSlot = {
 
 export type RaidVideoRankMatchParty = { students: RaidVideoRankMatchSlot[] };
 
+/** The official rank entry ranks matched a video to exactly, stored as raid_videos.rank_match (ranks' rankMatch). */
+export type RaidVideoRankMatch = {
+  raidType: string;
+  season: number;
+  defenseType: string;
+  rank: number;
+  finalRank: number;
+  parties: RaidVideoRankMatchParty[];
+};
+
 /** BAQL student uids, one array per party. */
 export type RaidVideoPartyStudentUids = string[][];
+
+/**
+ * The YouTube search queries the daily collection runs, in this order (ranks' seeded queries). Each query's
+ * "searched until" time lives in the collection run's progress.
+ */
+export const RAID_VIDEO_SEARCH_QUERIES = [
+  "模擬総力戦",
+  "総力戦",
+  "大決戦",
+  "制約解除決戦",
+  "총력전",
+  "대결전",
+  "모의총력전",
+  "ブルアカ 模擬",
+] as const;
 
 /** A TL Search request: one boss page with one armor filter ("" = none). */
 export type RaidVideoTlSearchVariantKey = `${string}:${string}`;
@@ -73,7 +98,7 @@ export type RaidVideoSearchCandidate = {
  * page token it would have asked for next, so the next tick goes on from that page.
  */
 export type RaidVideoCandidateOrigin =
-  | { kind: "search"; queryId: number; query: string; complete: boolean; nextPageToken: string | null }
+  | { kind: "search"; query: string; complete: boolean; nextPageToken: string | null }
   | { kind: "channel"; channelRowId: number; playlistId: string };
 
 /** One TL Search boss page as read, kept until YouTube's details for its videos are stored. */
@@ -93,10 +118,15 @@ export type RaidVideoCollectionProgress = {
   step: RaidVideoCollectionStep;
   /** YouTube search.list units this run has spent (100 a page). */
   searchUnits: number;
-  /** raid_video_search_queries ids finished in this run (searched, or stopped by the unit budget). */
-  searchedQueryIds: number[];
+  /**
+   * Per search query, the start time of the last run whose search of it finished, from which the next search looks
+   * back. A new run starts from the latest run's map.
+   */
+  searchedUntil: Record<string, string>;
+  /** Search queries finished in this run (searched, or stopped by the unit budget). */
+  searchedQueries: string[];
   /** The query a tick's time budget cut short, and the page the next tick reads first. */
-  searchResume: { queryId: number; pageToken: string } | null;
+  searchResume: { query: string; pageToken: string } | null;
   /** raid_video_channels ids whose uploads were read in this run. */
   checkedChannelIds: number[];
   /**
@@ -108,4 +138,9 @@ export type RaidVideoCollectionProgress = {
   tlSearchDone: RaidVideoTlSearchVariantKey[];
   /** TL Search pages read and not yet stored. */
   tlSearchPending: RaidVideoTlSearchPending[];
+  /**
+   * TL Search's 403/429 answer in this run. While set, the run sends TL Search nothing more and logs an error each
+   * tick that reaches the step; the next day's run starts without it and tries again.
+   */
+  tlSearchBlocked: { status: number; message: string; at: string } | null;
 };

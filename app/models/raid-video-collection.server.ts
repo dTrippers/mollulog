@@ -1,16 +1,12 @@
 import {
   addRaidVideoChannels,
-  blockRaidVideoSource,
   fillRaidVideoDetails,
   findOpenRaidVideoCollectionRun,
-  findRaidVideoSourceBlock,
   findStoredRaidVideos,
   listRaidVideoChannels,
-  listRaidVideoSearchQueries,
   listRaidVideosForDescriptionParties,
   listRaidVideosToClassify,
   listRaidVideosToRankMatch,
-  markRaidVideoSearchQuerySearched,
   type NewRaidVideo,
   type RaidVideoCollectionRun,
   type RaidVideoRankMatchResult,
@@ -23,11 +19,12 @@ import {
   updateRaidVideoChannelUploads,
   upsertRaidVideos,
 } from "~/db/postgres/raid-videos";
-import type {
-  RaidVideoCandidateOrigin,
-  RaidVideoCollectionProgress,
-  RaidVideoSearchCandidate,
-  RaidVideoTlSearchVariantKey,
+import {
+  RAID_VIDEO_SEARCH_QUERIES,
+  type RaidVideoCandidateOrigin,
+  type RaidVideoCollectionProgress,
+  type RaidVideoSearchCandidate,
+  type RaidVideoTlSearchVariantKey,
 } from "~/domain/raid-video";
 import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
 import { getLogger } from "~/lib/observability.server";
@@ -92,7 +89,6 @@ const UPLOADS_MAX_PAGES = 4;
 const TL_SEARCH_MONTHS = 6;
 const MOCK_TITLE_PATTERN = /模擬|모의/;
 const COLLECTED_RAID_TYPES = new Set(["total_assault", "elimination"]);
-const TL_SEARCH_SOURCE = "tl_search";
 
 type CollectionEnv = Env;
 
@@ -111,12 +107,14 @@ export function initialRaidVideoCollectionProgress(): RaidVideoCollectionProgres
   return {
     step: "search",
     searchUnits: 0,
-    searchedQueryIds: [],
+    searchedUntil: {},
+    searchedQueries: [],
     searchResume: null,
     checkedChannelIds: [],
     pending: null,
     tlSearchDone: [],
     tlSearchPending: [],
+    tlSearchBlocked: null,
   };
 }
 
@@ -241,7 +239,7 @@ async function storeClassifiedCandidates(
       searchQuery: origin.kind === "search" ? origin.query : null,
       classification,
       classifiedAt,
-      sourceParties: [],
+      tlSearchParties: null,
     });
   }
   await upsertRaidVideos(tick.env, videos, tick.db());
@@ -272,13 +270,11 @@ async function finishPending(tick: Tick, origin: RaidVideoCandidateOrigin) {
   if (origin.kind === "search") {
     if (origin.nextPageToken) {
       // The tick's time ran out between pages: the next tick reads the query on from this page.
-      tick.progress.searchResume = { queryId: origin.queryId, pageToken: origin.nextPageToken };
+      tick.progress.searchResume = { query: origin.query, pageToken: origin.nextPageToken };
     } else {
-      // A query the day's units cut short keeps searched_until, so the next run covers what it missed.
-      if (origin.complete) {
-        await markRaidVideoSearchQuerySearched(tick.env, origin.queryId, tick.run.startedAt, tick.db());
-      }
-      tick.progress.searchedQueryIds.push(origin.queryId);
+      // A query the day's units cut short keeps its "searched until" time, so the next run covers what it missed.
+      if (origin.complete) tick.progress.searchedUntil[origin.query] = tick.run.startedAt;
+      tick.progress.searchedQueries.push(origin.query);
       tick.progress.searchResume = null;
     }
   } else {
@@ -363,15 +359,18 @@ function lookbackStart(checkedUntil: string | null, runStartedAt: string, firstL
 
 async function runSearchStep(tick: Tick): Promise<boolean> {
   if (!(await drainPending(tick))) return false;
-  const queries = await listRaidVideoSearchQueries(tick.env, tick.db());
-  for (const query of queries) {
-    if (tick.progress.searchedQueryIds.includes(query.id)) continue;
+  for (const query of RAID_VIDEO_SEARCH_QUERIES) {
+    if (tick.progress.searchedQueries.includes(query)) continue;
     if (!tick.hasTime()) return false;
 
-    const publishedAfter = lookbackStart(query.searchedUntil, tick.run.startedAt, FIRST_SEARCH_LOOKBACK_MS);
+    const publishedAfter = lookbackStart(
+      tick.progress.searchedUntil[query] ?? null,
+      tick.run.startedAt,
+      FIRST_SEARCH_LOOKBACK_MS,
+    );
     const resume = tick.progress.searchResume;
     const candidates: RaidVideoSearchCandidate[] = [];
-    let pageToken = resume?.queryId === query.id ? resume.pageToken : undefined;
+    let pageToken = resume?.query === query ? resume.pageToken : undefined;
     let complete = true;
     let nextPageToken: string | null = null;
     for (let page = 0; ; page += 1) {
@@ -387,14 +386,14 @@ async function runSearchStep(tick: Tick): Promise<boolean> {
       // Count the page before it is spent, so a tick that fails after the request still counts it.
       tick.progress.searchUnits += YOUTUBE_SEARCH_PAGE_UNITS;
       await tick.save();
-      const result = await searchYoutubeVideos(tick.youtubeKey(), { query: query.query, publishedAfter, pageToken });
+      const result = await searchYoutubeVideos(tick.youtubeKey(), { query, publishedAfter, pageToken });
       candidates.push(...result.candidates);
       if (!result.nextPageToken) break;
       pageToken = result.nextPageToken;
     }
 
     tick.progress.pending = {
-      origin: { kind: "search", queryId: query.id, query: query.query, complete, nextPageToken },
+      origin: { kind: "search", query, complete, nextPageToken },
       ...(await sortCandidates(tick, candidates)),
     };
     await tick.save();
@@ -526,7 +525,7 @@ function tlSearchNewVideo(
     searchQuery: video.searchQuery,
     classification: null,
     classifiedAt: null,
-    sourceParties: parties ? [{ source: "tl_search", parties }] : [],
+    tlSearchParties: parties,
   };
 }
 
@@ -564,19 +563,22 @@ async function drainTlSearchPending(tick: Tick): Promise<boolean> {
   return true;
 }
 
+function logTlSearchBlocked(tick: Tick) {
+  getLogger(tick.env, tick.options.ctx, { job: "collectRaidVideos" }).error(
+    "TL Search answered 403/429; this run sends it nothing more and the next day's run tries again",
+    { runId: tick.run.id, ...tick.progress.tlSearchBlocked },
+  );
+}
+
 async function runTlSearchStep(tick: Tick): Promise<boolean> {
   if (!(await drainTlSearchPending(tick))) return false;
-  const block = await findRaidVideoSourceBlock(tick.env, TL_SEARCH_SOURCE, tick.db());
-  if (block) {
-    getLogger(tick.env, tick.options.ctx, { job: "collectRaidVideos" }).error(
-      "TL Search is blocked; the run skips it until the block row is removed",
-      { status: block.status, blockedAt: block.blockedAt, message: block.message },
-    );
+  if (tick.progress.tlSearchBlocked) {
+    logTlSearchBlocked(tick);
     return true;
   }
   const schedules = [...(await tick.schedules("jp")), ...(await tick.schedules("gl"))];
   const failures: string[] = [];
-  for (const boss of tlSearchBossesFromSchedules(schedules, tick.nowMs())) {
+  bosses: for (const boss of tlSearchBossesFromSchedules(schedules, tick.nowMs())) {
     for (const variant of tlSearchVariantsFor(boss.raidType)) {
       const key: RaidVideoTlSearchVariantKey = `${boss.uid}:${variant.armorId}`;
       if (tick.progress.tlSearchDone.includes(key)) continue;
@@ -593,17 +595,11 @@ async function runTlSearchStep(tick: Tick): Promise<boolean> {
         const status = error instanceof TlSearchError ? error.status : undefined;
         const message = error instanceof Error ? error.message : String(error);
         if (isTlSearchBlockStatus(status)) {
-          // The block outlives the run: no later run sends TL Search anything until the row is removed by hand.
-          await blockRaidVideoSource(
-            tick.env,
-            { source: TL_SEARCH_SOURCE, status: status!, message, blockedAt: tick.nowIso() },
-            tick.db(),
-          );
+          // The rest of this run sends TL Search nothing; the next day's run tries again.
+          tick.progress.tlSearchBlocked = { status: status!, message, at: tick.nowIso() };
           await tick.save();
-          throw new TlSearchError(
-            `TL Search answered HTTP ${status}; TL Search is blocked until cleared by hand`,
-            status,
-          );
+          logTlSearchBlocked(tick);
+          break bosses;
         }
         failures.push(`${key}: ${message}`);
         await tick.save();
@@ -689,8 +685,7 @@ async function runDescriptionPartiesStep(tick: Tick): Promise<boolean> {
 export function rankMatchRequestVideo(video: RaidVideoToRankMatch): RankMatchRequestVideo {
   const tlSearch = video.sourceParties.find((set) => set.source === "tl_search")?.parties;
   const description = video.sourceParties.find((set) => set.source === "description")?.parties;
-  const parties =
-    tlSearch ?? (description?.every((party) => party.length > 0) ? description : undefined) ?? [];
+  const parties = tlSearch ?? (description?.every((party) => party.length > 0) ? description : undefined) ?? [];
   return {
     youtubeId: video.youtubeId,
     raidType: video.raidType,

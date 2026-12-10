@@ -29,9 +29,8 @@ import type {
   RaidVideoChannelFoundBy,
   RaidVideoClassification,
   RaidVideoCollectionProgress,
-  RaidVideoPartySource,
   RaidVideoPartyStudentUids,
-  RaidVideoRankMatchParty,
+  RaidVideoRankMatch,
   RaidVideoSource,
 } from "~/domain/raid-video";
 import type { RecruitGoal } from "~/domain/recruit-recommendation";
@@ -1713,10 +1712,14 @@ export const pgRaidVideosTable = pgTable(
     classification: jsonb().$type<RaidVideoClassification>(),
     classifiedAt: exactTimestamptz("classified_at"),
     descriptionPartiesCheckedAt: exactTimestamptz("description_parties_checked_at"),
+    tlSearchParties: jsonb("tl_search_parties").$type<RaidVideoPartyStudentUids>(),
+    descriptionParties: jsonb("description_parties").$type<RaidVideoPartyStudentUids>(),
     rankMatchRaidType: text("rank_match_raid_type"),
     rankMatchSeason: integer("rank_match_season"),
     rankMatchRanksLoaded: boolean("rank_match_ranks_loaded"),
     rankMatchedAt: exactTimestamptz("rank_matched_at"),
+    rankMatch: jsonb("rank_match").$type<RaidVideoRankMatch>(),
+    rankHint: integer("rank_hint"),
     createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
     updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
   },
@@ -1728,48 +1731,6 @@ export const pgRaidVideosTable = pgTable(
     index("raid_videos_description_parties_checked_at_idx").on(table.descriptionPartiesCheckedAt),
     index("raid_videos_rank_matched_at_idx").on(table.rankMatchedAt),
   ],
-);
-
-export const pgRaidVideoSourcePartiesTable = pgTable(
-  "raid_video_source_parties",
-  {
-    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
-    youtubeId: text("youtube_id").notNull(),
-    source: text().$type<RaidVideoPartySource>().notNull(),
-    parties: jsonb().$type<RaidVideoPartyStudentUids>().notNull(),
-    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
-    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
-  },
-  (table) => [uniqueIndex("raid_video_source_parties_youtube_id_source_uidx").on(table.youtubeId, table.source)],
-);
-
-export const pgRaidVideoRankMatchesTable = pgTable(
-  "raid_video_rank_matches",
-  {
-    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
-    youtubeId: text("youtube_id").notNull(),
-    raidType: text("raid_type").notNull(),
-    season: integer().notNull(),
-    defenseType: text("defense_type").notNull(),
-    rank: integer().notNull(),
-    finalRank: integer("final_rank").notNull(),
-    parties: jsonb().$type<RaidVideoRankMatchParty[]>().notNull(),
-    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
-    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
-  },
-  (table) => [uniqueIndex("raid_video_rank_matches_youtube_id_uidx").on(table.youtubeId)],
-);
-
-export const pgRaidVideoRankHintsTable = pgTable(
-  "raid_video_rank_hints",
-  {
-    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
-    youtubeId: text("youtube_id").notNull(),
-    rank: integer().notNull(),
-    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
-    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
-  },
-  (table) => [uniqueIndex("raid_video_rank_hints_youtube_id_uidx").on(table.youtubeId)],
 );
 
 export const pgRaidVideoChannelsTable = pgTable(
@@ -1789,18 +1750,6 @@ export const pgRaidVideoChannelsTable = pgTable(
   (table) => [uniqueIndex("raid_video_channels_channel_id_uidx").on(table.channelId)],
 );
 
-export const pgRaidVideoSearchQueriesTable = pgTable(
-  "raid_video_search_queries",
-  {
-    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
-    query: text().notNull(),
-    searchedUntil: exactTimestamptz("searched_until"),
-    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
-    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
-  },
-  (table) => [uniqueIndex("raid_video_search_queries_query_uidx").on(table.query)],
-);
-
 export const pgRaidVideoCollectionRunsTable = pgTable(
   "raid_video_collection_runs",
   {
@@ -1813,12 +1762,3 @@ export const pgRaidVideoCollectionRunsTable = pgTable(
   },
   (table) => [index("raid_video_collection_runs_completed_at_idx").on(table.completedAt)],
 );
-
-/** A collection source that answered 403/429; the daily job skips it while the row exists. Cleared by hand. */
-export const pgRaidVideoSourceBlocksTable = pgTable("raid_video_source_blocks", {
-  source: text().primaryKey(),
-  status: integer().notNull(),
-  message: text().notNull(),
-  blockedAt: exactTimestamptz("blocked_at").notNull(),
-  createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
-});

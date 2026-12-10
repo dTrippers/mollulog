@@ -4,12 +4,12 @@ import { resolve } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "@jest/globals";
 import { Client } from "pg";
 import {
-  blockRaidVideoSource,
   fillRaidVideoDetails,
-  findRaidVideoSourceBlock,
   findStoredRaidVideos,
+  listRaidVideosToRankMatch,
   type NewRaidVideo,
   saveRaidVideoCollectionProgress,
+  saveRaidVideoDescriptionParties,
   saveRaidVideoRankMatches,
   startRaidVideoCollectionRun,
   upsertRaidVideos,
@@ -30,11 +30,7 @@ async function query(text: string) {
   return (await admin.query(text)).rows;
 }
 
-function video(
-  youtubeId: string,
-  parties: string[][],
-  source: "description" | "tl_search" = "description",
-): NewRaidVideo {
+function video(youtubeId: string, tlSearchParties: string[][] | null = null): NewRaidVideo {
   return {
     youtubeId,
     title: "t",
@@ -53,7 +49,7 @@ function video(
     searchQuery: null,
     classification: null,
     classifiedAt: null,
-    sourceParties: [{ source, parties }],
+    tlSearchParties,
   };
 }
 
@@ -67,9 +63,7 @@ describeDatabase("raid videos on PostgreSQL", () => {
   });
 
   beforeEach(async () => {
-    await admin.query(
-      "TRUNCATE raid_videos, raid_video_source_parties, raid_video_rank_matches, raid_video_collection_runs, raid_video_source_blocks",
-    );
+    await admin.query("TRUNCATE raid_videos, raid_video_channels, raid_video_collection_runs");
   });
 
   afterAll(async () => {
@@ -100,10 +94,39 @@ describeDatabase("raid videos on PostgreSQL", () => {
     expect((await startRaidVideoCollectionRun(env, "2026-12-13T00:00:00.000Z", day, p, options))?.id).toBe(next!.id);
   });
 
+  it("carries each query's searched-until time over from the latest run", async () => {
+    const day = 24 * 60 * 60;
+    const p = initialRaidVideoCollectionProgress();
+    const first = await startRaidVideoCollectionRun(env, "2026-12-10T00:00:00.000Z", day, p, options);
+    expect(first?.progress.searchedUntil).toEqual({});
+    const searchedUntil = { 総力戦: "2026-12-10T00:00:00.000Z" };
+    await saveRaidVideoCollectionProgress(
+      env,
+      first!.id,
+      { ...p, step: "done", searchedUntil },
+      "2026-12-10T01:00:00.000Z",
+      options,
+    );
+    const second = await startRaidVideoCollectionRun(env, "2026-12-11T00:00:00.000Z", day, p, options);
+    expect(second?.progress.searchedUntil).toEqual(searchedUntil);
+    const stored = await query(
+      `SELECT progress->'searchedUntil' AS s FROM raid_video_collection_runs WHERE id = ${second!.id}`,
+    );
+    expect(stored[0].s).toEqual(searchedUntil);
+  });
+
   it("re-queues on new parties except a final null, and fills details only where missing", async () => {
     const a = ["10001", "10002", "10003", "10004", "10005", "10006"];
     const b = ["10011", "10012", "10013", "10014", "10015", "10016"];
-    await upsertRaidVideos(env, [video("final", [a]), video("pending", [a]), video("loaded", [a])], options);
+    await upsertRaidVideos(env, [video("final"), video("pending"), video("loaded"), video("none")], options);
+    expect(await listRaidVideosToRankMatch(env, "2026-12-10T00:00:00.000Z", 10, options)).toEqual([]);
+    await saveRaidVideoDescriptionParties(
+      env,
+      ["final", "pending", "loaded", "none"],
+      ["final", "pending", "loaded"].map((youtubeId) => ({ youtubeId, parties: [a, []] })),
+      "2026-12-09T00:00:00.000Z",
+      options,
+    );
     await saveRaidVideoRankMatches(
       env,
       [
@@ -127,18 +150,44 @@ describeDatabase("raid videos on PostgreSQL", () => {
       "2026-12-10T00:00:00.000Z",
       options,
     );
-    await upsertRaidVideos(
-      env,
-      [video("final", [b], "tl_search"), video("pending", [b], "tl_search"), video("loaded", [b], "tl_search")],
-      options,
-    );
+    await upsertRaidVideos(env, [video("final", [b]), video("pending", [b]), video("loaded", [b])], options);
     const rows = await query(
       "SELECT youtube_id, rank_matched_at IS NULL AS queued, rank_match_ranks_loaded FROM raid_videos ORDER BY youtube_id",
     );
     expect(rows).toEqual([
       { youtube_id: "final", queued: false, rank_match_ranks_loaded: null },
       { youtube_id: "loaded", queued: true, rank_match_ranks_loaded: false },
+      { youtube_id: "none", queued: true, rank_match_ranks_loaded: null },
       { youtube_id: "pending", queued: true, rank_match_ranks_loaded: null },
+    ]);
+    // A stored set is never replaced; the description keeps its dropped party as an empty array.
+    await upsertRaidVideos(env, [video("loaded", [a])], options);
+    await saveRaidVideoDescriptionParties(
+      env,
+      ["loaded"],
+      [{ youtubeId: "loaded", parties: [b] }],
+      "2026-12-10T00:00:00.000Z",
+      options,
+    );
+    expect(
+      await query("SELECT tl_search_parties, description_parties FROM raid_videos WHERE youtube_id = 'loaded'"),
+    ).toEqual([{ tl_search_parties: [b], description_parties: [a, []] }]);
+    const toMatch = await listRaidVideosToRankMatch(env, "2026-12-10T00:00:00.000Z", 10, options);
+    expect(toMatch.map((v) => [v.youtubeId, v.sourceParties])).toEqual([
+      [
+        "pending",
+        [
+          { source: "description", parties: [a, []] },
+          { source: "tl_search", parties: [b] },
+        ],
+      ],
+      [
+        "loaded",
+        [
+          { source: "description", parties: [a, []] },
+          { source: "tl_search", parties: [b] },
+        ],
+      ],
     ]);
 
     await query(
@@ -165,27 +214,5 @@ describeDatabase("raid videos on PostgreSQL", () => {
       { youtube_id: "final", description: "d", channel_id: "c1", channel_title: "ch", boss: "kaiten" },
       { youtube_id: "loaded", description: "kept", channel_id: "c0", channel_title: "kept", boss: "kaiten" },
     ]);
-  });
-
-  it("keeps a source block until it is removed by hand", async () => {
-    expect(await findRaidVideoSourceBlock(env, "tl_search", options)).toBeNull();
-    await blockRaidVideoSource(
-      env,
-      { source: "tl_search", status: 429, message: "m1", blockedAt: "2026-12-10T00:00:00.000Z" },
-      options,
-    );
-    await blockRaidVideoSource(
-      env,
-      { source: "tl_search", status: 403, message: "m2", blockedAt: "2026-12-11T00:00:00.000Z" },
-      options,
-    );
-    expect(await findRaidVideoSourceBlock(env, "tl_search", options)).toEqual({
-      source: "tl_search",
-      status: 429,
-      message: "m1",
-      blockedAt: "2026-12-10T00:00:00.000Z",
-    });
-    await query("DELETE FROM raid_video_source_blocks WHERE source = 'tl_search'");
-    expect(await findRaidVideoSourceBlock(env, "tl_search", options)).toBeNull();
   });
 });
