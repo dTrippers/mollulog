@@ -92,8 +92,9 @@ function hashName(name: string): string {
 }
 
 /**
- * The `student_uid` a favorite of a student named only by name is stored under until the student has a uid. Yuuka's
- * 「즐겨찾기 이전」 computes the same key and moves such favorites to the uid, so the two must stay identical.
+ * The `student_uid` a favorite of a student named only by name is stored under until the student has a uid. The cron
+ * (`migrateProvisionalFavorites`) moves such favorites to the uid once BAQL links the student, and Yuuka's 「즐겨찾기
+ * 이전」 computes the same key for an operator, so the two must stay identical.
  */
 export function getProvisionalRecruitmentStudentKey(studentName: string): string {
   return `${PROVISIONAL_STUDENT_KEY_PREFIX}${hashName(normalizeRecruitmentStudentName(studentName))}`;

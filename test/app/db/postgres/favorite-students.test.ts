@@ -2,7 +2,9 @@ import { describe, expect, it, jest } from "@jest/globals";
 import type { Client } from "pg";
 import {
   getPostgresFavoritedCounts,
+  getPostgresProvisionalFavoriteGroups,
   getPostgresUserFavoritedStudents,
+  movePostgresProvisionalFavorites,
   setPostgresFavoriteState,
 } from "~/db/postgres/favorite-students";
 
@@ -65,5 +67,45 @@ describe("PostgreSQL favorite students", () => {
     const sqlTexts = query.mock.calls.map(([config]) => (config as { text: string }).text);
     expect(sqlTexts[0]).toContain("do nothing");
     expect(sqlTexts[1]).toContain('delete from "content_favorite_students"');
+  });
+
+  it("counts provisional favorites by content and key", async () => {
+    const { client, query } = createClient(() => [["content-1", "provisional:s2hbca", "14"]]);
+
+    await expect(getPostgresProvisionalFavoriteGroups(env, { createClient: () => client })).resolves.toEqual([
+      { contentId: "content-1", provisionalKey: "provisional:s2hbca", favoriteRows: 14 },
+    ]);
+
+    const [config, values] = query.mock.calls[0] ?? [];
+    expect((config as { text: string }).text).toContain('"student_uid" like $1');
+    expect(values).toEqual(["provisional:%"]);
+  });
+
+  it("moves provisional favorites in one transaction, dropping a user's duplicate first", async () => {
+    const query = jest.fn(async (config: string | { text: string }, _values?: unknown[]) => {
+      const text = typeof config === "string" ? config : config.text;
+      return { rows: [], rowCount: text.includes("DELETE") ? 1 : text.includes("UPDATE") ? 13 : 0 };
+    });
+    const client = {
+      connect: jest.fn(async () => undefined),
+      end: jest.fn(async () => undefined),
+      query,
+    } as unknown as Client;
+
+    await expect(
+      movePostgresProvisionalFavorites(
+        env,
+        { contentId: "content-1", provisionalKey: "provisional:s2hbca", targetUid: "10155" },
+        { createClient: () => client },
+      ),
+    ).resolves.toEqual({ removedDuplicates: 1, moved: 13 });
+
+    const texts = query.mock.calls.map(([config]) => (typeof config === "string" ? config : config.text));
+    expect(texts[0]).toBe("begin");
+    expect(texts[1]).toContain("DELETE FROM content_favorite_students");
+    expect(texts[2]).toContain("UPDATE content_favorite_students");
+    expect(texts[3]).toBe("commit");
+    expect(query.mock.calls[1]?.[1]).toEqual(["provisional:s2hbca", "content-1", "10155"]);
+    expect(query.mock.calls[2]?.[1]).toEqual(["10155", "provisional:s2hbca", "content-1"]);
   });
 });

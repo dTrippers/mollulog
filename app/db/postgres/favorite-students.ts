@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray, like, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { nanoid } from "nanoid/non-secure";
 import { pgFavoriteStudentsTable } from "~/db/postgres/schema";
@@ -125,6 +125,67 @@ export async function setPostgresFavoriteState(
           ],
         });
     },
+    options,
+  );
+}
+
+/** The favorites stored under a provisional key (`provisional:`), counted by content and key. */
+export type ProvisionalFavoriteGroup = { contentId: string; provisionalKey: string; favoriteRows: number };
+
+export async function getPostgresProvisionalFavoriteGroups(
+  env: Pick<Env, "HYPERDRIVE">,
+  options: PostgresFavoriteOptions = {},
+): Promise<ProvisionalFavoriteGroup[]> {
+  const rows = await withFavoriteDatabase(
+    env,
+    "get_provisional_groups",
+    (db) =>
+      db
+        .select({
+          contentId: pgFavoriteStudentsTable.timelineContentUid,
+          provisionalKey: pgFavoriteStudentsTable.studentUid,
+          favoriteRows: count(),
+        })
+        .from(pgFavoriteStudentsTable)
+        .where(like(pgFavoriteStudentsTable.studentUid, "provisional:%"))
+        .groupBy(pgFavoriteStudentsTable.timelineContentUid, pgFavoriteStudentsTable.studentUid),
+    options,
+  );
+  return rows.map((row) => ({ ...row, favoriteRows: Number(row.favoriteRows) }));
+}
+
+/**
+ * Moves a content's favorites under `provisionalKey` to the student `targetUid`, in one transaction: a user who also
+ * favorites `targetUid` loses only the provisional row, every other provisional row takes `targetUid`.
+ */
+export async function movePostgresProvisionalFavorites(
+  env: Pick<Env, "HYPERDRIVE">,
+  key: { contentId: string; provisionalKey: string; targetUid: string },
+  options: PostgresFavoriteOptions = {},
+): Promise<{ removedDuplicates: number; moved: number }> {
+  return withFavoriteDatabase(
+    env,
+    "move_provisional",
+    (db) =>
+      db.transaction(async (tx) => {
+        const removed = await tx.execute(sql`
+          DELETE FROM content_favorite_students AS provisional
+          WHERE provisional.student_uid = ${key.provisionalKey}
+            AND provisional.timeline_content_uid = ${key.contentId}
+            AND EXISTS (
+              SELECT 1 FROM content_favorite_students AS target
+              WHERE target.user_id = provisional.user_id
+                AND target.timeline_content_uid = provisional.timeline_content_uid
+                AND target.student_uid = ${key.targetUid}
+            )
+        `);
+        const moved = await tx.execute(sql`
+          UPDATE content_favorite_students
+          SET student_uid = ${key.targetUid}, updated_at = CURRENT_TIMESTAMP
+          WHERE student_uid = ${key.provisionalKey} AND timeline_content_uid = ${key.contentId}
+        `);
+        return { removedDuplicates: removed.rowCount ?? 0, moved: moved.rowCount ?? 0 };
+      }),
     options,
   );
 }

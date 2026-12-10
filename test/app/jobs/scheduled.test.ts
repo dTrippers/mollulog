@@ -5,6 +5,7 @@ import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resour
 import { getItemCatalogResources } from "~/models/item-catalog";
 import { getMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
+import { migrateProvisionalFavorites } from "~/models/provisional-favorite-migration.server";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
 import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
@@ -85,6 +86,10 @@ jest.mock("~/models/recruitment-pages.server", () => ({
   warmRecruitmentPagesCache: jest.fn(),
 }));
 
+jest.mock("~/models/provisional-favorite-migration.server", () => ({
+  migrateProvisionalFavorites: jest.fn(),
+}));
+
 jest.mock("~/models/raid-season.server", () => ({
   warmKoreanRaidCache: jest.fn(),
 }));
@@ -144,6 +149,9 @@ const mockedWarmRecruitmentPagesCache = warmRecruitmentPagesCache as jest.Mocked
   typeof warmRecruitmentPagesCache
 >;
 const mockedWarmRaidCache = warmKoreanRaidCache as jest.MockedFunction<typeof warmKoreanRaidCache>;
+const mockedMigrateProvisionalFavorites = migrateProvisionalFavorites as jest.MockedFunction<
+  typeof migrateProvisionalFavorites
+>;
 
 function createEnv(markers: Record<string, string | null> = {}) {
   const kv = {
@@ -184,6 +192,7 @@ beforeEach(() => {
   mockedGetRecruitTicketSource.mockResolvedValue({ products: [], pools: [], items: {}, productItemUids: [] });
   mockedReconcileOcrJobs.mockResolvedValue();
   mockedPublishPendingOcrOutbox.mockResolvedValue(0);
+  mockedMigrateProvisionalFavorites.mockResolvedValue();
 });
 
 afterEach(() => {
@@ -204,6 +213,7 @@ describe("runScheduledJobs", () => {
     );
     expect(mockedSyncYoutubeCommunityPosts).not.toHaveBeenCalled();
     expect(mockedSyncRawStudents).not.toHaveBeenCalled();
+    expect(mockedMigrateProvisionalFavorites).not.toHaveBeenCalled();
   });
 
   it("runs scheduled sync jobs", async () => {
@@ -231,6 +241,7 @@ describe("runScheduledJobs", () => {
     expect(mockedGetFurnitureCatalogSource).toHaveBeenCalledWith(env, true);
     expect(mockedGetCampaignFarmingStages).toHaveBeenCalledWith(env, true);
     expect(mockedGetRecruitTicketSource).toHaveBeenCalledWith(env, true);
+    expect(mockedMigrateProvisionalFavorites).toHaveBeenCalledWith(env, ctx);
     expect(kv.put).toHaveBeenCalledWith(
       SOURCE_WARM_MARKER_KEY,
       JSON.stringify({ _ver: 2, data: true, cachedAt: now }),
