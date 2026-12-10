@@ -11,6 +11,7 @@ import {
   saveRaidVideoCollectionProgress,
   saveRaidVideoDescriptionParties,
   saveRaidVideoRankMatches,
+  saveRaidVideoTlSearchBlock,
   startRaidVideoCollectionRun,
   upsertRaidVideos,
 } from "~/db/postgres/raid-videos";
@@ -86,7 +87,14 @@ describeDatabase("raid videos on PostgreSQL", () => {
     expect(ids.size).toBe(1);
     expect((await query("SELECT count(*)::int AS n FROM raid_video_collection_runs"))[0].n).toBe(1);
     const runId = results[0]!.id;
-    await saveRaidVideoCollectionProgress(env, runId, { ...p, step: "done" }, "2026-12-10T01:00:00.000Z", options);
+    await saveRaidVideoCollectionProgress(
+      env,
+      runId,
+      JSON.stringify(results[0]!.progress),
+      { ...p, step: "done" },
+      "2026-12-10T01:00:00.000Z",
+      options,
+    );
     expect(await startRaidVideoCollectionRun(env, "2026-12-10T20:00:00.000Z", day, p, options)).toBeNull();
     const next = await startRaidVideoCollectionRun(env, "2026-12-11T00:00:01.000Z", day, p, options);
     expect(next?.id).not.toBe(runId);
@@ -103,6 +111,7 @@ describeDatabase("raid videos on PostgreSQL", () => {
     await saveRaidVideoCollectionProgress(
       env,
       first!.id,
+      JSON.stringify(first!.progress),
       { ...p, step: "done", searchedUntil },
       "2026-12-10T01:00:00.000Z",
       options,
@@ -113,6 +122,25 @@ describeDatabase("raid videos on PostgreSQL", () => {
       `SELECT progress->'searchedUntil' AS s FROM raid_video_collection_runs WHERE id = ${second!.id}`,
     );
     expect(stored[0].s).toEqual(searchedUntil);
+  });
+
+  it("saves progress only over what a tick read, and keeps a block a lost save carried", async () => {
+    const p = initialRaidVideoCollectionProgress();
+    const run = await startRaidVideoCollectionRun(env, "2026-12-10T00:00:00.000Z", 24 * 60 * 60, p, options);
+    const read = JSON.stringify(run!.progress);
+    const searchedUntil = { 総力戦: "2026-12-10T00:00:00.000Z" };
+    // The faster tick saves first; the slower one, which read the same progress, may not save over it.
+    expect(await saveRaidVideoCollectionProgress(env, run!.id, read, { ...p, searchedUntil }, null, options)).toBe(
+      true,
+    );
+    expect(await saveRaidVideoCollectionProgress(env, run!.id, read, { ...p, step: "channels" }, null, options)).toBe(
+      false,
+    );
+    const block = { status: 429, message: "TL Search returned status 429", at: "2026-12-10T00:10:00.000Z" };
+    await saveRaidVideoTlSearchBlock(env, run!.id, block, options);
+    const stored = await query(`SELECT progress, completed_at FROM raid_video_collection_runs WHERE id = ${run!.id}`);
+    expect(stored[0].progress).toEqual({ ...p, searchedUntil, tlSearchBlocked: block });
+    expect(stored[0].completed_at).toBeNull();
   });
 
   it("re-queues on new parties except a final null, and fills details only where missing", async () => {

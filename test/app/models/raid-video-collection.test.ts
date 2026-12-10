@@ -13,6 +13,7 @@ jest.mock("~/db/postgres/raid-videos", () => ({
   saveRaidVideoCollectionProgress: jest.fn(),
   saveRaidVideoDescriptionParties: jest.fn(),
   saveRaidVideoRankMatches: jest.fn(),
+  saveRaidVideoTlSearchBlock: jest.fn(),
   startRaidVideoCollectionRun: jest.fn(),
   updateRaidVideoChannelUploads: jest.fn(),
   upsertRaidVideos: jest.fn(),
@@ -76,6 +77,7 @@ import {
   type RaidVideoToRankMatch,
   saveRaidVideoCollectionProgress,
   saveRaidVideoRankMatches,
+  saveRaidVideoTlSearchBlock,
   startRaidVideoCollectionRun,
   upsertRaidVideos,
 } from "~/db/postgres/raid-videos";
@@ -150,7 +152,7 @@ function emptyLaterSteps() {
 }
 
 function lastSavedProgress(): RaidVideoCollectionProgress {
-  return jest.mocked(saveRaidVideoCollectionProgress).mock.lastCall![2];
+  return jest.mocked(saveRaidVideoCollectionProgress).mock.lastCall![3];
 }
 
 function youtubeDetail(youtubeId: string) {
@@ -172,7 +174,7 @@ beforeEach(() => {
   jest.mocked(getLogger).mockReturnValue(logger as unknown as ReturnType<typeof getLogger>);
   jest.mocked(isKvCacheWindowFresh).mockResolvedValue(false);
   jest.mocked(markKvCacheWindow).mockResolvedValue(undefined as never);
-  jest.mocked(saveRaidVideoCollectionProgress).mockResolvedValue();
+  jest.mocked(saveRaidVideoCollectionProgress).mockResolvedValue(true);
   jest.mocked(fetchRaidVideoStudentNames).mockResolvedValue([]);
   jest.mocked(getAllRaidSchedules).mockResolvedValue([]);
 });
@@ -276,6 +278,7 @@ describe("collectRaidVideos", () => {
     expect(saveRaidVideoCollectionProgress).toHaveBeenLastCalledWith(
       env,
       7,
+      expect.any(String),
       expect.objectContaining({ step: "done" }),
       "2026-12-10T00:00:00.000Z",
       expect.anything(),
@@ -317,6 +320,7 @@ describe("collectRaidVideos", () => {
     expect(saveRaidVideoCollectionProgress).toHaveBeenLastCalledWith(
       env,
       7,
+      expect.any(String),
       expect.objectContaining({ step: "done" }),
       "2026-12-10T00:00:00.000Z",
       expect.anything(),
@@ -376,6 +380,39 @@ describe("collectRaidVideos", () => {
       expect.objectContaining({ status: 403 }),
     );
     expect(listRaidVideosToClassify).toHaveBeenCalled();
+  });
+
+  it("keeps a block whose save lost to an overlapping tick, and stops this tick", async () => {
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(run({ step: "tl_search" }));
+    jest.mocked(getAllRaidSchedules).mockResolvedValue([kaiten]);
+    jest.mocked(fetchTlSearchVariant).mockRejectedValue(new TlSearchError("TL Search returned status 429", 429));
+    jest.mocked(saveRaidVideoCollectionProgress).mockResolvedValue(false);
+    emptyLaterSteps();
+
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "superseded", runId: 7 });
+
+    expect(saveRaidVideoTlSearchBlock).toHaveBeenCalledWith(
+      env,
+      7,
+      { status: 429, message: "TL Search returned status 429", at: "2026-12-10T00:00:00.000Z" },
+      expect.anything(),
+    );
+    expect(fetchTlSearchVariant).toHaveBeenCalledTimes(1);
+    expect(listRaidVideosToClassify).not.toHaveBeenCalled();
+  });
+
+  it("saves each tick's progress only over what it read, and stops when another tick saved first", async () => {
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(run({ step: "rank_match" }));
+    jest.mocked(listRaidVideosToRankMatch).mockResolvedValue([]);
+    jest.mocked(saveRaidVideoCollectionProgress).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "superseded", runId: 7 });
+
+    const [first, second] = jest.mocked(saveRaidVideoCollectionProgress).mock.calls;
+    expect(JSON.parse(first![2]).step).toBe("rank_match");
+    // The second save expects what the first one stored.
+    expect(JSON.parse(second![2]).step).toBe("done");
+    expect(markKvCacheWindow).not.toHaveBeenCalled();
   });
 
   it("starts a new run with TL Search unblocked", () => {

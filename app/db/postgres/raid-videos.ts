@@ -289,21 +289,53 @@ export async function startRaidVideoCollectionRun(
   );
 }
 
+/**
+ * Saves a tick's progress only over the progress it read (`expectedProgress`, its JSON), on a run still open. False
+ * when another tick saved first, so a tick that outlived the next one never rewinds what that one stored.
+ */
 export async function saveRaidVideoCollectionProgress(
   env: Pick<Env, "HYPERDRIVE">,
   runId: number,
+  expectedProgress: string,
   progress: RaidVideoCollectionProgress,
   completedAt: string | null,
+  options: PostgresRaidVideoOptions = {},
+): Promise<boolean> {
+  return withRaidVideoDatabase(
+    env,
+    "save_run_progress",
+    async (db) => {
+      const t = pgRaidVideoCollectionRunsTable;
+      const saved = await db
+        .update(t)
+        .set({ progress, completedAt, updatedAt: sql`now()` })
+        .where(and(eq(t.id, runId), isNull(t.completedAt), sql`${t.progress} = ${expectedProgress}::jsonb`))
+        .returning({ id: t.id });
+      return saved.length > 0;
+    },
+    options,
+  );
+}
+
+/** Sets the TL Search block on the stored progress whatever else it holds, for a tick whose own save lost. */
+export async function saveRaidVideoTlSearchBlock(
+  env: Pick<Env, "HYPERDRIVE">,
+  runId: number,
+  block: NonNullable<RaidVideoCollectionProgress["tlSearchBlocked"]>,
   options: PostgresRaidVideoOptions = {},
 ): Promise<void> {
   await withRaidVideoDatabase(
     env,
-    "save_run_progress",
+    "save_run_tl_search_block",
     async (db) => {
+      const t = pgRaidVideoCollectionRunsTable;
       await db
-        .update(pgRaidVideoCollectionRunsTable)
-        .set({ progress, completedAt, updatedAt: sql`now()` })
-        .where(eq(pgRaidVideoCollectionRunsTable.id, runId));
+        .update(t)
+        .set({
+          progress: sql`jsonb_set(${t.progress}, '{tlSearchBlocked}', ${JSON.stringify(block)}::jsonb)`,
+          updatedAt: sql`now()`,
+        })
+        .where(eq(t.id, runId));
     },
     options,
   );

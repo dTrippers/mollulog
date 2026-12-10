@@ -15,6 +15,7 @@ import {
   saveRaidVideoCollectionProgress,
   saveRaidVideoDescriptionParties,
   saveRaidVideoRankMatches,
+  saveRaidVideoTlSearchBlock,
   startRaidVideoCollectionRun,
   updateRaidVideoChannelUploads,
   upsertRaidVideos,
@@ -101,7 +102,15 @@ export type RaidVideoCollectionOptions = {
 export type RaidVideoCollectionTickResult =
   | { status: "skipped" }
   | { status: "in_progress"; runId: number; step: RaidVideoCollectionProgress["step"] }
-  | { status: "completed"; runId: number };
+  | { status: "completed"; runId: number }
+  | { status: "superseded"; runId: number };
+
+/** Another tick saved the run after this one read it; this tick stops without saving over it. */
+class SupersededTickError extends Error {
+  constructor(readonly runId: number) {
+    super(`Raid video collection run ${runId} was saved by another tick`);
+  }
+}
 
 export function initialRaidVideoCollectionProgress(): RaidVideoCollectionProgress {
   return {
@@ -125,6 +134,8 @@ class Tick {
   private jpSchedules: RaidScheduleListItem[] | null = null;
   private glSchedules: RaidScheduleListItem[] | null = null;
   private youtubeApiKey: string | null = null;
+  /** The run's progress as last read or saved by this tick; a save applies only over it. */
+  private storedProgress: string;
 
   constructor(
     readonly env: CollectionEnv,
@@ -132,6 +143,7 @@ class Tick {
     readonly options: RaidVideoCollectionOptions,
   ) {
     this.startedAtMs = this.nowMs();
+    this.storedProgress = JSON.stringify(run.progress);
   }
 
   get progress() {
@@ -154,8 +166,31 @@ class Tick {
     return { ctx: this.options.ctx };
   }
 
+  /** Throws {@link SupersededTickError} when another tick saved this run after this one read it. */
   async save(completedAt: string | null = null) {
-    await saveRaidVideoCollectionProgress(this.env, this.run.id, this.progress, completedAt, this.db());
+    if (!(await this.trySave(completedAt))) throw new SupersededTickError(this.run.id);
+  }
+
+  /** Keeps the block even when this tick lost to another one, so no later tick of the run asks TL Search again. */
+  async saveTlSearchBlock(block: NonNullable<RaidVideoCollectionProgress["tlSearchBlocked"]>) {
+    this.progress.tlSearchBlocked = block;
+    if (await this.trySave(null)) return;
+    await saveRaidVideoTlSearchBlock(this.env, this.run.id, block, this.db());
+    throw new SupersededTickError(this.run.id);
+  }
+
+  private async trySave(completedAt: string | null) {
+    const progress = JSON.stringify(this.progress);
+    const saved = await saveRaidVideoCollectionProgress(
+      this.env,
+      this.run.id,
+      this.storedProgress,
+      this.progress,
+      completedAt,
+      this.db(),
+    );
+    if (saved) this.storedProgress = progress;
+    return saved;
   }
 
   youtubeKey() {
@@ -596,8 +631,7 @@ async function runTlSearchStep(tick: Tick): Promise<boolean> {
         const message = error instanceof Error ? error.message : String(error);
         if (isTlSearchBlockStatus(status)) {
           // The rest of this run sends TL Search nothing; the next day's run tries again.
-          tick.progress.tlSearchBlocked = { status: status!, message, at: tick.nowIso() };
-          await tick.save();
+          await tick.saveTlSearchBlock({ status: status!, message, at: tick.nowIso() });
           logTlSearchBlocked(tick);
           break bosses;
         }
@@ -782,17 +816,24 @@ export async function collectRaidVideos(
   }
 
   const tick = new Tick(env, run, options);
-  for (const { step, next, run: runStep } of STEPS) {
-    if (tick.progress.step !== step) continue;
-    if (!(await runStep(tick))) {
+  try {
+    for (const { step, next, run: runStep } of STEPS) {
+      if (tick.progress.step !== step) continue;
+      if (!(await runStep(tick))) {
+        await tick.save();
+        return { status: "in_progress", runId: run.id, step };
+      }
+      tick.progress.step = next;
       await tick.save();
-      return { status: "in_progress", runId: run.id, step };
     }
-    tick.progress.step = next;
-    await tick.save();
-  }
 
-  await tick.save(tick.nowIso());
+    await tick.save(tick.nowIso());
+  } catch (error) {
+    if (!(error instanceof SupersededTickError)) throw error;
+    // Ticks overlapped: the later save stands and the next tick goes on from it.
+    logger.warn("Raid video collection tick stopped; another tick saved the run first", { runId: run.id });
+    return { status: "superseded", runId: run.id };
+  }
   try {
     // Dated by the run's start, as PostgreSQL's one-a-day check is, so a long run does not push the next day back.
     await markKvCacheWindow(env, COLLECTION_MARKER_KEY, Date.parse(run.startedAt));
