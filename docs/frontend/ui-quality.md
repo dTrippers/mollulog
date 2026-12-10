@@ -36,6 +36,8 @@ interaction evidence; a screenshot alone cannot prove a state transition. A
 description records evidence that was actually obtained and does not replace
 the check. Check the relevant breakpoint(s) and theme(s), including mobile and
 desktop when both are affected; do not require an exhaustive Cartesian matrix.
+Dark mode is MolluLog's primary theme: previews and visual checks start in dark
+mode, and light mode is checked as well when both themes are affected.
 For a layout that switches at a container width, also check widths just above
 the switch point, such as 1280px and 1366px screens with the Aside shown. A
 desktop check includes a wide screen (2560px), so a layout that only stretches

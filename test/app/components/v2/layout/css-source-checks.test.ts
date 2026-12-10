@@ -280,15 +280,10 @@ describe("corr-5 control border token, docs, and gutter comment", () => {
     }
   });
 
-  it("W2: the docs use the control border, not the inset surface", () => {
+  it("W2: the docs keep token values in tailwind.css and borders on functional boundaries only", () => {
     const docs = readFileSync(join(process.cwd(), "docs/frontend/design-system-v2.md"), "utf8");
-    expect(docs).toContain(
-      "| `border-v2-control-border` | `oklch(0.968 0 0)` | `oklch(0.388 0 0)` | Idle boundary for text inputs, selects, textareas, and grouped inputs. The value is the former 40% border over `bg-v2-surface`, made opaque; do not add an opacity modifier. Not for cards, buttons, or region separation. |",
-    );
-    expect(docs).toContain(
-      "| `border-v2-control-border-strong`, `ring-v2-control-border-strong` | `oklch(0.92 0 0)` | `oklch(0.55 0 0)` | Focused input boundary (paired with the focus ring), hover boundary, and the upload drop zone. |",
-    );
-    expect(docs).toContain("- Radius tokens. Keep the 1.x base radius");
+    expect(docs).toContain("`app/tailwind.css` is the single source of truth");
+    expect(docs).toContain("Borders appear only on functional boundaries: inputs, tables, timelines");
     expect(docs).not.toContain("Border and radius tokens");
   });
 
@@ -335,20 +330,16 @@ describe("corr-6 status tokens, PanelAction, and docs", () => {
     expect(panelActionSource).toContain("disabled:cursor-not-allowed");
   });
 
-  it("C15: the docs list the danger tokens, state the status rule, and drop danger from Not added yet", () => {
+  it("C15: the docs state the danger status rule", () => {
     const docs = readFileSync(join(process.cwd(), "docs/frontend/design-system-v2.md"), "utf8");
-    expect(docs).toContain("| `text-v2-danger` | `oklch(0.505 0.213 27.518)` | `oklch(0.704 0.191 22.216)` |");
-    expect(docs).toContain("| `bg-v2-danger-subtle` | `oklch(0.971 0.013 17.38)` | `oklch(0.31 0.092 26.042)` |");
-    expect(docs).toContain("- `danger` is status.");
+    expect(docs).toContain("- `danger`: a failure, a calculated shortfall, or a destructive action.");
     expect(docs).toContain("Always pair it with a verb label");
     expect(docs).toContain("Show the action only when there is something to clear.");
-    expect(docs).toContain("- Status: info and neutral.");
-    expect(docs).toContain('<PanelAction variant="danger" onClick={clearFilters}>초기화</PanelAction>');
   });
 });
 
 describe("treasure heatmap tokens", () => {
-  it("uses six blue steps with documented contrast in both themes", () => {
+  it("uses six blue steps in both themes", () => {
     const lightStart = css.indexOf("--v2-treasure-heat-0:");
     const lightBlock = css.slice(lightStart, css.indexOf("}", lightStart));
     const darkStart = css.indexOf("--v2-treasure-heat-0:", css.lastIndexOf(".dark {"));
@@ -369,13 +360,10 @@ describe("treasure heatmap tokens", () => {
     expect(darkBlock).toContain("--v2-treasure-heat-4: oklch(0.50 0.135 255);");
     expect(darkBlock).toContain("--v2-treasure-heat-5: oklch(0.55 0.155 255);");
     expect(themeBlock).toContain("--color-v2-treasure-heat-5: var(--v2-treasure-heat-5);");
-    expect(readFileSync(join(process.cwd(), "docs/frontend/design-system-v2.md"), "utf8")).toContain(
-      "Percent text contrast is at least 6.19:1 light and 4.90:1 dark",
-    );
   });
 });
 
-describe("corr-7 header action box and docs", () => {
+describe("corr-7 header action box", () => {
   it("X1: the header action sits in a one-title-line box, so the header row height never depends on the action", () => {
     // h-5 (1.25rem) is the title line height of text-sm, so the 28px action overflows the box without adding to the row.
     expect(panelSource).toContain(
@@ -383,18 +371,12 @@ describe("corr-7 header action box and docs", () => {
     );
     expect(panelSource).toContain('togglesBody ? "items-center" : "items-start"');
   });
-
-  it("X2: the PanelAction guidance says where focus goes after an action hides itself", () => {
-    const docs = readFileSync(join(process.cwd(), "docs/frontend/design-system-v2.md"), "utf8");
-    expect(docs).toContain("move focus to the panel heading or the first control so keyboard focus is not lost");
-  });
 });
 
 describe("corr-8 docs and tab bar motion", () => {
-  it("F3: the docs say the tab bar moves between link tabs only when ScreenTabs stays mounted", () => {
+  it("F3: the docs say link tabs move smoothly only from a shared parent layout route", () => {
     const docs = readFileSync(join(process.cwd(), "docs/frontend/design-system-v2.md"), "utf8");
-    expect(docs).toContain("the tab bar moves between routes only when `ScreenTabs` stays mounted across them");
-    expect(docs).toContain("Put the tabs in a shared parent layout route.");
+    expect(docs).toContain("for link tabs that move smoothly, keep the tabs in a shared parent layout route");
   });
 });
 

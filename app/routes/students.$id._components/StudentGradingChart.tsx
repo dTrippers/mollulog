@@ -32,7 +32,7 @@ export default function StudentGradingChart({
 }: StudentGradingChartProps) {
   const maxCount = Math.max(...tagCounts.map(({ count }) => count), 1);
   // Embedded, the tag rows share one grid: the name and count columns take their widest content and the bar takes the
-  // rest (design-system-v2.md, horizontal bar lists).
+  // rest.
   const meters = (
     <div className={variant === "embedded" ? "grid grid-cols-[max-content_minmax(3rem,1fr)_max-content] content-center items-center gap-2" : "grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-6"}>
       {tagCounts.map(({ tag, displayName, count }) => (
