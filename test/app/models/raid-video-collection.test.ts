@@ -232,6 +232,13 @@ describe("rank match request", () => {
       rankMatchRequestVideo({ ...storedVideo, sourceParties: storedVideo.sourceParties.slice(0, 1) }).parties,
     ).toEqual([["1", "2", "3", "4", "5", "6"]]);
   });
+
+  it("leaves out the empty parties that only hold a dropped description party's place", () => {
+    const parties = [["1", "2", "3", "4", "5", "6"], [], ["7", "8", "9", "10", "11", "12"]];
+    expect(
+      rankMatchRequestVideo({ ...storedVideo, sourceParties: [{ source: "description", parties }] }).parties,
+    ).toEqual([parties[0], parties[2]]);
+  });
 });
 
 describe("collectRaidVideos", () => {

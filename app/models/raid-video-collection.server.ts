@@ -682,12 +682,16 @@ async function runDescriptionPartiesStep(tick: Tick): Promise<boolean> {
   return false;
 }
 
-/** The one formation sent to ranks: TL Search's when there is one, else the description's. */
+/**
+ * The one formation sent to ranks: TL Search's when there is one, else the description's. Empty place-holding parties
+ * are left out, since ranks rejects an empty party.
+ */
 export function rankMatchRequestVideo(video: RaidVideoToRankMatch): RankMatchRequestVideo {
-  const parties =
+  const parties = (
     video.sourceParties.find((set) => set.source === "tl_search")?.parties ??
     video.sourceParties.find((set) => set.source === "description")?.parties ??
-    [];
+    []
+  ).filter((party) => party.length > 0);
   return {
     youtubeId: video.youtubeId,
     raidType: video.raidType,

@@ -1,6 +1,6 @@
 import {
-  queryPostgresRaidVideos,
   type PostgresRaidVideoOptions,
+  queryPostgresRaidVideos,
   type StoredRaidVideo,
 } from "~/db/postgres/raid-videos";
 import { Defense } from "~/graphql/graphql";
@@ -92,16 +92,23 @@ export function toRaidVideoItem(video: StoredRaidVideo): RaidVideoItem {
         ? undefined
         : video.sourceParties.map(({ source, parties }) => ({
             source,
-            parties: parties.map((party, partyIndex) => ({
-              partyIndex,
-              slots: party.map((studentUid, slotIndex) => ({
-                slotIndex,
-                tier: null,
-                level: null,
-                isAssist: null,
-                studentUid,
-              })),
-            })),
+            // An empty party is one the description named but could not map; it only holds the later parties' place.
+            parties: parties.flatMap((party, partyIndex) =>
+              party.length === 0
+                ? []
+                : [
+                    {
+                      partyIndex,
+                      slots: party.map((studentUid, slotIndex) => ({
+                        slotIndex,
+                        tier: null,
+                        level: null,
+                        isAssist: null,
+                        studentUid,
+                      })),
+                    },
+                  ],
+            ),
           })),
     rankMatch: video.rankMatch
       ? {

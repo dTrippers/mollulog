@@ -83,4 +83,14 @@ describe("toRaidVideoItem", () => {
   ])("gives the item ranks' mapper gave for %s", async (_name, video) => {
     expect(toRaidVideoItem(video)).toEqual(await viaRanks(video));
   });
+
+  it("keeps a party's number when an earlier description party was dropped", () => {
+    const item = toRaidVideoItem({
+      ...stored,
+      sourceParties: [
+        { source: "description", parties: [["1", "2", "3", "4", "5", "6"], [], ["7", "8", "9", "10", "11", "12"]] },
+      ],
+    });
+    expect(item.sourceParties?.[0].parties.map(({ partyIndex }) => partyIndex)).toEqual([0, 2]);
+  });
 });

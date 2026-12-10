@@ -89,6 +89,7 @@ describe("description parties", () => {
     ]);
     expect(resolveDescriptionParties([{ students: full }, { students: ["A"] }], uids)).toEqual([
       ["1", "2", "3", "4", "5", "6"],
+      [],
     ]);
     // Parties 1 and 3 fully mapped, party 2 names a student the list does not know (as nzIuC8hVaXs in the PoC).
     expect(
@@ -96,10 +97,7 @@ describe("description parties", () => {
         [{ students: full }, { students: [...full.slice(0, 5), "Z"] }, { students: [...full].reverse() }],
         uids,
       ),
-    ).toEqual([
-      ["1", "2", "3", "4", "5", "6"],
-      ["6", "5", "4", "3", "2", "1"],
-    ]);
+    ).toEqual([["1", "2", "3", "4", "5", "6"], [], ["6", "5", "4", "3", "2", "1"]]);
   });
 
   it("stores nothing when every party is dropped", () => {

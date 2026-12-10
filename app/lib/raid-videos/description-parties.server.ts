@@ -71,20 +71,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * Student uids per party, judged party by party: a party is kept only when it names six students that all map to a
- * known student (a partial formation can match the wrong rank entry), and the others are dropped. Null when no party
- * is left.
+ * known student (a partial formation can match the wrong rank entry). A dropped party stays as an empty array so the
+ * parties after it keep their place ("3편성" stays the third). Null when no party is left.
  */
 export function resolveDescriptionParties(
   parties: Array<{ students: string[] }>,
   uidByJaName: Map<string, string>,
 ): RaidVideoPartyStudentUids | null {
-  const resolved: RaidVideoPartyStudentUids = [];
-  for (const party of parties) {
-    if (party.students.length !== PARTY_SIZE) continue;
+  const resolved: RaidVideoPartyStudentUids = parties.map((party) => {
+    if (party.students.length !== PARTY_SIZE) return [];
     const uids = party.students.map((name) => uidByJaName.get(name.trim()));
-    if (uids.every((uid): uid is string => uid !== undefined)) resolved.push(uids);
-  }
-  return resolved.length > 0 ? resolved : null;
+    return uids.every((uid): uid is string => uid !== undefined) ? uids : [];
+  });
+  return resolved.some((party) => party.length > 0) ? resolved : null;
 }
 
 export type DescriptionPartiesInput = { youtubeId: string; title: string; description: string };
