@@ -6,6 +6,7 @@ import { Link, redirect, useFetcher, useLoaderData, useOutletContext, useRevalid
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { EventOverviewHero } from "~/components/v2/features/events/EventOverviewHero";
 import { RecruitmentStudentCard } from "~/components/v2/features/students/RecruitmentStudentCard";
+import { RecruitmentStudentCardRail } from "~/components/v2/features/students/RecruitmentStudentCardRail";
 import { AsideLinks, PageAside, PageMain, PanelSheet } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
 import { HintChip } from "~/components/v2/primitives/HintChip";
@@ -653,7 +654,7 @@ function RecruitmentCardList({
   onToggleFavorite: (favoriteKey: string, favorited: boolean) => void;
 }) {
   return (
-    <ul className="flex flex-wrap gap-2">
+    <RecruitmentStudentCardRail className="-mx-4 md:mx-0" listClassName="px-4 md:px-0">
       {recruitments.map((recruitment) => (
         <li key={recruitment.entryKey} className="list-none">
           <RecruitmentStudentCard
@@ -671,6 +672,6 @@ function RecruitmentCardList({
           />
         </li>
       ))}
-    </ul>
+    </RecruitmentStudentCardRail>
   );
 }
