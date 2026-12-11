@@ -211,7 +211,7 @@ describe("corr-4 layout motion, spacing, and tab geometry", () => {
 
   it("V3: the panel section uses block padding, and only the collapsible header keeps the row minimum", () => {
     expect(panelSource).toMatch(
-      /togglesBody && phase === "collapsed"\s*\?\s*"px-v2-block-p py-2"\s*:\s*"p-v2-block-p"/,
+      /togglesBody \? cn\("px-v2-block-p pt-2", phase === "collapsed" \? "pb-2" : "pb-v2-block-p"\) : "p-v2-block-p"/,
     );
     expect(panelSource).toContain('className={cn("flex gap-2", togglesBody ? "items-center" : "items-start")}');
     expect(panelSource.split("min-h-v2-row-min").length - 1).toBe(1);

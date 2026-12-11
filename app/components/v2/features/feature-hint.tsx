@@ -3,8 +3,9 @@ import type { RefObject } from "react";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../layout/styles";
 
-// One-line hint with one action and a dismiss control. It has no box and stays compact on every pointer type. The timeline
-// banner and the sheet tutorial both use it. The sheet's version is full width, so its text takes the free space.
+// One-line hint with one action and an optional dismiss control. It has no box and stays compact on every pointer type. The
+// timeline banner and the sheet tutorial both use it, and a hint without onClose has no dismiss control. The sheet's version is
+// full width, so its text takes the free space.
 export function FeatureHint({
   Icon,
   message,
@@ -19,8 +20,8 @@ export function FeatureHint({
   message: string;
   actionLabel: string;
   onAction: () => void;
-  closeLabel: string;
-  onClose: () => void;
+  closeLabel?: string;
+  onClose?: () => void;
   closeRef?: RefObject<HTMLButtonElement | null>;
   fullWidth?: boolean;
 }) {
@@ -44,18 +45,20 @@ export function FeatureHint({
         >
           {actionLabel}
         </button>
-        <button
-          ref={closeRef}
-          type="button"
-          aria-label={closeLabel}
-          onClick={onClose}
-          className={cn(
-            "inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
-            v2FocusRing,
-          )}
-        >
-          <XMarkIcon className="size-3.5" aria-hidden="true" />
-        </button>
+        {onClose ? (
+          <button
+            ref={closeRef}
+            type="button"
+            aria-label={closeLabel}
+            onClick={onClose}
+            className={cn(
+              "inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
+              v2FocusRing,
+            )}
+          >
+            <XMarkIcon className="size-3.5" aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
     </div>
   );

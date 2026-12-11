@@ -1,6 +1,11 @@
 import { describe, expect, it } from "@jest/globals";
 import { Defense } from "../../../app/graphql/graphql";
-import { buildRaidYoutubeSearchUrl, getRaidVideoParties, raidVideoScoreLabel } from "../../../app/models/raid-videos";
+import {
+  buildRaidYoutubeSearchUrl,
+  getRaidVideoParties,
+  raidVideoScoreLabel,
+  raidVideoScoreRangeLabel,
+} from "../../../app/models/raid-videos";
 
 describe("getRaidVideoParties", () => {
   const exactParties = [{ partyIndex: 0, slots: [] }];
@@ -38,6 +43,31 @@ describe("raidVideoScoreLabel", () => {
 
   it("shows nothing without a score", () => {
     expect(raidVideoScoreLabel({})).toBeNull();
+  });
+});
+
+describe("raidVideoScoreRangeLabel", () => {
+  const exact = (value: number) => ({ value, approximate: false });
+  const approximate = (value: number) => ({ value, approximate: true });
+
+  it("writes the lowest to the highest score with the unit once", () => {
+    expect(raidVideoScoreRangeLabel({ min: exact(25912345), max: exact(26097123) })).toBe("25,912,345 ~ 26,097,123점");
+  });
+
+  it("marks an approximate end as the score label does", () => {
+    expect(raidVideoScoreRangeLabel({ min: approximate(25912000), max: exact(26097123) })).toBe(
+      "약 2,591.2만 ~ 26,097,123점",
+    );
+    expect(raidVideoScoreRangeLabel({ min: exact(25912345), max: approximate(26097000) })).toBe(
+      "25,912,345 ~ 약 2,609.7만 점",
+    );
+  });
+
+  it("writes one score when both ends are the same", () => {
+    expect(raidVideoScoreRangeLabel({ min: exact(26097123), max: exact(26097123) })).toBe("26,097,123점");
+    expect(raidVideoScoreRangeLabel({ min: approximate(26097000), max: approximate(26097000) })).toBe(
+      "약 2,609.7만 점",
+    );
   });
 });
 

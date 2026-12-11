@@ -1,3 +1,4 @@
+import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { KeyIcon } from "@heroicons/react/24/outline";
 import { startAuthentication } from "@simplewebauthn/browser";
 import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/server";
@@ -19,6 +20,7 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
   const currentUsername = rootData?.currentUsername ?? null;
 
   const { isSignInVisible, hideSignIn } = useSignIn();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [clientError, setClientError] = useState<string | null>(initialError);
 
   useEffect(() => {
@@ -98,16 +100,25 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
     });
   };
 
+  // A dialog of its own puts the sheet on top of any open v2 sheet. Headless UI then treats the sheet under it as inactive,
+  // so that sheet neither covers these buttons nor takes their clicks, and it is still open after the sign-in sheet closes.
   return (
-    <>
+    <Dialog open onClose={hideSignIn} initialFocus={titleRef} className="relative z-layer-modal">
       <button
         type="button"
         className="w-screen h-full min-h-screen top-0 left-0 fixed bg-black opacity-50 z-layer-backdrop"
         onClick={hideSignIn}
         aria-label="로그인 창 닫기"
       />
-      <div className="fixed bottom-0 left-1/2 z-layer-modal mx-auto w-full -translate-x-1/2 rounded-t-lg bg-popover p-4 text-popover-foreground shadow-t-xl md:max-w-3xl md:p-8">
-        <h2 className="mt-4 mb-4 text-2xl font-bold md:mb-8 md:text-3xl">로그인</h2>
+      <DialogPanel className="fixed bottom-0 left-1/2 z-layer-modal mx-auto w-full -translate-x-1/2 rounded-t-lg bg-popover p-4 text-popover-foreground shadow-t-xl md:max-w-3xl md:p-8">
+        <DialogTitle
+          as="h2"
+          ref={titleRef}
+          tabIndex={-1}
+          className="mt-4 mb-4 text-2xl font-bold focus:outline-none md:mb-8 md:text-3xl"
+        >
+          로그인
+        </DialogTitle>
         {displayError && <p className="my-4 text-sm text-destructive md:text-base">{displayError}</p>}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Button
@@ -166,7 +177,7 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
         <p className="my-4 text-center text-sm text-muted-foreground">
           로그인 후 학생 정보, 미래시 계획을 관리해보세요.
         </p>
-      </div>
-    </>
+      </DialogPanel>
+    </Dialog>
   );
 }

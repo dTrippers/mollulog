@@ -121,6 +121,11 @@
   mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.2) 33%, rgb(0 0 0 / 0.45));
 }
 
+/* The boss image on a formation card's band: hidden behind the boss's name, fully drawn from the band's right half. */
+@utility formation-boss-mask {
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.85) 50%, black);
+}
+
 @utility no-scrollbar {
   &::-webkit-scrollbar {
     display: none;
@@ -1432,6 +1437,11 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
 
   [data-v2-layout]:has(> .v2-action-bar) > .v2-main {
     padding-bottom: 4.5rem;
+  }
+
+  /* The footer at the page end clears the floating action bar too: its 3.5rem height above the bar's offset, and 1rem. */
+  .page-available-width-container:has(.v2-action-bar) > * {
+    --mobile-page-bottom-padding: calc(var(--mobile-bottom-offset) + 4.5rem);
   }
 }
 

@@ -77,12 +77,38 @@ export function parseVideoSort(value: string | null | undefined): VideoSort {
 export function raidVideoScoreLabel({
   score,
   approximateScore,
-}: Pick<RaidVideoItem, "score" | "approximateScore">): string | null {
-  if (typeof score === "number") return `${score.toLocaleString()}점`;
-  if (typeof approximateScore === "number") {
-    return `약 ${(approximateScore / 10_000).toLocaleString("ko-KR", { maximumFractionDigits: 4 })}만 점`;
-  }
+}: {
+  score?: number | null;
+  approximateScore?: number | null;
+}): string | null {
+  if (typeof score === "number") return scoreWithUnit(score, false);
+  if (typeof approximateScore === "number") return scoreWithUnit(approximateScore, true);
   return null;
+}
+
+// A score's number as `raidVideoScoreLabel` writes it, without the unit: in full, or in 만 marked as approximate.
+function scoreNumber(value: number, approximate: boolean): string {
+  return approximate
+    ? `약 ${(value / 10_000).toLocaleString("ko-KR", { maximumFractionDigits: 4 })}만`
+    : value.toLocaleString();
+}
+
+function scoreWithUnit(value: number, approximate: boolean): string {
+  return `${scoreNumber(value, approximate)}${approximate ? " 점" : "점"}`;
+}
+
+/**
+ * The lowest to the highest score of a formation's videos, each end written as `raidVideoScoreLabel` writes it and the
+ * unit once at the end ("25,912,345 ~ 26,097,123점", "약 2,591.2만 ~ 26,097,123점"); one score when both ends are the
+ * same ("26,097,123점").
+ */
+export function raidVideoScoreRangeLabel(range: {
+  min: { value: number; approximate: boolean };
+  max: { value: number; approximate: boolean };
+}): string {
+  const max = scoreWithUnit(range.max.value, range.max.approximate);
+  if (range.min.value === range.max.value && range.min.approximate === range.max.approximate) return max;
+  return `${scoreNumber(range.min.value, range.min.approximate)} ~ ${max}`;
 }
 
 export function getRaidVideoParties(

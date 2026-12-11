@@ -134,17 +134,17 @@ describe("PanelSheet", () => {
 
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(toggle.className).toContain("active:bg-v2-filled-hover");
-    expect(collapsiblePanel.className).toContain("px-v2-block-p py-2");
-    expect(collapsiblePanel.className).not.toContain("p-v2-block-p");
+    expect(collapsiblePanel.className).toContain("px-v2-block-p pt-2 pb-2");
+    expect(collapsiblePanel.className).not.toContain(" p-v2-block-p");
     expect(regularPanel.className).toContain("p-v2-block-p");
-    expect(regularPanel.className).not.toContain("py-2");
+    expect(regularPanel.className).not.toContain("pt-2");
     expect(screen.queryByText("표시 설정 본문")).toBeNull();
 
     fireEvent.click(toggle);
 
+    // The top padding stays compact, so the title does not move when the body opens.
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(collapsiblePanel.className).toContain("p-v2-block-p");
-    expect(collapsiblePanel.className).not.toContain("py-2");
+    expect(collapsiblePanel.className).toContain("px-v2-block-p pt-2 pb-v2-block-p");
     expect(screen.getByText("표시 설정 본문")).toBeTruthy();
   });
 
@@ -158,11 +158,11 @@ describe("PanelSheet", () => {
     fireEvent.click(toggle);
     expect(body.isConnected).toBe(true);
     expect(body.className).toContain("v2-panel-exit");
-    expect(panel.className).not.toContain("py-2");
+    expect(panel.className).toContain("pb-v2-block-p");
 
     fireEvent.animationEnd(body);
     expect(screen.queryByText("표시 설정 본문")).toBeNull();
-    expect(panel.className).toContain("px-v2-block-p py-2");
+    expect(panel.className).toContain("px-v2-block-p pt-2 pb-2");
   });
 
   it("renders the body in the Aside on side-by-side and opens no sheet for a request", () => {
