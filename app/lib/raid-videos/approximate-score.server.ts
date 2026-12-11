@@ -1,4 +1,4 @@
-import { isPossibleRaidScore } from "~/domain/raid-score";
+import { isPossibleEliminationTotalScore, isPossibleRaidClearScore } from "~/domain/raid-score";
 import type { RaidVideoClassification } from "~/domain/raid-video";
 import {
   acceptedClassificationScore,
@@ -54,7 +54,8 @@ function scaled(written: string, unit: number): number {
 /**
  * The abbreviated scores written in `text`, scaled: 万/만/w ×10,000, 億/억 ×100,000,000 (with a following 万 part),
  * M/m ×1,000,000, one comma group ("40,016") ×1,000, a bare four-digit number (decimals allowed) ×10,000 and a bare
- * five-digit number ×10,000 when that is possible for the raid (an elimination three-armor total), else ×1,000.
+ * five-digit number ×1,000. A bare five-digit number that is possible in 万 is an elimination three-armor total
+ * ("10761" for 107,610,000; any five digits in 万 exceed one clear): it is left out, not read in 千.
  * Dates, times, years 2020–2030 and numbers next to damage words (削り, ダメージ, 前半/後半, 데미지, 딜량...) are left out.
  */
 function abbreviatedScores(rawText: string, raid: RaidContext): number[] {
@@ -77,9 +78,13 @@ function abbreviatedScores(rawText: string, raid: RaidContext): number[] {
       const written = `${bare}${bareDecimals}`;
       if (bare.length === 4) {
         value = scaled(written, 10_000);
+      } else if (
+        raid.raidType === "elimination" &&
+        isPossibleEliminationTotalScore(raid.boss, scaled(written, 10_000))
+      ) {
+        continue;
       } else {
-        const inMan = scaled(written, 10_000);
-        value = isPossibleRaidScore(raid.raidType, raid.boss, raid.difficulty, inMan) ? inMan : scaled(written, 1_000);
+        value = scaled(written, 1_000);
       }
     }
     if (DAMAGE_AFTER.test(text.slice(end, end + 8)) || DAMAGE_BEFORE.test(text.slice(Math.max(0, start - 8), start))) {
@@ -111,8 +116,9 @@ function differByOneZero(a: string, b: string): boolean {
  * or null. The classifier's score picks the written number by its significant digits (the classifier may scale it
  * wrongly: "40.001M" as 40,010,000, "5165+" as 5,165,000, or drop its decimals: "4013.8" as 4013), so a number the
  * classifier did not choose is never taken.
- * The scaled score must be possible for the raid type, boss and the one difficulty the classifier read. A video whose
- * score acceptedClassificationScore takes as written in full has no approximate score.
+ * The scaled score must be one clear's score of the boss at the one difficulty the classifier read (in elimination one
+ * armor's, never the three armors' total). A video whose score acceptedClassificationScore takes as written in full
+ * has no approximate score.
  */
 export function approximateClassificationScore(
   classification: RaidVideoClassification,
@@ -135,6 +141,6 @@ export function approximateClassificationScore(
   if (matched.length === 0) {
     matched = candidates.filter((value) => significantDigits(Math.floor(value / 10_000)) === chosen);
   }
-  const possible = [...new Set(matched.filter((value) => isPossibleRaidScore(raidType, boss, raid.difficulty, value)))];
+  const possible = [...new Set(matched.filter((value) => isPossibleRaidClearScore(boss, raid.difficulty, value)))];
   return possible.length === 1 ? (possible[0] ?? null) : null;
 }

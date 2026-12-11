@@ -3,7 +3,8 @@ import {
   ALL_TOTAL_ASSUALT_BOSS,
   getFilterableRaidDifficulties,
   getRaidDifficultyScoreRange,
-  isPossibleRaidScore,
+  isPossibleEliminationTotalScore,
+  isPossibleRaidClearScore,
   normalizeBossUid,
   parseDifficulty,
   raidClearScoreRange,
@@ -61,22 +62,23 @@ describe("possible raid scores", () => {
     expect(raidClearScoreRange("lunatic", null)).toEqual({ min: 43235000, max: 55032000 });
   });
 
-  it("takes one clear's score in total assault, within the stated difficulty when there is one", () => {
-    expect(isPossibleRaidScore("total_assault", "kaiten", null, 46123456)).toBe(true);
-    expect(isPossibleRaidScore("total_assault", "kaiten-fx-mk0", "lunatic", 46123456)).toBe(true);
-    expect(isPossibleRaidScore("total_assault", "kaiten", "insane", 46123456)).toBe(false);
+  it("takes one clear's score, within the stated difficulty when there is one", () => {
+    expect(isPossibleRaidClearScore("kaiten", null, 46123456)).toBe(true);
+    expect(isPossibleRaidClearScore("kaiten-fx-mk0", "lunatic", 46123456)).toBe(true);
+    expect(isPossibleRaidClearScore("kaiten", "insane", 46123456)).toBe(false);
     // Between kaiten's torment and lunatic ranges.
-    expect(isPossibleRaidScore("total_assault", "kaiten", null, 41000000)).toBe(false);
+    expect(isPossibleRaidClearScore("kaiten", null, 41000000)).toBe(false);
     // An abbreviated score, an unlimit level and a damage total.
-    expect(isPossibleRaidScore("total_assault", "kaiten", null, 3978)).toBe(false);
-    expect(isPossibleRaidScore("total_assault", "kaiten", null, 100)).toBe(false);
-    expect(isPossibleRaidScore("total_assault", "kaiten", null, 730000000)).toBe(false);
+    expect(isPossibleRaidClearScore("kaiten", null, 3978)).toBe(false);
+    expect(isPossibleRaidClearScore("kaiten", null, 100)).toBe(false);
+    expect(isPossibleRaidClearScore("kaiten", null, 730000000)).toBe(false);
+    // One elimination armor at Torment; the three armors' total is not one clear.
+    expect(isPossibleRaidClearScore("hovercraft", "torment", 39865760)).toBe(true);
+    expect(isPossibleRaidClearScore("binah", null, 108000000)).toBe(false);
   });
 
-  it("takes one armor's score or the three armors' total in elimination", () => {
-    expect(isPossibleRaidScore("elimination", "binah", "torment", 39480562)).toBe(true);
-    expect(isPossibleRaidScore("elimination", "binah", null, 108000000)).toBe(true);
-    expect(isPossibleRaidScore("elimination", "binah", null, 230000000)).toBe(false);
-    expect(isPossibleRaidScore("total_assault", "binah", null, 108000000)).toBe(false);
+  it("takes the three armors' total of an elimination boss", () => {
+    expect(isPossibleEliminationTotalScore("binah", 108000000)).toBe(true);
+    expect(isPossibleEliminationTotalScore("binah", 230000000)).toBe(false);
   });
 });

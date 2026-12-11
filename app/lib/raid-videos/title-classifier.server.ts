@@ -1,4 +1,4 @@
-import { type Difficulty, isPossibleRaidScore } from "~/domain/raid-score";
+import { type Difficulty, isPossibleRaidClearScore } from "~/domain/raid-score";
 import {
   RAID_VIDEO_CLASSIFIED_RAID_TYPES,
   RAID_VIDEO_DEFENSE_TYPES,
@@ -213,8 +213,9 @@ export function writtenNumbers(text: string): Set<number> {
 /**
  * The classifier's score when it can be the video's score, else null. The score must be written out in full in the
  * title or in the description the classifier read: an abbreviated score ("3985万", "4001"), a broken digit grouping
- * ("53,707,8482") or a date is not taken. It must also be possible for the raid type, boss and the one difficulty the
- * classifier read (see isPossibleRaidScore), which leaves out damage dealt (削り) and season totals.
+ * ("53,707,8482") or a date is not taken. It must also be one clear's score of the boss at the one difficulty the
+ * classifier read (see isPossibleRaidClearScore), which leaves out damage dealt (削り), season totals and an elimination
+ * video's three-armor total.
  */
 export function acceptedClassificationScore(
   classification: RaidVideoClassification,
@@ -224,7 +225,7 @@ export function acceptedClassificationScore(
   if (score === null || !input || (raidType !== "total_assault" && raidType !== "elimination")) return null;
   const written = writtenNumbers(`${input.title}\n${classificationDescriptionInput(input.description)}`);
   if (!written.has(score)) return null;
-  return isPossibleRaidScore(raidType, classification.boss, statedDifficulty(classification.difficulty), score)
+  return isPossibleRaidClearScore(classification.boss, statedDifficulty(classification.difficulty), score)
     ? score
     : null;
 }

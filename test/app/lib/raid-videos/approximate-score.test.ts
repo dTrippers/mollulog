@@ -41,16 +41,41 @@ describe("approximate classifier scores", () => {
     expect(approximate("ホド TORMENT ４０００万", 40000000)).toBe(40000000);
     // The classifier left out a zero: 40,010,000 for 40.001M.
     expect(approximate("Hod Torment 40.001M", 40010000)).toBe(40001000);
-    expect(approximate("ビナー 大決戦 1億0772万", 107720000, { raidType: "elimination", boss: "binah" })).toBe(
-      107720000,
-    );
+    expect(
+      approximate("대결전 호버크래프트 특수장갑 토먼트 3986만", 39860000, {
+        raidType: "elimination",
+        boss: "hovercraft",
+      }),
+    ).toBe(39860000);
   });
 
-  it("scales a five-digit number in 万 only when that is possible, else in 千", () => {
+  it("scales a five-digit number in 千", () => {
     expect(approximate("ホド LUNATIC 52912", 52912000, { difficulty: "LUNATIC" })).toBe(52912000);
-    expect(approximate("ビナー 大決戦 合計 10772", 107720000, { raidType: "elimination", boss: "binah" })).toBe(
-      107720000,
-    );
+    // In total assault a five-digit number in 万 is never a score, so it is read in 千.
+    expect(approximate("ホド 10761", 10761000)).toBe(10761000);
+    expect(
+      approximate("대결전 호버크래프트 특수장갑 토먼트 39865", 39865000, {
+        raidType: "elimination",
+        boss: "hovercraft",
+      }),
+    ).toBe(39865000);
+  });
+
+  it("takes no elimination three-armor total", () => {
+    const elimination = (boss: string) => ({ raidType: "elimination" as const, boss });
+    expect(approximate("ビナー 大決戦 1億0772万", 107720000, elimination("binah"))).toBeNull();
+    expect(
+      approximate("[블루아카] 호버크래프트 대결전 2차 토토인 플래 택틱 (1.07억)", 107000000, elimination("hovercraft")),
+    ).toBeNull();
+    expect(
+      approximate("【ブルアカ】大決戦ヒエロニムス 上振れ9550万【簡易解説】", 95500000, elimination("hieronymus")),
+    ).toBeNull();
+    // A five-digit number in 万 (1억 761만) is the total; it is not read in 千 as 10,761,000 either.
+    expect(approximate("실내 호드 대결전 10761", 107610000, elimination("hod"))).toBeNull();
+    expect(approximate("실내 호드 대결전 10761", 10761000, elimination("hod"))).toBeNull();
+    expect(
+      approximate("[블루 아카이브] 대결전 야외 비나 3속성 10772 (대결전 Season 36)", 107720000, elimination("binah")),
+    ).toBeNull();
   });
 
   it("reads grouped thousands before a unit and a decimal comma before M", () => {

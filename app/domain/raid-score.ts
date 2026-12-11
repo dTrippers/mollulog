@@ -190,20 +190,19 @@ export function raidClearScoreRange(difficulty: Difficulty, boss: Boss | null): 
 }
 
 /**
- * Whether `score` can be a score of the raid: one clear's score (at `difficulty` when it is known) or, in elimination,
- * the total of the three armors' clears.
+ * Whether `score` can be one clear's score of the boss, at `difficulty` when it is known. In elimination one clear is
+ * one armor's, which is the score of a video: the three armors' total is not.
  */
-export function isPossibleRaidScore(
-  raidType: "total_assault" | "elimination",
-  bossUid: string,
-  difficulty: Difficulty | null,
-  score: number,
-): boolean {
+export function isPossibleRaidClearScore(bossUid: string, difficulty: Difficulty | null, score: number): boolean {
   const boss = normalizeBossUid(bossUid);
-  const oneClear = (difficulty ? [difficulty] : DIFFICULTIES).some((each) => {
+  return (difficulty ? [difficulty] : DIFFICULTIES).some((each) => {
     const { min, max } = raidClearScoreRange(each, boss);
     return min <= score && score <= max;
   });
-  if (oneClear || raidType !== "elimination") return oneClear;
+}
+
+/** Whether `score` can be the total of the three armors' clears of an elimination boss. */
+export function isPossibleEliminationTotalScore(bossUid: string, score: number): boolean {
+  const boss = normalizeBossUid(bossUid);
   return 3 * raidClearScoreRange("normal", boss).min <= score && score <= 3 * raidClearScoreRange("lunatic", boss).max;
 }

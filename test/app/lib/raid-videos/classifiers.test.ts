@@ -180,12 +180,47 @@ describe("classifier scores", () => {
     expect(score("ビナー TORMENT", `${"x".repeat(1500)} 39,480,562`)).toBeNull();
     // Abbreviated: the classifier's 39,480,000 is not written.
     expect(score("ビナー TOR 3948", null, { score: 39480000 })).toBeNull();
-    // Written, but not a torment score in total assault; in elimination it can be the three armors' total.
+    // Written, but not a torment score, in total assault or elimination.
     expect(score("ビナー 52,201,608", null, { score: 52201608, raidType: "total_assault" })).toBeNull();
-    expect(score("ビナー 52,201,608", null, { score: 52201608 })).toBe(52201608);
+    expect(score("ビナー 52,201,608", null, { score: 52201608 })).toBeNull();
     expect(score("ビナー TORMENT 39,480,562", null, { raidType: "unlimit" })).toBeNull();
     expect(score("ビナー TORMENT", null, { score: null })).toBeNull();
     expect(acceptedClassificationScore(classification!, null)).toBeNull();
+  });
+
+  it("takes one armor's score in elimination, never the three armors' total", () => {
+    const [classification] = parseClassifications({ items: [item] }, 1, new Set(["binah"]));
+    const score = (title: string, extra: { boss: string; difficulty: string | null; score: number }) =>
+      acceptedClassificationScore({ ...classification!, ...extra }, { title, description: null });
+
+    expect(
+      score("대결전 호버크래프트 특수장갑 토먼트 39,865,760 클리어 영상", {
+        boss: "hovercraft",
+        difficulty: "Torment",
+        score: 39865760,
+      }),
+    ).toBe(39865760);
+    expect(
+      score("【Blue Archive】Grand Assault: Hieronymus Total 107,445,505pts.", {
+        boss: "hieronymus",
+        difficulty: null,
+        score: 107445505,
+      }),
+    ).toBeNull();
+    expect(
+      score(
+        "【ブルアカ 大決戦】カイテンジャー 市街地 torment(軽装備/神重装甲) + insane(神秘装甲) 104,146,432pt【ブルーアーカイブ】",
+        { boss: "kaiten", difficulty: "torment/insane", score: 104146432 },
+      ),
+    ).toBeNull();
+    // Three Insane clears: above any one clear's score even with no difficulty read.
+    expect(
+      score("대결전 시로&쿠로 실내 3인세인 83,191,869 [블루 아카이브]", {
+        boss: "shirokuro",
+        difficulty: null,
+        score: 83191869,
+      }),
+    ).toBeNull();
   });
 });
 
