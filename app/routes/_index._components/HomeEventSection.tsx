@@ -75,18 +75,40 @@ function EventKindLine({ content, minigameType }: { content: TimelineContent; mi
 
 const entryColumns: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
 
-// The entry buttons are v2 secondary buttons. On mobile they sit below the banner in equal columns; from md up they sit
-// at the banner's bottom right at their content width.
+// From md up the entry buttons are v2 secondary buttons at the banner's bottom right, at their content width.
 function EntryPoints({ points }: { points: HomeEntryPoint[] }) {
   return (
-    <ul className={cn("grid gap-1.5 md:flex", entryColumns[points.length] ?? "grid-cols-3")}>
+    <ul className="flex gap-1.5">
       {points.map((point) => {
         const Icon = entryIcon[point.key];
         return (
           <li key={point.key} className="flex min-w-0">
-            <Link to={point.href} className={v2ButtonClassName({ className: "w-full min-w-0 md:w-auto" })}>
+            <Link to={point.href} className={v2ButtonClassName({ className: "min-w-0" })}>
               <Icon aria-hidden="true" className="size-4 shrink-0" />
               <span className="truncate">{point.label}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// On mobile the entry points stand below the banner as equal tiles, the icon above the name, so a long name such as
+// 모집 시뮬레이션 wraps instead of being cut.
+function EntryTiles({ points }: { points: HomeEntryPoint[] }) {
+  return (
+    <ul className={cn("grid gap-2", entryColumns[points.length] ?? "grid-cols-3")}>
+      {points.map((point) => {
+        const Icon = entryIcon[point.key];
+        return (
+          <li key={point.key} className="flex min-w-0">
+            <Link
+              to={point.href}
+              className="flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg bg-v2-surface px-1 py-2.5 text-center text-[0.8125rem] leading-[1.125rem] font-medium break-keep text-v2-fg hover:bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
+            >
+              <Icon aria-hidden="true" className="size-5 shrink-0" />
+              <span>{point.label}</span>
             </Link>
           </li>
         );
@@ -140,11 +162,11 @@ function EventHero({
       </h3>
     </div>
   );
-  // On mobile one card holds the banner and the entry buttons, and the card's radius clips the banner. From md up the
-  // banner stands alone, and the name and the buttons share its bottom band.
+  // The banner stands alone. On mobile the entry tiles sit below it; from md up the name and the buttons share its
+  // bottom band.
   return (
-    <article className="overflow-hidden rounded-lg bg-v2-surface md:bg-transparent">
-      <div className="relative aspect-[2/1] overflow-hidden bg-v2-inset md:rounded-lg">
+    <article className="flex flex-col gap-2">
+      <div className="relative aspect-[2/1] overflow-hidden rounded-lg bg-v2-inset">
         {content.imageUrl && haloMode ? (
           <BlurhashPlaceholder blurhash={content.imageBlurhash} />
         ) : content.imageUrl ? (
@@ -180,8 +202,8 @@ function EventHero({
         </div>
       </div>
       {points.length > 0 ? (
-        <div className="p-2 md:hidden">
-          <EntryPoints points={points} />
+        <div className="md:hidden">
+          <EntryTiles points={points} />
         </div>
       ) : null}
     </article>
