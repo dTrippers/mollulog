@@ -721,6 +721,7 @@ describe("collectRaidVideos message batches", () => {
 
   beforeEach(() => {
     jest.mocked(getAllRaidSchedules).mockResolvedValue([kaiten]);
+    jest.mocked(findRaidVideoTexts).mockResolvedValue([]);
     jest
       .mocked(createMessageBatch)
       .mockResolvedValue({ id: "msgbatch_new", processingStatus: "in_progress", resultsUrl: null });
@@ -738,9 +739,22 @@ describe("collectRaidVideos message batches", () => {
       }),
     );
     endBatch([
-      ["c1", succeeded([classificationItem(0, { score: 300, auto: false })])],
-      ["c0", succeeded([classificationItem(1, { score: 200 }), classificationItem(0, { score: 100, auto: true })])],
+      ["c1", succeeded([classificationItem(0, { score: 20261025, auto: false })])],
+      [
+        "c0",
+        succeeded([classificationItem(1, { score: 39780000 }), classificationItem(0, { score: 46123456, auto: true })]),
+      ],
     ]);
+    const titles: Record<string, string> = {
+      a: "カイテン LUNATIC 46,123,456",
+      b: "카이텐 TOR 3978",
+      gone: "20261025 カイテン INSANE",
+    };
+    jest
+      .mocked(findRaidVideoTexts)
+      .mockImplementation(async (_env, ids) =>
+        ids.map((youtubeId, index) => ({ id: index + 1, youtubeId, title: titles[youtubeId]!, description: "" })),
+      );
     emptyLaterSteps();
 
     await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "completed", runId: 7 });
@@ -758,10 +772,13 @@ describe("collectRaidVideos message batches", () => {
         update.classification.youtubeMissing,
       ]),
     ).toEqual([
-      ["a", 100, true, undefined],
-      ["b", 200, null, undefined],
-      ["gone", 300, false, true],
+      ["a", 46123456, true, undefined],
+      // Not written in full, and a date: the classifier's score stays in its classification only.
+      ["b", null, null, undefined],
+      ["gone", null, false, true],
     ]);
+    expect(updates.map((update) => update.classification.score)).toEqual([46123456, 39780000, 20261025]);
+    expect(logger.info).toHaveBeenCalledWith("Raid video classifier scores not taken", { runId: 7, count: 2 });
     expect(updates[0]!.classification.promptVersion).toBe(CLASSIFICATION_PROMPT_VERSION);
     expect(updates[0]!.raidType).toBe("total_assault");
     expect(createMessageBatch).not.toHaveBeenCalled();
@@ -1167,7 +1184,10 @@ describe("collectRaidVideos message batches", () => {
   });
 
   it("stores a classified candidate once its batch has ended, from its details, with its search channel", async () => {
-    const { youtubeId: _, ...details } = { ...youtubeDetail("new"), description: "description at submission" };
+    const { youtubeId: _, ...details } = {
+      ...youtubeDetail("new"),
+      description: "description at submission\nScore: 46,123,456",
+    };
     jest
       .mocked(findOpenRaidVideoCollectionRun)
       .mockResolvedValue(
@@ -1178,7 +1198,15 @@ describe("collectRaidVideos message batches", () => {
         ),
       );
     jest.mocked(findStoredRaidVideos).mockResolvedValue(new Map());
-    endBatch([["c0", succeeded([classificationItem(0, { auto: true }), classificationItem(1, { kind: "not_raid" })])]]);
+    endBatch([
+      [
+        "c0",
+        succeeded([
+          classificationItem(0, { auto: true, score: 46123456 }),
+          classificationItem(1, { kind: "not_raid" }),
+        ]),
+      ],
+    ]);
     emptyLaterSteps();
 
     await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "completed", runId: 7 });
@@ -1190,7 +1218,9 @@ describe("collectRaidVideos message batches", () => {
       [
         expect.objectContaining({
           youtubeId: "new",
-          description: "description at submission",
+          description: "description at submission\nScore: 46,123,456",
+          // Taken as it is written in the description read at submission.
+          score: 46123456,
           channelId: "channel-new",
           publishedAt: "2026-11-02T00:00:00Z",
           source: "youtube_search",

@@ -3,8 +3,10 @@ import {
   ALL_TOTAL_ASSUALT_BOSS,
   getFilterableRaidDifficulties,
   getRaidDifficultyScoreRange,
+  isPossibleRaidScore,
   normalizeBossUid,
   parseDifficulty,
+  raidClearScoreRange,
   timeToScore,
 } from "~/domain/raid-score";
 
@@ -49,5 +51,32 @@ describe("raid score data", () => {
     expect(parseDifficulty("insane")).toBe("insane");
     expect(parseDifficulty("unknown")).toBeNull();
     expect(parseDifficulty(null)).toBeNull();
+  });
+});
+
+describe("possible raid scores", () => {
+  it("spans one clear from the 60-minute limit to an instant clear, over every boss time limit when the boss is unknown", () => {
+    expect(raidClearScoreRange("lunatic", "kaiten")).toEqual({ min: 43235000, max: 53603000 });
+    expect(raidClearScoreRange("torment", "yesod")).toEqual({ min: 32502000, max: 41142000 });
+    expect(raidClearScoreRange("lunatic", null)).toEqual({ min: 43235000, max: 55032000 });
+  });
+
+  it("takes one clear's score in total assault, within the stated difficulty when there is one", () => {
+    expect(isPossibleRaidScore("total_assault", "kaiten", null, 46123456)).toBe(true);
+    expect(isPossibleRaidScore("total_assault", "kaiten-fx-mk0", "lunatic", 46123456)).toBe(true);
+    expect(isPossibleRaidScore("total_assault", "kaiten", "insane", 46123456)).toBe(false);
+    // Between kaiten's torment and lunatic ranges.
+    expect(isPossibleRaidScore("total_assault", "kaiten", null, 41000000)).toBe(false);
+    // An abbreviated score, an unlimit level and a damage total.
+    expect(isPossibleRaidScore("total_assault", "kaiten", null, 3978)).toBe(false);
+    expect(isPossibleRaidScore("total_assault", "kaiten", null, 100)).toBe(false);
+    expect(isPossibleRaidScore("total_assault", "kaiten", null, 730000000)).toBe(false);
+  });
+
+  it("takes one armor's score or the three armors' total in elimination", () => {
+    expect(isPossibleRaidScore("elimination", "binah", "torment", 39480562)).toBe(true);
+    expect(isPossibleRaidScore("elimination", "binah", null, 108000000)).toBe(true);
+    expect(isPossibleRaidScore("elimination", "binah", null, 230000000)).toBe(false);
+    expect(isPossibleRaidScore("total_assault", "binah", null, 108000000)).toBe(false);
   });
 });

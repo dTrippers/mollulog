@@ -176,3 +176,34 @@ export function scoreToDifficultyAndTime(
 
   throw new Error("유효하지 않은 점수에요");
 }
+
+const BOSS_TIMES = [180, 240, 270] as const;
+
+/**
+ * The lowest and highest score of one clear at `difficulty`: cleared at the 60-minute limit, or at once. With no
+ * known boss, the range covers every boss time limit.
+ */
+export function raidClearScoreRange(difficulty: Difficulty, boss: Boss | null): { min: number; max: number } {
+  const times = boss ? [timeForBoss(boss)] : BOSS_TIMES;
+  const bases = times.map((time) => RAID_DIFFICULTY_SCORE[difficulty] + RAID_HP_SCORE[difficulty][time]);
+  return { min: Math.min(...bases), max: Math.max(...bases) + 3600 * RAID_TIME_SCORE_PER_SECOND[difficulty] };
+}
+
+/**
+ * Whether `score` can be a score of the raid: one clear's score (at `difficulty` when it is known) or, in elimination,
+ * the total of the three armors' clears.
+ */
+export function isPossibleRaidScore(
+  raidType: "total_assault" | "elimination",
+  bossUid: string,
+  difficulty: Difficulty | null,
+  score: number,
+): boolean {
+  const boss = normalizeBossUid(bossUid);
+  const oneClear = (difficulty ? [difficulty] : DIFFICULTIES).some((each) => {
+    const { min, max } = raidClearScoreRange(each, boss);
+    return min <= score && score <= max;
+  });
+  if (oneClear || raidType !== "elimination") return oneClear;
+  return 3 * raidClearScoreRange("normal", boss).min <= score && score <= 3 * raidClearScoreRange("lunatic", boss).max;
+}

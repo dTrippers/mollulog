@@ -8,6 +8,7 @@ import {
   resolveDescriptionParties,
 } from "~/lib/raid-videos/description-parties.server";
 import {
+  acceptedClassificationScore,
   buildClassificationItems,
   buildClassificationPrompt,
   CLASSIFICATION_PROMPT_VERSION,
@@ -17,6 +18,8 @@ import {
   defenseTypeFromClassification,
   isCollectedClassification,
   parseClassifications,
+  statedDifficulty,
+  writtenNumbers,
 } from "~/lib/raid-videos/title-classifier.server";
 
 const item = {
@@ -140,6 +143,49 @@ describe("classification", () => {
     expect(defenseTypeFromClassification(classification!)).toBe("heavy");
     expect(defenseTypeFromClassification({ ...classification!, armors: ["heavy", "light"] })).toBe("unknown");
     expect(defenseTypeFromClassification({ ...classification!, raidType: "total_assault" })).toBe("unknown");
+  });
+});
+
+describe("classifier scores", () => {
+  it("reads the one difficulty the classifier named", () => {
+    expect(statedDifficulty("Torment")).toBe("torment");
+    expect(statedDifficulty("TMT")).toBe("torment");
+    expect(statedDifficulty("ins")).toBe("insane");
+    expect(statedDifficulty("Very Hard")).toBe("very_hard");
+    expect(statedDifficulty("LUNATIC 10凸")).toBe("lunatic");
+    expect(statedDifficulty("Torment/Insane")).toBeNull();
+    expect(statedDifficulty("HARD～EXTREME")).toBeNull();
+    expect(statedDifficulty(null)).toBeNull();
+  });
+
+  it("reads numbers written out, leaving out broken groupings, decimals and dates", () => {
+    expect([...writtenNumbers("Pt.40,041,040 / 25, 944, 321 / ４６，１２３，４５６")]).toEqual([
+      40041040, 25944321, 46123456,
+    ]);
+    expect([...writtenNumbers("52.449.480pt (1:58.067) 40.1M")]).toEqual([52449480, 1]);
+    expect([...writtenNumbers("Lunatic 53,007,239 990位")]).toEqual([53007239, 990]);
+    expect([...writtenNumbers("53,707,8482")]).toEqual([]);
+    expect([...writtenNumbers("2610.1万")]).toEqual([]);
+    expect([...writtenNumbers("20261025 그레고리오 토먼트")]).toEqual([]);
+    expect([...writtenNumbers("4001万")]).toEqual([4001]);
+  });
+
+  it("takes a score written out in the title or the description read, possible for the raid", () => {
+    const [classification] = parseClassifications({ items: [item] }, 1, new Set(["binah"]));
+    const score = (title: string, description: string | null = null, extra = {}) =>
+      acceptedClassificationScore({ ...classification!, ...extra }, { title, description });
+
+    expect(score("ビナー TORMENT 39,480,562")).toBe(39480562);
+    expect(score("ビナー TORMENT", "Score: 39480562")).toBe(39480562);
+    expect(score("ビナー TORMENT", `${"x".repeat(1500)} 39,480,562`)).toBeNull();
+    // Abbreviated: the classifier's 39,480,000 is not written.
+    expect(score("ビナー TOR 3948", null, { score: 39480000 })).toBeNull();
+    // Written, but not a torment score in total assault; in elimination it can be the three armors' total.
+    expect(score("ビナー 52,201,608", null, { score: 52201608, raidType: "total_assault" })).toBeNull();
+    expect(score("ビナー 52,201,608", null, { score: 52201608 })).toBe(52201608);
+    expect(score("ビナー TORMENT 39,480,562", null, { raidType: "unlimit" })).toBeNull();
+    expect(score("ビナー TORMENT", null, { score: null })).toBeNull();
+    expect(acceptedClassificationScore(classification!, null)).toBeNull();
   });
 });
 

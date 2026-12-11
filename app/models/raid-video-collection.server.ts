@@ -69,6 +69,7 @@ import {
   requestRankMatches,
 } from "~/lib/raid-videos/rank-match.server";
 import {
+  acceptedClassificationScore,
   CLASSIFICATION_PROMPT_VERSION,
   CLASSIFICATION_VIDEOS_PER_REQUEST,
   type ClassificationInput,
@@ -1138,12 +1139,16 @@ function checkBatchResults<T>(
 /** Stores new videos whose classification joins the collection, from the details read at submission. */
 async function storeNewCandidates(
   tick: Tick,
-  classified: Array<{ candidate: RaidVideoClassifyCandidate; classification: RaidVideoClassification }>,
+  classified: Array<{
+    candidate: RaidVideoClassifyCandidate;
+    classification: RaidVideoClassification;
+    score: number | null;
+  }>,
 ): Promise<Set<string>> {
   const kept = new Set<string>();
   const classifiedAt = tick.nowIso();
   const videos: NewRaidVideo[] = [];
-  for (const { candidate, classification } of classified) {
+  for (const { candidate, classification, score } of classified) {
     if (!isCollectedClassification(classification)) continue;
     const details = candidate.details;
     if (!details) {
@@ -1163,7 +1168,7 @@ async function storeNewCandidates(
       boss: classification.boss,
       defenseType: defenseTypeFromClassification(classification),
       terrain: classification.terrain,
-      score: classification.score,
+      score,
       isMock: classification.mock,
       source: candidate.source,
       searchQuery: candidate.searchQuery,
@@ -1216,11 +1221,13 @@ async function addSearchChannels(
 
 /**
  * The stored row's update: the classification fills only empty values (see saveRaidVideoClassifications); the raid
- * type only from a type MolluLog collects.
+ * type only from a type MolluLog collects. `score` is the classification's score as accepted by
+ * acceptedClassificationScore.
  */
 export function classificationUpdate(
   youtubeId: string,
   classification: RaidVideoClassification,
+  score: number | null,
 ): RaidVideoClassificationUpdate {
   const defenseType = defenseTypeFromClassification(classification);
   return {
@@ -1228,10 +1235,28 @@ export function classificationUpdate(
     classification,
     raidType: COLLECTED_RAID_TYPES.has(classification.raidType) ? classification.raidType : null,
     isMock: classification.mock,
-    score: classification.score,
+    score,
     terrain: classification.terrain,
     defenseType: defenseType === "unknown" ? null : defenseType,
   };
+}
+
+/**
+ * The title and description of each classified video, as its score is checked against them: a stored video's from
+ * the table, a new candidate's from the details read at submission.
+ */
+async function classifiedTexts(
+  tick: Tick,
+  youtubeIds: string[],
+  queued: Map<string, RaidVideoClassifyCandidate>,
+): Promise<Map<string, ClassificationInput>> {
+  const texts = new Map<string, ClassificationInput>();
+  for (const row of await findRaidVideoTexts(tick.env, youtubeIds, tick.db())) texts.set(row.youtubeId, row);
+  for (const id of youtubeIds) {
+    const details = queued.get(id)?.details;
+    if (!texts.has(id) && details) texts.set(id, { title: details.title, description: details.description });
+  }
+  return texts;
 }
 
 async function storeClassifyResults(
@@ -1250,8 +1275,21 @@ async function storeClassifyResults(
       };
     });
   });
-  const classified = checked.succeeded.flatMap(({ value }) => value);
   const queued = new Map(tick.classifyCandidates().map((candidate) => [candidate.youtubeId, candidate]));
+  const answers = checked.succeeded.flatMap(({ value }) => value);
+  const texts = await classifiedTexts(
+    tick,
+    answers.map(({ youtubeId }) => youtubeId),
+    queued,
+  );
+  const classified = answers.map((answer) => ({
+    ...answer,
+    score: acceptedClassificationScore(answer.classification, texts.get(answer.youtubeId) ?? null),
+  }));
+  const rejected = classified.filter(({ classification, score }) => classification.score !== null && score === null);
+  if (rejected.length > 0) {
+    tick.logger().info("Raid video classifier scores not taken", { runId: tick.run.id, count: rejected.length });
+  }
   const candidateIds = classified.flatMap(({ youtubeId }) => (queued.has(youtubeId) ? [youtubeId] : []));
   // A candidate TL Search stored meanwhile is updated like any stored video.
   const stored = candidateIds.length > 0 ? await findStoredRaidVideos(tick.env, candidateIds, tick.db()) : new Map();
@@ -1259,13 +1297,13 @@ async function storeClassifyResults(
     tick.env,
     classified
       .filter(({ youtubeId }) => !queued.has(youtubeId) || stored.has(youtubeId))
-      .map(({ youtubeId, classification }) => classificationUpdate(youtubeId, classification)),
+      .map(({ youtubeId, classification, score }) => classificationUpdate(youtubeId, classification, score)),
     tick.nowIso(),
     tick.db(),
   );
-  const ofCandidates = classified.flatMap(({ youtubeId, classification }) => {
+  const ofCandidates = classified.flatMap(({ youtubeId, classification, score }) => {
     const candidate = queued.get(youtubeId);
-    return candidate ? [{ candidate, classification }] : [];
+    return candidate ? [{ candidate, classification, score }] : [];
   });
   const kept = await storeNewCandidates(
     tick,

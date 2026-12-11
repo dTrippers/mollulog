@@ -419,7 +419,7 @@ describeDatabase("raid videos on PostgreSQL", () => {
     } as RaidVideoClassification;
     await saveRaidVideoClassifications(
       env,
-      [classificationUpdate("typed", classification), classificationUpdate("untyped", classification)],
+      [classificationUpdate("typed", classification, 200), classificationUpdate("untyped", classification, 200)],
       "2026-12-10T00:00:00.000Z",
       options,
     );
@@ -452,7 +452,7 @@ describeDatabase("raid videos on PostgreSQL", () => {
     await query("UPDATE raid_videos SET raid_type = '', is_mock = false WHERE youtube_id = 'typed'");
     await saveRaidVideoClassifications(
       env,
-      [classificationUpdate("typed", { ...classification, raidType: "unlimit", mock: true })],
+      [classificationUpdate("typed", { ...classification, raidType: "unlimit", mock: true }, null)],
       "2026-12-10T00:00:00.000Z",
       options,
     );

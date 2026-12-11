@@ -1,3 +1,4 @@
+import { type Difficulty, isPossibleRaidScore } from "~/domain/raid-score";
 import {
   RAID_VIDEO_CLASSIFIED_RAID_TYPES,
   RAID_VIDEO_DEFENSE_TYPES,
@@ -160,6 +161,72 @@ export function parseClassifications(
     }
     return classification;
   });
+}
+
+const STATED_DIFFICULTIES: Array<[RegExp, Difficulty]> = [
+  [/^(lunatic|luna|lun)$/, "lunatic"],
+  [/^(torment|tor|tmt)$/, "torment"],
+  [/^(insane|ins)$/, "insane"],
+  [/^(extreme|ex)$/, "extreme"],
+  [/^(hardcore|hcta|hc)$/, "hardcore"],
+  [/^(veryhard|vh)$/, "very_hard"],
+  [/^hard$/, "hard"],
+  [/^normal$/, "normal"],
+];
+
+/**
+ * The one difficulty the classifier's difficulty text names ("Torment", "TMT", "ins"), or null when it names none or
+ * more than one ("Torment/Insane", "HARD～EXTREME").
+ */
+export function statedDifficulty(text: string | null): Difficulty | null {
+  const words =
+    (text ?? "")
+      .toLowerCase()
+      .replace(/very\s+hard/g, "veryhard")
+      .match(/[a-z]+/g) ?? [];
+  const named = new Set(
+    words.flatMap((word) => STATED_DIFFICULTIES.find(([pattern]) => pattern.test(word))?.[1] ?? []),
+  );
+  return named.size === 1 ? [...named][0]! : null;
+}
+
+// A number written out: digit groups of three after commas ("39,852,080", "25, 944, 321") or after two or more dots
+// ("52.449.480"), or a plain digit run. A number continuing another ("8482" of "53,707,8482") or a decimal's part
+// ("2610" of "2610.1") is not one.
+const WRITTEN_NUMBER = /(?<!\d)(?<!\d[.,])(\d{1,3}(?:,\s?\d{3})+|\d{1,3}(?:\.\d{3}){2,}|\d+)(?![.,]?\d)/g;
+// An eight-digit date written without separators, such as 20261025 in "20261025 그레고리오 토먼트".
+const UNSEPARATED_DATE = /^20\d\d(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/;
+
+/** The numbers written out in `text`, full-width digits and commas read as ASCII, dates left out. */
+export function writtenNumbers(text: string): Set<number> {
+  const ascii = text
+    .replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0))
+    .replace(/，/g, ",");
+  const numbers = new Set<number>();
+  for (const [, written] of ascii.matchAll(WRITTEN_NUMBER)) {
+    if (UNSEPARATED_DATE.test(written!)) continue;
+    numbers.add(Number(written!.replace(/[,.\s]/g, "")));
+  }
+  return numbers;
+}
+
+/**
+ * The classifier's score when it can be the video's score, else null. The score must be written out in full in the
+ * title or in the description the classifier read: an abbreviated score ("3985万", "4001"), a broken digit grouping
+ * ("53,707,8482") or a date is not taken. It must also be possible for the raid type, boss and the one difficulty the
+ * classifier read (see isPossibleRaidScore), which leaves out damage dealt (削り) and season totals.
+ */
+export function acceptedClassificationScore(
+  classification: RaidVideoClassification,
+  input: ClassificationInput | null,
+): number | null {
+  const { score, raidType } = classification;
+  if (score === null || !input || (raidType !== "total_assault" && raidType !== "elimination")) return null;
+  const written = writtenNumbers(`${input.title}\n${classificationDescriptionInput(input.description)}`);
+  if (!written.has(score)) return null;
+  return isPossibleRaidScore(raidType, classification.boss, statedDifficulty(classification.difficulty), score)
+    ? score
+    : null;
 }
 
 /** Videos per request: one message of a batch classifies this many. */
