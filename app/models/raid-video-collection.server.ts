@@ -72,6 +72,7 @@ import {
 import {
   acceptedClassificationScore,
   CLASSIFICATION_PROMPT_VERSION,
+  CLASSIFICATION_VERSIONS_CURRENT_WITHOUT_AUTO,
   CLASSIFICATION_VIDEOS_PER_REQUEST,
   type ClassificationInput,
   classificationRequestParams,
@@ -131,10 +132,13 @@ const COLLECTED_RAID_TYPES = new Set(["total_assault", "elimination"]);
 const CLASSIFY_VIDEOS_PER_BATCH = 500;
 const DESCRIPTION_PARTIES_VIDEOS_PER_BATCH = 250;
 /**
- * Submissions of one request, the first included, before a server error, expiry or cancellation fails the request for
- * good, and with it the run.
+ * Submissions of one request, the first included, before a server error, expiry, cancellation or an output that does
+ * not parse fails the request for good. Its videos wait for the next run, and the run ends as failed.
  */
 export const MESSAGE_BATCH_MAX_ATTEMPTS = 3;
+
+/** The prompt version of classify batches submitted before batches recorded theirs (2026-12-12). */
+const PRE_VERSIONED_CLASSIFY_BATCH_PROMPT_VERSION = "title-description-2026-12-v2";
 
 type CollectionEnv = Env;
 
@@ -700,8 +704,9 @@ async function runTlSearchStep(tick: Tick): Promise<boolean> {
 // A batch step submits its work as message batches and reads each one back once it has ended, matching results to
 // videos by custom_id. The step, and with it the run, stays open while any of its batches is in flight. A submission
 // changes the run's progress (cursor, resubmit queue, candidates' details) only in the save that records its batch id.
-// A request that fails for good is recorded and the rest of its batch is stored; the run then submits nothing more
-// and ends as failed once nothing is in flight, and the next day's run picks the videos up again.
+// A request that fails for good is recorded and the rest of its batch is stored. The run goes on with every other
+// video and every later step, and ends as failed; the next day's run picks the failed videos up again (stored ones
+// from the table, new ones carried over from this run's candidates).
 
 type BatchRequestDraft = Omit<RaidVideoBatchRequest, "customId"> & {
   params: MessageBatchRequest["params"];
@@ -729,13 +734,15 @@ const TASK_LABELS: Record<RaidVideoBatchTask, string> = {
   description_parties: "description parties",
 };
 
-function inFlightYoutubeIds(tick: Tick, task: RaidVideoBatchTask): Set<string> {
+/** The task's videos in flight, waiting to be sent again, or whose request failed for good in this run. */
+function plannedYoutubeIds(tick: Tick, task: RaidVideoBatchTask): Set<string> {
   const batches = tick.batches();
   return new Set([
     ...batches.inFlight
       .filter((batch) => batch.task === task)
       .flatMap((batch) => batch.requests.flatMap((r) => r.youtubeIds)),
     ...batches.resubmit.filter((request) => request.task === task).flatMap((request) => request.youtubeIds),
+    ...(batches.failures ?? []).filter((failure) => failure.task === task).flatMap((failure) => failure.youtubeIds),
   ]);
 }
 
@@ -758,7 +765,13 @@ async function commitSubmission(tick: Tick, task: RaidVideoBatchTask, plan: Subm
       tick.env,
       plan.drafts.map((draft, index) => ({ customId: requests[index]!.customId, params: draft.params })),
     );
-    batch = { id: created.id, task, submittedAt: tick.nowIso(), requests };
+    batch = {
+      id: created.id,
+      task,
+      submittedAt: tick.nowIso(),
+      requests,
+      ...(task === "classify" ? { promptVersion: CLASSIFICATION_PROMPT_VERSION } : {}),
+    };
     batches.inFlight.push(batch);
   }
   const taken = new Set(plan.resubmits);
@@ -957,7 +970,8 @@ async function submitClassifyBatch(tick: Tick): Promise<boolean> {
   const bosses = await tick.classifierBosses();
   const plan = emptyPlan();
   const queued = new Map(tick.classifyCandidates().map((candidate) => [candidate.youtubeId, candidate]));
-  const planned = inFlightYoutubeIds(tick, "classify");
+  // A candidate whose request failed for good stays queued for the next run, not sent again in this one.
+  const planned = plannedYoutubeIds(tick, "classify");
   let videos = 0;
 
   // Requests to send again, rebuilt from their videos, up to a batch's worth. A request is at most 25 videos, one
@@ -999,6 +1013,7 @@ async function submitClassifyBatch(tick: Tick): Promise<boolean> {
       {
         afterId: batches.classifyAfterId ?? 0,
         promptVersion: CLASSIFICATION_PROMPT_VERSION,
+        currentWithoutAuto: CLASSIFICATION_VERSIONS_CURRENT_WITHOUT_AUTO,
         limit: CLASSIFY_VIDEOS_PER_BATCH - videos,
       },
       tick.db(),
@@ -1085,9 +1100,9 @@ function batchFailure(
 }
 
 /**
- * Sorts every result of an ended batch: parsed outputs to store, server errors, expired and canceled requests to send
- * again, and requests that failed for good: rejected as invalid, out of attempts, missing, or with an output that
- * does not parse.
+ * Sorts every result of an ended batch: parsed outputs to store; server errors, expired and canceled requests and
+ * outputs that do not parse (such as a classification missing an item) to send again; and requests that failed for
+ * good: rejected as invalid, missing, or out of attempts.
  */
 function checkBatchResults<T>(
   batch: RaidVideoMessageBatch,
@@ -1105,27 +1120,32 @@ function checkBatchResults<T>(
       failures.push(batchFailure(batch, request, "missing_result", `Anthropic returned no result for ${where}`));
       continue;
     }
+    let errorType: string;
+    let lastAttemptMessage: string;
     if (result.type === "succeeded") {
       usage = addUsage(usage, messageUsage(result.message));
       try {
         const parsed = parseStructuredResponse(result.message, `${TASK_LABELS[batch.task]} (${where})`);
         succeeded.push({ request, value: parse(request, parsed) });
+        continue;
       } catch (error) {
         if (!(error instanceof RaidVideoAnthropicError)) throw error;
-        failures.push(batchFailure(batch, request, "invalid_output", error.message));
+        errorType = "invalid_output";
+        lastAttemptMessage = `${error.message} (${where}) after ${request.attempt} attempts`;
       }
-      continue;
-    }
-    const errorType = result.type === "errored" ? result.errorType : result.type;
-    const errorMessage = result.type === "errored" ? result.errorMessage : result.type;
-    if (errorType === "invalid_request_error") {
-      failures.push(batchFailure(batch, request, errorType, `Anthropic rejected ${where} as invalid: ${errorMessage}`));
-      continue;
+    } else {
+      errorType = result.type === "errored" ? result.errorType : result.type;
+      const errorMessage = result.type === "errored" ? result.errorMessage : result.type;
+      if (errorType === "invalid_request_error") {
+        failures.push(
+          batchFailure(batch, request, errorType, `Anthropic rejected ${where} as invalid: ${errorMessage}`),
+        );
+        continue;
+      }
+      lastAttemptMessage = `Anthropic ${where} ${errorMessage} after ${request.attempt} attempts`;
     }
     if (request.attempt >= MESSAGE_BATCH_MAX_ATTEMPTS) {
-      failures.push(
-        batchFailure(batch, request, errorType, `Anthropic ${where} ${errorMessage} after ${request.attempt} attempts`),
-      );
+      failures.push(batchFailure(batch, request, errorType, lastAttemptMessage));
       continue;
     }
     resubmit.push({
@@ -1271,13 +1291,16 @@ async function storeClassifyResults(
   results: Map<string, MessageBatchResult>,
 ) {
   const bossUids = new Set((await tick.classifierBosses()).map((boss) => boss.uid));
+  // A batch sent before a prompt change is stored as the version it was sent with, so the next run picks it up again.
+  const promptVersion = batch.promptVersion ?? PRE_VERSIONED_CLASSIFY_BATCH_PROMPT_VERSION;
   const checked = checkBatchResults(batch, results, (request, parsed) => {
     const missing = new Set(request.youtubeMissing);
     return parseClassifications(parsed, request.youtubeIds.length, bossUids).map((classification, index) => {
       const youtubeId = request.youtubeIds[index]!;
+      const stored = { ...classification, promptVersion };
       return {
         youtubeId,
-        classification: missing.has(youtubeId) ? { ...classification, youtubeMissing: true as const } : classification,
+        classification: missing.has(youtubeId) ? { ...stored, youtubeMissing: true as const } : stored,
       };
     });
   });
@@ -1389,7 +1412,7 @@ async function collectEndedBatches(tick: Tick, task: RaidVideoBatchTask): Promis
       usage: checked.usage,
     });
     if (checked.failures.length > 0) {
-      tick.logger().error("Raid video message batch requests failed for good; the run will end as failed", {
+      tick.logger().error("Raid video message batch requests failed for good; their videos wait for the next run", {
         runId: tick.run.id,
         batchId: batch.id,
         task,
@@ -1402,7 +1425,7 @@ async function collectEndedBatches(tick: Tick, task: RaidVideoBatchTask): Promis
 
 /**
  * One batch step: reads back what has ended, then submits what is left while the tick has time. Done once nothing is
- * left to submit, or a request has failed for good, and none of its batches is in flight.
+ * left to submit and none of its batches is in flight; a request that failed for good stops neither.
  */
 async function runBatchStep(
   tick: Tick,
@@ -1411,7 +1434,6 @@ async function runBatchStep(
 ): Promise<boolean> {
   if (!(await collectEndedBatches(tick, task))) return false;
   const settled = () => !tick.batches().inFlight.some((batch) => batch.task === task);
-  if (tick.hasBatchFailures()) return settled();
   while (tick.hasTime()) {
     if (!(await submitNext(tick))) return settled();
   }
@@ -1495,10 +1517,11 @@ const STEPS: Array<{
 
 /**
  * One cron tick of the daily collection. Missing YOUTUBE_API_KEY or ANTHROPIC_API_KEY fails before any work. Any
- * failure leaves the run open with its saved progress, except a message batch request that failed for good: once
- * nothing is in flight the run ends as failed (`step: "failed"`, completed), and the tick throws. PostgreSQL decides whether a new run starts: none starts while
- * a run is open or within a day of the last start. The KV marker, set on completion and dated by the run's start, only
- * skips that check.
+ * failure leaves the run open with its saved progress, except a message batch request that failed for good: the run
+ * goes on through every step, then ends as failed (`step: "failed"`, completed) instead of done, and the tick that
+ * completes it throws so the failure reaches monitoring. PostgreSQL decides whether a new run starts: none starts
+ * while a run is open or within a day of the last start. The KV marker, set on completion and dated by the run's
+ * start, only skips that check.
  */
 export async function collectRaidVideos(
   env: CollectionEnv,
@@ -1547,12 +1570,8 @@ export async function collectRaidVideos(
         await tick.save();
         return { status: "in_progress", runId: run.id, step };
       }
-      if (tick.hasBatchFailures()) {
-        // Nothing of the run is in flight; what it did not reach is left for the next day's run.
-        tick.progress.step = "failed";
-        break;
-      }
-      tick.progress.step = next;
+      // Requests that failed for good leave their videos to the next day's run and mark the finished run as failed.
+      tick.progress.step = next === "done" && tick.hasBatchFailures() ? "failed" : next;
       await tick.save();
     }
 

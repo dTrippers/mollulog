@@ -20,11 +20,23 @@ describe("rank match reset on new parties", () => {
 
 describe("videos to classify", () => {
   it("takes videos after the cursor never classified or classified with another prompt version", () => {
-    const query = new PgDialect().sqlToQuery(raidVideosToClassifyWhere(42, "v2")!);
+    const query = new PgDialect().sqlToQuery(
+      raidVideosToClassifyWhere({ afterId: 42, promptVersion: "v2", currentWithoutAuto: [] })!,
+    );
     expect(query.sql).toBe(
       '("raid_videos"."id" > $1 and ("raid_videos"."classified_at" is null or "raid_videos"."classification"->>\'promptVersion\' IS DISTINCT FROM $2))',
     );
     expect(query.params).toEqual([42, "v2"]);
+  });
+
+  it("keeps a classification of an earlier version current while its auto is null", () => {
+    const query = new PgDialect().sqlToQuery(
+      raidVideosToClassifyWhere({ afterId: 0, promptVersion: "v3", currentWithoutAuto: ["v2"] })!,
+    );
+    expect(query.sql).toBe(
+      '("raid_videos"."id" > $1 and ("raid_videos"."classified_at" is null or ("raid_videos"."classification"->>\'promptVersion\' IS DISTINCT FROM $2 and NOT COALESCE("raid_videos"."classification"->>\'promptVersion\' IN ($3) AND "raid_videos"."classification"->>\'auto\' IS NULL, false))))',
+    );
+    expect(query.params).toEqual([0, "v3", "v2"]);
   });
 });
 

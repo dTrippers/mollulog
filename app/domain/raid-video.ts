@@ -89,7 +89,10 @@ export type RaidVideoCollectionStep =
   | "description_parties"
   | "rank_match"
   | "done"
-  /** Ended without finishing: a message batch request failed for good (see `batches.failures`). */
+  /**
+   * Ended with message batch requests that failed for good (see `batches.failures`); their videos wait for the next
+   * run. Every step has run (runs before 2026-12-12 stopped at the failing step instead).
+   */
   | "failed";
 
 /** A YouTube search or upload result kept between ticks while it is classified. */
@@ -169,6 +172,11 @@ export type RaidVideoMessageBatch = {
   task: RaidVideoBatchTask;
   submittedAt: string;
   requests: RaidVideoBatchRequest[];
+  /**
+   * The classification prompt version a classify batch was sent with, stored on its results. Classify batches
+   * submitted before 2026-12-12 have none and were sent with "title-description-2026-12-v2".
+   */
+  promptVersion?: string;
 };
 
 /** Anthropic token usage, summed over succeeded batch results. */
@@ -180,7 +188,10 @@ export type RaidVideoAnthropicUsage = {
   cacheCreationInputTokens: number;
 };
 
-/** A batch request that failed for good: the run ends as failed, and its stored videos stay for the next run. */
+/**
+ * A batch request that failed for good: the run goes on and ends as failed, and its videos wait for the next run
+ * (stored ones unclassified in the table, new ones in the carried-over candidates).
+ */
 export type RaidVideoBatchFailure = {
   batchId: string;
   task: RaidVideoBatchTask;
@@ -196,7 +207,10 @@ export type RaidVideoBatchFailure = {
 export type RaidVideoBatchProgress = {
   /** Batches submitted and not yet read back, oldest first. */
   inFlight: RaidVideoMessageBatch[];
-  /** Requests whose result was a server error, expired or canceled, waiting to be submitted again. */
+  /**
+   * Requests whose result was a server error, expired or canceled, or an output that does not parse, waiting to be
+   * submitted again.
+   */
   resubmit: Array<{ task: RaidVideoBatchTask } & Omit<RaidVideoBatchRequest, "customId">>;
   /** The last raid_videos.id sent for classification in this run, or null before the first. */
   classifyAfterId: number | null;
@@ -211,7 +225,9 @@ export type RaidVideoBatchProgress = {
    * description for: stored ones are left for the next run, and new ones wait in `classifyCandidates` to the run's end.
    */
   youtubeDetailsBlocked: { status: number; message: string; at: string } | null;
-  /** Requests that failed for good. Once any is here the run submits nothing more and ends as failed. */
+  /**
+   * Requests that failed for good. The run sends their videos no more and goes on with the rest, then ends as failed.
+   */
   failures?: RaidVideoBatchFailure[];
 };
 

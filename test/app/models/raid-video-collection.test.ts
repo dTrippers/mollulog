@@ -108,7 +108,10 @@ import {
 } from "~/lib/raid-videos/anthropic.server";
 import { fetchRaidVideoStudentNames } from "~/lib/raid-videos/baql.server";
 import { isRankMatchRequestable, requestRankMatches } from "~/lib/raid-videos/rank-match.server";
-import { CLASSIFICATION_PROMPT_VERSION } from "~/lib/raid-videos/title-classifier.server";
+import {
+  CLASSIFICATION_PROMPT_VERSION,
+  CLASSIFICATION_VERSIONS_CURRENT_WITHOUT_AUTO,
+} from "~/lib/raid-videos/title-classifier.server";
 import { fetchTlSearchVariant, TlSearchError, tlSearchVariantsFor } from "~/lib/raid-videos/tl-search.server";
 import { fetchYoutubeVideoDetails, RaidVideoYoutubeError, searchYoutubeVideos } from "~/lib/raid-videos/youtube.server";
 import { getAllRaidSchedules, type RaidScheduleListItem } from "~/models/raid";
@@ -584,6 +587,7 @@ describe("collectRaidVideos search", () => {
         task: "classify",
         submittedAt: "2026-12-10T00:00:00.000Z",
         requests: [{ customId: "c0", youtubeIds: ["new"], attempt: 1, youtubeMissing: [] }],
+        promptVersion: CLASSIFICATION_PROMPT_VERSION,
       },
     ]);
     expect(jest.mocked(searchYoutubeVideos).mock.calls.map(([, request]) => request.query)).toEqual([
@@ -690,6 +694,7 @@ describe("collectRaidVideos message batches", () => {
       task,
       submittedAt: "2026-12-09T23:30:00.000Z",
       requests: requests.map((request) => ({ attempt: 1, youtubeMissing: [], ...request })),
+      ...(task === "classify" ? { promptVersion: CLASSIFICATION_PROMPT_VERSION } : {}),
     };
   }
 
@@ -725,6 +730,23 @@ describe("collectRaidVideos message batches", () => {
     jest
       .mocked(createMessageBatch)
       .mockResolvedValue({ id: "msgbatch_new", processingStatus: "in_progress", resultsUrl: null });
+  });
+
+  it("stores a classify batch sent before batches recorded their prompt version as v2, so the next run takes it again", async () => {
+    const { promptVersion: _, ...legacy } = batch("classify", [{ customId: "c0", youtubeIds: ["a"] }]);
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(batchRun("classify", { inFlight: [legacy] }));
+    endBatch([["c0", succeeded([classificationItem(0, { auto: true })])]]);
+    jest
+      .mocked(findRaidVideoTexts)
+      .mockResolvedValue([{ id: 1, youtubeId: "a", title: "カイテン LUNATIC", description: "AUTO カヨコ" }]);
+    emptyLaterSteps();
+
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "completed", runId: 7 });
+
+    const updates = jest.mocked(saveRaidVideoClassifications).mock.calls[0]![1];
+    expect(updates[0]!.classification).toEqual(
+      expect.objectContaining({ auto: true, promptVersion: "title-description-2026-12-v2" }),
+    );
   });
 
   it("matches results to videos by custom_id whatever their order, marks missing videos and adds up usage", async () => {
@@ -881,6 +903,7 @@ describe("collectRaidVideos message batches", () => {
         id: "msgbatch_new",
         task: "classify",
         submittedAt: "2026-12-10T00:00:00.000Z",
+        promptVersion: CLASSIFICATION_PROMPT_VERSION,
         requests: [
           { customId: "c0", youtubeIds: ["b"], attempt: 2, youtubeMissing: [] },
           { customId: "c1", youtubeIds: ["c"], attempt: 3, youtubeMissing: [] },
@@ -908,8 +931,11 @@ describe("collectRaidVideos message batches", () => {
     expect(last.progress.step).toBe("failed");
     expect(last.progress.batches!.inFlight).toEqual([]);
     expect(createMessageBatch).not.toHaveBeenCalled();
-    // The later steps wait for the next day's run.
-    expect(listRaidVideosForDescriptionParties).not.toHaveBeenCalled();
+    // The later steps still run; only the failed videos wait for the next day's run.
+    expect(saves.map((save) => save.progress.step)).toEqual(
+      expect.arrayContaining(["description_parties", "rank_match"]),
+    );
+    expect(listRaidVideosToRankMatch).toHaveBeenCalled();
     expect(markKvCacheWindow).toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith(
       "Raid video collection run ended as failed",
@@ -972,7 +998,7 @@ describe("collectRaidVideos message batches", () => {
           batch("classify", [
             { customId: "c0", youtubeIds: ["a"], attempt: MESSAGE_BATCH_MAX_ATTEMPTS },
             { customId: "c1", youtubeIds: ["b"] },
-            { customId: "c2", youtubeIds: ["c"] },
+            { customId: "c2", youtubeIds: ["c"], attempt: MESSAGE_BATCH_MAX_ATTEMPTS },
             { customId: "c3", youtubeIds: ["d"] },
           ]),
         ],
@@ -998,7 +1024,7 @@ describe("collectRaidVideos message batches", () => {
     ).toEqual([
       ["c0", "api_error", MESSAGE_BATCH_MAX_ATTEMPTS],
       ["c1", "missing_result", 1],
-      ["c2", "invalid_output", 1],
+      ["c2", "invalid_output", MESSAGE_BATCH_MAX_ATTEMPTS],
     ]);
     expect(progress.batches!.failures![0]!.message).toBe(
       `Anthropic message batch msgbatch_old request c0 Internal after ${MESSAGE_BATCH_MAX_ATTEMPTS} attempts`,
@@ -1006,17 +1032,68 @@ describe("collectRaidVideos message batches", () => {
     expect(progress.batches!.failures![1]!.message).toBe(
       "Anthropic returned no result for message batch msgbatch_old request c1",
     );
+    expect(progress.batches!.failures![2]!.message).toBe(
+      `Anthropic returned a malformed classification item (message batch msgbatch_old request c2) after ${MESSAGE_BATCH_MAX_ATTEMPTS} attempts`,
+    );
   });
 
-  it("after a failure submits nothing more and keeps the run open until its other batches have ended", async () => {
+  it("sends a request whose output does not parse again with the next attempt", async () => {
     jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(
       batchRun("classify", {
-        classifyListed: false,
         inFlight: [
-          batch("classify", [{ customId: "c0", youtubeIds: ["a"] }]),
-          batch("classify", [{ customId: "c0", youtubeIds: ["b"] }], "msgbatch_other"),
+          batch("classify", [
+            { customId: "c0", youtubeIds: ["a", "b"] },
+            { customId: "c1", youtubeIds: ["c"], attempt: 2 },
+          ]),
         ],
       }),
+    );
+    endBatch([
+      // The production failure: a classification missing one of the request's items.
+      ["c0", succeeded([classificationItem(0)])],
+      ["c1", succeeded([classificationItem(0)])],
+    ]);
+    jest
+      .mocked(findRaidVideoTexts)
+      .mockImplementation(async (_env, ids) =>
+        ids.map((youtubeId, index) => ({ id: index + 1, youtubeId, title: `title ${youtubeId}`, description: "d" })),
+      );
+
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({
+      status: "in_progress",
+      runId: 7,
+      step: "classify",
+    });
+
+    expect(jest.mocked(saveRaidVideoClassifications).mock.calls[0]![1].map((update) => update.youtubeId)).toEqual([
+      "c",
+    ]);
+    const batches = lastSavedProgress().batches!;
+    expect(batches.failures).toBeUndefined();
+    expect(batches.inFlight[0]!.requests).toEqual([
+      { customId: "c0", youtubeIds: ["a", "b"], attempt: 2, youtubeMissing: [] },
+    ]);
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it("after a failure goes on with the other videos, never sending the failed ones again in the run", async () => {
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(
+      batchRun(
+        "classify",
+        {
+          classifyListed: false,
+          inFlight: [
+            batch("classify", [{ customId: "c0", youtubeIds: ["a", "failed-new"] }]),
+            batch("classify", [{ customId: "c0", youtubeIds: ["b"] }], "msgbatch_other"),
+          ],
+        },
+        {
+          classifyCandidates: [
+            searchCandidate("failed-new", { title: "title failed-new", description: "d" }),
+            searchCandidate("waiting", { title: "title waiting", description: "d" }),
+          ],
+        },
+      ),
     );
     jest
       .mocked(retrieveMessageBatch)
@@ -1031,21 +1108,102 @@ describe("collectRaidVideos message batches", () => {
         new Map([["c0", { type: "errored", errorType: "invalid_request_error", errorMessage: "bad" }]]),
       );
 
+    jest.mocked(findStoredRaidVideos).mockResolvedValue(new Map());
+    jest
+      .mocked(listRaidVideosToClassify)
+      .mockResolvedValueOnce([{ id: 4, youtubeId: "stored", title: "title stored", description: "d" }])
+      .mockResolvedValue([]);
+
     await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({
       status: "in_progress",
       runId: 7,
       step: "classify",
     });
 
-    expect(createMessageBatch).not.toHaveBeenCalled();
-    expect(listRaidVideosToClassify).not.toHaveBeenCalled();
+    // The waiting candidate and the stored backlog are sent; the failed candidate stays queued for the next run.
+    expect(createMessageBatch).toHaveBeenCalledTimes(1);
+    const sent = jest
+      .mocked(createMessageBatch)
+      .mock.calls[0]![1].map((request) => request.params.messages[0]!.content)
+      .join("\n");
+    expect(sent).toContain('"title":"title waiting"');
+    expect(sent).toContain('"title":"title stored"');
+    expect(sent).not.toContain("failed-new");
     const saved = lastSavedProgress();
-    expect(saved.batches!.inFlight.map((b) => b.id)).toEqual(["msgbatch_other"]);
+    expect(saved.batches!.inFlight.map((b) => b.id)).toEqual(["msgbatch_other", "msgbatch_new"]);
+    expect(saved.batches!).toEqual(expect.objectContaining({ classifyAfterId: 4, classifyListed: true }));
     expect(saved.batches!.failures).toHaveLength(1);
+    expect(saved.classifyCandidates!.map((candidate) => candidate.youtubeId)).toEqual(["failed-new", "waiting"]);
     expect(logger.error).toHaveBeenCalledWith(
-      "Raid video message batch requests failed for good; the run will end as failed",
+      "Raid video message batch requests failed for good; their videos wait for the next run",
       expect.objectContaining({ batchId: "msgbatch_old" }),
     );
+  });
+
+  it("runs description parties and rank match after a classify failure, then ends the run as failed", async () => {
+    const saves = recordSaves();
+    const failure = {
+      batchId: "msgbatch_old",
+      task: "classify" as const,
+      customId: "c0",
+      youtubeIds: ["a"],
+      errorType: "invalid_output",
+      message: "Anthropic classification is missing item 1",
+      attempt: MESSAGE_BATCH_MAX_ATTEMPTS,
+    };
+    jest
+      .mocked(findOpenRaidVideoCollectionRun)
+      .mockResolvedValue(
+        batchRun(
+          "classify",
+          { descriptionPartiesListed: false, failures: [failure] },
+          { classifyCandidates: [searchCandidate("a", { title: "title a", description: "d" })] },
+        ),
+      );
+    emptyLaterSteps();
+    jest
+      .mocked(listRaidVideosForDescriptionParties)
+      .mockResolvedValueOnce([{ id: 1, youtubeId: "p", title: "title p", description: "description p" }])
+      .mockResolvedValue([]);
+
+    // The description parties batch is in flight: the run waits on that step, not on the failure.
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({
+      status: "in_progress",
+      runId: 7,
+      step: "description_parties",
+    });
+    expect(jest.mocked(createMessageBatch).mock.calls[0]![1].map((request) => request.customId)).toEqual(["d0"]);
+
+    // Once it has ended, rank match runs and the run ends as failed, keeping the failed candidate for the next run.
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(run(saves[saves.length - 1]!.progress));
+    jest.mocked(retrieveMessageBatch).mockResolvedValue({
+      id: "msgbatch_new",
+      processingStatus: "ended",
+      resultsUrl: "https://api.anthropic.com/results",
+    });
+    jest
+      .mocked(fetchMessageBatchResults)
+      .mockResolvedValue(new Map([["d0", succeeded([{ n: 0, has_parties: false, parties: [] }])]]));
+    jest.mocked(createMessageBatch).mockClear();
+
+    await expect(collectRaidVideos(env, { now: () => NOW })).rejects.toThrow(
+      "Raid video collection run 7 ended as failed: 1 message batch request(s) failed for good (invalid_output)",
+    );
+    expect(saveRaidVideoDescriptionParties).toHaveBeenCalledWith(
+      env,
+      ["p"],
+      [],
+      "2026-12-10T00:00:00.000Z",
+      expect.anything(),
+    );
+    const progress = expectFailedRun(saves);
+    expect(progress.batches!.failures).toEqual([failure]);
+    expect(progress.classifyCandidates!.map((candidate) => candidate.youtubeId)).toEqual(["a"]);
+    expect(logger.warn).toHaveBeenCalledWith("Raid video collection run ended with candidates left unclassified", {
+      runId: 7,
+      count: 1,
+      youtubeDetailsBlocked: null,
+    });
   });
 
   it("keeps the run open on its step while a batch is in flight, and goes on once it has ended", async () => {
@@ -1097,8 +1255,18 @@ describe("collectRaidVideos message batches", () => {
     });
 
     expect(jest.mocked(listRaidVideosToClassify).mock.calls.map(([, options]) => options)).toEqual([
-      { afterId: 0, promptVersion: CLASSIFICATION_PROMPT_VERSION, limit: 500 },
-      { afterId: 9, promptVersion: CLASSIFICATION_PROMPT_VERSION, limit: 500 },
+      {
+        afterId: 0,
+        promptVersion: CLASSIFICATION_PROMPT_VERSION,
+        currentWithoutAuto: CLASSIFICATION_VERSIONS_CURRENT_WITHOUT_AUTO,
+        limit: 500,
+      },
+      {
+        afterId: 9,
+        promptVersion: CLASSIFICATION_PROMPT_VERSION,
+        currentWithoutAuto: CLASSIFICATION_VERSIONS_CURRENT_WITHOUT_AUTO,
+        limit: 500,
+      },
     ]);
     expect(fetchYoutubeVideoDetails).toHaveBeenCalledWith("test-youtube", ["copied", "gone"]);
     expect(fillRaidVideoDetails).toHaveBeenCalledWith(

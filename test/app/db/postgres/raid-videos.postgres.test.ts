@@ -382,12 +382,20 @@ describeDatabase("raid videos on PostgreSQL", () => {
     const rows = await query("SELECT id::int AS id, youtube_id FROM raid_videos ORDER BY id");
     const idOf = (youtubeId: string) => rows.find((row) => row.youtube_id === youtubeId)!.id as number;
 
-    const first = await listRaidVideosToClassify(env, { afterId: 0, promptVersion: "v2", limit: 2 }, options);
+    const first = await listRaidVideosToClassify(
+      env,
+      { afterId: 0, promptVersion: "v2", currentWithoutAuto: [], limit: 2 },
+      options,
+    );
     expect(first).toEqual([
       { id: idOf("copy"), youtubeId: "copy", title: "t", description: "d" },
       { id: idOf("old"), youtubeId: "old", title: "t", description: null },
     ]);
-    const next = await listRaidVideosToClassify(env, { afterId: first[1]!.id, promptVersion: "v2", limit: 2 }, options);
+    const next = await listRaidVideosToClassify(
+      env,
+      { afterId: first[1]!.id, promptVersion: "v2", currentWithoutAuto: [], limit: 2 },
+      options,
+    );
     expect(next.map((row) => row.youtubeId)).toEqual(["later"]);
     expect((await findRaidVideoTexts(env, ["later", "copy", "later"], options)).map((row) => row.youtubeId)).toEqual([
       "copy",
@@ -397,6 +405,57 @@ describeDatabase("raid videos on PostgreSQL", () => {
     const forParties = await listRaidVideosForDescriptionParties(env, { afterId: 0, limit: 10 }, options);
     expect(forParties.map((row) => row.youtubeId)).toEqual(["copy"]);
     expect(await listRaidVideosForDescriptionParties(env, { afterId: idOf("copy"), limit: 10 }, options)).toEqual([]);
+  });
+
+  it("reclassifies an earlier version's classification only when its auto is set, then takes the new auto", async () => {
+    const classified = (promptVersion: string, auto?: boolean | null) =>
+      ({ promptVersion, kind: "run", ...(auto === undefined ? {} : { auto }) }) as unknown as RaidVideoClassification;
+    const at = { source: "youtube_search" as const, classifiedAt: "2026-12-01T00:00:00Z" };
+    await upsertRaidVideos(
+      env,
+      [
+        { ...video("v2-auto-null"), ...at, classification: classified("v2", null) },
+        { ...video("v2-auto-true"), ...at, score: 100, classification: classified("v2", true) },
+        { ...video("v2-auto-false"), ...at, classification: classified("v2", false) },
+        { ...video("v1"), ...at, classification: classified("v1") },
+        { ...video("v3"), ...at, classification: classified("v3", true) },
+        video("unclassified"),
+      ],
+      options,
+    );
+    const listed = await listRaidVideosToClassify(
+      env,
+      { afterId: 0, promptVersion: "v3", currentWithoutAuto: ["v2"], limit: 10 },
+      options,
+    );
+    expect(listed.map((row) => row.youtubeId)).toEqual(["v2-auto-true", "v2-auto-false", "v1", "unclassified"]);
+
+    // The new classification replaces the stored one, auto included; the stored columns still win.
+    const v3 = {
+      model: "m",
+      promptVersion: "v3",
+      kind: "run",
+      raidType: "total_assault",
+      mock: false,
+      boss: "kaiten",
+      armors: [],
+      difficulty: null,
+      score: 200,
+      terrain: null,
+      region: null,
+      auto: null,
+    } as RaidVideoClassification;
+    await saveRaidVideoClassifications(
+      env,
+      [classificationUpdate("v2-auto-true", v3, 200)],
+      "2026-12-12T00:00:00.000Z",
+      options,
+    );
+    expect(
+      await query(
+        "SELECT score::int AS score, classification->>'promptVersion' AS version, classification->'auto' AS auto FROM raid_videos WHERE youtube_id = 'v2-auto-true'",
+      ),
+    ).toEqual([{ score: 100, version: "v3", auto: null }]);
   });
 
   it("keeps stored values when saving a classification, filling only empty ones", async () => {

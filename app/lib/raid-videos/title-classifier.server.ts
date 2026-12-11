@@ -9,8 +9,15 @@ import {
 import { RAID_VIDEO_MODEL, RaidVideoAnthropicError, structuredOutputParams } from "./anthropic.server";
 
 // The 2026-12 PoC prompt (decisions/mollulog-video-pipeline.md, "title-poc-2026-12-v1") with each video's description
-// and the auto field added. A stored classification of any other version is classified again.
-export const CLASSIFICATION_PROMPT_VERSION = "title-description-2026-12-v2";
+// and the auto field added (v2); v3 narrows auto to a clear played wholly on auto or wholly by hand. A stored
+// classification of another version is classified again, except as CLASSIFICATION_VERSIONS_CURRENT_WITHOUT_AUTO says.
+export const CLASSIFICATION_PROMPT_VERSION = "title-description-2026-12-v3";
+
+/**
+ * Earlier prompt versions whose stored classification stays current while its auto is null: v3 changed only when auto
+ * is true or false, and its stricter rule cannot turn a null into either.
+ */
+export const CLASSIFICATION_VERSIONS_CURRENT_WITHOUT_AUTO: readonly string[] = ["title-description-2026-12-v2"];
 
 export type RaidVideoBoss = { uid: string; name: string; nameJa: string };
 
@@ -71,7 +78,7 @@ export function buildClassificationPrompt(bosses: RaidVideoBoss[]): string {
 - boss: uid from the list below, or "unknown". Use aliases (カイテンジャー→kaiten, カニ→drumbarka, シロクロ→shirokuro, ナイトメアトレイン→nightmare_train).
 - armors: list of armor types covered: light(軽装備/爆発/경장갑/폭발), heavy(重装甲/貫通/중장갑/관통), special(特殊装甲/神秘/특수장갑/신비), elastic(弾力装甲/振動/탄력장갑/진동). "3属性/全属性/3속성" with known boss armors → list them if you know; else empty.
 - difficulty: Normal..Lunatic as written, or null. score: integer if written (e.g. 39,852,080 or 3985万 → 39850000), else null. terrain: outdoor(屋外/野外/야전), street(市街地/시가전), indoor(屋内/실내), or null. region: jp/gl/kr/unknown (日服/일섭/グロ版/글섭...).
-- auto: true when the title or description states an auto clear (オート/AUTO/오토/フルオート), false when it explicitly states manual play (手動/수동/manual), else null.
+- auto: whether the whole clear is played on auto. true only when the title or description labels the video an auto clear as a whole: "フルオート", "【オート】", "(オート)", "풀오토", "오토 클리어", "Full Auto", "AUTO clear". false only when it says the whole clear is played by hand: "手動クリア", "全手動", "수동 클리어", "manual clear". Else null. A TL or note about one student or one skill is not about the whole clear, so these are null: one student or skill on auto ("AUTO カヨコ", "オート(スズミ チヒロ)", "2ココロ→ミカ(オート)", "아루 오토 택틱"), finishing on auto ("AUTO〆", "オート〆"), auto-firing ("オート撃ち", "キサキ2射オート"), auto mashing ("Auto連打"), "セミオート", "ほぼオート", one skill used by hand ("ミカ手動", "EX 수동").
 Bosses:
 ${bossList}`;
 }

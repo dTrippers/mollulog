@@ -604,21 +604,43 @@ const raidVideoTextColumns = {
   description: pgRaidVideosTable.description,
 };
 
+export type RaidVideosToClassifyQuery = {
+  afterId: number;
+  /** The current prompt version. */
+  promptVersion: string;
+  /** Earlier prompt versions whose classification stays current while its auto is null. */
+  currentWithoutAuto: readonly string[];
+  limit: number;
+};
+
 /**
  * Stored videos after `afterId` (in id order) that have no classification or one of another prompt version, rows
- * copied from ranks among them.
+ * copied from ranks among them. A classification of a `currentWithoutAuto` version is taken only when its auto is set.
  */
-export function raidVideosToClassifyWhere(afterId: number, promptVersion: string): SQL | undefined {
+export function raidVideosToClassifyWhere({
+  afterId,
+  promptVersion,
+  currentWithoutAuto,
+}: Omit<RaidVideosToClassifyQuery, "limit">): SQL | undefined {
   const t = pgRaidVideosTable;
+  const storedVersion = sql`${t.classification}->>'promptVersion'`;
   return and(
     gt(t.id, afterId),
-    or(isNull(t.classifiedAt), sql`${t.classification}->>'promptVersion' IS DISTINCT FROM ${promptVersion}`),
+    or(
+      isNull(t.classifiedAt),
+      and(
+        sql`${storedVersion} IS DISTINCT FROM ${promptVersion}`,
+        currentWithoutAuto.length > 0
+          ? sql`NOT COALESCE(${storedVersion} IN ${currentWithoutAuto} AND ${t.classification}->>'auto' IS NULL, false)`
+          : undefined,
+      ),
+    ),
   );
 }
 
 export async function listRaidVideosToClassify(
   env: Pick<Env, "HYPERDRIVE">,
-  { afterId, promptVersion, limit }: { afterId: number; promptVersion: string; limit: number },
+  { limit, ...query }: RaidVideosToClassifyQuery,
   options: PostgresRaidVideoOptions = {},
 ): Promise<RaidVideoText[]> {
   return withRaidVideoDatabase(
@@ -628,7 +650,7 @@ export async function listRaidVideosToClassify(
       db
         .select(raidVideoTextColumns)
         .from(pgRaidVideosTable)
-        .where(raidVideosToClassifyWhere(afterId, promptVersion))
+        .where(raidVideosToClassifyWhere(query))
         .orderBy(asc(pgRaidVideosTable.id))
         .limit(limit),
     options,

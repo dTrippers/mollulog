@@ -12,6 +12,7 @@ import {
   buildClassificationItems,
   buildClassificationPrompt,
   CLASSIFICATION_PROMPT_VERSION,
+  CLASSIFICATION_VERSIONS_CURRENT_WITHOUT_AUTO,
   CLASSIFICATION_VIDEOS_PER_REQUEST,
   classificationDescriptionInput,
   classificationRequestParams,
@@ -44,7 +45,36 @@ describe("classification", () => {
     ]);
     expect(prompt).toContain("binah: 비나 / ビナー\nshirokuro: 시로&쿠로 / シロ＆クロ");
     expect(prompt).toContain("title and description");
-    expect(prompt).toContain("- auto: true when the title or description states an auto clear");
+    expect(prompt).toContain("- auto: whether the whole clear is played on auto.");
+  });
+
+  it("asks for auto only for a whole clear on auto or by hand, with contrasting examples, under v3", () => {
+    const prompt = buildClassificationPrompt([]);
+    const autoRule = prompt.split("\n").find((line) => line.startsWith("- auto:"))!;
+    expect(CLASSIFICATION_PROMPT_VERSION).toBe("title-description-2026-12-v3");
+    expect(CLASSIFICATION_VERSIONS_CURRENT_WITHOUT_AUTO).toEqual(["title-description-2026-12-v2"]);
+    // A whole clear labeled auto, or played by hand.
+    for (const label of ["フルオート", "【オート】", "풀오토", "Full Auto", "手動クリア", "수동 클리어"]) {
+      expect(autoRule).toContain(`"${label}"`);
+    }
+    // TL notes about one student or skill: null, not true or false.
+    const nullPart = autoRule.slice(autoRule.indexOf("Else null."));
+    for (const note of [
+      "AUTO カヨコ",
+      "オート(スズミ チヒロ)",
+      "AUTO〆",
+      "オート〆",
+      "オート撃ち",
+      "Auto連打",
+      "セミオート",
+      "ほぼオート",
+      "아루 오토 택틱",
+      "ミカ手動",
+    ]) {
+      expect(nullPart).toContain(`"${note}"`);
+    }
+    // The v2 rule that took any auto word as an auto clear is gone.
+    expect(prompt).not.toContain("states an auto clear (オート/AUTO/오토/フルオート)");
   });
 
   it("frames each video as one JSON line with its normalized description", () => {
