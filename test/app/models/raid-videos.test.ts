@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { Defense } from "../../../app/graphql/graphql";
-import { buildRaidYoutubeSearchUrl, getRaidVideoParties } from "../../../app/models/raid-videos";
+import { buildRaidYoutubeSearchUrl, getRaidVideoParties, raidVideoScoreLabel } from "../../../app/models/raid-videos";
 
 describe("getRaidVideoParties", () => {
   const exactParties = [{ partyIndex: 0, slots: [] }];
@@ -22,6 +22,22 @@ describe("getRaidVideoParties", () => {
     expect(getRaidVideoParties({ sourceParties: [{ source: "tl_search", parties: sourceParties }] })).toBe(
       sourceParties,
     );
+  });
+});
+
+describe("raidVideoScoreLabel", () => {
+  it("shows an exact score in full", () => {
+    expect(raidVideoScoreLabel({ score: 26097123, approximateScore: 26097000 })).toBe("26,097,123점");
+  });
+
+  it("shows an approximate score in 만, marked as approximate", () => {
+    expect(raidVideoScoreLabel({ approximateScore: 26097000 })).toBe("약 2,609.7만 점");
+    expect(raidVideoScoreLabel({ approximateScore: 40000000 })).toBe("약 4,000만 점");
+    expect(raidVideoScoreLabel({ approximateScore: 40001000 })).toBe("약 4,000.1만 점");
+  });
+
+  it("shows nothing without a score", () => {
+    expect(raidVideoScoreLabel({})).toBeNull();
   });
 });
 

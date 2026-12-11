@@ -82,6 +82,7 @@ export function toRaidVideoItem(video: StoredRaidVideo): RaidVideoItem {
     title: video.title,
     channelTitle: video.channelTitle,
     score: video.score ?? undefined,
+    approximateScore: video.approximateScore ?? undefined,
     youtubeId: video.youtubeId,
     thumbnailUrl: video.thumbnailUrl,
     publishedAt: video.publishedAt,

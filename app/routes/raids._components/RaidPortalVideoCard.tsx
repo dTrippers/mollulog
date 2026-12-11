@@ -3,9 +3,9 @@ import { Link } from "react-router";
 import { RaidPartyCard, type RaidPartyStudentMap } from "~/components/features/raids";
 import { toRaidPartyRow } from "~/components/features/raids/toRaidPartyRow";
 import { AttributeBadge } from "~/components/primitives";
-import { defenseTypeColor, defenseTypeLocale } from "~/locales/ko";
-import { getRaidVideoParties, type RaidVideoItem } from "~/models/raid-videos";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
+import { defenseTypeColor, defenseTypeLocale } from "~/locales/ko";
+import { getRaidVideoParties, type RaidVideoItem, raidVideoScoreLabel } from "~/models/raid-videos";
 
 export default function RaidPortalVideoCard({
   video,
@@ -26,7 +26,7 @@ export default function RaidPortalVideoCard({
       : video.rankHint && video.rankHint.rank > 0
         ? `최대 ${video.rankHint.rank.toLocaleString()}위`
         : null;
-  const scoreLabel = typeof video.score === "number" ? `${video.score.toLocaleString()}점` : null;
+  const scoreLabel = raidVideoScoreLabel(video);
   const publishedDateLabel = video.publishedAt ? video.publishedAt.slice(0, 10).replaceAll("-", "/") : null;
 
   return (

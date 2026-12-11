@@ -45,6 +45,8 @@ export type RaidVideoItem = {
   title: string;
   channelTitle: string;
   score?: number;
+  /** The abbreviated score the title or description states, when there is no exact score. */
+  approximateScore?: number;
   youtubeId: string;
   thumbnailUrl: string;
   publishedAt: string;
@@ -66,6 +68,21 @@ export function isVideoSort(value: string | null | undefined): value is VideoSor
 
 export function parseVideoSort(value: string | null | undefined): VideoSort {
   return isVideoSort(value) ? value : DEFAULT_VIDEO_SORT;
+}
+
+/**
+ * The score a video card shows: the exact score in full ("26,097,123점"), or the approximate score in 만 as the title
+ * states it, marked as approximate ("약 2,609.7만 점").
+ */
+export function raidVideoScoreLabel({
+  score,
+  approximateScore,
+}: Pick<RaidVideoItem, "score" | "approximateScore">): string | null {
+  if (typeof score === "number") return `${score.toLocaleString()}점`;
+  if (typeof approximateScore === "number") {
+    return `약 ${(approximateScore / 10_000).toLocaleString("ko-KR", { maximumFractionDigits: 4 })}만 점`;
+  }
+  return null;
 }
 
 export function getRaidVideoParties(

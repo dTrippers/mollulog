@@ -18,6 +18,7 @@ const stored: StoredRaidVideo = {
   defenseType: "light",
   terrain: "street",
   score: 39480562,
+  approximateScore: null,
   isMock: false,
   sourceParties: [
     { source: "description", parties: [["1", "2", "3", "4", "5", "6"]] },
@@ -82,6 +83,14 @@ describe("toRaidVideoItem", () => {
     ],
   ])("gives the item ranks' mapper gave for %s", async (_name, video) => {
     expect(toRaidVideoItem(video)).toEqual(await viaRanks(video));
+  });
+
+  it("gives an approximate score apart from the exact one", () => {
+    expect(toRaidVideoItem({ ...stored, score: null, approximateScore: 26097000 })).toMatchObject({
+      score: undefined,
+      approximateScore: 26097000,
+    });
+    expect(toRaidVideoItem(stored).approximateScore).toBeUndefined();
   });
 
   it("keeps a party's number when an earlier description party was dropped", () => {

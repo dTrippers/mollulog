@@ -1706,6 +1706,7 @@ export const pgRaidVideosTable = pgTable(
     defenseType: text("defense_type").notNull(),
     terrain: text(),
     score: bigint({ mode: "number" }),
+    approximateScore: bigint("approximate_score", { mode: "number" }),
     isMock: boolean("is_mock").notNull(),
     source: text().$type<RaidVideoSource>().notNull(),
     searchQuery: text("search_query"),

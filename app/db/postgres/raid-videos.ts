@@ -75,6 +75,8 @@ export type StoredRaidVideo = {
   defenseType: string;
   terrain: string | null;
   score: number | null;
+  /** The abbreviated score the title or description states, when there is no exact score. */
+  approximateScore: number | null;
   isMock: boolean;
   sourceParties: Array<{ source: RaidVideoPartySource; parties: RaidVideoPartyStudentUids }>;
   rankMatch: StoredRaidVideoRankMatch | null;
@@ -91,14 +93,20 @@ export function normalizeRaidVideoPagination(query: Pick<RaidVideoPageQuery, "li
   return { limit, offset };
 }
 
+/** The score the page filters and sorts by: the exact score, else the approximate one. */
+function pageScore(): SQL<number | null> {
+  const t = pgRaidVideosTable;
+  return sql<number | null>`COALESCE(${t.score}, ${t.approximateScore})`;
+}
+
 function pageWhere(query: RaidVideoPageQuery): SQL | undefined {
   const t = pgRaidVideosTable;
   const conditions: SQL[] = [];
   if (query.raidType) conditions.push(eq(t.raidType, query.raidType));
   if (query.boss) conditions.push(eq(t.boss, query.boss));
   if (query.defenseType) conditions.push(eq(t.defenseType, query.defenseType));
-  if (query.scoreGte !== undefined) conditions.push(gte(t.score, query.scoreGte));
-  if (query.scoreLt !== undefined) conditions.push(lt(t.score, query.scoreLt));
+  if (query.scoreGte !== undefined) conditions.push(gte(pageScore(), query.scoreGte));
+  if (query.scoreLt !== undefined) conditions.push(lt(pageScore(), query.scoreLt));
   if (query.from) conditions.push(gte(t.publishedAt, query.from));
   if (query.to) conditions.push(lt(t.publishedAt, query.to));
   return conditions.length > 0 ? and(...conditions) : undefined;
@@ -107,7 +115,7 @@ function pageWhere(query: RaidVideoPageQuery): SQL | undefined {
 function pageOrder(sort: RaidVideoPageQuery["sort"]): SQL[] {
   const t = pgRaidVideosTable;
   if (sort === "score_desc") {
-    return [sql`${t.score} DESC NULLS LAST`, desc(t.publishedAt), desc(t.youtubeId)];
+    return [sql`${pageScore()} DESC NULLS LAST`, desc(t.publishedAt), desc(t.youtubeId)];
   }
   return [desc(t.publishedAt), desc(t.youtubeId)];
 }
@@ -136,6 +144,7 @@ export async function queryPostgresRaidVideos(
           defenseType: pgRaidVideosTable.defenseType,
           terrain: pgRaidVideosTable.terrain,
           score: pgRaidVideosTable.score,
+          approximateScore: pgRaidVideosTable.approximateScore,
           isMock: pgRaidVideosTable.isMock,
           tlSearchParties: pgRaidVideosTable.tlSearchParties,
           descriptionParties: pgRaidVideosTable.descriptionParties,
@@ -516,6 +525,7 @@ export type NewRaidVideo = {
   defenseType: string;
   terrain: string | null;
   score: number | null;
+  approximateScore: number | null;
   isMock: boolean;
   source: RaidVideoSource;
   searchQuery: string | null;
@@ -527,8 +537,9 @@ export type NewRaidVideo = {
 
 /**
  * Stores collected videos. As in ranks, a stored video keeps its values: a later sighting only fills what is still
- * empty (a description, channel, score, terrain, an unknown defense type, or a missing TL Search formation). A video
- * that gains a formation goes back to the next rank match request under the rule of `rankMatchedAtOnNewParties`.
+ * empty (a description, channel, score, approximate score, terrain, an unknown defense type, or a missing TL Search
+ * formation). A video that gains a formation goes back to the next rank match request under the rule of
+ * `rankMatchedAtOnNewParties`.
  */
 export async function upsertRaidVideos(
   env: Pick<Env, "HYPERDRIVE">,
@@ -559,6 +570,7 @@ export async function upsertRaidVideos(
             defenseType: sql`CASE WHEN ${t.defenseType} = 'unknown' THEN excluded.defense_type ELSE ${t.defenseType} END`,
             terrain: sql`COALESCE(${t.terrain}, excluded.terrain)`,
             score: sql`COALESCE(${t.score}, excluded.score)`,
+            approximateScore: sql`COALESCE(${t.approximateScore}, excluded.approximate_score)`,
             tlSearchParties: sql`COALESCE(${t.tlSearchParties}, excluded.tl_search_parties)`,
             rankMatchedAt: rankMatchedAtOnNewParties(
               sql`${t.tlSearchParties} IS NULL AND excluded.tl_search_parties IS NOT NULL`,
@@ -651,6 +663,7 @@ export type RaidVideoClassificationUpdate = {
   /** Ors into the stored flag: a video stays a mock once anything said so. */
   isMock: boolean;
   score: number | null;
+  approximateScore: number | null;
   terrain: string | null;
   /** Fills an unknown defense type only. */
   defenseType: string | null;
@@ -658,7 +671,7 @@ export type RaidVideoClassificationUpdate = {
 
 /**
  * Stores classifications. The stored values win: the classification fills only what is empty (raid type, score,
- * terrain, an unknown defense type), and the mock flag is the OR of both.
+ * approximate score, terrain, an unknown defense type), and the mock flag is the OR of both.
  */
 export async function saveRaidVideoClassifications(
   env: Pick<Env, "HYPERDRIVE">,
@@ -684,6 +697,7 @@ export async function saveRaidVideoClassifications(
                 : t.raidType,
               isMock: sql`${t.isMock} OR ${update.isMock}`,
               score: sql`COALESCE(${t.score}, ${update.score})`,
+              approximateScore: sql`COALESCE(${t.approximateScore}, ${update.approximateScore})`,
               terrain: sql`COALESCE(${t.terrain}, ${update.terrain})`,
               defenseType: update.defenseType
                 ? sql`CASE WHEN ${t.defenseType} = 'unknown' THEN ${update.defenseType} ELSE ${t.defenseType} END`

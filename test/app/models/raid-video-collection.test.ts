@@ -796,6 +796,48 @@ describe("collectRaidVideos message batches", () => {
     );
   });
 
+  it("stores an abbreviated score the classifier chose as the approximate score, scaled by the code", async () => {
+    jest
+      .mocked(findOpenRaidVideoCollectionRun)
+      .mockResolvedValue(
+        batchRun("classify", { inFlight: [batch("classify", [{ customId: "c0", youtubeIds: ["a", "b", "c"] }])] }),
+      );
+    endBatch([
+      [
+        "c0",
+        succeeded([
+          // Scaled wrongly by the classifier: the code reads "5292+" in 万.
+          classificationItem(0, { score: 5292000 }),
+          classificationItem(1, { score: 47500000 }),
+          classificationItem(2, { score: 46123456 }),
+        ]),
+      ],
+    ]);
+    const titles: Record<string, string> = {
+      a: "カイテン LUNATIC 5292+",
+      b: "カイテン LUNATIC 4750万↑削り",
+      c: "カイテン LUNATIC 46,123,456",
+    };
+    jest
+      .mocked(findRaidVideoTexts)
+      .mockImplementation(async (_env, ids) =>
+        ids.map((youtubeId, index) => ({ id: index + 1, youtubeId, title: titles[youtubeId]!, description: null })),
+      );
+    emptyLaterSteps();
+
+    await expect(collectRaidVideos(env, { now: () => NOW })).resolves.toEqual({ status: "completed", runId: 7 });
+
+    const updates = jest.mocked(saveRaidVideoClassifications).mock.calls[0]![1];
+    expect(updates.map(({ youtubeId, score, approximateScore }) => [youtubeId, score, approximateScore])).toEqual([
+      ["a", null, 52920000],
+      // Damage dealt, not a score.
+      ["b", null, null],
+      ["c", 46123456, null],
+    ]);
+    // Only the score taken as neither exact nor approximate.
+    expect(logger.info).toHaveBeenCalledWith("Raid video classifier scores not taken", { runId: 7, count: 1 });
+  });
+
   it("sends errored and expired requests again with the next attempt, and stores the ones that succeeded", async () => {
     jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(
       batchRun("classify", {
@@ -1221,6 +1263,7 @@ describe("collectRaidVideos message batches", () => {
           description: "description at submission\nScore: 46,123,456",
           // Taken as it is written in the description read at submission.
           score: 46123456,
+          approximateScore: null,
           channelId: "channel-new",
           publishedAt: "2026-11-02T00:00:00Z",
           source: "youtube_search",

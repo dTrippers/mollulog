@@ -54,6 +54,7 @@ import {
   requireAnthropicApiKey,
   retrieveMessageBatch,
 } from "~/lib/raid-videos/anthropic.server";
+import { approximateClassificationScore } from "~/lib/raid-videos/approximate-score.server";
 import { fetchRaidVideoStudentNames } from "~/lib/raid-videos/baql.server";
 import {
   buildUidByJaName,
@@ -584,6 +585,7 @@ function tlSearchNewVideo(
     defenseType: video.defenseType || "unknown",
     terrain: null,
     score: null,
+    approximateScore: null,
     // Until the title is classified, as in the copy from ranks.
     isMock: MOCK_TITLE_PATTERN.test(detail.title || video.title),
     source: "tl_search",
@@ -1143,12 +1145,13 @@ async function storeNewCandidates(
     candidate: RaidVideoClassifyCandidate;
     classification: RaidVideoClassification;
     score: number | null;
+    approximateScore: number | null;
   }>,
 ): Promise<Set<string>> {
   const kept = new Set<string>();
   const classifiedAt = tick.nowIso();
   const videos: NewRaidVideo[] = [];
-  for (const { candidate, classification, score } of classified) {
+  for (const { candidate, classification, score, approximateScore } of classified) {
     if (!isCollectedClassification(classification)) continue;
     const details = candidate.details;
     if (!details) {
@@ -1169,6 +1172,7 @@ async function storeNewCandidates(
       defenseType: defenseTypeFromClassification(classification),
       terrain: classification.terrain,
       score,
+      approximateScore,
       isMock: classification.mock,
       source: candidate.source,
       searchQuery: candidate.searchQuery,
@@ -1222,12 +1226,13 @@ async function addSearchChannels(
 /**
  * The stored row's update: the classification fills only empty values (see saveRaidVideoClassifications); the raid
  * type only from a type MolluLog collects. `score` is the classification's score as accepted by
- * acceptedClassificationScore.
+ * acceptedClassificationScore, `approximateScore` its abbreviated score as approximateClassificationScore read it.
  */
 export function classificationUpdate(
   youtubeId: string,
   classification: RaidVideoClassification,
   score: number | null,
+  approximateScore: number | null = null,
 ): RaidVideoClassificationUpdate {
   const defenseType = defenseTypeFromClassification(classification);
   return {
@@ -1236,6 +1241,7 @@ export function classificationUpdate(
     raidType: COLLECTED_RAID_TYPES.has(classification.raidType) ? classification.raidType : null,
     isMock: classification.mock,
     score,
+    approximateScore,
     terrain: classification.terrain,
     defenseType: defenseType === "unknown" ? null : defenseType,
   };
@@ -1282,11 +1288,18 @@ async function storeClassifyResults(
     answers.map(({ youtubeId }) => youtubeId),
     queued,
   );
-  const classified = answers.map((answer) => ({
-    ...answer,
-    score: acceptedClassificationScore(answer.classification, texts.get(answer.youtubeId) ?? null),
-  }));
-  const rejected = classified.filter(({ classification, score }) => classification.score !== null && score === null);
+  const classified = answers.map((answer) => {
+    const text = texts.get(answer.youtubeId) ?? null;
+    return {
+      ...answer,
+      score: acceptedClassificationScore(answer.classification, text),
+      approximateScore: approximateClassificationScore(answer.classification, text),
+    };
+  });
+  const rejected = classified.filter(
+    ({ classification, score, approximateScore }) =>
+      classification.score !== null && score === null && approximateScore === null,
+  );
   if (rejected.length > 0) {
     tick.logger().info("Raid video classifier scores not taken", { runId: tick.run.id, count: rejected.length });
   }
@@ -1297,13 +1310,15 @@ async function storeClassifyResults(
     tick.env,
     classified
       .filter(({ youtubeId }) => !queued.has(youtubeId) || stored.has(youtubeId))
-      .map(({ youtubeId, classification, score }) => classificationUpdate(youtubeId, classification, score)),
+      .map(({ youtubeId, classification, score, approximateScore }) =>
+        classificationUpdate(youtubeId, classification, score, approximateScore),
+      ),
     tick.nowIso(),
     tick.db(),
   );
-  const ofCandidates = classified.flatMap(({ youtubeId, classification, score }) => {
+  const ofCandidates = classified.flatMap(({ youtubeId, classification, score, approximateScore }) => {
     const candidate = queued.get(youtubeId);
-    return candidate ? [{ candidate, classification, score }] : [];
+    return candidate ? [{ candidate, classification, score, approximateScore }] : [];
   });
   const kept = await storeNewCandidates(
     tick,

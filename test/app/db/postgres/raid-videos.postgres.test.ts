@@ -11,6 +11,7 @@ import {
   listRaidVideosToClassify,
   listRaidVideosToRankMatch,
   type NewRaidVideo,
+  queryPostgresRaidVideos,
   saveRaidVideoClassifications,
   saveRaidVideoCollectionProgress,
   saveRaidVideoDescriptionParties,
@@ -25,7 +26,10 @@ import { classificationUpdate, initialRaidVideoCollectionProgress } from "~/mode
 // Runs against a real PostgreSQL (the PG* environment), in a schema of its own that is dropped afterwards.
 const describeDatabase = process.env.MOLLULOG_RAID_VIDEOS_POSTGRES === "1" ? describe : describe.skip;
 const schema = `raid_videos_test_${randomUUID().replaceAll("-", "")}`;
-const migration = readFileSync(resolve("db/postgres/migrations", "20261210120000_create_raid_videos.sql"), "utf8");
+const migrations = [
+  "20261210120000_create_raid_videos.sql",
+  "20261211120000_add_raid_videos_approximate_score.sql",
+].map((file) => readFileSync(resolve("db/postgres/migrations", file), "utf8"));
 const env = {} as Env;
 const options = {
   createClient: () => new Client({ options: `-c search_path=${schema}`, connectionTimeoutMillis: 5000 }),
@@ -50,6 +54,7 @@ function video(youtubeId: string, tlSearchParties: string[][] | null = null): Ne
     defenseType: "unknown",
     terrain: null,
     score: null,
+    approximateScore: null,
     isMock: false,
     source: "ranks_copy" as const,
     searchQuery: null,
@@ -65,7 +70,7 @@ describeDatabase("raid videos on PostgreSQL", () => {
     await admin.connect();
     await admin.query(`CREATE SCHEMA ${schema}`);
     await admin.query(`SET search_path TO ${schema}`);
-    await admin.query(migration);
+    for (const migration of migrations) await admin.query(migration);
   });
 
   beforeEach(async () => {
@@ -458,6 +463,80 @@ describeDatabase("raid videos on PostgreSQL", () => {
     );
     expect(await query("SELECT raid_type, is_mock FROM raid_videos WHERE youtube_id = 'typed'")).toEqual([
       { raid_type: "", is_mock: true },
+    ]);
+  });
+
+  it("filters and sorts by the exact score, else the approximate one", async () => {
+    await upsertRaidVideos(
+      env,
+      [
+        { ...video("exact"), score: 45000000, publishedAt: "2026-11-01T00:00:00Z" },
+        { ...video("approximate"), approximateScore: 52920000, publishedAt: "2026-11-02T00:00:00Z" },
+        // An exact score wins over an approximate one.
+        { ...video("both"), score: 30000000, approximateScore: 50000000, publishedAt: "2026-11-03T00:00:00Z" },
+        { ...video("none"), publishedAt: "2026-11-04T00:00:00Z" },
+      ],
+      options,
+    );
+    const page = async (query: Parameters<typeof queryPostgresRaidVideos>[1]) => {
+      const { videos, total } = await queryPostgresRaidVideos(
+        env,
+        { raidType: "total_assault", boss: "kaiten", ...query },
+        options,
+      );
+      return { ids: videos.map(({ youtubeId }) => youtubeId), total };
+    };
+
+    expect(await page({ sort: "score_desc" })).toEqual({ ids: ["approximate", "exact", "both", "none"], total: 4 });
+    expect(await page({ scoreGte: 44025000, sort: "score_desc" })).toEqual({ ids: ["approximate", "exact"], total: 2 });
+    expect(await page({ scoreGte: 40000000, scoreLt: 50000000 })).toEqual({ ids: ["exact"], total: 1 });
+    expect(await page({ scoreLt: 31076000 })).toEqual({ ids: ["both"], total: 1 });
+    const { videos } = await queryPostgresRaidVideos(env, { sort: "score_desc", limit: 1 }, options);
+    expect(videos[0]).toMatchObject({ youtubeId: "approximate", score: null, approximateScore: 52920000 });
+  });
+
+  it("fills an empty approximate score only, on a later sighting and on a classification", async () => {
+    await upsertRaidVideos(env, [{ ...video("kept"), approximateScore: 40000000 }, video("filled")], options);
+    await upsertRaidVideos(
+      env,
+      [
+        { ...video("kept"), approximateScore: 41000000 },
+        { ...video("filled"), approximateScore: 42000000 },
+      ],
+      options,
+    );
+    expect(await query("SELECT youtube_id, approximate_score::int AS a FROM raid_videos ORDER BY id")).toEqual([
+      { youtube_id: "kept", a: 40000000 },
+      { youtube_id: "filled", a: 42000000 },
+    ]);
+
+    await query("UPDATE raid_videos SET approximate_score = NULL WHERE youtube_id = 'filled'");
+    const classification = {
+      model: "m",
+      promptVersion: "v2",
+      kind: "run",
+      raidType: "total_assault",
+      mock: false,
+      boss: "kaiten",
+      armors: [],
+      difficulty: null,
+      score: 43000000,
+      terrain: null,
+      region: null,
+      auto: null,
+    } as RaidVideoClassification;
+    await saveRaidVideoClassifications(
+      env,
+      [
+        classificationUpdate("kept", classification, null, 43000000),
+        classificationUpdate("filled", classification, null, 43000000),
+      ],
+      "2026-12-10T00:00:00.000Z",
+      options,
+    );
+    expect(await query("SELECT youtube_id, approximate_score::int AS a FROM raid_videos ORDER BY id")).toEqual([
+      { youtube_id: "kept", a: 40000000 },
+      { youtube_id: "filled", a: 43000000 },
     ]);
   });
 });

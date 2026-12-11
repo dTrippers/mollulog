@@ -3,8 +3,8 @@ import type { RefObject } from "react";
 import { Link } from "react-router";
 import { Button, EmptyView, LoadingSkeleton } from "~/components/primitives";
 import { buildExactPartiesPath, compactExactParties } from "~/domain/raid-exact-parties";
-import { getRaidVideoParties, type RaidVideoItem } from "~/models/raid-videos";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
+import { getRaidVideoParties, type RaidVideoItem, raidVideoScoreLabel } from "~/models/raid-videos";
 import RaidPartyCard from "./RaidPartyCard";
 import { type RaidPartyStudentMap, toRaidPartyRow } from "./toRaidPartyRow";
 
@@ -76,6 +76,7 @@ function VideoCard({
   title,
   channelTitle,
   score,
+  approximateScore,
   youtubeId,
   thumbnailUrl,
   publishedAt,
@@ -106,7 +107,7 @@ function VideoCard({
     : rankHint && rankHint.rank > 0
       ? `편성 최고 ${rankHint.rank.toLocaleString()}위`
       : null;
-  const scoreLabel = typeof score === "number" ? `${score.toLocaleString()}점` : null;
+  const scoreLabel = raidVideoScoreLabel({ score, approximateScore });
   const publishedDateLabel = publishedAt ? publishedAt.slice(0, 10).replaceAll("-", "/") : null;
 
   return (
