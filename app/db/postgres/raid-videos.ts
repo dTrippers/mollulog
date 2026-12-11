@@ -670,9 +670,47 @@ export type RaidVideoClassificationUpdate = {
 };
 
 /**
- * Stores classifications. The stored values win: the classification fills only what is empty (raid type, score,
- * approximate score, terrain, an unknown defense type), and the mock flag is the OR of both.
+ * The single statement that stores classifications: one round trip whatever the count, since a message batch's
+ * results (up to CLASSIFY_VIDEOS_PER_BATCH videos) must fit in one cron tick from any Cloudflare location. The stored
+ * values win: the classification fills only what is empty (raid type, score, approximate score, terrain, an unknown
+ * defense type), and the mock flag is the OR of both.
  */
+export function raidVideoClassificationsStatement(
+  db: NodePgDatabase,
+  updates: RaidVideoClassificationUpdate[],
+  classifiedAt: string,
+) {
+  const t = pgRaidVideosTable;
+  const rows = updates.map((update) => ({
+    youtube_id: update.youtubeId,
+    classification: update.classification,
+    raid_type: update.raidType || null,
+    is_mock: update.isMock,
+    score: update.score,
+    approximate_score: update.approximateScore,
+    terrain: update.terrain,
+    defense_type: update.defenseType || null,
+  }));
+  return db
+    .update(t)
+    .set({
+      classification: sql`u.classification`,
+      classifiedAt,
+      raidType: sql`CASE WHEN ${t.raidType} = '' AND u.raid_type IS NOT NULL THEN u.raid_type ELSE ${t.raidType} END`,
+      isMock: sql`${t.isMock} OR u.is_mock`,
+      score: sql`COALESCE(${t.score}, u.score)`,
+      approximateScore: sql`COALESCE(${t.approximateScore}, u.approximate_score)`,
+      terrain: sql`COALESCE(${t.terrain}, u.terrain)`,
+      defenseType: sql`CASE WHEN ${t.defenseType} = 'unknown' AND u.defense_type IS NOT NULL THEN u.defense_type ELSE ${t.defenseType} END`,
+      updatedAt: sql`now()`,
+    })
+    .from(
+      sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS u(youtube_id text, classification jsonb, raid_type text, is_mock boolean, score bigint, approximate_score bigint, terrain text, defense_type text)`,
+    )
+    .where(sql`${t.youtubeId} = u.youtube_id`);
+}
+
+/** Stores classifications in one statement; see raidVideoClassificationsStatement. */
 export async function saveRaidVideoClassifications(
   env: Pick<Env, "HYPERDRIVE">,
   updates: RaidVideoClassificationUpdate[],
@@ -683,30 +721,7 @@ export async function saveRaidVideoClassifications(
   await withRaidVideoDatabase(
     env,
     "save_classifications",
-    async (db) =>
-      db.transaction(async (tx) => {
-        const t = pgRaidVideosTable;
-        for (const update of updates) {
-          await tx
-            .update(t)
-            .set({
-              classification: update.classification,
-              classifiedAt,
-              raidType: update.raidType
-                ? sql`CASE WHEN ${t.raidType} = '' THEN ${update.raidType} ELSE ${t.raidType} END`
-                : t.raidType,
-              isMock: sql`${t.isMock} OR ${update.isMock}`,
-              score: sql`COALESCE(${t.score}, ${update.score})`,
-              approximateScore: sql`COALESCE(${t.approximateScore}, ${update.approximateScore})`,
-              terrain: sql`COALESCE(${t.terrain}, ${update.terrain})`,
-              defenseType: update.defenseType
-                ? sql`CASE WHEN ${t.defenseType} = 'unknown' THEN ${update.defenseType} ELSE ${t.defenseType} END`
-                : t.defenseType,
-              updatedAt: sql`now()`,
-            })
-            .where(eq(t.youtubeId, update.youtubeId));
-        }
-      }),
+    async (db) => raidVideoClassificationsStatement(db, updates, classifiedAt),
     options,
   );
 }
