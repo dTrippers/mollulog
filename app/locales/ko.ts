@@ -165,7 +165,7 @@ export function recruitmentLabelLocale({
   } else if (type === "encore") {
     return "앙코르";
   } else if (type === "usual") {
-    return rerun ? "복각" : "신규";
+    return rerun ? "통상 복각" : "통상 신규";
   } else if (type === "limited") {
     return rerun ? "한정 복각" : "한정 신규";
   } else if (type === "fes") {

@@ -148,7 +148,7 @@ describe("favorite events", () => {
         key: "arona",
         uid: "arona",
         name: "아로나",
-        recruitmentLabel: "신규",
+        recruitmentLabel: "통상 신규",
         attackType: "explosive",
         equipments: ["hat", "gloves", "watch"],
         artifactItems: [
