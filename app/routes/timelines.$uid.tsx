@@ -363,7 +363,7 @@ export default function WalkthroughTimelineDetailPage() {
   return (
     <V2Page width="wide" onStackedChange={onStackedChange}>
       <PageHeader
-        back={{ title: "공략/타임라인", to: "/timelines" }}
+        back={{ title: "공략/택틱 영상", to: "/timelines" }}
         title={timeline.title}
         meta={meta}
         trailing={

@@ -83,7 +83,7 @@ describe("raid season page of a season without defense types", () => {
     expect(html).toContain("총력전 정보를 준비중이에요");
     expect(html).not.toContain("data-outlet");
     expect(html).not.toContain('data-link="YouTube에서 영상 검색"');
-    expect(html).toContain('data-screen="공략/타임라인" href="/timelines?bossUid=nightmare_train&amp;terrain=indoor"');
+    expect(html).toContain('data-screen="공략/택틱 영상" href="/timelines?bossUid=nightmare_train&amp;terrain=indoor"');
   });
 
   it("renders the tabs, the YouTube search and the defense type in the timelines link once the season has defense types", () => {
@@ -93,7 +93,7 @@ describe("raid season page of a season without defense types", () => {
     expect(html).not.toContain("준비중이에요");
     expect(html).toContain('data-link="YouTube에서 영상 검색"');
     expect(html).toContain(
-      'data-screen="공략/타임라인" href="/timelines?bossUid=nightmare_train&amp;terrain=indoor&amp;defenseType=light"',
+      'data-screen="공략/택틱 영상" href="/timelines?bossUid=nightmare_train&amp;terrain=indoor&amp;defenseType=light"',
     );
   });
 });

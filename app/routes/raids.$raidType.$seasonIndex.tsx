@@ -271,9 +271,9 @@ export default function RaidPage() {
           linkState: futureLinkState,
         },
         {
-          text: "공략/타임라인",
+          text: "공략/택틱 영상",
           Icon: QueueListIcon,
-          description: "선생님들이 공유한 공략/타임라인 정보",
+          description: "선생님들이 공유한 편성별 공략과 택틱 영상",
           link: `/timelines?${timelineSearchParams.toString()}`,
           active: false,
         },

@@ -351,7 +351,7 @@ describe("global navigation catalog", () => {
     ]);
     expect(signedInSections.find(({ id }) => id === "community")?.items.map(({ name }) => name)).toEqual([
       "피드",
-      "공략/타임라인",
+      "공략/택틱 영상",
     ]);
     expect(signedInSections.find(({ id }) => id === "settings")?.items.map(({ name }) => name)).toEqual([
       "프로필 편집",

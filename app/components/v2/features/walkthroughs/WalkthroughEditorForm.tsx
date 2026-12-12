@@ -443,7 +443,7 @@ export function WalkthroughEditorForm({
 
   return (
     <V2Page width="wide">
-      <PageHeader back={{ title: "공략/타임라인", to: "/timelines" }} title={pageTitle} trailing={headerActions} />
+      <PageHeader back={{ title: "공략/택틱 영상", to: "/timelines" }} title={pageTitle} trailing={headerActions} />
       <PageMain>
         <div className="flex flex-col gap-v2-section-gap">
           {actionError ? (
