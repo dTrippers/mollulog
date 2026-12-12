@@ -1,11 +1,21 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { getActiveSensei } from "~/auth/authenticator.server";
 import { raidFormationVideoCursor } from "~/domain/raid-formation";
 import { getRaidFormationVideos } from "~/models/raid-video-formations.server";
+import { getRecruitedStudentTiers } from "~/models/recruited-student";
+import { getStudentForms } from "~/models/student";
 import { loader } from "~/routes/api.raid-formation-videos";
 
 const mockGetFormationVideos = getRaidFormationVideos as jest.MockedFunction<typeof getRaidFormationVideos>;
 
+const mockGetActiveSensei = getActiveSensei as jest.MockedFunction<typeof getActiveSensei>;
+const mockGetRecruitedTiers = getRecruitedStudentTiers as jest.MockedFunction<typeof getRecruitedStudentTiers>;
+const mockGetStudentForms = getStudentForms as jest.MockedFunction<typeof getStudentForms>;
+
 jest.mock("~/models/raid-video-formations.server", () => ({ getRaidFormationVideos: jest.fn() }));
+jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
+jest.mock("~/models/recruited-student", () => ({ getRecruitedStudentTiers: jest.fn() }));
+jest.mock("~/models/student", () => ({ getStudentForms: jest.fn() }));
 
 const env = {} as Env;
 const ctx = {} as ExecutionContext;
@@ -30,11 +40,15 @@ function video(youtubeId: string) {
     approximateScore: null,
     rank: null,
     parties: [["s1"]],
+    partyTiers: null,
   };
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockGetActiveSensei.mockResolvedValue(null);
+  mockGetRecruitedTiers.mockResolvedValue({});
+  mockGetStudentForms.mockResolvedValue({});
 });
 
 describe("raid formation videos API", () => {
@@ -93,6 +107,44 @@ describe("raid formation videos API", () => {
     };
 
     expect(result.videos[0]).toMatchObject({ title: `神秘 &爆発 "TL" <3> Sensei's`, channelTitle: "Tom & Jerry" });
+  });
+
+  it("marks the videos the signed-in Sensei can clear with their tiers, and none for signed-out readers", async () => {
+    mockGetFormationVideos.mockResolvedValue(
+      new Map([
+        [
+          "kaiten:heavy:a,b",
+          {
+            videos: [
+              { ...video("fits"), parties: [["a", "b"]], partyTiers: [[5, 8]] },
+              { ...video("short"), parties: [["a", "b"]], partyTiers: [[6, 8]] },
+              { ...video("untiered"), parties: [["a", "b"]], partyTiers: null },
+            ],
+            next: null,
+          },
+        ],
+      ]),
+    );
+    mockGetRecruitedTiers.mockResolvedValue({ a: 5, b: 7 });
+    const params = new URLSearchParams({
+      boss: "kaiten",
+      defenseType: "heavy",
+      key: "a,b",
+      after: raidFormationVideoCursor(after),
+    });
+    const badges = async () => {
+      const result = (await loader(loaderArgs(params.toString()))) as {
+        videos: { youtubeId: string; clearableWithTiers: boolean }[];
+      };
+      return Object.fromEntries(result.videos.map((v) => [v.youtubeId, v.clearableWithTiers]));
+    };
+
+    await expect(badges()).resolves.toEqual({ fits: false, short: false, untiered: false });
+    expect(mockGetRecruitedTiers).not.toHaveBeenCalled();
+
+    mockGetActiveSensei.mockResolvedValue({ id: 7, username: "sensei" } as never);
+    await expect(badges()).resolves.toEqual({ fits: true, short: false, untiered: false });
+    expect(mockGetRecruitedTiers).toHaveBeenCalledWith(env, 7);
   });
 
   it("rejects a request without a cursor it can read", async () => {

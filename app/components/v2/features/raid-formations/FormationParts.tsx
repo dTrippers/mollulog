@@ -25,6 +25,25 @@ const RAID_TYPE_LABEL: Record<string, string> = {
 
 const visibilityLabel = { unlisted: "목록 미노출", private: "나만 보기" } as const;
 
+// The site calls a student's tiers 학생 성장도; the label follows it (owner's wording).
+const TIER_BADGE_LABEL = "내 학생 성장도로 가능";
+
+// Marks a guide or video the Sensei can clear with their students' tiers and one helper. It is as tall as a line of
+// text-xs, so it sits after a guide's title without raising the line, and a video carries it as a strip along its
+// thumbnail's bottom, in smaller type to fit the thumbnail's width: a row with it keeps the height of a row without it.
+function FormationTierBadge({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center rounded-md bg-v2-accent-subtle px-1.5 text-xs leading-4 font-semibold whitespace-nowrap text-v2-accent",
+        className,
+      )}
+    >
+      {TIER_BADGE_LABEL}
+    </span>
+  );
+}
+
 const KNOWN_DEFENSE_TYPES = new Set(Object.keys(defenseTypeLocale));
 
 function formatDate(instant: string, timeZone: string) {
@@ -239,6 +258,7 @@ export function FormationGuideItem({ guide, signedIn }: { guide: RaidFormationCa
           >
             {guide.title}
           </Link>
+          {guide.clearableWithTiers ? <FormationTierBadge /> : null}
         </p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-v2-fg-secondary tabular-nums">
           {guide.author ? <span className="min-w-0 truncate">@{guide.author}</span> : null}
@@ -288,6 +308,7 @@ export function FormationVideoRow({ video }: { video: RaidFormationCardVideo }) 
     >
       <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-md bg-v2-inset">
         <img src={video.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
+        {video.clearableWithTiers ? <FormationTierBadge className="absolute inset-x-0 bottom-0 justify-center rounded-none px-0.5 text-[10px] tracking-tight" /> : null}
       </span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-sm leading-5 text-v2-fg">{video.title}</span>

@@ -67,6 +67,29 @@ export function canFieldRaidFormation(key: string, isRecruited: (uid: string) =>
   return unrecruited <= RAID_FORMATION_MAX_BORROWED;
 }
 
+/** One student slot of a guide or a video, with the total tier (1–9) it was cleared with, or null when unknown. */
+export type RaidFormationTierSlot = { uid: string; tier: number | null };
+
+/**
+ * Whether the Sensei can clear a guide or a video with their own students' tiers and one helper (조력자). A slot is short
+ * when the Sensei has not recruited its student (another form counting as its representative, as
+ * `isRecruitedStudent` does) or their total tier is below the slot's; the shorts across all parties are at most the
+ * helpers a raid allows. Every slot counts the same, a helper's included: a Sensei with the student at that tier uses
+ * their own and borrows another. Without a known tier for every slot it is never true.
+ */
+export function canClearWithRecruitedTiers(
+  slots: RaidFormationTierSlot[] | null,
+  recruitedStudentTiers: Record<string, number>,
+  studentForms: Record<string, { primaryUid: string }>,
+): boolean {
+  if (!slots || slots.length === 0 || slots.some((slot) => slot.tier === null)) return false;
+  const short = slots.filter((slot) => {
+    const tier = recruitedStudentTiers[studentForms[slot.uid]?.primaryUid ?? slot.uid];
+    return !tier || tier < (slot.tier ?? Number.POSITIVE_INFINITY);
+  }).length;
+  return short <= RAID_FORMATION_MAX_BORROWED;
+}
+
 /** One end of a formation's score range: a video's score, and whether only its approximate score was known. */
 export type RaidFormationScoreEnd = { value: number; approximate: boolean };
 
@@ -128,6 +151,8 @@ export type RaidFormationCardVideo = {
   /** Shown, marked as approximate, only when the exact score is unknown. */
   approximateScore: number | null;
   rank: number | null;
+  /** Whether the signed-in Sensei can clear it with their students' tiers (`canClearWithRecruitedTiers`). */
+  clearableWithTiers: boolean;
 };
 
 /** A guide as a formation card lists it. */
@@ -141,6 +166,8 @@ export type RaidFormationCardGuide = {
   liked: boolean;
   likeCount: number;
   canLike: boolean;
+  /** Whether the signed-in Sensei can clear it with their students' tiers (`canClearWithRecruitedTiers`). */
+  clearableWithTiers: boolean;
 };
 
 export type RaidFormationCard = {

@@ -1,4 +1,5 @@
 import { data, type LoaderFunctionArgs } from "react-router";
+import { getActiveSensei } from "~/auth/authenticator.server";
 import {
   parseRaidFormationSort,
   parseRaidFormationVideoCursor,
@@ -7,7 +8,7 @@ import {
 } from "~/domain/raid-formation";
 import { WALKTHROUGH_TIMELINE_DIFFICULTIES, WALKTHROUGH_TIMELINE_TERRAINS } from "~/domain/walkthrough-timeline";
 import { getRaidFormationVideos } from "~/models/raid-video-formations.server";
-import { cardVideo, TACTIC_VIDEOS_MORE_VIDEOS } from "~/views/tactic-videos.server";
+import { cardVideo, getTierCheck, TACTIC_VIDEOS_MORE_VIDEOS } from "~/views/tactic-videos.server";
 
 // The next videos of one formation card on the 공략/택틱 영상 page, under the page's filters and sort.
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
@@ -24,27 +25,32 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const pick = <T extends string>(values: readonly T[], name: string) =>
     values.find((value) => value === params.get(name)) ?? null;
   const formation = { boss, defenseType, key };
-  const videosByFormation = await getRaidFormationVideos(
-    env,
-    {
-      boss,
-      defenseType,
-      terrain: pick(WALKTHROUGH_TIMELINE_TERRAINS, "terrain"),
-      difficulty: pick(WALKTHROUGH_TIMELINE_DIFFICULTIES, "difficulty"),
-      autoOnly: params.get("auto") === "1",
-    },
-    {
-      formations: [formation],
-      sort: parseRaidFormationSort(params.get("sort")),
-      after,
-      limit: TACTIC_VIDEOS_MORE_VIDEOS,
-    },
-    { ctx },
-  );
+  // The videos are the same for every viewer; whether the Sensei's students can clear each is worked out here.
+  const sensei = await getActiveSensei(env, request, ctx);
+  const [videosByFormation, canClear] = await Promise.all([
+    getRaidFormationVideos(
+      env,
+      {
+        boss,
+        defenseType,
+        terrain: pick(WALKTHROUGH_TIMELINE_TERRAINS, "terrain"),
+        difficulty: pick(WALKTHROUGH_TIMELINE_DIFFICULTIES, "difficulty"),
+        autoOnly: params.get("auto") === "1",
+      },
+      {
+        formations: [formation],
+        sort: parseRaidFormationSort(params.get("sort")),
+        after,
+        limit: TACTIC_VIDEOS_MORE_VIDEOS,
+      },
+      { ctx },
+    ),
+    getTierCheck(env, sensei),
+  ]);
   // The page's formation ids carry the boss as formations group it, which may differ from the asked uid.
   const page = [...videosByFormation.values()][0];
   return {
-    videos: (page?.videos ?? []).map(cardVideo),
+    videos: (page?.videos ?? []).map((video) => cardVideo(video, canClear)),
     nextCursor: page?.next ? raidFormationVideoCursor(page.next) : null,
   } satisfies RaidFormationVideosData;
 };

@@ -1,6 +1,7 @@
 import { getPostgresWalkthroughTimelineLikeSummaries } from "~/db/postgres/walkthrough-timeline-likes";
 import { listPostgresVisibleWalkthroughTimelines } from "~/db/postgres/walkthrough-timelines";
 import {
+  canClearWithRecruitedTiers,
   canFieldRaidFormation,
   compareRaidFormations,
   isRecruitedStudent,
@@ -9,6 +10,7 @@ import {
   type RaidFormationEntry,
   type RaidFormationParties,
   type RaidFormationSort,
+  type RaidFormationTierSlot,
   raidFormationBoss,
   raidFormationId,
   raidFormationKey,
@@ -53,6 +55,56 @@ export type TacticVideosFilters = {
 
 type Sensei = { id: number; username: string };
 
+/** Whether the viewing Sensei can clear a guide or video with these slots, by `canClearWithRecruitedTiers`. */
+export type TierCheck = (slots: RaidFormationTierSlot[] | null) => boolean;
+
+/** The check for one Sensei's students; signed out, nothing is clearable. */
+export function tierCheck(
+  sensei: Sensei | null,
+  recruitedStudentTiers: Record<string, number>,
+  studentForms: Record<string, StudentForm>,
+): TierCheck {
+  if (!sensei) return () => false;
+  return (slots) => canClearWithRecruitedTiers(slots, recruitedStudentTiers, studentForms);
+}
+
+/** The check for one Sensei, reading their students; signed out, it reads nothing. */
+export async function getTierCheck(env: Env, sensei: Sensei | null): Promise<TierCheck> {
+  if (!sensei) return tierCheck(null, {}, {});
+  const [recruitedStudentTiers, studentForms] = await Promise.all([
+    getRecruitedStudentTiers(env, sensei.id),
+    getStudentForms(env),
+  ]);
+  return tierCheck(sensei, recruitedStudentTiers, studentForms);
+}
+
+/** A guide's students with the total tier each was saved with; empty slots are left out. */
+export function guideTierSlots(timeline: Pick<WalkthroughTimelineRecord, "document">): RaidFormationTierSlot[] {
+  return timeline.document.parties.flatMap((party) =>
+    party.units.flatMap((unit) =>
+      unit.studentUid ? [{ uid: unit.studentUid, tier: unit.snapshot?.tier ?? null }] : [],
+    ),
+  );
+}
+
+/** A video's students with the total tier each was cleared with, or null when its parties carry no tiers. */
+export function videoTierSlots(
+  video: Pick<RaidFormationVideo, "parties" | "partyTiers">,
+): RaidFormationTierSlot[] | null {
+  const { parties, partyTiers } = video;
+  if (!partyTiers || partyTiers.length !== parties.length) return null;
+  const slots: RaidFormationTierSlot[] = [];
+  for (const [partyIndex, party] of parties.entries()) {
+    const tiers = partyTiers[partyIndex];
+    if (tiers.length !== party.length) return null;
+    for (const [slotIndex, uid] of party.entries()) {
+      if (typeof uid !== "string") return null;
+      slots.push({ uid, tier: tiers[slotIndex] ?? null });
+    }
+  }
+  return slots;
+}
+
 export function guideParties(timeline: Pick<WalkthroughTimelineRecord, "document">): RaidFormationParties {
   return [...timeline.document.parties]
     .sort((left, right) => left.order - right.order)
@@ -66,7 +118,7 @@ export function guideParties(timeline: Pick<WalkthroughTimelineRecord, "document
 
 // Videos the ranks import brought in keep the HTML escapes YouTube's search gave their titles ("&amp;"); they are
 // stored as they came and read as text here.
-export function cardVideo(video: RaidFormationVideo): RaidFormationCardVideo {
+export function cardVideo(video: RaidFormationVideo, canClear: TierCheck): RaidFormationCardVideo {
   return {
     youtubeId: video.youtubeId,
     title: decodeYoutubeHtmlEntities(video.title),
@@ -77,6 +129,7 @@ export function cardVideo(video: RaidFormationVideo): RaidFormationCardVideo {
     score: video.score,
     approximateScore: video.approximateScore,
     rank: video.rank,
+    clearableWithTiers: canClear(videoTierSlots(video)),
   };
 }
 
@@ -166,6 +219,7 @@ export async function getTacticVideosPage(
     sensei ? getStudentForms(env) : Promise.resolve({} as Record<string, StudentForm>),
   ]);
   const isRecruited = (uid: string) => isRecruitedStudent(uid, recruitedStudentTiers, studentForms);
+  const canClear = tierCheck(sensei, recruitedStudentTiers, studentForms);
   const authors = await getVisibleSenseisById(
     env,
     timelines.map((timeline) => timeline.userId),
@@ -267,8 +321,9 @@ export async function getTacticVideosPage(
         likeCount: engagementByUid[guide.uid]?.likeCount ?? 0,
         // An author cannot like their own guide.
         canLike: guide.userId !== sensei?.id,
+        clearableWithTiers: canClear(guideTierSlots(guide)),
       })),
-      videos: videos.map(cardVideo),
+      videos: videos.map((video) => cardVideo(video, canClear)),
       nextCursor: videoPage?.next ? raidFormationVideoCursor(videoPage.next) : null,
     };
   });

@@ -187,6 +187,7 @@ describe("formation cards", () => {
     approximateScore: null,
     rank: null,
     parties: [["s1"]],
+    partyTiers: null,
   });
 
   beforeEach(() => {
@@ -413,6 +414,106 @@ describe("formations the Sensei can field", () => {
 
     expect(result.total).toBe(4);
     expect(result.filters.recruitedOnly).toBe(false);
+    expect(mockGetRecruitedTiers).not.toHaveBeenCalled();
+  });
+});
+
+describe("tier badges", () => {
+  const sensei = { id: 7, username: "sensei" } as never;
+  const unit = (slot: number, studentUid: string | null, tier?: number) => ({
+    slot,
+    studentUid,
+    ...(tier === undefined ? {} : { snapshot: { tier } }),
+  });
+  const guide = (uid: string, units: ReturnType<typeof unit>[]) => ({
+    uid,
+    userId: 3,
+    title: uid,
+    bossUid: "boss-1",
+    defenseType: "heavy",
+    updatedAt: "2026-11-01T00:00:00.000Z",
+    isAuto: false,
+    visibility: "public",
+    document: { parties: [{ order: 0, units }] },
+  });
+  const video = (youtubeId: string, partyTiers: (number | null)[][] | null) => ({
+    youtubeId,
+    title: youtubeId,
+    channelTitle: "channel",
+    thumbnailUrl: "",
+    publishedAt: "2026-12-01T00:00:00.000Z",
+    raidType: "total_assault",
+    score: 1,
+    approximateScore: null,
+    rank: null,
+    parties: [["a", "b"]],
+    partyTiers,
+  });
+
+  beforeEach(() => {
+    mockListTimelines.mockResolvedValue([
+      // b is short (7 < 8); the empty slot is not a student.
+      guide("fits", [unit(0, "a", 5), unit(1, "b", 8), unit(2, null)]),
+      // Both short.
+      guide("short", [unit(0, "a", 6), unit(1, "b", 8)]),
+      // A unit without a saved tier.
+      guide("untiered", [unit(0, "a", 5), unit(1, "b")]),
+    ] as never);
+    mockGetVisibleSenseis.mockResolvedValue([{ id: 3, username: "author" }] as never);
+    mockGetFormationRows.mockResolvedValue([
+      {
+        boss: "boss-1",
+        defenseType: "heavy",
+        key: "a,b",
+        latestAt: "2026-12-01T00:00:00.000Z",
+        bestScore: 1,
+        scoreRange: { min: { value: 1, approximate: false }, max: { value: 1, approximate: false } },
+        videoCount: 3,
+      },
+    ]);
+    mockGetFormationVideos.mockResolvedValue(
+      new Map([
+        [
+          "boss-1:heavy:a,b",
+          {
+            videos: [video("fits", [[5, 8]]), video("short", [[6, 8]]), video("untiered", null)],
+            next: null,
+          },
+        ],
+      ]),
+    );
+    mockGetRecruitedTiers.mockResolvedValue({ a: 5, b: 7 });
+  });
+
+  type BadgeResult = {
+    cards: {
+      guides: { uid: string; clearableWithTiers: boolean }[];
+      videos: { youtubeId: string; clearableWithTiers: boolean }[];
+    }[];
+  };
+  const badges = (result: BadgeResult) => ({
+    guides: Object.fromEntries(result.cards[0].guides.map((g) => [g.uid, g.clearableWithTiers])),
+    videos: Object.fromEntries(result.cards[0].videos.map((v) => [v.youtubeId, v.clearableWithTiers])),
+  });
+
+  it("marks the guides and videos the Sensei can clear with their tiers and one helper", async () => {
+    mockGetActiveSensei.mockResolvedValue(sensei);
+
+    const result = (await loader(loaderArgs("https://mollulog.test/timelines"))) as BadgeResult;
+
+    expect(badges(result)).toEqual({
+      guides: { fits: true, short: false, untiered: false },
+      videos: { fits: true, short: false, untiered: false },
+    });
+  });
+
+  it("marks nothing for signed-out readers", async () => {
+    const result = (await loader(loaderArgs("https://mollulog.test/timelines"))) as BadgeResult;
+
+    expect(badges(result)).toEqual({
+      guides: { fits: false, short: false, untiered: false },
+      videos: { fits: false, short: false, untiered: false },
+    });
     expect(mockGetRecruitedTiers).not.toHaveBeenCalled();
   });
 });

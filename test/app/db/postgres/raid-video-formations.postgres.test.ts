@@ -168,6 +168,42 @@ describeDatabase("raid video formations on PostgreSQL", () => {
     expect(rest?.next).toBeNull();
   });
 
+  it("carries each rank-matched slot's total tier beside the parties, and none for TL Search parties", async () => {
+    const slot = (uid: string, tier: number, weaponTier: number, isAssist = false) => ({
+      uid,
+      level: 90,
+      tier,
+      weaponTier,
+      isAssist,
+    });
+    await insertVideo("tl-search", { parties: [["s1", "s2"], ["s3"]] });
+    await insertVideo("ranked", { parties: [["s1"]] });
+    await admin.query("UPDATE raid_videos SET rank_match = $1 WHERE youtube_id = 'ranked'", [
+      JSON.stringify({
+        raidType: "total_assault",
+        season: 1,
+        defenseType: "heavy",
+        rank: 3,
+        finalRank: 3,
+        parties: [{ students: [slot("s2", 5, 2), null, slot("s1", 4, 0, true)] }, { students: [slot("s3", 5, 0)] }],
+      }),
+    ]);
+    const formations = [{ boss: "kaiten", defenseType: "heavy", key: "s1,s2|s3" }];
+
+    const page = (
+      await listRaidFormationVideoRows(env, {}, { formations, sort: "recent", after: null, limit: 5 }, options)
+    ).get("kaiten:heavy:s1,s2|s3");
+
+    expect(
+      page?.videos
+        .map(({ youtubeId, parties, partyTiers }) => ({ youtubeId, parties, partyTiers }))
+        .sort((a, b) => a.youtubeId.localeCompare(b.youtubeId)),
+    ).toEqual([
+      { youtubeId: "ranked", parties: [["s2", "s1"], ["s3"]], partyTiers: [[7, 4], [5]] },
+      { youtubeId: "tl-search", parties: [["s1", "s2"], ["s3"]], partyTiers: null },
+    ]);
+  });
+
   describe("approximate scores", () => {
     const formations = [{ boss: "kaiten", defenseType: "heavy", key: "s1" }];
     const rangeOf = async () => (await listRaidVideoFormationRows(env, {}, options))[0]?.scoreRange;

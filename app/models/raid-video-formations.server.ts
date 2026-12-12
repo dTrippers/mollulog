@@ -112,7 +112,8 @@ export async function getRaidFormationVideos(
   const key = cacheKey(
     "cache",
     "raid-formation-videos",
-    3,
+    // 4: videos carry their slots' tiers (partyTiers).
+    4,
     cacheQuery({
       auto: input.autoOnly ? 1 : null,
       boss: input.boss === null ? null : raidFormationBoss(input.boss),

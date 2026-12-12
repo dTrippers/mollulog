@@ -70,6 +70,11 @@ export type RaidFormationVideo = {
   /** The official rank the video matched, or null. */
   rank: number | null;
   parties: RaidFormationParties;
+  /**
+   * The total tier (1–9) each slot of `parties` was cleared with, in the same order, or null when the parties did not
+   * come from the official rank entry. A slot whose tier the entry did not give is null.
+   */
+  partyTiers: (number | null)[][] | null;
 };
 
 // A real upload date is after this; the collector stores 0001-01-01 when YouTube gave none.
@@ -153,7 +158,21 @@ function keyedVideos(filters: RaidVideoFormationFilters, extraCondition?: SQL): 
           )
           WHEN jsonb_array_length(COALESCE(v.description_parties, '[]'::jsonb)) > 0 THEN v.description_parties
           ELSE v.tl_search_parties
-        END AS parties
+        END AS parties,
+        -- The total tier of each slot of the parties, in the same order, when they come from the official rank entry;
+        -- the description and TL Search give no tiers.
+        CASE
+          WHEN jsonb_array_length(COALESCE(v.rank_match->'parties', '[]'::jsonb)) > 0 THEN (
+            SELECT jsonb_agg((
+              SELECT COALESCE(jsonb_agg(to_jsonb(
+                (s->>'tier')::int + COALESCE((s->>'weaponTier')::int, 0)
+              ) ORDER BY si), '[]'::jsonb)
+              FROM jsonb_array_elements(p->'students') WITH ORDINALITY AS st(s, si)
+              WHERE jsonb_typeof(s) = 'object'
+            ) ORDER BY pi)
+            FROM jsonb_array_elements(v.rank_match->'parties') WITH ORDINALITY AS pt(p, pi)
+          )
+        END AS party_tiers
       FROM raid_videos v
       WHERE ${sql.join(conditions, sql` AND `)}
     ),
@@ -250,6 +269,7 @@ type VideoRow = {
   approximate_score: string | number | null;
   rank: number | null;
   parties: RaidFormationParties;
+  party_tiers: (number | null)[][] | null;
 };
 
 export type RaidFormationVideosQuery = {
@@ -321,7 +341,7 @@ export async function listRaidFormationVideoRows(
       WHERE ${afterCondition}
     )
     SELECT boss, defense_type, fkey, youtube_id, title, channel_title, thumbnail_url, published_at, raid_type, score,
-      approximate_score, rank, parties
+      approximate_score, rank, parties, party_tiers
     FROM numbered
     WHERE n <= ${query.limit + 1}
     ORDER BY boss, defense_type, fkey, n`;
@@ -355,6 +375,7 @@ export async function listRaidFormationVideoRows(
             approximateScore: row.approximate_score === null ? null : Number(row.approximate_score),
             rank: row.rank,
             parties: row.parties,
+            partyTiers: row.party_tiers,
           });
         }
         return byFormation;
