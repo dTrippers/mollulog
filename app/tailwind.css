@@ -121,9 +121,11 @@
   mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.2) 33%, rgb(0 0 0 / 0.45));
 }
 
-/* The boss image on a formation card's band: hidden behind the boss's name, fully drawn from the band's right half. */
+/* The boss image behind a formation card's band: gone where the text starts on the left and along the bottom, where the
+   score sits, and fully drawn at the top right. */
 @utility formation-boss-mask {
-  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.85) 50%, black);
+  mask-image: linear-gradient(to right, transparent, black 60%), linear-gradient(to bottom, black 55%, transparent);
+  mask-composite: intersect;
 }
 
 @utility no-scrollbar {

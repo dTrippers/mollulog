@@ -1,5 +1,5 @@
 import { BookOpenIcon, ChevronDownIcon, ChevronUpIcon, PlayCircleIcon } from "@heroicons/react/16/solid";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
@@ -66,9 +66,9 @@ export function FormationDefenseLabel({ defenseType }: { defenseType: string }) 
 }
 
 // The boss's name and armor, and the range of scores the formation's videos reached under the filters when any has a
-// score, with the boss's image to their right. The text takes the width it needs and the image only what is left (at
-// most 3/5), so the image never runs under the text; it fades in from its left edge and is fully drawn at the right
-// edge, so the boss stays recognizable in both themes.
+// score, named over its value. The boss's image is the band's backdrop, as on the guide cards: it fills the band's right
+// side up to the card's top and right edges, quieted and faded out toward the left and the bottom, so the text may run
+// over it and stays legible in both themes while the boss stays recognizable at the top right.
 export function FormationBossBand({
   boss,
   bossName,
@@ -79,39 +79,40 @@ export function FormationBossBand({
   // A new boss can have no image yet; the band then goes without it rather than a broken image frame.
   const image = useImageFailure(src);
   return (
-    <div className="flex gap-2 overflow-hidden">
-      <div className="min-w-0 max-w-full shrink-0 py-2">
-        <h2 className="flex min-w-0 flex-col items-start gap-1">
-          <span className="max-w-full truncate text-base font-bold text-v2-fg">
-            {bossName ?? "보스 정보 확인 불가"}
-          </span>
-          <FormationDefenseLabel defenseType={defenseType} />
-        </h2>
-        {scoreRange ? (
-          <p className="mt-1 text-xs whitespace-nowrap text-v2-fg-secondary tabular-nums">
-            <span className="font-semibold">점수</span> {raidVideoScoreRangeLabel(scoreRange)}
-          </p>
-        ) : null}
-      </div>
+    <div className="relative isolate min-h-24 py-1">
       {image.failed ? null : (
-        <div className="relative ml-auto w-3/5 min-w-0 shrink">
-          <img
-            ref={image.ref}
-            src={src}
-            alt=""
-            aria-hidden="true"
-            loading="lazy"
-            onError={image.onError}
-            className="pointer-events-none absolute inset-0 size-full object-cover object-[50%_30%] formation-boss-mask"
-          />
-        </div>
+        <img
+          ref={image.ref}
+          src={src}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          onError={image.onError}
+          className="pointer-events-none absolute top-[calc(-1*var(--spacing-v2-block-p))] right-[calc(-1*var(--spacing-v2-block-p))] bottom-0 -z-10 w-[calc(75%+var(--spacing-v2-block-p))] rounded-tr-lg object-cover object-[50%_30%] opacity-70 formation-boss-mask"
+        />
       )}
+      <h2 className="flex min-w-0 flex-col items-start gap-1">
+        <span className="max-w-full truncate text-base font-bold text-v2-fg">{bossName ?? "보스 정보 확인 불가"}</span>
+        <FormationDefenseLabel defenseType={defenseType} />
+      </h2>
+      {scoreRange ? (
+        <dl className="mt-3 flex flex-col whitespace-nowrap tabular-nums">
+          <FactName>점수</FactName>
+          <dd className="text-sm leading-5 font-semibold text-v2-fg">{raidVideoScoreRangeLabel(scoreRange)}</dd>
+        </dl>
+      ) : null}
     </div>
   );
 }
 
-// A section's header: an icon, the section's name in bold and its count in regular weight, so the count sits on the
-// rows it counts. Facts about the rows follow on the right.
+// A fact's name, small and quiet beside or over its value, so a card's numbers read as named facts rather than one run
+// of text.
+function FactName({ children }: { children: ReactNode }) {
+  return <dt className="text-[0.6875rem] leading-4 text-v2-fg-tertiary">{children}</dt>;
+}
+
+// A section's header: an icon, the section's name in bold and its count in regular weight, so each section of the card
+// starts at a clear mark. Facts about the rows follow on the right, quieter.
 function FormationSectionHeader({
   Icon,
   label,
@@ -124,7 +125,7 @@ function FormationSectionHeader({
   children?: ReactNode;
 }) {
   return (
-    <h3 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm tabular-nums">
+    <h3 className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm tabular-nums">
       <span className="inline-flex items-center gap-1.5">
         <Icon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
         <span className="font-semibold text-v2-fg">{label}</span>
@@ -135,11 +136,12 @@ function FormationSectionHeader({
   );
 }
 
-// A fact on the right of a header, its name in bold: "최근 2026/12/01".
+// A fact on the right of a header, its name quiet: "최근 2026/12/01".
 function HeaderFact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <span className="ml-auto text-xs text-v2-fg-secondary">
-      <span className="font-semibold">{label}</span> {children}
+    <span className="ml-auto flex items-baseline gap-1.5 text-xs">
+      <span className="text-v2-fg-tertiary">{label}</span>
+      <span className="text-v2-fg-secondary">{children}</span>
     </span>
   );
 }
@@ -243,6 +245,27 @@ export function FormationParties({
   );
 }
 
+// A row's secondary facts on one line, set apart by quiet dots so each reads as its own fact rather than one run of
+// text. Missing facts leave no dot behind.
+type MetaPart = { key: string; node: ReactNode } | null;
+function MetaLine({ className, parts }: { className?: string; parts: MetaPart[] }) {
+  const present = parts.filter((part): part is NonNullable<MetaPart> => part !== null);
+  return (
+    <span className={cn("flex min-w-0 items-baseline gap-x-1.5 text-xs", className)}>
+      {present.map((part, index) => (
+        <Fragment key={part.key}>
+          {index > 0 ? (
+            <span aria-hidden="true" className="shrink-0 text-v2-fg-tertiary">
+              ·
+            </span>
+          ) : null}
+          {part.node}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
 // A guide in a formation as a flat row, like the videos' rows: its title opens it; author, date, visibility, and likes
 // follow.
 export function FormationGuideItem({ guide, signedIn }: { guide: RaidFormationCardGuide; signedIn: boolean }) {
@@ -260,11 +283,31 @@ export function FormationGuideItem({ guide, signedIn }: { guide: RaidFormationCa
           </Link>
           {guide.clearableWithTiers ? <FormationTierBadge /> : null}
         </p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-v2-fg-secondary tabular-nums">
-          {guide.author ? <span className="min-w-0 truncate">@{guide.author}</span> : null}
-          <time dateTime={guide.updatedAt}>{formatDate(guide.updatedAt, timeZone)}</time>
-          {guide.visibility !== "public" ? <span>{visibilityLabel[guide.visibility]}</span> : null}
-        </p>
+        <MetaLine
+          className="mt-0.5 tabular-nums"
+          parts={[
+            guide.author
+              ? {
+                  key: "author",
+                  node: <span className="min-w-0 truncate font-medium text-v2-fg-secondary">@{guide.author}</span>,
+                }
+              : null,
+            {
+              key: "date",
+              node: (
+                <time dateTime={guide.updatedAt} className="shrink-0 text-v2-fg-tertiary">
+                  {formatDate(guide.updatedAt, timeZone)}
+                </time>
+              ),
+            },
+            guide.visibility !== "public"
+              ? {
+                  key: "visibility",
+                  node: <span className="shrink-0 text-v2-fg-tertiary">{visibilityLabel[guide.visibility]}</span>,
+                }
+              : null,
+          ]}
+        />
       </div>
       {guide.visibility === "public" ? (
         <WalkthroughLikeButton
@@ -281,46 +324,90 @@ export function FormationGuideItem({ guide, signedIn }: { guide: RaidFormationCa
   );
 }
 
-function videoMetaParts(video: RaidFormationCardVideo, timeZone: string): string[] {
-  return [
-    RAID_TYPE_LABEL[video.raidType] ?? null,
-    raidVideoScoreLabel(video),
-    video.rank !== null && video.rank > 0 ? `${video.rank.toLocaleString("ko-KR")}위` : null,
-    video.publishedAt ? formatDate(video.publishedAt, timeZone) : null,
-  ].filter((part): part is string => part !== null);
-}
-
 function openVideo() {
   trackGoogleAnalyticsEventIfAllowed("raid_video_opened", { raid_type: "formation" });
 }
 
-// A video as a row: the thumbnail on the left, the title, channel, and facts beside it. The facts wrap rather than
-// cut off, so the date stays readable on a narrow card.
+// The video's facts that are numbers or dates, each named before its value. The raid type is not among them: it names
+// the kind of video and sits with the channel.
+// Each fact keeps its own column in a narrow card, whichever others the video has.
+function videoFacts(video: RaidFormationCardVideo, timeZone: string) {
+  return [
+    { label: "점수", column: "col-start-1", value: raidVideoScoreLabel(video) },
+    {
+      label: "순위",
+      column: "col-start-2",
+      value: video.rank !== null && video.rank > 0 ? `${video.rank.toLocaleString("ko-KR")}위` : null,
+    },
+    {
+      label: "게시일",
+      column: "col-start-3",
+      value: video.publishedAt ? formatDate(video.publishedAt, timeZone) : null,
+    },
+  ].filter((fact): fact is { label: string; column: string; value: string } => fact.value !== null);
+}
+
+// A video as one block: the thumbnail beside its title and the raid type with the channel, which together run about as
+// tall as the thumbnail, then the named facts under both, so the block has no hole whatever facts it has. A wide card
+// sets each name before its value on one line. A card too narrow for all three on one line sets every video's facts in
+// the same three columns, each name over its value: 점수, 순위, and 게시일 each keep their column in every row, and a
+// fact a video lacks leaves its column empty, so the eye runs down a column across the rows (owner: alignment across
+// rows over closing empty cells).
 export function FormationVideoRow({ video }: { video: RaidFormationCardVideo }) {
   const timeZone = useDisplayTimeZone();
+  const raidType = RAID_TYPE_LABEL[video.raidType] ?? null;
+  const facts = videoFacts(video, timeZone);
   return (
     <a
       href={`https://www.youtube.com/watch?v=${video.youtubeId}`}
       target="_blank"
       rel="noopener noreferrer"
       onClick={openVideo}
-      className="-m-1 flex min-w-0 items-start gap-3 rounded-md p-1 outline-none hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-v2-focus v2-interaction-transition"
+      className="@container/video -m-1 flex min-w-0 flex-col gap-2 rounded-md p-1 outline-none hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-v2-focus v2-interaction-transition"
     >
-      <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-md bg-v2-inset">
-        <img src={video.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
-        {video.clearableWithTiers ? <FormationTierBadge className="absolute inset-x-0 bottom-0 justify-center rounded-none px-0.5 text-[10px] tracking-tight" /> : null}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-sm leading-5 text-v2-fg">{video.title}</span>
-        {video.channelTitle ? (
-          <span className="mt-0.5 block truncate text-xs text-v2-fg-secondary">{video.channelTitle}</span>
-        ) : null}
-        <span className="flex flex-wrap gap-x-2 text-xs text-v2-fg-tertiary tabular-nums">
-          {videoMetaParts(video, timeZone).map((part) => (
-            <span key={part}>{part}</span>
-          ))}
+      <span className="flex min-w-0 items-start gap-3">
+        <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-md bg-v2-inset">
+          <img src={video.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
+          {video.clearableWithTiers ? (
+            <FormationTierBadge className="absolute inset-x-0 bottom-0 justify-center rounded-none px-0.5 text-[10px] tracking-tight" />
+          ) : null}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-sm leading-5 text-v2-fg">{video.title}</span>
+          {raidType || video.channelTitle ? (
+            <MetaLine
+              className="mt-0.5"
+              parts={[
+                raidType
+                  ? { key: "raid", node: <span className="shrink-0 font-medium text-v2-fg-secondary">{raidType}</span> }
+                  : null,
+                video.channelTitle
+                  ? {
+                      key: "channel",
+                      node: <span className="min-w-0 truncate text-v2-fg-tertiary">{video.channelTitle}</span>,
+                    }
+                  : null,
+              ]}
+            />
+          ) : null}
         </span>
       </span>
+      {facts.length > 0 ? (
+        <dl className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)] gap-x-3 tabular-nums @min-[20.5rem]/video:flex @min-[20.5rem]/video:flex-wrap @min-[20.5rem]/video:gap-x-4 @min-[20.5rem]/video:gap-y-1">
+          {facts.map((fact) => (
+            <div
+              key={fact.label}
+              className={cn(
+                "row-start-1 flex min-w-0 flex-col @min-[20.5rem]/video:flex-row @min-[20.5rem]/video:items-baseline @min-[20.5rem]/video:gap-1.5",
+                fact.column,
+              )}
+            >
+              <FactName>{fact.label}</FactName>
+              <dd className="text-xs leading-4 font-semibold whitespace-nowrap text-v2-fg">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
     </a>
   );
 }

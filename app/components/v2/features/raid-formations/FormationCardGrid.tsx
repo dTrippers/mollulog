@@ -21,19 +21,19 @@ import {
 const CLOSED_PARTIES = 2;
 
 // The grid's columns. A card is at most as wide as a party of six at the thumbnails' full 64px: six thumbnails and their
-// five 4px gaps, the party number's 10px and its 6px gap, and the card's padding on both sides, so a party of six fills
-// its row. As many columns fit as cards of 21rem and their 12px gaps do; the columns then share the width up to that
-// most, and what is left stays at the row's end. Below 21rem one column takes the whole width.
+// five 4px gaps, the party number's 10px and its 6px gap, and the card's padding (`v2-block-p`) on both sides, so a
+// party of six fills its row. As many columns fit as cards of 21rem and their 16px gaps do; the columns then share the
+// width up to that most, and what is left stays at the row's end. Below 21rem one column takes the whole width.
 const GRID_COLUMNS = cn(
-  "[--formation-card:calc(6*4rem+5*0.25rem+0.625rem+0.375rem+2*var(--spacing-v2-tile-p))]",
+  "[--formation-card:calc(6*4rem+5*0.25rem+0.625rem+0.375rem+2*var(--spacing-v2-block-p))]",
   "grid-cols-[minmax(0,var(--formation-card))]",
-  "@min-[684px]/formations:grid-cols-[repeat(2,minmax(0,var(--formation-card)))]",
-  "@min-[1032px]/formations:grid-cols-[repeat(3,minmax(0,var(--formation-card)))]",
-  "@min-[1380px]/formations:grid-cols-[repeat(4,minmax(0,var(--formation-card)))]",
-  "@min-[1728px]/formations:grid-cols-[repeat(5,minmax(0,var(--formation-card)))]",
-  "@min-[2076px]/formations:grid-cols-[repeat(6,minmax(0,var(--formation-card)))]",
-  "@min-[2424px]/formations:grid-cols-[repeat(7,minmax(0,var(--formation-card)))]",
-  "@min-[2772px]/formations:grid-cols-[repeat(8,minmax(0,var(--formation-card)))]",
+  "@min-[688px]/formations:grid-cols-[repeat(2,minmax(0,var(--formation-card)))]",
+  "@min-[1040px]/formations:grid-cols-[repeat(3,minmax(0,var(--formation-card)))]",
+  "@min-[1392px]/formations:grid-cols-[repeat(4,minmax(0,var(--formation-card)))]",
+  "@min-[1744px]/formations:grid-cols-[repeat(5,minmax(0,var(--formation-card)))]",
+  "@min-[2096px]/formations:grid-cols-[repeat(6,minmax(0,var(--formation-card)))]",
+  "@min-[2448px]/formations:grid-cols-[repeat(7,minmax(0,var(--formation-card)))]",
+  "@min-[2800px]/formations:grid-cols-[repeat(8,minmax(0,var(--formation-card)))]",
 );
 
 type CardProps = {
@@ -86,15 +86,16 @@ function FormationCard({ card, sort, signedIn, studentName, isUnrecruited, showN
   const videoCount = Math.max(card.videoCount, videos.length);
   // The cursor tells whether more videos follow; the count is only a hint, as it can be older than the videos.
   const remaining = videoCount - videos.length;
+  // The card's parts sit well apart, so the boss, the parties, the guides, and the videos read as separate blocks.
   return (
-    <article className="flex h-full min-w-0 flex-col gap-3 rounded-lg bg-v2-surface p-v2-tile-p">
+    <article className="flex h-full min-w-0 flex-col gap-6 rounded-lg bg-v2-surface p-v2-block-p">
       <FormationBossBand
         boss={card.boss}
         bossName={card.bossName}
         defenseType={card.defenseType}
         scoreRange={card.scoreRange}
       />
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <FormationParties
           parties={hasHiddenParties && !partiesOpen ? card.parties.slice(0, CLOSED_PARTIES) : card.parties}
           studentName={studentName}
@@ -129,7 +130,7 @@ function FormationCard({ card, sort, signedIn, studentName, isUnrecruited, showN
       {videos.length > 0 ? (
         <section className="flex flex-col gap-3">
           <FormationVideosHeader videoCount={videoCount} newestAt={card.videos[0]?.publishedAt ?? null} sort={sort} />
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             {videos.map((video) => (
               <FormationVideoRow key={video.youtubeId} video={video} />
             ))}
@@ -162,7 +163,8 @@ export function FormationCardGrid({ cards, ...cardProps }: Omit<CardProps, "card
   const queryKey = cardProps.videoQuery.toString();
   return (
     <div className="@container/formations">
-      <div className={cn("grid items-stretch justify-start gap-3", GRID_COLUMNS)}>
+      {/* Rows of cards stand further apart than the cards of a row, so the page reads row by row rather than as one mass. */}
+      <div className={cn("grid items-stretch justify-start gap-x-4 gap-y-6", GRID_COLUMNS)}>
         {cards.map((card) => (
           <div key={`${card.id}?${queryKey}#${card.nextCursor ?? ""}`} className="min-w-0">
             <FormationCard card={card} {...cardProps} />
