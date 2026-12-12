@@ -1369,18 +1369,39 @@ async function storeDescriptionPartiesResults(
       uidByJaName,
     ),
   );
+  const answered: string[] = [];
   const found: Array<{ youtubeId: string; parties: RaidVideoPartyStudentUids }> = [];
-  for (const { value } of checked.succeeded) {
+  for (const { request, value } of checked.succeeded) {
     for (const [youtubeId, parties] of value) if (parties) found.push({ youtubeId, parties });
+    // The answered videos are kept; only the ones the response left out go again, or fail for good.
+    answered.push(...request.youtubeIds.filter((youtubeId) => value.has(youtubeId)));
+    const missing = request.youtubeIds.filter((youtubeId) => !value.has(youtubeId));
+    if (missing.length === 0) continue;
+    if (request.attempt >= MESSAGE_BATCH_MAX_ATTEMPTS) {
+      checked.failures.push(
+        batchFailure(
+          batch,
+          { ...request, youtubeIds: missing },
+          "invalid_output",
+          `Anthropic description parties is missing ${missing.join(", ")} (message batch ${batch.id} request ${request.customId}) after ${request.attempt} attempts`,
+        ),
+      );
+    } else {
+      checked.resubmit.push({ task: batch.task, youtubeIds: missing, attempt: request.attempt + 1, youtubeMissing: [] });
+    }
   }
   await saveRaidVideoDescriptionParties(
     tick.env,
-    checked.succeeded.flatMap(({ request }) => request.youtubeIds),
+    answered,
     found,
     tick.nowIso(),
     tick.db(),
   );
-  return checked;
+  // A partly answered request is counted by its resubmit or failure, not as a success.
+  return {
+    ...checked,
+    succeeded: checked.succeeded.filter(({ request, value }) => request.youtubeIds.every((id) => value.has(id))),
+  };
 }
 
 /** Reads back the task's ended batches. Returns false when the tick ran out of time first. */

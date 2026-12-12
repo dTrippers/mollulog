@@ -118,11 +118,7 @@ export function parseDescriptionParties(
     );
     result.set(input.youtubeId, item.has_parties ? resolveDescriptionParties(parties, uidByJaName) : null);
   }
-  for (const input of inputs) {
-    if (!result.has(input.youtubeId)) {
-      throw new RaidVideoAnthropicError(`Anthropic description parties is missing ${input.youtubeId}`);
-    }
-  }
+  // A video the response leaves out is absent from the result; the caller sends it again on its own.
   return result;
 }
 

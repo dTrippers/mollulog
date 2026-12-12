@@ -1624,4 +1624,64 @@ describe("collectRaidVideos message batches", () => {
       { customId: "d0", youtubeIds: ["c"], attempt: 2, youtubeMissing: [] },
     ]);
   });
+
+  it("keeps the description parties a response answered and sends only the videos it left out again", async () => {
+    jest
+      .mocked(fetchRaidVideoStudentNames)
+      .mockResolvedValue(
+        ["1", "2", "3", "4", "5", "6"].map((uid) => ({ uid, name: `학생${uid}`, nameJa: `生徒${uid}` })),
+      );
+    jest.mocked(findOpenRaidVideoCollectionRun).mockResolvedValue(
+      batchRun("description_parties", {
+        inFlight: [
+          batch("description_parties", [
+            { customId: "d0", youtubeIds: ["a", "b", "c"] },
+            { customId: "d1", youtubeIds: ["d", "e"], attempt: MESSAGE_BATCH_MAX_ATTEMPTS },
+          ]),
+        ],
+      }),
+    );
+    endBatch([
+      [
+        "d0",
+        succeeded([
+          {
+            n: 0,
+            has_parties: true,
+            parties: [{ students: ["生徒1", "生徒2", "生徒3", "生徒4", "生徒5", "生徒6"] }],
+          },
+          { n: 2, has_parties: false, parties: [] },
+        ]),
+      ],
+      // The last attempt answers nothing: both videos fail for good and nothing is sent again.
+      ["d1", succeeded([])],
+    ]);
+    jest
+      .mocked(findRaidVideoTexts)
+      .mockResolvedValue([{ id: 2, youtubeId: "b", title: "title b", description: "description b" }]);
+
+    await collectRaidVideos(env, { now: () => NOW });
+
+    expect(saveRaidVideoDescriptionParties).toHaveBeenCalledWith(
+      env,
+      ["a", "c"],
+      [{ youtubeId: "a", parties: [["1", "2", "3", "4", "5", "6"]] }],
+      "2026-12-10T00:00:00.000Z",
+      expect.anything(),
+    );
+    expect(jest.mocked(findRaidVideoTexts).mock.calls[0]![1]).toEqual(["b"]);
+    const batches = lastSavedProgress().batches!;
+    expect(batches.inFlight[0]!.requests).toEqual([
+      { customId: "d0", youtubeIds: ["b"], attempt: 2, youtubeMissing: [] },
+    ]);
+    expect(batches.failures).toEqual([
+      expect.objectContaining({
+        customId: "d1",
+        youtubeIds: ["d", "e"],
+        errorType: "invalid_output",
+        attempt: MESSAGE_BATCH_MAX_ATTEMPTS,
+        message: expect.stringContaining("missing d, e "),
+      }),
+    ]);
+  });
 });

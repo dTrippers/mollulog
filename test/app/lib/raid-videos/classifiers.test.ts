@@ -305,7 +305,7 @@ describe("description parties", () => {
     ).toThrow("1 to 5");
   });
 
-  it("answers every requested video and refuses items for other videos", () => {
+  it("answers the videos in the response, leaves out the rest and refuses items for other videos", () => {
     const inputs = [
       { youtubeId: "v1", title: "t", description: "d" },
       { youtubeId: "v2", title: "t", description: "d" },
@@ -325,8 +325,11 @@ describe("description parties", () => {
     expect(() =>
       parseDescriptionParties({ items: [{ n: 0, id: "other", has_parties: false, parties: [] }] }, inputs, uids),
     ).toThrow("unknown video");
-    expect(() =>
-      parseDescriptionParties({ items: [{ n: 0, id: "v1", has_parties: false, parties: [] }] }, inputs, uids),
-    ).toThrow("missing v2");
+    const partial = parseDescriptionParties(
+      { items: [{ n: 0, id: "v1", has_parties: false, parties: [] }] },
+      inputs,
+      uids,
+    );
+    expect([...partial.keys()]).toEqual(["v1"]);
   });
 });
