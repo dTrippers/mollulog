@@ -149,6 +149,27 @@ describe("desktop navigation shell rendering", () => {
     expect(expandedNav).toContain('<section class="mt-4"><button type="button" class="flex min-h-7');
   });
 
+  it("places the guide directly after Home in the expanded menu and the rail", () => {
+    const html = renderNavigation("/guide", false, null, false, undefined, ["students"]);
+    const expandedNav = html.match(/<nav aria-label="데스크톱 주요 메뉴"[\s\S]*?<\/nav>/)?.[0] ?? "";
+    const railNav = html.slice(html.indexOf('data-navigation-variant="rail"'));
+
+    const expandedHome = expandedNav.indexOf('aria-label="홈"');
+    const expandedGuide = expandedNav.indexOf('aria-label="활용 가이드"');
+    const expandedFavorites = expandedNav.indexOf('<ul aria-label="즐겨찾기"');
+    expect(expandedHome).toBeGreaterThanOrEqual(0);
+    expect(expandedGuide).toBeGreaterThan(expandedHome);
+    expect(expandedFavorites).toBeGreaterThan(expandedGuide);
+
+    const railHome = railNav.indexOf('href="/"');
+    const railGuide = railNav.indexOf('href="/guide"');
+    const railFavorites = railNav.indexOf("즐겨찾기");
+    expect(railHome).toBeGreaterThanOrEqual(0);
+    expect(railGuide).toBeGreaterThan(railHome);
+    expect(railFavorites).toBeGreaterThan(railGuide);
+    expect(railNav).toContain(">가이드<");
+  });
+
   it("renders saved favorites as normal menu rows under Home in saved order", () => {
     const html = renderNavigation("/students", false, null, true, undefined, ["students", "coupons"]);
     const expandedNav = html.match(/<nav aria-label="데스크톱 주요 메뉴"[\s\S]*?<\/nav>/)?.[0] ?? "";

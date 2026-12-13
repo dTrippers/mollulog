@@ -645,6 +645,7 @@ export default function NavigationBar({
           <OverlayScrollArea aria-label="데스크톱 주요 메뉴" className="flex-1" contentClassName="px-3 py-2">
             <div className="space-y-0.5">
               <NavigationMenuRow {...desktopNavigation.homeItem} />
+              <NavigationMenuRow {...desktopNavigation.guideItem} />
               {favoriteRows.length > 0 ? (
                 <ul aria-label="즐겨찾기" className="m-0 list-none space-y-0.5 p-0">
                   {favoriteRows.map((item) => (
@@ -685,6 +686,7 @@ export default function NavigationBar({
           <NavigationRail
             darkMode={darkMode}
             homeItem={desktopNavigation.homeItem}
+            guideItem={desktopNavigation.guideItem}
             groups={railScrollingGroups}
             bottomGroup={railNewsGroup}
             favoriteItems={allFavoriteItems}

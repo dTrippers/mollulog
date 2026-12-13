@@ -118,6 +118,20 @@ describe("MoreIndexPage SSR rendering", () => {
     }
   });
 
+  it.each([
+    { account: null, summary: null, above: "로그인 후 이용해 보세요" },
+    { account, summary: createSummary(), above: "@sensei" },
+  ])("puts the guide card right below the sign-in prompt or the account summary", ({ above, ...data }) => {
+    const markup = renderMore(data);
+    const guide = findLink(markup, 'href="/guide"');
+
+    expect(guide).toContain("몰루로그 활용 가이드");
+    expect(guide).toContain("블루 아카이브 플레이 순서에 맞춰 몰루로그 기능을 안내해요");
+    expect(markup.indexOf(above)).toBeLessThan(markup.indexOf('href="/guide"'));
+    expect(markup.indexOf('href="/guide"')).toBeLessThan(markup.indexOf("모든 메뉴"));
+    if (data.account) expect(markup.indexOf('href="/guide"')).toBeLessThan(markup.indexOf("내 계획"));
+  });
+
   it("shows a failure in the account block, without zeros, when the summary fails", () => {
     const markup = renderMore({ account, summary: null });
 
@@ -221,5 +235,22 @@ describe("MoreIndexPage SSR rendering", () => {
 
     expect(findLink(markup, 'href="/raids"')).toContain('aria-label="총력전 / 대결전, 진행중"');
     expect(findLink(markup, 'href="/news"')).toContain('aria-label="업데이트 소식, 새 소식 있음"');
+  });
+
+  it("shows an operator badge override on the guide card on /more", () => {
+    const markup = renderMore(
+      { account: null, summary: null },
+      {
+        menuBadgeOverrides: {
+          guide: { menuId: "guide", labelMode: "custom", label: "NEW", redDotMode: "show" },
+        },
+      },
+    );
+    const guideCard = findLink(markup, 'href="/guide"');
+
+    expect(guideCard).toContain("몰루로그 활용 가이드");
+    expect(guideCard).toContain("NEW");
+    expect(guideCard).toContain('data-navigation-dot="attention"');
+    expect(guideCard).toContain('<span class="sr-only">, 새 항목 있음</span>');
   });
 });

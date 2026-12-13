@@ -183,6 +183,36 @@ describe("global navigation catalog", () => {
     });
   });
 
+  it("puts the guide right below home, outside the groups, and keeps it searchable", () => {
+    for (const options of [guestOptions, signedInOptions]) {
+      const desktop = getDesktopNavigation(options);
+      expect(desktop.guideItem).toMatchObject({
+        menuId: "guide",
+        to: "/guide",
+        name: "활용 가이드",
+        railLabel: "가이드",
+        isActive: false,
+      });
+      expect(desktop.groups.flatMap(({ items }) => items).some(({ menuId }) => menuId === "guide")).toBe(false);
+    }
+    expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide" }).guideItem.isActive).toBe(true);
+    expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide/" }).guideItem.isActive).toBe(true);
+    expect(getDesktopNavigation({ ...guestOptions, pathname: "/guides" }).guideItem.isActive).toBe(false);
+    expect(
+      getSearchableMenuItems()
+        .slice(0, 2)
+        .map(({ id, to }) => [id, to]),
+    ).toEqual([
+      ["home", "/"],
+      ["guide", "/guide"],
+    ]);
+    expect(
+      getMoreNavigationSections(guestOptions)
+        .flatMap(({ items }) => items)
+        .some(({ to }) => to === "/guide"),
+    ).toBe(false);
+  });
+
   it("uses the approved desktop group names and order", () => {
     const desktop = getDesktopNavigation(guestOptions);
 

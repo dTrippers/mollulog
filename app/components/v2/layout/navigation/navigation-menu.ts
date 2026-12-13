@@ -12,6 +12,7 @@ import {
   FireIcon as FireIconOutline,
   HomeIcon as HomeIconOutline,
   IdentificationIcon as IdentificationIconOutline,
+  LightBulbIcon as LightBulbIconOutline,
   ListBulletIcon as ListBulletIconOutline,
   MapIcon as MapIconOutline,
   MegaphoneIcon as MegaphoneIconOutline,
@@ -36,6 +37,7 @@ import {
   EnvelopeIcon as EnvelopeIconSolid,
   FireIcon as FireIconSolid,
   HomeIcon as HomeIconSolid,
+  LightBulbIcon as LightBulbIconSolid,
   ListBulletIcon as ListBulletIconSolid,
   MapIcon as MapIconSolid,
   MegaphoneIcon as MegaphoneIconSolid,
@@ -96,6 +98,8 @@ export type NavigationItem = {
   requiresAdmin?: boolean;
   mobileNavigationId?: MobileNavigationId;
   mobileLabel?: string;
+  // The short label under the icon of an item that sits on the desktop rail by itself, such as 가이드.
+  railLabel?: string;
   group?: NavigationGroupId;
   surfaces?: readonly NavigationSurface[];
 };
@@ -185,6 +189,9 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   },
 ];
 
+export const GUIDE_TITLE = "몰루로그 활용 가이드";
+export const GUIDE_DESCRIPTION = "블루 아카이브 플레이 순서에 맞춰 몰루로그 기능을 안내해요";
+
 const NAVIGATION_SEARCH_GROUP_ORDER: readonly NavigationGroupId[] = [
   "home",
   "game",
@@ -220,6 +227,8 @@ function itemIsActive(menuId: NavigationMenuId, pathname: string, currentUsernam
   switch (menuId) {
     case "home":
       return pathname === "/";
+    case "guide":
+      return normalizedPathname === "/guide";
     case "futures":
       return pathname.startsWith("/futures");
     case "events":
@@ -314,6 +323,19 @@ export function getNavigationCatalog({
       OutlineIcon: HomeIconOutline,
       SolidIcon: HomeIconSolid,
       isActive: itemIsActive("home", pathname, currentUsername),
+    },
+    {
+      // 몰루로그 활용 가이드 sits right below 홈 on the desktop sidebar and rail, and as a card on /more.
+      menuId: "guide",
+      group: "home",
+      surfaces: ["desktop", "search"],
+      to: "/guide",
+      name: "활용 가이드",
+      railLabel: "가이드",
+      description: GUIDE_DESCRIPTION,
+      OutlineIcon: LightBulbIconOutline,
+      SolidIcon: LightBulbIconSolid,
+      isActive: itemIsActive("guide", pathname, currentUsername),
     },
     {
       menuId: "recruit-recommendation",
@@ -754,6 +776,7 @@ export function getNavigationCatalog({
 
 export type DesktopNavigation = {
   homeItem: NavigationItem;
+  guideItem: NavigationItem;
   groups: { id: NavigationGroupId; name: string; TitleMark?: IconComponent; items: NavigationItem[] }[];
 };
 
@@ -766,9 +789,12 @@ export function getDesktopNavigation(options: NavigationCatalogOptions): Desktop
   );
   const homeItem = catalog.find((item) => item.menuId === "home");
   if (!homeItem) throw new Error("Navigation catalog is missing the home item");
+  const guideItem = catalog.find((item) => item.menuId === "guide");
+  if (!guideItem) throw new Error("Navigation catalog is missing the guide item");
 
   return {
     homeItem,
+    guideItem,
     groups: NAVIGATION_GROUPS.map((group) => ({
       id: group.id,
       name: group.name,

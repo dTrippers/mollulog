@@ -19,6 +19,7 @@ export type NavigationRailGroup = Omit<
 type NavigationRailProps = {
   darkMode: boolean;
   homeItem: NavigationItem;
+  guideItem: NavigationItem;
   groups: NavigationRailGroup[];
   favoriteItems: NavigationItem[];
   bottomGroup: NavigationRailGroup | null;
@@ -34,6 +35,7 @@ type NavigationRailProps = {
 export function NavigationRail({
   darkMode,
   homeItem,
+  guideItem,
   groups,
   favoriteItems,
   bottomGroup,
@@ -45,8 +47,6 @@ export function NavigationRail({
   notificationControl,
   accountFooter,
 }: NavigationRailProps) {
-  const homeIcon = homeItem.isActive ? homeItem.SolidIcon : homeItem.OutlineIcon;
-
   return (
     <div data-navigation-variant="rail" className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-col items-center gap-2 px-2 pt-3 pb-2">
@@ -99,25 +99,8 @@ export function NavigationRail({
         aria-label="주요 메뉴"
         className="no-scrollbar flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1.5 py-2"
       >
-        <Link
-          to={homeItem.to}
-          aria-current={homeItem.isActive ? "page" : undefined}
-          aria-label={homeItem.name}
-          className={cn(
-            "flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-md px-0.5 text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
-            homeItem.isActive && "bg-v2-nav-active font-semibold text-v2-fg",
-            v2FocusRing,
-          )}
-          onClick={() => {
-            if (homeItem.menuId) trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: homeItem.menuId });
-          }}
-        >
-          {(() => {
-            const Icon = homeIcon;
-            return <Icon className="size-5" aria-hidden="true" />;
-          })()}
-          <span className="whitespace-nowrap text-[11px] leading-4 tracking-tighter">홈</span>
-        </Link>
+        <RailMenuLink item={homeItem} label="홈" />
+        <RailMenuLink item={guideItem} label={guideItem.railLabel ?? guideItem.name} />
 
         <RailGroupButton
           group={{
@@ -158,6 +141,35 @@ export function NavigationRail({
         {accountFooter}
       </div>
     </div>
+  );
+}
+
+// A menu that sits on the rail by itself, outside the groups: 홈 and 가이드.
+function RailMenuLink({ item, label }: { item: NavigationItem; label: string }) {
+  const Icon = item.isActive ? item.SolidIcon : item.OutlineIcon;
+  const accessibleName = [item.name, item.badgeLabel, item.dot ? NAVIGATION_DOT_LABELS[item.dot] : null]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <Link
+      to={item.to}
+      aria-current={item.isActive ? "page" : undefined}
+      aria-label={accessibleName}
+      className={cn(
+        "flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-md px-0.5 text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
+        item.isActive && "bg-v2-nav-active font-semibold text-v2-fg",
+        v2FocusRing,
+      )}
+      onClick={() => {
+        if (item.menuId) trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: item.menuId });
+      }}
+    >
+      <span className="relative flex size-5 items-center justify-center">
+        <Icon className="size-5" aria-hidden="true" />
+        {item.dot ? <NavigationDotMark dot={item.dot} className="absolute -top-0.5 -right-0.5" /> : null}
+      </span>
+      <span className="whitespace-nowrap text-[11px] leading-4 tracking-tighter">{label}</span>
+    </Link>
   );
 }
 

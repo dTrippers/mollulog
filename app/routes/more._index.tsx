@@ -1,5 +1,5 @@
 import { ArrowPathIcon, ChevronRightIcon, HeartIcon, PlusIcon } from "@heroicons/react/16/solid";
-import { MoonIcon, StarIcon } from "@heroicons/react/24/outline";
+import { LightBulbIcon, MoonIcon, StarIcon } from "@heroicons/react/24/outline";
 import { type ComponentProps, type ReactNode, useEffect, useId, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData, useOutletContext, useRevalidator } from "react-router";
@@ -14,6 +14,8 @@ import {
 } from "~/components/v2/layout/navigation/mobile-navigation-tutorial";
 import { NAVIGATION_DOT_LABELS, NavigationDotMark } from "~/components/v2/layout/navigation/NavigationDotMark";
 import {
+  GUIDE_DESCRIPTION,
+  GUIDE_TITLE,
   getMoreNavigationSections,
   type MoreNavigationSection,
   type NavigationItem,
@@ -36,6 +38,7 @@ import {
   type MobileNavigationPair,
   normalizeMobileNavigationIds,
 } from "~/domain/mobile-navigation";
+import { applyMenuBadgeOverride, type NavigationDot } from "~/domain/navigation-menu-badges";
 import { trackGoogleAnalyticsEvent, trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
 import { submitPreference } from "~/lib/preference-submission.client";
 import { canonicalLink, socialMeta } from "~/lib/seo";
@@ -106,6 +109,8 @@ export default function MoreIndexPage() {
     trackGoogleAnalyticsEvent("halo_mode_toggled", { state: nextHaloMode ? "on" : "off", source: "more" });
   };
 
+  const guideBadge = applyMenuBadgeOverride("guide", {}, navigationBarContents.menuBadgeOverrides?.guide);
+
   return (
     <V2Page width="reading">
       <PageHeader
@@ -130,6 +135,7 @@ export default function MoreIndexPage() {
           ) : (
             <SignInPrompt />
           )}
+          <GuideEntry badgeLabel={guideBadge.label} dot={guideBadge.dot} />
           {account ? <MyPlans summary={summary} /> : null}
           <AllMenus sections={menuSections} />
           <BottomTabPins
@@ -243,6 +249,45 @@ function SignInPrompt() {
         로그인
       </Button>
     </section>
+  );
+}
+
+// 몰루로그 활용 가이드 sits right below the sign-in prompt or the account summary, as a surface card of the same
+// shape.
+function GuideEntry({ badgeLabel, dot }: { badgeLabel?: string; dot?: NavigationDot }) {
+  return (
+    <Link
+      to="/guide"
+      className={cn(
+        "flex items-center gap-3 rounded-lg bg-v2-surface p-3.5 hover:bg-v2-inset v2-interaction-transition",
+        v2FocusRing,
+      )}
+      onClick={() => trackGoogleAnalyticsEventIfAllowed("nav_menu_click", { menu_id: "guide" })}
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-v2-accent-subtle text-v2-accent">
+        <LightBulbIcon className="size-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span className="text-sm font-semibold text-v2-fg">{GUIDE_TITLE}</span>
+          {badgeLabel ? (
+            badgeLabel === "진행중" ? (
+              <LiveLabel />
+            ) : (
+              <span className="text-xs font-medium text-v2-fg-secondary">{badgeLabel}</span>
+            )
+          ) : null}
+          {dot ? (
+            <>
+              <NavigationDotMark dot={dot} className="shrink-0" />
+              <span className="sr-only">, {NAVIGATION_DOT_LABELS[dot]}</span>
+            </>
+          ) : null}
+        </span>
+        <span className="mt-0.5 block text-xs break-keep text-v2-fg-tertiary">{GUIDE_DESCRIPTION}</span>
+      </span>
+      <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
+    </Link>
   );
 }
 

@@ -4,6 +4,7 @@ export const MENU_BADGE_MAX_LABEL_LENGTH = 12;
 // IDs and Korean display names from app/components/v2/layout/navigation/navigation-menu.ts.
 export const NAVIGATION_MENU_IDS = [
   "home",
+  "guide",
   "futures",
   "events",
   "raids",
