@@ -41,7 +41,9 @@ mode, and light mode is checked as well when both themes are affected.
 For a layout that switches at a container width, also check widths just above
 the switch point, such as 1280px and 1366px screens with the Aside shown. A
 desktop check includes a wide screen (2560px), so a layout that only stretches
-shows.
+shows. Pages that use a capped container width matching the home screen are
+intentionally bounded; check composition inside the container rather than
+forcing full-bleed expansion.
 
 For changed flows, check the applicable error draft retention, retry/control
 adjacency, focus recovery, mobile fixed bars, and keyboard behavior. Missing
