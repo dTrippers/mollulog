@@ -291,6 +291,14 @@ const migratedRouteFiles: string[] = [
   "routes/story._components/MainStoryStoryOrder.tsx",
   "routes/story._components/StoryParts.tsx",
   "routes/story._components/story-screens.ts",
+  "routes/raids._index.tsx",
+  "routes/raids._components/RaidPortalClearChart.tsx",
+  "routes/raids._components/RaidPortalHero.tsx",
+  "routes/raids._components/RaidPortalScreen.tsx",
+  "routes/raids._components/RaidPortalSeasonDirectory.tsx",
+  "routes/raids._components/RaidPortalStudentUsage.tsx",
+  "routes/raids._components/RaidPortalVideoCard.tsx",
+  "routes/raids._components/raid-portal-parts.tsx",
 ];
 // Allowed exceptions: the file, the line pattern, and the reason.
 const v2GuardExceptions: { file: string; pattern: RegExp; reason: string }[] = [
