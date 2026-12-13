@@ -1,29 +1,51 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
+  Link,
   type LoaderFunctionArgs,
   type ShouldRevalidateFunctionArgs,
   useLoaderData,
   useOutletContext,
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { buildRaidPartyStudentMap, RaidListItem } from "~/components/features/raids";
-import { EmptyView, HorizontalScroll, LoadingSkeleton, SubTitle } from "~/components/primitives";
-import { raidSeasonPagePath, raidTypeFromParam, raidTypeToParam } from "~/domain/raid";
+import { RaidPartySlots } from "~/components/v2/features/raids/RaidPartyCard";
+import { v2FocusRing } from "~/components/v2/layout/styles";
+import { Skeleton } from "~/components/v2/primitives/Skeleton";
+import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { raidTypeFromParam } from "~/domain/raid";
 import { getSameOccurrenceRaids } from "~/domain/raid-group";
+import { buildRaidPartyStudentMap, partySlotsFromServer, type RaidPartyStudentMap } from "~/domain/raid-party";
+import {
+  buildDisplayCutlines,
+  difficultyLabel,
+  findPreviousComparableRaid,
+  formatClearTimeMillisec,
+  formatPercentPointDelta,
+  formatShare,
+  scoreToClearTime,
+  seasonDifficulties,
+  seasonScreenPath,
+  studentUsageRatio,
+} from "~/domain/raid-season-detail";
+import type { ClearTimeDistribution } from "~/lib/ranks/clear-time-distribution";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
+import { fetchRangeStats, type RangeStats } from "~/lib/ranks/range-stats";
+import { cn } from "~/lib/utils";
+import { raidTypeLocale } from "~/locales/ko";
 import type { RaidType } from "~/models/content.d";
-import { getRaidDefenseTypeSetKey } from "~/models/raid";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
 import { loadRaidChartRecordContext } from "~/views/raid-records";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import RaidScoreHistogram from "./raids.$raidType.$seasonIndex._components/RaidScoreHistogram";
+import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/RaidUnavailableState";
+import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
+import { StudentValueRows } from "./raids.$raidType.$seasonIndex._components/StudentValueRows";
 import {
   MY_SCORE_STORAGE_PREFIX,
   useRaidChartMyScore,
 } from "./raids.$raidType.$seasonIndex._components/use-raid-chart-my-score";
-import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
+import { useRanksData } from "./raids.$raidType.$seasonIndex._components/use-ranks-data";
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   assertRaidSeasonPageType(params.raidType);
@@ -64,138 +86,523 @@ export function shouldRevalidate({
   return defaultShouldRevalidate;
 }
 
+const CORE_STUDENT_COUNT = 4;
+const META_CHANGE_COUNT = 3;
+
+const moreLinkClassName = cn(
+  "rounded text-sm font-medium text-v2-accent hover:underline underline-offset-2 v2-interaction-transition",
+  v2FocusRing,
+);
+
 export default function RaidSummary() {
-  const { currentRaid, allRaids, defenseType, defenseTypeSet } = useOutletContext<RaidPageContext>();
+  const page = useOutletContext<RaidPageContext>();
+  const { currentRaid, defenseType } = page;
+  const jpSeasonIndex = currentRaid.jpSchedule?.seasonIndex ?? null;
+
+  if (jpSeasonIndex === null) {
+    return (
+      <RaidSeasonFrame>
+        <RaidUnavailableState />
+      </RaidSeasonFrame>
+    );
+  }
+  return <RaidSummaryContent page={page} season={jpSeasonIndex} key={`${jpSeasonIndex}:${defenseType}`} />;
+}
+
+function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: number }) {
+  const { currentRaid, allRaids, defenseType, raidPath, defenseQuery } = page;
   const { allStudents, recruitedStudentTiers, hasRecruitedStudentData, myRecordContext } =
     useLoaderData<typeof loader>();
-  const raidPath = `/raids/${raidTypeToParam(currentRaid.raidType)}/${currentRaid.seasonIndex}`;
+  const raidType = currentRaid.raidType as RaidType;
+  const recruitedTiers = hasRecruitedStudentData ? recruitedStudentTiers : null;
 
-  // Past hostings of the same boss + terrain (excluding current raid)
-  const sameBossRaids = useMemo(() => getSameOccurrenceRaids(allRaids, currentRaid), [allRaids, currentRaid]);
-
-  const [clearLevels, setClearLevels] = useState<Record<string, number> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const jpSeasonIndex = currentRaid.jpSchedule?.seasonIndex ?? null;
   const myScore = useRaidChartMyScore({
-    storageKey: `${MY_SCORE_STORAGE_PREFIX}:${currentRaid.raidType}:${jpSeasonIndex}:${defenseType}`,
+    storageKey: `${MY_SCORE_STORAGE_PREFIX}:${currentRaid.raidType}:${season}:${defenseType}`,
     context: myRecordContext,
     defenseType,
   });
 
-  useEffect(() => {
-    if (jpSeasonIndex === null) {
-      setLoading(false);
-      return;
+  const [distribution, setDistribution] = useState<ClearTimeDistribution | null>(null);
+  const handleDistributionChange = useCallback((value: ClearTimeDistribution | null) => setDistribution(value), []);
+
+  const overview = useRanksData(`${raidType}:${season}:${defenseType}`, () =>
+    fetchRaidOverview({ raidType, season, defenseType }),
+  );
+  const seasonStats = useRanksData(`${raidType}:${season}:${defenseType}`, () =>
+    fetchRangeStats({ raidType, season, defenseType, topParties: 1 }),
+  );
+
+  const previousRaid = useMemo(
+    () =>
+      findPreviousComparableRaid(
+        getSameOccurrenceRaids(allRaids, currentRaid),
+        currentRaid.startAt ?? null,
+        defenseType,
+      ),
+    [allRaids, currentRaid, defenseType],
+  );
+  const previousSeason = previousRaid?.jpSchedule?.seasonIndex ?? null;
+  const previousStats = useRanksData(
+    previousRaid && previousSeason !== null ? `${previousRaid.raidType}:${previousSeason}:${defenseType}` : null,
+    () =>
+      fetchRangeStats({
+        raidType: previousRaid?.raidType as RaidType,
+        season: previousSeason ?? 0,
+        defenseType,
+        topParties: 1,
+      }),
+  );
+
+  const clearLevels = useMemo(() => {
+    const levels: Record<string, number> = {};
+    for (const [difficulty, count] of Object.entries(overview.data?.clearLevels ?? {})) {
+      levels[difficulty] = Number(count);
     }
+    return levels;
+  }, [overview.data]);
+  const totalClearCount = Object.values(clearLevels).reduce((sum, count) => sum + count, 0);
 
-    let cancelled = false;
+  const rangeLinks = useCallback(
+    ({ scoreGte, scoreLt }: { scoreGte: number; scoreLt?: number }) => ({
+      students: seasonScreenPath(`${raidPath}/students`, defenseQuery, { scoreGte, scoreLt }),
+      ranks: seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { scoreGte, scoreLt }),
+    }),
+    [raidPath, defenseQuery],
+  );
 
-    const loadData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
+  let body: React.ReactNode;
+  if (overview.status === "error") {
+    body = <StatusNotice tone="danger">{`통계를 불러오지 못했어요: ${overview.message}`}</StatusNotice>;
+  } else if (!overview.data) {
+    body = <OverviewSkeleton />;
+  } else if (totalClearCount === 0) {
+    body = <StatusNotice tone="neutral">통계 정보를 준비 중이에요</StatusNotice>;
+  } else {
+    const bands = distribution?.bands ?? [];
+    const difficulties = seasonDifficulties({ bands, clearLevels });
+    body = (
+      <>
+        <RaidScoreHistogram
+          raidType={raidType}
+          season={season}
+          defenseType={defenseType}
+          clearLevels={clearLevels}
+          allStudents={allStudents}
+          recruitedStudentTiers={recruitedStudentTiers}
+          hasRecruitedStudentData={hasRecruitedStudentData}
+          myRecordContext={myRecordContext}
+          myScore={myScore}
+          onOverviewDistributionChange={handleDistributionChange}
+          rangeLinks={rangeLinks}
+        />
 
-        const overviewData = await fetchRaidOverview({
-          raidType: currentRaid.raidType as RaidType,
-          season: jpSeasonIndex,
-          defenseType,
-        });
-        if (cancelled) {
-          return;
-        }
+        <div className="grid gap-v2-section-gap lg:grid-cols-2">
+          <DifficultyPartyCounts
+            raidType={raidType}
+            season={season}
+            defenseType={defenseType}
+            difficulties={difficulties}
+            clearLevels={clearLevels}
+            totalClearCount={totalClearCount}
+          />
+          <CutlineTable
+            bossUid={currentRaid.raidBoss.uid}
+            cutlines={overview.data.cutlines}
+            distribution={distribution}
+            includePlatinumCut={raidType === "total_assault"}
+          />
+        </div>
 
-        // Convert clear_levels from string keys to numbers
-        const clearLevelsMap: Record<string, number> = {};
-        if (overviewData.clearLevels) {
-          for (const [difficulty, count] of Object.entries(overviewData.clearLevels)) {
-            clearLevelsMap[difficulty] = Number(count);
-          }
-        }
-        setClearLevels(clearLevelsMap);
-
-        setLoading(false);
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        setError(err instanceof Error ? err.message : "Failed to load statistics");
-        setLoading(false);
-      }
-    };
-
-    loadData();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [currentRaid.raidType, jpSeasonIndex, defenseType]);
-
-  if (jpSeasonIndex === null) {
-    return <RaidUnavailableState />;
+        <div className="grid grid-cols-1 gap-v2-section-gap md:grid-cols-2 min-[1360px]:grid-cols-3">
+          <MetaChangeCard
+            to={seasonScreenPath(`${raidPath}/compare`, defenseQuery)}
+            previousLabel={
+              previousRaid
+                ? `${raidTypeLocale[previousRaid.raidType as keyof typeof raidTypeLocale] ?? previousRaid.raidType} 시즌 #${previousRaid.seasonIndex}`
+                : null
+            }
+            current={seasonStats.data}
+            previous={previousStats.data}
+            loading={seasonStats.status === "loading" || (previousRaid !== null && previousStats.status === "loading")}
+            allStudents={allStudents}
+          />
+          <CoreStudentsCard
+            to={seasonScreenPath(`${raidPath}/students`, defenseQuery)}
+            stats={seasonStats.data}
+            loading={seasonStats.status === "loading"}
+            allStudents={allStudents}
+          />
+          <TopComboCard
+            to={seasonScreenPath(`${raidPath}/ranks`, defenseQuery)}
+            stats={seasonStats.data}
+            loading={seasonStats.status === "loading"}
+            allStudents={allStudents}
+            recruitedStudentTiers={recruitedTiers}
+          />
+        </div>
+      </>
+    );
   }
 
-  if (loading) {
-    return <LoadingSkeleton />;
-  }
+  return <RaidSeasonFrame>{body}</RaidSeasonFrame>;
+}
 
-  if (error) {
-    return <EmptyView text={`오류가 발생했어요: ${error}`} />;
-  }
+function OverviewSkeleton() {
+  return (
+    <div className="flex flex-col gap-v2-section-gap" aria-busy="true">
+      <Skeleton className="h-80 w-full rounded-lg" />
+      <div className="grid gap-v2-section-gap lg:grid-cols-2">
+        <Skeleton className="h-56 w-full rounded-lg" />
+        <Skeleton className="h-56 w-full rounded-lg" />
+      </div>
+    </div>
+  );
+}
 
-  const totalClearCount = clearLevels ? Object.values(clearLevels).reduce((sum, count) => sum + count, 0) : 0;
-  if (!clearLevels || totalClearCount === 0) {
-    return <EmptyView text="통계 정보를 준비중이에요" />;
-  }
+function SectionCard({
+  id,
+  title,
+  action,
+  children,
+  className,
+}: {
+  id: string;
+  title: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      aria-labelledby={id}
+      className={cn("flex min-w-0 flex-col gap-v2-block-gap rounded-lg bg-v2-surface p-v2-block-p", className)}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id={id} className="text-base font-semibold text-v2-fg">
+          {title}
+        </h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// ── 난이도 · 파티 수 ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+function DifficultyPartyCounts({
+  raidType,
+  season,
+  defenseType,
+  difficulties,
+  clearLevels,
+  totalClearCount,
+}: {
+  raidType: RaidType;
+  season: number;
+  defenseType: RaidPageContext["defenseType"];
+  difficulties: string[];
+  clearLevels: Record<string, number>;
+  totalClearCount: number;
+}) {
+  const byDifficulty = useRanksData(
+    difficulties.length > 0 ? `${raidType}:${season}:${defenseType}:${difficulties.join(",")}` : null,
+    async () => {
+      const entries = await Promise.all(
+        difficulties.map(
+          async (difficulty) =>
+            [difficulty, await fetchRangeStats({ raidType, season, defenseType, difficulty, topParties: 1 })] as const,
+        ),
+      );
+      return Object.fromEntries(entries) as Record<string, RangeStats>;
+    },
+  );
 
   return (
-    <div className="space-y-4 py-4">
-      <SubTitle text="플래티넘 통계" description="일본 서버 플래티넘 클리어 기준 편성 통계 정보를 확인해보세요." />
+    <SectionCard id="raid-difficulty-party-counts" title="난이도 · 파티 수">
+      <div className="flex flex-col gap-2">
+        <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+          {difficulties.map((difficulty, index) => {
+            const ratio = totalClearCount > 0 ? (clearLevels[difficulty] ?? 0) / totalClearCount : 0;
+            return (
+              <span
+                key={difficulty}
+                className={index === 0 ? "bg-v2-accent" : "bg-v2-fg-tertiary"}
+                style={{ width: `${ratio * 100}%` }}
+              />
+            );
+          })}
+        </div>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {difficulties.map((difficulty) => (
+            <li key={difficulty} className="flex gap-1.5">
+              <span className="text-v2-fg-secondary">{difficultyLabel(difficulty)}</span>
+              <span className="text-v2-fg tabular-nums">
+                {formatShare(totalClearCount > 0 ? (clearLevels[difficulty] ?? 0) / totalClearCount : 0)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
 
-      <RaidScoreHistogram
-        raidType={currentRaid.raidType as RaidType}
-        season={jpSeasonIndex}
-        defenseType={defenseType}
-        clearLevels={clearLevels}
-        allStudents={allStudents}
-        recruitedStudentTiers={recruitedStudentTiers}
-        hasRecruitedStudentData={hasRecruitedStudentData}
-        myRecordContext={myRecordContext}
-        myScore={myScore}
-      />
+      {byDifficulty.status === "error" ? (
+        <p className="text-sm text-v2-fg-secondary">파티 수 통계를 불러오지 못했어요</p>
+      ) : !byDifficulty.data ? (
+        <Skeleton className="h-32 w-full rounded-md" />
+      ) : (
+        <div className="flex flex-col gap-v2-block-gap">
+          {difficulties.map((difficulty) => {
+            const stats = byDifficulty.data?.[difficulty];
+            const buckets = [...(stats?.partyCounts ?? [])].sort((a, b) => a.partyCount - b.partyCount);
+            const total = buckets.reduce((sum, bucket) => sum + bucket.entryCount, 0);
+            return (
+              <div key={difficulty} className="flex flex-col gap-1.5">
+                <h3 className="text-xs font-semibold text-v2-fg-tertiary">{difficultyLabel(difficulty)}</h3>
+                {total === 0 ? (
+                  <p className="text-sm text-v2-fg-secondary">기록이 없어요</p>
+                ) : (
+                  <ul className="flex flex-col gap-1">
+                    {buckets.map((bucket) => {
+                      const ratio = bucket.entryCount / total;
+                      return (
+                        <li
+                          key={bucket.partyCount}
+                          className="grid grid-cols-[3rem_minmax(0,1fr)_3.5rem] items-center gap-2"
+                        >
+                          <span className="text-sm text-v2-fg-secondary">{`${bucket.partyCount}파티`}</span>
+                          <span className="h-2 overflow-hidden rounded-full bg-v2-inset">
+                            <span
+                              className="block h-full rounded-full bg-v2-fg-tertiary"
+                              style={{ width: `${ratio * 100}%` }}
+                            />
+                          </span>
+                          <span className="text-right text-sm text-v2-fg tabular-nums">{formatShare(ratio)}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </SectionCard>
+  );
+}
 
-      {sameBossRaids.length > 0 && (
-        <section className="pt-4">
-          <SubTitle text="역대 개최 이력" description="동일 보스의 최근 총력전/대결전 개최 이력" />
-          <HorizontalScroll itemWidth={{ mobile: "w-[86%]", desktop: "md:w-2/5" }} gap="gap-3">
-            {sameBossRaids.map((raid) => {
-              const hasMatchingDefenseType = raid.defenseTypeSets.some(
-                ({ primaryDefenseType }) => primaryDefenseType === defenseType,
-              );
+// ── 순위 컷라인 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-              // A raid type without season pages, such as allied, gets no season link.
-              const seasonPagePath = raidSeasonPagePath(raid);
-              const actions = seasonPagePath ? [{ text: "시즌 정보", to: seasonPagePath }] : [];
-              if (hasMatchingDefenseType) {
-                actions.push({
-                  text: "비교",
-                  to: `${raidPath}/compare?from=${raid.uid}&defenseType=${defenseType}&defenseTypeSet=${getRaidDefenseTypeSetKey(defenseTypeSet)}`,
-                });
-              }
+function CutlineTable({
+  bossUid,
+  cutlines,
+  distribution,
+  includePlatinumCut,
+}: {
+  bossUid: string;
+  cutlines: Parameters<typeof buildDisplayCutlines>[0]["cutlines"];
+  distribution: ClearTimeDistribution | null;
+  includePlatinumCut: boolean;
+}) {
+  const bands = distribution?.bands ?? [];
+  const rows = buildDisplayCutlines({ cutlines, bands, includePlatinumCut });
 
+  return (
+    <SectionCard id="raid-cutlines" title="순위 컷라인">
+      {!distribution && cutlines.length === 0 ? (
+        <Skeleton className="h-40 w-full rounded-md" />
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-v2-fg-secondary">컷라인 정보가 없어요</p>
+      ) : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-v2-fg-tertiary">
+              <th scope="col" className="py-1.5 pr-3 font-medium">
+                순위
+              </th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">
+                난이도
+              </th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">
+                점수
+              </th>
+              <th scope="col" className="py-1.5 text-right font-medium">
+                클리어 시간
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const time = scoreToClearTime({
+                bossUid,
+                score: row.score,
+                bands,
+                timeBudgetSec: distribution?.timeBudgetSec ?? 0,
+              });
               return (
-                <RaidListItem
-                  key={raid.uid}
-                  raid={raid}
-                  actions={actions}
-                  className="border border-neutral-200 shadow-sm dark:border-neutral-700"
-                />
+                <tr key={row.key} className="border-t border-v2-divider">
+                  <th scope="row" className="py-2 pr-3 text-left font-medium text-v2-fg">
+                    {row.label}
+                  </th>
+                  <td className="py-2 pr-3 text-v2-fg-secondary">
+                    {row.kind === "difficulty_boundary" ? null : difficultyLabel(time?.difficulty ?? row.difficulty)}
+                  </td>
+                  <td className="py-2 pr-3 text-right text-v2-fg tabular-nums">{row.score.toLocaleString()}</td>
+                  <td className="py-2 text-right text-v2-fg tabular-nums">
+                    {time ? formatClearTimeMillisec(time.clearTimeMillisec) : "—"}
+                  </td>
+                </tr>
               );
             })}
-          </HorizontalScroll>
-        </section>
+          </tbody>
+        </table>
       )}
-    </div>
+    </SectionCard>
+  );
+}
+
+// ── Preview cards ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+function PreviewLink({ to, children }: { to: string; children: string }) {
+  return (
+    <Link to={to} className={moreLinkClassName}>
+      {children}
+    </Link>
+  );
+}
+
+function MetaChangeCard({
+  to,
+  previousLabel,
+  current,
+  previous,
+  loading,
+  allStudents,
+}: {
+  to: string;
+  previousLabel: string | null;
+  current: RangeStats | null;
+  previous: RangeStats | null;
+  loading: boolean;
+  allStudents: RaidPartyStudentMap;
+}) {
+  const changes = useMemo(() => {
+    if (!current || !previous) return [];
+    const previousRatios = new Map(
+      previous.studentUsage.map((usage) => [usage.studentUid, studentUsageRatio(usage, previous.sampleSize)]),
+    );
+    const currentRatios = new Map(
+      current.studentUsage.map((usage) => [usage.studentUid, studentUsageRatio(usage, current.sampleSize)]),
+    );
+    const uids = new Set([...previousRatios.keys(), ...currentRatios.keys()]);
+    return [...uids]
+      .map((uid) => ({ uid, delta: (currentRatios.get(uid) ?? 0) - (previousRatios.get(uid) ?? 0) }))
+      .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+      .slice(0, META_CHANGE_COUNT);
+  }, [current, previous]);
+
+  return (
+    <SectionCard
+      id="raid-meta-change"
+      title="메타 변화"
+      action={previousLabel ? <PreviewLink to={to}>비교 보기 →</PreviewLink> : null}
+    >
+      {previousLabel === null ? (
+        <p className="text-sm text-v2-fg-secondary">비교할 이전 시즌이 없어요</p>
+      ) : loading && changes.length === 0 ? (
+        <Skeleton className="h-28 w-full rounded-md" />
+      ) : changes.length === 0 ? (
+        <p className="text-sm text-v2-fg-secondary">비교할 통계가 없어요</p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-v2-fg-secondary">{`${previousLabel} 대비`}</p>
+          <StudentValueRows
+            rows={changes.map((change) => ({
+              studentUid: change.uid,
+              value: formatPercentPointDelta(change.delta),
+            }))}
+            allStudents={allStudents}
+          />
+        </div>
+      )}
+    </SectionCard>
+  );
+}
+
+function CoreStudentsCard({
+  to,
+  stats,
+  loading,
+  allStudents,
+}: {
+  to: string;
+  stats: RangeStats | null;
+  loading: boolean;
+  allStudents: RaidPartyStudentMap;
+}) {
+  const top = stats
+    ? [...stats.studentUsage]
+        .sort((a, b) => b.ownCount + b.assistCount - (a.ownCount + a.assistCount))
+        .slice(0, CORE_STUDENT_COUNT)
+    : [];
+  return (
+    <SectionCard id="raid-core-students" title="핵심 학생" action={<PreviewLink to={to}>학생 메타 →</PreviewLink>}>
+      {loading && !stats ? (
+        <Skeleton className="h-28 w-full rounded-md" />
+      ) : top.length === 0 || !stats ? (
+        <p className="text-sm text-v2-fg-secondary">학생 통계가 없어요</p>
+      ) : (
+        <StudentValueRows
+          rows={top.map((usage) => ({
+            studentUid: usage.studentUid,
+            value: formatShare(studentUsageRatio(usage, stats.sampleSize)),
+          }))}
+          allStudents={allStudents}
+        />
+      )}
+    </SectionCard>
+  );
+}
+
+function TopComboCard({
+  to,
+  stats,
+  loading,
+  allStudents,
+  recruitedStudentTiers,
+}: {
+  to: string;
+  stats: RangeStats | null;
+  loading: boolean;
+  allStudents: RaidPartyStudentMap;
+  recruitedStudentTiers: Record<string, number> | null;
+}) {
+  const combo = stats?.oftenUsedParties[0] ?? null;
+  return (
+    <SectionCard
+      id="raid-top-combo"
+      title="가장 많이 쓴 편성"
+      action={<PreviewLink to={to}>상위권 편성 →</PreviewLink>}
+    >
+      {loading && !stats ? (
+        <Skeleton className="h-28 w-full rounded-md" />
+      ) : !combo || !stats ? (
+        <p className="text-sm text-v2-fg-secondary">편성 통계가 없어요</p>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          {combo.parties.map((party, index) => (
+            <RaidPartySlots
+              // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
+              key={index}
+              label={`${index + 1}파티`}
+              slots={partySlotsFromServer(party, allStudents, recruitedStudentTiers)}
+            />
+          ))}
+          <p className="text-sm text-v2-fg-secondary tabular-nums">
+            {`전체 기록의 ${formatShare(stats.sampleSize > 0 ? combo.count / stats.sampleSize : 0)}`}
+          </p>
+        </div>
+      )}
+    </SectionCard>
   );
 }

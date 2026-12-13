@@ -115,6 +115,31 @@ describe("raid rank party conversion", () => {
     );
   });
 
+  it("sends a party count filter only when one is set", async () => {
+    mockedFetchProtobuf.mockResolvedValue({ totalCount: 0, ranks: [] });
+    const base = {
+      raidType: "total_assault" as const,
+      season: 84,
+      defenseType: Defense.Special,
+      includeStudents: [],
+      excludeStudents: [],
+      perPage: 10,
+      page: 1,
+    };
+
+    await fetchRanks({ ...base, partyCount: { gte: 4 } });
+    expect(JSON.parse(String(mockedFetchProtobuf.mock.calls.at(-1)?.[0].body)).partyCount).toEqual({ gte: 4 });
+
+    await fetchRanks({ ...base, partyCount: { eq: 2 } });
+    expect(JSON.parse(String(mockedFetchProtobuf.mock.calls.at(-1)?.[0].body)).partyCount).toEqual({ eq: 2 });
+
+    await fetchRanks({ ...base, partyCount: {} });
+    expect(JSON.parse(String(mockedFetchProtobuf.mock.calls.at(-1)?.[0].body))).not.toHaveProperty("partyCount");
+
+    await fetchRanks(base);
+    expect(JSON.parse(String(mockedFetchProtobuf.mock.calls.at(-1)?.[0].body))).not.toHaveProperty("partyCount");
+  });
+
   it("forwards an AbortSignal to fetchProtobuf", async () => {
     mockedFetchProtobuf.mockResolvedValue({ totalCount: 0, ranks: [] });
     const controller = new AbortController();

@@ -2,7 +2,7 @@ import type { Defense } from "~/graphql/graphql";
 import type { RaidType } from "~/models/content.d";
 import { createProtobufRootCache, fetchProtobuf, RANK_API_BASE_URL } from "./base";
 
-const OVERVIEW_PROTO_SCHEMA = `
+export const OVERVIEW_PROTO_SCHEMA = `
 syntax = "proto3";
 
 package overview;
@@ -13,6 +13,14 @@ message RaidOverviewResponse {
   map<string, int64> clear_levels = 1;
   repeated StudentStatistics student_stats = 2;
   repeated OftenUsedParty often_used_parties = 3;
+  repeated RankCutline cutlines = 5;
+}
+
+message RankCutline {
+  int32 rank = 1;
+  int64 score = 2;
+  string difficulty = 3;
+  string kind = 4;
 }
 
 message StudentStatistics {
@@ -95,28 +103,75 @@ type ServerOftenUsedParty = {
   parties: ServerParty[];
 };
 
-type ServerRaidOverviewResponse = {
+type ServerRankCutline = {
+  rank: number;
+  score: string | number;
+  difficulty: string;
+  kind: string;
+};
+
+export type ServerRaidOverviewResponse = {
   clearLevels: Record<string, string | number>;
   studentStats: ServerStudentStatistics[];
   oftenUsedParties: ServerOftenUsedParty[];
+  // Added after the first overview release, so older responses leave it out.
+  cutlines?: ServerRankCutline[] | null;
 };
+
+export type RaidCutlineKind = "rank" | "platinum_cut" | "difficulty_boundary";
+
+// A rank and the score at that rank. `difficulty` is the difficulty of that score; for a boundary it is the difficulty
+// whose lowest clear the row names.
+export type RaidCutline = {
+  rank: number;
+  score: number;
+  difficulty: string;
+  kind: RaidCutlineKind;
+};
+
+export type RaidOverview = Omit<ServerRaidOverviewResponse, "cutlines"> & {
+  // Empty when the response has none.
+  cutlines: RaidCutline[];
+};
+
+const CUTLINE_KINDS: ReadonlySet<string> = new Set<RaidCutlineKind>(["rank", "platinum_cut", "difficulty_boundary"]);
+
+export function convertRaidOverview(response: ServerRaidOverviewResponse): RaidOverview {
+  const { cutlines, ...rest } = response;
+  return {
+    ...rest,
+    clearLevels: rest.clearLevels ?? {},
+    studentStats: rest.studentStats ?? [],
+    oftenUsedParties: rest.oftenUsedParties ?? [],
+    cutlines: (cutlines ?? []).flatMap((cutline) => {
+      const rank = Number(cutline.rank);
+      const score = Number(cutline.score);
+      // An unknown kind is from a newer service; it is left out instead of being shown as a rank row.
+      if (!CUTLINE_KINDS.has(cutline.kind) || !Number.isFinite(score) || rank <= 0) {
+        return [];
+      }
+      return [{ rank, score, difficulty: cutline.difficulty, kind: cutline.kind as RaidCutlineKind }];
+    }),
+  };
+}
 
 export async function fetchRaidOverview(params: {
   raidType: RaidType;
   season: number;
   defenseType: Defense;
-}): Promise<ServerRaidOverviewResponse> {
+}): Promise<RaidOverview> {
   const queryParams = new URLSearchParams({
     raidType: params.raidType,
     season: params.season.toString(),
     defenseType: params.defenseType,
   });
 
-  return await fetchProtobuf<ServerRaidOverviewResponse>({
+  const response = await fetchProtobuf<ServerRaidOverviewResponse>({
     url: `${RANK_API_BASE_URL}/v1/overview?${queryParams.toString()}`,
     method: "GET",
     schema: OVERVIEW_PROTO_SCHEMA,
     messageType: "overview.RaidOverviewResponse",
     getRoot: getOverviewProtobufRoot,
   });
+  return convertRaidOverview(response);
 }

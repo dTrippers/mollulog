@@ -1,6 +1,7 @@
 import { lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { SectionCard } from "~/components/primitives";
-import Input from "~/components/primitives/Input";
+import { v2FocusRing } from "~/components/v2/layout/styles";
+import { Skeleton } from "~/components/v2/primitives/Skeleton";
+import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import type { Attack, Defense } from "~/graphql/graphql";
 import {
   type ClearTimeDifficultyBand,
@@ -8,11 +9,12 @@ import {
   fetchClearTimeDistribution,
 } from "~/lib/ranks/clear-time-distribution";
 import { fetchRangeStats, type RangeStats } from "~/lib/ranks/range-stats";
+import { cn } from "~/lib/utils";
 import type { RaidType, Role } from "~/models/content.d";
 import type { RaidChartRecordContextView } from "~/views/raid-records";
-import { CHART_MARGIN_RIGHT, formatDifficulty, formatTimeLabel } from "./raid-score-histogram-format";
 import { RaidChartRecordLine, RaidChartSaveToast, RaidChartServerChoice } from "./RaidChartMyRecord";
-import RaidScoreRangeDetail from "./RaidScoreRangeDetail";
+import { RaidRangeSnapshot, type RangeLinks } from "./RaidRangeSnapshot";
+import { CHART_MARGIN_RIGHT, formatDifficulty, formatTimeLabel } from "./raid-score-histogram-format";
 import { parseChartScoreInput, type RaidChartMyScore } from "./use-raid-chart-my-score";
 
 // recharts is large, so the bars load separately and the distribution fetch is not held behind that download.
@@ -37,6 +39,10 @@ type RaidScoreHistogramProps = {
   myRecordContext: RaidChartRecordContextView | null;
   // "내 점수", kept by the season page so a save on its way survives this chart unmounting for another defense type.
   myScore: RaidChartMyScore;
+  // The season's whole distribution once it loads, for the cutlines and the difficulty summary beside the chart.
+  onOverviewDistributionChange?: (distribution: ClearTimeDistribution | null) => void;
+  // Links from a selected range to the student meta and top-party screens filtered to its scores.
+  rangeLinks: (range: { scoreGte: number; scoreLt?: number }) => RangeLinks;
 };
 
 export type ScoreRange = {
@@ -116,6 +122,8 @@ export default function RaidScoreHistogram({
   hasRecruitedStudentData,
   myRecordContext,
   myScore,
+  onOverviewDistributionChange,
+  rangeLinks,
 }: RaidScoreHistogramProps) {
   const [overviewDistribution, setOverviewDistribution] = useState<ClearTimeDistribution | null>(null);
   const [chartDistribution, setChartDistribution] = useState<ClearTimeDistribution | null>(null);
@@ -179,6 +187,9 @@ export default function RaidScoreHistogram({
   }, [raidType, season, defenseType]);
 
   const bands = overviewDistribution?.bands ?? [];
+  useEffect(() => {
+    onOverviewDistributionChange?.(overviewDistribution);
+  }, [onOverviewDistributionChange, overviewDistribution]);
 
   useEffect(() => {
     if (!overviewDistribution) {
@@ -293,13 +304,7 @@ export default function RaidScoreHistogram({
 
   if (!overviewDistribution || !chartDistribution) {
     if (distributionLoading) {
-      return (
-        <RaidScoreHistogramSkeleton
-          allStudents={allStudents}
-          recruitedStudentTiers={recruitedStudentTiers}
-          sampleSize={Object.values(clearLevels).reduce((sum, count) => sum + count, 0)}
-        />
-      );
+      return <RaidScoreHistogramSkeleton />;
     }
     return null;
   }
@@ -334,12 +339,12 @@ export default function RaidScoreHistogram({
   const detailLoading = rangeStatsLoading || !rangeStatsReady || waitingForSelectedRange;
 
   return (
-    <div className="space-y-4">
-      <SectionCard
-        title="클리어 시간 분포"
-        description="구간을 드래그해서 해당 구간의 학생 출전 정보를 확인할 수 있어요"
-      >
-        <div className="space-y-3">
+    <div className="flex flex-col gap-v2-block-gap">
+      <section aria-labelledby="raid-clear-time-title" className="rounded-lg bg-v2-surface p-v2-block-p">
+        <h2 id="raid-clear-time-title" className="text-base font-semibold text-v2-fg">
+          클리어 시간 분포
+        </h2>
+        <div className="mt-v2-block-gap">
           <HistogramChart
             overviewDistribution={overviewDistribution}
             chartDistribution={chartDistribution}
@@ -374,12 +379,14 @@ export default function RaidScoreHistogram({
             onSelectBand={selectBand}
           />
         </div>
-      </SectionCard>
+      </section>
 
-      <RaidScoreRangeDetail
+      <RaidRangeSnapshot
         rangeStats={displayedRangeStats}
         loading={detailLoading}
         sampleSize={selectedSampleSize}
+        totalCount={overviewDistribution.totalCount}
+        links={rangeLinks(selectedRangeScoreBounds(selectedRange, overviewDistribution))}
         allStudents={allStudents}
         recruitedStudentTiers={recruitedStudentTiers}
         hasRecruitedStudentData={hasRecruitedStudentData}
@@ -390,48 +397,23 @@ export default function RaidScoreHistogram({
   );
 }
 
-function RaidScoreHistogramSkeleton({
-  allStudents,
-  recruitedStudentTiers,
-  sampleSize,
-}: {
-  allStudents: Record<string, StudentInfo>;
-  recruitedStudentTiers: Record<string, number>;
-  sampleSize: number;
-}) {
+function RaidScoreHistogramSkeleton() {
   return (
-    <div className="space-y-4">
-      <SectionCard
-        title="클리어 시간 분포"
-        description="구간을 드래그해서 해당 구간의 학생 출전 정보를 확인할 수 있어요"
-      >
-        <div className="space-y-3" aria-hidden="true">
-          <div className="flex flex-wrap gap-1.5">
-            <span className="h-8 w-12 animate-pulse rounded-lg bg-neutral-200 dark:bg-neutral-700" />
-            <span className="h-8 w-24 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-800" />
-            <span className="h-8 w-24 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-800" />
-          </div>
-          <div className="h-64 rounded-md bg-white/40 p-3 dark:bg-neutral-900/30">
-            <div className="flex h-full items-end gap-1">
-              {CHART_SKELETON_BARS.map(({ key, heightClassName }) => (
-                <span
-                  key={key}
-                  className={`min-w-1 flex-1 animate-pulse rounded-t bg-neutral-200 dark:bg-neutral-700 ${heightClassName}`}
-                />
-              ))}
-            </div>
-          </div>
+    <div className="flex flex-col gap-v2-block-gap" aria-hidden="true">
+      <section className="rounded-lg bg-v2-surface p-v2-block-p">
+        <h2 className="text-base font-semibold text-v2-fg">클리어 시간 분포</h2>
+        <div className="mt-v2-block-gap flex flex-wrap gap-1.5">
+          <Skeleton className="h-7 w-12" />
+          <Skeleton className="h-7 w-24" />
+          <Skeleton className="h-7 w-24" />
         </div>
-      </SectionCard>
-
-      <RaidScoreRangeDetail
-        rangeStats={null}
-        loading
-        sampleSize={sampleSize}
-        allStudents={allStudents}
-        recruitedStudentTiers={recruitedStudentTiers}
-        hasRecruitedStudentData={false}
-      />
+        <div className="mt-3 flex h-64 items-end gap-1 rounded-md bg-v2-inset p-3">
+          {CHART_SKELETON_BARS.map(({ key, heightClassName }) => (
+            <span key={key} className={`min-w-1 flex-1 rounded-t bg-v2-surface ${heightClassName}`} />
+          ))}
+        </div>
+      </section>
+      <Skeleton className="h-48 w-full rounded-lg" />
     </div>
   );
 }
@@ -530,7 +512,7 @@ function HistogramChart({
   const draggable = rows.length > 0;
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       <DifficultySummaryRail
         stats={difficultyBandStats}
         selectedBandKey={selectedBandKey}
@@ -540,9 +522,10 @@ function HistogramChart({
 
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Pointer drag supplements the keyboard-accessible difficulty controls. */}
       <div
-        className={`h-64 w-full select-none rounded-md border border-neutral-200 bg-white/40 p-3 [--raid-boundary-stroke:rgb(163,163,163)] [--raid-score-marker-stroke:rgb(37,99,235)] [--raid-selection-fill:rgb(14,165,233)] dark:border-neutral-700 dark:bg-neutral-900/30 dark:[--raid-boundary-stroke:rgb(115,115,115)] dark:[--raid-score-marker-stroke:rgb(96,165,250)] dark:[--raid-selection-fill:rgb(56,189,248)] ${
-          draggable ? "cursor-crosshair" : "cursor-default"
-        }`}
+        className={cn(
+          "h-64 w-full rounded-md bg-v2-inset p-3 select-none",
+          draggable ? "cursor-crosshair" : "cursor-default",
+        )}
         onMouseDown={(event) => {
           if (!draggable) {
             return;
@@ -605,7 +588,7 @@ function MyScoreInput({
     parsedScore === null
       ? "내 점수 위치를 표시해요"
       : marker
-        ? `${formatDifficulty(marker.difficulty)} / ${formatTimeLabelWithMilliseconds(marker.timeSec)}`
+        ? `${formatDifficulty(marker.difficulty)} · ${formatTimeLabelWithMilliseconds(marker.timeSec)}`
         : selectedBandKey === "all"
           ? "범위 밖의 점수예요"
           : "선택한 난이도 밖의 점수예요";
@@ -613,38 +596,33 @@ function MyScoreInput({
 
   return (
     <div className="flex flex-col items-end gap-1 pt-1">
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
         {before}
-        <label
-          htmlFor="raid-clear-time-my-score"
-          className="text-sm font-medium text-neutral-600 dark:text-neutral-300"
-        >
+        <label htmlFor="raid-clear-time-my-score" className="text-sm font-medium text-v2-fg-secondary">
           내 점수
         </label>
-        <Input
+        <input
           id="raid-clear-time-my-score"
-          size="sm"
           inputMode="numeric"
           autoComplete="off"
           value={value}
           placeholder="점수 입력"
-          onChange={onChange}
-          containerClassName="w-36"
-          className="max-w-none text-right font-medium"
-          aria-label="내 점수"
+          onChange={(event) => onChange(event.target.value)}
+          className={cn(
+            "min-h-v2-control-min w-36 rounded-md border border-v2-control-border bg-v2-surface px-2.5 text-right text-sm font-medium text-v2-fg tabular-nums placeholder:font-normal placeholder:text-v2-fg-tertiary focus:border-v2-control-border-strong",
+            v2FocusRing,
+          )}
         />
       </div>
       <p
-        className={`min-h-4 w-36 pr-3 text-right text-xs font-medium ${
-          parsedScore === null
-            ? "text-transparent"
-            : hasValidMarker
-              ? "text-blue-700 dark:text-blue-300"
-              : "text-neutral-500 dark:text-neutral-400"
-        }`}
+        className={cn(
+          "min-h-4 text-right text-xs font-medium tabular-nums",
+          parsedScore === null ? "text-transparent" : hasValidMarker ? "text-v2-accent" : "text-v2-fg-tertiary",
+        )}
       >
         {parsedScore === null ? "." : helperText}
       </p>
+      {hasValidMarker ? <p className="text-right text-xs text-v2-fg-tertiary">일본 서버 기록 기준 위치예요</p> : null}
       {recordLine}
     </div>
   );
@@ -666,49 +644,27 @@ function DifficultySummaryRail({
   }
 
   return (
-    <div className="my-2 flex flex-wrap items-center gap-x-1 gap-y-1.5 md:gap-x-1.5">
-      <button
-        type="button"
-        aria-pressed={selectedBandKey === "all"}
-        className={`inline-flex cursor-pointer items-center gap-x-1 rounded-lg border border-neutral-200 px-2 py-1 text-sm tracking-tighter transition-colors dark:border-neutral-700 ${
-          selectedBandKey === "all"
-            ? "bg-neutral-800 text-neutral-200 hover:bg-neutral-700 dark:bg-neutral-200 dark:text-neutral-700 dark:hover:bg-neutral-300"
-            : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-600"
-        }`}
-        onClick={() => onSelectBand("all")}
-      >
+    <div className="flex flex-wrap items-center gap-1.5">
+      <ToggleChip pressed={selectedBandKey === "all"} onPressedChange={() => onSelectBand("all")}>
         전체
-      </button>
+      </ToggleChip>
       {stats.map((stat) => {
         const active = selectedBandKey === stat.difficulty;
         return (
-          <button
+          // biome-ignore lint/a11y/noStaticElementInteractions: The wrapper only previews the band on hover and focus.
+          <span
             key={stat.difficulty}
-            type="button"
-            aria-pressed={active}
-            className={`inline-flex cursor-pointer items-center gap-x-1 rounded-lg border border-neutral-200 px-2 py-1 text-left transition-colors dark:border-neutral-700 ${
-              active
-                ? "bg-neutral-800 text-neutral-200 hover:bg-neutral-700 dark:bg-neutral-200 dark:text-neutral-700 dark:hover:bg-neutral-300"
-                : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-600"
-            }`}
-            onClick={() => onSelectBand(stat.difficulty)}
+            className="inline-flex"
             onMouseEnter={() => onHighlightDifficulty(stat.difficulty)}
             onMouseLeave={() => onHighlightDifficulty(null)}
             onFocus={() => onHighlightDifficulty(stat.difficulty)}
             onBlur={() => onHighlightDifficulty(null)}
           >
-            <span className="shrink-0 text-sm tracking-tighter">{formatDifficulty(stat.difficulty)}</span>
-            <span
-              className={`text-xs ${active ? "text-neutral-300 dark:text-neutral-700" : "text-neutral-500 dark:text-neutral-400"}`}
-            >
-              {stat.count.toLocaleString()}명
-            </span>
-            <span
-              className={`text-xs ${active ? "text-neutral-300 dark:text-neutral-700" : "text-neutral-500 dark:text-neutral-400"}`}
-            >
-              {formatRatio(stat.ratio)}
-            </span>
-          </button>
+            <ToggleChip pressed={active} onPressedChange={() => onSelectBand(stat.difficulty)} className="gap-1.5">
+              <span className="font-medium">{formatDifficulty(stat.difficulty)}</span>
+              <span className="tabular-nums opacity-80">{formatRatio(stat.ratio)}</span>
+            </ToggleChip>
+          </span>
         );
       })}
     </div>
@@ -737,11 +693,13 @@ function buildAllDifficultyClearTimeChartData(distribution: ClearTimeDistributio
     };
   }
 
+  let segmentCount = 0;
   for (const band of distribution.bands) {
     const series = seriesByDifficulty.get(band.difficulty);
     if (!series) {
       continue;
     }
+    segmentCount += 1;
     const segmentRows = buildRowsForBand({ distribution, band, counts: series.counts });
     for (const row of trimEmptyEdgeRows(segmentRows)) {
       const xStart = rows.length;
@@ -755,7 +713,8 @@ function buildAllDifficultyClearTimeChartData(distribution: ClearTimeDistributio
     }
   }
 
-  const { ticks, labels } = buildDifficultySegmentTicks(rows);
+  // A season of one difficulty has no segments to name, so its axis shows clear times like a single band does.
+  const { ticks, labels } = segmentCount === 1 ? buildTimeTicksForRows(rows) : buildDifficultySegmentTicks(rows);
 
   return {
     rows,
@@ -1162,18 +1121,28 @@ function buildTimeTicksForRows(rows: HistogramChartRow[]): {
 } {
   const labels: Record<string, string> = {};
   const ticks: number[] = [];
-  const candidates = [rows[0], rows.find((row) => row.timeStartSec <= 1_800), rows.at(-1)].filter(
-    (row): row is HistogramChartRow => row !== undefined,
-  );
+  if (rows.length === 0) {
+    return { ticks, labels };
+  }
 
-  for (const row of candidates) {
-    const tick = row.x;
-    const key = tick.toString();
-    if (labels[key]) {
+  const maxIndex = rows.length - 1;
+  const fractions = rows.length >= 5 ? [0, 0.25, 0.5, 0.75, 1] : rows.map((_, index) => (maxIndex > 0 ? index / maxIndex : 0));
+  const seenLabels = new Set<string>();
+
+  for (const fraction of fractions) {
+    const row = rows[Math.round(fraction * maxIndex)];
+    if (!row) {
       continue;
     }
+    const tick = row.x;
+    const key = tick.toString();
+    const label = formatTimeLabel(row.timeEndSec >= 3_600 ? row.timeEndSec : row.timeStartSec);
+    if (labels[key] || seenLabels.has(label)) {
+      continue;
+    }
+    seenLabels.add(label);
     ticks.push(tick);
-    labels[key] = formatTimeLabel(row.timeEndSec >= 3_600 ? row.timeEndSec : row.timeStartSec);
+    labels[key] = label;
   }
 
   return { ticks, labels };
@@ -1252,6 +1221,9 @@ function mergeRangeStats(stats: RangeStats[]): RangeStats {
         assistCount: usage.assistCount,
         slotsByTier: mapTierCountsToSortedArray(usage.slotsByTier),
         assistsByTier: mapTierCountsToSortedArray(usage.assistsByTier),
+        // Form usage and the with/without comparison of separate ranges do not add up, so a merged range has neither.
+        formUsage: [],
+        impact: null,
       }))
       .sort((a, b) => b.ownCount + b.assistCount - (a.ownCount + a.assistCount)),
     oftenUsedParties: Array.from(oftenUsedParties.values()).sort((a, b) => {
@@ -1374,4 +1346,20 @@ function formatTimeLabelWithMilliseconds(totalSeconds: number): string {
 
 function formatRatio(ratio: number): string {
   return `${(ratio * 100).toFixed(1)}%`;
+}
+
+// The lowest and highest score of a selected range, or of the whole season when nothing is selected.
+export function selectedRangeScoreBounds(
+  range: SelectedRange | null,
+  distribution: ClearTimeDistribution,
+): { scoreGte: number; scoreLt?: number } {
+  const ranges = range?.scoreRanges ?? [];
+  if (ranges.length === 0) {
+    const minScore = Math.min(...distribution.bands.map((band) => band.minScore));
+    return { scoreGte: Number.isFinite(minScore) ? minScore : 0 };
+  }
+  const scoreGte = Math.min(...ranges.map((scoreRange) => scoreRange.gte));
+  const open = ranges.some((scoreRange) => scoreRange.lt === undefined);
+  const scoreLt = open ? undefined : Math.max(...ranges.map((scoreRange) => scoreRange.lt ?? 0));
+  return scoreLt === undefined ? { scoreGte } : { scoreGte, scoreLt };
 }

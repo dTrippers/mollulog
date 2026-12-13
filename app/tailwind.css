@@ -1458,6 +1458,11 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   background-color: var(--color-v2-fg);
 }
 
+.v2-tabs[data-compact="true"] .v2-tab-active::after {
+  left: 0.5rem;
+  right: 0.5rem;
+}
+
 .v2-tabs[data-indicator-ready="true"] .v2-tab-active::after {
   content: none;
 }

@@ -1,8 +1,8 @@
-import { ArrowsUpDownIcon } from "@heroicons/react/24/outline";
-import { PanelBody, PanelFilterButtonsSection, PanelSwitchRow } from "~/components/primitives";
+import { Switch } from "~/components/v2/primitives/Switch";
 import type { Difficulty } from "~/domain/raid-score";
 import { difficultyLocale } from "~/locales/ko";
 import type { VideoSort } from "~/models/raid-videos";
+import { FilterChoiceRow } from "./FilterChoiceRow";
 
 type RaidVideosPanelProps = {
   difficulty: Difficulty | null;
@@ -17,6 +17,7 @@ type RaidVideosPanelProps = {
   canShowUnrecruitedStudents: boolean;
 };
 
+// The filter and sort controls of the collected videos, inside the screen's filter panel.
 export default function RaidVideosPanel({
   difficulty,
   filterableDifficulties,
@@ -30,52 +31,47 @@ export default function RaidVideosPanel({
   canShowUnrecruitedStudents,
 }: RaidVideosPanelProps) {
   return (
-    <PanelBody>
-      {filterableDifficulties.length > 0 ? (
-        <PanelFilterButtonsSection
+    <div className="flex flex-col gap-v2-block-gap">
+      {filterableDifficulties.length > 1 ? (
+        <FilterChoiceRow
           title="난이도"
-          buttonProps={filterableDifficulties.map((filterableDifficulty) => ({
-            text: difficultyLocale[filterableDifficulty],
-            active: difficulty === filterableDifficulty,
-            onToggle: (activated) => onDifficultyChange(activated ? filterableDifficulty : null),
-          }))}
-          exclusive
-          size="sm"
+          choices={[
+            { value: "all", label: "전체" },
+            ...filterableDifficulties.map((item) => ({ value: item, label: difficultyLocale[item] ?? item })),
+          ]}
+          value={difficulty ?? "all"}
+          onChange={(value) =>
+            onDifficultyChange(value === "all" ? null : (filterableDifficulties.find((item) => item === value) ?? null))
+          }
         />
       ) : null}
-      <PanelFilterButtonsSection
+      <FilterChoiceRow
         title="정렬"
-        Icon={ArrowsUpDownIcon}
-        buttonProps={[
-          {
-            text: "점수순",
-            active: sort === "score_desc",
-            onToggle: (activated) => activated && onSortChange("score_desc"),
-          },
-          {
-            text: "최신순",
-            active: sort === "published_at_desc",
-            onToggle: (activated) => activated && onSortChange("published_at_desc"),
-          },
+        choices={[
+          { value: "score_desc", label: "점수순" },
+          { value: "published_at_desc", label: "최신순" },
         ]}
-        exclusive
-        atLeastOne
-        size="sm"
+        value={sort}
+        onChange={(value) => onSortChange(value === "published_at_desc" ? "published_at_desc" : "score_desc")}
       />
-      <PanelSwitchRow
-        title="편성 정보가 있는 영상만 보기"
-        checked={onlyWithParty}
-        className="border-t-0 pt-0"
-        onChange={onOnlyWithPartyChange}
-      />
-      {canShowUnrecruitedStudents ? (
-        <PanelSwitchRow
-          title="미모집 학생 표시"
-          checked={showUnrecruitedStudents}
-          className="border-t-0 pt-0"
-          onChange={onShowUnrecruitedStudentsChange}
+      <div className="flex flex-col gap-2">
+        <Switch
+          id="raid-videos-only-with-party"
+          size="sm"
+          checked={onlyWithParty}
+          onCheckedChange={onOnlyWithPartyChange}
+          label="편성 정보가 있는 영상만 보기"
         />
-      ) : null}
-    </PanelBody>
+        {canShowUnrecruitedStudents ? (
+          <Switch
+            id="raid-videos-show-unrecruited"
+            size="sm"
+            checked={showUnrecruitedStudents}
+            onCheckedChange={onShowUnrecruitedStudentsChange}
+            label="미모집 학생 표시"
+          />
+        ) : null}
+      </div>
+    </div>
   );
 }

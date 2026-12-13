@@ -21,9 +21,9 @@ const migratedViewFiles = [
   "app/routes/events.$uid.treasure-hunt.tsx",
   "app/routes/lives.$uid.tsx",
   "app/components/features/forms/ContentSelectForm.tsx",
-  "app/components/features/raids/RaidSelector.tsx",
+  "app/components/v2/features/raids/RaidSelector.tsx",
   "app/components/features/raids/RaidStatisticsSlotCount.tsx",
-  "app/components/features/raids/RaidVideosScreen.tsx",
+  "app/components/v2/features/raids/RaidVideosScreen.tsx",
   "app/routes/$username.pickups._components/PickupHistoryView.tsx",
   "app/routes/$username.futures._components/FavoriteEventCard.tsx",
 ];
@@ -43,8 +43,7 @@ describe("date-time guardrails", () => {
     expect(source).not.toContain('from "dayjs"');
     expect(source).not.toContain(".toLocaleDateString(");
     if (
-      file !== "app/components/features/raids/RaidVideosScreen.tsx" &&
-      file !== "app/components/features/raids/RaidSelector.tsx" &&
+      file !== "app/components/v2/features/raids/RaidVideosScreen.tsx" &&
       file !== "app/components/features/community/CommunityFeed.tsx" &&
       // The layout leaves the event period to event-screens.tsx.
       file !== "app/routes/events.$uid.tsx" &&

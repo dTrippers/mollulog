@@ -141,8 +141,10 @@ describe("corr-4 layout motion, spacing, and tab geometry", () => {
   it("V1: the measured indicator takes the active box's width directly and only translates", () => {
     expect(tabsSource).not.toContain("scaleX");
     expect(tabsSource).not.toContain("w-24");
-    expect(tabsSource).toMatch(/width: `calc\(\$\{indicator\.width\}px - 1\.5rem\)`/);
-    expect(tabsSource).toMatch(/transform: `translateX\(calc\(\$\{indicator\.x\}px \+ 0\.75rem\)\)`/);
+    expect(tabsSource).toMatch(/width: compact \? `calc\([^`]+\)` : `calc\(\$\{indicator\.width\}px - 1\.5rem\)`/);
+    expect(tabsSource).toMatch(
+      /transform: compact\s+\? `translateX\([^`]+\)`\s+: `translateX\(calc\(\$\{indicator\.x\}px \+ 0\.75rem\)\)`/,
+    );
     expect(tabsSource).toContain("z-10");
   });
 
@@ -167,6 +169,7 @@ describe("corr-4 layout motion, spacing, and tab geometry", () => {
     const motionUtility = /\b(?:translate|scale|rotate)-/;
     const usingFiles = tsxFiles.filter((file) => motionUtility.test(readFileSync(join(componentRoot, file), "utf8")));
     expect(usingFiles.sort()).toEqual([
+      "features/raids/RaidSelector.tsx",
       "features/students/FilterGroupDisclosure.tsx",
       "features/walkthroughs/WalkthroughPartyDetail.tsx",
       "layout/PanelSheet.tsx",
@@ -241,6 +244,12 @@ describe("corr-5 control border token, docs, and gutter comment", () => {
     expect(ruleBody(css, ".v2-tab-active::after")).toContain("left: 0.75rem;");
     expect(tabsSource).toMatch(/calc\(\$\{indicator\.width\}px - 1\.5rem\)/);
     expect(tabsSource).toMatch(/translateX\(calc\(\$\{indicator\.x\}px \+ 0\.75rem\)\)/);
+  });
+
+  it("W1b: compact tabs inset the first-paint bar and the measured indicator by their px-2", () => {
+    expect(ruleBody(css, '.v2-tabs[data-compact="true"] .v2-tab-active::after')).toContain("left: 0.5rem;");
+    expect(tabsSource).toMatch(/calc\(\$\{indicator\.width\}px - 1rem\)/);
+    expect(tabsSource).toMatch(/translateX\(calc\(\$\{indicator\.x\}px \+ 0\.5rem\)\)/);
   });
 
   it("W2: the control border token is defined for light and dark and exposed to utilities", () => {

@@ -1,17 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "~/lib/utils";
 import { useScreenNavigationFocus } from "./screen-navigation-focus";
-import { ScreenNavigationItemRenderer } from "./screen-navigation-item";
 import type { ScreenTabItem } from "./screen-navigation-item";
+import { ScreenNavigationItemRenderer } from "./screen-navigation-item";
 
 export type { ScreenTabItem } from "./screen-navigation-item";
 
-export type ScreenTabsProps = { items: ScreenTabItem[] };
+// compact drops the tab icons and tightens the tab padding (px-2), for a screen whose tabs must all fit a phone width.
+export type ScreenTabsProps = { items: ScreenTabItem[]; compact?: boolean };
 
-// x is the tab box's offset from the list's inner edge, width is the box's width. The bar is inset by the tab's px-3 (0.75rem) on both sides, so it spans the text and icon area.
+// x is the tab box's offset from the list's inner edge, width is the box's width. The bar is inset by the tab's side
+// padding (px-3, or px-2 when compact) on both sides, so it spans the text and icon area.
 type IndicatorState = { visible: boolean; x: number; width: number };
 
-export function ScreenTabs({ items }: ScreenTabsProps) {
+export function ScreenTabs({ items, compact = false }: ScreenTabsProps) {
   const focus = useScreenNavigationFocus();
   const listRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
@@ -85,6 +87,7 @@ export function ScreenTabs({ items }: ScreenTabsProps) {
       ref={focus ? (element) => focus.registerNavigation("horizontal", element) : undefined}
       aria-label="화면 탐색"
       className="v2-tabs min-w-0"
+      data-compact={compact ? "true" : undefined}
       data-indicator-ready={indicator.visible ? "true" : undefined}
       onBlurCapture={focus?.onNavigationBlur}
       onFocusCapture={focus ? (event) => focus.onNavigationFocus("horizontal", event) : undefined}
@@ -97,6 +100,7 @@ export function ScreenTabs({ items }: ScreenTabsProps) {
               item={item}
               orientation="horizontal"
               responsiveNavigation={focus !== null}
+              compact={compact}
             />
           ))}
           <span
@@ -107,8 +111,10 @@ export function ScreenTabs({ items }: ScreenTabsProps) {
             )}
             style={{
               opacity: indicator.visible ? 1 : 0,
-              width: `calc(${indicator.width}px - 1.5rem)`,
-              transform: `translateX(calc(${indicator.x}px + 0.75rem))`,
+              width: compact ? `calc(${indicator.width}px - 1rem)` : `calc(${indicator.width}px - 1.5rem)`,
+              transform: compact
+                ? `translateX(calc(${indicator.x}px + 0.5rem))`
+                : `translateX(calc(${indicator.x}px + 0.75rem))`,
             }}
           />
         </div>

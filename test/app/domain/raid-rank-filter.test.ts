@@ -1,12 +1,17 @@
 import { describe, expect, it } from "@jest/globals";
-import type { RaidRankFilterState } from "~/components/features/raids/RaidRankFilter";
-import { buildRaidRankApiFilter } from "~/components/features/raids/RaidRankScreen";
 import type { RaidPartyStudentMap } from "~/components/features/raids/toRaidPartyRow";
 import {
   buildRaidPartyStudentMap,
   isRepresentativeStudent,
   toRaidPartyRow,
 } from "~/components/features/raids/toRaidPartyRow";
+import {
+  buildRaidRankApiFilter,
+  difficultyScoreRange,
+  formationMatchesFilter,
+  mergeFilteredStudents,
+  type RaidRankFilterState,
+} from "~/domain/raid-rank-filter";
 import { Attack, Defense } from "~/graphql/graphql";
 
 const allStudents: RaidPartyStudentMap = {
@@ -212,5 +217,91 @@ describe("multi-form students in rank parties", () => {
     expect(isRepresentativeStudent("10144", formStudents["10144"])).toBe(false);
     expect(isRepresentativeStudent("owned", formStudents.owned)).toBe(true);
     expect(isRepresentativeStudent("missing", formStudents.missing)).toBe(false);
+  });
+});
+
+describe("score range of a difficulty", () => {
+  const bands = [
+    { difficulty: "lunatic", minScore: 40_000_000, maxScore: 45_999_999 },
+    { difficulty: "torment", minScore: 30_000_000, maxScore: 39_999_999 },
+  ];
+
+  it("reads the range from the season's band, with an exclusive upper bound", () => {
+    expect(difficultyScoreRange("torment", bands)).toEqual({ gte: 30_000_000, lt: 40_000_000 });
+  });
+
+  it("gives no range for all difficulties or a difficulty without a band", () => {
+    expect(difficultyScoreRange(null, bands)).toBeUndefined();
+    expect(difficultyScoreRange("insane", bands)).toBeUndefined();
+  });
+});
+
+describe("merging a filtered student", () => {
+  it("adds a new student and replaces the tiers of one already chosen", () => {
+    const one = mergeFilteredStudents([], { uid: "a", tiers: [8] });
+    expect(one).toEqual([{ uid: "a", tiers: [8] }]);
+    expect(mergeFilteredStudents(one, { uid: "a", tiers: [9] })).toEqual([{ uid: "a", tiers: [9] }]);
+  });
+});
+
+describe("popular formations under the rank filter", () => {
+  const slot = (uid: string, tier = 8, unrecruited = false) => ({ uid, tier, unrecruited });
+  const formation = [[slot("a"), slot("b", 9)], [slot("c", 5, true)]];
+  const state = {
+    includeStudents: [],
+    excludeStudents: [],
+    filterNotOwned: false,
+    allowBorrowedStudent: false,
+  };
+
+  it("matches the party count exactly or from a lower bound", () => {
+    expect(
+      formationMatchesFilter({ parties: formation, filterState: state, signedIn: false, partyCount: { eq: 2 } }),
+    ).toBe(true);
+    expect(
+      formationMatchesFilter({ parties: formation, filterState: state, signedIn: false, partyCount: { eq: 1 } }),
+    ).toBe(false);
+    expect(
+      formationMatchesFilter({ parties: formation, filterState: state, signedIn: false, partyCount: { gte: 4 } }),
+    ).toBe(false);
+    expect(formationMatchesFilter({ parties: formation, filterState: state, signedIn: false, partyCount: null })).toBe(
+      true,
+    );
+  });
+
+  it("needs every included student, with the chosen tiers", () => {
+    const include = (tiers: number[]) => ({ ...state, includeStudents: [{ uid: "b", tiers }] });
+    expect(
+      formationMatchesFilter({ parties: formation, filterState: include([]), signedIn: false, partyCount: null }),
+    ).toBe(true);
+    expect(
+      formationMatchesFilter({ parties: formation, filterState: include([9]), signedIn: false, partyCount: null }),
+    ).toBe(true);
+    expect(
+      formationMatchesFilter({ parties: formation, filterState: include([8]), signedIn: false, partyCount: null }),
+    ).toBe(false);
+  });
+
+  it("drops a formation with an excluded student", () => {
+    const filterState = { ...state, excludeStudents: [{ uid: "a", tiers: [] }] };
+    expect(formationMatchesFilter({ parties: formation, filterState, signedIn: false, partyCount: null })).toBe(false);
+  });
+
+  it("allows one unrecruited student only with 조력자 1명 허용, and only for a signed-in Sensei", () => {
+    const notOwned = { ...state, filterNotOwned: true };
+    expect(
+      formationMatchesFilter({ parties: formation, filterState: notOwned, signedIn: true, partyCount: null }),
+    ).toBe(false);
+    expect(
+      formationMatchesFilter({
+        parties: formation,
+        filterState: { ...notOwned, allowBorrowedStudent: true },
+        signedIn: true,
+        partyCount: null,
+      }),
+    ).toBe(true);
+    expect(
+      formationMatchesFilter({ parties: formation, filterState: notOwned, signedIn: false, partyCount: null }),
+    ).toBe(true);
   });
 });

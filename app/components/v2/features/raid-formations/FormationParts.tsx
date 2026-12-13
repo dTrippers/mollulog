@@ -31,7 +31,7 @@ const TIER_BADGE_LABEL = "내 학생 성장도로 가능";
 // Marks a guide or video the Sensei can clear with their students' tiers and one helper. It is as tall as a line of
 // text-xs, so it sits after a guide's title without raising the line, and a video carries it as a strip along its
 // thumbnail's bottom, in smaller type to fit the thumbnail's width: a row with it keeps the height of a row without it.
-function FormationTierBadge({ className }: { className?: string }) {
+export function FormationTierBadge({ className }: { className?: string }) {
   return (
     <span
       className={cn(

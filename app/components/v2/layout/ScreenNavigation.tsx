@@ -28,7 +28,7 @@ export function ScreenNavigation({ items }: { items: ScreenTabItem[] }) {
   );
 }
 
-export function ScreenNavigationToolbar({ items }: { items: ScreenTabItem[] }) {
+export function ScreenNavigationToolbar({ items, compact = false }: { items: ScreenTabItem[]; compact?: boolean }) {
   const { stacked } = useV2Page();
   const focus = useScreenNavigationFocus();
   if (!focus) {
@@ -56,5 +56,5 @@ export function ScreenNavigationToolbar({ items }: { items: ScreenTabItem[] }) {
     nextItem?.focus({ preventScroll: true });
   }, [focus, stacked]);
 
-  return <PageToolbar stackedOnly>{stacked ? <ScreenTabs items={items} /> : null}</PageToolbar>;
+  return <PageToolbar stackedOnly>{stacked ? <ScreenTabs items={items} compact={compact} /> : null}</PageToolbar>;
 }

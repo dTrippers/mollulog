@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import { type ComponentProps, createElement, createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import RaidVideosScreen from "~/components/features/raids/RaidVideosScreen";
+import { RaidVideosScreen } from "~/components/v2/features/raids/RaidVideosScreen";
 import { TimeZoneProvider } from "~/contexts/TimeZoneProvider";
 import { Defense, Terrain } from "~/graphql/graphql";
 import type { RaidScheduleListItem } from "~/models/raid";
@@ -206,9 +206,7 @@ describe("RaidPortalScreen upcoming presentation", () => {
           isLoading: false,
           loadingRef: createRef<HTMLDivElement>(),
           allStudents: {},
-          maxLevel: 90,
-          recruitedStudentTiers: {},
-          showUnrecruitedStudents: false,
+          recruitedStudentTiers: null,
           ranksPath: "/raids/total-assault/90/ranks",
           raidType: "total_assault",
         }),

@@ -1,0 +1,36 @@
+import { describe, expect, it } from "@jest/globals";
+import { partySlotsFromRank, partySlotsFromServer, type RaidPartyStudentMap } from "~/domain/raid-party";
+import { Attack, Defense } from "~/graphql/graphql";
+
+const students: RaidPartyStudentMap = {
+  a: { name: "학생A", attackType: Attack.Explosive, defenseType: Defense.Light, role: "striker" },
+  b: { name: "학생B", attackType: Attack.Explosive, defenseType: Defense.Light, role: "special" },
+};
+
+describe("party slots", () => {
+  it("adds the star and weapon tiers of range statistics into the total tier", () => {
+    const slots = partySlotsFromServer(
+      {
+        students: [
+          { slot: "student", student: { uid: "a", tier: 5, weaponTier: 3, isAssist: true } },
+          { slot: "empty" },
+        ],
+      },
+      students,
+      null,
+    );
+    expect(slots).toEqual([
+      { uid: "a", name: "학생A", tier: 8, isAssist: true, unrecruited: false },
+      { uid: null, name: null, tier: null, isAssist: false, unrecruited: false },
+    ]);
+  });
+
+  it("marks unrecruited students only when the recruited tiers are given", () => {
+    const rankSlots = [
+      { studentUid: "a", tier: 9, isAssist: false },
+      { studentUid: "b", tier: 5, isAssist: null },
+    ];
+    expect(partySlotsFromRank(rankSlots, students, { a: 5 }).map((slot) => slot.unrecruited)).toEqual([false, true]);
+    expect(partySlotsFromRank(rankSlots, students, null).map((slot) => slot.unrecruited)).toEqual([false, false]);
+  });
+});

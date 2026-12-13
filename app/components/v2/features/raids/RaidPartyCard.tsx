@@ -1,0 +1,220 @@
+import { IdentificationIcon, MinusCircleIcon, PlusCircleIcon } from "@heroicons/react/16/solid";
+import { type ElementType, type ReactNode, useRef, useState } from "react";
+import { Link } from "react-router";
+import type { PartySlotView } from "~/domain/raid-party";
+import { cn } from "~/lib/utils";
+import { v2FocusRing } from "../../layout/styles";
+import { Popover } from "../../primitives/Popover";
+import { EmptyPartySlot } from "../raid-records/PartySlotGroups";
+import { StudentThumb } from "../students/StudentThumb";
+import { splitVisibleStudentName } from "../students/split-student-name";
+import { TierFace, tierMeaning } from "../students/TierFace";
+
+export type RaidPartyStudentAction = {
+  key: string;
+  label: string;
+  Icon: ElementType;
+  to?: string;
+  onSelect?: () => void;
+};
+
+export type RaidPartyCardStat = { label: string; value: ReactNode };
+
+export const STUDENT_DETAIL_ACTION_ICON = IdentificationIcon;
+export const INCLUDE_ACTION_ICON = PlusCircleIcon;
+export const EXCLUDE_ACTION_ICON = MinusCircleIcon;
+
+const SLOT_COUNT = 6;
+
+// The in-game assist mark: a blue "A" on the portrait's top-left corner.
+function AssistMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute top-0.5 left-0.5 flex size-4 items-center justify-center rounded-sm bg-v2-attr-blue text-[0.625rem] leading-none font-bold text-v2-on-media"
+    >
+      A
+    </span>
+  );
+}
+
+function PartySlot({
+  slot,
+  getActions,
+  reserveTierLine,
+}: {
+  slot: PartySlotView;
+  getActions?: (slot: PartySlotView) => RaidPartyStudentAction[];
+  // Keeps the line under the portrait when another slot of the party shows its growth there, so portraits stay aligned.
+  reserveTierLine: boolean;
+}) {
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  if (!slot.uid) {
+    // An empty slot is a list item of its own; the grid aligns it to the top beside portraits with a growth line.
+    return <EmptyPartySlot className="min-w-0 self-start" />;
+  }
+  const { name, variant } = splitVisibleStudentName(slot.name ?? "알 수 없는 학생");
+  const actions = getActions?.(slot) ?? [];
+  const accessibleName = [
+    slot.name ?? "알 수 없는 학생",
+    slot.tier ? tierMeaning(slot.tier) : null,
+    slot.isAssist ? "조력자" : null,
+    slot.unrecruited ? "미모집" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <li className="min-w-0">
+      <div ref={anchorRef} className={cn("relative", slot.unrecruited && "opacity-50 grayscale")}>
+        <StudentThumb
+          ref={triggerRef}
+          studentUid={slot.uid}
+          name={name}
+          variant={variant}
+          fluid
+          showCaption={false}
+          scrimAriaLabel={accessibleName}
+          onOpen={actions.length > 0 ? () => setOpen((current) => !current) : undefined}
+          openActionLabel="메뉴"
+          expanded={open}
+        />
+        {slot.isAssist ? <AssistMark /> : null}
+      </div>
+      {reserveTierLine ? (
+        // The growth sits under the portrait, never over the outfit; the button's name already says it.
+        <span
+          aria-hidden="true"
+          className="mt-0.5 flex h-4 items-center justify-center text-xs leading-none font-medium text-v2-fg-secondary"
+        >
+          {slot.tier ? <TierFace tier={slot.tier} iconClassName="size-3" /> : null}
+        </span>
+      ) : null}
+      {actions.length > 0 ? (
+        <Popover
+          open={open}
+          label={`${slot.name ?? "학생"} 메뉴`}
+          onClose={() => setOpen(false)}
+          returnFocusRef={triggerRef}
+          anchorRef={anchorRef}
+          className="w-48 p-1"
+        >
+          <p className="truncate px-2.5 pt-1.5 pb-1 text-xs font-semibold text-v2-fg-secondary">{slot.name}</p>
+          <ul className="flex flex-col">
+            {actions.map((action) => {
+              const content = (
+                <>
+                  <action.Icon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
+                  {action.label}
+                </>
+              );
+              const className = cn(
+                "flex min-h-v2-row-min w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-left text-sm text-v2-fg hover:bg-v2-hover v2-interaction-transition",
+                v2FocusRing,
+              );
+              return (
+                <li key={action.key}>
+                  {action.to ? (
+                    <Link to={action.to} className={className} onClick={() => setOpen(false)}>
+                      {content}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      className={className}
+                      onClick={() => {
+                        setOpen(false);
+                        action.onSelect?.();
+                      }}
+                    >
+                      {content}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Popover>
+      ) : null}
+    </li>
+  );
+}
+
+// One party: six slots on one row, without the STRIKER/SPECIAL split.
+export function RaidPartySlots({
+  slots,
+  label,
+  getActions,
+}: {
+  slots: PartySlotView[];
+  label: string;
+  getActions?: (slot: PartySlotView) => RaidPartyStudentAction[];
+}) {
+  const padded = [...slots];
+  const reserveTierLine = slots.some((slot) => slot.uid && slot.tier);
+  while (padded.length < SLOT_COUNT) {
+    padded.push({ uid: null, name: null, tier: null, isAssist: false, unrecruited: false });
+  }
+  return (
+    <ul aria-label={label} className="grid max-w-[24rem] grid-cols-6 gap-1.5">
+      {padded.map((slot, index) => (
+        // Slots keep their order; a party never reorders while it is on screen.
+        // biome-ignore lint/suspicious/noArrayIndexKey: The slot position is the slot's identity.
+        <PartySlot key={index} slot={slot} getActions={getActions} reserveTierLine={reserveTierLine} />
+      ))}
+    </ul>
+  );
+}
+
+// A formation of one or more parties with its numbers: a party per row, the numbers in a panel on the right once the
+// card itself is wide enough (460px) and under the parties before that, and the actions at the bottom right.
+export function RaidPartyCard({
+  heading,
+  parties,
+  stats,
+  tierBadge,
+  actions,
+  getStudentActions,
+  className,
+}: {
+  heading: ReactNode;
+  parties: PartySlotView[][];
+  stats: RaidPartyCardStat[];
+  // The fixed slot after the heading, such as the badge of a formation the Sensei can clear.
+  tierBadge?: ReactNode;
+  actions?: ReactNode;
+  getStudentActions?: (slot: PartySlotView) => RaidPartyStudentAction[];
+  className?: string;
+}) {
+  return (
+    <article className={cn("@container flex min-w-0 flex-col gap-3 rounded-lg bg-v2-surface p-v2-block-p", className)}>
+      <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
+        <h3 className="text-sm font-semibold text-v2-fg tabular-nums">{heading}</h3>
+        {tierBadge}
+      </div>
+      <div className="flex flex-col gap-3 @min-[28.75rem]:grid @min-[28.75rem]:grid-cols-[minmax(0,1fr)_9.25rem] @min-[28.75rem]:items-start @min-[28.75rem]:gap-3.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          {parties.map((slots, index) => (
+            <RaidPartySlots
+              // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
+              key={index}
+              slots={slots}
+              label={`${index + 1}파티`}
+              getActions={getStudentActions}
+            />
+          ))}
+        </div>
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(5.75rem,1fr))] gap-x-3.5 gap-y-2 rounded-lg bg-v2-inset px-3 py-2.5 @min-[28.75rem]:grid-cols-1 @min-[28.75rem]:gap-y-2.5">
+          {stats.map((stat) => (
+            <div key={stat.label} className="min-w-0">
+              <dt className="text-xs font-medium text-v2-fg-tertiary">{stat.label}</dt>
+              <dd className="mt-px text-sm font-semibold whitespace-nowrap text-v2-fg tabular-nums">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      {actions ? <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div> : null}
+    </article>
+  );
+}

@@ -2,7 +2,7 @@ import type { Defense } from "~/graphql/graphql";
 import type { RaidType } from "~/models/content.d";
 import { createProtobufRootCache, fetchProtobuf, RANK_API_BASE_URL } from "./base";
 
-const RANGE_STATS_PROTO_SCHEMA = `
+export const RANGE_STATS_PROTO_SCHEMA = `
 syntax = "proto3";
 
 package range_stats;
@@ -26,6 +26,21 @@ message RangeStudentUsage {
   int64 own_count = 2;
   int64 assist_count = 3;
   repeated TierStatistics statistics = 4;
+  repeated StudentFormUsage form_usage = 5;
+  optional StudentImpact impact = 6;
+}
+
+message StudentFormUsage {
+  string student_uid = 1;
+  int64 party_count = 2;
+  double ratio = 3;
+}
+
+message StudentImpact {
+  double median_clear_time_diff_sec = 1;
+  double avg_party_count_diff = 2;
+  int64 with_count = 3;
+  int64 without_count = 4;
 }
 
 message TierStatistics {
@@ -108,6 +123,21 @@ type ServerRangeStudentUsage = {
   ownCount: string | number;
   assistCount: string | number;
   statistics?: ServerTierStatistics[];
+  formUsage?: ServerStudentFormUsage[] | null;
+  impact?: ServerStudentImpact | null;
+};
+
+type ServerStudentFormUsage = {
+  studentUid: string;
+  partyCount: string | number;
+  ratio: number;
+};
+
+type ServerStudentImpact = {
+  medianClearTimeDiffSec: number;
+  avgPartyCountDiff: number;
+  withCount: string | number;
+  withoutCount: string | number;
 };
 
 type ServerRangeStatsResponse = {
@@ -135,6 +165,17 @@ export type RangeStatsStudentUsage = {
   assistCount: number;
   slotsByTier: { tier: number; count: number }[];
   assistsByTier: { tier: number; count: number }[];
+  // Usage of each form (the base student and its alternate forms), empty when the response has none.
+  formUsage: { studentUid: string; partyCount: number; ratio: number }[];
+  // How entries with the student compare with entries without it. Null when the response has none.
+  impact: RangeStatsStudentImpact | null;
+};
+
+export type RangeStatsStudentImpact = {
+  medianClearTimeDiffSec: number;
+  avgPartyCountDiff: number;
+  withCount: number;
+  withoutCount: number;
 };
 
 export type RangeStats = {
@@ -226,6 +267,19 @@ function convertRangeStudentUsage(usage: ServerRangeStudentUsage): RangeStatsStu
     assistCount: Number(usage.assistCount),
     slotsByTier: mapToSortedTierCounts(slotsByTierMap),
     assistsByTier: mapToSortedTierCounts(assistsByTierMap),
+    formUsage: (usage.formUsage ?? []).map((form) => ({
+      studentUid: form.studentUid,
+      partyCount: Number(form.partyCount),
+      ratio: Number(form.ratio),
+    })),
+    impact: usage.impact
+      ? {
+          medianClearTimeDiffSec: Number(usage.impact.medianClearTimeDiffSec),
+          avgPartyCountDiff: Number(usage.impact.avgPartyCountDiff),
+          withCount: Number(usage.impact.withCount),
+          withoutCount: Number(usage.impact.withoutCount),
+        }
+      : null,
   };
 }
 

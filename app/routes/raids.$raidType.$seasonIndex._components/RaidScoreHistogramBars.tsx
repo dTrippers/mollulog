@@ -1,6 +1,16 @@
-import { Bar, BarChart, CartesianGrid, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CHART_MARGIN_RIGHT, formatDifficulty, formatTimeLabel } from "./raid-score-histogram-format";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ReferenceArea,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import type { HistogramChartData, HistogramChartRow, ScoreMarker, ScoreRange } from "./RaidScoreHistogram";
+import { CHART_MARGIN_RIGHT, formatDifficulty, formatTimeLabel } from "./raid-score-histogram-format";
 
 type DisplayRange = { xStart: number; xEnd: number };
 
@@ -25,18 +35,14 @@ export default function RaidScoreHistogramBars({
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={rows} margin={{ top: 8, right: CHART_MARGIN_RIGHT, bottom: 0, left: 0 }}>
-        <CartesianGrid
-          strokeDasharray="3 3"
-          vertical={false}
-          className="stroke-neutral-200 dark:stroke-neutral-700"
-        />
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--v2-divider)" />
         <XAxis
           dataKey="x"
           type="number"
           domain={chartData.xDomain}
           ticks={chartData.xTicks}
           tickFormatter={(value) => formatXAxisTick(Number(value), chartData)}
-          tick={{ fontSize: 11 }}
+          tick={{ fontSize: 11, fill: "var(--v2-fg-tertiary)" }}
           axisLine={false}
           tickLine={false}
         />
@@ -45,24 +51,22 @@ export default function RaidScoreHistogramBars({
           orientation="right"
           domain={[0, yAxisMax]}
           tickFormatter={(value) => formatCount(Number(value))}
-          tick={{ fontSize: 11 }}
+          tick={{ fontSize: 11, fill: "var(--v2-fg-tertiary)" }}
           axisLine={false}
           tickLine={false}
         />
         <Tooltip
-          cursor={{ fill: "rgba(148, 163, 184, 0.12)" }}
+          cursor={{ fill: "var(--v2-hover)" }}
           content={({ active, payload }) => {
             const row = active ? getTooltipRow(payload) : null;
             if (!row) {
               return null;
             }
             return (
-              <div className="rounded-md border border-neutral-200 bg-white p-3 text-xs shadow-sm dark:border-neutral-700 dark:bg-neutral-900">
-                <p className="font-semibold text-neutral-900 dark:text-neutral-100">{formatTooltipTitle(row)}</p>
-                {row.scoreRange && (
-                  <p className="mt-1 text-neutral-500 dark:text-neutral-400">{formatScoreRange(row.scoreRange)}</p>
-                )}
-                <p className="mt-1 text-neutral-500 dark:text-neutral-400">{row.count.toLocaleString()}명</p>
+              <div className="rounded-md bg-v2-popover-surface p-3 text-xs shadow-v2-popover">
+                <p className="font-semibold text-v2-fg">{formatTooltipTitle(row)}</p>
+                {row.scoreRange && <p className="mt-1 text-v2-fg-secondary">{formatScoreRange(row.scoreRange)}</p>}
+                <p className="mt-1 text-v2-fg-secondary">{row.count.toLocaleString()}명</p>
               </div>
             );
           }}
@@ -71,8 +75,8 @@ export default function RaidScoreHistogramBars({
           <ReferenceArea
             x1={highlightRange.xStart}
             x2={highlightRange.xEnd}
-            fill="rgb(148, 163, 184)"
-            fillOpacity={0.12}
+            fill="var(--v2-hover)"
+            fillOpacity={1}
             strokeOpacity={0}
             style={{ pointerEvents: "none" }}
           />
@@ -81,18 +85,18 @@ export default function RaidScoreHistogramBars({
           <ReferenceArea
             x1={previewRange.xStart}
             x2={previewRange.xEnd}
-            fill="var(--raid-selection-fill)"
-            fillOpacity={0.06}
+            fill="var(--v2-accent-subtle)"
+            fillOpacity={1}
             strokeOpacity={0}
             style={{ pointerEvents: "none" }}
           />
         )}
-        <Bar dataKey="count" fill="rgb(115, 115, 115)" maxBarSize={12} isAnimationActive={false} />
+        <Bar dataKey="count" fill="var(--v2-fg-tertiary)" maxBarSize={12} isAnimationActive={false} />
         {difficultyBoundaryLines.map((line) => (
           <ReferenceLine
             key={line.key}
             x={line.x}
-            stroke="var(--raid-boundary-stroke)"
+            stroke="var(--v2-fg-tertiary)"
             strokeDasharray="4 4"
             strokeOpacity={0.7}
             ifOverflow="extendDomain"
@@ -101,7 +105,7 @@ export default function RaidScoreHistogramBars({
         {myScoreMarker && (
           <ReferenceLine
             x={myScoreMarker.x}
-            stroke="var(--raid-score-marker-stroke)"
+            stroke="var(--v2-accent)"
             strokeDasharray="3 3"
             strokeWidth={1.5}
             ifOverflow="hidden"
@@ -129,7 +133,7 @@ function MyScoreReferenceLineLabel(props: unknown) {
     <text
       x={viewBox.x + 6}
       y={viewBox.y + 12}
-      fill="var(--raid-score-marker-stroke)"
+      fill="var(--v2-accent)"
       fontSize={11}
       fontWeight={700}
       textAnchor="start"

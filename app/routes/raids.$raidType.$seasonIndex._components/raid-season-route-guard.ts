@@ -8,6 +8,6 @@ import { routeError } from "~/lib/http-errors";
  */
 export function assertRaidSeasonPageType(raidTypeParam: string | undefined): asserts raidTypeParam is string {
   if (!raidTypeParam || !hasRaidSeasonPage(raidTypeFromParam(raidTypeParam))) {
-    throw routeError(404, "raid.not_found", "총력전/대결전 정보를 찾을 수 없어요");
+    throw routeError(404, "raid.not_found", "총력전·대결전 정보를 찾을 수 없어요");
   }
 }
