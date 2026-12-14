@@ -56,12 +56,15 @@ function SlotGroup({
 
 // An empty slot of a saved party, kept in place: which slots are left empty is part of the party. It shows a person
 // icon, as a round portrait does for a missing student.
-export function EmptyPartySlot({ className }: { className?: string }) {
+export function EmptyPartySlot({ className, square = false }: { className?: string; square?: boolean }) {
   return (
     <li className={cn("shrink-0", className)}>
       <span
         aria-hidden="true"
-        className="flex aspect-[5/6] w-full items-center justify-center rounded-md bg-v2-inset text-v2-fg-tertiary"
+        className={cn(
+          "flex w-full items-center justify-center rounded-md bg-v2-inset text-v2-fg-tertiary",
+          square ? "aspect-square" : "aspect-[5/6]",
+        )}
       >
         <UserIcon className="size-5 sm:size-6" />
       </span>

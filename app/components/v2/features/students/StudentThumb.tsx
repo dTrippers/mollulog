@@ -60,6 +60,8 @@ export type StudentThumbProps = {
   scrimLabel?: ReactNode;
   scrimAriaLabel?: string;
   fluid?: boolean;
+  // Crops the frame to 1:1 instead of the default 5:6 portrait ratio, for dense multi-party rows.
+  square?: boolean;
   captionPlacement?: "below" | "overlay";
   // Hides an overlay caption below the md breakpoint, for dense mobile grids where portraits stay clean.
   hideOverlayCaptionOnMobile?: boolean;
@@ -109,6 +111,7 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
     scrimLabel,
     scrimAriaLabel,
     fluid = false,
+    square = false,
     captionPlacement = "below",
     hideOverlayCaptionOnMobile = false,
     aiRecommended = false,
@@ -133,7 +136,10 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
     .join(", ");
   const overlayCaption = captionPlacement === "overlay";
   const showBand = !overlayCaption && (scrimLabel != null || (showRecruitmentLabel && !!recruitmentLabel));
-  const frameClassName = "relative block aspect-[5/6] w-full overflow-hidden rounded-md bg-v2-inset";
+  const frameClassName = cn(
+    "relative block w-full overflow-hidden rounded-md bg-v2-inset",
+    square ? "aspect-square" : "aspect-[5/6]",
+  );
   const frame = (
     <>
       <StudentPortrait

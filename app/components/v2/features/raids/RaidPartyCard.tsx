@@ -53,7 +53,7 @@ function PartySlot({
   const [open, setOpen] = useState(false);
   if (!slot.uid) {
     // An empty slot is a list item of its own; the grid aligns it to the top beside portraits with a growth line.
-    return <EmptyPartySlot className="min-w-0 self-start" />;
+    return <EmptyPartySlot className="min-w-0 self-start" square />;
   }
   const { name, variant } = splitVisibleStudentName(slot.name ?? "알 수 없는 학생");
   const actions = getActions?.(slot) ?? [];
@@ -74,6 +74,7 @@ function PartySlot({
           name={name}
           variant={variant}
           fluid
+          square
           showCaption={false}
           scrimAriaLabel={accessibleName}
           onOpen={actions.length > 0 ? () => setOpen((current) => !current) : undefined}
@@ -157,7 +158,7 @@ export function RaidPartySlots({
     padded.push({ uid: null, name: null, tier: null, isAssist: false, unrecruited: false });
   }
   return (
-    <ul aria-label={label} className="grid max-w-[24rem] grid-cols-6 gap-1.5">
+    <ul aria-label={label} className="grid max-w-[20rem] grid-cols-6 gap-1.5">
       {padded.map((slot, index) => (
         // Slots keep their order; a party never reorders while it is on screen.
         // biome-ignore lint/suspicious/noArrayIndexKey: The slot position is the slot's identity.
