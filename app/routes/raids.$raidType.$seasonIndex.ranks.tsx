@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, type LoaderFunctionArgs, useLoaderData, useOutletContext, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { FormationTierBadge } from "~/components/v2/features/raid-formations/FormationParts";
+import { DifficultyName } from "~/components/v2/features/raids/DifficultyDot";
 import {
   EXCLUDE_ACTION_ICON,
   INCLUDE_ACTION_ICON,
@@ -176,7 +177,8 @@ export default function RaidRanks() {
 
 function RaidRanksContent({ page, season }: { page: RaidPageContext; season: number }) {
   const { currentRaid, defenseType, raidPath, defenseQuery, signedIn } = page;
-  const { allStudents, recruitedStudentTiers, hasRecruitedStudentData, videoPartyLists } = useLoaderData<typeof loader>();
+  const { allStudents, recruitedStudentTiers, hasRecruitedStudentData, videoPartyLists } =
+    useLoaderData<typeof loader>();
   const raidType = currentRaid.raidType as RaidType;
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSignIn } = useSignIn();
@@ -511,6 +513,13 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
     });
     return time ? formatClearTimeMillisec(time.clearTimeMillisec) : "—";
   };
+  const difficultyOf = (score: number) =>
+    scoreToClearTime({
+      bossUid: currentRaid.raidBoss.uid,
+      score,
+      bands,
+      timeBudgetSec: distribution.data?.timeBudgetSec ?? 0,
+    })?.difficulty ?? null;
 
   return (
     <RaidSeasonFrame
@@ -583,6 +592,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
             tierBadgeFor={tierBadgeFor}
             getStudentActions={getStudentActions}
             clearTimeOf={clearTimeOf}
+            difficultyOf={difficultyOf}
           />
         )}
       </section>
@@ -689,7 +699,7 @@ function FormationList({
         section.formations.length === 0 ? null : (
           <FormationSection
             key={section.group ?? "all"}
-            title={sections.length > 1 && section.group ? difficultyLabel(section.group) : null}
+            title={sections.length > 1 && section.group ? <DifficultyName difficulty={section.group} /> : null}
             items={section.formations}
             render={({ formation, index, parties }) => {
               const uids = formation.parties.map((party) =>
@@ -748,7 +758,7 @@ function FormationSection<T>({
   items,
   render,
 }: {
-  title: string | null;
+  title: React.ReactNode;
   items: T[];
   render: (item: T) => React.ReactNode;
 }) {
@@ -771,11 +781,12 @@ function FormationSection<T>({
   );
 }
 
-// Cards one a row, and two a row once the list is 42rem wide.
+// Cards one a row, and two a row once the list is 60rem wide, so every card stays wide enough (460px) to keep its
+// numbers in the panel on the right of the parties.
 function CardGrid({ children }: { children: React.ReactNode }) {
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-v2-list-gap @min-[42rem]:grid-cols-2">{children}</div>
+      <div className="grid grid-cols-1 gap-v2-list-gap @min-[60rem]:grid-cols-2">{children}</div>
     </div>
   );
 }
@@ -794,6 +805,7 @@ function RankList({
   tierBadgeFor,
   getStudentActions,
   clearTimeOf,
+  difficultyOf,
 }: {
   raidType: RaidType;
   season: number;
@@ -806,6 +818,7 @@ function RankList({
   tierBadgeFor: (parties: PartySlotView[][]) => React.ReactNode;
   getStudentActions: (slot: PartySlotView) => RaidPartyStudentAction[];
   clearTimeOf: (score: number) => string;
+  difficultyOf: (score: number) => string | null;
 }) {
   const ranks = useRaidRanks({ raidType, season, defenseType, apiFilter, partyCount, page: currentPage });
 
@@ -828,10 +841,18 @@ function RankList({
       <CardGrid>
         {ranks.data.ranks.map((rank) => {
           const parties = toSlots(rank);
+          const rankDifficulty = difficultyOf(rank.score);
           return (
             <RaidPartyCard
               key={`${rank.rank}-${rank.score}`}
-              heading={<span className="text-sm font-semibold text-v2-fg">{`${rank.rank.toLocaleString()}위`}</span>}
+              heading={
+                <span className="flex items-center gap-2">
+                  <span className="min-w-14 text-sm font-semibold text-v2-fg tabular-nums">{`${rank.rank.toLocaleString()}위`}</span>
+                  {rankDifficulty ? (
+                    <DifficultyName difficulty={rankDifficulty} className="text-xs font-medium text-v2-fg-secondary" />
+                  ) : null}
+                </span>
+              }
               parties={parties}
               stats={[
                 { label: "점수", value: rank.score.toLocaleString() },

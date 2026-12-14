@@ -189,6 +189,35 @@ export type PartyCountOption = {
 
 export const PARTY_COUNT_GROUP_FROM = 4;
 
+// Party counts from this one are shown as one "7파티+" bar in the distributions.
+export const PARTY_COUNT_TAIL_FROM = 7;
+
+export type PartyCountBar = { key: string; label: string; entryCount: number };
+
+// The party-count distribution in ascending order, the counts from `from` summed into one tail bar.
+export function groupPartyCountTail(
+  buckets: { partyCount: number; entryCount: number }[],
+  from: number = PARTY_COUNT_TAIL_FROM,
+): PartyCountBar[] {
+  const sorted = [...buckets].sort((a, b) => a.partyCount - b.partyCount);
+  const bars: PartyCountBar[] = sorted
+    .filter((bucket) => bucket.partyCount < from)
+    .map((bucket) => ({
+      key: `${bucket.partyCount}`,
+      label: `${bucket.partyCount}파티`,
+      entryCount: bucket.entryCount,
+    }));
+  const tail = sorted.filter((bucket) => bucket.partyCount >= from);
+  if (tail.length > 0) {
+    bars.push({
+      key: `${from}+`,
+      label: `${from}파티+`,
+      entryCount: tail.reduce((sum, bucket) => sum + bucket.entryCount, 0),
+    });
+  }
+  return bars;
+}
+
 // The party counts a season has, split into the primary row (전체, each count below 4, 4+) and, when 4+ or a count
 // from 4 is chosen, the secondary row (4+ 전체 and each count from 4). Only counts with entries appear.
 export function buildPartyCountOptions(counts: Iterable<number>): {

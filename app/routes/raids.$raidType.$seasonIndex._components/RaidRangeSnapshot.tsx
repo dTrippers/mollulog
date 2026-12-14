@@ -1,9 +1,11 @@
+import { XMarkIcon } from "@heroicons/react/16/solid";
 import { Link } from "react-router";
 import { RaidPartySlots } from "~/components/v2/features/raids/RaidPartyCard";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { Button } from "~/components/v2/primitives/Button";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { partySlotsFromServer, type RaidPartyStudentMap } from "~/domain/raid-party";
-import { formatShare } from "~/domain/raid-season-detail";
+import { formatShare, groupPartyCountTail } from "~/domain/raid-season-detail";
 import type { RangeStats } from "~/lib/ranks/range-stats";
 import { cn } from "~/lib/utils";
 import { StudentValueRows } from "./StudentValueRows";
@@ -33,6 +35,7 @@ export function RaidRangeSnapshot({
   allStudents,
   recruitedStudentTiers,
   hasRecruitedStudentData,
+  onClear,
 }: {
   rangeStats: RangeStats | null;
   loading: boolean;
@@ -42,21 +45,23 @@ export function RaidRangeSnapshot({
   allStudents: RaidPartyStudentMap;
   recruitedStudentTiers: Record<string, number>;
   hasRecruitedStudentData: boolean;
+  onClear: () => void;
 }) {
   if (loading && !rangeStats) {
     return <Skeleton className="h-56 w-full rounded-lg" />;
   }
   if (!rangeStats || rangeStats.sampleSize === 0) {
     return (
-      <section className="rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-v2-surface p-v2-block-p text-sm text-v2-fg-secondary">
         선택한 구간의 상세 통계가 없어요
+        <ClearButton onClear={onClear} />
       </section>
     );
   }
 
   const size = rangeStats.sampleSize || sampleSize;
   const partyCountTotal = rangeStats.partyCounts.reduce((sum, bucket) => sum + bucket.entryCount, 0);
-  const partyCounts = [...rangeStats.partyCounts].sort((a, b) => a.partyCount - b.partyCount);
+  const partyCounts = groupPartyCountTail(rangeStats.partyCounts);
   const topStudents = [...rangeStats.studentUsage]
     .sort((a, b) => b.ownCount + b.assistCount - (a.ownCount + a.assistCount))
     .slice(0, TOP_STUDENT_COUNT);
@@ -70,13 +75,16 @@ export function RaidRangeSnapshot({
         loading && "opacity-60",
       )}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="raid-range-snapshot-title" className="text-base font-semibold text-v2-fg">
-          선택 구간
-        </h2>
-        <p className="text-sm text-v2-fg-secondary tabular-nums">
-          {`전체 기록의 ${formatShare(totalCount > 0 ? size / totalCount : 0)}`}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 id="raid-range-snapshot-title" className="text-base font-semibold text-v2-fg">
+            선택 구간
+          </h2>
+          <p className="text-sm text-v2-fg-secondary tabular-nums">
+            {`전체 기록의 ${formatShare(totalCount > 0 ? size / totalCount : 0)}`}
+          </p>
+        </div>
+        <ClearButton onClear={onClear} />
       </div>
 
       {/* Party counts, students and formations sit side by side on a wide section (3 : 4 : 5), stacked below that. */}
@@ -87,8 +95,8 @@ export function RaidRangeSnapshot({
             {partyCounts.map((bucket) => {
               const ratio = partyCountTotal > 0 ? bucket.entryCount / partyCountTotal : 0;
               return (
-                <li key={bucket.partyCount} className="grid grid-cols-[3rem_minmax(0,1fr)_3.5rem] items-center gap-2">
-                  <span className="text-sm text-v2-fg-secondary">{`${bucket.partyCount}파티`}</span>
+                <li key={bucket.key} className="grid grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] items-center gap-2">
+                  <span className="text-sm text-v2-fg-secondary">{bucket.label}</span>
                   <span className="h-2 overflow-hidden rounded-full bg-v2-inset">
                     <span className="block h-full rounded-full bg-v2-accent" style={{ width: `${ratio * 100}%` }} />
                   </span>
@@ -152,5 +160,14 @@ export function RaidRangeSnapshot({
         </Link>
       </div>
     </section>
+  );
+}
+
+function ClearButton({ onClear }: { onClear: () => void }) {
+  return (
+    <Button variant="text" size="sm" onClick={onClear} className="gap-1">
+      구간 해제
+      <XMarkIcon className="size-3.5" aria-hidden="true" />
+    </Button>
   );
 }

@@ -2,6 +2,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
@@ -9,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
 import type { HistogramChartData, HistogramChartRow, ScoreMarker, ScoreRange } from "./RaidScoreHistogram";
 import { CHART_MARGIN_RIGHT, formatDifficulty, formatTimeLabel } from "./raid-score-histogram-format";
 
@@ -41,8 +43,9 @@ export default function RaidScoreHistogramBars({
           type="number"
           domain={chartData.xDomain}
           ticks={chartData.xTicks}
-          tickFormatter={(value) => formatXAxisTick(Number(value), chartData)}
-          tick={{ fontSize: 11, fill: "var(--v2-fg-tertiary)" }}
+          // Every tick is a difficulty or a time the axis was built to show, so none is skipped for space.
+          interval={0}
+          tick={(props: unknown) => <XAxisTick props={props} chartData={chartData} />}
           axisLine={false}
           tickLine={false}
         />
@@ -91,7 +94,11 @@ export default function RaidScoreHistogramBars({
             style={{ pointerEvents: "none" }}
           />
         )}
-        <Bar dataKey="count" fill="var(--v2-fg-tertiary)" maxBarSize={12} isAnimationActive={false} />
+        <Bar dataKey="count" maxBarSize={12} isAnimationActive={false}>
+          {rows.map((row) => (
+            <Cell key={row.id} fill={difficultyColor(row.difficulty)} />
+          ))}
+        </Bar>
         {difficultyBoundaryLines.map((line) => (
           <ReferenceLine
             key={line.key}
@@ -152,6 +159,30 @@ function getTooltipRow(payload: unknown): HistogramChartRow | null {
 
 function formatXAxisTick(value: number, chartData: HistogramChartData): string {
   return chartData.xTickLabels?.[value.toString()] ?? "";
+}
+
+// A label near either end of the axis is anchored inward so it is never cut off at the chart's edge.
+function XAxisTick({ props, chartData }: { props: unknown; chartData: HistogramChartData }) {
+  const tick = props as { x?: number; y?: number; payload?: { value?: number } };
+  if (typeof tick.x !== "number" || typeof tick.y !== "number" || typeof tick.payload?.value !== "number") {
+    return <g />;
+  }
+  const value = tick.payload.value;
+  const [start, end] = chartData.xDomain;
+  const span = end - start;
+  const position = span > 0 ? (value - start) / span : 0.5;
+  const textAnchor = position < 0.08 ? "start" : position > 0.92 ? "end" : "middle";
+  return (
+    <text
+      x={textAnchor === "start" ? tick.x - 4 : textAnchor === "end" ? tick.x + 4 : tick.x}
+      y={tick.y + 12}
+      fontSize={11}
+      fill="var(--v2-fg-tertiary)"
+      textAnchor={textAnchor}
+    >
+      {formatXAxisTick(value, chartData)}
+    </text>
+  );
 }
 
 function formatTooltipTitle(row: HistogramChartRow): string {

@@ -1,4 +1,5 @@
 import { lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { DifficultyDot } from "~/components/v2/features/raids/DifficultyDot";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
@@ -251,16 +252,17 @@ export default function RaidScoreHistogram({
   }, [overviewDistribution, selectedBandKey]);
 
   const currentRangeStatsCacheKey = useMemo(() => {
-    if (!overviewDistribution || (selectedBandKey !== "all" && !selectedRange)) {
+    if (!overviewDistribution || !selectedRange) {
       return null;
     }
     return getRangeStatsCacheKey({ raidType, season, defenseType, range: selectedRange });
-  }, [defenseType, overviewDistribution, raidType, season, selectedBandKey, selectedRange]);
+  }, [defenseType, overviewDistribution, raidType, season, selectedRange]);
 
   useEffect(() => {
-    if (selectedBandKey !== "all" && !selectedRange) {
+    // The details below the chart are only for a selected range, so nothing is fetched before a selection.
+    if (!selectedRange) {
       setRangeStats(null);
-      setRangeStatsLoading(distributionLoading);
+      setRangeStatsLoading(selectedBandKey !== "all" && distributionLoading);
       return;
     }
 
@@ -341,56 +343,55 @@ export default function RaidScoreHistogram({
   return (
     <div className="flex flex-col gap-v2-block-gap">
       <section aria-labelledby="raid-clear-time-title" className="rounded-lg bg-v2-surface p-v2-block-p">
-        <h2 id="raid-clear-time-title" className="text-base font-semibold text-v2-fg">
-          클리어 시간 분포
-        </h2>
-        <div className="mt-v2-block-gap">
-          <HistogramChart
-            overviewDistribution={overviewDistribution}
-            chartDistribution={chartDistribution}
-            bands={bands}
-            clearLevels={clearLevels}
-            selectedRange={selectedRange}
-            selectedBandKey={selectedBandKey}
-            myScoreInput={myScore.value}
-            onMyScoreInputChange={myScore.onChange}
-            myScoreExtras={
-              myScore.serverOptions ? (
-                <RaidChartServerChoice value={myScore.server} onChange={myScore.selectServer} />
-              ) : null
-            }
-            myRecordLine={
-              <RaidChartRecordLine
-                mode={myScore.mode}
-                server={myScore.server}
-                seasonIndex={myScore.serverOptions?.[myScore.server] ?? myRecordContext?.kr.seasonIndex ?? null}
-                showSeasonIndex={myScore.serverOptions !== null}
-                raidType={myRecordContext?.raidType ?? null}
-                defenseType={defenseType}
-                record={myScore.record}
-                savedScore={myScore.savedScore}
-                inputEmpty={parseChartScoreInput(myScore.value) === null}
-                status={myScore.status}
-                onRetry={myScore.retry}
-                username={myRecordContext?.username ?? null}
-              />
-            }
-            onSelectRange={selectRange}
-            onSelectBand={selectBand}
-          />
-        </div>
+        <HistogramChart
+          titleId="raid-clear-time-title"
+          overviewDistribution={overviewDistribution}
+          chartDistribution={chartDistribution}
+          bands={bands}
+          clearLevels={clearLevels}
+          selectedRange={selectedRange}
+          selectedBandKey={selectedBandKey}
+          myScoreInput={myScore.value}
+          onMyScoreInputChange={myScore.onChange}
+          myScoreExtras={
+            myScore.serverOptions ? (
+              <RaidChartServerChoice value={myScore.server} onChange={myScore.selectServer} />
+            ) : null
+          }
+          myRecordLine={
+            <RaidChartRecordLine
+              mode={myScore.mode}
+              server={myScore.server}
+              seasonIndex={myScore.serverOptions?.[myScore.server] ?? myRecordContext?.kr.seasonIndex ?? null}
+              showSeasonIndex={myScore.serverOptions !== null}
+              raidType={myRecordContext?.raidType ?? null}
+              defenseType={defenseType}
+              record={myScore.record}
+              savedScore={myScore.savedScore}
+              inputEmpty={parseChartScoreInput(myScore.value) === null}
+              status={myScore.status}
+              onRetry={myScore.retry}
+              username={myRecordContext?.username ?? null}
+            />
+          }
+          onSelectRange={selectRange}
+          onSelectBand={selectBand}
+        />
       </section>
 
-      <RaidRangeSnapshot
-        rangeStats={displayedRangeStats}
-        loading={detailLoading}
-        sampleSize={selectedSampleSize}
-        totalCount={overviewDistribution.totalCount}
-        links={rangeLinks(selectedRangeScoreBounds(selectedRange, overviewDistribution))}
-        allStudents={allStudents}
-        recruitedStudentTiers={recruitedStudentTiers}
-        hasRecruitedStudentData={hasRecruitedStudentData}
-      />
+      {selectedRange ? (
+        <RaidRangeSnapshot
+          rangeStats={displayedRangeStats}
+          loading={detailLoading}
+          sampleSize={selectedSampleSize}
+          totalCount={overviewDistribution.totalCount}
+          links={rangeLinks(selectedRangeScoreBounds(selectedRange, overviewDistribution))}
+          allStudents={allStudents}
+          recruitedStudentTiers={recruitedStudentTiers}
+          hasRecruitedStudentData={hasRecruitedStudentData}
+          onClear={() => setSelectedRange(null)}
+        />
+      ) : null}
 
       <RaidChartSaveToast visible={myScore.toastVisible} />
     </div>
@@ -401,24 +402,29 @@ function RaidScoreHistogramSkeleton() {
   return (
     <div className="flex flex-col gap-v2-block-gap" aria-hidden="true">
       <section className="rounded-lg bg-v2-surface p-v2-block-p">
-        <h2 className="text-base font-semibold text-v2-fg">클리어 시간 분포</h2>
-        <div className="mt-v2-block-gap flex flex-wrap gap-1.5">
-          <Skeleton className="h-7 w-12" />
-          <Skeleton className="h-7 w-24" />
-          <Skeleton className="h-7 w-24" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-v2-fg">{HISTOGRAM_TITLE}</h2>
+          <div className="flex gap-1.5">
+            <Skeleton className="h-7 w-12" />
+            <Skeleton className="h-7 w-16" />
+            <Skeleton className="h-7 w-16" />
+          </div>
         </div>
-        <div className="mt-3 flex h-64 items-end gap-1 rounded-md bg-v2-inset p-3">
+        <Skeleton className="mt-2 h-4 w-48" />
+        <div className="mt-3 flex h-48 items-end gap-1 rounded-md bg-v2-inset p-3">
           {CHART_SKELETON_BARS.map(({ key, heightClassName }) => (
             <span key={key} className={`min-w-1 flex-1 rounded-t bg-v2-surface ${heightClassName}`} />
           ))}
         </div>
       </section>
-      <Skeleton className="h-48 w-full rounded-lg" />
     </div>
   );
 }
 
+const HISTOGRAM_TITLE = "점수 · 클리어 시간 분포";
+
 function HistogramChart({
+  titleId,
   overviewDistribution,
   chartDistribution,
   bands,
@@ -444,6 +450,7 @@ function HistogramChart({
   myRecordLine: ReactNode;
   onSelectRange: (range: SelectedRange) => void;
   onSelectBand: (bandKey: string) => void;
+  titleId: string;
 }) {
   const [dragStart, setDragStart] = useState<HistogramChartRow | null>(null);
   const [dragCurrent, setDragCurrent] = useState<HistogramChartRow | null>(null);
@@ -513,17 +520,25 @@ function HistogramChart({
 
   return (
     <div className="flex flex-col gap-2">
-      <DifficultySummaryRail
-        stats={difficultyBandStats}
-        selectedBandKey={selectedBandKey}
-        onSelectBand={onSelectBand}
-        onHighlightDifficulty={setHighlightDifficulty}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 id={titleId} className="text-base font-semibold text-v2-fg">
+          {HISTOGRAM_TITLE}
+        </h2>
+        {difficultyBandStats.length > 1 ? (
+          <DifficultySwitcher
+            stats={difficultyBandStats}
+            selectedBandKey={selectedBandKey}
+            onSelectBand={onSelectBand}
+            onHighlightDifficulty={setHighlightDifficulty}
+          />
+        ) : null}
+      </div>
+      <DifficultyLegend stats={difficultyBandStats} selectedBandKey={selectedBandKey} />
 
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Pointer drag supplements the keyboard-accessible difficulty controls. */}
       <div
         className={cn(
-          "h-64 w-full rounded-md bg-v2-inset p-3 select-none",
+          "h-48 w-full rounded-md bg-v2-inset p-3 select-none",
           draggable ? "cursor-crosshair" : "cursor-default",
         )}
         onMouseDown={(event) => {
@@ -595,40 +610,45 @@ function MyScoreInput({
   const hasValidMarker = parsedScore !== null && marker !== null;
 
   return (
-    <div className="flex flex-col items-end gap-1 pt-1">
-      <div className="flex flex-wrap items-center justify-end gap-1.5">
-        {before}
-        <label htmlFor="raid-clear-time-my-score" className="text-sm font-medium text-v2-fg-secondary">
-          내 점수
-        </label>
-        <input
-          id="raid-clear-time-my-score"
-          inputMode="numeric"
-          autoComplete="off"
-          value={value}
-          placeholder="점수 입력"
-          onChange={(event) => onChange(event.target.value)}
-          className={cn(
-            "min-h-v2-control-min w-36 rounded-md border border-v2-control-border bg-v2-surface px-2.5 text-right text-sm font-medium text-v2-fg tabular-nums placeholder:font-normal placeholder:text-v2-fg-tertiary focus:border-v2-control-border-strong",
-            v2FocusRing,
-          )}
-        />
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {before}
+          <label htmlFor="raid-clear-time-my-score" className="text-sm font-medium text-v2-fg-secondary">
+            내 점수
+          </label>
+          <input
+            id="raid-clear-time-my-score"
+            inputMode="numeric"
+            autoComplete="off"
+            value={value}
+            placeholder="점수 입력"
+            onChange={(event) => onChange(event.target.value)}
+            className={cn(
+              "min-h-v2-control-min w-36 rounded-md border border-v2-control-border bg-v2-surface px-2.5 text-right text-sm font-medium text-v2-fg tabular-nums placeholder:font-normal placeholder:text-v2-fg-tertiary focus:border-v2-control-border-strong",
+              v2FocusRing,
+            )}
+          />
+        </div>
+        {parsedScore !== null ? (
+          <p
+            className={cn(
+              "text-sm font-medium tabular-nums",
+              hasValidMarker ? "text-v2-accent" : "text-v2-fg-tertiary",
+            )}
+          >
+            {helperText}
+          </p>
+        ) : null}
+        <p className="ml-auto text-xs text-v2-fg-tertiary max-md:hidden">막대를 드래그해 구간 선택</p>
       </div>
-      <p
-        className={cn(
-          "min-h-4 text-right text-xs font-medium tabular-nums",
-          parsedScore === null ? "text-transparent" : hasValidMarker ? "text-v2-accent" : "text-v2-fg-tertiary",
-        )}
-      >
-        {parsedScore === null ? "." : helperText}
-      </p>
-      {hasValidMarker ? <p className="text-right text-xs text-v2-fg-tertiary">일본 서버 기록 기준 위치예요</p> : null}
+      {hasValidMarker ? <p className="text-xs text-v2-fg-tertiary">일본 서버 기록 기준 위치예요</p> : null}
       {recordLine}
     </div>
   );
 }
 
-function DifficultySummaryRail({
+function DifficultySwitcher({
   stats,
   selectedBandKey,
   onSelectBand,
@@ -639,35 +659,56 @@ function DifficultySummaryRail({
   onSelectBand: (bandKey: string) => void;
   onHighlightDifficulty: (difficulty: string | null) => void;
 }) {
-  if (stats.length === 0) {
-    return null;
-  }
-
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <ToggleChip pressed={selectedBandKey === "all"} onPressedChange={() => onSelectBand("all")}>
         전체
       </ToggleChip>
-      {stats.map((stat) => {
-        const active = selectedBandKey === stat.difficulty;
-        return (
-          // biome-ignore lint/a11y/noStaticElementInteractions: The wrapper only previews the band on hover and focus.
-          <span
-            key={stat.difficulty}
-            className="inline-flex"
-            onMouseEnter={() => onHighlightDifficulty(stat.difficulty)}
-            onMouseLeave={() => onHighlightDifficulty(null)}
-            onFocus={() => onHighlightDifficulty(stat.difficulty)}
-            onBlur={() => onHighlightDifficulty(null)}
+      {stats.map((stat) => (
+        // biome-ignore lint/a11y/noStaticElementInteractions: The wrapper only previews the band on hover and focus.
+        <span
+          key={stat.difficulty}
+          className="inline-flex"
+          onMouseEnter={() => onHighlightDifficulty(stat.difficulty)}
+          onMouseLeave={() => onHighlightDifficulty(null)}
+          onFocus={() => onHighlightDifficulty(stat.difficulty)}
+          onBlur={() => onHighlightDifficulty(null)}
+        >
+          <ToggleChip
+            pressed={selectedBandKey === stat.difficulty}
+            onPressedChange={() => onSelectBand(stat.difficulty)}
+            className="gap-1.5"
           >
-            <ToggleChip pressed={active} onPressedChange={() => onSelectBand(stat.difficulty)} className="gap-1.5">
-              <span className="font-medium">{formatDifficulty(stat.difficulty)}</span>
-              <span className="tabular-nums opacity-80">{formatRatio(stat.ratio)}</span>
-            </ToggleChip>
-          </span>
-        );
-      })}
+            <DifficultyDot difficulty={stat.difficulty} />
+            {formatDifficulty(stat.difficulty)}
+          </ToggleChip>
+        </span>
+      ))}
     </div>
+  );
+}
+
+// Each difficulty's color in the bars and its share of the clears.
+function DifficultyLegend({ stats, selectedBandKey }: { stats: DifficultyBandStat[]; selectedBandKey: string }) {
+  if (stats.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      {stats.map((stat) => (
+        <li
+          key={stat.difficulty}
+          className={cn(
+            "inline-flex items-center gap-1.5",
+            selectedBandKey !== "all" && selectedBandKey !== stat.difficulty && "opacity-50",
+          )}
+        >
+          <DifficultyDot difficulty={stat.difficulty} />
+          <span className="text-v2-fg-secondary">{formatDifficulty(stat.difficulty)}</span>
+          <span className="font-medium text-v2-fg tabular-nums">{formatRatio(stat.ratio)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1126,7 +1167,8 @@ function buildTimeTicksForRows(rows: HistogramChartRow[]): {
   }
 
   const maxIndex = rows.length - 1;
-  const fractions = rows.length >= 5 ? [0, 0.25, 0.5, 0.75, 1] : rows.map((_, index) => (maxIndex > 0 ? index / maxIndex : 0));
+  const fractions =
+    rows.length >= 5 ? [0, 0.25, 0.5, 0.75, 1] : rows.map((_, index) => (maxIndex > 0 ? index / maxIndex : 0));
   const seenLabels = new Set<string>();
 
   for (const fraction of fractions) {

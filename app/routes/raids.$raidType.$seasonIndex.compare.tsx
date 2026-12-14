@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, type LoaderFunctionArgs, useLoaderData, useOutletContext, useSearchParams } from "react-router";
+import { DifficultyName } from "~/components/v2/features/raids/DifficultyDot";
 import { RaidListItem } from "~/components/v2/features/raids/RaidSelector";
 import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
@@ -75,6 +76,15 @@ export default function RaidCompare() {
           비교할 시즌
         </h2>
         <ul className="flex gap-v2-list-gap overflow-x-auto pb-1">
+          {/* The season on screen comes first, marked, so the strip reads as "this one against which". */}
+          <li className="w-64 shrink-0">
+            <div className="flex flex-col gap-1.5 rounded-lg bg-v2-inset px-3 py-2.5">
+              <span className="self-start rounded-sm bg-v2-accent-subtle px-1.5 text-xs leading-5 font-semibold text-v2-accent">
+                현재
+              </span>
+              <RaidListItem raid={currentRaid} timeZone={timeZone} />
+            </div>
+          </li>
           {history.map((raid) => {
             const selected = raid.uid === fromRaid?.uid;
             return (
@@ -255,7 +265,7 @@ function SeasonComparison({
                 {difficultyChanges.map((change) => (
                   <tr key={change.difficulty} className="border-t border-v2-divider">
                     <th scope="row" className="py-2 pr-3 text-left font-medium text-v2-fg">
-                      {difficultyLabel(change.difficulty)}
+                      <DifficultyName difficulty={change.difficulty} />
                     </th>
                     <td className="py-2 pr-3 text-right text-v2-fg-secondary tabular-nums">
                       {formatShare(change.previous)}

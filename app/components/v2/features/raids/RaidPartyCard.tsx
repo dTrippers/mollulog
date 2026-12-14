@@ -195,15 +195,26 @@ export function RaidPartyCard({
       </div>
       <div className="flex flex-col gap-3 @min-[28.75rem]:grid @min-[28.75rem]:grid-cols-[minmax(0,1fr)_9.25rem] @min-[28.75rem]:items-start @min-[28.75rem]:gap-3.5">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          {parties.map((slots, index) => (
-            <RaidPartySlots
+          {parties.map((slots, index) =>
+            parties.length > 1 ? (
+              // A formation of several parties numbers each row on its left.
               // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
-              key={index}
-              slots={slots}
-              label={`${index + 1}파티`}
-              getActions={getStudentActions}
-            />
-          ))}
+              <div key={index} className="grid grid-cols-[0.75rem_minmax(0,1fr)] items-center gap-1.5">
+                <span aria-hidden="true" className="text-xs font-semibold text-v2-fg-tertiary tabular-nums">
+                  {index + 1}
+                </span>
+                <RaidPartySlots slots={slots} label={`${index + 1}파티`} getActions={getStudentActions} />
+              </div>
+            ) : (
+              <RaidPartySlots
+                // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
+                key={index}
+                slots={slots}
+                label={`${index + 1}파티`}
+                getActions={getStudentActions}
+              />
+            ),
+          )}
         </div>
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(5.75rem,1fr))] gap-x-3.5 gap-y-2 rounded-lg bg-v2-inset px-3 py-2.5 @min-[28.75rem]:grid-cols-1 @min-[28.75rem]:gap-y-2.5">
           {stats.map((stat) => (

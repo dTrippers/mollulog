@@ -7,6 +7,7 @@ import {
   useOutletContext,
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { DifficultyName, difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
 import { RaidPartySlots } from "~/components/v2/features/raids/RaidPartyCard";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
@@ -16,11 +17,11 @@ import { getSameOccurrenceRaids } from "~/domain/raid-group";
 import { buildRaidPartyStudentMap, partySlotsFromServer, type RaidPartyStudentMap } from "~/domain/raid-party";
 import {
   buildDisplayCutlines,
-  difficultyLabel,
   findPreviousComparableRaid,
   formatClearTimeMillisec,
   formatPercentPointDelta,
   formatShare,
+  groupPartyCountTail,
   scoreToClearTime,
   seasonDifficulties,
   seasonScreenPath,
@@ -322,21 +323,20 @@ function DifficultyPartyCounts({
     <SectionCard id="raid-difficulty-party-counts" title="난이도 · 파티 수">
       <div className="flex flex-col gap-2">
         <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
-          {difficulties.map((difficulty, index) => {
+          {difficulties.map((difficulty) => {
             const ratio = totalClearCount > 0 ? (clearLevels[difficulty] ?? 0) / totalClearCount : 0;
             return (
               <span
                 key={difficulty}
-                className={index === 0 ? "bg-v2-accent" : "bg-v2-fg-tertiary"}
-                style={{ width: `${ratio * 100}%` }}
+                style={{ width: `${ratio * 100}%`, backgroundColor: difficultyColor(difficulty) }}
               />
             );
           })}
         </div>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {difficulties.map((difficulty) => (
-            <li key={difficulty} className="flex gap-1.5">
-              <span className="text-v2-fg-secondary">{difficultyLabel(difficulty)}</span>
+            <li key={difficulty} className="flex items-center gap-1.5">
+              <DifficultyName difficulty={difficulty} className="text-v2-fg-secondary" />
               <span className="text-v2-fg tabular-nums">
                 {formatShare(totalClearCount > 0 ? (clearLevels[difficulty] ?? 0) / totalClearCount : 0)}
               </span>
@@ -353,11 +353,13 @@ function DifficultyPartyCounts({
         <div className="flex flex-col gap-v2-block-gap">
           {difficulties.map((difficulty) => {
             const stats = byDifficulty.data?.[difficulty];
-            const buckets = [...(stats?.partyCounts ?? [])].sort((a, b) => a.partyCount - b.partyCount);
+            const buckets = groupPartyCountTail(stats?.partyCounts ?? []);
             const total = buckets.reduce((sum, bucket) => sum + bucket.entryCount, 0);
             return (
               <div key={difficulty} className="flex flex-col gap-1.5">
-                <h3 className="text-xs font-semibold text-v2-fg-tertiary">{difficultyLabel(difficulty)}</h3>
+                <h3 className="text-sm font-semibold text-v2-fg">
+                  <DifficultyName difficulty={difficulty} />
+                </h3>
                 {total === 0 ? (
                   <p className="text-sm text-v2-fg-secondary">기록이 없어요</p>
                 ) : (
@@ -366,14 +368,14 @@ function DifficultyPartyCounts({
                       const ratio = bucket.entryCount / total;
                       return (
                         <li
-                          key={bucket.partyCount}
-                          className="grid grid-cols-[3rem_minmax(0,1fr)_3.5rem] items-center gap-2"
+                          key={bucket.key}
+                          className="grid grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] items-center gap-2"
                         >
-                          <span className="text-sm text-v2-fg-secondary">{`${bucket.partyCount}파티`}</span>
+                          <span className="text-sm text-v2-fg-secondary">{bucket.label}</span>
                           <span className="h-2 overflow-hidden rounded-full bg-v2-inset">
                             <span
-                              className="block h-full rounded-full bg-v2-fg-tertiary"
-                              style={{ width: `${ratio * 100}%` }}
+                              className="block h-full rounded-full"
+                              style={{ width: `${ratio * 100}%`, backgroundColor: difficultyColor(difficulty) }}
                             />
                           </span>
                           <span className="text-right text-sm text-v2-fg tabular-nums">{formatShare(ratio)}</span>
@@ -445,7 +447,9 @@ function CutlineTable({
                     {row.label}
                   </th>
                   <td className="py-2 pr-3 text-v2-fg-secondary">
-                    {row.kind === "difficulty_boundary" ? null : difficultyLabel(time?.difficulty ?? row.difficulty)}
+                    {row.kind === "difficulty_boundary" ? null : (
+                      <DifficultyName difficulty={time?.difficulty ?? row.difficulty} />
+                    )}
                   </td>
                   <td className="py-2 pr-3 text-right text-v2-fg tabular-nums">{row.score.toLocaleString()}</td>
                   <td className="py-2 text-right text-v2-fg tabular-nums">
