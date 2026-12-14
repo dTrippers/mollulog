@@ -8,12 +8,11 @@ import {
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { DifficultyDot, DifficultyName, difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
-import { RaidPartySlots } from "~/components/v2/features/raids/RaidPartyCard";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { raidTypeFromParam } from "~/domain/raid";
-import { buildRaidPartyStudentMap, partySlotsFromServer, type RaidPartyStudentMap } from "~/domain/raid-party";
+import { buildRaidPartyStudentMap, type RaidPartyStudentMap } from "~/domain/raid-party";
 import {
   buildDisplayCutlines,
   compareStudentUsage,
@@ -27,6 +26,7 @@ import {
   scoreToClearTime,
   seasonDifficulties,
   seasonScreenPath,
+  studentUsageRatio,
 } from "~/domain/raid-season-detail";
 import type { ClearTimeDistribution } from "~/lib/ranks/clear-time-distribution";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
@@ -88,9 +88,8 @@ export function shouldRevalidate({
   return defaultShouldRevalidate;
 }
 
+const CORE_STUDENT_COUNT = 4;
 const META_CHANGE_COUNT = 3;
-// The top formation previews its first parties; the rest are counted under them.
-const PREVIEW_PARTY_COUNT = 2;
 
 const teaserLinkClassName = v2ButtonClassName({ variant: "secondary", size: "sm", className: "mt-auto self-start" });
 
@@ -114,7 +113,6 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
   const { allStudents, recruitedStudentTiers, hasRecruitedStudentData, myRecordContext } =
     useLoaderData<typeof loader>();
   const raidType = currentRaid.raidType as RaidType;
-  const recruitedTiers = hasRecruitedStudentData ? recruitedStudentTiers : null;
 
   const myScore = useRaidChartMyScore({
     storageKey: `${MY_SCORE_STORAGE_PREFIX}:${currentRaid.raidType}:${season}:${defenseType}`,
@@ -226,14 +224,11 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
             loading={seasonStats.status === "loading" || (previousRaid !== null && previousStats.status === "loading")}
             allStudents={allStudents}
           />
-          <TopComboCard
-            to={seasonScreenPath(`${raidPath}/ranks`, defenseQuery)}
+          <CoreStudentsCard
+            to={seasonScreenPath(`${raidPath}/students`, defenseQuery)}
             stats={seasonStats.data}
             loading={seasonStats.status === "loading"}
             allStudents={allStudents}
-            recruitedStudentTiers={recruitedTiers}
-            bossUid={currentRaid.raidBoss.uid}
-            distribution={distribution}
           />
         </div>
       </>
@@ -600,65 +595,38 @@ function MetaChangeList({
   );
 }
 
-function TopComboCard({
+function CoreStudentsCard({
   to,
   stats,
   loading,
   allStudents,
-  recruitedStudentTiers,
-  bossUid,
-  distribution,
 }: {
   to: string;
   stats: RangeStats | null;
   loading: boolean;
   allStudents: RaidPartyStudentMap;
-  recruitedStudentTiers: Record<string, number> | null;
-  bossUid: string;
-  distribution: ClearTimeDistribution | null;
 }) {
-  const combo = stats?.oftenUsedParties[0] ?? null;
-  const share = combo && stats && stats.sampleSize > 0 ? combo.count / stats.sampleSize : null;
-  // The difficulty of the combo's best record, the highest difficulty it cleared.
-  const bestDifficulty = combo
-    ? (scoreToClearTime({
-        bossUid,
-        score: combo.maxScore,
-        bands: distribution?.bands ?? [],
-        timeBudgetSec: distribution?.timeBudgetSec ?? 0,
-      })?.difficulty ?? null)
-    : null;
+  const top = stats
+    ? [...stats.studentUsage]
+        .sort((a, b) => b.ownCount + b.assistCount - (a.ownCount + a.assistCount))
+        .slice(0, CORE_STUDENT_COUNT)
+    : [];
   return (
-    <SectionCard
-      id="raid-top-combo"
-      title="가장 많이 쓴 편성"
-      subtitle={
-        share !== null
-          ? [formatShare(share), bestDifficulty ? difficultyLabel(bestDifficulty) : null].filter(Boolean).join(" · ")
-          : null
-      }
-      className="h-full"
-    >
+    <SectionCard id="raid-core-students" title="핵심 학생" subtitle="출전율" className="h-full">
       {loading && !stats ? (
         <Skeleton className="h-28 w-full rounded-md" />
-      ) : !combo || !stats ? (
-        <p className="text-sm text-v2-fg-secondary">편성 통계가 없어요</p>
+      ) : top.length === 0 || !stats ? (
+        <p className="text-sm text-v2-fg-secondary">학생 통계가 없어요</p>
       ) : (
-        <div className="flex flex-col gap-1.5">
-          {combo.parties.slice(0, PREVIEW_PARTY_COUNT).map((party, index) => (
-            <RaidPartySlots
-              // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
-              key={index}
-              label={`${index + 1}파티`}
-              slots={partySlotsFromServer(party, allStudents, recruitedStudentTiers)}
-            />
-          ))}
-          {combo.parties.length > PREVIEW_PARTY_COUNT ? (
-            <p className="text-xs text-v2-fg-tertiary">{`외 ${combo.parties.length - PREVIEW_PARTY_COUNT}파티`}</p>
-          ) : null}
-        </div>
+        <StudentValueRows
+          rows={top.map((usage) => ({
+            studentUid: usage.studentUid,
+            value: formatShare(studentUsageRatio(usage, stats.sampleSize)),
+          }))}
+          allStudents={allStudents}
+        />
       )}
-      <TeaserLink to={to}>상위권 편성 →</TeaserLink>
+      <TeaserLink to={to}>학생 메타 →</TeaserLink>
     </SectionCard>
   );
 }
