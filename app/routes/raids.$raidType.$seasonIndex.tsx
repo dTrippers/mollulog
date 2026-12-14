@@ -1,4 +1,3 @@
-import { ArrowLeftIcon } from "@heroicons/react/16/solid";
 import {
   ArrowsRightLeftIcon,
   ChartBarIcon,
@@ -366,19 +365,9 @@ export default function RaidPage() {
       : []),
   ];
 
-  const futureReturn = verifiedFutureReturn ? (
-    <button
-      type="button"
-      onClick={returnToFutures}
-      className={cn(
-        "inline-flex w-fit cursor-pointer items-center gap-1 rounded-md text-sm text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition",
-        v2FocusRing,
-      )}
-    >
-      <ArrowLeftIcon className="size-4" aria-hidden="true" />
-      미래시
-    </button>
-  ) : null;
+  const pageBack = verifiedFutureReturn
+    ? { title: "미래시", onClick: returnToFutures }
+    : { title: "총력전·대결전", to: "/raids" };
 
   const frame = {
     seasonControls,
@@ -391,14 +380,16 @@ export default function RaidPage() {
         <AsideLinks items={guideLinkItems} />
       </section>
     ),
-    // RaidSelector shows the season, the boss, its period and armor; the page title repeats them for screen readers.
-    pageTitle: `${currentRaid.raidBoss.name ?? raidTypeLabel} ${raidTypeLabel} #${currentRaid.seasonIndex}`,
-    futureReturn,
     mobileLinks,
   };
 
   return (
     <V2Page width="wide">
+      <PageHeader
+        title={`${raidTypeLabel} 정보`}
+        description="총력전·대결전의 편성, 통계, 공략 영상 정보를 확인할 수 있어요"
+        back={pageBack}
+      />
       <RaidSeasonFrameContext.Provider value={frame}>
         <ScreenNavigationFocusScope>
           <ScreenNavigationToolbar items={screens} compact />

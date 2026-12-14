@@ -76,6 +76,9 @@ export function getMaxLevelAt(date: UtcIsoString | Date): number {
 export type PartySlotView = {
   uid: string | null;
   name: string | null;
+  attackType?: Attack | null;
+  defenseType?: Defense | null;
+  role?: Role | null;
   // The total tier: 1–5 stars, 6–9 exclusive weapon levels 1–4. Null when the record has none.
   tier: number | null;
   isAssist: boolean;
@@ -106,12 +109,25 @@ function slotView(
   recruitedStudentTiers: Record<string, number> | null,
 ): PartySlotView {
   if (!uid) {
-    return { uid: null, name: null, tier: null, isAssist: false, startingSkillOrder: null, unrecruited: false };
+    return {
+      uid: null,
+      name: null,
+      attackType: null,
+      defenseType: null,
+      role: null,
+      tier: null,
+      isAssist: false,
+      startingSkillOrder: null,
+      unrecruited: false,
+    };
   }
   const student = students[uid];
   return {
     uid,
     name: student?.name ?? null,
+    attackType: student?.attackType ?? null,
+    defenseType: student?.defenseType ?? null,
+    role: student?.role ?? null,
     tier,
     isAssist,
     startingSkillOrder,

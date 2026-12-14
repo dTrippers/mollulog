@@ -20,8 +20,28 @@ describe("party slots", () => {
       null,
     );
     expect(slots).toEqual([
-      { uid: "a", name: "학생A", tier: 8, isAssist: true, startingSkillOrder: null, unrecruited: false },
-      { uid: null, name: null, tier: null, isAssist: false, startingSkillOrder: null, unrecruited: false },
+      {
+        uid: "a",
+        name: "학생A",
+        attackType: Attack.Explosive,
+        defenseType: Defense.Light,
+        role: "striker",
+        tier: 8,
+        isAssist: true,
+        startingSkillOrder: null,
+        unrecruited: false,
+      },
+      {
+        uid: null,
+        name: null,
+        attackType: null,
+        defenseType: null,
+        role: null,
+        tier: null,
+        isAssist: false,
+        startingSkillOrder: null,
+        unrecruited: false,
+      },
     ]);
   });
 

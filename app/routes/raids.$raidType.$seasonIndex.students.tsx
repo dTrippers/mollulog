@@ -390,7 +390,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
       filterPanel={filterPanel}
       mobilePanels={[{ panelId: FILTER_PANEL_ID, title: "필터", Icon: FunnelIcon }]}
     >
-      <section aria-labelledby="raid-student-meta-title" className="flex flex-col gap-2.5">
+      <section aria-labelledby="raid-student-meta-title" className="flex flex-col gap-v2-block-gap">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 id="raid-student-meta-title" className="text-lg font-bold text-v2-fg">
             학생 메타

@@ -186,23 +186,25 @@ export default function RaidVideos() {
       mobilePanels={[{ panelId: FILTER_PANEL_ID, title: "필터 및 정렬", shortTitle: "필터", Icon: FunnelIcon }]}
     >
       <section aria-labelledby="raid-videos-title" className="flex flex-col gap-v2-block-gap">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h2 id="raid-videos-title" className="text-lg font-bold text-v2-fg">
-            수집 영상
-          </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link to={timelinesUrl} className={headerLinkClassName}>
-              공략/택틱 영상 →
-            </Link>
-            {youtubeSearchUrl ? (
-              <a href={youtubeSearchUrl} target="_blank" rel="noopener noreferrer" className={headerLinkClassName}>
-                YouTube 검색
-                <ArrowTopRightOnSquareIcon className="size-3.5" aria-hidden="true" />
-              </a>
-            ) : null}
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 id="raid-videos-title" className="text-lg font-bold text-v2-fg">
+              수집 영상
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to={timelinesUrl} className={headerLinkClassName}>
+                공략/택틱 영상 →
+              </Link>
+              {youtubeSearchUrl ? (
+                <a href={youtubeSearchUrl} target="_blank" rel="noopener noreferrer" className={headerLinkClassName}>
+                  YouTube 검색
+                  <ArrowTopRightOnSquareIcon className="size-3.5" aria-hidden="true" />
+                </a>
+              ) : null}
+            </div>
           </div>
+          <p className="text-sm text-v2-fg-secondary">편성 정보는 자동 분류되어 정확하지 않을 수 있어요.</p>
         </div>
-        <p className="text-sm text-v2-fg-secondary">편성 정보는 자동 분류되어 정확하지 않을 수 있어요.</p>
         {exactParties.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             <RemovableChip

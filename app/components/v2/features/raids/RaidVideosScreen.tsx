@@ -41,7 +41,7 @@ export function RaidVideosScreen({
   return (
     <div className="flex flex-col gap-v2-block-gap">
       {videos.length > 0 ? (
-        <ul className="grid gap-v2-list-gap xl:grid-cols-2">
+        <ul className="grid gap-v2-block-gap xl:grid-cols-2">
           {videos.map((video) => (
             <li key={video.youtubeId} className="min-w-0">
               <VideoCard
@@ -71,7 +71,7 @@ export function RaidVideosScreen({
 
 function VideosSkeleton() {
   return (
-    <div className="grid w-full gap-v2-list-gap xl:grid-cols-2" aria-busy="true">
+    <div className="grid w-full gap-v2-block-gap xl:grid-cols-2" aria-busy="true">
       <Skeleton className="aspect-video w-full rounded-lg" />
       <Skeleton className="aspect-video w-full rounded-lg" />
     </div>

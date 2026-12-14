@@ -179,7 +179,7 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
     const bands = distribution?.bands ?? [];
     const difficulties = seasonDifficulties({ bands, clearLevels });
     body = (
-      <>
+      <div className="flex flex-col gap-v2-block-gap">
         <RaidScoreHistogram
           raidType={raidType}
           season={season}
@@ -231,7 +231,7 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
             allStudents={allStudents}
           />
         </div>
-      </>
+      </div>
     );
   }
 
@@ -240,7 +240,7 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
 
 function OverviewSkeleton() {
   return (
-    <div className="flex flex-col gap-v2-group-gap" aria-busy="true">
+    <div className="flex flex-col gap-v2-block-gap" aria-busy="true">
       <Skeleton className="h-80 w-full rounded-lg" />
       <div className="grid gap-v2-block-gap lg:grid-cols-2">
         <Skeleton className="h-56 w-full rounded-lg" />

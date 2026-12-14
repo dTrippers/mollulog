@@ -1,11 +1,13 @@
-import { IdentificationIcon, MinusCircleIcon, PlusCircleIcon } from "@heroicons/react/16/solid";
+import { ChevronRightIcon } from "@heroicons/react/16/solid";
+import { MinusCircleIcon, PlusCircleIcon } from "@heroicons/react/24/outline";
 import { type ElementType, type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { PartySlotView } from "~/domain/raid-party";
 import { cn } from "~/lib/utils";
-import { v2FocusRing } from "../../layout/styles";
-import { Popover } from "../../primitives/Popover";
+import { getV2LinkTransitionProps } from "../../layout/screen-transition";
+import { useV2Page } from "../../layout/V2Page";
 import { EmptyPartySlot } from "../raid-records/PartySlotGroups";
+import { StudentQuickPanel, studentQuickPanelRowClassName } from "../students/StudentQuickPanel";
 import { StudentThumb } from "../students/StudentThumb";
 import { splitVisibleStudentName } from "../students/split-student-name";
 import { TierFace, tierMeaning } from "../students/TierFace";
@@ -21,7 +23,6 @@ export type RaidPartyStudentAction = {
 
 export type RaidPartyCardStat = { label: string; value: ReactNode };
 
-export const STUDENT_DETAIL_ACTION_ICON = IdentificationIcon;
 export const INCLUDE_ACTION_ICON = PlusCircleIcon;
 export const EXCLUDE_ACTION_ICON = MinusCircleIcon;
 
@@ -49,6 +50,7 @@ function PartySlot({
   // Keeps the line under the portrait when another slot of the party shows its growth there, so portraits stay aligned.
   reserveTierLine: boolean;
 }) {
+  const { stacked } = useV2Page();
   const anchorRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -79,9 +81,8 @@ function PartySlot({
           square
           showCaption={false}
           scrimAriaLabel={accessibleName}
-          onOpen={actions.length > 0 ? () => setOpen((current) => !current) : undefined}
-          openActionLabel="메뉴"
-          expanded={open}
+          onOpen={() => setOpen((current) => !current)}
+          expanded={open && !stacked}
         />
         {slot.startingSkillOrder != null ? <StartingSkillBadge order={slot.startingSkillOrder} /> : null}
         {slot.isAssist ? <AssistMark /> : null}
@@ -95,52 +96,50 @@ function PartySlot({
           {slot.tier ? <TierFace tier={slot.tier} iconClassName="size-3" /> : null}
         </span>
       ) : null}
-      {actions.length > 0 ? (
-        <Popover
-          open={open}
-          label={`${slot.name ?? "학생"} 메뉴`}
-          onClose={() => setOpen(false)}
-          returnFocusRef={triggerRef}
-          anchorRef={anchorRef}
-          className="w-48 p-1"
-        >
-          <p className="truncate px-2.5 pt-1.5 pb-1 text-xs font-semibold text-v2-fg-secondary">{slot.name}</p>
-          <ul className="flex flex-col">
-            {actions.map((action) => {
-              const content = (
-                <>
+      <StudentQuickPanel
+        open={open}
+        onClose={() => setOpen(false)}
+        returnFocusRef={triggerRef}
+        anchorRef={anchorRef}
+        name={name}
+        variant={variant}
+        attackType={slot.attackType}
+        defenseType={slot.defenseType}
+        role={slot.role}
+        detailHref={`/students/${slot.uid}`}
+        onSheetExited={() => triggerRef.current?.focus({ preventScroll: true })}
+      >
+        {actions.length > 0
+          ? actions.map((action) =>
+              action.to ? (
+                <Link
+                  key={action.key}
+                  to={action.to}
+                  prefetch="intent"
+                  className={studentQuickPanelRowClassName}
+                  {...getV2LinkTransitionProps("forward", () => setOpen(false))}
+                >
                   <action.Icon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-                  {action.label}
-                </>
-              );
-              const className = cn(
-                "flex min-h-v2-row-min w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-left text-sm text-v2-fg hover:bg-v2-hover v2-interaction-transition",
-                v2FocusRing,
-              );
-              return (
-                <li key={action.key}>
-                  {action.to ? (
-                    <Link to={action.to} className={className} onClick={() => setOpen(false)}>
-                      {content}
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      className={className}
-                      onClick={() => {
-                        setOpen(false);
-                        action.onSelect?.();
-                      }}
-                    >
-                      {content}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </Popover>
-      ) : null}
+                  <span className="min-w-0 flex-1">{action.label}</span>
+                  <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
+                </Link>
+              ) : (
+                <button
+                  key={action.key}
+                  type="button"
+                  className={studentQuickPanelRowClassName}
+                  onClick={() => {
+                    setOpen(false);
+                    action.onSelect?.();
+                  }}
+                >
+                  <action.Icon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">{action.label}</span>
+                </button>
+              ),
+            )
+          : null}
+      </StudentQuickPanel>
     </li>
   );
 }

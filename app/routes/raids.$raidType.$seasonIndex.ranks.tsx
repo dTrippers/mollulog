@@ -10,7 +10,6 @@ import {
   INCLUDE_ACTION_ICON,
   RaidPartyCard,
   type RaidPartyStudentAction,
-  STUDENT_DETAIL_ACTION_ICON,
 } from "~/components/v2/features/raids/RaidPartyCard";
 import { PanelAction, PanelSheet, ScreenTabs } from "~/components/v2/layout";
 import { v2FocusRing } from "~/components/v2/layout/styles";
@@ -349,7 +348,6 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
             excludeStudents: mergeFilteredStudents(previous.excludeStudents, { uid, tiers }),
           })),
       },
-      { key: "student", label: "학생부 보기 (평가/통계)", Icon: STUDENT_DETAIL_ACTION_ICON, to: `/students/${uid}` },
     ];
   };
 
@@ -783,7 +781,7 @@ function FormationSection<T>({
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? items : items.slice(0, FORMATIONS_SHOWN_FIRST);
   return (
-    <div className="flex flex-col gap-v2-list-gap">
+    <div className="flex flex-col gap-v2-block-gap">
       {title ? <h3 className="text-base font-semibold text-v2-fg">{title}</h3> : null}
       <CardGrid>{shown.map(render)}</CardGrid>
       {!expanded && items.length > FORMATIONS_SHOWN_FIRST ? (
@@ -804,7 +802,7 @@ function FormationSection<T>({
 function CardGrid({ children }: { children: React.ReactNode }) {
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-v2-list-gap @min-[60rem]:grid-cols-2">{children}</div>
+      <div className="grid grid-cols-1 gap-v2-block-gap @min-[60rem]:grid-cols-2">{children}</div>
     </div>
   );
 }
@@ -855,7 +853,7 @@ function RankList({
   }
 
   return (
-    <div className={cn("flex flex-col gap-v2-list-gap", ranks.status === "loading" && "opacity-60")}>
+    <div className={cn("flex flex-col gap-v2-block-gap", ranks.status === "loading" && "opacity-60")}>
       <CardGrid>
         {ranks.data.ranks.map((rank) => {
           const parties = toSlots(rank);
@@ -921,7 +919,7 @@ function ScoreWithTime({ score, time }: { score: number; time: string }) {
 
 function ListSkeleton() {
   return (
-    <div className="flex flex-col gap-v2-list-gap" aria-busy="true">
+    <div className="flex flex-col gap-v2-block-gap" aria-busy="true">
       <Skeleton className="h-36 w-full rounded-lg" />
       <Skeleton className="h-36 w-full rounded-lg" />
       <Skeleton className="h-36 w-full rounded-lg" />

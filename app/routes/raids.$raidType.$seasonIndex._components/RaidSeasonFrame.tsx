@@ -5,7 +5,6 @@ import {
   type MobileActionPanel,
   PageAside,
   PageMain,
-  useV2Page,
 } from "~/components/v2/layout";
 
 export type RaidSeasonFrameValue = {
@@ -13,10 +12,6 @@ export type RaidSeasonFrameValue = {
   seasonControls: ReactNode;
   navigation: ReactNode;
   guideLinks: ReactNode;
-  // The page's h1, read by screen readers; the season picker shows the season on screen.
-  pageTitle: string;
-  // The way back to 미래시 when the page was opened from it.
-  futureReturn: ReactNode;
   mobileLinks: MobileActionLink[];
 };
 
@@ -34,7 +29,6 @@ export function RaidSeasonFrame({
   children: ReactNode;
 }) {
   const frame = useContext(RaidSeasonFrameContext);
-  const { stacked } = useV2Page();
   if (!frame) {
     throw new Error("RaidSeasonFrame must render inside the raid season layout.");
   }
@@ -47,10 +41,8 @@ export function RaidSeasonFrame({
         {frame.guideLinks}
       </PageAside>
       <PageMain>
-        <h1 className="sr-only">{frame.pageTitle}</h1>
         <div className="flex flex-col gap-v2-group-gap">
-          {frame.futureReturn}
-          {stacked ? frame.seasonControls : null}
+          <div className="v2-stacked-only">{frame.seasonControls}</div>
           {children}
         </div>
       </PageMain>

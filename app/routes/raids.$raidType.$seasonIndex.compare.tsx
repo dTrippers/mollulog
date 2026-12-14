@@ -180,7 +180,7 @@ export default function RaidCompare() {
   return (
     <RaidSeasonFrame>
       <div className="flex flex-col gap-v2-group-gap">
-        <section aria-labelledby="raid-compare-title" className="flex flex-col gap-2.5">
+        <section aria-labelledby="raid-compare-title" className="flex flex-col gap-v2-block-gap">
           <h2 id="raid-compare-title" className="text-lg font-bold text-v2-fg">
             시즌 비교
           </h2>
@@ -389,7 +389,7 @@ function SeasonComparison({
         </CompareCard>
       </div>
 
-      <section aria-labelledby="raid-compare-students" className="flex flex-col gap-2.5">
+      <section aria-labelledby="raid-compare-students" className="flex flex-col gap-v2-block-gap">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h2 id="raid-compare-students" className="text-base font-semibold text-v2-fg">
             학생 출전율 변화
