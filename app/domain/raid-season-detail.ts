@@ -398,6 +398,29 @@ export function formatPartyCountDelta(diff: number): string {
   return `${sign}${Math.abs(diff).toFixed(2)}`;
 }
 
+/** Human-readable Korean clear-time difference for a student (with vs without): e.g. "5분 32초 빠름", "12.4초 느림". */
+export function formatClearTimeImpact(seconds: number): string {
+  if (!Number.isFinite(seconds) || Math.abs(seconds) < 0.05) return "시간 비슷";
+  const abs = Math.abs(seconds);
+  let amount: string;
+  if (abs >= 60) {
+    const rounded = Math.round(abs);
+    const mins = Math.floor(rounded / 60);
+    const secs = rounded % 60;
+    amount = secs > 0 ? `${mins}분 ${secs}초` : `${mins}분`;
+  } else {
+    amount = `${abs.toFixed(1)}초`;
+  }
+  return seconds < 0 ? `${amount} 빠름` : `${amount} 느림`;
+}
+
+/** Human-readable Korean party-count difference for a student (with vs without): e.g. "평균 1.98파티 적음". */
+export function formatPartyCountImpact(diff: number): string {
+  if (!Number.isFinite(diff) || Math.abs(diff) < 0.005) return "파티 수 비슷";
+  const amount = Math.abs(diff).toFixed(2);
+  return diff < 0 ? `평균 ${amount}파티 적음` : `평균 ${amount}파티 많음`;
+}
+
 /** Totals of a student's usage across a range: entries that fielded the student, by its own copy or by a helper. */
 export function studentUsageRatio(usage: { ownCount: number; assistCount: number }, sampleSize: number): number {
   return sampleSize > 0 ? (usage.ownCount + usage.assistCount) / sampleSize : 0;

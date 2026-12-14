@@ -19,9 +19,9 @@ import { buildRaidPartyStudentMap, type RaidPartyStudentMap } from "~/domain/rai
 import {
   bucketTierCounts,
   difficultyLabel,
-  formatPartyCountDelta,
+  formatClearTimeImpact,
+  formatPartyCountImpact,
   formatScoreRangeLabel,
-  formatSecondsDelta,
   formatShare,
   type ImpactState,
   seasonDifficulties,
@@ -488,7 +488,7 @@ function summaryColumnsClassName(compare: boolean): string {
 }
 
 function impactColumnLabel(column: ImpactColumn): string {
-  return column.difficulty ? `${difficultyLabel(column.difficulty)} 중앙 시간 · 파티 변화` : "중앙 시간 · 파티 변화";
+  return column.difficulty ? `${difficultyLabel(column.difficulty)} (미편성 대비)` : "미편성 대비 클리어 변화";
 }
 
 function MetaTableHeader({
@@ -537,7 +537,7 @@ function MetaTableHeader({
               <span className="hidden @min-[48rem]:inline"> 출전율</span>
             </span>
           ) : null}
-          <span>모집 · 조력</span>
+          <span>모집 · 조력 비중</span>
           <span>성장도 분포</span>
         </span>
       )}
@@ -676,7 +676,7 @@ function StudentMetaRow({
             ) : null}
           </span>
         </span>
-        <UsageCell ratio={row.ratio} usage={row.usage} sampleSize={sampleSize} />
+        <UsageCell ratio={row.ratio} />
         <span className={VIEW_CELL}>{viewCell}</span>
         <span className="hidden justify-end gap-1 @min-[60rem]:flex">
           <Link to={includePath} title="이 학생을 포함한 상위권 편성" className={QUICK_ACTION}>
@@ -731,7 +731,10 @@ function StudentMetaRow({
           <div className="flex flex-col justify-between gap-3 @min-[44rem]:border-l @min-[44rem]:border-v2-divider @min-[44rem]:pl-5">
             <div className="flex flex-col gap-3">
               {showDetailImpact ? (
-                <DetailBlock title="클리어 시간 · 파티 영향">
+                <DetailBlock
+                  title="편성 시 클리어 변화"
+                  legend={<span className="text-[0.6875rem] font-normal text-v2-fg-tertiary">미편성 기록 대비</span>}
+                >
                   <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-sm">
                     {detailImpactRows.map((item) => (
                       <Fragment key={item.key}>
@@ -804,7 +807,7 @@ function MyTierChip({ tier }: { tier: number }) {
   );
 }
 
-function UsageCell({ ratio, usage, sampleSize }: { ratio: number; usage: RangeStatsStudentUsage; sampleSize: number }) {
+function UsageCell({ ratio }: { ratio: number }) {
   return (
     <span className="grid min-w-0 grid-cols-[auto] items-center gap-x-1.5 @min-[36rem]:grid-cols-[minmax(0,1fr)_2.75rem] @min-[48rem]:gap-x-2">
       <span className="hidden h-1.5 overflow-hidden rounded-full bg-v2-divider @min-[36rem]:block" aria-hidden="true">
@@ -813,10 +816,6 @@ function UsageCell({ ratio, usage, sampleSize }: { ratio: number; usage: RangeSt
       <span className="text-right text-sm font-bold text-v2-fg tabular-nums">
         <span className="sr-only">출전율 </span>
         {formatShare(ratio)}
-      </span>
-      {/* Below 48rem the split bar carries this (under the student on a phone, in the next column from 36rem). */}
-      <span className="col-span-full hidden text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums @min-[48rem]:block">
-        {`모집 ${formatShare(sampleSize > 0 ? usage.ownCount / sampleSize : 0)} · 조력 ${formatShare(sampleSize > 0 ? usage.assistCount / sampleSize : 0)}`}
       </span>
     </span>
   );
@@ -1055,9 +1054,9 @@ function ImpactCell({ impact }: { impact: ImpactState }) {
   return (
     <span className="flex flex-col tabular-nums">
       <span className={cn("text-sm font-bold", impactToneClassName(impact.diffSec))}>
-        {formatSecondsDelta(impact.diffSec)}
+        {formatClearTimeImpact(impact.diffSec)}
       </span>
-      <span className="text-[0.6875rem] text-v2-fg-tertiary">{`파티 ${formatPartyCountDelta(impact.partyCountDiff)}`}</span>
+      <span className="text-[0.6875rem] text-v2-fg-tertiary">{formatPartyCountImpact(impact.partyCountDiff)}</span>
     </span>
   );
 }
@@ -1070,8 +1069,11 @@ function ImpactValue({ impact }: { impact: ImpactState }) {
     return <span className="text-sm text-v2-fg-tertiary">—</span>;
   }
   return (
-    <span className={cn("text-sm font-medium tabular-nums", impactToneClassName(impact.diffSec))}>
-      {`중앙 시간 ${formatSecondsDelta(impact.diffSec)} · 파티 ${formatPartyCountDelta(impact.partyCountDiff)}`}
+    <span className="text-sm tabular-nums">
+      <span className={cn("font-semibold", impactToneClassName(impact.diffSec))}>
+        {formatClearTimeImpact(impact.diffSec)}
+      </span>
+      <span className="text-v2-fg-secondary">{` · ${formatPartyCountImpact(impact.partyCountDiff)}`}</span>
     </span>
   );
 }
@@ -1082,6 +1084,9 @@ function MetaLegend() {
       <p>
         출전율 = 출전 횟수 ÷ 기록 수. 여러 파티로 클리어한 기록은 파티마다 조력 학생을 따로 쓸 수 있어 100%를 넘을 수
         있어요.
+      </p>
+      <p>
+        클리어 영향 = 같은 난이도에서 이 학생을 편성한 기록과 미편성한 기록의 클리어 시간(중앙값)·평균 파티 수 차이예요.
       </p>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {TIER_BUCKETS.map((bucket) => (

@@ -10,8 +10,10 @@ import {
   deriveCutlinesFromBands,
   difficultyLabel,
   findPreviousComparableRaid,
+  formatClearTimeImpact,
   formatClearTimeMillisec,
   formatPartyCountDelta,
+  formatPartyCountImpact,
   formatPartyCountParam,
   formatPercentPointDelta,
   formatScoreRangeLabel,
@@ -220,6 +222,13 @@ describe("formatting", () => {
     expect(formatSecondsDelta(0.01)).toBe("0초");
     expect(formatPartyCountDelta(0.05)).toBe("+0.05");
     expect(formatPartyCountDelta(-0.2)).toBe("−0.20");
+    expect(formatClearTimeImpact(-332.3)).toBe("5분 32초 빠름");
+    expect(formatClearTimeImpact(-120)).toBe("2분 빠름");
+    expect(formatClearTimeImpact(12.4)).toBe("12.4초 느림");
+    expect(formatClearTimeImpact(0.01)).toBe("시간 비슷");
+    expect(formatPartyCountImpact(-1.98)).toBe("평균 1.98파티 적음");
+    expect(formatPartyCountImpact(0.45)).toBe("평균 0.45파티 많음");
+    expect(formatPartyCountImpact(0.001)).toBe("파티 수 비슷");
   });
 
   it("counts own and assist entries in a student's share", () => {
