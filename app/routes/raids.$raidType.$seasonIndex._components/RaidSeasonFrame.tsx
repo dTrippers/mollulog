@@ -44,7 +44,7 @@ export function RaidSeasonFrame({
         {frame.guideLinks}
       </PageAside>
       <PageMain>
-        <div className="flex flex-col gap-v2-section-gap">
+        <div className="flex flex-col gap-v2-group-gap">
           {stacked ? frame.seasonControls : null}
           {frame.hero}
           {children}

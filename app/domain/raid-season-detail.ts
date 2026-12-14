@@ -1,4 +1,5 @@
 import { normalizeBossUid, scoreToDifficultyAndTime } from "~/domain/raid-score";
+import { compareInstantDesc, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { ClearTimeDifficultyBand } from "~/lib/ranks/clear-time-distribution";
 import type { RaidCutline } from "~/lib/ranks/overview";
 import { difficultyLocale } from "~/locales/ko";
@@ -447,6 +448,45 @@ export function findPreviousComparableRaid<T extends ComparableRaid & { startAt:
   );
 }
 
+type BossComparableRaid = ComparableRaid & {
+  raidBoss: { uid: string };
+  startAt: UtcIsoString | null;
+  jpSchedule: { seasonIndex: number } | null;
+};
+
+/**
+ * Every other hosting of the same boss with the same defense type and JP-server statistics, newest first. Unlike
+ * `getSameOccurrenceRaids` it spans both 총력전 and 대결전 and every terrain, so a season can be compared with the
+ * other content's hosting of the fight.
+ */
+export function getSameBossComparableRaids<T extends BossComparableRaid>(
+  allRaids: T[],
+  currentRaid: BossComparableRaid,
+  defenseType: string,
+): T[] {
+  const fallbackNow = currentRaid.startAt ?? nowUtcIso();
+  return allRaids
+    .filter(
+      (raid) =>
+        raid.raidBoss.uid === currentRaid.raidBoss.uid &&
+        raid.jpSchedule !== null &&
+        raid.uid !== currentRaid.uid &&
+        raid.defenseTypeSets.some((set) => set.primaryDefenseType === defenseType),
+    )
+    .sort((a, b) => compareInstantDesc(a.startAt ?? fallbackNow, b.startAt ?? fallbackNow));
+}
+
+/** The mean number of parties per entry, weighted by entry count; null without entries. */
+export function averagePartyCount(buckets: { partyCount: number; entryCount: number }[]): number | null {
+  let entries = 0;
+  let parties = 0;
+  for (const bucket of buckets) {
+    entries += bucket.entryCount;
+    parties += bucket.partyCount * bucket.entryCount;
+  }
+  return entries > 0 ? parties / entries : null;
+}
+
 // ── Season comparison ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type DifficultyShareChange = { difficulty: string; previous: number; current: number; delta: number };
@@ -475,17 +515,21 @@ export function compareDifficultyShares(
 
 export type CutlineChange = { key: string; label: string; previous: number; current: number };
 
+/** What a cutline names, so the same line can be found in another season: a rank, a difficulty's lowest clear, or 플래티넘 컷. */
+export function cutlineMatchKey(cutline: Pick<RaidCutline, "kind" | "rank" | "difficulty">): string {
+  return cutline.kind === "rank"
+    ? `rank:${cutline.rank}`
+    : cutline.kind === "difficulty_boundary"
+      ? `boundary:${cutline.difficulty}`
+      : "platinum_cut";
+}
+
 /**
  * The cutlines both seasons report, matched by what they name: a rank by its rank, 플래티넘 컷 by itself, and a
  * difficulty's lowest clear by its difficulty. Rows only one season has are left out. Highest current score first.
  */
 export function compareCutlines(current: RaidCutline[], previous: RaidCutline[]): CutlineChange[] {
-  const keyOf = (cutline: RaidCutline) =>
-    cutline.kind === "rank"
-      ? `rank:${cutline.rank}`
-      : cutline.kind === "difficulty_boundary"
-        ? `boundary:${cutline.difficulty}`
-        : "platinum_cut";
+  const keyOf = cutlineMatchKey;
   const previousByKey = new Map(previous.map((cutline) => [keyOf(cutline), cutline]));
   return current
     .flatMap((cutline) => {

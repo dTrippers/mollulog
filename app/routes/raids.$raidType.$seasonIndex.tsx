@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, Outlet, useLoaderData, useLocation, useNavigate, useRouteError, useSearchParams } from "react-router";
 import { DefenseTypeLabel, RaidBossBackdrop } from "~/components/v2/features/raid-records/RaidRecordBits";
+import { DifficultyName } from "~/components/v2/features/raids/DifficultyDot";
 import { RaidSelector } from "~/components/v2/features/raids/RaidSelector";
 import {
   AsideLinks,
@@ -371,9 +372,9 @@ export default function RaidPage() {
 
   const highestDifficulty = selectedDefenseTypeSet?.difficulty ?? null;
   const hero = (
-    <header className="relative overflow-hidden rounded-lg bg-v2-surface p-v2-block-p">
+    <header className="relative flex min-h-[5.75rem] flex-col justify-center overflow-hidden rounded-lg bg-v2-surface px-4 py-3.5">
       <RaidBossBackdrop bossUid={currentRaid.raidBoss.uid} />
-      <div className="relative flex flex-col gap-1">
+      <div className="relative flex flex-col gap-1.5">
         {verifiedFutureReturn ? (
           <button
             type="button"
@@ -387,9 +388,11 @@ export default function RaidPage() {
             미래시
           </button>
         ) : null}
-        <p className="text-sm text-v2-fg-secondary">{`${raidTypeLabel} 시즌 #${currentRaid.seasonIndex}`}</p>
-        <h1 className="text-xl font-bold text-v2-fg md:text-2xl">{currentRaid.raidBoss.name ?? raidTypeLabel}</h1>
-        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-v2-fg-secondary">
+        <h1 className="flex flex-wrap items-baseline gap-x-2 text-xl font-bold text-v2-fg">
+          <span>{currentRaid.raidBoss.name ?? raidTypeLabel}</span>
+          <span className="text-sm font-medium text-v2-fg-secondary">{`${raidTypeLabel} #${currentRaid.seasonIndex}`}</span>
+        </h1>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-v2-fg-secondary">
           <span className="tabular-nums">
             {currentRaid.startAt ? formatInstant(currentRaid.startAt, { timeZone, format: "YYYY/MM/DD" }) : "-"}
             {" ~ "}
@@ -414,7 +417,7 @@ export default function RaidPage() {
               <span aria-hidden="true" className="text-v2-fg-tertiary">
                 ·
               </span>
-              <span>{`최고 난이도 ${difficultyLocale[highestDifficulty] ?? highestDifficulty}`}</span>
+              <DifficultyName difficulty={highestDifficulty} />
             </>
           ) : null}
         </p>

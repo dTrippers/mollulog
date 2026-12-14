@@ -7,20 +7,22 @@ import {
   useOutletContext,
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { DifficultyName, difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
+import { DifficultyDot, DifficultyName, difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
 import { RaidPartySlots } from "~/components/v2/features/raids/RaidPartyCard";
-import { v2FocusRing } from "~/components/v2/layout/styles";
+import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { raidTypeFromParam } from "~/domain/raid";
-import { getSameOccurrenceRaids } from "~/domain/raid-group";
 import { buildRaidPartyStudentMap, partySlotsFromServer, type RaidPartyStudentMap } from "~/domain/raid-party";
 import {
   buildDisplayCutlines,
+  compareStudentUsage,
+  difficultyLabel,
   findPreviousComparableRaid,
   formatClearTimeMillisec,
   formatPercentPointDelta,
   formatShare,
+  getSameBossComparableRaids,
   groupPartyCountTail,
   scoreToClearTime,
   seasonDifficulties,
@@ -90,10 +92,7 @@ export function shouldRevalidate({
 const CORE_STUDENT_COUNT = 4;
 const META_CHANGE_COUNT = 3;
 
-const moreLinkClassName = cn(
-  "rounded text-sm font-medium text-v2-accent hover:underline underline-offset-2 v2-interaction-transition",
-  v2FocusRing,
-);
+const teaserLinkClassName = v2ButtonClassName({ variant: "secondary", size: "sm", className: "mt-auto self-start" });
 
 export default function RaidSummary() {
   const page = useOutletContext<RaidPageContext>();
@@ -136,7 +135,7 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
   const previousRaid = useMemo(
     () =>
       findPreviousComparableRaid(
-        getSameOccurrenceRaids(allRaids, currentRaid),
+        getSameBossComparableRaids(allRaids, currentRaid, defenseType),
         currentRaid.startAt ?? null,
         defenseType,
       ),
@@ -197,7 +196,7 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
           rangeLinks={rangeLinks}
         />
 
-        <div className="grid gap-v2-section-gap lg:grid-cols-2">
+        <div className="grid gap-v2-block-gap lg:grid-cols-2">
           <DifficultyPartyCounts
             raidType={raidType}
             season={season}
@@ -214,32 +213,38 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-v2-section-gap md:grid-cols-2 min-[1360px]:grid-cols-3">
-          <MetaChangeCard
-            to={seasonScreenPath(`${raidPath}/compare`, defenseQuery)}
-            previousLabel={
-              previousRaid
-                ? `${raidTypeLocale[previousRaid.raidType as keyof typeof raidTypeLocale] ?? previousRaid.raidType} 시즌 #${previousRaid.seasonIndex}`
-                : null
-            }
-            current={seasonStats.data}
-            previous={previousStats.data}
-            loading={seasonStats.status === "loading" || (previousRaid !== null && previousStats.status === "loading")}
-            allStudents={allStudents}
-          />
-          <CoreStudentsCard
-            to={seasonScreenPath(`${raidPath}/students`, defenseQuery)}
-            stats={seasonStats.data}
-            loading={seasonStats.status === "loading"}
-            allStudents={allStudents}
-          />
-          <TopComboCard
-            to={seasonScreenPath(`${raidPath}/ranks`, defenseQuery)}
-            stats={seasonStats.data}
-            loading={seasonStats.status === "loading"}
-            allStudents={allStudents}
-            recruitedStudentTiers={recruitedTiers}
-          />
+        <div className="@container">
+          <div className="grid grid-cols-1 gap-v2-block-gap @min-[32rem]:grid-cols-2 @min-[46rem]:grid-cols-3">
+            <MetaChangeCard
+              to={seasonScreenPath(`${raidPath}/compare`, defenseQuery)}
+              previousLabel={
+                previousRaid
+                  ? `${raidTypeLocale[previousRaid.raidType as keyof typeof raidTypeLocale] ?? previousRaid.raidType} #${previousRaid.seasonIndex}`
+                  : null
+              }
+              current={seasonStats.data}
+              previous={previousStats.data}
+              loading={
+                seasonStats.status === "loading" || (previousRaid !== null && previousStats.status === "loading")
+              }
+              allStudents={allStudents}
+            />
+            <CoreStudentsCard
+              to={seasonScreenPath(`${raidPath}/students`, defenseQuery)}
+              stats={seasonStats.data}
+              loading={seasonStats.status === "loading"}
+              allStudents={allStudents}
+            />
+            <TopComboCard
+              to={seasonScreenPath(`${raidPath}/ranks`, defenseQuery)}
+              stats={seasonStats.data}
+              loading={seasonStats.status === "loading"}
+              allStudents={allStudents}
+              recruitedStudentTiers={recruitedTiers}
+              bossUid={currentRaid.raidBoss.uid}
+              distribution={distribution}
+            />
+          </div>
         </div>
       </>
     );
@@ -250,9 +255,9 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
 
 function OverviewSkeleton() {
   return (
-    <div className="flex flex-col gap-v2-section-gap" aria-busy="true">
+    <div className="flex flex-col gap-v2-group-gap" aria-busy="true">
       <Skeleton className="h-80 w-full rounded-lg" />
-      <div className="grid gap-v2-section-gap lg:grid-cols-2">
+      <div className="grid gap-v2-block-gap lg:grid-cols-2">
         <Skeleton className="h-56 w-full rounded-lg" />
         <Skeleton className="h-56 w-full rounded-lg" />
       </div>
@@ -263,26 +268,27 @@ function OverviewSkeleton() {
 function SectionCard({
   id,
   title,
-  action,
+  subtitle,
   children,
   className,
 }: {
   id: string;
   title: string;
-  action?: React.ReactNode;
+  // Muted text at the header's right, such as what the values measure.
+  subtitle?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <section
       aria-labelledby={id}
-      className={cn("flex min-w-0 flex-col gap-v2-block-gap rounded-lg bg-v2-surface p-v2-block-p", className)}
+      className={cn("flex min-w-0 flex-col gap-2.5 rounded-lg bg-v2-surface p-v2-block-p", className)}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={id} className="text-base font-semibold text-v2-fg">
+        <h2 id={id} className="text-sm font-bold text-v2-fg">
           {title}
         </h2>
-        {action}
+        {subtitle ? <span className="text-xs text-v2-fg-tertiary tabular-nums">{subtitle}</span> : null}
       </div>
       {children}
     </section>
@@ -416,20 +422,20 @@ function CutlineTable({
       ) : rows.length === 0 ? (
         <p className="text-sm text-v2-fg-secondary">컷라인 정보가 없어요</p>
       ) : (
-        <table className="w-full text-sm">
+        <table className="w-full text-[0.8125rem]">
           <thead>
-            <tr className="text-left text-xs text-v2-fg-tertiary">
-              <th scope="col" className="py-1.5 pr-3 font-medium">
+            <tr className="text-left text-[0.6875rem] text-v2-fg-tertiary">
+              <th scope="col" className="pb-1 pr-3 font-medium">
                 순위
               </th>
-              <th scope="col" className="py-1.5 pr-3 font-medium">
-                난이도
-              </th>
-              <th scope="col" className="py-1.5 pr-3 text-right font-medium">
+              <th scope="col" className="pb-1 pr-3 text-right font-medium">
                 점수
               </th>
-              <th scope="col" className="py-1.5 text-right font-medium">
+              <th scope="col" className="pb-1 pr-2 text-right font-medium">
                 클리어 시간
+              </th>
+              <th scope="col" className="w-4 pb-1">
+                <span className="sr-only">난이도</span>
               </th>
             </tr>
           </thead>
@@ -441,19 +447,40 @@ function CutlineTable({
                 bands,
                 timeBudgetSec: distribution?.timeBudgetSec ?? 0,
               });
+              const difficulty = time?.difficulty ?? row.difficulty;
+              const boundary = row.kind === "difficulty_boundary";
               return (
-                <tr key={row.key} className="border-t border-v2-divider">
-                  <th scope="row" className="py-2 pr-3 text-left font-medium text-v2-fg">
-                    {row.label}
+                <tr
+                  key={row.key}
+                  className={cn(
+                    "border-t border-v2-divider",
+                    boundary && "border-y border-dashed border-y-v2-control-border-strong",
+                  )}
+                >
+                  <th scope="row" className="py-1.5 pr-3 text-left font-semibold text-v2-fg">
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      {row.kind === "platinum_cut" ? (
+                        <img
+                          src="/icons/raid-tier-platinum.png"
+                          alt=""
+                          className="h-3.5 w-4.5 shrink-0 object-contain"
+                        />
+                      ) : null}
+                      {row.label}
+                      {boundary ? (
+                        <span className="text-[0.6875rem] font-normal text-v2-fg-tertiary tabular-nums">
+                          {`${row.rank.toLocaleString()}위`}
+                        </span>
+                      ) : null}
+                    </span>
                   </th>
-                  <td className="py-2 pr-3 text-v2-fg-secondary">
-                    {row.kind === "difficulty_boundary" ? null : (
-                      <DifficultyName difficulty={time?.difficulty ?? row.difficulty} />
-                    )}
-                  </td>
-                  <td className="py-2 pr-3 text-right text-v2-fg tabular-nums">{row.score.toLocaleString()}</td>
-                  <td className="py-2 text-right text-v2-fg tabular-nums">
+                  <td className="py-1.5 pr-3 text-right text-v2-fg tabular-nums">{row.score.toLocaleString()}</td>
+                  <td className="py-1.5 pr-2 text-right text-v2-fg-secondary tabular-nums">
                     {time ? formatClearTimeMillisec(time.clearTimeMillisec) : "—"}
+                  </td>
+                  <td className="py-1.5 text-right">
+                    <DifficultyDot difficulty={difficulty} className="align-middle" />
+                    <span className="sr-only">{difficultyLabel(difficulty)}</span>
                   </td>
                 </tr>
               );
@@ -467,9 +494,9 @@ function CutlineTable({
 
 // ── Preview cards ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function PreviewLink({ to, children }: { to: string; children: string }) {
+function TeaserLink({ to, children }: { to: string; children: string }) {
   return (
-    <Link to={to} className={moreLinkClassName}>
+    <Link to={to} className={teaserLinkClassName}>
       {children}
     </Link>
   );
@@ -490,45 +517,44 @@ function MetaChangeCard({
   loading: boolean;
   allStudents: RaidPartyStudentMap;
 }) {
-  const changes = useMemo(() => {
-    if (!current || !previous) return [];
-    const previousRatios = new Map(
-      previous.studentUsage.map((usage) => [usage.studentUid, studentUsageRatio(usage, previous.sampleSize)]),
-    );
-    const currentRatios = new Map(
-      current.studentUsage.map((usage) => [usage.studentUid, studentUsageRatio(usage, current.sampleSize)]),
-    );
-    const uids = new Set([...previousRatios.keys(), ...currentRatios.keys()]);
-    return [...uids]
-      .map((uid) => ({ uid, delta: (currentRatios.get(uid) ?? 0) - (previousRatios.get(uid) ?? 0) }))
-      .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+  // The students whose share rose the most, marked 신규 when the earlier season did not list them. An earlier season
+  // without records has nothing to compare, rather than every student being new.
+  const risers = useMemo(() => {
+    if (!current || !previous || previous.sampleSize === 0) return [];
+    return compareStudentUsage(current, previous)
+      .filter((change) => change.delta > 0)
+      .sort((a, b) => b.delta - a.delta)
       .slice(0, META_CHANGE_COUNT);
   }, [current, previous]);
 
   return (
-    <SectionCard
-      id="raid-meta-change"
-      title="메타 변화"
-      action={previousLabel ? <PreviewLink to={to}>비교 보기 →</PreviewLink> : null}
-    >
+    <SectionCard id="raid-meta-change" title="메타 변화" className="h-full">
       {previousLabel === null ? (
         <p className="text-sm text-v2-fg-secondary">비교할 이전 시즌이 없어요</p>
-      ) : loading && changes.length === 0 ? (
+      ) : loading && risers.length === 0 ? (
         <Skeleton className="h-28 w-full rounded-md" />
-      ) : changes.length === 0 ? (
+      ) : risers.length === 0 ? (
         <p className="text-sm text-v2-fg-secondary">비교할 통계가 없어요</p>
       ) : (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-v2-fg-secondary">{`${previousLabel} 대비`}</p>
+        <div className="flex flex-col gap-1">
+          <p className="text-xs text-v2-fg-tertiary">{`${previousLabel} 대비 출전율 상승`}</p>
           <StudentValueRows
-            rows={changes.map((change) => ({
-              studentUid: change.uid,
+            rows={risers.map((change) => ({
+              studentUid: change.studentUid,
               value: formatPercentPointDelta(change.delta),
+              valueClassName: "text-v2-success",
+              badge:
+                change.previous === 0 ? (
+                  <span className="shrink-0 rounded-xs bg-v2-success-subtle px-1 text-[0.625rem] font-bold text-v2-success">
+                    신규
+                  </span>
+                ) : null,
             }))}
             allStudents={allStudents}
           />
         </div>
       )}
+      {previousLabel ? <TeaserLink to={to}>시즌 비교 →</TeaserLink> : null}
     </SectionCard>
   );
 }
@@ -550,7 +576,7 @@ function CoreStudentsCard({
         .slice(0, CORE_STUDENT_COUNT)
     : [];
   return (
-    <SectionCard id="raid-core-students" title="핵심 학생" action={<PreviewLink to={to}>학생 메타 →</PreviewLink>}>
+    <SectionCard id="raid-core-students" title="핵심 학생" subtitle="출전율" className="h-full">
       {loading && !stats ? (
         <Skeleton className="h-28 w-full rounded-md" />
       ) : top.length === 0 || !stats ? (
@@ -564,6 +590,7 @@ function CoreStudentsCard({
           allStudents={allStudents}
         />
       )}
+      <TeaserLink to={to}>학생 메타 →</TeaserLink>
     </SectionCard>
   );
 }
@@ -574,19 +601,38 @@ function TopComboCard({
   loading,
   allStudents,
   recruitedStudentTiers,
+  bossUid,
+  distribution,
 }: {
   to: string;
   stats: RangeStats | null;
   loading: boolean;
   allStudents: RaidPartyStudentMap;
   recruitedStudentTiers: Record<string, number> | null;
+  bossUid: string;
+  distribution: ClearTimeDistribution | null;
 }) {
   const combo = stats?.oftenUsedParties[0] ?? null;
+  const share = combo && stats && stats.sampleSize > 0 ? combo.count / stats.sampleSize : null;
+  // The difficulty of the combo's best record, the highest difficulty it cleared.
+  const bestDifficulty = combo
+    ? (scoreToClearTime({
+        bossUid,
+        score: combo.maxScore,
+        bands: distribution?.bands ?? [],
+        timeBudgetSec: distribution?.timeBudgetSec ?? 0,
+      })?.difficulty ?? null)
+    : null;
   return (
     <SectionCard
       id="raid-top-combo"
       title="가장 많이 쓴 편성"
-      action={<PreviewLink to={to}>상위권 편성 →</PreviewLink>}
+      subtitle={
+        share !== null
+          ? [formatShare(share), bestDifficulty ? difficultyLabel(bestDifficulty) : null].filter(Boolean).join(" · ")
+          : null
+      }
+      className="h-full"
     >
       {loading && !stats ? (
         <Skeleton className="h-28 w-full rounded-md" />
@@ -602,11 +648,9 @@ function TopComboCard({
               slots={partySlotsFromServer(party, allStudents, recruitedStudentTiers)}
             />
           ))}
-          <p className="text-sm text-v2-fg-secondary tabular-nums">
-            {`전체 기록의 ${formatShare(stats.sampleSize > 0 ? combo.count / stats.sampleSize : 0)}`}
-          </p>
         </div>
       )}
+      <TeaserLink to={to}>상위권 편성 →</TeaserLink>
     </SectionCard>
   );
 }

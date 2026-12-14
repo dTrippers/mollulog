@@ -1,31 +1,35 @@
 import { useMemo, useState } from "react";
 import { Link, type LoaderFunctionArgs, useLoaderData, useOutletContext, useSearchParams } from "react-router";
+import { DefenseStripe } from "~/components/v2/features/raid-records/RaidRecordBits";
 import { DifficultyName } from "~/components/v2/features/raids/DifficultyDot";
-import { RaidListItem } from "~/components/v2/features/raids/RaidSelector";
-import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
-import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
+import { RoundStudentImage } from "~/components/v2/features/students/RoundStudentImage";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
-import { Switch } from "~/components/v2/primitives/Switch";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import { getSameOccurrenceRaids } from "~/domain/raid-group";
 import {
-  compareCutlines,
+  averagePartyCount,
+  buildDisplayCutlines,
   compareDifficultyShares,
   compareStudentUsage,
+  cutlineMatchKey,
   difficultyLabel,
   findPreviousComparableRaid,
   formatPercentPointDelta,
   formatShare,
+  getSameBossComparableRaids,
   orderDifficulties,
   type StudentUsageChange,
   seasonScreenPath,
 } from "~/domain/raid-season-detail";
+import type { Defense } from "~/graphql/graphql";
+import { formatInstant } from "~/lib/date-time";
+import { fetchClearTimeDistribution } from "~/lib/ranks/clear-time-distribution";
 import { fetchRaidOverview, type RaidOverview } from "~/lib/ranks/overview";
-import { fetchRangeStats } from "~/lib/ranks/range-stats";
+import { fetchRangeStats, type RangeStats } from "~/lib/ranks/range-stats";
 import { cn } from "~/lib/utils";
-import { raidTypeLocale } from "~/locales/ko";
+import { raidTypeLocale, terrainLocale } from "~/locales/ko";
 import type { RaidType } from "~/models/content.d";
 import { getAllStudentsMap } from "~/models/student";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
@@ -42,12 +46,17 @@ export const loader = async ({ context, params }: LoaderFunctionArgs) => {
   };
 };
 
-const STUDENT_CHANGE_COUNT = 8;
+// Each mover list shows this many students until 모두 보기.
+const MOVER_COUNT = 8;
+// A change smaller than this (0.05%p) reads as no change.
+const MOVER_MIN_DELTA = 0.0005;
 
 type SeasonRaid = RaidPageContext["allRaids"][number];
+type MoverSort = "delta" | "current";
 
-function seasonLabel(raid: { raidType: string; seasonIndex: number }): string {
-  return `${raidTypeLocale[raid.raidType as keyof typeof raidTypeLocale] ?? raid.raidType} 시즌 #${raid.seasonIndex}`;
+// "총력전 #89" or "대결전 #32".
+function seasonShortLabel(raid: { raidType: string; seasonIndex: number }): string {
+  return `${raidTypeLocale[raid.raidType as keyof typeof raidTypeLocale] ?? raid.raidType} #${raid.seasonIndex}`;
 }
 
 export default function RaidCompare() {
@@ -56,73 +65,101 @@ export default function RaidCompare() {
   const [searchParams] = useSearchParams();
   const timeZone = useDisplayTimeZone();
 
-  // The hostings of the same boss and terrain with the same defense type, newest first.
+  // Every other hosting of the boss with the same defense type, 총력전 and 대결전 alike, newest first.
   const history = useMemo(
-    () =>
-      getSameOccurrenceRaids(allRaids, currentRaid).filter((raid) =>
-        raid.defenseTypeSets.some((set) => set.primaryDefenseType === defenseType),
-      ),
+    () => getSameBossComparableRaids(allRaids, currentRaid, defenseType),
     [allRaids, currentRaid, defenseType],
   );
+  const currentSeason = currentRaid.jpSchedule?.seasonIndex ?? null;
+
+  // The overview of the season on screen and of every candidate. A candidate the Ranks API holds no records for is
+  // left out of the strip, since comparing against it would read every student as new.
+  const seasonOverviews = useRanksData(
+    currentSeason === null
+      ? null
+      : `season-overviews:${defenseType}:${[currentRaid, ...history].map((raid) => raid.uid).join(",")}`,
+    () =>
+      Promise.all(
+        [currentRaid, ...history].map((raid) =>
+          raid.jpSchedule
+            ? fetchRaidOverview({
+                raidType: raid.raidType as RaidType,
+                season: raid.jpSchedule.seasonIndex,
+                defenseType,
+              })
+            : Promise.resolve(null),
+        ),
+      ),
+  );
+  const overviewByUid = new Map(
+    seasonOverviews.data?.map((overview, index) => [[currentRaid, ...history][index].uid, overview]) ?? [],
+  );
+  const recordedHistory = seasonOverviews.data
+    ? history.filter((raid) => Object.keys(clearedLevels(overviewByUid.get(raid.uid) ?? undefined)).length > 0)
+    : history;
+
   const fromUid = searchParams.get("from");
   const fromRaid = fromUid
-    ? (history.find((raid) => raid.uid === fromUid) ?? null)
-    : findPreviousComparableRaid(history, currentRaid.startAt ?? null, defenseType);
+    ? (recordedHistory.find((raid) => raid.uid === fromUid) ?? null)
+    : findPreviousComparableRaid(recordedHistory, currentRaid.startAt ?? null, defenseType);
 
   const historyStrip =
-    history.length > 0 ? (
-      <section aria-labelledby="raid-compare-history" className="flex flex-col gap-2">
-        <h2 id="raid-compare-history" className="text-sm font-semibold text-v2-fg-secondary">
-          비교할 시즌
-        </h2>
-        <ul className="flex gap-v2-list-gap overflow-x-auto pb-1">
-          {/* The season on screen comes first, marked, so the strip reads as "this one against which". */}
-          <li className="w-64 shrink-0">
-            <div className="flex flex-col gap-1.5 rounded-lg bg-v2-inset px-3 py-2.5">
-              <span className="self-start rounded-sm bg-v2-accent-subtle px-1.5 text-xs leading-5 font-semibold text-v2-accent">
-                현재
-              </span>
-              <RaidListItem raid={currentRaid} timeZone={timeZone} />
-            </div>
-          </li>
-          {history.map((raid) => {
-            const selected = raid.uid === fromRaid?.uid;
-            return (
-              <li key={raid.uid} className="w-64 shrink-0">
-                <Link
-                  to={seasonScreenPath(`${raidPath}/compare`, defenseQuery, { from: raid.uid })}
-                  replace
-                  preventScrollReset
-                  aria-current={selected ? "true" : undefined}
-                  className={cn(
-                    "flex rounded-lg bg-v2-surface px-3 py-2.5 v2-interaction-transition hover:bg-v2-hover",
-                    selected && "bg-v2-accent-subtle hover:bg-v2-accent-subtle",
-                    v2FocusRing,
-                  )}
-                >
-                  <RaidListItem raid={raid} timeZone={timeZone} />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+    !seasonOverviews.data && seasonOverviews.status === "loading" ? (
+      <div className="flex gap-2 overflow-hidden pb-1" aria-busy="true">
+        {[0, 1, 2, 3].map((index) => (
+          <Skeleton key={index} className="h-[4.25rem] w-[8.25rem] shrink-0 rounded-lg" />
+        ))}
+      </div>
+    ) : recordedHistory.length > 0 ? (
+      <ul aria-label="비교할 시즌" className="flex gap-2 overflow-x-auto pb-1">
+        {/* The season on screen comes first, marked, so the strip reads as "this one against which". */}
+        <li className="shrink-0">
+          <div aria-current="true" className="flex min-w-[8.25rem] flex-col gap-1 rounded-lg bg-v2-inset px-2.5 py-2">
+            <SeasonCardBody raid={currentRaid} timeZone={timeZone} current />
+          </div>
+        </li>
+        {recordedHistory.map((raid) => {
+          const selected = raid.uid === fromRaid?.uid;
+          return (
+            <li key={raid.uid} className="shrink-0">
+              <Link
+                to={seasonScreenPath(`${raidPath}/compare`, defenseQuery, { from: raid.uid })}
+                replace
+                preventScrollReset
+                aria-current={selected ? "true" : undefined}
+                className={cn(
+                  "flex min-w-[8.25rem] flex-col gap-1 rounded-lg px-2.5 py-2 v2-interaction-transition",
+                  selected ? "bg-v2-inset ring-[1.5px] ring-v2-fg ring-inset" : "bg-v2-surface hover:bg-v2-inset",
+                  v2FocusRing,
+                )}
+              >
+                <SeasonCardBody raid={raid} timeZone={timeZone} />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     ) : null;
 
-  const currentSeason = currentRaid.jpSchedule?.seasonIndex ?? null;
+  const currentOverview = overviewByUid.get(currentRaid.uid);
+  const fromOverview = fromRaid ? overviewByUid.get(fromRaid.uid) : undefined;
   let body: React.ReactNode;
   if (currentSeason === null) {
     body = <RaidUnavailableState />;
+  } else if (seasonOverviews.status === "error") {
+    body = <StatusNotice tone="danger">{`통계를 불러오지 못했어요: ${seasonOverviews.message}`}</StatusNotice>;
+  } else if (!seasonOverviews.data) {
+    body = <SeasonComparisonSkeleton />;
   } else if (!fromRaid) {
     body = (
       <p className="rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
         {fromUid ? "비교할 시즌을 찾을 수 없어요" : "같은 보스의 이전 시즌이 없어요"}
       </p>
     );
-  } else if (fromRaid.jpSchedule?.seasonIndex === undefined || fromRaid.jpSchedule === null) {
+  } else if (!fromRaid.jpSchedule || !currentOverview || !fromOverview) {
     body = (
       <p className="rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
-        {`${seasonLabel(fromRaid)}의 통계 정보가 없어요`}
+        {`${seasonShortLabel(fromRaid)}의 통계 정보가 없어요`}
       </p>
     );
   } else {
@@ -131,8 +168,10 @@ export default function RaidCompare() {
         key={`${fromRaid.uid}:${defenseType}`}
         currentRaid={currentRaid}
         currentSeason={currentSeason}
+        currentOverview={currentOverview}
         fromRaid={fromRaid}
         fromSeason={fromRaid.jpSchedule.seasonIndex}
+        fromOverview={fromOverview}
         defenseType={defenseType}
       />
     );
@@ -140,302 +179,507 @@ export default function RaidCompare() {
 
   return (
     <RaidSeasonFrame>
-      <div className="flex flex-col gap-v2-section-gap">
-        {historyStrip}
+      <div className="flex flex-col gap-v2-group-gap">
+        <section aria-labelledby="raid-compare-title" className="flex flex-col gap-2.5">
+          <h2 id="raid-compare-title" className="text-base font-bold text-v2-fg">
+            시즌 비교
+          </h2>
+          {historyStrip}
+        </section>
         {body}
       </div>
     </RaidSeasonFrame>
   );
 }
 
+function SeasonComparisonSkeleton() {
+  return (
+    <div className="flex flex-col gap-v2-block-gap" aria-busy="true">
+      <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-3">
+        <Skeleton className="h-40 w-full rounded-lg" />
+        <Skeleton className="h-40 w-full rounded-lg" />
+        <Skeleton className="h-40 w-full rounded-lg" />
+      </div>
+      <Skeleton className="h-64 w-full rounded-lg" />
+    </div>
+  );
+}
+
+function SeasonCardBody({
+  raid,
+  timeZone,
+  current = false,
+}: {
+  raid: Pick<SeasonRaid, "raidType" | "seasonIndex" | "startAt" | "terrain" | "defenseTypeSets">;
+  timeZone: string;
+  current?: boolean;
+}) {
+  return (
+    <>
+      <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold whitespace-nowrap text-v2-fg">
+        {seasonShortLabel(raid)}
+        {current ? (
+          <span className="inline-flex h-4 items-center rounded-xs bg-v2-accent-subtle px-1 text-[0.625rem] font-bold text-v2-accent">
+            현재
+          </span>
+        ) : null}
+      </span>
+      <span className="text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums">
+        {`${raid.startAt ? formatInstant(raid.startAt, { timeZone, format: "YYYY/MM/DD" }) : "-"} · ${terrainLocale[raid.terrain]}`}
+      </span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.6875rem] whitespace-nowrap text-v2-fg-secondary">
+        {raid.defenseTypeSets.map((set) => (
+          <span key={`${set.primaryDefenseType}:${set.difficulty ?? ""}`} className="inline-flex items-center gap-1">
+            <DefenseStripe defenseType={set.primaryDefenseType} className="h-2.5" />
+            {set.difficulty ? difficultyLabel(set.difficulty) : null}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
+function clearedLevels(overview: RaidOverview | undefined): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const [difficulty, count] of Object.entries(overview?.clearLevels ?? {})) {
+    if (Number(count) > 0) result[difficulty] = Number(count);
+  }
+  return result;
+}
+
+type SeasonStats = { all: RangeStats; byDifficulty: Record<string, RangeStats> };
+
+// The season's student and party statistics over every record and per cleared difficulty. A season with one
+// difficulty reuses the overall numbers for it.
+async function loadSeasonStats(
+  raidType: RaidType,
+  season: number,
+  defenseType: Defense,
+  difficulties: string[],
+): Promise<SeasonStats> {
+  const perDifficulty = difficulties.length > 1 ? difficulties : [];
+  const [all, ...split] = await Promise.all([
+    fetchRangeStats({ raidType, season, defenseType, topParties: 1 }),
+    ...perDifficulty.map((difficulty) => fetchRangeStats({ raidType, season, defenseType, difficulty, topParties: 1 })),
+  ]);
+  const byDifficulty: Record<string, RangeStats> =
+    difficulties.length === 1
+      ? { [difficulties[0]]: all }
+      : Object.fromEntries(perDifficulty.map((difficulty, index) => [difficulty, split[index]]));
+  return { all, byDifficulty };
+}
+
 function SeasonComparison({
   currentRaid,
   currentSeason,
+  currentOverview,
   fromRaid,
   fromSeason,
+  fromOverview,
   defenseType,
 }: {
   currentRaid: RaidPageContext["currentRaid"];
   currentSeason: number;
+  currentOverview: RaidOverview;
   fromRaid: SeasonRaid;
   fromSeason: number;
+  fromOverview: RaidOverview;
   defenseType: RaidPageContext["defenseType"];
 }) {
   const { studentNames } = useLoaderData<typeof loader>();
   const raidType = currentRaid.raidType as RaidType;
   const fromRaidType = fromRaid.raidType as RaidType;
-  const [sameDifficulty, setSameDifficulty] = useState(false);
+  const seasonsKey = `${raidType}:${currentSeason}:${fromRaidType}:${fromSeason}:${defenseType}`;
+  const [basis, setBasis] = useState("all");
+  const [sort, setSort] = useState<MoverSort>("delta");
+  const [showAll, setShowAll] = useState(false);
 
-  const overviews = useRanksData(`${currentSeason}:${fromSeason}:${defenseType}`, () =>
+  const distributions = useRanksData(`distribution:${seasonsKey}`, () =>
     Promise.all([
-      fetchRaidOverview({ raidType, season: currentSeason, defenseType }),
-      fetchRaidOverview({ raidType: fromRaidType, season: fromSeason, defenseType }),
+      fetchClearTimeDistribution({ raidType, season: currentSeason, defenseType }),
+      fetchClearTimeDistribution({ raidType: fromRaidType, season: fromSeason, defenseType }),
     ]),
   );
-  const levels = (overview: RaidOverview | undefined) => {
-    const result: Record<string, number> = {};
-    for (const [difficulty, count] of Object.entries(overview?.clearLevels ?? {})) result[difficulty] = Number(count);
-    return result;
-  };
-  const currentLevels = levels(overviews.data?.[0]);
-  const fromLevels = levels(overviews.data?.[1]);
-  // The highest difficulty both seasons cleared, for comparing students within one difficulty.
-  const sharedDifficulty =
-    orderDifficulties(Object.keys(currentLevels).filter((d) => currentLevels[d] > 0 && (fromLevels[d] ?? 0) > 0))[0] ??
-    null;
-  const studentDifficulty = sameDifficulty ? sharedDifficulty : null;
-
-  const stats = useRanksData(
-    overviews.data ? `${currentSeason}:${fromSeason}:${defenseType}:${studentDifficulty ?? "all"}` : null,
-    () =>
-      Promise.all([
-        fetchRangeStats({
-          raidType,
-          season: currentSeason,
-          defenseType,
-          difficulty: studentDifficulty ?? undefined,
-          topParties: 1,
-        }),
-        fetchRangeStats({
-          raidType: fromRaidType,
-          season: fromSeason,
-          defenseType,
-          difficulty: studentDifficulty ?? undefined,
-          topParties: 1,
-        }),
-      ]),
+  const currentLevels = clearedLevels(currentOverview);
+  const fromLevels = clearedLevels(fromOverview);
+  const currentDifficulties = orderDifficulties(Object.keys(currentLevels));
+  const fromDifficulties = orderDifficulties(Object.keys(fromLevels));
+  const stats = useRanksData(`stats:${seasonsKey}:${currentDifficulties.join(",")}:${fromDifficulties.join(",")}`, () =>
+    Promise.all([
+      loadSeasonStats(raidType, currentSeason, defenseType, currentDifficulties),
+      loadSeasonStats(fromRaidType, fromSeason, defenseType, fromDifficulties),
+    ]),
   );
 
-  if (overviews.status === "error") {
-    return <StatusNotice tone="danger">{`통계를 불러오지 못했어요: ${overviews.message}`}</StatusNotice>;
-  }
-  if (!overviews.data) {
-    return (
-      <div className="flex flex-col gap-v2-block-gap" aria-busy="true">
-        <Skeleton className="h-48 w-full rounded-lg" />
-        <Skeleton className="h-64 w-full rounded-lg" />
-      </div>
-    );
-  }
+  const fromShort = seasonShortLabel(fromRaid);
 
-  const fromLabel = seasonLabel(fromRaid);
-  const currentLabel = seasonLabel(currentRaid);
-  const difficultyChanges = compareDifficultyShares(currentLevels, fromLevels);
-  const [currentOverview, fromOverview] = overviews.data;
-  const cutlineChanges =
-    currentOverview.cutlines.length > 0 && fromOverview.cutlines.length > 0
-      ? compareCutlines(currentOverview.cutlines, fromOverview.cutlines)
-      : [];
-  const studentChanges = stats.data ? compareStudentUsage(stats.data[0], stats.data[1]) : [];
-  const risers = studentChanges
-    .filter((change) => change.delta > 0)
-    .sort((a, b) => b.delta - a.delta)
-    .slice(0, STUDENT_CHANGE_COUNT);
-  const fallers = studentChanges
-    .filter((change) => change.delta < 0)
-    .sort((a, b) => a.delta - b.delta)
-    .slice(0, STUDENT_CHANGE_COUNT);
+  // Comparing within one difficulty takes the difficulty mix out of the student comparison. Offered when both seasons
+  // cleared a difficulty and the seasons are not both that one difficulty alone.
+  const sharedDifficulties = currentDifficulties.filter((difficulty) => fromDifficulties.includes(difficulty));
+  const mixesDiffer = !(currentDifficulties.length === 1 && fromDifficulties.length === 1);
+  const basisOptions = sharedDifficulties.length > 0 && mixesDiffer ? sharedDifficulties : [];
+  const activeBasis = basisOptions.includes(basis) ? basis : "all";
+  const studentStats = stats.data
+    ? activeBasis === "all"
+      ? ([stats.data[0].all, stats.data[1].all] as const)
+      : ([stats.data[0].byDifficulty[activeBasis], stats.data[1].byDifficulty[activeBasis]] as const)
+    : null;
+  const changes = studentStats?.[0] && studentStats[1] ? compareStudentUsage(studentStats[0], studentStats[1]) : [];
+  const byChange = (direction: 1 | -1) => (left: StudentUsageChange, right: StudentUsageChange) =>
+    sort === "current" ? right.current - left.current : direction * (right.delta - left.delta);
+  const risers = changes.filter((change) => change.delta > MOVER_MIN_DELTA).sort(byChange(1));
+  const fallers = changes.filter((change) => change.delta < -MOVER_MIN_DELTA).sort(byChange(-1));
+  const maxAbsDelta = Math.max(0.01, ...changes.map((change) => Math.abs(change.delta)));
+  const limit = showAll ? Number.POSITIVE_INFINITY : MOVER_COUNT;
+
+  // A season with fewer cleared difficulties explains why the 끼리 basis differs from 전체 기록.
+  let basisHint: string | null = null;
+  if (activeBasis === "all" && basisOptions.length > 0) {
+    const basisName = `'${difficultyLabel(basisOptions[0])}끼리'`;
+    if (fromDifficulties.length < currentDifficulties.length) {
+      basisHint = `${fromShort} 시즌은 ${fromDifficulties.map(difficultyLabel).join("·")}만 있어서 ${basisName}가 난이도 차이를 뺀 비교예요.`;
+    } else if (currentDifficulties.length < fromDifficulties.length) {
+      basisHint = `현재 시즌은 ${currentDifficulties.map(difficultyLabel).join("·")}만 있어서 ${basisName}가 난이도 차이를 뺀 비교예요.`;
+    }
+  }
 
   return (
-    <div className="flex flex-col gap-v2-section-gap">
-      <p className="text-sm text-v2-fg-secondary">{`${fromLabel} → ${currentLabel}`}</p>
-      <div className={cn("grid gap-v2-block-gap", cutlineChanges.length > 0 && "lg:grid-cols-2")}>
-        <CompareCard id="raid-compare-difficulty" title="난이도별 클리어 비율">
-          {difficultyChanges.length === 0 ? (
-            <p className="text-sm text-v2-fg-secondary">클리어 정보가 없어요</p>
+    <div className="flex flex-col gap-v2-group-gap">
+      <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-3">
+        <CompareCard title="난이도 비율" subtitle={`${fromShort} → 현재`}>
+          <DifficultyShareRows currentLevels={currentLevels} fromLevels={fromLevels} />
+        </CompareCard>
+        <CompareCard title="컷라인 변화">
+          {distributions.status === "error" ? (
+            <p className="text-xs text-v2-fg-tertiary">{`분포를 불러오지 못했어요: ${distributions.message}`}</p>
+          ) : !distributions.data ? (
+            <Skeleton className="h-28 w-full rounded-md" />
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-v2-fg-tertiary">
-                  <th scope="col" className="py-1.5 pr-3 font-medium">
-                    난이도
-                  </th>
-                  <th scope="col" className="py-1.5 pr-3 text-right font-medium">
-                    {`#${fromRaid.seasonIndex}`}
-                  </th>
-                  <th scope="col" className="py-1.5 pr-3 text-right font-medium">
-                    {`#${currentRaid.seasonIndex}`}
-                  </th>
-                  <th scope="col" className="py-1.5 text-right font-medium">
-                    증감
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {difficultyChanges.map((change) => (
-                  <tr key={change.difficulty} className="border-t border-v2-divider">
-                    <th scope="row" className="py-2 pr-3 text-left font-medium text-v2-fg">
-                      <DifficultyName difficulty={change.difficulty} />
-                    </th>
-                    <td className="py-2 pr-3 text-right text-v2-fg-secondary tabular-nums">
-                      {formatShare(change.previous)}
-                    </td>
-                    <td className="py-2 pr-3 text-right text-v2-fg tabular-nums">{formatShare(change.current)}</td>
-                    <td className={cn("py-2 text-right font-medium tabular-nums", deltaTone(change.delta))}>
-                      {formatPercentPointDelta(change.delta)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <CutlineChangeRows
+              current={buildDisplayCutlines({
+                cutlines: currentOverview.cutlines,
+                bands: distributions.data[0].bands,
+                includePlatinumCut: raidType === "total_assault",
+              })}
+              previous={buildDisplayCutlines({
+                cutlines: fromOverview.cutlines,
+                bands: distributions.data[1].bands,
+                includePlatinumCut: fromRaidType === "total_assault",
+              })}
+            />
           )}
         </CompareCard>
-        {cutlineChanges.length > 0 ? (
-          <CompareCard id="raid-compare-cutlines" title="순위 컷라인">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-v2-fg-tertiary">
-                  <th scope="col" className="py-1.5 pr-3 font-medium">
-                    순위
-                  </th>
-                  <th scope="col" className="py-1.5 pr-3 text-right font-medium">
-                    {`#${fromRaid.seasonIndex}`}
-                  </th>
-                  <th scope="col" className="py-1.5 pr-3 text-right font-medium">
-                    {`#${currentRaid.seasonIndex}`}
-                  </th>
-                  <th scope="col" className="py-1.5 text-right font-medium">
-                    증감
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {cutlineChanges.map((change) => {
-                  const diff = change.current - change.previous;
-                  return (
-                    <tr key={change.key} className="border-t border-v2-divider">
-                      <th scope="row" className="py-2 pr-3 text-left font-medium text-v2-fg">
-                        {change.label}
-                      </th>
-                      <td className="py-2 pr-3 text-right text-v2-fg-secondary tabular-nums">
-                        {change.previous.toLocaleString()}
-                      </td>
-                      <td className="py-2 pr-3 text-right text-v2-fg tabular-nums">
-                        {change.current.toLocaleString()}
-                      </td>
-                      <td className={cn("py-2 text-right font-medium tabular-nums", deltaTone(diff))}>
-                        {`${diff > 0 ? "+" : diff < 0 ? "−" : ""}${Math.abs(diff).toLocaleString()}`}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </CompareCard>
-        ) : null}
+        <CompareCard title="평균 파티 수">
+          {stats.status === "error" ? (
+            <p className="text-xs text-v2-fg-tertiary">{`통계를 불러오지 못했어요: ${stats.message}`}</p>
+          ) : !stats.data ? (
+            <Skeleton className="h-28 w-full rounded-md" />
+          ) : (
+            <PartyCountRows difficulties={currentDifficulties} current={stats.data[0]} previous={stats.data[1]} />
+          )}
+        </CompareCard>
       </div>
-      <CompareCard
-        id="raid-compare-students"
-        title="학생 출전율 변화"
-        action={
-          sharedDifficulty ? (
-            <Switch
-              id="raid-compare-same-difficulty"
+
+      <section aria-labelledby="raid-compare-students" className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h2 id="raid-compare-students" className="text-[0.9375rem] font-bold text-v2-fg">
+            학생 출전율 변화
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            {basisOptions.length > 0 ? (
+              <SegmentedControl
+                label="비교 기준"
+                size="sm"
+                options={[
+                  { value: "all", label: "전체 기록" },
+                  ...basisOptions.map((difficulty) => ({
+                    value: difficulty,
+                    label: `${difficultyLabel(difficulty)}끼리`,
+                  })),
+                ]}
+                value={activeBasis}
+                onChange={setBasis}
+              />
+            ) : null}
+            <SegmentedControl
+              label="정렬"
               size="sm"
-              checked={sameDifficulty}
-              onCheckedChange={setSameDifficulty}
-              label={`${difficultyLabel(sharedDifficulty)}끼리 비교`}
+              options={[
+                { value: "delta", label: "변화폭순" },
+                { value: "current", label: "현재 출전율순" },
+              ]}
+              value={sort}
+              onChange={setSort}
             />
-          ) : null
-        }
-      >
+          </div>
+        </div>
         {stats.status === "error" ? (
           <StatusNotice tone="danger">{`통계를 불러오지 못했어요: ${stats.message}`}</StatusNotice>
         ) : !stats.data ? (
-          <Skeleton className="h-48 w-full rounded-md" />
-        ) : risers.length === 0 && fallers.length === 0 ? (
-          <p className="text-sm text-v2-fg-secondary">비교할 통계가 없어요</p>
-        ) : (
-          <div className={cn("grid gap-v2-block-gap md:grid-cols-2", stats.status === "loading" && "opacity-60")}>
-            <StudentChangeList title="오른 학생" changes={risers} studentNames={studentNames} />
-            <StudentChangeList title="내린 학생" changes={fallers} studentNames={studentNames} />
+          <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-2">
+            <Skeleton className="h-72 w-full rounded-lg" />
+            <Skeleton className="h-72 w-full rounded-lg" />
           </div>
+        ) : (
+          <>
+            <div
+              className={cn(
+                "grid grid-cols-1 gap-v2-block-gap lg:grid-cols-2",
+                stats.status === "loading" && "opacity-60",
+              )}
+            >
+              <MoverCard
+                title="상승"
+                tone="up"
+                changes={risers}
+                limit={limit}
+                maxAbsDelta={maxAbsDelta}
+                studentNames={studentNames}
+              />
+              <MoverCard
+                title="하락"
+                tone="down"
+                changes={fallers}
+                limit={limit}
+                maxAbsDelta={maxAbsDelta}
+                studentNames={studentNames}
+              />
+            </div>
+            {Math.max(risers.length, fallers.length) > MOVER_COUNT ? (
+              <button
+                type="button"
+                onClick={() => setShowAll((value) => !value)}
+                className={cn(
+                  "flex min-h-8 w-full cursor-pointer items-center justify-center rounded-md bg-v2-inset text-sm text-v2-fg-secondary hover:bg-v2-filled-hover hover:text-v2-fg v2-interaction-transition",
+                  v2FocusRing,
+                )}
+              >
+                {showAll ? "접기" : "모두 보기"}
+              </button>
+            ) : null}
+          </>
         )}
-      </CompareCard>
+        <div className="flex flex-col gap-0.5 text-[0.6875rem] text-v2-fg-tertiary">
+          <p>신규·이탈은 양쪽 시즌의 출전율 상위 목록 기준이에요. 목록 밖 학생은 0%로 계산해요.</p>
+          {basisHint ? <p>{basisHint}</p> : null}
+        </div>
+      </section>
     </div>
   );
 }
 
 function deltaTone(delta: number): string {
-  return delta > 0 ? "text-v2-accent" : delta < 0 ? "text-v2-danger" : "text-v2-fg-secondary";
+  return delta > 0 ? "text-v2-success" : delta < 0 ? "text-v2-danger" : "text-v2-fg-secondary";
 }
 
 function CompareCard({
-  id,
   title,
-  action,
+  subtitle,
   children,
 }: {
-  id: string;
-  title: string;
-  action?: React.ReactNode;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section
-      aria-labelledby={id}
-      className="flex min-w-0 flex-col gap-v2-block-gap rounded-lg bg-v2-surface p-v2-block-p"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={id} className="text-base font-semibold text-v2-fg">
-          {title}
-        </h2>
-        {action}
+    <section className="flex min-w-0 flex-col gap-2.5 rounded-lg bg-v2-surface p-v2-block-p">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+        <h3 className="text-sm font-bold text-v2-fg">{title}</h3>
+        {subtitle ? <span className="text-xs text-v2-fg-tertiary">{subtitle}</span> : null}
       </div>
       {children}
     </section>
   );
 }
 
-function StudentChangeList({
+const SUMMARY_ROW = "flex items-center justify-between gap-2 text-[0.8125rem]";
+
+function DifficultyShareRows({
+  currentLevels,
+  fromLevels,
+}: {
+  currentLevels: Record<string, number>;
+  fromLevels: Record<string, number>;
+}) {
+  const changes = compareDifficultyShares(currentLevels, fromLevels);
+  if (changes.length === 0) {
+    return <p className="text-xs text-v2-fg-tertiary">클리어 정보가 없어요</p>;
+  }
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {changes.map((change) => (
+        <li key={change.difficulty} className={SUMMARY_ROW}>
+          <DifficultyName difficulty={change.difficulty} className="text-v2-fg" />
+          <span className="flex items-baseline gap-2 tabular-nums">
+            <span className="text-v2-fg-secondary">{`${formatShare(change.previous)} → ${formatShare(change.current)}`}</span>
+            <b className={cn("w-14 text-right font-bold", deltaTone(change.delta))}>
+              {formatPercentPointDelta(change.delta)}
+            </b>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CutlineChangeRows({
+  current,
+  previous,
+}: {
+  current: ReturnType<typeof buildDisplayCutlines>;
+  previous: ReturnType<typeof buildDisplayCutlines>;
+}) {
+  if (current.length === 0) {
+    return <p className="text-xs text-v2-fg-tertiary">컷라인 정보가 없어요</p>;
+  }
+  const previousByKey = new Map(previous.map((cutline) => [cutlineMatchKey(cutline), cutline]));
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {current.map((cutline) => {
+        const matched = previousByKey.get(cutlineMatchKey(cutline));
+        return (
+          <li key={cutline.key} className={SUMMARY_ROW}>
+            <span className="shrink-0 text-v2-fg">{cutline.label}</span>
+            <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 tabular-nums">
+              <span className="text-v2-fg-secondary">
+                {matched ? matched.score.toLocaleString() : <span className="text-v2-fg-tertiary">—</span>}
+                {" → "}
+                <span className="text-v2-fg">{cutline.score.toLocaleString()}</span>
+              </span>
+              <DifficultyName difficulty={cutline.difficulty} className="text-xs text-v2-fg-secondary" />
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function PartyCountRows({
+  difficulties,
+  current,
+  previous,
+}: {
+  difficulties: string[];
+  current: SeasonStats;
+  previous: SeasonStats;
+}) {
+  const rows = difficulties.flatMap((difficulty) => {
+    const currentAverage = averagePartyCount(current.byDifficulty[difficulty]?.partyCounts ?? []);
+    if (currentAverage === null) return [];
+    const previousAverage = averagePartyCount(previous.byDifficulty[difficulty]?.partyCounts ?? []);
+    return [{ difficulty, currentAverage, previousAverage }];
+  });
+  if (rows.length === 0) {
+    return <p className="text-xs text-v2-fg-tertiary">파티 수 정보가 없어요</p>;
+  }
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {rows.map((row) => (
+        <li key={row.difficulty} className={SUMMARY_ROW}>
+          <DifficultyName difficulty={row.difficulty} className="text-v2-fg" />
+          <span className="text-v2-fg-secondary tabular-nums">
+            {row.previousAverage !== null ? (
+              row.previousAverage.toFixed(1)
+            ) : (
+              <span className="text-v2-fg-tertiary">—</span>
+            )}
+            {" → "}
+            <span className="text-v2-fg">{`${row.currentAverage.toFixed(1)}파티`}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MoverCard({
   title,
+  tone,
   changes,
+  limit,
+  maxAbsDelta,
   studentNames,
 }: {
   title: string;
+  tone: "up" | "down";
   changes: StudentUsageChange[];
+  limit: number;
+  maxAbsDelta: number;
   studentNames: Record<string, string>;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <h3 className="text-sm font-semibold text-v2-fg-secondary">{title}</h3>
+    <CompareCard
+      title={<span className={tone === "up" ? "text-v2-success" : "text-v2-danger"}>{title}</span>}
+      subtitle={`${changes.length.toLocaleString()}명`}
+    >
       {changes.length === 0 ? (
-        <p className="text-sm text-v2-fg-tertiary">없어요</p>
+        <p className="text-xs text-v2-fg-tertiary">없어요</p>
       ) : (
-        <ul className="flex flex-col">
-          {changes.map((change) => {
-            const { name, variant } = splitVisibleStudentName(studentNames[change.studentUid] ?? "알 수 없는 학생");
-            return (
-              <li
-                key={change.studentUid}
-                className="flex items-center gap-3 border-t border-v2-divider py-2 first:border-t-0"
-              >
-                <div className="w-10 shrink-0">
-                  <StudentThumb
-                    studentUid={change.studentUid}
-                    name={name}
-                    variant={variant}
-                    fluid
-                    showCaption={false}
-                    linkTo={`/students/${change.studentUid}`}
-                  />
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium text-v2-fg">
-                    {studentNames[change.studentUid] ?? "알 수 없는 학생"}
-                  </span>
-                  <span className="text-xs text-v2-fg-tertiary tabular-nums">
-                    {`${formatShare(change.previous)} → ${formatShare(change.current)}`}
-                  </span>
-                </div>
-                <span className={cn("shrink-0 text-sm font-semibold tabular-nums", deltaTone(change.delta))}>
-                  {formatPercentPointDelta(change.delta)}
-                </span>
-              </li>
-            );
-          })}
+        <ul className="-mt-1 flex flex-col">
+          {changes.slice(0, limit).map((change) => (
+            <MoverRow
+              key={change.studentUid}
+              change={change}
+              tone={tone}
+              maxAbsDelta={maxAbsDelta}
+              name={studentNames[change.studentUid] ?? "알 수 없는 학생"}
+            />
+          ))}
         </ul>
       )}
-    </div>
+    </CompareCard>
+  );
+}
+
+function MoverRow({
+  change,
+  tone,
+  maxAbsDelta,
+  name,
+}: {
+  change: StudentUsageChange;
+  tone: "up" | "down";
+  maxAbsDelta: number;
+  name: string;
+}) {
+  const isNew = change.previous === 0 && change.current > 0;
+  const isOut = change.previous > 0 && change.current === 0;
+  return (
+    <li className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2.5 px-1 py-1.5 sm:grid-cols-[2rem_minmax(0,1fr)_7.5rem_4rem]">
+      <Link to={`/students/${change.studentUid}`} aria-label={name} className={cn("rounded-full", v2FocusRing)}>
+        <RoundStudentImage studentUid={change.studentUid} size={8} />
+      </Link>
+      <span className="flex min-w-0 flex-col">
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="truncate text-[0.8125rem] font-semibold text-v2-fg">{name}</span>
+          {isNew ? (
+            <span className="shrink-0 rounded-xs bg-v2-success-subtle px-1 text-[0.625rem] font-bold text-v2-success">
+              신규
+            </span>
+          ) : null}
+          {isOut ? (
+            <span className="shrink-0 rounded-xs bg-v2-danger-subtle px-1 text-[0.625rem] font-bold text-v2-danger">
+              이탈
+            </span>
+          ) : null}
+        </span>
+        <span className="text-[0.6875rem] text-v2-fg-tertiary tabular-nums">
+          {`${formatShare(change.previous)} → ${formatShare(change.current)}`}
+        </span>
+      </span>
+      <span aria-hidden="true" className="relative hidden h-1.5 overflow-hidden rounded-full bg-v2-inset sm:block">
+        <span
+          className={cn(
+            "absolute inset-y-0 rounded-full",
+            tone === "up" ? "left-0 bg-v2-success" : "right-0 bg-v2-danger",
+          )}
+          style={{ width: `${(Math.abs(change.delta) / maxAbsDelta) * 100}%` }}
+        />
+      </span>
+      <span className={cn("text-right text-[0.8125rem] font-bold tabular-nums", deltaTone(change.delta))}>
+        {formatPercentPointDelta(change.delta)}
+      </span>
+    </li>
   );
 }

@@ -423,6 +423,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
             />
             {showSecondaryPartyRow ? (
               <FilterChoiceRow
+                label="파티 수 세부"
                 choices={partyCountOptions.secondary.map((option) => ({ value: option.key, label: option.label }))}
                 value={selectedPartyKey}
                 onChange={(key) => setPartyCount(key, partyCountOptions.secondary)}
@@ -694,7 +695,7 @@ function FormationList({
   }
 
   return (
-    <div className={cn("flex flex-col gap-v2-section-gap", stats.status === "loading" && "opacity-60")}>
+    <div className={cn("flex flex-col gap-v2-group-gap", stats.status === "loading" && "opacity-60")}>
       {sections.map((section) =>
         section.formations.length === 0 ? null : (
           <FormationSection

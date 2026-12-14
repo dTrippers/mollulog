@@ -1,10 +1,18 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { RoundStudentImage } from "~/components/v2/features/students/RoundStudentImage";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import type { RaidPartyStudentMap } from "~/domain/raid-party";
 import { cn } from "~/lib/utils";
 
-export type StudentValueRow = { studentUid: string; value: string };
+export type StudentValueRow = {
+  studentUid: string;
+  value: string;
+  // Replaces the value's default color, such as a rise in green.
+  valueClassName?: string;
+  // A small mark after the name, such as 신규.
+  badge?: ReactNode;
+};
 
 // A student per row: a small round portrait, the name, and a value (share or change) on the right, so no label covers the
 // portrait. Each row links to the student page.
@@ -31,8 +39,18 @@ export function StudentValueRows({
               )}
             >
               <RoundStudentImage studentUid={row.studentUid} size={6} />
-              <span className="truncate text-v2-fg">{name}</span>
-              <span className="text-right font-semibold whitespace-nowrap text-v2-fg tabular-nums">{row.value}</span>
+              <span className="flex min-w-0 items-center gap-1">
+                <span className="truncate text-v2-fg">{name}</span>
+                {row.badge}
+              </span>
+              <span
+                className={cn(
+                  "text-right font-semibold whitespace-nowrap tabular-nums",
+                  row.valueClassName ?? "text-v2-fg",
+                )}
+              >
+                {row.value}
+              </span>
             </Link>
           </li>
         );

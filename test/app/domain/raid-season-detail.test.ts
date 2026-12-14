@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import {
+  averagePartyCount,
   bucketTierCounts,
   buildDisplayCutlines,
   buildPartyCountOptions,
@@ -16,6 +17,7 @@ import {
   formatScoreRangeLabel,
   formatSecondsDelta,
   formatShare,
+  getSameBossComparableRaids,
   orderDifficulties,
   parsePartyCountParam,
   partyCountMatches,
@@ -252,6 +254,48 @@ describe("season links", () => {
 });
 
 describe("season comparison", () => {
+  it("lists every other hosting of the boss with the same defense type, across content types, newest first", () => {
+    const raid = (
+      uid: string,
+      startAt: string,
+      { boss = "perorodzilla", terrain = "outdoor", defenseType = "special", jp = true } = {},
+    ) => ({
+      uid,
+      startAt,
+      terrain,
+      raidBoss: { uid: boss },
+      jpSchedule: jp ? { seasonIndex: 1 } : null,
+      defenseTypeSets: [{ primaryDefenseType: defenseType }],
+    });
+    const current = raid("ta-89", "2026-12-01");
+    const all = [
+      current,
+      raid("ta-65", "2024-01-01", { terrain: "indoor" }),
+      raid("el-32", "2026-06-01", { terrain: "street" }),
+      raid("ta-78", "2025-09-01"),
+      raid("el-14", "2024-06-01", { defenseType: "heavy" }),
+      raid("ta-90", "2027-03-01", { jp: false }),
+      raid("other", "2026-01-01", { boss: "hod" }),
+    ];
+    expect(getSameBossComparableRaids(all, current, "special").map((item) => item.uid)).toEqual([
+      "el-32",
+      "ta-78",
+      "ta-65",
+    ]);
+    expect(getSameBossComparableRaids(all, current, "heavy").map((item) => item.uid)).toEqual(["el-14"]);
+  });
+
+  it("averages the party count over entries", () => {
+    expect(
+      averagePartyCount([
+        { partyCount: 1, entryCount: 3 },
+        { partyCount: 2, entryCount: 1 },
+      ]),
+    ).toBeCloseTo(1.25);
+    expect(averagePartyCount([])).toBeNull();
+    expect(averagePartyCount([{ partyCount: 2, entryCount: 0 }])).toBeNull();
+  });
+
   it("compares each difficulty's share of clears in percentage points", () => {
     const changes = compareDifficultyShares({ lunatic: 30, torment: 70 }, { torment: 50, insane: 50 });
     expect(changes.map((change) => change.difficulty)).toEqual(["lunatic", "torment", "insane"]);

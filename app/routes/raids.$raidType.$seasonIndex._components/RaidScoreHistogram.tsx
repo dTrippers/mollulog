@@ -1,8 +1,8 @@
 import { lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { DifficultyDot } from "~/components/v2/features/raids/DifficultyDot";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
-import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import type { Attack, Defense } from "~/graphql/graphql";
 import {
   type ClearTimeDifficultyBand,
@@ -403,12 +403,8 @@ function RaidScoreHistogramSkeleton() {
     <div className="flex flex-col gap-v2-block-gap" aria-hidden="true">
       <section className="rounded-lg bg-v2-surface p-v2-block-p">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-v2-fg">{HISTOGRAM_TITLE}</h2>
-          <div className="flex gap-1.5">
-            <Skeleton className="h-7 w-12" />
-            <Skeleton className="h-7 w-16" />
-            <Skeleton className="h-7 w-16" />
-          </div>
+          <h2 className="text-sm font-bold text-v2-fg">{HISTOGRAM_TITLE}</h2>
+          <Skeleton className="h-7 w-44" />
         </div>
         <Skeleton className="mt-2 h-4 w-48" />
         <div className="mt-3 flex h-48 items-end gap-1 rounded-md bg-v2-inset p-3">
@@ -521,7 +517,7 @@ function HistogramChart({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 id={titleId} className="text-base font-semibold text-v2-fg">
+        <h2 id={titleId} className="text-sm font-bold text-v2-fg">
           {HISTOGRAM_TITLE}
         </h2>
         {difficultyBandStats.length > 1 ? (
@@ -659,31 +655,30 @@ function DifficultySwitcher({
   onSelectBand: (bandKey: string) => void;
   onHighlightDifficulty: (difficulty: string | null) => void;
 }) {
+  // Hovering or focusing a difficulty previews its bars; 전체 previews nothing.
+  const highlightFrom = (target: EventTarget) => {
+    const value = (target as HTMLElement).closest("label")?.querySelector("input")?.value ?? null;
+    onHighlightDifficulty(value && value !== "all" ? value : null);
+  };
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <ToggleChip pressed={selectedBandKey === "all"} onPressedChange={() => onSelectBand("all")}>
-        전체
-      </ToggleChip>
-      {stats.map((stat) => (
-        // biome-ignore lint/a11y/noStaticElementInteractions: The wrapper only previews the band on hover and focus.
-        <span
-          key={stat.difficulty}
-          className="inline-flex"
-          onMouseEnter={() => onHighlightDifficulty(stat.difficulty)}
-          onMouseLeave={() => onHighlightDifficulty(null)}
-          onFocus={() => onHighlightDifficulty(stat.difficulty)}
-          onBlur={() => onHighlightDifficulty(null)}
-        >
-          <ToggleChip
-            pressed={selectedBandKey === stat.difficulty}
-            onPressedChange={() => onSelectBand(stat.difficulty)}
-            className="gap-1.5"
-          >
-            <DifficultyDot difficulty={stat.difficulty} />
-            {formatDifficulty(stat.difficulty)}
-          </ToggleChip>
-        </span>
-      ))}
+    // biome-ignore lint/a11y/noStaticElementInteractions: The wrapper only previews the band on hover and focus.
+    <div
+      className="inline-flex"
+      onMouseOver={(event) => highlightFrom(event.target)}
+      onMouseLeave={() => onHighlightDifficulty(null)}
+      onFocus={(event) => highlightFrom(event.target)}
+      onBlur={() => onHighlightDifficulty(null)}
+    >
+      <SegmentedControl
+        label="난이도"
+        size="sm"
+        options={[
+          { value: "all", label: "전체" },
+          ...stats.map((stat) => ({ value: stat.difficulty, label: formatDifficulty(stat.difficulty) })),
+        ]}
+        value={selectedBandKey}
+        onChange={onSelectBand}
+      />
     </div>
   );
 }

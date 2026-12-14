@@ -30,6 +30,16 @@ const DEFENSE_STRIPE_CLASS: Record<RaidRecordDefenseType, string> = {
   normal: "bg-v2-attr-grey",
 };
 
+// The defense type's color as a short vertical bar, for places that name the defense type some other way.
+export function DefenseStripe({ defenseType, className }: { defenseType: RaidRecordDefenseType; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("h-3 w-0.5 shrink-0 rounded-full", DEFENSE_STRIPE_CLASS[defenseType], className)}
+    />
+  );
+}
+
 export function DefenseTypeLabel({
   defenseType,
   className,
@@ -39,7 +49,7 @@ export function DefenseTypeLabel({
 }) {
   return (
     <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", className)}>
-      <span aria-hidden="true" className={cn("h-3 w-0.5 rounded-full", DEFENSE_STRIPE_CLASS[defenseType])} />
+      <DefenseStripe defenseType={defenseType} />
       {defenseTypeLocale[defenseType]}
     </span>
   );

@@ -66,7 +66,7 @@ export function RaidChartRecordLine({
     "flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-right text-xs break-keep text-v2-fg-secondary";
 
   if (mode === "unstarted") {
-    return <p className={lineClassName}>한국 서버에서 아직 시작하지 않은 시즌이라 이 브라우저에만 저장해요.</p>;
+    return null;
   }
   if (mode !== "record") return null;
   if (status.kind === "failed") {

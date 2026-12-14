@@ -3,15 +3,15 @@ import { FunnelIcon } from "@heroicons/react/24/outline";
 import { Fragment, useId, useMemo, useState } from "react";
 import { Link, type LoaderFunctionArgs, useLoaderData, useOutletContext, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { DifficultyDot, DifficultyName, difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
+import { DifficultyName, difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
 import { RoundStudentImage } from "~/components/v2/features/students/RoundStudentImage";
 import { TierFace } from "~/components/v2/features/students/TierFace";
 import { PanelAction, PanelSheet } from "~/components/v2/layout";
 import { v2FocusRing } from "~/components/v2/layout/styles";
-import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
+import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { RemovableChip } from "~/components/v2/primitives/RemovableChip";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
-import { SectionTabs } from "~/components/v2/primitives/SectionTabs";
+import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { Select } from "~/components/v2/primitives/Select";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
@@ -69,10 +69,10 @@ type SortKey = "usage" | "assist" | "impact";
 type EntryKey = "all" | "own" | "assist";
 type RoleKey = "all" | "striker" | "special";
 
-const VIEW_ITEMS: { id: ViewKey; label: string }[] = [
-  { id: "summary", label: "요약" },
-  { id: "growth", label: "성장도" },
-  { id: "impact", label: "클리어 영향" },
+const VIEW_OPTIONS: { value: ViewKey; label: string }[] = [
+  { value: "summary", label: "요약" },
+  { value: "growth", label: "성장도" },
+  { value: "impact", label: "클리어 영향" },
 ];
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "usage", label: "출전율순" },
@@ -241,6 +241,13 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
     ? compareDifficulties.map((item) => ({ key: item, difficulty: item }))
     : [{ key: "scope", difficulty: hasRange ? null : (difficulty ?? difficulties[0] ?? null) }];
 
+  const scopeBasisLabel = hasRange
+    ? "선택 구간"
+    : difficulty
+      ? difficultyLabel(difficulty)
+      : difficulties.length === 1
+        ? difficultyLabel(difficulties[0])
+        : "전체 난이도";
   const scopeChoices: FilterChoice<string>[] = [
     { value: "all", label: "전체" },
     ...difficulties.map((item) => ({ value: item, label: difficultyLabel(item) })),
@@ -312,6 +319,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
       </p>
     );
   } else {
+    const hiddenCount = rows.length - visibleCount;
     list = (
       <div className="flex flex-col gap-v2-block-gap">
         <div
@@ -352,15 +360,22 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
               />
             ))}
           </ol>
+          {rows.length > PAGE_SIZE ? (
+            <div className="px-3.5 pt-1 pb-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount(hiddenCount > 0 ? rows.length : PAGE_SIZE)}
+                className={cn(
+                  "flex min-h-8 w-full cursor-pointer items-center justify-center rounded-md bg-v2-inset text-sm text-v2-fg-secondary hover:bg-v2-filled-hover hover:text-v2-fg v2-interaction-transition",
+                  v2FocusRing,
+                )}
+              >
+                {hiddenCount > 0 ? `더 보기 (${hiddenCount.toLocaleString()}명)` : "접기"}
+              </button>
+            </div>
+          ) : null}
         </div>
         <MetaLegend />
-        {rows.length > visibleCount ? (
-          <div className="flex justify-center">
-            <Button variant="secondary" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
-              더 보기
-            </Button>
-          </div>
-        ) : null}
       </div>
     );
   }
@@ -370,43 +385,59 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
       filterPanel={filterPanel}
       mobilePanels={[{ panelId: FILTER_PANEL_ID, title: "필터", Icon: FunnelIcon }]}
     >
-      <section aria-labelledby="raid-student-meta-title" className="flex flex-col gap-v2-block-gap">
-        <h2 id="raid-student-meta-title" className="sr-only">
-          학생 메타
-        </h2>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <FilterChoiceRow
-            choices={scopeChoices}
-            value={hasRange ? "" : (difficulty ?? "all")}
-            onChange={(value) =>
-              updateParams({ difficulty: value === "all" ? null : value, scoreGte: null, scoreLt: null })
-            }
-          />
-          {hasRange ? (
-            <RemovableChip
-              label={`선택 구간 · ${formatScoreRangeLabel(scoreGte, scoreLt)}`}
-              ariaLabel="선택 구간 해제"
-              onRemove={() => updateParams({ scoreGte: null, scoreLt: null })}
+      <section aria-labelledby="raid-student-meta-title" className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 id="raid-student-meta-title" className="text-base font-bold text-v2-fg">
+            학생 메타
+          </h2>
+          <p className="text-xs text-v2-fg-tertiary">{`플래티넘 기준 · ${scopeBasisLabel}`}</p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {difficulties.length > 1 ? (
+              <SegmentedControl
+                label="난이도"
+                size="sm"
+                options={scopeChoices}
+                value={hasRange ? "" : (difficulty ?? "all")}
+                onChange={(value) =>
+                  updateParams({ difficulty: value === "all" ? null : value, scoreGte: null, scoreLt: null })
+                }
+              />
+            ) : null}
+            {hasRange ? (
+              <RemovableChip
+                label={`선택 구간 · ${formatScoreRangeLabel(scoreGte, scoreLt)}`}
+                ariaLabel="선택 구간 해제"
+                onRemove={() => updateParams({ scoreGte: null, scoreLt: null })}
+              />
+            ) : null}
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <SegmentedControl
+              label="보기"
+              size="sm"
+              options={VIEW_OPTIONS}
+              value={view}
+              onChange={(value) => updateParams({ view: value === "summary" ? null : value })}
             />
-          ) : null}
+            <SegmentedControl
+              label="정렬"
+              size="sm"
+              options={SORT_OPTIONS}
+              value={sort}
+              onChange={(value) => updateParams({ sort: value === "usage" ? null : value })}
+              className="hidden sm:inline-flex"
+            />
+            <Select
+              label="정렬"
+              value={sort}
+              options={SORT_OPTIONS}
+              onChange={(value) => updateParams({ sort: value === "usage" ? null : value })}
+              className="sm:hidden"
+            />
+          </div>
         </div>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <SectionTabs
-            items={VIEW_ITEMS}
-            selectedId={view}
-            label="보기"
-            onChange={(id) => updateParams({ view: id === "summary" ? null : id })}
-          />
-          <Select
-            label="정렬"
-            value={sort}
-            options={SORT_OPTIONS}
-            onChange={(value) => updateParams({ sort: value === "usage" ? null : value })}
-          />
-        </div>
-        {stats ? (
-          <p className="text-sm text-v2-fg-secondary tabular-nums">{`학생 ${rows.length.toLocaleString()}명`}</p>
-        ) : null}
         {list}
       </section>
     </RaidSeasonFrame>
@@ -424,16 +455,21 @@ function myTierOf(
 type ImpactColumn = { key: string; difficulty: string | null };
 
 // One grid for the header and every row: rank, student, usage, the view's columns, quick actions and the chevron. Below
-// 48rem the header hides, the view's columns move under the student and the quick actions move into the details.
+// 48rem the header hides and the view's columns move under the student; below 60rem the quick actions leave the row for
+// the view's columns and stay in the details.
 const ROW_GRID =
-  "grid grid-cols-[1.5rem_minmax(0,1fr)_auto_1.5rem] items-center gap-x-3 gap-y-2 px-v2-row-x @min-[48rem]:grid-cols-[1.5rem_9rem_7rem_minmax(0,1fr)_auto_1.5rem]";
+  "grid grid-cols-[1.375rem_minmax(0,1fr)_auto_1.5rem] items-center gap-x-2.5 gap-y-1.5 px-3.5 @min-[48rem]:grid-cols-[1.375rem_minmax(9.5rem,12.5rem)_6.75rem_minmax(0,1fr)_1.5rem] @min-[60rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_6.75rem_minmax(0,1fr)_auto_1.5rem]";
+const QUICK_ACTION = cn(
+  "inline-flex min-h-[26px] items-center rounded-md bg-v2-inset px-2 text-xs whitespace-nowrap text-v2-fg-secondary hover:bg-v2-filled-hover hover:text-v2-fg v2-interaction-transition",
+  v2FocusRing,
+);
 const VIEW_CELL = "col-span-3 col-start-2 min-w-0 @min-[48rem]:col-span-1 @min-[48rem]:col-start-auto";
 
 function summaryColumnsClassName(compare: boolean): string {
   return cn(
     "grid min-w-0 grid-cols-1 items-center gap-2 @min-[48rem]:gap-3",
     compare
-      ? "@min-[48rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1.4fr)]"
+      ? "@min-[48rem]:grid-cols-[minmax(0,0.95fr)_minmax(0,1.1fr)_minmax(0,1.25fr)]"
       : "@min-[48rem]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.6fr)]",
   );
 }
@@ -458,7 +494,7 @@ function MetaTableHeader({
       aria-hidden="true"
       className={cn(
         ROW_GRID,
-        "hidden items-end border-b border-v2-divider pt-2 pb-2 text-xs text-v2-fg-tertiary @min-[48rem]:grid",
+        "hidden items-end border-b border-v2-divider pt-1.5 pb-1.5 text-[0.6875rem] text-v2-fg-tertiary @min-[48rem]:grid",
       )}
     >
       <span className="text-center">#</span>
@@ -486,7 +522,7 @@ function MetaTableHeader({
           <span>성장도 분포</span>
         </span>
       )}
-      <span />
+      <span className="hidden @min-[60rem]:block" />
       <span />
     </div>
   );
@@ -581,14 +617,14 @@ function StudentMetaRow({
           if ((event.target as HTMLElement).closest("a, button")) return;
           onToggle();
         }}
-        className={cn(ROW_GRID, "cursor-pointer py-2 hover:bg-v2-hover v2-interaction-transition")}
+        className={cn(ROW_GRID, "cursor-pointer py-1.5 hover:bg-v2-hover v2-interaction-transition")}
       >
         <span className="text-center text-xs font-semibold text-v2-fg-tertiary tabular-nums">{rank}</span>
         <span className="flex min-w-0 items-center gap-2">
           <RoundStudentImage studentUid={row.uid} size={8} />
           <span className="flex min-w-0 flex-col">
             <span className="flex min-w-0 items-center gap-1">
-              <span className="truncate text-sm font-semibold text-v2-fg">{studentName}</span>
+              <span className="truncate text-[0.8125rem] font-semibold text-v2-fg">{studentName}</span>
               {myTier !== null ? <MyTierChip tier={myTier} /> : null}
             </span>
             {student ? (
@@ -611,11 +647,11 @@ function StudentMetaRow({
         </span>
         <UsageCell ratio={row.ratio} usage={row.usage} sampleSize={sampleSize} />
         <span className={VIEW_CELL}>{viewCell}</span>
-        <span className="hidden justify-end gap-1 @min-[48rem]:flex">
-          <Link to={includePath} className={v2ButtonClassName({ variant: "text", size: "sm" })}>
+        <span className="hidden justify-end gap-1 @min-[60rem]:flex">
+          <Link to={includePath} title="이 학생을 포함한 상위권 편성" className={QUICK_ACTION}>
             포함 편성
           </Link>
-          <Link to={excludePath} className={v2ButtonClassName({ variant: "text", size: "sm" })}>
+          <Link to={excludePath} title="이 학생을 제외한 상위권 편성" className={QUICK_ACTION}>
             제외
           </Link>
         </span>
@@ -626,7 +662,7 @@ function StudentMetaRow({
           aria-label={`${studentName} 상세 ${expanded ? "접기" : "펼치기"}`}
           onClick={onToggle}
           className={cn(
-            "col-start-4 row-start-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition @min-[48rem]:col-start-6",
+            "col-start-4 row-start-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition @min-[48rem]:col-start-5 @min-[60rem]:col-start-6",
             v2FocusRing,
           )}
         >
@@ -640,7 +676,7 @@ function StudentMetaRow({
         </button>
       </div>
       {expanded ? (
-        <div id={detailId} className="grid gap-v2-block-gap px-v2-row-x pt-1 pb-v2-block-p @min-[44rem]:grid-cols-2">
+        <div id={detailId} className="grid gap-v2-block-gap px-3.5 pt-1 pb-v2-block-p @min-[44rem]:grid-cols-2">
           <DetailBlock title="성장도별 출전 (모집 진하게 · 조력 옅게)">
             <TierRows usage={row.usage} myBucket={myBucket} />
           </DetailBlock>
@@ -702,7 +738,8 @@ function UsageCell({ ratio, usage, sampleSize }: { ratio: number; usage: RangeSt
         <span className="sr-only">출전율 </span>
         {formatShare(ratio)}
       </span>
-      <span className="col-span-full text-right text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums @min-[48rem]:text-left">
+      {/* Below 48rem the split bar under the student carries this, and the student line needs the width. */}
+      <span className="col-span-full hidden text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums @min-[48rem]:block">
         {`모집 ${formatShare(sampleSize > 0 ? usage.ownCount / sampleSize : 0)} · 조력 ${formatShare(sampleSize > 0 ? usage.assistCount / sampleSize : 0)}`}
       </span>
     </span>
@@ -724,19 +761,13 @@ function DifficultyUsageBars({
   const values = difficulties.map((item) => ({ difficulty: item, ratio: usageRatioIn(byDifficulty[item], uid) }));
   const max = Math.max(0.01, ...values.map((value) => value.ratio));
   return (
-    <span className="grid gap-1">
+    <span className="grid gap-0.5">
       {values.map((value) => (
         <span
           key={value.difficulty}
-          className="grid grid-cols-[3.75rem_minmax(1.5rem,1fr)_2.25rem] items-center gap-1.5 text-[0.6875rem] @min-[48rem]:grid-cols-[0.5rem_minmax(1.5rem,1fr)_2.25rem]"
+          className="grid grid-cols-[2.25rem_minmax(1.5rem,1fr)_2.5rem] items-center gap-1.5 text-[0.6875rem]"
         >
-          {/* The table header names the difficulties, so a wide row keeps only the dot. */}
-          <span className="flex min-w-0 items-center gap-1">
-            <DifficultyDot difficulty={value.difficulty} />
-            <span className="truncate text-v2-fg-tertiary @min-[48rem]:sr-only">
-              {difficultyLabel(value.difficulty)}
-            </span>
-          </span>
+          <span className="truncate text-v2-fg-tertiary">{difficultyLabel(value.difficulty)}</span>
           <span className="h-1.5 overflow-hidden rounded-full bg-v2-inset" aria-hidden="true">
             <span
               className="block h-full rounded-full"
@@ -769,7 +800,7 @@ function UsageSplitBar({ usage }: { usage: RangeStatsStudentUsage }) {
         <span className="bg-v2-attr-green" style={{ width: `${ownShare * 100}%` }} />
         <span className="bg-v2-accent" style={{ width: `${total > 0 ? (1 - ownShare) * 100 : 0}%` }} />
       </span>
-      <span className="flex flex-wrap justify-between gap-x-2 text-[0.6875rem] whitespace-nowrap tabular-nums">
+      <span className="flex justify-between gap-x-1.5 overflow-hidden text-[0.6875rem] whitespace-nowrap tabular-nums">
         <span className="text-v2-attr-green">{`모집 ${formatShare(ownShare)}`}</span>
         <span className="text-v2-accent">{`조력 ${formatShare(total > 0 ? 1 - ownShare : 0)}`}</span>
       </span>
@@ -798,10 +829,10 @@ function tierShares(usage: RangeStatsStudentUsage) {
 // The six growth buckets as one stacked bar, the Sensei's own bucket outlined, and the three largest buckets named.
 function TierStack({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucket: TierBucketKey | null }) {
   const shares = tierShares(usage);
-  const top = [...shares]
-    .filter((item) => item.share > 0)
-    .sort((left, right) => right.share - left.share)
-    .slice(0, 3);
+  // Name the buckets with at least 10% of the appearances, up to three; a spread-out student keeps its largest one.
+  const ranked = [...shares].filter((item) => item.share > 0).sort((left, right) => right.share - left.share);
+  const major = ranked.filter((item) => item.share >= 0.1).slice(0, 3);
+  const top = major.length > 0 ? major : ranked.slice(0, 1);
   return (
     <span className="flex min-w-0 flex-col gap-1">
       <span className="flex h-2.5 w-full rounded-sm bg-v2-inset" aria-hidden="true">
@@ -820,9 +851,16 @@ function TierStack({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucke
             />
           ))}
       </span>
-      <span className="flex flex-wrap gap-x-2 gap-y-0.5 text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums">
-        {top.map((item) => (
-          <span key={item.bucket.key} className="inline-flex items-center gap-0.5">
+      <span className="flex items-center gap-2 overflow-hidden text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums">
+        {top.map((item, index) => (
+          // The third name needs the width the row has once the quick actions sit beside it.
+          <span
+            key={item.bucket.key}
+            className={cn(
+              "inline-flex shrink-0 items-center gap-0.5",
+              index === 2 && "hidden @min-[60rem]:inline-flex",
+            )}
+          >
             <span className={cn("size-1.5 rounded-sm", item.bucket.colorClassName)} aria-hidden="true" />
             <TierBucketLabel bucket={item.bucket} />
             <span className="ml-0.5 text-v2-fg-secondary">{formatShare(item.share)}</span>
@@ -905,6 +943,11 @@ function TierRows({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucket
   );
 }
 
+// A shorter median clear time with the student is good news; a longer one is bad news.
+function impactToneClassName(diffSec: number): string {
+  return diffSec < 0 ? "text-v2-success" : diffSec > 0 ? "text-v2-danger" : "text-v2-fg-secondary";
+}
+
 function ImpactCell({ impact }: { impact: ImpactState }) {
   if (impact.kind === "insufficient") {
     return <span className="text-xs text-v2-fg-tertiary">비교군 부족</span>;
@@ -914,7 +957,7 @@ function ImpactCell({ impact }: { impact: ImpactState }) {
   }
   return (
     <span className="flex flex-col tabular-nums">
-      <span className={cn("text-sm font-bold", impact.diffSec < 0 ? "text-v2-accent" : "text-v2-fg-secondary")}>
+      <span className={cn("text-sm font-bold", impactToneClassName(impact.diffSec))}>
         {formatSecondsDelta(impact.diffSec)}
       </span>
       <span className="text-[0.6875rem] text-v2-fg-tertiary">{`파티 ${formatPartyCountDelta(impact.partyCountDiff)}`}</span>
@@ -930,9 +973,7 @@ function ImpactValue({ impact }: { impact: ImpactState }) {
     return <span className="text-sm text-v2-fg-tertiary">—</span>;
   }
   return (
-    <span
-      className={cn("text-sm font-medium tabular-nums", impact.diffSec < 0 ? "text-v2-accent" : "text-v2-fg-secondary")}
-    >
+    <span className={cn("text-sm font-medium tabular-nums", impactToneClassName(impact.diffSec))}>
       {`중앙 시간 ${formatSecondsDelta(impact.diffSec)} · 파티 ${formatPartyCountDelta(impact.partyCountDiff)}`}
     </span>
   );
