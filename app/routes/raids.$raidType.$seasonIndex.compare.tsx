@@ -195,10 +195,12 @@ export default function RaidCompare() {
 function SeasonComparisonSkeleton() {
   return (
     <div className="flex flex-col gap-v2-block-gap" aria-busy="true">
-      <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-3">
-        <Skeleton className="h-40 w-full rounded-lg" />
-        <Skeleton className="h-40 w-full rounded-lg" />
-        <Skeleton className="h-40 w-full rounded-lg" />
+      <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="flex flex-col gap-v2-block-gap">
+          <Skeleton className="h-32 w-full rounded-lg" />
+          <Skeleton className="h-32 w-full rounded-lg" />
+        </div>
+        <Skeleton className="h-64 w-full rounded-lg" />
       </div>
       <Skeleton className="h-64 w-full rounded-lg" />
     </div>
@@ -312,6 +314,7 @@ function SeasonComparison({
   );
 
   const fromShort = seasonShortLabel(fromRaid);
+  const currentShort = seasonShortLabel(currentRaid);
 
   // Comparing within one difficulty takes the difficulty mix out of the student comparison. Offered when both seasons
   // cleared a difficulty and the seasons are not both that one difficulty alone.
@@ -345,10 +348,23 @@ function SeasonComparison({
 
   return (
     <div className="flex flex-col gap-v2-group-gap">
-      <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-3">
-        <CompareCard title="난이도 비율" subtitle={`${fromShort} → 현재`}>
-          <DifficultyShareRows currentLevels={currentLevels} fromLevels={fromLevels} />
-        </CompareCard>
+      {/* The two short summaries stack on the left; the cutlines take the wider right column so each row stays on one
+          line. */}
+      <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="flex min-w-0 flex-col gap-v2-block-gap">
+          <CompareCard title="난이도 비율" subtitle={`${fromShort} → 현재`}>
+            <DifficultyShareRows currentLevels={currentLevels} fromLevels={fromLevels} />
+          </CompareCard>
+          <CompareCard title="평균 파티 수">
+            {stats.status === "error" ? (
+              <p className="text-xs text-v2-fg-tertiary">{`통계를 불러오지 못했어요: ${stats.message}`}</p>
+            ) : !stats.data ? (
+              <Skeleton className="h-28 w-full rounded-md" />
+            ) : (
+              <PartyCountRows difficulties={currentDifficulties} current={stats.data[0]} previous={stats.data[1]} />
+            )}
+          </CompareCard>
+        </div>
         <CompareCard title="컷라인 변화">
           {distributions.status === "error" ? (
             <p className="text-xs text-v2-fg-tertiary">{`분포를 불러오지 못했어요: ${distributions.message}`}</p>
@@ -356,6 +372,8 @@ function SeasonComparison({
             <Skeleton className="h-28 w-full rounded-md" />
           ) : (
             <CutlineChangeRows
+              fromLabel={fromShort}
+              currentLabel={currentShort}
               current={buildDisplayCutlines({
                 cutlines: currentOverview.cutlines,
                 bands: distributions.data[0].bands,
@@ -367,15 +385,6 @@ function SeasonComparison({
                 includePlatinumCut: fromRaidType === "total_assault",
               })}
             />
-          )}
-        </CompareCard>
-        <CompareCard title="평균 파티 수">
-          {stats.status === "error" ? (
-            <p className="text-xs text-v2-fg-tertiary">{`통계를 불러오지 못했어요: ${stats.message}`}</p>
-          ) : !stats.data ? (
-            <Skeleton className="h-28 w-full rounded-md" />
-          ) : (
-            <PartyCountRows difficulties={currentDifficulties} current={stats.data[0]} previous={stats.data[1]} />
           )}
         </CompareCard>
       </div>
@@ -525,33 +534,72 @@ function DifficultyShareRows({
 function CutlineChangeRows({
   current,
   previous,
+  fromLabel,
+  currentLabel,
 }: {
   current: ReturnType<typeof buildDisplayCutlines>;
   previous: ReturnType<typeof buildDisplayCutlines>;
+  fromLabel: string;
+  currentLabel: string;
 }) {
   if (current.length === 0) {
     return <p className="text-xs text-v2-fg-tertiary">컷라인 정보가 없어요</p>;
   }
   const previousByKey = new Map(previous.map((cutline) => [cutlineMatchKey(cutline), cutline]));
   return (
-    <ul className="flex flex-col gap-1.5">
-      {current.map((cutline) => {
-        const matched = previousByKey.get(cutlineMatchKey(cutline));
-        return (
-          <li key={cutline.key} className={SUMMARY_ROW}>
-            <span className="shrink-0 text-v2-fg">{cutline.label}</span>
-            <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 tabular-nums">
-              <span className="text-v2-fg-secondary">
-                {matched ? matched.score.toLocaleString() : <span className="text-v2-fg-tertiary">—</span>}
-                {" → "}
-                <span className="text-v2-fg">{cutline.score.toLocaleString()}</span>
-              </span>
-              <DifficultyName difficulty={cutline.difficulty} className="text-xs text-v2-fg-secondary" />
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs sm:text-[0.8125rem]">
+        <thead>
+          <tr className="text-left text-[0.6875rem] text-v2-fg-tertiary">
+            <th scope="col" className="pr-2 pb-1 font-medium whitespace-nowrap sm:pr-3">
+              순위
+            </th>
+            <th scope="col" className="pr-2 pb-1 text-right font-medium whitespace-nowrap sm:pr-3">
+              {fromLabel}
+            </th>
+            <th scope="col" className="pr-2 pb-1 text-right font-medium whitespace-nowrap sm:pr-3">
+              {currentLabel}
+            </th>
+            <th scope="col" className="pb-1 pl-0.5 font-medium whitespace-nowrap sm:pl-1">
+              난이도
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {current.map((cutline) => {
+            const matched = previousByKey.get(cutlineMatchKey(cutline));
+            const boundary = cutline.kind === "difficulty_boundary";
+            return (
+              <tr
+                key={cutline.key}
+                className={cn(
+                  "border-t border-v2-divider",
+                  boundary && "border-y border-dashed border-y-v2-control-border-strong",
+                )}
+              >
+                <th scope="row" className="py-1.5 pr-2 text-left font-semibold text-v2-fg sm:pr-3">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap sm:gap-1.5">
+                    {cutline.kind === "platinum_cut" ? (
+                      <img src="/icons/raid-tier-platinum.png" alt="" className="h-3.5 w-4.5 shrink-0 object-contain" />
+                    ) : null}
+                    {cutline.label}
+                  </span>
+                </th>
+                <td className="py-1.5 pr-2 text-right whitespace-nowrap text-v2-fg-secondary tabular-nums sm:pr-3">
+                  {matched ? matched.score.toLocaleString() : <span className="text-v2-fg-tertiary">—</span>}
+                </td>
+                <td className="py-1.5 pr-2 text-right font-semibold whitespace-nowrap text-v2-fg tabular-nums sm:pr-3">
+                  {cutline.score.toLocaleString()}
+                </td>
+                <td className="py-1.5 pl-0.5 whitespace-nowrap sm:pl-1">
+                  <DifficultyName difficulty={cutline.difficulty} className="text-xs text-v2-fg-secondary" />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -646,7 +694,7 @@ function MoverRow({
   const isNew = change.previous === 0 && change.current > 0;
   const isOut = change.previous > 0 && change.current === 0;
   return (
-    <li className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2.5 px-1 py-1.5 sm:grid-cols-[2rem_minmax(0,1fr)_7.5rem_4rem]">
+    <li className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 px-1 py-1.5 sm:grid-cols-[2rem_minmax(0,1fr)_4.5rem_4rem] xl:grid-cols-[2rem_minmax(0,1fr)_7rem_4rem] xl:gap-2.5">
       <Link to={`/students/${change.studentUid}`} aria-label={name} className={cn("rounded-full", v2FocusRing)}>
         <RoundStudentImage studentUid={change.studentUid} size={8} />
       </Link>
@@ -664,7 +712,7 @@ function MoverRow({
             </span>
           ) : null}
         </span>
-        <span className="text-[0.6875rem] text-v2-fg-tertiary tabular-nums">
+        <span className="text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums">
           {`${formatShare(change.previous)} → ${formatShare(change.current)}`}
         </span>
       </span>

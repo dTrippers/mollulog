@@ -7,14 +7,18 @@ import { ScreenNavigationItemRenderer } from "./screen-navigation-item";
 export type { ScreenTabItem } from "./screen-navigation-item";
 
 // compact drops the tab icons and tightens the tab padding (px-2), for a screen whose tabs must all fit a phone width.
-export type ScreenTabsProps = { items: ScreenTabItem[]; compact?: boolean };
+// standalone is for tabs of one section inside a screen that already has its own screen navigation: they look and
+// behave the same, but stay out of the screen navigation focus scope so they never take over its focus restore.
+// ariaLabel names the tab list; it defaults to the screen navigation's name.
+export type ScreenTabsProps = { items: ScreenTabItem[]; compact?: boolean; standalone?: boolean; ariaLabel?: string };
 
 // x is the tab box's offset from the list's inner edge, width is the box's width. The bar is inset by the tab's side
 // padding (px-3, or px-2 when compact) on both sides, so it spans the text and icon area.
 type IndicatorState = { visible: boolean; x: number; width: number };
 
-export function ScreenTabs({ items, compact = false }: ScreenTabsProps) {
-  const focus = useScreenNavigationFocus();
+export function ScreenTabs({ items, compact = false, standalone = false, ariaLabel = "화면 탐색" }: ScreenTabsProps) {
+  const scopeFocus = useScreenNavigationFocus();
+  const focus = standalone ? null : scopeFocus;
   const listRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [indicator, setIndicator] = useState<IndicatorState>({ visible: false, x: 0, width: 0 });
@@ -85,9 +89,10 @@ export function ScreenTabs({ items, compact = false }: ScreenTabsProps) {
   return (
     <nav
       ref={focus ? (element) => focus.registerNavigation("horizontal", element) : undefined}
-      aria-label="화면 탐색"
+      aria-label={ariaLabel}
       className="v2-tabs min-w-0"
       data-compact={compact ? "true" : undefined}
+      data-standalone={standalone ? "true" : undefined}
       data-indicator-ready={indicator.visible ? "true" : undefined}
       onBlurCapture={focus?.onNavigationBlur}
       onFocusCapture={focus ? (event) => focus.onNavigationFocus("horizontal", event) : undefined}

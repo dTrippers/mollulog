@@ -161,7 +161,7 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
   const totalClearCount = Object.values(clearLevels).reduce((sum, count) => sum + count, 0);
 
   const rangeLinks = useCallback(
-    ({ scoreGte, scoreLt }: { scoreGte: number; scoreLt?: number }) => ({
+    ({ scoreGte, scoreLt }: { scoreGte?: number; scoreLt?: number }) => ({
       students: seasonScreenPath(`${raidPath}/students`, defenseQuery, { scoreGte, scoreLt }),
       ranks: seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { scoreGte, scoreLt }),
     }),

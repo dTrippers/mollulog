@@ -460,22 +460,27 @@ function myTierOf(
 type ImpactColumn = { key: string; difficulty: string | null };
 
 // One grid for the header and every row: rank, student, usage, the view's columns, quick actions and the chevron. Below
-// 48rem the header hides and the view's columns move under the student; below 60rem the quick actions leave the row for
-// the view's columns and stay in the details.
-const ROW_GRID =
-  "grid grid-cols-[1.375rem_minmax(0,1fr)_auto_1.5rem] items-center gap-x-2.5 gap-y-1.5 px-3.5 @min-[48rem]:grid-cols-[1.375rem_minmax(9.5rem,12.5rem)_6.75rem_minmax(0,1fr)_1.5rem] @min-[60rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_6.75rem_minmax(0,1fr)_auto_1.5rem]";
+// 36rem (a phone) the header hides and the view's columns move under the student. From 36rem the row is a table row,
+// with narrower columns until 48rem; below 60rem the quick actions leave the row for the view's columns and stay in the
+// details.
+const ROW_GRID = cn(
+  "grid grid-cols-[1.375rem_minmax(0,1fr)_auto_1.5rem] items-center gap-x-2.5 gap-y-1.5 px-3.5",
+  "@min-[36rem]:grid-cols-[1.25rem_minmax(8.5rem,9rem)_5rem_minmax(0,1fr)_1.5rem] @min-[36rem]:gap-x-2",
+  "@min-[48rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_6.75rem_minmax(0,1fr)_1.5rem] @min-[48rem]:gap-x-2.5",
+  "@min-[60rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_6.75rem_minmax(0,1fr)_auto_1.5rem]",
+);
 const QUICK_ACTION = cn(
   "inline-flex min-h-[26px] items-center rounded-md bg-v2-inset px-2 text-xs whitespace-nowrap text-v2-fg-secondary hover:bg-v2-filled-hover hover:text-v2-fg v2-interaction-transition",
   v2FocusRing,
 );
-const VIEW_CELL = "col-span-3 col-start-2 min-w-0 @min-[48rem]:col-span-1 @min-[48rem]:col-start-auto";
+const VIEW_CELL = "col-span-3 col-start-2 min-w-0 @min-[36rem]:col-span-1 @min-[36rem]:col-start-auto";
 
 function summaryColumnsClassName(compare: boolean): string {
   return cn(
-    "grid min-w-0 grid-cols-1 items-center gap-2 @min-[48rem]:gap-3",
+    "grid min-w-0 grid-cols-1 items-center gap-2 @min-[36rem]:gap-1.5 @min-[48rem]:gap-3",
     compare
-      ? "@min-[48rem]:grid-cols-[minmax(0,0.95fr)_minmax(0,1.1fr)_minmax(0,1.25fr)]"
-      : "@min-[48rem]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.6fr)]",
+      ? "@min-[36rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)_minmax(0,1.2fr)] @min-[48rem]:grid-cols-[minmax(0,0.95fr)_minmax(0,1.1fr)_minmax(0,1.25fr)]"
+      : "@min-[36rem]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.6fr)]",
   );
 }
 
@@ -499,7 +504,7 @@ function MetaTableHeader({
       aria-hidden="true"
       className={cn(
         ROW_GRID,
-        "hidden items-end border-b border-v2-divider pt-1.5 pb-1.5 text-[0.6875rem] text-v2-fg-tertiary @min-[48rem]:grid",
+        "hidden items-end border-b border-v2-divider pt-1.5 pb-1.5 text-[0.6875rem] text-v2-fg-tertiary @min-[36rem]:grid",
       )}
     >
       <span className="text-center">#</span>
@@ -522,7 +527,13 @@ function MetaTableHeader({
         </span>
       ) : (
         <span className={summaryColumnsClassName(compareDifficulties !== null)}>
-          {compareDifficulties ? <span>{`${compareDifficulties.map(difficultyLabel).join(" · ")} 출전율`}</span> : null}
+          {/* The usage column beside it already says 출전율, so the narrow table drops the word. */}
+          {compareDifficulties ? (
+            <span className="whitespace-nowrap">
+              {compareDifficulties.map(difficultyLabel).join(" · ")}
+              <span className="hidden @min-[48rem]:inline"> 출전율</span>
+            </span>
+          ) : null}
           <span>모집 · 조력</span>
           <span>성장도 분포</span>
         </span>
@@ -590,7 +601,7 @@ function StudentMetaRow({
               : row.impact;
           return (
             <span key={column.key} className="flex min-w-0 flex-col">
-              <span className="text-xs text-v2-fg-tertiary @min-[48rem]:sr-only">{impactColumnLabel(column)}</span>
+              <span className="text-xs text-v2-fg-tertiary @min-[36rem]:sr-only">{impactColumnLabel(column)}</span>
               {compareDifficulties && !byDifficulty ? (
                 <Skeleton className="h-4 w-16 rounded-md" />
               ) : (
@@ -667,7 +678,7 @@ function StudentMetaRow({
           aria-label={`${studentName} 상세 ${expanded ? "접기" : "펼치기"}`}
           onClick={onToggle}
           className={cn(
-            "col-start-4 row-start-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition @min-[48rem]:col-start-5 @min-[60rem]:col-start-6",
+            "col-start-4 row-start-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition @min-[36rem]:col-start-5 @min-[60rem]:col-start-6",
             v2FocusRing,
           )}
         >
@@ -735,15 +746,15 @@ function MyTierChip({ tier }: { tier: number }) {
 
 function UsageCell({ ratio, usage, sampleSize }: { ratio: number; usage: RangeStatsStudentUsage; sampleSize: number }) {
   return (
-    <span className="grid min-w-0 grid-cols-[auto] items-center gap-x-2 @min-[48rem]:grid-cols-[minmax(0,1fr)_2.75rem]">
-      <span className="hidden h-1.5 overflow-hidden rounded-full bg-v2-inset @min-[48rem]:block" aria-hidden="true">
+    <span className="grid min-w-0 grid-cols-[auto] items-center gap-x-1.5 @min-[36rem]:grid-cols-[minmax(0,1fr)_2.75rem] @min-[48rem]:gap-x-2">
+      <span className="hidden h-1.5 overflow-hidden rounded-full bg-v2-inset @min-[36rem]:block" aria-hidden="true">
         <span className="block h-full rounded-full bg-v2-accent" style={{ width: `${Math.min(1, ratio) * 100}%` }} />
       </span>
       <span className="text-right text-sm font-bold text-v2-fg tabular-nums">
         <span className="sr-only">출전율 </span>
         {formatShare(ratio)}
       </span>
-      {/* Below 48rem the split bar under the student carries this, and the student line needs the width. */}
+      {/* Below 48rem the split bar carries this (under the student on a phone, in the next column from 36rem). */}
       <span className="col-span-full hidden text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums @min-[48rem]:block">
         {`모집 ${formatShare(sampleSize > 0 ? usage.ownCount / sampleSize : 0)} · 조력 ${formatShare(sampleSize > 0 ? usage.assistCount / sampleSize : 0)}`}
       </span>
@@ -770,7 +781,7 @@ function DifficultyUsageBars({
       {values.map((value) => (
         <span
           key={value.difficulty}
-          className="grid grid-cols-[2.25rem_minmax(1.5rem,1fr)_2.5rem] items-center gap-1.5 text-[0.6875rem]"
+          className="grid grid-cols-[2.25rem_minmax(1rem,1fr)_2rem] items-center gap-1 text-[0.6875rem] whitespace-nowrap @min-[48rem]:grid-cols-[2.25rem_minmax(1.5rem,1fr)_2.5rem] @min-[48rem]:gap-1.5"
         >
           <span className="truncate text-v2-fg-tertiary">{difficultyLabel(value.difficulty)}</span>
           <span className="h-1.5 overflow-hidden rounded-full bg-v2-inset" aria-hidden="true">
@@ -856,7 +867,8 @@ function TierStack({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucke
             />
           ))}
       </span>
-      <span className="flex items-center gap-2 overflow-hidden text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums">
+      {/* One line: a name that does not fit wraps onto the hidden second line, so no name is cut in half. */}
+      <span className="flex h-4 flex-wrap items-center gap-x-2 overflow-hidden text-[0.6875rem] leading-4 whitespace-nowrap text-v2-fg-tertiary tabular-nums">
         {top.map((item, index) => (
           // The third name needs the width the row has once the quick actions sit beside it.
           <span

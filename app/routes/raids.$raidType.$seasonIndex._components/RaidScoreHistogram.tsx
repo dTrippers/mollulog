@@ -42,8 +42,9 @@ type RaidScoreHistogramProps = {
   myScore: RaidChartMyScore;
   // The season's whole distribution once it loads, for the cutlines and the difficulty summary beside the chart.
   onOverviewDistributionChange?: (distribution: ClearTimeDistribution | null) => void;
-  // Links from a selected range to the student meta and top-party screens filtered to its scores.
-  rangeLinks: (range: { scoreGte: number; scoreLt?: number }) => RangeLinks;
+  // Links to the student meta and top-party screens, filtered to a selected range's scores, or unfiltered for the
+  // whole season.
+  rangeLinks: (range: { scoreGte?: number; scoreLt?: number }) => RangeLinks;
 };
 
 export type ScoreRange = {
@@ -251,18 +252,20 @@ export default function RaidScoreHistogram({
     return overviewDistribution?.bands.find((band) => band.difficulty === selectedBandKey)?.sampleCount ?? 0;
   }, [overviewDistribution, selectedBandKey]);
 
+  // With no range selected, the details below the chart show the whole season.
   const currentRangeStatsCacheKey = useMemo(() => {
-    if (!overviewDistribution || !selectedRange) {
+    if (!overviewDistribution) {
       return null;
     }
     return getRangeStatsCacheKey({ raidType, season, defenseType, range: selectedRange });
   }, [defenseType, overviewDistribution, raidType, season, selectedRange]);
 
   useEffect(() => {
-    // The details below the chart are only for a selected range, so nothing is fetched before a selection.
-    if (!selectedRange) {
+    // A difficulty chosen on the rail selects its range once its distribution loads, so the whole season is not
+    // fetched in between.
+    if (!selectedRange && selectedBandKey !== "all" && distributionLoading) {
       setRangeStats(null);
-      setRangeStatsLoading(selectedBandKey !== "all" && distributionLoading);
+      setRangeStatsLoading(true);
       return;
     }
 
@@ -326,6 +329,12 @@ export default function RaidScoreHistogram({
     }
   };
 
+  // Clearing goes back to the whole season, so a difficulty chosen on the rail is cleared with it.
+  const clearRange = () => {
+    setSelectedBandKey("all");
+    setSelectedRange(null);
+  };
+
   const selectRange = (range: SelectedRange) => {
     setSelectedRange((current) => (current && isSameSelectedRange(current, range) ? current : range));
   };
@@ -381,19 +390,17 @@ export default function RaidScoreHistogram({
           onSelectBand={selectBand}
         />
 
-        {selectedRange ? (
-          <RaidRangeSnapshot
-            rangeStats={displayedRangeStats}
-            loading={detailLoading}
-            sampleSize={selectedSampleSize}
-            totalCount={overviewDistribution.totalCount}
-            links={rangeLinks(selectedRangeScoreBounds(selectedRange, overviewDistribution))}
-            allStudents={allStudents}
-            recruitedStudentTiers={recruitedStudentTiers}
-            hasRecruitedStudentData={hasRecruitedStudentData}
-            onClear={() => setSelectedRange(null)}
-          />
-        ) : null}
+        <RaidRangeSnapshot
+          rangeStats={displayedRangeStats}
+          loading={detailLoading}
+          sampleSize={selectedSampleSize}
+          totalCount={overviewDistribution.totalCount}
+          links={rangeLinks(selectedRange ? selectedRangeScoreBounds(selectedRange, overviewDistribution) : {})}
+          allStudents={allStudents}
+          recruitedStudentTiers={recruitedStudentTiers}
+          hasRecruitedStudentData={hasRecruitedStudentData}
+          onClear={selectedRange ? clearRange : null}
+        />
       </section>
 
       <RaidChartSaveToast visible={myScore.toastVisible} />

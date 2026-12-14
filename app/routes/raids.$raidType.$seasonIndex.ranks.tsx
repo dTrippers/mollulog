@@ -1,5 +1,5 @@
 import { PlayIcon } from "@heroicons/react/16/solid";
-import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
+import { ListBulletIcon, MagnifyingGlassIcon, RectangleGroupIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, type LoaderFunctionArgs, useLoaderData, useOutletContext, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
@@ -12,11 +12,10 @@ import {
   type RaidPartyStudentAction,
   STUDENT_DETAIL_ACTION_ICON,
 } from "~/components/v2/features/raids/RaidPartyCard";
-import { PanelAction, PanelSheet } from "~/components/v2/layout";
+import { PanelAction, PanelSheet, ScreenTabs } from "~/components/v2/layout";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Pagination } from "~/components/v2/primitives/Pagination";
 import { RemovableChip } from "~/components/v2/primitives/RemovableChip";
-import { SectionTabs } from "~/components/v2/primitives/SectionTabs";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { Switch } from "~/components/v2/primitives/Switch";
@@ -143,9 +142,9 @@ const TOP_FORMATIONS = 20;
 
 type ViewKey = "combos" | "ranks";
 
-const VIEW_ITEMS: { id: ViewKey; label: string }[] = [
-  { id: "combos", label: "인기 조합" },
-  { id: "ranks", label: "개별 순위 목록" },
+const VIEW_ITEMS: { id: ViewKey; label: string; Icon: typeof ListBulletIcon }[] = [
+  { id: "combos", label: "인기 조합", Icon: RectangleGroupIcon },
+  { id: "ranks", label: "개별 순위 목록", Icon: ListBulletIcon },
 ];
 
 const TRACKED_FIELDS = [
@@ -457,36 +456,6 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
         </div>
         <div className="flex flex-col gap-1.5">
           <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">제외할 학생</h3>
-          {signedIn ? (
-            <>
-              <Switch
-                id="raid-ranks-filter-not-owned"
-                size="sm"
-                checked={filterState.filterNotOwned}
-                onCheckedChange={(checked) => setFilterState((previous) => ({ ...previous, filterNotOwned: checked }))}
-                label="내가 모집하지 않은 학생"
-              />
-              {filterState.filterNotOwned ? (
-                <Switch
-                  id="raid-ranks-allow-borrowed"
-                  size="sm"
-                  checked={filterState.allowBorrowedStudent}
-                  onCheckedChange={(checked) =>
-                    setFilterState((previous) => ({ ...previous, allowBorrowedStudent: checked }))
-                  }
-                  label="조력자 1명 허용"
-                />
-              ) : null}
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={showSignIn}
-              className="cursor-pointer self-start rounded text-sm text-v2-fg-secondary underline-offset-2 hover:underline"
-            >
-              로그인하면 내가 모집하지 않은 학생을 제외할 수 있어요
-            </button>
-          )}
           <RaidRankStudentPicker
             label="제외할 학생 검색"
             students={pickableStudents}
@@ -504,6 +473,39 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
               }))
             }
           />
+          {signedIn ? (
+            <div className="flex flex-col gap-1.5">
+              <Switch
+                id="raid-ranks-filter-not-owned"
+                size="sm"
+                checked={filterState.filterNotOwned}
+                onCheckedChange={(checked) => setFilterState((previous) => ({ ...previous, filterNotOwned: checked }))}
+                label="내가 모집하지 않은 학생 제외"
+              />
+              {filterState.filterNotOwned ? (
+                <Switch
+                  id="raid-ranks-allow-borrowed"
+                  size="sm"
+                  checked={filterState.allowBorrowedStudent}
+                  onCheckedChange={(checked) =>
+                    setFilterState((previous) => ({ ...previous, allowBorrowedStudent: checked }))
+                  }
+                  label="조력자 1명 허용"
+                />
+              ) : null}
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2 rounded-md bg-v2-inset px-2.5 py-2">
+              <span className="min-w-0 text-left text-xs text-v2-fg-secondary">내가 모집하지 않은 학생 제외</span>
+              <button
+                type="button"
+                onClick={showSignIn}
+                className={v2ButtonClassName({ variant: "secondary", size: "sm", className: "shrink-0" })}
+              >
+                로그인
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </PanelSheet>
@@ -535,7 +537,17 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
         <h2 id="raid-ranks-title" className="text-lg font-bold text-v2-fg">
           상위권 편성
         </h2>
-        <SectionTabs items={VIEW_ITEMS} selectedId={view} label="보기" onChange={(id) => updateParams({ view: id })} />
+        <ScreenTabs
+          standalone
+          ariaLabel="상위권 편성 보기"
+          items={VIEW_ITEMS.map((item) => ({
+            key: item.id,
+            text: item.label,
+            Icon: item.Icon,
+            active: view === item.id,
+            onClick: () => updateParams({ view: item.id }),
+          }))}
+        />
         {hasRange ? (
           <div className="flex flex-wrap gap-1.5">
             <RemovableChip

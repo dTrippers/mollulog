@@ -13,8 +13,6 @@ export type RangeLinks = { students: string; ranks: string };
 
 const TOP_STUDENT_COUNT = 6;
 const TOP_COMBO_COUNT = 3;
-// A formation previews its first parties; the rest are counted under them.
-const PREVIEW_PARTY_COUNT = 2;
 
 // The panel sits inside the distribution card, so it takes the inset fill and its buttons take the card's fill.
 const PANEL_CLASS_NAME = "rounded-lg bg-v2-inset p-3.5 md:p-4";
@@ -28,9 +26,10 @@ function SnapshotHeading({ children }: { children: string }) {
   return <h4 className="text-sm font-semibold text-v2-fg-secondary">{children}</h4>;
 }
 
-// What the selected part of the distribution holds: its share of the sample, its party counts, the students and the
-// formations used most, and links to the student meta and top parties of the same scores. It renders inside the
-// distribution card, under the chart.
+// What the selected part of the distribution holds, or the whole season when nothing is selected: its share of the
+// sample, its party counts, the students and the formations used most, and links to the student meta and top parties
+// of the same scores. It renders inside the distribution card, under the chart. onClear is null for the whole season,
+// which has nothing to clear.
 export function RaidRangeSnapshot({
   rangeStats,
   loading,
@@ -50,8 +49,9 @@ export function RaidRangeSnapshot({
   allStudents: RaidPartyStudentMap;
   recruitedStudentTiers: Record<string, number>;
   hasRecruitedStudentData: boolean;
-  onClear: () => void;
+  onClear: (() => void) | null;
 }) {
+  const wholeRange = onClear === null;
   if (loading && !rangeStats) {
     return <Skeleton className="h-56 w-full rounded-lg" />;
   }
@@ -63,8 +63,8 @@ export function RaidRangeSnapshot({
           "flex flex-wrap items-center justify-between gap-3 text-sm text-v2-fg-secondary",
         )}
       >
-        선택한 구간의 상세 통계가 없어요
-        <ClearButton onClear={onClear} />
+        {wholeRange ? "전체 구간의 상세 통계가 없어요" : "선택한 구간의 상세 통계가 없어요"}
+        {onClear ? <ClearButton onClear={onClear} /> : null}
       </div>
     );
   }
@@ -85,13 +85,15 @@ export function RaidRangeSnapshot({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h3 id="raid-range-snapshot-title" className="text-base font-semibold text-v2-fg">
-            선택 구간
+            {wholeRange ? "전체 구간" : "선택 구간"}
           </h3>
-          <p className="text-sm text-v2-fg-secondary tabular-nums">
-            {`전체 기록의 ${formatShare(totalCount > 0 ? size / totalCount : 0)}`}
-          </p>
+          {wholeRange ? null : (
+            <p className="text-sm text-v2-fg-secondary tabular-nums">
+              {`전체 기록의 ${formatShare(totalCount > 0 ? size / totalCount : 0)}`}
+            </p>
+          )}
         </div>
-        <ClearButton onClear={onClear} />
+        {onClear ? <ClearButton onClear={onClear} /> : null}
       </div>
 
       {/* Party counts, students and formations sit side by side on a wide panel (3 : 4 : 5), stacked below that. */}
@@ -130,48 +132,39 @@ export function RaidRangeSnapshot({
           <div className={COLUMN_CLASS_NAME}>
             <SnapshotHeading>많이 쓴 편성</SnapshotHeading>
             <ol className="flex flex-col gap-2">
-              {topCombos.map((combo, index) => {
-                const hiddenPartyCount = combo.parties.length - PREVIEW_PARTY_COUNT;
-                return (
-                  <li
-                    // biome-ignore lint/suspicious/noArrayIndexKey: The list keeps the service's order.
-                    key={index}
-                    className="flex flex-col gap-1.5 rounded-md bg-v2-surface p-2.5"
-                  >
-                    <div className="flex items-baseline justify-between gap-2 text-sm">
-                      <span className="flex items-baseline gap-2">
-                        <span className="font-semibold text-v2-fg-tertiary tabular-nums">{`#${index + 1}`}</span>
-                        <span className="font-semibold text-v2-fg tabular-nums">{formatShare(combo.count / size)}</span>
-                      </span>
-                      <span className="text-xs text-v2-fg-secondary tabular-nums">{`${combo.parties.length}파티`}</span>
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      {combo.parties.slice(0, PREVIEW_PARTY_COUNT).map((party, partyIndex) => (
-                        <div
-                          // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
-                          key={partyIndex}
-                          className="grid grid-cols-[0.75rem_minmax(0,1fr)] items-center gap-2"
-                        >
-                          <span aria-hidden="true" className="text-center text-xs text-v2-fg-tertiary tabular-nums">
-                            {partyIndex + 1}
-                          </span>
-                          <RaidPartySlots
-                            label={`${index + 1}번째 편성 ${partyIndex + 1}파티`}
-                            slots={partySlotsFromServer(
-                              party,
-                              allStudents,
-                              hasRecruitedStudentData ? recruitedStudentTiers : null,
-                            )}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                    {hiddenPartyCount > 0 ? (
-                      <p className="text-xs text-v2-fg-tertiary">{`외 ${hiddenPartyCount}파티`}</p>
-                    ) : null}
-                  </li>
-                );
-              })}
+              {topCombos.map((combo, index) => (
+                <li
+                  // biome-ignore lint/suspicious/noArrayIndexKey: The list keeps the service's order.
+                  key={index}
+                  className="flex flex-col gap-1.5 rounded-md bg-v2-surface p-2.5"
+                >
+                  <div className="flex items-baseline gap-2 text-sm">
+                    <span className="font-semibold text-v2-fg-tertiary tabular-nums">{`#${index + 1}`}</span>
+                    <span className="font-semibold text-v2-fg tabular-nums">{formatShare(combo.count / size)}</span>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    {combo.parties.map((party, partyIndex) => (
+                      <div
+                        // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
+                        key={partyIndex}
+                        className="grid grid-cols-[0.75rem_minmax(0,1fr)] items-center gap-2"
+                      >
+                        <span aria-hidden="true" className="text-center text-xs text-v2-fg-tertiary tabular-nums">
+                          {partyIndex + 1}
+                        </span>
+                        <RaidPartySlots
+                          label={`${index + 1}번째 편성 ${partyIndex + 1}파티`}
+                          slots={partySlotsFromServer(
+                            party,
+                            allStudents,
+                            hasRecruitedStudentData ? recruitedStudentTiers : null,
+                          )}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </li>
+              ))}
             </ol>
           </div>
         ) : null}
@@ -179,10 +172,10 @@ export function RaidRangeSnapshot({
 
       <div className="flex flex-wrap justify-end gap-2">
         <Link to={links.students} className={actionClassName}>
-          이 구간 학생 메타 보기 →
+          {wholeRange ? "학생 메타 보기 →" : "이 구간 학생 메타 보기 →"}
         </Link>
         <Link to={links.ranks} className={actionClassName}>
-          이 구간 상위권 편성 보기 →
+          {wholeRange ? "상위권 편성 보기 →" : "이 구간 상위권 편성 보기 →"}
         </Link>
       </div>
     </section>

@@ -1433,6 +1433,16 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
     padding-inline: var(--v2-gutter);
   }
 
+  /* Section tabs inside the main column (ScreenTabs standalone) sit in the padded column, so they keep the side-by-side
+     alignment instead of the full-bleed toolbar's. */
+  .v2-tabs[data-standalone="true"] {
+    margin-left: -0.75rem;
+  }
+
+  .v2-tabs[data-standalone="true"] .v2-tabs-list {
+    padding-inline: 0;
+  }
+
   .v2-hidden-stacked {
     display: none;
   }
