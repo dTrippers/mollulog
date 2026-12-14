@@ -79,31 +79,42 @@ export type PartySlotView = {
   // The total tier: 1–5 stars, 6–9 exclusive weapon levels 1–4. Null when the record has none.
   tier: number | null;
   isAssist: boolean;
+  // Starting skill order (1..5) when the rank or video record carries it.
+  startingSkillOrder?: number | null;
   // Set when the Sensei has signed in and has not recruited the student.
   unrecruited: boolean;
 };
 
 type ServerSlotSource = {
   slot: "student" | "empty";
-  student?: { uid: string; tier: number; weaponTier?: number; isAssist?: boolean };
+  student?: { uid: string; tier: number; weaponTier?: number; isAssist?: boolean; startingSkillOrder?: number | null };
 };
 
-type RankSlotSource = { studentUid: string | null; tier: number | null; isAssist: boolean | null };
+type RankSlotSource = {
+  studentUid: string | null;
+  tier: number | null;
+  isAssist: boolean | null;
+  startingSkillOrder?: number | null;
+};
 
 function slotView(
   uid: string | null,
   tier: number | null,
   isAssist: boolean,
+  startingSkillOrder: number | null,
   students: RaidPartyStudentMap,
   recruitedStudentTiers: Record<string, number> | null,
 ): PartySlotView {
-  if (!uid) return { uid: null, name: null, tier: null, isAssist: false, unrecruited: false };
+  if (!uid) {
+    return { uid: null, name: null, tier: null, isAssist: false, startingSkillOrder: null, unrecruited: false };
+  }
   const student = students[uid];
   return {
     uid,
     name: student?.name ?? null,
     tier,
     isAssist,
+    startingSkillOrder,
     unrecruited: recruitedStudentTiers !== null && !isRecruitedStudent(uid, student, recruitedStudentTiers),
   };
 }
@@ -116,9 +127,16 @@ export function partySlotsFromServer(
 ): PartySlotView[] {
   return party.students.map((slot) => {
     const student = slot.slot === "empty" ? undefined : slot.student;
-    if (!student) return slotView(null, null, false, students, recruitedStudentTiers);
+    if (!student) return slotView(null, null, false, null, students, recruitedStudentTiers);
     const total = Number(student.tier || 0) + Number(student.weaponTier || 0);
-    return slotView(student.uid, total > 0 ? total : null, student.isAssist ?? false, students, recruitedStudentTiers);
+    return slotView(
+      student.uid,
+      total > 0 ? total : null,
+      student.isAssist ?? false,
+      student.startingSkillOrder ?? null,
+      students,
+      recruitedStudentTiers,
+    );
   });
 }
 
@@ -129,6 +147,13 @@ export function partySlotsFromRank(
   recruitedStudentTiers: Record<string, number> | null,
 ): PartySlotView[] {
   return slots.map((slot) =>
-    slotView(slot.studentUid, slot.tier, slot.isAssist ?? false, students, recruitedStudentTiers),
+    slotView(
+      slot.studentUid,
+      slot.tier,
+      slot.isAssist ?? false,
+      slot.startingSkillOrder ?? null,
+      students,
+      recruitedStudentTiers,
+    ),
   );
 }

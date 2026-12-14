@@ -13,6 +13,7 @@ import {
   STUDENT_DETAIL_ACTION_ICON,
 } from "~/components/v2/features/raids/RaidPartyCard";
 import { PanelAction, PanelSheet, ScreenTabs } from "~/components/v2/layout";
+import { v2FocusRing } from "~/components/v2/layout/styles";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Pagination } from "~/components/v2/primitives/Pagination";
 import { RemovableChip } from "~/components/v2/primitives/RemovableChip";
@@ -473,39 +474,37 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
               }))
             }
           />
-          {signedIn ? (
-            <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 pt-0.5">
+            <div className="relative">
               <Switch
                 id="raid-ranks-filter-not-owned"
                 size="sm"
-                checked={filterState.filterNotOwned}
+                checked={signedIn && filterState.filterNotOwned}
+                disabled={!signedIn}
                 onCheckedChange={(checked) => setFilterState((previous) => ({ ...previous, filterNotOwned: checked }))}
                 label="내가 모집하지 않은 학생 제외"
               />
-              {filterState.filterNotOwned ? (
-                <Switch
-                  id="raid-ranks-allow-borrowed"
-                  size="sm"
-                  checked={filterState.allowBorrowedStudent}
-                  onCheckedChange={(checked) =>
-                    setFilterState((previous) => ({ ...previous, allowBorrowedStudent: checked }))
-                  }
-                  label="조력자 1명 허용"
+              {!signedIn ? (
+                <button
+                  type="button"
+                  onClick={showSignIn}
+                  aria-label="로그인 후 내가 모집하지 않은 학생 제외 필터 사용"
+                  className={cn("absolute inset-0 cursor-pointer rounded-md", v2FocusRing)}
                 />
               ) : null}
             </div>
-          ) : (
-            <div className="flex items-center justify-between gap-2 rounded-md bg-v2-inset px-2.5 py-2">
-              <span className="min-w-0 text-left text-xs text-v2-fg-secondary">내가 모집하지 않은 학생 제외</span>
-              <button
-                type="button"
-                onClick={showSignIn}
-                className={v2ButtonClassName({ variant: "secondary", size: "sm", className: "shrink-0" })}
-              >
-                로그인
-              </button>
-            </div>
-          )}
+            {signedIn && filterState.filterNotOwned ? (
+              <Switch
+                id="raid-ranks-allow-borrowed"
+                size="sm"
+                checked={filterState.allowBorrowedStudent}
+                onCheckedChange={(checked) =>
+                  setFilterState((previous) => ({ ...previous, allowBorrowedStudent: checked }))
+                }
+                label="조력자 1명 허용"
+              />
+            ) : null}
+          </div>
         </div>
       </div>
     </PanelSheet>
@@ -735,8 +734,10 @@ function FormationList({
                   }
                   parties={forDisplay(parties)}
                   stats={[
-                    { label: "최고 점수", value: formation.maxScore.toLocaleString() },
-                    { label: "최고 시간", value: clearTimeOf(formation.maxScore) },
+                    {
+                      label: "최고 점수/시간",
+                      value: <ScoreWithTime score={formation.maxScore} time={clearTimeOf(formation.maxScore)} />,
+                    },
                     { label: "최고 순위", value: `${formation.maxRank.toLocaleString()}위` },
                   ]}
                   tierBadge={tierBadgeFor(parties)}
@@ -872,8 +873,10 @@ function RankList({
               }
               parties={parties}
               stats={[
-                { label: "점수", value: rank.score.toLocaleString() },
-                { label: "클리어 시간", value: clearTimeOf(rank.score) },
+                {
+                  label: "점수/시간",
+                  value: <ScoreWithTime score={rank.score} time={clearTimeOf(rank.score)} />,
+                },
               ]}
               tierBadge={tierBadgeFor(parties)}
               getStudentActions={getStudentActions}
@@ -904,6 +907,15 @@ function RankList({
         getHref={pageHref}
       />
     </div>
+  );
+}
+
+function ScoreWithTime({ score, time }: { score: number; time: string }) {
+  return (
+    <span className="flex flex-col">
+      <span>{score.toLocaleString()}</span>
+      <span className="text-xs font-normal text-v2-fg-secondary">{time}</span>
+    </span>
   );
 }
 

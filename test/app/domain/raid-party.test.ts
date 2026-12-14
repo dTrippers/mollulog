@@ -20,9 +20,21 @@ describe("party slots", () => {
       null,
     );
     expect(slots).toEqual([
-      { uid: "a", name: "학생A", tier: 8, isAssist: true, unrecruited: false },
-      { uid: null, name: null, tier: null, isAssist: false, unrecruited: false },
+      { uid: "a", name: "학생A", tier: 8, isAssist: true, startingSkillOrder: null, unrecruited: false },
+      { uid: null, name: null, tier: null, isAssist: false, startingSkillOrder: null, unrecruited: false },
     ]);
+  });
+
+  it("preserves starting skill order on rank slots", () => {
+    const slots = partySlotsFromRank(
+      [
+        { studentUid: "a", tier: 9, isAssist: false, startingSkillOrder: 1 },
+        { studentUid: "b", tier: 5, isAssist: true, startingSkillOrder: 4 },
+      ],
+      students,
+      null,
+    );
+    expect(slots.map((slot) => slot.startingSkillOrder)).toEqual([1, 4]);
   });
 
   it("marks unrecruited students only when the recruited tiers are given", () => {

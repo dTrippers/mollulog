@@ -9,6 +9,7 @@ import { EmptyPartySlot } from "../raid-records/PartySlotGroups";
 import { StudentThumb } from "../students/StudentThumb";
 import { splitVisibleStudentName } from "../students/split-student-name";
 import { TierFace, tierMeaning } from "../students/TierFace";
+import { StartingSkillBadge } from "../walkthroughs/walkthrough-parts";
 
 export type RaidPartyStudentAction = {
   key: string;
@@ -26,12 +27,12 @@ export const EXCLUDE_ACTION_ICON = MinusCircleIcon;
 
 const SLOT_COUNT = 6;
 
-// The in-game assist mark: a blue "A" on the portrait's top-left corner.
+// The in-game assist mark: a blue "A" on the portrait's bottom-left corner.
 function AssistMark() {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute top-0.5 left-0.5 flex size-4 items-center justify-center rounded-sm bg-v2-attr-blue text-[0.625rem] leading-none font-bold text-v2-on-media"
+      className="pointer-events-none absolute bottom-0 left-0 z-10 flex size-4 items-center justify-center rounded-tr rounded-bl-md bg-v2-attr-blue text-[0.625rem] leading-none font-bold text-v2-on-media"
     >
       A
     </span>
@@ -60,6 +61,7 @@ function PartySlot({
   const accessibleName = [
     slot.name ?? "알 수 없는 학생",
     slot.tier ? tierMeaning(slot.tier) : null,
+    slot.startingSkillOrder != null ? `시작 스킬 ${slot.startingSkillOrder}번` : null,
     slot.isAssist ? "조력자" : null,
     slot.unrecruited ? "미모집" : null,
   ]
@@ -81,6 +83,7 @@ function PartySlot({
           openActionLabel="메뉴"
           expanded={open}
         />
+        {slot.startingSkillOrder != null ? <StartingSkillBadge order={slot.startingSkillOrder} /> : null}
         {slot.isAssist ? <AssistMark /> : null}
       </div>
       {reserveTierLine ? (
