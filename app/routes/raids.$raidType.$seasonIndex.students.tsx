@@ -9,7 +9,6 @@ import { RoundStudentImage } from "~/components/v2/features/students/RoundStuden
 import { TierFace } from "~/components/v2/features/students/TierFace";
 import { PanelAction, PanelSheet } from "~/components/v2/layout";
 import { v2FocusRing } from "~/components/v2/layout/styles";
-import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { RemovableChip } from "~/components/v2/primitives/RemovableChip";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
@@ -470,7 +469,11 @@ const ROW_GRID = cn(
   "@min-[60rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_6.75rem_minmax(0,1fr)_auto_1.5rem]",
 );
 const QUICK_ACTION = cn(
-  "inline-flex min-h-[26px] items-center rounded-md bg-v2-inset px-2 text-xs whitespace-nowrap text-v2-fg-secondary hover:bg-v2-filled-hover hover:text-v2-fg v2-interaction-transition",
+  "inline-flex min-h-[26px] items-center rounded-md bg-v2-surface px-2 text-xs whitespace-nowrap text-v2-fg-secondary ring-1 ring-v2-divider ring-inset hover:bg-v2-filled-hover hover:text-v2-fg v2-interaction-transition",
+  v2FocusRing,
+);
+const DETAIL_ACTION = cn(
+  "inline-flex min-h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-v2-surface px-2.5 text-xs font-medium whitespace-nowrap text-v2-fg ring-1 ring-v2-divider ring-inset hover:bg-v2-filled-hover v2-interaction-transition",
   v2FocusRing,
 );
 const VIEW_CELL = "col-span-3 col-start-2 min-w-0 @min-[36rem]:col-span-1 @min-[36rem]:col-start-auto";
@@ -624,8 +627,20 @@ function StudentMetaRow({
     );
   }
 
+  const detailImpactRows = compareDifficulties
+    ? compareDifficulties.map((item) => ({
+        key: item,
+        difficulty: item,
+        loading: byDifficulty === null,
+        impact: studentImpactState(
+          byDifficulty?.[item]?.studentUsage.find((usage) => usage.studentUid === row.uid)?.impact ?? null,
+        ),
+      }))
+    : [{ key: "scope", difficulty: null, loading: false, impact: row.impact }];
+  const showDetailImpact = detailImpactRows.some((item) => item.loading || item.impact.kind !== "unavailable");
+
   return (
-    <li className={cn("border-b border-v2-divider last:border-b-0", expanded && "bg-v2-inset")}>
+    <li className="border-b border-v2-divider last:border-b-0">
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: The chevron button is the keyboard control; the row click is a larger target for it. */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: The chevron button is the keyboard control; the row click is a larger target for it. */}
       <div
@@ -678,7 +693,7 @@ function StudentMetaRow({
           aria-label={`${studentName} 상세 ${expanded ? "접기" : "펼치기"}`}
           onClick={onToggle}
           className={cn(
-            "col-start-4 row-start-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition @min-[36rem]:col-start-5 @min-[60rem]:col-start-6",
+            "col-start-4 row-start-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-filled-hover hover:text-v2-fg v2-interaction-transition @min-[36rem]:col-start-5 @min-[60rem]:col-start-6",
             v2FocusRing,
           )}
         >
@@ -692,39 +707,84 @@ function StudentMetaRow({
         </button>
       </div>
       {expanded ? (
-        <div id={detailId} className="grid gap-v2-block-gap px-3.5 pt-1 pb-v2-block-p @min-[44rem]:grid-cols-2">
-          <DetailBlock title="성장도별 출전 (모집 진하게 · 조력 옅게)">
+        <div
+          id={detailId}
+          className="mx-3.5 mb-2.5 grid gap-4 rounded-md bg-v2-inset p-3.5 @min-[44rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @min-[44rem]:gap-5"
+        >
+          <DetailBlock
+            title="성장도별 출전"
+            legend={
+              <span className="inline-flex items-center gap-2 text-[0.6875rem] font-normal text-v2-fg-tertiary">
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-1.5 rounded-full bg-v2-fg-secondary" aria-hidden="true" />
+                  모집
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-1.5 rounded-full bg-v2-fg-secondary opacity-40" aria-hidden="true" />
+                  조력
+                </span>
+              </span>
+            }
+          >
             <TierRows usage={row.usage} myBucket={myBucket} />
           </DetailBlock>
-          <div className="flex flex-col gap-v2-block-gap">
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-              {difficulties.length > 1
-                ? difficulties.map((item) => (
-                    <Fragment key={item}>
-                      <dt className="text-v2-fg-tertiary">
-                        <DifficultyName difficulty={item} />
-                        {" 출전율"}
-                      </dt>
-                      <dd className="text-v2-fg tabular-nums">
-                        {byDifficulty ? formatShare(usageRatioIn(byDifficulty[item], row.uid)) : "…"}
-                      </dd>
-                    </Fragment>
-                  ))
-                : null}
-              <dt className="text-v2-fg-tertiary">모집 · 조력</dt>
-              <dd className="text-v2-fg tabular-nums">
-                {`${formatShare(sampleSize > 0 ? row.usage.ownCount / sampleSize : 0)} · ${formatShare(sampleSize > 0 ? row.usage.assistCount / sampleSize : 0)}`}
-              </dd>
-              <dt className="text-v2-fg-tertiary">클리어 시간 영향</dt>
-              <dd>
-                <ImpactValue impact={row.impact} />
-              </dd>
-            </dl>
-            <div className="flex flex-wrap gap-2">
-              <Link to={includePath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
-                이 학생 포함 편성 보기 →
+          <div className="flex flex-col justify-between gap-3 @min-[44rem]:border-l @min-[44rem]:border-v2-divider @min-[44rem]:pl-5">
+            <div className="flex flex-col gap-3">
+              {showDetailImpact ? (
+                <DetailBlock title="클리어 시간 · 파티 영향">
+                  <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-sm">
+                    {detailImpactRows.map((item) => (
+                      <Fragment key={item.key}>
+                        {item.difficulty ? (
+                          <dt className="text-xs text-v2-fg-tertiary">
+                            <DifficultyName difficulty={item.difficulty} />
+                          </dt>
+                        ) : (
+                          <dt className="sr-only">영향</dt>
+                        )}
+                        <dd className={cn(!item.difficulty && "col-span-2")}>
+                          {item.loading ? (
+                            <Skeleton className="h-4 w-32 rounded-md" />
+                          ) : (
+                            <ImpactValue impact={item.impact} />
+                          )}
+                        </dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                </DetailBlock>
+              ) : null}
+              {view !== "summary" ? (
+                <DetailBlock title="출전 요약">
+                  <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 text-xs">
+                    {difficulties.length > 1
+                      ? difficulties.map((item) => (
+                          <Fragment key={item}>
+                            <dt className="text-v2-fg-tertiary">
+                              <DifficultyName difficulty={item} />
+                            </dt>
+                            <dd className="text-v2-fg tabular-nums">
+                              {byDifficulty ? formatShare(usageRatioIn(byDifficulty[item], row.uid)) : "…"}
+                            </dd>
+                          </Fragment>
+                        ))
+                      : null}
+                    <dt className="text-v2-fg-tertiary">모집 · 조력</dt>
+                    <dd className="text-v2-fg tabular-nums">
+                      {`${formatShare(sampleSize > 0 ? row.usage.ownCount / sampleSize : 0)} · ${formatShare(sampleSize > 0 ? row.usage.assistCount / sampleSize : 0)}`}
+                    </dd>
+                  </dl>
+                </DetailBlock>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <Link to={`/students/${row.uid}`} className={DETAIL_ACTION}>
+                학생부 보기 →
               </Link>
-              <Link to={excludePath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
+              <Link to={includePath} className={DETAIL_ACTION}>
+                포함 편성 보기 →
+              </Link>
+              <Link to={excludePath} className={DETAIL_ACTION}>
                 제외하고 보기 →
               </Link>
             </div>
@@ -737,7 +797,7 @@ function StudentMetaRow({
 
 function MyTierChip({ tier }: { tier: number }) {
   return (
-    <span className="inline-flex h-4 shrink-0 items-center rounded-sm bg-v2-inset px-1 text-[0.6875rem] font-medium text-v2-fg-secondary ring-1 ring-v2-divider ring-inset">
+    <span className="inline-flex h-4 shrink-0 items-center rounded-sm bg-v2-surface px-1 text-[0.6875rem] font-medium text-v2-fg-secondary ring-1 ring-v2-divider ring-inset">
       <TierFace tier={tier} iconClassName="size-2.5" />
       <span className="sr-only">내 학생 성장도</span>
     </span>
@@ -747,7 +807,7 @@ function MyTierChip({ tier }: { tier: number }) {
 function UsageCell({ ratio, usage, sampleSize }: { ratio: number; usage: RangeStatsStudentUsage; sampleSize: number }) {
   return (
     <span className="grid min-w-0 grid-cols-[auto] items-center gap-x-1.5 @min-[36rem]:grid-cols-[minmax(0,1fr)_2.75rem] @min-[48rem]:gap-x-2">
-      <span className="hidden h-1.5 overflow-hidden rounded-full bg-v2-inset @min-[36rem]:block" aria-hidden="true">
+      <span className="hidden h-1.5 overflow-hidden rounded-full bg-v2-divider @min-[36rem]:block" aria-hidden="true">
         <span className="block h-full rounded-full bg-v2-accent" style={{ width: `${Math.min(1, ratio) * 100}%` }} />
       </span>
       <span className="text-right text-sm font-bold text-v2-fg tabular-nums">
@@ -784,7 +844,7 @@ function DifficultyUsageBars({
           className="grid grid-cols-[2.25rem_minmax(1rem,1fr)_2rem] items-center gap-1 text-[0.6875rem] whitespace-nowrap @min-[48rem]:grid-cols-[2.25rem_minmax(1.5rem,1fr)_2.5rem] @min-[48rem]:gap-1.5"
         >
           <span className="truncate text-v2-fg-tertiary">{difficultyLabel(value.difficulty)}</span>
-          <span className="h-1.5 overflow-hidden rounded-full bg-v2-inset" aria-hidden="true">
+          <span className="h-1.5 overflow-hidden rounded-full bg-v2-divider" aria-hidden="true">
             <span
               className="block h-full rounded-full"
               style={{ width: `${(value.ratio / max) * 100}%`, backgroundColor: difficultyColor(value.difficulty) }}
@@ -797,10 +857,21 @@ function DifficultyUsageBars({
   );
 }
 
-function DetailBlock({ title, children }: { title: string; children: React.ReactNode }) {
+function DetailBlock({
+  title,
+  legend,
+  children,
+}: {
+  title: string;
+  legend?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <h3 className="text-xs font-semibold text-v2-fg-tertiary">{title}</h3>
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold text-v2-fg-tertiary">{title}</h3>
+        {legend}
+      </div>
       {children}
     </div>
   );
@@ -812,7 +883,7 @@ function UsageSplitBar({ usage }: { usage: RangeStatsStudentUsage }) {
   const ownShare = total > 0 ? usage.ownCount / total : 0;
   return (
     <span className="flex min-w-0 flex-col gap-1">
-      <span className="flex h-2 w-full overflow-hidden rounded-full bg-v2-inset" aria-hidden="true">
+      <span className="flex h-2 w-full overflow-hidden rounded-full bg-v2-divider" aria-hidden="true">
         <span className="bg-v2-attr-green" style={{ width: `${ownShare * 100}%` }} />
         <span className="bg-v2-accent" style={{ width: `${total > 0 ? (1 - ownShare) * 100 : 0}%` }} />
       </span>
@@ -851,7 +922,7 @@ function TierStack({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucke
   const top = major.length > 0 ? major : ranked.slice(0, 1);
   return (
     <span className="flex min-w-0 flex-col gap-1">
-      <span className="flex h-2.5 w-full rounded-sm bg-v2-inset" aria-hidden="true">
+      <span className="flex h-2.5 w-full rounded-sm bg-v2-divider" aria-hidden="true">
         {shares
           .filter((item) => item.share > 0)
           .map((item) => (
@@ -937,22 +1008,31 @@ function TierRows({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucket
           <li
             key={bucket.key}
             className={cn(
-              "grid grid-cols-[2.5rem_3rem_minmax(0,1fr)_3rem] items-center gap-2 text-xs",
+              "grid grid-cols-[2.5rem_3rem_minmax(0,1fr)] items-center gap-2 text-xs",
               mine && "font-semibold",
             )}
           >
             <TierBucketLabel bucket={bucket} />
-            <span className="text-right text-v2-fg-tertiary tabular-nums">
+            <span className="text-right text-v2-fg-secondary tabular-nums">
               {formatShare(total > 0 ? all / total : 0)}
             </span>
-            <span className="flex h-1.5 overflow-hidden rounded-full bg-v2-surface" aria-hidden="true">
-              <span className={bucket.colorClassName} style={{ width: `${total > 0 ? (owned / total) * 100 : 0}%` }} />
-              <span
-                className={cn(bucket.colorClassName, "opacity-45")}
-                style={{ width: `${total > 0 ? (assisted / total) * 100 : 0}%` }}
-              />
+            <span className="flex items-center gap-2">
+              <span className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-v2-surface" aria-hidden="true">
+                <span
+                  className={bucket.colorClassName}
+                  style={{ width: `${total > 0 ? (owned / total) * 100 : 0}%` }}
+                />
+                <span
+                  className={cn(bucket.colorClassName, "opacity-45")}
+                  style={{ width: `${total > 0 ? (assisted / total) * 100 : 0}%` }}
+                />
+              </span>
+              {mine ? (
+                <span className="shrink-0 rounded-sm bg-v2-surface px-1.5 py-px text-[0.6875rem] font-medium text-v2-fg ring-1 ring-v2-divider ring-inset">
+                  내 학생
+                </span>
+              ) : null}
             </span>
-            <span className="text-right text-v2-fg-secondary">{mine ? "내 학생" : ""}</span>
           </li>
         );
       })}
