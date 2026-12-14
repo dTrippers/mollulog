@@ -467,16 +467,16 @@ type ImpactColumn = { key: string; difficulty: string | null };
 // with narrower columns until 48rem; below 60rem the quick actions leave the row for the view's columns and stay in the
 // details.
 const ROW_GRID = cn(
-  "grid grid-cols-[1.375rem_minmax(0,1fr)_auto_1.5rem] items-center gap-x-2.5 gap-y-1.5 px-3.5",
-  "@min-[36rem]:grid-cols-[1.25rem_minmax(8.5rem,9.5rem)_7.75rem_minmax(0,1fr)_1.5rem] @min-[36rem]:gap-x-2.5",
-  "@min-[48rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.25rem_minmax(0,1fr)_1.5rem] @min-[48rem]:gap-x-3",
-  "@min-[60rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.5rem_minmax(0,1fr)_auto_1.5rem]",
+  "grid grid-cols-[1.375rem_minmax(0,1fr)_auto_1.5rem] items-center gap-x-3 gap-y-2 px-4",
+  "@min-[36rem]:grid-cols-[1.25rem_minmax(8.5rem,9.5rem)_8rem_minmax(0,1fr)_1.5rem] @min-[36rem]:gap-x-3",
+  "@min-[48rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.5rem_minmax(0,1fr)_1.5rem] @min-[48rem]:gap-x-4",
+  "@min-[60rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.75rem_minmax(0,1fr)_auto_1.5rem]",
 );
 const VIEW_CELL = "col-span-3 col-start-2 min-w-0 @min-[36rem]:col-span-1 @min-[36rem]:col-start-auto";
 
 function summaryColumnsClassName(compare: boolean): string {
   return cn(
-    "grid min-w-0 grid-cols-1 items-center gap-2 @min-[36rem]:gap-2.5 @min-[48rem]:gap-4",
+    "grid min-w-0 grid-cols-1 items-center gap-2.5 @min-[36rem]:gap-3.5 @min-[48rem]:gap-5",
     compare ? "@min-[36rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)]" : "grid-cols-1",
   );
 }
@@ -501,7 +501,7 @@ function MetaTableHeader({
       aria-hidden="true"
       className={cn(
         ROW_GRID,
-        "hidden items-end border-b border-v2-divider pt-1.5 pb-1.5 text-[0.6875rem] text-v2-fg-tertiary @min-[36rem]:grid",
+        "hidden items-end border-b border-v2-divider py-2.5 text-[0.6875rem] text-v2-fg-tertiary @min-[36rem]:grid",
       )}
     >
       <span className="text-center">#</span>
@@ -642,10 +642,10 @@ function StudentMetaRow({
           if ((event.target as HTMLElement).closest("a, button")) return;
           onToggle();
         }}
-        className={cn(ROW_GRID, "cursor-pointer py-1.5 hover:bg-v2-hover v2-interaction-transition")}
+        className={cn(ROW_GRID, "cursor-pointer py-2.5 hover:bg-v2-hover v2-interaction-transition")}
       >
         <span className="text-center text-xs font-semibold text-v2-fg-tertiary tabular-nums">{rank}</span>
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2.5">
           <RoundStudentImage studentUid={row.uid} size={8} />
           <span className="flex min-w-0 flex-col">
             <span className="flex min-w-0 flex-wrap items-center gap-x-1">
@@ -711,7 +711,7 @@ function StudentMetaRow({
       {expanded ? (
         <div
           id={detailId}
-          className="mx-3.5 grid gap-4 border-t border-v2-divider py-3.5 @min-[44rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @min-[44rem]:gap-5"
+          className="mx-4 grid gap-5 border-t border-v2-divider py-4 @min-[44rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @min-[44rem]:gap-6"
         >
           <DetailBlock
             title="성장도별 출전"
@@ -823,7 +823,7 @@ function UsageCell({
   const ownRatio = sampleSize > 0 ? usage.ownCount / sampleSize : 0;
   const assistRatio = sampleSize > 0 ? usage.assistCount / sampleSize : 0;
   return (
-    <span className="flex min-w-0 flex-col gap-0.5">
+    <span className="flex min-w-0 flex-col gap-1">
       <span className="grid min-w-0 grid-cols-[auto] items-center gap-x-1.5 @min-[36rem]:grid-cols-[minmax(0,1fr)_2.75rem] @min-[48rem]:gap-x-2">
         <span className="hidden h-2 overflow-hidden rounded-full bg-v2-divider @min-[36rem]:flex" aria-hidden="true">
           {ownPortion > 0 ? (
@@ -866,7 +866,7 @@ function DifficultyUsageBars({
   const values = difficulties.map((item) => ({ difficulty: item, ratio: usageRatioIn(byDifficulty[item], uid) }));
   const max = Math.max(0.01, ...values.map((value) => value.ratio));
   return (
-    <span className="grid gap-0.5">
+    <span className="grid gap-1">
       {values.map((value) => (
         <span
           key={value.difficulty}
@@ -932,7 +932,7 @@ function TierStack({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucke
   const major = ranked.filter((item) => item.share >= 0.1).slice(0, 3);
   const top = major.length > 0 ? major : ranked.slice(0, 1);
   return (
-    <span className="flex min-w-0 flex-col gap-1">
+    <span className="flex min-w-0 flex-col gap-1.5">
       <span className="flex h-2.5 w-full rounded-sm bg-v2-divider" aria-hidden="true">
         {shares
           .filter((item) => item.share > 0)
@@ -1009,7 +1009,7 @@ function TierRows({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucket
   const assist = bucketTierCounts(usage.assistsByTier);
   const total = TIER_BUCKETS.reduce((sum, bucket) => sum + own[bucket.key] + assist[bucket.key], 0);
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="flex flex-col gap-1.5">
       {TIER_BUCKETS.map((bucket) => {
         const owned = own[bucket.key];
         const assisted = assist[bucket.key];

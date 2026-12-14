@@ -38,7 +38,7 @@ export function RaidRankStudentPicker({
     <div className="flex flex-col gap-2">
       <SearchInput value={search} onChange={setSearch} aria-label={label} placeholder="학생 이름" />
       {results.length > 0 ? (
-        <ul className="flex flex-col gap-0.5 rounded-md border border-v2-divider p-1">
+        <ul className="flex flex-col gap-0.5">
           {results.map((student) => (
             <li key={student.uid} className="min-w-0">
               <button
@@ -61,12 +61,12 @@ export function RaidRankStudentPicker({
         </ul>
       ) : null}
       {selected.length > 0 ? (
-        <ul className="flex flex-col gap-1.5">
+        <ul className="flex flex-col divide-y divide-v2-divider">
           {selected.map(({ uid, tiers }) => {
             const student = students.find((candidate) => candidate.uid === uid);
             const name = student?.name ?? "알 수 없는 학생";
             return (
-              <li key={uid} className="flex flex-col gap-2 rounded-md border border-v2-divider p-2">
+              <li key={uid} className="flex flex-col gap-1.5 py-1.5 first:pt-0 last:pb-0">
                 <div className="flex items-center gap-2">
                   <RoundStudentImage studentUid={uid} size={6} />
                   <span className="min-w-0 grow truncate text-sm font-medium text-v2-fg">{name}</span>
@@ -82,8 +82,12 @@ export function RaidRankStudentPicker({
                     <XMarkIcon className="size-4" aria-hidden="true" />
                   </button>
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  <ToggleChip pressed={tiers.length === 0} onPressedChange={() => onSelect({ uid, tiers: [] })}>
+                <div className="flex flex-nowrap items-center gap-0.5 overflow-x-auto">
+                  <ToggleChip
+                    pressed={tiers.length === 0}
+                    onPressedChange={() => onSelect({ uid, tiers: [] })}
+                    className="shrink-0 px-1.5"
+                  >
                     전체
                   </ToggleChip>
                   {(student?.tiers ?? [])
@@ -102,6 +106,7 @@ export function RaidRankStudentPicker({
                               tiers: pressed ? tiers.filter((item) => item !== tier) : [...tiers, tier],
                             })
                           }
+                          className="shrink-0 px-1.5"
                         >
                           <TierFace tier={tier} iconClassName="size-3" />
                         </ToggleChip>
