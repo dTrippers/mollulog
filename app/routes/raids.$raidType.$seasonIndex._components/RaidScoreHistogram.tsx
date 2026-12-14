@@ -342,7 +342,10 @@ export default function RaidScoreHistogram({
 
   return (
     <div className="flex flex-col gap-v2-block-gap">
-      <section aria-labelledby="raid-clear-time-title" className="rounded-lg bg-v2-surface p-v2-block-p">
+      <section
+        aria-labelledby="raid-clear-time-title"
+        className="flex flex-col gap-v2-block-gap rounded-lg bg-v2-surface p-v2-block-p"
+      >
         <HistogramChart
           titleId="raid-clear-time-title"
           overviewDistribution={overviewDistribution}
@@ -377,21 +380,21 @@ export default function RaidScoreHistogram({
           onSelectRange={selectRange}
           onSelectBand={selectBand}
         />
-      </section>
 
-      {selectedRange ? (
-        <RaidRangeSnapshot
-          rangeStats={displayedRangeStats}
-          loading={detailLoading}
-          sampleSize={selectedSampleSize}
-          totalCount={overviewDistribution.totalCount}
-          links={rangeLinks(selectedRangeScoreBounds(selectedRange, overviewDistribution))}
-          allStudents={allStudents}
-          recruitedStudentTiers={recruitedStudentTiers}
-          hasRecruitedStudentData={hasRecruitedStudentData}
-          onClear={() => setSelectedRange(null)}
-        />
-      ) : null}
+        {selectedRange ? (
+          <RaidRangeSnapshot
+            rangeStats={displayedRangeStats}
+            loading={detailLoading}
+            sampleSize={selectedSampleSize}
+            totalCount={overviewDistribution.totalCount}
+            links={rangeLinks(selectedRangeScoreBounds(selectedRange, overviewDistribution))}
+            allStudents={allStudents}
+            recruitedStudentTiers={recruitedStudentTiers}
+            hasRecruitedStudentData={hasRecruitedStudentData}
+            onClear={() => setSelectedRange(null)}
+          />
+        ) : null}
+      </section>
 
       <RaidChartSaveToast visible={myScore.toastVisible} />
     </div>
@@ -403,7 +406,7 @@ function RaidScoreHistogramSkeleton() {
     <div className="flex flex-col gap-v2-block-gap" aria-hidden="true">
       <section className="rounded-lg bg-v2-surface p-v2-block-p">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-bold text-v2-fg">{HISTOGRAM_TITLE}</h2>
+          <h2 className="text-base font-semibold text-v2-fg">{HISTOGRAM_TITLE}</h2>
           <Skeleton className="h-7 w-44" />
         </div>
         <Skeleton className="mt-2 h-4 w-48" />
@@ -517,7 +520,7 @@ function HistogramChart({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 id={titleId} className="text-sm font-bold text-v2-fg">
+        <h2 id={titleId} className="text-base font-semibold text-v2-fg">
           {HISTOGRAM_TITLE}
         </h2>
         {difficultyBandStats.length > 1 ? (

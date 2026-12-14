@@ -27,7 +27,6 @@ import {
   scoreToClearTime,
   seasonDifficulties,
   seasonScreenPath,
-  studentUsageRatio,
 } from "~/domain/raid-season-detail";
 import type { ClearTimeDistribution } from "~/lib/ranks/clear-time-distribution";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
@@ -43,7 +42,7 @@ import RaidScoreHistogram from "./raids.$raidType.$seasonIndex._components/RaidS
 import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/RaidUnavailableState";
 import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
-import { StudentValueRows } from "./raids.$raidType.$seasonIndex._components/StudentValueRows";
+import { type StudentValueRow, StudentValueRows } from "./raids.$raidType.$seasonIndex._components/StudentValueRows";
 import {
   MY_SCORE_STORAGE_PREFIX,
   useRaidChartMyScore,
@@ -89,8 +88,9 @@ export function shouldRevalidate({
   return defaultShouldRevalidate;
 }
 
-const CORE_STUDENT_COUNT = 4;
 const META_CHANGE_COUNT = 3;
+// The top formation previews its first parties; the rest are counted under them.
+const PREVIEW_PARTY_COUNT = 2;
 
 const teaserLinkClassName = v2ButtonClassName({ variant: "secondary", size: "sm", className: "mt-auto self-start" });
 
@@ -213,38 +213,28 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
           />
         </div>
 
-        <div className="@container">
-          <div className="grid grid-cols-1 gap-v2-block-gap @min-[32rem]:grid-cols-2 @min-[46rem]:grid-cols-3">
-            <MetaChangeCard
-              to={seasonScreenPath(`${raidPath}/compare`, defenseQuery)}
-              previousLabel={
-                previousRaid
-                  ? `${raidTypeLocale[previousRaid.raidType as keyof typeof raidTypeLocale] ?? previousRaid.raidType} #${previousRaid.seasonIndex}`
-                  : null
-              }
-              current={seasonStats.data}
-              previous={previousStats.data}
-              loading={
-                seasonStats.status === "loading" || (previousRaid !== null && previousStats.status === "loading")
-              }
-              allStudents={allStudents}
-            />
-            <CoreStudentsCard
-              to={seasonScreenPath(`${raidPath}/students`, defenseQuery)}
-              stats={seasonStats.data}
-              loading={seasonStats.status === "loading"}
-              allStudents={allStudents}
-            />
-            <TopComboCard
-              to={seasonScreenPath(`${raidPath}/ranks`, defenseQuery)}
-              stats={seasonStats.data}
-              loading={seasonStats.status === "loading"}
-              allStudents={allStudents}
-              recruitedStudentTiers={recruitedTiers}
-              bossUid={currentRaid.raidBoss.uid}
-              distribution={distribution}
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <MetaChangeCard
+            to={seasonScreenPath(`${raidPath}/compare`, defenseQuery)}
+            previousLabel={
+              previousRaid
+                ? `${raidTypeLocale[previousRaid.raidType as keyof typeof raidTypeLocale] ?? previousRaid.raidType} #${previousRaid.seasonIndex}`
+                : null
+            }
+            current={seasonStats.data}
+            previous={previousStats.data}
+            loading={seasonStats.status === "loading" || (previousRaid !== null && previousStats.status === "loading")}
+            allStudents={allStudents}
+          />
+          <TopComboCard
+            to={seasonScreenPath(`${raidPath}/ranks`, defenseQuery)}
+            stats={seasonStats.data}
+            loading={seasonStats.status === "loading"}
+            allStudents={allStudents}
+            recruitedStudentTiers={recruitedTiers}
+            bossUid={currentRaid.raidBoss.uid}
+            distribution={distribution}
+          />
         </div>
       </>
     );
@@ -285,10 +275,10 @@ function SectionCard({
       className={cn("flex min-w-0 flex-col gap-2.5 rounded-lg bg-v2-surface p-v2-block-p", className)}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={id} className="text-sm font-bold text-v2-fg">
+        <h2 id={id} className="text-base font-semibold text-v2-fg">
           {title}
         </h2>
-        {subtitle ? <span className="text-xs text-v2-fg-tertiary tabular-nums">{subtitle}</span> : null}
+        {subtitle ? <span className="text-sm text-v2-fg-secondary tabular-nums">{subtitle}</span> : null}
       </div>
       {children}
     </section>
@@ -363,7 +353,7 @@ function DifficultyPartyCounts({
             const total = buckets.reduce((sum, bucket) => sum + bucket.entryCount, 0);
             return (
               <div key={difficulty} className="flex flex-col gap-1.5">
-                <h3 className="text-sm font-semibold text-v2-fg">
+                <h3 className="text-sm font-semibold text-v2-fg-secondary">
                   <DifficultyName difficulty={difficulty} />
                 </h3>
                 {total === 0 ? (
@@ -502,6 +492,8 @@ function TeaserLink({ to, children }: { to: string; children: string }) {
   );
 }
 
+const deltaBadgeClassName = "shrink-0 rounded-xs px-1 text-[0.625rem] font-bold";
+
 function MetaChangeCard({
   to,
   previousLabel,
@@ -517,41 +509,69 @@ function MetaChangeCard({
   loading: boolean;
   allStudents: RaidPartyStudentMap;
 }) {
-  // The students whose share rose the most, marked 신규 when the earlier season did not list them. An earlier season
-  // without records has nothing to compare, rather than every student being new.
-  const risers = useMemo(() => {
-    if (!current || !previous || previous.sampleSize === 0) return [];
-    return compareStudentUsage(current, previous)
-      .filter((change) => change.delta > 0)
-      .sort((a, b) => b.delta - a.delta)
-      .slice(0, META_CHANGE_COUNT);
+  // The students whose share rose and fell the most. A rise is marked 신규 when the earlier season did not list the
+  // student, and a fall 이탈 when this season does not. An earlier season without records has nothing to compare,
+  // rather than every student being new.
+  const { risers, fallers } = useMemo(() => {
+    if (!current || !previous || previous.sampleSize === 0) return { risers: [], fallers: [] };
+    const changes = compareStudentUsage(current, previous);
+    return {
+      risers: changes
+        .filter((change) => change.delta > 0)
+        .sort((a, b) => b.delta - a.delta)
+        .slice(0, META_CHANGE_COUNT),
+      fallers: changes
+        .filter((change) => change.delta < 0)
+        .sort((a, b) => a.delta - b.delta)
+        .slice(0, META_CHANGE_COUNT),
+    };
   }, [current, previous]);
+  const empty = risers.length === 0 && fallers.length === 0;
 
   return (
-    <SectionCard id="raid-meta-change" title="메타 변화" className="h-full">
+    <SectionCard
+      id="raid-meta-change"
+      title="메타 변화"
+      subtitle={previousLabel ? `${previousLabel} 대비 출전율 변화` : null}
+      className="h-full"
+    >
       {previousLabel === null ? (
         <p className="text-sm text-v2-fg-secondary">비교할 이전 시즌이 없어요</p>
-      ) : loading && risers.length === 0 ? (
+      ) : loading && empty ? (
         <Skeleton className="h-28 w-full rounded-md" />
-      ) : risers.length === 0 ? (
+      ) : empty ? (
         <p className="text-sm text-v2-fg-secondary">비교할 통계가 없어요</p>
       ) : (
-        <div className="flex flex-col gap-1">
-          <p className="text-xs text-v2-fg-tertiary">{`${previousLabel} 대비 출전율 상승`}</p>
-          <StudentValueRows
-            rows={risers.map((change) => ({
-              studentUid: change.studentUid,
-              value: formatPercentPointDelta(change.delta),
-              valueClassName: "text-v2-success",
-              badge:
-                change.previous === 0 ? (
-                  <span className="shrink-0 rounded-xs bg-v2-success-subtle px-1 text-[0.625rem] font-bold text-v2-success">
-                    신규
-                  </span>
-                ) : null,
-            }))}
-            allStudents={allStudents}
-          />
+        <div className="@container">
+          {/* Rises and falls side by side with a divider once the card is wide, stacked below that. */}
+          <div className="grid grid-cols-1 divide-y divide-v2-divider @min-[28rem]:grid-cols-2 @min-[28rem]:divide-x @min-[28rem]:divide-y-0">
+            <MetaChangeList
+              title="상승"
+              rows={risers.map((change) => ({
+                studentUid: change.studentUid,
+                value: formatPercentPointDelta(change.delta),
+                valueClassName: "text-v2-success",
+                badge:
+                  change.previous === 0 ? (
+                    <span className={cn(deltaBadgeClassName, "bg-v2-success-subtle text-v2-success")}>신규</span>
+                  ) : null,
+              }))}
+              allStudents={allStudents}
+            />
+            <MetaChangeList
+              title="하락"
+              rows={fallers.map((change) => ({
+                studentUid: change.studentUid,
+                value: formatPercentPointDelta(change.delta),
+                valueClassName: "text-v2-danger",
+                badge:
+                  change.current === 0 ? (
+                    <span className={cn(deltaBadgeClassName, "bg-v2-danger-subtle text-v2-danger")}>이탈</span>
+                  ) : null,
+              }))}
+              allStudents={allStudents}
+            />
+          </div>
         </div>
       )}
       {previousLabel ? <TeaserLink to={to}>시즌 비교 →</TeaserLink> : null}
@@ -559,39 +579,24 @@ function MetaChangeCard({
   );
 }
 
-function CoreStudentsCard({
-  to,
-  stats,
-  loading,
+function MetaChangeList({
+  title,
+  rows,
   allStudents,
 }: {
-  to: string;
-  stats: RangeStats | null;
-  loading: boolean;
+  title: string;
+  rows: StudentValueRow[];
   allStudents: RaidPartyStudentMap;
 }) {
-  const top = stats
-    ? [...stats.studentUsage]
-        .sort((a, b) => b.ownCount + b.assistCount - (a.ownCount + a.assistCount))
-        .slice(0, CORE_STUDENT_COUNT)
-    : [];
   return (
-    <SectionCard id="raid-core-students" title="핵심 학생" subtitle="출전율" className="h-full">
-      {loading && !stats ? (
-        <Skeleton className="h-28 w-full rounded-md" />
-      ) : top.length === 0 || !stats ? (
-        <p className="text-sm text-v2-fg-secondary">학생 통계가 없어요</p>
+    <div className="flex min-w-0 flex-col gap-1 py-3 first:pt-0 last:pb-0 @min-[28rem]:px-4 @min-[28rem]:py-0 @min-[28rem]:first:pl-0 @min-[28rem]:last:pr-0">
+      <h3 className="text-sm font-semibold text-v2-fg-secondary">{title}</h3>
+      {rows.length === 0 ? (
+        <p className="text-sm text-v2-fg-secondary">없어요</p>
       ) : (
-        <StudentValueRows
-          rows={top.map((usage) => ({
-            studentUid: usage.studentUid,
-            value: formatShare(studentUsageRatio(usage, stats.sampleSize)),
-          }))}
-          allStudents={allStudents}
-        />
+        <StudentValueRows rows={rows} allStudents={allStudents} />
       )}
-      <TeaserLink to={to}>학생 메타 →</TeaserLink>
-    </SectionCard>
+    </div>
   );
 }
 
@@ -640,7 +645,7 @@ function TopComboCard({
         <p className="text-sm text-v2-fg-secondary">편성 통계가 없어요</p>
       ) : (
         <div className="flex flex-col gap-1.5">
-          {combo.parties.map((party, index) => (
+          {combo.parties.slice(0, PREVIEW_PARTY_COUNT).map((party, index) => (
             <RaidPartySlots
               // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
               key={index}
@@ -648,6 +653,9 @@ function TopComboCard({
               slots={partySlotsFromServer(party, allStudents, recruitedStudentTiers)}
             />
           ))}
+          {combo.parties.length > PREVIEW_PARTY_COUNT ? (
+            <p className="text-xs text-v2-fg-tertiary">{`외 ${combo.parties.length - PREVIEW_PARTY_COUNT}파티`}</p>
+          ) : null}
         </div>
       )}
       <TeaserLink to={to}>상위권 편성 →</TeaserLink>

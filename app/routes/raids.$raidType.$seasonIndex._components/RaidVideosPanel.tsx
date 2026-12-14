@@ -1,8 +1,9 @@
+import { difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
 import { Switch } from "~/components/v2/primitives/Switch";
 import type { Difficulty } from "~/domain/raid-score";
 import { difficultyLocale } from "~/locales/ko";
 import type { VideoSort } from "~/models/raid-videos";
-import { FilterChoiceRow } from "./FilterChoiceRow";
+import { ChoiceStripe, FilterChoiceRow } from "./FilterChoiceRow";
 
 type RaidVideosPanelProps = {
   difficulty: Difficulty | null;
@@ -37,7 +38,11 @@ export default function RaidVideosPanel({
           title="난이도"
           choices={[
             { value: "all", label: "전체" },
-            ...filterableDifficulties.map((item) => ({ value: item, label: difficultyLocale[item] ?? item })),
+            ...filterableDifficulties.map((item) => ({
+              value: item,
+              label: difficultyLocale[item] ?? item,
+              mark: <ChoiceStripe color={difficultyColor(item)} />,
+            })),
           ]}
           value={difficulty ?? "all"}
           onChange={(value) =>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, type LoaderFunctionArgs, useLoaderData, useOutletContext, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { FormationTierBadge } from "~/components/v2/features/raid-formations/FormationParts";
-import { DifficultyName } from "~/components/v2/features/raids/DifficultyDot";
+import { DifficultyName, difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
 import {
   EXCLUDE_ACTION_ICON,
   INCLUDE_ACTION_ICON,
@@ -71,7 +71,7 @@ import { getRaidVideos } from "~/models/raid-videos.server";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
-import { FilterChoiceRow } from "./raids.$raidType.$seasonIndex._components/FilterChoiceRow";
+import { ChoiceStripe, FilterChoiceRow } from "./raids.$raidType.$seasonIndex._components/FilterChoiceRow";
 import { RaidRankStudentPicker } from "./raids.$raidType.$seasonIndex._components/RaidRankStudentPicker";
 import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/RaidUnavailableState";
@@ -392,7 +392,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
       <div className="flex flex-col gap-v2-block-gap">
         {exactParties.length > 0 ? (
           <div className="flex flex-col gap-1.5">
-            <h3 className="text-xs font-semibold text-v2-fg-tertiary">정확한 편성</h3>
+            <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">정확한 편성</h3>
             <RemovableChip
               label={`${exactParties.length.toLocaleString()}개 파티가 모두 일치`}
               ariaLabel="정확한 편성 해제"
@@ -405,7 +405,11 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
             title="난이도"
             choices={[
               { value: "all", label: "전체" },
-              ...difficulties.map((item) => ({ value: item, label: difficultyLabel(item) })),
+              ...difficulties.map((item) => ({
+                value: item,
+                label: difficultyLabel(item),
+                mark: <ChoiceStripe color={difficultyColor(item)} />,
+              })),
             ]}
             value={difficulty ?? "all"}
             onChange={(value) =>
@@ -432,7 +436,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
           </div>
         ) : null}
         <div className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-semibold text-v2-fg-tertiary">포함할 학생</h3>
+          <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">포함할 학생</h3>
           <RaidRankStudentPicker
             label="포함할 학생 검색"
             students={pickableStudents}
@@ -452,7 +456,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-semibold text-v2-fg-tertiary">제외할 학생</h3>
+          <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">제외할 학생</h3>
           {signedIn ? (
             <>
               <Switch
@@ -528,7 +532,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
       mobilePanels={[{ panelId: FILTER_PANEL_ID, title: "편성 찾기", shortTitle: "필터", Icon: MagnifyingGlassIcon }]}
     >
       <section aria-labelledby="raid-ranks-title" className="flex flex-col gap-v2-block-gap">
-        <h2 id="raid-ranks-title" className="sr-only">
+        <h2 id="raid-ranks-title" className="text-lg font-bold text-v2-fg">
           상위권 편성
         </h2>
         <SectionTabs items={VIEW_ITEMS} selectedId={view} label="보기" onChange={(id) => updateParams({ view: id })} />
@@ -767,7 +771,7 @@ function FormationSection<T>({
   const shown = expanded ? items : items.slice(0, FORMATIONS_SHOWN_FIRST);
   return (
     <div className="flex flex-col gap-v2-list-gap">
-      {title ? <h3 className="text-sm font-semibold text-v2-fg">{title}</h3> : null}
+      {title ? <h3 className="text-base font-semibold text-v2-fg">{title}</h3> : null}
       <CardGrid>{shown.map(render)}</CardGrid>
       {!expanded && items.length > FORMATIONS_SHOWN_FIRST ? (
         <button

@@ -6,6 +6,7 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { FormationTierBadge } from "~/components/v2/features/raid-formations/FormationParts";
 import { RaidVideosScreen } from "~/components/v2/features/raids/RaidVideosScreen";
 import { PanelSheet } from "~/components/v2/layout";
+import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { RemovableChip } from "~/components/v2/primitives/RemovableChip";
 import { raidTypeFromParam, raidTypeToParam } from "~/domain/raid";
 import { EXACT_PARTY_SEARCH_PARAM, parseExactParties, partiesContainExactParties } from "~/domain/raid-exact-parties";
@@ -26,6 +27,8 @@ import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._compon
 import { useRaidVideosFeed } from "./raids.$raidType.$seasonIndex._components/useRaidVideosFeed";
 
 const FILTER_PANEL_ID = "raid-videos-filter";
+// The guide links beside the title, as buttons like every other cross-screen action on the season pages.
+const headerLinkClassName = v2ButtonClassName({ variant: "secondary", size: "sm" });
 
 function createErrorResponse(message: string, status: number) {
   return new Response(JSON.stringify({ error: { message } }), {
@@ -183,24 +186,16 @@ export default function RaidVideos() {
       mobilePanels={[{ panelId: FILTER_PANEL_ID, title: "필터 및 정렬", shortTitle: "필터", Icon: FunnelIcon }]}
     >
       <section aria-labelledby="raid-videos-title" className="flex flex-col gap-v2-block-gap">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="raid-videos-title" className="text-base font-semibold text-v2-fg">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 id="raid-videos-title" className="text-lg font-bold text-v2-fg">
             수집 영상
           </h2>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <Link
-              to={timelinesUrl}
-              className="text-v2-fg-secondary underline-offset-2 hover:text-v2-fg hover:underline"
-            >
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to={timelinesUrl} className={headerLinkClassName}>
               공략/택틱 영상 →
             </Link>
             {youtubeSearchUrl ? (
-              <a
-                href={youtubeSearchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-v2-fg-secondary underline-offset-2 hover:text-v2-fg hover:underline"
-              >
+              <a href={youtubeSearchUrl} target="_blank" rel="noopener noreferrer" className={headerLinkClassName}>
                 YouTube 검색
                 <ArrowTopRightOnSquareIcon className="size-3.5" aria-hidden="true" />
               </a>

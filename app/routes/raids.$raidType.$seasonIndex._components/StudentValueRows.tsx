@@ -15,7 +15,7 @@ export type StudentValueRow = {
 };
 
 // A student per row: a small round portrait, the name, and a value (share or change) on the right, so no label covers the
-// portrait. Each row links to the student page.
+// portrait. A long name wraps instead of being cut. Each row links to the student page.
 export function StudentValueRows({
   rows,
   allStudents,
@@ -39,8 +39,8 @@ export function StudentValueRows({
               )}
             >
               <RoundStudentImage studentUid={row.studentUid} size={6} />
-              <span className="flex min-w-0 items-center gap-1">
-                <span className="truncate text-v2-fg">{name}</span>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-1">
+                <span className="break-keep text-v2-fg">{name}</span>
                 {row.badge}
               </span>
               <span

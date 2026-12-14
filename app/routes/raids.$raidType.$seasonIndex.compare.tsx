@@ -181,7 +181,7 @@ export default function RaidCompare() {
     <RaidSeasonFrame>
       <div className="flex flex-col gap-v2-group-gap">
         <section aria-labelledby="raid-compare-title" className="flex flex-col gap-2.5">
-          <h2 id="raid-compare-title" className="text-base font-bold text-v2-fg">
+          <h2 id="raid-compare-title" className="text-lg font-bold text-v2-fg">
             시즌 비교
           </h2>
           {historyStrip}
@@ -382,7 +382,7 @@ function SeasonComparison({
 
       <section aria-labelledby="raid-compare-students" className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h2 id="raid-compare-students" className="text-[0.9375rem] font-bold text-v2-fg">
+          <h2 id="raid-compare-students" className="text-base font-semibold text-v2-fg">
             학생 출전율 변화
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -484,8 +484,8 @@ function CompareCard({
   return (
     <section className="flex min-w-0 flex-col gap-2.5 rounded-lg bg-v2-surface p-v2-block-p">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-        <h3 className="text-sm font-bold text-v2-fg">{title}</h3>
-        {subtitle ? <span className="text-xs text-v2-fg-tertiary">{subtitle}</span> : null}
+        <h3 className="text-base font-semibold text-v2-fg">{title}</h3>
+        {subtitle ? <span className="text-sm text-v2-fg-secondary">{subtitle}</span> : null}
       </div>
       {children}
     </section>
@@ -651,8 +651,8 @@ function MoverRow({
         <RoundStudentImage studentUid={change.studentUid} size={8} />
       </Link>
       <span className="flex min-w-0 flex-col">
-        <span className="flex min-w-0 items-center gap-1">
-          <span className="truncate text-[0.8125rem] font-semibold text-v2-fg">{name}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1">
+          <span className="break-keep text-[0.8125rem] font-semibold text-v2-fg">{name}</span>
           {isNew ? (
             <span className="shrink-0 rounded-xs bg-v2-success-subtle px-1 text-[0.625rem] font-bold text-v2-success">
               신규

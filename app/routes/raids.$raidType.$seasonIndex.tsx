@@ -12,8 +12,7 @@ import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, Outlet, useLoaderData, useLocation, useNavigate, useRouteError, useSearchParams } from "react-router";
-import { DefenseTypeLabel, RaidBossBackdrop } from "~/components/v2/features/raid-records/RaidRecordBits";
-import { DifficultyName } from "~/components/v2/features/raids/DifficultyDot";
+import { DefenseTypeLabel } from "~/components/v2/features/raid-records/RaidRecordBits";
 import { RaidSelector } from "~/components/v2/features/raids/RaidSelector";
 import {
   AsideLinks,
@@ -29,17 +28,15 @@ import {
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
-import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { findCurrentOrClosestRaidSchedule, raidTypeToParam } from "~/domain/raid";
 import { WALKTHROUGH_TIMELINE_DIFFICULTIES } from "~/domain/walkthrough-timeline";
 import type { Defense } from "~/graphql/graphql";
-import { formatInstant } from "~/lib/date-time";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { routeError } from "~/lib/http-errors";
 import { normalizeRouteError } from "~/lib/route-error";
 import { canonicalLink, socialMeta } from "~/lib/seo";
 import { cn } from "~/lib/utils";
-import { difficultyLocale, raidTypeLocale, terrainLocale } from "~/locales/ko";
+import { difficultyLocale, raidTypeLocale } from "~/locales/ko";
 import type { RaidType } from "~/models/content.d";
 import { getRaidDefenseTypeSetByQuery, getRaidDefenseTypeSetKey, type RaidDefenseTypeSet } from "~/models/raid";
 import { buildRaidYoutubeSearchUrl, getVideoDateRange } from "~/models/raid-videos";
@@ -226,7 +223,6 @@ export default function RaidPage() {
     useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const location = useLocation();
-  const timeZone = useDisplayTimeZone();
   const { pathname } = location;
   const [searchParams, setSearchParams] = useSearchParams();
   const raidPath = `/raids/${raidTypeToParam(currentRaid.raidType)}/${currentRaid.seasonIndex}`;
@@ -370,60 +366,19 @@ export default function RaidPage() {
       : []),
   ];
 
-  const highestDifficulty = selectedDefenseTypeSet?.difficulty ?? null;
-  const hero = (
-    <header className="relative flex min-h-[5.75rem] flex-col justify-center overflow-hidden rounded-lg bg-v2-surface px-4 py-3.5">
-      <RaidBossBackdrop bossUid={currentRaid.raidBoss.uid} />
-      <div className="relative flex flex-col gap-1.5">
-        {verifiedFutureReturn ? (
-          <button
-            type="button"
-            onClick={returnToFutures}
-            className={cn(
-              "mb-1 inline-flex w-fit cursor-pointer items-center gap-1 rounded-md text-sm text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition",
-              v2FocusRing,
-            )}
-          >
-            <ArrowLeftIcon className="size-4" aria-hidden="true" />
-            미래시
-          </button>
-        ) : null}
-        <h1 className="flex flex-wrap items-baseline gap-x-2 text-xl font-bold text-v2-fg">
-          <span>{currentRaid.raidBoss.name ?? raidTypeLabel}</span>
-          <span className="text-sm font-medium text-v2-fg-secondary">{`${raidTypeLabel} #${currentRaid.seasonIndex}`}</span>
-        </h1>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-v2-fg-secondary">
-          <span className="tabular-nums">
-            {currentRaid.startAt ? formatInstant(currentRaid.startAt, { timeZone, format: "YYYY/MM/DD" }) : "-"}
-            {" ~ "}
-            {currentRaid.endAt ? formatInstant(currentRaid.endAt, { timeZone, format: "MM/DD" }) : "-"}
-          </span>
-          <span aria-hidden="true" className="text-v2-fg-tertiary">
-            ·
-          </span>
-          <span>{terrainLocale[currentRaid.terrain]}</span>
-          {selectedDefenseTypeSet ? (
-            <>
-              <span aria-hidden="true" className="text-v2-fg-tertiary">
-                ·
-              </span>
-              {selectedDefenseTypeSet.defenseTypes.map((defenseType) => (
-                <DefenseTypeLabel key={defenseType} defenseType={defenseType} />
-              ))}
-            </>
-          ) : null}
-          {highestDifficulty ? (
-            <>
-              <span aria-hidden="true" className="text-v2-fg-tertiary">
-                ·
-              </span>
-              <DifficultyName difficulty={highestDifficulty} />
-            </>
-          ) : null}
-        </p>
-      </div>
-    </header>
-  );
+  const futureReturn = verifiedFutureReturn ? (
+    <button
+      type="button"
+      onClick={returnToFutures}
+      className={cn(
+        "inline-flex w-fit cursor-pointer items-center gap-1 rounded-md text-sm text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition",
+        v2FocusRing,
+      )}
+    >
+      <ArrowLeftIcon className="size-4" aria-hidden="true" />
+      미래시
+    </button>
+  ) : null;
 
   const frame = {
     seasonControls,
@@ -436,7 +391,9 @@ export default function RaidPage() {
         <AsideLinks items={guideLinkItems} />
       </section>
     ),
-    hero,
+    // RaidSelector shows the season, the boss, its period and armor; the page title repeats them for screen readers.
+    pageTitle: `${currentRaid.raidBoss.name ?? raidTypeLabel} ${raidTypeLabel} #${currentRaid.seasonIndex}`,
+    futureReturn,
     mobileLinks,
   };
 

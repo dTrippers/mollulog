@@ -4,6 +4,7 @@ import { Fragment, useId, useMemo, useState } from "react";
 import { Link, type LoaderFunctionArgs, useLoaderData, useOutletContext, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { DifficultyName, difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
+import { AttributeMark } from "~/components/v2/features/students/DirectoryFilterPanel";
 import { RoundStudentImage } from "~/components/v2/features/students/RoundStudentImage";
 import { TierFace } from "~/components/v2/features/students/TierFace";
 import { PanelAction, PanelSheet } from "~/components/v2/layout";
@@ -35,7 +36,7 @@ import { Attack } from "~/graphql/graphql";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
 import { fetchRangeStats, type RangeStats, type RangeStatsStudentUsage } from "~/lib/ranks/range-stats";
 import { cn } from "~/lib/utils";
-import { attackTypeColor, attackTypeLocale, roleLocale } from "~/locales/ko";
+import { attackTypeColor, attackTypeLocale, roleColor, roleLocale } from "~/locales/ko";
 import type { RaidType } from "~/models/content.d";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
@@ -86,13 +87,17 @@ const ENTRY_CHOICES: FilterChoice<EntryKey>[] = [
 ];
 const ROLE_CHOICES: FilterChoice<RoleKey>[] = [
   { value: "all", label: "전체" },
-  { value: "striker", label: roleLocale.striker },
-  { value: "special", label: roleLocale.special },
+  { value: "striker", label: roleLocale.striker, mark: <AttributeMark color={roleColor.striker} /> },
+  { value: "special", label: roleLocale.special, mark: <AttributeMark color={roleColor.special} /> },
 ];
 const ATTACK_TYPES = [Attack.Explosive, Attack.Piercing, Attack.Mystic, Attack.Sonic, Attack.Chemical] as const;
 const ATTACK_CHOICES: FilterChoice<string>[] = [
   { value: "all", label: "전체" },
-  ...ATTACK_TYPES.map((attack) => ({ value: attack, label: attackTypeLocale[attack] })),
+  ...ATTACK_TYPES.map((attack) => ({
+    value: attack,
+    label: attackTypeLocale[attack],
+    mark: <AttributeMark color={attackTypeColor[attack]} />,
+  })),
 ];
 
 function oneOf<T extends string>(value: string | null, values: readonly T[], fallback: T): T {
@@ -291,7 +296,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
           onChange={(value) => updateParams({ attack: value === "all" ? null : value })}
         />
         <div className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-semibold text-v2-fg-tertiary">학생 검색</h3>
+          <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">학생 검색</h3>
           <SearchInput
             value={query}
             onChange={(value) => {
@@ -387,10 +392,10 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
     >
       <section aria-labelledby="raid-student-meta-title" className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 id="raid-student-meta-title" className="text-base font-bold text-v2-fg">
+          <h2 id="raid-student-meta-title" className="text-lg font-bold text-v2-fg">
             학생 메타
           </h2>
-          <p className="text-xs text-v2-fg-tertiary">{`플래티넘 기준 · ${scopeBasisLabel}`}</p>
+          <p className="text-sm text-v2-fg-secondary">{`플래티넘 기준 · ${scopeBasisLabel}`}</p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -623,8 +628,8 @@ function StudentMetaRow({
         <span className="flex min-w-0 items-center gap-2">
           <RoundStudentImage studentUid={row.uid} size={8} />
           <span className="flex min-w-0 flex-col">
-            <span className="flex min-w-0 items-center gap-1">
-              <span className="truncate text-[0.8125rem] font-semibold text-v2-fg">{studentName}</span>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1">
+              <span className="break-keep text-[0.8125rem] font-semibold text-v2-fg">{studentName}</span>
               {myTier !== null ? <MyTierChip tier={myTier} /> : null}
             </span>
             {student ? (
