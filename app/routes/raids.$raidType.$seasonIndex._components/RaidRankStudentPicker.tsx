@@ -1,8 +1,7 @@
 import { XMarkIcon } from "@heroicons/react/16/solid";
 import hangul from "hangul-js";
 import { useMemo, useState } from "react";
-import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
-import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
+import { RoundStudentImage } from "~/components/v2/features/students/RoundStudentImage";
 import { TierFace, tierMeaning } from "~/components/v2/features/students/TierFace";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
@@ -39,25 +38,26 @@ export function RaidRankStudentPicker({
     <div className="flex flex-col gap-2">
       <SearchInput value={search} onChange={setSearch} aria-label={label} placeholder="학생 이름" />
       {results.length > 0 ? (
-        <ul className="grid grid-cols-6 gap-1.5">
-          {results.map((student) => {
-            const { name, variant } = splitVisibleStudentName(student.name);
-            return (
-              <li key={student.uid} className="min-w-0">
-                <StudentThumb
-                  studentUid={student.uid}
-                  name={name}
-                  variant={variant}
-                  fluid
-                  onOpen={() => {
-                    onSelect({ uid: student.uid, tiers: [] });
-                    setSearch("");
-                  }}
-                  openActionLabel={`${student.name} 추가`}
-                />
-              </li>
-            );
-          })}
+        <ul className="flex flex-col gap-0.5 rounded-md border border-v2-divider p-1">
+          {results.map((student) => (
+            <li key={student.uid} className="min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  onSelect({ uid: student.uid, tiers: [] });
+                  setSearch("");
+                }}
+                aria-label={`${student.name} 추가`}
+                className={cn(
+                  "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm text-v2-fg hover:bg-v2-hover v2-interaction-transition",
+                  v2FocusRing,
+                )}
+              >
+                <RoundStudentImage studentUid={student.uid} size={6} />
+                <span className="min-w-0 flex-1 truncate">{student.name}</span>
+              </button>
+            </li>
+          ))}
         </ul>
       ) : null}
       {selected.length > 0 ? (
@@ -66,11 +66,9 @@ export function RaidRankStudentPicker({
             const student = students.find((candidate) => candidate.uid === uid);
             const name = student?.name ?? "알 수 없는 학생";
             return (
-              <li key={uid} className="flex flex-col gap-1.5 rounded-md bg-v2-inset p-1.5">
+              <li key={uid} className="flex flex-col gap-2 rounded-md border border-v2-divider p-2">
                 <div className="flex items-center gap-2">
-                  <span className="w-7 shrink-0">
-                    <StudentThumb studentUid={uid} name={name} variant={null} fluid />
-                  </span>
+                  <RoundStudentImage studentUid={uid} size={6} />
                   <span className="min-w-0 grow truncate text-sm font-medium text-v2-fg">{name}</span>
                   <button
                     type="button"

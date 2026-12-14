@@ -9,6 +9,7 @@ import { RoundStudentImage } from "~/components/v2/features/students/RoundStuden
 import { TierFace } from "~/components/v2/features/students/TierFace";
 import { PanelAction, PanelSheet } from "~/components/v2/layout";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { RemovableChip } from "~/components/v2/primitives/RemovableChip";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
@@ -177,12 +178,14 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
   }, [overview.data]);
   const difficulty = requestedDifficulty && difficulties.includes(requestedDifficulty) ? requestedDifficulty : null;
 
-  const scopeKey = hasRange ? `range:${scoreGte ?? ""}:${scoreLt ?? ""}` : `difficulty:${difficulty ?? "all"}`;
+  // A single-difficulty season still passes that difficulty so ranks.baql.net returns clear-time impact.
+  const effectiveDifficulty = hasRange ? null : (difficulty ?? (difficulties.length === 1 ? difficulties[0] : null));
+  const scopeKey = hasRange ? `range:${scoreGte ?? ""}:${scoreLt ?? ""}` : `difficulty:${effectiveDifficulty ?? "all"}`;
   const scopeStats = useRanksData(`${raidType}:${season}:${defenseType}:${scopeKey}`, () =>
     hasRange
       ? fetchRangeStats({ raidType, season, defenseType, scoreGte, scoreLt, topParties: 1 })
-      : difficulty
-        ? fetchRangeStats({ raidType, season, defenseType, difficulty, topParties: 1 })
+      : effectiveDifficulty
+        ? fetchRangeStats({ raidType, season, defenseType, difficulty: effectiveDifficulty, topParties: 1 })
         : fetchRangeStats({ raidType, season, defenseType, topParties: 1 }),
   );
   const byDifficulty = useRanksData(
@@ -341,6 +344,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
                 key={row.uid}
                 rank={index + 1}
                 row={row}
+                entry={entry}
                 view={view}
                 sampleSize={stats.sampleSize}
                 allStudents={allStudents}
@@ -464,26 +468,16 @@ type ImpactColumn = { key: string; difficulty: string | null };
 // details.
 const ROW_GRID = cn(
   "grid grid-cols-[1.375rem_minmax(0,1fr)_auto_1.5rem] items-center gap-x-2.5 gap-y-1.5 px-3.5",
-  "@min-[36rem]:grid-cols-[1.25rem_minmax(8.5rem,9rem)_5rem_minmax(0,1fr)_1.5rem] @min-[36rem]:gap-x-2",
-  "@min-[48rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_6.75rem_minmax(0,1fr)_1.5rem] @min-[48rem]:gap-x-2.5",
-  "@min-[60rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_6.75rem_minmax(0,1fr)_auto_1.5rem]",
-);
-const QUICK_ACTION = cn(
-  "inline-flex min-h-[26px] items-center rounded-md bg-v2-surface px-2 text-xs whitespace-nowrap text-v2-fg-secondary ring-1 ring-v2-divider ring-inset hover:bg-v2-filled-hover hover:text-v2-fg v2-interaction-transition",
-  v2FocusRing,
-);
-const DETAIL_ACTION = cn(
-  "inline-flex min-h-7 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-v2-surface px-2.5 text-xs font-medium whitespace-nowrap text-v2-fg ring-1 ring-v2-divider ring-inset hover:bg-v2-filled-hover v2-interaction-transition",
-  v2FocusRing,
+  "@min-[36rem]:grid-cols-[1.25rem_minmax(8.5rem,9.5rem)_7.75rem_minmax(0,1fr)_1.5rem] @min-[36rem]:gap-x-2.5",
+  "@min-[48rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.25rem_minmax(0,1fr)_1.5rem] @min-[48rem]:gap-x-3",
+  "@min-[60rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.5rem_minmax(0,1fr)_auto_1.5rem]",
 );
 const VIEW_CELL = "col-span-3 col-start-2 min-w-0 @min-[36rem]:col-span-1 @min-[36rem]:col-start-auto";
 
 function summaryColumnsClassName(compare: boolean): string {
   return cn(
-    "grid min-w-0 grid-cols-1 items-center gap-2 @min-[36rem]:gap-1.5 @min-[48rem]:gap-3",
-    compare
-      ? "@min-[36rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)_minmax(0,1.2fr)] @min-[48rem]:grid-cols-[minmax(0,0.95fr)_minmax(0,1.1fr)_minmax(0,1.25fr)]"
-      : "@min-[36rem]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.6fr)]",
+    "grid min-w-0 grid-cols-1 items-center gap-2 @min-[36rem]:gap-2.5 @min-[48rem]:gap-4",
+    compare ? "@min-[36rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)]" : "grid-cols-1",
   );
 }
 
@@ -537,7 +531,6 @@ function MetaTableHeader({
               <span className="hidden @min-[48rem]:inline"> 출전율</span>
             </span>
           ) : null}
-          <span>모집 · 조력 비중</span>
           <span>성장도 분포</span>
         </span>
       )}
@@ -555,6 +548,7 @@ function usageRatioIn(stats: RangeStats | undefined, uid: string): number {
 function StudentMetaRow({
   rank,
   row,
+  entry,
   view,
   sampleSize,
   allStudents,
@@ -570,6 +564,7 @@ function StudentMetaRow({
 }: {
   rank: number;
   row: StudentRow;
+  entry: EntryKey;
   view: ViewKey;
   sampleSize: number;
   allStudents: RaidPartyStudentMap;
@@ -621,7 +616,6 @@ function StudentMetaRow({
         {compareDifficulties ? (
           <DifficultyUsageBars uid={row.uid} difficulties={compareDifficulties} byDifficulty={byDifficulty} />
         ) : null}
-        <UsageSplitBar usage={row.usage} />
         <TierStack usage={row.usage} myBucket={myBucket} />
       </span>
     );
@@ -676,13 +670,21 @@ function StudentMetaRow({
             ) : null}
           </span>
         </span>
-        <UsageCell ratio={row.ratio} />
+        <UsageCell ratio={row.ratio} usage={row.usage} sampleSize={sampleSize} entry={entry} />
         <span className={VIEW_CELL}>{viewCell}</span>
-        <span className="hidden justify-end gap-1 @min-[60rem]:flex">
-          <Link to={includePath} title="이 학생을 포함한 상위권 편성" className={QUICK_ACTION}>
+        <span className="hidden justify-end gap-0.5 @min-[60rem]:flex">
+          <Link
+            to={includePath}
+            title="이 학생을 포함한 상위권 편성"
+            className={v2ButtonClassName({ variant: "text", size: "sm" })}
+          >
             포함 편성
           </Link>
-          <Link to={excludePath} title="이 학생을 제외한 상위권 편성" className={QUICK_ACTION}>
+          <Link
+            to={excludePath}
+            title="이 학생을 제외한 상위권 편성"
+            className={v2ButtonClassName({ variant: "text", size: "sm" })}
+          >
             제외
           </Link>
         </span>
@@ -709,7 +711,7 @@ function StudentMetaRow({
       {expanded ? (
         <div
           id={detailId}
-          className="mx-3.5 mb-2.5 grid gap-4 rounded-md bg-v2-inset p-3.5 @min-[44rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @min-[44rem]:gap-5"
+          className="mx-3.5 grid gap-4 border-t border-v2-divider py-3.5 @min-[44rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @min-[44rem]:gap-5"
         >
           <DetailBlock
             title="성장도별 출전"
@@ -757,37 +759,31 @@ function StudentMetaRow({
                   </dl>
                 </DetailBlock>
               ) : null}
-              {view !== "summary" ? (
-                <DetailBlock title="출전 요약">
+              {view !== "summary" && difficulties.length > 1 ? (
+                <DetailBlock title="난이도별 출전율">
                   <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 text-xs">
-                    {difficulties.length > 1
-                      ? difficulties.map((item) => (
-                          <Fragment key={item}>
-                            <dt className="text-v2-fg-tertiary">
-                              <DifficultyName difficulty={item} />
-                            </dt>
-                            <dd className="text-v2-fg tabular-nums">
-                              {byDifficulty ? formatShare(usageRatioIn(byDifficulty[item], row.uid)) : "…"}
-                            </dd>
-                          </Fragment>
-                        ))
-                      : null}
-                    <dt className="text-v2-fg-tertiary">모집 · 조력</dt>
-                    <dd className="text-v2-fg tabular-nums">
-                      {`${formatShare(sampleSize > 0 ? row.usage.ownCount / sampleSize : 0)} · ${formatShare(sampleSize > 0 ? row.usage.assistCount / sampleSize : 0)}`}
-                    </dd>
+                    {difficulties.map((item) => (
+                      <Fragment key={item}>
+                        <dt className="text-v2-fg-tertiary">
+                          <DifficultyName difficulty={item} />
+                        </dt>
+                        <dd className="text-v2-fg tabular-nums">
+                          {byDifficulty ? formatShare(usageRatioIn(byDifficulty[item], row.uid)) : "…"}
+                        </dd>
+                      </Fragment>
+                    ))}
                   </dl>
                 </DetailBlock>
               ) : null}
             </div>
             <div className="flex flex-wrap gap-1.5">
-              <Link to={`/students/${row.uid}`} className={DETAIL_ACTION}>
+              <Link to={`/students/${row.uid}`} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
                 학생부 보기 →
               </Link>
-              <Link to={includePath} className={DETAIL_ACTION}>
+              <Link to={includePath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
                 포함 편성 보기 →
               </Link>
-              <Link to={excludePath} className={DETAIL_ACTION}>
+              <Link to={excludePath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
                 제외하고 보기 →
               </Link>
             </div>
@@ -800,23 +796,57 @@ function StudentMetaRow({
 
 function MyTierChip({ tier }: { tier: number }) {
   return (
-    <span className="inline-flex h-4 shrink-0 items-center rounded-sm bg-v2-surface px-1 text-[0.6875rem] font-medium text-v2-fg-secondary ring-1 ring-v2-divider ring-inset">
+    <span className="inline-flex h-4 shrink-0 items-center rounded-sm bg-v2-inset px-1 text-[0.6875rem] font-medium text-v2-fg-secondary ring-1 ring-v2-divider ring-inset">
       <TierFace tier={tier} iconClassName="size-2.5" />
       <span className="sr-only">내 학생 성장도</span>
     </span>
   );
 }
 
-function UsageCell({ ratio }: { ratio: number }) {
+// Total usage bar split by own (green) and assist (blue), with the two shares against all clears underneath.
+function UsageCell({
+  ratio,
+  usage,
+  sampleSize,
+  entry,
+}: {
+  ratio: number;
+  usage: RangeStatsStudentUsage;
+  sampleSize: number;
+  entry: EntryKey;
+}) {
+  const filledPercent = Math.min(1, ratio) * 100;
+  const totalCount = usage.ownCount + usage.assistCount;
+  const ownPortion = entry === "own" ? 1 : entry === "assist" ? 0 : totalCount > 0 ? usage.ownCount / totalCount : 0;
+  const assistPortion =
+    entry === "assist" ? 1 : entry === "own" ? 0 : totalCount > 0 ? usage.assistCount / totalCount : 0;
+  const ownRatio = sampleSize > 0 ? usage.ownCount / sampleSize : 0;
+  const assistRatio = sampleSize > 0 ? usage.assistCount / sampleSize : 0;
   return (
-    <span className="grid min-w-0 grid-cols-[auto] items-center gap-x-1.5 @min-[36rem]:grid-cols-[minmax(0,1fr)_2.75rem] @min-[48rem]:gap-x-2">
-      <span className="hidden h-1.5 overflow-hidden rounded-full bg-v2-divider @min-[36rem]:block" aria-hidden="true">
-        <span className="block h-full rounded-full bg-v2-accent" style={{ width: `${Math.min(1, ratio) * 100}%` }} />
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="grid min-w-0 grid-cols-[auto] items-center gap-x-1.5 @min-[36rem]:grid-cols-[minmax(0,1fr)_2.75rem] @min-[48rem]:gap-x-2">
+        <span className="hidden h-2 overflow-hidden rounded-full bg-v2-divider @min-[36rem]:flex" aria-hidden="true">
+          {ownPortion > 0 ? (
+            <span className="block h-full bg-v2-attr-green" style={{ width: `${filledPercent * ownPortion}%` }} />
+          ) : null}
+          {assistPortion > 0 ? (
+            <span className="block h-full bg-v2-accent" style={{ width: `${filledPercent * assistPortion}%` }} />
+          ) : null}
+        </span>
+        <span className="text-right text-sm font-bold text-v2-fg tabular-nums">
+          <span className="sr-only">출전율 </span>
+          {formatShare(ratio)}
+        </span>
       </span>
-      <span className="text-right text-sm font-bold text-v2-fg tabular-nums">
-        <span className="sr-only">출전율 </span>
-        {formatShare(ratio)}
-      </span>
+      {entry === "all" ? (
+        <span className="flex items-center justify-end gap-x-1 text-[0.6875rem] whitespace-nowrap tabular-nums @min-[36rem]:justify-start">
+          <span className="text-v2-attr-green">{`모집 ${formatShare(ownRatio)}`}</span>
+          <span className="text-v2-fg-tertiary" aria-hidden="true">
+            ·
+          </span>
+          <span className="text-v2-accent">{`조력 ${formatShare(assistRatio)}`}</span>
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -873,24 +903,6 @@ function DetailBlock({
       </div>
       {children}
     </div>
-  );
-}
-
-// 모집 in green and 조력 in blue, with both shares under the bar.
-function UsageSplitBar({ usage }: { usage: RangeStatsStudentUsage }) {
-  const total = usage.ownCount + usage.assistCount;
-  const ownShare = total > 0 ? usage.ownCount / total : 0;
-  return (
-    <span className="flex min-w-0 flex-col gap-1">
-      <span className="flex h-2 w-full overflow-hidden rounded-full bg-v2-divider" aria-hidden="true">
-        <span className="bg-v2-attr-green" style={{ width: `${ownShare * 100}%` }} />
-        <span className="bg-v2-accent" style={{ width: `${total > 0 ? (1 - ownShare) * 100 : 0}%` }} />
-      </span>
-      <span className="flex justify-between gap-x-1.5 overflow-hidden text-[0.6875rem] whitespace-nowrap tabular-nums">
-        <span className="text-v2-attr-green">{`모집 ${formatShare(ownShare)}`}</span>
-        <span className="text-v2-accent">{`조력 ${formatShare(total > 0 ? 1 - ownShare : 0)}`}</span>
-      </span>
-    </span>
   );
 }
 
@@ -1016,7 +1028,7 @@ function TierRows({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucket
               {formatShare(total > 0 ? all / total : 0)}
             </span>
             <span className="flex items-center gap-2">
-              <span className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-v2-surface" aria-hidden="true">
+              <span className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-v2-inset" aria-hidden="true">
                 <span
                   className={bucket.colorClassName}
                   style={{ width: `${total > 0 ? (owned / total) * 100 : 0}%` }}
@@ -1027,7 +1039,7 @@ function TierRows({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucket
                 />
               </span>
               {mine ? (
-                <span className="shrink-0 rounded-sm bg-v2-surface px-1.5 py-px text-[0.6875rem] font-medium text-v2-fg ring-1 ring-v2-divider ring-inset">
+                <span className="shrink-0 rounded-sm bg-v2-inset px-1.5 py-px text-[0.6875rem] font-medium text-v2-fg ring-1 ring-v2-divider ring-inset">
                   내 학생
                 </span>
               ) : null}
