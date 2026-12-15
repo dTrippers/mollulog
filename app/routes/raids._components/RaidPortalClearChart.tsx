@@ -55,15 +55,49 @@ function uniqueDefenses(season: RaidPortalSeason) {
 const GRID_LABEL_WIDTH_REM = 3;
 const GRID_COLUMN_PITCH_REM = 1.875 + 0.25;
 
-// A cell of the label column: it stays at the left edge while the seasons scroll under it. Once the chart has scrolled,
-// a fade on its right edge hides the cut-off part of the first visible season, so a clipped "88%" does not read as "8%".
+// A cell of the label column: it stays at the left edge while the seasons scroll under it.
 const STICKY_LABEL_CLASS = "sticky left-0 z-1 bg-v2-surface";
-const STICKY_LABEL_FADE_CLASS =
-  "after:pointer-events-none after:absolute after:inset-y-0 after:left-full after:w-6 after:bg-linear-to-r after:from-v2-surface after:from-40% after:to-transparent";
+
+// The seasons wholly in view: from the first one clear of the label column to the last one inside the right edge. The
+// others hide their date and shares, so a clipped "23%" does not read as "3%".
+type VisibleRange = { from: number; to: number };
+
+function visibleColumnRange(scroller: HTMLElement): VisibleRange {
+  const links = [...scroller.querySelectorAll("[data-clear-column]")];
+  const label = scroller.querySelector("[data-clear-label]");
+  if (!label) return { from: 0, to: links.length - 1 };
+  const visibleLeft = label.getBoundingClientRect().right - 0.5;
+  const visibleRight = scroller.getBoundingClientRect().right + 0.5;
+  const rects = links.map((link) => link.getBoundingClientRect());
+  const from = rects.findIndex((rect) => rect.left >= visibleLeft);
+  let to = rects.length - 1;
+  while (to >= 0 && rects[to].right > visibleRight) to -= 1;
+  return { from: from === -1 ? links.length : from, to };
+}
+
+// A group of seasons (최근 2년, 예정) over its columns. Its name sticks beside the label column while any of the group's
+// seasons are in view; `overflow-clip` keeps a long name inside the group without making a scroll container.
+const GROUP_CLASS = "overflow-clip border-l border-v2-divider text-[0.6875rem] leading-4 text-v2-fg-tertiary";
+const GROUP_TEXT_CLASS = "sticky left-12 inline-block pl-1 whitespace-nowrap";
+
+// A season that gets keyboard focus under the label column, or past the right edge, scrolls fully into view; the
+// browser counts a column under the sticky label column as already visible.
+function revealFocusedColumn(target: HTMLElement) {
+  const scroller = target.closest("[data-clear-scroller]");
+  if (!scroller) return;
+  const label = scroller.querySelector("[data-clear-label]");
+  if (!label) return;
+  const gap = 4;
+  const visibleLeft = label.getBoundingClientRect().right + gap;
+  const visibleRight = scroller.getBoundingClientRect().right;
+  const { left, right } = target.getBoundingClientRect();
+  if (left < visibleLeft) scroller.scrollLeft -= visibleLeft - left;
+  else if (right > visibleRight) scroller.scrollLeft += right - visibleRight;
+}
 
 // One season's column head: the boss image, the start date, and the defense types. The season and the boss show in a
 // tooltip on hover, keyboard focus, or a touch hold; a tap opens the season.
-function ClearColumnLink({ column }: { column: ClearColumn }) {
+function ClearColumnLink({ column, clipped }: { column: ClearColumn; clipped: boolean }) {
   const timeZone = useDisplayTimeZone();
   const { season } = column;
   const { open, triggerRef, triggerProps, triggerClassName } = useHoldTooltip<HTMLAnchorElement>();
@@ -73,7 +107,12 @@ function ClearColumnLink({ column }: { column: ClearColumn }) {
     <>
       <Link
         {...triggerProps}
+        onFocus={(event) => {
+          triggerProps.onFocus(event);
+          revealFocusedColumn(event.currentTarget);
+        }}
         to={seasonPath(season)}
+        data-clear-column
         className={cn(
           "flex min-w-0 flex-col items-center gap-0.75 rounded-sm py-0.75 text-[0.625rem] leading-tight text-v2-fg-tertiary tabular-nums hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
           triggerClassName,
@@ -82,7 +121,9 @@ function ClearColumnLink({ column }: { column: ClearColumn }) {
       >
         <span className="sr-only">{columnLabel(column, timeZone)}</span>
         <BossThumb bossUid={season.bossUid} className="h-7.5 w-[calc(100%-0.375rem)] max-w-18" />
-        <span aria-hidden="true">{formatMonthDay(season.startAt, timeZone)}</span>
+        <span aria-hidden="true" className={cn(clipped && "opacity-0")}>
+          {formatMonthDay(season.startAt, timeZone)}
+        </span>
         <DefenseMarks defenseTypes={uniqueDefenses(season)} />
       </Link>
       <TooltipBubble open={open} anchorRef={triggerRef} hiddenFromAssistiveTech>
@@ -99,8 +140,9 @@ function ClearColumnLink({ column }: { column: ClearColumn }) {
 // are on the right, so a chart that scrolls starts at its end.
 function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: number }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [scrolled, setScrolled] = useState(false);
-  const stickyLabelClass = cn(STICKY_LABEL_CLASS, scrolled && STICKY_LABEL_FADE_CLASS);
+  const [visible, setVisible] = useState<VisibleRange | null>(null);
+  // Before the first measurement every season shows, as on a section wide enough for all of them.
+  const isClipped = (index: number) => visible !== null && (index < visible.from || index > visible.to);
   const upcomingCount = columns.length - pastCount;
   const gridStyle = {
     gridTemplateColumns: `${GRID_LABEL_WIDTH_REM}rem repeat(${columns.length}, minmax(0, 1fr))`,
@@ -110,39 +152,39 @@ function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: 
     const element = scrollRef.current;
     if (!element) return;
     element.scrollLeft = element.scrollWidth;
-    setScrolled(element.scrollLeft > 0);
+    const measure = () => setVisible(visibleColumnRange(element));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
   }, []);
   return (
     <div
       ref={scrollRef}
-      onScroll={(event) => setScrolled(event.currentTarget.scrollLeft > 0)}
+      onScroll={(event) => setVisible(visibleColumnRange(event.currentTarget))}
+      data-clear-scroller
       className="overflow-x-auto overscroll-x-contain"
     >
       <div className="grid items-end gap-x-1 gap-y-1" style={gridStyle}>
-        <span className={cn(stickyLabelClass, "self-stretch")} />
+        <span className={cn(STICKY_LABEL_CLASS, "self-stretch")} />
         {pastCount > 0 ? (
-          <span
-            className="truncate border-l border-v2-divider pl-1 text-[0.6875rem] leading-4 text-v2-fg-tertiary"
-            style={{ gridColumn: `span ${pastCount}` }}
-          >
-            최근 2년
+          <span className={GROUP_CLASS} style={{ gridColumn: `span ${pastCount}` }}>
+            <span className={GROUP_TEXT_CLASS}>최근 2년</span>
           </span>
         ) : null}
         {upcomingCount > 0 ? (
-          <span
-            className="truncate border-l border-v2-divider pl-1 text-[0.6875rem] leading-4 text-v2-fg-tertiary"
-            style={{ gridColumn: `span ${upcomingCount}` }}
-          >
-            예정
+          <span className={GROUP_CLASS} style={{ gridColumn: `span ${upcomingCount}` }}>
+            <span className={GROUP_TEXT_CLASS}>예정</span>
           </span>
         ) : null}
 
-        <span className={cn(stickyLabelClass, "self-stretch")} />
-        {columns.map((column) => (
-          <ClearColumnLink key={column.season.key} column={column} />
+        <span data-clear-label className={cn(STICKY_LABEL_CLASS, "self-stretch")} />
+        {columns.map((column, index) => (
+          <ClearColumnLink key={column.season.key} column={column} clipped={isClipped(index)} />
         ))}
 
-        <span className={cn(stickyLabelClass, "self-stretch")} />
+        <span className={cn(STICKY_LABEL_CLASS, "self-stretch")} />
         {columns.map((column) => (
           <span
             key={column.season.key}
@@ -169,14 +211,14 @@ function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: 
           <div key={level} aria-hidden="true" className="contents">
             <span
               className={cn(
-                stickyLabelClass,
+                STICKY_LABEL_CLASS,
                 "flex items-center gap-1 text-[0.6875rem] leading-5 whitespace-nowrap text-v2-fg-secondary",
               )}
             >
               <ClearLevelSwatch level={level} />
               {difficultyLocale[level]}
             </span>
-            {columns.map((column) => {
+            {columns.map((column, index) => {
               const share = column.shares?.[level] ?? 0;
               return (
                 <span
@@ -184,6 +226,7 @@ function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: 
                   className={cn(
                     "text-center text-[0.6875rem] leading-5 tabular-nums",
                     share > 0 ? "font-semibold text-v2-fg" : "text-v2-fg-disabled",
+                    isClipped(index) && "opacity-0",
                   )}
                 >
                   {formatClearShare(share)}
