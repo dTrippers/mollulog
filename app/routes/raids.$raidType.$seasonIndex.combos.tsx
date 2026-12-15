@@ -231,13 +231,13 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
     return [
       {
         key: "include",
-        label: "이 학생을 포함한 상위권 편성 탐색",
+        label: "이 학생을 포함한 편성 탐색",
         Icon: INCLUDE_ACTION_ICON,
         to: seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { include: uid, scoreGte, scoreLt }),
       },
       {
         key: "exclude",
-        label: "이 학생을 제외한 상위권 편성 탐색",
+        label: "이 학생을 제외한 편성 탐색",
         Icon: EXCLUDE_ACTION_ICON,
         to: seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { exclude: uid, scoreGte, scoreLt }),
       },
