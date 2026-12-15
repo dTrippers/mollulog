@@ -109,7 +109,8 @@ function ClearColumnLink({ column, clipped }: { column: ClearColumn; clipped: bo
         {...triggerProps}
         onFocus={(event) => {
           triggerProps.onFocus(event);
-          revealFocusedColumn(event.currentTarget);
+          // Only keyboard focus: a press that focuses the column must not move it before the click lands.
+          if (event.currentTarget.matches(":focus-visible")) revealFocusedColumn(event.currentTarget);
         }}
         to={seasonPath(season)}
         data-clear-column
