@@ -175,7 +175,7 @@ export function RaidRangeSnapshot({
           {wholeRange ? "학생 메타 보기 →" : "이 구간 학생 메타 보기 →"}
         </Link>
         <Link to={links.ranks} className={actionClassName}>
-          {wholeRange ? "상위권 편성 보기 →" : "이 구간 상위권 편성 보기 →"}
+          {wholeRange ? "편성 탐색 →" : "이 구간 편성 탐색 →"}
         </Link>
       </div>
     </section>

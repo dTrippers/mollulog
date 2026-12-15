@@ -6,7 +6,6 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { DifficultyName, difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
 import { AttributeMark } from "~/components/v2/features/students/DirectoryFilterPanel";
 import { RoundStudentImage } from "~/components/v2/features/students/RoundStudentImage";
-import { TierFace } from "~/components/v2/features/students/TierFace";
 import { PanelAction, PanelSheet } from "~/components/v2/layout";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
@@ -360,11 +359,6 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
                   scoreGte,
                   scoreLt,
                 })}
-                excludePath={seasonScreenPath(`${raidPath}/ranks`, defenseQuery, {
-                  exclude: row.uid,
-                  scoreGte,
-                  scoreLt,
-                })}
               />
             ))}
           </ol>
@@ -482,7 +476,7 @@ function summaryColumnsClassName(compare: boolean): string {
 }
 
 function impactColumnLabel(column: ImpactColumn): string {
-  return column.difficulty ? `${difficultyLabel(column.difficulty)} (미편성 대비)` : "미편성 대비 클리어 변화";
+  return column.difficulty ? `${difficultyLabel(column.difficulty)} 클리어 영향` : "클리어 영향";
 }
 
 function MetaTableHeader({
@@ -560,7 +554,6 @@ function StudentMetaRow({
   expanded,
   onToggle,
   includePath,
-  excludePath,
 }: {
   rank: number;
   row: StudentRow;
@@ -576,7 +569,6 @@ function StudentMetaRow({
   expanded: boolean;
   onToggle: () => void;
   includePath: string;
-  excludePath: string;
 }) {
   const detailId = useId();
   const student = allStudents[row.uid];
@@ -642,16 +634,13 @@ function StudentMetaRow({
           if ((event.target as HTMLElement).closest("a, button")) return;
           onToggle();
         }}
-        className={cn(ROW_GRID, "cursor-pointer py-2.5 hover:bg-v2-hover v2-interaction-transition")}
+        className={cn(ROW_GRID, "cursor-pointer py-2.5 hover:bg-v2-canvas/60 v2-interaction-transition")}
       >
         <span className="text-center text-xs font-semibold text-v2-fg-tertiary tabular-nums">{rank}</span>
         <span className="flex min-w-0 items-center gap-2.5">
           <RoundStudentImage studentUid={row.uid} size={8} />
           <span className="flex min-w-0 flex-col">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-1">
-              <span className="break-keep text-[0.8125rem] font-semibold text-v2-fg">{studentName}</span>
-              {myTier !== null ? <MyTierChip tier={myTier} /> : null}
-            </span>
+            <span className="break-keep text-[0.8125rem] font-semibold text-v2-fg">{studentName}</span>
             {student ? (
               <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-v2-fg-tertiary">
                 {student.role ? <span>{roleLocale[student.role as keyof typeof roleLocale]}</span> : null}
@@ -672,20 +661,9 @@ function StudentMetaRow({
         </span>
         <UsageCell ratio={row.ratio} usage={row.usage} sampleSize={sampleSize} entry={entry} />
         <span className={VIEW_CELL}>{viewCell}</span>
-        <span className="hidden justify-end gap-0.5 @min-[60rem]:flex">
-          <Link
-            to={includePath}
-            title="이 학생을 포함한 상위권 편성"
-            className={v2ButtonClassName({ variant: "text", size: "sm" })}
-          >
-            포함 편성
-          </Link>
-          <Link
-            to={excludePath}
-            title="이 학생을 제외한 상위권 편성"
-            className={v2ButtonClassName({ variant: "text", size: "sm" })}
-          >
-            제외
+        <span className="hidden justify-end @min-[60rem]:flex">
+          <Link to={includePath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
+            포함한 편성 보기
           </Link>
         </span>
         <button
@@ -733,10 +711,7 @@ function StudentMetaRow({
           <div className="flex flex-col justify-between gap-3 @min-[44rem]:border-l @min-[44rem]:border-v2-divider @min-[44rem]:pl-5">
             <div className="flex flex-col gap-3">
               {showDetailImpact ? (
-                <DetailBlock
-                  title="편성 시 클리어 변화"
-                  legend={<span className="text-[0.6875rem] font-normal text-v2-fg-tertiary">미편성 기록 대비</span>}
-                >
+                <DetailBlock title="편성 시 클리어 변화">
                   <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-sm">
                     {detailImpactRows.map((item) => (
                       <Fragment key={item.key}>
@@ -781,25 +756,13 @@ function StudentMetaRow({
                 학생부 보기 →
               </Link>
               <Link to={includePath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
-                포함 편성 보기 →
-              </Link>
-              <Link to={excludePath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
-                제외하고 보기 →
+                포함한 편성 보기 →
               </Link>
             </div>
           </div>
         </div>
       ) : null}
     </li>
-  );
-}
-
-function MyTierChip({ tier }: { tier: number }) {
-  return (
-    <span className="inline-flex h-4 shrink-0 items-center rounded-sm bg-v2-inset px-1 text-[0.6875rem] font-medium text-v2-fg-secondary ring-1 ring-v2-divider ring-inset">
-      <TierFace tier={tier} iconClassName="size-2.5" />
-      <span className="sr-only">내 학생 성장도</span>
-    </span>
   );
 }
 
@@ -950,14 +913,15 @@ function TierStack({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucke
           ))}
       </span>
       {/* One line: a name that does not fit wraps onto the hidden second line, so no name is cut in half. */}
-      <span className="flex h-4 flex-wrap items-center gap-x-2 overflow-hidden text-[0.6875rem] leading-4 whitespace-nowrap text-v2-fg-tertiary tabular-nums">
+      <span className="flex h-5 flex-wrap items-center gap-x-1.5 overflow-hidden text-[0.6875rem] leading-4 whitespace-nowrap text-v2-fg-tertiary tabular-nums">
         {top.map((item, index) => (
           // The third name needs the width the row has once the quick actions sit beside it.
           <span
             key={item.bucket.key}
             className={cn(
-              "inline-flex shrink-0 items-center gap-0.5",
+              "inline-flex shrink-0 items-center gap-0.5 rounded-sm px-1 py-px",
               index === 2 && "hidden @min-[60rem]:inline-flex",
+              item.bucket.key === myBucket && "text-v2-fg ring-1 ring-v2-fg ring-inset",
             )}
           >
             <span className={cn("size-1.5 rounded-sm", item.bucket.colorClassName)} aria-hidden="true" />
@@ -1019,30 +983,28 @@ function TierRows({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucket
           <li
             key={bucket.key}
             className={cn(
-              "grid grid-cols-[2.5rem_3rem_minmax(0,1fr)] items-center gap-2 text-xs",
+              "grid grid-cols-[6.75rem_minmax(0,1fr)] items-center gap-2.5 text-xs",
               mine && "font-semibold",
             )}
           >
-            <TierBucketLabel bucket={bucket} />
-            <span className="text-right text-v2-fg-secondary tabular-nums">
-              {formatShare(total > 0 ? all / total : 0)}
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-v2-inset" aria-hidden="true">
-                <span
-                  className={bucket.colorClassName}
-                  style={{ width: `${total > 0 ? (owned / total) * 100 : 0}%` }}
-                />
-                <span
-                  className={cn(bucket.colorClassName, "opacity-45")}
-                  style={{ width: `${total > 0 ? (assisted / total) * 100 : 0}%` }}
-                />
+            <span
+              className={cn(
+                "grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-1.5 rounded-full px-2 py-0.5",
+                mine && "bg-v2-inset text-v2-fg ring-1 ring-v2-control-border-strong ring-inset",
+              )}
+            >
+              <TierBucketLabel bucket={bucket} />
+              <span className={cn("text-right tabular-nums", mine ? "text-v2-fg" : "text-v2-fg-secondary")}>
+                {formatShare(total > 0 ? all / total : 0)}
               </span>
-              {mine ? (
-                <span className="shrink-0 rounded-sm bg-v2-inset px-1.5 py-px text-[0.6875rem] font-medium text-v2-fg ring-1 ring-v2-divider ring-inset">
-                  내 학생
-                </span>
-              ) : null}
+              {mine ? <span className="sr-only">내 학생 성장도</span> : null}
+            </span>
+            <span className="flex h-1.5 overflow-hidden rounded-full bg-v2-inset" aria-hidden="true">
+              <span className={bucket.colorClassName} style={{ width: `${total > 0 ? (owned / total) * 100 : 0}%` }} />
+              <span
+                className={cn(bucket.colorClassName, "opacity-45")}
+                style={{ width: `${total > 0 ? (assisted / total) * 100 : 0}%` }}
+              />
             </span>
           </li>
         );
@@ -1093,13 +1055,8 @@ function ImpactValue({ impact }: { impact: ImpactState }) {
 function MetaLegend() {
   return (
     <div className="flex flex-col gap-1.5 text-xs text-v2-fg-tertiary">
-      <p>
-        출전율 = 출전 횟수 ÷ 기록 수. 여러 파티로 클리어한 기록은 파티마다 조력 학생을 따로 쓸 수 있어 100%를 넘을 수
-        있어요.
-      </p>
-      <p>
-        클리어 영향 = 같은 난이도에서 이 학생을 편성한 기록과 미편성한 기록의 클리어 시간(중앙값)·평균 파티 수 차이예요.
-      </p>
+      <p>출전율 : 출전 횟수 ÷ 기록 수. 조력 학생으로 두 번 편성한 경우 100%를 넘을 수 있어요.</p>
+      <p>클리어 영향 : 해당 학생을 포함한 편성과 포함하지 않는 편성의 기록 차이.</p>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {TIER_BUCKETS.map((bucket) => (
           <span key={bucket.key} className="inline-flex items-center gap-1">

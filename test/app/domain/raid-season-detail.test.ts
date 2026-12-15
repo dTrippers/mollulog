@@ -142,18 +142,16 @@ describe("cutlines", () => {
 });
 
 describe("party count filter", () => {
-  it("shows only the counts with entries and groups 4 and more", () => {
-    const { primary, secondary } = buildPartyCountOptions([2, 1, 5, 4, 1, 7]);
-    expect(primary.map((option) => option.label)).toEqual(["전체", "1", "2", "4+"]);
-    expect(secondary.map((option) => option.label)).toEqual(["4+ 전체", "4파티", "5파티", "7파티"]);
-    expect(secondary[0].filter).toEqual({ gte: 4 });
-    expect(secondary[2].filter).toEqual({ eq: 5 });
+  it("lists 전체 and every party count with entries in ascending order by number", () => {
+    const options = buildPartyCountOptions([2, 1, 5, 4, 1, 7]);
+    expect(options.map((option) => option.label)).toEqual(["전체", "1", "2", "4", "5", "7"]);
+    expect(options[0].filter).toBeNull();
+    expect(options[4].filter).toEqual({ eq: 5 });
   });
 
-  it("has no 4+ options when no entry has 4 or more parties", () => {
-    const { primary, secondary } = buildPartyCountOptions([1, 2, 3]);
-    expect(primary.map((option) => option.label)).toEqual(["전체", "1", "2", "3"]);
-    expect(secondary).toEqual([]);
+  it("handles small party counts without grouping", () => {
+    const options = buildPartyCountOptions([1, 2, 3]);
+    expect(options.map((option) => option.label)).toEqual(["전체", "1", "2", "3"]);
   });
 
   it("round-trips the search param and matches counts", () => {

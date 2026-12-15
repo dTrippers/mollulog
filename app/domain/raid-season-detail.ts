@@ -219,40 +219,13 @@ export function groupPartyCountTail(
   return bars;
 }
 
-// The party counts a season has, split into the primary row (전체, each count below 4, 4+) and, when 4+ or a count
-// from 4 is chosen, the secondary row (4+ 전체 and each count from 4). Only counts with entries appear.
-export function buildPartyCountOptions(counts: Iterable<number>): {
-  primary: PartyCountOption[];
-  secondary: PartyCountOption[];
-} {
+// The party counts a season has: 전체 plus every count that has entries, labeled by its number alone.
+export function buildPartyCountOptions(counts: Iterable<number>): PartyCountOption[] {
   const sorted = [...new Set(counts)].filter((count) => Number.isInteger(count) && count > 0).sort((a, b) => a - b);
-  const low = sorted.filter((count) => count < PARTY_COUNT_GROUP_FROM);
-  const high = sorted.filter((count) => count >= PARTY_COUNT_GROUP_FROM);
-  const primary: PartyCountOption[] = [
+  return [
     { key: "all", label: "전체", filter: null },
-    ...low.map((count) => ({ key: `eq:${count}`, label: `${count}`, filter: { eq: count } })),
-    ...(high.length > 0
-      ? [
-          {
-            key: `gte:${PARTY_COUNT_GROUP_FROM}`,
-            label: `${PARTY_COUNT_GROUP_FROM}+`,
-            filter: { gte: PARTY_COUNT_GROUP_FROM },
-          },
-        ]
-      : []),
+    ...sorted.map((count) => ({ key: `eq:${count}`, label: `${count}`, filter: { eq: count } })),
   ];
-  const secondary: PartyCountOption[] =
-    high.length > 0
-      ? [
-          {
-            key: `gte:${PARTY_COUNT_GROUP_FROM}`,
-            label: `${PARTY_COUNT_GROUP_FROM}+ 전체`,
-            filter: { gte: PARTY_COUNT_GROUP_FROM },
-          },
-          ...high.map((count) => ({ key: `eq:${count}`, label: `${count}파티`, filter: { eq: count } })),
-        ]
-      : [];
-  return { primary, secondary };
 }
 
 export function partyCountFilterKey(filter: { eq?: number; gte?: number } | null): string {
