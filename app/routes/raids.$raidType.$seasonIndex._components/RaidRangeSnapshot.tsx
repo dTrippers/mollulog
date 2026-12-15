@@ -11,6 +11,10 @@ import { StudentValueRows } from "./StudentValueRows";
 
 export type RangeLinks = { students: string; ranks: string };
 
+// Focus targets kept after 구간 해제 or 다시 시도 removes the focused button.
+export const RANGE_SNAPSHOT_TITLE_ID = "raid-range-snapshot-title";
+export const RANGE_SNAPSHOT_CLEAR_ID = "raid-range-snapshot-clear";
+
 const TOP_STUDENT_COUNT = 6;
 const TOP_COMBO_COUNT = 3;
 
@@ -29,10 +33,14 @@ function SnapshotHeading({ children }: { children: string }) {
 // What the selected part of the distribution holds, or the whole season when nothing is selected: its share of the
 // sample, its party counts, the students and the formations used most, and links to the student meta and top parties
 // of the same scores. It renders inside the distribution card, under the chart. onClear is null for the whole season,
-// which has nothing to clear.
+// which has nothing to clear. While the chart cannot show its range (chartFailed), a selected range keeps only its
+// heading and the whole season shows nothing.
 export function RaidRangeSnapshot({
   rangeStats,
   loading,
+  failed,
+  chartFailed,
+  onRetry,
   sampleSize,
   totalCount,
   links,
@@ -43,6 +51,9 @@ export function RaidRangeSnapshot({
 }: {
   rangeStats: RangeStats | null;
   loading: boolean;
+  failed: boolean;
+  chartFailed: boolean;
+  onRetry: () => void;
   sampleSize: number;
   totalCount: number;
   links: RangeLinks;
@@ -52,8 +63,35 @@ export function RaidRangeSnapshot({
   onClear: (() => void) | null;
 }) {
   const wholeRange = onClear === null;
+  if (chartFailed) {
+    return wholeRange ? null : (
+      <section aria-labelledby={RANGE_SNAPSHOT_TITLE_ID} className={cn("flex flex-col gap-3.5", PANEL_CLASS_NAME)}>
+        <SnapshotHead wholeRange={false} share={null} onClear={onClear} />
+      </section>
+    );
+  }
   if (loading && !rangeStats) {
-    return <Skeleton className="h-56 w-full rounded-lg" />;
+    return wholeRange ? (
+      <Skeleton className="h-56 w-full rounded-lg" />
+    ) : (
+      <section aria-labelledby={RANGE_SNAPSHOT_TITLE_ID} className={cn("flex flex-col gap-3.5", PANEL_CLASS_NAME)}>
+        <SnapshotHead wholeRange={false} share={null} onClear={onClear} />
+        <Skeleton className="h-45 w-full bg-v2-surface" />
+      </section>
+    );
+  }
+  if (failed) {
+    return (
+      <section aria-labelledby={RANGE_SNAPSHOT_TITLE_ID} className={cn("flex flex-col gap-3.5", PANEL_CLASS_NAME)}>
+        <SnapshotHead wholeRange={wholeRange} share={null} onClear={onClear} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="text-sm font-medium text-v2-danger">구간 통계를 불러오지 못했어요</p>
+          <button type="button" className={actionClassName} onClick={onRetry}>
+            다시 시도
+          </button>
+        </div>
+      </section>
+    );
   }
   if (!rangeStats || rangeStats.sampleSize === 0) {
     return (
@@ -79,22 +117,14 @@ export function RaidRangeSnapshot({
 
   return (
     <section
-      aria-labelledby="raid-range-snapshot-title"
+      aria-labelledby={RANGE_SNAPSHOT_TITLE_ID}
       className={cn("@container flex flex-col gap-3.5", PANEL_CLASS_NAME, loading && "opacity-60")}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 id="raid-range-snapshot-title" className="text-base font-semibold text-v2-fg">
-            {wholeRange ? "전체 구간" : "선택 구간"}
-          </h3>
-          {wholeRange ? null : (
-            <p className="text-sm text-v2-fg-secondary tabular-nums">
-              {`전체 기록의 ${formatShare(totalCount > 0 ? size / totalCount : 0)}`}
-            </p>
-          )}
-        </div>
-        {onClear ? <ClearButton onClear={onClear} /> : null}
-      </div>
+      <SnapshotHead
+        wholeRange={wholeRange}
+        share={wholeRange ? null : `전체 기록의 ${formatShare(totalCount > 0 ? size / totalCount : 0)}`}
+        onClear={onClear}
+      />
 
       {/* Party counts, students and formations sit side by side on a wide panel (3 : 4 : 5), stacked below that. */}
       <div className="grid divide-y divide-v2-divider @min-[44rem]:grid-cols-[minmax(0,3fr)_minmax(0,4fr)_minmax(0,5fr)] @min-[44rem]:divide-x @min-[44rem]:divide-y-0">
@@ -182,9 +212,31 @@ export function RaidRangeSnapshot({
   );
 }
 
-function ClearButton({ onClear }: { onClear: () => void }) {
+function SnapshotHead({
+  wholeRange,
+  share,
+  onClear,
+}: {
+  wholeRange: boolean;
+  share: string | null;
+  onClear: (() => void) | null;
+}) {
   return (
-    <Button variant="text" size="sm" onClick={onClear} className="gap-1">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 id={RANGE_SNAPSHOT_TITLE_ID} tabIndex={-1} className="text-base font-semibold text-v2-fg">
+          {wholeRange ? "전체 구간" : "선택 구간"}
+        </h3>
+        {share ? <p className="text-sm text-v2-fg-secondary tabular-nums">{share}</p> : null}
+      </div>
+      {onClear ? <ClearButton onClear={onClear} /> : null}
+    </div>
+  );
+}
+
+function ClearButton({ onClear, id = RANGE_SNAPSHOT_CLEAR_ID }: { onClear: () => void; id?: string }) {
+  return (
+    <Button id={id} variant="text" size="sm" onClick={onClear} className="gap-1">
       구간 해제
       <XMarkIcon className="size-3.5" aria-hidden="true" />
     </Button>

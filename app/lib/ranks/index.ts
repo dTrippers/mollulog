@@ -4,5 +4,6 @@ export * from "./overview";
 export * from "./overview-student-usage";
 export * from "./range-stats";
 export * from "./ranks";
+export * from "./score-distribution";
 export * from "./stats";
 export * from "./videos";

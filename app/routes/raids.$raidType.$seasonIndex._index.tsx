@@ -109,7 +109,7 @@ export default function RaidSummary() {
 }
 
 function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: number }) {
-  const { currentRaid, allRaids, defenseType, raidPath, defenseQuery } = page;
+  const { currentRaid, allRaids, defenseType, raidPath, defenseQuery, onChartAddressChange } = page;
   const { allStudents, recruitedStudentTiers, hasRecruitedStudentData, myRecordContext } =
     useLoaderData<typeof loader>();
   const raidType = currentRaid.raidType as RaidType;
@@ -192,6 +192,7 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
           myScore={myScore}
           onOverviewDistributionChange={handleDistributionChange}
           rangeLinks={rangeLinks}
+          onAddressChange={onChartAddressChange}
         />
 
         <div className="grid gap-v2-block-gap lg:grid-cols-2">

@@ -9,7 +9,7 @@ import {
   UserGroupIcon,
 } from "@heroicons/react/24/outline";
 import dayjs from "dayjs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, Outlet, useLoaderData, useLocation, useNavigate, useRouteError, useSearchParams } from "react-router";
 import { DefenseTypeLabel } from "~/components/v2/features/raid-records/RaidRecordBits";
@@ -149,6 +149,8 @@ export type RaidPageContext = {
   // The guide links the Aside lists, for screens that repeat them; the YouTube search is null without a date range.
   timelinesUrl: string;
   youtubeSearchUrl: string | null;
+  // The overview's distribution chart reports the query it wrote into the address.
+  onChartAddressChange: (search: string) => void;
 };
 
 const SCREENS = [
@@ -226,6 +228,19 @@ export default function RaidPage() {
   const location = useLocation();
   const { pathname } = location;
   const [searchParams, setSearchParams] = useSearchParams();
+  // The distribution chart keeps its view (difficulty, range) in the address with history.replaceState, which the
+  // router does not see. Until the next navigation, the page reads the query the chart reported instead of the router's.
+  const [chartAddress, setChartAddress] = useState<{ locationKey: string; search: string } | null>(null);
+  const locationKey = location.key;
+  const onChartAddressChange = useCallback(
+    (search: string) =>
+      setChartAddress((current) =>
+        current?.locationKey === locationKey && current.search === search ? current : { locationKey, search },
+      ),
+    [locationKey],
+  );
+  const pageSearchParams =
+    chartAddress?.locationKey === locationKey ? new URLSearchParams(chartAddress.search) : searchParams;
   const raidPath = `/raids/${raidTypeToParam(currentRaid.raidType)}/${currentRaid.seasonIndex}`;
   const raidTypeLabel = raidTypeLocale[currentRaid.raidType as keyof typeof raidTypeLocale] ?? currentRaid.raidType;
   const currentOrClosestRaidPath = currentOrClosestRaid
@@ -269,7 +284,9 @@ export default function RaidPage() {
         const next = new URLSearchParams(prev);
         next.set("defenseTypeSet", getRaidDefenseTypeSetKey(defenseTypeSet));
         next.set("defenseType", defenseTypeSet.primaryDefenseType);
+        // The distribution chart's view (difficulty, range) belongs to the defense type it was chosen on.
         next.delete("difficulty");
+        next.delete("range");
         return next;
       },
       { replace: true, state: futureLinkState },
@@ -296,7 +313,7 @@ export default function RaidPage() {
     terrain: currentRaid.terrain,
   });
   if (selectedDefense) timelineSearchParams.set("defenseType", selectedDefense);
-  const selectedDifficulty = searchParams.get("difficulty");
+  const selectedDifficulty = pageSearchParams.get("difficulty");
   if (selectedDifficulty && WALKTHROUGH_TIMELINE_DIFFICULTIES.some((difficulty) => difficulty === selectedDifficulty)) {
     timelineSearchParams.set("difficulty", selectedDifficulty);
   }
@@ -409,6 +426,7 @@ export default function RaidPage() {
                   linkState: futureLinkState,
                   timelinesUrl,
                   youtubeSearchUrl,
+                  onChartAddressChange,
                 } satisfies RaidPageContext
               }
             />
