@@ -143,7 +143,7 @@ function HeroVideos({
         ) : null}
       </div>
       {hasVideos ? (
-        <ul className="grid snap-x snap-mandatory auto-cols-[78%] grid-flow-col gap-2.5 overflow-x-auto pb-1 @min-[40rem]:auto-cols-[44%] @min-[68rem]:grid-flow-row @min-[68rem]:grid-cols-4 @min-[68rem]:overflow-visible">
+        <ul className="relative grid snap-x snap-mandatory auto-cols-[78%] grid-flow-col gap-2.5 overflow-x-auto pb-1 @min-[40rem]:auto-cols-[44%] @min-[68rem]:grid-flow-row @min-[68rem]:grid-cols-4 @min-[68rem]:overflow-visible">
           {videos.videos.map((video) => (
             <li key={video.youtubeId} className="min-w-0 snap-start">
               <RaidPortalVideoCard video={video} students={students} raidType={season.raidType} />
