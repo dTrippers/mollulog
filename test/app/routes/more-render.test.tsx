@@ -126,7 +126,7 @@ describe("MoreIndexPage SSR rendering", () => {
     const guide = findLink(markup, 'href="/guide"');
 
     expect(guide).toContain("몰루로그 활용 가이드");
-    expect(guide).toContain("블루 아카이브 플레이 순서에 맞춰 몰루로그 기능을 안내해요");
+    expect(guide).toContain("게임 컨텐츠와 플레이 방식에 맞춘 몰루로그를 활용하는 방법을 확인해보세요");
     expect(markup.indexOf(above)).toBeLessThan(markup.indexOf('href="/guide"'));
     expect(markup.indexOf('href="/guide"')).toBeLessThan(markup.indexOf("모든 메뉴"));
     if (data.account) expect(markup.indexOf('href="/guide"')).toBeLessThan(markup.indexOf("내 계획"));
