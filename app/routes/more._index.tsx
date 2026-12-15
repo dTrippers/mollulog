@@ -130,12 +130,15 @@ export default function MoreIndexPage() {
         {/* From a 34rem body width the menus take three columns and show their labels, and the plan cards sit side by
             side. */}
         <div className="@container/more flex flex-col gap-6 pb-6">
-          {account ? (
-            <AccountSummary account={account} summary={summary} hasUnconsumedCoupons={hasUnconsumedCoupons} />
-          ) : (
-            <SignInPrompt />
-          )}
-          <GuideEntry badgeLabel={guideBadge.label} dot={guideBadge.dot} />
+          {/* The guide row stays close to the block above it, at the gap of the plan cards. */}
+          <div className="flex flex-col gap-2">
+            {account ? (
+              <AccountSummary account={account} summary={summary} hasUnconsumedCoupons={hasUnconsumedCoupons} />
+            ) : (
+              <SignInPrompt />
+            )}
+            <GuideEntry badgeLabel={guideBadge.label} dot={guideBadge.dot} />
+          </div>
           {account ? <MyPlans summary={summary} /> : null}
           <AllMenus sections={menuSections} />
           <BottomTabPins
@@ -252,23 +255,21 @@ function SignInPrompt() {
   );
 }
 
-// 몰루로그 활용 가이드 sits right below the sign-in prompt or the account summary, as a surface card of the same
-// shape.
+// 몰루로그 활용 가이드 sits right below the sign-in prompt or the account summary, as a one-line surface row. The
+// description shares the line only from a 34rem body width.
 function GuideEntry({ badgeLabel, dot }: { badgeLabel?: string; dot?: NavigationDot }) {
   return (
     <Link
       to="/guide"
       className={cn(
-        "flex items-center gap-3 rounded-lg bg-v2-surface p-3.5 hover:bg-v2-inset v2-interaction-transition",
+        "flex items-center gap-2.5 rounded-lg bg-v2-surface px-3.5 py-3 hover:bg-v2-inset v2-interaction-transition",
         v2FocusRing,
       )}
       onClick={() => trackGoogleAnalyticsEventIfAllowed("nav_menu_click", { menu_id: "guide" })}
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-v2-accent-subtle text-v2-accent">
-        <LightBulbIcon className="size-5" aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+      <LightBulbIcon className="size-5 shrink-0 text-v2-accent" aria-hidden="true" />
+      <span className="flex min-w-0 flex-1 items-center gap-x-2">
+        <span className="flex shrink-0 items-center gap-x-1.5">
           <span className="text-sm font-semibold text-v2-fg">{GUIDE_TITLE}</span>
           {badgeLabel ? (
             badgeLabel === "진행중" ? (
@@ -284,7 +285,9 @@ function GuideEntry({ badgeLabel, dot }: { badgeLabel?: string; dot?: Navigation
             </>
           ) : null}
         </span>
-        <span className="mt-0.5 block text-xs break-keep text-v2-fg-tertiary">{GUIDE_DESCRIPTION}</span>
+        <span className="hidden min-w-0 truncate text-xs text-v2-fg-tertiary @min-[34rem]/more:block">
+          {GUIDE_DESCRIPTION}
+        </span>
       </span>
       <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
     </Link>
