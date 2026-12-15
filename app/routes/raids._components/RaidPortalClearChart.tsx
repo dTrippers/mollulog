@@ -1,6 +1,7 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { TooltipBubble, useHoldTooltip } from "~/components/v2/primitives/Tooltip";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import {
   formatClearShare,
@@ -26,11 +27,15 @@ import {
 
 type ClearColumn = { season: RaidPortalSeason; shares: PlatinumClearShares["shares"] | null; upcoming: boolean };
 
+function defenseNames(season: RaidPortalSeason) {
+  return season.defenses.map(({ defenseType }) => defenseName(defenseType)).join("·");
+}
+
 function columnLabel(column: ClearColumn, timeZone: string) {
   const { season, shares } = column;
   const parts = [
     `${formatMonthDay(season.startAt, timeZone)} ${seasonName(season)} ${bossLabel(season)}`,
-    season.defenses.map(({ defenseType }) => defenseName(defenseType)).join("·"),
+    defenseNames(season),
   ];
   if (season.isForecast) parts.push("일정 예상");
   if (shares) {
@@ -45,204 +50,138 @@ function uniqueDefenses(season: RaidPortalSeason) {
   return [...new Set(season.defenses.map(({ defenseType }) => defenseType))];
 }
 
-// The grid needs this much per season so neighbouring "100%" labels keep a clear gap between them; below it the
-// seasons go to the list. Widths are in px: the label column (4rem), each column's track, and the 0.375rem gap before it.
-const GRID_LABEL_WIDTH = 64;
-const GRID_COLUMN_MIN_TRACK = 30;
-const GRID_COLUMN_GAP = 6;
-// The grid's padding inside the card (p-3 on both sides).
-const GRID_PADDING = 24;
+// Each season's column is at least 1.875rem wide with a 0.25rem gap before it, so neighbouring "100%" labels keep a gap
+// between them. A section narrower than the label column plus every season at that pitch scrolls the chart sideways.
+const GRID_LABEL_WIDTH_REM = 3;
+const GRID_COLUMN_PITCH_REM = 1.875 + 0.25;
 
-function gridFits(sectionWidth: number, columnCount: number) {
-  return sectionWidth - GRID_PADDING >= GRID_LABEL_WIDTH + columnCount * (GRID_COLUMN_MIN_TRACK + GRID_COLUMN_GAP);
-}
+// A cell of the label column: it stays at the left edge while the seasons scroll under it.
+const STICKY_LABEL_CLASS = "sticky left-0 z-1 bg-v2-surface";
 
-// Whether the grid fits once the section is measured; null before that, when the container query alone decides.
-function useGridFits(ref: RefObject<HTMLElement | null>, columnCount: number): boolean | null {
-  const [width, setWidth] = useState<number | null>(null);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const measure = () => setWidth(element.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return width === null ? null : gridFits(width, columnCount);
-}
-
-// Wide layout: one column per season, a stacked bar of its platinum clears, and each difficulty's share under it.
-function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: number }) {
+// One season's column head: the boss image, the start date, and the defense types. The season and the boss show in a
+// tooltip on hover, keyboard focus, or a touch hold; a tap opens the season.
+function ClearColumnLink({ column }: { column: ClearColumn }) {
   const timeZone = useDisplayTimeZone();
-  const upcomingCount = columns.length - pastCount;
-  const gridStyle = { gridTemplateColumns: `4rem repeat(${columns.length}, minmax(0, 1fr))` };
+  const { season } = column;
+  const { open, triggerRef, triggerProps, triggerClassName } = useHoldTooltip<HTMLAnchorElement>();
+  const details = [formatMonthDay(season.startAt, timeZone), defenseNames(season)];
+  if (season.isForecast) details.push("일정 예상");
   return (
-    <div className="grid items-end gap-x-1.5 gap-y-1" style={gridStyle}>
-      <span />
-      {pastCount > 0 ? (
-        <span
-          className="truncate border-l border-v2-divider pl-1 text-[0.6875rem] leading-4 text-v2-fg-tertiary"
-          style={{ gridColumn: `span ${pastCount}` }}
-        >
-          최근 2년
-        </span>
-      ) : null}
-      {upcomingCount > 0 ? (
-        <span
-          className="truncate border-l border-v2-divider pl-1 text-[0.6875rem] leading-4 text-v2-fg-tertiary"
-          style={{ gridColumn: `span ${upcomingCount}` }}
-        >
-          예정
-        </span>
-      ) : null}
-
-      <span />
-      {columns.map((column) => (
-        <Link
-          key={column.season.key}
-          to={seasonPath(column.season)}
-          title={columnLabel(column, timeZone)}
-          className={cn(
-            "flex min-w-0 flex-col items-center gap-0.75 rounded-sm py-0.75 text-[0.625rem] leading-tight text-v2-fg-tertiary tabular-nums hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
-            v2FocusRing,
-          )}
-        >
-          <span className="sr-only">{columnLabel(column, timeZone)}</span>
-          <BossThumb bossUid={column.season.bossUid} className="h-7.5 w-[calc(100%-0.375rem)] max-w-18" />
-          <span aria-hidden="true">{formatMonthDay(column.season.startAt, timeZone)}</span>
-          <span
-            aria-hidden="true"
-            className="max-w-[calc(100%-0.25rem)] truncate text-[0.6875rem] text-v2-fg-secondary"
-          >
-            {bossLabel(column.season)}
-          </span>
-          <DefenseMarks defenseTypes={uniqueDefenses(column.season)} />
-        </Link>
-      ))}
-
-      <span />
-      {columns.map((column) => (
-        <span
-          key={column.season.key}
-          aria-hidden="true"
-          className="mt-1 flex h-24 w-full max-w-10 flex-col-reverse justify-self-center overflow-hidden rounded-sm bg-v2-inset"
-        >
-          {column.shares
-            ? PLATINUM_CLEAR_LEVELS.map((level) =>
-                column.shares && column.shares[level] > 0 ? (
-                  <span
-                    key={level}
-                    className={cn("block shrink-0", CLEAR_LEVEL_FILL_CLASS[level])}
-                    style={{ height: `${column.shares[level] * 100}%` }}
-                  />
-                ) : null,
-              )
-            : null}
-        </span>
-      ))}
-
-      <span aria-hidden="true" className="col-span-full mt-1 mb-0.5 h-px bg-v2-divider" />
-
-      {PLATINUM_CLEAR_LEVELS.map((level) => (
-        <div key={level} aria-hidden="true" className="contents">
-          <span className="flex items-center gap-1 text-[0.6875rem] leading-5 whitespace-nowrap text-v2-fg-secondary">
-            <ClearLevelSwatch level={level} />
-            {difficultyLocale[level]}
-          </span>
-          {columns.map((column) => {
-            const share = column.shares?.[level] ?? 0;
-            return (
-              <span
-                key={column.season.key}
-                className={cn(
-                  "text-center text-[0.6875rem] leading-5 tabular-nums",
-                  share > 0 ? "font-semibold text-v2-fg" : "text-v2-fg-disabled",
-                )}
-              >
-                {formatClearShare(share)}
-              </span>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ClearListRow({ column }: { column: ClearColumn }) {
-  const timeZone = useDisplayTimeZone();
-  const { season, shares } = column;
-  return (
-    <li>
+    <>
       <Link
+        {...triggerProps}
         to={seasonPath(season)}
         className={cn(
-          "grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-2.5 px-3 py-1.5 hover:bg-v2-hover v2-interaction-transition",
+          "flex min-w-0 flex-col items-center gap-0.75 rounded-sm py-0.75 text-[0.625rem] leading-tight text-v2-fg-tertiary tabular-nums hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
+          triggerClassName,
           v2FocusRing,
         )}
       >
-        <BossThumb bossUid={season.bossUid} className="h-7.5 w-12 rounded-sm" />
-        <span className="min-w-0">
-          <span className="flex min-w-0 items-baseline gap-1.5 text-[0.8125rem] font-semibold text-v2-fg">
-            <span className="truncate">{bossLabel(season)}</span>
-            <span className="shrink-0 text-xs font-normal text-v2-fg-tertiary tabular-nums">
-              {formatMonthDay(season.startAt, timeZone)}
-            </span>
-          </span>
-          <span aria-hidden="true" className="mt-1 flex h-2 overflow-hidden rounded-full bg-v2-inset">
-            {shares
-              ? [...PLATINUM_CLEAR_LEVELS]
-                  .reverse()
-                  .map((level) =>
-                    shares[level] > 0 ? (
-                      <span
-                        key={level}
-                        className={cn("block h-full", CLEAR_LEVEL_FILL_CLASS[level])}
-                        style={{ width: `${shares[level] * 100}%` }}
-                      />
-                    ) : null,
-                  )
-              : null}
-          </span>
-          <span className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[0.6875rem] text-v2-fg-tertiary">
-            {shares ? (
-              PLATINUM_CLEAR_LEVELS.filter((level) => shares[level] > 0).map((level) => (
-                <span key={level} className="inline-flex items-center gap-1">
-                  <ClearLevelSwatch level={level} />
-                  {difficultyLocale[level]}
-                  <span className="tabular-nums">{formatClearShare(shares[level])}</span>
-                </span>
-              ))
-            ) : (
-              <span>데이터 없음</span>
-            )}
-          </span>
-        </span>
+        <span className="sr-only">{columnLabel(column, timeZone)}</span>
+        <BossThumb bossUid={season.bossUid} className="h-7.5 w-[calc(100%-0.375rem)] max-w-18" />
+        <span aria-hidden="true">{formatMonthDay(season.startAt, timeZone)}</span>
+        <DefenseMarks defenseTypes={uniqueDefenses(season)} />
       </Link>
-    </li>
+      <TooltipBubble open={open} anchorRef={triggerRef} hiddenFromAssistiveTech>
+        <span className="block font-semibold">
+          {seasonName(season)} {bossLabel(season)}
+        </span>
+        <span className="block tabular-nums">{details.join(" · ")}</span>
+      </TooltipBubble>
+    </>
   );
 }
 
-function ClearList({ columns, pastCount }: { columns: ClearColumn[]; pastCount: number }) {
-  const past = columns.slice(0, pastCount).reverse();
-  const upcoming = columns.slice(pastCount);
-  const groups = [
-    { label: "예정", items: upcoming },
-    { label: "최근 2년", items: past },
-  ].filter((group) => group.items.length > 0);
+// One column per season, a stacked bar of its platinum clears, and each difficulty's share under it. The newest seasons
+// are on the right, so a chart that scrolls starts at its end.
+function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: number }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const upcomingCount = columns.length - pastCount;
+  const gridStyle = {
+    gridTemplateColumns: `${GRID_LABEL_WIDTH_REM}rem repeat(${columns.length}, minmax(0, 1fr))`,
+    minWidth: `${GRID_LABEL_WIDTH_REM + columns.length * GRID_COLUMN_PITCH_REM}rem`,
+  };
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (element) element.scrollLeft = element.scrollWidth;
+  }, []);
   return (
-    <div>
-      {groups.map((group) => (
-        <div key={group.label}>
-          <h3 className="px-3 pt-1.5 pb-0.5 text-xs font-semibold text-v2-fg-tertiary">{group.label}</h3>
-          <ul className="grid grid-cols-1 @min-[40rem]:grid-cols-2 @min-[64rem]:grid-cols-3">
-            {group.items.map((column) => (
-              <ClearListRow key={column.season.key} column={column} />
-            ))}
-          </ul>
-        </div>
-      ))}
+    <div ref={scrollRef} className="overflow-x-auto overscroll-x-contain">
+      <div className="grid items-end gap-x-1 gap-y-1" style={gridStyle}>
+        <span className={cn(STICKY_LABEL_CLASS, "self-stretch")} />
+        {pastCount > 0 ? (
+          <span
+            className="truncate border-l border-v2-divider pl-1 text-[0.6875rem] leading-4 text-v2-fg-tertiary"
+            style={{ gridColumn: `span ${pastCount}` }}
+          >
+            최근 2년
+          </span>
+        ) : null}
+        {upcomingCount > 0 ? (
+          <span
+            className="truncate border-l border-v2-divider pl-1 text-[0.6875rem] leading-4 text-v2-fg-tertiary"
+            style={{ gridColumn: `span ${upcomingCount}` }}
+          >
+            예정
+          </span>
+        ) : null}
+
+        <span className={cn(STICKY_LABEL_CLASS, "self-stretch")} />
+        {columns.map((column) => (
+          <ClearColumnLink key={column.season.key} column={column} />
+        ))}
+
+        <span className={cn(STICKY_LABEL_CLASS, "self-stretch")} />
+        {columns.map((column) => (
+          <span
+            key={column.season.key}
+            aria-hidden="true"
+            className="mt-1 flex h-24 w-full max-w-10 flex-col-reverse justify-self-center overflow-hidden rounded-sm bg-v2-inset"
+          >
+            {column.shares
+              ? PLATINUM_CLEAR_LEVELS.map((level) =>
+                  column.shares && column.shares[level] > 0 ? (
+                    <span
+                      key={level}
+                      className={cn("block shrink-0", CLEAR_LEVEL_FILL_CLASS[level])}
+                      style={{ height: `${column.shares[level] * 100}%` }}
+                    />
+                  ) : null,
+                )
+              : null}
+          </span>
+        ))}
+
+        <span aria-hidden="true" className="col-span-full mt-1 mb-0.5 h-px bg-v2-divider" />
+
+        {PLATINUM_CLEAR_LEVELS.map((level) => (
+          <div key={level} aria-hidden="true" className="contents">
+            <span
+              className={cn(
+                STICKY_LABEL_CLASS,
+                "flex items-center gap-1 text-[0.6875rem] leading-5 whitespace-nowrap text-v2-fg-secondary",
+              )}
+            >
+              <ClearLevelSwatch level={level} />
+              {difficultyLocale[level]}
+            </span>
+            {columns.map((column) => {
+              const share = column.shares?.[level] ?? 0;
+              return (
+                <span
+                  key={column.season.key}
+                  className={cn(
+                    "text-center text-[0.6875rem] leading-5 tabular-nums",
+                    share > 0 ? "font-semibold text-v2-fg" : "text-v2-fg-disabled",
+                  )}
+                >
+                  {formatClearShare(share)}
+                </span>
+              );
+            })}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -271,37 +210,19 @@ export default function RaidPortalClearChart({
       shares: platinumClearShares(battlesBySeason.get(season.key) ?? [])?.shares ?? null,
       upcoming: Date.parse(season.startAt) > nowMs,
     }));
-  const sectionRef = useRef<HTMLElement>(null);
-  const fits = useGridFits(sectionRef, columns.length);
   if (columns.length === 0) return null;
   const pastCount = columns.filter((column) => !column.upcoming).length;
-  // Before the first measurement (null) the container query picks the layout, so the server render matches most screens.
-  const showGrid = fits;
 
   return (
-    <section ref={sectionRef} aria-labelledby="raid-portal-clear-title" className="@container">
+    <section aria-labelledby="raid-portal-clear-title" className="min-w-0">
       <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="raid-portal-clear-title" className="text-base font-semibold text-v2-fg">
           플래티넘 클리어 난이도
         </h2>
         <span className="text-xs text-v2-fg-tertiary tabular-nums">총력전 {columns.length}개 시즌</span>
       </div>
-      <div
-        className={cn(
-          "rounded-lg bg-v2-surface",
-          showGrid === null ? "py-1.5 @min-[45rem]:p-3" : showGrid ? "p-3" : "py-1.5",
-        )}
-      >
-        {showGrid !== false ? (
-          <div className={cn(showGrid === null && "hidden @min-[45rem]:block")}>
-            <ClearGrid columns={columns} pastCount={pastCount} />
-          </div>
-        ) : null}
-        {showGrid !== true ? (
-          <div className={cn(showGrid === null && "@min-[45rem]:hidden")}>
-            <ClearList columns={columns} pastCount={pastCount} />
-          </div>
-        ) : null}
+      <div className="rounded-lg bg-v2-surface p-3">
+        <ClearGrid columns={columns} pastCount={pastCount} />
       </div>
     </section>
   );
