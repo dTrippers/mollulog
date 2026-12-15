@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { TooltipBubble, useHoldTooltip } from "~/components/v2/primitives/Tooltip";
@@ -55,8 +55,11 @@ function uniqueDefenses(season: RaidPortalSeason) {
 const GRID_LABEL_WIDTH_REM = 3;
 const GRID_COLUMN_PITCH_REM = 1.875 + 0.25;
 
-// A cell of the label column: it stays at the left edge while the seasons scroll under it.
+// A cell of the label column: it stays at the left edge while the seasons scroll under it. Once the chart has scrolled,
+// a fade on its right edge hides the cut-off part of the first visible season, so a clipped "88%" does not read as "8%".
 const STICKY_LABEL_CLASS = "sticky left-0 z-1 bg-v2-surface";
+const STICKY_LABEL_FADE_CLASS =
+  "after:pointer-events-none after:absolute after:inset-y-0 after:left-full after:w-6 after:bg-linear-to-r after:from-v2-surface after:from-40% after:to-transparent";
 
 // One season's column head: the boss image, the start date, and the defense types. The season and the boss show in a
 // tooltip on hover, keyboard focus, or a touch hold; a tap opens the season.
@@ -96,6 +99,8 @@ function ClearColumnLink({ column }: { column: ClearColumn }) {
 // are on the right, so a chart that scrolls starts at its end.
 function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: number }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const stickyLabelClass = cn(STICKY_LABEL_CLASS, scrolled && STICKY_LABEL_FADE_CLASS);
   const upcomingCount = columns.length - pastCount;
   const gridStyle = {
     gridTemplateColumns: `${GRID_LABEL_WIDTH_REM}rem repeat(${columns.length}, minmax(0, 1fr))`,
@@ -103,12 +108,18 @@ function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: 
   };
   useEffect(() => {
     const element = scrollRef.current;
-    if (element) element.scrollLeft = element.scrollWidth;
+    if (!element) return;
+    element.scrollLeft = element.scrollWidth;
+    setScrolled(element.scrollLeft > 0);
   }, []);
   return (
-    <div ref={scrollRef} className="overflow-x-auto overscroll-x-contain">
+    <div
+      ref={scrollRef}
+      onScroll={(event) => setScrolled(event.currentTarget.scrollLeft > 0)}
+      className="overflow-x-auto overscroll-x-contain"
+    >
       <div className="grid items-end gap-x-1 gap-y-1" style={gridStyle}>
-        <span className={cn(STICKY_LABEL_CLASS, "self-stretch")} />
+        <span className={cn(stickyLabelClass, "self-stretch")} />
         {pastCount > 0 ? (
           <span
             className="truncate border-l border-v2-divider pl-1 text-[0.6875rem] leading-4 text-v2-fg-tertiary"
@@ -126,12 +137,12 @@ function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: 
           </span>
         ) : null}
 
-        <span className={cn(STICKY_LABEL_CLASS, "self-stretch")} />
+        <span className={cn(stickyLabelClass, "self-stretch")} />
         {columns.map((column) => (
           <ClearColumnLink key={column.season.key} column={column} />
         ))}
 
-        <span className={cn(STICKY_LABEL_CLASS, "self-stretch")} />
+        <span className={cn(stickyLabelClass, "self-stretch")} />
         {columns.map((column) => (
           <span
             key={column.season.key}
@@ -158,7 +169,7 @@ function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: 
           <div key={level} aria-hidden="true" className="contents">
             <span
               className={cn(
-                STICKY_LABEL_CLASS,
+                stickyLabelClass,
                 "flex items-center gap-1 text-[0.6875rem] leading-5 whitespace-nowrap text-v2-fg-secondary",
               )}
             >
