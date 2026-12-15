@@ -448,7 +448,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
     >
       <section aria-labelledby="raid-ranks-title" className="flex flex-col gap-v2-block-gap">
         <h2 id="raid-ranks-title" className="text-lg font-bold text-v2-fg">
-          편성 탐색
+          상위권 편성 탐색
         </h2>
         {hasRange ? (
           <div className="flex flex-wrap gap-1.5">

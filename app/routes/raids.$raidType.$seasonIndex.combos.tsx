@@ -231,13 +231,13 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
     return [
       {
         key: "include",
-        label: "이 학생을 포함한 편성 탐색",
+        label: "이 학생을 포함한 상위권 편성 탐색",
         Icon: INCLUDE_ACTION_ICON,
         to: seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { include: uid, scoreGte, scoreLt }),
       },
       {
         key: "exclude",
-        label: "이 학생을 제외한 편성 탐색",
+        label: "이 학생을 제외한 상위권 편성 탐색",
         Icon: EXCLUDE_ACTION_ICON,
         to: seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { exclude: uid, scoreGte, scoreLt }),
       },
@@ -478,7 +478,7 @@ function FormationList({
       <div className="flex flex-col items-center gap-3 rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
         <p>{`조건에 맞는 인기 조합이 없어요. 인기 조합은 상위 ${TOP_FORMATIONS}개까지만 볼 수 있어요.`}</p>
         <Link to={explorePath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
-          편성 탐색에서 찾기 →
+          상위권 편성 탐색에서 찾기 →
         </Link>
       </div>
     );

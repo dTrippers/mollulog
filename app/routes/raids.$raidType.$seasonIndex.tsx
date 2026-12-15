@@ -155,7 +155,7 @@ const SCREENS = [
   { key: "overview", path: "", text: "시즌 개요", Icon: ChartBarIcon },
   { key: "students", path: "/students", text: "학생 메타", Icon: UserGroupIcon },
   { key: "combos", path: "/combos", text: "인기 조합", Icon: RectangleGroupIcon },
-  { key: "ranks", path: "/ranks", text: "편성 탐색", Icon: TrophyIcon },
+  { key: "ranks", path: "/ranks", text: "상위권 편성 탐색", Icon: TrophyIcon },
   { key: "compare", path: "/compare", text: "시즌 비교", Icon: ArrowsRightLeftIcon },
 ] as const;
 

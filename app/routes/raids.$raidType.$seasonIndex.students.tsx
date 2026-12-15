@@ -328,6 +328,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
     const hiddenCount = rows.length - visibleCount;
     list = (
       <div className="flex flex-col gap-v2-block-gap">
+        <TierLegend />
         <div
           className={cn("@container rounded-lg bg-v2-surface py-1", scopeStats.status === "loading" && "opacity-60")}
         >
@@ -1052,23 +1053,28 @@ function ImpactValue({ impact }: { impact: ImpactState }) {
   );
 }
 
+function TierLegend() {
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-v2-fg-tertiary">
+      {TIER_BUCKETS.map((bucket) => (
+        <span key={bucket.key} className="inline-flex items-center gap-1">
+          <span className={cn("size-2 rounded-sm", bucket.colorClassName)} aria-hidden="true" />
+          <TierBucketLabel bucket={bucket} />
+        </span>
+      ))}
+      <span className="inline-flex items-center gap-1">
+        <span className="inline-block size-2.5 rounded-sm ring-[1.5px] ring-v2-fg ring-inset" aria-hidden="true" />내
+        학생 성장도
+      </span>
+    </p>
+  );
+}
+
 function MetaLegend() {
   return (
     <div className="flex flex-col gap-1.5 text-xs text-v2-fg-tertiary">
       <p>출전율 : 출전 횟수 ÷ 기록 수. 조력 학생으로 두 번 편성한 경우 100%를 넘을 수 있어요.</p>
       <p>클리어 영향 : 해당 학생을 포함한 편성과 포함하지 않는 편성의 기록 차이.</p>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {TIER_BUCKETS.map((bucket) => (
-          <span key={bucket.key} className="inline-flex items-center gap-1">
-            <span className={cn("size-2 rounded-sm", bucket.colorClassName)} aria-hidden="true" />
-            <TierBucketLabel bucket={bucket} />
-          </span>
-        ))}
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block size-2.5 rounded-sm ring-[1.5px] ring-v2-fg ring-inset" aria-hidden="true" />내
-          학생 성장도
-        </span>
-      </p>
     </div>
   );
 }

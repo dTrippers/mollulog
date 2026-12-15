@@ -82,11 +82,11 @@ export function RaidRankStudentPicker({
                     <XMarkIcon className="size-4" aria-hidden="true" />
                   </button>
                 </div>
-                <div className="flex flex-nowrap items-center gap-0.5 overflow-x-auto">
+                <div className="flex flex-wrap items-center gap-1">
                   <ToggleChip
                     pressed={tiers.length === 0}
                     onPressedChange={() => onSelect({ uid, tiers: [] })}
-                    className="shrink-0 px-1.5"
+                    className="px-1.5"
                   >
                     전체
                   </ToggleChip>
@@ -106,7 +106,7 @@ export function RaidRankStudentPicker({
                               tiers: pressed ? tiers.filter((item) => item !== tier) : [...tiers, tier],
                             })
                           }
-                          className="shrink-0 px-1.5"
+                          className="px-1"
                         >
                           <TierFace tier={tier} iconClassName="size-3" />
                         </ToggleChip>
