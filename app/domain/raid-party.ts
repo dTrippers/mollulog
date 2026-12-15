@@ -6,6 +6,7 @@ import type { Role } from "~/models/content.d";
 
 export type RaidPartyStudentInfo = {
   name: string;
+  altNames?: string[];
   attackType: Attack;
   defenseType: Defense;
   role: Role;
@@ -16,7 +17,9 @@ export type RaidPartyStudentInfo = {
 
 export type RaidPartyStudentMap = Record<string, RaidPartyStudentInfo>;
 
-type RaidPartyStudentSource = Pick<RaidPartyStudentInfo, "name" | "attackType" | "defenseType" | "role">;
+type RaidPartyStudentSource = Pick<RaidPartyStudentInfo, "name" | "attackType" | "defenseType" | "role"> & {
+  altNames?: string[];
+};
 
 /**
  * Builds the student lookup for party slots. Party records name the exact form that was deployed, so every form
@@ -27,11 +30,26 @@ export function buildRaidPartyStudentMap(
   forms: Record<string, RaidPartyStudentSource & { primaryUid: string; formIndex: number }>,
 ): RaidPartyStudentMap {
   const studentMap: RaidPartyStudentMap = {};
-  for (const [uid, { name, attackType, defenseType, role }] of Object.entries(students)) {
-    studentMap[uid] = { name, attackType, defenseType, role };
+  for (const [uid, { name, altNames, attackType, defenseType, role }] of Object.entries(students)) {
+    studentMap[uid] = {
+      name,
+      ...(altNames && altNames.length > 0 ? { altNames } : {}),
+      attackType,
+      defenseType,
+      role,
+    };
   }
-  for (const [uid, { name, attackType, defenseType, role, primaryUid, formIndex }] of Object.entries(forms)) {
-    studentMap[uid] = { name, attackType, defenseType, role, primaryUid, formIndex };
+  for (const [uid, { name, altNames, attackType, defenseType, role, primaryUid, formIndex }] of Object.entries(forms)) {
+    const formAltNames = altNames ?? students[primaryUid]?.altNames;
+    studentMap[uid] = {
+      name,
+      ...(formAltNames && formAltNames.length > 0 ? { altNames: formAltNames } : {}),
+      attackType,
+      defenseType,
+      role,
+      primaryUid,
+      formIndex,
+    };
   }
   return studentMap;
 }

@@ -272,12 +272,13 @@ export function partyCountMatches(filter: { eq?: number; gte?: number } | null, 
   return filter.gte === undefined || count >= filter.gte;
 }
 
-// Six bars of the tier breakdown, highest first: 고유 무기 4 to 1 (1 also takes ★5 without it), ★4, then ★3 and lower.
+// Seven bars of the tier breakdown, highest first: 고유 무기 4 to 1, ★5 without it, ★4, then ★3 and lower.
 export const TIER_BUCKETS = [
   { key: "w4", tiers: [9], weapon: 4, label: "4", colorClassName: "bg-v2-viz-tier-9" },
   { key: "w3", tiers: [8], weapon: 3, label: "3", colorClassName: "bg-v2-viz-tier-7" },
   { key: "w2", tiers: [7], weapon: 2, label: "2", colorClassName: "bg-v2-viz-tier-6" },
-  { key: "w1", tiers: [6, 5], weapon: 1, label: "1", colorClassName: "bg-v2-viz-tier-5" },
+  { key: "w1", tiers: [6], weapon: 1, label: "1", colorClassName: "bg-v2-viz-tier-5" },
+  { key: "s5", tiers: [5], weapon: null, label: "★5", colorClassName: "bg-v2-viz-tier-4" },
   { key: "s4", tiers: [4], weapon: null, label: "★4", colorClassName: "bg-v2-viz-tier-3" },
   { key: "s3", tiers: [3, 2, 1], weapon: null, label: "★3↓", colorClassName: "bg-v2-viz-tier-1" },
 ] as const;

@@ -160,10 +160,10 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
           }
           return next;
         },
-        { replace: true, preventScrollReset: true },
+        { replace: true, preventScrollReset: true, state: page.linkState },
       );
     },
-    [setSearchParams],
+    [page.linkState, setSearchParams],
   );
 
   const seasonKey = `${raidType}:${season}:${defenseType}`;
@@ -361,33 +361,38 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
             />
           </div>
         ) : null}
-        <FormationList
-          raidType={raidType}
-          season={season}
-          defenseType={defenseType}
-          difficulties={difficulties}
-          difficulty={difficulty}
-          range={hasRange ? { scoreGte, scoreLt } : null}
-          ready={overview.data !== null}
-          matches={(parties) =>
-            formationMatchesFilter({ parties, filterState: appliedFilterState, signedIn, partyCount })
-          }
-          toSlots={(party) => partySlotsFromServer(party, allStudents, recruitedTiers)}
-          forDisplay={forDisplay}
-          tierBadgeFor={tierBadgeFor}
-          getStudentActions={getStudentActions}
-          clearTimeOf={clearTimeOf}
-          ranksPathOf={(parties) =>
-            buildExactPartiesPath(seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { scoreGte, scoreLt }), parties)
-          }
-          hasMatchingVideo={(parties) =>
-            videoPartyLists.some((videoParties) => partiesContainExactParties(videoParties, parties))
-          }
-          videosPathOf={(parties) =>
-            buildExactPartiesPath(seasonScreenPath(`${raidPath}/videos`, defenseQuery), parties)
-          }
-          explorePath={seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { scoreGte, scoreLt })}
-        />
+        {overview.status === "error" ? (
+          <StatusNotice tone="danger">{`인기 조합을 불러오지 못했어요: ${overview.message}`}</StatusNotice>
+        ) : (
+          <FormationList
+            raidType={raidType}
+            season={season}
+            defenseType={defenseType}
+            difficulties={difficulties}
+            difficulty={difficulty}
+            range={hasRange ? { scoreGte, scoreLt } : null}
+            ready={overview.data !== null}
+            linkState={page.linkState}
+            matches={(parties) =>
+              formationMatchesFilter({ parties, filterState: appliedFilterState, signedIn, partyCount })
+            }
+            toSlots={(party) => partySlotsFromServer(party, allStudents, recruitedTiers)}
+            forDisplay={forDisplay}
+            tierBadgeFor={tierBadgeFor}
+            getStudentActions={getStudentActions}
+            clearTimeOf={clearTimeOf}
+            ranksPathOf={(parties) =>
+              buildExactPartiesPath(seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { scoreGte, scoreLt }), parties)
+            }
+            hasMatchingVideo={(parties) =>
+              videoPartyLists.some((videoParties) => partiesContainExactParties(videoParties, parties))
+            }
+            videosPathOf={(parties) =>
+              buildExactPartiesPath(seasonScreenPath(`${raidPath}/videos`, defenseQuery), parties)
+            }
+            explorePath={seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { scoreGte, scoreLt })}
+          />
+        )}
       </section>
     </RaidSeasonFrame>
   );
@@ -403,6 +408,7 @@ function FormationList({
   difficulty,
   range,
   ready,
+  linkState,
   matches,
   toSlots,
   forDisplay,
@@ -421,6 +427,7 @@ function FormationList({
   difficulty: string | null;
   range: { scoreGte?: number; scoreLt?: number } | null;
   ready: boolean;
+  linkState: unknown;
   matches: (parties: PartySlotView[][]) => boolean;
   toSlots: (party: ServerParty) => PartySlotView[];
   forDisplay: (parties: PartySlotView[][]) => PartySlotView[][];
@@ -477,7 +484,7 @@ function FormationList({
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
         <p>{`조건에 맞는 인기 조합이 없어요. 인기 조합은 상위 ${TOP_FORMATIONS}개까지만 볼 수 있어요.`}</p>
-        <Link to={explorePath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
+        <Link to={explorePath} state={linkState} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
           상위권 편성 탐색에서 찾기 →
         </Link>
       </div>
@@ -522,13 +529,18 @@ function FormationList({
                       {hasMatchingVideo(uids) ? (
                         <Link
                           to={videosPathOf(uids)}
+                          state={linkState}
                           className={v2ButtonClassName({ variant: "secondary", size: "sm", className: "gap-1" })}
                         >
                           <PlayIcon className="size-3.5" aria-hidden="true" />
                           영상 보기
                         </Link>
                       ) : null}
-                      <Link to={ranksPathOf(uids)} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
+                      <Link
+                        to={ranksPathOf(uids)}
+                        state={linkState}
+                        className={v2ButtonClassName({ variant: "secondary", size: "sm" })}
+                      >
                         이 편성 순위 보기 →
                       </Link>
                     </>

@@ -108,8 +108,16 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
 };
 
 export default function RaidVideos() {
-  const { currentRaid, defenseType, defenseTypeSet, raidPath, defenseQuery, timelinesUrl, youtubeSearchUrl } =
-    useOutletContext<RaidPageContext>();
+  const {
+    currentRaid,
+    defenseType,
+    defenseTypeSet,
+    raidPath,
+    defenseQuery,
+    linkState,
+    timelinesUrl,
+    youtubeSearchUrl,
+  } = useOutletContext<RaidPageContext>();
   const { initialData, allStudents, recruitedStudentTiers, hasRecruitedStudentData } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
   const { allVideos, hasMore, isLoading, loadingRef, difficulty, setDifficulty, sort, setSort } = useRaidVideosFeed({
@@ -117,6 +125,7 @@ export default function RaidVideos() {
     raidType: raidTypeToParam(currentRaid.raidType),
     seasonIndex: currentRaid.seasonIndex,
     defenseType,
+    linkState,
   });
   const [onlyWithParty, setOnlyWithParty] = useState(true);
   const [showUnrecruitedStudents, setShowUnrecruitedStudents] = useState(true);
@@ -217,7 +226,7 @@ export default function RaidVideos() {
                     next.delete(EXACT_PARTY_SEARCH_PARAM);
                     return next;
                   },
-                  { replace: true, preventScrollReset: true },
+                  { replace: true, preventScrollReset: true, state: linkState },
                 )
               }
             />

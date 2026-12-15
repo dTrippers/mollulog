@@ -1,5 +1,4 @@
 import { XMarkIcon } from "@heroicons/react/16/solid";
-import hangul from "hangul-js";
 import { useMemo, useState } from "react";
 import { RoundStudentImage } from "~/components/v2/features/students/RoundStudentImage";
 import { TierFace, tierMeaning } from "~/components/v2/features/students/TierFace";
@@ -7,9 +6,10 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import type { RaidRankStudentFilter } from "~/domain/raid-rank-filter";
+import { filterStudentByName } from "~/filters/student";
 import { cn } from "~/lib/utils";
 
-export type PickableStudent = { uid: string; name: string; tiers: number[] };
+export type PickableStudent = { uid: string; name: string; altNames?: string[]; tiers: number[] };
 
 const RESULT_LIMIT = 6;
 
@@ -31,7 +31,7 @@ export function RaidRankStudentPicker({
   const results = useMemo(() => {
     const trimmed = search.trim();
     if (!trimmed) return [];
-    return students.filter((student) => hangul.search(student.name, trimmed) >= 0).slice(0, RESULT_LIMIT);
+    return filterStudentByName(trimmed, students, RESULT_LIMIT);
   }, [search, students]);
 
   return (

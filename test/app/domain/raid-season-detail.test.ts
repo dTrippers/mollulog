@@ -167,7 +167,7 @@ describe("party count filter", () => {
 });
 
 describe("tier buckets and impact", () => {
-  it("buckets total tiers into the six bars", () => {
+  it("buckets total tiers into the seven bars, keeping ★5 apart from 고유 무기 1", () => {
     expect(
       bucketTierCounts([
         { tier: 9, count: 3 },
@@ -177,7 +177,7 @@ describe("tier buckets and impact", () => {
         { tier: 2, count: 1 },
         { tier: 1, count: 1 },
       ]),
-    ).toEqual({ w4: 3, w3: 0, w2: 0, w1: 3, s4: 4, s3: 2 });
+    ).toEqual({ w4: 3, w3: 0, w2: 0, w1: 1, s5: 2, s4: 4, s3: 2 });
   });
 
   it("reports a comparison only when both sides have enough entries", () => {

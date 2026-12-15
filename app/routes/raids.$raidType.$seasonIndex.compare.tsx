@@ -124,6 +124,7 @@ export default function RaidCompare() {
             <li key={raid.uid} className="shrink-0">
               <Link
                 to={seasonScreenPath(`${raidPath}/compare`, defenseQuery, { from: raid.uid })}
+                state={page.linkState}
                 replace
                 preventScrollReset
                 aria-current={selected ? "true" : undefined}

@@ -140,10 +140,10 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
           if (!options.keepPage) next.delete("page");
           return next;
         },
-        { replace: true, preventScrollReset: true },
+        { replace: true, preventScrollReset: true, state: page.linkState },
       );
     },
-    [setSearchParams],
+    [page.linkState, setSearchParams],
   );
 
   const { settings, setSettings, clearSettings } = useRaidRankFilterSettings({
@@ -220,7 +220,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
         const student = allStudents[usage.studentUid];
         if (!student) return [];
         const tiers = new Set([...usage.slotsByTier, ...usage.assistsByTier].map((item) => item.tier));
-        return [{ uid: usage.studentUid, name: student.name, tiers: [...tiers] }];
+        return [{ uid: usage.studentUid, name: student.name, altNames: student.altNames, tiers: [...tiers] }];
       }),
     [seasonStats.data, allStudents],
   );

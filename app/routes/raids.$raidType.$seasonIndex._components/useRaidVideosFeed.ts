@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFetcher, useRevalidator, useSearchParams } from "react-router";
 import { type Difficulty, parseDifficulty } from "~/domain/raid-score";
-import { parseVideoSort, RAID_VIDEOS_PAGE_SIZE, type RaidVideoItem, type VideoSort } from "~/models/raid-videos";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { parseVideoSort, RAID_VIDEOS_PAGE_SIZE, type RaidVideoItem, type VideoSort } from "~/models/raid-videos";
 import type { RaidVideosData } from "~/routes/raids.data.$raidType.$seasonIndex.videos";
 
 type UseRaidVideosFeedParams = {
@@ -10,9 +10,16 @@ type UseRaidVideosFeedParams = {
   raidType: string;
   seasonIndex: number;
   defenseType: string;
+  linkState?: unknown;
 };
 
-export function useRaidVideosFeed({ initialData, raidType, seasonIndex, defenseType }: UseRaidVideosFeedParams) {
+export function useRaidVideosFeed({
+  initialData,
+  raidType,
+  seasonIndex,
+  defenseType,
+  linkState,
+}: UseRaidVideosFeedParams) {
   const fetcher = useFetcher<RaidVideosData>();
   const revalidator = useRevalidator();
 
@@ -43,14 +50,17 @@ export function useRaidVideosFeed({ initialData, raidType, seasonIndex, defenseT
       setHasMore(false);
       setOffset(0);
       setIsLoading(true);
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.set("sort", sort);
-        return next;
-      });
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("sort", sort);
+          return next;
+        },
+        { replace: true, preventScrollReset: true, state: linkState },
+      );
       revalidator.revalidate();
     }
-  }, [revalidator, setSearchParams, sort]);
+  }, [linkState, revalidator, setSearchParams, sort]);
 
   useEffect(() => {
     if (prevDifficultyRef.current !== difficulty) {
@@ -61,18 +71,21 @@ export function useRaidVideosFeed({ initialData, raidType, seasonIndex, defenseT
       setHasMore(false);
       setOffset(0);
       setIsLoading(true);
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        if (difficulty) {
-          next.set("difficulty", difficulty);
-        } else {
-          next.delete("difficulty");
-        }
-        return next;
-      });
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (difficulty) {
+            next.set("difficulty", difficulty);
+          } else {
+            next.delete("difficulty");
+          }
+          return next;
+        },
+        { replace: true, preventScrollReset: true, state: linkState },
+      );
       revalidator.revalidate();
     }
-  }, [difficulty, revalidator, setSearchParams]);
+  }, [difficulty, linkState, revalidator, setSearchParams]);
 
   useEffect(() => {
     if (prevDefenseTypeRef.current === defenseType) {

@@ -31,6 +31,7 @@ import {
   type TierBucketKey,
   tierBucketOf,
 } from "~/domain/raid-season-detail";
+import { filterStudentByName } from "~/filters/student";
 import { Attack } from "~/graphql/graphql";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
 import { fetchRangeStats, type RangeStats, type RangeStatsStudentUsage } from "~/lib/ranks/range-stats";
@@ -160,7 +161,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
         }
         return next;
       },
-      { replace: true, preventScrollReset: true },
+      { replace: true, preventScrollReset: true, state: page.linkState },
     );
     setVisibleCount(PAGE_SIZE);
   };
@@ -200,17 +201,44 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
     },
   );
 
+  // Across all difficulties, each row compares its usage and its clear-time effect per difficulty.
+  const compareDifficulties = !hasRange && difficulty === null && difficulties.length > 1 ? difficulties : null;
+  const sortOptions = hasRange ? SORT_OPTIONS.filter((option) => option.value !== "impact") : SORT_OPTIONS;
+  const effectiveSort: SortKey = hasRange && sort === "impact" ? "usage" : sort;
+
   const rows = useMemo<StudentRow[]>(() => {
     const stats = scopeStats.data;
     if (!stats) return [];
     const normalizedQuery = query.trim();
+    const byDifficultyImpact =
+      compareDifficulties && byDifficulty.data
+        ? new Map(
+            compareDifficulties.map((item) => [
+              item,
+              new Map(
+                (byDifficulty.data?.[item]?.studentUsage ?? []).map((usage) => [
+                  usage.studentUid,
+                  studentImpactState(usage.impact),
+                ]),
+              ),
+            ]),
+          )
+        : null;
+    const sortImpactOf = (row: StudentRow): ImpactState => {
+      if (!compareDifficulties || !byDifficultyImpact) return row.impact;
+      for (const item of compareDifficulties) {
+        const state = byDifficultyImpact.get(item)?.get(row.uid);
+        if (state?.kind === "value") return state;
+      }
+      return row.impact;
+    };
     return stats.studentUsage
       .flatMap((usage) => {
         const student = allStudents[usage.studentUid];
         if (!student) return [];
         if (role !== "all" && student.role !== role) return [];
         if (attack !== "all" && student.attackType !== attack) return [];
-        if (normalizedQuery && !student.name.includes(normalizedQuery)) return [];
+        if (normalizedQuery && filterStudentByName(normalizedQuery, [student]).length === 0) return [];
         const count =
           entry === "own"
             ? usage.ownCount
@@ -231,18 +259,18 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
         ];
       })
       .sort((left, right) => {
-        if (sort === "assist") return right.assistShare - left.assistShare || right.count - left.count;
-        if (sort === "impact") {
-          const leftValue = left.impact.kind === "value" ? left.impact.diffSec : Number.POSITIVE_INFINITY;
-          const rightValue = right.impact.kind === "value" ? right.impact.diffSec : Number.POSITIVE_INFINITY;
+        if (effectiveSort === "assist") return right.assistShare - left.assistShare || right.count - left.count;
+        if (effectiveSort === "impact") {
+          const leftImpact = sortImpactOf(left);
+          const rightImpact = sortImpactOf(right);
+          const leftValue = leftImpact.kind === "value" ? leftImpact.diffSec : Number.POSITIVE_INFINITY;
+          const rightValue = rightImpact.kind === "value" ? rightImpact.diffSec : Number.POSITIVE_INFINITY;
           return leftValue - rightValue || right.count - left.count;
         }
         return right.count - left.count;
       });
-  }, [scopeStats.data, allStudents, role, attack, query, entry, sort]);
+  }, [scopeStats.data, allStudents, role, attack, query, entry, effectiveSort, compareDifficulties, byDifficulty.data]);
 
-  // Across all difficulties, each row compares its usage and its clear-time effect per difficulty.
-  const compareDifficulties = !hasRange && difficulty === null && difficulties.length > 1 ? difficulties : null;
   const impactColumns: ImpactColumn[] = compareDifficulties
     ? compareDifficulties.map((item) => ({ key: item, difficulty: item }))
     : [{ key: "scope", difficulty: hasRange ? null : (difficulty ?? difficulties[0] ?? null) }];
@@ -353,6 +381,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
                 compareDifficulties={compareDifficulties}
                 impactColumns={impactColumns}
                 byDifficulty={byDifficulty.data}
+                byDifficultyError={byDifficulty.status === "error"}
                 expanded={expandedUid === row.uid}
                 onToggle={() => setExpandedUid((current) => (current === row.uid ? null : row.uid))}
                 includePath={seasonScreenPath(`${raidPath}/ranks`, defenseQuery, {
@@ -360,6 +389,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
                   scoreGte,
                   scoreLt,
                 })}
+                linkState={page.linkState}
               />
             ))}
           </ol>
@@ -393,7 +423,9 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
           <h2 id="raid-student-meta-title" className="text-lg font-bold text-v2-fg">
             학생 메타
           </h2>
-          <p className="text-sm text-v2-fg-secondary">{`플래티넘 기준 · ${scopeBasisLabel}`}</p>
+          <p className="text-sm text-v2-fg-secondary">
+            {`${raidType === "elimination" ? "방어 타입별 상위권 기준" : "플래티넘 기준"} · ${scopeBasisLabel}`}
+          </p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -427,15 +459,15 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
             <SegmentedControl
               label="정렬"
               size="sm"
-              options={SORT_OPTIONS}
-              value={sort}
+              options={sortOptions}
+              value={effectiveSort}
               onChange={(value) => updateParams({ sort: value === "usage" ? null : value })}
               className="hidden sm:inline-flex"
             />
             <Select
               label="정렬"
-              value={sort}
-              options={SORT_OPTIONS}
+              value={effectiveSort}
+              options={sortOptions}
               onChange={(value) => updateParams({ sort: value === "usage" ? null : value })}
               className="sm:hidden"
             />
@@ -503,7 +535,7 @@ function MetaTableHeader({
       <span>학생</span>
       <span>{entry === "own" ? "출전율 (모집)" : entry === "assist" ? "출전율 (조력)" : "출전율"}</span>
       {view === "growth" ? (
-        <span className="grid grid-cols-6 gap-1">
+        <span className="grid grid-cols-7 gap-1">
           {TIER_BUCKETS.map((bucket) => (
             <span key={bucket.key} className="inline-flex items-center justify-center gap-1">
               <span className={cn("size-1.5 rounded-sm", bucket.colorClassName)} />
@@ -552,9 +584,11 @@ function StudentMetaRow({
   compareDifficulties,
   impactColumns,
   byDifficulty,
+  byDifficultyError,
   expanded,
   onToggle,
   includePath,
+  linkState,
 }: {
   rank: number;
   row: StudentRow;
@@ -567,9 +601,11 @@ function StudentMetaRow({
   compareDifficulties: string[] | null;
   impactColumns: ImpactColumn[];
   byDifficulty: Record<string, RangeStats> | null;
+  byDifficultyError: boolean;
   expanded: boolean;
   onToggle: () => void;
   includePath: string;
+  linkState: unknown;
 }) {
   const detailId = useId();
   const student = allStudents[row.uid];
@@ -593,7 +629,7 @@ function StudentMetaRow({
           return (
             <span key={column.key} className="flex min-w-0 flex-col">
               <span className="text-xs text-v2-fg-tertiary @min-[36rem]:sr-only">{impactColumnLabel(column)}</span>
-              {compareDifficulties && !byDifficulty ? (
+              {compareDifficulties && !byDifficulty && !byDifficultyError ? (
                 <Skeleton className="h-4 w-16 rounded-md" />
               ) : (
                 <ImpactCell impact={impact} />
@@ -607,7 +643,12 @@ function StudentMetaRow({
     viewCell = (
       <span className={summaryColumnsClassName(compareDifficulties !== null)}>
         {compareDifficulties ? (
-          <DifficultyUsageBars uid={row.uid} difficulties={compareDifficulties} byDifficulty={byDifficulty} />
+          <DifficultyUsageBars
+            uid={row.uid}
+            difficulties={compareDifficulties}
+            byDifficulty={byDifficulty}
+            error={byDifficultyError}
+          />
         ) : null}
         <TierStack usage={row.usage} myBucket={myBucket} />
       </span>
@@ -618,7 +659,7 @@ function StudentMetaRow({
     ? compareDifficulties.map((item) => ({
         key: item,
         difficulty: item,
-        loading: byDifficulty === null,
+        loading: byDifficulty === null && !byDifficultyError,
         impact: studentImpactState(
           byDifficulty?.[item]?.studentUsage.find((usage) => usage.studentUid === row.uid)?.impact ?? null,
         ),
@@ -663,7 +704,7 @@ function StudentMetaRow({
         <UsageCell ratio={row.ratio} usage={row.usage} sampleSize={sampleSize} entry={entry} />
         <span className={VIEW_CELL}>{viewCell}</span>
         <span className="hidden justify-end @min-[60rem]:flex">
-          <Link to={includePath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
+          <Link to={includePath} state={linkState} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
             포함한 편성 보기
           </Link>
         </span>
@@ -744,7 +785,11 @@ function StudentMetaRow({
                           <DifficultyName difficulty={item} />
                         </dt>
                         <dd className="text-v2-fg tabular-nums">
-                          {byDifficulty ? formatShare(usageRatioIn(byDifficulty[item], row.uid)) : "…"}
+                          {byDifficulty
+                            ? formatShare(usageRatioIn(byDifficulty[item], row.uid))
+                            : byDifficultyError
+                              ? "—"
+                              : "…"}
                         </dd>
                       </Fragment>
                     ))}
@@ -756,7 +801,11 @@ function StudentMetaRow({
               <Link to={`/students/${row.uid}`} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
                 학생부 보기 →
               </Link>
-              <Link to={includePath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
+              <Link
+                to={includePath}
+                state={linkState}
+                className={v2ButtonClassName({ variant: "secondary", size: "sm" })}
+              >
                 포함한 편성 보기 →
               </Link>
             </div>
@@ -819,11 +868,16 @@ function DifficultyUsageBars({
   uid,
   difficulties,
   byDifficulty,
+  error,
 }: {
   uid: string;
   difficulties: string[];
   byDifficulty: Record<string, RangeStats> | null;
+  error: boolean;
 }) {
+  if (error) {
+    return <span className="text-xs text-v2-fg-tertiary">—</span>;
+  }
   if (!byDifficulty) {
     return <Skeleton className="h-8 w-full rounded-md" />;
   }
@@ -941,7 +995,7 @@ function TierHeatCells({ usage, myBucket }: { usage: RangeStatsStudentUsage; myB
   const shares = tierShares(usage);
   const max = Math.max(0.0001, ...shares.map((item) => item.share));
   return (
-    <span className="grid grid-cols-6 gap-1">
+    <span className="grid grid-cols-7 gap-1">
       {shares.map((item) => (
         <span
           key={item.bucket.key}
