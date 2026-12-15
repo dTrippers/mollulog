@@ -197,6 +197,12 @@ describe("RaidPortalScreen", () => {
     expect(markup).toContain("전체 보기");
     expect(markup).toContain("https://www.youtube.com/watch?v=video-id");
   });
+
+  it("positions the video carousel so its sr-only names scroll inside it instead of widening the page", () => {
+    const markup = renderScreen({ featuredVideos: { videos: [video], status: "ready" } });
+
+    expect(markup).toMatch(/<ul class="relative grid snap-x /);
+  });
 });
 
 describe("RaidPortalVideoCard", () => {
