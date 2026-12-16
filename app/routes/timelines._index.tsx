@@ -172,6 +172,29 @@ export default function WalkthroughTimelineCatalogPage() {
     setSearchParams(next, { replace: true, preventScrollReset: true });
     trackGoogleAnalyticsEventIfAllowed("filter_apply", { scope: "timelines", filter: key });
   };
+  // A chosen boss offers only the terrains its seasons were held on (every terrain when none is known); a terrain a
+  // link chose is kept in view.
+  const selectedBoss = bosses.find((boss) => boss.uid === filters.bossUid && boss.terrains.length > 0);
+  const terrainOptions = selectedBoss
+    ? WALKTHROUGH_TIMELINE_TERRAINS.filter(
+        (terrain) => selectedBoss.terrains.includes(terrain) || terrain === filters.terrain,
+      )
+    : WALKTHROUGH_TIMELINE_TERRAINS;
+  // Choosing a boss drops a chosen terrain that boss was never held on, so the list does not come up empty.
+  const changeBoss = (value: string) => {
+    const bossUid = value || null;
+    if (searchParams.get("bossUid") === bossUid) return;
+    const next = new URLSearchParams(searchParams);
+    if (bossUid) next.set("bossUid", bossUid);
+    else next.delete("bossUid");
+    const boss = bosses.find((candidate) => candidate.uid === bossUid);
+    const terrain = searchParams.get("terrain");
+    if (boss && boss.terrains.length > 0 && terrain && !boss.terrains.some((candidate) => candidate === terrain))
+      next.delete("terrain");
+    next.delete("page");
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+    trackGoogleAnalyticsEventIfAllowed("filter_apply", { scope: "timelines", filter: "bossUid" });
+  };
   const resetFilters = () => {
     const next = new URLSearchParams(searchParams);
     for (const key of [...FILTER_KEYS, "sort", "page"]) next.delete(key);
@@ -253,12 +276,12 @@ export default function WalkthroughTimelineCatalogPage() {
                 describedBy="timeline-filter-boss"
                 value={filters.bossUid ?? ""}
                 options={[{ uid: "", name: "전체" }, ...bosses]}
-                onChange={(bossUid) => setFilter("bossUid", bossUid || null)}
+                onChange={changeBoss}
               />
             </div>
             <ChoiceChips
               title="지형"
-              options={WALKTHROUGH_TIMELINE_TERRAINS}
+              options={terrainOptions}
               value={filters.terrain}
               label={(terrain) => terrainLocale[terrain]}
               onChange={(terrain) => setFilter("terrain", terrain)}

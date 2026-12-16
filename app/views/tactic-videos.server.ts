@@ -16,11 +16,12 @@ import {
   raidFormationKey,
   raidFormationVideoCursor,
 } from "~/domain/raid-formation";
-import type {
-  WalkthroughTimelineDefenseType,
-  WalkthroughTimelineDifficulty,
-  WalkthroughTimelineRecord,
-  WalkthroughTimelineTerrain,
+import {
+  WALKTHROUGH_TIMELINE_TERRAINS,
+  type WalkthroughTimelineDefenseType,
+  type WalkthroughTimelineDifficulty,
+  type WalkthroughTimelineRecord,
+  type WalkthroughTimelineTerrain,
 } from "~/domain/walkthrough-timeline";
 import { decodeYoutubeHtmlEntities } from "~/lib/raid-videos/youtube.server";
 import { getUserParties } from "~/models/party.server";
@@ -154,12 +155,20 @@ async function getTacticVideoBosses(env: Env, { ctx }: { ctx?: ExecutionContext 
       raid.raidBoss.name ? [[raidFormationBoss(raid.raidBoss.uid), raid.raidBoss.name] as const] : [],
     ),
   );
+  // The terrains each boss's seasons were held on, so the terrain filter offers only those once a boss is chosen.
+  const terrainsByBoss = new Map<string, Set<string>>();
+  for (const raid of raidBosses) {
+    if (!raid.terrain) continue;
+    const uid = raidFormationBoss(raid.raidBoss.uid);
+    terrainsByBoss.set(uid, (terrainsByBoss.get(uid) ?? new Set()).add(raid.terrain));
+  }
   // The boss filter lists bosses by name, so a boss BAQL has no name for in any language is not listed; a link that
   // names it still filters by it.
   const bosses = [...bossUids]
     .flatMap((uid) => {
       const name = bossNameByUid.get(uid);
-      return name ? [{ uid, name }] : [];
+      const terrains = WALKTHROUGH_TIMELINE_TERRAINS.filter((terrain) => terrainsByBoss.get(uid)?.has(terrain));
+      return name ? [{ uid, name, terrains }] : [];
     })
     .sort((left, right) => left.name.localeCompare(right.name, "ko"));
   return { bossUids, bossNameByUid, bosses };

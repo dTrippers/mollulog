@@ -107,6 +107,48 @@ describe("walkthrough timeline boss filter", () => {
     expect(result.bosses.map((boss) => boss.uid).sort()).toEqual(["boss-1", "boss-2"]);
     expect(mockListTimelines).toHaveBeenCalledWith(env, expect.objectContaining({ bossUid: "boss-3" }), { ctx });
   });
+
+  it("gives each boss the terrains its seasons were held on, in the filter's order", async () => {
+    mockGetAllRaidSchedules.mockResolvedValue([
+      {
+        uid: "gl_total_assault_1",
+        raidType: "total_assault",
+        terrain: "outdoor",
+        raidBoss: { uid: "boss-1", name: "보스" },
+        jpSchedule: null,
+      },
+      {
+        uid: "gl_total_assault_2",
+        raidType: "total_assault",
+        terrain: "indoor",
+        raidBoss: { uid: "boss-1", name: "보스" },
+        jpSchedule: null,
+      },
+      {
+        uid: "gl_elimination_1",
+        raidType: "elimination",
+        terrain: "outdoor",
+        raidBoss: { uid: "boss-1", name: "보스" },
+        jpSchedule: null,
+      },
+      {
+        uid: "gl_total_assault_3",
+        raidType: "total_assault",
+        terrain: null,
+        raidBoss: { uid: "boss-2", name: "보스2" },
+        jpSchedule: null,
+      },
+    ] as never);
+
+    const result = (await loader(loaderArgs("https://mollulog.test/timelines"))) as {
+      bosses: { uid: string; terrains: string[] }[];
+    };
+
+    expect(Object.fromEntries(result.bosses.map((boss) => [boss.uid, boss.terrains]))).toEqual({
+      "boss-1": ["indoor", "outdoor"],
+      "boss-2": [],
+    });
+  });
 });
 
 describe("walkthrough timeline catalog auto filter", () => {
