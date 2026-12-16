@@ -1,7 +1,10 @@
+export const API_GAME_VALUE_UNKNOWN = "unknown";
+const API_GAME_VALUE_UNKNOWN_MEANING = "몰루로그가 아직 분류하지 않은 값";
+
 /**
  * The values the public API sends in its game data fields, with what each one means. They are MolluLog's own
- * vocabulary: the API never passes a game client value through as it is. A value missing here fails the whole
- * response with `unknown_game_value` until MolluLog adds it.
+ * vocabulary: the API never passes a game client value through as it is. A game value MolluLog has not mapped yet
+ * goes out as `unknown`, and the rest of the record stays as it is.
  */
 export const API_GAME_VALUES = {
   school: {
@@ -21,12 +24,14 @@ export const API_GAME_VALUES = {
     wild_hunt: "와일드헌트 예술학원",
     odyssey: "오디세이아 해양학교",
     other: "기타 학원",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   attackType: {
     explosive: "폭발",
     piercing: "관통",
     mystic: "신비",
     sonic: "진동",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   defenseType: {
     light: "경장갑",
@@ -34,15 +39,18 @@ export const API_GAME_VALUES = {
     special: "특수장갑",
     elastic: "탄력장갑",
     composite: "복합장갑",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   role: {
     striker: "스트라이커",
     special: "스페셜",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   position: {
     front: "FRONT",
     middle: "MIDDLE",
     back: "BACK",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   tacticRole: {
     attacker: "딜러",
@@ -50,6 +58,7 @@ export const API_GAME_VALUES = {
     healer: "힐러",
     support: "서포터",
     tactical_support: "T.S.",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   weaponType: {
     SG: "SG",
@@ -63,6 +72,7 @@ export const API_GAME_VALUES = {
     MG: "MG",
     MT: "MT",
     FT: "FT",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   terrainRank: {
     SS: "SS",
@@ -71,6 +81,7 @@ export const API_GAME_VALUES = {
     B: "B",
     C: "C",
     D: "D",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   equipmentSlot: {
     hat: "모자",
@@ -82,12 +93,14 @@ export const API_GAME_VALUES = {
     charm: "부적",
     watch: "시계",
     necklace: "목걸이",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   rarity: {
     N: "N",
     R: "R",
     SR: "SR",
     SSR: "SSR",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   itemCategory: {
     material: "재료 · 기동석, 오파츠, 전술 교육 BD, 기술 노트 등",
@@ -103,6 +116,7 @@ export const API_GAME_VALUES = {
     battle_pass: "배틀 패스 · 글로벌 서버",
     attendance_package: "출석부 · 글로벌 서버",
     streak_campaign: "업무응원 캠페인 · 글로벌 서버",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   equipmentCategory: {
     hat: "모자",
@@ -119,11 +133,13 @@ export const API_GAME_VALUES = {
     hammer: "해머 · 고유무기 성장 재료",
     barrel: "총열 · 고유무기 성장 재료",
     firing_pin: "공이 · 고유무기 성장 재료",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   furnitureCategory: {
     furniture: "가구",
     decoration: "장식",
     interior: "인테리어",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   furnitureSubCategory: {
     floor: "바닥",
@@ -139,6 +155,7 @@ export const API_GAME_VALUES = {
     wall_decoration: "벽 장식",
     home_appliance: "가전",
     other: "기타",
+    unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
 } as const satisfies Record<string, Record<string, string>>;
 
@@ -162,7 +179,3 @@ export const API_GAME_VALUE_DOCS = [
   { kind: "furnitureCategory", label: "가구 분류", fields: "furniture[].category" },
   { kind: "furnitureSubCategory", label: "가구 하위 분류", fields: "furniture[].subCategory" },
 ] as const satisfies readonly { kind: ApiGameValueKind; label: string; fields: string }[];
-
-export function getApiGameValueKindLabel(kind: ApiGameValueKind): string {
-  return API_GAME_VALUE_DOCS.find((entry) => entry.kind === kind)?.label ?? kind;
-}

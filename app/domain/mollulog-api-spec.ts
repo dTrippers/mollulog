@@ -211,11 +211,6 @@ export const API_PUBLIC_ERRORS = {
     title: "이미 등록한 학생",
     description: "값을 바꾸려면 PATCH로 보내주세요",
   },
-  unknown_game_value: {
-    status: 400,
-    title: "아직 반영하지 않은 게임 값",
-    description: "몰루로그가 아직 반영하지 않은 게임 데이터 값이 있어요 · 반영된 뒤 다시 보내주세요",
-  },
   rate_limited: {
     status: 429,
     title: "요청 한도 초과",
@@ -288,15 +283,6 @@ const writeErrors = [
   "invalid_request",
   "unauthorized",
   "forbidden",
-  "rate_limited",
-  "internal_error",
-  "unavailable",
-] as const;
-const gameDataErrors = [
-  "invalid_request",
-  "unauthorized",
-  "forbidden",
-  "unknown_game_value",
   "rate_limited",
   "internal_error",
   "unavailable",
@@ -419,7 +405,7 @@ export const API_ROUTES = [
       status: 200,
       body: { students: [studentExample], nextCursor: null },
     },
-    errors: [...gameDataErrors],
+    errors: [...readErrors],
     responseSchema: "StudentListResponse",
   },
   {
@@ -445,7 +431,7 @@ export const API_ROUTES = [
         nextCursor: null,
       },
     },
-    errors: [...gameDataErrors],
+    errors: [...readErrors],
     responseSchema: "ItemListResponse",
   },
   {
@@ -471,7 +457,7 @@ export const API_ROUTES = [
         nextCursor: null,
       },
     },
-    errors: [...gameDataErrors],
+    errors: [...readErrors],
     responseSchema: "EquipmentListResponse",
   },
   {
@@ -504,7 +490,7 @@ export const API_ROUTES = [
         nextCursor: null,
       },
     },
-    errors: [...gameDataErrors],
+    errors: [...readErrors],
     responseSchema: "FurnitureListResponse",
   },
   {
