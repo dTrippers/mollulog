@@ -96,9 +96,11 @@ export type RaidFormationScoreEnd = { value: number; approximate: boolean };
 /** The lowest and highest scores of a formation's videos that pass the filters. */
 export type RaidFormationScoreRange = { min: RaidFormationScoreEnd; max: RaidFormationScoreEnd };
 
-/** One boss, defense type, and formation, with what its videos and guides add up to. */
+/** One boss, terrain, defense type, and formation, with what its videos and guides add up to. */
 export type RaidFormationEntry = {
   boss: string;
+  /** The terrain the guides were written for or the videos were cleared on; null when no source tells it. */
+  terrain: string | null;
   defenseType: string;
   key: string;
   /** The latest video upload or guide update; null when neither has a real date. */
@@ -110,8 +112,9 @@ export type RaidFormationEntry = {
   videoCount: number;
 };
 
-export function raidFormationId(entry: Pick<RaidFormationEntry, "boss" | "defenseType" | "key">): string {
-  return `${entry.boss}:${entry.defenseType}:${entry.key}`;
+/** A formation's id. A formation whose terrain is unknown has an empty terrain part, apart from every known terrain. */
+export function raidFormationId(entry: Pick<RaidFormationEntry, "boss" | "terrain" | "defenseType" | "key">): string {
+  return `${entry.boss}:${entry.terrain ?? ""}:${entry.defenseType}:${entry.key}`;
 }
 
 function compareText(left: string, right: string) {
@@ -134,6 +137,7 @@ export function compareRaidFormations(sort: RaidFormationSort) {
     (sort === "score" ? compareNullableDesc(left.bestScore, right.bestScore) : 0) ||
     compareNullableDesc(left.latestAt, right.latestAt) ||
     compareText(left.boss, right.boss) ||
+    compareText(left.terrain ?? "", right.terrain ?? "") ||
     compareText(left.defenseType, right.defenseType) ||
     compareText(left.key, right.key);
 }
@@ -174,6 +178,8 @@ export type RaidFormationCard = {
   id: string;
   boss: string;
   bossName: string | null;
+  /** The card's terrain, or null for the videos whose terrain no source tells; its next videos are asked for by it. */
+  terrain: string | null;
   defenseType: string;
   /** `raidFormationKey` of the parties; the card's next videos are asked for by it. */
   key: string;

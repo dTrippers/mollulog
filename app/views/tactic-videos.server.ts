@@ -166,7 +166,7 @@ async function getTacticVideoBosses(env: Env, { ctx }: { ctx?: ExecutionContext 
 }
 
 /**
- * One page of the 공략/택틱 영상 page: a card for each boss, defense type, and formation of the filtered guides and
+ * One page of the 공략/택틱 영상 page: a card for each boss, terrain, defense type, and formation of the filtered guides and
  * videos, in the chosen order. `filters.bossUid` is the requested boss; a boss outside the raids is not filtered by.
  */
 export async function getTacticVideosPage(
@@ -236,6 +236,7 @@ export async function getTacticVideosPage(
   for (const guide of guides) {
     const entry = {
       boss: raidFormationBoss(guide.bossUid),
+      terrain: guide.terrain,
       defenseType: guide.defenseType,
       key: raidFormationKey(guideParties(guide)),
     };
@@ -302,6 +303,7 @@ export async function getTacticVideosPage(
       id,
       boss: entry.boss,
       bossName: bossNameByUid.get(entry.boss) ?? null,
+      terrain: entry.terrain,
       defenseType: entry.defenseType,
       key: entry.key,
       latestAt: entry.latestAt,

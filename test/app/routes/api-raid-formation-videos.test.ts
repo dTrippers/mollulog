@@ -58,6 +58,7 @@ describe("raid formation videos API", () => {
     const params = new URLSearchParams({
       boss: "nightmare_train",
       defenseType: "heavy",
+      formationTerrain: "outdoor",
       key: "s1",
       sort: "recent",
       after: raidFormationVideoCursor(after),
@@ -68,7 +69,12 @@ describe("raid formation videos API", () => {
     expect(mockGetFormationVideos).toHaveBeenCalledWith(
       env,
       expect.objectContaining({ boss: "nightmare_train", defenseType: "heavy" }),
-      expect.objectContaining({ after, sort: "recent", limit: 10 }),
+      expect.objectContaining({
+        formations: [{ boss: "nightmare_train", terrain: "outdoor", defenseType: "heavy", key: "s1" }],
+        after,
+        sort: "recent",
+        limit: 10,
+      }),
       { ctx },
     );
     expect(result).toEqual({
@@ -98,6 +104,7 @@ describe("raid formation videos API", () => {
     const params = new URLSearchParams({
       boss: "kaiten",
       defenseType: "heavy",
+      formationTerrain: "indoor",
       key: "s1",
       after: raidFormationVideoCursor(after),
     });
@@ -129,6 +136,7 @@ describe("raid formation videos API", () => {
     const params = new URLSearchParams({
       boss: "kaiten",
       defenseType: "heavy",
+      formationTerrain: "indoor",
       key: "a,b",
       after: raidFormationVideoCursor(after),
     });
@@ -147,9 +155,47 @@ describe("raid formation videos API", () => {
     expect(mockGetRecruitedTiers).toHaveBeenCalledWith(env, 7);
   });
 
+  it("asks for the unknown-terrain card's videos by no terrain, whatever the page's terrain filter", async () => {
+    mockGetFormationVideos.mockResolvedValue(new Map());
+    const params = new URLSearchParams({
+      boss: "kaiten",
+      defenseType: "heavy",
+      formationTerrain: "",
+      key: "s1",
+      after: raidFormationVideoCursor(after),
+    });
+
+    await loader(loaderArgs(params.toString()));
+
+    expect(mockGetFormationVideos).toHaveBeenCalledWith(
+      env,
+      expect.objectContaining({ terrain: null }),
+      expect.objectContaining({ formations: [{ boss: "kaiten", terrain: null, defenseType: "heavy", key: "s1" }] }),
+      { ctx },
+    );
+  });
+
+  it("rejects a request that does not name the card's terrain", async () => {
+    const params = new URLSearchParams({
+      boss: "kaiten",
+      defenseType: "heavy",
+      key: "s1",
+      after: raidFormationVideoCursor(after),
+    });
+
+    await expect(loader(loaderArgs(params.toString()))).rejects.toMatchObject({ init: { status: 400 } });
+    expect(mockGetFormationVideos).not.toHaveBeenCalled();
+  });
+
   it("rejects a request without a cursor it can read", async () => {
     for (const cursor of ["", "3", '["x"]', '[null,"not a date","v3"]']) {
-      const params = new URLSearchParams({ boss: "kaiten", defenseType: "heavy", key: "s1", after: cursor });
+      const params = new URLSearchParams({
+        boss: "kaiten",
+        defenseType: "heavy",
+        formationTerrain: "indoor",
+        key: "s1",
+        after: cursor,
+      });
       await expect(loader(loaderArgs(params.toString()))).rejects.toMatchObject({ init: { status: 400 } });
     }
     expect(mockGetFormationVideos).not.toHaveBeenCalled();

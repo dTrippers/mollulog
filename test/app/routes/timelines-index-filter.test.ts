@@ -194,6 +194,7 @@ describe("formation cards", () => {
     mockGetFormationRows.mockResolvedValue([
       {
         boss: "boss-1",
+        terrain: "indoor",
         defenseType: "heavy",
         key: "s1",
         latestAt: "2026-12-01T00:00:00.000Z",
@@ -203,6 +204,7 @@ describe("formation cards", () => {
       },
       {
         boss: "boss-1",
+        terrain: "outdoor",
         defenseType: "light",
         key: "s2",
         latestAt: "2026-12-05T00:00:00.000Z",
@@ -211,7 +213,9 @@ describe("formation cards", () => {
         videoCount: 2,
       },
     ]);
-    mockGetFormationVideos.mockResolvedValue(new Map([["boss-1:heavy:s1", { videos: [video("v1")], next: null }]]));
+    mockGetFormationVideos.mockResolvedValue(
+      new Map([["boss-1:indoor:heavy:s1", { videos: [video("v1")], next: null }]]),
+    );
   });
 
   it("lists formations that only have videos, most recent first, with no example card", async () => {
@@ -220,7 +224,7 @@ describe("formation cards", () => {
       total: number;
     };
 
-    expect(result.cards.map((card) => card.id)).toEqual(["boss-1:light:s2", "boss-1:heavy:s1"]);
+    expect(result.cards.map((card) => card.id)).toEqual(["boss-1:outdoor:light:s2", "boss-1:indoor:heavy:s1"]);
     expect(result.cards[1].videos.map((v) => v.youtubeId)).toEqual(["v1"]);
     expect(result).not.toHaveProperty("demoCard");
     expect(result.total).toBe(2);
@@ -229,9 +233,9 @@ describe("formation cards", () => {
   it("hands a card the position its next videos start after, and none when it shows them all", async () => {
     mockGetFormationVideos.mockResolvedValue(
       new Map([
-        ["boss-1:heavy:s1", { videos: [video("v1")], next: null }],
+        ["boss-1:indoor:heavy:s1", { videos: [video("v1")], next: null }],
         [
-          "boss-1:light:s2",
+          "boss-1:outdoor:light:s2",
           {
             videos: [video("v2")],
             next: { score: 1, publishedAt: "2026-12-01T00:00:00.000Z", youtubeId: "v2" },
@@ -251,12 +255,12 @@ describe("formation cards", () => {
       { ctx },
     );
     expect(Object.fromEntries(result.cards.map((card) => [card.id, card.nextCursor]))).toEqual({
-      "boss-1:light:s2": raidFormationVideoCursor({
+      "boss-1:outdoor:light:s2": raidFormationVideoCursor({
         score: 1,
         publishedAt: "2026-12-01T00:00:00.000Z",
         youtubeId: "v2",
       }),
-      "boss-1:heavy:s1": null,
+      "boss-1:indoor:heavy:s1": null,
     });
   });
 
@@ -275,6 +279,7 @@ describe("formation cards", () => {
         userId: 3,
         title: "guide",
         bossUid: "nightmare_train",
+        terrain: "outdoor",
         defenseType: "heavy",
         updatedAt: "2026-11-01T00:00:00.000Z",
         isAuto: false,
@@ -287,6 +292,7 @@ describe("formation cards", () => {
     mockGetFormationRows.mockResolvedValue([
       {
         boss: "nightmare",
+        terrain: "outdoor",
         defenseType: "heavy",
         key: "s1",
         latestAt: "2026-12-01T00:00:00.000Z",
@@ -295,7 +301,9 @@ describe("formation cards", () => {
         videoCount: 1,
       },
     ]);
-    mockGetFormationVideos.mockResolvedValue(new Map([["nightmare:heavy:s1", { videos: [video("v1")], next: null }]]));
+    mockGetFormationVideos.mockResolvedValue(
+      new Map([["nightmare:outdoor:heavy:s1", { videos: [video("v1")], next: null }]]),
+    );
 
     const result = (await loader(loaderArgs("https://mollulog.test/timelines?bossUid=nightmare_train"))) as {
       filters: { bossUid: string | null };
@@ -305,11 +313,89 @@ describe("formation cards", () => {
     expect(result.filters.bossUid).toBe("nightmare");
     expect(result.cards).toHaveLength(1);
     expect(result.cards[0]).toMatchObject({
-      id: "nightmare:heavy:s1",
+      id: "nightmare:outdoor:heavy:s1",
       bossName: "악몽 열차",
       guides: [{ uid: "guide-1" }],
       videos: [{ youtubeId: "v1" }],
     });
+  });
+
+  it("gives a formation a card for each terrain it was used on, and one for its videos of unknown terrain", async () => {
+    mockListTimelines.mockResolvedValue([
+      {
+        uid: "guide-indoor",
+        userId: 3,
+        title: "guide",
+        bossUid: "boss-1",
+        terrain: "indoor",
+        defenseType: "heavy",
+        updatedAt: "2026-11-01T00:00:00.000Z",
+        isAuto: false,
+        visibility: "public",
+        document: { parties: [{ order: 0, units: [{ slot: 0, studentUid: "s1" }] }] },
+      },
+    ] as never);
+    mockGetVisibleSenseis.mockResolvedValue([{ id: 3, username: "author" }] as never);
+    const row = (terrain: string | null, latestAt: string) => ({
+      boss: "boss-1",
+      terrain,
+      defenseType: "heavy",
+      key: "s1",
+      latestAt,
+      bestScore: 10,
+      scoreRange: { min: { value: 10, approximate: false }, max: { value: 10, approximate: false } },
+      videoCount: 1,
+    });
+    mockGetFormationRows.mockResolvedValue([
+      row("indoor", "2026-12-01T00:00:00.000Z"),
+      row("outdoor", "2026-12-02T00:00:00.000Z"),
+      row(null, "2026-12-03T00:00:00.000Z"),
+    ]);
+    mockGetFormationVideos.mockResolvedValue(
+      new Map([
+        ["boss-1:indoor:heavy:s1", { videos: [video("indoor-video")], next: null }],
+        ["boss-1:outdoor:heavy:s1", { videos: [video("outdoor-video")], next: null }],
+        ["boss-1::heavy:s1", { videos: [video("unknown-video")], next: null }],
+      ]),
+    );
+
+    const result = (await loader(loaderArgs("https://mollulog.test/timelines"))) as {
+      cards: { id: string; terrain: string | null; guides: { uid: string }[]; videos: { youtubeId: string }[] }[];
+    };
+
+    expect(result.cards.map(({ id, terrain, guides, videos }) => ({ id, terrain, guides, videos }))).toEqual([
+      {
+        id: "boss-1::heavy:s1",
+        terrain: null,
+        guides: [],
+        videos: [expect.objectContaining({ youtubeId: "unknown-video" })],
+      },
+      {
+        id: "boss-1:outdoor:heavy:s1",
+        terrain: "outdoor",
+        guides: [],
+        videos: [expect.objectContaining({ youtubeId: "outdoor-video" })],
+      },
+      {
+        id: "boss-1:indoor:heavy:s1",
+        terrain: "indoor",
+        guides: [expect.objectContaining({ uid: "guide-indoor" })],
+        videos: [expect.objectContaining({ youtubeId: "indoor-video" })],
+      },
+    ]);
+    // Each card's first videos are asked for by its own terrain.
+    expect(mockGetFormationVideos).toHaveBeenCalledWith(
+      env,
+      expect.anything(),
+      expect.objectContaining({
+        formations: [
+          expect.objectContaining({ terrain: null }),
+          expect.objectContaining({ terrain: "outdoor" }),
+          expect.objectContaining({ terrain: "indoor" }),
+        ],
+      }),
+      { ctx },
+    );
   });
 
   it("orders by the best stored score when asked", async () => {
@@ -319,7 +405,7 @@ describe("formation cards", () => {
     };
 
     expect(result.sort).toBe("score");
-    expect(result.cards.map((card) => card.id)).toEqual(["boss-1:heavy:s1", "boss-1:light:s2"]);
+    expect(result.cards.map((card) => card.id)).toEqual(["boss-1:indoor:heavy:s1", "boss-1:outdoor:light:s2"]);
   });
 
   it("falls back to the most recent order for an unknown sort", async () => {
@@ -345,6 +431,7 @@ describe("formations the Sensei can field", () => {
   const sensei = { id: 7, username: "sensei" } as never;
   const row = (defenseType: string, key: string) => ({
     boss: "boss-1",
+    terrain: "indoor",
     defenseType,
     key,
     latestAt: "2026-12-01T00:00:00.000Z",
@@ -374,9 +461,9 @@ describe("formations the Sensei can field", () => {
     };
 
     expect(result.cards.map((card) => card.id).sort()).toEqual([
-      "boss-1:elastic:a,b|form",
-      "boss-1:heavy:a,b|c",
-      "boss-1:light:a,x",
+      "boss-1:indoor:elastic:a,b|form",
+      "boss-1:indoor:heavy:a,b|c",
+      "boss-1:indoor:light:a,x",
     ]);
     expect(result.total).toBe(3);
     expect(result.filters.recruitedOnly).toBe(true);
@@ -401,7 +488,7 @@ describe("formations the Sensei can field", () => {
       pageCount: number;
     };
 
-    expect(result.cards.map((card) => card.id)).toEqual(["boss-1:light:a,x"]);
+    expect(result.cards.map((card) => card.id)).toEqual(["boss-1:indoor:light:a,x"]);
     expect(result.total).toBe(1);
     expect(result.pageCount).toBe(1);
   });
@@ -430,6 +517,7 @@ describe("tier badges", () => {
     userId: 3,
     title: uid,
     bossUid: "boss-1",
+    terrain: "indoor",
     defenseType: "heavy",
     updatedAt: "2026-11-01T00:00:00.000Z",
     isAuto: false,
@@ -463,6 +551,7 @@ describe("tier badges", () => {
     mockGetFormationRows.mockResolvedValue([
       {
         boss: "boss-1",
+        terrain: "indoor",
         defenseType: "heavy",
         key: "a,b",
         latestAt: "2026-12-01T00:00:00.000Z",
@@ -474,7 +563,7 @@ describe("tier badges", () => {
     mockGetFormationVideos.mockResolvedValue(
       new Map([
         [
-          "boss-1:heavy:a,b",
+          "boss-1:indoor:heavy:a,b",
           {
             videos: [video("fits", [[5, 8]]), video("short", [[6, 8]]), video("untiered", null)],
             next: null,

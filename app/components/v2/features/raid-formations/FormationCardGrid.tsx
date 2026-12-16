@@ -65,6 +65,8 @@ function FormationCard({ card, sort, signedIn, studentName, isUnrecruited, showN
     const params = new URLSearchParams(videoQuery);
     params.set("boss", card.boss);
     params.set("defenseType", card.defenseType);
+    // Empty for the card of videos whose terrain is unknown, so its next videos stay those.
+    params.set("formationTerrain", card.terrain ?? "");
     params.set("key", card.key);
     params.set("after", nextCursor);
     setLoadState("pending");
@@ -92,6 +94,7 @@ function FormationCard({ card, sort, signedIn, studentName, isUnrecruited, showN
       <FormationBossBand
         boss={card.boss}
         bossName={card.bossName}
+        terrain={card.terrain}
         defenseType={card.defenseType}
         scoreRange={card.scoreRange}
       />

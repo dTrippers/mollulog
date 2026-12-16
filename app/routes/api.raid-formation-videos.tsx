@@ -17,14 +17,16 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const boss = params.get("boss");
   const defenseType = params.get("defenseType");
   const key = params.get("key");
+  // The card's own terrain, apart from the page's terrain filter; empty for the card of videos of unknown terrain.
+  const formationTerrain = params.get("formationTerrain");
   // Where the card's shown videos end, as the page or the previous request gave it.
   const after = parseRaidFormationVideoCursor(params.get("after"));
-  if (!boss || !defenseType || !key || !after) {
+  if (!boss || !defenseType || !key || formationTerrain === null || !after) {
     throw data("Bad request", { status: 400 });
   }
   const pick = <T extends string>(values: readonly T[], name: string) =>
     values.find((value) => value === params.get(name)) ?? null;
-  const formation = { boss, defenseType, key };
+  const formation = { boss, terrain: formationTerrain || null, defenseType, key };
   // The videos are the same for every viewer; whether the Sensei's students can clear each is worked out here.
   const sensei = await getActiveSensei(env, request, ctx);
   const [videosByFormation, canClear] = await Promise.all([

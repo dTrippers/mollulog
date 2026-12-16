@@ -57,7 +57,9 @@ async function videoFilters(env: Env, input: RaidVideoFormationFilterInput): Pro
     boss: input.boss,
     defenseType: input.defenseType,
     terrain: input.terrain,
-    seasonWindows: input.terrain ? await seasonWindows(env) : undefined,
+    // Every video's terrain is read from its season first, whether or not a terrain is filtered on, as formations are
+    // grouped by it.
+    seasonWindows: await seasonWindows(env),
     autoOnly: input.autoOnly,
     // A difficulty without a score range has no rule to place a video in it, so no video matches it.
     score: input.difficulty === null ? undefined : (getRaidDifficultyScoreRange(difficulty) ?? null),
@@ -73,7 +75,8 @@ export async function getRaidVideoFormationRows(
   const key = cacheKey(
     "cache",
     "raid-video-formations",
-    3,
+    // 4: formations are grouped by terrain too (window, else classifier, else stored terrain).
+    4,
     cacheQuery({
       auto: input.autoOnly ? 1 : null,
       boss: input.boss === null ? null : raidFormationBoss(input.boss),
@@ -93,7 +96,9 @@ export async function getRaidVideoFormationRows(
 }
 
 async function formationsDigest(formations: RaidFormationVideosQuery["formations"]) {
-  const value = JSON.stringify(formations.map((formation) => [formation.boss, formation.defenseType, formation.key]));
+  const value = JSON.stringify(
+    formations.map((formation) => [formation.boss, formation.terrain, formation.defenseType, formation.key]),
+  );
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -112,8 +117,8 @@ export async function getRaidFormationVideos(
   const key = cacheKey(
     "cache",
     "raid-formation-videos",
-    // 4: videos carry their slots' tiers (partyTiers).
-    4,
+    // 5: formations are asked for and keyed by terrain too.
+    5,
     cacheQuery({
       auto: input.autoOnly ? 1 : null,
       boss: input.boss === null ? null : raidFormationBoss(input.boss),

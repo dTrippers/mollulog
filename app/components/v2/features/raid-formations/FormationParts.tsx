@@ -7,7 +7,7 @@ import type { RaidFormationCard, RaidFormationCardGuide, RaidFormationCardVideo 
 import { formatInstant } from "~/lib/date-time";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
 import { cn } from "~/lib/utils";
-import { defenseTypeLocale } from "~/locales/ko";
+import { defenseTypeLocale, terrainLocale } from "~/locales/ko";
 import { bossImageUrl } from "~/models/assets";
 import { raidVideoScoreLabel, raidVideoScoreRangeLabel } from "~/models/raid-videos";
 import { DefenseTypeLabel } from "../raid-records/RaidRecordBits";
@@ -65,16 +65,32 @@ export function FormationDefenseLabel({ defenseType }: { defenseType: string }) 
   );
 }
 
-// The boss's name and armor, and the range of scores the formation's videos reached under the filters when any has a
-// score, named over its value. The boss's image is the band's backdrop, as on the guide cards: it fills the band's right
-// side up to the card's top and right edges, quieted and faded out toward the left and the bottom, so the text may run
-// over it and stays legible in both themes while the boss stays recognizable at the top right.
+// The terrain the formation was used on, placed before the armor as the season pages place it ("실내 · 경장갑"), or a
+// neutral label, like the armor's, when no source told the videos' terrain.
+export function FormationTerrainLabel({ terrain }: { terrain: string | null }) {
+  const label =
+    terrain && Object.hasOwn(terrainLocale, terrain) ? terrainLocale[terrain as keyof typeof terrainLocale] : null;
+  return label ? (
+    <span className="text-sm font-medium whitespace-nowrap text-v2-fg-secondary">{label}</span>
+  ) : (
+    <span className="inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap text-v2-fg-tertiary">
+      <span aria-hidden="true" className="h-3 w-0.5 rounded-full bg-v2-fg-disabled" />
+      지형 확인 불가
+    </span>
+  );
+}
+
+// The boss's name, terrain, and armor, and the range of scores the formation's videos reached under the filters when
+// any has a score, named over its value. The boss's image is the band's backdrop, as on the guide cards: it fills the
+// band's right side up to the card's top and right edges, quieted and faded out toward the left and the bottom, so the
+// text may run over it and stays legible in both themes while the boss stays recognizable at the top right.
 export function FormationBossBand({
   boss,
   bossName,
+  terrain,
   defenseType,
   scoreRange,
-}: Pick<RaidFormationCard, "boss" | "bossName" | "defenseType" | "scoreRange">) {
+}: Pick<RaidFormationCard, "boss" | "bossName" | "terrain" | "defenseType" | "scoreRange">) {
   const src = bossImageUrl(boss);
   // A new boss can have no image yet; the band then goes without it rather than a broken image frame.
   const image = useImageFailure(src);
@@ -93,7 +109,10 @@ export function FormationBossBand({
       )}
       <h2 className="flex min-w-0 flex-col items-start gap-1">
         <span className="max-w-full truncate text-base font-bold text-v2-fg">{bossName ?? "보스 정보 확인 불가"}</span>
-        <FormationDefenseLabel defenseType={defenseType} />
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <FormationTerrainLabel terrain={terrain} />
+          <FormationDefenseLabel defenseType={defenseType} />
+        </span>
       </h2>
       {scoreRange ? (
         <dl className="mt-3 flex flex-col whitespace-nowrap tabular-nums">

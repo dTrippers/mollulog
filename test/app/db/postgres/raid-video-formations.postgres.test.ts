@@ -30,13 +30,17 @@ async function insertVideo(
     score = null as number | null,
     approximateScore = null as number | null,
     parties = [["s1"]],
+    terrain = null as string | null,
+    classifiedTerrain = undefined as string | null | undefined,
   } = {},
 ) {
+  // classifiedTerrain: the terrain the title classifier read; undefined leaves the video unclassified.
+  const classification = classifiedTerrain === undefined ? null : JSON.stringify({ terrain: classifiedTerrain });
   await admin.query(
     `INSERT INTO raid_videos (youtube_id, title, channel_title, thumbnail_url, published_at, raid_type, boss,
-       defense_type, score, approximate_score, is_mock, source, tl_search_parties)
-     VALUES ($1, $1, '', '', $2, 'total_assault', $3, 'heavy', $4, $5, false, 'ranks_copy', $6)`,
-    [youtubeId, publishedAt, boss, score, approximateScore, JSON.stringify(parties)],
+       defense_type, terrain, classification, score, approximate_score, is_mock, source, tl_search_parties)
+     VALUES ($1, $1, '', '', $2, 'total_assault', $3, 'heavy', $7, $8, $4, $5, false, 'ranks_copy', $6)`,
+    [youtubeId, publishedAt, boss, score, approximateScore, JSON.stringify(parties), terrain, classification],
   );
 }
 
@@ -78,14 +82,14 @@ describeDatabase("raid video formations on PostgreSQL", () => {
       env,
       {},
       {
-        formations: [{ boss: "nightmare_train", defenseType: "heavy", key: "s1" }],
+        formations: [{ boss: "nightmare_train", terrain: null, defenseType: "heavy", key: "s1" }],
         sort: "score",
         after: null,
         limit: 5,
       },
       options,
     );
-    expect(ids(pages.get("nightmare:heavy:s1"))).toEqual(["plain", "train"]);
+    expect(ids(pages.get("nightmare::heavy:s1"))).toEqual(["plain", "train"]);
   });
 
   it("matches the terrain of a season named by an older boss uid", async () => {
@@ -104,17 +108,104 @@ describeDatabase("raid video formations on PostgreSQL", () => {
     ).resolves.toHaveLength(1);
   });
 
+  describe("terrain", () => {
+    const window = {
+      raidType: "total_assault",
+      boss: "kaiten",
+      defenseTypes: ["heavy"],
+      terrain: "outdoor",
+      from: "2026-10-01T00:00:00Z",
+      to: "2026-10-29T00:00:00Z",
+    };
+
+    beforeEach(async () => {
+      // In the season: its terrain wins over what the video says.
+      await insertVideo("season", {
+        publishedAt: "2026-10-05T00:00:00Z",
+        classifiedTerrain: "indoor",
+        terrain: "street",
+      });
+      // Outside every season: the classifier's terrain wins over the stored one.
+      await insertVideo("classified", { classifiedTerrain: "indoor", terrain: "street" });
+      // The classifier read no terrain: the stored one.
+      await insertVideo("stored", { classifiedTerrain: null, terrain: "street" });
+      // No source tells the terrain.
+      await insertVideo("unknown");
+      await insertVideo("unknown-unclassified", { classifiedTerrain: null });
+    });
+
+    it("reads a video's terrain from its season, else the classifier, else the stored terrain", async () => {
+      const rows = await listRaidVideoFormationRows(env, { seasonWindows: [window] }, options);
+
+      expect(
+        rows
+          .map(({ terrain, videoCount }) => ({ terrain, videoCount }))
+          .sort((a, b) => (a.terrain ?? "").localeCompare(b.terrain ?? "")),
+      ).toEqual([
+        { terrain: null, videoCount: 2 },
+        { terrain: "indoor", videoCount: 1 },
+        { terrain: "outdoor", videoCount: 1 },
+        { terrain: "street", videoCount: 1 },
+      ]);
+    });
+
+    it("filters by the same terrain the formations are grouped by", async () => {
+      const videosOn = async (terrain: string) => {
+        const pages = await listRaidFormationVideoRows(
+          env,
+          { terrain, seasonWindows: [window] },
+          {
+            formations: [{ boss: "kaiten", terrain, defenseType: "heavy", key: "s1" }],
+            sort: "recent",
+            after: null,
+            limit: 5,
+          },
+          options,
+        );
+        return ids(pages.get(`kaiten:${terrain}:heavy:s1`));
+      };
+
+      await expect(videosOn("outdoor")).resolves.toEqual(["season"]);
+      await expect(videosOn("indoor")).resolves.toEqual(["classified"]);
+      await expect(videosOn("street")).resolves.toEqual(["stored"]);
+    });
+
+    it("pages the videos whose terrain is unknown apart from the formation's other terrains", async () => {
+      const formation = { boss: "kaiten", defenseType: "heavy", key: "s1" };
+      const first = (
+        await listRaidFormationVideoRows(
+          env,
+          { seasonWindows: [window] },
+          { formations: [{ ...formation, terrain: null }], sort: "recent", after: null, limit: 1 },
+          options,
+        )
+      ).get("kaiten::heavy:s1");
+      expect(first?.videos).toHaveLength(1);
+
+      const rest = (
+        await listRaidFormationVideoRows(
+          env,
+          { seasonWindows: [window] },
+          { formations: [{ ...formation, terrain: null }], sort: "recent", after: first?.next ?? null, limit: 5 },
+          options,
+        )
+      ).get("kaiten::heavy:s1");
+      expect([...(ids(first) ?? []), ...(ids(rest) ?? [])].sort()).toEqual(["unknown", "unknown-unclassified"]);
+      expect(rest?.next).toBeNull();
+    });
+  });
+
   it("continues after the last shown video, so a newly arrived video repeats or skips none", async () => {
     await insertVideo("a", { publishedAt: "2026-11-05T00:00:00Z" });
     await insertVideo("b", { publishedAt: "2026-11-04T00:00:00Z" });
     await insertVideo("c", { publishedAt: "2026-11-04T00:00:00Z" });
     await insertVideo("d", { publishedAt: "0001-01-01T00:00:00Z" });
     await insertVideo("e", { publishedAt: "0001-01-01T00:00:00Z" });
-    const formations = [{ boss: "kaiten", defenseType: "heavy", key: "s1" }];
+    const formations = [{ boss: "kaiten", terrain: null, defenseType: "heavy", key: "s1" }];
 
     const first = (
       await listRaidFormationVideoRows(env, {}, { formations, sort: "recent", after: null, limit: 2 }, options)
-    ).get("kaiten:heavy:s1");
+    ).get("kaiten::heavy:s1");
     expect(ids(first)).toEqual(["a", "b"]);
     expect(first?.next).toEqual({ score: null, publishedAt: "2026-11-04T00:00:00.000Z", youtubeId: "b" });
 
@@ -128,7 +219,7 @@ describeDatabase("raid video formations on PostgreSQL", () => {
         { formations, sort: "recent", after: first?.next ?? null, limit: 2 },
         options,
       )
-    ).get("kaiten:heavy:s1");
+    ).get("kaiten::heavy:s1");
     expect(ids(second)).toEqual(["c", "d"]);
     expect(second?.next).toEqual({ score: null, publishedAt: null, youtubeId: "d" });
 
@@ -139,7 +230,7 @@ describeDatabase("raid video formations on PostgreSQL", () => {
         { formations, sort: "recent", after: second?.next ?? null, limit: 2 },
         options,
       )
-    ).get("kaiten:heavy:s1");
+    ).get("kaiten::heavy:s1");
     expect(ids(third)).toEqual(["e"]);
     expect(third?.next).toBeNull();
   });
@@ -149,11 +240,11 @@ describeDatabase("raid video formations on PostgreSQL", () => {
     await insertVideo("mid-new", { score: 20, publishedAt: "2026-11-03T00:00:00Z" });
     await insertVideo("mid-old", { score: 20, publishedAt: "2026-11-01T00:00:00Z" });
     await insertVideo("none", { score: null });
-    const formations = [{ boss: "kaiten", defenseType: "heavy", key: "s1" }];
+    const formations = [{ boss: "kaiten", terrain: null, defenseType: "heavy", key: "s1" }];
 
     const first = (
       await listRaidFormationVideoRows(env, {}, { formations, sort: "score", after: null, limit: 2 }, options)
-    ).get("kaiten:heavy:s1");
+    ).get("kaiten::heavy:s1");
     expect(ids(first)).toEqual(["high", "mid-new"]);
 
     const rest = (
@@ -163,7 +254,7 @@ describeDatabase("raid video formations on PostgreSQL", () => {
         { formations, sort: "score", after: first?.next ?? null, limit: 5 },
         options,
       )
-    ).get("kaiten:heavy:s1");
+    ).get("kaiten::heavy:s1");
     expect(ids(rest)).toEqual(["mid-old", "none"]);
     expect(rest?.next).toBeNull();
   });
@@ -188,11 +279,11 @@ describeDatabase("raid video formations on PostgreSQL", () => {
         parties: [{ students: [slot("s2", 5, 2), null, slot("s1", 4, 0, true)] }, { students: [slot("s3", 5, 0)] }],
       }),
     ]);
-    const formations = [{ boss: "kaiten", defenseType: "heavy", key: "s1,s2|s3" }];
+    const formations = [{ boss: "kaiten", terrain: null, defenseType: "heavy", key: "s1,s2|s3" }];
 
     const page = (
       await listRaidFormationVideoRows(env, {}, { formations, sort: "recent", after: null, limit: 5 }, options)
-    ).get("kaiten:heavy:s1,s2|s3");
+    ).get("kaiten::heavy:s1,s2|s3");
 
     expect(
       page?.videos
@@ -205,7 +296,7 @@ describeDatabase("raid video formations on PostgreSQL", () => {
   });
 
   describe("approximate scores", () => {
-    const formations = [{ boss: "kaiten", defenseType: "heavy", key: "s1" }];
+    const formations = [{ boss: "kaiten", terrain: null, defenseType: "heavy", key: "s1" }];
     const rangeOf = async () => (await listRaidVideoFormationRows(env, {}, options))[0]?.scoreRange;
 
     it("ranges over exact and approximate scores, marking an end only an approximate score reached", async () => {
@@ -271,7 +362,7 @@ describeDatabase("raid video formations on PostgreSQL", () => {
 
       const first = (
         await listRaidFormationVideoRows(env, {}, { formations, sort: "score", after: null, limit: 2 }, options)
-      ).get("kaiten:heavy:s1");
+      ).get("kaiten::heavy:s1");
       expect(ids(first)).toEqual(["exact-30", "approximate-25"]);
       // The cursor's score is the approximate one the order placed the video by.
       expect(first?.next).toEqual({ score: 25, publishedAt: "2026-11-02T00:00:00.000Z", youtubeId: "approximate-25" });
@@ -284,7 +375,7 @@ describeDatabase("raid video formations on PostgreSQL", () => {
           { formations, sort: "score", after: first?.next ?? null, limit: 5 },
           options,
         )
-      ).get("kaiten:heavy:s1");
+      ).get("kaiten::heavy:s1");
       expect(ids(rest)).toEqual(["exact-20", "approximate-10", "none"]);
     });
   });
