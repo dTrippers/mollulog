@@ -26,6 +26,7 @@ export const API_GUIDE_COPY = {
     oauth: "몰루로그 계정으로 로그인",
     fields: "학생 상태 필드",
     gameValues: "게임 데이터 값",
+    values: "값",
     errors: "오류",
     limits: "제한과 규칙",
   },
@@ -106,6 +107,12 @@ export const API_GUIDE_COPY = {
     deleteRecruitedStudent: {
       note: "모집 등록, 현재 성장도, 인연·경험치를 지워요 · 육성 목표, 선물 계획, 플래너는 남아요",
     },
+    listGrowthGoals: {},
+    listBondGoals: {},
+    listInventoryItems: {},
+    listInventoryFurniture: {},
+    listRaidRecords: {},
+    listRecruitmentRecords: {},
   } as const,
   errorExampleLabel: "오류 응답 예시",
   errorExample: {
@@ -122,7 +129,7 @@ export const API_GUIDE_COPY = {
 
 export const API_GUIDE_FULL = {
   overview:
-    "몰루로그 계정으로 로그인하고, 학생 상태를 읽고 쓰고, 그 상태를 해석하는 데 필요한 게임 데이터를 읽는 API예요.",
+    "몰루로그 계정으로 로그인하고, 학생 상태를 읽고 쓰고, 육성 목표·보유 재화·기록을 읽고, 이 데이터를 해석하는 데 필요한 게임 데이터를 읽는 API예요.",
   authentication: [
     "요청마다 `Authorization: Bearer <API 키 또는 액세스 토큰>` 헤더를 보내세요.",
     "API 키는 코드에 넣지 말고 `MOLLULOG_API_KEY` 환경 변수로 다루세요.",

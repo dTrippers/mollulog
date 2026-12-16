@@ -58,14 +58,93 @@ export const API_SCOPE_REGISTRY = {
     userLabel: "모집 학생 보기·변경",
     description: "모집 등록·해제, 성장도, 인연 랭크",
   },
+  "goals:read": {
+    resource: "goals",
+    operation: "read",
+    developerLabel: "육성 목표 읽기",
+    userLabel: "육성 목표 보기",
+    description: "학생 성장 플래너 목표, 인연 랭크 목표와 선물 계획",
+  },
+  "inventory:read": {
+    resource: "inventory",
+    operation: "read",
+    developerLabel: "보유 재화·가구 읽기",
+    userLabel: "보유 재화·가구 보기",
+    description: "보유 재화와 가구 수량",
+  },
+  "records:read": {
+    resource: "records",
+    operation: "read",
+    developerLabel: "기록 읽기",
+    userLabel: "기록 보기",
+    description: "총력전·대결전 기록, 모집 기록",
+  },
 } as const;
 
 export type ApiScope = keyof typeof API_SCOPE_REGISTRY;
 export const API_SCOPES = Object.keys(API_SCOPE_REGISTRY) as ApiScope[];
 
+/**
+ * The data a key or an app can be given, one row per kind in the permission tables, with the scope that reads it and,
+ * when the API can change it, the scope that writes it. A write scope includes its read scope.
+ */
+export const API_SCOPE_RESOURCES = [
+  {
+    resource: "profile",
+    label: "프로필",
+    description: "닉네임 · 프로필 학생",
+    read: "profile",
+    write: null,
+    readWriteDeveloperLabel: null,
+  },
+  {
+    resource: "students",
+    label: "모집 학생",
+    description: "학생 모집 여부, 성장도, 인연 랭크 등",
+    read: "students:read",
+    write: "students:write",
+    readWriteDeveloperLabel: "학생 읽기/쓰기",
+  },
+  {
+    resource: "goals",
+    label: "육성 목표",
+    description: "학생 성장 플래너 목표, 인연 랭크 목표와 선물 계획",
+    read: "goals:read",
+    write: null,
+    readWriteDeveloperLabel: null,
+  },
+  {
+    resource: "inventory",
+    label: "보유 재화·가구",
+    description: "보유 재화와 가구 수량",
+    read: "inventory:read",
+    write: null,
+    readWriteDeveloperLabel: null,
+  },
+  {
+    resource: "records",
+    label: "기록",
+    description: "총력전·대결전 기록, 모집 기록",
+    read: "records:read",
+    write: null,
+    readWriteDeveloperLabel: null,
+  },
+] as const satisfies readonly {
+  resource: string;
+  label: string;
+  description: string;
+  read: ApiScope;
+  write: ApiScope | null;
+  readWriteDeveloperLabel: string | null;
+}[];
+
+export type ApiScopeResource = (typeof API_SCOPE_RESOURCES)[number];
+
 export function normalizeApiScopes(scopes: readonly ApiScope[]): ApiScope[] {
   const normalized = new Set<ApiScope>(scopes);
-  if (normalized.has("students:write")) normalized.add("students:read");
+  for (const resource of API_SCOPE_RESOURCES) {
+    if (resource.write && normalized.has(resource.write)) normalized.add(resource.read);
+  }
   return API_SCOPES.filter((scope) => normalized.has(scope));
 }
 
@@ -76,16 +155,12 @@ export function apiScopesInclude(scopes: readonly ApiScope[], requiredScopes: re
 
 export function getDeveloperScopeLabels(scopes: readonly ApiScope[]): string[] {
   const normalized = normalizeApiScopes(scopes);
-  const labels: string[] = [];
-  if (normalized.includes("profile")) labels.push(API_SCOPE_REGISTRY.profile.developerLabel);
-  if (normalized.includes("students:read")) {
-    labels.push(
-      normalized.includes("students:write")
-        ? "학생 읽기/쓰기"
-        : API_SCOPE_REGISTRY["students:read"].developerLabel,
-    );
-  }
-  return labels;
+  return API_SCOPE_RESOURCES.flatMap((resource) => {
+    if (resource.write && resource.readWriteDeveloperLabel && normalized.includes(resource.write)) {
+      return [resource.readWriteDeveloperLabel];
+    }
+    return normalized.includes(resource.read) ? [API_SCOPE_REGISTRY[resource.read].developerLabel] : [];
+  });
 }
 
 /** The permissions a route needs, for the documents: routes that need none take any valid key or token. */
@@ -99,11 +174,10 @@ export function getDeveloperScopeSummary(scopes: readonly ApiScope[]): string {
 
 export function getUserScopeSummary(scopes: readonly ApiScope[]): string {
   const normalized = normalizeApiScopes(scopes);
-  const labels: string[] = [];
-  if (normalized.includes("profile")) labels.push(API_SCOPE_REGISTRY.profile.userLabel);
-  if (normalized.includes("students:write")) labels.push(API_SCOPE_REGISTRY["students:write"].userLabel);
-  else if (normalized.includes("students:read")) labels.push(API_SCOPE_REGISTRY["students:read"].userLabel);
-  return labels.join(" · ");
+  return API_SCOPE_RESOURCES.flatMap((resource) => {
+    if (resource.write && normalized.includes(resource.write)) return [API_SCOPE_REGISTRY[resource.write].userLabel];
+    return normalized.includes(resource.read) ? [API_SCOPE_REGISTRY[resource.read].userLabel] : [];
+  }).join(" · ");
 }
 
 export const API_STUDENT_STATE_FIELD_SPECS = {
@@ -230,6 +304,39 @@ export const API_PUBLIC_ERRORS = {
 
 export const API_PUBLIC_ERROR_CODES = Object.keys(API_PUBLIC_ERRORS) as ApiPublicErrorCode[];
 
+/** What each value of the user data routes' fixed-value fields means. */
+export const API_USER_DATA_VALUES = {
+  inventoryItemType: {
+    item: "아이템 · /items에서 조회",
+    equipment: "장비 · /equipment에서 조회",
+    unknown: "몰루로그가 아직 분류하지 않은 값",
+  },
+  raidServer: { kr: "한국 서버", jp: "일본 서버" },
+  raidType: { total_assault: "총력전", elimination: "대결전" },
+  raidScoreMode: { defense_type: "장갑별 점수", total: "합산 점수만" },
+  raidDefenseType: {
+    light: "경장갑",
+    heavy: "중장갑",
+    special: "특수장갑",
+    elastic: "탄력장갑",
+    composite: "복합장갑",
+    normal: "일반",
+  },
+} as const;
+
+export type ApiInventoryItemType = keyof typeof API_USER_DATA_VALUES.inventoryItemType;
+
+/** The fixed values each user data route group documents, with the fields that carry them. */
+export const API_USER_DATA_VALUE_DOCS = {
+  inventory: [{ kind: "inventoryItemType", label: "보유 재화 종류", fields: "type" }],
+  records: [
+    { kind: "raidServer", label: "서버", fields: "server" },
+    { kind: "raidType", label: "총력전·대결전", fields: "raidType" },
+    { kind: "raidScoreMode", label: "점수 방식", fields: "scoreMode" },
+    { kind: "raidDefenseType", label: "장갑", fields: "defenseType" },
+  ],
+} as const satisfies Record<string, readonly { kind: keyof typeof API_USER_DATA_VALUES; label: string; fields: string }[]>;
+
 export type ApiRouteMethod = "GET" | "POST" | "PATCH" | "DELETE";
 export type ApiRouteParameter = {
   name: string;
@@ -237,6 +344,8 @@ export type ApiRouteParameter = {
   required: boolean;
   description: string;
   type: "string" | "integer";
+  /** The values a string parameter takes. */
+  values?: readonly string[];
   min?: number;
   max?: number;
   default?: number;
@@ -268,7 +377,13 @@ export type ApiRouteSpec = {
     | "RecruitedStudentListResponse"
     | "RecruitedStudentResponse"
     | "StudentWriteResponse"
-    | "StudentDeleteResponse";
+    | "StudentDeleteResponse"
+    | "GrowthGoalListResponse"
+    | "BondGoalListResponse"
+    | "InventoryItemListResponse"
+    | "InventoryFurnitureListResponse"
+    | "RaidRecordListResponse"
+    | "RecruitmentRecordListResponse";
 };
 
 const readErrors = [
@@ -355,6 +470,25 @@ const stateExample = {
   bond: 20,
   bondExp: getAccumulatedRelationshipExpForLevel(20),
 };
+
+const goalStateExample = {
+  tier: 5,
+  weaponTier: 2,
+  level: 90,
+  skillEx: 5,
+  skillNormal: 10,
+  skillEnhanced: 10,
+  skillSub: 10,
+  equip1: 10,
+  equip2: 10,
+  equip3: 10,
+  equipSpecial: 2,
+  weaponLevel: 40,
+  abilityHp: null,
+  abilityAtk: null,
+  abilityHeal: null,
+};
+const readHeaders = [{ name: "Accept", value: "application/json" }] as const;
 
 export const API_ROUTES = [
   {
@@ -604,6 +738,164 @@ export const API_ROUTES = [
     errors: [...writeErrors.slice(0, 3), "not_found", "student_not_recruited", ...writeErrors.slice(3)],
     responseSchema: "StudentDeleteResponse",
   },
+  {
+    id: "listGrowthGoals",
+    method: "GET",
+    path: "/me/goals/growth",
+    displayPath: "/me/goals/growth",
+    requiredScopes: ["goals:read"],
+    summary: "학생 성장 플래너 목표 목록",
+    parameters: [pageSizeParameter, cursorParameter],
+    requestExample: { path: "/me/goals/growth", headers: readHeaders },
+    responseExample: {
+      status: 200,
+      body: { goals: [{ studentUid: "10000", ...goalStateExample }], nextCursor: null },
+    },
+    errors: [...readErrors],
+    responseSchema: "GrowthGoalListResponse",
+  },
+  {
+    id: "listBondGoals",
+    method: "GET",
+    path: "/me/goals/bonds",
+    displayPath: "/me/goals/bonds",
+    requiredScopes: ["goals:read"],
+    summary: "인연 랭크 목표 목록",
+    parameters: [pageSizeParameter, cursorParameter],
+    requestExample: { path: "/me/goals/bonds", headers: readHeaders },
+    responseExample: {
+      status: 200,
+      body: {
+        goals: [{ studentUid: "10000", bond: 50, gifts: [{ itemUid: "5003", quantity: 12 }] }],
+        nextCursor: null,
+      },
+    },
+    errors: [...readErrors],
+    responseSchema: "BondGoalListResponse",
+  },
+  {
+    id: "listInventoryItems",
+    method: "GET",
+    path: "/me/inventory/items",
+    displayPath: "/me/inventory/items",
+    requiredScopes: ["inventory:read"],
+    summary: "보유 재화 목록",
+    parameters: [],
+    requestExample: { path: "/me/inventory/items", headers: readHeaders },
+    responseExample: {
+      status: 200,
+      body: {
+        items: [
+          { type: "item", uid: "10", quantity: 320 },
+          { type: "equipment", uid: "10", quantity: 45 },
+        ],
+      },
+    },
+    errors: [...readErrors],
+    responseSchema: "InventoryItemListResponse",
+  },
+  {
+    id: "listInventoryFurniture",
+    method: "GET",
+    path: "/me/inventory/furniture",
+    displayPath: "/me/inventory/furniture",
+    requiredScopes: ["inventory:read"],
+    summary: "보유 가구 목록",
+    parameters: [],
+    requestExample: { path: "/me/inventory/furniture", headers: readHeaders },
+    responseExample: { status: 200, body: { furniture: [{ uid: "10", quantity: 2 }] } },
+    errors: [...readErrors],
+    responseSchema: "InventoryFurnitureListResponse",
+  },
+  {
+    id: "listRaidRecords",
+    method: "GET",
+    path: "/me/records/raids",
+    displayPath: "/me/records/raids",
+    requiredScopes: ["records:read"],
+    summary: "총력전·대결전 기록 목록",
+    parameters: [
+      {
+        name: "server",
+        location: "query",
+        required: false,
+        description: "서버 · 보내지 않으면 모두",
+        type: "string",
+        values: Object.keys(API_USER_DATA_VALUES.raidServer),
+        example: "kr",
+      },
+      {
+        name: "raidType",
+        location: "query",
+        required: false,
+        description: "총력전 또는 대결전 · 보내지 않으면 모두",
+        type: "string",
+        values: Object.keys(API_USER_DATA_VALUES.raidType),
+        example: "total_assault",
+      },
+      pageSizeParameter,
+      cursorParameter,
+    ],
+    requestExample: { path: "/me/records/raids?server=kr&raidType=total_assault", headers: readHeaders },
+    responseExample: {
+      status: 200,
+      body: {
+        records: [
+          {
+            server: "kr",
+            raidType: "total_assault",
+            seasonIndex: 80,
+            scoreMode: "defense_type",
+            scores: [{ defenseType: "heavy", score: 45123456 }],
+            totalScore: 45123456,
+            rank: 1234,
+            rankRecordedAt: "2026-12-10T05:00:00.000Z",
+            memo: "",
+            parties: [
+              {
+                defenseType: "heavy",
+                units: [{ slot: 1, studentUid: "10000", assist: false, state: goalStateExample }],
+              },
+            ],
+            updatedAt: "2026-12-10T05:00:00.000Z",
+          },
+        ],
+        nextCursor: null,
+      },
+    },
+    errors: [...readErrors],
+    responseSchema: "RaidRecordListResponse",
+  },
+  {
+    id: "listRecruitmentRecords",
+    method: "GET",
+    path: "/me/records/recruitments",
+    displayPath: "/me/records/recruitments",
+    requiredScopes: ["records:read"],
+    summary: "모집 기록 목록",
+    parameters: [pageSizeParameter, cursorParameter],
+    requestExample: { path: "/me/records/recruitments", headers: readHeaders },
+    responseExample: {
+      status: 200,
+      body: {
+        records: [
+          {
+            recruitmentGroupUid: "<RECRUITMENT_GROUP_UID>",
+            events: [{ name: "<모집 이름>", startAt: "2026-12-09T02:00:00.000Z" }],
+            completedAt: "2026-12-09T03:00:00.000Z",
+            trial: 200,
+            tier3Count: 3,
+            recruitedStudents: [{ studentUid: "10000", pickup: true }],
+            exchangedStudents: [],
+            updatedAt: "2026-12-09T03:00:00.000Z",
+          },
+        ],
+        nextCursor: null,
+      },
+    },
+    errors: [...readErrors],
+    responseSchema: "RecruitmentRecordListResponse",
+  },
 ] as const satisfies readonly ApiRouteSpec[];
 
 export const API_ROUTE_GROUPS = [
@@ -614,6 +906,9 @@ export const API_ROUTE_GROUPS = [
     title: "모집 학생",
     routeIds: ["listRecruitedStudents", "getRecruitedStudent", "registerRecruitedStudent", "patchRecruitedStudent", "deleteRecruitedStudent"],
   },
+  { id: "goals", title: "육성 목표", routeIds: ["listGrowthGoals", "listBondGoals"] },
+  { id: "inventory", title: "보유 재화·가구", routeIds: ["listInventoryItems", "listInventoryFurniture"] },
+  { id: "records", title: "기록", routeIds: ["listRaidRecords", "listRecruitmentRecords"] },
 ] as const satisfies readonly { id: string; title: string; routeIds: readonly (typeof API_ROUTES)[number]["id"][] }[];
 
 export function routePathToOpenApiPath(path: string): string {

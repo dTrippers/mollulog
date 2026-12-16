@@ -1,6 +1,9 @@
 import {
+  ArchiveBoxIcon,
   CheckIcon,
+  ClipboardDocumentListIcon,
   ExclamationCircleIcon,
+  FlagIcon,
   UserCircleIcon,
   UsersIcon,
   XCircleIcon,
@@ -593,12 +596,17 @@ function ProfileAvatar({ profileStudentId }: { profileStudentId: string | null }
   return <SenseiAvatar profileStudentId={profileStudentId} imageSize={6} />;
 }
 
+const SCOPE_RESOURCE_ICONS = {
+  profile: UserCircleIcon,
+  students: UsersIcon,
+  goals: FlagIcon,
+  inventory: ArchiveBoxIcon,
+  records: ClipboardDocumentListIcon,
+} as const satisfies Record<(typeof API_SCOPE_REGISTRY)[ApiScope]["resource"], unknown>;
+
 function ScopeIcon({ scope }: { scope: ApiScope }) {
-  return scope === "profile" ? (
-    <UserCircleIcon className="mt-0.5 size-5 shrink-0 text-v2-fg-secondary" aria-hidden="true" />
-  ) : (
-    <UsersIcon className="mt-0.5 size-5 shrink-0 text-v2-fg-secondary" aria-hidden="true" />
-  );
+  const Icon = SCOPE_RESOURCE_ICONS[API_SCOPE_REGISTRY[scope].resource];
+  return <Icon className="mt-0.5 size-5 shrink-0 text-v2-fg-secondary" aria-hidden="true" />;
 }
 
 function InvalidRequestScreen({ reason }: { reason: string }) {

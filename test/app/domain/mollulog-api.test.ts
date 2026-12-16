@@ -15,9 +15,12 @@ import {
 import {
   API_PUBLIC_ERRORS,
   API_ROUTES,
+  API_SCOPE_RESOURCES,
   API_SCOPES,
   API_STUDENT_STATE_FIELD_SPECS,
   apiScopesInclude,
+  getDeveloperScopeLabels,
+  getUserScopeSummary,
   normalizeApiScopes,
 } from "~/domain/mollulog-api-spec";
 import { getAccumulatedRelationshipExpForLevel } from "~/domain/relationship-level";
@@ -53,10 +56,7 @@ describe("mollulog-api domain", () => {
 
   it("checks every route against every registered scope", () => {
     // null: game data any authenticated key or token reads.
-    const expectedScopeByRoute: Record<
-      (typeof API_ROUTES)[number]["id"],
-      "profile" | "students:read" | "students:write" | null
-    > = {
+    const expectedScopeByRoute: Record<(typeof API_ROUTES)[number]["id"], (typeof API_SCOPES)[number] | null> = {
       getMe: "profile",
       findStudents: null,
       listItems: null,
@@ -67,6 +67,12 @@ describe("mollulog-api domain", () => {
       registerRecruitedStudent: "students:write",
       patchRecruitedStudent: "students:write",
       deleteRecruitedStudent: "students:write",
+      listGrowthGoals: "goals:read",
+      listBondGoals: "goals:read",
+      listInventoryItems: "inventory:read",
+      listInventoryFurniture: "inventory:read",
+      listRaidRecords: "records:read",
+      listRecruitmentRecords: "records:read",
     };
 
     for (const route of API_ROUTES) {
@@ -77,6 +83,28 @@ describe("mollulog-api domain", () => {
         expect(apiScopesInclude([scope], route.requiredScopes)).toBe(allowed);
       }
     }
+  });
+
+  it("summarizes every kind of data a key or an app holds", () => {
+    const scopes = ["profile", "students:write", "goals:read", "inventory:read", "records:read"] as const;
+    expect(getDeveloperScopeLabels([...scopes])).toEqual([
+      "프로필",
+      "학생 읽기/쓰기",
+      "육성 목표 읽기",
+      "보유 재화·가구 읽기",
+      "기록 읽기",
+    ]);
+    expect(getUserScopeSummary([...scopes])).toBe(
+      "프로필 보기 · 모집 학생 보기·변경 · 육성 목표 보기 · 보유 재화·가구 보기 · 기록 보기",
+    );
+    expect(getDeveloperScopeLabels(["records:read", "students:read"])).toEqual(["학생 읽기", "기록 읽기"]);
+  });
+
+  it("gives every registered scope a permission table row", () => {
+    const tableScopes = API_SCOPE_RESOURCES.flatMap((resource) =>
+      resource.write === null ? [resource.read] : [resource.read, resource.write],
+    );
+    expect([...tableScopes].sort()).toEqual([...API_SCOPES].sort());
   });
 
   it("keeps its public field keys in sync with the single field spec", () => {

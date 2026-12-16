@@ -166,7 +166,7 @@ describe("developer application screens", () => {
     renderNewApplication();
 
     const rows = screen.getByRole("table").querySelectorAll("tbody tr");
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(5);
 
     rows.forEach((row) => {
       expect(row.classList.contains("bg-v2-inset")).toBe(false);

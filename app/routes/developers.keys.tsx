@@ -11,7 +11,7 @@ import { Checkbox } from "~/components/v2/primitives/Checkbox";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { type ApiFieldError, ApiInputError } from "~/domain/mollulog-api";
-import { getDeveloperScopeLabels } from "~/domain/mollulog-api-spec";
+import { type ApiScope, getDeveloperScopeLabels } from "~/domain/mollulog-api-spec";
 import {
   createPersonalApiKey,
   getPersonalApiKeys,
@@ -19,6 +19,7 @@ import {
   revokePersonalApiKey,
 } from "~/models/mollulog-api";
 import { formatKeyExpiryRemaining } from "./developers._components/api-key-expiry";
+import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction = () => [{ title: "API 키 | 몰루로그" }];
@@ -95,11 +96,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
         sensei.id,
         {
           name,
-          scopes: [
-            ...(form.get("profileScope") === "true" ? (["profile"] as const) : []),
-            ...(form.get("readScope") === "true" ? (["students:read"] as const) : []),
-            ...(form.get("writeScope") === "true" ? (["students:write"] as const) : []),
-          ],
+          scopes: form.getAll("scope").filter((value): value is string => typeof value === "string") as ApiScope[],
         },
         { ctx },
       );
@@ -172,6 +169,8 @@ function toPersonalApiKeyView(key: PersonalApiKey): PersonalApiKeyView {
   };
 }
 
+const DEFAULT_KEY_SCOPES: ApiScope[] = ["students:read"];
+
 export default function DevelopersKeys() {
   const { keys, loadError, loadedAt } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
@@ -181,9 +180,7 @@ export default function DevelopersKeys() {
   const [isRevealVisible, setIsRevealVisible] = useState(true);
   const [issueResponseDismissed, setIssueResponseDismissed] = useState(false);
   const [name, setName] = useState("");
-  const [profileScope, setProfileScope] = useState(false);
-  const [readScope, setReadScope] = useState(true);
-  const [writeScope, setWriteScope] = useState(false);
+  const [scopes, setScopes] = useState<ApiScope[]>(DEFAULT_KEY_SCOPES);
   const [confirmingUid, setConfirmingUid] = useState<string | null>(null);
   const [now, setNow] = useState(loadedAt);
   const isSubmitting = navigation.state === "submitting";
@@ -200,9 +197,7 @@ export default function DevelopersKeys() {
       setIsIssueOpen(false);
       setIssueResponseDismissed(false);
       setName("");
-      setProfileScope(false);
-      setReadScope(true);
-      setWriteScope(false);
+      setScopes(DEFAULT_KEY_SCOPES);
     } else if (actionData && actionData.intent === "issue") {
       setIssueResponseDismissed(false);
       setIsIssueOpen(true);
@@ -220,9 +215,7 @@ export default function DevelopersKeys() {
 
   function resetIssueForm() {
     setName("");
-    setProfileScope(false);
-    setReadScope(true);
-    setWriteScope(false);
+    setScopes(DEFAULT_KEY_SCOPES);
     setIssueResponseDismissed(true);
     setIsIssueOpen(false);
   }
@@ -281,102 +274,12 @@ export default function DevelopersKeys() {
                   </p>
                 ) : null}
               </div>
-              <fieldset
-                className="space-y-2"
-                aria-describedby={scopeError ? "api-key-scopes-error" : undefined}
-                aria-invalid={scopeError ? true : undefined}
-              >
-                <legend className="text-sm font-semibold">권한</legend>
-                <table className="w-full max-w-md border-separate border-spacing-y-1 text-sm">
-                  <thead>
-                    <tr className="text-left text-xs font-semibold text-v2-fg-tertiary">
-                      <th className="pb-2" scope="col">
-                        데이터
-                      </th>
-                      <th className="w-[4.5rem] pb-2 text-center" scope="col">
-                        읽기
-                      </th>
-                      <th className="w-[4.5rem] pb-2 text-center" scope="col">
-                        쓰기
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <th className="rounded-l-md bg-v2-inset py-2.5 pl-3 text-left font-medium" scope="row">
-                        프로필
-                        <span className="block text-xs font-normal text-v2-fg-secondary">닉네임 · 프로필 학생</span>
-                      </th>
-                      <td className="bg-v2-inset py-2.5 text-center">
-                        <div className="flex justify-center">
-                          <Checkbox
-                            id="api-key-profile-scope"
-                            name="profileScope"
-                            value="true"
-                            checked={profileScope}
-                            onCheckedChange={setProfileScope}
-                            aria-describedby={scopeError ? "api-key-scopes-error" : undefined}
-                            aria-invalid={scopeError ? true : undefined}
-                          >
-                            <span className="sr-only">프로필 보기</span>
-                          </Checkbox>
-                        </div>
-                      </td>
-                      <td className="rounded-r-md bg-v2-inset py-2.5 text-center text-v2-fg-tertiary" aria-label="쓰기 권한 없음">
-                        –
-                      </td>
-                    </tr>
-                    <tr>
-                      <th className="rounded-l-md bg-v2-inset py-2.5 pl-3 text-left font-medium" scope="row">
-                        학생
-                        <span className="block text-xs font-normal text-v2-fg-secondary">
-                          학생 모집 여부, 성장도, 인연 랭크 등
-                        </span>
-                      </th>
-                      <td className="bg-v2-inset py-2.5 text-center">
-                        {writeScope ? <input type="hidden" name="readScope" value="true" /> : null}
-                        <div className="flex justify-center">
-                          <Checkbox
-                            id="api-key-read-scope"
-                            name="readScope"
-                            value="true"
-                            checked={readScope}
-                            disabled={writeScope}
-                            onCheckedChange={setReadScope}
-                            aria-describedby={scopeError ? "api-key-scopes-error" : undefined}
-                            aria-invalid={scopeError ? true : undefined}
-                          >
-                            <span className="sr-only">학생 읽기</span>
-                          </Checkbox>
-                        </div>
-                      </td>
-                      <td className="rounded-r-md bg-v2-inset py-2.5 text-center">
-                        <div className="flex justify-center">
-                          <Checkbox
-                            id="api-key-write-scope"
-                            name="writeScope"
-                            value="true"
-                            checked={writeScope}
-                            onCheckedChange={(checked) => {
-                              setWriteScope(checked);
-                              if (checked) setReadScope(true);
-                            }}
-                            aria-describedby={scopeError ? "api-key-scopes-error" : undefined}
-                            aria-invalid={scopeError ? true : undefined}
-                          >
-                            <span className="sr-only">학생 쓰기</span>
-                          </Checkbox>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-                {scopeError ? (
-                  <p id="api-key-scopes-error" className="text-sm font-medium text-v2-danger">
-                    {scopeError}
-                  </p>
-                ) : null}
-              </fieldset>
+              <ApplicationPermissionMatrix
+                scopes={scopes}
+                onChange={setScopes}
+                error={scopeError}
+                idPrefix="api-key"
+              />
               <p className="text-sm text-v2-fg-secondary">
                 발급일로부터 <strong className="font-semibold text-v2-fg">1년</strong> 동안 사용할 수 있어요.
               </p>
