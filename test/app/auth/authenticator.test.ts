@@ -1,8 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
 
-jest.mock("remix-auth-github", () => ({ GitHubStrategy: class GitHubStrategy {} }));
-jest.mock("remix-auth-google", () => ({ GoogleStrategy: class GoogleStrategy {} }));
-
 import { redirectTo } from "~/auth/authenticator.server";
 
 describe("redirectTo", () => {
