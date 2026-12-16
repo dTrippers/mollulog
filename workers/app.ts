@@ -12,7 +12,7 @@ import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { configureBaqlApiKey } from "~/lib/baql";
 import { createRequestDiagnostics, type RequestDiagnostics } from "~/lib/request-diagnostics";
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
-import { handleMolluLogApiRequest } from "~/api/mollulog-api.server";
+import { createApiHostNotice } from "~/lib/api-host-notice.server";
 import { markOcrTaskDeadLetter } from "~/models/ocr-job";
 
 export { CacheRefreshService } from "./cache-refresh-service";
@@ -39,8 +39,8 @@ const requestHandler = createRequestHandler(serverBuild, import.meta.env.MODE);
 
 const handler: ExportedHandler<ObservabilityEnv> = {
   async fetch(request, env, ctx) {
-    const apiResponse = await handleMolluLogApiRequest(request, env, ctx);
-    if (apiResponse) return apiResponse;
+    const apiHostNotice = createApiHostNotice(request, env);
+    if (apiHostNotice) return apiHostNotice;
 
     const requestDiagnostics = createRequestDiagnostics(request, serverBuild.assets.version);
     const sessionValidation = await validateSessionRequest(env, request, ctx);

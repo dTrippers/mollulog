@@ -79,6 +79,9 @@ Detailed UI structure rules live in the frontend documents:
 
 - Worker entry: `workers/app.ts`
 - Cron Worker entry: `workers/cron.ts`
+- Public MolluLog API: runs in its own Worker outside this app. That Worker bundles modules from `app/` (models,
+  domain, db, lib), so a change there also changes the API. On this app's host, `/v1` answers with a JSON 404 that
+  points callers to the API host (`app/lib/api-host-notice.server.ts`).
 - Routing config: `app/routes.ts` with React Router flat routes
 - Deploy config: `wrangler.jsonc`
 - Static assets: `build/client`

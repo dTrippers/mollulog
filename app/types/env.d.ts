@@ -15,7 +15,6 @@ declare global {
     ANTHROPIC_API_KEY?: string;
     /** YouTube Data API v3 key for the raid video collection (mollulog-cron). */
     YOUTUBE_API_KEY?: string;
-    API_READ_RATE_LIMITER?: RateLimit;
     QUESTION_RATE_LIMITER: RateLimit;
     AL1S: Al1sBinding;
     AL1S_RECOMMENDATIONS: Al1sRecommendationBinding;

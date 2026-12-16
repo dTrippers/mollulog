@@ -513,6 +513,28 @@ export function routePathToOpenApiPath(path: string): string {
   return path.replace(/:([A-Za-z][A-Za-z0-9_]*)/g, "{$1}");
 }
 
+/** The developer docs anchor of an API error code. */
+export function createApiErrorDocsUrl(host: string, code: keyof typeof API_PUBLIC_ERRORS): string {
+  return `${host.replace(/\/+$/, "")}/developers/docs#error-${code}`;
+}
+
+/** The JSON body of an API error response. */
+export function createApiErrorBody(
+  host: string,
+  code: keyof typeof API_PUBLIC_ERRORS,
+  message: string,
+  fields?: readonly { field: string; message: string }[],
+) {
+  return {
+    error: {
+      code,
+      message,
+      ...(fields ? { fields } : {}),
+      docs: createApiErrorDocsUrl(host, code),
+    },
+  };
+}
+
 export function resolveApiDocumentUrls(apiHost: string | undefined, requestUrl: string) {
   const origin = apiHost ? `https://${apiHost}` : new URL(requestUrl).origin;
   return {

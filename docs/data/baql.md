@@ -12,7 +12,7 @@ from missing data.
 - Authentication: `runQuery` sends the `BAQL_API_KEY` Worker secret as
   `Authorization: Bearer <key>`. `app/lib/baql/index.ts` is reachable from browser
   code, so it never reads the Worker env: each Worker entry module
-  (`workers/app.ts`, `workers/cron.ts`) hands the secret over with
+  (`workers/app.ts`, `workers/cron.ts`, and the API Worker's entry) hands the secret over with
   `configureBaqlApiKey` when it loads. The value is trimmed, an empty value sends
   requests without a key, and any other value that is not letters, digits, and
   underscores fails the request with an error that names `BAQL_API_KEY` but not the
