@@ -42,6 +42,8 @@ export const API_GUIDE_COPY = {
     authorizationValue: "Authorization: Bearer <API 키 또는 액세스 토큰>",
     baseUrlCopyLabel: "Base URL 복사",
     authorizationCopyLabel: "인증 헤더 복사",
+    browser: "브라우저",
+    browserValue: "모든 출처에서 호출할 수 있어요 · 쿠키 없이 Authorization 헤더로 인증해요",
   },
   parameterTable: { name: "파라미터", description: "설명" },
   requestExampleLabel: "요청 예시",
@@ -129,6 +131,11 @@ export const API_GUIDE_FULL = {
     "API 키는 `MOLLULOG_API_KEY` 환경 변수에 저장하고 코드, 커밋, 로그에 남기지 마세요.",
     "연동에 필요한 권한만 부여하세요. 쓰기 권한을 고르면 읽기 권한도 함께 부여돼요.",
   ],
+  browser: {
+    cors: "브라우저에서도 `/v1` API와 API 문서를 호출할 수 있어요. 모든 출처를 허용하고(`Access-Control-Allow-Origin: *`) 쿠키는 받지 않으므로, `credentials: \"include\"` 없이 `Authorization` 헤더로 인증하세요.",
+    tokenEndpoint:
+      "토큰 URL은 client secret이 필요하므로 브라우저에서 호출할 수 없어요. secret이 노출되지 않도록 서버에서 code를 액세스 토큰으로 교환하세요.",
+  },
   workflow: [
     "OAuth 앱이 `/oauth/authorize`에서 authorization code를 받고, `/oauth/token`에서 액세스 토큰으로 교환해요.",
     "앱이 요청한 권한을 사용자가 허용하면 code가 발급돼요. 이미 허용한 권한에 요청한 권한이 모두 포함되면 동의 화면을 건너뛰어요.",

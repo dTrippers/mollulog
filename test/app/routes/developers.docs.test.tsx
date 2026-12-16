@@ -5,7 +5,7 @@ import { createRoutesStub } from "react-router";
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
 
-import { API_GUIDE_COPY } from "~/domain/mollulog-api-guide";
+import { API_GUIDE_COPY, API_GUIDE_FULL } from "~/domain/mollulog-api-guide";
 import {
   API_PUBLIC_ERRORS,
   API_ROUTE_GROUPS,
@@ -186,6 +186,8 @@ describe("developers API documentation page", () => {
         path: "API_GUIDE_COPY.connection.authorizationCopyLabel",
         value: API_GUIDE_COPY.connection.authorizationCopyLabel,
       },
+      { path: "API_GUIDE_COPY.connection.browser", value: API_GUIDE_COPY.connection.browser },
+      { path: "API_GUIDE_COPY.connection.browserValue", value: API_GUIDE_COPY.connection.browserValue },
       ...Object.entries(API_GUIDE_COPY.parameterTable).map(([key, value]) => ({
         path: `API_GUIDE_COPY.parameterTable.${key}`,
         value,
@@ -284,6 +286,8 @@ describe("developers API documentation page", () => {
       '{"access_token":"<ACCESS_TOKEN>","token_type":"Bearer","expires_in":31536000,"scope":"profile students:write"}',
     );
     expect(text).not.toContain("내 프로필 확인");
+    expect(text).toContain(API_GUIDE_COPY.connection.browserValue);
+    expect(text).toContain(API_GUIDE_FULL.browser.tokenEndpoint);
 
     for (const url of [urls.llmsFullUrl, urls.llmsUrl, urls.openApiUrl]) {
       const escapedUrl = url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
