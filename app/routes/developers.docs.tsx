@@ -3,7 +3,7 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
 import { type CopyStatus, CopyStatusMessage, CopyTextButton } from "~/components/v2/features/developers/CopyTextButton";
 import { PageMain } from "~/components/v2/layout/PageMain";
-import { API_GUIDE_COPY, API_GUIDE_FULL, getApiEndpointGuide } from "~/domain/mollulog-api-guide";
+import { API_GUIDE_COPY, getApiEndpointGuide } from "~/domain/mollulog-api-guide";
 import {
   API_PUBLIC_ERRORS,
   API_ROUTE_GROUPS,
@@ -107,7 +107,6 @@ export default function DevelopersDocs() {
                 </div>
                 <CopyStatusMessage status={authCopyStatus} />
               </dd>
-              <LimitRow label={API_GUIDE_COPY.connection.browser} value={API_GUIDE_COPY.connection.browserValue} />
             </dl>
           </DocsSection>
         </DocsGroup>
@@ -264,7 +263,6 @@ function OAuthGuideSection({ authorizeUrl, tokenUrl }: { authorizeUrl: string; t
         <CodeBlock label="토큰 응답 200">{tokenResponse}</CodeBlock>
         <ul className="space-y-1 text-sm text-v2-fg-secondary">
           <li>Redirect URI는 등록한 주소와 정확히 같아야 해요</li>
-          <li>{API_GUIDE_FULL.browser.tokenEndpoint}</li>
           <li>
             액세스 토큰은 발급 후 1년 동안 사용할 수 있어요. 갱신 토큰을 발급하지 않으므로 만료되면 인증 절차를 다시
             진행해야 해요.
