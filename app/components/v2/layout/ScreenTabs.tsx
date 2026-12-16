@@ -97,7 +97,7 @@ export function ScreenTabs({ items, compact = false, standalone = false, ariaLab
       onBlurCapture={focus?.onNavigationBlur}
       onFocusCapture={focus ? (event) => focus.onNavigationFocus("horizontal", event) : undefined}
     >
-      <div ref={listRef} className="no-scrollbar overflow-x-auto">
+      <div ref={listRef} className="relative no-scrollbar overflow-x-auto">
         <div ref={innerRef} className="v2-tabs-list relative flex w-max items-center gap-1">
           {items.map((item) => (
             <ScreenNavigationItemRenderer

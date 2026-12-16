@@ -119,7 +119,7 @@ export default function CardFlipScreen() {
                     <ResourceSummary label={cardFlipLocale.averageRewards} resources={summary.rewards} />
                   </div>
                   <section
-                    className={`mt-4 overflow-x-auto ${v2FocusRing}`}
+                    className={`relative mt-4 overflow-x-auto ${v2FocusRing}`}
                     // biome-ignore lint/a11y/noNoninteractiveTabindex: A horizontally scrollable table needs keyboard scrolling.
                     tabIndex={0}
                     aria-label="현재 계획 재화 표"

@@ -111,7 +111,7 @@ export default function RaidCompare() {
         ))}
       </div>
     ) : recordedHistory.length > 0 ? (
-      <ul aria-label="비교할 시즌" className="flex gap-2 overflow-x-auto pb-1">
+      <ul aria-label="비교할 시즌" className="relative flex gap-2 overflow-x-auto pb-1">
         {/* The season on screen comes first, marked, so the strip reads as "this one against which". */}
         <li className="shrink-0">
           <div aria-current="true" className="flex min-w-[8.25rem] flex-col gap-1 rounded-lg bg-v2-inset px-2.5 py-2">
@@ -548,7 +548,7 @@ function CutlineChangeRows({
   }
   const previousByKey = new Map(previous.map((cutline) => [cutlineMatchKey(cutline), cutline]));
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-xs sm:text-[0.8125rem]">
         <thead>
           <tr className="text-left text-[0.6875rem] text-v2-fg-tertiary">

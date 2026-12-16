@@ -254,7 +254,7 @@ function EventVideoRail({
 
   return (
     <div className="relative my-2 w-full md:my-4">
-      <div ref={railRef} className="flex flex-nowrap overflow-x-auto px-10 [scrollbar-width:none]">
+      <div ref={railRef} className="relative flex flex-nowrap overflow-x-auto px-10 [scrollbar-width:none]">
         {videos.map((video) => (
           <button
             key={video.youtube}

@@ -359,7 +359,7 @@ export default function EventRecruitmentSimulator() {
       <div className="w-full max-w-3xl space-y-v2-section-gap">
         <section className="space-y-v2-block-gap">
           <h2 className="text-base font-semibold text-v2-fg">픽업 대상 학생</h2>
-          <div className="-mx-v2-block-p flex gap-2 overflow-x-auto px-v2-block-p pb-1">
+          <div className="relative -mx-v2-block-p flex gap-2 overflow-x-auto px-v2-block-p pb-1">
             {snapshot.pickupStudents.map((student) => {
               const selected = selectedPickupStudentUid === student.uid;
               return (
@@ -690,7 +690,7 @@ function TargetStudentChooser({
           닫기
         </Button>
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="relative flex gap-2 overflow-x-auto pb-1">
         {pickupStudents.map((student) => (
           <div key={student.uid} className="w-20 shrink-0">
             <RecruitmentStudentThumb
@@ -745,7 +745,7 @@ function RecruitmentPointExchangeRow({
         <h3 className="text-sm font-semibold text-v2-fg">{row.count.toLocaleString()}회 모집 포인트 교환</h3>
         <p className="mt-1 text-xs text-v2-fg-secondary">픽업 학생 중 한 명을 선택할 수 있어요.</p>
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="relative flex gap-2 overflow-x-auto pb-1">
         {pickupStudents.map((student) => (
           <div key={student.uid} className="w-20 shrink-0">
             <RecruitmentStudentThumb

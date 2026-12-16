@@ -1231,7 +1231,7 @@ function ScannerImageGroup({
   return (
     <div className="space-y-2">
       <p className="text-xs font-medium text-v2-fg-tertiary">{label}</p>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="relative flex gap-2 overflow-x-auto pb-1">
         {images.map((image) => (
           <SourceImagePreview
             key={image.uid}

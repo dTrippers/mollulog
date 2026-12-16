@@ -14,7 +14,7 @@ export function DocsSection({ title, children }: { title: string; children: Reac
 export function DataTable({ children, label }: { children: React.ReactNode; label: string }) {
   return (
     <section
-      className="w-full overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+      className="relative w-full overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
       aria-label={label}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: A horizontally scrollable table needs keyboard scrolling.
       tabIndex={0}
@@ -71,7 +71,7 @@ export function EndpointRow({
     <details open={initiallyOpen} className="group border-b border-v2-divider last:border-b-0">
       <summary className="grid cursor-pointer list-none grid-cols-[3.25rem_minmax(0,1fr)_1rem] items-center gap-x-3 rounded-md px-2 py-v2-row-y hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus sm:grid-cols-[3.5rem_minmax(0,1fr)_auto_1rem] v2-interaction-transition">
         <span className="font-mono text-xs font-bold text-v2-fg-tertiary">{method}</span>
-        <code className="min-w-0 overflow-x-auto whitespace-nowrap font-mono text-sm">{path}</code>
+        <code className="relative min-w-0 overflow-x-auto whitespace-nowrap font-mono text-sm">{path}</code>
         <span className="col-start-2 row-start-2 whitespace-normal text-sm text-v2-fg-secondary sm:col-auto sm:row-auto sm:whitespace-nowrap">
           {summary}
         </span>
@@ -115,7 +115,7 @@ export function CodeBlock({
       ) : null}
       <section
         aria-label={label ? `${label} 코드` : "코드 예시"}
-        className={`min-w-0 overflow-x-auto rounded-md p-3 text-v2-fg ${tone === "surface" ? "bg-v2-surface" : "bg-v2-inset"}`}
+        className={`relative min-w-0 overflow-x-auto rounded-md p-3 text-v2-fg ${tone === "surface" ? "bg-v2-surface" : "bg-v2-inset"}`}
       >
         <pre
           // biome-ignore lint/a11y/noNoninteractiveTabindex: A horizontally scrollable code sample needs keyboard scrolling.

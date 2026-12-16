@@ -112,7 +112,7 @@ export function FutureSchedule({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg bg-v2-surface">
+    <div className="relative overflow-x-auto rounded-lg bg-v2-surface">
       <table className="w-full table-fixed border-collapse text-sm">
         <colgroup>
           <col className="w-20" />

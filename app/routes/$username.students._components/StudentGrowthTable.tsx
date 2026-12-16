@@ -377,7 +377,7 @@ export function StudentGrowthTable({
         className={cn(
           "rounded-lg bg-v2-surface",
           // The table scrolls inside its own frame on wide layouts, so the column names and the student column stay in view.
-          !stacked && "max-h-[calc(100dvh-9rem)] max-w-full overflow-auto",
+          !stacked && "relative max-h-[calc(100dvh-9rem)] max-w-full overflow-auto",
         )}
       >
         {table}

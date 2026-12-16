@@ -1333,7 +1333,7 @@ function ReferenceSection({
             ]}
           />
           {tab === "eff" ? (
-            <div className="overflow-x-auto rounded-lg bg-v2-surface p-4">
+            <div className="relative overflow-x-auto rounded-lg bg-v2-surface p-4">
               <table className="w-full min-w-[28rem] border-collapse tabular-nums">
                 <thead>
                   <tr className="text-xs text-v2-fg-tertiary">

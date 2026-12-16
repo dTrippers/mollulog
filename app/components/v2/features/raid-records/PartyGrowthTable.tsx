@@ -98,7 +98,7 @@ function GrowthTableFrame({
 }) {
   const headerCell = "text-xs font-semibold text-v2-fg-secondary";
   return (
-    <div className="w-fit max-w-full min-w-0 overflow-x-auto">
+    <div className="relative w-fit max-w-full min-w-0 overflow-x-auto">
       <table className="w-max border-separate border-spacing-0 text-sm">
         <caption className="sr-only">{title} 성장 정보</caption>
         <thead>

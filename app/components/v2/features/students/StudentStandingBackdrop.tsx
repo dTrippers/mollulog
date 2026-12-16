@@ -40,7 +40,7 @@ export function StudentStandingExpandButton({ image, name, className }: { image:
         className={cn("bg-v2-surface/40 text-v2-fg-secondary backdrop-blur-sm hover:bg-v2-surface/70 hover:text-v2-fg", className)}
       />
       <Dialog open={open} title={`${name} 일러스트`} onClose={() => setOpen(false)} size="fit" titleHidden>
-        <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-v2-inset">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-v2-inset">
           <img src={image.src} alt={`${name} 스탠딩 일러스트`} className="max-h-[calc(100dvh-4.5rem)] w-auto max-w-[calc(100vw-4.5rem)] object-contain" />
         </div>
       </Dialog>

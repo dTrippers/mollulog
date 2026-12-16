@@ -165,7 +165,7 @@ function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: 
       ref={scrollRef}
       onScroll={(event) => setVisible(visibleColumnRange(event.currentTarget))}
       data-clear-scroller
-      className="overflow-x-auto overscroll-x-contain"
+      className="relative overflow-x-auto overscroll-x-contain"
     >
       <div className="grid items-end gap-x-1 gap-y-1" style={gridStyle}>
         <span className={cn(STICKY_LABEL_CLASS, "self-stretch")} />

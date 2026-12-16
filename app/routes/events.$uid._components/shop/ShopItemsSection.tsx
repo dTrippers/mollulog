@@ -67,7 +67,7 @@ export function ShopItemsSection({ plan }: { plan: EventShopPlanContext }) {
           <div
             role="tablist"
             aria-label="상점 결제 재화"
-            className="flex gap-6 overflow-x-auto border-b border-v2-divider [scrollbar-width:none]"
+            className="relative flex gap-6 overflow-x-auto border-b border-v2-divider [scrollbar-width:none]"
           >
             {paymentResources.map((resource) => {
               const selected = resource.uid === activeCurrencyUid;

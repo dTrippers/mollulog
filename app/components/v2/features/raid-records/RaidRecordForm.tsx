@@ -752,7 +752,7 @@ function DefenseTypeTabs({
   onChange: (defenseType: RaidRecordDefenseType) => void;
 }) {
   return (
-    <fieldset className="flex min-w-0 gap-1 overflow-x-auto border-0 border-b border-v2-divider p-0">
+    <fieldset className="relative flex min-w-0 gap-1 overflow-x-auto border-0 border-b border-v2-divider p-0">
       <legend className="sr-only">방어 타입</legend>
       {defenseTypes.map((defenseType) => {
         const selected = defenseType === value;

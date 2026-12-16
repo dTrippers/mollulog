@@ -155,11 +155,13 @@ single owner for commands and claim-to-evidence mapping.
   `sr-only` on a wrapping element instead of on the `<table>`? Firefox applies a
   table's `overflow` and `clip-path` to the table box, which does not contain
   the caption, so the caption showed under the chart.
-- Is a horizontal scroller positioned (`relative`) when it holds absolutely
-  positioned content such as `sr-only` text? Overflow clips only boxes whose
-  containing block is inside the scroller, so the hidden student names of an
-  unpositioned video carousel widened the page to 980px and let it scroll
-  sideways on mobile.
+- Is every horizontal scroller positioned (`relative`), whatever it holds today?
+  Overflow clips only boxes whose containing block is inside the scroller, so
+  `sr-only` text in an unpositioned scroller widened the 375px /raids page to
+  980px (video carousel) and again to 1048px (clear chart). The
+  `scroll-container-positioning` test fails on a class string with
+  `overflow-auto`, `overflow-scroll`, `overflow-x-auto` or `overflow-x-scroll`
+  and no position.
 - Does input kept in browser storage stay correct across a save and a second
   tab? Each tab writes only the entries it changed, a save forgets the saved
   entries before the page moves on, and an action that discards kept input

@@ -919,7 +919,7 @@ function FurnitureCatalogPageInner({
       />
       {selectedPreview ? (
         <Dialog open title={selectedPreview.title} onClose={() => onPreviewSelect(null)}>
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-v2-inset">
+          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-v2-inset">
             <CatalogImage
               src={selectedPreview.imageUrl}
               alt={selectedPreview.title}
