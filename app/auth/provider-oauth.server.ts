@@ -267,6 +267,9 @@ export async function handleProviderOAuthCallback(
     return respond("/register");
   } catch (error) {
     fail(error);
-    return respond(failureLocation(intent));
+    // No Set-Cookie: a callback sent twice with the pre-callback cookie fails here (the provider refuses the
+    // redeemed code), and re-sending that cookie would replace the session the first callback just created.
+    // The request left in the old cookie expires on its own and is refused by the provider if sent again.
+    return redirect(failureLocation(intent));
   }
 }

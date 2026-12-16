@@ -591,7 +591,8 @@ describe("review round 1 regressions", () => {
     const replay = await callback("github", "signin", query, started.cookie);
     expect(replay.headers.get("Location")).toBe("/");
     expect(mockResolveProviderAuthentication).toHaveBeenCalledTimes(1);
-    expect((await sessionOf(cookieValue(replay.headers.get("Set-Cookie")))).get("user")).toBeUndefined();
+    // The replay must not replace the session the first callback set.
+    expect(replay.headers.get("Set-Cookie")).toBeNull();
   });
 
   it("links nothing again when a link callback is replayed with the pre-callback cookie", async () => {
@@ -605,6 +606,7 @@ describe("review round 1 regressions", () => {
     const replay = await callback("github", "link", query, started.cookie);
     expect(replay.headers.get("Location")).toBe("/edit?auth_error=failed");
     expect(mockLinkAuthIdentity).toHaveBeenCalledTimes(1);
+    expect(replay.headers.get("Set-Cookie")).toBeNull();
   });
 });
 
