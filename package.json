@@ -35,7 +35,7 @@
     "@graphql-typed-document-node/core": "^3.2.0",
     "@headlessui/react": "^2.2.10",
     "@heroicons/react": "^2.2.0",
-    "@react-router/fs-routes": "^7.18.4",
+    "@react-router/fs-routes": "^7.18.7",
     "@sentry/browser": "^10.76.2",
     "@sentry/cloudflare": "^10.76.2",
     "@simplewebauthn/browser": "^13.3.0",
@@ -51,7 +51,7 @@
     "dayjs": "^1.11.23",
     "decimal.js": "^10.6.0",
     "drizzle-orm": "^0.45.4",
-    "fast-xml-parser": "^5.11.2",
+    "fast-xml-parser": "^5.12.1",
     "graphql": "^16.14.2",
     "hangul-js": "^0.2.6",
     "isbot": "^5.2.2",
@@ -64,7 +64,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-icons": "^5.7.0",
-    "react-router": "^7.18.4",
+    "react-router": "^7.18.7",
     "react-top-loading-bar": "^3.0.2",
     "react-youtube": "^10.1.0",
     "recharts": "^3.10.1",
@@ -78,11 +78,11 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.2",
-    "@cloudflare/vite-plugin": "^1.64.0",
+    "@cloudflare/vite-plugin": "^1.72.2",
     "@cloudflare/workers-types": "^4.20260702.1",
     "@graphql-codegen/cli": "^7.4.6",
     "@jest/globals": "^30.5.2",
-    "@react-router/dev": "^7.18.4",
+    "@react-router/dev": "^7.18.7",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/dom": "^10.4.2",
@@ -98,8 +98,8 @@
     "tailwindcss": "^4.3.3",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3",
-    "vite": "^8.3.5",
-    "wrangler": "^4.151.3"
+    "vite": "^8.4.4",
+    "wrangler": "^4.174.0"
   },
   "engines": {
     "node": ">=22.18.0"
