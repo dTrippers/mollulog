@@ -1,5 +1,5 @@
 import { ArrowRightIcon } from "@heroicons/react/24/outline";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, Link, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
@@ -485,12 +485,39 @@ export default function StudentDetail() {
   // The page's current 인연 랭크 as StudentBasicInfo holds it, saved or not, for the 인연 스토리 section below. It is
   // kept with the student it belongs to: after moving to another student the route stays mounted, so until that
   // student's StudentBasicInfo reports its rank the section uses the new student's saved rank, not the last one's.
-  const savedBond = myRelationshipLevels[student.studentVariant.primaryStudent.uid] ?? null;
+  const primaryStudentUid = student.studentVariant.primaryStudent.uid;
+  const savedBond = myRelationshipLevels[primaryStudentUid] ?? null;
   const [reportedBond, setReportedBond] = useState<{ studentUid: string; bond: number | null } | null>(null);
   const currentBond = reportedBond?.studentUid === student.uid ? reportedBond.bond : savedBond;
   const handleBondChange = useCallback(
     (bond: number | null) => setReportedBond({ studentUid: student.uid, bond }),
     [student.uid],
+  );
+
+  // The saved 성장도 that StudentBasicInfo lays the page's edits over. It is memoized so that it changes only when the
+  // route reloads its data, and then the fields the page has not edited follow the reloaded values.
+  const savedState = useMemo(
+    () => ({
+      level: myStudentState?.level ?? null,
+      tier: myStudentState?.tier ?? null,
+      bond: myRelationshipLevels[primaryStudentUid] ?? null,
+      skillEx: myStudentState?.skillEx ?? null,
+      skillNormal: myStudentState?.skillNormal ?? null,
+      skillEnhanced: myStudentState?.skillEnhanced ?? null,
+      skillSub: myStudentState?.skillSub ?? null,
+      equip1: myStudentState?.equip1 ?? null,
+      equip2: myStudentState?.equip2 ?? null,
+      equip3: myStudentState?.equip3 ?? null,
+      equip1Level: myStudentState?.equip1Level ?? null,
+      equip2Level: myStudentState?.equip2Level ?? null,
+      equip3Level: myStudentState?.equip3Level ?? null,
+      equipSpecial: myStudentState?.equipSpecial ?? null,
+      weaponLevel: myStudentState?.weaponLevel ?? null,
+      abilityHp: myStudentState?.abilityHp ?? null,
+      abilityAtk: myStudentState?.abilityAtk ?? null,
+      abilityHeal: myStudentState?.abilityHeal ?? null,
+    }),
+    [myStudentState, myRelationshipLevels, primaryStudentUid],
   );
 
   // The first five sections, then the last three: the main column and, from 90rem of page width, the right column
@@ -530,26 +557,7 @@ export default function StudentDetail() {
                   variant="embedded"
                 />
               }
-              savedState={{
-                level: myStudentState?.level ?? null,
-                tier: myStudentState?.tier ?? null,
-                bond: myRelationshipLevels[student.studentVariant.primaryStudent.uid] ?? null,
-                skillEx: myStudentState?.skillEx ?? null,
-                skillNormal: myStudentState?.skillNormal ?? null,
-                skillEnhanced: myStudentState?.skillEnhanced ?? null,
-                skillSub: myStudentState?.skillSub ?? null,
-                equip1: myStudentState?.equip1 ?? null,
-                equip2: myStudentState?.equip2 ?? null,
-                equip3: myStudentState?.equip3 ?? null,
-                equip1Level: myStudentState?.equip1Level ?? null,
-                equip2Level: myStudentState?.equip2Level ?? null,
-                equip3Level: myStudentState?.equip3Level ?? null,
-                equipSpecial: myStudentState?.equipSpecial ?? null,
-                weaponLevel: myStudentState?.weaponLevel ?? null,
-                abilityHp: myStudentState?.abilityHp ?? null,
-                abilityAtk: myStudentState?.abilityAtk ?? null,
-                abilityHeal: myStudentState?.abilityHeal ?? null,
-              }}
+              savedState={savedState}
             />
           ) : (
             <div className="flex flex-col gap-6">

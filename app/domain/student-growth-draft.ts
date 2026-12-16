@@ -72,6 +72,37 @@ export function parseStudentGrowthDraft(value: string): StudentCalculatorState |
   }
 }
 
+/**
+ * The fields Sensei changed on the page, laid over the saved state. A field that is not here follows the saved state,
+ * so a value saved elsewhere (another tab, the 인연 랭크 계산기) shows once the page reloads its data.
+ */
+export type StudentGrowthEdits = Partial<StudentCalculatorState>;
+
+export function applyStudentGrowthEdits(saved: StudentCalculatorState, edits: StudentGrowthEdits): StudentCalculatorState {
+  return { ...saved, ...edits };
+}
+
+/** A restored draft's entered values as edits. An empty field leaves the saved value in place. */
+export function getStudentGrowthDraftEdits(draft: StudentCalculatorState): StudentGrowthEdits {
+  return Object.fromEntries(Object.entries(draft).filter(([, value]) => value !== null));
+}
+
+/** The draft to store: the edited fields, with every other field empty, so the draft never holds a saved value. */
+export function getStudentGrowthDraftState(edits: StudentGrowthEdits): StudentCalculatorState {
+  const state = {} as StudentCalculatorState;
+  for (const key of Object.keys(stateRanges) as (keyof StudentCalculatorState)[]) {
+    state[key] = edits[key] ?? null;
+  }
+  return state;
+}
+
+/** Drops the edits that the saved state now holds, after a save, so those fields follow later saved values again. */
+export function dropSavedStudentGrowthEdits(edits: StudentGrowthEdits, saved: StudentCalculatorState): StudentGrowthEdits {
+  return Object.fromEntries(
+    Object.entries(edits).filter(([key, value]) => saved[key as keyof StudentCalculatorState] !== value),
+  );
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
