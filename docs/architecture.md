@@ -45,14 +45,20 @@ Routes  (loader / action · thin)
 - `app/routes/*._components`, `app/routes/*/_components` — Route-local UI and hooks used within a single route family.
 - `workers/app.ts` — The Worker entry point and the entry for scheduled jobs.
 
-### Direction: the data layer moves to the SDK
+### Direction: a public presentation layer over a private data layer
 
-The owner set this direction on 2026-12-16. Change it only by the owner's decision.
+The owner set this direction on 2026-12-16. It is the long-term direction and the rule for new work; by itself it starts no task to move existing code. Change it only by the owner's decision.
 
-- MolluLog's data layer moves to the package `@dtrippers/mollulog-sdk`, which hides it from this app and shares it with MolluLog's other services. In the end state this app keeps only the presentation layer: routes, views, and UI.
-- The SDK implements features per domain, such as authenticating an API key or changing a student's state with its validation. It does not expose the database, its tables, or the Drizzle schema as they are. A model in `app/models` that has moved to the SDK calls its domain functions instead of reaching the database.
-- Data access in `app/models` and `app/db/postgres` moves to the SDK domain by domain. Until a domain moves, it follows the layer rules above.
+- This app stays public. Blue Archive community sites and utilities have grown by reading each other's code, contributing and building on it, and this app takes part in that. MolluLog's internal data structure is not published: the database schema, tables and migrations, transactions, BAQL queries, and deployment and operations settings.
+- MolluLog's data layer moves to the package `@dtrippers/mollulog-sdk`. Its implementation is private and implements features per domain, such as authenticating an API key or changing a student's state with its validation; it does not expose the database, its tables, or the Drizzle schema as they are.
+- The contract this app uses is public. It is defined per screen or use case, carries no row types, SQL, `Env`, or cache flags, and reports failures as stable error codes.
+- In the end state this app depends on no private package. Production is built outside this app, which receives the real implementation through the request context (`AppLoadContext`). Run on its own, this app uses a mock implementation of the same contract, and a production build never falls back to that mock.
+- The mock stays small: read data from reduced snapshots, a mock with state for the main writes, checked by the same contract tests as the real implementation, and a fixed demo for screens that depend on infrastructure, such as OCR, AL-1S, and OAuth.
+- Code that runs in the browser never runs the private implementation. The server computes such a value and passes it through the loader, or the browser uses a pure module of this app.
+- The route cache stays in `app/views` with the screen composition it caches. The source cache moves with the data layer.
+- In the end state this app keeps only the presentation layer: routes, views, and UI. Data access in `app/models` and `app/db/postgres` moves to the SDK domain by domain; until a domain moves, it follows the layer rules above.
 - The public MolluLog API moves out of this app to its own service, so that the two do not become each other's bottleneck. Screens that need the web login session, such as OAuth authorization, the developer portal, and connected-app management, stay in this app.
+- New work adds no internal structure to this app: no new tables or migrations, BAQL queries, deployment or operations settings, or data access code. They go to the private side. What this app already contains stays until it is moved by a separate procedure.
 
 ## Boundary rules
 

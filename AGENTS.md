@@ -31,6 +31,10 @@ activities, and plan events.
   own PostgreSQL, BAQL, source cache, and normalization; domain code is pure.
   A route may call one model for a simple single-source operation. See
   [architecture](docs/architecture.md) and [routing](docs/frontend/routing.md).
+- Add no new internal structure to this app: no new database tables or
+  migrations, BAQL queries, deployment or operations settings, or data access
+  code. They belong to the private data layer; see the direction in
+  [architecture](docs/architecture.md).
 - Use `.server.ts` only for modules that must stay out of the browser bundle
   because they use secrets, Node runtimes, PostgreSQL clients, or other
   server-only dependencies; never import them into browser-reachable code.
