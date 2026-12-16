@@ -19,6 +19,10 @@ export const API_STUDENT_PAGE_SIZE_MIN = 1;
 export const API_STUDENT_PAGE_SIZE_MAX = 100;
 export const API_STUDENT_QUERY_MIN_LENGTH = 1;
 export const API_STUDENT_QUERY_MAX_LENGTH = 200;
+/** The most UIDs one game data lookup (`?uids=`) takes. */
+export const API_GAME_DATA_UIDS_MAX = API_STUDENT_PAGE_SIZE_MAX;
+/** How long a client may reuse a game data response before it asks again with `If-None-Match`. */
+export const API_GAME_DATA_MAX_AGE_SECONDS = 300;
 export const API_MAX_REQUEST_BYTES = 1024 * 1024;
 export const API_MAX_REQUEST_SIZE_TEXT = `${API_MAX_REQUEST_BYTES / (1024 * 1024)}MiB`;
 export const API_MAX_BOND_EXP = getAccumulatedRelationshipExpForLevel(100);
@@ -82,6 +86,11 @@ export function getDeveloperScopeLabels(scopes: readonly ApiScope[]): string[] {
     );
   }
   return labels;
+}
+
+/** The permissions a route needs, for the documents: routes that need none take any valid key or token. */
+export function formatApiRequiredScopes(scopes: readonly ApiScope[]): string {
+  return scopes.length === 0 ? "없음 · 인증만" : scopes.map((scope) => API_SCOPE_REGISTRY[scope].developerLabel).join(", ");
 }
 
 export function getDeveloperScopeSummary(scopes: readonly ApiScope[]): string {
@@ -202,6 +211,11 @@ export const API_PUBLIC_ERRORS = {
     title: "이미 등록한 학생",
     description: "값을 바꾸려면 PATCH로 보내주세요",
   },
+  unknown_game_value: {
+    status: 400,
+    title: "아직 반영하지 않은 게임 값",
+    description: "게임 데이터에 몰루로그가 아직 반영하지 않은 값이 생겨 목록 전체를 돌려주지 못했어요 · 반영된 뒤 다시 보내주세요",
+  },
   rate_limited: {
     status: 429,
     title: "요청 한도 초과",
@@ -252,7 +266,10 @@ export type ApiRouteSpec = {
   requestSchema?: "StudentRegistration" | "StudentPatch";
   responseSchema:
     | "MeResponse"
-    | "StudentSearchResponse"
+    | "StudentListResponse"
+    | "ItemListResponse"
+    | "EquipmentListResponse"
+    | "FurnitureListResponse"
     | "RecruitedStudentListResponse"
     | "RecruitedStudentResponse"
     | "StudentWriteResponse"
@@ -275,6 +292,61 @@ const writeErrors = [
   "internal_error",
   "unavailable",
 ] as const;
+const gameDataErrors = [
+  "invalid_request",
+  "unauthorized",
+  "forbidden",
+  "unknown_game_value",
+  "rate_limited",
+  "internal_error",
+  "unavailable",
+] as const;
+const pageSizeParameter = {
+  name: "limit",
+  location: "query",
+  required: false,
+  description: `기본 ${API_STUDENT_PAGE_SIZE} · 최대 ${API_STUDENT_PAGE_SIZE_MAX}`,
+  type: "integer",
+  min: API_STUDENT_PAGE_SIZE_MIN,
+  max: API_STUDENT_PAGE_SIZE_MAX,
+  default: API_STUDENT_PAGE_SIZE,
+  example: API_STUDENT_PAGE_SIZE,
+} as const satisfies ApiRouteParameter;
+const cursorParameter = {
+  name: "cursor",
+  location: "query",
+  required: false,
+  description: "이전 응답에서 받은 nextCursor",
+  type: "string",
+  example: "<CURSOR>",
+} as const satisfies ApiRouteParameter;
+function uidsParameter(resourceLabel: string) {
+  return {
+    name: "uids",
+    location: "query",
+    required: false,
+    description: `쉼표로 구분한 ${resourceLabel} UID (최대 ${API_GAME_DATA_UIDS_MAX}개) · 보내면 limit과 cursor는 쓸 수 없어요`,
+    type: "string",
+    example: "10,10000",
+  } as const satisfies ApiRouteParameter;
+}
+const studentExample = {
+  studentUid: "10000",
+  name: "아루",
+  released: true,
+  school: "gehenna",
+  club: "흥신소 68",
+  initialTier: 3,
+  attackType: "explosive",
+  defenseType: "light",
+  role: "striker",
+  position: "back",
+  tacticRole: "attacker",
+  weaponType: "SR",
+  terrain: { urban: "S", outdoor: "B", indoor: "D" },
+  equipmentSlots: ["hat", "hairpin", "watch"],
+  hasGear: true,
+};
 const stateExample = {
   tier: 5,
   weaponTier: 0,
@@ -322,39 +394,22 @@ export const API_ROUTES = [
     id: "findStudents",
     method: "GET",
     path: "/students",
-    displayPath: "/students?query=",
-    requiredScopes: ["students:read"],
-    summary: "학생 찾기",
+    displayPath: "/students",
+    requiredScopes: [],
+    summary: "학생 목록·찾기",
     parameters: [
       {
         name: "query",
         location: "query",
-        required: true,
-        description: `학생 UID 또는 이름 검색어 (${API_STUDENT_QUERY_MIN_LENGTH}–${API_STUDENT_QUERY_MAX_LENGTH}자)`,
+        required: false,
+        description: `학생 UID 또는 이름 검색어 (${API_STUDENT_QUERY_MIN_LENGTH}–${API_STUDENT_QUERY_MAX_LENGTH}자) · 보내지 않으면 전체 목록`,
         type: "string",
         min: API_STUDENT_QUERY_MIN_LENGTH,
         max: API_STUDENT_QUERY_MAX_LENGTH,
         example: "아루",
       },
-      {
-        name: "limit",
-        location: "query",
-        required: false,
-        description: `기본 ${API_STUDENT_PAGE_SIZE} · 최대 ${API_STUDENT_PAGE_SIZE_MAX}`,
-        type: "integer",
-        min: API_STUDENT_PAGE_SIZE_MIN,
-        max: API_STUDENT_PAGE_SIZE_MAX,
-        default: API_STUDENT_PAGE_SIZE,
-        example: API_STUDENT_PAGE_SIZE,
-      },
-      {
-        name: "cursor",
-        location: "query",
-        required: false,
-        description: "이전 응답에서 받은 nextCursor",
-        type: "string",
-        example: "<CURSOR>",
-      },
+      pageSizeParameter,
+      cursorParameter,
     ],
     requestExample: {
       path: "/students?query=아루",
@@ -362,10 +417,95 @@ export const API_ROUTES = [
     },
     responseExample: {
       status: 200,
-      body: { students: [{ studentUid: "10000", name: "아루" }], nextCursor: null },
+      body: { students: [studentExample], nextCursor: null },
     },
-    errors: [...readErrors],
-    responseSchema: "StudentSearchResponse",
+    errors: [...gameDataErrors],
+    responseSchema: "StudentListResponse",
+  },
+  {
+    id: "listItems",
+    method: "GET",
+    path: "/items",
+    displayPath: "/items",
+    requiredScopes: [],
+    summary: "아이템 목록·조회",
+    parameters: [uidsParameter("아이템"), pageSizeParameter, cursorParameter],
+    requestExample: {
+      path: "/items?uids=10,10000",
+      headers: [{ name: "Accept", value: "application/json" }],
+    },
+    responseExample: {
+      status: 200,
+      body: {
+        items: [
+          { uid: "10", name: "초급 활동 보고서", rarity: "N", category: "activity_report" },
+          { uid: "10000", name: "아루의 엘레프", rarity: "N", category: "eleph" },
+        ],
+        unknownUids: [],
+        nextCursor: null,
+      },
+    },
+    errors: [...gameDataErrors],
+    responseSchema: "ItemListResponse",
+  },
+  {
+    id: "listEquipment",
+    method: "GET",
+    path: "/equipment",
+    displayPath: "/equipment",
+    requiredScopes: [],
+    summary: "장비 목록·조회",
+    parameters: [uidsParameter("장비"), pageSizeParameter, cursorParameter],
+    requestExample: {
+      path: "/equipment?uids=10,1000",
+      headers: [{ name: "Accept", value: "application/json" }],
+    },
+    responseExample: {
+      status: 200,
+      body: {
+        equipment: [
+          { uid: "10", name: "녹슨 스프링", rarity: "N", category: "spring" },
+          { uid: "1000", name: "무지 캡모자", rarity: "N", category: "hat" },
+        ],
+        unknownUids: [],
+        nextCursor: null,
+      },
+    },
+    errors: [...gameDataErrors],
+    responseSchema: "EquipmentListResponse",
+  },
+  {
+    id: "listFurniture",
+    method: "GET",
+    path: "/furniture",
+    displayPath: "/furniture",
+    requiredScopes: [],
+    summary: "가구 목록·조회",
+    parameters: [uidsParameter("가구"), pageSizeParameter, cursorParameter],
+    requestExample: {
+      path: "/furniture?uids=10",
+      headers: [{ name: "Accept", value: "application/json" }],
+    },
+    responseExample: {
+      status: 200,
+      body: {
+        furniture: [
+          {
+            uid: "10",
+            name: "원목 대형 테이블",
+            rarity: "N",
+            category: "furniture",
+            subCategory: "table",
+            theme: null,
+            interactionStudentUids: ["20012"],
+          },
+        ],
+        unknownUids: [],
+        nextCursor: null,
+      },
+    },
+    errors: [...gameDataErrors],
+    responseSchema: "FurnitureListResponse",
   },
   {
     id: "listRecruitedStudents",
@@ -374,27 +514,7 @@ export const API_ROUTES = [
     displayPath: "/me/students",
     requiredScopes: ["students:read"],
     summary: "모집 학생 목록",
-    parameters: [
-      {
-        name: "limit",
-        location: "query",
-        required: false,
-        description: `기본 ${API_STUDENT_PAGE_SIZE} · 최대 ${API_STUDENT_PAGE_SIZE_MAX}`,
-        type: "integer",
-        min: API_STUDENT_PAGE_SIZE_MIN,
-        max: API_STUDENT_PAGE_SIZE_MAX,
-        default: API_STUDENT_PAGE_SIZE,
-        example: API_STUDENT_PAGE_SIZE,
-      },
-      {
-        name: "cursor",
-        location: "query",
-        required: false,
-        description: "이전 응답에서 받은 nextCursor",
-        type: "string",
-        example: "<CURSOR>",
-      },
-    ],
+    parameters: [pageSizeParameter, cursorParameter],
     requestExample: {
       path: `/me/students?limit=${API_STUDENT_PAGE_SIZE}&cursor=<CURSOR>`,
       headers: [{ name: "Accept", value: "application/json" }],
@@ -502,10 +622,11 @@ export const API_ROUTES = [
 
 export const API_ROUTE_GROUPS = [
   { id: "profile", title: "프로필", routeIds: ["getMe"] },
+  { id: "gameData", title: "게임 데이터", routeIds: ["findStudents", "listItems", "listEquipment", "listFurniture"] },
   {
     id: "students",
-    title: "학생",
-    routeIds: ["findStudents", "listRecruitedStudents", "getRecruitedStudent", "registerRecruitedStudent", "patchRecruitedStudent", "deleteRecruitedStudent"],
+    title: "모집 학생",
+    routeIds: ["listRecruitedStudents", "getRecruitedStudent", "registerRecruitedStudent", "patchRecruitedStudent", "deleteRecruitedStudent"],
   },
 ] as const satisfies readonly { id: string; title: string; routeIds: readonly (typeof API_ROUTES)[number]["id"][] }[];
 

@@ -4,15 +4,16 @@ import { useLoaderData } from "react-router";
 import { type CopyStatus, CopyStatusMessage, CopyTextButton } from "~/components/v2/features/developers/CopyTextButton";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { API_GUIDE_COPY, getApiEndpointGuide } from "~/domain/mollulog-api-guide";
+import { API_GAME_VALUE_DOCS, API_GAME_VALUES } from "~/domain/mollulog-api-game-values";
 import {
   API_PUBLIC_ERRORS,
   API_ROUTE_GROUPS,
   API_ROUTES,
-  API_SCOPE_REGISTRY,
   API_STUDENT_STATE_FIELD_SPECS,
   type ApiPublicErrorCode,
   type ApiRouteSpec,
   formatApiCurlCommand,
+  formatApiRequiredScopes,
   formatApiErrorExampleJson,
   resolveApiDocumentUrls,
 } from "~/domain/mollulog-api-spec";
@@ -123,6 +124,7 @@ export default function DevelopersDocs() {
                   <ApiEndpoint key={route.id} route={route} baseUrl={urls.baseUrl} />
                 ))}
               </div>
+              {group.id === "gameData" ? <GameDataValues /> : null}
               {group.id === "students" ? <StudentStateFields /> : null}
             </DocsSection>
           ))}
@@ -201,6 +203,40 @@ function StudentStateFields() {
           <RuleItem key={rule}>{rule}</RuleItem>
         ))}
       </ul>
+    </section>
+  );
+}
+
+function GameDataValues() {
+  return (
+    <section className="space-y-v2-group-gap" aria-label={API_GUIDE_COPY.sections.gameValues}>
+      <h5 className="text-sm font-semibold">{API_GUIDE_COPY.sections.gameValues}</h5>
+      <ul className="space-y-2 text-sm">
+        {API_GUIDE_COPY.pageGameDataRules.map((rule) => (
+          <RuleItem key={rule}>{rule}</RuleItem>
+        ))}
+      </ul>
+      <DataTable label={API_GUIDE_COPY.sections.gameValues}>
+        <TableHeader columns={[...API_GUIDE_COPY.gameValueTable.columns]} />
+        <tbody>
+          {API_GAME_VALUE_DOCS.map(({ kind, label, fields }) => (
+            <tr className="border-t border-v2-divider" key={kind}>
+              <TableCell firstColumn>
+                <span className="whitespace-nowrap">{label}</span>
+                <code className="block font-mono text-xs text-v2-fg-secondary">{fields}</code>
+              </TableCell>
+              <TableCell>
+                {Object.entries(API_GAME_VALUES[kind]).map(([value, meaning]) => (
+                  <span className="block" key={value}>
+                    <code className="font-mono">{value}</code>
+                    {meaning === value ? null : <span className="text-v2-fg-secondary"> {meaning}</span>}
+                  </span>
+                ))}
+              </TableCell>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
     </section>
   );
 }
@@ -365,7 +401,7 @@ function ApiEndpoint({ route, baseUrl }: { route: (typeof API_ROUTES)[number]; b
   return (
     <EndpointRow method={route.method} path={route.displayPath} summary={route.summary}>
       <p className="text-sm text-v2-fg-secondary">
-        필요 권한: {route.requiredScopes.map((scope) => API_SCOPE_REGISTRY[scope].developerLabel).join(", ")}
+        필요 권한: {formatApiRequiredScopes(route.requiredScopes)}
       </p>
       {route.parameters.length > 0 ? <ParameterTable route={route} /> : null}
       {"required" in guide ? <p className="text-sm">{guide.required}</p> : null}

@@ -1,4 +1,6 @@
 import {
+  API_GAME_DATA_MAX_AGE_SECONDS,
+  API_GAME_DATA_UIDS_MAX,
   API_KEY_LIFETIME_MONTHS,
   API_MAX_REQUEST_SIZE_TEXT,
   API_PUBLIC_ERRORS,
@@ -25,6 +27,7 @@ export const API_GUIDE_COPY = {
     connection: "연결과 인증",
     oauth: "몰루로그 계정으로 로그인",
     fields: "학생 상태 필드",
+    gameValues: "게임 데이터 값",
     errors: "오류",
     limits: "제한과 규칙",
   },
@@ -74,6 +77,13 @@ export const API_GUIDE_COPY = {
     { fields: ["bondExp"], meaning: "인연 누적 경험치", detail: "인연 랭크와 맞지 않으면 비워져요" },
   ] as const,
   pageFieldRules: ["결과 상태가 규칙에 맞지 않으면 요청 전체를 거부해요"],
+  gameValueTable: { columns: ["종류", "값"] },
+  pageGameDataRules: [
+    "분류 같은 값은 게임 클라이언트 값이 아니라 아래 표의 몰루로그 값으로 보내요",
+    "표에 없는 값이 게임 데이터에 생기면 그 목록 요청 전체가 실패해요 · 일부만 비우거나 빼고 보내지 않아요",
+    `ETag로 다시 확인할 수 있고 ${API_GAME_DATA_MAX_AGE_SECONDS / 60}분 동안 재사용할 수 있어요 · 바뀌지 않았으면 304`,
+    "이미지와 획득 확률은 담지 않아요",
+  ],
   pageLimits: [
     { label: "읽기 한도", value: `분당 ${API_READ_LIMIT_PER_MINUTE}회 · 계정·지역별` },
     { label: "쓰기 한도", value: `${API_WRITE_WINDOW_MINUTES}분에 ${API_WRITE_LIMIT}회 · 모든 키 합산` },
@@ -87,7 +97,16 @@ export const API_GUIDE_COPY = {
       response: "닉네임과 프로필 학생 정보를 반환해요.",
     },
     findStudents: {
-      response: "students(UID·이름)와 nextCursor",
+      response: "students와 nextCursor · query 없이 보내면 전체 학생을 UID 순서로 돌려줘요",
+    },
+    listItems: {
+      response: "items, unknownUids(찾지 못한 UID), nextCursor",
+    },
+    listEquipment: {
+      response: "equipment, unknownUids(찾지 못한 UID), nextCursor",
+    },
+    listFurniture: {
+      response: "furniture, unknownUids(찾지 못한 UID), nextCursor",
     },
     listRecruitedStudents: {
       response: "모집 학생의 현재 상태 목록",
@@ -123,7 +142,8 @@ export const API_GUIDE_COPY = {
 } as const;
 
 export const API_GUIDE_FULL = {
-  overview: "몰루로그 계정으로 로그인하거나 학생 상태를 읽고 쓰는 API예요.",
+  overview:
+    "몰루로그 계정으로 로그인하고, 학생 상태를 읽고 쓰고, 그 상태를 해석하는 데 필요한 게임 데이터를 읽는 API예요.",
   authentication: [
     "요청마다 `Authorization: Bearer <API 키 또는 액세스 토큰>` 헤더를 보내세요.",
     "API 키는 `MOLLULOG_API_KEY` 환경 변수에 저장하고 코드, 커밋, 로그에 남기지 마세요.",
@@ -150,7 +170,16 @@ export const API_GUIDE_FULL = {
   cursorAndLimit: [
     `목록의 limit은 기본 ${API_STUDENT_PAGE_SIZE}명이고, 한 번에 최대 ${API_STUDENT_PAGE_SIZE_MAX}명이에요.`,
     "cursor는 이전 응답의 nextCursor를 그대로 보내는 불투명한 페이지 토큰이에요.",
-    "학생 찾기와 모집 학생 목록 응답의 nextCursor가 null이면 다음 페이지가 없어요.",
+    "목록 응답의 nextCursor가 null이면 다음 페이지가 없어요.",
+  ],
+  gameData: [
+    "게임 데이터(학생 목록, 아이템, 장비, 가구)는 권한 없이 인증만 하면 읽을 수 있어요.",
+    "학생 목록은 일본 서버에 출시된 학생까지 담아요. 한국 서버에 출시됐는지는 `released`로 알려줘요. 한국 서버에 아직 출시되지 않은 학생은 모집 학생으로 등록할 수 없어요.",
+    "분류 같은 값은 게임 클라이언트 값이 아니라 몰루로그가 정한 값으로 보내요. 값마다 뜻은 아래 표에 있어요.",
+    "게임 데이터에 몰루로그가 아직 반영하지 않은 값이 생기면, 그 목록 요청 전체가 `400 unknown_game_value`로 실패해요. 일부 필드만 비우거나 해당 항목만 빼고 보내지 않아요. 몰루로그가 반영한 뒤 다시 보내세요.",
+    `UID로 조회할 때는 \`uids\`에 쉼표로 구분한 UID를 ${API_GAME_DATA_UIDS_MAX}개까지 보내요. 찾지 못한 UID는 \`unknownUids\`에 담겨요. 아이템과 장비는 UID가 겹칠 수 있으니 각 경로로 따로 조회하세요.`,
+    `응답에는 \`ETag\`가 붙고 \`Cache-Control: private, max-age=${API_GAME_DATA_MAX_AGE_SECONDS}\`로 ${API_GAME_DATA_MAX_AGE_SECONDS / 60}분 동안 재사용할 수 있어요. 그 뒤 \`If-None-Match\`에 ETag를 넣어 보내면, 바뀌지 않았을 때 본문 없이 304를 받아요. 304도 읽기 한도에 세요.`,
+    "이미지, 획득 확률, 아이템·가구 설명은 담지 않아요.",
   ],
   representativeUid:
     "학생 찾기와 학생 상태 요청에서 폼 체인지 학생의 다른 폼 UID를 보내도 대표 UID로 처리돼요. 응답의 studentUid를 다음 요청에 사용하세요. 수영복처럼 따로 모집하는 버전은 서로 다른 학생으로 처리돼요.",

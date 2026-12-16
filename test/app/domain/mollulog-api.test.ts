@@ -52,12 +52,16 @@ describe("mollulog-api domain", () => {
   });
 
   it("checks every route against every registered scope", () => {
+    // null: game data any authenticated key or token reads.
     const expectedScopeByRoute: Record<
       (typeof API_ROUTES)[number]["id"],
-      "profile" | "students:read" | "students:write"
+      "profile" | "students:read" | "students:write" | null
     > = {
       getMe: "profile",
-      findStudents: "students:read",
+      findStudents: null,
+      listItems: null,
+      listEquipment: null,
+      listFurniture: null,
       listRecruitedStudents: "students:read",
       getRecruitedStudent: "students:read",
       registerRecruitedStudent: "students:write",
@@ -68,7 +72,8 @@ describe("mollulog-api domain", () => {
     for (const route of API_ROUTES) {
       for (const scope of API_SCOPES) {
         const required = expectedScopeByRoute[route.id];
-        const allowed = scope === required || (required === "students:read" && scope === "students:write");
+        const allowed =
+          required === null || scope === required || (required === "students:read" && scope === "students:write");
         expect(apiScopesInclude([scope], route.requiredScopes)).toBe(allowed);
       }
     }

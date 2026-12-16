@@ -6,6 +6,7 @@ import { createRoutesStub } from "react-router";
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
 
 import { API_GUIDE_COPY } from "~/domain/mollulog-api-guide";
+import { API_GAME_VALUES } from "~/domain/mollulog-api-game-values";
 import {
   API_PUBLIC_ERRORS,
   API_ROUTE_GROUPS,
@@ -119,13 +120,13 @@ describe("developers API documentation page", () => {
     expect(headings).toEqual(expect.arrayContaining([
       "3:API 연동 가이드", "4:코딩 에이전트로 연동하기", "4:연결과 인증",
       "3:OAuth 연동", "4:몰루로그 계정으로 로그인",
-      "3:API 목록", "4:프로필", "4:학생", "5:학생 상태 필드",
+      "3:API 목록", "4:프로필", "4:게임 데이터", "5:게임 데이터 값", "4:모집 학생", "5:학생 상태 필드",
       "3:공통 사항", "4:오류", "4:제한과 규칙",
     ]));
     expect(headings.filter((heading) => /^(3|4):/.test(heading))).toEqual([
       "3:API 연동 가이드", "4:코딩 에이전트로 연동하기", "4:연결과 인증",
       "3:OAuth 연동", "4:몰루로그 계정으로 로그인",
-      "3:API 목록", "4:프로필", "4:학생",
+      "3:API 목록", "4:프로필", "4:게임 데이터", "4:모집 학생",
       "3:공통 사항", "4:오류", "4:제한과 규칙",
     ]);
   });
@@ -135,7 +136,14 @@ describe("developers API documentation page", () => {
     const text = extractText(markup);
 
     expect(API_ROUTE_GROUPS.flatMap((group) => group.routeIds)).toEqual(API_ROUTES.map((route) => route.id));
-    expect(markup).toMatch(/<h4[^>]*>학생<\/h4>[\s\S]*<h5[^>]*>학생 상태 필드<\/h5>/);
+    expect(markup).toMatch(/<h4[^>]*>게임 데이터<\/h4>[\s\S]*<h5[^>]*>게임 데이터 값<\/h5>/);
+    expect(markup).toMatch(/<h4[^>]*>모집 학생<\/h4>[\s\S]*<h5[^>]*>학생 상태 필드<\/h5>/);
+    for (const values of Object.values(API_GAME_VALUES)) {
+      for (const [value, meaning] of Object.entries(values)) {
+        expect(markup).toContain(`<code class="font-mono">${value}</code>`);
+        if (meaning !== value) expect(text).toContain(meaning);
+      }
+    }
 
     for (const route of API_ROUTES) {
       expect(markup).toContain(route.displayPath);
@@ -303,7 +311,7 @@ describe("developers API documentation page", () => {
     expect(markup).toContain('aria-label="OpenAPI 주소 복사"');
     expect(markup).not.toContain('aria-label="OpenAPI 복사하기"');
 
-    expect(text).toContain("응답: students(UID·이름)와 nextCursor");
+    expect(text).toContain("응답: students와 nextCursor · query 없이 보내면 전체 학생을 UID 순서로 돌려줘요");
     expect(text).toContain("응답: 모집 학생의 현재 상태 목록");
     expect(text).toContain("능력 해방 (HP · 공격력 · 치유력)");
     expect(markup).toMatch(/<thead[^>]*>[\s\S]*?<\/thead>\s*<tbody class="border-t border-v2-divider">/);
