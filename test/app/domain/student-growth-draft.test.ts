@@ -81,4 +81,15 @@ describe("student growth edits", () => {
       level: 85,
     });
   });
+
+  it("drops an unequipped 애용품 edit once the save stores it as no value", () => {
+    expect(
+      dropSavedStudentGrowthEdits({ equipSpecial: 0, level: 85 }, { ...state, equipSpecial: null, level: 90 }),
+    ).toEqual({
+      level: 85,
+    });
+    expect(dropSavedStudentGrowthEdits({ equipSpecial: 0 }, { ...state, equipSpecial: 2 })).toEqual({
+      equipSpecial: 0,
+    });
+  });
 });

@@ -99,8 +99,16 @@ export function getStudentGrowthDraftState(edits: StudentGrowthEdits): StudentCa
 /** Drops the edits that the saved state now holds, after a save, so those fields follow later saved values again. */
 export function dropSavedStudentGrowthEdits(edits: StudentGrowthEdits, saved: StudentCalculatorState): StudentGrowthEdits {
   return Object.fromEntries(
-    Object.entries(edits).filter(([key, value]) => saved[key as keyof StudentCalculatorState] !== value),
+    Object.entries(edits).filter(([key, value]) => {
+      const field = key as keyof StudentCalculatorState;
+      return toStoredGrowthValue(field, saved[field]) !== toStoredGrowthValue(field, value ?? null);
+    }),
   );
+}
+
+/** A save stores 애용품 T0 (unequipped) as no value, so an edit of 0 matches a saved empty value. */
+function toStoredGrowthValue(field: keyof StudentCalculatorState, value: number | null): number | null {
+  return field === "equipSpecial" && value === 0 ? null : value;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
