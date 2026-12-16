@@ -211,11 +211,6 @@ function GameDataValues() {
   return (
     <section className="space-y-v2-group-gap" aria-label={API_GUIDE_COPY.sections.gameValues}>
       <h5 className="text-sm font-semibold">{API_GUIDE_COPY.sections.gameValues}</h5>
-      <ul className="space-y-2 text-sm">
-        {API_GUIDE_COPY.pageGameDataRules.map((rule) => (
-          <RuleItem key={rule}>{rule}</RuleItem>
-        ))}
-      </ul>
       <DataTable label={API_GUIDE_COPY.sections.gameValues}>
         <TableHeader columns={[...API_GUIDE_COPY.gameValueTable.columns]} />
         <tbody>
@@ -408,11 +403,6 @@ function ApiEndpoint({ route, baseUrl }: { route: (typeof API_ROUTES)[number]; b
       <CodeBlock label={API_GUIDE_COPY.requestExampleLabel} tone="surface" copyable>
         {curl}
       </CodeBlock>
-      {"response" in guide ? (
-        <p className="text-sm text-v2-fg-secondary">
-          {API_GUIDE_COPY.responseLabel}: {guide.response}
-        </p>
-      ) : null}
       <CodeBlock label={`${API_GUIDE_COPY.responseLabel} ${route.responseExample.status}`} tone="surface">
         {responseJson}
       </CodeBlock>

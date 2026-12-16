@@ -311,8 +311,8 @@ describe("developers API documentation page", () => {
     expect(markup).toContain('aria-label="OpenAPI 주소 복사"');
     expect(markup).not.toContain('aria-label="OpenAPI 복사하기"');
 
-    expect(text).toContain("응답: students와 nextCursor · query 없이 보내면 전체 학생을 UID 순서로 돌려줘요");
-    expect(text).toContain("응답: 모집 학생의 현재 상태 목록");
+    // The response example shows the fields; no prose restates them.
+    expect(text).not.toContain("응답: ");
     expect(text).toContain("능력 해방 (HP · 공격력 · 치유력)");
     expect(markup).toMatch(/<thead[^>]*>[\s\S]*?<\/thead>\s*<tbody class="border-t border-v2-divider">/);
     expect(markup).toMatch(

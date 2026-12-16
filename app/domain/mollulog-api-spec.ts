@@ -214,7 +214,7 @@ export const API_PUBLIC_ERRORS = {
   unknown_game_value: {
     status: 400,
     title: "아직 반영하지 않은 게임 값",
-    description: "게임 데이터에 몰루로그가 아직 반영하지 않은 값이 생겨 목록 전체를 돌려주지 못했어요 · 반영된 뒤 다시 보내주세요",
+    description: "몰루로그가 아직 반영하지 않은 게임 데이터 값이 있어요 · 반영된 뒤 다시 보내주세요",
   },
   rate_limited: {
     status: 429,
@@ -325,7 +325,7 @@ function uidsParameter(resourceLabel: string) {
     name: "uids",
     location: "query",
     required: false,
-    description: `쉼표로 구분한 ${resourceLabel} UID (최대 ${API_GAME_DATA_UIDS_MAX}개) · 보내면 limit과 cursor는 쓸 수 없어요`,
+    description: `쉼표로 구분한 ${resourceLabel} UID (최대 ${API_GAME_DATA_UIDS_MAX}개)`,
     type: "string",
     example: "10,10000",
   } as const satisfies ApiRouteParameter;
