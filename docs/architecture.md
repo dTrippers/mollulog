@@ -45,6 +45,15 @@ Routes  (loader / action · thin)
 - `app/routes/*._components`, `app/routes/*/_components` — Route-local UI and hooks used within a single route family.
 - `workers/app.ts` — The Worker entry point and the entry for scheduled jobs.
 
+### Direction: the data layer moves to the SDK
+
+The owner set this direction on 2026-12-16. Change it only by the owner's decision.
+
+- MolluLog's data layer moves to the package `@dtrippers/mollulog-sdk`, which hides it from this app and shares it with MolluLog's other services. In the end state this app keeps only the presentation layer: routes, views, and UI.
+- The SDK implements features per domain, such as authenticating an API key or changing a student's state with its validation. It does not expose the database, its tables, or the Drizzle schema as they are. A model in `app/models` that has moved to the SDK calls its domain functions instead of reaching the database.
+- Data access in `app/models` and `app/db/postgres` moves to the SDK domain by domain. Until a domain moves, it follows the layer rules above.
+- The public MolluLog API moves out of this app to its own service, so that the two do not become each other's bottleneck. Screens that need the web login session, such as OAuth authorization, the developer portal, and connected-app management, stay in this app.
+
 ## Boundary rules
 
 - Lower layers never import upper layers. Data flows one way.
