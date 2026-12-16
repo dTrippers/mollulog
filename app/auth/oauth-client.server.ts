@@ -1,3 +1,4 @@
+import * as oauth from "oauth4webapi";
 import * as oidc from "openid-client";
 
 /**
@@ -13,6 +14,14 @@ export const googleClientId = "129736193789-sqgen372tfq53l483j1v9br36uo4iuua.app
 
 const GITHUB_USER_AGENT = "MolluLog";
 
+/**
+ * Google documents both values for the ID token `iss` claim. openid-client
+ * accepts one issuer, so a token issued as the legacy value is validated again
+ * with oauth4webapi against that value (see exchangeAuthorizationCode).
+ */
+const GOOGLE_ISSUER = "https://accounts.google.com";
+const GOOGLE_LEGACY_ISSUER = "accounts.google.com";
+
 type ProviderDefinition = {
   metadata: oidc.ServerMetadata;
   clientId: (env: Env) => string;
@@ -23,7 +32,7 @@ type ProviderDefinition = {
 const providers: Record<OAuthProvider, ProviderDefinition> = {
   google: {
     metadata: {
-      issuer: "https://accounts.google.com",
+      issuer: GOOGLE_ISSUER,
       authorization_endpoint: "https://accounts.google.com/o/oauth2/v2/auth",
       token_endpoint: "https://oauth2.googleapis.com/token",
       userinfo_endpoint: "https://openidconnect.googleapis.com/v1/userinfo",
@@ -144,14 +153,35 @@ export async function exchangeAuthorizationCode(
   checks: OAuthRequestChecks,
 ): Promise<string> {
   const config = configuration(env, provider);
-  const tokens = await oidc.authorizationCodeGrant(config, callbackUrl, {
-    expectedState: checks.state,
-    pkceCodeVerifier: checks.codeVerifier,
-    ...(providers[provider].openid ? { expectedNonce: checks.nonce, idTokenExpected: true } : {}),
-  });
+  let tokenResponse: Response | undefined;
+  if (provider === "google") {
+    config[oidc.customFetch] = async (url, options) => {
+      const response = await fetch(url, options as RequestInit);
+      if (String(url) === providers.google.metadata.token_endpoint) tokenResponse = response.clone();
+      return response;
+    };
+  }
+
+  let tokens: oauth.TokenEndpointResponse & { claims?: () => oauth.IDToken | undefined };
+  try {
+    tokens = await oidc.authorizationCodeGrant(config, callbackUrl, {
+      expectedState: checks.state,
+      pkceCodeVerifier: checks.codeVerifier,
+      ...(providers[provider].openid ? { expectedNonce: checks.nonce, idTokenExpected: true } : {}),
+    });
+  } catch (error) {
+    if (
+      provider !== "google" ||
+      !tokenResponse ||
+      (await unverifiedIdTokenIssuer(tokenResponse.clone())) !== GOOGLE_LEGACY_ISSUER
+    ) {
+      throw error;
+    }
+    return googleSubjectFromLegacyIssuer(env, tokenResponse, checks);
+  }
 
   if (provider === "google") {
-    const subject = tokens.claims()?.sub;
+    const subject = tokens.claims?.()?.sub;
     if (typeof subject !== "string" || subject.length === 0) {
       throw new OAuthProviderError("Google ID token has no subject");
     }
@@ -159,6 +189,40 @@ export async function exchangeAuthorizationCode(
   }
   if (provider === "github") return fetchGitHubUserId(tokens.access_token);
   return fetchDiscordUserId(tokens.access_token);
+}
+
+/** Reads `iss` from the ID token in a token response without trusting it; only used to pick the issuer to validate against. */
+async function unverifiedIdTokenIssuer(response: Response): Promise<unknown> {
+  try {
+    const body = (await response.json()) as { id_token?: unknown };
+    if (typeof body.id_token !== "string") return undefined;
+    const payload = body.id_token.split(".")[1] ?? "";
+    const json = new TextDecoder().decode(
+      Uint8Array.from(atob(payload.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0)),
+    );
+    return (JSON.parse(json) as { iss?: unknown }).iss;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Validates a Google token response whose ID token uses the legacy issuer, with the same checks as openid-client. */
+async function googleSubjectFromLegacyIssuer(
+  env: Env,
+  response: Response,
+  checks: OAuthRequestChecks,
+): Promise<string> {
+  const result = await oauth.processAuthorizationCodeResponse(
+    { ...providers.google.metadata, issuer: GOOGLE_LEGACY_ISSUER },
+    { client_id: providers.google.clientId(env) },
+    response,
+    { expectedNonce: checks.nonce, requireIdToken: true },
+  );
+  const subject = oauth.getValidatedIdTokenClaims(result)?.sub;
+  if (typeof subject !== "string" || subject.length === 0) {
+    throw new OAuthProviderError("Google ID token has no subject");
+  }
+  return subject;
 }
 
 async function readJson(response: Response): Promise<unknown> {

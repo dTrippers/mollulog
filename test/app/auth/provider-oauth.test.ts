@@ -102,15 +102,22 @@ async function cookieWith(values: Record<string, unknown>): Promise<string> {
   return cookieValue(await storage.commitSession(session));
 }
 
+function asResponse(value: unknown): Response {
+  if (!(value instanceof Response)) throw new Error("expected a Response");
+  return value;
+}
+
 async function start(provider: ProviderOAuthProvider, intent: ProviderOAuthIntent, cookie?: string) {
-  const response = await startProviderOAuth(
-    env,
-    new Request(`https://mollulog.example/auth/${provider}/signin`, {
-      method: "POST",
-      headers: cookie ? { Cookie: cookie } : {},
-    }),
-    provider,
-    intent,
+  const response = asResponse(
+    await startProviderOAuth(
+      env,
+      new Request(`https://mollulog.example/auth/${provider}/signin`, {
+        method: "POST",
+        headers: cookie ? { Cookie: cookie } : {},
+      }),
+      provider,
+      intent,
+    ),
   );
   const location = new URL(response.headers.get("Location") as string);
   const startCookie = cookieValue(response.headers.get("Set-Cookie"));
@@ -205,20 +212,24 @@ describe("authorization request", () => {
   });
 
   it("refuses to start a link without an active signed-in user", async () => {
-    const response = await startProviderOAuth(
-      env,
-      new Request("https://mollulog.example/auth/google/link", { method: "POST" }),
-      "google",
-      "link",
+    const response = asResponse(
+      await startProviderOAuth(
+        env,
+        new Request("https://mollulog.example/auth/google/link", { method: "POST" }),
+        "google",
+        "link",
+      ),
     );
     expect(response.headers.get("Location")).toBe("/edit?auth_error=signin_required");
 
     const inactive = await cookieWith({ user: { ...sensei, active: false } });
-    const inactiveResponse = await startProviderOAuth(
-      env,
-      new Request("https://mollulog.example/auth/google/link", { method: "POST", headers: { Cookie: inactive } }),
-      "google",
-      "link",
+    const inactiveResponse = asResponse(
+      await startProviderOAuth(
+        env,
+        new Request("https://mollulog.example/auth/google/link", { method: "POST", headers: { Cookie: inactive } }),
+        "google",
+        "link",
+      ),
     );
     expect(inactiveResponse.headers.get("Location")).toBe("/edit?auth_error=signin_required");
   });
@@ -238,15 +249,14 @@ describe("forged and replayed callbacks", () => {
     expect(mockResolveProviderAuthentication).not.toHaveBeenCalled();
   });
 
-  it("refuses a state mismatch and consumes the stored request", async () => {
+  it("refuses a state mismatch without discarding the stored request", async () => {
     const started = await start("google", "signin");
     const response = await callback("google", "signin", "state=attacker-state-value-123&code=c", started.cookie);
 
     expect(response.headers.get("Location")).toBe("/");
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(
-      (await sessionOf(cookieValue(response.headers.get("Set-Cookie")))).get(PROVIDER_OAUTH_REQUEST_SESSION_KEY),
-    ).toBeUndefined();
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+    expect((await sessionOf(started.cookie)).get(PROVIDER_OAUTH_REQUEST_SESSION_KEY)).toEqual(started.stored);
   });
 
   it("refuses a callback with no state", async () => {
@@ -478,6 +488,123 @@ describe("account linking", () => {
       started.cookie,
     );
     expect(response.headers.get("Location")).toBe("/edit?auth_error=failed");
+  });
+});
+
+describe("review round 1 regressions", () => {
+  it("keeps the newest request when a stale callback from another tab arrives first", async () => {
+    for (const provider of ["google", "github"] as const) {
+      fetchSpy.mockReset().mockRejectedValue(new Error("unexpected fetch"));
+      const firstTab = await start(provider, "signin");
+      const secondTab = await start(provider, "signin", firstTab.cookie);
+      expect(secondTab.stored.state).not.toBe(firstTab.stored.state);
+
+      const stale = await callback(provider, "signin", `state=${firstTab.stored.state}&code=old`, secondTab.cookie);
+      expect(stale.headers.get("Location")).toBe("/");
+      expect(stale.headers.get("Set-Cookie")).toBeNull();
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      if (provider === "google") mockGoogleTokens(secondTab.stored.nonce as string);
+      else mockGitHubTokensAndUser(4242);
+      const fresh = await callback(provider, "signin", `state=${secondTab.stored.state}&code=new`, secondTab.cookie);
+      expect(fresh.headers.get("Location")).toBe("/register");
+      expect((await sessionOf(cookieValue(fresh.headers.get("Set-Cookie")))).get("user")).toEqual(sensei);
+    }
+  });
+
+  it("answers a Google sign-in from a signed-in session with the current user, as the Google strategy did", async () => {
+    const cookie = await cookieWith({ user: sensei });
+    const result = await startProviderOAuth(
+      env,
+      new Request("https://mollulog.example/auth/google/signin", { method: "POST", headers: { Cookie: cookie } }),
+      "google",
+      "signin",
+    );
+    expect(result).toEqual(sensei);
+
+    const response = await callback("google", "signin", "state=whatever-state-value-123&code=c", cookie);
+    expect(response.headers.get("Location")).toBe("/register");
+    expect((await sessionOf(cookieValue(response.headers.get("Set-Cookie")))).get("user")).toEqual(sensei);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(mockResolveProviderAuthentication).not.toHaveBeenCalled();
+  });
+
+  it("starts GitHub sign-in from a signed-in session, as the GitHub strategy did", async () => {
+    const { location, stored } = await start("github", "signin", await cookieWith({ user: sensei }));
+    expect(`${location.origin}${location.pathname}`).toBe("https://github.com/login/oauth/authorize");
+    expect(stored).toMatchObject({ provider: "github", intent: "signin" });
+  });
+
+  it("logs a failed ID token check without its claims", async () => {
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const started = await start("google", "signin");
+    mockGoogleTokens("nonce-from-another-request", { name: "Takanashi Hoshino", email: "hoshino@example.com" });
+    const response = await callback("google", "signin", `state=${started.stored.state}&code=c`, started.cookie);
+
+    expect(response.headers.get("Location")).toBe("/");
+    const logged = JSON.stringify(errorSpy.mock.calls);
+    expect(logged).toContain("token_exchange");
+    expect(logged).toContain("OAUTH_JWT_CLAIM_COMPARISON_FAILED");
+    expect(logged).not.toContain("google-user-1");
+    expect(logged).not.toContain("Hoshino");
+    expect(logged).not.toContain("hoshino@example.com");
+    expect(logged).not.toContain("nonce-from-another-request");
+    expect(logged).not.toContain("claims");
+  });
+
+  it.each(["https://accounts.google.com", "accounts.google.com"])("accepts Google's issuer %s", async (iss) => {
+    const started = await start("google", "signin");
+    mockGoogleTokens(started.stored.nonce as string, { iss });
+    const response = await callback("google", "signin", `state=${started.stored.state}&code=c`, started.cookie);
+    expect(response.headers.get("Location")).toBe("/register");
+    expect(mockResolveProviderAuthentication).toHaveBeenCalledWith(env, "google", "google-user-1", undefined);
+  });
+
+  it.each([
+    "evil.example",
+    "https://accounts.google.com.evil.example",
+    "http://accounts.google.com",
+  ])("refuses the issuer %s", async (iss) => {
+    const started = await start("google", "signin");
+    mockGoogleTokens(started.stored.nonce as string, { iss });
+    const response = await callback("google", "signin", `state=${started.stored.state}&code=c`, started.cookie);
+    expect(response.headers.get("Location")).toBe("/");
+    expect(mockResolveProviderAuthentication).not.toHaveBeenCalled();
+  });
+
+  it("still checks the nonce of a legacy-issuer ID token", async () => {
+    const started = await start("google", "signin");
+    mockGoogleTokens("nonce-from-another-request", { iss: "accounts.google.com" });
+    const response = await callback("google", "signin", `state=${started.stored.state}&code=c`, started.cookie);
+    expect(response.headers.get("Location")).toBe("/");
+    expect(mockResolveProviderAuthentication).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when a sign-in callback is replayed with the pre-callback cookie", async () => {
+    const started = await start("github", "signin");
+    const query = `state=${started.stored.state}&code=once`;
+    mockGitHubTokensAndUser(4242);
+    const first = await callback("github", "signin", query, started.cookie);
+    expect(first.headers.get("Location")).toBe("/register");
+
+    fetchSpy.mockResolvedValueOnce(json({ error: "invalid_grant", error_description: "code already used" }, 400));
+    const replay = await callback("github", "signin", query, started.cookie);
+    expect(replay.headers.get("Location")).toBe("/");
+    expect(mockResolveProviderAuthentication).toHaveBeenCalledTimes(1);
+    expect((await sessionOf(cookieValue(replay.headers.get("Set-Cookie")))).get("user")).toBeUndefined();
+  });
+
+  it("links nothing again when a link callback is replayed with the pre-callback cookie", async () => {
+    const started = await start("github", "link", await cookieWith({ user: sensei }));
+    const query = `state=${started.stored.state}&code=once`;
+    mockGitHubTokensAndUser(4242);
+    const first = await callback("github", "link", query, started.cookie);
+    expect(first.headers.get("Location")).toBe("/edit?auth=linked");
+
+    fetchSpy.mockResolvedValueOnce(json({ error: "invalid_grant" }, 400));
+    const replay = await callback("github", "link", query, started.cookie);
+    expect(replay.headers.get("Location")).toBe("/edit?auth_error=failed");
+    expect(mockLinkAuthIdentity).toHaveBeenCalledTimes(1);
   });
 });
 

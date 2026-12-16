@@ -92,14 +92,30 @@ export function isProviderOAuthRequestValid(
  * and (for Google) nonce stay in the signed session cookie until the callback
  * consumes them. Linking binds the request to the signed-in user.
  */
+/**
+ * Remix Auth's Google strategy (remix-auth-oauth2 1.x) answered a sign-in from
+ * a session that already holds a user with that user instead of starting a new
+ * authorization; its GitHub strategy (remix-auth-oauth2 2.x) had no such check.
+ * Kept as it was.
+ */
+function keepsSignedInUser(provider: ProviderOAuthProvider, intent: ProviderOAuthIntent): boolean {
+  return provider === "google" && intent === "signin";
+}
+
 export async function startProviderOAuth(
   env: Env,
   request: Request,
   provider: ProviderOAuthProvider,
   intent: ProviderOAuthIntent,
-): Promise<Response> {
+): Promise<Response | Sensei> {
   const storage = sessionStorage(env);
   const session = await storage.getSession(request.headers.get("Cookie"));
+
+  const signedIn = session.get(authenticatorSessionKey) as Sensei | undefined;
+  if (signedIn && keepsSignedInUser(provider, intent)) {
+    // As before: the sign-in action returns the current user and nothing is redirected.
+    return signedIn;
+  }
 
   let userId: number | undefined;
   if (intent === "link") {
@@ -130,12 +146,30 @@ export async function startProviderOAuth(
   });
 }
 
+type CallbackStep = "session" | "request" | "link_session" | "token_exchange" | "account";
+
+/** Error name and machine-readable codes only: provider errors can carry ID token claims in `cause`. */
+function failureContext(error: unknown): Record<string, string> {
+  if (!(error instanceof Error)) return { errorName: typeof error };
+  const { code, error: oauthError } = error as { code?: unknown; error?: unknown };
+  return {
+    errorName: error.name,
+    ...(typeof code === "string" ? { errorCode: code } : {}),
+    ...(typeof oauthError === "string" ? { oauthError } : {}),
+  };
+}
+
 /**
- * Handles the Google or GitHub callback. The stored request is removed before
- * anything else, so a callback URL works at most once. A sign-in either
- * creates the signed-in session or parks a pending registration for /register;
- * a link attaches the identity to the user who started it, or refuses it when
- * another Sensei already owns it.
+ * Handles the Google or GitHub callback. The stored request is removed only
+ * when this callback answers it (same provider, purpose, and state), so a
+ * stale callback from another tab cannot discard the newest request. A
+ * sign-in either creates the signed-in session or parks a pending
+ * registration for /register; a link attaches the identity to the user who
+ * started it, or refuses it when another Sensei already owns it.
+ *
+ * One-time use of a callback relies on the provider: the cookie that held the
+ * request can be sent again, but the provider redeems an authorization code
+ * only once and refuses it after that (invalid_grant).
  */
 export async function handleProviderOAuthCallback(
   env: Env,
@@ -145,23 +179,52 @@ export async function handleProviderOAuthCallback(
   ctx?: ExecutionContext,
 ): Promise<Response> {
   const logger = getLogger(env, ctx, { scope: "provider-oauth", provider, intent });
+  let step: CallbackStep = "session";
+  const fail = (error: unknown) => {
+    logger.error(intent === "link" ? "OAuth account link failed" : "OAuth login failed", undefined, {
+      step,
+      ...failureContext(error),
+    });
+  };
+
   const storage = sessionStorage(env);
   let session: Awaited<ReturnType<typeof storage.getSession>>;
   try {
     session = await storage.getSession(request.headers.get("Cookie"));
   } catch (error) {
-    logger.error("OAuth callback session could not be read", error);
+    fail(error);
     return redirect(failureLocation(intent));
   }
-  const stored = session.get(PROVIDER_OAUTH_REQUEST_SESSION_KEY);
-  session.unset(PROVIDER_OAUTH_REQUEST_SESSION_KEY);
   const respond = async (location: string) =>
     redirect(location, { headers: { "Set-Cookie": await storage.commitSession(session) } });
 
+  const signedIn = session.get(authenticatorSessionKey) as Sensei | undefined;
+  if (signedIn && keepsSignedInUser(provider, intent)) {
+    // As before: an already signed-in session stays as it is and goes to /register.
+    return respond(SIGNIN_SUCCESS_LOCATION);
+  }
+
+  step = "request";
   const requestUrl = new URL(request.url);
-  if (!isProviderOAuthRequestValid(stored, provider, intent, requestUrl.searchParams.get("state"))) {
+  const returnedState = requestUrl.searchParams.get("state");
+  const stored = session.get(PROVIDER_OAUTH_REQUEST_SESSION_KEY) as Partial<ProviderOAuthRequest> | undefined;
+  const answersStoredRequest =
+    stored != null &&
+    stored.provider === provider &&
+    stored.intent === intent &&
+    typeof stored.state === "string" &&
+    stored.state === returnedState;
+  if (!answersStoredRequest) {
+    // Leave the stored request alone: it may belong to a newer sign-in in another tab.
     logger.warn("OAuth callback without a matching request", {
       hasStoredRequest: stored != null,
+      hasError: requestUrl.searchParams.has("error"),
+    });
+    return redirect(failureLocation(intent));
+  }
+  session.unset(PROVIDER_OAUTH_REQUEST_SESSION_KEY);
+  if (!isProviderOAuthRequestValid(stored, provider, intent, returnedState)) {
+    logger.warn("OAuth callback for an expired or malformed request", {
       hasError: requestUrl.searchParams.has("error"),
     });
     return respond(failureLocation(intent));
@@ -170,6 +233,7 @@ export async function handleProviderOAuthCallback(
   try {
     let linkingSenseiId: number | undefined;
     if (intent === "link") {
+      step = "link_session";
       // Check the session before redeeming the code: the identity goes only to the user who started the link.
       const sessionSensei = session.get(authenticatorSessionKey) as Sensei | undefined;
       if (!sessionSensei?.active || sessionSensei.id !== stored.userId) {
@@ -182,11 +246,13 @@ export async function handleProviderOAuthCallback(
       linkingSenseiId = sensei.id;
     }
 
+    step = "token_exchange";
     // The registered redirect URI with the callback's query; openid-client sends its origin and path as redirect_uri.
     const callbackUrl = new URL(providerOAuthCallbackUrl(env.HOST, provider, intent));
     callbackUrl.search = requestUrl.search;
     const providerUserId = await exchangeAuthorizationCode(env, provider, callbackUrl, stored);
 
+    step = "account";
     if (linkingSenseiId !== undefined) {
       const result = await linkAuthIdentity(env, linkingSenseiId, provider, providerUserId, { ctx });
       return respond(result.ok ? "/edit?auth=linked" : linkLocation("identity_in_use"));
@@ -200,7 +266,7 @@ export async function handleProviderOAuthCallback(
     setPendingRegistrationSession(session, resolution.registration.uid);
     return respond("/register");
   } catch (error) {
-    logger.error(intent === "link" ? "OAuth account link failed" : "OAuth login failed", error);
+    fail(error);
     return respond(failureLocation(intent));
   }
 }

@@ -113,6 +113,9 @@ importers:
       nanoid:
         specifier: 3.3.20
         version: 3.3.20
+      oauth4webapi:
+        specifier: ^3.8.9
+        version: 3.8.9
       openid-client:
         specifier: ^6.9.1
         version: 6.9.1
