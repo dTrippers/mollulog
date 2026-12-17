@@ -49,7 +49,7 @@ export const API_SCOPE_REGISTRY = {
     operation: "read",
     developerLabel: "계정 데이터 읽기",
     userLabel: "계정 데이터 보기",
-    description: "모집 학생, 보유 재화·가구, 총력전·대결전 기록, 모집 기록",
+    description: "모집 학생, 보유 재화·가구",
   },
   "account:write": {
     resource: "account",
@@ -102,7 +102,7 @@ export const API_SCOPE_RESOURCES = [
   {
     resource: "account",
     label: "계정 데이터",
-    description: "모집 학생, 보유 재화·가구, 총력전·대결전 기록, 모집 기록",
+    description: "모집 학생, 보유 재화·가구",
     read: "account:read",
     write: "account:write",
     readWriteDeveloperLabel: "계정 데이터 읽기/쓰기",
@@ -337,17 +337,6 @@ export const API_USER_DATA_VALUES = {
     equipment: "장비 · /equipment에서 조회",
     unknown: "몰루로그가 아직 분류하지 않은 값",
   },
-  raidServer: { kr: "한국 서버", jp: "일본 서버" },
-  raidType: { total_assault: "총력전", elimination: "대결전" },
-  raidScoreMode: { defense_type: "장갑별 점수", total: "합산 점수만" },
-  raidDefenseType: {
-    light: "경장갑",
-    heavy: "중장갑",
-    special: "특수장갑",
-    elastic: "탄력장갑",
-    composite: "복합장갑",
-    normal: "일반",
-  },
 } as const;
 
 export type ApiResourceType = keyof typeof API_USER_DATA_VALUES.resourceType;
@@ -356,10 +345,6 @@ export type ApiResourceType = keyof typeof API_USER_DATA_VALUES.resourceType;
 export const API_USER_DATA_VALUE_DOCS = {
   account: [
     { kind: "resourceType", label: "보유 재화 종류", fields: "type" },
-    { kind: "raidServer", label: "서버", fields: "server" },
-    { kind: "raidType", label: "총력전·대결전", fields: "raidType" },
-    { kind: "raidScoreMode", label: "점수 방식", fields: "scoreMode" },
-    { kind: "raidDefenseType", label: "장갑", fields: "defenseType" },
   ],
 } as const satisfies Record<
   string,
@@ -410,8 +395,6 @@ export type ApiRouteSpec = {
     | "StudentDeleteResponse"
     | "ResourceListResponse"
     | "OwnedFurnitureListResponse"
-    | "RaidRecordListResponse"
-    | "RecruitmentRecordListResponse"
     | "StudentGoalListResponse"
     | "GiftPlanListResponse";
 };
@@ -803,95 +786,6 @@ export const API_ROUTES = [
     responseSchema: "OwnedFurnitureListResponse",
   },
   {
-    id: "listRaidRecords",
-    method: "GET",
-    path: "/me/raids",
-    displayPath: "/me/raids",
-    requiredScopes: ["account:read"],
-    summary: "총력전·대결전 기록 목록",
-    parameters: [
-      {
-        name: "server",
-        location: "query",
-        required: false,
-        description: "서버 · 보내지 않으면 모두",
-        type: "string",
-        values: Object.keys(API_USER_DATA_VALUES.raidServer),
-        example: "kr",
-      },
-      {
-        name: "raidType",
-        location: "query",
-        required: false,
-        description: "총력전 또는 대결전 · 보내지 않으면 모두",
-        type: "string",
-        values: Object.keys(API_USER_DATA_VALUES.raidType),
-        example: "total_assault",
-      },
-      pageSizeParameter,
-      cursorParameter,
-    ],
-    requestExample: { path: "/me/raids?server=kr&raidType=total_assault", headers: readHeaders },
-    responseExample: {
-      status: 200,
-      body: {
-        records: [
-          {
-            server: "kr",
-            raidType: "total_assault",
-            seasonIndex: 80,
-            scoreMode: "defense_type",
-            scores: [{ defenseType: "heavy", score: 45123456 }],
-            totalScore: 45123456,
-            rank: 1234,
-            rankRecordedAt: "2026-12-10T05:00:00.000Z",
-            memo: "",
-            parties: [
-              {
-                defenseType: "heavy",
-                units: [{ slot: 1, studentUid: "10000", assist: false, state: goalStateExample }],
-              },
-            ],
-            updatedAt: "2026-12-10T05:00:00.000Z",
-          },
-        ],
-        nextCursor: null,
-      },
-    },
-    errors: [...readErrors],
-    responseSchema: "RaidRecordListResponse",
-  },
-  {
-    id: "listRecruitmentRecords",
-    method: "GET",
-    path: "/me/recruitments",
-    displayPath: "/me/recruitments",
-    requiredScopes: ["account:read"],
-    summary: "모집 기록 목록",
-    parameters: [pageSizeParameter, cursorParameter],
-    requestExample: { path: "/me/recruitments", headers: readHeaders },
-    responseExample: {
-      status: 200,
-      body: {
-        records: [
-          {
-            recruitmentGroupUid: "<RECRUITMENT_GROUP_UID>",
-            events: [{ name: "<모집 이름>", startAt: "2026-12-09T02:00:00.000Z" }],
-            completedAt: "2026-12-09T03:00:00.000Z",
-            trial: 200,
-            tier3Count: 3,
-            recruitedStudents: [{ studentUid: "10000", pickup: true }],
-            exchangedStudents: [],
-            updatedAt: "2026-12-09T03:00:00.000Z",
-          },
-        ],
-        nextCursor: null,
-      },
-    },
-    errors: [...readErrors],
-    responseSchema: "RecruitmentRecordListResponse",
-  },
-  {
     id: "listStudentGoals",
     method: "GET",
     path: "/goals/students",
@@ -939,8 +833,6 @@ export const API_ROUTE_GROUPS = [
       "deleteRecruitedStudent",
       "listMyResources",
       "listMyFurniture",
-      "listRaidRecords",
-      "listRecruitmentRecords",
     ],
   },
   { id: "goals", title: "육성 목표", routeIds: ["listStudentGoals", "listGiftPlans"] },

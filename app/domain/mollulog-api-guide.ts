@@ -109,8 +109,6 @@ export const API_GUIDE_COPY = {
     },
     listMyResources: {},
     listMyFurniture: {},
-    listRaidRecords: {},
-    listRecruitmentRecords: {},
     listStudentGoals: {},
     listGiftPlans: {},
   } as const,

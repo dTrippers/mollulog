@@ -76,8 +76,6 @@ describe("mollulog-api domain", () => {
       deleteRecruitedStudent: ["account:write", "students:write"],
       listMyResources: ["account:read", "account:write"],
       listMyFurniture: ["account:read", "account:write"],
-      listRaidRecords: ["account:read", "account:write"],
-      listRecruitmentRecords: ["account:read", "account:write"],
       listStudentGoals: ["goals:read"],
       listGiftPlans: ["goals:read"],
     };
