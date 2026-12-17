@@ -157,8 +157,9 @@ Cron runs on a single schedule:
 
 ## Authentication
 
-- The authentication entry point is `app/auth/authenticator.server.ts`.
-- Supported login methods are Google OAuth and Passkey.
+- The session and Passkey entry point is `app/auth/authenticator.server.ts`. Google and GitHub sign-in and linking live in `app/auth/provider-oauth.server.ts`, Discord in `app/auth/discord-oauth.server.ts`; all three use the openid-client wrapper in `app/auth/oauth-client.server.ts`.
+- Supported login methods are Google, GitHub, and Discord OAuth and Passkey.
+- Every OAuth flow binds state and a PKCE (S256) verifier, and Google also a nonce, in the session cookie; the callback consumes them before redeeming the code.
 - Routes that require authentication check it directly in `loader` / `action`.
 - Sessions use cookie sessions; transient data such as Passkey challenges uses `KV_SESSION`.
 
