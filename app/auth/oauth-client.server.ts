@@ -44,7 +44,8 @@ const providers: Record<OAuthProvider, ProviderDefinition> = {
   },
   github: {
     metadata: {
-      issuer: "https://github.com",
+      // The value GitHub sends as the callback's `iss` parameter (RFC 9207), which openid-client checks.
+      issuer: "https://github.com/login/oauth",
       authorization_endpoint: "https://github.com/login/oauth/authorize",
       token_endpoint: "https://github.com/login/oauth/access_token",
     },

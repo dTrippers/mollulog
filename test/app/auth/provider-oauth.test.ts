@@ -409,7 +409,13 @@ describe("sign-in", () => {
   it("signs an existing GitHub user in by the GitHub user ID", async () => {
     const started = await start("github", "signin");
     mockGitHubTokensAndUser(4242);
-    const response = await callback("github", "signin", `state=${started.stored.state}&code=c`, started.cookie);
+    // GitHub's callback query, with the RFC 9207 issuer it sends.
+    const response = await callback(
+      "github",
+      "signin",
+      `code=c&iss=${encodeURIComponent("https://github.com/login/oauth")}&state=${started.stored.state}`,
+      started.cookie,
+    );
 
     expect(mockResolveProviderAuthentication).toHaveBeenCalledWith(env, "github", "4242", undefined);
     const [userUrl, userInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
@@ -443,7 +449,13 @@ describe("account linking", () => {
   it("links the identity to the user who started the link", async () => {
     const started = await startLink();
     mockGitHubTokensAndUser(4242);
-    const response = await callback("github", "link", `state=${started.stored.state}&code=c`, started.cookie);
+    // GitHub's callback query, with the RFC 9207 issuer it sends.
+    const response = await callback(
+      "github",
+      "link",
+      `code=c&iss=${encodeURIComponent("https://github.com/login/oauth")}&state=${started.stored.state}`,
+      started.cookie,
+    );
 
     expect(response.headers.get("Location")).toBe("/edit?auth=linked");
     expect(mockLinkAuthIdentity).toHaveBeenCalledWith(env, 7, "github", "4242", { ctx: undefined });
