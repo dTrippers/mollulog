@@ -127,8 +127,8 @@ export default function DevelopersDocs() {
                 ))}
               </div>
               {group.id === "gameData" ? <GameDataValues /> : null}
-              {group.id === "students" ? <StudentStateFields /> : null}
-              {group.id === "inventory" || group.id === "records" ? <UserDataValues groupId={group.id} /> : null}
+              {group.id === "account" ? <StudentStateFields /> : null}
+              {group.id === "account" ? <UserDataValues groupId={group.id} /> : null}
             </DocsSection>
           ))}
         </DocsGroup>
@@ -284,7 +284,7 @@ function OAuthGuideSection({ authorizeUrl, tokenUrl }: { authorizeUrl: string; t
   -d 'client_id=mllg_oc_<CLIENT_ID>' \\
   -d 'client_secret=<CLIENT_SECRET>'`;
   const tokenResponse =
-    '{"access_token":"<ACCESS_TOKEN>","token_type":"Bearer","expires_in":31536000,"scope":"profile students:write"}';
+    '{"access_token":"<ACCESS_TOKEN>","token_type":"Bearer","expires_in":31536000,"scope":"profile account:write"}';
 
   return (
     <div id="oauth">

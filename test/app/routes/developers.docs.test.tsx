@@ -120,13 +120,13 @@ describe("developers API documentation page", () => {
     expect(headings).toEqual(expect.arrayContaining([
       "3:API 연동 가이드", "4:코딩 에이전트로 연동하기", "4:연결과 인증",
       "3:OAuth 연동", "4:몰루로그 계정으로 로그인",
-      "3:API 목록", "4:프로필", "4:게임 데이터", "5:게임 데이터 값", "4:모집 학생", "5:학생 상태 필드",
+      "3:API 목록", "4:게임 데이터", "5:게임 데이터 값", "4:계정 데이터", "5:학생 상태 필드", "5:값",
       "3:공통 사항", "4:오류", "4:제한과 규칙",
     ]));
     expect(headings.filter((heading) => /^(3|4):/.test(heading))).toEqual([
       "3:API 연동 가이드", "4:코딩 에이전트로 연동하기", "4:연결과 인증",
       "3:OAuth 연동", "4:몰루로그 계정으로 로그인",
-      "3:API 목록", "4:프로필", "4:게임 데이터", "4:모집 학생", "4:육성 목표", "4:보유 재화·가구", "4:기록",
+      "3:API 목록", "4:게임 데이터", "4:계정 데이터", "4:육성 목표",
       "3:공통 사항", "4:오류", "4:제한과 규칙",
     ]);
   });
@@ -137,7 +137,7 @@ describe("developers API documentation page", () => {
 
     expect(API_ROUTE_GROUPS.flatMap((group) => group.routeIds)).toEqual(API_ROUTES.map((route) => route.id));
     expect(markup).toMatch(/<h4[^>]*>게임 데이터<\/h4>[\s\S]*<h5[^>]*>게임 데이터 값<\/h5>/);
-    expect(markup).toMatch(/<h4[^>]*>모집 학생<\/h4>[\s\S]*<h5[^>]*>학생 상태 필드<\/h5>/);
+    expect(markup).toMatch(/<h4[^>]*>계정 데이터<\/h4>[\s\S]*<h5[^>]*>학생 상태 필드<\/h5>/);
     for (const values of Object.values(API_GAME_VALUES)) {
       for (const [value, meaning] of Object.entries(values)) {
         expect(markup).toContain(`<code class="font-mono">${value}</code>`);
@@ -289,7 +289,7 @@ describe("developers API documentation page", () => {
     expect(markup).toContain('aria-label="토큰 URL 복사하기"');
     expect(markup).toContain('aria-label="토큰 응답 200 코드"');
     expect(text).toContain(
-      '{"access_token":"<ACCESS_TOKEN>","token_type":"Bearer","expires_in":31536000,"scope":"profile students:write"}',
+      '{"access_token":"<ACCESS_TOKEN>","token_type":"Bearer","expires_in":31536000,"scope":"profile account:write"}',
     );
     expect(text).not.toContain("내 프로필 확인");
 

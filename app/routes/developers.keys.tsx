@@ -169,7 +169,7 @@ function toPersonalApiKeyView(key: PersonalApiKey): PersonalApiKeyView {
   };
 }
 
-const DEFAULT_KEY_SCOPES: ApiScope[] = ["students:read"];
+const DEFAULT_KEY_SCOPES: ApiScope[] = ["account:read"];
 
 export default function DevelopersKeys() {
   const { keys, loadError, loadedAt } = useLoaderData<typeof loader>();

@@ -152,7 +152,7 @@ export async function createPersonalApiKey(
     ]);
   }
   const scopes = mollulogApiSpec.normalizeApiScopes(input.scopes);
-  if (scopes.length === 0 || input.scopes.some((scope) => !mollulogApiSpec.API_SCOPES.includes(scope))) {
+  if (scopes.length === 0 || input.scopes.some((scope) => !mollulogApiSpec.API_SELECTABLE_SCOPES.includes(scope))) {
     throw new ApiInputError("권한을 하나 이상 선택해주세요", [
       { field: "scopes", message: "권한을 하나 이상 선택해주세요" },
     ]);
@@ -172,8 +172,8 @@ export async function createPersonalApiKey(
           name,
           keyHash: await hashApiKey(token),
           keyPrefix: token.slice(0, 17),
-          readScope: scopes.includes("students:read"),
-          writeScope: scopes.includes("students:write"),
+          readScope: scopes.includes("account:read"),
+          writeScope: scopes.includes("account:write"),
           scopes,
           expiresAt,
         })

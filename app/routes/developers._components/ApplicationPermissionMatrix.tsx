@@ -1,5 +1,5 @@
 import { Checkbox } from "~/components/v2/primitives/Checkbox";
-import { API_SCOPE_RESOURCES, type ApiScope, normalizeApiScopes } from "~/domain/mollulog-api-spec";
+import { API_SELECTABLE_SCOPE_RESOURCES, type ApiScope, normalizeApiScopes } from "~/domain/mollulog-api-spec";
 
 /**
  * The permission table of an API key or an app: one row per kind of data, a read and a write column. Each checked
@@ -42,7 +42,7 @@ export function ApplicationPermissionMatrix({
           </tr>
         </thead>
         <tbody>
-          {API_SCOPE_RESOURCES.map((resource) => {
+          {API_SELECTABLE_SCOPE_RESOURCES.map((resource) => {
             const writeScope: ApiScope | null = resource.write;
             const read = scopes.includes(resource.read);
             const write = writeScope !== null && scopes.includes(writeScope);
