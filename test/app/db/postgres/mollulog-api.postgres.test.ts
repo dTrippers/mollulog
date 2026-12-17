@@ -138,6 +138,8 @@ describePostgres("MolluLog API models against isolated PostgreSQL", () => {
                 ('legacy-none', 7, 'legacy none', repeat('c', 64), 'mllg_legacy', false, false, now() + interval '1 year')`,
       );
       await admin.query(await readMigration("20261022000100_add_api_scopes_and_oauth.sql"));
+      await admin.query(await readMigration("20261122140000_add_student_targets_planner_position.sql"));
+      await admin.query(await readMigration("20261217120000_create_inventory_audits.sql"));
       const migratedScopes = await admin.query<{ uid: string; scopes: string[] }>(
         "SELECT uid, scopes FROM api_keys WHERE uid LIKE 'legacy-%' ORDER BY uid",
       );

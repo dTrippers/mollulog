@@ -108,9 +108,24 @@ export const API_GUIDE_COPY = {
       note: "모집 등록, 현재 성장도, 인연·경험치를 지워요 · 육성 목표, 선물 계획, 플래너는 남아요",
     },
     listMyResources: {},
+    updateMyResources: {
+      note: "보낸 재화만 바뀌고, quantity가 0이면 지워요 · 하나라도 맞지 않으면 아무것도 바꾸지 않아요",
+    },
     listMyFurniture: {},
+    updateMyFurniture: {
+      note: "보낸 가구만 바뀌어요 · 하나라도 맞지 않으면 아무것도 바꾸지 않아요",
+    },
     listStudentGoals: {},
+    updateStudentGoal: {
+      note: "보낸 필드만 바뀌고, null을 보내면 그 목표를 지워요 · `bond`만 보내면 성장 플래너에는 추가하지 않아요",
+    },
+    deleteStudentGoal: {
+      note: "성장 목표와 목표 인연 랭크를 지워요 · 현재 성장도, 인연 랭크, 선물 계획은 남아요",
+    },
     listGiftPlans: {},
+    replaceGiftPlan: {
+      note: "그 학생의 선물 계획을 보낸 목록으로 바꿔요 · 빈 목록이면 모두 지워요",
+    },
   } as const,
   errorExampleLabel: "오류 응답 예시",
   errorExample: {
@@ -127,7 +142,7 @@ export const API_GUIDE_COPY = {
 
 export const API_GUIDE_FULL = {
   overview:
-    "몰루로그 계정으로 로그인하고, 게임 데이터와 계정 데이터, 육성 목표를 읽고, 학생 상태를 쓰는 API예요.",
+    "몰루로그 계정으로 로그인하고, 게임 데이터를 읽고, 계정 데이터와 육성 목표를 읽고 쓰는 API예요.",
   authentication: [
     "요청마다 `Authorization: Bearer <API 키 또는 액세스 토큰>` 헤더를 보내세요.",
     "API 키는 코드에 넣지 말고 `MOLLULOG_API_KEY` 환경 변수로 다루세요.",

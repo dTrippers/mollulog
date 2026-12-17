@@ -56,13 +56,20 @@ export const API_SCOPE_REGISTRY = {
     operation: "write",
     developerLabel: "계정 데이터 쓰기",
     userLabel: "계정 데이터 보기·변경",
-    description: "모집 등록·해제, 성장도, 인연 랭크",
+    description: "모집 등록·해제, 성장도, 인연 랭크, 보유 재화·가구",
   },
   "goals:read": {
     resource: "goals",
     operation: "read",
     developerLabel: "육성 목표 읽기",
     userLabel: "육성 목표 보기",
+    description: "학생 성장 목표, 인연 랭크 목표, 선물 계획",
+  },
+  "goals:write": {
+    resource: "goals",
+    operation: "write",
+    developerLabel: "육성 목표 쓰기",
+    userLabel: "육성 목표 보기·변경",
     description: "학생 성장 목표, 인연 랭크 목표, 선물 계획",
   },
   "students:read": {
@@ -113,8 +120,8 @@ export const API_SCOPE_RESOURCES = [
     label: "육성 목표",
     description: "학생 성장 목표, 인연 랭크 목표, 선물 계획",
     read: "goals:read",
-    write: null,
-    readWriteDeveloperLabel: null,
+    write: "goals:write",
+    readWriteDeveloperLabel: "육성 목표 읽기/쓰기",
     legacy: false,
   },
   {
@@ -351,7 +358,7 @@ export const API_USER_DATA_VALUE_DOCS = {
   readonly { kind: keyof typeof API_USER_DATA_VALUES; label: string; fields: string }[]
 >;
 
-export type ApiRouteMethod = "GET" | "POST" | "PATCH" | "DELETE";
+export type ApiRouteMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type ApiRouteParameter = {
   name: string;
   location: "query" | "path";
@@ -382,7 +389,13 @@ export type ApiRouteSpec = {
   };
   responseExample: { status: number; body: unknown };
   errors: readonly ApiPublicErrorCode[];
-  requestSchema?: "StudentRegistration" | "StudentPatch";
+  requestSchema?:
+    | "StudentRegistration"
+    | "StudentPatch"
+    | "ResourceUpdate"
+    | "OwnedFurnitureUpdate"
+    | "StudentGoalPatch"
+    | "GiftPlanReplacement";
   responseSchema:
     | "MeResponse"
     | "StudentListResponse"
@@ -396,7 +409,9 @@ export type ApiRouteSpec = {
     | "ResourceListResponse"
     | "OwnedFurnitureListResponse"
     | "StudentGoalListResponse"
-    | "GiftPlanListResponse";
+    | "StudentGoal"
+    | "GiftPlanListResponse"
+    | "StudentGiftPlanResponse";
 };
 
 const readErrors = [
@@ -773,6 +788,32 @@ export const API_ROUTES = [
     responseSchema: "ResourceListResponse",
   },
   {
+    id: "updateMyResources",
+    method: "PATCH",
+    path: "/me/resources",
+    displayPath: "/me/resources",
+    requiredScopes: ["account:write"],
+    summary: "보유 재화 수정",
+    parameters: [],
+    requestExample: {
+      path: "/me/resources",
+      headers: [{ name: "Content-Type", value: "application/json" }],
+      body: {
+        resources: [
+          { type: "item", uid: "10", quantity: 400 },
+          { type: "equipment", uid: "10", quantity: 0 },
+        ],
+      },
+    },
+    responseExample: {
+      status: 200,
+      body: { resources: [{ type: "item", uid: "10", quantity: 400 }] },
+    },
+    errors: [...writeErrors],
+    requestSchema: "ResourceUpdate",
+    responseSchema: "ResourceListResponse",
+  },
+  {
     id: "listMyFurniture",
     method: "GET",
     path: "/me/furniture",
@@ -783,6 +824,24 @@ export const API_ROUTES = [
     requestExample: { path: "/me/furniture", headers: readHeaders },
     responseExample: { status: 200, body: { furniture: [{ uid: "10", quantity: 2 }] } },
     errors: [...readErrors],
+    responseSchema: "OwnedFurnitureListResponse",
+  },
+  {
+    id: "updateMyFurniture",
+    method: "PATCH",
+    path: "/me/furniture",
+    displayPath: "/me/furniture",
+    requiredScopes: ["account:write"],
+    summary: "보유 가구 수정",
+    parameters: [],
+    requestExample: {
+      path: "/me/furniture",
+      headers: [{ name: "Content-Type", value: "application/json" }],
+      body: { furniture: [{ uid: "10", quantity: 3 }] },
+    },
+    responseExample: { status: 200, body: { furniture: [{ uid: "10", quantity: 3 }] } },
+    errors: [...writeErrors],
+    requestSchema: "OwnedFurnitureUpdate",
     responseSchema: "OwnedFurnitureListResponse",
   },
   {
@@ -802,6 +861,55 @@ export const API_ROUTES = [
     responseSchema: "StudentGoalListResponse",
   },
   {
+    id: "updateStudentGoal",
+    method: "PATCH",
+    path: "/goals/students/:studentUid",
+    displayPath: "/goals/students/:studentUid",
+    requiredScopes: ["goals:write"],
+    summary: "학생 육성 목표 수정",
+    parameters: [
+      {
+        name: "studentUid",
+        location: "path",
+        required: true,
+        description: "학생 찾기로 얻은 UID",
+        type: "string",
+        example: "10000",
+      },
+    ],
+    requestExample: {
+      path: "/goals/students/10000",
+      headers: [{ name: "Content-Type", value: "application/json" }],
+      body: { level: 90, skillEx: 5, abilityHp: null, bond: 50 },
+    },
+    responseExample: { status: 200, body: { studentUid: "10000", ...goalStateExample, bond: 50 } },
+    errors: [...writeErrors.slice(0, 3), "not_found", ...writeErrors.slice(3)],
+    requestSchema: "StudentGoalPatch",
+    responseSchema: "StudentGoal",
+  },
+  {
+    id: "deleteStudentGoal",
+    method: "DELETE",
+    path: "/goals/students/:studentUid",
+    displayPath: "/goals/students/:studentUid",
+    requiredScopes: ["goals:write"],
+    summary: "학생 육성 목표 삭제",
+    parameters: [
+      {
+        name: "studentUid",
+        location: "path",
+        required: true,
+        description: "학생 찾기로 얻은 UID",
+        type: "string",
+        example: "10000",
+      },
+    ],
+    requestExample: { path: "/goals/students/10000", headers: [] },
+    responseExample: { status: 200, body: { studentUid: "10000", deleted: true } },
+    errors: [...writeErrors.slice(0, 3), "not_found", ...writeErrors.slice(3)],
+    responseSchema: "StudentDeleteResponse",
+  },
+  {
     id: "listGiftPlans",
     method: "GET",
     path: "/goals/gifts",
@@ -816,6 +924,33 @@ export const API_ROUTES = [
     },
     errors: [...readErrors],
     responseSchema: "GiftPlanListResponse",
+  },
+  {
+    id: "replaceGiftPlan",
+    method: "PUT",
+    path: "/goals/gifts/:studentUid",
+    displayPath: "/goals/gifts/:studentUid",
+    requiredScopes: ["goals:write"],
+    summary: "학생 선물 계획 교체",
+    parameters: [
+      {
+        name: "studentUid",
+        location: "path",
+        required: true,
+        description: "학생 찾기로 얻은 UID",
+        type: "string",
+        example: "10000",
+      },
+    ],
+    requestExample: {
+      path: "/goals/gifts/10000",
+      headers: [{ name: "Content-Type", value: "application/json" }],
+      body: { gifts: [{ itemUid: "5003", quantity: 12 }] },
+    },
+    responseExample: { status: 200, body: { studentUid: "10000", gifts: [{ itemUid: "5003", quantity: 12 }] } },
+    errors: [...writeErrors.slice(0, 3), "not_found", ...writeErrors.slice(3)],
+    requestSchema: "GiftPlanReplacement",
+    responseSchema: "StudentGiftPlanResponse",
   },
 ] as const satisfies readonly ApiRouteSpec[];
 
@@ -832,10 +967,16 @@ export const API_ROUTE_GROUPS = [
       "patchRecruitedStudent",
       "deleteRecruitedStudent",
       "listMyResources",
+      "updateMyResources",
       "listMyFurniture",
+      "updateMyFurniture",
     ],
   },
-  { id: "goals", title: "육성 목표", routeIds: ["listStudentGoals", "listGiftPlans"] },
+  {
+    id: "goals",
+    title: "육성 목표",
+    routeIds: ["listStudentGoals", "updateStudentGoal", "deleteStudentGoal", "listGiftPlans", "replaceGiftPlan"],
+  },
 ] as const satisfies readonly { id: string; title: string; routeIds: readonly (typeof API_ROUTES)[number]["id"][] }[];
 
 export function routePathToOpenApiPath(path: string): string {

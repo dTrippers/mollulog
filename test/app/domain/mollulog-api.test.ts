@@ -75,9 +75,14 @@ describe("mollulog-api domain", () => {
       patchRecruitedStudent: ["account:write", "students:write"],
       deleteRecruitedStudent: ["account:write", "students:write"],
       listMyResources: ["account:read", "account:write"],
+      updateMyResources: ["account:write"],
       listMyFurniture: ["account:read", "account:write"],
-      listStudentGoals: ["goals:read"],
-      listGiftPlans: ["goals:read"],
+      updateMyFurniture: ["account:write"],
+      listStudentGoals: ["goals:read", "goals:write"],
+      updateStudentGoal: ["goals:write"],
+      deleteStudentGoal: ["goals:write"],
+      listGiftPlans: ["goals:read", "goals:write"],
+      replaceGiftPlan: ["goals:write"],
     };
 
     for (const route of API_ROUTES) {
@@ -93,7 +98,7 @@ describe("mollulog-api domain", () => {
   });
 
   it("documents only the scopes a new key or app can choose", () => {
-    expect(API_SELECTABLE_SCOPES).toEqual(["profile", "account:read", "account:write", "goals:read"]);
+    expect(API_SELECTABLE_SCOPES).toEqual(["profile", "account:read", "account:write", "goals:read", "goals:write"]);
     for (const route of API_ROUTES) {
       expect(documentedRouteScopes(route.requiredScopes).every((scope) => API_SELECTABLE_SCOPES.includes(scope))).toBe(
         true,
@@ -109,6 +114,8 @@ describe("mollulog-api domain", () => {
     expect(getDeveloperScopeLabels([...scopes])).toEqual(["프로필", "계정 데이터 읽기/쓰기", "육성 목표 읽기"]);
     expect(getUserScopeSummary([...scopes])).toBe("프로필 보기 · 계정 데이터 보기·변경 · 육성 목표 보기");
     expect(getDeveloperScopeLabels(["students:write"])).toEqual(["학생 읽기/쓰기"]);
+    expect(getDeveloperScopeLabels(["goals:write"])).toEqual(["육성 목표 읽기/쓰기"]);
+    expect(getUserScopeSummary(["goals:write"])).toBe("육성 목표 보기·변경");
     expect(getDeveloperScopeLabels(["students:read", "profile"])).toEqual(["프로필", "학생 읽기"]);
   });
 

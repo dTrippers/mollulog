@@ -1,6 +1,7 @@
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import { type CopyStatus, CopyStatusMessage, CopyTextButton } from "~/components/v2/features/developers/CopyTextButton";
+import type { ApiRouteMethod } from "~/domain/mollulog-api-spec";
 
 export function DocsSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -61,7 +62,7 @@ export function EndpointRow({
   children,
   initiallyOpen = false,
 }: {
-  method: "GET" | "POST" | "PATCH" | "DELETE";
+  method: ApiRouteMethod;
   path: string;
   summary: string;
   children: React.ReactNode;

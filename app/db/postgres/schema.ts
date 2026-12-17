@@ -12,6 +12,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { AccountLabel } from "~/domain/account-label";
+import type { InventoryAuditChange, InventoryAuditKind } from "~/domain/api-audit-history";
 import type { CacheRefreshJobStatus, CacheRefreshTaskName, CacheRefreshTaskResults } from "~/domain/cache-refresh";
 import type { CouponReward } from "~/domain/coupon";
 import type { FeedbackAdditional } from "~/domain/feedback";
@@ -1018,6 +1019,24 @@ export const pgStudentStateAuditsTable = pgTable(
   (table) => [
     index("student_state_audits_user_student_created_idx").on(table.userId, table.studentUid, table.createdAt),
   ],
+);
+
+/** One row per change of the owned resources or furniture made through the API, with every item it changed. */
+export const pgInventoryAuditsTable = pgTable(
+  "inventory_audits",
+  {
+    id: integer().primaryKey().generatedByDefaultAsIdentity(),
+    userId: integer("user_id").notNull(),
+    inventory: text().$type<InventoryAuditKind>().notNull(),
+    source: text().notNull(),
+    apiKeyUid: text("api_key_uid"),
+    apiKeyName: text("api_key_name"),
+    oauthApplicationUid: text("oauth_application_uid"),
+    oauthApplicationName: text("oauth_application_name"),
+    changes: jsonb().$type<InventoryAuditChange[]>().notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("inventory_audits_user_created_idx").on(table.userId, table.createdAt.desc())],
 );
 
 /** Personal API keys retain only a digest; the token itself is shown once at issuance. */

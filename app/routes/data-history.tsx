@@ -64,6 +64,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
         filter,
         studentsByUid: {} as Record<string, string>,
         itemNamesByUid: {} as Record<string, string>,
+        inventoryNamesByKey: {} as Record<string, string>,
         apiKeysByUid: {} as Record<
           string,
           { scopes: ApiScope[]; createdAt: string; expiresAt: string; revokedAt: string | null }
@@ -127,6 +128,10 @@ function HistoryContent() {
   const events = pages.flatMap((page) => page.events);
   const studentsByUid = Object.assign({}, ...pages.map((page) => page.studentsByUid)) as Record<string, string>;
   const itemNamesByUid = Object.assign({}, ...pages.map((page) => page.itemNamesByUid)) as Record<string, string>;
+  const inventoryNamesByKey = Object.assign({}, ...pages.map((page) => page.inventoryNamesByKey)) as Record<
+    string,
+    string
+  >;
   const apiKeysByUid = Object.assign({}, ...pages.map((page) => page.apiKeysByUid)) as Record<
     string,
     HistoryKeyMetadata
@@ -181,6 +186,7 @@ function HistoryContent() {
             events={events}
             studentsByUid={studentsByUid}
             itemNamesByUid={itemNamesByUid}
+            inventoryNamesByKey={inventoryNamesByKey}
             apiKeysByUid={apiKeysByUid}
           />
           {olderFailed ? (

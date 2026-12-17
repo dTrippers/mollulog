@@ -20,6 +20,8 @@ import {
   API_AUDIT_HISTORY_DIRECT_SOURCES,
   API_AUDIT_HISTORY_FILTERS,
   type ApiAuditHistoryFilter,
+  type InventoryAuditChange,
+  type InventoryAuditKind,
 } from "~/domain/api-audit-history";
 import {
   ApiInputError,
@@ -624,7 +626,7 @@ export async function deleteApiRecruitedStudent(
 
 export type ApiAuditEvent = {
   id: number;
-  kind: "student" | "key" | "connection";
+  kind: "student" | "key" | "connection" | "inventory";
   createdAt: string;
   studentUid: string | null;
   source: string;
@@ -639,6 +641,8 @@ export type ApiAuditEvent = {
   beforeState: Record<string, unknown> | null;
   afterState: Record<string, unknown> | null;
   action: "issued" | "revoked" | "connected" | "scopes_expanded" | "disconnected" | null;
+  inventory: InventoryAuditKind | null;
+  inventoryChanges: InventoryAuditChange[] | null;
 };
 
 function decodeAuditCursor(cursor: string): { createdAt: string; kind: string; id: number } | null {
@@ -648,7 +652,10 @@ function decodeAuditCursor(cursor: string): { createdAt: string; kind: string; i
       parsed.version !== 1 ||
       typeof parsed.createdAt !== "string" ||
       !Number.isSafeInteger(Date.parse(parsed.createdAt)) ||
-      (parsed.kind !== "key" && parsed.kind !== "student" && parsed.kind !== "connection") ||
+      (parsed.kind !== "key" &&
+        parsed.kind !== "student" &&
+        parsed.kind !== "connection" &&
+        parsed.kind !== "inventory") ||
       !Number.isSafeInteger(parsed.id)
     ) {
       return null;
@@ -688,7 +695,7 @@ export async function getApiAuditHistory(
     async (client) => {
       const result = await client.query<{
         id: number;
-        kind: "student" | "key" | "connection";
+        kind: "student" | "key" | "connection" | "inventory";
         created_at: Date;
         cursor_created_at: string;
         student_uid: string | null;
@@ -704,12 +711,15 @@ export async function getApiAuditHistory(
         scopes: ApiScope[] | null;
         disconnect_reason: "user" | "application_deleted" | null;
         grant_created_at: Date | null;
+        inventory: InventoryAuditKind | null;
+        changes: InventoryAuditChange[] | null;
       }>(
         `WITH events AS (
            SELECT id, 'student'::text AS kind, created_at, student_uid, source, source_ref,
                   api_key_uid, api_key_name, oauth_application_uid, oauth_application_name,
                   before_state, after_state, NULL::text AS action, NULL::text[] AS scopes,
-                  NULL::text AS disconnect_reason, NULL::timestamptz AS grant_created_at
+                  NULL::text AS disconnect_reason, NULL::timestamptz AS grant_created_at,
+                  NULL::text AS inventory, NULL::jsonb AS changes
              FROM student_state_audits
             WHERE user_id = $1 AND created_at >= now() - interval '1 year'
            UNION ALL
@@ -717,7 +727,8 @@ export async function getApiAuditHistory(
                   NULL::text AS source_ref, api_key_uid, api_key_name,
                   NULL::text AS oauth_application_uid, NULL::text AS oauth_application_name,
                   NULL::jsonb AS before_state, NULL::jsonb AS after_state, action, NULL::text[] AS scopes,
-                  NULL::text AS disconnect_reason, NULL::timestamptz AS grant_created_at
+                  NULL::text AS disconnect_reason, NULL::timestamptz AS grant_created_at,
+                  NULL::text AS inventory, NULL::jsonb AS changes
              FROM api_key_events
             WHERE user_id = $1 AND created_at >= now() - interval '1 year'
            UNION ALL
@@ -727,15 +738,25 @@ export async function getApiAuditHistory(
                   event.application_uid AS oauth_application_uid,
                   event.application_name AS oauth_application_name,
                   NULL::jsonb AS before_state, NULL::jsonb AS after_state, event.action,
-                  event.scopes, event.disconnect_reason, grant_row.created_at AS grant_created_at
+                  event.scopes, event.disconnect_reason, grant_row.created_at AS grant_created_at,
+                  NULL::text AS inventory, NULL::jsonb AS changes
              FROM oauth_connection_events event
              JOIN oauth_grants grant_row ON grant_row.id = event.grant_id
             WHERE event.user_id = $1 AND event.created_at >= now() - interval '1 year'
+           UNION ALL
+           SELECT id, 'inventory'::text AS kind, created_at, NULL::text AS student_uid, source,
+                  NULL::text AS source_ref, api_key_uid, api_key_name, oauth_application_uid, oauth_application_name,
+                  NULL::jsonb AS before_state, NULL::jsonb AS after_state, NULL::text AS action,
+                  NULL::text[] AS scopes, NULL::text AS disconnect_reason, NULL::timestamptz AS grant_created_at,
+                  inventory, changes
+             FROM inventory_audits
+            WHERE user_id = $1 AND created_at >= now() - interval '1 year'
          )
          SELECT id, kind, created_at,
                 to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
                 student_uid, source, source_ref, api_key_uid, api_key_name, oauth_application_uid,
-                oauth_application_name, before_state, after_state, action, scopes, disconnect_reason, grant_created_at
+                oauth_application_name, before_state, after_state, action, scopes, disconnect_reason, grant_created_at,
+                inventory, changes
            FROM events
           WHERE (
             $2::timestamptz IS NULL
@@ -752,7 +773,7 @@ export async function getApiAuditHistory(
               ))
               OR ($5 = 'data' AND kind = 'student' AND source = 'sync_draft')
               OR ($5 = 'recruitment' AND kind = 'student' AND source = 'recruitment_result')
-              OR ($5 = 'api' AND kind = 'student' AND source = 'api')
+              OR ($5 = 'api' AND kind IN ('student', 'inventory') AND source = 'api')
             )
           ORDER BY created_at DESC, kind ASC, id DESC
           LIMIT $6`,
@@ -784,6 +805,8 @@ export async function getApiAuditHistory(
         beforeState: row.before_state,
         afterState: row.after_state,
         action: row.action,
+        inventory: row.inventory,
+        inventoryChanges: row.changes,
       }));
       return {
         events: page,

@@ -1,4 +1,5 @@
 import type { ApiAuditHistoryFilter } from "~/domain/api-audit-history";
+import { getFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getItemCatalogResources } from "~/models/item-catalog";
 import type { ApiAuditEvent } from "~/models/mollulog-api";
 import { getApiAuditHistory, getPersonalApiKeys } from "~/models/mollulog-api";
@@ -15,6 +16,8 @@ export async function getDataHistoryView(
   filter: ApiAuditHistoryFilter;
   studentsByUid: Record<string, string>;
   itemNamesByUid: Record<string, string>;
+  /** Names of the resources and furniture that inventory changes list, keyed `item:<uid>`, `equipment:<uid>` or `furniture:<uid>`. */
+  inventoryNamesByKey: Record<string, string>;
   apiKeysByUid: Record<
     string,
     { scopes: ApiScope[]; createdAt: string; expiresAt: string; revokedAt: string | null }
@@ -26,6 +29,10 @@ export async function getDataHistoryView(
     getItemCatalogResources(env),
     getPersonalApiKeys(env, userId, { ctx }),
   ]);
+  // Furniture names come from another catalog, read only when the page lists a furniture change.
+  const furnitureCatalog = history.events.some((event) => event.inventory === "furniture")
+    ? await getFurnitureCatalogSource(env)
+    : null;
 
   return {
     events: history.events,
@@ -33,6 +40,10 @@ export async function getDataHistoryView(
     filter,
     studentsByUid: Object.fromEntries(students.map(({ uid, name }) => [uid, name])),
     itemNamesByUid: Object.fromEntries(itemResources.map(({ uid, name }) => [uid, name])),
+    inventoryNamesByKey: Object.fromEntries([
+      ...itemResources.map(({ type, uid, name }) => [`${type}:${uid}`, name]),
+      ...(furnitureCatalog?.furnitures ?? []).map(({ uid, name }) => [`furniture:${uid}`, name]),
+    ]),
     apiKeysByUid: Object.fromEntries(
       apiKeys.map(({ uid, scopes, createdAt, expiresAt, revokedAt }) => [
         uid,
