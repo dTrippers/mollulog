@@ -300,6 +300,15 @@ export function bucketTierCounts(tierCounts: { tier: number; count: number }[]):
   return result;
 }
 
+export type TierBucketShare = { bucket: (typeof TIER_BUCKETS)[number]; share: number };
+
+/** Each bucket's share of the counted tiers, in the order of `TIER_BUCKETS`. Every share is 0 when nothing counts. */
+export function tierBucketShares(tierCounts: { tier: number; count: number }[]): TierBucketShare[] {
+  const counts = bucketTierCounts(tierCounts);
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  return TIER_BUCKETS.map((bucket) => ({ bucket, share: total > 0 ? counts[bucket.key] / total : 0 }));
+}
+
 // The share of entries with the student decides whether a with/without comparison means anything: under 1% or over
 // 97% the other side has too few entries.
 export type ImpactState =
