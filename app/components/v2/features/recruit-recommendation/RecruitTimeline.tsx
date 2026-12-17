@@ -235,27 +235,32 @@ function TimelineItem({
         </div>
       </div>
       {content.hidden ? null : (
-        <ul className="mt-3 grid grid-cols-1 gap-2.5 @min-[40rem]/timeline:grid-cols-2 @min-[72rem]/timeline:grid-cols-3">
-          {entry.recommended.map(({ pickup, student, aiRecommended }) => {
-            const featured = isFeaturedRecruitRecommendation(goal, student.recommendation);
-            return (
-              <li key={pickup.favoriteKey} className={cn(featured && "@min-[40rem]/timeline:col-span-2")}>
-                <RecruitStudentCard
-                  goal={goal}
-                  pickup={pickup}
-                  student={student}
-                  aiRecommended={aiRecommended}
-                  featured={featured}
-                  substituteNames={substituteNames}
-                  timeZone={timeZone}
-                  open={openKey === tileKey(pickup)}
-                  onOpenChange={(open) => onOpenKeyChange(open ? tileKey(pickup) : null)}
-                />
-              </li>
-            );
-          })}
+        <>
+          {entry.recommended.length > 0 ? (
+            <ul className="mt-3 grid grid-cols-1 gap-2.5 @min-[40rem]/timeline:grid-cols-2 @min-[72rem]/timeline:grid-cols-3">
+              {entry.recommended.map(({ pickup, student, aiRecommended }) => {
+                const featured = isFeaturedRecruitRecommendation(goal, student.recommendation);
+                return (
+                  <li key={pickup.favoriteKey} className={cn(featured && "@min-[40rem]/timeline:col-span-2")}>
+                    <RecruitStudentCard
+                      goal={goal}
+                      pickup={pickup}
+                      student={student}
+                      aiRecommended={aiRecommended}
+                      featured={featured}
+                      substituteNames={substituteNames}
+                      timeZone={timeZone}
+                      open={openKey === tileKey(pickup)}
+                      onOpenChange={(open) => onOpenKeyChange(open ? tileKey(pickup) : null)}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          {/* The students without a card sit below the cards across the full width, without a surface of their own. */}
           {hasOthers ? (
-            <li className="flex flex-col gap-3 rounded-lg bg-v2-surface p-3">
+            <div className="mt-3 flex flex-col gap-3">
               {others.map(({ title, pickups }) => (
                 <StudentGroup key={title} title={title}>
                   {pickups.map(({ pickup, student }) => (
@@ -290,9 +295,9 @@ function TimelineItem({
                   ))}
                 </StudentGroup>
               ) : null}
-            </li>
+            </div>
           ) : null}
-        </ul>
+        </>
       )}
     </article>
   );
