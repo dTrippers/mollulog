@@ -83,11 +83,12 @@ export function hasRecruitRecommendation(
 }
 
 /**
- * The usage the tile's bosses reach, in percent: the service gives the bosses at 70% or more, or the ones at 30% or more
- * when none reaches 70%.
+ * The usage every boss of a tile with several bosses reaches, in percent. The service fills the tile with the bosses at
+ * 70% or more, or with the ones at 30% or more when none reaches 70%, and two or more bosses at 70% always make a general
+ * level 2 verdict from the statistics. The verdict tells, the usages cannot: they arrive rounded, so 69.6% reads 0.70.
  */
-export function recruitTileBossThreshold(bosses: readonly { usage: number }[]): 70 | 30 {
-  return bosses.length > 0 && bosses.every((boss) => boss.usage >= 0.7) ? 70 : 30;
+export function recruitTileBossThreshold(verdict: RecruitVerdict): 70 | 30 {
+  return verdict.kind === "general" && verdict.level === 2 && verdict.evidence !== "community" ? 70 : 30;
 }
 
 /** A recommendation the timeline gives more room: 최우선 and 우선, or the first three of the newbie order. */

@@ -4,6 +4,7 @@ import { tierBucketShares } from "~/domain/raid-season-detail";
 import {
   newbieGroupLabels,
   type RecruitGoal,
+  type RecruitVerdict,
   recruitEvidenceLabels,
   recruitTileBossThreshold,
 } from "~/domain/recruit-recommendation";
@@ -14,7 +15,6 @@ import type {
   RecruitRecommendationStudent,
 } from "~/models/recruit-recommendation-contract";
 import { v2FocusRing } from "../../layout/styles";
-import { AiRecommendedMark } from "../ai/AiMarks";
 import { TierStack } from "../raids/TierStack";
 import { StudentThumb } from "../students/StudentThumb";
 import { RecruitEvidencePanel } from "./RecruitEvidencePanel";
@@ -63,9 +63,8 @@ export function RecruitStudentCard({
   const { verdict } = recommendation;
   const evidence = newbie ? (newbie.evidence === "community" ? "community" : null) : verdict.evidence;
   const quiet = newbie === null && verdict.level === 1;
-  // 최우선 and 우선 are AI-recommended by definition, so the card marks only a 특정 보스 특화 whose boss comes after the
-  // pickup starts. The detail marks every AI-recommended student.
-  const showAiMark = newbie === null && aiRecommended && verdict.kind === "boss" && verdict.level === 2;
+  // The whole page is the AI's recommendation, so the card carries no "AI 추천" mark; the detail marks the
+  // AI-recommended students.
 
   return (
     <div
@@ -128,7 +127,6 @@ export function RecruitStudentCard({
             ) : (
               <VerdictPill goal={goal} verdict={verdict} />
             )}
-            {showAiMark ? <AiRecommendedMark /> : null}
             {evidence === "community" ? (
               <span className="text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary">
                 {recruitEvidenceLabels.community}
@@ -142,11 +140,11 @@ export function RecruitStudentCard({
             featured && "@min-[34rem]/card:col-span-1 @min-[34rem]/card:col-start-2",
           )}
         >
-          <BossUsageValue bosses={recommendation.tileBosses} />
+          <BossUsageValue bosses={recommendation.tileBosses} verdict={verdict} />
           <Value title="육성 수준">
             <GrowthValue growth={recommendation.growth} />
           </Value>
-          <Value title="평가">
+          <Value title="커뮤니티 평가">
             <CommunityLevel level={recommendation.communityLevel} dotClassName="w-3.5" />
           </Value>
         </dl>
@@ -184,12 +182,10 @@ function Value({ title, className, children }: { title: string; className?: stri
   );
 }
 
-const BOSS_ICON_LIMIT = 8;
-
-// The bosses the card summarizes. One boss: its image, name, a bar and the usage. Several: their images under the
-// usage they all reach (70%, or 30% when none reaches 70%), past and this schedule's seasons together. None: a line
-// that says so.
-function BossUsageValue({ bosses }: { bosses: RecruitBossUsage[] }) {
+// The bosses the card summarizes. One boss: its image, name, a bar and the usage. Several: all their images, wrapping,
+// under the usage they all reach (70%, or 30% when none reaches 70%), past and this schedule's seasons together. None: a
+// line that says so.
+function BossUsageValue({ bosses, verdict }: { bosses: RecruitBossUsage[]; verdict: RecruitVerdict }) {
   const className = "col-span-2 @min-[34rem]/card:col-span-1";
   const [first] = bosses;
   if (!first) {
@@ -216,17 +212,12 @@ function BossUsageValue({ bosses }: { bosses: RecruitBossUsage[] }) {
       </Value>
     );
   }
-  const shown = bosses.length > BOSS_ICON_LIMIT ? bosses.slice(0, BOSS_ICON_LIMIT - 1) : bosses;
-  const rest = bosses.length - shown.length;
   return (
-    <Value title={`채용률 ${recruitTileBossThreshold(bosses)}% 이상 보스`} className={className}>
+    <Value title={`채용률 ${recruitTileBossThreshold(verdict)}% 이상 보스`} className={className}>
       <span className="flex min-w-0 flex-wrap items-center gap-1">
-        {shown.map((boss) => (
+        {bosses.map((boss) => (
           <BossIcon key={`${boss.source}-${boss.bossUid}`} bossUid={boss.bossUid} bossName={boss.bossName} size="md" />
         ))}
-        {rest > 0 ? (
-          <span className="pl-0.5 text-xs font-semibold text-v2-fg-secondary tabular-nums">+{rest}</span>
-        ) : null}
       </span>
     </Value>
   );

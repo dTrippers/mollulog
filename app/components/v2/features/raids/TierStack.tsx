@@ -6,6 +6,7 @@ export function TierBucketLabel({ bucket }: { bucket: (typeof TIER_BUCKETS)[numb
   return bucket.weapon !== null ? (
     <span className="inline-flex items-center gap-0.5">
       <img src="/icons/exclusive_weapon.png" alt="" className="size-3 shrink-0" />
+      <span className="sr-only">고유무기 </span>
       {bucket.label}
     </span>
   ) : (

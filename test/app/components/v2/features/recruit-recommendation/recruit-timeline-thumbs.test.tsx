@@ -226,8 +226,9 @@ describe("RecruitTimeline student cards", () => {
                 {
                   pickup: nagusa,
                   student: recommended("10002", { kind: "general", level: 2, evidence: "community" }, [
-                    boss("c", 0.54, "past"),
-                    boss("d", 0.3, "past"),
+                    // 69.6% and 69.8% arrive rounded to 0.70 but sit in the 30% list.
+                    boss("c", 0.7, "past"),
+                    boss("d", 0.7, "past"),
                   ]),
                   aiRecommended: true,
                 },

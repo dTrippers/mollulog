@@ -21,10 +21,11 @@ const niche: RecruitVerdict = { kind: "boss", level: 1, evidence: "window" };
 const none: RecruitVerdict = { kind: null, level: 0, evidence: null };
 
 describe("recruitTileBossThreshold", () => {
-  it("is 70 when every tile boss reaches 70%, and 30 otherwise", () => {
-    expect(recruitTileBossThreshold([{ usage: 1 }, { usage: 0.7 }])).toBe(70);
-    expect(recruitTileBossThreshold([{ usage: 0.54 }, { usage: 0.3 }])).toBe(30);
-    expect(recruitTileBossThreshold([])).toBe(30);
+  it("is 70 for a general level 2 verdict from the statistics, and 30 otherwise", () => {
+    expect(recruitTileBossThreshold(top)).toBe(70);
+    expect(recruitTileBossThreshold({ kind: "general", level: 2, evidence: "community" })).toBe(30);
+    expect(recruitTileBossThreshold(niche)).toBe(30);
+    expect(recruitTileBossThreshold(optional)).toBe(30);
   });
 });
 
