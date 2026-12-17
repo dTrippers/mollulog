@@ -70,7 +70,7 @@ describe("data history timestamps", () => {
     );
 
     expect(screen.getByRole("heading", { name: "보유 재화" })).toBeTruthy();
-    expect(screen.getByText("3개 변경")).toBeTruthy();
+    expect(screen.getByText("3개 항목 변경")).toBeTruthy();
     expect(screen.getByText("Sync Tool")).toBeTruthy();
     expect(screen.getByText(/초급 활동 보고서/)).toBeTruthy();
     expect(screen.getByText(/녹슨 스프링/)).toBeTruthy();

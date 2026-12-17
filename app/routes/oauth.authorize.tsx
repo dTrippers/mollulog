@@ -14,14 +14,14 @@ import SenseiAvatar from "~/components/features/profile/SenseiAvatar";
 import { Button } from "~/components/v2/primitives/Button";
 import { useSignIn } from "~/contexts/SignInProvider";
 import {
-  API_SCOPES,
   API_SCOPE_REGISTRY,
+  API_SCOPES,
+  type ApiScope,
   apiScopesInclude,
   normalizeApiScopes,
-  type ApiScope,
+  withoutImpliedReadScopes,
 } from "~/domain/mollulog-api-spec";
 import { socialMeta } from "~/lib/seo";
-import { getSenseiById, type Sensei } from "~/models/sensei";
 import {
   getActiveOAuthGrant,
   getOAuthApplicationForClient,
@@ -29,6 +29,7 @@ import {
   OAuthInvalidGrantError,
   validateOAuthRedirectUri,
 } from "~/models/mollulog-oauth";
+import { getSenseiById, type Sensei } from "~/models/sensei";
 
 const oauthHeaders = {
   "Cache-Control": "private, no-store",
@@ -514,7 +515,7 @@ function ConsentScreen({ data: screen }: { data: ConsentScreenData }) {
           </dl>
 
           <ul aria-label="요청 권한" className="mt-4 space-y-3 rounded-lg bg-v2-inset p-3.5">
-            {screen.scopes.map((scope) => {
+            {withoutImpliedReadScopes(screen.scopes).map((scope) => {
               const wasGranted = granted.has(scope);
               const definition = API_SCOPE_REGISTRY[scope];
               return (

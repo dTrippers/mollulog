@@ -123,7 +123,7 @@ function HistoryEvent({
             ? "모집 등록"
             : "모집 해제"
           : event.kind === "inventory"
-            ? `${changes.length}개 변경`
+            ? `${changes.length}개 항목 변경`
             : groups.join(" · ");
   const title =
     event.kind === "connection"

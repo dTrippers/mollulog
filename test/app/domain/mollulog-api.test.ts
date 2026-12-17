@@ -28,6 +28,7 @@ import {
   getDeveloperScopeLabels,
   getUserScopeSummary,
   normalizeApiScopes,
+  withoutImpliedReadScopes,
 } from "~/domain/mollulog-api-spec";
 import { getAccumulatedRelationshipExpForLevel } from "~/domain/relationship-level";
 
@@ -115,6 +116,11 @@ describe("mollulog-api domain", () => {
     expect(getUserScopeSummary([...scopes])).toBe("프로필 보기 · 계정 데이터 보기·변경 · 육성 목표 보기");
     expect(getDeveloperScopeLabels(["students:write"])).toEqual(["학생 읽기/쓰기"]);
     expect(getDeveloperScopeLabels(["goals:write"])).toEqual(["육성 목표 읽기/쓰기"]);
+    expect(withoutImpliedReadScopes(["profile", "account:read", "account:write", "goals:read"])).toEqual([
+      "profile",
+      "account:write",
+      "goals:read",
+    ]);
     expect(getUserScopeSummary(["goals:write"])).toBe("육성 목표 보기·변경");
     expect(getDeveloperScopeLabels(["students:read", "profile"])).toEqual(["프로필", "학생 읽기"]);
   });

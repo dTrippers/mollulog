@@ -161,6 +161,15 @@ export function normalizeApiScopes(scopes: readonly ApiScope[]): ApiScope[] {
   return API_SCOPES.filter((scope) => normalized.has(scope));
 }
 
+/** The scopes to list one per line: a read scope whose write scope is also there goes without saying. */
+export function withoutImpliedReadScopes(scopes: readonly ApiScope[]): ApiScope[] {
+  const present = new Set(scopes);
+  const implied = new Set<ApiScope>(
+    API_SCOPE_RESOURCES.flatMap((resource) => (resource.write && present.has(resource.write) ? [resource.read] : [])),
+  );
+  return scopes.filter((scope) => !implied.has(scope));
+}
+
 /** Whether the granted scopes hold every scope asked for, as when an app asks again for what it was given. */
 export function apiScopesInclude(scopes: readonly ApiScope[], requiredScopes: readonly ApiScope[]): boolean {
   const granted = new Set(normalizeApiScopes(scopes));
@@ -350,9 +359,7 @@ export type ApiResourceType = keyof typeof API_USER_DATA_VALUES.resourceType;
 
 /** The fixed values each user data route group documents, with the fields that carry them. */
 export const API_USER_DATA_VALUE_DOCS = {
-  account: [
-    { kind: "resourceType", label: "보유 재화 종류", fields: "type" },
-  ],
+  account: [{ kind: "resourceType", label: "보유 재화 종류", fields: "type" }],
 } as const satisfies Record<
   string,
   readonly { kind: keyof typeof API_USER_DATA_VALUES; label: string; fields: string }[]
