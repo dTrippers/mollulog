@@ -263,7 +263,7 @@ describe("rank match request", () => {
 describe("collectRaidVideos", () => {
   it("fails loudly without its API keys", async () => {
     await expect(collectRaidVideos({ ...env, YOUTUBE_API_KEY: undefined } as Env)).rejects.toThrow("YOUTUBE_API_KEY");
-    await expect(collectRaidVideos({ ...env, ANTHROPIC_API_KEY: "" } as Env)).rejects.toThrow("ANTHROPIC_API_KEY");
+    await expect(collectRaidVideos({ ...env, ANTHROPIC_API_KEY: "" } as Env)).rejects.toThrow("Anthropic credentials");
     expect(findOpenRaidVideoCollectionRun).not.toHaveBeenCalled();
   });
 

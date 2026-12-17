@@ -63,7 +63,9 @@ describe("recruitment opinion classifier", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.anthropic.com/v1/messages");
-    expect(init?.headers).toMatchObject({ "x-api-key": "test-api-key", "anthropic-version": "2023-06-01" });
+    const headers = new Headers(init?.headers);
+    expect(headers.get("x-api-key")).toBe("test-api-key");
+    expect(headers.get("anthropic-version")).toBe("2023-06-01");
     expect(init?.signal).toBeInstanceOf(AbortSignal);
     const input = JSON.parse(String(init?.body));
     expect(input).toEqual({
@@ -95,7 +97,7 @@ describe("recruitment opinion classifier", () => {
     await expect(classifyRecruitmentOpinion(env, "본문")).rejects.toThrow();
   });
   it("rejects a missing key before sending an opinion", async () => {
-    await expect(classifyRecruitmentOpinion({}, "본문")).rejects.toThrow("ANTHROPIC_API_KEY");
+    await expect(classifyRecruitmentOpinion({}, "본문")).rejects.toThrow("Anthropic credentials");
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it("logs HTTP status without the provider's raw error or opinion", async () => {

@@ -51,7 +51,7 @@ import {
   messageUsage,
   parseStructuredResponse,
   RaidVideoAnthropicError,
-  requireAnthropicApiKey,
+  requireAnthropicCredentials,
   retrieveMessageBatch,
 } from "~/lib/raid-videos/anthropic.server";
 import { approximateClassificationScore } from "~/lib/raid-videos/approximate-score.server";
@@ -1537,7 +1537,7 @@ const STEPS: Array<{
 ];
 
 /**
- * One cron tick of the daily collection. Missing YOUTUBE_API_KEY or ANTHROPIC_API_KEY fails before any work. Any
+ * One cron tick of the daily collection. Missing YOUTUBE_API_KEY or Anthropic credentials fail before any work. Any
  * failure leaves the run open with its saved progress, except a message batch request that failed for good: the run
  * goes on through every step, then ends as failed (`step: "failed"`, completed) instead of done, and the tick that
  * completes it throws so the failure reaches monitoring. PostgreSQL decides whether a new run starts: none starts
@@ -1549,7 +1549,7 @@ export async function collectRaidVideos(
   options: RaidVideoCollectionOptions = {},
 ): Promise<RaidVideoCollectionTickResult> {
   requireYoutubeApiKey(env);
-  requireAnthropicApiKey(env);
+  requireAnthropicCredentials(env);
 
   const logger = getLogger(env, options.ctx, { job: "collectRaidVideos" });
   let run = await findOpenRaidVideoCollectionRun(env, { ctx: options.ctx });

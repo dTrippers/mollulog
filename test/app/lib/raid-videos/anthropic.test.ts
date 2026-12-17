@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import type { AnthropicEnv } from "~/lib/anthropic.server";
 import {
   createMessageBatch,
   fetchMessageBatchResults,
@@ -9,7 +10,7 @@ import {
   structuredOutputParams,
 } from "~/lib/raid-videos/anthropic.server";
 
-const env = { ANTHROPIC_API_KEY: "test-anthropic" } as Pick<Env, "ANTHROPIC_API_KEY">;
+const env: AnthropicEnv = { ANTHROPIC_API_KEY: "test-anthropic" };
 const params = structuredOutputParams({ system: "s", content: "c", schema: { type: "object" }, maxTokens: 10 });
 
 function jsonResponse(body: unknown, status = 200) {
@@ -35,7 +36,9 @@ describe("message batches", () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("https://api.anthropic.com/v1/messages/batches");
     expect(init?.method).toBe("POST");
-    expect(init?.headers).toMatchObject({ "x-api-key": "test-anthropic", "anthropic-version": "2023-06-01" });
+    const headers = new Headers(init?.headers);
+    expect(headers.get("x-api-key")).toBe("test-anthropic");
+    expect(headers.get("anthropic-version")).toBe("2023-06-01");
     const body = JSON.parse(init!.body as string);
     expect(body.requests).toEqual([
       {
