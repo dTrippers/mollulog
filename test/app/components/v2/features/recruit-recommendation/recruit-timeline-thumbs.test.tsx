@@ -166,3 +166,111 @@ describe("RecruitTimeline student thumbnails", () => {
     expect(revealed).toEqual(["event-1"]);
   });
 });
+
+function boss(bossUid: string, usage: number, source: "window" | "past") {
+  return {
+    bossUid,
+    bossName: bossUid,
+    usage,
+    source,
+    raidType: "total_assault" as const,
+    startAt: "2026-12-01T02:00:00.000Z",
+  };
+}
+
+function recommended(
+  studentUid: string,
+  verdict: RecruitRecommendationStudent["recommendation"]["verdict"],
+  tileBosses: ReturnType<typeof boss>[],
+): RecruitRecommendationStudent {
+  const student = judged(studentUid);
+  return {
+    ...student,
+    recommendation: {
+      ...student.recommendation,
+      verdict,
+      tileBosses,
+      bosses: tileBosses,
+      communityLevel: 2,
+      growth: {
+        sampleCount: 100,
+        distribution: [
+          { tier: 4, weaponTier: null, count: 40 },
+          { tier: 5, weaponTier: 2, count: 60 },
+        ],
+        modal: { tier: 5, weaponTier: 2, share: 0.6 },
+      },
+    },
+  };
+}
+
+describe("RecruitTimeline student cards", () => {
+  function renderCards() {
+    stubMatchMedia();
+    return render(
+      <MemoryRouter>
+        <RecruitTimeline
+          goal="platinum"
+          contents={[
+            {
+              content,
+              recommended: [
+                {
+                  pickup: juri,
+                  student: recommended("10001", { kind: "general", level: 2, evidence: "window" }, [
+                    boss("a", 1, "past"),
+                    boss("b", 0.8, "window"),
+                  ]),
+                  aiRecommended: true,
+                },
+                {
+                  pickup: nagusa,
+                  student: recommended("10002", { kind: "general", level: 2, evidence: "community" }, [
+                    boss("c", 0.54, "past"),
+                    boss("d", 0.3, "past"),
+                  ]),
+                  aiRecommended: true,
+                },
+                {
+                  pickup: niya,
+                  student: recommended("10003", { kind: "boss", level: 2, evidence: "window" }, [boss("e", 0.82, "window")]),
+                  aiRecommended: false,
+                },
+              ],
+              notRecommended: [],
+              pending: [],
+              recruited: [],
+            },
+          ]}
+          substituteNames={new Map()}
+          now={now}
+          timeZone="Asia/Seoul"
+          onRevealSpoiler={() => {}}
+        />
+      </MemoryRouter>,
+    );
+  }
+
+  it("titles several bosses by the usage they all reach, and shows one boss with its usage", () => {
+    renderCards();
+    const juriCard = screen.getByRole("button", { name: "주리(아르바이트) 근거" }).parentElement as HTMLElement;
+    expect(within(juriCard).getByText("채용률 70% 이상 보스")).toBeTruthy();
+    const nagusaCard = screen.getByRole("button", { name: "나구사 근거" }).parentElement as HTMLElement;
+    expect(within(nagusaCard).getByText("채용률 30% 이상 보스")).toBeTruthy();
+    const niyaCard = screen.getByRole("button", { name: "니야 근거" }).parentElement as HTMLElement;
+    expect(within(niyaCard).getByText("보스 채용률")).toBeTruthy();
+    expect(within(niyaCard).getByText("82%")).toBeTruthy();
+    expect(within(niyaCard).getByText("높음")).toBeTruthy();
+  });
+
+  it("opens the evidence from the card and keeps the heart a separate control", () => {
+    toggles.length = 0;
+    renderCards();
+    const open = screen.getByRole("button", { name: "니야 근거" });
+    fireEvent.click(screen.getByRole("button", { name: "니야 관심 학생에 등록, 12명 등록" }));
+    expect(toggles).toEqual([{ studentUid: "10003", favorited: true }]);
+    expect(open.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(open);
+    expect(open.getAttribute("aria-expanded")).toBe("true");
+  });
+});

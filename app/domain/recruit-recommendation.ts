@@ -82,4 +82,79 @@ export function hasRecruitRecommendation(
   return recommendation.verdict.kind !== null && recruitVerdictLabel(goal, recommendation.verdict) !== null;
 }
 
+/**
+ * The usage the tile's bosses reach, in percent: the service gives the bosses at 70% or more, or the ones at 30% or more
+ * when none reaches 70%.
+ */
+export function recruitTileBossThreshold(bosses: readonly { usage: number }[]): 70 | 30 {
+  return bosses.length > 0 && bosses.every((boss) => boss.usage >= 0.7) ? 70 : 30;
+}
+
+/** A recommendation the timeline gives more room: 최우선 and 우선, or the first three of the newbie order. */
+export function isFeaturedRecruitRecommendation(
+  goal: RecruitGoal,
+  recommendation: { verdict: RecruitVerdict; newbie: { rank: number } | null },
+): boolean {
+  if (goal === "newbie") return recommendation.newbie !== null && recommendation.newbie.rank <= 3;
+  return recommendation.verdict.kind === "general" && recommendation.verdict.level === 2;
+}
+
+export type RecruitDistributionKey = "top" | "special" | "optional" | "niche" | NewbieGroup;
+type NewbieGroup = "limited_support" | "limited" | "usual";
+
+export type RecruitDistributionEntry = { key: RecruitDistributionKey; label: string; count: number };
+
+const verdictDistributionKeys = ["top", "special", "optional", "niche"] as const;
+const newbieDistributionKeys = ["limited_support", "limited", "usual"] as const;
+
+function verdictDistributionKey(verdict: RecruitVerdict): (typeof verdictDistributionKeys)[number] | null {
+  if (verdict.kind === "general") return verdict.level === 2 ? "top" : verdict.level === 1 ? "optional" : null;
+  if (verdict.kind === "boss") return verdict.level === 2 ? "special" : verdict.level === 1 ? "niche" : null;
+  return null;
+}
+
+/**
+ * The recommended students counted once each, by verdict (최우선 or 우선, 특정 보스 특화, 여유 시, 특정 보스 기용), or for
+ * the newbie goal by the group of the newbie order. Groups without a student are left out.
+ */
+export function recruitDistribution(
+  goal: RecruitGoal,
+  students: readonly {
+    studentUid: string;
+    recommendation: { verdict: RecruitVerdict; newbie: { group: NewbieGroup } | null };
+  }[],
+): { total: number; entries: RecruitDistributionEntry[] } {
+  const keyByStudent = new Map<string, RecruitDistributionKey>();
+  for (const { studentUid, recommendation } of students) {
+    if (keyByStudent.has(studentUid)) continue;
+    const key =
+      goal === "newbie" ? (recommendation.newbie?.group ?? null) : verdictDistributionKey(recommendation.verdict);
+    if (key !== null) keyByStudent.set(studentUid, key);
+  }
+  const counts = new Map<RecruitDistributionKey, number>();
+  for (const key of keyByStudent.values()) counts.set(key, (counts.get(key) ?? 0) + 1);
+  const keys: readonly RecruitDistributionKey[] = goal === "newbie" ? newbieDistributionKeys : verdictDistributionKeys;
+  const entries = keys.flatMap((key): RecruitDistributionEntry[] => {
+    const count = counts.get(key) ?? 0;
+    if (count === 0) return [];
+    return [{ key, label: distributionLabel(goal, key), count }];
+  });
+  return { total: keyByStudent.size, entries };
+}
+
+function distributionLabel(goal: RecruitGoal, key: RecruitDistributionKey): string {
+  switch (key) {
+    case "top":
+      return goal === "top" ? "최우선" : "우선";
+    case "special":
+      return "특정 보스 특화";
+    case "optional":
+      return "여유 시";
+    case "niche":
+      return "특정 보스 기용";
+    default:
+      return newbieGroupLabels[key];
+  }
+}
+
 export const RECRUIT_GOAL_STORAGE_KEY = "recruit-recommendation::goal";
