@@ -31,10 +31,10 @@ import type { RecruitContentView, RecruitPickupView } from "./types";
 
 type TimelineContent = RecruitTimelineContent<RecruitContentView, RecruitPickupView>;
 
-// The upcoming pickups by date, on a rail of the dates as 미래시 groups them: each content with its recommended students
-// as cards, then one card with the students without a recommendation, the recruited ones, and the ones not judged yet as
-// thumbnails. The cards fill one column, two from a 40rem timeline, and three from 72rem; 최우선, 우선 and the first three
-// of the newbie order take two. One student's evidence is open at a time.
+// The upcoming pickups by date, as 미래시 lays out its feed: each content with its recommended students as cards, then
+// the students without a recommendation, the recruited ones, and the ones not judged yet as thumbnails below them. The
+// cards fill one column, two from a 40rem timeline, and three from 72rem; 최우선, 우선 and the first three of the newbie
+// order take two. One student's evidence is open at a time.
 export function RecruitTimeline({
   goal,
   contents,
@@ -64,27 +64,20 @@ export function RecruitTimeline({
     now,
   );
   return (
-    <div className="@container/timeline flex flex-col">
+    <div className="@container/timeline flex flex-col gap-1">
       {groups.map((group, index) => (
         <section
           key={group.groupDate ? formatInstantDateKey(group.groupDate, timeZone) : "live"}
           aria-label={group.groupDate ? undefined : "진행 중"}
-          className="relative pb-7 last:pb-0 @min-[40rem]/timeline:pl-7"
         >
-          {/* The rail joins the dates: from this date's dot to the next date's. */}
-          {index < groups.length - 1 ? (
-            <span
-              aria-hidden="true"
-              className="absolute top-3 bottom-0 left-[0.3125rem] hidden w-px bg-v2-divider @min-[40rem]/timeline:block"
-            />
-          ) : null}
-          <DateHeader groupDate={group.groupDate} now={now} timeZone={timeZone} />
-          <ol className="flex flex-col gap-6">
-            {group.contents.map((entry) => (
+          <DateDivider groupDate={group.groupDate} now={now} timeZone={timeZone} first={index === 0} />
+          <ol>
+            {group.contents.map((entry, contentIndex) => (
               <li key={entry.content.uid}>
                 <TimelineItem
                   goal={goal}
                   entry={entry}
+                  connectsNext={contentIndex < group.contents.length - 1}
                   substituteNames={substituteNames}
                   now={now}
                   timeZone={timeZone}
@@ -101,36 +94,25 @@ export function RecruitTimeline({
   );
 }
 
-// The date of a group with how far away it is, or 진행 중. On the rail its dot sits on the line; below the rail a rule
-// runs to the right edge, as on 미래시.
-function DateHeader({
+// As 미래시: the date and a rule to the right edge. The first date sits closer to the top.
+function DateDivider({
   groupDate,
   now,
   timeZone,
+  first,
 }: {
   groupDate: UtcIsoString | null;
   now: UtcIsoString;
   timeZone: string;
+  first: boolean;
 }) {
-  const rule = <span aria-hidden="true" className="h-px flex-1 bg-v2-divider @min-[40rem]/timeline:hidden" />;
-  const dot = (
-    <span
-      aria-hidden="true"
-      className="absolute top-2.5 -left-7 hidden size-[0.6875rem] -translate-y-1/2 items-center justify-center rounded-full bg-v2-canvas @min-[40rem]/timeline:flex"
-    >
-      {groupDate === null ? (
-        <LiveDot className="size-[0.4375rem]" />
-      ) : (
-        <span className="size-[0.4375rem] rounded-full bg-v2-fg-tertiary" />
-      )}
-    </span>
-  );
+  const className = cn("flex items-center gap-3 pb-3 text-xs leading-[1.125rem]", first ? "pt-1" : "pt-3");
+  const rule = <span aria-hidden="true" className="h-px flex-1 bg-v2-divider" />;
   if (groupDate === null) {
     return (
-      <div className="relative flex items-center gap-3 pb-3">
-        {dot}
-        <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-v2-live">
-          <LiveDot className="size-[0.4375rem] @min-[40rem]/timeline:hidden" />
+      <div className={className}>
+        <span className="flex shrink-0 items-center gap-1.5 font-semibold text-v2-live">
+          <LiveDot className="size-[0.4375rem]" />
           진행 중
         </span>
         {rule}
@@ -139,13 +121,10 @@ function DateHeader({
   }
   const parts = getDayDividerParts(groupDate, now, timeZone);
   return (
-    <div className="relative flex items-center gap-3 pb-3">
-      {dot}
-      <p className="flex shrink-0 items-center gap-2 text-v2-fg">
-        <span className="text-sm font-semibold tabular-nums">{parts.dateText}</span>
-        <span className="rounded bg-v2-inset px-1.5 py-0.5 text-xs leading-4 text-v2-fg-secondary tabular-nums">
-          {parts.relativeText}
-        </span>
+    <div className={className}>
+      <p className="flex shrink-0 items-baseline gap-2 text-v2-fg">
+        <span className="font-semibold tabular-nums">{parts.dateText}</span>
+        <span className="text-v2-fg-tertiary tabular-nums">{parts.relativeText}</span>
       </p>
       {rule}
     </div>
@@ -155,6 +134,7 @@ function DateHeader({
 function TimelineItem({
   goal,
   entry,
+  connectsNext,
   substituteNames,
   now,
   timeZone,
@@ -164,6 +144,7 @@ function TimelineItem({
 }: {
   goal: RecruitGoal;
   entry: TimelineContent;
+  connectsNext: boolean;
   substituteNames: ReadonlyMap<string, string>;
   now: UtcIsoString;
   timeZone: string;
@@ -181,124 +162,149 @@ function TimelineItem({
     { title: "모집한 학생", pickups: entry.recruited },
   ].filter((group) => group.pickups.length > 0);
   const hasOthers = others.length > 0 || entry.pending.length > 0;
+  // A content without a recommended student takes less space below it.
+  const quiet = content.hidden || entry.recommended.length === 0;
 
   return (
-    <article>
-      <div className="flex items-start gap-2.5">
-        <div className="shrink-0">
-          <ContentMedia
-            source={content.hidden ? { kind: "placeholder" } : content.mediaSource}
-            contentType={content.contentType}
-            typeLabel={content.typeLabel}
-            size="feed"
-          />
-        </div>
-        <div className="min-w-0 flex-1">
-          {content.hidden ? (
-            <div className="space-y-1">
-              <p className="text-base font-semibold text-v2-fg">스포일러가 포함되어 있어요</p>
-              <Button variant="secondary" onClick={() => onRevealSpoiler(content.uid)}>
-                <EyeIcon className="size-4" aria-hidden="true" />
-                내용 보기
-              </Button>
-            </div>
-          ) : (
-            <>
-              <ContentTitle content={content} />
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-v2-fg-tertiary">
-                <span>{content.typeLabel}</span>
-                <Separated>
-                  <span className="tabular-nums">
-                    {formatContentPeriod({
-                      since: content.since,
-                      until: content.until,
-                      endless: content.endless,
-                      contentType: content.contentType,
-                      timeZone,
-                    })}
-                  </span>
-                </Separated>
-                {remaining ? (
-                  <Separated>
-                    <RemainingLabel remaining={remaining} />
-                  </Separated>
-                ) : null}
-              </p>
-              {content.cautionText ? (
-                <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-v2-warning">
-                  <ClockIcon className="size-3.5" aria-hidden="true" />
-                  {content.cautionText}
-                </p>
-              ) : null}
-            </>
-          )}
-        </div>
+    <article
+      className={cn(
+        "relative grid grid-cols-[minmax(0,1fr)] @min-[40rem]/timeline:grid-cols-[2.75rem_minmax(0,1fr)] @min-[40rem]/timeline:gap-x-3.5",
+        quiet ? "pb-4 @min-[40rem]/timeline:pb-[1.125rem]" : "pb-6",
+      )}
+    >
+      {/* The contents of one date join on the image column; the join ends at the next date. */}
+      {connectsNext ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-[2.875rem] -bottom-1 left-[1.375rem] hidden w-px bg-v2-divider @min-[40rem]/timeline:block"
+        />
+      ) : null}
+      <div className="relative z-10 hidden self-start @min-[40rem]/timeline:block">
+        <ContentMedia
+          source={content.hidden ? { kind: "placeholder" } : content.mediaSource}
+          contentType={content.contentType}
+          typeLabel={content.typeLabel}
+          size="rail"
+        />
       </div>
-      {content.hidden ? null : (
-        <>
-          {entry.recommended.length > 0 ? (
-            <ul className="mt-3 grid grid-cols-1 gap-2.5 @min-[40rem]/timeline:grid-cols-2 @min-[72rem]/timeline:grid-cols-3">
-              {entry.recommended.map(({ pickup, student, aiRecommended }) => {
-                const featured = isFeaturedRecruitRecommendation(goal, student.recommendation);
-                return (
-                  <li key={pickup.favoriteKey} className={cn(featured && "@min-[40rem]/timeline:col-span-2")}>
-                    <RecruitStudentCard
-                      goal={goal}
-                      pickup={pickup}
-                      student={student}
-                      aiRecommended={aiRecommended}
-                      featured={featured}
-                      substituteNames={substituteNames}
-                      timeZone={timeZone}
-                      open={openKey === tileKey(pickup)}
-                      onOpenChange={(open) => onOpenKeyChange(open ? tileKey(pickup) : null)}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-          {/* The students without a card sit below the cards across the full width, without a surface of their own. */}
-          {hasOthers ? (
-            <div className="mt-3 flex flex-col gap-3">
-              {others.map(({ title, pickups }) => (
-                <StudentGroup key={title} title={title}>
-                  {pickups.map(({ pickup, student }) => (
-                    <li key={pickup.favoriteKey}>
-                      <PickupStudentThumb
+      <div className="min-w-0">
+        {/* Below the image column the image sits beside the title, so the rows keep the full width. */}
+        <div className="flex items-start gap-2.5">
+          <div className="shrink-0 @min-[40rem]/timeline:hidden">
+            <ContentMedia
+              source={content.hidden ? { kind: "placeholder" } : content.mediaSource}
+              contentType={content.contentType}
+              typeLabel={content.typeLabel}
+              size="feed"
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            {content.hidden ? (
+              <div className="space-y-1">
+                <p className="text-base font-semibold text-v2-fg">스포일러가 포함되어 있어요</p>
+                <Button variant="secondary" onClick={() => onRevealSpoiler(content.uid)}>
+                  <EyeIcon className="size-4" aria-hidden="true" />
+                  내용 보기
+                </Button>
+              </div>
+            ) : (
+              <>
+                <ContentTitle content={content} />
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-v2-fg-tertiary">
+                  <span>{content.typeLabel}</span>
+                  <Separated>
+                    <span className="tabular-nums">
+                      {formatContentPeriod({
+                        since: content.since,
+                        until: content.until,
+                        endless: content.endless,
+                        contentType: content.contentType,
+                        timeZone,
+                      })}
+                    </span>
+                  </Separated>
+                  {remaining ? (
+                    <Separated>
+                      <RemainingLabel remaining={remaining} />
+                    </Separated>
+                  ) : null}
+                </p>
+                {content.cautionText ? (
+                  <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-v2-warning">
+                    <ClockIcon className="size-3.5" aria-hidden="true" />
+                    {content.cautionText}
+                  </p>
+                ) : null}
+              </>
+            )}
+          </div>
+        </div>
+        {content.hidden ? null : (
+          <>
+            {entry.recommended.length > 0 ? (
+              <ul className="mt-2.5 grid grid-cols-1 gap-2.5 @min-[40rem]/timeline:grid-cols-2 @min-[72rem]/timeline:grid-cols-3">
+                {entry.recommended.map(({ pickup, student, aiRecommended }) => {
+                  const featured = isFeaturedRecruitRecommendation(goal, student.recommendation);
+                  return (
+                    <li key={pickup.favoriteKey} className={cn(featured && "@min-[40rem]/timeline:col-span-2")}>
+                      <RecruitStudentCard
                         goal={goal}
                         pickup={pickup}
                         student={student}
+                        aiRecommended={aiRecommended}
+                        featured={featured}
                         substituteNames={substituteNames}
                         timeZone={timeZone}
                         open={openKey === tileKey(pickup)}
                         onOpenChange={(open) => onOpenKeyChange(open ? tileKey(pickup) : null)}
                       />
                     </li>
-                  ))}
-                </StudentGroup>
-              ))}
-              {entry.pending.length > 0 ? (
-                <StudentGroup title="판정 준비 중">
-                  {entry.pending.map((pickup) => (
-                    <li key={pickup.favoriteKey}>
-                      <PickupStudentThumb
-                        goal={goal}
-                        pickup={pickup}
-                        student={null}
-                        substituteNames={substituteNames}
-                        timeZone={timeZone}
-                        open={false}
-                        onOpenChange={() => {}}
-                      />
-                    </li>
-                  ))}
-                </StudentGroup>
-              ) : null}
-            </div>
-          ) : null}
-        </>
-      )}
+                  );
+                })}
+              </ul>
+            ) : null}
+            {/* The students without a card sit below the cards across the full width, without a surface of their own. */}
+            {hasOthers ? (
+              <div className="mt-2.5 flex flex-col gap-3">
+                {others.map(({ title, pickups }) => (
+                  <StudentGroup key={title} title={title}>
+                    {pickups.map(({ pickup, student }) => (
+                      <li key={pickup.favoriteKey}>
+                        <PickupStudentThumb
+                          goal={goal}
+                          pickup={pickup}
+                          student={student}
+                          substituteNames={substituteNames}
+                          timeZone={timeZone}
+                          open={openKey === tileKey(pickup)}
+                          onOpenChange={(open) => onOpenKeyChange(open ? tileKey(pickup) : null)}
+                        />
+                      </li>
+                    ))}
+                  </StudentGroup>
+                ))}
+                {entry.pending.length > 0 ? (
+                  <StudentGroup title="판정 준비 중">
+                    {entry.pending.map((pickup) => (
+                      <li key={pickup.favoriteKey}>
+                        <PickupStudentThumb
+                          goal={goal}
+                          pickup={pickup}
+                          student={null}
+                          substituteNames={substituteNames}
+                          timeZone={timeZone}
+                          open={false}
+                          onOpenChange={() => {}}
+                        />
+                      </li>
+                    ))}
+                  </StudentGroup>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
     </article>
   );
 }

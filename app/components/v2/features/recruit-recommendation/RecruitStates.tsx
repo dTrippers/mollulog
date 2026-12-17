@@ -83,8 +83,8 @@ export function RecruitViewerNotice({ message, onRetry }: { message: string; onR
   );
 }
 
-// The page's title under the Arona Intelligence name, beside its mark, with the beta disclaimer as a quiet chip under
-// it. The ErrorBoundary shows the same header.
+// The page's title under the Arona Intelligence name, beside its mark, with the beta disclaimer under it. The
+// ErrorBoundary shows the same header.
 export function RecruitPageHeader() {
   return (
     <PageHeader
@@ -100,11 +100,11 @@ export function RecruitPageHeader() {
   );
 }
 
-// The beta disclaimer, one quiet chip under the page title.
+// The beta disclaimer, one quiet line under the page header.
 export function RecruitBetaNotice() {
   return (
-    <p className="mt-0.5 inline-flex items-center gap-[0.3125rem] rounded-full bg-v2-inset px-2.5 py-1 text-xs break-keep text-v2-fg-secondary">
-      <InformationCircleIcon className="size-3.5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
+    <p className="inline-flex items-center gap-[0.3125rem] text-xs break-keep text-v2-fg-tertiary">
+      <InformationCircleIcon className="size-3.5 shrink-0" aria-hidden="true" />
       아직 베타 단계라 추천이 정확하지 않을 수 있어요. 참고용으로만 봐주세요.
     </p>
   );
@@ -145,18 +145,23 @@ export function RecruitTimelineSkeleton() {
         </div>
         <Skeleton className="h-4 w-64" />
       </div>
-      <div aria-hidden="true" className="@min-[40rem]/timeline:pl-7">
-        <Skeleton className="mb-3 h-5 w-28" />
-        {skeletonContents.map((content) => (
-          <div key={content.key} className="pb-6">
+      <Skeleton className="mt-1 mb-3 h-4 w-24" />
+      {skeletonContents.map((content) => (
+        <div
+          key={content.key}
+          aria-hidden="true"
+          className="grid grid-cols-[minmax(0,1fr)] pb-6 @min-[40rem]/timeline:grid-cols-[2.75rem_minmax(0,1fr)] @min-[40rem]/timeline:gap-x-3.5"
+        >
+          <Skeleton className="hidden size-11 rounded-md @min-[40rem]/timeline:block" />
+          <div className="min-w-0">
             <div className="flex items-start gap-2.5">
-              <Skeleton className="size-10 rounded-md" />
+              <Skeleton className="size-10 rounded-md @min-[40rem]/timeline:hidden" />
               <div className="min-w-0">
                 <Skeleton className="mt-0.5 h-5 w-48" />
                 <Skeleton className="mt-1.5 h-3.5 w-40" />
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-1 gap-2.5 @min-[40rem]/timeline:grid-cols-2 @min-[72rem]/timeline:grid-cols-3">
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 @min-[40rem]/timeline:grid-cols-2 @min-[72rem]/timeline:grid-cols-3">
               {content.cards.map((card) => (
                 <div key={card} className="flex flex-col gap-3 rounded-lg bg-v2-surface p-3">
                   <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
@@ -171,8 +176,8 @@ export function RecruitTimelineSkeleton() {
               ))}
             </div>
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
     </div>
   );
 }
