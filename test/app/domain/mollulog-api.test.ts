@@ -64,7 +64,7 @@ describe("mollulog-api domain", () => {
   it("opens each route with any one of its scopes, legacy student scopes only on the student routes", () => {
     // []: game data any authenticated key or token reads.
     const openingScopesByRoute: Record<(typeof API_ROUTES)[number]["id"], readonly ApiScope[]> = {
-      getMe: ["profile", "account:read", "account:write"],
+      getMe: ["profile"],
       findStudents: [],
       listItems: [],
       listEquipment: [],
