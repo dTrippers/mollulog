@@ -648,7 +648,7 @@ export const API_ROUTES = [
     method: "GET",
     path: "/me",
     displayPath: "/me",
-    requiredScopes: ["profile", "account:read"],
+    requiredScopes: ["profile"],
     summary: "내 프로필",
     parameters: [],
     requestExample: {
