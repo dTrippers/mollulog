@@ -1035,6 +1035,7 @@ export const pgInventoryAuditsTable = pgTable(
     oauthApplicationName: text("oauth_application_name"),
     changes: jsonb().$type<InventoryAuditChange[]>().notNull(),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
   },
   (table) => [index("inventory_audits_user_created_idx").on(table.userId, table.createdAt.desc())],
 );

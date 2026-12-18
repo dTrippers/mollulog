@@ -9,7 +9,7 @@ const temporaryDirectories: string[] = [];
 type Fixture = {
   migrations?: Record<string, string>;
   schema?: string;
-  existing?: { migrations?: string[]; schema?: string[] };
+  existing?: { migrations?: string[]; schema?: string[]; standardColumns?: string[] };
 };
 
 function createFixture({ migrations = {}, schema = "", existing = {} }: Fixture) {
@@ -23,7 +23,14 @@ function createFixture({ migrations = {}, schema = "", existing = {} }: Fixture)
   const schemaFile = join(directory, "schema.ts");
   writeFileSync(schemaFile, schema);
   const listFile = join(directory, "existing-database-logic.json");
-  writeFileSync(listFile, JSON.stringify({ migrations: existing.migrations ?? [], schema: existing.schema ?? [] }));
+  writeFileSync(
+    listFile,
+    JSON.stringify({
+      migrations: existing.migrations ?? [],
+      schema: existing.schema ?? [],
+      standardColumns: existing.standardColumns ?? [],
+    }),
+  );
   return { migrationsDirectory, schemaFile, listFile };
 }
 
@@ -187,7 +194,7 @@ describe("PostgreSQL migration lint", () => {
     const result = lintFixture({
       migrations: {
         "20261201000100_create.sql": [
-          "CREATE TABLE example (id integer PRIMARY KEY, a text UNIQUE, b text, c text, UNIQUE (b, c));",
+          "CREATE TABLE example (id integer PRIMARY KEY, created_at timestamptz, updated_at timestamptz, a text UNIQUE, b text, c text, UNIQUE (b, c));",
           "CREATE INDEX example_a_idx ON example (a DESC NULLS LAST, id);",
           'CREATE UNIQUE INDEX IF NOT EXISTS example_b_uidx ON ONLY example USING btree (b COLLATE "C" text_pattern_ops);',
           "CREATE INDEX CONCURRENTLY example_c_idx ON public.example (c) INCLUDE (a);",
@@ -203,11 +210,11 @@ describe("PostgreSQL migration lint", () => {
     const result = lintFixture({
       migrations: {
         "20261201000100_create.sql": [
-          "CREATE TABLE a (id integer, b integer, c integer, CONSTRAINT a_pair_key UNIQUE NULLS NOT DISTINCT (b, c));",
+          "CREATE TABLE a (id integer, created_at timestamptz, updated_at timestamptz, b integer, c integer, CONSTRAINT a_pair_key UNIQUE NULLS NOT DISTINCT (b, c));",
           "CREATE INDEX a_b_idx ON a (b) WHERE b IS NOT NULL;",
           "CREATE INDEX a_c_idx ON a (lower(c::text));",
           "CREATE INDEX a_id_idx ON a (id) WHERE id > 0;",
-          "CREATE TABLE d (id integer);",
+          "CREATE TABLE d (id integer, created_at timestamptz, updated_at timestamptz);",
           "CREATE INDEX d_id_idx ON d (id) WHERE id > 0;",
           "",
         ].join("\n"),
@@ -241,8 +248,8 @@ describe("PostgreSQL migration lint", () => {
     const { migrationsDirectory, schemaFile, listFile } = createFixture({
       migrations: {
         "20261201000100_create.sql": [
-          "CREATE TABLE a (id integer PRIMARY KEY, b_id integer REFERENCES b(id), c_id integer REFERENCES c(id));",
-          "CREATE TABLE d (e_id integer REFERENCES e(id));",
+          "CREATE TABLE a (id integer PRIMARY KEY, created_at timestamptz, updated_at timestamptz, b_id integer REFERENCES b(id), c_id integer REFERENCES c(id));",
+          "CREATE TABLE d (id integer, created_at timestamptz, updated_at timestamptz, e_id integer REFERENCES e(id));",
           "CREATE FUNCTION fill() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;",
           "CREATE TRIGGER fill_before_insert BEFORE INSERT ON a FOR EACH ROW EXECUTE FUNCTION fill();",
           "",
@@ -282,7 +289,7 @@ describe("PostgreSQL migration lint", () => {
   it("keeps a foreign key that references a dropped table unless the drop cascades", () => {
     const migrations = (drop: string) => ({
       "20261201000100_create.sql":
-        "CREATE TABLE a (id integer PRIMARY KEY);\nCREATE TABLE b (a_id integer REFERENCES a(id));\n",
+        "CREATE TABLE a (id integer PRIMARY KEY, created_at timestamptz, updated_at timestamptz);\nCREATE TABLE b (id integer, created_at timestamptz, updated_at timestamptz, a_id integer REFERENCES a(id));\n",
       "20261201000200_drop.sql": `${drop}\n`,
     });
     const kept = lintFixture({ migrations: migrations("DROP TABLE a;") });
@@ -297,7 +304,8 @@ describe("PostgreSQL migration lint", () => {
   it("follows a renamed table", () => {
     const result = lintFixture({
       migrations: {
-        "20261201000100_create.sql": "CREATE TABLE a (b_id integer REFERENCES b(id));\n",
+        "20261201000100_create.sql":
+          "CREATE TABLE a (id integer, created_at timestamptz, updated_at timestamptz, b_id integer REFERENCES b(id));\n",
         "20261201000200_rename.sql":
           "ALTER TABLE a RENAME TO zzz_a;\nALTER TABLE zzz_a RENAME COLUMN b_id TO old_b_id;\n",
       },
@@ -441,7 +449,10 @@ export const pgCouponRegistrationsTable = pgTable(
 
   it("allows a listed existing item", () => {
     const result = lintFixture({
-      migrations: { "20261201000100_create.sql": "CREATE TABLE a (b_id integer REFERENCES b(id));\n" },
+      migrations: {
+        "20261201000100_create.sql":
+          "CREATE TABLE a (id integer, created_at timestamptz, updated_at timestamptz, b_id integer REFERENCES b(id));\n",
+      },
       existing: { migrations: ["foreign key a(b_id) references b"] },
     });
     expect(result.stderr).toBe("");
@@ -451,7 +462,8 @@ export const pgCouponRegistrationsTable = pgTable(
   it("rejects a listed migration item that no longer exists", () => {
     const result = lintFixture({
       migrations: {
-        "20261201000100_create.sql": "CREATE TABLE a (b_id integer REFERENCES b(id));\n",
+        "20261201000100_create.sql":
+          "CREATE TABLE a (id integer, created_at timestamptz, updated_at timestamptz, b_id integer REFERENCES b(id));\n",
         "20261201000200_drop.sql": "ALTER TABLE a DROP CONSTRAINT a_b_id_fkey;\n",
       },
       existing: { migrations: ["foreign key a(b_id) references b"] },
@@ -469,5 +481,60 @@ export const pgCouponRegistrationsTable = pgTable(
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("(schema) lists items that are no longer in the Drizzle schema");
     expect(result.stderr).toContain("- foreign key coupon_registrations(coupon_id) references coupons");
+  });
+
+  describe("standard columns", () => {
+    it("fails on a table without id, created_at or updated_at", () => {
+      const result = lintFixture({
+        migrations: {
+          "20261201000100_create.sql": "CREATE TABLE logs (id integer PRIMARY KEY, created_at timestamptz);\n",
+        },
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("Every table needs id, created_at, updated_at:");
+      expect(result.stderr).toContain("- table logs lacks updated_at (20261201000100_create.sql:1");
+    });
+
+    it("follows added, renamed and dropped columns and tables, and leaves out retired tables", () => {
+      const result = lintFixture({
+        migrations: {
+          "20261201000100_create.sql":
+            "CREATE TABLE a (id integer, created_at timestamptz, made_at timestamptz);\nCREATE TABLE b (value text);\nCREATE TABLE c (value text);\n",
+          "20261201000200_alter.sql":
+            "ALTER TABLE a RENAME COLUMN made_at TO updated_at;\nALTER TABLE b ADD COLUMN id integer, ADD COLUMN created_at timestamptz, ADD updated_at timestamptz, ADD CONSTRAINT b_id_key UNIQUE (id);\nALTER TABLE c RENAME TO zzz_c;\nCREATE TABLE d (value text);\nDROP TABLE d;\n",
+        },
+      });
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+    });
+
+    it("fails when a later migration drops a standard column", () => {
+      const result = lintFixture({
+        migrations: {
+          "20261201000100_create.sql": "CREATE TABLE a (id integer, created_at timestamptz, updated_at timestamptz);\n",
+          "20261201000200_alter.sql": "ALTER TABLE a DROP COLUMN updated_at;\n",
+        },
+      });
+      expect(result.stderr).toContain("- table a lacks updated_at");
+    });
+
+    it("allows a listed existing table and fails on a listed table that no longer lacks the columns", () => {
+      const listed = lintFixture({
+        migrations: { "20261201000100_create.sql": "CREATE TABLE logs (id integer, created_at timestamptz);\n" },
+        existing: { standardColumns: ["table logs lacks updated_at"] },
+      });
+      expect(listed.stderr).toBe("");
+      expect(listed.status).toBe(0);
+
+      const stale = lintFixture({
+        migrations: {
+          "20261201000100_create.sql":
+            "CREATE TABLE logs (id integer, created_at timestamptz, updated_at timestamptz);\n",
+        },
+        existing: { standardColumns: ["table logs lacks updated_at"] },
+      });
+      expect(stale.status).toBe(1);
+      expect(stale.stderr).toContain("(standardColumns) lists tables that no longer lack those columns");
+    });
   });
 });

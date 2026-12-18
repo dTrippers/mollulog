@@ -8,6 +8,7 @@ CREATE TABLE inventory_audits (
   oauth_application_uid text,
   oauth_application_name text,
   changes jsonb NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX inventory_audits_user_created_idx ON inventory_audits (user_id, created_at DESC);

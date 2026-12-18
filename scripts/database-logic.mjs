@@ -741,3 +741,87 @@ export function formatProblems({ source, listFile, newItems, staleKeys }) {
   }
   return lines;
 }
+
+// Every table has these columns (docs/data/database.md).
+export const STANDARD_COLUMNS = ["id", "created_at", "updated_at"];
+const TABLE_CONSTRAINT_ELEMENT = /^\s*(?:CONSTRAINT|PRIMARY|UNIQUE|FOREIGN|CHECK|EXCLUDE|LIKE)\b/i;
+const LEADING_IDENTIFIER = sqlPattern(String.raw`^\s*(IDENT)`);
+
+export function standardColumnsKey(item) {
+  return `table ${item.table} lacks ${item.missing.join(", ")}`;
+}
+
+// Replays the migrations in filename order, following each table's columns through CREATE TABLE, ALTER TABLE (ADD and
+// DROP COLUMN, RENAME COLUMN, RENAME TO) and DROP TABLE, and returns the tables that end without one of the standard
+// columns. A retired table (`zzz_` prefix) is left out.
+export function findTablesWithoutStandardColumns(directory) {
+  const tables = new Map();
+  for (const filename of sqlFiles(directory)) {
+    const source = readFileSync(resolve(directory, filename), "utf8");
+    for (const { text, offset } of splitTopLevel(maskSql(source), 0, ";")) {
+      const createTable = text.match(CREATE_TABLE);
+      if (createTable) {
+        const open = text.indexOf("(", createTable[0].length);
+        const close = open === -1 ? -1 : closingParenthesis(text, open);
+        if (close === -1) continue;
+        const columns = new Set();
+        for (const element of splitTopLevel(text.slice(open + 1, close), 0, ",")) {
+          if (TABLE_CONSTRAINT_ELEMENT.test(element.text)) continue;
+          const column = element.text.match(LEADING_IDENTIFIER);
+          if (column) columns.add(normalizeIdentifier(column[1]));
+        }
+        const index = offset + text.search(/\S/);
+        tables.set(normalizeIdentifier(createTable[1]), {
+          columns,
+          location: { filename, lineNumber: lineNumberAt(source, index), line: lineAt(source, index) },
+        });
+        continue;
+      }
+      const alterTable = text.match(ALTER_TABLE);
+      if (alterTable) {
+        let name = normalizeIdentifier(alterTable[1]);
+        for (const { text: action } of splitTopLevel(text.slice(alterTable[0].length), 0, ",")) {
+          const table = tables.get(name);
+          if (!table) break;
+          const renameTable = action.match(RENAME_TABLE_ACTION);
+          if (renameTable) {
+            tables.delete(name);
+            name = normalizeIdentifier(renameTable[1]);
+            tables.set(name, table);
+            continue;
+          }
+          if (DROP_CONSTRAINT_ACTION.test(action) || RENAME_CONSTRAINT_ACTION.test(action)) continue;
+          const renameColumn = action.match(RENAME_COLUMN_ACTION);
+          if (renameColumn) {
+            table.columns.delete(normalizeIdentifier(renameColumn[1]));
+            table.columns.add(normalizeIdentifier(renameColumn[2]));
+            continue;
+          }
+          const dropColumn = action.match(DROP_COLUMN_ACTION);
+          if (dropColumn) {
+            table.columns.delete(normalizeIdentifier(dropColumn[1]));
+            continue;
+          }
+          const add = action.match(ADD_ACTION);
+          if (add) {
+            const rest = action.slice(add[0].length);
+            if (TABLE_CONSTRAINT_ELEMENT.test(rest)) continue;
+            const column = rest.match(LEADING_IDENTIFIER);
+            if (column) table.columns.add(normalizeIdentifier(column[1]));
+          }
+        }
+        continue;
+      }
+      const dropTable = text.match(DROP_TABLE);
+      if (dropTable) for (const name of droppedNames(dropTable[1])) tables.delete(name);
+    }
+  }
+  return [...tables.entries()]
+    .filter(([name]) => !name.startsWith("zzz_"))
+    .map(([table, { columns, location }]) => ({
+      table,
+      missing: STANDARD_COLUMNS.filter((column) => !columns.has(column)),
+      location,
+    }))
+    .filter((item) => item.missing.length > 0);
+}

@@ -4,9 +4,35 @@ import {
   compareWithExistingItems,
   findDrizzleDatabaseLogic,
   findSqlDatabaseLogic,
+  findTablesWithoutStandardColumns,
   formatProblems,
   readExistingItems,
+  STANDARD_COLUMNS,
+  standardColumnsKey,
 } from "./database-logic.mjs";
+
+// Fails on a table the migrations leave without one of the standard columns, unless it is listed as existing, and on
+// a listed table that no longer lacks them.
+function standardColumnProblems(migrationsDirectory, listFile, existingKeys) {
+  const found = findTablesWithoutStandardColumns(migrationsDirectory);
+  const listed = new Set(existingKeys);
+  const foundKeys = new Set(found.map(standardColumnsKey));
+  const newItems = found.filter((item) => !listed.has(standardColumnsKey(item)));
+  const staleKeys = existingKeys.filter((key) => !foundKeys.has(key));
+  const lines = [];
+  if (newItems.length > 0) {
+    lines.push(`Every table needs ${STANDARD_COLUMNS.join(", ")}:`);
+    for (const item of newItems) {
+      const { filename, lineNumber, line } = item.location;
+      lines.push(`- ${standardColumnsKey(item)} (${filename}:${lineNumber} ${line})`);
+    }
+  }
+  if (staleKeys.length > 0) {
+    lines.push(`${listFile} (standardColumns) lists tables that no longer lack those columns. Remove them from the list:`);
+    for (const key of staleKeys) lines.push(`- ${key}`);
+  }
+  return lines;
+}
 
 // Fails on a foreign key, CHECK constraint, trigger, function, procedure, or index or unique constraint with an
 // expression, a WHERE clause or NULLS NOT DISTINCT that the migrations leave in the database or that the Drizzle schema
@@ -25,6 +51,7 @@ export function lintPostgresMigrations({ migrationsDirectory, schemaFile, listFi
       listFile: `${listFile} (schema)`,
       ...compareWithExistingItems(findDrizzleDatabaseLogic(schemaFile), existing.schema ?? []),
     }),
+    ...standardColumnProblems(migrationsDirectory, listFile, existing.standardColumns ?? []),
   ];
 }
 

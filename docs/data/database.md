@@ -24,7 +24,7 @@ Database access uses `withPostgresClient` from `app/lib/postgres.server.ts`. A r
 
 ## Schema and type rules
 
-- Every table has a generated `id` identity, `created_at`, and `updated_at` where the domain requires modification timestamps.
+- Every table has a generated `id` identity, `created_at` and `updated_at`, even one whose rows are never changed, such as an audit or event log. `pnpm run lint:postgres-migrations` checks it; the tables that existed without one of them when the rule was set are listed under `standardColumns` in `db/postgres/existing-database-logic.json`, and adding the column to one means removing its entry.
 - Use PostgreSQL-native `timestamptz`, `boolean`, `jsonb`, identity columns, indexes, and unique indexes.
 - Keep user-visible JSON/domain types at the repository boundary. Malformed required data is an explicit failure, not a fake empty value.
 - Keep natural-key uniqueness and ordering in the schema and query. Add an index for every repeated lookup/order path.

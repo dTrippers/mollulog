@@ -53,5 +53,19 @@
     "index knowledge_entries.knowledge_entries_active_published_idx",
     "index recruit_tickets.recruit_tickets_product_item_uidx",
     "index recruit_tickets.recruit_tickets_item_uidx"
+  ],
+  "standardColumns": [
+    "table pyroxene_guest_import_items lacks created_at, updated_at",
+    "table event_shop_state_history lacks updated_at",
+    "table navigation_menu_badges lacks id",
+    "table student_state_audits lacks updated_at",
+    "table student_state_migration_control lacks id, created_at",
+    "table api_keys lacks updated_at",
+    "table api_key_events lacks updated_at",
+    "table api_user_subjects lacks id, updated_at",
+    "table oauth_authorization_codes lacks updated_at",
+    "table oauth_access_tokens lacks created_at, updated_at",
+    "table oauth_connection_events lacks updated_at",
+    "table recruit_tickets lacks updated_at"
   ]
 }
