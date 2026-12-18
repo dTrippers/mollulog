@@ -581,8 +581,8 @@ describe("developers API documentation review fixes", () => {
   it("sizes a scrolling field table so the whole description shows beside the sticky name column", () => {
     const card = docsMain(renderDocsDom()).querySelector("#post-me-students");
     for (const [label, breakpoint] of [
-      ["파라미터", "37.5rem"],
-      ["응답 필드", "32.5rem"],
+      ["파라미터", "24.5rem"],
+      ["응답 필드", "26.25rem"],
     ] as const) {
       const region = card?.querySelector(`section[aria-label="${label}"]`);
       expect(region?.className).toContain("@container/table");

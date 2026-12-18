@@ -328,29 +328,31 @@ function formatNumber(value: number | null): string {
 type FieldTableKind = "body" | "response";
 
 /**
- * Column widths of the field tables. Where the table fits its region the columns share it by percentage. Where it
- * does not, the table scrolls and the description column takes exactly the width beside the sticky name column, so
- * at the end of the scroll the whole description shows right of the names (`100cqw` is the region's width).
+ * Column widths of the field tables. The columns share the table by percentage, and a region narrower than the
+ * table's minimum width scrolls it. Only where the sticky name column would cover the start of the description at
+ * the end of that scroll (a region narrower than the minimum width less the columns between name and description)
+ * does the description column take exactly the width beside the name column, so the whole description shows right
+ * of the names (`100cqw` is the region's width).
  */
 const fieldColumnWidths: Record<FieldTableKind, string[]> = {
   body: [
-    "w-[27%] @max-[37.5rem]/table:w-34",
-    "w-[9%] @max-[37.5rem]/table:w-12",
-    "w-[15%] @max-[37.5rem]/table:w-26",
-    "w-[11%] @max-[37.5rem]/table:w-12",
-    "@max-[37.5rem]/table:w-[calc(100cqw-8.5rem)]",
+    "w-[27%] @max-[24.5rem]/table:w-34",
+    "w-[9%] @max-[24.5rem]/table:w-12",
+    "w-[15%] @max-[24.5rem]/table:w-26",
+    "w-[11%] @max-[24.5rem]/table:w-12",
+    "@max-[24.5rem]/table:w-[calc(100cqw-8.5rem)]",
   ],
   response: [
-    "w-[34%] @max-[32.5rem]/table:w-34",
-    "w-[20%] @max-[32.5rem]/table:w-26",
-    "@max-[32.5rem]/table:w-[calc(100cqw-8.5rem)]",
+    "w-[34%] @max-[26.25rem]/table:w-34",
+    "w-[20%] @max-[26.25rem]/table:w-26",
+    "@max-[26.25rem]/table:w-[calc(100cqw-8.5rem)]",
   ],
 };
 
 /** The table width of a field table: at least its comfortable width where it fits, the column sum where it scrolls. */
 export const fieldTableClassNames: Record<FieldTableKind, string> = {
-  body: "table-fixed min-w-[37.5rem] @max-[37.5rem]/table:min-w-0",
-  response: "table-fixed min-w-[32.5rem] @max-[32.5rem]/table:min-w-0",
+  body: "table-fixed min-w-[37.5rem] @max-[24.5rem]/table:min-w-0",
+  response: "table-fixed min-w-[32.5rem] @max-[26.25rem]/table:min-w-0",
 };
 
 function FieldColumns({ kind }: { kind: FieldTableKind }) {
