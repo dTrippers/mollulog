@@ -21,6 +21,7 @@ import {
 } from "~/db/postgres/schema";
 import { patchCanonicalStudentState, withStudentStateProjection } from "~/db/postgres/student-state-projection";
 import { API_AUDIT_HISTORY_DIRECT_SOURCES, type ApiAuditHistoryFilter } from "~/domain/api-audit-history";
+import { API_RATE_WINDOW_MS, API_WRITE_LIMIT_PER_MINUTE } from "~/domain/mollulog-api-spec";
 import { withPostgresClient } from "~/lib/postgres.server";
 import {
   authenticatePersonalApiKey,
@@ -234,10 +235,11 @@ describePostgres("MolluLog API models against isolated PostgreSQL", () => {
       expect(firstReservation).toEqual({
         allowed: true,
         used: 1,
-        resetsAt: new Date(firstQuotaTime.getTime() + 10 * 60 * 1000),
+        resetsAt: new Date(firstQuotaTime.getTime() + API_RATE_WINDOW_MS),
       });
-      await admin.query("UPDATE api_write_quotas SET window_started_at = $1, request_count = 499 WHERE user_id = 5", [
+      await admin.query("UPDATE api_write_quotas SET window_started_at = $1, request_count = $2 WHERE user_id = 5", [
         firstQuotaTime,
+        API_WRITE_LIMIT_PER_MINUTE - 1,
       ]);
       const lastReservations = await Promise.all([
         reserveApiWriteQuota(env, 5, {}, new Date(firstQuotaTime.getTime() + 1_000)),
@@ -245,14 +247,15 @@ describePostgres("MolluLog API models against isolated PostgreSQL", () => {
       ]);
       expect(lastReservations.filter((value) => value.allowed)).toHaveLength(1);
       expect(lastReservations.filter((value) => !value.allowed)).toHaveLength(1);
-      await admin.query("UPDATE api_write_quotas SET window_started_at = $1, request_count = 500 WHERE user_id = 5", [
-        new Date(firstQuotaTime.getTime() - 11 * 60 * 1000),
+      await admin.query("UPDATE api_write_quotas SET window_started_at = $1, request_count = $2 WHERE user_id = 5", [
+        new Date(firstQuotaTime.getTime() - API_RATE_WINDOW_MS - 60_000),
+        API_WRITE_LIMIT_PER_MINUTE,
       ]);
       const resetQuota = await reserveApiWriteQuota(env, 5, {}, firstQuotaTime);
       expect(resetQuota).toEqual({
         allowed: true,
         used: 1,
-        resetsAt: new Date(firstQuotaTime.getTime() + 10 * 60 * 1000),
+        resetsAt: new Date(firstQuotaTime.getTime() + API_RATE_WINDOW_MS),
       });
 
       await admin.query(

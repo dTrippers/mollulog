@@ -26,12 +26,12 @@ export const API_GAME_DATA_MAX_AGE_SECONDS = 300;
 export const API_MAX_REQUEST_BYTES = 1024 * 1024;
 export const API_MAX_REQUEST_SIZE_TEXT = `${API_MAX_REQUEST_BYTES / (1024 * 1024)}MiB`;
 export const API_MAX_BOND_EXP = getAccumulatedRelationshipExpForLevel(100);
+// Reads and writes are counted per account in separate buckets over the same one-minute window. Cloudflare's rate
+// limiter, which counts reads, takes only a 10- or 60-second period.
+export const API_RATE_WINDOW_SECONDS = 60;
+export const API_RATE_WINDOW_MS = API_RATE_WINDOW_SECONDS * 1000;
 export const API_READ_LIMIT_PER_MINUTE = 60;
-export const API_READ_WINDOW_SECONDS = 60;
-export const API_READ_WINDOW_MS = API_READ_WINDOW_SECONDS * 1000;
-export const API_WRITE_LIMIT = 500;
-export const API_WRITE_WINDOW_MINUTES = 10;
-export const API_WRITE_WINDOW_MS = API_WRITE_WINDOW_MINUTES * 60 * 1000;
+export const API_WRITE_LIMIT_PER_MINUTE = 60;
 export const API_KEY_LIFETIME_MONTHS = 12;
 export const OAUTH_ACCESS_TOKEN_LIFETIME_MONTHS = 12;
 export const OAUTH_AUTHORIZATION_CODE_LIFETIME_SECONDS = 5 * 60;
@@ -296,6 +296,10 @@ export const API_STUDENT_STATE_FIELD_SPECS = {
 export type ApiStudentStateField = keyof typeof API_STUDENT_STATE_FIELD_SPECS;
 export type ApiPublicErrorCode = keyof typeof API_PUBLIC_ERRORS;
 
+/**
+ * The errors the API's own logic returns. They use only 400, 401, 403, 404, 429 and 500, and the code tells them
+ * apart; HTTP's own responses (201, 204, 304) are not errors and are not listed here.
+ */
 export const API_PUBLIC_ERRORS = {
   invalid_request: {
     status: 400,
@@ -323,7 +327,7 @@ export const API_PUBLIC_ERRORS = {
     description: "먼저 POST로 등록해주세요",
   },
   student_already_recruited: {
-    status: 409,
+    status: 400,
     title: "이미 등록한 학생",
     description: "값을 바꾸려면 PATCH로 보내주세요",
   },
@@ -338,7 +342,7 @@ export const API_PUBLIC_ERRORS = {
     description: "요청이 처리됐는지 알 수 없어요 · GET으로 확인한 뒤 필요하면 다시 보내주세요",
   },
   unavailable: {
-    status: 503,
+    status: 500,
     title: "잠시 사용할 수 없음",
     description: "요청을 처리하지 않았어요 · 잠시 후 다시 보내주세요",
   },
@@ -351,7 +355,7 @@ export const API_USER_DATA_VALUES = {
   resourceType: {
     item: "아이템 · /items에서 조회",
     equipment: "장비 · /equipment에서 조회",
-    unknown: "몰루로그가 아직 분류하지 않은 값",
+    unknown: "분류되지 않은 값",
   },
 } as const;
 

@@ -7,8 +7,7 @@ import {
   API_STUDENT_PAGE_SIZE,
   API_STUDENT_PAGE_SIZE_MAX,
   API_STUDENT_STATE_FIELD_SPECS,
-  API_WRITE_LIMIT,
-  API_WRITE_WINDOW_MINUTES,
+  API_WRITE_LIMIT_PER_MINUTE,
 } from "~/domain/mollulog-api-spec";
 import { getWeaponLevelMaxByTier } from "~/domain/student-growth-state";
 
@@ -79,7 +78,7 @@ export const API_GUIDE_COPY = {
   gameValueTable: { columns: ["종류", "값"] },
   pageLimits: [
     { label: "읽기 한도", value: `계정당 분당 ${API_READ_LIMIT_PER_MINUTE}회` },
-    { label: "쓰기 한도", value: `계정당 ${API_WRITE_WINDOW_MINUTES}분에 ${API_WRITE_LIMIT}회` },
+    { label: "쓰기 한도", value: `계정당 분당 ${API_WRITE_LIMIT_PER_MINUTE}회` },
     { label: "요청 크기", value: `본문 최대 ${API_MAX_REQUEST_SIZE_TEXT}` },
     { label: "키 유효 기간", value: `발급 후 ${formatKeyLifetime(API_KEY_LIFETIME_MONTHS)}` },
     { label: "재시도", value: "같은 요청을 다시 보내면 다시 처리돼요" },
@@ -174,7 +173,7 @@ export const API_GUIDE_FULL = {
     "`code`로 오류 종류를 구분하세요. 입력 오류면 `fields`에 문제 필드와 이유가 담겨요.",
   ],
   limits: [
-    `읽기는 계정당 분당 ${API_READ_LIMIT_PER_MINUTE}회, 쓰기는 계정당 ${API_WRITE_WINDOW_MINUTES}분에 ${API_WRITE_LIMIT}회까지예요.`,
+    `읽기는 계정당 분당 ${API_READ_LIMIT_PER_MINUTE}회, 쓰기는 계정당 분당 ${API_WRITE_LIMIT_PER_MINUTE}회까지예요. 읽기와 쓰기는 따로 세요.`,
     `요청 본문은 ${API_MAX_REQUEST_SIZE_TEXT}까지 보낼 수 있어요.`,
     `API 키는 발급 후 ${formatKeyLifetime(API_KEY_LIFETIME_MONTHS)} 동안 쓸 수 있어요.`,
   ],

@@ -1,5 +1,5 @@
 export const API_GAME_VALUE_UNKNOWN = "unknown";
-const API_GAME_VALUE_UNKNOWN_MEANING = "몰루로그가 아직 분류하지 않은 값";
+const API_GAME_VALUE_UNKNOWN_MEANING = "분류되지 않은 값";
 
 /**
  * The values the public API sends in its game data fields, with what each one means. They are MolluLog's own
@@ -111,11 +111,6 @@ export const API_GAME_VALUES = {
     consumable: "소모품 · 상자, 선택권, AP 회복 아이템 등",
     collectible: "수집품",
     recruit_point: "모집 포인트",
-    selection_package: "선택 패키지 · 글로벌 서버",
-    periodic_package: "월간·주간 패키지 · 글로벌 서버",
-    battle_pass: "배틀 패스 · 글로벌 서버",
-    attendance_package: "출석부 · 글로벌 서버",
-    streak_campaign: "업무응원 캠페인 · 글로벌 서버",
     unknown: API_GAME_VALUE_UNKNOWN_MEANING,
   },
   equipmentCategory: {

@@ -38,8 +38,8 @@ import type { ApiScope } from "~/domain/mollulog-api-spec";
 
 export {
   API_KEY_LIFETIME_MONTHS,
-  API_WRITE_LIMIT,
-  API_WRITE_WINDOW_MS,
+  API_RATE_WINDOW_MS,
+  API_WRITE_LIMIT_PER_MINUTE,
 } from "~/domain/mollulog-api-spec";
 
 export type ApiRepositoryOptions = { ctx?: ExecutionContext; createClient?: PostgresClientFactory };
@@ -310,7 +310,7 @@ export async function reserveApiWriteQuota(
             OR api_write_quotas.request_count < $3
          RETURNING window_started_at, request_count,
                    window_started_at + ($4::bigint * interval '1 millisecond') AS resets_at`,
-        [userId, now, mollulogApiSpec.API_WRITE_LIMIT, mollulogApiSpec.API_WRITE_WINDOW_MS],
+        [userId, now, mollulogApiSpec.API_WRITE_LIMIT_PER_MINUTE, mollulogApiSpec.API_RATE_WINDOW_MS],
       );
       if (reserved.rows[0]) {
         const row = reserved.rows[0];
@@ -320,7 +320,7 @@ export async function reserveApiWriteQuota(
         `SELECT window_started_at, request_count,
                 window_started_at + ($2::bigint * interval '1 millisecond') AS resets_at
            FROM api_write_quotas WHERE user_id = $1`,
-        [userId, mollulogApiSpec.API_WRITE_WINDOW_MS],
+        [userId, mollulogApiSpec.API_RATE_WINDOW_MS],
       );
       const row = current.rows[0];
       if (!row) throw new Error("API write quota reservation disappeared.");
