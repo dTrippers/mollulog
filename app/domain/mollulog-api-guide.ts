@@ -89,8 +89,6 @@ export const API_GUIDE_COPY = {
     range: "범위",
     values: (count: number) => `값 ${count}개`,
     children: (count: number) => `하위 필드 ${count}개`,
-    /** Labels of a response that has one shape per permission. */
-    variants: ["`account:read` 권한이 없으면", "`account:read` 권한이 있으면"],
   },
   /** Columns of the student state field table in llms-full.txt. */
   llmsFieldTable: {
@@ -139,10 +137,7 @@ export const API_GUIDE_COPY = {
     listFurniture: [],
     listRecruitedStudents: [],
     getRecruitedStudent: [],
-    registerRecruitedStudent: [
-      "studentUid, tier, weaponTier는 필수입니다.",
-      "`account:read` 권한이 있으면 응답에 현재 상태가 포함됩니다.",
-    ],
+    registerRecruitedStudent: ["studentUid, tier, weaponTier는 필수입니다."],
     patchRecruitedStudent: ["보낸 필드만 변경됩니다."],
     deleteRecruitedStudent: [
       "모집 등록, 현재 성장도, 인연·경험치를 삭제합니다.",
@@ -178,6 +173,8 @@ export const API_GUIDE_COPY = {
 } as const;
 
 const SCOPE_NORMALIZATION_RULE = "쓰기 권한을 선택하면 같은 항목의 읽기 권한도 함께 부여됩니다.";
+const REQUEST_SIZE_RULE = `요청 본문은 ${API_MAX_REQUEST_SIZE_TEXT}까지 보낼 수 있습니다.`;
+const RETRY_AFTER_RULE = "429 응답이면 Retry-After 초만큼 기다린 뒤 다시 보냅니다.";
 
 export const API_GUIDE_FULL = {
   overview: "몰루로그 계정으로 로그인하고, 게임 데이터를 읽고, 계정 데이터와 육성 목표를 읽고 쓰는 API입니다.",
@@ -211,13 +208,19 @@ export const API_GUIDE_FULL = {
   errorFields: ["`code`로 오류 종류를 구분합니다. 입력 오류이면 `fields`에 문제가 된 필드와 이유가 담깁니다."],
   limits: [
     `읽기는 계정당 분당 ${API_READ_LIMIT_PER_MINUTE}회, 쓰기는 계정당 분당 ${API_WRITE_LIMIT_PER_MINUTE}회까지입니다. 읽기와 쓰기는 따로 계산합니다.`,
-    `요청 본문은 ${API_MAX_REQUEST_SIZE_TEXT}까지 보낼 수 있습니다.`,
+    REQUEST_SIZE_RULE,
     `API 키는 발급 후 ${formatMonths(API_KEY_LIFETIME_MONTHS)} 동안 사용할 수 있습니다.`,
   ],
   retry: [
     "쓰기 요청은 멱등하지 않습니다. 결과를 알 수 없으면 GET으로 현재 상태를 확인한 뒤 다시 보냅니다.",
-    "429 응답이면 Retry-After 초만큼 기다린 뒤 다시 보냅니다.",
+    RETRY_AFTER_RULE,
   ],
+  /** The heading of the limits and retry rules in llms-full.txt and the OpenAPI description. */
+  limitsHeading: "한도와 재시도",
+  /** OpenAPI: the request body limit on each write and the Retry-After header of a 429. */
+  requestSizeRule: REQUEST_SIZE_RULE,
+  retryAfterRule: RETRY_AFTER_RULE,
+  retryAfterHeader: "다시 보내기 전에 기다릴 시간(초)",
   errorHandling: Object.fromEntries(
     Object.entries(API_PUBLIC_ERRORS).map(([code, error]) => [code, `${error.title} · ${error.description}`]),
   ),
@@ -454,6 +457,11 @@ export function getApiStudentStateFieldNotes(
         `${spec.min + 1} 이상은 목표 고유무기 성급이 ${weaponTierFirst + 1} 이상인 경우에만 허용 (저장된 목표 포함) · ${basis}`,
       );
     }
+  }
+
+  // A goal answers both tiers from one stored target tier (`toApiGoalTiers`), so they are null or set together.
+  if (kind === "response" && isGoal && (field === "tier" || field === "weaponTier")) {
+    notes.push(`\`${field === "tier" ? "weaponTier" : "tier"}\`와 둘 다 null이거나 둘 다 정수`);
   }
 
   const nullable = isGoal || spec.nullable;

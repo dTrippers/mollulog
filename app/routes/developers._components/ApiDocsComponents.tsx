@@ -11,7 +11,7 @@ import {
   isApiStudentStateField,
   routeTakesStudentState,
 } from "~/domain/mollulog-api-guide";
-import { type ApiSchemaField, getApiSchemaFieldVariants } from "~/domain/mollulog-api-schemas";
+import { type ApiSchemaField, getApiSchemaFields } from "~/domain/mollulog-api-schemas";
 import {
   type ApiRouteMethod,
   type ApiRouteSpec,
@@ -25,7 +25,7 @@ import { cn } from "~/lib/utils";
  * layouts, and near the top when the Aside is beside Main.
  */
 export const docsAnchorClassName =
-  "scroll-mt-[calc(var(--mobile-header-height,0px)+var(--v2-toolbar-sticky-height,0px)+3.5rem)] @min-[48rem]/page-available:scroll-mt-4";
+  "scroll-mt-[calc(var(--mobile-header-height,0px)+var(--v2-toolbar-sticky-height,var(--spacing-v2-row-min))+3.5rem)] @min-[48rem]/page-available:scroll-mt-4";
 
 const linkClassName = cn("text-v2-link underline-offset-4 hover:underline v2-interaction-transition", v2FocusRing);
 
@@ -110,7 +110,10 @@ export function BlockLabel({ children, className }: { children: ReactNode; class
   return <p className={cn("text-xs font-semibold text-v2-fg-tertiary", className)}>{children}</p>;
 }
 
-/** A horizontally scrollable table region; the first column stays in place while it scrolls. */
+/**
+ * A horizontally scrollable table region; the first column stays in place while it scrolls. The region is a size
+ * container, so a field table can size its last column to the width beside the first one (see FieldColumns).
+ */
 export function DataTable({
   label,
   minWidth = "min-w-[32rem]",
@@ -122,7 +125,7 @@ export function DataTable({
 }) {
   return (
     <section
-      className={cn("relative w-full overflow-x-auto rounded-sm", v2FocusRing)}
+      className={cn("@container/table relative w-full overflow-x-auto rounded-sm", v2FocusRing)}
       aria-label={label}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: A horizontally scrollable table needs keyboard scrolling.
       tabIndex={0}
@@ -324,9 +327,30 @@ function formatNumber(value: number | null): string {
 
 type FieldTableKind = "body" | "response";
 
+/**
+ * Column widths of the field tables. Where the table fits its region the columns share it by percentage. Where it
+ * does not, the table scrolls and the description column takes exactly the width beside the sticky name column, so
+ * at the end of the scroll the whole description shows right of the names (`100cqw` is the region's width).
+ */
 const fieldColumnWidths: Record<FieldTableKind, string[]> = {
-  body: ["w-[27%]", "w-[9%]", "w-[15%]", "w-[11%]", ""],
-  response: ["w-[34%]", "w-[20%]", ""],
+  body: [
+    "w-[27%] @max-[37.5rem]/table:w-34",
+    "w-[9%] @max-[37.5rem]/table:w-12",
+    "w-[15%] @max-[37.5rem]/table:w-26",
+    "w-[11%] @max-[37.5rem]/table:w-12",
+    "@max-[37.5rem]/table:w-[calc(100cqw-8.5rem)]",
+  ],
+  response: [
+    "w-[34%] @max-[32.5rem]/table:w-34",
+    "w-[20%] @max-[32.5rem]/table:w-26",
+    "@max-[32.5rem]/table:w-[calc(100cqw-8.5rem)]",
+  ],
+};
+
+/** The table width of a field table: at least its comfortable width where it fits, the column sum where it scrolls. */
+export const fieldTableClassNames: Record<FieldTableKind, string> = {
+  body: "table-fixed min-w-[37.5rem] @max-[37.5rem]/table:min-w-0",
+  response: "table-fixed min-w-[32.5rem] @max-[32.5rem]/table:min-w-0",
 };
 
 function FieldColumns({ kind }: { kind: FieldTableKind }) {
@@ -427,9 +451,9 @@ function RequiredCell({ required }: { required: boolean }) {
 }
 
 function ParameterTable({ route }: { route: ApiRouteSpec }) {
-  const bodyFields = route.requestSchema ? getApiSchemaFieldVariants(route.requestSchema)[0].fields : [];
+  const bodyFields = route.requestSchema ? getApiSchemaFields(route.requestSchema) : [];
   return (
-    <DataTable label={API_GUIDE_COPY.endpoint.parameters} minWidth="min-w-[37.5rem] table-fixed">
+    <DataTable label={API_GUIDE_COPY.endpoint.parameters} minWidth={fieldTableClassNames.body}>
       <FieldColumns kind="body" />
       <TableHeader columns={API_GUIDE_COPY.parameterTable.columns} />
       <tbody>
@@ -463,28 +487,15 @@ function ParameterTable({ route }: { route: ApiRouteSpec }) {
   );
 }
 
-function ResponseFieldTables({ route }: { route: ApiRouteSpec }) {
-  const variants = getApiSchemaFieldVariants(route.responseSchema);
+function ResponseFieldTable({ route }: { route: ApiRouteSpec }) {
   return (
-    <div className="space-y-2">
-      {variants.map((variant, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the shapes of one schema keep their order.
-        <div key={index} className="space-y-1">
-          {variants.length > 1 ? (
-            <BlockLabel className="mt-2">
-              <InlineCodeText text={API_GUIDE_COPY.fieldTable.variants[index] ?? ""} />
-            </BlockLabel>
-          ) : null}
-          <DataTable label={API_GUIDE_COPY.endpoint.responseFields} minWidth="min-w-[32.5rem] table-fixed">
-            <FieldColumns kind="response" />
-            <TableHeader columns={API_GUIDE_COPY.fieldTable.columns} />
-            <tbody>
-              <FieldRows fields={variant.fields} parentPath={null} route={route} kind="response" />
-            </tbody>
-          </DataTable>
-        </div>
-      ))}
-    </div>
+    <DataTable label={API_GUIDE_COPY.endpoint.responseFields} minWidth={fieldTableClassNames.response}>
+      <FieldColumns kind="response" />
+      <TableHeader columns={API_GUIDE_COPY.fieldTable.columns} />
+      <tbody>
+        <FieldRows fields={getApiSchemaFields(route.responseSchema)} parentPath={null} route={route} kind="response" />
+      </tbody>
+    </DataTable>
   );
 }
 
@@ -579,7 +590,7 @@ export function RouteCard({ route, baseUrl, siteHost }: { route: ApiRouteSpec; b
           </div>
           <div className="min-w-0 space-y-1 @min-[62.5rem]/docs:col-start-1">
             <BlockLabel>{copy.responseFields}</BlockLabel>
-            <ResponseFieldTables route={route} />
+            <ResponseFieldTable route={route} />
           </div>
         </div>
       </details>

@@ -302,17 +302,6 @@ export const API_SCHEMAS = {
   },
   RecruitedStudentListResponse: listSchema("students", "모집 학생 목록", "RecruitedStudentState", true),
   RecruitedStudentResponse: { $ref: "#/components/schemas/RecruitedStudentState" },
-  StudentWriteResponse: {
-    oneOf: [
-      {
-        type: "object",
-        additionalProperties: false,
-        properties: { studentUid: { type: "string", description: STUDENT_UID_DESCRIPTION } },
-        required: ["studentUid"],
-      },
-      { $ref: "#/components/schemas/RecruitedStudentState" },
-    ],
-  },
   StudentDeleteResponse: {
     type: "object",
     additionalProperties: false,
@@ -592,6 +581,13 @@ export function getApiSchemaFieldVariants(name: ApiSchemaName): ApiSchemaFieldVa
     collectFields(variant, "", fields);
     return { fields };
   });
+}
+
+/** The fields of a body that has one shape, as every documented request and response body has. */
+export function getApiSchemaFields(name: ApiSchemaName): ApiSchemaField[] {
+  const variants = getApiSchemaFieldVariants(name);
+  if (variants.length !== 1) throw new Error(`The schema ${name} has ${variants.length} shapes; document one.`);
+  return variants[0].fields;
 }
 
 /** The description of a body as a whole, such as how null is read in it. */

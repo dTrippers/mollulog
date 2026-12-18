@@ -426,7 +426,6 @@ export type ApiRouteSpec = {
     | "FurnitureListResponse"
     | "RecruitedStudentListResponse"
     | "RecruitedStudentResponse"
-    | "StudentWriteResponse"
     | "StudentDeleteResponse"
     | "ResourceListResponse"
     | "OwnedFurnitureListResponse"
@@ -476,7 +475,7 @@ function uidsParameter(resourceLabel: string) {
     name: "uids",
     location: "query",
     required: false,
-    description: `쉼표로 구분한 ${resourceLabel} UID (최대 ${API_GAME_DATA_UIDS_MAX}개)`,
+    description: `쉼표로 구분한 ${resourceLabel} UID (최대 ${API_GAME_DATA_UIDS_MAX}개) · \`limit\`·\`cursor\`와 함께 보낼 수 없음`,
     type: "string",
     example: "10,10000",
   } as const satisfies ApiRouteParameter;
@@ -734,10 +733,20 @@ export const API_ROUTES = [
       headers: [{ name: "Content-Type", value: "application/json" }],
       body: { studentUid: "10000", tier: 5, weaponTier: 0, level: 90 },
     },
-    responseExample: { status: 201, body: { studentUid: "10000" } },
+    // A new record: the fields the request leaves out are null (`registerApiRecruitedStudent`).
+    responseExample: {
+      status: 201,
+      body: {
+        studentUid: "10000",
+        ...Object.fromEntries(Object.keys(stateExample).map((field) => [field, null])),
+        tier: 5,
+        weaponTier: 0,
+        level: 90,
+      },
+    },
     errors: [...writeErrors.slice(0, 3), "not_found", "student_already_recruited", ...writeErrors.slice(3)],
     requestSchema: "StudentRegistration",
-    responseSchema: "StudentWriteResponse",
+    responseSchema: "RecruitedStudentResponse",
   },
   {
     id: "patchRecruitedStudent",
@@ -761,10 +770,10 @@ export const API_ROUTES = [
       headers: [{ name: "Content-Type", value: "application/json" }],
       body: { level: 90, bond: 20 },
     },
-    responseExample: { status: 200, body: { studentUid: "10000" } },
+    responseExample: { status: 200, body: { studentUid: "10000", ...stateExample } },
     errors: [...writeErrors.slice(0, 3), "not_found", "student_not_recruited", ...writeErrors.slice(3)],
     requestSchema: "StudentPatch",
-    responseSchema: "StudentWriteResponse",
+    responseSchema: "RecruitedStudentResponse",
   },
   {
     id: "deleteRecruitedStudent",

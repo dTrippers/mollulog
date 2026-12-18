@@ -55,9 +55,72 @@ function ancestors(target: HTMLElement): HTMLElement[] {
   return nodes;
 }
 
+export type TocTargetBox = { id: string; top: number; bottom: number };
+
 /**
- * The block the reader is in: the last `[data-toc-target]` whose top has passed a line a little below the top of the
- * viewport. Both tables of contents listen for the same event, so the Aside and the stacked row agree.
+ * The table-of-contents entry for where the reader is, from the boxes of the `[data-toc-target]` blocks in page order.
+ * - A block is passed once its top reaches `line`, the height an anchor jump leaves it at (below the sticky header,
+ *   tabs and table-of-contents row) or a little further down the viewport. The last passed block is current.
+ * - Blocks side by side share a top. Among those, the one the reader jumped to (`hash`) wins.
+ * - At the end of the page the last blocks never reach the line, so the jumped-to block wins while it is in view, and
+ *   the last block otherwise. `hash` is the block that holds the hash target and the target's own top: an error row
+ *   lands the reader in the errors block.
+ */
+export function pickCurrentTocId({
+  targets,
+  line,
+  viewportHeight,
+  hash,
+}: {
+  targets: readonly TocTargetBox[];
+  line: number;
+  viewportHeight: number;
+  hash: { tocId: string; top: number } | null;
+}): string | null {
+  if (targets.length === 0) return null;
+  let lineIndex = -1;
+  for (const [index, target] of targets.entries()) {
+    if (target.top <= line) lineIndex = index;
+    else break;
+  }
+  const hashIndex = hash ? targets.findIndex((target) => target.id === hash.tocId) : -1;
+  let current = lineIndex >= 0 ? targets[lineIndex] : targets[0];
+  if (lineIndex >= 0 && hashIndex >= 0 && hashIndex <= lineIndex) {
+    const sameTop = targets.slice(0, lineIndex + 1).filter((target) => Math.abs(target.top - current.top) < 1);
+    if (sameTop.some((target) => target.id === hash?.tocId)) current = targets[hashIndex];
+  }
+  const last = targets[targets.length - 1];
+  if (last.bottom <= viewportHeight + 1) {
+    const currentIndex = targets.indexOf(current);
+    const hashInView = hash !== null && hash.top >= 0 && hash.top < viewportHeight;
+    current = hashInView && hashIndex >= Math.max(currentIndex, 0) ? targets[hashIndex] : last;
+  }
+  return current.id;
+}
+
+/**
+ * The line a block's top must reach to count as passed: a little below where an anchor jump leaves it (its scroll
+ * margin, the height of what is pinned above it), or 30% down the viewport and at most 160px, whichever is lower.
+ */
+export function tocPassLine(anchorOffset: number, viewportHeight: number): number {
+  return Math.max(anchorOffset + 8, Math.min(160, viewportHeight * 0.3));
+}
+
+function passLine(targets: readonly HTMLElement[]): number {
+  const anchorOffset = targets[0] ? Number.parseFloat(getComputedStyle(targets[0]).scrollMarginTop) || 0 : 0;
+  return tocPassLine(anchorOffset, window.innerHeight);
+}
+
+function hashBox(): { tocId: string; top: number } | null {
+  const id = decodeURIComponent(window.location.hash.slice(1));
+  const target = id ? document.getElementById(id) : null;
+  const block = target?.closest<HTMLElement>("[data-toc-target]");
+  return target && block ? { tocId: block.id, top: target.getBoundingClientRect().top } : null;
+}
+
+/**
+ * Tracks the block the reader is in (see `pickCurrentTocId`). Both tables of contents listen for the same event, so
+ * the Aside and the stacked row agree.
  */
 export function useApiDocsScrollSpy() {
   useEffect(() => {
@@ -65,25 +128,16 @@ export function useApiDocsScrollSpy() {
     let current: string | null = null;
     const update = () => {
       frame = 0;
-      const targets = Array.from(document.querySelectorAll<HTMLElement>("[data-toc-target]"));
-      const line = Math.min(160, window.innerHeight * 0.3);
-      let next: string | null = targets[0]?.id ?? null;
-      let lineIndex = 0;
-      for (const [index, target] of targets.entries()) {
-        if (target.getBoundingClientRect().top - line <= 0) {
-          next = target.id;
-          lineIndex = index;
-        } else break;
-      }
-      // At the end of the page the last blocks can never reach the line. There the reader is at the block they jumped
-      // to, when it is in view, or else at the last block.
-      const last = targets.at(-1);
-      if (last && last.getBoundingClientRect().bottom <= window.innerHeight + 1) {
-        const hashIndex = targets.findIndex((target) => target.id === decodeURIComponent(window.location.hash.slice(1)));
-        const hashTop = hashIndex >= 0 ? targets[hashIndex].getBoundingClientRect().top : -1;
-        next =
-          hashIndex >= lineIndex && hashTop >= 0 && hashTop < window.innerHeight ? targets[hashIndex].id : last.id;
-      }
+      const elements = Array.from(document.querySelectorAll<HTMLElement>("[data-toc-target]"));
+      const next = pickCurrentTocId({
+        targets: elements.map((element) => {
+          const box = element.getBoundingClientRect();
+          return { id: element.id, top: box.top, bottom: box.bottom };
+        }),
+        line: passLine(elements),
+        viewportHeight: window.innerHeight,
+        hash: hashBox(),
+      });
       if (next !== current) {
         current = next;
         window.dispatchEvent(new CustomEvent(TOC_CHANGE_EVENT, { detail: next }));
@@ -120,6 +174,12 @@ export function useApiDocsScrollSpy() {
       window.removeEventListener("hashchange", onHashChange);
     };
   }, []);
+}
+
+function tocLink(scope: HTMLElement | null, id: string): HTMLElement | undefined {
+  return Array.from(scope?.querySelectorAll<HTMLElement>("[data-toc-link]") ?? []).find(
+    (link) => link.dataset.tocLink === id,
+  );
 }
 
 function useCurrentTocId() {
@@ -182,7 +242,7 @@ export function ApiDocsAsideToc() {
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!currentId) return;
-    const link = navRef.current?.querySelector<HTMLElement>(`[data-toc-link="${CSS.escape(currentId)}"]`);
+    const link = tocLink(navRef.current, currentId);
     const aside = navRef.current?.closest<HTMLElement>(".v2-aside");
     if (!link || !aside) return;
     const linkBox = link.getBoundingClientRect();
@@ -199,7 +259,11 @@ export function ApiDocsAsideToc() {
   );
 }
 
-/** The table of contents on stacked layouts: one sticky row that opens the list and shows where the reader is. */
+/**
+ * The table of contents on stacked layouts: one sticky row that opens the list and shows where the reader is. It pins
+ * below the screen tabs. PageToolbar reports their height in --v2-toolbar-sticky-height once scripts run; before that,
+ * and with scripts off, the row falls back to the tabs' row height so it never pins over them.
+ */
 export function ApiDocsStackedToc() {
   const currentId = useCurrentTocId();
   const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -210,11 +274,9 @@ export function ApiDocsStackedToc() {
       onToggle={(event) => {
         const details = event.currentTarget;
         if (!details.open || !currentId) return;
-        details
-          .querySelector<HTMLElement>(`[data-toc-link="${CSS.escape(currentId)}"]`)
-          ?.scrollIntoView({ block: "center" });
+        tocLink(details, currentId)?.scrollIntoView({ block: "center" });
       }}
-      className="group/toc v2-stacked-only sticky top-[var(--v2-toolbar-sticky-height,0px)] z-20 -mx-1 mb-v2-group-gap"
+      className="group/toc v2-stacked-only sticky top-[var(--v2-toolbar-sticky-height,var(--spacing-v2-row-min))] z-20 -mx-1 mb-v2-group-gap"
     >
       <summary
         className={cn(

@@ -3,7 +3,7 @@
  */
 import "../components/v2/layout/layout-test-polyfills";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createRoutesStub } from "react-router";
@@ -22,7 +22,9 @@ import {
   API_USER_DATA_VALUES,
   createApiErrorDocsUrl,
 } from "~/domain/mollulog-api-spec";
+import { getApiSchemaFields } from "~/domain/mollulog-api-schemas";
 import DevelopersLayout from "~/routes/developers";
+import { pickCurrentTocId, tocPassLine } from "~/routes/developers._components/ApiDocsToc";
 import DevelopersDocs, { loader } from "~/routes/developers.docs";
 import { installLayoutTestEnv } from "../components/v2/layout/layout-test-env";
 
@@ -513,10 +515,6 @@ describe("developers API documentation page", () => {
         value,
       })),
       { path: "API_GUIDE_COPY.fieldTable.range", value: API_GUIDE_COPY.fieldTable.range },
-      ...API_GUIDE_COPY.fieldTable.variants.map((value, index) => ({
-        path: `API_GUIDE_COPY.fieldTable.variants[${index}]`,
-        value,
-      })),
       { path: "API_GUIDE_COPY.llmsFieldTable.nullAllowed", value: API_GUIDE_COPY.llmsFieldTable.nullAllowed },
       { path: "API_GUIDE_COPY.llmsFieldTable.nullForbidden", value: API_GUIDE_COPY.llmsFieldTable.nullForbidden },
       ...API_GUIDE_COPY.fieldGroups.flatMap((group, index) => [
@@ -569,6 +567,134 @@ describe("developers API documentation page", () => {
     for (const { value } of routeNotes) expect(content).toContain(value.replace(/`/g, ""));
     for (const field of Object.values(API_STUDENT_STATE_FIELD_SPECS)) expect(content).toContain(field.meaning);
     expect(API_GUIDE_COPY.pageFieldRules).toEqual(["결과 상태가 규칙에 맞지 않으면 요청 전체를 거부합니다."]);
+  });
+});
+
+function rowNamed(scope: Element | null | undefined, name: string) {
+  return Array.from(scope?.querySelectorAll("tr") ?? []).find((row) => row.querySelector("td code")?.textContent === name);
+}
+
+/** The pinned offset of the stacked layout, with the tabs' row height until PageToolbar reports theirs. */
+const STACKED_STICKY_OFFSET = "var(--v2-toolbar-sticky-height,var(--spacing-v2-row-min))";
+
+describe("developers API documentation review fixes", () => {
+  it("sizes a scrolling field table so the whole description shows beside the sticky name column", () => {
+    const card = docsMain(renderDocsDom()).querySelector("#post-me-students");
+    for (const [label, breakpoint] of [
+      ["파라미터", "37.5rem"],
+      ["응답 필드", "32.5rem"],
+    ] as const) {
+      const region = card?.querySelector(`section[aria-label="${label}"]`);
+      expect(region?.className).toContain("@container/table");
+      const table = region?.querySelector(":scope > table");
+      expect(table?.className).toContain(`@max-[${breakpoint}]/table:min-w-0`);
+      const columns = Array.from(table?.querySelectorAll(":scope > colgroup > col") ?? [], (col) => col.className);
+      expect(columns[0]).toContain(`@max-[${breakpoint}]/table:w-34`);
+      expect(columns.at(-1)).toContain(`@max-[${breakpoint}]/table:w-[calc(100cqw-8.5rem)]`);
+    }
+  });
+
+  it("pins the stacked table of contents and anchored blocks below the screen tabs without scripts", () => {
+    const root = renderDocsDom();
+    expect(root.querySelector("details.v2-stacked-only")?.className).toContain(`top-[${STACKED_STICKY_OFFSET}]`);
+    for (const id of ["oauth", "post-me-students", "error-student_not_recruited"]) {
+      expect(root.querySelector(`#${id}`)?.className).toContain(STACKED_STICKY_OFFSET);
+    }
+  });
+
+  it("marks the block the reader jumped to when blocks side by side share a top", () => {
+    const targets = [
+      { id: "guide", top: -40, bottom: 600 },
+      { id: "agent", top: 16, bottom: 500 },
+      { id: "connection", top: 16, bottom: 600 },
+      { id: "api", top: 700, bottom: 9000 },
+    ];
+    const line = tocPassLine(16, 900);
+    expect(pickCurrentTocId({ targets, line, viewportHeight: 900, hash: { tocId: "agent", top: 16 } })).toBe("agent");
+    expect(pickCurrentTocId({ targets, line, viewportHeight: 900, hash: { tocId: "connection", top: 16 } })).toBe(
+      "connection",
+    );
+  });
+
+  it("counts a block as reached once an anchor jump lands it below the pinned rows of a short viewport", () => {
+    // 667×375: header, tabs and the table-of-contents row pin 138px; an anchor jump leaves the card at 138.
+    const line = tocPassLine(138, 375);
+    expect(line).toBeGreaterThan(138);
+    const targets = [
+      { id: "get-me-students-studentuid", top: -400, bottom: 120 },
+      { id: "post-me-students", top: 138, bottom: 2000 },
+      { id: "patch-me-students-studentuid", top: 2010, bottom: 4000 },
+    ];
+    expect(
+      pickCurrentTocId({ targets, line, viewportHeight: 375, hash: { tocId: "post-me-students", top: 138 } }),
+    ).toBe("post-me-students");
+  });
+
+  it("keeps the errors block current when an error row is opened directly near the end of the page", () => {
+    const targets = [
+      { id: "common", top: -700, bottom: 760 },
+      { id: "errors", top: -660, bottom: 520 },
+      { id: "limits", top: 552, bottom: 704 },
+      { id: "paging", top: 552, bottom: 760 },
+    ];
+    const hash = { tocId: "errors", top: 16 };
+    expect(pickCurrentTocId({ targets, line: tocPassLine(16, 900), viewportHeight: 900, hash })).toBe("errors");
+    // Without a jumped-to block in view, the end of the page is the last block.
+    expect(pickCurrentTocId({ targets, line: tocPassLine(16, 900), viewportHeight: 900, hash: null })).toBe("paging");
+  });
+
+  it("documents one success response with the current state for recruiting and changing a student", () => {
+    const main = docsMain(renderDocsDom());
+    for (const id of ["registerRecruitedStudent", "patchRecruitedStudent"] as const) {
+      const route = API_ROUTES.find((candidate) => candidate.id === id);
+      expect(route?.responseSchema).toBe("RecruitedStudentResponse");
+      const body = route?.responseExample.body as Record<string, unknown>;
+      expect(Object.keys(body)).toEqual(getApiSchemaFields("RecruitedStudentResponse").map((field) => field.name));
+      const card = main.querySelector(`#${getApiRouteAnchor(route as (typeof API_ROUTES)[number])}`);
+      expect(card?.querySelectorAll('section[aria-label="응답 필드"]')).toHaveLength(1);
+      expect(rowNamed(card?.querySelector('section[aria-label="응답 필드"]'), "bondExp")).toBeDefined();
+      expect(text(card as Element)).not.toContain("권한이 없으면");
+    }
+    // A new record keeps what the request sent and leaves the rest empty.
+    const registration = API_ROUTES.find((route) => route.id === "registerRecruitedStudent");
+    expect(registration?.responseExample.body).toMatchObject({ studentUid: "10000", tier: 5, weaponTier: 0, level: 90, bond: null });
+  });
+
+  it("gives every response example exactly the fields its schema lists", () => {
+    for (const route of API_ROUTES) {
+      const fields = getApiSchemaFields(route.responseSchema).filter((field) => field.parentPath === null);
+      const keys = Object.keys(route.responseExample.body as Record<string, unknown>);
+      for (const field of fields.filter((candidate) => candidate.required)) expect([route.id, keys]).toEqual([route.id, expect.arrayContaining([field.name])]);
+      for (const key of keys) expect([route.id, fields.map((field) => field.name)]).toEqual([route.id, expect.arrayContaining([key])]);
+    }
+  });
+
+  it("says a UID lookup cannot be combined with limit and cursor on each game data route that takes uids", () => {
+    const main = docsMain(renderDocsDom());
+    const uidRoutes = API_ROUTES.filter((route) => route.parameters.some((parameter) => parameter.name === "uids"));
+    expect(uidRoutes.map((route) => route.path)).toEqual(["/items", "/equipment", "/furniture"]);
+    for (const route of uidRoutes) {
+      const row = rowNamed(main.querySelector(`#${getApiRouteAnchor(route)} section[aria-label="파라미터"]`), "uids");
+      expect(row && text(row)).toContain("limit·cursor와 함께 보낼 수 없음");
+    }
+    // Student search has no uids; its query pages with limit and cursor.
+    expect(API_ROUTES.find((route) => route.id === "findStudents")?.parameters.map((parameter) => parameter.name)).toEqual([
+      "query",
+      "limit",
+      "cursor",
+    ]);
+  });
+
+  it("says a goal's tier and weapon tier are both null or both set, in both goal responses", () => {
+    const main = docsMain(renderDocsDom());
+    for (const [anchor, prefix] of [
+      ["get-goals-students", "goals[]."],
+      ["patch-goals-students-studentuid", ""],
+    ] as const) {
+      const table = main.querySelector(`#${anchor} section[aria-label="응답 필드"]`);
+      expect(text(rowNamed(table, `${prefix}tier`) as Element)).toContain("weaponTier와 둘 다 null이거나 둘 다 정수");
+      expect(text(rowNamed(table, `${prefix}weaponTier`) as Element)).toContain("tier와 둘 다 null이거나 둘 다 정수");
+    }
   });
 });
 
@@ -660,6 +786,43 @@ describe("developers API documentation page in the browser", () => {
     fireEvent.click(within(stacked).getByRole("link", { name: /GET\s*\/goals\/gifts$/ }));
 
     expect(stacked.open).toBe(false);
+  });
+
+  it("marks the errors entry current after landing directly on an error row at the end of the page", async () => {
+    // Earlier screens of this file stay mounted; ids must be unique for the hash to resolve to this screen. A link
+    // clicked in an earlier test still has its hash navigation queued, so let it run before setting this hash.
+    cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    window.history.replaceState(null, "", "/developers/docs#error-student_not_recruited");
+    const boxes: Record<string, [number, number]> = {
+      common: [-700, 760],
+      errors: [-660, 520],
+      limits: [552, 704],
+      paging: [552, 760],
+      "error-student_not_recruited": [16, 120],
+    };
+    const original = Element.prototype.getBoundingClientRect;
+    const originalHeight = Object.getOwnPropertyDescriptor(window, "innerHeight");
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 900 });
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const [top, bottom] = boxes[this.id] ?? [-5000, -4000];
+      return { top, bottom, left: 0, right: 0, width: 0, height: bottom - top, x: 0, y: top, toJSON() {} } as DOMRect;
+    };
+    Element.prototype.scrollIntoView = jest.fn();
+    try {
+      renderDocsScreen();
+      await act(async () => {
+        document.dispatchEvent(new Event("scroll"));
+        await new Promise((resolve) => setTimeout(resolve, 80));
+      });
+      const [asideToc] = screen.getAllByRole("navigation", { name: "목차" });
+      const current = within(asideToc).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "location");
+      expect(current.map((link) => link.getAttribute("href"))).toEqual(["#errors"]);
+    } finally {
+      Element.prototype.getBoundingClientRect = original;
+      if (originalHeight) Object.defineProperty(window, "innerHeight", originalHeight);
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("renders the Aside table of contents only on the docs screen", () => {
