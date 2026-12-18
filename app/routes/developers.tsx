@@ -16,6 +16,7 @@ import {
 } from "~/components/v2/layout";
 import type { ScreenTabItem } from "~/components/v2/layout";
 import { getSenseiById } from "~/models/sensei";
+import { ApiDocsAsideToc } from "./developers._components/ApiDocsToc";
 
 const developerScreens = (canManageApplications: boolean) => [
   { key: "intro", text: "소개", Icon: CodeBracketIcon, path: "/developers" },
@@ -35,7 +36,7 @@ const historyLink = {
   key: "history",
   title: "데이터 변경 이력",
   shortTitle: "변경 이력",
-  description: "API로 변경한 데이터를 확인해요.",
+  description: "API로 변경한 데이터 내역",
   Icon: ClockIcon,
   to: "/data-history?filter=api",
 };
@@ -57,6 +58,7 @@ export default function DevelopersLayout() {
         <PageAside>
           <ScreenNavigation items={items} />
           <AsideLinks items={[historyLink]} />
+          {location.pathname === "/developers/docs" ? <ApiDocsAsideToc /> : null}
         </PageAside>
       </ScreenNavigationFocusScope>
       <Outlet />

@@ -36,6 +36,17 @@ export const API_KEY_LIFETIME_MONTHS = 12;
 export const OAUTH_ACCESS_TOKEN_LIFETIME_MONTHS = 12;
 export const OAUTH_AUTHORIZATION_CODE_LIFETIME_SECONDS = 5 * 60;
 
+/** The same day `months` calendar months later, or that month's last day when it is shorter, in UTC. */
+export function addCalendarMonths(value: Date, months: number): Date {
+  const target = new Date(value);
+  const day = target.getUTCDate();
+  target.setUTCDate(1);
+  target.setUTCMonth(target.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(day, lastDay));
+  return target;
+}
+
 export const API_SCOPE_REGISTRY = {
   profile: {
     resource: "profile",
@@ -304,47 +315,47 @@ export const API_PUBLIC_ERRORS = {
   invalid_request: {
     status: 400,
     title: "잘못된 요청",
-    description: "요청 내용을 확인해주세요 · 문제가 된 필드는 fields에 담겨요",
+    description: "요청 형식 또는 값 오류, 또는 경로가 지원하지 않는 HTTP 메서드 · 문제가 된 필드는 fields에 포함",
   },
   unauthorized: {
     status: 401,
     title: "인증 실패",
-    description: "API 키나 액세스 토큰이 없거나, 올바르지 않거나, 만료·삭제됐어요",
+    description: "API 키 또는 액세스 토큰 누락, 잘못된 값, 만료 또는 삭제",
   },
   forbidden: {
     status: 403,
     title: "권한 없음",
-    description: "토큰에 필요한 권한이 없거나 계정이 활성 상태가 아니에요",
+    description: "토큰에 필요한 권한 없음 또는 비활성 계정",
   },
   not_found: {
     status: 404,
     title: "찾을 수 없음",
-    description: "API 경로나 학생 UID를 확인해주세요",
+    description: "존재하지 않는 API 경로 또는 학생 UID",
   },
   student_not_recruited: {
     status: 404,
     title: "등록하지 않은 학생",
-    description: "먼저 POST로 등록해주세요",
+    description: "POST /me/students로 먼저 등록 필요",
   },
   student_already_recruited: {
     status: 400,
     title: "이미 등록한 학생",
-    description: "값을 바꾸려면 PATCH로 보내주세요",
+    description: "값 변경은 PATCH /me/students/:studentUid로 요청",
   },
   rate_limited: {
     status: 429,
     title: "요청 한도 초과",
-    description: "Retry-After만큼 기다린 뒤 다시 보내주세요",
+    description: "Retry-After 헤더의 초만큼 대기 후 재요청",
   },
   internal_error: {
     status: 500,
     title: "서버 오류",
-    description: "요청이 처리됐는지 알 수 없어요 · GET으로 확인한 뒤 필요하면 다시 보내주세요",
+    description: "처리 여부 불명 · GET으로 현재 상태 확인 후 필요하면 재요청",
   },
   unavailable: {
     status: 500,
     title: "잠시 사용할 수 없음",
-    description: "요청을 처리하지 않았어요 · 잠시 후 다시 보내주세요",
+    description: "요청 미처리 · 잠시 후 재요청",
   },
 } as const satisfies Record<string, { status: number; title: string; description: string }>;
 
@@ -697,7 +708,7 @@ export const API_ROUTES = [
         name: "studentUid",
         location: "path",
         required: true,
-        description: "학생 찾기로 얻은 UID",
+        description: "학생 찾기로 조회한 학생 UID",
         type: "string",
         example: "10000",
       },
@@ -740,7 +751,7 @@ export const API_ROUTES = [
         name: "studentUid",
         location: "path",
         required: true,
-        description: "학생 찾기로 얻은 UID",
+        description: "학생 찾기로 조회한 학생 UID",
         type: "string",
         example: "10000",
       },
@@ -767,7 +778,7 @@ export const API_ROUTES = [
         name: "studentUid",
         location: "path",
         required: true,
-        description: "학생 찾기로 얻은 UID",
+        description: "학생 찾기로 조회한 학생 UID",
         type: "string",
         example: "10000",
       },
@@ -883,7 +894,7 @@ export const API_ROUTES = [
         name: "studentUid",
         location: "path",
         required: true,
-        description: "학생 찾기로 얻은 UID",
+        description: "학생 찾기로 조회한 학생 UID",
         type: "string",
         example: "10000",
       },
@@ -910,7 +921,7 @@ export const API_ROUTES = [
         name: "studentUid",
         location: "path",
         required: true,
-        description: "학생 찾기로 얻은 UID",
+        description: "학생 찾기로 조회한 학생 UID",
         type: "string",
         example: "10000",
       },
@@ -948,7 +959,7 @@ export const API_ROUTES = [
         name: "studentUid",
         location: "path",
         required: true,
-        description: "학생 찾기로 얻은 UID",
+        description: "학생 찾기로 조회한 학생 UID",
         type: "string",
         example: "10000",
       },

@@ -12,6 +12,7 @@ import {
 import {
   API_SELECTABLE_SCOPES,
   normalizeApiScopes,
+  addCalendarMonths,
   OAUTH_ACCESS_TOKEN_LIFETIME_MONTHS,
   OAUTH_AUTHORIZATION_CODE_LIFETIME_SECONDS,
 } from "~/domain/mollulog-api-spec";
@@ -92,16 +93,6 @@ function randomHex(bytes: number): string {
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return toHex(new Uint8Array(digest));
-}
-
-function addCalendarMonths(value: Date, months: number): Date {
-  const target = new Date(value);
-  const day = target.getUTCDate();
-  target.setUTCDate(1);
-  target.setUTCMonth(target.getUTCMonth() + months);
-  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-  target.setUTCDate(Math.min(day, lastDay));
-  return target;
 }
 
 function toApplication(row: typeof pgOAuthApplicationsTable.$inferSelect): OAuthApplication {
