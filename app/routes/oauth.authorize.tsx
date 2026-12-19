@@ -1,6 +1,8 @@
 import {
   CheckIcon,
+  CircleStackIcon,
   ExclamationCircleIcon,
+  FlagIcon,
   UserCircleIcon,
   UsersIcon,
   XCircleIcon,
@@ -123,7 +125,11 @@ function readOAuthParameters(source: URLSearchParams | FormData): OAuthParameter
   };
 }
 
-function fingerprintParameters(parameters: OAuthParameters, userId: number, scopes: readonly ApiScope[]): Promise<string> {
+function fingerprintParameters(
+  parameters: OAuthParameters,
+  userId: number,
+  scopes: readonly ApiScope[],
+): Promise<string> {
   const value = JSON.stringify({
     responseType: parameters.responseType,
     clientId: parameters.clientId,
@@ -135,9 +141,9 @@ function fingerprintParameters(parameters: OAuthParameters, userId: number, scop
     userId,
     scopes: normalizeApiScopes(scopes),
   });
-  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)).then((hash) =>
-    [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join(""),
-  );
+  return crypto.subtle
+    .digest("SHA-256", new TextEncoder().encode(value))
+    .then((hash) => [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join(""));
 }
 
 function randomToken(): string {
@@ -320,7 +326,11 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
       const current = await getSenseiById(env, sensei.id, { ctx });
       if (!current?.active) {
         return data<AuthorizeScreenData>(
-          { kind: "inactive", username: current?.username ?? null, profileStudentId: current?.profileStudentId ?? null },
+          {
+            kind: "inactive",
+            username: current?.username ?? null,
+            profileStudentId: current?.profileStudentId ?? null,
+          },
           { headers: oauthHeaders },
         );
       }
@@ -340,7 +350,10 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const session = await storage.getSession(request.headers.get("Cookie"));
   const csrfToken = randomToken();
   session.set(csrfTokenSessionKey, csrfToken);
-  session.set(requestFingerprintSessionKey, await fingerprintParameters(parameters, sensei.id, consentAuthorization.scopes));
+  session.set(
+    requestFingerprintSessionKey,
+    await fingerprintParameters(parameters, sensei.id, consentAuthorization.scopes),
+  );
   session.set(requestScopesSessionKey, consentAuthorization.scopes);
   session.set(csrfUserIdSessionKey, sensei.id);
   const responseHeaders = new Headers(oauthHeaders);
@@ -417,7 +430,8 @@ export async function action({ context, request }: ActionFunctionArgs) {
   }
 
   const authorization = await resolveAuthorizationRequest(env, parameters, ctx);
-  if (authorization.kind === "invalid") return data<AuthorizeScreenData>(authorization, { status: 400, headers: oauthHeaders });
+  if (authorization.kind === "invalid")
+    return data<AuthorizeScreenData>(authorization, { status: 400, headers: oauthHeaders });
   if (authorization.kind === "redirect_error") return redirect(authorization.redirectTo, { headers: oauthHeaders });
   if (normalizeApiScopes(authorization.scopes).join(" ") !== normalizeApiScopes(expectedScopes).join(" ")) {
     return invalidRequest("요청한 권한이 변경됐어요. 다시 확인해주세요.");
@@ -475,7 +489,8 @@ export default function OAuthAuthorize() {
   const screen = actionData ?? loaderData;
 
   if (screen.kind === "invalid") return <InvalidRequestScreen reason={screen.reason} />;
-  if (screen.kind === "inactive") return <InactiveAccountScreen username={screen.username} profileStudentId={screen.profileStudentId} />;
+  if (screen.kind === "inactive")
+    return <InactiveAccountScreen username={screen.username} profileStudentId={screen.profileStudentId} />;
   if (screen.kind === "signed_out") return <ConsentScreen data={screen} />;
   return <ConsentScreen data={screen} />;
 }
@@ -530,16 +545,17 @@ function ConsentScreen({ data: screen }: { data: ConsentScreenData }) {
               취소
             </Button>
             {signedIn ? (
-              <Button type="submit" name="decision" value="allow" variant="primary" className="min-w-0 flex-1 md:flex-none">
+              <Button
+                type="submit"
+                name="decision"
+                value="allow"
+                variant="primary"
+                className="min-w-0 flex-1 md:flex-none"
+              >
                 허용하고 연결
               </Button>
             ) : (
-              <Button
-                type="button"
-                variant="primary"
-                className="min-w-0 flex-1 md:flex-none"
-                onClick={showSignIn}
-              >
+              <Button type="button" variant="primary" className="min-w-0 flex-1 md:flex-none" onClick={showSignIn}>
                 로그인하고 계속
               </Button>
             )}
@@ -593,12 +609,16 @@ function ProfileAvatar({ profileStudentId }: { profileStudentId: string | null }
   return <SenseiAvatar profileStudentId={profileStudentId} imageSize={6} />;
 }
 
+const SCOPE_RESOURCE_ICONS = {
+  profile: UserCircleIcon,
+  account: CircleStackIcon,
+  goals: FlagIcon,
+  students: UsersIcon,
+} as const satisfies Record<(typeof API_SCOPE_REGISTRY)[ApiScope]["resource"], unknown>;
+
 function ScopeIcon({ scope }: { scope: ApiScope }) {
-  return scope === "profile" ? (
-    <UserCircleIcon className="mt-0.5 size-5 shrink-0 text-v2-fg-secondary" aria-hidden="true" />
-  ) : (
-    <UsersIcon className="mt-0.5 size-5 shrink-0 text-v2-fg-secondary" aria-hidden="true" />
-  );
+  const Icon = SCOPE_RESOURCE_ICONS[API_SCOPE_REGISTRY[scope].resource];
+  return <Icon className="mt-0.5 size-5 shrink-0 text-v2-fg-secondary" aria-hidden="true" />;
 }
 
 function InvalidRequestScreen({ reason }: { reason: string }) {
@@ -625,7 +645,13 @@ function InvalidRequestScreen({ reason }: { reason: string }) {
   );
 }
 
-function InactiveAccountScreen({ username, profileStudentId }: { username: string | null; profileStudentId: string | null }) {
+function InactiveAccountScreen({
+  username,
+  profileStudentId,
+}: {
+  username: string | null;
+  profileStudentId: string | null;
+}) {
   return (
     <main className="min-h-dvh bg-v2-canvas px-4 pb-8 pt-8 text-v2-fg md:pt-[12vh]">
       <div className="mx-auto w-full max-w-md">
@@ -648,6 +674,8 @@ function InactiveAccountScreen({ username, profileStudentId }: { username: strin
 
 function consentButtonClassName(variant: "primary" | "secondary") {
   return `inline-flex min-h-8 items-center justify-center rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus ${
-    variant === "primary" ? "bg-v2-accent-solid text-v2-on-accent-solid hover:opacity-90" : "bg-v2-inset text-v2-fg hover:bg-v2-filled-hover"
+    variant === "primary"
+      ? "bg-v2-accent-solid text-v2-on-accent-solid hover:opacity-90"
+      : "bg-v2-inset text-v2-fg hover:bg-v2-filled-hover"
   }`;
 }

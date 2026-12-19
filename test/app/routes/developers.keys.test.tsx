@@ -98,9 +98,9 @@ describe("developers API key screen", () => {
     renderKeysPage({ keys: [], loadError: false, loadedAt });
 
     fireEvent.click(screen.getByRole("button", { name: "새 API 키 발급" }));
-    const read = screen.getByRole("checkbox", { name: "학생 읽기" }) as HTMLInputElement;
-    const write = screen.getByRole("checkbox", { name: "학생 쓰기" }) as HTMLInputElement;
-    const profile = screen.getByRole("checkbox", { name: "프로필 보기" }) as HTMLInputElement;
+    const read = screen.getByRole("checkbox", { name: "계정 데이터 읽기" }) as HTMLInputElement;
+    const write = screen.getByRole("checkbox", { name: "계정 데이터 쓰기" }) as HTMLInputElement;
+    const profile = screen.getByRole("checkbox", { name: "프로필 읽기" }) as HTMLInputElement;
     expect(profile.checked).toBe(false);
     expect(read.checked).toBe(true);
     expect(write.checked).toBe(false);
@@ -112,10 +112,11 @@ describe("developers API key screen", () => {
     expect(write.checked).toBe(true);
     const form = screen.getByRole("textbox", { name: "이름" }).closest("form") as HTMLFormElement;
     const formData = new FormData(form);
-    expect(formData.getAll("readScope")).toEqual(["true"]);
-    expect(formData.getAll("writeScope")).toEqual(["true"]);
+    expect(formData.getAll("scope")).toEqual(["account:read", "account:write"]);
     fireEvent.click(profile);
-    expect(new FormData(form).getAll("profileScope")).toEqual(["true"]);
+    expect(new FormData(form).getAll("scope")).toEqual(["profile", "account:read", "account:write"]);
+    fireEvent.click(screen.getByRole("checkbox", { name: "육성 목표 읽기" }));
+    expect(new FormData(form).getAll("scope")).toEqual(["profile", "account:read", "account:write", "goals:read"]);
   });
 
   it("paints each API key permission cell background instead of the row", () => {
@@ -123,7 +124,7 @@ describe("developers API key screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "새 API 키 발급" }));
 
     const rows = screen.getByRole("table").querySelectorAll("tbody tr");
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
 
     rows.forEach((row) => {
       expect(row.classList.contains("bg-v2-inset")).toBe(false);

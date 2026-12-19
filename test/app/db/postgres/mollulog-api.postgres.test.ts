@@ -158,7 +158,7 @@ describePostgres("MolluLog API models against isolated PostgreSQL", () => {
       const db = drizzle(admin);
       const issued = await createPersonalApiKey(env, 5, {
         name: "  desktop sync  ",
-        scopes: ["students:write"],
+        scopes: ["account:write"],
       });
       expect(issued.key.name).toBe("desktop sync");
       expect(issued.token).toMatch(/^mllg_[a-f0-9]{64}$/);
@@ -188,31 +188,34 @@ describePostgres("MolluLog API models against isolated PostgreSQL", () => {
 
       expect(await authenticatePersonalApiKey(env, issued.token)).toEqual({
         kind: "authenticated",
-        key: expect.objectContaining({ uid: issued.key.uid, userId: 5, scopes: ["students:read", "students:write"] }),
+        key: expect.objectContaining({ uid: issued.key.uid, userId: 5, scopes: ["account:read", "account:write"] }),
       });
       const readOnlyKey = await createPersonalApiKey(env, 5, {
         name: "read only",
-        scopes: ["students:read"],
+        scopes: ["account:read"],
       });
       expect(await authenticatePersonalApiKey(env, readOnlyKey.token)).toEqual({
         kind: "authenticated",
-        key: expect.objectContaining({ scopes: ["students:read"] }),
+        key: expect.objectContaining({ scopes: ["account:read"] }),
       });
       const writeKey = await createPersonalApiKey(env, 5, {
         name: "write includes read",
-        scopes: ["students:write"],
+        scopes: ["account:write"],
       });
-      expect(writeKey.key).toMatchObject({ scopes: ["students:read", "students:write"] });
+      expect(writeKey.key).toMatchObject({ scopes: ["account:read", "account:write"] });
       expect(await authenticatePersonalApiKey(env, writeKey.token)).toEqual({
         kind: "authenticated",
-        key: expect.objectContaining({ scopes: ["students:read", "students:write"] }),
+        key: expect.objectContaining({ scopes: ["account:read", "account:write"] }),
       });
       await admin.query("UPDATE api_keys SET expires_at = now() - interval '1 second' WHERE uid = $1", [
         readOnlyKey.key.uid,
       ]);
       expect(await authenticatePersonalApiKey(env, readOnlyKey.token)).toEqual({ kind: "invalid" });
-      const inactiveKey = await createPersonalApiKey(env, 6, { name: "inactive", scopes: ["students:read"] });
+      const inactiveKey = await createPersonalApiKey(env, 6, { name: "inactive", scopes: ["account:read"] });
       expect(await authenticatePersonalApiKey(env, inactiveKey.token)).toEqual({ kind: "inactive" });
+      await expect(createPersonalApiKey(env, 5, { name: "legacy", scopes: ["students:read"] })).rejects.toThrow(
+        "권한을 하나 이상 선택해주세요",
+      );
 
       const profileKey = await createPersonalApiKey(env, 5, { name: "profile", scopes: ["profile"] });
       expect(profileKey.key.scopes).toEqual(["profile"]);
@@ -588,7 +591,7 @@ describePostgres("MolluLog API models against isolated PostgreSQL", () => {
       ).toBeNull();
 
       const issueCode = (
-        scopes: Array<"profile" | "students:read" | "students:write">,
+        scopes: Array<"profile" | "account:read" | "account:write">,
         codeChallenge: string | null = null,
         expectedGrantId?: number,
       ) =>
@@ -653,17 +656,17 @@ describePostgres("MolluLog API models against isolated PostgreSQL", () => {
       const expandedApplication = await updateOwnedOAuthApplication(env, 5, oauth.application.uid, {
         name: oauth.application.name,
         redirectUris: oauth.application.redirectUris,
-        scopes: ["profile", "students:write"],
+        scopes: ["profile", "account:write"],
       });
-      expect(expandedApplication?.scopes).toEqual(["profile", "students:read", "students:write"]);
+      expect(expandedApplication?.scopes).toEqual(["profile", "account:read", "account:write"]);
       const verifier = "v".repeat(43);
       const challenge = createHash("sha256").update(verifier).digest("base64url");
-      const expandedCode = await issueCode(["profile", "students:read", "students:write"], challenge);
+      const expandedCode = await issueCode(["profile", "account:read", "account:write"], challenge);
       const [expandedGrant] = await db
         .select()
         .from(pgOAuthGrantsTable)
         .where(eq(pgOAuthGrantsTable.applicationId, oauth.application.id));
-      expect(expandedGrant.scopes).toEqual(["profile", "students:read", "students:write"]);
+      expect(expandedGrant.scopes).toEqual(["profile", "account:read", "account:write"]);
       await expect(
         exchangeOAuthAuthorizationCode(env, {
           clientId: oauth.application.clientId,
@@ -680,7 +683,7 @@ describePostgres("MolluLog API models against isolated PostgreSQL", () => {
         redirectUri: oauth.application.redirectUris[0],
         codeVerifier: verifier,
       });
-      expect(expandedToken.scopes).toEqual(["profile", "students:read", "students:write"]);
+      expect(expandedToken.scopes).toEqual(["profile", "account:read", "account:write"]);
       expect(
         (await getApiAuditHistory(env, 5, { limit: 50, filter: "direct" })).events.some(
           (event) => event.kind === "connection" && event.action === "scopes_expanded",
@@ -694,7 +697,7 @@ describePostgres("MolluLog API models against isolated PostgreSQL", () => {
       });
       expect(await authenticateOAuthAccessToken(env, expandedToken.accessToken)).toMatchObject({
         kind: "authenticated",
-        principal: { scopes: ["profile", "students:read", "students:write"] },
+        principal: { scopes: ["profile", "account:read", "account:write"] },
       });
       const reducedCode = await issueCode(["profile"]);
       const reducedToken = await exchangeOAuthAuthorizationCode(env, {

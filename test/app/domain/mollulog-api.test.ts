@@ -15,9 +15,18 @@ import {
 import {
   API_PUBLIC_ERRORS,
   API_ROUTES,
+  API_SCOPE_RESOURCES,
   API_SCOPES,
+  API_SELECTABLE_SCOPE_RESOURCES,
+  API_SELECTABLE_SCOPES,
   API_STUDENT_STATE_FIELD_SPECS,
+  type ApiScope,
+  apiScopesAllowRoute,
   apiScopesInclude,
+  documentedRouteScopes,
+  formatApiRequiredScopes,
+  getDeveloperScopeLabels,
+  getUserScopeSummary,
   normalizeApiScopes,
 } from "~/domain/mollulog-api-spec";
 import { getAccumulatedRelationshipExpForLevel } from "~/domain/relationship-level";
@@ -45,38 +54,74 @@ const emptyState: ApiStudentStateValues = {
 };
 
 describe("mollulog-api domain", () => {
-  it("normalizes declared scopes and makes student write include student read", () => {
+  it("normalizes declared scopes and makes a write scope include its read scope", () => {
+    expect(normalizeApiScopes(["account:write"])).toEqual(["account:read", "account:write"]);
     expect(normalizeApiScopes(["students:write"])).toEqual(["students:read", "students:write"]);
-    expect(apiScopesInclude(["students:write"], ["students:read"])).toBe(true);
-    expect(apiScopesInclude(["students:read"], ["students:write"])).toBe(false);
+    expect(apiScopesInclude(["account:write"], ["account:read"])).toBe(true);
+    expect(apiScopesInclude(["account:read"], ["account:write"])).toBe(false);
   });
 
-  it("checks every route against every registered scope", () => {
-    // null: game data any authenticated key or token reads.
-    const expectedScopeByRoute: Record<
-      (typeof API_ROUTES)[number]["id"],
-      "profile" | "students:read" | "students:write" | null
-    > = {
-      getMe: "profile",
-      findStudents: null,
-      listItems: null,
-      listEquipment: null,
-      listFurniture: null,
-      listRecruitedStudents: "students:read",
-      getRecruitedStudent: "students:read",
-      registerRecruitedStudent: "students:write",
-      patchRecruitedStudent: "students:write",
-      deleteRecruitedStudent: "students:write",
+  it("opens each route with any one of its scopes, legacy student scopes only on the student routes", () => {
+    // []: game data any authenticated key or token reads.
+    const openingScopesByRoute: Record<(typeof API_ROUTES)[number]["id"], readonly ApiScope[]> = {
+      getMe: ["profile"],
+      findStudents: [],
+      listItems: [],
+      listEquipment: [],
+      listFurniture: [],
+      listRecruitedStudents: ["account:read", "account:write", "students:read", "students:write"],
+      getRecruitedStudent: ["account:read", "account:write", "students:read", "students:write"],
+      registerRecruitedStudent: ["account:write", "students:write"],
+      patchRecruitedStudent: ["account:write", "students:write"],
+      deleteRecruitedStudent: ["account:write", "students:write"],
+      listMyResources: ["account:read", "account:write"],
+      listMyFurniture: ["account:read", "account:write"],
+      listStudentGoals: ["goals:read"],
+      listGiftPlans: ["goals:read"],
     };
 
     for (const route of API_ROUTES) {
+      const opening = openingScopesByRoute[route.id];
       for (const scope of API_SCOPES) {
-        const required = expectedScopeByRoute[route.id];
-        const allowed =
-          required === null || scope === required || (required === "students:read" && scope === "students:write");
-        expect(apiScopesInclude([scope], route.requiredScopes)).toBe(allowed);
+        expect([route.id, scope, apiScopesAllowRoute([scope], route.requiredScopes)]).toEqual([
+          route.id,
+          scope,
+          opening.length === 0 || opening.includes(scope),
+        ]);
       }
     }
+  });
+
+  it("documents only the scopes a new key or app can choose", () => {
+    expect(API_SELECTABLE_SCOPES).toEqual(["profile", "account:read", "account:write", "goals:read"]);
+    for (const route of API_ROUTES) {
+      expect(documentedRouteScopes(route.requiredScopes).every((scope) => API_SELECTABLE_SCOPES.includes(scope))).toBe(
+        true,
+      );
+    }
+    expect(formatApiRequiredScopes(["account:read", "students:read"])).toBe("계정 데이터 읽기");
+    expect(formatApiRequiredScopes(["profile", "account:read"])).toBe("프로필 또는 계정 데이터 읽기");
+    expect(formatApiRequiredScopes([])).toBe("없음 · 인증만");
+  });
+
+  it("summarizes every kind of data a key or an app holds, legacy scopes included", () => {
+    const scopes = ["profile", "account:write", "goals:read"] as const;
+    expect(getDeveloperScopeLabels([...scopes])).toEqual(["프로필", "계정 데이터 읽기/쓰기", "육성 목표 읽기"]);
+    expect(getUserScopeSummary([...scopes])).toBe("프로필 보기 · 계정 데이터 보기·변경 · 육성 목표 보기");
+    expect(getDeveloperScopeLabels(["students:write"])).toEqual(["학생 읽기/쓰기"]);
+    expect(getDeveloperScopeLabels(["students:read", "profile"])).toEqual(["프로필", "학생 읽기"]);
+  });
+
+  it("gives every registered scope a permission table row and offers only the current rows", () => {
+    const tableScopes = API_SCOPE_RESOURCES.flatMap((resource) =>
+      resource.write === null ? [resource.read] : [resource.read, resource.write],
+    );
+    expect([...tableScopes].sort()).toEqual([...API_SCOPES].sort());
+    expect(API_SELECTABLE_SCOPE_RESOURCES.map((resource) => resource.resource)).toEqual([
+      "profile",
+      "account",
+      "goals",
+    ]);
   });
 
   it("keeps its public field keys in sync with the single field spec", () => {

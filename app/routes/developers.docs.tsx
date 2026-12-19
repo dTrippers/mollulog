@@ -10,6 +10,8 @@ import {
   API_ROUTE_GROUPS,
   API_ROUTES,
   API_STUDENT_STATE_FIELD_SPECS,
+  API_USER_DATA_VALUE_DOCS,
+  API_USER_DATA_VALUES,
   type ApiPublicErrorCode,
   type ApiRouteSpec,
   formatApiCurlCommand,
@@ -125,7 +127,8 @@ export default function DevelopersDocs() {
                 ))}
               </div>
               {group.id === "gameData" ? <GameDataValues /> : null}
-              {group.id === "students" ? <StudentStateFields /> : null}
+              {group.id === "account" ? <StudentStateFields /> : null}
+              {group.id === "account" ? <UserDataValues groupId={group.id} /> : null}
             </DocsSection>
           ))}
         </DocsGroup>
@@ -236,6 +239,35 @@ function GameDataValues() {
   );
 }
 
+function UserDataValues({ groupId }: { groupId: keyof typeof API_USER_DATA_VALUE_DOCS }) {
+  return (
+    <section className="space-y-v2-group-gap" aria-label={API_GUIDE_COPY.sections.values}>
+      <h5 className="text-sm font-semibold">{API_GUIDE_COPY.sections.values}</h5>
+      <DataTable label={API_GUIDE_COPY.sections.values}>
+        <TableHeader columns={[...API_GUIDE_COPY.gameValueTable.columns]} />
+        <tbody>
+          {API_USER_DATA_VALUE_DOCS[groupId].map(({ kind, label, fields }) => (
+            <tr className="border-t border-v2-divider" key={kind}>
+              <TableCell firstColumn>
+                <span className="whitespace-nowrap">{label}</span>
+                <code className="block font-mono text-xs text-v2-fg-secondary">{fields}</code>
+              </TableCell>
+              <TableCell>
+                {Object.entries(API_USER_DATA_VALUES[kind]).map(([value, meaning]) => (
+                  <span className="block" key={value}>
+                    <code className="font-mono">{value}</code>
+                    <span className="text-v2-fg-secondary"> {meaning}</span>
+                  </span>
+                ))}
+              </TableCell>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </section>
+  );
+}
+
 function OAuthGuideSection({ authorizeUrl, tokenUrl }: { authorizeUrl: string; tokenUrl: string }) {
   const [authorizeCopyStatus, setAuthorizeCopyStatus] = useState<CopyStatus>("idle");
   const [tokenCopyStatus, setTokenCopyStatus] = useState<CopyStatus>("idle");
@@ -252,7 +284,7 @@ function OAuthGuideSection({ authorizeUrl, tokenUrl }: { authorizeUrl: string; t
   -d 'client_id=mllg_oc_<CLIENT_ID>' \\
   -d 'client_secret=<CLIENT_SECRET>'`;
   const tokenResponse =
-    '{"access_token":"<ACCESS_TOKEN>","token_type":"Bearer","expires_in":31536000,"scope":"profile students:write"}';
+    '{"access_token":"<ACCESS_TOKEN>","token_type":"Bearer","expires_in":31536000,"scope":"profile account:write"}';
 
   return (
     <div id="oauth">

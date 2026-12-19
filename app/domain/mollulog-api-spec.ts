@@ -44,6 +44,27 @@ export const API_SCOPE_REGISTRY = {
     userLabel: "프로필 보기",
     description: "닉네임 · 프로필 학생",
   },
+  "account:read": {
+    resource: "account",
+    operation: "read",
+    developerLabel: "계정 데이터 읽기",
+    userLabel: "계정 데이터 보기",
+    description: "모집 학생, 보유 재화·가구",
+  },
+  "account:write": {
+    resource: "account",
+    operation: "write",
+    developerLabel: "계정 데이터 쓰기",
+    userLabel: "계정 데이터 보기·변경",
+    description: "모집 등록·해제, 성장도, 인연 랭크",
+  },
+  "goals:read": {
+    resource: "goals",
+    operation: "read",
+    developerLabel: "육성 목표 읽기",
+    userLabel: "육성 목표 보기",
+    description: "학생 성장 목표, 인연 랭크 목표, 선물 계획",
+  },
   "students:read": {
     resource: "students",
     operation: "read",
@@ -63,34 +84,114 @@ export const API_SCOPE_REGISTRY = {
 export type ApiScope = keyof typeof API_SCOPE_REGISTRY;
 export const API_SCOPES = Object.keys(API_SCOPE_REGISTRY) as ApiScope[];
 
+/**
+ * The data a key or an app can be given, one row per kind in the permission tables, with the scope that reads it and,
+ * when the API can change it, the scope that writes it. A write scope includes its read scope. A legacy row stays so
+ * that keys issued with it keep working and keep showing what they hold; new keys and apps cannot choose it.
+ */
+export const API_SCOPE_RESOURCES = [
+  {
+    resource: "profile",
+    label: "프로필",
+    description: "닉네임 · 프로필 학생",
+    read: "profile",
+    write: null,
+    readWriteDeveloperLabel: null,
+    legacy: false,
+  },
+  {
+    resource: "account",
+    label: "계정 데이터",
+    description: "모집 학생, 보유 재화·가구",
+    read: "account:read",
+    write: "account:write",
+    readWriteDeveloperLabel: "계정 데이터 읽기/쓰기",
+    legacy: false,
+  },
+  {
+    resource: "goals",
+    label: "육성 목표",
+    description: "학생 성장 목표, 인연 랭크 목표, 선물 계획",
+    read: "goals:read",
+    write: null,
+    readWriteDeveloperLabel: null,
+    legacy: false,
+  },
+  {
+    resource: "students",
+    label: "학생",
+    description: "모집 여부, 성장도, 인연 랭크",
+    read: "students:read",
+    write: "students:write",
+    readWriteDeveloperLabel: "학생 읽기/쓰기",
+    legacy: true,
+  },
+] as const satisfies readonly {
+  resource: string;
+  label: string;
+  description: string;
+  read: ApiScope;
+  write: ApiScope | null;
+  readWriteDeveloperLabel: string | null;
+  legacy: boolean;
+}[];
+
+export type ApiScopeResource = (typeof API_SCOPE_RESOURCES)[number];
+
+/** The rows a new key or app can choose from. */
+export const API_SELECTABLE_SCOPE_RESOURCES = API_SCOPE_RESOURCES.filter((resource) => !resource.legacy);
+
+/** The scopes a new key or app can ask for. Legacy scopes are recognized on existing keys but not granted anew. */
+export const API_SELECTABLE_SCOPES: readonly ApiScope[] = API_SELECTABLE_SCOPE_RESOURCES.flatMap((resource) =>
+  resource.write ? [resource.read, resource.write] : [resource.read],
+);
+
 export function normalizeApiScopes(scopes: readonly ApiScope[]): ApiScope[] {
   const normalized = new Set<ApiScope>(scopes);
-  if (normalized.has("students:write")) normalized.add("students:read");
+  for (const resource of API_SCOPE_RESOURCES) {
+    if (resource.write && normalized.has(resource.write)) normalized.add(resource.read);
+  }
   return API_SCOPES.filter((scope) => normalized.has(scope));
 }
 
+/** Whether the granted scopes hold every scope asked for, as when an app asks again for what it was given. */
 export function apiScopesInclude(scopes: readonly ApiScope[], requiredScopes: readonly ApiScope[]): boolean {
   const granted = new Set(normalizeApiScopes(scopes));
   return requiredScopes.every((scope) => granted.has(scope));
 }
 
+/** Whether the granted scopes open a route: a route lists the scopes any one of which opens it, none for any key. */
+export function apiScopesAllowRoute(scopes: readonly ApiScope[], routeScopes: readonly ApiScope[]): boolean {
+  if (routeScopes.length === 0) return true;
+  const granted = new Set(normalizeApiScopes(scopes));
+  return routeScopes.some((scope) => granted.has(scope));
+}
+
+function isLegacyScope(scope: ApiScope): boolean {
+  return !API_SELECTABLE_SCOPES.includes(scope);
+}
+
+/** The scopes the documents show for a route; legacy scopes still open it but are not offered. */
+export function documentedRouteScopes(routeScopes: readonly ApiScope[]): ApiScope[] {
+  return routeScopes.filter((scope) => !isLegacyScope(scope));
+}
+
 export function getDeveloperScopeLabels(scopes: readonly ApiScope[]): string[] {
   const normalized = normalizeApiScopes(scopes);
-  const labels: string[] = [];
-  if (normalized.includes("profile")) labels.push(API_SCOPE_REGISTRY.profile.developerLabel);
-  if (normalized.includes("students:read")) {
-    labels.push(
-      normalized.includes("students:write")
-        ? "학생 읽기/쓰기"
-        : API_SCOPE_REGISTRY["students:read"].developerLabel,
-    );
-  }
-  return labels;
+  return API_SCOPE_RESOURCES.flatMap((resource) => {
+    if (resource.write && resource.readWriteDeveloperLabel && normalized.includes(resource.write)) {
+      return [resource.readWriteDeveloperLabel];
+    }
+    return normalized.includes(resource.read) ? [API_SCOPE_REGISTRY[resource.read].developerLabel] : [];
+  });
 }
 
 /** The permissions a route needs, for the documents: routes that need none take any valid key or token. */
-export function formatApiRequiredScopes(scopes: readonly ApiScope[]): string {
-  return scopes.length === 0 ? "없음 · 인증만" : scopes.map((scope) => API_SCOPE_REGISTRY[scope].developerLabel).join(", ");
+export function formatApiRequiredScopes(routeScopes: readonly ApiScope[]): string {
+  const scopes = documentedRouteScopes(routeScopes);
+  return scopes.length === 0
+    ? "없음 · 인증만"
+    : scopes.map((scope) => API_SCOPE_REGISTRY[scope].developerLabel).join(" 또는 ");
 }
 
 export function getDeveloperScopeSummary(scopes: readonly ApiScope[]): string {
@@ -99,11 +200,10 @@ export function getDeveloperScopeSummary(scopes: readonly ApiScope[]): string {
 
 export function getUserScopeSummary(scopes: readonly ApiScope[]): string {
   const normalized = normalizeApiScopes(scopes);
-  const labels: string[] = [];
-  if (normalized.includes("profile")) labels.push(API_SCOPE_REGISTRY.profile.userLabel);
-  if (normalized.includes("students:write")) labels.push(API_SCOPE_REGISTRY["students:write"].userLabel);
-  else if (normalized.includes("students:read")) labels.push(API_SCOPE_REGISTRY["students:read"].userLabel);
-  return labels.join(" · ");
+  return API_SCOPE_RESOURCES.flatMap((resource) => {
+    if (resource.write && normalized.includes(resource.write)) return [API_SCOPE_REGISTRY[resource.write].userLabel];
+    return normalized.includes(resource.read) ? [API_SCOPE_REGISTRY[resource.read].userLabel] : [];
+  }).join(" · ");
 }
 
 export const API_STUDENT_STATE_FIELD_SPECS = {
@@ -230,6 +330,27 @@ export const API_PUBLIC_ERRORS = {
 
 export const API_PUBLIC_ERROR_CODES = Object.keys(API_PUBLIC_ERRORS) as ApiPublicErrorCode[];
 
+/** What each value of the user data routes' fixed-value fields means. */
+export const API_USER_DATA_VALUES = {
+  resourceType: {
+    item: "아이템 · /items에서 조회",
+    equipment: "장비 · /equipment에서 조회",
+    unknown: "몰루로그가 아직 분류하지 않은 값",
+  },
+} as const;
+
+export type ApiResourceType = keyof typeof API_USER_DATA_VALUES.resourceType;
+
+/** The fixed values each user data route group documents, with the fields that carry them. */
+export const API_USER_DATA_VALUE_DOCS = {
+  account: [
+    { kind: "resourceType", label: "보유 재화 종류", fields: "type" },
+  ],
+} as const satisfies Record<
+  string,
+  readonly { kind: keyof typeof API_USER_DATA_VALUES; label: string; fields: string }[]
+>;
+
 export type ApiRouteMethod = "GET" | "POST" | "PATCH" | "DELETE";
 export type ApiRouteParameter = {
   name: string;
@@ -237,6 +358,8 @@ export type ApiRouteParameter = {
   required: boolean;
   description: string;
   type: "string" | "integer";
+  /** The values a string parameter takes. */
+  values?: readonly string[];
   min?: number;
   max?: number;
   default?: number;
@@ -248,6 +371,7 @@ export type ApiRouteSpec = {
   method: ApiRouteMethod;
   path: string;
   displayPath: string;
+  /** Any one of these opens the route; none means any valid key or token. */
   requiredScopes: readonly ApiScope[];
   summary: string;
   parameters: readonly ApiRouteParameter[];
@@ -268,7 +392,11 @@ export type ApiRouteSpec = {
     | "RecruitedStudentListResponse"
     | "RecruitedStudentResponse"
     | "StudentWriteResponse"
-    | "StudentDeleteResponse";
+    | "StudentDeleteResponse"
+    | "ResourceListResponse"
+    | "OwnedFurnitureListResponse"
+    | "StudentGoalListResponse"
+    | "GiftPlanListResponse";
 };
 
 const readErrors = [
@@ -356,26 +484,26 @@ const stateExample = {
   bondExp: getAccumulatedRelationshipExpForLevel(20),
 };
 
+const goalStateExample = {
+  tier: 5,
+  weaponTier: 2,
+  level: 90,
+  skillEx: 5,
+  skillNormal: 10,
+  skillEnhanced: 10,
+  skillSub: 10,
+  equip1: 10,
+  equip2: 10,
+  equip3: 10,
+  equipSpecial: 2,
+  weaponLevel: 40,
+  abilityHp: null,
+  abilityAtk: null,
+  abilityHeal: null,
+};
+const readHeaders = [{ name: "Accept", value: "application/json" }] as const;
+
 export const API_ROUTES = [
-  {
-    id: "getMe",
-    method: "GET",
-    path: "/me",
-    displayPath: "/me",
-    requiredScopes: ["profile"],
-    summary: "내 프로필",
-    parameters: [],
-    requestExample: {
-      path: "/me",
-      headers: [{ name: "Accept", value: "application/json" }],
-    },
-    responseExample: {
-      status: 200,
-      body: { userId: "<USER_ID>", username: "sensei", profileStudent: { studentUid: "10000", name: "아루" } },
-    },
-    errors: [...readErrors],
-    responseSchema: "MeResponse",
-  },
   {
     id: "findStudents",
     method: "GET",
@@ -494,11 +622,30 @@ export const API_ROUTES = [
     responseSchema: "FurnitureListResponse",
   },
   {
+    id: "getMe",
+    method: "GET",
+    path: "/me",
+    displayPath: "/me",
+    requiredScopes: ["profile"],
+    summary: "내 프로필",
+    parameters: [],
+    requestExample: {
+      path: "/me",
+      headers: [{ name: "Accept", value: "application/json" }],
+    },
+    responseExample: {
+      status: 200,
+      body: { userId: "<USER_ID>", username: "sensei", profileStudent: { studentUid: "10000", name: "아루" } },
+    },
+    errors: [...readErrors],
+    responseSchema: "MeResponse",
+  },
+  {
     id: "listRecruitedStudents",
     method: "GET",
     path: "/me/students",
     displayPath: "/me/students",
-    requiredScopes: ["students:read"],
+    requiredScopes: ["account:read", "students:read"],
     summary: "모집 학생 목록",
     parameters: [pageSizeParameter, cursorParameter],
     requestExample: {
@@ -517,7 +664,7 @@ export const API_ROUTES = [
     method: "GET",
     path: "/me/students/:studentUid",
     displayPath: "/me/students/:studentUid",
-    requiredScopes: ["students:read"],
+    requiredScopes: ["account:read", "students:read"],
     summary: "모집 학생 조회",
     parameters: [
       {
@@ -542,7 +689,7 @@ export const API_ROUTES = [
     method: "POST",
     path: "/me/students",
     displayPath: "/me/students",
-    requiredScopes: ["students:write"],
+    requiredScopes: ["account:write", "students:write"],
     summary: "모집 학생 등록",
     parameters: [],
     requestExample: {
@@ -560,7 +707,7 @@ export const API_ROUTES = [
     method: "PATCH",
     path: "/me/students/:studentUid",
     displayPath: "/me/students/:studentUid",
-    requiredScopes: ["students:write"],
+    requiredScopes: ["account:write", "students:write"],
     summary: "모집 학생 수정",
     parameters: [
       {
@@ -587,7 +734,7 @@ export const API_ROUTES = [
     method: "DELETE",
     path: "/me/students/:studentUid",
     displayPath: "/me/students/:studentUid",
-    requiredScopes: ["students:write"],
+    requiredScopes: ["account:write", "students:write"],
     summary: "모집 학생 삭제",
     parameters: [
       {
@@ -604,16 +751,91 @@ export const API_ROUTES = [
     errors: [...writeErrors.slice(0, 3), "not_found", "student_not_recruited", ...writeErrors.slice(3)],
     responseSchema: "StudentDeleteResponse",
   },
+  {
+    id: "listMyResources",
+    method: "GET",
+    path: "/me/resources",
+    displayPath: "/me/resources",
+    requiredScopes: ["account:read"],
+    summary: "보유 재화 목록",
+    parameters: [],
+    requestExample: { path: "/me/resources", headers: readHeaders },
+    responseExample: {
+      status: 200,
+      body: {
+        resources: [
+          { type: "item", uid: "10", quantity: 320 },
+          { type: "equipment", uid: "10", quantity: 45 },
+        ],
+      },
+    },
+    errors: [...readErrors],
+    responseSchema: "ResourceListResponse",
+  },
+  {
+    id: "listMyFurniture",
+    method: "GET",
+    path: "/me/furniture",
+    displayPath: "/me/furniture",
+    requiredScopes: ["account:read"],
+    summary: "보유 가구 목록",
+    parameters: [],
+    requestExample: { path: "/me/furniture", headers: readHeaders },
+    responseExample: { status: 200, body: { furniture: [{ uid: "10", quantity: 2 }] } },
+    errors: [...readErrors],
+    responseSchema: "OwnedFurnitureListResponse",
+  },
+  {
+    id: "listStudentGoals",
+    method: "GET",
+    path: "/goals/students",
+    displayPath: "/goals/students",
+    requiredScopes: ["goals:read"],
+    summary: "학생 육성 목표 목록",
+    parameters: [pageSizeParameter, cursorParameter],
+    requestExample: { path: "/goals/students", headers: readHeaders },
+    responseExample: {
+      status: 200,
+      body: { goals: [{ studentUid: "10000", ...goalStateExample, bond: 50 }], nextCursor: null },
+    },
+    errors: [...readErrors],
+    responseSchema: "StudentGoalListResponse",
+  },
+  {
+    id: "listGiftPlans",
+    method: "GET",
+    path: "/goals/gifts",
+    displayPath: "/goals/gifts",
+    requiredScopes: ["goals:read"],
+    summary: "선물 계획 목록",
+    parameters: [pageSizeParameter, cursorParameter],
+    requestExample: { path: "/goals/gifts", headers: readHeaders },
+    responseExample: {
+      status: 200,
+      body: { gifts: [{ studentUid: "10000", itemUid: "5003", quantity: 12 }], nextCursor: null },
+    },
+    errors: [...readErrors],
+    responseSchema: "GiftPlanListResponse",
+  },
 ] as const satisfies readonly ApiRouteSpec[];
 
 export const API_ROUTE_GROUPS = [
-  { id: "profile", title: "프로필", routeIds: ["getMe"] },
   { id: "gameData", title: "게임 데이터", routeIds: ["findStudents", "listItems", "listEquipment", "listFurniture"] },
   {
-    id: "students",
-    title: "모집 학생",
-    routeIds: ["listRecruitedStudents", "getRecruitedStudent", "registerRecruitedStudent", "patchRecruitedStudent", "deleteRecruitedStudent"],
+    id: "account",
+    title: "계정 데이터",
+    routeIds: [
+      "getMe",
+      "listRecruitedStudents",
+      "getRecruitedStudent",
+      "registerRecruitedStudent",
+      "patchRecruitedStudent",
+      "deleteRecruitedStudent",
+      "listMyResources",
+      "listMyFurniture",
+    ],
   },
+  { id: "goals", title: "육성 목표", routeIds: ["listStudentGoals", "listGiftPlans"] },
 ] as const satisfies readonly { id: string; title: string; routeIds: readonly (typeof API_ROUTES)[number]["id"][] }[];
 
 export function routePathToOpenApiPath(path: string): string {
