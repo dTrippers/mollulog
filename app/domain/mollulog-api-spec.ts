@@ -58,15 +58,15 @@ export const API_SCOPE_REGISTRY = {
   "account:read": {
     resource: "account",
     operation: "read",
-    developerLabel: "계정 데이터 읽기",
-    userLabel: "계정 데이터 보기",
+    developerLabel: "몰루로그 계정 데이터 읽기",
+    userLabel: "몰루로그 계정 데이터 보기",
     description: "모집 학생, 보유 재화·가구",
   },
   "account:write": {
     resource: "account",
     operation: "write",
-    developerLabel: "계정 데이터 쓰기",
-    userLabel: "계정 데이터 보기·변경",
+    developerLabel: "몰루로그 계정 데이터 쓰기",
+    userLabel: "몰루로그 계정 데이터 보기·변경",
     description: "모집 등록·해제, 성장도, 인연 랭크, 보유 재화·가구",
   },
   "goals:read": {
@@ -119,11 +119,11 @@ export const API_SCOPE_RESOURCES = [
   },
   {
     resource: "account",
-    label: "계정 데이터",
+    label: "몰루로그 계정 데이터",
     description: "모집 학생, 보유 재화·가구",
     read: "account:read",
     write: "account:write",
-    readWriteDeveloperLabel: "계정 데이터 읽기/쓰기",
+    readWriteDeveloperLabel: "몰루로그 계정 데이터 읽기/쓰기",
     legacy: false,
   },
   {

@@ -177,7 +177,7 @@ const REQUEST_SIZE_RULE = `요청 본문은 ${API_MAX_REQUEST_SIZE_TEXT}까지 �
 const RETRY_AFTER_RULE = "429 응답이면 Retry-After 초만큼 기다린 뒤 다시 보냅니다.";
 
 export const API_GUIDE_FULL = {
-  overview: "몰루로그 계정으로 로그인하고, 게임 데이터를 읽고, 계정 데이터와 육성 목표를 읽고 쓰는 API입니다.",
+  overview: "몰루로그 계정으로 로그인하고, 게임 데이터를 읽고, 몰루로그 계정 데이터와 육성 목표를 읽고 쓰는 API입니다.",
   authentication: [
     "요청마다 `Authorization: Bearer <API 키 또는 액세스 토큰>` 헤더를 보냅니다.",
     "API 키는 코드에 넣지 말고 `MOLLULOG_API_KEY` 환경 변수로 관리합니다.",

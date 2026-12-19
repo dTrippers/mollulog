@@ -112,7 +112,7 @@ function gameDataListSchema(listName: string, listDescription: string, itemSchem
         items: { $ref: `#/components/schemas/${itemSchema}` },
         description: listDescription,
       },
-      unknownUids: { type: "array", items: { type: "string" }, description: "uids로 조회했지만 찾지 못한 UID · 보낸 값 그대로" },
+      unknownUids: { type: "array", items: { type: "string" }, description: "uids로 조회했지만 찾지 못한 UID" },
       nextCursor: NEXT_CURSOR,
     },
     required: [listName, "unknownUids", "nextCursor"],

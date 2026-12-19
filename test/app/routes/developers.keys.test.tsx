@@ -98,8 +98,8 @@ describe("developers API key screen", () => {
     renderKeysPage({ keys: [], loadError: false, loadedAt });
 
     fireEvent.click(screen.getByRole("button", { name: "새 API 키 발급" }));
-    const read = screen.getByRole("checkbox", { name: "계정 데이터 읽기" }) as HTMLInputElement;
-    const write = screen.getByRole("checkbox", { name: "계정 데이터 쓰기" }) as HTMLInputElement;
+    const read = screen.getByRole("checkbox", { name: "몰루로그 계정 데이터 읽기" }) as HTMLInputElement;
+    const write = screen.getByRole("checkbox", { name: "몰루로그 계정 데이터 쓰기" }) as HTMLInputElement;
     const profile = screen.getByRole("checkbox", { name: "프로필 읽기" }) as HTMLInputElement;
     expect(profile.checked).toBe(false);
     expect(read.checked).toBe(true);

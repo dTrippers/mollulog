@@ -105,15 +105,19 @@ describe("mollulog-api domain", () => {
         true,
       );
     }
-    expect(formatApiRequiredScopes(["account:read", "students:read"])).toBe("계정 데이터 읽기");
-    expect(formatApiRequiredScopes(["profile", "account:read"])).toBe("프로필 또는 계정 데이터 읽기");
+    expect(formatApiRequiredScopes(["account:read", "students:read"])).toBe("몰루로그 계정 데이터 읽기");
+    expect(formatApiRequiredScopes(["profile", "account:read"])).toBe("프로필 또는 몰루로그 계정 데이터 읽기");
     expect(formatApiRequiredScopes([])).toBe("없음 · 인증만");
   });
 
   it("summarizes every kind of data a key or an app holds, legacy scopes included", () => {
     const scopes = ["profile", "account:write", "goals:read"] as const;
-    expect(getDeveloperScopeLabels([...scopes])).toEqual(["프로필", "계정 데이터 읽기/쓰기", "육성 목표 읽기"]);
-    expect(getUserScopeSummary([...scopes])).toBe("프로필 보기 · 계정 데이터 보기·변경 · 육성 목표 보기");
+    expect(getDeveloperScopeLabels([...scopes])).toEqual([
+      "프로필",
+      "몰루로그 계정 데이터 읽기/쓰기",
+      "육성 목표 읽기",
+    ]);
+    expect(getUserScopeSummary([...scopes])).toBe("프로필 보기 · 몰루로그 계정 데이터 보기·변경 · 육성 목표 보기");
     expect(getDeveloperScopeLabels(["students:write"])).toEqual(["학생 읽기/쓰기"]);
     expect(getDeveloperScopeLabels(["goals:write"])).toEqual(["육성 목표 읽기/쓰기"]);
     expect(withoutImpliedReadScopes(["profile", "account:read", "account:write", "goals:read"])).toEqual([
