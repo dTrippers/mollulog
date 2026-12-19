@@ -2,7 +2,6 @@ import { API_GAME_VALUE_DOCS, API_GAME_VALUES, type ApiGameValueKind } from "~/d
 import {
   API_PUBLIC_ERROR_CODES,
   API_STUDENT_STATE_FIELD_SPECS,
-  API_USER_DATA_VALUES,
   type ApiStudentStateField,
 } from "~/domain/mollulog-api-spec";
 
@@ -72,17 +71,41 @@ function gameValueSchema(kind: ApiGameValueKind, description = gameValueLabel(ki
   };
 }
 
-function userDataValueSchema(
-  kind: keyof typeof API_USER_DATA_VALUES,
-  description: string,
-  only?: readonly string[],
-): ApiJsonSchema {
-  const entries = Object.entries(API_USER_DATA_VALUES[kind]).filter(([value]) => !only || only.includes(value));
+/** A 보유 재화 row of `/me/items` or `/me/equipment`. */
+function ownedSchema(uidDescription: string): ApiJsonSchema {
   return {
-    type: "string",
-    enum: entries.map(([value]) => value),
-    description,
-    "x-enum-descriptions": entries.map(([, meaning]) => meaning),
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      uid: { type: "string", description: uidDescription },
+      quantity: { type: "integer", minimum: 0, description: "보유 수량" },
+    },
+    required: ["uid", "quantity"],
+  };
+}
+
+/** The body of `PATCH /me/items` or `PATCH /me/equipment`. */
+function ownedUpdateSchema(listName: "items" | "equipment", uidDescription: string): ApiJsonSchema {
+  return {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      [listName]: {
+        type: "array",
+        minItems: 1,
+        description: "전체 반영 또는 전체 미반영",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            uid: { type: "string", description: uidDescription },
+            quantity: { type: "integer", minimum: 0, maximum: INT32_MAX, description: "0이면 삭제" },
+          },
+          required: ["uid", "quantity"],
+        },
+      },
+    },
+    required: [listName],
   };
 }
 
@@ -334,28 +357,8 @@ export const API_SCHEMAS = {
     required: ["studentUid", "itemUid", "quantity"],
   },
   GiftPlanListResponse: listSchema("gifts", "선물 계획 목록", "GiftPlan", true),
-  ResourceUpdate: {
-    type: "object",
-    additionalProperties: false,
-    properties: {
-      resources: {
-        type: "array",
-        minItems: 1,
-        description: "전체 반영 또는 전체 미반영",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          properties: {
-            type: userDataValueSchema("resourceType", "재화 종류", ["item", "equipment"]),
-            uid: { type: "string", description: "type에 맞는 /items 또는 /equipment의 UID" },
-            quantity: { type: "integer", minimum: 0, maximum: INT32_MAX, description: "0이면 삭제" },
-          },
-          required: ["type", "uid", "quantity"],
-        },
-      },
-    },
-    required: ["resources"],
-  },
+  OwnedItemUpdate: ownedUpdateSchema("items", "/items의 UID"),
+  OwnedEquipmentUpdate: ownedUpdateSchema("equipment", "/equipment의 UID"),
   OwnedFurnitureUpdate: {
     type: "object",
     additionalProperties: false,
@@ -425,17 +428,10 @@ export const API_SCHEMAS = {
     },
     required: ["studentUid", "gifts"],
   },
-  Resource: {
-    type: "object",
-    additionalProperties: false,
-    properties: {
-      type: userDataValueSchema("resourceType", "재화 종류"),
-      uid: { type: "string", description: "type에 맞는 아이템 또는 장비 UID" },
-      quantity: { type: "integer", minimum: 0, description: "보유 수량" },
-    },
-    required: ["type", "uid", "quantity"],
-  },
-  ResourceListResponse: listSchema("resources", "보유 재화 목록", "Resource", false),
+  OwnedItem: ownedSchema("/items의 UID · /items에 없으면 /items?uids= 조회 시 unknownUids에 포함"),
+  OwnedItemListResponse: listSchema("items", "보유 아이템 목록", "OwnedItem", false),
+  OwnedEquipment: ownedSchema("/equipment의 UID · /equipment에 없으면 /equipment?uids= 조회 시 unknownUids에 포함"),
+  OwnedEquipmentListResponse: listSchema("equipment", "보유 장비 목록", "OwnedEquipment", false),
   OwnedFurniture: {
     type: "object",
     additionalProperties: false,

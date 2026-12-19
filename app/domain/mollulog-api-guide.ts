@@ -143,9 +143,16 @@ export const API_GUIDE_COPY = {
       "모집 등록, 현재 성장도, 인연·경험치를 삭제합니다.",
       "육성 목표, 선물 계획, 플래너는 유지됩니다.",
     ],
-    listMyResources: [],
-    updateMyResources: [
-      "보낸 재화만 변경되며, quantity가 0이면 해당 재화를 삭제합니다.",
+    listMyItems: ["`/items`에 없는 UID가 있을 수 있으며, `/items?uids=`로 조회하면 `unknownUids`에 들어갑니다."],
+    updateMyItems: [
+      "보낸 아이템만 변경되며, quantity가 0이면 해당 아이템을 삭제합니다.",
+      "하나라도 유효하지 않으면 아무것도 변경하지 않습니다.",
+    ],
+    listMyEquipment: [
+      "`/equipment`에 없는 UID가 있을 수 있으며, `/equipment?uids=`로 조회하면 `unknownUids`에 들어갑니다.",
+    ],
+    updateMyEquipment: [
+      "보낸 장비만 변경되며, quantity가 0이면 해당 장비를 삭제합니다.",
       "하나라도 유효하지 않으면 아무것도 변경하지 않습니다.",
     ],
     listMyFurniture: [],
