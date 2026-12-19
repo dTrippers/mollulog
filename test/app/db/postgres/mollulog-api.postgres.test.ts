@@ -21,7 +21,7 @@ import {
 } from "~/db/postgres/schema";
 import { patchCanonicalStudentState, withStudentStateProjection } from "~/db/postgres/student-state-projection";
 import { API_AUDIT_HISTORY_DIRECT_SOURCES, type ApiAuditHistoryFilter } from "~/domain/api-audit-history";
-import { API_RATE_WINDOW_MS, API_WRITE_LIMIT_PER_MINUTE } from "~/domain/mollulog-api-spec";
+import { API_RATE_WINDOW_MS, API_WRITE_LIMIT_PER_MINUTE, type ApiScope } from "~/domain/mollulog-api-spec";
 import { withPostgresClient } from "~/lib/postgres.server";
 import {
   authenticatePersonalApiKey,
@@ -34,6 +34,7 @@ import {
   registerApiRecruitedStudent,
   reserveApiWriteQuota,
   revokePersonalApiKey,
+  updatePersonalApiKey,
 } from "~/models/mollulog-api";
 import {
   authenticateOAuthAccessToken,
@@ -141,6 +142,14 @@ describePostgres("MolluLog API models against isolated PostgreSQL", () => {
       await admin.query(await readMigration("20261022000100_add_api_scopes_and_oauth.sql"));
       await admin.query(await readMigration("20261122140000_add_student_targets_planner_position.sql"));
       await admin.query(await readMigration("20261217120000_create_inventory_audits.sql"));
+      // An event written before api_key_events stored scopes keeps a null scopes value.
+      await admin.query(
+        "INSERT INTO api_key_events (user_id, api_key_uid, api_key_name, action) VALUES (7, 'legacy-read', 'legacy read', 'issued')",
+      );
+      await admin.query(await readMigration("20261219120000_add_api_key_events_scopes.sql"));
+      expect((await admin.query("SELECT scopes FROM api_key_events WHERE api_key_uid = 'legacy-read'")).rows).toEqual([
+        { scopes: null },
+      ]);
       const migratedScopes = await admin.query<{ uid: string; scopes: string[] }>(
         "SELECT uid, scopes FROM api_keys WHERE uid LIKE 'legacy-%' ORDER BY uid",
       );
@@ -556,6 +565,159 @@ describePostgres("MolluLog API models against isolated PostgreSQL", () => {
           ])
         ).rows.map(({ action }) => action),
       ).toEqual(["issued", "revoked"]);
+      const keyEventScopes = async (uid: string) =>
+        (
+          await admin.query<{ action: string; api_key_name: string; scopes: string[] | null }>(
+            "SELECT action, api_key_name, scopes FROM api_key_events WHERE api_key_uid = $1 ORDER BY id",
+            [uid],
+          )
+        ).rows;
+      expect(await keyEventScopes(issued.key.uid)).toEqual([
+        { action: "issued", api_key_name: "desktop sync", scopes: ["account:read", "account:write"] },
+        { action: "revoked", api_key_name: "desktop sync", scopes: ["account:read", "account:write"] },
+      ]);
+
+      // Editing changes the name and scopes of an active key only; the token and expiry stay. The form sends the
+      // values it started from; editKey uses the key's stored values as that base.
+      const editKey = async (userId: number, uid: string, input: { name: string; scopes: ApiScope[] }) => {
+        const current = (await getPersonalApiKeys(env, userId)).find((key) => key.uid === uid);
+        return updatePersonalApiKey(env, userId, uid, {
+          ...input,
+          baseName: current?.name ?? "",
+          baseScopes: current?.scopes ?? [],
+        });
+      };
+      const editableKey = await createPersonalApiKey(env, 5, { name: "read only", scopes: ["account:read"] });
+      const [editableBefore] = await db
+        .select()
+        .from(pgApiKeysTable)
+        .where(eq(pgApiKeysTable.uid, editableKey.key.uid));
+      const edited = await editKey(5, editableKey.key.uid, {
+        name: "  read and write  ",
+        scopes: ["account:write"],
+      });
+      expect(edited).toMatchObject({
+        uid: editableKey.key.uid,
+        name: "read and write",
+        scopes: ["account:read", "account:write"],
+      });
+      const [editableAfter] = await db.select().from(pgApiKeysTable).where(eq(pgApiKeysTable.uid, editableKey.key.uid));
+      expect(editableAfter).toMatchObject({
+        name: "read and write",
+        scopes: ["account:read", "account:write"],
+        readScope: true,
+        writeScope: true,
+        keyHash: editableBefore.keyHash,
+        keyPrefix: editableBefore.keyPrefix,
+        expiresAt: editableBefore.expiresAt,
+        revokedAt: null,
+      });
+      expect(await authenticatePersonalApiKey(env, editableKey.token)).toEqual({
+        kind: "authenticated",
+        key: expect.objectContaining({ uid: editableKey.key.uid, name: "read and write" }),
+      });
+      expect(await keyEventScopes(editableKey.key.uid)).toEqual([
+        { action: "issued", api_key_name: "read only", scopes: ["account:read"] },
+        { action: "updated", api_key_name: "read and write", scopes: ["account:read", "account:write"] },
+      ]);
+      // Narrowing is also allowed.
+      await editKey(5, editableKey.key.uid, { name: "read only", scopes: ["account:read"] });
+      expect((await keyEventScopes(editableKey.key.uid)).at(-1)).toEqual({
+        action: "updated",
+        api_key_name: "read only",
+        scopes: ["account:read"],
+      });
+      // Saving the same name (after trimming) and scopes changes nothing and writes no event.
+      expect(await editKey(5, editableKey.key.uid, { name: " read only ", scopes: ["account:read"] })).toMatchObject({
+        name: "read only",
+        scopes: ["account:read"],
+      });
+
+      for (const [input, field] of [
+        [{ name: "   ", scopes: ["account:read"] }, "name"],
+        [{ name: "x".repeat(81), scopes: ["account:read"] }, "name"],
+        [{ name: "valid", scopes: [] }, "scopes"],
+        [{ name: "valid", scopes: ["admin"] }, "scopes"],
+      ] as const) {
+        await expect(
+          editKey(5, editableKey.key.uid, input as unknown as { name: string; scopes: ApiScope[] }),
+        ).rejects.toMatchObject({ fields: [expect.objectContaining({ field })] });
+      }
+      expect(await editKey(6, editableKey.key.uid, { name: "foreign", scopes: ["account:read"] })).toBeNull();
+      expect(await editKey(5, "missing-key", { name: "missing", scopes: ["account:read"] })).toBeNull();
+      expect(await editKey(5, issued.key.uid, { name: "deleted", scopes: ["account:read"] })).toBeNull();
+      const expiredKey = await createPersonalApiKey(env, 5, { name: "expired", scopes: ["account:read"] });
+      await db
+        .update(pgApiKeysTable)
+        .set({ expiresAt: new Date(Date.now() - 1_000) })
+        .where(eq(pgApiKeysTable.uid, expiredKey.key.uid));
+      expect(await editKey(5, expiredKey.key.uid, { name: "renamed", scopes: ["account:read"] })).toBeNull();
+      const [expiredAfter] = await db.select().from(pgApiKeysTable).where(eq(pgApiKeysTable.uid, expiredKey.key.uid));
+      expect(expiredAfter.name).toBe("expired");
+      expect((await keyEventScopes(expiredKey.key.uid)).map(({ action }) => action)).toEqual(["issued"]);
+      expect((await keyEventScopes(editableKey.key.uid)).map(({ action }) => action)).toEqual([
+        "issued",
+        "updated",
+        "updated",
+      ]);
+
+      // Adding the profile scope creates the account's personal API subject.
+      expect(await db.select().from(pgApiUserSubjectsTable).where(eq(pgApiUserSubjectsTable.userId, 7))).toEqual([]);
+      // The key holds the legacy students scopes, which the form cannot offer: a scope change keeps them.
+      await editKey(7, "predeploy-write", { name: "predeploy write", scopes: ["profile"] });
+      expect(await db.select().from(pgApiUserSubjectsTable).where(eq(pgApiUserSubjectsTable.userId, 7))).toHaveLength(
+        1,
+      );
+      expect((await getPersonalApiKeys(env, 7)).find((key) => key.uid === "predeploy-write")?.scopes).toEqual([
+        "profile",
+        "students:read",
+        "students:write",
+      ]);
+      // A key with only legacy scopes: the form submits no selectable scope, and a rename keeps the stored scopes.
+      const legacyRename = await updatePersonalApiKey(env, 7, "legacy-read", {
+        name: "legacy renamed",
+        scopes: [],
+        baseName: "legacy read",
+        baseScopes: [],
+      });
+      expect(legacyRename).toMatchObject({ name: "legacy renamed", scopes: ["students:read"] });
+      // A form opened before another tab removed account:write saves only its name and keeps the newer scopes.
+      const staleKey = await createPersonalApiKey(env, 5, { name: "stale form", scopes: ["account:write"] });
+      await editKey(5, staleKey.key.uid, { name: "stale form", scopes: ["account:read"] });
+      expect(
+        await updatePersonalApiKey(env, 5, staleKey.key.uid, {
+          name: "renamed in old tab",
+          scopes: ["account:read", "account:write"],
+          baseName: "stale form",
+          baseScopes: ["account:read", "account:write"],
+        }),
+      ).toMatchObject({ name: "renamed in old tab", scopes: ["account:read"] });
+      // The same old tab then adds goals:read: only that addition is applied, so account:write stays removed.
+      expect(
+        await updatePersonalApiKey(env, 5, staleKey.key.uid, {
+          name: "renamed in old tab",
+          scopes: ["account:read", "account:write", "goals:read"],
+          baseName: "renamed in old tab",
+          baseScopes: ["account:read", "account:write"],
+        }),
+      ).toMatchObject({ scopes: ["account:read", "goals:read"] });
+
+      const keyHistory = (await getApiAuditHistory(env, 5, { limit: 100, filter: "direct" })).events.filter(
+        (event) => event.kind === "key" && event.apiKeyUid === editableKey.key.uid,
+      );
+      expect(keyHistory.map(({ action, scopes }) => ({ action, scopes }))).toEqual([
+        { action: "updated", scopes: ["account:read"] },
+        { action: "updated", scopes: ["account:read", "account:write"] },
+        { action: "issued", scopes: ["account:read"] },
+      ]);
+      const legacyHistory = (await getApiAuditHistory(env, 7, { limit: 100, filter: "direct" })).events.filter(
+        (event) => event.kind === "key",
+      );
+      expect(legacyHistory.map(({ apiKeyUid, action, scopes }) => ({ apiKeyUid, action, scopes }))).toEqual([
+        { apiKeyUid: "legacy-read", action: "updated", scopes: ["students:read"] },
+        { apiKeyUid: "predeploy-write", action: "updated", scopes: ["profile", "students:read", "students:write"] },
+        { apiKeyUid: "legacy-read", action: "issued", scopes: null },
+      ]);
       const studentAudits = await admin.query(
         "SELECT source, api_key_uid, api_key_name FROM student_state_audits WHERE student_uid = 'student-a'",
       );

@@ -115,9 +115,11 @@ function HistoryEvent({
       : event.kind === "key"
         ? event.action === "issued"
           ? "API 키 발급"
-          : event.action === "revoked"
-            ? "API 키 삭제"
-            : "키 정보를 확인할 수 없어요"
+          : event.action === "updated"
+            ? "API 키 수정"
+            : event.action === "revoked"
+              ? "API 키 삭제"
+              : "키 정보를 확인할 수 없어요"
         : recruitmentChange
           ? recruitmentChange.after
             ? "모집 등록"
@@ -213,13 +215,19 @@ function getHistorySource(source: string) {
   return "변경 경로를 확인할 수 없어요";
 }
 
+// The scopes the event stored; rows written before events stored scopes fall back to the key's current scopes.
 function KeySummary({ event, metadata, timeZone }: { event: ApiAuditEvent; metadata?: KeyMetadata; timeZone: string }) {
-  const scopes = metadata ? getDeveloperScopeSummary(metadata.scopes) : null;
+  const isKnownAction = event.action === "issued" || event.action === "updated" || event.action === "revoked";
+  const eventScopes = event.scopes ?? metadata?.scopes;
+  const scopes = isKnownAction && eventScopes ? getDeveloperScopeSummary(eventScopes) : null;
+  const date = !metadata
+    ? null
+    : event.action === "revoked"
+      ? `${formatDate(metadata.createdAt, timeZone)} 발급`
+      : `${formatDate(metadata.expiresAt, timeZone)} 만료`;
   return (
     <p className="mt-1 break-words text-sm text-v2-fg-secondary">
-      {metadata && scopes && (event.action === "issued" || event.action === "revoked")
-        ? `${scopes} · ${event.action === "issued" ? `${formatDate(metadata.expiresAt, timeZone)} 만료` : `${formatDate(metadata.createdAt, timeZone)} 발급`}`
-        : "키 정보를 확인할 수 없어요"}
+      {scopes ? (date ? `${scopes} · ${date}` : scopes) : "키 정보를 확인할 수 없어요"}
     </p>
   );
 }

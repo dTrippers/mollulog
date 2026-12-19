@@ -1187,6 +1187,8 @@ export const pgApiKeyEventsTable = pgTable(
     apiKeyUid: text("api_key_uid").notNull(),
     apiKeyName: text("api_key_name").notNull(),
     action: text().notNull(),
+    /** The key's scopes when the event happened; null on rows written before this column existed. */
+    scopes: text().array().$type<ApiScope[]>(),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
   },
   (table) => [index("api_key_events_user_created_idx").on(table.userId, table.createdAt.desc())],

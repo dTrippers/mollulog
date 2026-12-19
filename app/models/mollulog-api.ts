@@ -32,9 +32,9 @@ import {
   mergeAndValidateApiStudentState,
   toApiStudentState,
 } from "~/domain/mollulog-api";
+import type { ApiScope } from "~/domain/mollulog-api-spec";
 import * as mollulogApiSpec from "~/domain/mollulog-api-spec";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
-import type { ApiScope } from "~/domain/mollulog-api-spec";
 
 export {
   API_KEY_LIFETIME_MONTHS,
@@ -141,12 +141,10 @@ function addCalendarMonths(value: Date, months: number): Date {
   return target;
 }
 
-export async function createPersonalApiKey(
-  env: Env,
-  userId: number,
-  input: { name: string; scopes: ApiScope[] },
-  options: ApiRepositoryOptions = {},
-): Promise<{ key: PersonalApiKey; token: string }> {
+function validatePersonalApiKeyInput(input: { name: string; scopes: ApiScope[] }): {
+  name: string;
+  scopes: ApiScope[];
+} {
   const name = input.name.trim();
   if (name.length === 0 || name.length > 80) {
     throw new ApiInputError("키 이름은 1자부터 80자까지 입력해주세요", [
@@ -159,6 +157,16 @@ export async function createPersonalApiKey(
       { field: "scopes", message: "권한을 하나 이상 선택해주세요" },
     ]);
   }
+  return { name, scopes };
+}
+
+export async function createPersonalApiKey(
+  env: Env,
+  userId: number,
+  input: { name: string; scopes: ApiScope[] },
+  options: ApiRepositoryOptions = {},
+): Promise<{ key: PersonalApiKey; token: string }> {
+  const { name, scopes } = validatePersonalApiKeyInput(input);
 
   const token = createRawApiKey();
   const now = new Date();
@@ -185,6 +193,7 @@ export async function createPersonalApiKey(
         apiKeyUid: uid,
         apiKeyName: name,
         action: "issued",
+        scopes,
       });
       if (scopes.includes("profile")) await ensurePersonalApiSubject(tx, userId);
       return [key];
@@ -233,15 +242,109 @@ export async function revokePersonalApiKey(
         .update(pgApiKeysTable)
         .set({ revokedAt: new Date() })
         .where(and(eq(pgApiKeysTable.userId, userId), eq(pgApiKeysTable.uid, uid), isNull(pgApiKeysTable.revokedAt)))
-        .returning({ uid: pgApiKeysTable.uid, name: pgApiKeysTable.name });
+        .returning({ uid: pgApiKeysTable.uid, name: pgApiKeysTable.name, scopes: pgApiKeysTable.scopes });
       if (!key) return false;
       await tx.insert(pgApiKeyEventsTable).values({
         userId,
         apiKeyUid: key.uid,
         apiKeyName: key.name,
         action: "revoked",
+        scopes: mollulogApiSpec.normalizeApiScopes(key.scopes),
       });
       return true;
+    }),
+  );
+}
+
+/**
+ * Changes the name and scopes of an active (not deleted, not expired) key. The token and expiry stay as they are.
+ *
+ * `baseName` and `baseScopes` are the values the edit form started from. Only what the user changed from them is
+ * applied to the stored key: a changed name, and the scopes added or removed. Changes made elsewhere since the form
+ * opened stay unless the user changed the same thing. Legacy scopes the key holds cannot be chosen in the form; they
+ * are kept, and they cannot be added.
+ * Returns null when the user has no such active key.
+ */
+export async function updatePersonalApiKey(
+  env: Env,
+  userId: number,
+  uid: string,
+  input: { name: string; scopes: ApiScope[]; baseName: string; baseScopes: ApiScope[] },
+  options: ApiRepositoryOptions = {},
+): Promise<PersonalApiKey | null> {
+  const nameChanged = input.name.trim() !== input.baseName.trim();
+  const scopesChanged =
+    mollulogApiSpec.normalizeApiScopes(input.scopes).join() !==
+    mollulogApiSpec.normalizeApiScopes(input.baseScopes).join();
+  const name = input.name.trim();
+  if (nameChanged && (name.length === 0 || name.length > 80)) {
+    throw new ApiInputError("키 이름은 1자부터 80자까지 입력해주세요", [
+      { field: "name", message: "키 이름은 1자부터 80자까지 입력해주세요" },
+    ]);
+  }
+  if (scopesChanged && input.scopes.some((scope) => !mollulogApiSpec.API_SELECTABLE_SCOPES.includes(scope))) {
+    throw new ApiInputError("권한을 하나 이상 선택해주세요", [
+      { field: "scopes", message: "권한을 하나 이상 선택해주세요" },
+    ]);
+  }
+  return withApiDatabase(env, options, async (db) =>
+    db.transaction(async (tx) => {
+      const [current] = await tx
+        .select()
+        .from(pgApiKeysTable)
+        .where(
+          and(
+            eq(pgApiKeysTable.userId, userId),
+            eq(pgApiKeysTable.uid, uid),
+            isNull(pgApiKeysTable.revokedAt),
+            gt(pgApiKeysTable.expiresAt, new Date()),
+          ),
+        )
+        .for("update")
+        .limit(1);
+      if (!current) return null;
+      const currentScopes = mollulogApiSpec.normalizeApiScopes(current.scopes);
+      const legacyScopes = currentScopes.filter((scope) => !mollulogApiSpec.API_SELECTABLE_SCOPES.includes(scope));
+      const nextName = nameChanged ? name : current.name;
+      const submitted = mollulogApiSpec.normalizeApiScopes(input.scopes);
+      const base = mollulogApiSpec.normalizeApiScopes(input.baseScopes);
+      const added = submitted.filter((scope) => !base.includes(scope));
+      const removed = base.filter((scope) => !submitted.includes(scope));
+      const nextScopes = scopesChanged
+        ? mollulogApiSpec.normalizeApiScopes([
+            ...currentScopes.filter((scope) => !removed.includes(scope)),
+            ...added,
+            ...legacyScopes,
+          ])
+        : currentScopes;
+      if (nextScopes.length === 0) {
+        throw new ApiInputError("권한을 하나 이상 선택해주세요", [
+          { field: "scopes", message: "권한을 하나 이상 선택해주세요" },
+        ]);
+      }
+      // Saving the same name and scopes changes nothing, so it writes no event.
+      if (nextName === current.name && nextScopes.join() === currentScopes.join()) {
+        return toPersonalApiKey(current);
+      }
+      const [key] = await tx
+        .update(pgApiKeysTable)
+        .set({
+          name: nextName,
+          scopes: nextScopes,
+          readScope: nextScopes.includes("account:read"),
+          writeScope: nextScopes.includes("account:write"),
+        })
+        .where(eq(pgApiKeysTable.id, current.id))
+        .returning();
+      await tx.insert(pgApiKeyEventsTable).values({
+        userId,
+        apiKeyUid: key.uid,
+        apiKeyName: nextName,
+        action: "updated",
+        scopes: nextScopes,
+      });
+      if (nextScopes.includes("profile")) await ensurePersonalApiSubject(tx, userId);
+      return toPersonalApiKey(key);
     }),
   );
 }
@@ -640,7 +743,7 @@ export type ApiAuditEvent = {
   grantCreatedAt: string | null;
   beforeState: Record<string, unknown> | null;
   afterState: Record<string, unknown> | null;
-  action: "issued" | "revoked" | "connected" | "scopes_expanded" | "disconnected" | null;
+  action: "issued" | "updated" | "revoked" | "connected" | "scopes_expanded" | "disconnected" | null;
   inventory: InventoryAuditKind | null;
   inventoryChanges: InventoryAuditChange[] | null;
 };
@@ -707,7 +810,7 @@ export async function getApiAuditHistory(
         oauth_application_name: string | null;
         before_state: Record<string, unknown> | null;
         after_state: Record<string, unknown> | null;
-        action: "issued" | "revoked" | "connected" | "scopes_expanded" | "disconnected" | null;
+        action: "issued" | "updated" | "revoked" | "connected" | "scopes_expanded" | "disconnected" | null;
         scopes: ApiScope[] | null;
         disconnect_reason: "user" | "application_deleted" | null;
         grant_created_at: Date | null;
@@ -726,7 +829,7 @@ export async function getApiAuditHistory(
            SELECT id, 'key'::text AS kind, created_at, NULL::text AS student_uid, 'api_key'::text AS source,
                   NULL::text AS source_ref, api_key_uid, api_key_name,
                   NULL::text AS oauth_application_uid, NULL::text AS oauth_application_name,
-                  NULL::jsonb AS before_state, NULL::jsonb AS after_state, action, NULL::text[] AS scopes,
+                  NULL::jsonb AS before_state, NULL::jsonb AS after_state, action, scopes,
                   NULL::text AS disconnect_reason, NULL::timestamptz AS grant_created_at,
                   NULL::text AS inventory, NULL::jsonb AS changes
              FROM api_key_events
