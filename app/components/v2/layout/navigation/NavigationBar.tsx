@@ -842,8 +842,34 @@ function MobileNavigationPersonalizationTutorial({
   isSignedIn: boolean;
 }) {
   const [isVisible, setIsVisible] = useState(false);
+  const tipRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const usesDefaultTabs = mobileNavigationIds.every((id, index) => id === DEFAULT_MOBILE_NAVIGATION_IDS[index]);
+
+  // While the tip shows it takes the space above the tab bar, so floating bars (the action bar, a page's save bar,
+  // toasts) rise above it through --mobile-nav-tip-space: its height plus the 0.5rem it sits above the tab bar.
+  useEffect(() => {
+    const tip = tipRef.current;
+    if (!isVisible || !tip) {
+      return;
+    }
+    const root = document.documentElement;
+    const updateSpace = () => {
+      const height = tip.getBoundingClientRect().height;
+      if (height > 0) {
+        root.style.setProperty("--mobile-nav-tip-space", `calc(${Math.ceil(height)}px + 0.5rem)`);
+      } else {
+        root.style.removeProperty("--mobile-nav-tip-space");
+      }
+    };
+    updateSpace();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateSpace);
+    observer?.observe(tip);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--mobile-nav-tip-space");
+    };
+  }, [isVisible]);
 
   useEffect(() => {
     const mobileMedia = window.matchMedia("(max-width: 1023px)");
@@ -907,7 +933,10 @@ function MobileNavigationPersonalizationTutorial({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--mobile-nav-height)+0.5rem)] z-layer-navigation-menu px-3 lg:hidden">
-      <div className="pointer-events-auto mx-auto max-w-sm rounded-lg bg-v2-popover-surface p-2 shadow-lg backdrop-blur-md">
+      <div
+        ref={tipRef}
+        className="pointer-events-auto mx-auto max-w-sm rounded-lg bg-v2-popover-surface p-2 shadow-lg backdrop-blur-md"
+      >
         <div role="status" aria-live="polite">
           <FeatureHint
             Icon={InformationCircleIcon}

@@ -23,6 +23,11 @@ export type GrowthResourceItem = {
   category?: string | null;
   subCategory?: string | null;
   source: GrowthResourceSource;
+  /**
+   * The amount per growth item, set only when the item merges amounts of more than one growth item; it then adds up
+   * to `amount`. Read it through `getGrowthResourceAmountsBySource`, which also covers single-source items.
+   */
+  amountsBySource?: Partial<Record<GrowthResourceSource, number>>;
 };
 
 export type GrowthResourceKindInput = {
@@ -46,6 +51,10 @@ export type StudentGrowthResourceRequirements = {
 
 export type RelationshipGiftResourceInput = {
   items: Record<string, number>;
+};
+
+export type StudentRelationshipGiftResourceInput = RelationshipGiftResourceInput & {
+  studentId: string;
 };
 
 export type RelationshipGiftResourceMetadata = {
@@ -873,10 +882,32 @@ function addItems(requirement: MutableRequirements, items: GrowthResourceItem[])
   }
 }
 
+/** The amount per growth item of a requirement item; a single-source item has its whole amount under its source. */
+export function getGrowthResourceAmountsBySource(
+  item: Pick<GrowthResourceItem, "amount" | "source" | "amountsBySource">,
+): Partial<Record<GrowthResourceSource, number>> {
+  return item.amountsBySource ? { ...item.amountsBySource } : { [item.source]: item.amount };
+}
+
+// Merges `item`'s per-source amounts into `existing` before `existing.amount` grows. The field stays absent while
+// every merged amount comes from one source, so single-source items keep their shape.
+function mergeGrowthResourceAmountsBySource(existing: GrowthResourceItem, item: GrowthResourceItem) {
+  const merged = getGrowthResourceAmountsBySource(existing);
+  for (const [source, amount] of Object.entries(getGrowthResourceAmountsBySource(item)) as Array<
+    [GrowthResourceSource, number]
+  >) {
+    merged[source] = (merged[source] ?? 0) + amount;
+  }
+  if (Object.keys(merged).length > 1) {
+    existing.amountsBySource = merged;
+  }
+}
+
 export function addGrowthResourceItemToMap(items: Map<string, GrowthResourceItem>, item: GrowthResourceItem) {
   const resourceKey = `${item.type}:${item.uid}`;
   const existing = items.get(resourceKey);
   if (existing) {
+    mergeGrowthResourceAmountsBySource(existing, item);
     existing.amount += item.amount;
     if (existing.name == null && item.name != null) {
       existing.name = item.name;
@@ -889,7 +920,11 @@ export function addGrowthResourceItemToMap(items: Map<string, GrowthResourceItem
     }
     return;
   }
-  items.set(resourceKey, { ...item });
+  items.set(resourceKey, copyGrowthResourceItem(item));
+}
+
+function copyGrowthResourceItem(item: GrowthResourceItem): GrowthResourceItem {
+  return item.amountsBySource ? { ...item, amountsBySource: { ...item.amountsBySource } } : { ...item };
 }
 
 function getAbilityReleaseArtifactItemsByRarity(skillCost: SkillCostStudent): Map<number, AbilityReleaseArtifactItem> {
@@ -1145,6 +1180,7 @@ export function aggregateGrowthResourceRequirements(
       const resourceKey = `${item.type}:${item.uid}`;
       const existing = aggregatedItems.get(resourceKey);
       if (existing) {
+        mergeGrowthResourceAmountsBySource(existing, item);
         existing.amount += item.amount;
         existing.name ??= item.name;
         existing.category ??= item.category ?? null;
@@ -1152,7 +1188,7 @@ export function aggregateGrowthResourceRequirements(
         continue;
       }
 
-      aggregatedItems.set(resourceKey, { ...item });
+      aggregatedItems.set(resourceKey, copyGrowthResourceItem(item));
     }
   }
 
@@ -1170,18 +1206,51 @@ export function buildRelationshipGiftResourceRequirements(
   relationships: RelationshipGiftResourceInput[],
   metadata: RelationshipGiftResourceMetadata[],
 ): StudentGrowthResourceRequirements {
-  const metadataByUid = new Map(metadata.map((item) => [item.uid, item]));
   const quantities = new Map<string, number>();
-
   for (const relationship of relationships) {
-    for (const [itemUid, quantity] of Object.entries(relationship.items)) {
-      if (!Number.isInteger(quantity) || quantity <= 0) {
-        continue;
-      }
-      quantities.set(itemUid, (quantities.get(itemUid) ?? 0) + quantity);
-    }
+    addRelationshipGiftQuantities(quantities, relationship);
+  }
+  return buildRelationshipGiftRequirement(quantities, new Map(metadata.map((item) => [item.uid, item])));
+}
+
+/**
+ * Relationship gift requirements per student, keyed by student UID. A student's gift plan counts here whether or not
+ * the student is in the growth planner; together they add up to `buildRelationshipGiftResourceRequirements`.
+ */
+export function buildRelationshipGiftResourceRequirementsByStudent(
+  relationships: StudentRelationshipGiftResourceInput[],
+  metadata: RelationshipGiftResourceMetadata[],
+): Record<string, StudentGrowthResourceRequirements> {
+  const metadataByUid = new Map(metadata.map((item) => [item.uid, item]));
+  const quantitiesByStudent = new Map<string, Map<string, number>>();
+  for (const relationship of relationships) {
+    const quantities = quantitiesByStudent.get(relationship.studentId) ?? new Map<string, number>();
+    addRelationshipGiftQuantities(quantities, relationship);
+    quantitiesByStudent.set(relationship.studentId, quantities);
   }
 
+  const requirements: Record<string, StudentGrowthResourceRequirements> = {};
+  for (const [studentId, quantities] of quantitiesByStudent) {
+    if (quantities.size > 0) {
+      requirements[studentId] = buildRelationshipGiftRequirement(quantities, metadataByUid);
+    }
+  }
+  return requirements;
+}
+
+function addRelationshipGiftQuantities(quantities: Map<string, number>, relationship: RelationshipGiftResourceInput) {
+  for (const [itemUid, quantity] of Object.entries(relationship.items)) {
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      continue;
+    }
+    quantities.set(itemUid, (quantities.get(itemUid) ?? 0) + quantity);
+  }
+}
+
+function buildRelationshipGiftRequirement(
+  quantities: Map<string, number>,
+  metadataByUid: Map<string, RelationshipGiftResourceMetadata>,
+): StudentGrowthResourceRequirements {
   return {
     items: sortGrowthResourceItems(
       Array.from(quantities.entries()).map(([uid, amount]) => {

@@ -39,7 +39,8 @@ describe("PageActionBar", () => {
 
     expect(bar.className).toContain("fixed");
     expect(bar.className).toContain("inset-x-3");
-    expect(bar.className).toContain("bottom-[calc(var(--mobile-nav-height)+0.75rem)]");
+    // It also rises above the bottom-tab tip while the tip sets --mobile-nav-tip-space.
+    expect(bar.className).toContain("bottom-[calc(var(--mobile-nav-height)+var(--mobile-nav-tip-space,0px)+0.75rem)]");
     // Centered at its content width from sm, like the sticky bar.
     expect(bar.className).toContain("sm:mx-auto sm:w-fit");
     expect(bar.className).toContain("z-30");

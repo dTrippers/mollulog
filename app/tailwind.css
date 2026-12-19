@@ -83,7 +83,8 @@
   );
   --mobile-header-height: calc(var(--mobile-header-row-height) + var(--mobile-site-banner-height));
   --mobile-nav-height: calc(3.25rem + max(env(safe-area-inset-bottom), 0.375rem));
-  --mobile-bottom-offset: calc(var(--mobile-nav-height) + 1rem);
+  /* --mobile-nav-tip-space is set while the bottom-tab tip shows, so floating bars rise above it. */
+  --mobile-bottom-offset: calc(var(--mobile-nav-height) + var(--mobile-nav-tip-space, 0px) + 1rem);
   --mobile-page-bottom-padding: calc(var(--mobile-nav-height) + 2rem);
   --container-page-narrow: 52rem;
 }
