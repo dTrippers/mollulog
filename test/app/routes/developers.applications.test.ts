@@ -18,6 +18,7 @@ jest.mock("~/models/mollulog-oauth", () => {
   };
 });
 
+import { getOAuthAccessTokenLifetimeSeconds } from "~/domain/mollulog-api-guide";
 import {
   createOAuthApplication,
   deleteOwnedOAuthApplication,
@@ -46,10 +47,17 @@ const app = {
   deletedAt: null,
 };
 
+const env = { POSTGRES_URL: "postgres://local", HOST: "https://mollulog.net/", API_HOST: "api.mollulog.net" };
+
 function createArgs(request: Request, params: Record<string, string> = {}) {
   return {
     request,
-    context: { cloudflare: { env: { POSTGRES_URL: "postgres://local" }, ctx: "ctx" } },
+    context: {
+      cloudflare: {
+        env,
+        ctx: "ctx",
+      },
+    },
     params,
   } as never;
 }
@@ -84,15 +92,44 @@ describe("developer OAuth application routes", () => {
 
   it("lists only the owner’s applications and returns only list fields", async () => {
     jest.mocked(getOAuthApplications).mockResolvedValue([app] as never);
+    jest.useFakeTimers({ now: new Date("2026-02-01T00:00:00.000Z"), doNotFake: ["nextTick", "setImmediate"] });
     const result = await listLoader(createArgs(new Request("https://mollulog.net/developers/applications")));
+    jest.useRealTimers();
 
-    expect(getOAuthApplications).toHaveBeenCalledWith({ POSTGRES_URL: "postgres://local" } as never, 42, {
+    expect(getOAuthApplications).toHaveBeenCalledWith(env as never, 42, {
       ctx: "ctx",
     } as never);
     expect(dataValue(result)).toEqual({
       applications: [{ uid: app.uid, name: app.name, scopes: app.scopes }],
       loadError: false,
+      oauth: {
+        authorizeUrl: "https://mollulog.net/oauth/authorize",
+        tokenUrl: "https://api.mollulog.net/oauth/token",
+        expiresIn: 365 * 24 * 60 * 60,
+      },
     });
+  });
+
+  it("keeps the OAuth guide data when the application list fails to load", async () => {
+    jest.mocked(getOAuthApplications).mockRejectedValue(new Error("database unavailable"));
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    const result = await listLoader(createArgs(new Request("https://mollulog.net/developers/applications")));
+    consoleError.mockRestore();
+
+    expect(dataValue(result)).toEqual({
+      applications: [],
+      loadError: true,
+      oauth: {
+        authorizeUrl: "https://mollulog.net/oauth/authorize",
+        tokenUrl: "https://api.mollulog.net/oauth/token",
+        expiresIn: expect.any(Number),
+      },
+    });
+  });
+
+  it("counts the access token lifetime in calendar months", () => {
+    expect(getOAuthAccessTokenLifetimeSeconds(new Date("2026-02-01T00:00:00.000Z"))).toBe(365 * 24 * 60 * 60);
+    expect(getOAuthAccessTokenLifetimeSeconds(new Date("2027-03-01T00:00:00.000Z"))).toBe(366 * 24 * 60 * 60);
   });
 
   it("creates an application and returns its secret only in the creation response", async () => {
@@ -108,7 +145,7 @@ describe("developer OAuth application routes", () => {
     );
 
     expect(createOAuthApplication).toHaveBeenCalledWith(
-      { POSTGRES_URL: "postgres://local" } as never,
+      env as never,
       42,
       { name: "Roster Tool", redirectUris: ["https://tool.example/callback"], scopes: ["profile", "students:write"] },
       { ctx: "ctx" } as never,
@@ -129,7 +166,7 @@ describe("developer OAuth application routes", () => {
       createArgs(new Request("https://mollulog.net/developers/applications/app-uid"), { uid: app.uid }),
     );
 
-    expect(getOwnedOAuthApplication).toHaveBeenCalledWith({ POSTGRES_URL: "postgres://local" } as never, 42, app.uid, {
+    expect(getOwnedOAuthApplication).toHaveBeenCalledWith(env as never, 42, app.uid, {
       ctx: "ctx",
     } as never);
     expect(dataValue(result)).toEqual({
@@ -160,7 +197,7 @@ describe("developer OAuth application routes", () => {
     );
 
     expect(updateOwnedOAuthApplication).toHaveBeenCalledWith(
-      { POSTGRES_URL: "postgres://local" } as never,
+      env as never,
       42,
       app.uid,
       { name: "Roster Tool", redirectUris: ["https://tool.example/callback"], scopes: ["students:read"] },
@@ -184,12 +221,7 @@ describe("developer OAuth application routes", () => {
 
     jest.mocked(deleteOwnedOAuthApplication).mockResolvedValue(true);
     const deleted = await detailAction(createArgs(postForm({ intent: "delete" }), { uid: app.uid }));
-    expect(deleteOwnedOAuthApplication).toHaveBeenCalledWith(
-      { POSTGRES_URL: "postgres://local" } as never,
-      42,
-      app.uid,
-      { ctx: "ctx" } as never,
-    );
+    expect(deleteOwnedOAuthApplication).toHaveBeenCalledWith(env as never, 42, app.uid, { ctx: "ctx" } as never);
     expect(deleted).toMatchObject({ status: 302, headers: expect.any(Headers) });
     expect((deleted as Response).headers.get("Location")).toBe("/developers/applications");
   });

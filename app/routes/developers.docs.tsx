@@ -1,36 +1,44 @@
-import { Fragment, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
 import { type CopyStatus, CopyStatusMessage, CopyTextButton } from "~/components/v2/features/developers/CopyTextButton";
 import { PageMain } from "~/components/v2/layout/PageMain";
-import { API_GUIDE_COPY, getApiEndpointGuide } from "~/domain/mollulog-api-guide";
-import { API_GAME_VALUE_DOCS, API_GAME_VALUES } from "~/domain/mollulog-api-game-values";
+import { v2FocusRing } from "~/components/v2/layout/styles";
+import {
+  API_DOCS_ANCHORS,
+  API_GUIDE_COPY,
+  API_GUIDE_FULL,
+  API_PAGED_ROUTES,
+  API_ROUTE_GROUP_ANCHORS,
+  getApiRouteErrorConditions,
+  getApiRouteGroupRoutes,
+  getApiScopeRows,
+} from "~/domain/mollulog-api-guide";
 import {
   API_PUBLIC_ERRORS,
   API_ROUTE_GROUPS,
-  API_ROUTES,
-  API_STUDENT_STATE_FIELD_SPECS,
-  API_USER_DATA_VALUE_DOCS,
-  API_USER_DATA_VALUES,
   type ApiPublicErrorCode,
-  type ApiRouteSpec,
-  formatApiCurlCommand,
-  formatApiRequiredScopes,
   formatApiErrorExampleJson,
   resolveApiDocumentUrls,
 } from "~/domain/mollulog-api-spec";
 import { socialMeta } from "~/lib/seo";
+import { cn } from "~/lib/utils";
 import {
+  BlockLabel,
   CodeBlock,
   DataTable,
-  DocsSection,
-  EndpointRow,
-  TableCell,
+  DocsCard,
+  DocsGroup,
+  docsAnchorClassName,
+  InlineCodeText,
+  RouteCard,
+  RouteChip,
   TableHeader,
 } from "./developers._components/ApiDocsComponents";
+import { ApiDocsStackedToc, useApiDocsScrollSpy } from "./developers._components/ApiDocsToc";
 
 export const meta: MetaFunction = ({ location }) => {
-  const title = "API 문서";
+  const title = API_GUIDE_COPY.pageTitle;
   return [{ title: `${title} | 몰루로그` }, ...socialMeta({ title, pathname: location.pathname })];
 };
 
@@ -42,533 +50,313 @@ export function loader({ context, request }: LoaderFunctionArgs) {
   };
 }
 
+const linkClassName = cn("text-v2-link underline-offset-4 hover:underline v2-interaction-transition", v2FocusRing);
+
 export default function DevelopersDocs() {
   const { urls, siteHost } = useLoaderData<typeof loader>();
-  const [baseUrlCopyStatus, setBaseUrlCopyStatus] = useState<CopyStatus>("idle");
-  const [authCopyStatus, setAuthCopyStatus] = useState<CopyStatus>("idle");
-
-  const prompt = API_GUIDE_COPY.agentPromptTemplate.replace("{llmsUrl}", urls.llmsUrl);
-  const documentUrls = {
-    llmsFull: urls.llmsFullUrl,
-    llms: urls.llmsUrl,
-    openApi: urls.openApiUrl,
-  };
-  const errorExample = formatApiErrorExampleJson({
-    error: {
-      ...API_GUIDE_COPY.errorExample,
-      docs: `${siteHost.replace(/\/+$/, "")}/developers/docs#error-${API_GUIDE_COPY.errorExample.code}`,
-    },
-  });
+  useApiDocsScrollSpy();
 
   return (
     <PageMain>
-      <div className="space-y-v2-block-gap">
-        <header>
-          <h2 className="mb-v2-group-gap text-lg font-semibold">{API_GUIDE_COPY.pageTitle}</h2>
-        </header>
-
-        <DocsGroup title={API_GUIDE_COPY.groups.guide}>
-          <DocsSection title={API_GUIDE_COPY.sections.agent}>
-            <AgentPromptBlock label={API_GUIDE_COPY.agentPromptLabel} prompt={prompt} />
-            <dl className="grid grid-cols-1 items-start gap-x-4 gap-y-3 text-sm sm:grid-cols-[7rem_minmax(0,1fr)]">
-              {API_GUIDE_COPY.documentLinks.map((documentLink) => (
-                <DocumentUrlRow
-                  key={documentLink.key}
-                  label={documentLink.label}
-                  url={documentUrls[documentLink.key]}
-                  copyLabel={documentLink.copyLabel}
-                />
-              ))}
-            </dl>
-          </DocsSection>
-
-          <DocsSection title={API_GUIDE_COPY.sections.connection}>
-            <dl className="grid grid-cols-1 items-start gap-x-4 gap-y-3 text-sm sm:grid-cols-[7rem_minmax(0,1fr)]">
-              <dt className="text-v2-fg-secondary sm:pt-1.5">{API_GUIDE_COPY.connection.baseUrl}</dt>
-              <dd className="min-w-0">
-                <div className="flex min-w-0 items-start justify-between gap-2 font-mono text-sm">
-                  <code className="min-w-0 break-all pt-1.5">{urls.baseUrl}</code>
-                  <CopyTextButton
-                    value={urls.baseUrl}
-                    variant="icon"
-                    label={API_GUIDE_COPY.connection.baseUrlCopyLabel}
-                    onStatusChange={setBaseUrlCopyStatus}
-                  />
-                </div>
-                <CopyStatusMessage status={baseUrlCopyStatus} />
-              </dd>
-              <dt className="text-v2-fg-secondary sm:pt-1.5">{API_GUIDE_COPY.connection.authorization}</dt>
-              <dd>
-                <div className="flex items-start justify-between gap-2">
-                  <code className="break-all pt-1.5">{API_GUIDE_COPY.connection.authorizationValue}</code>
-                  <CopyTextButton
-                    value={API_GUIDE_COPY.connection.authorizationValue}
-                    variant="icon"
-                    label={API_GUIDE_COPY.connection.authorizationCopyLabel}
-                    onStatusChange={setAuthCopyStatus}
-                  />
-                </div>
-                <CopyStatusMessage status={authCopyStatus} />
-              </dd>
-            </dl>
-          </DocsSection>
-        </DocsGroup>
-
-        <DocsGroup title={API_GUIDE_COPY.groups.oauth}>
-          <OAuthGuideSection authorizeUrl={`${siteHost}/oauth/authorize`} tokenUrl={`${urls.origin}/oauth/token`} />
-        </DocsGroup>
-
-        <DocsGroup title={API_GUIDE_COPY.groups.api}>
-          {API_ROUTE_GROUPS.map((group) => (
-            <DocsSection key={group.id} title={group.title}>
-              <div className="space-y-1">
-                {API_ROUTES.filter((route) => group.routeIds.some((id) => id === route.id)).map((route) => (
-                  <ApiEndpoint key={route.id} route={route} baseUrl={urls.baseUrl} />
-                ))}
-              </div>
-              {group.id === "gameData" ? <GameDataValues /> : null}
-              {group.id === "account" ? <StudentStateFields /> : null}
-              {group.id === "account" ? <UserDataValues groupId={group.id} /> : null}
-            </DocsSection>
-          ))}
-        </DocsGroup>
-
-        <DocsGroup title={API_GUIDE_COPY.groups.common}>
-          <DocsSection title={API_GUIDE_COPY.sections.errors}>
-            <ApiErrorTable />
-            <CodeBlock label={API_GUIDE_COPY.errorExampleLabel} copyable>
-              {errorExample}
-            </CodeBlock>
-          </DocsSection>
-
-          <DocsSection title={API_GUIDE_COPY.sections.limits}>
-            <dl className="grid grid-cols-1 items-start gap-x-4 gap-y-3 text-sm sm:grid-cols-[7rem_minmax(0,1fr)]">
-              {API_GUIDE_COPY.pageLimits.map(({ label, value }) => (
-                <LimitRow key={label} label={label} value={value} />
-              ))}
-            </dl>
-          </DocsSection>
-        </DocsGroup>
+      <div className="@container/docs">
+        <ApiDocsStackedToc />
+        <h2 className="text-lg font-semibold">{API_GUIDE_COPY.pageTitle}</h2>
+        <div className="mt-v2-group-gap space-y-10">
+          <GuideGroup urls={urls} />
+          <section
+            id={API_DOCS_ANCHORS.api}
+            data-toc-target
+            className={cn("space-y-v2-group-gap", docsAnchorClassName)}
+          >
+            <h3 className="text-lg font-semibold">{API_GUIDE_COPY.groups.api}</h3>
+            <div className="space-y-8">
+              {API_ROUTE_GROUPS.map((group) => {
+                const routes = getApiRouteGroupRoutes(group.id);
+                return (
+                  <section
+                    key={group.id}
+                    id={API_ROUTE_GROUP_ANCHORS[group.id]}
+                    data-toc-target
+                    className={cn("space-y-v2-group-gap", docsAnchorClassName)}
+                  >
+                    <h4 className="flex items-baseline gap-2 text-base font-semibold">
+                      {group.title}
+                      <span className="text-sm font-normal tabular-nums text-v2-fg-tertiary">{routes.length}</span>
+                    </h4>
+                    <div className="space-y-2.5">
+                      {routes.map((route) => (
+                        <RouteCard key={route.id} route={route} baseUrl={urls.baseUrl} siteHost={siteHost} />
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          </section>
+          <CommonGroup siteHost={siteHost} />
+        </div>
       </div>
     </PageMain>
   );
 }
 
-function DocsGroup({ title, children }: { title: string; children: React.ReactNode }) {
+type DocumentUrls = ReturnType<typeof resolveApiDocumentUrls>;
+
+function GuideGroup({ urls }: { urls: DocumentUrls }) {
+  const prompt = API_GUIDE_COPY.agentPromptTemplate.replace("{llmsUrl}", urls.llmsUrl);
+  const documentUrls = { llmsFull: urls.llmsFullUrl, llms: urls.llmsUrl, openApi: urls.openApiUrl };
+  const groupTitles = Object.fromEntries(API_ROUTE_GROUPS.map((group) => [group.id, group.title]));
+
   return (
-    <section className="space-y-v2-group-gap">
-      <h3 className="text-base font-semibold">{title}</h3>
-      <div className="space-y-v2-group-gap">{children}</div>
-    </section>
+    <DocsGroup id={API_DOCS_ANCHORS.guide} title={API_GUIDE_COPY.groups.guide}>
+      <div className="grid gap-v2-block-gap @min-[62.5rem]/docs:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] @min-[62.5rem]/docs:items-start">
+        <DocsCard id={API_DOCS_ANCHORS.agent} title={API_GUIDE_COPY.sections.agent}>
+          <PromptBlock prompt={prompt} />
+          <dl className="mt-3 space-y-1">
+            {API_GUIDE_COPY.documentLinks.map((documentLink) => (
+              <KeyValueRow
+                key={documentLink.key}
+                label={documentLink.label}
+                copyValue={documentUrls[documentLink.key]}
+                copyLabel={documentLink.copyLabel}
+                labelWidth="narrow"
+              >
+                <a
+                  className={cn("[overflow-wrap:anywhere]", linkClassName)}
+                  href={documentUrls[documentLink.key]}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <code className="text-xs">{documentUrls[documentLink.key]}</code>
+                </a>
+              </KeyValueRow>
+            ))}
+          </dl>
+        </DocsCard>
+        <DocsCard id={API_DOCS_ANCHORS.connection} title={API_GUIDE_COPY.sections.connection}>
+          <dl className="space-y-1">
+            <KeyValueRow
+              label={API_GUIDE_COPY.connection.baseUrl}
+              copyValue={urls.baseUrl}
+              copyLabel={API_GUIDE_COPY.connection.baseUrlCopyLabel}
+            >
+              <code className="text-xs [overflow-wrap:anywhere]">{urls.baseUrl}</code>
+            </KeyValueRow>
+            <KeyValueRow
+              id={API_DOCS_ANCHORS.authorization}
+              label={API_GUIDE_COPY.connection.authorization}
+              copyValue={API_GUIDE_COPY.connection.authorizationValue}
+              copyLabel={API_GUIDE_COPY.connection.authorizationCopyLabel}
+            >
+              <code className="text-xs [overflow-wrap:anywhere]">{API_GUIDE_COPY.connection.authorizationValue}</code>
+            </KeyValueRow>
+          </dl>
+          <hr className="my-3 border-v2-divider" />
+          <p className="mb-1.5 text-sm font-medium text-v2-fg-secondary">{API_GUIDE_COPY.sections.scopes}</p>
+          <DataTable label={API_GUIDE_COPY.sections.scopes} minWidth="min-w-[26rem]">
+            <TableHeader columns={API_GUIDE_COPY.scopeTable.columns} />
+            <tbody>
+              {getApiScopeRows().map(({ scope, label, groupIds }) => (
+                <tr key={scope} className="group/row">
+                  <td className="sticky left-0 z-10 border-b border-v2-divider bg-v2-surface py-2 pr-4 align-top group-last/row:border-b-0">
+                    <code className="whitespace-nowrap text-xs">{scope}</code>
+                  </td>
+                  <td className="border-b border-v2-divider py-2 pr-3 align-top group-last/row:border-b-0">{label}</td>
+                  <td className="border-b border-v2-divider py-2 pr-3 align-top text-v2-fg-secondary group-last/row:border-b-0">
+                    {groupIds.map((groupId, index) => (
+                      <Fragment key={groupId}>
+                        {index > 0 ? ", " : null}
+                        <a href={`#${API_ROUTE_GROUP_ANCHORS[groupId]}`} className={linkClassName}>
+                          {groupTitles[groupId]}
+                        </a>
+                      </Fragment>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </DocsCard>
+      </div>
+    </DocsGroup>
   );
 }
 
-function StudentStateFields() {
-  return (
-    <section className="space-y-v2-group-gap" aria-label={API_GUIDE_COPY.sections.fields}>
-      <h5 className="text-sm font-semibold">{API_GUIDE_COPY.sections.fields}</h5>
-      <DataTable label={API_GUIDE_COPY.sections.fields}>
-        <TableHeader columns={[...API_GUIDE_COPY.fieldTable.columns]} />
-        <tbody>
-          {API_GUIDE_COPY.fieldGroups.map((group) => {
-            const firstField =
-              API_STUDENT_STATE_FIELD_SPECS[group.fields[0] as keyof typeof API_STUDENT_STATE_FIELD_SPECS];
-            return (
-              <tr className="border-t border-v2-divider" key={group.fields[0]}>
-                <TableCell firstColumn>
-                  {group.fields.map((field) => (
-                    <code className="block whitespace-nowrap font-mono text-sm" key={field}>
-                      {field}
-                    </code>
-                  ))}
-                </TableCell>
-                <TableCell>
-                  <span className="whitespace-nowrap">{group.meaning}</span>
-                  {"detail" in group ? (
-                    <span className="block text-xs text-v2-fg-secondary">{group.detail}</span>
-                  ) : null}
-                </TableCell>
-                <TableCell className="whitespace-nowrap tabular-nums">
-                  {formatFieldRange(firstField.min, firstField.max)}
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-v2-fg-secondary">
-                  {firstField.nullable
-                    ? API_GUIDE_COPY.fieldTable.nullAllowed
-                    : API_GUIDE_COPY.fieldTable.nullForbidden}
-                </TableCell>
-              </tr>
-            );
-          })}
-        </tbody>
-      </DataTable>
-      <ul className="space-y-2 text-sm">
-        {API_GUIDE_COPY.pageFieldRules.map((rule) => (
-          <RuleItem key={rule}>{rule}</RuleItem>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function GameDataValues() {
-  return (
-    <section className="space-y-v2-group-gap" aria-label={API_GUIDE_COPY.sections.gameValues}>
-      <h5 className="text-sm font-semibold">{API_GUIDE_COPY.sections.gameValues}</h5>
-      <DataTable label={API_GUIDE_COPY.sections.gameValues}>
-        <TableHeader columns={[...API_GUIDE_COPY.gameValueTable.columns]} />
-        <tbody>
-          {API_GAME_VALUE_DOCS.map(({ kind, label, fields }) => (
-            <tr className="border-t border-v2-divider" key={kind}>
-              <TableCell firstColumn>
-                <span className="whitespace-nowrap">{label}</span>
-                <code className="block font-mono text-xs text-v2-fg-secondary">{fields}</code>
-              </TableCell>
-              <TableCell>
-                {Object.entries(API_GAME_VALUES[kind]).map(([value, meaning]) => (
-                  <span className="block" key={value}>
-                    <code className="font-mono">{value}</code>
-                    {meaning === value ? null : <span className="text-v2-fg-secondary"> {meaning}</span>}
-                  </span>
-                ))}
-              </TableCell>
-            </tr>
-          ))}
-        </tbody>
-      </DataTable>
-    </section>
-  );
-}
-
-function UserDataValues({ groupId }: { groupId: keyof typeof API_USER_DATA_VALUE_DOCS }) {
-  return (
-    <section className="space-y-v2-group-gap" aria-label={API_GUIDE_COPY.sections.values}>
-      <h5 className="text-sm font-semibold">{API_GUIDE_COPY.sections.values}</h5>
-      <DataTable label={API_GUIDE_COPY.sections.values}>
-        <TableHeader columns={[...API_GUIDE_COPY.gameValueTable.columns]} />
-        <tbody>
-          {API_USER_DATA_VALUE_DOCS[groupId].map(({ kind, label, fields }) => (
-            <tr className="border-t border-v2-divider" key={kind}>
-              <TableCell firstColumn>
-                <span className="whitespace-nowrap">{label}</span>
-                <code className="block font-mono text-xs text-v2-fg-secondary">{fields}</code>
-              </TableCell>
-              <TableCell>
-                {Object.entries(API_USER_DATA_VALUES[kind]).map(([value, meaning]) => (
-                  <span className="block" key={value}>
-                    <code className="font-mono">{value}</code>
-                    <span className="text-v2-fg-secondary"> {meaning}</span>
-                  </span>
-                ))}
-              </TableCell>
-            </tr>
-          ))}
-        </tbody>
-      </DataTable>
-    </section>
-  );
-}
-
-function OAuthGuideSection({ authorizeUrl, tokenUrl }: { authorizeUrl: string; tokenUrl: string }) {
-  const [authorizeCopyStatus, setAuthorizeCopyStatus] = useState<CopyStatus>("idle");
-  const [tokenCopyStatus, setTokenCopyStatus] = useState<CopyStatus>("idle");
-  const authorizationRequest = `${authorizeUrl}?response_type=code
-&client_id=mllg_oc_<CLIENT_ID>
-&redirect_uri=https%3A%2F%2Fexample.com%2Fcallback
-&scope=profile%20students%3Aread%20students%3Awrite
-&state=<STATE>`;
-  const tokenRequest = `curl -X POST ${tokenUrl} \\
-  -H 'Content-Type: application/x-www-form-urlencoded' \\
-  -d 'grant_type=authorization_code' \\
-  -d 'code=<CODE>' \\
-  -d 'redirect_uri=https://example.com/callback' \\
-  -d 'client_id=mllg_oc_<CLIENT_ID>' \\
-  -d 'client_secret=<CLIENT_SECRET>'`;
-  const tokenResponse =
-    '{"access_token":"<ACCESS_TOKEN>","token_type":"Bearer","expires_in":31536000,"scope":"profile account:write"}';
-
-  return (
-    <div id="oauth">
-      <DocsSection title={API_GUIDE_COPY.sections.oauth}>
-        <dl className="grid grid-cols-1 items-start gap-x-4 gap-y-3 text-sm sm:grid-cols-[7rem_minmax(0,1fr)]">
-          <dt className="text-v2-fg-secondary sm:pt-1.5">인증 URL</dt>
-          <dd className="min-w-0">
-            <div className="flex min-w-0 items-center justify-between gap-3">
-              <code className="min-w-0 break-all font-mono">{authorizeUrl}</code>
-              <CopyTextButton
-                value={authorizeUrl}
-                variant="icon"
-                accessibleContext="인증 URL"
-                onStatusChange={setAuthorizeCopyStatus}
-              />
-            </div>
-            <CopyStatusMessage status={authorizeCopyStatus} />
-          </dd>
-          <dt className="text-v2-fg-secondary sm:pt-1.5">토큰 URL</dt>
-          <dd className="min-w-0">
-            <div className="flex min-w-0 items-center justify-between gap-3">
-              <code className="min-w-0 break-all font-mono">{tokenUrl}</code>
-              <CopyTextButton
-                value={tokenUrl}
-                variant="icon"
-                accessibleContext="토큰 URL"
-                onStatusChange={setTokenCopyStatus}
-              />
-            </div>
-            <CopyStatusMessage status={tokenCopyStatus} />
-          </dd>
-        </dl>
-        <CodeBlock label="인증 요청 예시" copyable>
-          {authorizationRequest}
-        </CodeBlock>
-        <CodeBlock label="토큰 요청 예시" copyable>
-          {tokenRequest}
-        </CodeBlock>
-        <CodeBlock label="토큰 응답 200">{tokenResponse}</CodeBlock>
-        <ul className="space-y-1 text-sm text-v2-fg-secondary">
-          <li>Redirect URI는 등록한 주소와 정확히 같아야 해요</li>
-          <li>
-            액세스 토큰은 발급 후 1년 동안 사용할 수 있어요. 갱신 토큰을 발급하지 않으므로 만료되면 인증 절차를 다시
-            진행해야 해요.
-          </li>
-        </ul>
-      </DocsSection>
-    </div>
-  );
-}
-
-function AgentPromptBlock({ label, prompt }: { label: string; prompt: string }) {
+function PromptBlock({ prompt }: { prompt: string }) {
   const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-semibold text-v2-fg-tertiary">{label}</p>
+    <div>
+      <div className="mb-1 flex min-h-7 items-center justify-between gap-3">
+        <BlockLabel>{API_GUIDE_COPY.agentPromptLabel}</BlockLabel>
         <CopyTextButton
           value={prompt}
-          label="복사하기"
-          accessibleContext={label}
+          accessibleContext={API_GUIDE_COPY.agentPromptLabel}
           variant="text"
           onStatusChange={setCopyStatus}
         />
       </div>
-      <p className="rounded-md bg-v2-inset p-3 text-sm leading-6 whitespace-pre-wrap break-keep">
-        {renderPrompt(prompt)}
+      <p className="whitespace-pre-wrap rounded-md bg-v2-inset px-3.5 py-3 text-sm leading-6 [overflow-wrap:anywhere]">
+        {prompt}
       </p>
       <CopyStatusMessage status={copyStatus} />
     </div>
   );
 }
 
-function renderPrompt(prompt: string) {
-  const urlStart = prompt.indexOf("https://");
-  const urlEnd = prompt.indexOf(" ", urlStart);
-  if (urlStart < 0 || urlEnd < 0) return prompt;
-  const before = prompt.slice(0, urlStart);
-  const url = prompt.slice(urlStart, urlEnd);
-  const after = prompt.slice(urlEnd);
-  return (
-    <>
-      {before}
-      <SlashBreakUrl url={url} />
-      {after}
-    </>
-  );
-}
-
-function DocumentUrlRow({ label, url, copyLabel }: { label: string; url: string; copyLabel: string }) {
+function KeyValueRow({
+  id,
+  label,
+  copyValue,
+  copyLabel,
+  labelWidth = "wide",
+  children,
+}: {
+  id?: string;
+  label: string;
+  copyValue: string;
+  copyLabel: string;
+  labelWidth?: "narrow" | "wide";
+  children: ReactNode;
+}) {
   const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
   return (
-    <>
-      <dt className="text-v2-fg-secondary sm:pt-1.5">{label}</dt>
-      <dd className="min-w-0">
-        <div className="flex min-w-0 items-start justify-between gap-2">
-          <a
-            className="min-w-0 break-keep pt-1.5 text-v2-link underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <code className="break-keep">
-              <SlashBreakUrl url={url} />
-            </code>
-          </a>
-          <CopyTextButton value={url} variant="icon" label={copyLabel} onStatusChange={setCopyStatus} />
-        </div>
+    <div
+      id={id}
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md text-sm",
+        labelWidth === "narrow"
+          ? "@min-[30rem]/docs:grid-cols-[5.5rem_minmax(0,1fr)_auto]"
+          : "@min-[30rem]/docs:grid-cols-[6.5rem_minmax(0,1fr)_auto]",
+        id && cn("-mx-1.5 px-1.5 target:bg-v2-highlight", docsAnchorClassName),
+      )}
+    >
+      <dt className="col-span-2 text-v2-fg-secondary @min-[30rem]/docs:col-span-1">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+      <dd>
+        <CopyTextButton value={copyValue} variant="icon" label={copyLabel} onStatusChange={setCopyStatus} />
+      </dd>
+      <dd className="col-span-full empty:hidden">
         <CopyStatusMessage status={copyStatus} />
       </dd>
-    </>
+    </div>
   );
 }
 
-function SlashBreakUrl({ url }: { url: string }) {
-  const parts = url.split("/");
-  let prefix = "";
-  const segments = parts.map((part) => {
-    prefix = prefix ? `${prefix}/${part}` : part;
-    return { key: prefix, part };
+function CommonGroup({ siteHost }: { siteHost: string }) {
+  const errorExample = formatApiErrorExampleJson({
+    error: {
+      ...API_GUIDE_COPY.errorExample,
+      docs: `${siteHost.replace(/\/+$/, "")}/developers/docs#error-${API_GUIDE_COPY.errorExample.code}`,
+    },
   });
+  const errorCount = Object.keys(API_PUBLIC_ERRORS).length;
+
   return (
-    <>
-      {segments.map(({ key, part }, index) => (
-        <Fragment key={key}>
-          <span className="whitespace-nowrap">
-            {part}
-            {index < parts.length - 1 ? "/" : null}
-          </span>
-          {index < parts.length - 1 ? <wbr /> : null}
-        </Fragment>
-      ))}
-    </>
+    <DocsGroup id={API_DOCS_ANCHORS.common} title={API_GUIDE_COPY.groups.common}>
+      <section id={API_DOCS_ANCHORS.errors} data-toc-target className={cn("space-y-v2-group-gap", docsAnchorClassName)}>
+        <h4 className="flex items-baseline gap-2 text-base font-semibold">
+          {API_GUIDE_COPY.sections.errors}
+          <span className="text-sm font-normal tabular-nums text-v2-fg-tertiary">{errorCount}</span>
+        </h4>
+        <div className="space-y-3.5 rounded-lg bg-v2-surface p-v2-block-p">
+          <ErrorTable />
+          <CodeBlock label={API_GUIDE_COPY.errorExampleLabel}>{errorExample}</CodeBlock>
+        </div>
+      </section>
+      <div className="grid gap-v2-block-gap @min-[47.5rem]/docs:grid-cols-2 @min-[47.5rem]/docs:items-start">
+        <DocsCard id={API_DOCS_ANCHORS.limits} title={API_GUIDE_COPY.sections.limits}>
+          <dl className="space-y-1 text-sm">
+            {API_GUIDE_COPY.pageLimits.map(({ label, value }) => (
+              <div key={label} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 py-0.5">
+                <dt className="text-v2-fg-secondary">{label}</dt>
+                <dd className="tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </DocsCard>
+        <DocsCard id={API_DOCS_ANCHORS.paging} title={API_GUIDE_COPY.sections.paging}>
+          <ul className="space-y-1 text-sm text-v2-fg-secondary">
+            {API_GUIDE_FULL.cursorAndLimit.map((line) => (
+              <li key={line} className="flex gap-2">
+                <span aria-hidden="true" className="text-v2-fg-tertiary">
+                  ·
+                </span>
+                <span>
+                  <InlineCodeText text={line} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1">
+            {API_PAGED_ROUTES.map((route) => (
+              <RouteChip key={route.id} route={route} />
+            ))}
+          </div>
+        </DocsCard>
+      </div>
+    </DocsGroup>
   );
 }
 
-function ApiEndpoint({ route, baseUrl }: { route: (typeof API_ROUTES)[number]; baseUrl: string }) {
-  const guide = getApiEndpointGuide(route.id);
-  const curl = formatApiCurlCommand(baseUrl, route);
-  const responseJson = JSON.stringify(route.responseExample.body);
-  return (
-    <EndpointRow method={route.method} path={route.displayPath} summary={route.summary}>
-      <p className="text-sm text-v2-fg-secondary">
-        필요 권한: {formatApiRequiredScopes(route.requiredScopes)}
-      </p>
-      {route.parameters.length > 0 ? <ParameterTable route={route} /> : null}
-      {"required" in guide ? <p className="text-sm">{guide.required}</p> : null}
-      <CodeBlock label={API_GUIDE_COPY.requestExampleLabel} tone="surface" copyable>
-        {curl}
-      </CodeBlock>
-      <CodeBlock label={`${API_GUIDE_COPY.responseLabel} ${route.responseExample.status}`} tone="surface">
-        {responseJson}
-      </CodeBlock>
-      {"note" in guide && "error" in guide ? (
-        <p className="text-sm text-v2-fg-secondary">
-          {guide.note} <EndpointErrorLink code={guide.error} />
-        </p>
-      ) : null}
-      {"readPermission" in guide && "error" in guide ? (
-        <p className="text-sm text-v2-fg-secondary">
-          {guide.readPermission} · 이미 등록한 학생이면 <EndpointErrorLink code={guide.error} />
-        </p>
-      ) : null}
-      {"note" in guide && !("error" in guide) ? <p className="text-sm text-v2-fg-secondary">{guide.note}</p> : null}
-    </EndpointRow>
-  );
-}
-
-function ParameterTable({ route }: { route: ApiRouteSpec }) {
-  return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="text-left text-xs font-semibold text-v2-fg-tertiary">
-          <th className="pb-1 pr-3" scope="col">
-            {API_GUIDE_COPY.parameterTable.name}
-          </th>
-          <th className="pb-1" scope="col">
-            {API_GUIDE_COPY.parameterTable.description}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {route.parameters.map((parameter) => (
-          <tr key={parameter.name}>
-            <td className="py-1 pr-3 align-top">
-              <code className="font-mono">{parameter.name}</code>
-            </td>
-            <td className="py-1 align-top">{parameter.description}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function EndpointErrorLink({ code }: { code: ApiPublicErrorCode }) {
-  const error = API_PUBLIC_ERRORS[code];
-  return (
-    <a
-      className="whitespace-nowrap text-v2-link underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
-      href={`#error-${code}`}
-    >
-      <code>
-        {error.status} {code}
-      </code>
-    </a>
-  );
-}
-
-function ApiErrorTable() {
-  const groups = new Map<number, Array<[ApiPublicErrorCode, (typeof API_PUBLIC_ERRORS)[ApiPublicErrorCode]]>>();
+function ErrorTable() {
+  const groups = new Map<number, ApiPublicErrorCode[]>();
   for (const code of Object.keys(API_PUBLIC_ERRORS) as ApiPublicErrorCode[]) {
-    const error = API_PUBLIC_ERRORS[code];
-    const group = groups.get(error.status) ?? [];
-    group.push([code, error]);
-    groups.set(error.status, group);
+    const status = API_PUBLIC_ERRORS[code].status;
+    groups.set(status, [...(groups.get(status) ?? []), code]);
   }
 
   return (
-    <table className="w-full text-left text-sm" aria-label={API_GUIDE_COPY.sections.errors}>
-      <TableHeader columns={["상태", "코드 · 의미"]} />
-      {Array.from(groups.entries()).map(([status, errors]) => (
-        <tbody className="border-t border-v2-divider" key={status}>
-          {errors.map(([code, error], rowIndex) => (
-            <tr
-              className="scroll-mt-[calc(var(--mobile-header-height)+4.5rem)] target:bg-v2-inset @min-[48rem]/page-available:scroll-mt-4"
-              id={`error-${code}`}
-              key={code}
-            >
-              {rowIndex === 0 ? (
-                <th
-                  className="w-14 py-2 align-top whitespace-nowrap font-semibold"
-                  rowSpan={errors.length}
-                  scope="rowgroup"
-                >
-                  <code>{status}</code>
-                </th>
-              ) : null}
-              <td className="py-2 pr-3 align-top break-keep">
-                <code className="block font-mono text-sm font-medium">{renderBreakableCode(code)}</code>
-                <span className="font-medium">{error.title}</span>
-                <span className="text-v2-fg-secondary"> · {error.description}</span>
-              </td>
-            </tr>
+    <DataTable label={API_GUIDE_COPY.sections.errors} minWidth="min-w-[20rem]">
+      <thead className="text-xs font-semibold text-v2-fg-tertiary">
+        <tr>
+          {API_GUIDE_COPY.errorTable.columns.map((column) => (
+            <th key={column} scope="col" className="border-b border-v2-divider pb-1.5 pr-3">
+              {column}
+            </th>
           ))}
+        </tr>
+      </thead>
+      {Array.from(groups.entries()).map(([status, codes], groupIndex) => (
+        <tbody key={status}>
+          {codes.map((code, rowIndex) => {
+            const error = API_PUBLIC_ERRORS[code];
+            const conditions = getApiRouteErrorConditions(code);
+            const borderTop = groupIndex > 0 && rowIndex === 0 ? "border-t border-v2-divider" : "";
+            return (
+              <tr key={code} id={`error-${code}`} className={cn("group/error", docsAnchorClassName)}>
+                {rowIndex === 0 ? (
+                  <th
+                    scope="rowgroup"
+                    rowSpan={codes.length}
+                    className={cn("w-14 py-2 pr-4 align-top font-semibold tabular-nums", borderTop)}
+                  >
+                    {status}
+                  </th>
+                ) : null}
+                <td className={cn("py-2 align-top group-target/error:bg-v2-highlight", borderTop)}>
+                  <p>
+                    <code className="text-xs text-v2-fg">{code}</code>{" "}
+                    <span className="font-semibold">{error.title}</span>
+                  </p>
+                  <p className="text-v2-fg-secondary">
+                    <InlineCodeText text={error.description} />
+                  </p>
+                  {conditions.map(({ condition, routes }) => (
+                    <div key={condition} className="mt-1.5 text-sm text-v2-fg-secondary">
+                      <p>{condition}</p>
+                      <div className="mt-0.5 flex flex-wrap gap-x-3.5 gap-y-1">
+                        {routes.map((route) => (
+                          <RouteChip key={route.id} route={route} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       ))}
-    </table>
+    </DataTable>
   );
-}
-
-function renderBreakableCode(code: string) {
-  const parts = code.split("_");
-  let prefix = "";
-  return parts.map((part, index) => {
-    prefix = prefix ? `${prefix}_${part}` : part;
-    return (
-      <span key={prefix}>
-        {index > 0 ? "_" : null}
-        {index > 0 ? <wbr /> : null}
-        {part}
-      </span>
-    );
-  });
-}
-
-function LimitRow({ label, value }: { label: string; value: string }) {
-  return (
-    <>
-      <dt className="leading-7 text-v2-fg-secondary">{label}</dt>
-      <dd>{value}</dd>
-    </>
-  );
-}
-
-function RuleItem({ children }: { children: React.ReactNode }) {
-  return (
-    <li className="flex items-start gap-2">
-      <span aria-hidden="true">·</span>
-      <span>{children}</span>
-    </li>
-  );
-}
-
-function formatFieldRange(min: number, max: number) {
-  return `${min.toLocaleString("ko-KR")}–${max.toLocaleString("ko-KR")}`;
 }

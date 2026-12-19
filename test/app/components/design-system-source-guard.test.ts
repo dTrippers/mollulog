@@ -163,6 +163,8 @@ const migratedRouteFiles: string[] = [
   "routes/developers.keys.tsx",
   "routes/developers.history.tsx",
   "routes/developers._components/ApiDocsComponents.tsx",
+  "routes/developers._components/ApiDocsToc.tsx",
+  "routes/developers._components/OAuthGuide.tsx",
   "routes/developers._components/api-key-expiry.ts",
   "routes/connect.export._index.tsx",
   "routes/connect.import._index.tsx",
