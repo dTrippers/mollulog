@@ -361,25 +361,6 @@ export const API_PUBLIC_ERRORS = {
 
 export const API_PUBLIC_ERROR_CODES = Object.keys(API_PUBLIC_ERRORS) as ApiPublicErrorCode[];
 
-/** What each value of the user data routes' fixed-value fields means. */
-export const API_USER_DATA_VALUES = {
-  resourceType: {
-    item: "아이템 · /items에서 조회",
-    equipment: "장비 · /equipment에서 조회",
-    unknown: "분류되지 않은 값",
-  },
-} as const;
-
-export type ApiResourceType = keyof typeof API_USER_DATA_VALUES.resourceType;
-
-/** The fixed values each user data route group documents, with the fields that carry them. */
-export const API_USER_DATA_VALUE_DOCS = {
-  account: [{ kind: "resourceType", label: "보유 재화 종류", fields: "type" }],
-} as const satisfies Record<
-  string,
-  readonly { kind: keyof typeof API_USER_DATA_VALUES; label: string; fields: string }[]
->;
-
 export type ApiRouteMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type ApiRouteParameter = {
   name: string;
@@ -414,7 +395,8 @@ export type ApiRouteSpec = {
   requestSchema?:
     | "StudentRegistration"
     | "StudentPatch"
-    | "ResourceUpdate"
+    | "OwnedItemUpdate"
+    | "OwnedEquipmentUpdate"
     | "OwnedFurnitureUpdate"
     | "StudentGoalPatch"
     | "GiftPlanReplacement";
@@ -427,7 +409,8 @@ export type ApiRouteSpec = {
     | "RecruitedStudentListResponse"
     | "RecruitedStudentResponse"
     | "StudentDeleteResponse"
-    | "ResourceListResponse"
+    | "OwnedItemListResponse"
+    | "OwnedEquipmentListResponse"
     | "OwnedFurnitureListResponse"
     | "StudentGoalListResponse"
     | "StudentGoal"
@@ -798,51 +781,76 @@ export const API_ROUTES = [
     responseSchema: "StudentDeleteResponse",
   },
   {
-    id: "listMyResources",
+    id: "listMyItems",
     method: "GET",
-    path: "/me/resources",
-    displayPath: "/me/resources",
+    path: "/me/items",
+    displayPath: "/me/items",
     requiredScopes: ["account:read"],
-    summary: "보유 재화 목록",
+    summary: "보유 아이템 목록",
     parameters: [],
-    requestExample: { path: "/me/resources", headers: readHeaders },
-    responseExample: {
-      status: 200,
-      body: {
-        resources: [
-          { type: "item", uid: "YE9WyVC7", quantity: 320 },
-          { type: "equipment", uid: "yokS17ze", quantity: 45 },
-        ],
-      },
-    },
+    requestExample: { path: "/me/items", headers: readHeaders },
+    responseExample: { status: 200, body: { items: [{ uid: "YE9WyVC7", quantity: 320 }] } },
     errors: [...readErrors],
-    responseSchema: "ResourceListResponse",
+    responseSchema: "OwnedItemListResponse",
   },
   {
-    id: "updateMyResources",
+    id: "updateMyItems",
     method: "PATCH",
-    path: "/me/resources",
-    displayPath: "/me/resources",
+    path: "/me/items",
+    displayPath: "/me/items",
     requiredScopes: ["account:write"],
-    summary: "보유 재화 수정",
+    summary: "보유 아이템 수정",
     parameters: [],
     requestExample: {
-      path: "/me/resources",
+      path: "/me/items",
       headers: [{ name: "Content-Type", value: "application/json" }],
       body: {
-        resources: [
-          { type: "item", uid: "YE9WyVC7", quantity: 400 },
-          { type: "equipment", uid: "yokS17ze", quantity: 0 },
+        items: [
+          { uid: "YE9WyVC7", quantity: 400 },
+          { uid: "2lt6DNVD", quantity: 0 },
         ],
       },
     },
-    responseExample: {
-      status: 200,
-      body: { resources: [{ type: "item", uid: "YE9WyVC7", quantity: 400 }] },
-    },
+    responseExample: { status: 200, body: { items: [{ uid: "YE9WyVC7", quantity: 400 }] } },
     errors: [...writeErrors],
-    requestSchema: "ResourceUpdate",
-    responseSchema: "ResourceListResponse",
+    requestSchema: "OwnedItemUpdate",
+    responseSchema: "OwnedItemListResponse",
+  },
+  {
+    id: "listMyEquipment",
+    method: "GET",
+    path: "/me/equipment",
+    displayPath: "/me/equipment",
+    requiredScopes: ["account:read"],
+    summary: "보유 장비 목록",
+    parameters: [],
+    requestExample: { path: "/me/equipment", headers: readHeaders },
+    responseExample: { status: 200, body: { equipment: [{ uid: "yokS17ze", quantity: 45 }] } },
+    errors: [...readErrors],
+    responseSchema: "OwnedEquipmentListResponse",
+  },
+  {
+    id: "updateMyEquipment",
+    method: "PATCH",
+    path: "/me/equipment",
+    displayPath: "/me/equipment",
+    requiredScopes: ["account:write"],
+    summary: "보유 장비 수정",
+    parameters: [],
+    requestExample: {
+      path: "/me/equipment",
+      headers: [{ name: "Content-Type", value: "application/json" }],
+      body: {
+        equipment: [
+          { uid: "yokS17ze", quantity: 50 },
+          { uid: "CB6hkJY0", quantity: 0 },
+        ],
+      },
+    },
+    responseExample: { status: 200, body: { equipment: [{ uid: "yokS17ze", quantity: 50 }] } },
+    errors: [...writeErrors],
+    requestSchema: "OwnedEquipmentUpdate",
+    responseSchema: "OwnedEquipmentListResponse",
   },
   {
     id: "listMyFurniture",
@@ -997,8 +1005,10 @@ export const API_ROUTE_GROUPS = [
       "registerRecruitedStudent",
       "patchRecruitedStudent",
       "deleteRecruitedStudent",
-      "listMyResources",
-      "updateMyResources",
+      "listMyItems",
+      "updateMyItems",
+      "listMyEquipment",
+      "updateMyEquipment",
       "listMyFurniture",
       "updateMyFurniture",
     ],

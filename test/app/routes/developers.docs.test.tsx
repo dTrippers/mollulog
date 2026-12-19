@@ -19,7 +19,6 @@ import {
   API_ROUTE_GROUPS,
   API_ROUTES,
   API_STUDENT_STATE_FIELD_SPECS,
-  API_USER_DATA_VALUES,
   createApiErrorDocsUrl,
 } from "~/domain/mollulog-api-spec";
 import { getApiSchemaFields } from "~/domain/mollulog-api-schemas";
@@ -42,8 +41,10 @@ const PUBLISHED_ROUTE_ANCHORS = [
   "post-me-students",
   "patch-me-students-studentuid",
   "delete-me-students-studentuid",
-  "get-me-resources",
-  "patch-me-resources",
+  "get-me-items",
+  "patch-me-items",
+  "get-me-equipment",
+  "patch-me-equipment",
   "get-me-furniture",
   "patch-me-furniture",
   "get-goals-students",
@@ -297,7 +298,7 @@ describe("developers API documentation page", () => {
     expect(Object.values(API_ROUTE_GROUP_ANCHORS)).toEqual(["game-data", "account-data", "goals"]);
   });
 
-  it("shows game data and resource type values inside their field rows, with no top-level value table", () => {
+  it("shows game data values inside their field rows, with no top-level value table", () => {
     const main = docsMain(renderDocsDom());
     const valueLists = Array.from(main.querySelectorAll("details.group\\/values"));
 
@@ -319,10 +320,10 @@ describe("developers API documentation page", () => {
       }
     }
 
-    const requestTypes = Array.from(main.querySelectorAll('#patch-me-resources section[aria-label="파라미터"] details.group\\/values'), valueListCodes);
-    expect(requestTypes).toEqual([["item", "equipment"]]);
-    const responseTypes = Array.from(main.querySelectorAll('#get-me-resources section[aria-label="응답 필드"] details.group\\/values'), valueListCodes);
-    expect(responseTypes).toEqual([Object.keys(API_USER_DATA_VALUES.resourceType)]);
+    // The 보유 아이템·장비 routes carry no fixed-value field.
+    for (const anchor of ["get-me-items", "patch-me-items", "get-me-equipment", "patch-me-equipment"]) {
+      expect(main.querySelectorAll(`#${anchor} details.group\\/values`)).toHaveLength(0);
+    }
 
     const headingTexts = Array.from(main.querySelectorAll("h3, h4, h5"), ownHeadingText);
     for (const removed of ["게임 데이터 값", "값", "학생 상태 필드"]) expect(headingTexts).not.toContain(removed);
@@ -766,13 +767,13 @@ describe("developers API documentation page in the browser", () => {
   });
 
   it("opens a collapsed route when its table of contents entry is clicked, even when the hash is already there", () => {
-    window.history.replaceState(null, "", "/developers/docs#patch-me-resources");
+    window.history.replaceState(null, "", "/developers/docs#patch-me-items");
     renderDocsScreen();
-    const route = document.querySelector("#patch-me-resources > details") as HTMLDetailsElement;
+    const route = document.querySelector("#patch-me-items > details") as HTMLDetailsElement;
     route.open = false;
     const [asideToc] = screen.getAllByRole("navigation", { name: "목차" });
 
-    fireEvent.click(within(asideToc).getByRole("link", { name: /PATCH\s*\/me\/resources$/ }));
+    fireEvent.click(within(asideToc).getByRole("link", { name: /PATCH\s*\/me\/items$/ }));
 
     expect(route.open).toBe(true);
     window.history.replaceState(null, "", "/");
