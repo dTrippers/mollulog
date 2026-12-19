@@ -165,7 +165,7 @@ const connectionTools = [
     Icon: TableCellsIcon,
     x: 24,
     y: 22,
-    positionClassName: "@min-[520px]:left-[24%] @min-[520px]:top-[22%]",
+    positionClassName: "@min-[26rem]:left-[24%] @min-[26rem]:top-[22%]",
   },
   {
     title: "개인 대시보드",
@@ -173,7 +173,7 @@ const connectionTools = [
     Icon: ChartBarIcon,
     x: 76,
     y: 36,
-    positionClassName: "@min-[520px]:left-[76%] @min-[520px]:top-[36%]",
+    positionClassName: "@min-[26rem]:left-[76%] @min-[26rem]:top-[36%]",
   },
   {
     title: "함께 쓰는 도구",
@@ -181,31 +181,33 @@ const connectionTools = [
     Icon: RectangleGroupIcon,
     x: 40,
     y: 83,
-    positionClassName: "@min-[520px]:left-[40%] @min-[520px]:top-[83%]",
+    positionClassName: "@min-[26rem]:left-[40%] @min-[26rem]:top-[83%]",
   },
 ];
 
 const orbitRingClassNames = ["size-[200px]", "size-[360px]", "size-[540px]"];
 
-// Below a 520px container the figure becomes the center node above a stacked list of the tools.
+// The figure is its own container: when it is narrower than 26rem (which grows with the reader's font size, so
+// larger text switches earlier), it becomes the center node above a stacked list of the tools.
 function ApiConnections() {
   return (
     <figure
       aria-label="몰루로그 API로 연결할 수 있는 도구 예시"
-      className="relative isolate overflow-hidden rounded-lg bg-v2-surface px-4.5 pt-7 pb-5 @min-[520px]:min-h-[340px] @min-[520px]:p-0 @min-[640px]:col-span-2"
+      className="@container relative isolate overflow-hidden rounded-lg bg-v2-surface @min-[640px]:col-span-2"
     >
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-radial-[circle_at_center] from-v2-dev-accent/15 to-transparent to-60%" />
-      <div className="grid gap-2.5 @min-[520px]:absolute @min-[520px]:inset-0 @min-[520px]:block">
+      <div aria-hidden="true" className="hidden h-[340px] @min-[26rem]:block" />
+      <div className="grid gap-2.5 px-4.5 pt-7 pb-5 @min-[26rem]:absolute @min-[26rem]:inset-0 @min-[26rem]:block @min-[26rem]:p-0">
         {orbitRingClassNames.map((sizeClassName) => (
           <div
             key={sizeClassName}
             aria-hidden="true"
-            className={`absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 rounded-full border border-v2-dev-accent/45 opacity-50 @min-[520px]:block ${sizeClassName}`}
+            className={`absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 rounded-full border border-v2-dev-accent/45 opacity-50 @min-[26rem]:block ${sizeClassName}`}
           />
         ))}
         <svg
           aria-hidden="true"
-          className="absolute inset-0 hidden size-full @min-[520px]:block"
+          className="absolute inset-0 hidden size-full @min-[26rem]:block"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
         >
@@ -220,7 +222,7 @@ function ApiConnections() {
             />
           ))}
         </svg>
-        <div className="mb-2.5 grid justify-items-center gap-2.5 @min-[520px]:absolute @min-[520px]:top-1/2 @min-[520px]:left-1/2 @min-[520px]:mb-0 @min-[520px]:-translate-x-1/2 @min-[520px]:-translate-y-1/2">
+        <div className="mb-2.5 grid justify-items-center gap-2.5 @min-[26rem]:absolute @min-[26rem]:top-1/2 @min-[26rem]:left-1/2 @min-[26rem]:mb-0 @min-[26rem]:-translate-x-1/2 @min-[26rem]:-translate-y-1/2">
           <div className="flex size-19 items-center justify-center rounded-lg bg-v2-dev-accent text-v2-dev-on-accent shadow-xl shadow-v2-dev-accent/35">
             <CodeBracketIcon className="size-9" aria-hidden="true" />
           </div>
@@ -255,7 +257,7 @@ function ConnectionExample({
 }) {
   return (
     <div
-      className={`flex items-center gap-3 rounded-lg bg-v2-surface/90 py-3 pr-4 pl-3 shadow-lg shadow-v2-dev-shadow/10 backdrop-blur-sm dark:shadow-v2-dev-shadow/35 @min-[520px]:absolute @min-[520px]:-translate-x-1/2 @min-[520px]:-translate-y-1/2 @min-[520px]:whitespace-nowrap ${className}`}
+      className={`flex items-center gap-3 rounded-lg bg-v2-surface/90 py-3 pr-4 pl-3 shadow-lg shadow-v2-dev-shadow/10 backdrop-blur-sm dark:shadow-v2-dev-shadow/35 @min-[26rem]:absolute @min-[26rem]:-translate-x-1/2 @min-[26rem]:-translate-y-1/2 @min-[26rem]:whitespace-nowrap ${className}`}
     >
       <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-v2-dev-accent/15 text-v2-dev-accent">
         <Icon className="size-5" aria-hidden="true" />
