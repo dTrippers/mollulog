@@ -989,7 +989,7 @@ export const API_ROUTE_GROUPS = [
   { id: "gameData", title: "게임 데이터", routeIds: ["findStudents", "listItems", "listEquipment", "listFurniture"] },
   {
     id: "account",
-    title: "계정 데이터",
+    title: "몰루로그 계정 데이터",
     routeIds: [
       "getMe",
       "listRecruitedStudents",
