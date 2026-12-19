@@ -470,14 +470,14 @@ const cursorParameter = {
   type: "string",
   example: "<CURSOR>",
 } as const satisfies ApiRouteParameter;
-function uidsParameter(resourceLabel: string) {
+function uidsParameter(resourceLabel: string, example: string) {
   return {
     name: "uids",
     location: "query",
     required: false,
     description: `쉼표로 구분한 ${resourceLabel} UID (최대 ${API_GAME_DATA_UIDS_MAX}개) · \`limit\`·\`cursor\`와 함께 보낼 수 없음`,
     type: "string",
-    example: "10,10000",
+    example,
   } as const satisfies ApiRouteParameter;
 }
 const studentExample = {
@@ -579,17 +579,17 @@ export const API_ROUTES = [
     displayPath: "/items",
     requiredScopes: [],
     summary: "아이템 목록·조회",
-    parameters: [uidsParameter("아이템"), pageSizeParameter, cursorParameter],
+    parameters: [uidsParameter("아이템", "YE9WyVC7,2lt6DNVD"), pageSizeParameter, cursorParameter],
     requestExample: {
-      path: "/items?uids=10,10000",
+      path: "/items?uids=YE9WyVC7,2lt6DNVD",
       headers: [{ name: "Accept", value: "application/json" }],
     },
     responseExample: {
       status: 200,
       body: {
         items: [
-          { uid: "10", name: "초급 활동 보고서", rarity: "N", category: "activity_report" },
-          { uid: "10000", name: "아루의 엘레프", rarity: "N", category: "eleph" },
+          { uid: "YE9WyVC7", name: "초급 활동 보고서", rarity: "N", category: "activity_report" },
+          { uid: "2lt6DNVD", name: "아루의 엘레프", rarity: "N", category: "eleph" },
         ],
         unknownUids: [],
         nextCursor: null,
@@ -605,17 +605,17 @@ export const API_ROUTES = [
     displayPath: "/equipment",
     requiredScopes: [],
     summary: "장비 목록·조회",
-    parameters: [uidsParameter("장비"), pageSizeParameter, cursorParameter],
+    parameters: [uidsParameter("장비", "yokS17ze,CB6hkJY0"), pageSizeParameter, cursorParameter],
     requestExample: {
-      path: "/equipment?uids=10,1000",
+      path: "/equipment?uids=yokS17ze,CB6hkJY0",
       headers: [{ name: "Accept", value: "application/json" }],
     },
     responseExample: {
       status: 200,
       body: {
         equipment: [
-          { uid: "10", name: "녹슨 스프링", rarity: "N", category: "spring" },
-          { uid: "1000", name: "무지 캡모자", rarity: "N", category: "hat" },
+          { uid: "yokS17ze", name: "녹슨 스프링", rarity: "N", category: "spring" },
+          { uid: "CB6hkJY0", name: "무지 캡모자", rarity: "N", category: "hat" },
         ],
         unknownUids: [],
         nextCursor: null,
@@ -631,9 +631,9 @@ export const API_ROUTES = [
     displayPath: "/furniture",
     requiredScopes: [],
     summary: "가구 목록·조회",
-    parameters: [uidsParameter("가구"), pageSizeParameter, cursorParameter],
+    parameters: [uidsParameter("가구", "9zgxKUNj"), pageSizeParameter, cursorParameter],
     requestExample: {
-      path: "/furniture?uids=10",
+      path: "/furniture?uids=9zgxKUNj",
       headers: [{ name: "Accept", value: "application/json" }],
     },
     responseExample: {
@@ -641,7 +641,7 @@ export const API_ROUTES = [
       body: {
         furniture: [
           {
-            uid: "10",
+            uid: "9zgxKUNj",
             name: "원목 대형 테이블",
             rarity: "N",
             category: "furniture",
@@ -810,8 +810,8 @@ export const API_ROUTES = [
       status: 200,
       body: {
         resources: [
-          { type: "item", uid: "10", quantity: 320 },
-          { type: "equipment", uid: "10", quantity: 45 },
+          { type: "item", uid: "YE9WyVC7", quantity: 320 },
+          { type: "equipment", uid: "yokS17ze", quantity: 45 },
         ],
       },
     },
@@ -831,14 +831,14 @@ export const API_ROUTES = [
       headers: [{ name: "Content-Type", value: "application/json" }],
       body: {
         resources: [
-          { type: "item", uid: "10", quantity: 400 },
-          { type: "equipment", uid: "10", quantity: 0 },
+          { type: "item", uid: "YE9WyVC7", quantity: 400 },
+          { type: "equipment", uid: "yokS17ze", quantity: 0 },
         ],
       },
     },
     responseExample: {
       status: 200,
-      body: { resources: [{ type: "item", uid: "10", quantity: 400 }] },
+      body: { resources: [{ type: "item", uid: "YE9WyVC7", quantity: 400 }] },
     },
     errors: [...writeErrors],
     requestSchema: "ResourceUpdate",
@@ -853,7 +853,7 @@ export const API_ROUTES = [
     summary: "보유 가구 목록",
     parameters: [],
     requestExample: { path: "/me/furniture", headers: readHeaders },
-    responseExample: { status: 200, body: { furniture: [{ uid: "10", quantity: 2 }] } },
+    responseExample: { status: 200, body: { furniture: [{ uid: "9zgxKUNj", quantity: 2 }] } },
     errors: [...readErrors],
     responseSchema: "OwnedFurnitureListResponse",
   },
@@ -868,9 +868,9 @@ export const API_ROUTES = [
     requestExample: {
       path: "/me/furniture",
       headers: [{ name: "Content-Type", value: "application/json" }],
-      body: { furniture: [{ uid: "10", quantity: 3 }] },
+      body: { furniture: [{ uid: "9zgxKUNj", quantity: 3 }] },
     },
-    responseExample: { status: 200, body: { furniture: [{ uid: "10", quantity: 3 }] } },
+    responseExample: { status: 200, body: { furniture: [{ uid: "9zgxKUNj", quantity: 3 }] } },
     errors: [...writeErrors],
     requestSchema: "OwnedFurnitureUpdate",
     responseSchema: "OwnedFurnitureListResponse",
@@ -951,7 +951,7 @@ export const API_ROUTES = [
     requestExample: { path: "/goals/gifts", headers: readHeaders },
     responseExample: {
       status: 200,
-      body: { gifts: [{ studentUid: "10000", itemUid: "5003", quantity: 12 }], nextCursor: null },
+      body: { gifts: [{ studentUid: "10000", itemUid: "5wf4b4Sj", quantity: 12 }], nextCursor: null },
     },
     errors: [...readErrors],
     responseSchema: "GiftPlanListResponse",
@@ -976,9 +976,9 @@ export const API_ROUTES = [
     requestExample: {
       path: "/goals/gifts/10000",
       headers: [{ name: "Content-Type", value: "application/json" }],
-      body: { gifts: [{ itemUid: "5003", quantity: 12 }] },
+      body: { gifts: [{ itemUid: "5wf4b4Sj", quantity: 12 }] },
     },
-    responseExample: { status: 200, body: { studentUid: "10000", gifts: [{ itemUid: "5003", quantity: 12 }] } },
+    responseExample: { status: 200, body: { studentUid: "10000", gifts: [{ itemUid: "5wf4b4Sj", quantity: 12 }] } },
     errors: [...writeErrors.slice(0, 3), "not_found", ...writeErrors.slice(3)],
     requestSchema: "GiftPlanReplacement",
     responseSchema: "StudentGiftPlanResponse",

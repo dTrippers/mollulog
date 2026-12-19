@@ -112,7 +112,7 @@ function gameDataListSchema(listName: string, listDescription: string, itemSchem
         items: { $ref: `#/components/schemas/${itemSchema}` },
         description: listDescription,
       },
-      unknownUids: { type: "array", items: { type: "string" }, description: "uids로 조회했지만 찾지 못한 UID" },
+      unknownUids: { type: "array", items: { type: "string" }, description: "uids로 조회했지만 찾지 못한 UID · 보낸 값 그대로" },
       nextCursor: NEXT_CURSOR,
     },
     required: [listName, "unknownUids", "nextCursor"],
@@ -228,7 +228,7 @@ export const API_SCHEMAS = {
     type: "object",
     additionalProperties: false,
     properties: {
-      uid: { type: "string", description: "아이템 UID" },
+      uid: { type: "string", description: "몰루로그가 발급한 아이템 UID" },
       name: { type: "string", description: "아이템 이름" },
       rarity: gameValueSchema("rarity"),
       category: gameValueSchema("itemCategory"),
@@ -240,7 +240,7 @@ export const API_SCHEMAS = {
     type: "object",
     additionalProperties: false,
     properties: {
-      uid: { type: "string", description: "장비 UID" },
+      uid: { type: "string", description: "몰루로그가 발급한 장비 UID" },
       name: { type: "string", description: "장비 이름" },
       rarity: gameValueSchema("rarity"),
       category: gameValueSchema("equipmentCategory"),
@@ -252,7 +252,7 @@ export const API_SCHEMAS = {
     type: "object",
     additionalProperties: false,
     properties: {
-      uid: { type: "string", description: "가구 UID" },
+      uid: { type: "string", description: "몰루로그가 발급한 가구 UID" },
       name: { type: "string", description: "가구 이름" },
       rarity: gameValueSchema("rarity"),
       category: gameValueSchema("furnitureCategory"),
@@ -328,7 +328,7 @@ export const API_SCHEMAS = {
     additionalProperties: false,
     properties: {
       studentUid: { type: "string", description: "학생 UID" },
-      itemUid: { type: "string", description: "선물 아이템 UID" },
+      itemUid: { type: "string", description: "/items의 선물 아이템 UID" },
       quantity: { type: "integer", minimum: 1, description: "선물 수량" },
     },
     required: ["studentUid", "itemUid", "quantity"],
@@ -347,7 +347,7 @@ export const API_SCHEMAS = {
           additionalProperties: false,
           properties: {
             type: userDataValueSchema("resourceType", "재화 종류", ["item", "equipment"]),
-            uid: { type: "string", description: "/items 또는 /equipment의 UID" },
+            uid: { type: "string", description: "type에 맞는 /items 또는 /equipment의 UID" },
             quantity: { type: "integer", minimum: 0, maximum: INT32_MAX, description: "0이면 삭제" },
           },
           required: ["type", "uid", "quantity"],
@@ -395,7 +395,7 @@ export const API_SCHEMAS = {
           type: "object",
           additionalProperties: false,
           properties: {
-            itemUid: { type: "string", description: "선물 아이템 UID" },
+            itemUid: { type: "string", description: "/items의 선물 아이템 UID" },
             quantity: { type: "integer", minimum: 1, maximum: INT32_MAX, description: "선물 수량" },
           },
           required: ["itemUid", "quantity"],
@@ -416,7 +416,7 @@ export const API_SCHEMAS = {
           type: "object",
           additionalProperties: false,
           properties: {
-            itemUid: { type: "string", description: "선물 아이템 UID" },
+            itemUid: { type: "string", description: "/items의 선물 아이템 UID" },
             quantity: { type: "integer", minimum: 1, description: "선물 수량" },
           },
           required: ["itemUid", "quantity"],
@@ -430,7 +430,7 @@ export const API_SCHEMAS = {
     additionalProperties: false,
     properties: {
       type: userDataValueSchema("resourceType", "재화 종류"),
-      uid: { type: "string", description: "아이템 또는 장비 UID" },
+      uid: { type: "string", description: "type에 맞는 아이템 또는 장비 UID" },
       quantity: { type: "integer", minimum: 0, description: "보유 수량" },
     },
     required: ["type", "uid", "quantity"],
@@ -440,7 +440,7 @@ export const API_SCHEMAS = {
     type: "object",
     additionalProperties: false,
     properties: {
-      uid: { type: "string", description: "가구 UID" },
+      uid: { type: "string", description: "/furniture의 UID" },
       quantity: { type: "integer", minimum: 0, description: "보유 수량" },
     },
     required: ["uid", "quantity"],

@@ -202,6 +202,7 @@ export const API_GUIDE_FULL = {
   ],
   gameData: [
     "학생 목록의 `released`는 한국 서버 출시 여부입니다.",
+    "아이템·장비·가구 UID는 몰루로그가 발급하는 값이며 종류마다 다릅니다. 받은 값을 그대로 사용합니다.",
     "`uids`로 조회했지만 찾지 못한 UID는 `unknownUids`에 담깁니다.",
     "응답의 `ETag`를 `If-None-Match`로 보내면, 바뀌지 않았을 때 304를 받습니다.",
   ],
