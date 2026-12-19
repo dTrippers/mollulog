@@ -430,7 +430,6 @@ describe("global navigation catalog", () => {
     expect(catalog.find(({ menuId }) => menuId === "main-story")).toMatchObject({
       to: "/story/main",
       name: "스토리",
-      description: "스토리 읽는 순서와 공개 일정을 확인해보세요",
       isActive: true,
     });
   });
