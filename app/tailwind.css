@@ -377,6 +377,19 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   }
 }
 
+/* The developer center's connection lines: a dashed stroke (dash 4, gap 6) drifts toward the tools. */
+@keyframes v2-dev-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-v2-dev-flow {
+    animation: none;
+  }
+}
+
 /* The Arona Intelligence mark's flutter (`animated` on AronaMark and AronaGradientMark): each loop sways from its
    base, the right one 0.45s further into its cycle than the left, and the halo bobs in SVG user units. It runs only
    when the viewer allows motion, like `motion-safe:`. */
@@ -696,6 +709,7 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   --shadow-v2-ai-glow: 0 0 1.25rem var(--v2-ai-glow);
   --shadow-v2-popover: 0 10px 15px -3px var(--v2-popover-shadow), 0 4px 6px -4px var(--v2-popover-shadow);
   --animate-v2-ai-working: v2-ai-working 2s ease-in-out infinite;
+  --animate-v2-dev-flow: v2-dev-flow 1.6s linear infinite;
 }
 
 /*
