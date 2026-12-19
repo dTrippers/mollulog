@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useFetcher, useLocation, useNavigationType } from "react-router";
 import { calculateStudentStats, getEquipmentMaxLevel, getEquipmentSlotUnlockLevel, renderStudentSkillDescriptionParts, resolveStudentCalculatorState, type StudentCalculatorCatalog, type StudentCalculatorSource, type StudentCalculatorState, type DisplayedLinkedStudentSkill, type DisplayedStudentSkill, selectDisplayedStudentSkills, selectStudentSkills } from "~/domain/student-calculator";
-import { createStudentGrowthDraftStorageKey, parseStudentGrowthDraft, serializeStudentGrowthDraft } from "~/domain/student-growth-draft";
+import { applyStudentGrowthEdits, createStudentGrowthDraftStorageKey, dropSavedStudentGrowthEdits, getStudentGrowthDraftEdits, getStudentGrowthDraftState, parseStudentGrowthDraft, serializeStudentGrowthDraft, type StudentGrowthEdits } from "~/domain/student-growth-draft";
 import { getWeaponLevelMaxByTier } from "~/domain/student-growth-state";
 import { isStaleStudentStateActionResult, STUDENT_STATE_STALE_MESSAGE } from "~/domain/student-state-errors";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
@@ -97,7 +97,10 @@ export default function StudentBasicInfo({
   const { hash } = useLocation();
   const navigationType = useNavigationType();
   const stateStudentUid = student.studentVariant.primaryStudent.uid;
-  const [state, setState] = useState<StudentCalculatorState>(savedState);
+  // Only the fields Sensei changed are held here; every other field follows savedState, which the route reloads.
+  const [edits, setEdits] = useState<StudentGrowthEdits>({});
+  const state = useMemo(() => applyStudentGrowthEdits(savedState, edits), [savedState, edits]);
+  const savedStateRef = useRef(savedState);
   const [skillEffectsState, setSkillEffectsState] = useState({ studentUid: student.uid, enabled: false });
   const [growthSheetOpen, setGrowthSheetOpen] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -157,6 +160,10 @@ export default function StudentBasicInfo({
   }, [hash, navigationType]);
 
   useEffect(() => {
+    savedStateRef.current = savedState;
+  });
+
+  useEffect(() => {
     if (fetcher.state !== "idle" || !fetcher.data) return;
     if (isStaleStudentStateActionResult(fetcher.data)) {
       staleWriteBlockedRef.current = true;
@@ -172,6 +179,8 @@ export default function StudentBasicInfo({
       }
       submittedPayloadRef.current = null;
       setRetryAvailable(false);
+      // The route has reloaded savedState by the time the fetcher is idle.
+      setEdits((current) => dropSavedStudentGrowthEdits(current, savedStateRef.current));
     } else {
       setRetryAvailable(fetcher.data.retryable === true);
     }
@@ -191,7 +200,7 @@ export default function StudentBasicInfo({
       const serializedDraft = localStorage.getItem(draftStorageKey);
       const draft = serializedDraft ? parseStudentGrowthDraft(serializedDraft) : null;
       if (draft) {
-        setState((current) => ({ ...current, ...draft }));
+        setEdits((current) => ({ ...current, ...getStudentGrowthDraftEdits(draft) }));
         setDraftStatus("saved");
       }
     } catch {
@@ -206,28 +215,29 @@ export default function StudentBasicInfo({
     setDraftStatus("saving");
     const timeout = window.setTimeout(() => {
       try {
-        localStorage.setItem(draftStorageKey, serializeStudentGrowthDraft(state));
+        localStorage.setItem(draftStorageKey, serializeStudentGrowthDraft(getStudentGrowthDraftState(edits)));
         setDraftStatus("saved");
       } catch { setDraftStatus("error"); }
     }, 300);
     return () => window.clearTimeout(timeout);
-  }, [draftReady, draftStorageKey, recruited, released, state]);
+  }, [draftReady, draftStorageKey, recruited, released, edits]);
 
   const updateState = <K extends keyof StudentCalculatorState>(key: K, value: StudentCalculatorState[K]) => {
     setSaved(false);
-    setState((current) => ({ ...current, [key]: value }));
+    setEdits((current) => ({ ...current, [key]: value }));
   };
   const updateTier = (tier: number) => {
     const weaponLevelMax = getWeaponLevelMaxByTier(tier);
     setSaved(false);
-    setState((current) => ({
-      ...current,
-      tier,
-      weaponLevel: weaponLevelMax === 0 ? null : Math.min(current.weaponLevel ?? 1, weaponLevelMax),
-      abilityHp: tier <= 5 ? null : current.abilityHp,
-      abilityAtk: tier <= 5 ? null : current.abilityAtk,
-      abilityHeal: tier <= 5 ? null : current.abilityHeal,
-    }));
+    setEdits((current) => {
+      const next = applyStudentGrowthEdits(savedState, current);
+      return {
+        ...current,
+        tier,
+        weaponLevel: weaponLevelMax === 0 ? null : Math.min(next.weaponLevel ?? 1, weaponLevelMax),
+        ...(tier <= 5 ? { abilityHp: null, abilityAtk: null, abilityHeal: null } : {}),
+      };
+    });
   };
   const submitSave = (payload: StudentBasicInfoSavePayload) => {
     if (staleWriteBlockedRef.current) return;
@@ -419,7 +429,7 @@ export default function StudentBasicInfo({
                       <RangeSlider label="티어" accessibleLabel={`${equipmentLabel} 티어`} value={resolved[key]} min={1} max={maxTier} showValue onChange={(value) => {
                         const maxLevel = getEquipmentMaxLevel(catalog, category, value);
                         setSaved(false);
-                        setState((current) => ({ ...current, [key]: value, [levelKey]: maxLevel }));
+                        setEdits((current) => ({ ...current, [key]: value, [levelKey]: maxLevel }));
                       }} valueClassName="text-[13px]" />
                       <RangeSlider label="레벨" accessibleLabel={`${equipmentLabel} 레벨`} value={resolved[levelKey]} min={1} max={selectedEquipment.maxLevel} showValue onChange={(value) => updateState(levelKey, value)} valueClassName="text-[13px]" />
                     </div>

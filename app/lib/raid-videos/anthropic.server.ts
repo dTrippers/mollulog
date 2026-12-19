@@ -1,8 +1,14 @@
 // Structured-output requests to Claude for raid video collection, sent through the Message Batches API (half the
-// price of single calls; a batch usually ends within an hour, at most a day). Raw fetch, as in
-// app/models/recruitment-opinion-classifier.server.ts.
+// price of single calls; a batch usually ends within an hour, at most a day). Raw fetch through ~/lib/anthropic.server,
+// as in app/models/recruitment-opinion-classifier.server.ts.
 
 import type { RaidVideoAnthropicUsage } from "~/domain/raid-video";
+import {
+  type AnthropicEnv,
+  anthropicBindingErrorCode,
+  anthropicFetch,
+  hasAnthropicCredentials,
+} from "~/lib/anthropic.server";
 
 export const RAID_VIDEO_MODEL = "claude-haiku-5-5";
 
@@ -19,12 +25,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function requireAnthropicApiKey(env: Pick<Env, "ANTHROPIC_API_KEY">): string {
-  const key = env.ANTHROPIC_API_KEY?.trim();
-  if (!key) {
-    throw new RaidVideoAnthropicError("ANTHROPIC_API_KEY is required for raid video collection");
+export function requireAnthropicCredentials(env: AnthropicEnv): void {
+  if (!hasAnthropicCredentials(env)) {
+    throw new RaidVideoAnthropicError("Anthropic credentials are required for raid video collection");
   }
-  return key;
 }
 
 /** Reads the JSON object a structured-output response carries; any incomplete or unexpected response throws. */
@@ -107,27 +111,24 @@ export function emptyUsage(): RaidVideoAnthropicUsage {
   return { requests: 0, inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 };
 }
 
-async function anthropicFetch(
-  env: Pick<Env, "ANTHROPIC_API_KEY">,
+async function requestAnthropic(
+  env: AnthropicEnv,
   url: string,
   label: string,
   init: { method: "GET" | "POST"; body?: string },
 ): Promise<Response> {
-  const apiKey = requireAnthropicApiKey(env);
+  requireAnthropicCredentials(env);
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await anthropicFetch(env, url, {
       method: init.method,
-      headers: {
-        ...(init.body ? { "content-type": "application/json" } : {}),
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
+      headers: init.body ? { "content-type": "application/json" } : {},
       signal: AbortSignal.timeout(ANTHROPIC_TIMEOUT_MS),
       body: init.body,
     });
   } catch (error) {
-    throw new RaidVideoAnthropicError(`Anthropic ${label} failed: ${error instanceof Error ? error.name : "error"}`);
+    const reason = anthropicBindingErrorCode(error) ?? (error instanceof Error ? error.name : "error");
+    throw new RaidVideoAnthropicError(`Anthropic ${label} failed: ${reason}`);
   }
   if (!response.ok) {
     await response.body?.cancel();
@@ -163,14 +164,14 @@ function parseBatchStatus(body: unknown, label: string): MessageBatchStatus {
 export type MessageBatchRequest = { customId: string; params: ReturnType<typeof structuredOutputParams> };
 
 export async function createMessageBatch(
-  env: Pick<Env, "ANTHROPIC_API_KEY">,
+  env: AnthropicEnv,
   requests: MessageBatchRequest[],
 ): Promise<MessageBatchStatus> {
   if (requests.length === 0) throw new Error("createMessageBatch needs at least one request");
   for (const request of requests) {
     if (!CUSTOM_ID_PATTERN.test(request.customId)) throw new Error(`Invalid batch custom_id ${request.customId}`);
   }
-  const response = await anthropicFetch(env, ANTHROPIC_BATCHES_URL, "batch create", {
+  const response = await requestAnthropic(env, ANTHROPIC_BATCHES_URL, "batch create", {
     method: "POST",
     body: JSON.stringify({
       requests: requests.map((request) => ({ custom_id: request.customId, params: request.params })),
@@ -179,12 +180,9 @@ export async function createMessageBatch(
   return parseBatchStatus(await response.json(), "batch create");
 }
 
-export async function retrieveMessageBatch(
-  env: Pick<Env, "ANTHROPIC_API_KEY">,
-  batchId: string,
-): Promise<MessageBatchStatus> {
+export async function retrieveMessageBatch(env: AnthropicEnv, batchId: string): Promise<MessageBatchStatus> {
   if (!BATCH_ID_PATTERN.test(batchId)) throw new Error(`Invalid message batch id ${batchId}`);
-  const response = await anthropicFetch(env, `${ANTHROPIC_BATCHES_URL}/${batchId}`, "batch status", {
+  const response = await requestAnthropic(env, `${ANTHROPIC_BATCHES_URL}/${batchId}`, "batch status", {
     method: "GET",
   });
   return parseBatchStatus(await response.json(), "batch status");
@@ -239,13 +237,13 @@ export function parseMessageBatchResults(jsonl: string): Map<string, MessageBatc
 }
 
 export async function fetchMessageBatchResults(
-  env: Pick<Env, "ANTHROPIC_API_KEY">,
+  env: AnthropicEnv,
   resultsUrl: string,
 ): Promise<Map<string, MessageBatchResult>> {
-  // The API key goes only to Anthropic's own origin.
+  // Credentials go only to Anthropic's own origin.
   if (new URL(resultsUrl).origin !== ANTHROPIC_ORIGIN) {
     throw new RaidVideoAnthropicError("Anthropic batch results URL is not on api.anthropic.com");
   }
-  const response = await anthropicFetch(env, resultsUrl, "batch results", { method: "GET" });
+  const response = await requestAnthropic(env, resultsUrl, "batch results", { method: "GET" });
   return parseMessageBatchResults(await response.text());
 }

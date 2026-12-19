@@ -12,6 +12,9 @@ declare global {
     OCR_QUEUE_API_URL?: string;
     /** Cloudflare API token with Queues Write permission, used only by local E2E development. */
     OCR_QUEUE_API_TOKEN?: string;
+    /** Federated credential binding for api.anthropic.com, declared only in the production environments. */
+    ANTHROPIC?: AnthropicCredentialBinding;
+    /** For local development only; deployed Workers use the ANTHROPIC binding. */
     ANTHROPIC_API_KEY?: string;
     /** YouTube Data API v3 key for the raid video collection (mollulog-cron). */
     YOUTUBE_API_KEY?: string;

@@ -22,13 +22,14 @@ import {
 } from "~/components/v2/features/recruit-recommendation/RecruitPanels";
 import {
   RecruitAllRecruited,
-  RecruitBetaNotice,
   RecruitGoalCards,
   RecruitLoadFailure,
   RecruitNoPickups,
+  RecruitPageHeader,
   RecruitTimelineSkeleton,
   RecruitViewerNotice,
 } from "~/components/v2/features/recruit-recommendation/RecruitStates";
+import { RecruitSummary } from "~/components/v2/features/recruit-recommendation/RecruitSummary";
 import { RecruitTimeline } from "~/components/v2/features/recruit-recommendation/RecruitTimeline";
 import type {
   RecruitContentView,
@@ -36,7 +37,7 @@ import type {
   RecruitPickupView,
 } from "~/components/v2/features/recruit-recommendation/types";
 import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
-import { AsideLinks, PageAside, PageHeader, PageMain, PageToolbar, PanelSheet, V2Page } from "~/components/v2/layout";
+import { AsideLinks, PageAside, PageMain, PageToolbar, PanelSheet, V2Page } from "~/components/v2/layout";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
@@ -53,6 +54,7 @@ import {
   RECRUIT_GOAL_STORAGE_KEY,
   type RecruitGoal,
   recruitCriteriaSummary,
+  recruitDistribution,
 } from "~/domain/recruit-recommendation";
 import { buildRecruitTimeline } from "~/domain/recruit-recommendation-timeline";
 import { isInstantAfter, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
@@ -76,10 +78,6 @@ import {
   syncFavoriteCounts,
 } from "./futures._components/favorited-counts";
 import { settleViewerState, useSettledValue, type ViewerLoaded } from "./futures._components/viewer-state";
-
-// The screen is in beta, which its header title says; the browser title keeps the plain name.
-const PAGE_TITLE = "모집 추천 (β)";
-const PAGE_DESCRIPTION = "다가오는 픽업 학생의 모집 우선순위를 확인해보세요";
 
 export const meta: MetaFunction = ({ location }) => {
   const title = "모집 추천";
@@ -106,7 +104,7 @@ export function ErrorBoundary() {
 
   return (
     <V2Page width="wide">
-      <PageHeader title={PAGE_TITLE} description={PAGE_DESCRIPTION} meta={<RecruitBetaNotice />} />
+      <RecruitPageHeader />
       <RecruitLoadFailure onRetry={() => navigate(pathWithSearch, { replace: true })} />
     </V2Page>
   );
@@ -540,6 +538,13 @@ export default function RecruitRecommendationPage() {
         : ownState === "unavailable"
           ? "관심 학생을 불러오지 못했어요"
           : null;
+    // The summary counts the students the cards show: a hidden spoiler's students stay out until it is revealed.
+    const distribution = recruitDistribution(
+      answer.goal,
+      timeline.contents
+        .filter((entry) => !entry.content.hidden)
+        .flatMap((entry) => entry.recommended.map((item) => item.student)),
+    );
     main = (
       <>
         {goalSaveFailed ? (
@@ -547,6 +552,7 @@ export default function RecruitRecommendationPage() {
         ) : null}
         {viewerMessage ? <RecruitViewerNotice message={viewerMessage} onRetry={retryAll} /> : null}
         {timeline.allRecommendedRecruited ? <RecruitAllRecruited /> : null}
+        {distribution.total > 0 ? <RecruitSummary total={distribution.total} entries={distribution.entries} /> : null}
         {timeline.contents.length === 0 ? (
           <RecruitNoPickups />
         ) : (
@@ -567,7 +573,8 @@ export default function RecruitRecommendationPage() {
   const showGoalControls = goal !== null || !goalReady;
   return (
     <V2Page width="wide">
-      <PageHeader title={PAGE_TITLE} description={PAGE_DESCRIPTION} meta={<RecruitBetaNotice />} />
+      {/* The screen is in beta, which its header title says; the browser title keeps the plain name. */}
+      <RecruitPageHeader />
       {/* Once the page knows no goal was chosen, the goal cards are the only picker, so the toolbar and the goal panel
           leave. While a guest's goal is still being read they stay, so the layout does not move when it arrives. */}
       {showGoalControls ? (

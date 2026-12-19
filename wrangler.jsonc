@@ -84,7 +84,6 @@
     ]
   },
   // Secrets configuration
-  // - ANTHROPIC_API_KEY
   // - SESSION_SECRET
   // - GOOGLE_CLIENT_SECRET
   // - GITHUB_CLIENT_ID
@@ -208,6 +207,16 @@
           }
         ]
       },
+      "federated_credentials": [
+        {
+          "binding": "ANTHROPIC",
+          "provider": "anthropic",
+          "organization_id": "f6995359-7403-46f7-b2dc-a309d548dcb0",
+          "federation_rule_id": "fdrl_01Eo84Tc8BFDvyjetKpfDkew",
+          "workspace_id": "wrkspc_01J46npPtfX3odhs6fHtdC4P",
+          "service_account_id": "svac_019aBmngCjFXxdqmbia5YiUn"
+        }
+      ],
       "logpush": true
     }
   }

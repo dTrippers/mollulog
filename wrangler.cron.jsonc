@@ -49,7 +49,6 @@
   // - SERVER_SENTRY_DSN
   // - BAQL_API_KEY (optional; BAQL public GraphQL key with the `query` permission)
   // - YOUTUBE_API_KEY (raid video collection: YouTube Data API v3 search/channels/playlistItems/videos)
-  // - ANTHROPIC_API_KEY (raid video collection: Haiku title classification and description parties)
   "env": {
     "staging": {
       // Do not duplicate the production cache warm and YouTube sync load on
@@ -93,6 +92,16 @@
           { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-prod" }
         ]
       },
+      "federated_credentials": [
+        {
+          "binding": "ANTHROPIC",
+          "provider": "anthropic",
+          "organization_id": "f6995359-7403-46f7-b2dc-a309d548dcb0",
+          "federation_rule_id": "fdrl_01SDr48cosgb3XvhTePx1GoL",
+          "workspace_id": "wrkspc_01J46npPtfX3odhs6fHtdC4P",
+          "service_account_id": "svac_01PgorEEUntB6JX5gFXAQuYA"
+        }
+      ],
       "logpush": true
     }
   }

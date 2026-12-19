@@ -3,6 +3,12 @@ import {
   failPostgresContentOpinionClassification,
   type RecruitmentOpinionClassificationJob,
 } from "~/db/postgres/community";
+import {
+  type AnthropicEnv,
+  anthropicBindingErrorCode,
+  anthropicFetch,
+  hasAnthropicCredentials,
+} from "~/lib/anthropic.server";
 import { getLogger } from "~/lib/observability.server";
 import type { RecruitmentOpinionClassification } from "~/models/community";
 
@@ -66,29 +72,32 @@ function parseClassificationResponse(response: unknown): RecruitmentOpinionClass
 }
 
 export async function classifyRecruitmentOpinion(
-  env: Pick<Env, "ANTHROPIC_API_KEY">,
+  env: AnthropicEnv,
   body: string,
 ): Promise<RecruitmentOpinionClassification> {
-  if (!env.ANTHROPIC_API_KEY?.trim())
-    throw new RecruitmentOpinionClassifierError("ANTHROPIC_API_KEY is required for opinion classification");
+  if (!hasAnthropicCredentials(env))
+    throw new RecruitmentOpinionClassifierError("Anthropic credentials are required for opinion classification");
   // Leave time for the DB update within the post-response waitUntil lifetime.
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": env.ANTHROPIC_API_KEY,
-      "anthropic-version": "2023-06-01",
-    },
-    signal: AbortSignal.timeout(20_000),
-    body: JSON.stringify({
-      model: RECRUITMENT_OPINION_MODEL,
-      max_tokens: 4096,
-      system: RECRUITMENT_OPINION_SYSTEM_PROMPT,
-      messages: [{ role: "user", content: body }],
-      thinking: { type: "adaptive" },
-      output_config: { effort: "medium", format: { type: "json_schema", schema: CLASSIFICATION_SCHEMA } },
-    }),
-  });
+  let response: Response;
+  try {
+    response = await anthropicFetch(env, "https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      signal: AbortSignal.timeout(20_000),
+      body: JSON.stringify({
+        model: RECRUITMENT_OPINION_MODEL,
+        max_tokens: 4096,
+        system: RECRUITMENT_OPINION_SYSTEM_PROMPT,
+        messages: [{ role: "user", content: body }],
+        thinking: { type: "adaptive" },
+        output_config: { effort: "medium", format: { type: "json_schema", schema: CLASSIFICATION_SCHEMA } },
+      }),
+    });
+  } catch (error) {
+    const code = anthropicBindingErrorCode(error);
+    if (code) throw new RecruitmentOpinionClassifierError(`Anthropic classification request refused (${code})`);
+    throw error;
+  }
   if (!response.ok) {
     await response.body?.cancel();
     throw new RecruitmentOpinionClassifierError(`Anthropic classification request failed (HTTP ${response.status})`);

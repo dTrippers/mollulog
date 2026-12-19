@@ -9,7 +9,7 @@ import {
   getRemainingTime,
   isOngoingFutureContent,
 } from "~/domain/futures/futures-view-model";
-import type { RecruitGoal } from "~/domain/recruit-recommendation";
+import { isFeaturedRecruitRecommendation, type RecruitGoal } from "~/domain/recruit-recommendation";
 import type { RecruitTimelineContent } from "~/domain/recruit-recommendation-timeline";
 import { formatInstantDateKey, type UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
@@ -24,16 +24,17 @@ import { RemainingLabel } from "../futures/RemainingLabel";
 import { StudentThumb } from "../students/StudentThumb";
 import { StudentThumbList } from "../students/StudentThumbList";
 import { RecruitEvidencePanel } from "./RecruitEvidencePanel";
+import { RecruitStudentCard } from "./RecruitStudentCard";
 import { RecruitStudentDetail } from "./RecruitStudentDetail";
-import { RecruitStudentRow } from "./RecruitStudentRow";
 import { ThumbFavoriteToggle } from "./RecruitValues";
 import type { RecruitContentView, RecruitPickupView } from "./types";
 
 type TimelineContent = RecruitTimelineContent<RecruitContentView, RecruitPickupView>;
 
-// The upcoming pickups by date, as 미래시 lays out its feed: each content with its recommended students as rows, then the
-// students without a recommendation, the recruited ones, and the ones not judged yet as thumbnails. One student's
-// evidence is open at a time.
+// The upcoming pickups by date, as 미래시 lays out its feed: each content with its recommended students as cards, then
+// the students without a recommendation, the recruited ones, and the ones not judged yet as thumbnails below them. The
+// cards fill one column, two from a 40rem timeline, and three from 72rem; 최우선, 우선 and the first three of the newbie
+// order take two. One student's evidence is open at a time.
 export function RecruitTimeline({
   goal,
   contents,
@@ -156,6 +157,11 @@ function TimelineItem({
   const remaining =
     ongoing && content.until && !content.endless ? getRemainingTime(content.until, now, timeZone) : null;
   const tileKey = (pickup: RecruitPickupView) => `${content.uid}\u0000${pickup.favoriteKey}`;
+  const others = [
+    { title: "추천 없음", pickups: entry.notRecommended },
+    { title: "모집한 학생", pickups: entry.recruited },
+  ].filter((group) => group.pickups.length > 0);
+  const hasOthers = others.length > 0 || entry.pending.length > 0;
   // A content without a recommended student takes less space below it.
   const quiet = content.hidden || entry.recommended.length === 0;
 
@@ -236,61 +242,65 @@ function TimelineItem({
         {content.hidden ? null : (
           <>
             {entry.recommended.length > 0 ? (
-              <ul className="@container/rows mt-2.5 flex max-w-[47.5rem] flex-col gap-1.5">
-                {entry.recommended.map(({ pickup, student, aiRecommended }) => (
-                  <li key={pickup.favoriteKey}>
-                    <RecruitStudentRow
-                      goal={goal}
-                      pickup={pickup}
-                      student={student}
-                      aiRecommended={aiRecommended}
-                      substituteNames={substituteNames}
-                      timeZone={timeZone}
-                      open={openKey === tileKey(pickup)}
-                      onOpenChange={(open) => onOpenKeyChange(open ? tileKey(pickup) : null)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {[
-              { title: "추천 없음", pickups: entry.notRecommended },
-              { title: "모집한 학생", pickups: entry.recruited },
-            ].map(({ title, pickups }) =>
-              pickups.length > 0 ? (
-                <StudentGroup key={title} title={title}>
-                  {pickups.map(({ pickup, student }) => (
-                    <li key={pickup.favoriteKey}>
-                      <PickupStudentThumb
+              <ul className="mt-2.5 grid grid-cols-1 gap-2.5 @min-[40rem]/timeline:grid-cols-2 @min-[72rem]/timeline:grid-cols-3">
+                {entry.recommended.map(({ pickup, student, aiRecommended }) => {
+                  const featured = isFeaturedRecruitRecommendation(goal, student.recommendation);
+                  return (
+                    <li key={pickup.favoriteKey} className={cn(featured && "@min-[40rem]/timeline:col-span-2")}>
+                      <RecruitStudentCard
                         goal={goal}
                         pickup={pickup}
                         student={student}
+                        aiRecommended={aiRecommended}
+                        featured={featured}
                         substituteNames={substituteNames}
                         timeZone={timeZone}
                         open={openKey === tileKey(pickup)}
                         onOpenChange={(open) => onOpenKeyChange(open ? tileKey(pickup) : null)}
                       />
                     </li>
-                  ))}
-                </StudentGroup>
-              ) : null,
-            )}
-            {entry.pending.length > 0 ? (
-              <StudentGroup title="판정 준비 중">
-                {entry.pending.map((pickup) => (
-                  <li key={pickup.favoriteKey}>
-                    <PickupStudentThumb
-                      goal={goal}
-                      pickup={pickup}
-                      student={null}
-                      substituteNames={substituteNames}
-                      timeZone={timeZone}
-                      open={false}
-                      onOpenChange={() => {}}
-                    />
-                  </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {/* The students without a card sit below the cards across the full width, without a surface of their own. */}
+            {hasOthers ? (
+              <div className="mt-2.5 flex flex-col gap-3">
+                {others.map(({ title, pickups }) => (
+                  <StudentGroup key={title} title={title}>
+                    {pickups.map(({ pickup, student }) => (
+                      <li key={pickup.favoriteKey}>
+                        <PickupStudentThumb
+                          goal={goal}
+                          pickup={pickup}
+                          student={student}
+                          substituteNames={substituteNames}
+                          timeZone={timeZone}
+                          open={openKey === tileKey(pickup)}
+                          onOpenChange={(open) => onOpenKeyChange(open ? tileKey(pickup) : null)}
+                        />
+                      </li>
+                    ))}
+                  </StudentGroup>
                 ))}
-              </StudentGroup>
+                {entry.pending.length > 0 ? (
+                  <StudentGroup title="판정 준비 중">
+                    {entry.pending.map((pickup) => (
+                      <li key={pickup.favoriteKey}>
+                        <PickupStudentThumb
+                          goal={goal}
+                          pickup={pickup}
+                          student={null}
+                          substituteNames={substituteNames}
+                          timeZone={timeZone}
+                          open={false}
+                          onOpenChange={() => {}}
+                        />
+                      </li>
+                    ))}
+                  </StudentGroup>
+                ) : null}
+              </div>
             ) : null}
           </>
         )}
@@ -333,7 +343,7 @@ function Separated({ children }: { children: ReactNode }) {
 
 function StudentGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-2.5" aria-label={title}>
+    <section aria-label={title}>
       <h3 className="mb-1.5 text-xs font-normal text-v2-fg-tertiary">{title}</h3>
       <StudentThumbList>{children}</StudentThumbList>
     </section>

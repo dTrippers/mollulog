@@ -1,8 +1,8 @@
 import type { ActionFunctionArgs } from "react-router";
-import { getAuthenticator } from "~/auth/authenticator.server";
+import { startProviderOAuth } from "~/auth/provider-oauth.server";
 
 export const action = async ({ context, request }: ActionFunctionArgs) => {
-  const { env, ctx } = context.cloudflare;
-  return getAuthenticator(env, ctx).authenticate("github", request);
+  const { env } = context.cloudflare;
+  return startProviderOAuth(env, request, "github", "signin");
   // Redirected to /auth/github/callback
 };
