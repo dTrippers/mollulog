@@ -663,6 +663,19 @@ export function getNavigationCatalog({
       isActive: itemIsActive("screen-scanner", pathname, currentUsername),
     },
     {
+      // The one personal entry a signed-out visitor also sees: the API documentation is public, and keys and
+      // applications ask for sign-in on their own screens.
+      menuId: "mollulog-api",
+      group: "personal",
+      surfaces: ["desktop", "more", "search"],
+      to: "/developers",
+      name: "개발자 센터",
+      description: "외부 도구에서 모집 학생 데이터를 읽고 바꿔요",
+      OutlineIcon: CodeBracketIconOutline,
+      SolidIcon: CodeBracketIconSolid,
+      isActive: itemIsActive("mollulog-api", pathname, currentUsername),
+    },
+    {
       menuId: "community-timelines",
       group: "community",
       surfaces: ["desktop", "more", "search"],
@@ -731,17 +744,6 @@ export function getNavigationCatalog({
       SolidIcon: Cog6ToothIconSolid,
       isActive: pathname.startsWith("/notifications"),
       requiresSignIn: true,
-    },
-    {
-      menuId: "mollulog-api",
-      group: "settings",
-      surfaces: ["account", "more", "search"],
-      to: "/developers",
-      name: "개발자 센터",
-      description: "외부 도구에서 모집 학생 데이터를 읽고 바꿔요",
-      OutlineIcon: CodeBracketIconOutline,
-      SolidIcon: CodeBracketIconSolid,
-      isActive: itemIsActive("mollulog-api", pathname, currentUsername),
     },
     {
       group: "account",

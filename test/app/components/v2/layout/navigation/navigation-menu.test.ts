@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { NAVIGATION_ICONS } from "~/components/v2/layout/navigation/navigation-icons";
 import {
+  getAccountNavigationActions,
   getDesktopNavigation,
   getMobileNavigationItems,
   getMobileNavigationOptions,
@@ -133,20 +134,32 @@ describe("global navigation catalog", () => {
     );
   });
 
-  it("exposes the public API screens in the settings group and marks nested pages active", () => {
+  it("exposes the public API screens in the personal group and marks nested pages active", () => {
     const items = getNavigationCatalog({ ...guestOptions, pathname: "/developers/docs" });
     const api = items.find(({ to }) => to === "/developers");
 
     expect(api).toMatchObject({
       menuId: "mollulog-api",
       name: "개발자 센터",
-      group: "settings",
-      surfaces: ["account", "more", "search"],
+      group: "personal",
+      surfaces: ["desktop", "more", "search"],
       isActive: true,
     });
+    expect(api?.requiresSignIn).toBeUndefined();
     expect(getSearchableMenuItems()).toContainEqual(
       expect.objectContaining({ id: "mollulog-api", name: "개발자 센터", to: "/developers" }),
     );
+  });
+
+  it("shows a signed-out visitor only the developer center in the personal group", () => {
+    const guestPersonal = getDesktopNavigation(guestOptions).groups.find(({ id }) => id === "personal");
+    expect(guestPersonal?.items.map(({ name }) => name)).toEqual(["개발자 센터"]);
+    const guestMorePersonal = getMoreNavigationSections(guestOptions).find(({ id }) => id === "personal");
+    expect(guestMorePersonal?.items.map(({ name }) => name)).toEqual(["개발자 센터"]);
+
+    const signedInPersonal = getDesktopNavigation(signedInOptions).groups.find(({ id }) => id === "personal");
+    expect(signedInPersonal?.items.map(({ name }) => name).at(-1)).toBe("개발자 센터");
+    expect(getAccountNavigationActions(signedInOptions).some(({ to }) => to === "/developers")).toBe(false);
   });
 
   it("exposes AP planner as a favoritable sibling utility", () => {
@@ -161,7 +174,7 @@ describe("global navigation catalog", () => {
     ]);
     expect(warnings).toEqual([]);
     const options = { ...guestOptions, menuBadgeOverrides: overrides };
-    const more = getMoreNavigationSections(options).find(({ id }) => id === "settings");
+    const more = getMoreNavigationSections(options).find(({ id }) => id === "personal");
     expect(more?.items.find(({ to }) => to === "/developers")).toMatchObject({
       menuId: "mollulog-api",
       name: "개발자 센터",
@@ -216,15 +229,16 @@ describe("global navigation catalog", () => {
   it("uses the approved desktop group names and order", () => {
     const desktop = getDesktopNavigation(guestOptions);
 
-    // A signed-out visitor has no 나의 데이터 group, because every item in it needs a sign-in.
+    // A signed-out visitor sees 나의 데이터 with the developer center alone; every other item in it needs a sign-in.
     expect(desktop.groups.map(({ name }) => name)).toEqual([
       "게임 정보",
       "플래너·계산기",
       "Arona Intelligence",
       "커뮤니티",
+      "나의 데이터",
       "소식·도움말",
     ]);
-    expect(desktop.groups.map(({ id }) => id)).toEqual(["game", "planner", "ai", "community", "news"]);
+    expect(desktop.groups.map(({ id }) => id)).toEqual(["game", "planner", "ai", "community", "personal", "news"]);
     expect(desktop.groups.flatMap(({ name }) => [name])).not.toEqual(
       expect.arrayContaining(["컨텐츠", "플래너 & 계산기", "게임 외 정보", "내 정보", "서비스"]),
     );
@@ -244,6 +258,7 @@ describe("global navigation catalog", () => {
       "/@sensei/pickups",
       "/@sensei/raids",
       "/scanner",
+      "/developers",
     ]);
     expect(signedIn.groups.find(({ id }) => id === "community")?.items.map(({ to }) => to)).toEqual([
       "/community",
@@ -278,7 +293,7 @@ describe("global navigation catalog", () => {
     ]);
     expect(itemsByGroup.ai).toEqual(["/ai/recruit", "/chat"]);
     expect(itemsByGroup.community).toEqual(["/community", "/timelines"]);
-    expect(itemsByGroup.personal).toBeUndefined();
+    expect(itemsByGroup.personal).toEqual(["/developers"]);
     expect(itemsByGroup.news).toEqual(["/news", "/contact"]);
   });
 
@@ -345,6 +360,7 @@ describe("global navigation catalog", () => {
       "플래너·계산기",
       "Arona Intelligence",
       "커뮤니티",
+      "나의 데이터",
       "소식·도움말",
       "설정",
     ]);
@@ -378,6 +394,7 @@ describe("global navigation catalog", () => {
       "모집 기록",
       "총력전·대결전 기록",
       "화면 인식·데이터 연동",
+      "개발자 센터",
     ]);
     expect(signedInSections.find(({ id }) => id === "community")?.items.map(({ name }) => name)).toEqual([
       "피드",
@@ -386,7 +403,6 @@ describe("global navigation catalog", () => {
     expect(signedInSections.find(({ id }) => id === "settings")?.items.map(({ name }) => name)).toEqual([
       "프로필 편집",
       "알림 설정",
-      "개발자 센터",
     ]);
   });
 
