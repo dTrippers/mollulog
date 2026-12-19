@@ -195,10 +195,6 @@ function ApiConnections() {
       className="relative isolate overflow-hidden rounded-lg bg-v2-surface px-4.5 pt-7 pb-5 @min-[520px]:min-h-[340px] @min-[520px]:p-0 @min-[640px]:col-span-2"
     >
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-radial-[circle_at_center] from-v2-dev-accent/15 to-transparent to-60%" />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-[radial-gradient(currentColor_1px,transparent_1.5px)] bg-size-[18px_18px] text-v2-fg/12"
-      />
       <div className="grid gap-2.5 @min-[520px]:absolute @min-[520px]:inset-0 @min-[520px]:block">
         {orbitRingClassNames.map((sizeClassName) => (
           <div
