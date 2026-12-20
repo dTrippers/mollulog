@@ -44,7 +44,9 @@ export function setCachedRangeStats(cacheKey: string, stats: RangeStats): void {
   }
 }
 
-function mergeRangeStats(stats: RangeStats[]): RangeStats {
+// Merges the stats of separate score ranges. A formation found in several ranges adds up its counts and shows the
+// parties of its best ranked entry, as each range already does.
+export function mergeRangeStats(stats: RangeStats[]): RangeStats {
   if (stats.length === 0) {
     return {
       sampleSize: 0,
@@ -100,7 +102,10 @@ function mergeRangeStats(stats: RangeStats[]): RangeStats {
         continue;
       }
       current.count += party.count;
-      current.maxRank = Math.min(current.maxRank, party.maxRank);
+      if (party.maxRank < current.maxRank) {
+        current.maxRank = party.maxRank;
+        current.parties = party.parties;
+      }
       current.maxScore = Math.max(current.maxScore, party.maxScore);
     }
   }
@@ -137,8 +142,19 @@ function mapTierCountsToSortedArray(tierCounts: Map<number, number>): { tier: nu
     .sort((a, b) => b.tier - a.tier);
 }
 
+// The same formation in any party or slot order, as the Ranks API groups entries: the sorted UIDs of each party, with
+// the parties sorted.
 function getOftenUsedPartySignature(party: RangeStats["oftenUsedParties"][number]): string {
-  return JSON.stringify(party.parties);
+  return party.parties
+    .map((members) =>
+      members.students
+        .flatMap((slot) => (slot.student ? [slot.student.uid] : []))
+        .sort()
+        .join(","),
+    )
+    .filter((members) => members !== "")
+    .sort()
+    .join("|");
 }
 
 export async function fetchSelectedRangeStats({
