@@ -1395,7 +1395,9 @@ export function classifyGrowthResourceKind(resource: GrowthResourceKindInput): n
   }
 
   if (resource.subCategory === "artifact") {
-    return GROWTH_RESOURCE_KIND_ORDER.artifact;
+    // Skill materials are the 4-tier artifact families at uids 100-299 (all 80 that BAQL students used on 2026-12-20).
+    // BAQL files other items as artifacts too, such as 산산이 조각난 어른의 카드 (200001, 200003), which no skill uses.
+    return isUidInRange(itemUid, 100, 299) ? GROWTH_RESOURCE_KIND_ORDER.artifact : null;
   }
 
   if (resource.source === "ability" || ABILITY_RELEASE_WB_UID_SET.has(resource.uid)) {
