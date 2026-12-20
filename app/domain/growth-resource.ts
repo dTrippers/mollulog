@@ -23,6 +23,11 @@ export type GrowthResourceItem = {
   category?: string | null;
   subCategory?: string | null;
   source: GrowthResourceSource;
+  /**
+   * The amount per growth item, set only when the item merges amounts of more than one growth item; it then adds up
+   * to `amount`. Read it through `getGrowthResourceAmountsBySource`, which also covers single-source items.
+   */
+  amountsBySource?: Partial<Record<GrowthResourceSource, number>>;
 };
 
 export type GrowthResourceKindInput = {
@@ -46,6 +51,10 @@ export type StudentGrowthResourceRequirements = {
 
 export type RelationshipGiftResourceInput = {
   items: Record<string, number>;
+};
+
+export type StudentRelationshipGiftResourceInput = RelationshipGiftResourceInput & {
+  studentId: string;
 };
 
 export type RelationshipGiftResourceMetadata = {
@@ -717,7 +726,7 @@ export type AbilityReleaseRequirements = {
   unavailable: boolean;
 };
 
-type AbilityReleaseArtifactItem = SkillCostItem["item"] | null;
+type AbilityReleaseArtifactItem = SkillCostItem["item"];
 
 export function calculateAbilityReleaseRequirements(
   student: Pick<
@@ -873,10 +882,32 @@ function addItems(requirement: MutableRequirements, items: GrowthResourceItem[])
   }
 }
 
+/** The amount per growth item of a requirement item; a single-source item has its whole amount under its source. */
+export function getGrowthResourceAmountsBySource(
+  item: Pick<GrowthResourceItem, "amount" | "source" | "amountsBySource">,
+): Partial<Record<GrowthResourceSource, number>> {
+  return item.amountsBySource ? { ...item.amountsBySource } : { [item.source]: item.amount };
+}
+
+// Merges `item`'s per-source amounts into `existing` before `existing.amount` grows. The field stays absent while
+// every merged amount comes from one source, so single-source items keep their shape.
+function mergeGrowthResourceAmountsBySource(existing: GrowthResourceItem, item: GrowthResourceItem) {
+  const merged = getGrowthResourceAmountsBySource(existing);
+  for (const [source, amount] of Object.entries(getGrowthResourceAmountsBySource(item)) as Array<
+    [GrowthResourceSource, number]
+  >) {
+    merged[source] = (merged[source] ?? 0) + amount;
+  }
+  if (Object.keys(merged).length > 1) {
+    existing.amountsBySource = merged;
+  }
+}
+
 export function addGrowthResourceItemToMap(items: Map<string, GrowthResourceItem>, item: GrowthResourceItem) {
   const resourceKey = `${item.type}:${item.uid}`;
   const existing = items.get(resourceKey);
   if (existing) {
+    mergeGrowthResourceAmountsBySource(existing, item);
     existing.amount += item.amount;
     if (existing.name == null && item.name != null) {
       existing.name = item.name;
@@ -889,33 +920,43 @@ export function addGrowthResourceItemToMap(items: Map<string, GrowthResourceItem
     }
     return;
   }
-  items.set(resourceKey, { ...item });
+  items.set(resourceKey, copyGrowthResourceItem(item));
 }
 
+function copyGrowthResourceItem(item: GrowthResourceItem): GrowthResourceItem {
+  return item.amountsBySource ? { ...item, amountsBySource: { ...item.amountsBySource } } : { ...item };
+}
+
+// 잠재력 개방 spends one artifact family per student. In the game data (CharacterPotentialStatExcel recipes in
+// RecipeIngredientExcel) it is the family of the single artifact in the EX skill's level 2 recipe: checked for all 278
+// students whose BAQL skill items include artifacts on 2026-12-20. BAQL has no potential recipe of its own, so a
+// student without that artifact (the collaboration students) stays unavailable.
 function getAbilityReleaseArtifactItemsByRarity(skillCost: SkillCostStudent): Map<number, AbilityReleaseArtifactItem> {
   const artifactItems = new Map<number, AbilityReleaseArtifactItem>();
+  const exLevel2Artifacts = (skillCost.ex2 ?? []).filter(({ item }) => item.subCategory === "artifact");
+  if (exLevel2Artifacts.length !== 1) {
+    return artifactItems;
+  }
+
+  const family = getArtifactFamily(exLevel2Artifacts[0].item.uid);
   for (const levelItems of Object.values(skillCost)) {
     if (!Array.isArray(levelItems)) {
       continue;
     }
 
-    for (const levelItem of levelItems) {
-      if (levelItem.item.subCategory !== "artifact") {
-        continue;
+    for (const { item } of levelItems) {
+      if (item.subCategory === "artifact" && getArtifactFamily(item.uid) === family) {
+        artifactItems.set(item.rarity, item);
       }
-      const existingItem = artifactItems.get(levelItem.item.rarity);
-      if (existingItem === null) {
-        continue;
-      }
-      if (existingItem && existingItem.uid !== levelItem.item.uid) {
-        artifactItems.set(levelItem.item.rarity, null);
-        continue;
-      }
-      artifactItems.set(levelItem.item.rarity, levelItem.item);
     }
   }
 
   return artifactItems;
+}
+
+// An artifact family's four tiers share every digit but the last (150 to 153).
+function getArtifactFamily(uid: string): number {
+  return Math.floor(Number(uid) / 10);
 }
 
 function countOverlappingLevels(currentLevel: number, targetLevel: number, bandMin: number, bandMax: number): number {
@@ -1145,6 +1186,7 @@ export function aggregateGrowthResourceRequirements(
       const resourceKey = `${item.type}:${item.uid}`;
       const existing = aggregatedItems.get(resourceKey);
       if (existing) {
+        mergeGrowthResourceAmountsBySource(existing, item);
         existing.amount += item.amount;
         existing.name ??= item.name;
         existing.category ??= item.category ?? null;
@@ -1152,7 +1194,7 @@ export function aggregateGrowthResourceRequirements(
         continue;
       }
 
-      aggregatedItems.set(resourceKey, { ...item });
+      aggregatedItems.set(resourceKey, copyGrowthResourceItem(item));
     }
   }
 
@@ -1170,18 +1212,51 @@ export function buildRelationshipGiftResourceRequirements(
   relationships: RelationshipGiftResourceInput[],
   metadata: RelationshipGiftResourceMetadata[],
 ): StudentGrowthResourceRequirements {
-  const metadataByUid = new Map(metadata.map((item) => [item.uid, item]));
   const quantities = new Map<string, number>();
-
   for (const relationship of relationships) {
-    for (const [itemUid, quantity] of Object.entries(relationship.items)) {
-      if (!Number.isInteger(quantity) || quantity <= 0) {
-        continue;
-      }
-      quantities.set(itemUid, (quantities.get(itemUid) ?? 0) + quantity);
-    }
+    addRelationshipGiftQuantities(quantities, relationship);
+  }
+  return buildRelationshipGiftRequirement(quantities, new Map(metadata.map((item) => [item.uid, item])));
+}
+
+/**
+ * Relationship gift requirements per student, keyed by student UID. A student's gift plan counts here whether or not
+ * the student is in the growth planner; together they add up to `buildRelationshipGiftResourceRequirements`.
+ */
+export function buildRelationshipGiftResourceRequirementsByStudent(
+  relationships: StudentRelationshipGiftResourceInput[],
+  metadata: RelationshipGiftResourceMetadata[],
+): Record<string, StudentGrowthResourceRequirements> {
+  const metadataByUid = new Map(metadata.map((item) => [item.uid, item]));
+  const quantitiesByStudent = new Map<string, Map<string, number>>();
+  for (const relationship of relationships) {
+    const quantities = quantitiesByStudent.get(relationship.studentId) ?? new Map<string, number>();
+    addRelationshipGiftQuantities(quantities, relationship);
+    quantitiesByStudent.set(relationship.studentId, quantities);
   }
 
+  const requirements: Record<string, StudentGrowthResourceRequirements> = {};
+  for (const [studentId, quantities] of quantitiesByStudent) {
+    if (quantities.size > 0) {
+      requirements[studentId] = buildRelationshipGiftRequirement(quantities, metadataByUid);
+    }
+  }
+  return requirements;
+}
+
+function addRelationshipGiftQuantities(quantities: Map<string, number>, relationship: RelationshipGiftResourceInput) {
+  for (const [itemUid, quantity] of Object.entries(relationship.items)) {
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      continue;
+    }
+    quantities.set(itemUid, (quantities.get(itemUid) ?? 0) + quantity);
+  }
+}
+
+function buildRelationshipGiftRequirement(
+  quantities: Map<string, number>,
+  metadataByUid: Map<string, RelationshipGiftResourceMetadata>,
+): StudentGrowthResourceRequirements {
   return {
     items: sortGrowthResourceItems(
       Array.from(quantities.entries()).map(([uid, amount]) => {
@@ -1326,7 +1401,9 @@ export function classifyGrowthResourceKind(resource: GrowthResourceKindInput): n
   }
 
   if (resource.subCategory === "artifact") {
-    return GROWTH_RESOURCE_KIND_ORDER.artifact;
+    // Skill materials are the 4-tier artifact families at uids 100-299 (all 80 that BAQL students used on 2026-12-20).
+    // BAQL files other items as artifacts too, such as 산산이 조각난 어른의 카드 (200001, 200003), which no skill uses.
+    return isUidInRange(itemUid, 100, 299) ? GROWTH_RESOURCE_KIND_ORDER.artifact : null;
   }
 
   if (resource.source === "ability" || ABILITY_RELEASE_WB_UID_SET.has(resource.uid)) {

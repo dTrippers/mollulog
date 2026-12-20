@@ -74,6 +74,10 @@ describe("design system source guard", () => {
 const v2Root = "components/v2";
 // Migrated route files and their route-only components (relative to app/) join the 2.0 guard here.
 const migratedRouteFiles: string[] = [
+  "routes/utils.resources.inventory.tsx",
+  "routes/utils.resources._components/ResourceInventoryEditor.tsx",
+  "routes/utils.resources._components/ResourceInventoryFilterPanel.tsx",
+  "routes/utils.resources._components/resource-inventory-model.ts",
   "routes/students.$id.tsx",
   "routes/students.$id._index.tsx",
   "routes/students.$id.statistics.tsx",

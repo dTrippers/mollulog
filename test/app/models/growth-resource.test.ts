@@ -10,6 +10,8 @@ import {
   addGrowthResourceItemToMap,
   aggregateGrowthResourceRequirements,
   breakdownCharacterExpToBooks,
+  buildRelationshipGiftResourceRequirements,
+  buildRelationshipGiftResourceRequirementsByStudent,
   calculateAbilityReleaseRequirements,
   calculateCharacterExpDifference,
   calculateCumulativeTierEleph,
@@ -24,6 +26,7 @@ import {
   getEquipmentBlueprintChoiceBoxUid,
   getEquipmentResourceTierLabel,
   getEquipmentTierLabel,
+  getGrowthResourceAmountsBySource,
   getSkillMaterialChoiceBoxKindOrder,
   getSkillMaterialChoiceBoxRarity,
   getSkillMaterialResourceChoiceBoxUid,
@@ -375,7 +378,7 @@ describe("growth-resource", () => {
       },
       {
         uid: "10000",
-        normal2: [
+        ex2: [
           {
             amount: 1,
             item: {
@@ -445,7 +448,7 @@ describe("growth-resource", () => {
       },
       {
         uid: "10000",
-        normal2: [
+        ex2: [
           {
             amount: 1,
             item: {
@@ -480,7 +483,39 @@ describe("growth-resource", () => {
     ]);
   });
 
-  it("marks ability release artifacts unavailable when one rarity maps to multiple item uids", () => {
+  it("takes the ability release artifacts from the EX skill's level 2 artifact family", () => {
+    const artifact = (uid: string, rarity: number) => ({
+      amount: 1,
+      item: { uid, rarity, category: "material", subCategory: "artifact" },
+    });
+    const requirements = calculateAbilityReleaseRequirements(
+      {
+        abilityHp: 0,
+        targetAbilityHp: 16,
+        abilityAtk: null,
+        targetAbilityAtk: null,
+        abilityHeal: null,
+        targetAbilityHeal: null,
+      },
+      {
+        uid: "10000",
+        ex2: [artifact("230", 1)],
+        ex3: [artifact("231", 2)],
+        normal2: [artifact("150", 1)],
+        normal4: [artifact("151", 2), artifact("230", 1)],
+        normal5: [artifact("152", 3), artifact("231", 2)],
+      },
+    );
+
+    expect(requirements.unavailable).toBe(false);
+    expect(requirements.items.map((item) => [item.uid, item.amount])).toEqual([
+      ["230", 225],
+      ["2000", 34],
+      ["231", 6],
+    ]);
+  });
+
+  it("marks ability release artifacts unavailable when the EX skill has no level 2 artifact", () => {
     const requirements = calculateAbilityReleaseRequirements(
       {
         abilityHp: 0,
@@ -491,29 +526,9 @@ describe("growth-resource", () => {
         targetAbilityHeal: null,
       },
       {
-        uid: "10000",
-        normal2: [
-          {
-            amount: 1,
-            item: {
-              uid: "150",
-              rarity: 1,
-              category: "material",
-              subCategory: "artifact",
-            },
-          },
-        ],
-        normal3: [
-          {
-            amount: 1,
-            item: {
-              uid: "999",
-              rarity: 1,
-              category: "material",
-              subCategory: "artifact",
-            },
-          },
-        ],
+        uid: "10079",
+        ex2: [{ amount: 1, item: { uid: "9999", rarity: 1, category: "material", subCategory: null } }],
+        normal2: [{ amount: 1, item: { uid: "150", rarity: 1, category: "material", subCategory: "artifact" } }],
       },
     );
 
@@ -1167,5 +1182,164 @@ describe("growth-resource", () => {
       { uid: "23", type: ResourceTypeEnum.Item, amount: 5 },
       { uid: "23", type: ResourceTypeEnum.Equipment, amount: 6 },
     ]);
+  });
+  describe("amounts per growth item", () => {
+    const requirement = (items: Parameters<typeof aggregateGrowthResourceRequirements>[0][number]["items"]) => ({
+      characterExp: 0,
+      equipmentExp: 0,
+      weaponExp: { a: 0, b: 0, c: 0, none: 0 },
+      credit: 0,
+      skillUnavailable: false,
+      items,
+    });
+    const artifact = { uid: "150", type: ResourceTypeEnum.Item, rarity: 1, category: "material" } as const;
+
+    it("keeps each growth item's amount when one student's requirement merges a resource", () => {
+      const items = new Map();
+      addGrowthResourceItemToMap(items, { ...artifact, amount: 80, source: "gear" });
+      addGrowthResourceItemToMap(items, { ...artifact, amount: 5, source: "skill" });
+      addGrowthResourceItemToMap(items, { ...artifact, amount: 3, source: "skill" });
+
+      const [merged] = Array.from(items.values());
+      expect(merged).toMatchObject({ amount: 88, source: "gear", amountsBySource: { gear: 80, skill: 8 } });
+    });
+
+    it("leaves a single-source item's shape unchanged and reads its whole amount under its source", () => {
+      const items = new Map();
+      addGrowthResourceItemToMap(items, { ...artifact, amount: 5, source: "skill" });
+      addGrowthResourceItemToMap(items, { ...artifact, amount: 3, source: "skill" });
+
+      const [merged] = Array.from(items.values());
+      expect(merged).toEqual({ ...artifact, amount: 8, source: "skill" });
+      expect(getGrowthResourceAmountsBySource(merged)).toEqual({ skill: 8 });
+    });
+
+    it("keeps the amounts per growth item through aggregation, adding up to the unchanged total", () => {
+      const merged = new Map();
+      addGrowthResourceItemToMap(merged, { ...artifact, amount: 80, source: "gear" });
+      addGrowthResourceItemToMap(merged, { ...artifact, amount: 5, source: "skill" });
+      const first = requirement(Array.from(merged.values()));
+      const second = requirement([{ ...artifact, amount: 40, source: "ability" }]);
+
+      const aggregated = aggregateGrowthResourceRequirements([first, second]);
+
+      expect(aggregated.items).toHaveLength(1);
+      expect(aggregated.items[0]).toMatchObject({ amount: 125, amountsBySource: { gear: 80, skill: 5, ability: 40 } });
+      // The inputs are not changed by aggregation.
+      expect(first.items[0]).toMatchObject({ amount: 85, amountsBySource: { gear: 80, skill: 5 } });
+      expect(second.items[0]).not.toHaveProperty("amountsBySource");
+    });
+
+    it("splits one student's gear and skill need for the same artifact", async () => {
+      mockedRunQuery.mockReset();
+      mockedRunQuery
+        .mockResolvedValueOnce({
+          data: {
+            students: [
+              {
+                uid: "10010",
+                __typename: "Student",
+                normal2: [
+                  { amount: 5, item: { uid: "150", rarity: 1, category: "material", subCategory: "artifact" } },
+                ],
+              },
+            ],
+          },
+          error: undefined,
+        } as Awaited<ReturnType<typeof runQuery>>)
+        .mockResolvedValueOnce({
+          data: { items: [] },
+          error: undefined,
+        } as Awaited<ReturnType<typeof runQuery>>);
+
+      const requirements = await getStudentGrowthResourceRequirements(
+        {} as Env,
+        [
+          {
+            uid: "10010",
+            initialTier: 3,
+            tier: null,
+            level: null,
+            skillEx: null,
+            skillNormal: 1,
+            skillEnhanced: null,
+            skillSub: null,
+            equip1: null,
+            equip2: null,
+            equip3: null,
+            equipSpecial: 1,
+            targetLevel: null,
+            targetSkillEx: null,
+            targetSkillNormal: 2,
+            targetSkillEnhanced: null,
+            targetSkillSub: null,
+            targetEquip1: null,
+            targetEquip2: null,
+            targetEquip3: null,
+            targetEquipSpecial: 2,
+            targetTier: null,
+          },
+        ],
+        { "10010": { equipments: [] } } as never,
+        new Map([
+          [
+            "10010",
+            {
+              name: "애용품",
+              growthItems: [
+                {
+                  gearTier: 2,
+                  amount: 80,
+                  item: {
+                    uid: "150",
+                    name: "로혼치 사본 페이지",
+                    rarity: 1,
+                    type: ResourceTypeEnum.Item,
+                    category: "material",
+                    subCategory: "artifact",
+                  },
+                },
+              ],
+            },
+          ],
+        ]),
+      );
+
+      const [item] = requirements["10010"].items;
+      expect(item).toMatchObject({ uid: "150", amount: 85, amountsBySource: { gear: 80, skill: 5 } });
+    });
+  });
+
+  describe("relationship gifts per student", () => {
+    const metadata = [
+      { uid: "5000", name: "선물 A", rarity: 2, type: ResourceTypeEnum.Item, category: "favor" },
+      { uid: "5001", name: "선물 B", rarity: 3, type: ResourceTypeEnum.Item, category: "favor" },
+    ];
+    const relationships: Array<{ studentId: string; items: Record<string, number> }> = [
+      { studentId: "10001", items: { "5000": 3, "5001": 1 } },
+      { studentId: "10002", items: { "5000": 2, "5001": 0, "5002": 1.5 } },
+      { studentId: "10003", items: {} },
+    ];
+
+    it("keeps each student's gift plan apart", () => {
+      const byStudent = buildRelationshipGiftResourceRequirementsByStudent(relationships, metadata);
+
+      expect(Object.keys(byStudent).sort()).toEqual(["10001", "10002"]);
+      expect(byStudent["10001"].items.map((item) => [item.uid, item.amount, item.source])).toEqual([
+        ["5000", 3, "relationship"],
+        ["5001", 1, "relationship"],
+      ]);
+      expect(byStudent["10002"].items.map((item) => [item.uid, item.amount])).toEqual([["5000", 2]]);
+    });
+
+    it("adds up to the summed gift requirement", () => {
+      const byStudent = buildRelationshipGiftResourceRequirementsByStudent(relationships, metadata);
+      const summed = buildRelationshipGiftResourceRequirements(relationships, metadata);
+
+      expect(aggregateGrowthResourceRequirements(Object.values(byStudent))).toEqual({
+        ...summed,
+        skillUnavailable: false,
+      });
+    });
   });
 });
