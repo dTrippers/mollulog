@@ -126,7 +126,9 @@ export type OcrResultEnvelope =
     };
 
 /** Whether screen-share scans are on in this deployment (`OCR_LIVE_SCAN_ENABLED`, off unless "true"). */
-export function isOcrLiveScanEnabled(env: Pick<Env, "OCR_LIVE_SCAN_ENABLED">): boolean {
+// Typed by the one field it reads, not `Pick<Env, ...>`: the API Worker compiles this module with its own `Env`,
+// which has no screen-share switch.
+export function isOcrLiveScanEnabled(env: { OCR_LIVE_SCAN_ENABLED?: string }): boolean {
   return env.OCR_LIVE_SCAN_ENABLED === "true";
 }
 
