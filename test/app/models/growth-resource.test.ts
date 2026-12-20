@@ -378,7 +378,7 @@ describe("growth-resource", () => {
       },
       {
         uid: "10000",
-        normal2: [
+        ex2: [
           {
             amount: 1,
             item: {
@@ -448,7 +448,7 @@ describe("growth-resource", () => {
       },
       {
         uid: "10000",
-        normal2: [
+        ex2: [
           {
             amount: 1,
             item: {
@@ -483,7 +483,39 @@ describe("growth-resource", () => {
     ]);
   });
 
-  it("marks ability release artifacts unavailable when one rarity maps to multiple item uids", () => {
+  it("takes the ability release artifacts from the EX skill's level 2 artifact family", () => {
+    const artifact = (uid: string, rarity: number) => ({
+      amount: 1,
+      item: { uid, rarity, category: "material", subCategory: "artifact" },
+    });
+    const requirements = calculateAbilityReleaseRequirements(
+      {
+        abilityHp: 0,
+        targetAbilityHp: 16,
+        abilityAtk: null,
+        targetAbilityAtk: null,
+        abilityHeal: null,
+        targetAbilityHeal: null,
+      },
+      {
+        uid: "10000",
+        ex2: [artifact("230", 1)],
+        ex3: [artifact("231", 2)],
+        normal2: [artifact("150", 1)],
+        normal4: [artifact("151", 2), artifact("230", 1)],
+        normal5: [artifact("152", 3), artifact("231", 2)],
+      },
+    );
+
+    expect(requirements.unavailable).toBe(false);
+    expect(requirements.items.map((item) => [item.uid, item.amount])).toEqual([
+      ["230", 225],
+      ["2000", 34],
+      ["231", 6],
+    ]);
+  });
+
+  it("marks ability release artifacts unavailable when the EX skill has no level 2 artifact", () => {
     const requirements = calculateAbilityReleaseRequirements(
       {
         abilityHp: 0,
@@ -494,29 +526,9 @@ describe("growth-resource", () => {
         targetAbilityHeal: null,
       },
       {
-        uid: "10000",
-        normal2: [
-          {
-            amount: 1,
-            item: {
-              uid: "150",
-              rarity: 1,
-              category: "material",
-              subCategory: "artifact",
-            },
-          },
-        ],
-        normal3: [
-          {
-            amount: 1,
-            item: {
-              uid: "999",
-              rarity: 1,
-              category: "material",
-              subCategory: "artifact",
-            },
-          },
-        ],
+        uid: "10079",
+        ex2: [{ amount: 1, item: { uid: "9999", rarity: 1, category: "material", subCategory: null } }],
+        normal2: [{ amount: 1, item: { uid: "150", rarity: 1, category: "material", subCategory: "artifact" } }],
       },
     );
 

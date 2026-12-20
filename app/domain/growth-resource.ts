@@ -726,7 +726,7 @@ export type AbilityReleaseRequirements = {
   unavailable: boolean;
 };
 
-type AbilityReleaseArtifactItem = SkillCostItem["item"] | null;
+type AbilityReleaseArtifactItem = SkillCostItem["item"];
 
 export function calculateAbilityReleaseRequirements(
   student: Pick<
@@ -927,30 +927,36 @@ function copyGrowthResourceItem(item: GrowthResourceItem): GrowthResourceItem {
   return item.amountsBySource ? { ...item, amountsBySource: { ...item.amountsBySource } } : { ...item };
 }
 
+// 잠재력 개방 spends one artifact family per student. In the game data (CharacterPotentialStatExcel recipes in
+// RecipeIngredientExcel) it is the family of the single artifact in the EX skill's level 2 recipe: checked for all 278
+// students whose BAQL skill items include artifacts on 2026-12-20. BAQL has no potential recipe of its own, so a
+// student without that artifact (the collaboration students) stays unavailable.
 function getAbilityReleaseArtifactItemsByRarity(skillCost: SkillCostStudent): Map<number, AbilityReleaseArtifactItem> {
   const artifactItems = new Map<number, AbilityReleaseArtifactItem>();
+  const exLevel2Artifacts = (skillCost.ex2 ?? []).filter(({ item }) => item.subCategory === "artifact");
+  if (exLevel2Artifacts.length !== 1) {
+    return artifactItems;
+  }
+
+  const family = getArtifactFamily(exLevel2Artifacts[0].item.uid);
   for (const levelItems of Object.values(skillCost)) {
     if (!Array.isArray(levelItems)) {
       continue;
     }
 
-    for (const levelItem of levelItems) {
-      if (levelItem.item.subCategory !== "artifact") {
-        continue;
+    for (const { item } of levelItems) {
+      if (item.subCategory === "artifact" && getArtifactFamily(item.uid) === family) {
+        artifactItems.set(item.rarity, item);
       }
-      const existingItem = artifactItems.get(levelItem.item.rarity);
-      if (existingItem === null) {
-        continue;
-      }
-      if (existingItem && existingItem.uid !== levelItem.item.uid) {
-        artifactItems.set(levelItem.item.rarity, null);
-        continue;
-      }
-      artifactItems.set(levelItem.item.rarity, levelItem.item);
     }
   }
 
   return artifactItems;
+}
+
+// An artifact family's four tiers share every digit but the last (150 to 153).
+function getArtifactFamily(uid: string): number {
+  return Math.floor(Number(uid) / 10);
 }
 
 function countOverlappingLevels(currentLevel: number, targetLevel: number, bandMin: number, bandMax: number): number {
