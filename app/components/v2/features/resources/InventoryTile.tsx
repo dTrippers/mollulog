@@ -72,8 +72,8 @@ function wrappedResultSizeClassName(count: string): string {
   return count.length <= 11 ? "text-[0.6875rem]" : "text-[0.5625rem]";
 }
 
-// One resource of the 재화 플래너: the game icon on its rarity background, how much is short or spare, how the
-// requirement is met, the requirement, and the owned quantity to edit. 72px wide in every section.
+// One resource of the 재화 플래너: the game icon on its rarity background, the owned quantity to edit, how the
+// requirement is met, the requirement, and how much is short or spare. 72px wide in every section.
 export const InventoryTile = forwardRef<HTMLDivElement, InventoryTileProps>(function InventoryTile(
   {
     inventoryUid,
@@ -98,12 +98,16 @@ export const InventoryTile = forwardRef<HTMLDivElement, InventoryTileProps>(func
   const resultCount = metrics?.result ? formatInventoryCount(metrics.result.amount) : "";
   const resultSuffix = metrics?.result ? `개 ${metrics.result.tone === "shortage" ? "부족" : "여유"}` : "";
   const resultWraps = resultCount.length + resultSuffix.length > RESULT_SINGLE_LINE_MAX;
+  // A tile with nothing to show under the 보유 input ends there. One with any of the rows keeps the bar's place even
+  // when it has no bar, so the 필요 lines of the tiles in a row line up; the 필요 and 부족·여유 lines show only with a value.
+  const showNeed =
+    !compact && metrics !== null && (metrics.required !== null || metrics.result !== null || metrics.segments !== null);
   return (
     <div
       ref={ref}
       data-inventory-tile={inventoryUid}
       className={cn(
-        "relative flex w-18 max-w-full flex-col gap-1.25 rounded-[0.625rem] px-px pt-1.5 pb-1 v2-interaction-transition",
+        "relative flex w-18 max-w-full flex-col gap-1.25 self-start rounded-[0.625rem] px-px pt-1.5 pb-1 v2-interaction-transition",
         changed ? "bg-v2-highlight" : highlighted && "bg-v2-hover",
       )}
     >
@@ -122,31 +126,6 @@ export const InventoryTile = forwardRef<HTMLDivElement, InventoryTileProps>(func
           {name}
         </p>
       )}
-      {compact ? null : (
-        <>
-          <p
-            className={cn(
-              "min-h-4.5 text-center font-bold tracking-[-0.02em] tabular-nums",
-              resultWraps
-                ? cn("leading-[0.9375rem]", wrappedResultSizeClassName(resultCount))
-                : cn("leading-4.5 whitespace-nowrap", resultSizeClassName(resultCount + resultSuffix)),
-              metrics?.result?.tone === "shortage" ? "text-v2-danger" : "font-semibold text-v2-success",
-            )}
-          >
-            {resultWraps ? (
-              <>
-                <span className="whitespace-nowrap">{resultCount}</span>
-                <wbr />
-                <span className="whitespace-nowrap">{resultSuffix}</span>
-              </>
-            ) : (
-              `${resultCount}${resultSuffix}`
-            )}
-          </p>
-          <NeedCompositionBar segments={metrics?.segments ?? null} className="-mt-px mx-0.5 mb-px" />
-          <RequiredLine required={metrics?.required ?? null} trigger={needTrigger ?? null} />
-        </>
-      )}
       <InventoryQuantityInput
         name={name}
         owned={owned}
@@ -154,6 +133,33 @@ export const InventoryTile = forwardRef<HTMLDivElement, InventoryTileProps>(func
         inputProps={inputProps}
         onQuantityChange={onQuantityChange}
       />
+      {showNeed ? (
+        <>
+          <NeedCompositionBar segments={metrics?.segments ?? null} className="mx-0.5 mt-0.5" />
+          <RequiredLine required={metrics?.required ?? null} trigger={needTrigger ?? null} />
+          {metrics?.result ? (
+            <p
+              className={cn(
+                "min-h-4.5 text-center font-bold tracking-[-0.02em] tabular-nums",
+                resultWraps
+                  ? cn("leading-[0.9375rem]", wrappedResultSizeClassName(resultCount))
+                  : cn("leading-4.5 whitespace-nowrap", resultSizeClassName(resultCount + resultSuffix)),
+                metrics?.result?.tone === "shortage" ? "text-v2-danger" : "font-semibold text-v2-success",
+              )}
+            >
+              {resultWraps ? (
+                <>
+                  <span className="whitespace-nowrap">{resultCount}</span>
+                  <wbr />
+                  <span className="whitespace-nowrap">{resultSuffix}</span>
+                </>
+              ) : (
+                `${resultCount}${resultSuffix}`
+              )}
+            </p>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 });
@@ -166,7 +172,7 @@ function RequiredLine({
   trigger: { key: string; open: boolean } | null;
 }) {
   if (required === null) {
-    return <span className="h-4" aria-hidden="true" />;
+    return null;
   }
   const count = formatInventoryCount(required);
   const content = (
@@ -225,17 +231,10 @@ function InventoryQuantityInput({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? formatInventoryCount(owned);
-  // Like the prototype, a count that no longer fits beside the label (six characters and up) stacks under it.
-  const long = shown.length >= 6;
+  const digitCount = shown.replace(/\D/g, "").length;
   return (
-    <span className="relative mt-auto block">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute left-1 text-[0.65625rem] text-v2-fg-tertiary",
-          long ? "top-0.5 leading-3" : "inset-y-0 flex items-center",
-        )}
-      >
+    <span className="block">
+      <span aria-hidden="true" className="mb-0.5 block px-0.5 text-xs leading-tight font-medium text-v2-fg-tertiary">
         보유
       </span>
       <NumberInput
@@ -257,10 +256,17 @@ function InventoryQuantityInput({
           setDraft(digits);
           if (value !== owned) onQuantityChange(value);
         }}
+        // The text area is 59px at its narrowest (a 71px tile at 360px). Seven digits with their commas fit at 12px; longer
+        // counts step down to stay on one line with their commas.
         className={cn(
-          "pr-1 text-right text-xs",
-          long ? "h-auto min-h-7 pt-3 pb-0.5 pl-1" : "pl-7",
-          shown.length > 11 ? "text-[0.5rem]" : shown.length > 9 ? "text-[0.5625rem]" : long && "text-[0.6875rem]",
+          "px-1",
+          digitCount <= 7
+            ? "text-xs"
+            : digitCount === 8
+              ? "text-[0.625rem]"
+              : digitCount === 9
+                ? "text-[0.5625rem]"
+                : "text-[0.5rem]",
         )}
       />
     </span>
