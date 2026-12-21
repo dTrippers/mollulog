@@ -51,7 +51,11 @@ describe("card game plan storage", () => {
     });
 
     it("keeps more sweeps done than sweeps, which are read capped", () => {
-      expect(normalizeCardGamePlan({ ...plan, sweeps: 1, sweepsDone: 10 })).toEqual({ ...plan, sweeps: 1, sweepsDone: 10 });
+      expect(normalizeCardGamePlan({ ...plan, sweeps: 1, sweepsDone: 10 })).toEqual({
+        ...plan,
+        sweeps: 1,
+        sweepsDone: 10,
+      });
     });
 
     it("keeps the edit stamp when there is one, and has none when there is not", () => {

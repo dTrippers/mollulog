@@ -78,7 +78,8 @@ describe("planner state model", () => {
       sweepsDone: 0,
       ...(editedAt === undefined ? {} : { editedAt }),
     });
-    const writes = (client: FakePostgresClient) => client.statements.filter((statement) => /^\s*update\s+"planner_states"/i.test(statement));
+    const writes = (client: FakePostgresClient) =>
+      client.statements.filter((statement) => /^\s*update\s+"planner_states"/i.test(statement));
 
     it("keeps the newest edit when the older request arrives last: 8 in flight, 9 sent on leaving", async () => {
       const client = createClient();
