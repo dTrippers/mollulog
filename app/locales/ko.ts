@@ -807,7 +807,7 @@ export const cardGameLocale = {
               text: [
                 "특성은 모두 ",
                 { b: `${facts.perkCount}개` },
-                `이고 전부 여는 데 팸플릿 `,
+                `이고 전부 여는 데 ${facts.perkCurrencyName} `,
                 { b: `${facts.perkTotalCost.toLocaleString("ko-KR")}개` },
                 "가 필요해요.",
               ],
@@ -836,9 +836,9 @@ export const cardGameLocale = {
     settled: "정산 완료",
     sweep: "소탕",
     sweepCount: (n: number) => `${n.toLocaleString("ko-KR")}회`,
-    sweepsDone: (n: number) => `${n.toLocaleString("ko-KR")}회 소탕 완료`,
+    sweepsDone: (n: number) => `소탕 완료 ${n.toLocaleString("ko-KR")}회`,
     sweepLocked: "완주 후 열림",
-    afterFullClear: "완주 뒤 정산 · 최대 보상",
+    afterFullClear: "완주 후 정산 · 최대 보상",
     progress: {
       none: "클리어 없음",
       stage: (floor: number, stage: number) => `${floor}-${stage} 스테이지`,
@@ -859,7 +859,7 @@ export const cardGameLocale = {
     settledDescription: "보상은 보유 수량에 반영된 것으로 보고, 앞으로 받을 양에서 빼요",
     sweepCount: "소탕 횟수",
     sweepsDone: "그중 소탕 완료한 횟수",
-    sweepLocked: "게임 하나를 완주로 두면 소탕 횟수를 입력할 수 있어요",
+    sweepLocked: "게임 하나를 완주로 설정하면 소탕 횟수를 입력할 수 있어요",
     runs: (n: number) => `정산·소탕 ${n.toLocaleString("ko-KR")}회`,
   },
   result: {
@@ -875,9 +875,9 @@ export const cardGameLocale = {
     shopFailed: "계산 실패",
     shopNoGoal: "목표 없음",
     shopTooltip: (required: number, held: number) =>
-      `상점 계산기에서 고른 상품에 필요 ${required.toLocaleString("ko-KR")}개 · 보유 ${held.toLocaleString("ko-KR")}개`,
-    goalsTitle: "채우는 목표",
-    noGoals: "이 계획으로 채우는 목표가 없어요",
+      `상점 계산기에서 고른 상품에 ${required.toLocaleString("ko-KR")}개 필요 · 보유 ${held.toLocaleString("ko-KR")}개`,
+    goalsTitle: "달성하는 목표",
+    noGoals: "이 계획으로 달성하는 목표가 없어요",
     rewardsTitle: "받는 보상 · 이벤트 전체",
     noRewards: "받는 보상이 없어요",
     axisEnd: (n: number) => `${n.toLocaleString("ko-KR")}회`,
@@ -903,7 +903,7 @@ export const cardGameLocale = {
   },
   perks: {
     title: "특성",
-    intro: "미니게임을 플레이해 얻은 아이템으로 특성을 활성화하면 새 미니게임을 진행할 때 다양한 추가 효과를 얻습니다.",
+    intro: "게임을 플레이해 얻은 재화로 특성을 활성화하면 새 게임을 진행할 때 다양한 추가 효과를 얻어요.",
     mission: "특성 활성화 미션:",
     cumulative: (n: number) => `누적 ${n.toLocaleString("ko-KR")}`,
     required: (names: string) => `선행 ${names}`,
@@ -930,7 +930,7 @@ export const cardGameLocale = {
         .filter((part) => part != null)
         .join(" · "),
     noPlan: "계획을 세우지 않았어요",
-    entryRequired: "필요한 입장 재화",
+    entryRequired: "필요 입장 재화",
     shopSupply: "받을 상점 재화",
   },
 };

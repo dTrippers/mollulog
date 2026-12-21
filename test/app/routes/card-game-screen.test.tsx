@@ -7,13 +7,13 @@ import { evaluateCardGamePlan } from "~/domain/event-shop/card-game";
 import { CARD_GAME_FIXTURE_PLANS, cardGameFixtureView } from "~/domain/event-shop/card-game-fixture";
 import { cardGameLocale } from "~/locales/ko";
 
-function render(state: CardGameScreenState, shopUnsettled?: "pending" | "failed") {
+function render(state: CardGameScreenState, shopUnsettled?: "pending" | "failed", plan = CARD_GAME_FIXTURE_PLANS.A) {
   return renderToStaticMarkup(
     <MemoryRouter>
       <V2Page width="wide">
         <CardGameScreen
           state={state}
-          plan={CARD_GAME_FIXTURE_PLANS.A}
+          plan={plan}
           onPlanChange={() => undefined}
           shopLink="/events/natsuzora-no-yakusoku-rerun/shop"
           shopUnsettled={shopUnsettled}
@@ -100,6 +100,25 @@ describe("CardGameScreen", () => {
       expect(html).toContain(`<button type="button" aria-label="${label}"`);
     }
     expect(html).toContain('<button type="button" aria-label="크레딧 23,400,000"');
+  });
+
+  it("reads the sweeps done after the sweep count, and caps them by the sweeps", () => {
+    const text = (html: string) => html.replace(/<[^>]+>/g, "");
+    const view = cardGameFixtureView({ held: 0 });
+    const done = text(render({ status: "ready", view }, undefined, { ...CARD_GAME_FIXTURE_PLANS.A, sweepsDone: 3 }));
+    expect(done).toContain("7회 · 소탕 완료 3회");
+    // A done count above the sweeps, as while the sweep count is being retyped, reads as the sweeps.
+    const over = text(render({ status: "ready", view }, undefined, { ...CARD_GAME_FIXTURE_PLANS.A, sweeps: 2, sweepsDone: 9 }));
+    expect(over).toContain("2회 · 소탕 완료 2회");
+    expect(text(render({ status: "ready", view }))).not.toContain("소탕 완료");
+  });
+
+  it("names the perk currency the game itself uses in the how-to-play sentence", () => {
+    const view = cardGameFixtureView({ held: 0 });
+    const name = view.config.perkCostResource?.resourceName;
+    if (!name) throw new Error("the fixture has a perk currency");
+    expect(render({ status: "ready", view })).toContain(`이고 전부 여는 데 ${name} `);
+    expect(render({ status: "ready", view })).not.toContain("전부 여는 데 팸플릿 ");
   });
 
   it("hides the shop currency when there is no shop comparison", () => {
