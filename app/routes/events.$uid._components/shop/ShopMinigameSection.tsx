@@ -451,7 +451,6 @@ function CardGameCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
     );
   }
   const { counts, remaining } = summary;
-  const done = counts.settlementsDone + counts.sweepsDone;
   const shopCurrency = plan.cardGameShop?.currency ?? null;
   const shopSupply = shopCurrency
     ? (remaining.rewards.find((reward) => cardGameResourceKey(reward) === cardGameResourceKey(shopCurrency))
@@ -464,7 +463,9 @@ function CardGameCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
         <span className="text-[0.8125rem] font-semibold tabular-nums text-v2-fg">
           {t.summary(counts.settlements, counts.sweeps)}
         </span>
-        {done > 0 ? <span className="text-xs text-v2-fg-tertiary">{t.doneNote(done)}</span> : null}
+        {counts.settlementsDone + counts.sweepsDone > 0 ? (
+          <span className="text-xs text-v2-fg-tertiary">{t.doneNote(counts.settlementsDone, counts.sweepsDone)}</span>
+        ) : null}
       </div>
       <div className="flex flex-col gap-1">
         <AmountRow

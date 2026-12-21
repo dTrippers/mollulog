@@ -1,7 +1,12 @@
 import { CheckIcon, MinusIcon, PlusIcon, XMarkIcon } from "@heroicons/react/16/solid";
+import { Button } from "~/components/v2/primitives/Button";
+import { IconButton } from "~/components/v2/primitives/IconButton";
+import { NumberInput } from "~/components/v2/primitives/NumberInput";
+import { Sheet } from "~/components/v2/primitives/Sheet";
+import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import {
-  type CardGameFloor,
   type CardGameEvaluation,
+  type CardGameFloor,
   type CardGamePlan,
   type CardGameResource,
   cardGameTotalProgress,
@@ -17,17 +22,12 @@ import {
   setSweepsDone,
   toggleGameDone,
 } from "~/domain/event-shop/card-game-plan";
-import { cardGameLocale } from "~/locales/ko";
-import { Button } from "~/components/v2/primitives/Button";
-import { IconButton } from "~/components/v2/primitives/IconButton";
-import { NumberInput } from "~/components/v2/primitives/NumberInput";
-import { Sheet } from "~/components/v2/primitives/Sheet";
-import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import { cn } from "~/lib/utils";
-import { cardGameProgressLabel } from "./card-game-labels";
+import { cardGameLocale } from "~/locales/ko";
 import { CardGameProgressBar } from "./CardGameProgressBar";
 import { CardGameResourceThumb } from "./CardGameResource";
 import { CardGameShopStatus } from "./CardGameResultPanel";
+import { cardGameProgressLabel } from "./card-game-labels";
 
 // The "계획 수정" sheet: every input of the plan, with the result line under it.
 export function CardGamePlanSheet({
@@ -71,7 +71,7 @@ export function CardGamePlanSheet({
           {shopCurrency ? (
             <span className="inline-flex items-center gap-1.5 tabular-nums">
               <CardGameResourceThumb resource={shopCurrency} size="sm" name={cardGameLocale.result.shopCurrency} />
-              <CardGameShopStatus short={evaluation.shopShort} />
+              <CardGameShopStatus short={evaluation.shopShort} required={evaluation.shopRequired} />
             </span>
           ) : null}
         </div>

@@ -1,29 +1,29 @@
 import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { Link } from "react-router";
-import type {
-  CardGameEvaluation,
-  CardGameResource,
-  CardGameView,
-} from "~/domain/event-shop/card-game";
-import { cardGameLocale } from "~/locales/ko";
+import type { CardGameEvaluation, CardGameResource, CardGameView } from "~/domain/event-shop/card-game";
 import { cn } from "~/lib/utils";
+import { cardGameLocale } from "~/locales/ko";
 import { CardGameGoalAxis } from "./CardGameGoalAxis";
 import { CardGameResourceThumb } from "./CardGameResource";
 import { CardGameSection } from "./CardGameSection";
 
 // The shop currency comparison: the shortfall in the danger color, `충분` in success. A calculation that is not ready
-// or failed says so instead of showing 0 or `충분`.
+// or failed says so instead of showing 0 or `충분`, and so does a shop calculator that needs none of this currency
+// (`required` 0): no goal is set, so nothing is reached.
 export function CardGameShopStatus({
   short,
+  required,
   unsettled = "pending",
 }: {
   short: number | null;
+  required: number | null;
   unsettled?: "pending" | "failed";
 }) {
   const t = cardGameLocale.result;
   if (short == null) {
     return <span className="text-v2-fg-tertiary">{unsettled === "failed" ? t.shopFailed : t.shopPending}</span>;
   }
+  if (required === 0) return <span className="text-v2-fg-tertiary">{t.shopNoGoal}</span>;
   return short === 0 ? (
     <span className="font-semibold text-v2-success">{t.enough}</span>
   ) : (
@@ -71,14 +71,15 @@ export function CardGameResultPanel({
             </div>
           </div>
           {shop ? (
-            <div
-              className="flex min-w-0 items-center gap-2.5"
-              title={t.shopTooltip(shop.required, shop.held)}
-            >
+            <div className="flex min-w-0 items-center gap-2.5" title={t.shopTooltip(shop.required, shop.held)}>
               <CardGameResourceThumb resource={shop.currency} size="md" name={t.shopCurrency} />
               <div>
                 <div className={cn("text-xl leading-tight font-bold tabular-nums")}>
-                  <CardGameShopStatus short={shopUnsettled ? null : evaluation.shopShort} unsettled={shopUnsettled} />
+                  <CardGameShopStatus
+                    short={shopUnsettled ? null : evaluation.shopShort}
+                    required={evaluation.shopRequired}
+                    unsettled={shopUnsettled}
+                  />
                 </div>
                 <div className="flex flex-wrap gap-x-1.5 text-[0.8125rem] text-v2-fg-tertiary">
                   {t.shopCurrency}

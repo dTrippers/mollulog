@@ -873,6 +873,7 @@ export const cardGameLocale = {
     enough: "충분",
     shopPending: "계산 중",
     shopFailed: "계산 실패",
+    shopNoGoal: "목표 없음",
     shopTooltip: (required: number, held: number) =>
       `상점 계산기에서 고른 상품에 필요 ${required.toLocaleString("ko-KR")}개 · 보유 ${held.toLocaleString("ko-KR")}개`,
     goalsTitle: "채우는 목표",
@@ -881,8 +882,10 @@ export const cardGameLocale = {
     noRewards: "받는 보상이 없어요",
     axisEnd: (n: number) => `${n.toLocaleString("ko-KR")}회`,
     axisLabel: "정산·소탕 한 번이 한 칸",
-    markerMission: (run: number, quantity: number) => `${run}회 · 정산·소탕 ${run}회 미션 보상 ${quantity.toLocaleString("ko-KR")}개`,
-    markerFirstClear: (run: number, quantity: number) => `${run}회 · 최종 스테이지 초회 클리어 보상 ${quantity.toLocaleString("ko-KR")}개`,
+    markerMission: (run: number, quantity: number) =>
+      `${run}회 · 정산·소탕 ${run}회 미션 보상 ${quantity.toLocaleString("ko-KR")}개`,
+    markerFirstClear: (run: number, quantity: number) =>
+      `${run}회 · 최종 스테이지 초회 클리어 보상 ${quantity.toLocaleString("ko-KR")}개`,
     markerPerks: (run: number, count: number, total: number) =>
       `${run}회 · 특성 ${count}개 전부에 필요한 ${total.toLocaleString("ko-KR")}개를 채움`,
     markerShop: (run: number, required: number) =>
@@ -901,7 +904,7 @@ export const cardGameLocale = {
   perks: {
     title: "특성",
     intro: "미니게임을 플레이해 얻은 아이템으로 특성을 활성화하면 새 미니게임을 진행할 때 다양한 추가 효과를 얻습니다.",
-    mission: (summary: string) => `특성 활성화 미션: ${summary}`,
+    mission: "특성 활성화 미션:",
     cumulative: (n: number) => `누적 ${n.toLocaleString("ko-KR")}`,
     required: (names: string) => `선행 ${names}`,
     nodeLabel: (name: string, cost: number) => `${name} · ${cost.toLocaleString("ko-KR")}`,
@@ -919,7 +922,13 @@ export const cardGameLocale = {
       sweeps > 0
         ? `정산 ${settlements.toLocaleString("ko-KR")}회 · 소탕 ${sweeps.toLocaleString("ko-KR")}회`
         : `정산 ${settlements.toLocaleString("ko-KR")}회`,
-    doneNote: (done: number) => `그중 ${done.toLocaleString("ko-KR")}회는 정산 완료`,
+    doneNote: (settlementsDone: number, sweepsDone: number) =>
+      [
+        settlementsDone > 0 ? `정산 완료 ${settlementsDone.toLocaleString("ko-KR")}회` : null,
+        sweepsDone > 0 ? `소탕 완료 ${sweepsDone.toLocaleString("ko-KR")}회` : null,
+      ]
+        .filter((part) => part != null)
+        .join(" · "),
     noPlan: "계획을 세우지 않았어요",
     entryRequired: "필요한 입장 재화",
     shopSupply: "받을 상점 재화",

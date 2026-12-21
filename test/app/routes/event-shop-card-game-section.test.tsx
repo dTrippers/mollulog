@@ -69,9 +69,21 @@ describe("shop calculator card game cell", () => {
       }),
     );
     expect(screen.getByText(t.summary(3, 7))).toBeTruthy();
-    expect(screen.getByText(t.doneNote(1))).toBeTruthy();
+    expect(screen.getByText(t.doneNote(1, 0))).toBeTruthy();
+    expect(t.doneNote(1, 0)).toBe("정산 완료 1회");
     expect(screen.getByText("18,000")).toBeTruthy();
     expect(screen.getByText("90")).toBeTruthy();
+  });
+
+  it("names the settled games and the finished sweeps apart", () => {
+    const mixed = { ...CARD_GAME_FIXTURE_PLANS["A-done"], sweepsDone: 3 };
+    render(
+      createElement(ShopMinigameSection, {
+        plan: createEventShopPlan({ minigameConfig: available, cardGameCalculationPlan: mixed, cardGameShop: view.shop }),
+      }),
+    );
+    expect(screen.getByText("정산 완료 1회 · 소탕 완료 3회")).toBeTruthy();
+    expect(t.doneNote(0, 2)).toBe("소탕 완료 2회");
   });
 
   it("shows a neutral notice when BAQL has no card game detail and a danger notice when a value is missing", () => {

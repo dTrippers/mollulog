@@ -71,6 +71,23 @@ describe("CardGameScreen", () => {
     expect(failed).not.toContain(cardGameLocale.result.short(shortOf(0)));
   });
 
+  it("shows no goal, not enough, when the shop calculator needs none of the shop currency", () => {
+    const view = cardGameFixtureView({ held: 0 });
+    const noGoal = render({ status: "ready", view: { ...view, shop: view.shop && { ...view.shop, required: 0 } } });
+    expect(noGoal).toContain(cardGameLocale.result.shopNoGoal);
+    expect(noGoal).not.toContain(cardGameLocale.result.enough);
+    expect(noGoal).not.toContain(cardGameLocale.result.short(0));
+    const held = render({ status: "ready", view: { ...view, shop: view.shop && { ...view.shop, required: 0, held: 50 } } });
+    expect(held).toContain(cardGameLocale.result.shopNoGoal);
+    expect(held).not.toContain(cardGameLocale.result.enough);
+  });
+
+  it("states the perk activation missions with the credit as its game image", () => {
+    const html = render({ status: "ready", view: cardGameFixtureView({ held: 0 }) });
+    expect(html).toContain(cardGameLocale.perks.mission);
+    expect(html).toMatch(/1~22회[^]*?<img[^>]*alt="크레딧"[^]*?200만~600만/);
+  });
+
   it("hides the shop currency when there is no shop comparison", () => {
     const view = cardGameFixtureView({ held: 0 });
     const html = render({ status: "ready", view: { ...view, shop: null } });

@@ -1,6 +1,7 @@
 import {
   type CardGameFloor,
   type CardGameMissions,
+  type CardGameResource,
   type CardGameView,
   cardGamePerkTotalCost,
   cardGameResourceKey,
@@ -44,15 +45,21 @@ export function buildCardGameGuideFacts(view: CardGameView): CardGameGuideFacts 
   };
 }
 
-// "1~22회 크레딧 포인트 200만~600만, 26회 티파티 앨범 수납장 교환 티켓": the perk activation missions, grouped by the
-// resource they pay, each group from its first to its last count and from its smallest to its largest quantity.
-export function buildPerkMissionSummary(missions: CardGameMissions | null): string | null {
+// One group of the perk activation missions: the rows that pay the same resource, from their first to their last count.
+// `amount` is the quantity text ("200만~600만"), or null when every row pays a single unit and the name says it all.
+export type PerkMissionGroup = { countText: string; resource: CardGameResource; amount: string | null };
+
+// "1~22회 [크레딧] 200만~600만, 26회 티파티 앨범 수납장 교환 티켓": the perk activation missions, grouped by the
+// resource they pay, each group from its first to its last count and from its smallest to its largest quantity. The
+// screen draws the resource of a group that has an amount as its game image, as the approved prototype does.
+export function buildPerkMissionSummary(missions: CardGameMissions | null): PerkMissionGroup[] | null {
   const rows = missions?.perkActivation ?? [];
   if (rows.length === 0) return null;
-  const groups = new Map<string, { name: string; counts: number[]; quantities: number[] }>();
+  const groups = new Map<string, { resource: CardGameResource; counts: number[]; quantities: number[] }>();
   for (const { count, reward } of rows) {
     const key = cardGameResourceKey(reward);
-    const group = groups.get(key) ?? { name: reward.resourceName ?? "", counts: [], quantities: [] };
+    const { quantity: _quantity, ...resource } = reward;
+    const group = groups.get(key) ?? { resource, counts: [], quantities: [] };
     group.counts.push(count);
     group.quantities.push(reward.quantity);
     groups.set(key, group);
@@ -61,7 +68,7 @@ export function buildPerkMissionSummary(missions: CardGameMissions | null): stri
     quantity >= 10000 && quantity % 10000 === 0
       ? `${(quantity / 10000).toLocaleString("ko-KR")}만`
       : quantity.toLocaleString("ko-KR");
-  const parts = [...groups.values()].map(({ name, counts, quantities }) => {
+  return [...groups.values()].map(({ resource, counts, quantities }) => {
     const countText =
       Math.min(...counts) === Math.max(...counts)
         ? `${counts[0]}회`
@@ -69,12 +76,7 @@ export function buildPerkMissionSummary(missions: CardGameMissions | null): stri
     const low = Math.min(...quantities);
     const high = Math.max(...quantities);
     const amount =
-      high === 1 && low === 1
-        ? ""
-        : low === high
-          ? ` ${quantityText(low)}`
-          : ` ${quantityText(low)}~${quantityText(high)}`;
-    return `${countText} ${name}${amount}`;
+      high === 1 && low === 1 ? null : low === high ? quantityText(low) : `${quantityText(low)}~${quantityText(high)}`;
+    return { countText, resource, amount };
   });
-  return parts.join(", ");
 }

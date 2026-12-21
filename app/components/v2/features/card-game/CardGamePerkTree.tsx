@@ -1,13 +1,21 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { type CardGamePerkNode, type CardGameResource, buildPerkTree, type CardGamePerk } from "~/domain/event-shop/card-game";
-import { cardGameLocale } from "~/locales/ko";
-import { isHoverPointer, TooltipBubble } from "~/components/v2/primitives/Tooltip";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { isHoverPointer, TooltipBubble } from "~/components/v2/primitives/Tooltip";
+import {
+  buildPerkTree,
+  type CardGamePerk,
+  type CardGamePerkNode,
+  type CardGameResource,
+  cardGameResourceKey,
+} from "~/domain/event-shop/card-game";
 import { cn } from "~/lib/utils";
+import { cardGameLocale } from "~/locales/ko";
 import { CardGameResourceThumb } from "./CardGameResource";
 import { CardGameSection } from "./CardGameSection";
+import type { PerkMissionGroup } from "./card-game-labels";
 
 const fmt = (n: number) => n.toLocaleString("ko-KR");
+const missionThumb = "inline-flex [&_span]:size-[1.125rem] [&_span]:rounded-[4px]";
 const smallThumb = "inline-flex [&_span]:size-3.5 [&_span]:rounded-[3px]";
 const EDGE_HEIGHT = 16;
 
@@ -21,7 +29,7 @@ export function CardGamePerkTree({
   perks: readonly CardGamePerk[];
   perkCurrency: CardGameResource | null;
   // What the perk activation missions pay, read from the missions; null when there are none to state.
-  missionSummary?: string | null;
+  missionSummary?: PerkMissionGroup[] | null;
 }) {
   const t = cardGameLocale.perks;
   const tree = buildPerkTree(perks);
@@ -30,24 +38,39 @@ export function CardGamePerkTree({
       <div className="mt-3">
         <p className="mb-1.5 text-[0.78125rem] text-v2-fg-secondary">{t.intro}</p>
         {missionSummary ? (
-          <p className="mb-3 text-[0.78125rem] text-v2-fg-tertiary">{t.mission(missionSummary)}</p>
+          <p className="mb-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.78125rem] text-v2-fg-tertiary">
+            {t.mission}
+            {missionSummary.map(({ countText, resource, amount }, index) => {
+              const separator = index < missionSummary.length - 1 ? "," : "";
+              return (
+                <span key={cardGameResourceKey(resource)} className="inline-flex items-center gap-1">
+                  <span>{countText}</span>
+                  {amount ? (
+                    <>
+                      <span className={missionThumb}>
+                        <CardGameResourceThumb resource={resource} size="sm" />
+                      </span>
+                      <span>{`${amount}${separator}`}</span>
+                    </>
+                  ) : (
+                    <span>{`${resource.resourceName}${separator}`}</span>
+                  )}
+                </span>
+              );
+            })}
+          </p>
         ) : (
           <div className="mb-3" />
         )}
         <div className="mt-1">
           {tree.levels.map((level, levelIndex) => (
             <div key={level[0].perk.uid}>
-              {levelIndex > 0 ? <Edges level={level} previous={tree.levels[levelIndex - 1]} columns={tree.columns} /> : null}
-              <ul
-                className="grid gap-x-2"
-                style={{ gridTemplateColumns: `repeat(${tree.columns}, minmax(0, 1fr))` }}
-              >
+              {levelIndex > 0 ? (
+                <Edges level={level} previous={tree.levels[levelIndex - 1]} columns={tree.columns} />
+              ) : null}
+              <ul className="grid gap-x-2" style={{ gridTemplateColumns: `repeat(${tree.columns}, minmax(0, 1fr))` }}>
                 {level.map((node) => (
-                  <li
-                    key={node.perk.uid}
-                    className="min-w-0"
-                    style={{ gridColumn: Math.round(node.lane) + 1 }}
-                  >
+                  <li key={node.perk.uid} className="min-w-0" style={{ gridColumn: Math.round(node.lane) + 1 }}>
                     <PerkNode node={node} perkCurrency={perkCurrency} />
                   </li>
                 ))}
@@ -60,7 +83,15 @@ export function CardGamePerkTree({
   );
 }
 
-function Edges({ level, previous, columns }: { level: CardGamePerkNode[]; previous: CardGamePerkNode[]; columns: number }) {
+function Edges({
+  level,
+  previous,
+  columns,
+}: {
+  level: CardGamePerkNode[];
+  previous: CardGamePerkNode[];
+  columns: number;
+}) {
   const laneOf = new Map(previous.map((node) => [node.perk.uid, node.lane]));
   return (
     <svg
@@ -72,18 +103,20 @@ function Edges({ level, previous, columns }: { level: CardGamePerkNode[]; previo
       {level.flatMap((node) =>
         node.requires.flatMap((parent) => {
           const from = laneOf.get(parent.uid);
-          return from == null ? [] : [
-            <line
-              key={`${parent.uid}-${node.perk.uid}`}
-              x1={(from + 0.5) * 100}
-              y1={0}
-              x2={(node.lane + 0.5) * 100}
-              y2={EDGE_HEIGHT}
-              stroke="currentColor"
-              strokeWidth={1.2}
-              vectorEffect="non-scaling-stroke"
-            />,
-          ];
+          return from == null
+            ? []
+            : [
+                <line
+                  key={`${parent.uid}-${node.perk.uid}`}
+                  x1={(from + 0.5) * 100}
+                  y1={0}
+                  x2={(node.lane + 0.5) * 100}
+                  y2={EDGE_HEIGHT}
+                  stroke="currentColor"
+                  strokeWidth={1.2}
+                  vectorEffect="non-scaling-stroke"
+                />,
+              ];
         }),
       )}
     </svg>
@@ -158,7 +191,9 @@ function PerkNode({ node, perkCurrency }: { node: CardGamePerkNode; perkCurrency
             {fmt(perk.cost)}
           </span>
           {node.gate ? (
-            <span className="text-[0.6875rem] text-v2-fg-tertiary tabular-nums">{t.cumulative(node.cumulativeCost)}</span>
+            <span className="text-[0.6875rem] text-v2-fg-tertiary tabular-nums">
+              {t.cumulative(node.cumulativeCost)}
+            </span>
           ) : null}
         </span>
       </button>

@@ -110,6 +110,9 @@ export type CardGameEvaluation = {
   growth: CardGameTotal[][];
   // The shop currency still missing. null while the shop calculation is not ready.
   shopShort: number | null;
+  // What the shop calculator's chosen products need of the shop currency. 0 means no goal is set for it. null while the
+  // shop calculation is not ready.
+  shopRequired: number | null;
   milestones: CardGameMilestones;
 };
 
@@ -153,8 +156,7 @@ export function deriveCardGameDisplay(
   for (const material of materials) {
     const group = growthGroups[growthGroups.length - 1];
     const previous = group?.[group.length - 1];
-    const risesFromPrevious =
-      previous?.rarity == null || material.rarity == null || material.rarity > previous.rarity;
+    const risesFromPrevious = previous?.rarity == null || material.rarity == null || material.rarity > previous.rarity;
     if (group && risesFromPrevious) group.push(material);
     else growthGroups.push([material]);
   }
@@ -167,14 +169,28 @@ export function deriveCardGameDisplay(
     const key = cardGameResourceKey(resource);
     return !headKeys.has(key) && !growthKeys.has(key);
   });
-  const perkInRest = perkCurrency ? rest.find((resource) => cardGameResourceKey(resource) === cardGameResourceKey(perkCurrency)) : undefined;
-  const others = rest.filter((resource) => resource !== perkInRest);
+  const perkInRest = perkCurrency
+    ? rest.find((resource) => cardGameResourceKey(resource) === cardGameResourceKey(perkCurrency))
+    : undefined;
+  // The currency the settle-and-sweep missions pay follows the head, as the approved prototype lists it, whether or not
+  // the stage tiers pay it too.
+  const missionCurrencies: CardGameResource[] = [];
+  for (const { reward } of config.missions?.runCounts ?? []) {
+    const { quantity: _quantity, ...resource } = reward;
+    const key = cardGameResourceKey(resource);
+    const taken =
+      headKeys.has(key) || growthKeys.has(key) || key === (perkCurrency ? cardGameResourceKey(perkCurrency) : null);
+    if (!taken && !missionCurrencies.some((listed) => cardGameResourceKey(listed) === key))
+      missionCurrencies.push(resource);
+  }
+  const missionKeys = new Set(missionCurrencies.map(cardGameResourceKey));
+  const others = rest.filter((resource) => resource !== perkInRest && !missionKeys.has(cardGameResourceKey(resource)));
   const quantityOf = (resource: CardGameResource) => sums.get(cardGameResourceKey(resource))?.quantity ?? 0;
   const byTotal = [...others].sort((a, b) => quantityOf(b) - quantityOf(a));
   return {
     shopCurrency,
     display: {
-      rewardOrder: [...head, ...(perkInRest ? [perkInRest] : []), ...byTotal],
+      rewardOrder: [...head, ...missionCurrencies, ...(perkInRest ? [perkInRest] : []), ...byTotal],
       stageColumnOrder: [...head, ...rest],
       growthGroups,
       studentGrowth,
@@ -298,7 +314,9 @@ export function cardGameRemaining(
   return {
     runs: remaining.length,
     entry: { resource: entryResource, quantity: quantity * remaining.length },
-    rewards: [...totals.values()].filter(({ quantity: amount }) => amount > 0).map(({ resource, quantity: amount }) => ({ ...resource, quantity: amount })),
+    rewards: [...totals.values()]
+      .filter(({ quantity: amount }) => amount > 0)
+      .map(({ resource, quantity: amount }) => ({ ...resource, quantity: amount })),
   };
 }
 
@@ -380,6 +398,7 @@ export function evaluateCardGamePlan(view: CardGameView, plan: CardGamePlan): Ca
     rewards: orderTotals(rewardTotals, display.rewardOrder),
     growth,
     shopShort: shop ? Math.max(0, shop.required - shop.held - remainingShop) : null,
+    shopRequired: shop ? shop.required : null,
     milestones: { missionRunCounts, firstFullClearAt, allPerksAt, shopFilledAt },
   };
 }
@@ -403,7 +422,10 @@ export function buildStageRewardTable(config: CardGameConfig, display: CardGameD
   const listed = display.stageColumnOrder.map(cardGameResourceKey).filter((key) => resources.has(key));
   const keys = [...listed, ...[...resources.keys()].filter((key) => !listed.includes(key))];
   const growthKeys = display.growthGroups.flat().map(cardGameResourceKey);
-  const ordered = [...keys.filter((key) => !growthKeys.includes(key)), ...growthKeys.filter((key) => resources.has(key))];
+  const ordered = [
+    ...keys.filter((key) => !growthKeys.includes(key)),
+    ...growthKeys.filter((key) => resources.has(key)),
+  ];
 
   const firstProgressOfFloor: number[] = [];
   let start = 1;
@@ -488,7 +510,11 @@ export function buildPerkTree(perks: readonly CardGamePerk[]): CardGamePerkTree 
   const levels = grouped.map((level, levelIndex) =>
     level.map((perk, index): CardGamePerkNode => {
       const lane =
-        level.length === columns ? index : level.length === 1 ? (columns - 1) / 2 : (index * (columns - 1)) / (level.length - 1);
+        level.length === columns
+          ? index
+          : level.length === 1
+            ? (columns - 1) / 2
+            : (index * (columns - 1)) / (level.length - 1);
       return {
         perk,
         level: levelIndex,
@@ -536,7 +562,9 @@ export function placeAxisMarkers(boxes: readonly AxisMarkerBox[], axisWidth: num
           .sort((a, b) => Math.abs(a + width / 2 - x) - Math.abs(b + width / 2 - x));
         const left = candidates.find(
           (candidate) =>
-            leaders.every((leader) => leader < candidate - AXIS_LEADER_PAD || leader > candidate + width + AXIS_LEADER_PAD) &&
+            leaders.every(
+              (leader) => leader < candidate - AXIS_LEADER_PAD || leader > candidate + width + AXIS_LEADER_PAD,
+            ) &&
             inLane.every((other) => candidate + width + AXIS_GAP <= other.left || other.right + AXIS_GAP <= candidate),
         );
         if (left == null) continue;

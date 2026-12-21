@@ -149,6 +149,40 @@ describe("card game BAQL mapping", () => {
     ]);
   });
 
+  it("lists the mission currency third in every plan's rewards, as the prototype does", () => {
+    const missions = transformCardGameMissions(serverMissions);
+    const view = buildCardGameView({ ...available(), missions }, [TEA_UID], {
+      required: CARD_GAME_PROTOTYPE_SHOP_TEA_NEED,
+      held: 0,
+    });
+    expect(view.display.rewardOrder.map(({ resourceName }) => resourceName)).toEqual([
+      "산해경 다원의 명차",
+      "이치카(수영복)의 엘레프",
+      "청휘석",
+      "프라이빗 비치 팸플릿",
+      "크레딧",
+      "만능 설계도 추첨 상자",
+      "상급 활동 보고서",
+    ]);
+    for (const prototype of cardGamePrototypePlans) {
+      if (!prototype.missionDataAvailable) continue;
+      const evaluation = evaluateCardGamePlan(view, {
+        games: prototype.games.map(({ progress, done }) => ({ progress, done })),
+        sweeps: prototype.sweeps ?? 0,
+        sweepsDone: prototype.sweepsDone,
+      });
+      const names = evaluation.rewards.map(({ resource }) => resource.resourceName);
+      const expected = view.display.rewardOrder
+        .map(({ resourceName }) => resourceName)
+        .filter((name) => names.includes(name));
+      expect(names).toEqual(expected);
+      if (names.includes("청휘석"))
+        expect(names.indexOf("청휘석")).toBeLessThan(
+          names.indexOf("프라이빗 비치 팸플릿") === -1 ? 99 : names.indexOf("프라이빗 비치 팸플릿"),
+        );
+    }
+  });
+
   it("hides the shop comparison when no reward is paid in the shop's currency", () => {
     const view = buildCardGameView(available(), ["99999"], { required: 10, held: 0 });
     expect(view.shop).toBeNull();
