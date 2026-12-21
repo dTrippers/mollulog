@@ -1,0 +1,426 @@
+import type { RewardItem } from "~/domain/event-shop";
+
+// The card game minigame (`card_game`): a run clears up to 21 stages (3 floors x 7). Settling a run pays every reward
+// tier up to the stages cleared, and once a run clears all of them, further settlements are sweeps that pay the
+// maximum. Everything here is pure; the view model is what a loader hands the screen.
+
+export type CardGameResource = Omit<RewardItem, "quantity">;
+
+export type CardGamePerk = {
+  uid: string;
+  name: string;
+  description: string;
+  cost: number;
+  requiredPerkUids: string[];
+  shopOrder: number;
+};
+
+export type CardGameFloor = { floor: number; mapCount: number; nodesPerPath: number };
+
+// One source reward tier: the rows paid at exactly `minPoint` (a run receives every tier up to its progress).
+export type CardGameRewardTier = { minPoint: number; rewards: RewardItem[] };
+
+// Mission rewards that settling and sweeping unlock. Perk activation missions are not part of the calculation.
+export type CardGameMissions = {
+  // "settle and sweep N times": the reward paid when the N-th settlement or sweep is done
+  runCounts: { count: number; reward: RewardItem }[];
+  // paid once, the first time the last stage is cleared
+  firstFullClear: RewardItem[];
+};
+
+// The BAQL `EventMinigameConfigType.cardGame` fields the screen reads, plus the missions BAQL does not carry yet.
+export type CardGameConfig = {
+  entryCost: RewardItem;
+  perkCostResource: CardGameResource | null;
+  perks: CardGamePerk[];
+  floors: CardGameFloor[];
+  rewardTiers: CardGameRewardTier[];
+  // null while the data has no mission information
+  missions: CardGameMissions | null;
+};
+
+// How the reward lists are arranged. A reward missing from a list follows after the listed ones.
+export type CardGameDisplay = {
+  // order of the rewards in the calculation result
+  rewardOrder: CardGameResource[];
+  // order of the stage reward table's columns
+  stageColumnOrder: CardGameResource[];
+  // materials shown in small groups under the result's rewards, one group per kind
+  growthGroups: CardGameResource[][];
+};
+
+// The event shop's calculation, which the shop currency comparison reads. null while it is not ready.
+export type CardGameShop = {
+  currency: CardGameResource;
+  required: number;
+  held: number;
+};
+
+export type CardGameView = {
+  config: CardGameConfig;
+  display: CardGameDisplay;
+  shop: CardGameShop | null;
+};
+
+export type CardGameGame = { progress: number; done: boolean };
+
+export type CardGamePlan = {
+  games: CardGameGame[];
+  // sweeps after the first full clear, and how many of them are already done
+  sweeps: number;
+  sweepsDone: number;
+};
+
+export type CardGameTotal = { resource: CardGameResource; quantity: number };
+
+export type CardGameMilestones = {
+  // run counts at which a settle-and-sweep mission pays
+  missionRunCounts: { count: number; reward: RewardItem }[];
+  // the run (1-based) that first clears every stage, when a mission pays for it
+  firstFullClearAt: number | null;
+  allPerksAt: number | null;
+  shopFilledAt: number | null;
+};
+
+export type CardGameEvaluation = {
+  runs: number;
+  full: boolean;
+  entry: CardGameTotal;
+  rewards: CardGameTotal[];
+  growth: CardGameTotal[][];
+  // The shop currency still missing. null while the shop calculation is not ready.
+  shopShort: number | null;
+  milestones: CardGameMilestones;
+};
+
+export function cardGameResourceKey(resource: Pick<CardGameResource, "resourceType" | "resourceUid">): string {
+  return `${resource.resourceType}:${resource.resourceUid}`;
+}
+
+export function cardGameTotalProgress(floors: readonly CardGameFloor[]): number {
+  return floors.reduce((sum, { nodesPerPath }) => sum + nodesPerPath, 0);
+}
+
+export type CardGameStage = { floor: number; stage: number };
+
+// The floor and the stage within it that progress `progress` (1-based) has cleared up to; null for no clear.
+export function cardGameStageOf(floors: readonly CardGameFloor[], progress: number): CardGameStage | null {
+  if (progress <= 0) return null;
+  let rest = progress;
+  for (const { floor, nodesPerPath } of floors) {
+    if (rest <= nodesPerPath) return { floor, stage: rest };
+    rest -= nodesPerPath;
+  }
+  const last = floors[floors.length - 1];
+  return last ? { floor: last.floor, stage: last.nodesPerPath } : null;
+}
+
+export function clampCardGameProgress(floors: readonly CardGameFloor[], progress: number): number {
+  const total = cardGameTotalProgress(floors);
+  return Math.max(0, Math.min(total, Number.isFinite(progress) ? Math.floor(progress) : 0));
+}
+
+// Progress of the game at which the run first clears every stage, or -1.
+export function firstFullClearIndex(games: readonly CardGameGame[], total: number): number {
+  return games.findIndex((game) => game.progress >= total);
+}
+
+// Games after the first full clear are settled with the sweep-unlocked maximum, whatever progress they hold.
+export function isAfterFullClear(games: readonly CardGameGame[], total: number, index: number): boolean {
+  const first = firstFullClearIndex(games, total);
+  return first >= 0 && index > first;
+}
+
+// The rewards of settling at each progress 0..total: every tier at or below it, summed by resource.
+export function cumulativeStageRewards(config: CardGameConfig): Map<string, CardGameTotal>[] {
+  const total = cardGameTotalProgress(config.floors);
+  const tiers = [...config.rewardTiers].sort((a, b) => a.minPoint - b.minPoint);
+  const result: Map<string, CardGameTotal>[] = [];
+  for (let progress = 0; progress <= total; progress++) {
+    const sum = new Map<string, CardGameTotal>();
+    for (const tier of tiers) {
+      if (tier.minPoint > progress) break;
+      for (const { quantity, ...resource } of tier.rewards) {
+        const key = cardGameResourceKey(resource);
+        sum.set(key, { resource, quantity: (sum.get(key)?.quantity ?? 0) + quantity });
+      }
+    }
+    result.push(sum);
+  }
+  return result;
+}
+
+function orderTotals(totals: Map<string, CardGameTotal>, order: readonly CardGameResource[]): CardGameTotal[] {
+  const listed = new Set(order.map(cardGameResourceKey));
+  const ordered = order.flatMap((resource) => {
+    const total = totals.get(cardGameResourceKey(resource));
+    return total && total.quantity > 0 ? [total] : [];
+  });
+  const rest = [...totals.entries()].filter(([key, { quantity }]) => !listed.has(key) && quantity > 0);
+  return [...ordered, ...rest.map(([, total]) => total)];
+}
+
+// The perk currency the perks cost; the total is what unlocks every perk.
+export function cardGamePerkTotalCost(perks: readonly CardGamePerk[]): number {
+  return perks.reduce((sum, { cost }) => sum + cost, 0);
+}
+
+// The stages the plan settles, one entry per settlement: the games, then the sweeps after the first full clear.
+export type CardGameRun = { progress: number; done: boolean; sweep: boolean };
+
+export function cardGameRuns(config: CardGameConfig, plan: CardGamePlan): CardGameRun[] {
+  const total = cardGameTotalProgress(config.floors);
+  const first = firstFullClearIndex(plan.games, total);
+  const runs: CardGameRun[] = plan.games.map(({ progress, done }, index) => ({
+    progress: first >= 0 && index > first ? total : clampCardGameProgress(config.floors, progress),
+    done,
+    sweep: false,
+  }));
+  if (first >= 0) {
+    const sweeps = Math.max(0, Math.floor(plan.sweeps));
+    const sweepsDone = Math.min(sweeps, Math.max(0, Math.floor(plan.sweepsDone)));
+    for (let index = 0; index < sweeps; index++) runs.push({ progress: total, done: index < sweepsDone, sweep: true });
+  }
+  return runs;
+}
+
+export function evaluateCardGamePlan(view: CardGameView, plan: CardGamePlan): CardGameEvaluation {
+  const { config, display, shop } = view;
+  const total = cardGameTotalProgress(config.floors);
+  const perProgress = cumulativeStageRewards(config);
+  const runs = cardGameRuns(config, plan);
+  const full = firstFullClearIndex(plan.games, total) >= 0;
+  const firstFull = runs.findIndex(({ progress }) => progress >= total);
+  const perkKey = config.perkCostResource ? cardGameResourceKey(config.perkCostResource) : null;
+  const shopKey = shop ? cardGameResourceKey(shop.currency) : null;
+  const perkTotal = cardGamePerkTotalCost(config.perks);
+
+  const totals = new Map<string, CardGameTotal>();
+  const add = (resource: CardGameResource, quantity: number) => {
+    const key = cardGameResourceKey(resource);
+    totals.set(key, { resource, quantity: (totals.get(key)?.quantity ?? 0) + quantity });
+  };
+  let perks = 0;
+  let shopSoFar = shop?.held ?? 0;
+  let remainingShop = 0;
+  let allPerksAt: number | null = null;
+  let shopFilledAt: number | null = null;
+  runs.forEach(({ progress, done }, index) => {
+    const rewards = perProgress[progress] ?? new Map<string, CardGameTotal>();
+    for (const { resource, quantity } of rewards.values()) add(resource, quantity);
+    perks += perkKey ? (rewards.get(perkKey)?.quantity ?? 0) : 0;
+    if (allPerksAt == null && perkKey && perkTotal > 0 && perks >= perkTotal) allPerksAt = index + 1;
+    // A settled game's rewards are already in the owned quantity, so only the others add to the shop currency.
+    const shopReward = shopKey ? (rewards.get(shopKey)?.quantity ?? 0) : 0;
+    if (!done) {
+      shopSoFar += shopReward;
+      remainingShop += shopReward;
+    }
+    if (shopFilledAt == null && shop && shop.held < shop.required && shopSoFar >= shop.required) {
+      shopFilledAt = index + 1;
+    }
+  });
+
+  const missions = config.missions;
+  const missionRunCounts = missions ? missions.runCounts.filter(({ count }) => count <= runs.length) : [];
+  for (const { reward } of missionRunCounts) add(reward, reward.quantity);
+  let firstFullClearAt: number | null = null;
+  if (missions && firstFull >= 0 && missions.firstFullClear.length > 0) {
+    firstFullClearAt = firstFull + 1;
+    for (const reward of missions.firstFullClear) add(reward, reward.quantity);
+  }
+
+  const growthKeys = new Set(display.growthGroups.flat().map(cardGameResourceKey));
+  const rewardTotals = new Map([...totals].filter(([key]) => !growthKeys.has(key)));
+  const growth = display.growthGroups
+    .map((group) =>
+      group.flatMap((resource) => {
+        const entry = totals.get(cardGameResourceKey(resource));
+        return entry && entry.quantity > 0 ? [entry] : [];
+      }),
+    )
+    .filter((group) => group.length > 0);
+
+  const { quantity, ...entryResource } = config.entryCost;
+  return {
+    runs: runs.length,
+    full,
+    entry: { resource: entryResource, quantity: quantity * runs.length },
+    rewards: orderTotals(rewardTotals, display.rewardOrder),
+    growth,
+    shopShort: shop ? Math.max(0, shop.required - shop.held - remainingShop) : null,
+    milestones: { missionRunCounts, firstFullClearAt, allPerksAt, shopFilledAt },
+  };
+}
+
+// The stage reward table, split by how a reward grows: a reward that only changes when a floor starts (its first
+// stage's tier pays it) is a floor bundle; the others grow stage by stage and keep a column.
+export type CardGameStageRewardTable = {
+  // columns that grow stage by stage, in table order
+  columns: CardGameResource[];
+  // cumulative values at each progress 1..total, in `columns` order
+  rows: { progress: number; floor: number; stage: number; values: number[] }[];
+  // what each floor's first clear adds, for the rewards that stay constant inside the floor
+  bundles: { floor: number; rewards: CardGameTotal[] }[];
+};
+
+export function buildStageRewardTable(config: CardGameConfig, display: CardGameDisplay): CardGameStageRewardTable {
+  const perProgress = cumulativeStageRewards(config);
+  const quantityAt = (progress: number, key: string) => perProgress[progress]?.get(key)?.quantity ?? 0;
+  const resources = new Map<string, CardGameResource>();
+  for (const sum of perProgress) for (const [key, { resource }] of sum) resources.set(key, resource);
+  const listed = display.stageColumnOrder.map(cardGameResourceKey).filter((key) => resources.has(key));
+  const keys = [...listed, ...[...resources.keys()].filter((key) => !listed.includes(key))];
+  const growthKeys = display.growthGroups.flat().map(cardGameResourceKey);
+  const ordered = [...keys.filter((key) => !growthKeys.includes(key)), ...growthKeys.filter((key) => resources.has(key))];
+
+  const firstProgressOfFloor: number[] = [];
+  let start = 1;
+  for (const { nodesPerPath } of config.floors) {
+    firstProgressOfFloor.push(start);
+    start += nodesPerPath;
+  }
+  const constantInFloor = (key: string) =>
+    config.floors.every(({ nodesPerPath }, index) => {
+      const first = firstProgressOfFloor[index];
+      for (let stage = 1; stage < nodesPerPath; stage++) {
+        if (quantityAt(first + stage, key) !== quantityAt(first, key)) return false;
+      }
+      return true;
+    });
+  const bundleKeys = ordered.filter(constantInFloor);
+  const columnKeys = ordered.filter((key) => !bundleKeys.includes(key));
+
+  const rows = config.floors.flatMap(({ floor, nodesPerPath }, index) =>
+    Array.from({ length: nodesPerPath }, (_, stageIndex) => {
+      const progress = firstProgressOfFloor[index] + stageIndex;
+      return { progress, floor, stage: stageIndex + 1, values: columnKeys.map((key) => quantityAt(progress, key)) };
+    }),
+  );
+  const bundles = config.floors.map(({ floor }, index) => {
+    const first = firstProgressOfFloor[index];
+    const rewards = bundleKeys.flatMap((key) => {
+      const quantity = quantityAt(first, key) - (first > 1 ? quantityAt(first - 1, key) : 0);
+      const resource = resources.get(key);
+      return resource && quantity > 0 ? [{ resource, quantity }] : [];
+    });
+    return { floor, rewards };
+  });
+  return {
+    columns: columnKeys.flatMap((key) => resources.get(key) ?? []),
+    rows,
+    bundles,
+  };
+}
+
+// The perk tree: perks in levels by their prerequisites. A level with one perk is a gate the whole tree passes through.
+export type CardGamePerkNode = {
+  perk: CardGamePerk;
+  level: number;
+  // the column the node sits in, 0..columns-1; a level with fewer nodes spreads them over the columns
+  lane: number;
+  gate: boolean;
+  // perk currency needed to unlock this perk and every perk before it in the shop order
+  cumulativeCost: number;
+  requires: CardGamePerk[];
+};
+
+export type CardGamePerkTree = { columns: number; levels: CardGamePerkNode[][] };
+
+export function buildPerkTree(perks: readonly CardGamePerk[]): CardGamePerkTree {
+  const sorted = [...perks].sort((a, b) => a.shopOrder - b.shopOrder);
+  const byUid = new Map(sorted.map((perk) => [perk.uid, perk]));
+  const depth = new Map<string, number>();
+  const depthOf = (perk: CardGamePerk, seen: Set<string> = new Set()): number => {
+    const known = depth.get(perk.uid);
+    if (known !== undefined) return known;
+    if (seen.has(perk.uid)) return 0;
+    seen.add(perk.uid);
+    const parents = perk.requiredPerkUids.flatMap((uid) => byUid.get(uid) ?? []);
+    const value = parents.length ? 1 + Math.max(...parents.map((parent) => depthOf(parent, seen))) : 0;
+    depth.set(perk.uid, value);
+    return value;
+  };
+  const levelOf = sorted.map((perk) => depthOf(perk));
+  const depthCount = levelOf.length ? Math.max(...levelOf) + 1 : 0;
+  const grouped: CardGamePerk[][] = Array.from({ length: depthCount }, () => []);
+  sorted.forEach((perk, index) => grouped[levelOf[index]].push(perk));
+  const columns = Math.max(1, ...grouped.map((level) => level.length));
+  let cumulative = 0;
+  const cumulativeByUid = new Map<string, number>();
+  for (const perk of sorted) {
+    cumulative += perk.cost;
+    cumulativeByUid.set(perk.uid, cumulative);
+  }
+  const levels = grouped.map((level, levelIndex) =>
+    level.map((perk, index): CardGamePerkNode => {
+      const lane =
+        level.length === columns ? index : level.length === 1 ? (columns - 1) / 2 : (index * (columns - 1)) / (level.length - 1);
+      return {
+        perk,
+        level: levelIndex,
+        lane,
+        gate: level.length === 1,
+        cumulativeCost: cumulativeByUid.get(perk.uid) ?? 0,
+        requires: perk.requiredPerkUids.flatMap((uid) => byUid.get(uid) ?? []),
+      };
+    }),
+  );
+  return { columns, levels };
+}
+
+// Where goal markers sit on the axis. The markers are stacked into lanes when they would overlap, from the track up.
+// A box may cover only the leaders of markers in lower lanes, because those leaders stop below it.
+export type AxisMarkerBox = { id: string; x: number; width: number; height: number };
+export type AxisMarkerPlacement = { id: string; left: number; lane: number };
+
+const AXIS_GAP = 6;
+const AXIS_LEADER_PAD = 3;
+
+export function placeAxisMarkers(boxes: readonly AxisMarkerBox[], axisWidth: number): AxisMarkerPlacement[] {
+  const placed: (AxisMarkerPlacement & { box: AxisMarkerBox; right: number })[] = [];
+  let rest = [...boxes];
+  for (let lane = 0; rest.length && lane <= boxes.length; lane++) {
+    const inLane: typeof placed = [];
+    let added = true;
+    while (added) {
+      added = false;
+      for (const box of [...rest]) {
+        const { width, x } = box;
+        const lo = Math.max(0, x - width + 2);
+        const hi = Math.min(axisWidth - width, x - 2);
+        if (lo > hi) continue;
+        const leaders = rest.filter((other) => other !== box).map((other) => other.x);
+        const candidates = [
+          x - width / 2,
+          lo,
+          hi,
+          ...leaders.flatMap((leader) => [leader + AXIS_LEADER_PAD + 1, leader - AXIS_LEADER_PAD - 1 - width]),
+          ...inLane.flatMap((other) => [other.right + AXIS_GAP, other.left - AXIS_GAP - width]),
+        ]
+          .map((left) => Math.min(Math.max(left, lo), hi))
+          .filter((left, index, all) => all.indexOf(left) === index)
+          .sort((a, b) => Math.abs(a + width / 2 - x) - Math.abs(b + width / 2 - x));
+        const left = candidates.find(
+          (candidate) =>
+            leaders.every((leader) => leader < candidate - AXIS_LEADER_PAD || leader > candidate + width + AXIS_LEADER_PAD) &&
+            inLane.every((other) => candidate + width + AXIS_GAP <= other.left || other.right + AXIS_GAP <= candidate),
+        );
+        if (left == null) continue;
+        inLane.push({ id: box.id, left, lane, box, right: left + width });
+        rest = rest.filter((other) => other !== box);
+        added = true;
+      }
+    }
+    placed.push(...inLane);
+    if (!inLane.length && rest.length) {
+      // A marker that fits nowhere keeps its own lane, so the layout stays finite.
+      const box = rest.shift();
+      if (box) {
+        const left = Math.min(Math.max(box.x - box.width / 2, 0), Math.max(0, axisWidth - box.width));
+        placed.push({ id: box.id, left, lane, box, right: left + box.width });
+      }
+    }
+  }
+  return placed.map(({ id, left, lane }) => ({ id, left, lane }));
+}
