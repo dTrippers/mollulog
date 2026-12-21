@@ -8,8 +8,10 @@ import {
 import { type ApPlannerState, normalizeApPlannerState } from "~/domain/ap-planner";
 import type { EventShopState } from "~/domain/event-shop-state";
 import { DEFAULT_GROWTH_SORT_ORDER, type GrowthSortOrder, isGrowthSortOrder } from "~/domain/growth-planner";
+import type { CardGamePlan } from "~/domain/event-shop/card-game";
 import {
   type JankenPlannerEntry,
+  normalizeCardGamePlan,
   normalizeJankenPlannerProgress,
   type PlannerStateDocumentV1,
 } from "~/domain/planner-state";
@@ -25,6 +27,13 @@ export class InvalidJankenPlannerEntryError extends Error {
   constructor() {
     super("Invalid planner entry.");
     this.name = "InvalidJankenPlannerEntryError";
+  }
+}
+
+export class InvalidCardGamePlanError extends Error {
+  constructor() {
+    super("Invalid card game plan.");
+    this.name = "InvalidCardGamePlanError";
   }
 }
 
@@ -153,6 +162,27 @@ export async function saveJankenPlannerEntry(
         result: normalizedSubmitted,
       };
     },
+    { ...options, retryable: true },
+  );
+}
+
+/** Saves the card game plan of one shop state. The latest save wins: the plan is one small value one person edits. */
+export async function saveCardGamePlan(
+  env: Pick<Env, "HYPERDRIVE">,
+  userId: number,
+  shopStateUid: string,
+  submitted: CardGamePlan,
+  options: PlannerStateDatabaseOptions = {},
+): Promise<CardGamePlan> {
+  const plan = normalizeCardGamePlan(submitted);
+  if (!plan) throw new InvalidCardGamePlanError();
+  return updatePostgresPlannerStateDocument(
+    env,
+    userId,
+    async (_tx, document) => ({
+      document: { ...document, cardGameProgress: { ...document.cardGameProgress, [shopStateUid]: plan } },
+      result: plan,
+    }),
     { ...options, retryable: true },
   );
 }

@@ -42,11 +42,19 @@ export function isEventShopPlanSaveSubmission(
   );
 }
 
+const CARD_GAME_PLAN_PATH = "/api/planner/card-game";
+
+// A card game plan save only stores the plan the page already shows, so no loader has anything new to read.
+export function isCardGamePlanSaveSubmission(args: SubmissionArgs): boolean {
+  return getSubmissionPathname(args.formAction) === CARD_GAME_PLAN_PATH && staysOnPage(args);
+}
+
 // Endpoints whose actions never change what the root loader reads: the session, preferences, and the personal
 // navigation badges (unconsumed coupons, unread feedback replies and notifications). Anything not listed here,
 // including /api/preference and /api/notifications, still revalidates the root.
 const ROOT_INDEPENDENT_ACTION_PATHS = [
   EVENT_SHOP_STATE_PATH,
+  /^\/api\/planner\/card-game$/,
   /^\/api\/community\/posts\/[^/]+\/(likes|comments)$/,
   /^\/api\/timelines\/[^/]+\/likes$/,
   /^\/api\/contents\/[^/]+\/comments$/,

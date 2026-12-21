@@ -406,6 +406,7 @@ function projectDocument(value: unknown): GuestPlannerDocument | null {
       eventData: Object.entries(pyroxene.eventData).map(([eventUid, state]) => ({ eventUid, ...(state as object) })),
       eventShops: Object.entries(value.eventShops).map(([eventUid, state]) => ({ eventUid, ...(state as object) })),
       jankenProgress: value.jankenProgress,
+      cardGameProgress: value.cardGameProgress,
     });
     return { ...projected, ap };
   } catch {
@@ -1073,6 +1074,7 @@ export function guestPlannerHasPrimaryData(envelope: GuestPlannerEnvelope): bool
       Object.keys(pyroxene.eventData).length ||
       Object.keys(envelope.document.eventShops).length ||
       Object.keys(envelope.document.jankenProgress).length ||
+      Object.keys(envelope.document.cardGameProgress ?? {}).length ||
       apPlannerStateHasData(envelope.document.ap) ||
       envelope.favorites.length,
   );
