@@ -23,6 +23,8 @@ const DOLL_2: CardGameResource = { resourceType: ResourceTypeEnum.Item, resource
 const DOLL_3: CardGameResource = { resourceType: ResourceTypeEnum.Item, resourceUid: "232", resourceName: "수리된 머리가 자라는 인형" };
 const DOLL_4: CardGameResource = { resourceType: ResourceTypeEnum.Item, resourceUid: "233", resourceName: "온전한 머리가 자라는 인형" };
 
+const TEA_ALBUM_TICKET: CardGameResource = { resourceType: ResourceTypeEnum.Item, resourceUid: "150051", resourceName: "티파티 앨범 수납장 교환 티켓" };
+
 const item = (resource: CardGameResource, quantity: number): RewardItem => ({ ...resource, quantity });
 
 const rewardTiers: CardGameView["config"]["rewardTiers"] = [
@@ -87,6 +89,9 @@ const floors: CardGameView["config"]["floors"] = [
 const missions: NonNullable<CardGameView["config"]["missions"]> = {
   runCounts: [{ count: 1, reward: item(PYROXENE, 30) }, { count: 3, reward: item(PYROXENE, 30) }, { count: 5, reward: item(PYROXENE, 30) }, { count: 7, reward: item(PYROXENE, 30) }, { count: 10, reward: item(PYROXENE, 30) }],
   firstFullClear: [item(ELEPH, 20)],
+  perkActivation: [1, 3, 5, 7].map((count) => ({ count, reward: item(CREDIT, 2000000) }))
+    .concat([10, 13, 16, 19].map((count) => ({ count, reward: item(CREDIT, 4000000) })))
+    .concat([{ count: 22, reward: item(CREDIT, 6000000) }, { count: 26, reward: item(TEA_ALBUM_TICKET, 1) }]),
 };
 
 const display: CardGameView["display"] = {

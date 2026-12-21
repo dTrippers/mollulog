@@ -1153,7 +1153,7 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v7::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v8::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1186,7 +1186,7 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v7::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v8::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       true,
@@ -1201,7 +1201,7 @@ describe("getEventShopContent", () => {
     await expect(getEventShopContent(env, "main-story-timeline")).rejects.toThrow("shop query failed");
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v7::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v8::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1775,7 +1775,7 @@ describe("getEventMinigameType", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-minigame-type::v3::contentUid=shop-content::runType=rerun",
+      "source::event-minigame-type::v4::contentUid=shop-content::runType=rerun",
       expect.any(Function),
       expect.any(Function),
       true,
@@ -1811,7 +1811,7 @@ describe("getEventMinigameType", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-minigame-type::v3::contentUid=base-content::runType=permanent",
+      "source::event-minigame-type::v4::contentUid=base-content::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1866,7 +1866,7 @@ describe("getEventMinigameType", () => {
     });
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v7::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v8::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,

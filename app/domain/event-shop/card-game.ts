@@ -4,7 +4,10 @@ import type { RewardItem } from "~/domain/event-shop";
 // tier up to the stages cleared, and once a run clears all of them, further settlements are sweeps that pay the
 // maximum. Everything here is pure; the view model is what a loader hands the screen.
 
-export type CardGameResource = Omit<RewardItem, "quantity">;
+// A resource the card game pays or costs. `category` is BAQL's item category, which the screen reads to tell growth
+// materials from currencies; it is absent for a resource that is not an item.
+export type CardGameResource = Omit<RewardItem, "quantity"> & { category?: string | null };
+export type CardGameRewardItem = RewardItem & { category?: string | null };
 
 export type CardGamePerk = {
   uid: string;
@@ -22,19 +25,21 @@ export type CardGameDeckCard = { uid: string; name: string; cost: number; copies
 export type CardGameFloor = { floor: number; mapCount: number; nodesPerPath: number };
 
 // One source reward tier: the rows paid at exactly `minPoint` (a run receives every tier up to its progress).
-export type CardGameRewardTier = { minPoint: number; rewards: RewardItem[] };
+export type CardGameRewardTier = { minPoint: number; rewards: CardGameRewardItem[] };
 
 // Mission rewards that settling and sweeping unlock. Perk activation missions are not part of the calculation.
 export type CardGameMissions = {
   // "settle and sweep N times": the reward paid when the N-th settlement or sweep is done
-  runCounts: { count: number; reward: RewardItem }[];
+  runCounts: { count: number; reward: CardGameRewardItem }[];
   // paid once, the first time the last stage is cleared
-  firstFullClear: RewardItem[];
+  firstFullClear: CardGameRewardItem[];
+  // "activate N perks": paid when a perk is bought, so no total counts them; the perk list only summarizes them
+  perkActivation: { count: number; reward: CardGameRewardItem }[];
 };
 
 // The BAQL `EventMinigameConfigType.cardGame` fields the screen reads, plus the missions BAQL does not carry yet.
 export type CardGameConfig = {
-  entryCost: RewardItem;
+  entryCost: CardGameRewardItem;
   perkCostResource: CardGameResource | null;
   perks: CardGamePerk[];
   startingStrikers: CardGameStriker[];
@@ -69,6 +74,13 @@ export type CardGameView = {
   display: CardGameDisplay;
   shop: CardGameShop | null;
 };
+
+// What the event shop's content carries for the minigame. `unavailable` is a card game BAQL has no detail for yet (a
+// neutral notice), `invalid` one that misses a value the screen needs (a danger notice).
+export type CardGameData =
+  | { status: "available"; config: CardGameConfig }
+  | { status: "unavailable" }
+  | { status: "invalid" };
 
 export type CardGameGame = { progress: number; done: boolean };
 
@@ -107,6 +119,82 @@ export function cardGameResourceKey(resource: Pick<CardGameResource, "resourceTy
 
 export function cardGameTotalProgress(floors: readonly CardGameFloor[]): number {
   return floors.reduce((sum, { nodesPerPath }) => sum + nodesPerPath, 0);
+}
+
+// How the rewards are arranged is not in the data, so it is read from what the rewards are: the resource the event shop
+// is paid in (the shop currency), the starting student's growth item (category `secret_stone`), the perk currency, and
+// growth materials (category `material`), which come in series of rising rarity (uid order, a new series where the
+// rarity stops rising). The remaining rewards follow the source order in the stage table and the larger total first in
+// the result.
+export function deriveCardGameDisplay(
+  config: CardGameConfig,
+  shopPaymentUids: readonly string[],
+): { display: CardGameDisplay; shopCurrency: CardGameResource | null } {
+  const total = cardGameTotalProgress(config.floors);
+  const sums = cumulativeStageRewards(config)[total] ?? new Map<string, CardGameTotal>();
+  const tiers = [...config.rewardTiers].sort((a, b) => a.minPoint - b.minPoint);
+  const sourceOrder = new Map<string, CardGameResource>();
+  for (const tier of tiers) {
+    for (const { quantity: _quantity, ...resource } of tier.rewards) {
+      const key = cardGameResourceKey(resource);
+      if (!sourceOrder.has(key)) sourceOrder.set(key, resource);
+    }
+  }
+  const resources = [...sourceOrder.values()];
+
+  const shopCurrency = resources.find(({ resourceUid }) => shopPaymentUids.includes(resourceUid)) ?? null;
+  const growthStudents = resources.filter(({ category }) => category === "secret_stone");
+  const studentGrowth = growthStudents.length === 1 ? growthStudents[0] : null;
+
+  const materials = resources
+    .filter(({ category }) => category === "material")
+    .sort((a, b) => Number(a.resourceUid) - Number(b.resourceUid));
+  const growthGroups: CardGameResource[][] = [];
+  for (const material of materials) {
+    const group = growthGroups[growthGroups.length - 1];
+    const previous = group?.[group.length - 1];
+    const risesFromPrevious =
+      previous?.rarity == null || material.rarity == null || material.rarity > previous.rarity;
+    if (group && risesFromPrevious) group.push(material);
+    else growthGroups.push([material]);
+  }
+  const growthKeys = new Set(growthGroups.flat().map(cardGameResourceKey));
+
+  const perkCurrency = config.perkCostResource;
+  const head = [shopCurrency, studentGrowth].flatMap((resource) => (resource ? [resource] : []));
+  const headKeys = new Set(head.map(cardGameResourceKey));
+  const rest = resources.filter((resource) => {
+    const key = cardGameResourceKey(resource);
+    return !headKeys.has(key) && !growthKeys.has(key);
+  });
+  const perkInRest = perkCurrency ? rest.find((resource) => cardGameResourceKey(resource) === cardGameResourceKey(perkCurrency)) : undefined;
+  const others = rest.filter((resource) => resource !== perkInRest);
+  const quantityOf = (resource: CardGameResource) => sums.get(cardGameResourceKey(resource))?.quantity ?? 0;
+  const byTotal = [...others].sort((a, b) => quantityOf(b) - quantityOf(a));
+  return {
+    shopCurrency,
+    display: {
+      rewardOrder: [...head, ...(perkInRest ? [perkInRest] : []), ...byTotal],
+      stageColumnOrder: [...head, ...rest],
+      growthGroups,
+      studentGrowth,
+    },
+  };
+}
+
+// The screen's view model: the card game data, how its rewards are arranged, and the shop currency numbers the shop
+// calculator holds. `shopCurrency` is null when no reward is paid in the shop's currency.
+export function buildCardGameView(
+  config: CardGameConfig,
+  shopPaymentUids: readonly string[],
+  shopNumbers: { required: number; held: number } | null,
+): CardGameView {
+  const { display, shopCurrency } = deriveCardGameDisplay(config, shopPaymentUids);
+  return {
+    config,
+    display,
+    shop: shopCurrency && shopNumbers ? { currency: shopCurrency, ...shopNumbers } : null,
+  };
 }
 
 export type CardGameStage = { floor: number; stage: number };
@@ -190,6 +278,41 @@ export function cardGameRuns(config: CardGameConfig, plan: CardGamePlan): CardGa
     for (let index = 0; index < sweeps; index++) runs.push({ progress: total, done: index < sweepsDone, sweep: true });
   }
   return runs;
+}
+
+// What the shop calculator still has to plan: the runs not marked settled, their entry cost, and the rewards they pay.
+// Mission rewards are left out because they are not part of the shop's currencies.
+export function cardGameRemaining(
+  config: CardGameConfig,
+  plan: CardGamePlan,
+): { runs: number; entry: CardGameTotal; rewards: RewardItem[] } {
+  const perProgress = cumulativeStageRewards(config);
+  const remaining = cardGameRuns(config, plan).filter(({ done }) => !done);
+  const totals = new Map<string, CardGameTotal>();
+  for (const { progress } of remaining) {
+    for (const [key, { resource, quantity }] of perProgress[progress] ?? new Map<string, CardGameTotal>()) {
+      totals.set(key, { resource, quantity: (totals.get(key)?.quantity ?? 0) + quantity });
+    }
+  }
+  const { quantity, ...entryResource } = config.entryCost;
+  return {
+    runs: remaining.length,
+    entry: { resource: entryResource, quantity: quantity * remaining.length },
+    rewards: [...totals.values()].filter(({ quantity: amount }) => amount > 0).map(({ resource, quantity: amount }) => ({ ...resource, quantity: amount })),
+  };
+}
+
+// The settlement and sweep counts the shop calculator's minigame cell summarises.
+export function cardGameRunCounts(config: CardGameConfig, plan: CardGamePlan) {
+  const runs = cardGameRuns(config, plan);
+  const settlements = runs.filter(({ sweep }) => !sweep);
+  const sweeps = runs.filter(({ sweep }) => sweep);
+  return {
+    settlements: settlements.length,
+    sweeps: sweeps.length,
+    settlementsDone: settlements.filter(({ done }) => done).length,
+    sweepsDone: sweeps.filter(({ done }) => done).length,
+  };
 }
 
 export function evaluateCardGamePlan(view: CardGameView, plan: CardGamePlan): CardGameEvaluation {
