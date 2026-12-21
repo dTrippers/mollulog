@@ -9,7 +9,6 @@ import {
   isHomeShopAvailable,
   selectHomeBirthdays,
   selectHomeEventSlot,
-  selectHomeScheduleSlot,
   toBirthdayMonthDay,
 } from "~/domain/home-portal";
 import type { TimelineContent } from "~/domain/timeline-content";
@@ -93,31 +92,6 @@ describe("selectHomeEventSlot", () => {
     expect(slot.main).toBeNull();
     expect(slot.together).toEqual([]);
     expect(slot.upcoming?.uid).toBe("sooner");
-  });
-});
-
-describe("selectHomeScheduleSlot", () => {
-  it("keeps every ongoing item, and falls back to the earliest upcoming one", () => {
-    const ongoing = selectHomeScheduleSlot(
-      [
-        { startAt: "2026-10-10T00:00:00.000Z", endAt: "2026-10-20T00:00:00.000Z", id: "a" },
-        { startAt: "2026-10-12T00:00:00.000Z", endAt: "2026-10-30T00:00:00.000Z", id: "b" },
-        { startAt: "2026-10-30T00:00:00.000Z", endAt: "2026-11-05T00:00:00.000Z", id: "c" },
-      ],
-      now,
-    );
-    expect(ongoing.ongoing.map((item) => item.id)).toEqual(["a", "b"]);
-    expect(ongoing.upcoming).toBeNull();
-
-    const upcoming = selectHomeScheduleSlot(
-      [
-        { startAt: "2026-10-30T00:00:00.000Z", endAt: "2026-11-05T00:00:00.000Z", id: "late" },
-        { startAt: "2026-10-20T00:00:00.000Z", endAt: "2026-10-27T00:00:00.000Z", id: "next" },
-      ],
-      now,
-    );
-    expect(upcoming.ongoing).toEqual([]);
-    expect(upcoming.upcoming?.id).toBe("next");
   });
 });
 

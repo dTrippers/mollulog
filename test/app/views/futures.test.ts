@@ -1,47 +1,45 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { getPostgresRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { fetchRouteCached } from "~/lib/cache";
 import { getEventMinigameType } from "~/models/event-content";
-import {
-  getRecruitmentGroupsByUidsStrict,
-  getRecruitmentPoolStudents,
-  normalizeRecruitmentGroupPeriod,
-} from "~/models/recruitment";
-import { readPageRecruitments } from "~/models/recruitment-pages.server";
-import { getTimelineContents } from "~/models/timeline-dates.server";
+import { getAllHistoricalRecruitmentGroupsOrThrow, getRecruitmentPoolStudents } from "~/models/recruitment";
+import { getAllTimelineContentRows } from "~/models/timeline-content.server";
+import { readTimelineDateLists } from "~/models/timeline-dates.server";
 import { getFutureContents } from "~/views/futures";
 import { getUpcomingRaidContents } from "~/views/raid-content";
-import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
-
-jest.mock("~/models/recruitment-pages.server", () => ({
-  ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
-  readPageRecruitments: jest.fn(),
-}));
-
-beforeEach(() => {
-  jest.mocked(readPageRecruitments).mockImplementation(fakeReadPageRecruitments());
-});
+import { recruitmentRowsFor } from "../../helpers/recruitment-pages";
 
 jest.mock("~/lib/cache", () => ({
+  ...jest.requireActual<typeof import("~/lib/cache")>("~/lib/cache"),
   cacheKey: jest.fn(
     (category: string, domain: string, version: number, query: string) =>
       `${category}::${domain}::v${version}::${query}`,
   ),
   fetchRouteCached: jest.fn(),
+  fetchLazySourceCached: jest.fn((_env: unknown, _key: string, fn: () => Promise<unknown>) => fn()),
 }));
 
+// No run of the contents hands a student out.
+jest.mock("~/lib/baql", () => ({ runQuery: jest.fn(async () => ({ data: { contentRunStudents: [] } })) }));
+
+jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({ getPostgresRecruitmentGroupRows: jest.fn() }));
+
 jest.mock("~/models/recruitment", () => ({
-  getRecruitmentGroupByUid: jest.fn(),
-  getRecruitmentGroupsByUidsStrict: jest.fn(),
+  getAllHistoricalRecruitmentGroupsOrThrow: jest.fn(),
   getRecruitmentPoolStudents: jest.fn(),
-  normalizeRecruitmentGroupPeriod: jest.fn(),
 }));
 
 jest.mock("~/models/event-content", () => ({
   getEventMinigameType: jest.fn(),
 }));
 
+jest.mock("~/models/timeline-content.server", () => ({
+  getAllTimelineContentRows: jest.fn(),
+}));
+
 jest.mock("~/models/timeline-dates.server", () => ({
-  getTimelineContents: jest.fn(),
+  readTimelineDateLists: jest.fn(),
+  reportUnresolvedTimelineRows: jest.fn(),
 }));
 
 jest.mock("~/views/raid-content", () => ({
@@ -51,13 +49,8 @@ jest.mock("~/views/raid-content", () => ({
 const env = {} as Env;
 const mockedFetchRouteCached = fetchRouteCached as jest.MockedFunction<typeof fetchRouteCached>;
 const mockedGetEventMinigameType = getEventMinigameType as jest.MockedFunction<typeof getEventMinigameType>;
-const mockedGetRecruitmentGroupsByUidsStrict = getRecruitmentGroupsByUidsStrict as jest.MockedFunction<
-  typeof getRecruitmentGroupsByUidsStrict
->;
-const mockedNormalizeRecruitmentGroupPeriod = normalizeRecruitmentGroupPeriod as jest.MockedFunction<
-  typeof normalizeRecruitmentGroupPeriod
->;
-const mockedGetTimelineContents = getTimelineContents as jest.MockedFunction<typeof getTimelineContents>;
+const mockedGetRecruitmentGroups = jest.mocked(getAllHistoricalRecruitmentGroupsOrThrow);
+const mockedGetTimelineContents = jest.mocked(getAllTimelineContentRows);
 const mockedGetUpcomingRaidContents = getUpcomingRaidContents as jest.MockedFunction<typeof getUpcomingRaidContents>;
 
 const recruitmentPeriod = {
@@ -100,8 +93,23 @@ beforeEach(() => {
   mockedGetTimelineContents.mockResolvedValue([timelineContent] as never);
   mockedGetUpcomingRaidContents.mockResolvedValue([] as never);
   mockedGetEventMinigameType.mockResolvedValue(null);
-  mockedGetRecruitmentGroupsByUidsStrict.mockResolvedValue([recruitmentGroup] as never);
-  mockedNormalizeRecruitmentGroupPeriod.mockReturnValue(recruitmentPeriod);
+  mockedGetRecruitmentGroups.mockResolvedValue([recruitmentGroup] as never);
+  jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([]);
+  // Each content's row names group-a by its confirmed link row.
+  jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(async () => {
+    const contents = await mockedGetTimelineContents.getMockImplementation()?.(env);
+    return recruitmentRowsFor(
+      ((contents ?? [timelineContent]) as { uid: string }[]).map((content) => [content.uid, "group-a"] as const),
+    )();
+  });
+  // BAQL has none of the contents' Korean-server records, so each keeps its own dates as a forecast.
+  jest.mocked(readTimelineDateLists).mockResolvedValue({
+    events: [
+      { uid: "event-1", schedules: [] },
+      { uid: "card-source", schedules: [] },
+    ],
+    raids: { resolve: () => ({ kind: "unlinked" }) },
+  } as never);
   mockedFetchRouteCached.mockImplementation(async (_env, _ctx, _key, fn) => fn());
 });
 
@@ -118,7 +126,7 @@ describe("getFutureContents recruitment periods", () => {
       expect.any(Function),
       false,
     );
-    expect(mockedGetRecruitmentGroupsByUidsStrict).toHaveBeenCalledWith(env, ["group-a"], false);
+    expect(mockedGetRecruitmentGroups).toHaveBeenCalledWith(env, false);
 
     const routeProducer = mockedFetchRouteCached.mock.calls[0][3];
     const cachedShape = (await routeProducer()) as Array<{
@@ -131,9 +139,15 @@ describe("getFutureContents recruitment periods", () => {
 
   it("propagates strict recruitment lookup failures instead of returning an empty result", async () => {
     const error = new Error("BAQL unavailable");
-    mockedGetRecruitmentGroupsByUidsStrict.mockRejectedValue(error);
+    mockedGetRecruitmentGroups.mockRejectedValue(error);
 
     await expect(getFutureContents(env)).rejects.toBe(error);
+  });
+
+  it("fails on a content that names a group BAQL's list lacks", async () => {
+    mockedGetRecruitmentGroups.mockResolvedValue([]);
+
+    await expect(getFutureContents(env)).rejects.toThrow("recruitment groups not found: group-a");
   });
 });
 
@@ -162,6 +176,8 @@ describe("getFutureContents minigame labels", () => {
       uid: "treasure",
       shopContentUid: "treasure-source",
       runType: "rerun" as const,
+      // The timeline is in start order.
+      startAt: "2030-01-09T00:00:00.000Z",
     };
     const cardEvent = { ...timelineContent, uid: "cards", contentUid: "card-source" };
     mockedGetTimelineContents.mockResolvedValue([treasureEvent, cardEvent] as never);
@@ -175,8 +191,17 @@ describe("getFutureContents minigame labels", () => {
       { uid: "treasure", minigameType: "treasure_hunt" },
       { uid: "cards", minigameType: "card_flip" },
     ]);
-    expect(mockedGetEventMinigameType).toHaveBeenCalledWith(env, treasureEvent, true);
-    expect(mockedGetEventMinigameType).toHaveBeenCalledWith(env, cardEvent, true);
+    // Each content with its dates by the rule: BAQL has no Korean-server record, so they are a forecast.
+    expect(mockedGetEventMinigameType).toHaveBeenCalledWith(
+      env,
+      expect.objectContaining({ ...treasureEvent, confirmed: false }),
+      true,
+    );
+    expect(mockedGetEventMinigameType).toHaveBeenCalledWith(
+      env,
+      expect.objectContaining({ ...cardEvent, confirmed: false }),
+      true,
+    );
   });
 
   it("serves cached minigame types without looking up individual events", async () => {
@@ -255,15 +280,13 @@ describe("getFutureContents 픽업 외 모집 가능 students", () => {
   };
 
   it("shows the content row's list, as a 페스 rerun", async () => {
-    mockedGetRecruitmentGroupsByUidsStrict.mockResolvedValue([
+    mockedGetRecruitmentGroups.mockResolvedValue([
       { ...recruitmentGroup, recruitmentType: "fes", recruitments: [featured] },
     ] as never);
     jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([kei] as never);
     jest
-      .mocked(readPageRecruitments)
-      .mockImplementation(
-        fakeReadPageRecruitments({ lists: { "future-event:group-a": ["10135"] }, poolStudents: () => [kei] as never }),
-      );
+      .mocked(getPostgresRecruitmentGroupRows)
+      .mockImplementation(recruitmentRowsFor([["future-event", "group-a"]], { "future-event:group-a": ["10135"] }));
 
     const [content] = await getFutureContents(env);
 
@@ -281,7 +304,7 @@ describe("getFutureContents 픽업 외 모집 가능 students", () => {
   });
 
   it("shows no 픽업 외 모집 가능 student for a content row without a list", async () => {
-    mockedGetRecruitmentGroupsByUidsStrict.mockResolvedValue([
+    mockedGetRecruitmentGroups.mockResolvedValue([
       { ...recruitmentGroup, recruitmentType: "fes", recruitments: [featured] },
     ] as never);
 

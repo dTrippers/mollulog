@@ -1,4 +1,8 @@
-import { getRaidSeasonIdentityUid } from "@dtrippers/mollulog-sdk";
+import {
+  futureRecruitmentList as sdkFutureRecruitmentList,
+  futureScreen,
+  getRaidSeasonIdentityUid,
+} from "@dtrippers/mollulog-sdk";
 import type { MinigameConfig } from "~/domain/event-shop";
 import type { RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
@@ -8,17 +12,11 @@ import { isInstantAfter, normalizeInstant, nowUtcIso, toUtcIso, type UtcIsoStrin
 import type { Role } from "~/models/content.d";
 import { getEventMinigameType } from "~/models/event-content";
 import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
-import { getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
-import {
-  type PageRecruitment,
-  type PageShownRecruitment,
-  pagePrimaryRecruitmentPeriod,
-  pageRecruitmentListsByPeriod,
-  readPageRecruitments,
-} from "~/models/recruitment-pages.server";
+import type { PageRecruitment, PageShownRecruitment, WebRecruitmentScreen } from "~/models/recruitment-pages.server";
 import type { TimelineContent } from "~/models/timeline-content";
-import { getTimelineContents } from "~/models/timeline-dates.server";
+import { reportUnresolvedTimelineRows } from "~/models/timeline-dates.server";
 import { getUpcomingRaidContents, type RaidInfo } from "./raid-content";
+import { readFutureScreenData } from "./recruitment-screen.server";
 
 export type RecruitmentInfo = {
   recruitmentType: RecruitmentTypeEnum;
@@ -83,22 +81,11 @@ export function normalizeFutureContentDates(content: FutureContent): FutureConte
   };
 }
 
-/**
- * A page's recruitments in 미래시's order: within each recruitment period, 신규 before 복각 (stable), and within each
- * of the two, the students the page's run hands out first, then the period's students in the period's order. The
- * handed-out students belong with the page's first period, whose dates they take; with no period they stand alone.
- * Each period is sorted on its own, so a later period never rises above an earlier one.
- */
-export function futureRecruitmentList(
+/** A page's recruitments in 미래시's order (`futureRecruitmentList` of @dtrippers/mollulog-sdk). */
+export const futureRecruitmentList: (
   page: PageRecruitment | undefined,
-  studentUids: string[] | null,
-): PageShownRecruitment[] {
-  const { periods, handedOut } = pageRecruitmentListsByPeriod(page, studentUids);
-  const [first = [], ...rest] = periods;
-  return [[...handedOut, ...first], ...rest].flatMap((recruitments) =>
-    [...recruitments].sort((a, b) => Number(a.rerun) - Number(b.rerun)),
-  );
-}
+  studentUids: readonly string[] | null,
+) => PageShownRecruitment[] = sdkFutureRecruitmentList;
 
 // Recruitments as 미래시 shows them, in the given order (`futureRecruitmentList`).
 export function toRecruitmentInfos(recruitments: readonly PageShownRecruitment[]): RecruitmentInfo[] {
@@ -135,28 +122,18 @@ export async function getFutureContents(
     // Version 12: a featured student named only by name has a provisional `favoriteKey`.
     cacheKey("route", "futures", 12, "all"),
     async () => {
-      const [contents, upcomingRaidContents] = await Promise.all([
-        getTimelineContents(env, nowUtcIso(), { forceRefresh, ctx }),
+      const now = nowUtcIso();
+      // A content that names a BAQL group BAQL does not have fails the read; a forecast period needs no group.
+      const [data, upcomingRaidContents] = await Promise.all([
+        readFutureScreenData(env, now, { forceRefresh, ctx }),
         getUpcomingRaidContents(env, { forceRefresh, ctx }),
       ]);
+      const screen = futureScreen<WebRecruitmentScreen, TimelineContent>(data, now);
+      reportUnresolvedTimelineRows(env, ctx, screen.unresolvedTimelineContentUids);
       const upcomingRaidMap = new Map(upcomingRaidContents.map((content) => [content.uid, content]));
-      const recruitmentGroupUids = contents
-        .map((content) => content.recruitmentGroupUid)
-        .filter((uid) => uid !== null) as string[];
-      // A content that names a BAQL group BAQL does not have fails the read; a forecast period needs no group.
-      const recruitmentGroups = await getRecruitmentGroupsByUidsStrict(env, recruitmentGroupUids, forceRefresh);
-      const pages = await readPageRecruitments(
-        env,
-        contents,
-        new Map(recruitmentGroups.map((group) => [group.uid, group])),
-        { ctx, forceRefresh },
-      );
 
       // Enrich only when rebuilding the shared route cache, with bounded source lookups.
-      return mapWithConcurrencyLimit(contents, 4, async (content) => {
-        const page = pages.get(content.uid);
-        const recruitmentPeriod = pagePrimaryRecruitmentPeriod(page);
-
+      return mapWithConcurrencyLimit(screen.contents, 4, async ({ content, recruitments, recruitmentPeriod }) => {
         if (content.contentType === "raid") {
           const raidSchedule = upcomingRaidMap.get(content.uid)?.raidSchedule;
           return {
@@ -178,7 +155,7 @@ export async function getFutureContents(
         return {
           ...content,
           minigameType,
-          recruitments: toRecruitmentInfos(futureRecruitmentList(page, content.recruitmentGroupStudentUids)),
+          recruitments: toRecruitmentInfos(recruitments),
           recruitmentPeriod,
         };
       });

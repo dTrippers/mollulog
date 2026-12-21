@@ -121,25 +121,6 @@ export function selectHomeEventSlot(contents: TimelineContent[], now: UtcIsoStri
   return { main: null, together: [], upcoming: upcoming[0] ?? null };
 }
 
-export type HomeScheduledItem = { startAt: UtcIsoString; endAt: UtcIsoString | null };
-
-// A slot shows every ongoing item. With none, it shows the next single item. An item without an end is never ongoing.
-export function selectHomeScheduleSlot<T extends HomeScheduledItem>(
-  items: T[],
-  now: UtcIsoString,
-): { ongoing: T[]; upcoming: T | null } {
-  const ongoing = items
-    .filter((item) => item.endAt !== null && isOngoing(item.startAt, item.endAt, now))
-    .sort((a, b) => compareInstantAsc(a.startAt, b.startAt));
-  if (ongoing.length > 0) {
-    return { ongoing, upcoming: null };
-  }
-  const upcoming = items
-    .filter((item) => isInstantAfter(item.startAt, now))
-    .sort((a, b) => compareInstantAsc(a.startAt, b.startAt));
-  return { ongoing: [], upcoming: upcoming[0] ?? null };
-}
-
 export type HomeBirthdayCandidate = {
   uid: string;
   name: string;

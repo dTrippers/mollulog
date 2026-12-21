@@ -30,6 +30,11 @@ export function getTimelineContentRow(env: Env, uid: string, options: TimelineCo
   return getPostgresTimelineContent(env, uid, { ctx: options.ctx });
 }
 
+/** Every row with its stored dates, not cached. A reader of the rows' dates gives them by the rule. */
+export function getAllTimelineContentRows(env: Env, options: TimelineContentReadOptions = {}) {
+  return getPostgresAllTimelineContentsMeta(env, { ctx: options.ctx });
+}
+
 export function getTimelineContentsByUids(env: Env, uids: string[], options: TimelineContentReadOptions = {}) {
   return getPostgresTimelineContentsByUids(env, uids, { ctx: options.ctx });
 }

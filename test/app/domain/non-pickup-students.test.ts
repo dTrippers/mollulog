@@ -1,9 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import {
-  mergeNonPickupStudentLists,
-  UnknownNonPickupStudentError,
-  withNonPickupStudents,
-} from "~/domain/non-pickup-students";
+import { withNonPickupStudents } from "~/domain/non-pickup-students";
 import { resolveRecruitmentResultStudents } from "~/domain/recruitment-result";
 import { buildRecruitmentPoolSnapshotFromBaql } from "~/domain/recruitment-simulator";
 import type { RecruitmentGroup, RecruitmentPoolStudent } from "~/models/recruitment";
@@ -70,62 +66,6 @@ const students = new Map<string, RecruitmentPoolStudent>(
 // `withNonPickupStudents` also takes a group that already holds a list; the new list takes its place.
 const alreadyListed = group([featured, given, listedBefore]);
 const notListed = group([featured, given]);
-
-describe("withNonPickupStudents", () => {
-  it.each([
-    ["a group that already holds a list", alreadyListed],
-    ["a group without one", notListed],
-  ])("shows a link row's list after the group's other recruitments, for %s", (_, shownGroup) => {
-    const shown = withNonPickupStudents(shownGroup, ["10134", "10135"], students);
-
-    expect(shown.recruitments.map((recruitment) => recruitment.student?.uid)).toEqual([
-      "20060",
-      "16019",
-      "10134",
-      "10135",
-    ]);
-    expect(shown.recruitments.slice(2)).toEqual([
-      {
-        recruitmentType: "fes",
-        pickup: false,
-        rerun: true,
-        ...period,
-        studentName: "아리스(무장)",
-        student: student("10134", "아리스(무장)"),
-      },
-      {
-        recruitmentType: "fes",
-        pickup: false,
-        rerun: true,
-        ...period,
-        studentName: "케이",
-        student: student("10135", "케이"),
-      },
-    ]);
-  });
-
-  it.each([
-    ["a group that already holds a list", alreadyListed],
-    ["a group without one", notListed],
-  ])("shows no 픽업 외 모집 가능 student for a link row without a list, for %s", (_, shownGroup) => {
-    expect(withNonPickupStudents(shownGroup, null, new Map()).recruitments).toEqual([featured, given]);
-  });
-
-  it("fails when a listed uid names no BAQL student", () => {
-    expect(() => withNonPickupStudents(notListed, ["99999"], students)).toThrow(UnknownNonPickupStudentError);
-  });
-});
-
-describe("mergeNonPickupStudentLists", () => {
-  it("merges the rows of a group in row order, each student once", () => {
-    expect(mergeNonPickupStudentLists([["a", "b"], null, ["b", "c"]])).toEqual(["a", "b", "c"]);
-  });
-
-  it("is null when no row lists any student", () => {
-    expect(mergeNonPickupStudentLists([null, null])).toBeNull();
-    expect(mergeNonPickupStudentLists([])).toBeNull();
-  });
-});
 
 describe("recruitment simulator pool", () => {
   it.each([

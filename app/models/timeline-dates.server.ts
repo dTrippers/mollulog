@@ -1,10 +1,9 @@
 import {
-  createTimelineDateResolver,
+  applyTimelineDates,
   hasRaidRowNotEnded,
-  isInTimelinePeriod,
-  type ResolvedTimelineDates,
+  type RecruitmentGroupRow,
+  selectTimelinePeriod as sdkSelectTimelinePeriod,
   type TimelineBaqlLists,
-  type TimelineDateRow,
   type TimelinePeriod,
 } from "@dtrippers/mollulog-sdk";
 import {
@@ -153,91 +152,98 @@ function toInstant(value: Date | string): UtcIsoString {
   return toUtcIso(value);
 }
 
-/**
- * Every `timeline_content_recruitment_groups` row, by timeline content uid, and the forecast periods read with BAQL's
- * banners by the stage 2 rule (`readRecruitmentGroupPageIndex`), which confirm a period once a GL banner names it.
- */
-async function readRecruitmentRows(env: Env, options: TimelineDateReadOptions) {
-  const { rows, periods } = await readRecruitmentGroupPageIndex(env, options);
-  const byContent = new Map<string, (typeof rows)[number][]>();
-  for (const row of rows) byContent.set(row.timelineContentUid, [...(byContent.get(row.timelineContentUid) ?? []), row]);
-  return { byContent, periods };
-}
+/** BAQL's lists the timeline date rule reads, other than the recruitment lists. */
+export type TimelineDateLists = Omit<TimelineBaqlLists, "recruitmentGroups" | "recruitmentPeriods">;
 
 /**
- * Reads BAQL's lists for the content types among `contents`, and returns the rule for those rows. A list that fails to
- * read fails the read: a row is never shown as a forecast for want of its list.
+ * Reads BAQL's lists the rule reads for `contentTypes`, other than the recruitment lists (`readTimelineDateRule` adds
+ * them for `pickup` rows). A list that fails to read fails the read: a row is never shown as a forecast for want of its
+ * list.
  */
-export async function loadTimelineDateRule(
+export async function readTimelineDateLists(
   env: Env,
-  contents: readonly Pick<TimelineContent, "contentType">[],
+  contentTypes: Iterable<string>,
   { forceRefresh = false, ctx, raidRows }: TimelineDateReadOptions = {},
-): Promise<(content: TimelineContent) => ResolvedTimelineDates> {
-  const types = new Set<string>(contents.map((content) => content.contentType));
+): Promise<TimelineDateLists> {
+  const types = new Set<string>(contentTypes);
   const has = (type: TimelineContentType) => types.has(type);
 
-  const [events, mainStories, miniStories, miniEvents, campaigns, recruitment, drills, raid] = await Promise.all([
+  const [events, mainStories, miniStories, miniEvents, campaigns, drills, raid] = await Promise.all([
     has("event") ? getEventContentsList(env, forceRefresh) : undefined,
     has("main_story") ? getMainStories(env, forceRefresh) : undefined,
     has("mini_story") ? getMiniStoryLists(env, forceRefresh) : undefined,
     has("mini_event") ? getMiniEventLists(env, forceRefresh) : undefined,
     has("campaign") ? getGlCampaignLists(env, forceRefresh) : undefined,
-    has("pickup")
-      ? Promise.all([getAllHistoricalRecruitmentGroupsOrThrow(env, forceRefresh), readRecruitmentRows(env, { forceRefresh, ctx })])
-      : undefined,
     has("joint_firing_drill") ? getHomeJointFiringDrills(env, forceRefresh) : undefined,
     has("raid") ? loadRaidDateSource(env, { forceRefresh, ctx, raidRows }) : undefined,
   ]);
 
-  const resolveRow = createTimelineDateResolver({
-    events: events?.map((event) => ({
-      uid: event.uid,
-      schedules: event.schedules.map((schedule) => ({
-        region: schedule.region,
-        runType: schedule.runType,
-        startAt: toInstant(schedule.startAt),
-        endAt: schedule.endAt ? toInstant(schedule.endAt) : null,
-      })),
-    })),
-    mainStoryParts: mainStories?.flatMap((volume) =>
-      volume.chapters.flatMap((chapter) =>
-        chapter.parts.map((part) => ({
-          uid: part.uid,
-          schedules: part.schedules.map((schedule) => ({
-            region: schedule.region,
-            releasedAt: toInstant(schedule.releasedAt),
-          })),
+  return {
+    ...(events && {
+      events: events.map((event) => ({
+        uid: event.uid,
+        schedules: event.schedules.map((schedule) => ({
+          region: schedule.region,
+          runType: schedule.runType,
+          startAt: toInstant(schedule.startAt),
+          endAt: schedule.endAt ? toInstant(schedule.endAt) : null,
         })),
+      })),
+    }),
+    ...(mainStories && {
+      mainStoryParts: mainStories.flatMap((volume) =>
+        volume.chapters.flatMap((chapter) =>
+          chapter.parts.map((part) => ({
+            uid: part.uid,
+            schedules: part.schedules.map((schedule) => ({
+              region: schedule.region,
+              releasedAt: toInstant(schedule.releasedAt),
+            })),
+          })),
+        ),
       ),
-    ),
-    miniStories,
-    miniEvents,
-    campaigns,
-    recruitmentGroups: recruitment?.[0].map((group) => ({
-      uid: group.uid,
-      startAt: toInstant(group.startAt),
-      endAt: group.endAt ? toInstant(group.endAt) : null,
-    })),
-    recruitmentPeriods: recruitment?.[1].periods,
-    jointFiringDrills: drills,
-    raids: raid,
-  });
+    }),
+    ...(miniStories && { miniStories }),
+    ...(miniEvents && { miniEvents }),
+    ...(campaigns && { campaigns }),
+    ...(drills && { jointFiringDrills: drills }),
+    ...(raid && { raids: raid }),
+  };
+}
 
-  const recruitmentRows = recruitment?.[1].byContent;
-  return (content) => {
-    const row: TimelineDateRow = {
-      uid: content.uid,
-      contentType: content.contentType,
-      contentUid: content.contentUid,
-      runType: content.runType,
-      occurrence: content.occurrence,
-      startAt: content.startAt,
-      endAt: content.endAt,
-      endless: content.endless,
-      confirmed: content.confirmed,
-      ...(content.contentType === "pickup" ? { recruitmentGroups: recruitmentRows?.get(content.uid) ?? [] } : {}),
-    };
-    return resolveRow(row);
+/**
+ * Reads BAQL's lists for the content types among `contents`, with the recruitment rows and lists a `pickup` row reads
+ * (every `timeline_content_recruitment_groups` row, BAQL's groups, and the forecast periods read with BAQL's banners
+ * by `readRecruitmentGroupPageIndex`), for `applyTimelineDates`.
+ */
+async function readTimelineDateRule(
+  env: Env,
+  contents: readonly Pick<TimelineContent, "contentType">[],
+  options: TimelineDateReadOptions = {},
+): Promise<{ lists: TimelineBaqlLists; recruitmentRows: RecruitmentGroupRow[] }> {
+  const types = new Set<string>(contents.map((content) => content.contentType));
+  const [lists, recruitment] = await Promise.all([
+    readTimelineDateLists(env, types, options),
+    types.has("pickup")
+      ? Promise.all([
+          getAllHistoricalRecruitmentGroupsOrThrow(env, options.forceRefresh),
+          readRecruitmentGroupPageIndex(env, { forceRefresh: options.forceRefresh, ctx: options.ctx }),
+        ])
+      : undefined,
+  ]);
+  if (!recruitment) return { lists, recruitmentRows: [] };
+  const [groups, index] = recruitment;
+  return {
+    lists: {
+      ...lists,
+      recruitmentGroups: groups.map((group) => ({
+        uid: group.uid,
+        startAt: toInstant(group.startAt),
+        endAt: group.endAt ? toInstant(group.endAt) : null,
+      })),
+      recruitmentPeriods: index.periods,
+    },
+    recruitmentRows: index.rows,
   };
 }
 
@@ -256,9 +262,18 @@ async function loadRaidDateSource(env: Env, { forceRefresh = false, ctx, raidRow
   return { resolve: seasons.resolve };
 }
 
+/** Logs the rows the rule cannot resolve; they keep their stored dates, unconfirmed. */
+export function reportUnresolvedTimelineRows(env: Env, ctx: ExecutionContext | undefined, rowUids: readonly string[]) {
+  if (rowUids.length === 0) return;
+  getLogger(env, ctx, { module: "timeline-dates" }).warn("Timeline rows point at BAQL content the rule cannot resolve", {
+    rowUids,
+  });
+}
+
 /**
- * `contents` with their dates and confirmation by the rule. A row the rule cannot resolve (`unresolved`: BAQL lacks
- * the content it points at, or several GL records claim it) keeps its stored dates, unconfirmed, and is logged.
+ * `contents` with their dates and confirmation by the rule (`applyTimelineDates`). A row the rule cannot resolve
+ * (`unresolved`: BAQL lacks the content it points at, or several GL records claim it) keeps its stored dates,
+ * unconfirmed, and is logged.
  */
 export async function applyTimelineDateRule<T extends TimelineContent>(
   env: Env,
@@ -266,31 +281,15 @@ export async function applyTimelineDateRule<T extends TimelineContent>(
   options: TimelineDateReadOptions = {},
 ): Promise<T[]> {
   if (contents.length === 0) return [];
-  const resolve = await loadTimelineDateRule(env, contents, options);
-  const unresolved: string[] = [];
-  const dated = contents.map((content) => {
-    const dates = resolve(content);
-    if (dates.source === "unresolved") unresolved.push(content.uid);
-    return {
-      ...content,
-      startAt: toUtcIso(dates.startAt),
-      endAt: dates.endAt === null ? null : toUtcIso(dates.endAt),
-      confirmed: dates.confirmed,
-    };
-  });
-  if (unresolved.length > 0) {
-    getLogger(env, options.ctx, { module: "timeline-dates" }).warn("Timeline rows point at BAQL content the rule cannot resolve", {
-      rowUids: unresolved,
-    });
-  }
-  return dated;
+  const { lists, recruitmentRows } = await readTimelineDateRule(env, contents, options);
+  const dated = applyTimelineDates(contents, lists, recruitmentRows);
+  reportUnresolvedTimelineRows(env, options.ctx, dated.unresolvedUids);
+  return dated.contents;
 }
 
 /** `contents` in `period` by their dates, in start order. */
 export function selectTimelinePeriod<T extends TimelineContent>(contents: readonly T[], period: TimelinePeriod): T[] {
-  return contents
-    .filter((content) => isInTimelinePeriod(content, period))
-    .sort((a, b) => compareInstantAsc(a.startAt, b.startAt) || a.uid.localeCompare(b.uid));
+  return sdkSelectTimelinePeriod(contents, period);
 }
 
 /** One row with its dates by the rule. */

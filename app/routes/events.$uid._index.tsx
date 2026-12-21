@@ -12,15 +12,12 @@ import { Button } from "~/components/v2/primitives/Button";
 import { HintChip } from "~/components/v2/primitives/HintChip";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { groupEventRecruitments } from "~/domain/event-recruitment-groups";
 import { calendarDayDifference } from "~/domain/home-portal";
 import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
-import {
-  getAvailableFreeRecruitmentPulls,
-  isPickupUnavailableRecruitment,
-  RECRUITMENT_STACK_GUIDE_EVENT_UID,
-} from "~/domain/recruitment-notice";
+import { getAvailableFreeRecruitmentPulls, RECRUITMENT_STACK_GUIDE_EVENT_UID } from "~/domain/recruitment-notice";
 import { getRecruitmentPeriodNoticeKind } from "~/domain/recruitment-period-notice";
-import { formatInstant, formatInstantDateKey, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { formatInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { conjunctionParticle } from "~/lib/korean";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL, socialMeta } from "~/lib/seo";
@@ -261,35 +258,10 @@ export default function EventIndex() {
   const { eventContent } = data;
   const layout = useOutletContext<EventLayoutContext>();
 
-  const pickupRecruitments = eventContent.recruitments.filter(
-    (recruitment) => recruitment.pickup || recruitment.recruitmentType === "given",
+  const { dateGroups: recruitmentGroups, pickupUnavailable: limitedRecruitments } = groupEventRecruitments(
+    eventContent.recruitments,
+    timeZone,
   );
-  // Pickup students first, then the students handed out by the event.
-  const orderedPickupRecruitments = [
-    ...pickupRecruitments.filter((recruitment) => recruitment.recruitmentType !== "given"),
-    ...pickupRecruitments.filter((recruitment) => recruitment.recruitmentType === "given"),
-  ];
-  const recruitmentGroups = Object.values(
-    orderedPickupRecruitments.reduce(
-      (groups, recruitment) => {
-        const key = `${formatInstantDateKey(recruitment.since, timeZone)}-${
-          recruitment.until ? formatInstantDateKey(recruitment.until, timeZone) : "null"
-        }`;
-        groups[key] ??= { since: recruitment.since, until: recruitment.until, recruitments: [] };
-        groups[key].recruitments.push(recruitment);
-        return groups;
-      },
-      {} as Record<
-        string,
-        {
-          since: EventRecruitment["since"];
-          until: EventRecruitment["until"];
-          recruitments: EventRecruitment[];
-        }
-      >,
-    ),
-  ).sort((a, b) => a.since.localeCompare(b.since));
-  const limitedRecruitments = eventContent.recruitments.filter(isPickupUnavailableRecruitment);
   const showRecruitmentDateLabels = recruitmentGroups.length > 1;
   const toggleFavorite = (favoriteKey: string, favorited: boolean) => {
     if (!data.signedIn) return;

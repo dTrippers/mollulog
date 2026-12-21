@@ -1,3 +1,8 @@
+import {
+  type HomeRecruitmentGroup as SdkHomeRecruitmentGroup,
+  homeRecruitmentScreen,
+  selectScheduleSlot,
+} from "@dtrippers/mollulog-sdk";
 import { type HomeCampaign, type HomeJointFiringDrill, koreanJointFiringDrills } from "~/domain/home-content";
 import {
   getHomeBirthdayMonthDays,
@@ -7,7 +12,6 @@ import {
   type HomeBirthdayCandidate,
   selectHomeBirthdays,
   selectHomeEventSlot,
-  selectHomeScheduleSlot,
   toBirthdayMonthDay,
 } from "~/domain/home-portal";
 import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
@@ -20,21 +24,16 @@ import { getEventMinigameType } from "~/models/event-content";
 import { getFavoritedCounts } from "~/models/favorite-students";
 import { getHomeCampaigns, getHomeJointFiringDrills } from "~/models/home-overview";
 import { getNewsPosts, type Post } from "~/models/post";
-import { getRecruitmentGroupsOrThrow } from "~/models/recruitment";
-import {
-  readPageSimulationAvailability,
-  readShownRecruitmentGroups,
-  type ShownForecastPeriod,
-  type ShownGroupWithPages,
-} from "~/models/recruitment-pages.server";
+import { readPageSimulationAvailability, type WebRecruitmentScreen } from "~/models/recruitment-pages.server";
 import { getAllStudents, getStudentCharacterUids } from "~/models/student";
 import type { TimelineContent } from "~/models/timeline-content";
 import {
-  findEventsForRecruitmentStudent,
-  groupTimelineContentsByRecruitmentGroupUid,
-} from "~/models/timeline-content.server";
-import { getHomeMainStoryContent, getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
+  getHomeMainStoryContent,
+  getTimelineContentsByContentTypes,
+  reportUnresolvedTimelineRows,
+} from "~/models/timeline-dates.server";
 import { getUpcomingRaidContents, type TimelineRaidContent } from "./raid-content";
+import { readHomeRecruitmentScreenData } from "./recruitment-screen.server";
 
 export type HomeSourceResult<T> = { status: "success"; data: T } | { status: "error" };
 
@@ -150,102 +149,41 @@ export type HomeIndexContents = {
 
 const TOTAL_RAID_TYPES = new Set(["total_assault", "elimination"]);
 
-// The content a student's favorite and count belong to: the event that lists the student, else the group's first event,
-// else the group itself.
-function recruitmentContentUid(groupEvents: TimelineContent[], studentUid: string | null, fallbackUid: string): string {
-  return findEventsForRecruitmentStudent(groupEvents, studentUid)[0]?.uid ?? groupEvents[0]?.uid ?? fallbackUid;
-}
-
-// Recruitment groups on screen: archives are never shown.
-// A BAQL group shows with its contents (its link rows, or a forecast period it confirms); a forecast part,
-// which has no BAQL uid, shows with its own content and takes no record, keyed by its row id.
-function buildRecruitmentGroups(
-  shown: { groups: ShownGroupWithPages[]; forecasts: ShownForecastPeriod[] },
-  timelineContents: TimelineContent[],
-  now: UtcIsoString,
-): HomeRecruitmentGroup[] {
-  const eventsByGroupUid = groupTimelineContentsByRecruitmentGroupUid(timelineContents);
-  const entries = [
-    ...shown.groups.map(({ group, pageUids }) => ({
-      uid: group.uid,
-      favoriteContentUid: group.uid,
-      recruitments: group.recruitments,
-      events: [
-        ...new Set([
-          ...(eventsByGroupUid.get(group.uid) ?? []),
-          ...timelineContents.filter((content) => pageUids.includes(content.uid)),
-        ]),
-      ],
-    })),
-    ...shown.forecasts.map((forecast) => ({
-      uid: `forecast-period-${forecast.rowId}`,
-      favoriteContentUid: forecast.timelineContentUid,
-      recruitments: forecast.recruitments,
-      events: timelineContents.filter((content) => content.uid === forecast.timelineContentUid),
-    })),
-  ];
-  return entries.flatMap((group) => {
-    const recruitments = group.recruitments.filter(
-      (recruitment) =>
-        recruitment.recruitmentType !== "archive" &&
-        recruitment.until !== null &&
-        isInstantAfter(toUtcIso(recruitment.until), now),
-    );
-    if (recruitments.length === 0) {
-      return [];
-    }
-    const groupEvents = group.events;
-    const firstStudentUid = recruitments.find((recruitment) => recruitment.student)?.student?.uid ?? null;
-    const event = findEventsForRecruitmentStudent(groupEvents, firstStudentUid)[0] ?? groupEvents[0] ?? null;
-    const sinces = recruitments.map((recruitment) => toUtcIso(recruitment.since)).sort();
-    const untils = recruitments.map((recruitment) => toUtcIso(recruitment.until ?? now)).sort();
-    return [
-      {
-        groupUid: group.uid,
-        eventUid: event?.uid ?? null,
-        eventName: event?.name ?? null,
-        eventImageUrl: event?.imageUrl ?? null,
-        eventImageBlurhash: event?.imageBlurhash ?? null,
-        kindLabel: getHomeRecruitmentKindLabel(recruitments),
-        since: sinces[0],
-        until: untils[untils.length - 1],
-        recruitments: recruitments.map(
-          (recruitment): IndexRecruitment => ({
-            student: recruitment.student
-              ? {
-                  uid: recruitment.student.uid,
-                  name: recruitment.student.name ?? "",
-                  attackType: recruitment.student.attackType,
-                  defenseType: recruitment.student.defenseType,
-                  role: recruitment.student.role,
-                }
-              : null,
-            favoriteKey: getRecruitmentFavoriteKey(recruitment),
-            entryKey: recruitmentEntryKey(recruitment),
-            contentUid: recruitmentContentUid(groupEvents, recruitment.student?.uid ?? null, group.favoriteContentUid),
-            recruitmentType: recruitment.recruitmentType,
-            pickup: recruitment.pickup,
-            rerun: recruitment.rerun,
-            since: toUtcIso(recruitment.since),
-            until: recruitment.until ? toUtcIso(recruitment.until) : null,
-            studentName: recruitment.studentName,
-          }),
-        ),
-      },
-    ];
-  });
-}
-
-// Every ongoing group, or the next one when none is ongoing.
-function selectShownRecruitmentGroups(groups: HomeRecruitmentGroup[], now: UtcIsoString): HomeRecruitmentGroup[] {
-  const slot = selectHomeScheduleSlot(
-    groups.map((group) => ({ startAt: group.since, endAt: group.until, group })),
-    now,
-  );
-  if (slot.ongoing.length > 0) {
-    return slot.ongoing.map((item) => item.group);
-  }
-  return slot.upcoming ? [slot.upcoming.group] : [];
+// A home recruitment group as the screen shows it (`homeRecruitmentScreen` of @dtrippers/mollulog-sdk). A forecast part,
+// which has no BAQL uid, is keyed by its row id.
+function toHomeRecruitmentGroup(group: SdkHomeRecruitmentGroup<WebRecruitmentScreen, TimelineContent>): HomeRecruitmentGroup {
+  return {
+    groupUid: group.key.kind === "group" ? group.key.recruitmentGroupUid : `forecast-period-${group.key.rowId}`,
+    eventUid: group.event?.uid ?? null,
+    eventName: group.event?.name ?? null,
+    eventImageUrl: group.event?.imageUrl ?? null,
+    eventImageBlurhash: group.event?.imageBlurhash ?? null,
+    kindLabel: getHomeRecruitmentKindLabel(group.recruitments),
+    since: group.since,
+    until: group.until,
+    recruitments: group.recruitments.map(
+      (recruitment): IndexRecruitment => ({
+        student: recruitment.student
+          ? {
+              uid: recruitment.student.uid,
+              name: recruitment.student.name ?? "",
+              attackType: recruitment.student.attackType,
+              defenseType: recruitment.student.defenseType,
+              role: recruitment.student.role,
+            }
+          : null,
+        favoriteKey: getRecruitmentFavoriteKey(recruitment),
+        entryKey: recruitmentEntryKey(recruitment),
+        contentUid: recruitment.contentUid,
+        recruitmentType: recruitment.recruitmentType,
+        pickup: recruitment.pickup,
+        rerun: recruitment.rerun,
+        since: toUtcIso(recruitment.since),
+        until: recruitment.until ? toUtcIso(recruitment.until) : null,
+        studentName: recruitment.studentName,
+      }),
+    ),
+  };
 }
 
 async function loadHomeRaidSlots(
@@ -260,11 +198,11 @@ async function loadHomeRaidSlots(
     ctx,
   });
   const scheduled = contents.filter((content) => content.raidSchedule !== undefined);
-  const total = selectHomeScheduleSlot(
+  const total = selectScheduleSlot(
     scheduled.filter((content) => TOTAL_RAID_TYPES.has(content.raidSchedule?.raidType ?? "")),
     now,
   );
-  const unlimit = selectHomeScheduleSlot(
+  const unlimit = selectScheduleSlot(
     scheduled.filter((content) => content.raidSchedule?.raidType === "unlimit"),
     now,
   );
@@ -293,10 +231,14 @@ async function loadHomeIndexContents(
     loadHomeSource(
       // A group's "픽업 외 모집 가능" students come from MolluLog's lists, merged over the contents that show it.
       // Forecast periods add their forecast parts; BAQL's `given` rows give way to the students the pages' runs hand out.
-      () =>
-        getRecruitmentGroupsOrThrow(env, forceRefresh).then((groups) =>
-          readShownRecruitmentGroups(env, groups, { ctx, forceRefresh }),
-        ),
+      async () => {
+        const screen = homeRecruitmentScreen<WebRecruitmentScreen, TimelineContent>(
+          await readHomeRecruitmentScreenData(env, now, { ctx, forceRefresh }),
+          now,
+        );
+        reportUnresolvedTimelineRows(env, ctx, screen.unresolvedTimelineContentUids);
+        return { shown: screen.shown.map(toHomeRecruitmentGroup), upcoming: screen.upcoming.map(toHomeRecruitmentGroup) };
+      },
       (error) => logger.error("Failed to load home recruitment groups", error),
     ),
     loadHomeSource(
@@ -336,21 +278,13 @@ async function loadHomeIndexContents(
           (error) => logger.error("Failed to load home event minigame type and simulator availability", error),
         );
 
-  const recruitmentCandidates =
+  // The groups are shown with the event tiles' contents, so they fail with the event timeline.
+  const recruitmentGroups: HomeSourceResult<HomeRecruitmentGroup[]> =
     timeline.status === "success" && groups.status === "success"
-      ? buildRecruitmentGroups(groups.data, timeline.data, now)
-      : null;
-  const recruitmentGroups: HomeSourceResult<HomeRecruitmentGroup[]> = recruitmentCandidates
-    ? { status: "success", data: selectShownRecruitmentGroups(recruitmentCandidates, now) }
-    : { status: "error" };
+      ? { status: "success", data: groups.data.shown }
+      : { status: "error" };
   const upcomingRecruitmentGroups =
-    recruitmentCandidates &&
-    recruitmentGroups.status === "success" &&
-    recruitmentGroups.data.some((group) => !isInstantAfter(group.since, now))
-      ? recruitmentCandidates
-          .filter((group) => isInstantAfter(group.since, now))
-          .sort((a, b) => a.since.localeCompare(b.since))
-      : [];
+    timeline.status === "success" && groups.status === "success" ? groups.data.upcoming : [];
 
   return {
     events,

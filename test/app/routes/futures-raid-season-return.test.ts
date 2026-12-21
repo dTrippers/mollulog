@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { RaidSchedule, RaidScheduleListItem } from "~/models/raid";
 import { getAllRaidSchedules, getRaidSchedule } from "~/models/raid";
 import { getKoreanRaidScheduleByTypeAndSeason } from "~/models/raid-season.server";
-import { getAllRaidRows } from "~/models/timeline-content.server";
-import { getTimelineContents } from "~/models/timeline-dates.server";
+import { getAllRaidRows, getAllTimelineContentRows } from "~/models/timeline-content.server";
 import {
   createFutureDetailNavigationState,
   type FuturesVisitState,
@@ -22,27 +21,26 @@ import {
   raidListItem,
   raidRow,
 } from "../../helpers/raid-season-fixtures";
-import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 
 jest.mock("~/lib/cache", () => ({
   ...jest.requireActual<typeof import("~/lib/cache")>("~/lib/cache"),
   fetchRouteCached: jest.fn((_env: unknown, _ctx: unknown, _key: unknown, produce: () => unknown) => produce()),
 }));
 jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn(), getRaidSchedule: jest.fn() }));
-jest.mock("~/models/timeline-content.server", () => ({ getAllRaidRows: jest.fn() }));
-// The futures rows are served as given; the raid rows of the raid contents get their dates by the rule.
-jest.mock("~/models/timeline-dates.server", () => ({
-  ...jest.requireActual<typeof import("~/models/timeline-dates.server")>("~/models/timeline-dates.server"),
-  getTimelineContents: jest.fn(),
+// The timeline holds only the raid row; its dates, on futures and on the raid contents, come from the rule.
+jest.mock("~/models/timeline-content.server", () => ({
+  getAllRaidRows: jest.fn(),
+  getAllTimelineContentRows: jest.fn(),
 }));
+// No recruitment row links the raid row.
 jest.mock("~/models/recruitment-pages.server", () => ({
   ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
-  readPageRecruitments: (...args: Parameters<ReturnType<typeof fakeReadPageRecruitments>>) =>
-    fakeReadPageRecruitments()(...args),
+  readRecruitmentRowsAndBanners: jest.fn(async () => ({ rows: [], jpBanners: [], glBanners: [] })),
+  readContentRunStudents: jest.fn(async () => []),
 }));
 jest.mock("~/models/recruitment", () => ({
-  getRecruitmentGroupsByUidsStrict: jest.fn(async () => []),
-  normalizeRecruitmentGroupPeriod: jest.fn(),
+  getAllHistoricalRecruitmentGroupsOrThrow: jest.fn(async () => []),
+  getRecruitmentPoolStudents: jest.fn(async () => []),
 }));
 jest.mock("~/models/event-content", () => ({ getEventMinigameType: jest.fn() }));
 
@@ -102,7 +100,7 @@ async function seasonPageVerifies(
 beforeEach(() => {
   jest.clearAllMocks();
   const { raidSeason: _raidSeason, ...timelineRow } = row;
-  jest.mocked(getTimelineContents).mockResolvedValue([timelineRow]);
+  jest.mocked(getAllTimelineContentRows).mockResolvedValue([timelineRow]);
   jest.mocked(getAllRaidRows).mockResolvedValue([row]);
 });
 
