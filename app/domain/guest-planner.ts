@@ -5,6 +5,7 @@ import {
   apPlannerStateHasData,
   normalizeApPlannerState,
 } from "~/domain/ap-planner";
+import type { CardGamePlan } from "~/domain/event-shop/card-game";
 import {
   type EventShopOwnedQuantityPatch,
   type EventShopState,
@@ -1026,6 +1027,21 @@ export function upsertGuestPlannerEventShopPlan(
       eventShops: { ...envelope.document.eventShops, [plan.shopStateUid]: nextPlan.state },
     },
     eventShopTimelineUids: { ...envelope.eventShopTimelineUids, [plan.shopStateUid]: nextPlan.timelineUid },
+  };
+}
+
+/** Puts one shop's card game plan into the envelope, leaving every other key as it is. */
+export function setGuestPlannerCardGamePlan(
+  envelope: GuestPlannerEnvelope,
+  shopStateUid: string,
+  plan: CardGamePlan,
+): GuestPlannerEnvelope {
+  return {
+    ...envelope,
+    document: {
+      ...envelope.document,
+      cardGameProgress: { ...envelope.document.cardGameProgress, [shopStateUid]: plan },
+    },
   };
 }
 

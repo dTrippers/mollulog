@@ -1,18 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import type { CardGamePlan } from "~/domain/event-shop/card-game";
-import { defaultCardGamePlan } from "~/domain/event-shop/card-game-plan";
+import { clampSweepsDone, defaultCardGamePlan } from "~/domain/event-shop/card-game-plan";
+import { setGuestPlannerCardGamePlan } from "~/domain/guest-planner";
 import { normalizeCardGamePlan } from "~/domain/planner-state";
 import type { CardGamePlanPersistenceState } from "~/lib/event-shop/plan-context";
-import { updateGuestPlanner } from "~/lib/guest-planner.client";
+import { flushGuestPlannerCardGamePlan, updateGuestPlanner } from "~/lib/guest-planner.client";
 import { cardGameLocale } from "~/locales/ko";
 
 type CardGameSaveResponse = { success?: boolean; error?: string; plan?: CardGamePlan };
 
 const SAVE_DELAY_MS = 800;
 
+// What would be saved: the sweeps done are held back to the sweeps only here, so editing the sweep count does not lose them.
+function savablePlan(plan: CardGamePlan): CardGamePlan {
+  return clampSweepsDone(plan);
+}
+
 function planKey(plan: CardGamePlan | null): string {
-  return JSON.stringify(plan && (normalizeCardGamePlan(plan) ?? plan));
+  const savable = plan && savablePlan(plan);
+  return JSON.stringify(savable && (normalizeCardGamePlan(savable) ?? savable));
+}
+
+// Sends the account's plan so that it still arrives while the page is going away.
+function sendAccountPlanOnLeave(shopStateUid: string, plan: CardGamePlan) {
+  try {
+    void fetch("/api/planner/card-game", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ shopStateUid, plan }),
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    // Nothing more can be done while the page is leaving.
+  }
 }
 
 // Keeps the card game plan the Sensei edits and saves it apart from the shop plan: to the account when signed in, to
@@ -40,6 +61,7 @@ export function useCardGamePlanPersistence({
   const submittedRef = useRef<CardGamePlan | null>(null);
   const handledResponseRef = useRef<unknown>(null);
   const guestSaveInFlightRef = useRef(false);
+  const flushedKeyRef = useRef<string | null>(null);
   const [guestSaving, setGuestSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -73,18 +95,14 @@ export function useCardGamePlanPersistence({
       setGuestSaving(true);
       setSaveError(null);
       try {
-        const snapshot = await updateGuestPlanner((envelope) => ({
-          ...envelope,
-          document: {
-            ...envelope.document,
-            cardGameProgress: { ...envelope.document.cardGameProgress, [shopStateUid]: submitted },
-          },
-        }));
+        const snapshot = await updateGuestPlanner((envelope) =>
+          setGuestPlannerCardGamePlan(envelope, shopStateUid, savablePlan(submitted)),
+        );
         if (snapshot.status !== "ready") {
           setSaveError(cardGameLocale.save.guestFailed);
           return;
         }
-        setStored(submitted);
+        setStored(savablePlan(submitted));
       } catch {
         setSaveError(cardGameLocale.save.guestFailed);
       } finally {
@@ -101,7 +119,7 @@ export function useCardGamePlanPersistence({
       setSaveError(null);
       try {
         fetcher.submit(
-          { shopStateUid, plan: submitted },
+          { shopStateUid, plan: savablePlan(submitted) },
           { method: "post", action: "/api/planner/card-game", encType: "application/json" },
         );
       } catch {
@@ -135,6 +153,33 @@ export function useCardGamePlanPersistence({
     }, SAVE_DELAY_MS);
     return () => clearTimeout(timeout);
   }, [fetcher.state, guestSaving, isDirty, plan, saveError, saveGuestPlan, signedIn, submitAccountPlan]);
+
+  // An edit made in the last moments before the page goes away (a link, a reload, closing the tab) is saved at once
+  // instead of waiting for the delay: to the browser synchronously, to the account by a request that outlives the page.
+  // A plan that is saved already, or was flushed a moment ago by the page hiding, is not sent again.
+  useEffect(() => {
+    const flush = () => {
+      const latest = planRef.current;
+      const key = planKey(latest);
+      if (key === planKey(storedRef.current ?? defaultCardGamePlan()) || key === flushedKeyRef.current) return;
+      flushedKeyRef.current = key;
+      const savable = savablePlan(latest);
+      if (signedIn) {
+        sendAccountPlanOnLeave(shopStateUid, savable);
+        return;
+      }
+      try {
+        if (flushGuestPlannerCardGamePlan(shopStateUid, savable).status === "ready") setStored(savable);
+      } catch {
+        // The browser refused the write while the page is leaving; the debounced save has already reported failures.
+      }
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [shopStateUid, signedIn]);
 
   const retrySave = useCallback(() => setSaveError(null), []);
 
