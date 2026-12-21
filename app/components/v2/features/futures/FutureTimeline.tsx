@@ -572,6 +572,9 @@ function minigameLabel(minigameType: string): string | null {
   if (minigameType === "card_flip") {
     return "카드 뒤집기";
   }
+  if (minigameType === "card_game") {
+    return "카드 게임";
+  }
   if (minigameType === "road_puzzle") {
     return "철도 연결";
   }

@@ -13,7 +13,8 @@ function render(state: CardGameScreenState, shopUnsettled?: "pending" | "failed"
       <V2Page width="wide">
         <CardGameScreen
           state={state}
-          initialPlan={CARD_GAME_FIXTURE_PLANS.A}
+          plan={CARD_GAME_FIXTURE_PLANS.A}
+          onPlanChange={() => undefined}
           shopLink="/events/natsuzora-no-yakusoku-rerun/shop"
           shopUnsettled={shopUnsettled}
         />

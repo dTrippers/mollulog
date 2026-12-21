@@ -123,7 +123,8 @@ describe("card game BAQL mapping", () => {
 
   it("derives how the rewards are arranged from what they are, not from fixed ids", () => {
     const view = buildCardGameView(available(), [TEA_UID], { required: CARD_GAME_PROTOTYPE_SHOP_TEA_NEED, held: 0 });
-    const names = (resources: readonly { resourceName?: string }[]) => resources.map(({ resourceName }) => resourceName);
+    const names = (resources: readonly { resourceName?: string }[]) =>
+      resources.map(({ resourceName }) => resourceName);
     expect(view.shop?.currency.resourceName).toBe("산해경 다원의 명차");
     expect(view.display.studentGrowth?.resourceName).toBe("이치카(수영복)의 엘레프");
     expect(view.display.growthGroups.map((group) => group.map(({ resourceUid }) => resourceUid))).toEqual([
@@ -164,7 +165,7 @@ describe("card game BAQL mapping", () => {
       });
       const evaluation = evaluateCardGamePlan(view, {
         games: prototype.games.map(({ progress, done }) => ({ progress, done })),
-        sweeps: prototype.sweeps,
+        sweeps: prototype.sweeps ?? 0,
         sweepsDone: prototype.sweepsDone,
       });
       const byName = (totals: readonly { resource: { resourceName?: string }; quantity: number }[]) =>
@@ -189,7 +190,9 @@ describe("card game BAQL mapping", () => {
 });
 
 describe("card game in the event shop snapshot", () => {
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
 
   const metadata = {
     uid: "natsuzora-no-yakusoku-rerun",
@@ -206,7 +209,14 @@ describe("card game in the event shop snapshot", () => {
   } as never;
 
   function queryResult(eventContent: unknown) {
-    return { data: { eventContent }, error: undefined, extensions: undefined, operation: {} as never, stale: false, hasNext: false };
+    return {
+      data: { eventContent },
+      error: undefined,
+      extensions: undefined,
+      operation: {} as never,
+      stale: false,
+      hasNext: false,
+    };
   }
 
   const minigameConfig = {
@@ -219,7 +229,13 @@ describe("card game in the event shop snapshot", () => {
 
   it("maps the card game and its missions, and pays the minigame in the entry cost", async () => {
     mockedRunQuery.mockResolvedValue(
-      queryResult({ stages: [], shopResources: [], bonuses: [], missions: cardGameBaqlMissions, minigameConfigs: [minigameConfig] }) as never,
+      queryResult({
+        stages: [],
+        shopResources: [],
+        bonuses: [],
+        missions: cardGameBaqlMissions,
+        minigameConfigs: [minigameConfig],
+      }) as never,
     );
     const content = await getEventShopContentForMetadata({} as Env, metadata);
     const config = content?.minigameConfig;
@@ -233,7 +249,13 @@ describe("card game in the event shop snapshot", () => {
 
   it("keeps the card game available without missions and marks them missing", async () => {
     mockedRunQuery.mockResolvedValue(
-      queryResult({ stages: [], shopResources: [], bonuses: [], missions: [], minigameConfigs: [minigameConfig] }) as never,
+      queryResult({
+        stages: [],
+        shopResources: [],
+        bonuses: [],
+        missions: [],
+        minigameConfigs: [minigameConfig],
+      }) as never,
     );
     const config = (await getEventShopContentForMetadata({} as Env, metadata))?.minigameConfig;
     if (config?.cardGame?.status !== "available") throw new Error("available");

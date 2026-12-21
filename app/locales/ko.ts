@@ -901,9 +901,27 @@ export const cardGameLocale = {
   perks: {
     title: "특성",
     intro: "미니게임을 플레이해 얻은 아이템으로 특성을 활성화하면 새 미니게임을 진행할 때 다양한 추가 효과를 얻습니다.",
-    mission: "특성 활성화 미션: 1~22회 크레딧 200만~600만, 26회 가구 교환 티켓",
+    mission: (summary: string) => `특성 활성화 미션: ${summary}`,
     cumulative: (n: number) => `누적 ${n.toLocaleString("ko-KR")}`,
     required: (names: string) => `선행 ${names}`,
     nodeLabel: (name: string, cost: number) => `${name} · ${cost.toLocaleString("ko-KR")}`,
+  },
+  save: {
+    invalidInput: "계획 내용을 확인해 주세요.",
+    loginRequired: "로그인이 필요해요.",
+    unreadableInput: "요청 내용을 읽지 못했어요.",
+    failed: "계획을 저장하지 못했어요.",
+    guestFailed: "브라우저에 계획을 저장하지 못했어요.",
+  },
+  shopCell: {
+    detailLink: "세부 설정",
+    summary: (settlements: number, sweeps: number) =>
+      sweeps > 0
+        ? `정산 ${settlements.toLocaleString("ko-KR")}회 · 소탕 ${sweeps.toLocaleString("ko-KR")}회`
+        : `정산 ${settlements.toLocaleString("ko-KR")}회`,
+    doneNote: (done: number) => `그중 ${done.toLocaleString("ko-KR")}회는 정산 완료`,
+    noPlan: "계획을 세우지 않았어요",
+    entryRequired: "필요한 입장 재화",
+    shopSupply: "받을 상점 재화",
   },
 };

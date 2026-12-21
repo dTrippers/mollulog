@@ -1,4 +1,11 @@
-import { type CardGameFloor, type CardGameView, cardGamePerkTotalCost, cardGameStageOf } from "~/domain/event-shop/card-game";
+import {
+  type CardGameFloor,
+  type CardGameMissions,
+  type CardGameView,
+  cardGamePerkTotalCost,
+  cardGameResourceKey,
+  cardGameStageOf,
+} from "~/domain/event-shop/card-game";
 import { cardGameLocale } from "~/locales/ko";
 
 export function cardGameProgressLabel(floors: readonly CardGameFloor[], total: number, progress: number): string {
@@ -7,7 +14,6 @@ export function cardGameProgressLabel(floors: readonly CardGameFloor[], total: n
   const stage = cardGameStageOf(floors, progress);
   return stage ? labels.stage(stage.floor, stage.stage) : labels.none;
 }
-
 
 import type { CardGameGuideFacts } from "~/locales/ko";
 
@@ -36,4 +42,39 @@ export function buildCardGameGuideFacts(view: CardGameView): CardGameGuideFacts 
     studentGrowthName: display.studentGrowth?.resourceName ?? null,
     shopCurrencyName: shop?.currency.resourceName ?? null,
   };
+}
+
+// "1~22회 크레딧 포인트 200만~600만, 26회 티파티 앨범 수납장 교환 티켓": the perk activation missions, grouped by the
+// resource they pay, each group from its first to its last count and from its smallest to its largest quantity.
+export function buildPerkMissionSummary(missions: CardGameMissions | null): string | null {
+  const rows = missions?.perkActivation ?? [];
+  if (rows.length === 0) return null;
+  const groups = new Map<string, { name: string; counts: number[]; quantities: number[] }>();
+  for (const { count, reward } of rows) {
+    const key = cardGameResourceKey(reward);
+    const group = groups.get(key) ?? { name: reward.resourceName ?? "", counts: [], quantities: [] };
+    group.counts.push(count);
+    group.quantities.push(reward.quantity);
+    groups.set(key, group);
+  }
+  const quantityText = (quantity: number) =>
+    quantity >= 10000 && quantity % 10000 === 0
+      ? `${(quantity / 10000).toLocaleString("ko-KR")}만`
+      : quantity.toLocaleString("ko-KR");
+  const parts = [...groups.values()].map(({ name, counts, quantities }) => {
+    const countText =
+      Math.min(...counts) === Math.max(...counts)
+        ? `${counts[0]}회`
+        : `${Math.min(...counts)}~${Math.max(...counts)}회`;
+    const low = Math.min(...quantities);
+    const high = Math.max(...quantities);
+    const amount =
+      high === 1 && low === 1
+        ? ""
+        : low === high
+          ? ` ${quantityText(low)}`
+          : ` ${quantityText(low)}~${quantityText(high)}`;
+    return `${countText} ${name}${amount}`;
+  });
+  return parts.join(", ");
 }

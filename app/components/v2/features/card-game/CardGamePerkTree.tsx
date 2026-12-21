@@ -16,9 +16,12 @@ const EDGE_HEIGHT = 16;
 export function CardGamePerkTree({
   perks,
   perkCurrency,
+  missionSummary = null,
 }: {
   perks: readonly CardGamePerk[];
   perkCurrency: CardGameResource | null;
+  // What the perk activation missions pay, read from the missions; null when there are none to state.
+  missionSummary?: string | null;
 }) {
   const t = cardGameLocale.perks;
   const tree = buildPerkTree(perks);
@@ -26,7 +29,11 @@ export function CardGamePerkTree({
     <CardGameSection title={t.title} card={false}>
       <div className="mt-3">
         <p className="mb-1.5 text-[0.78125rem] text-v2-fg-secondary">{t.intro}</p>
-        <p className="mb-3 text-[0.78125rem] text-v2-fg-tertiary">{t.mission}</p>
+        {missionSummary ? (
+          <p className="mb-3 text-[0.78125rem] text-v2-fg-tertiary">{t.mission(missionSummary)}</p>
+        ) : (
+          <div className="mb-3" />
+        )}
         <div className="mt-1">
           {tree.levels.map((level, levelIndex) => (
             <div key={level[0].perk.uid}>

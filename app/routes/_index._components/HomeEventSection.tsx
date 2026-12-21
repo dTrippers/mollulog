@@ -31,6 +31,7 @@ import {
 
 const minigameLabel: Record<string, string> = {
   card_flip: "카드 뒤집기",
+  card_game: "카드 게임",
   treasure_hunt: "보물찾기",
   road_puzzle: "철도 연결",
 };

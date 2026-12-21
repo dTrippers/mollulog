@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { PageMain } from "~/components/v2/layout";
-import { buildCardGameGuideFacts } from "~/components/v2/features/card-game/card-game-labels";
+import { buildCardGameGuideFacts, buildPerkMissionSummary } from "~/components/v2/features/card-game/card-game-labels";
 import { CardGameGuide } from "~/components/v2/features/card-game/CardGameGuide";
 import { CardGamePerkTree } from "~/components/v2/features/card-game/CardGamePerkTree";
 import { CardGamePlanSheet } from "~/components/v2/features/card-game/CardGamePlanSheet";
@@ -20,12 +20,14 @@ export type CardGameScreenState =
 
 export default function CardGameScreen({
   state,
-  initialPlan,
+  plan,
+  onPlanChange,
   shopLink,
   shopUnsettled,
 }: {
   state: CardGameScreenState;
-  initialPlan: CardGamePlan;
+  plan: CardGamePlan;
+  onPlanChange: (plan: CardGamePlan) => void;
   shopLink: string;
   shopUnsettled?: "pending" | "failed";
 }) {
@@ -43,21 +45,30 @@ export default function CardGameScreen({
       </PageMain>
     );
   }
-  return <ReadyCardGameScreen view={state.view} initialPlan={initialPlan} shopLink={shopLink} shopUnsettled={shopUnsettled} />;
+  return (
+    <ReadyCardGameScreen
+      view={state.view}
+      plan={plan}
+      onPlanChange={onPlanChange}
+      shopLink={shopLink}
+      shopUnsettled={shopUnsettled}
+    />
+  );
 }
 
 function ReadyCardGameScreen({
   view,
-  initialPlan,
+  plan,
+  onPlanChange,
   shopLink,
   shopUnsettled,
 }: {
   view: CardGameView;
-  initialPlan: CardGamePlan;
+  plan: CardGamePlan;
+  onPlanChange: (plan: CardGamePlan) => void;
   shopLink: string;
   shopUnsettled?: "pending" | "failed";
 }) {
-  const [plan, setPlan] = useState(initialPlan);
   const [sheetOpen, setSheetOpen] = useState(false);
   const evaluation = useMemo(() => evaluateCardGamePlan(view, plan), [view, plan]);
   const facts = useMemo(() => buildCardGameGuideFacts(view), [view]);
@@ -91,7 +102,11 @@ function ReadyCardGameScreen({
         <div className="@container/rewards">
           <div className="grid grid-cols-1 gap-10 @[47.5rem]/rewards:grid-cols-2 @[47.5rem]/rewards:items-start @[47.5rem]/rewards:gap-6">
             <CardGameStageTable config={config} display={view.display} />
-            <CardGamePerkTree perks={config.perks} perkCurrency={config.perkCostResource} />
+            <CardGamePerkTree
+              perks={config.perks}
+              perkCurrency={config.perkCostResource}
+              missionSummary={buildPerkMissionSummary(config.missions)}
+            />
           </div>
         </div>
       </div>
@@ -100,7 +115,7 @@ function ReadyCardGameScreen({
         onClose={() => setSheetOpen(false)}
         floors={config.floors}
         plan={plan}
-        onPlanChange={setPlan}
+        onPlanChange={onPlanChange}
         evaluation={evaluation}
         entryResource={entryResource}
         shopCurrency={view.shop?.currency ?? null}
