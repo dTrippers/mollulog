@@ -88,6 +88,20 @@ describe("CardGameScreen", () => {
     expect(html).toMatch(/1~22회[^]*?<img[^>]*alt="크레딧"[^]*?200만~600만/);
   });
 
+  it("names every counted reward image with its exact amount, as a button the keyboard reaches", () => {
+    const view = cardGameFixtureView({ held: 0 });
+    const html = render({ status: "ready", view });
+    const { rewards } = evaluateCardGamePlan(view, CARD_GAME_FIXTURE_PLANS.A);
+    const credit = rewards.find(({ resource }) => resource.resourceName === "크레딧");
+    // Example A pays 23.4M credits, which the chip shows abbreviated.
+    expect(credit?.quantity).toBe(23_400_000);
+    for (const { resource, quantity } of rewards) {
+      const label = `${resource.resourceName} ${quantity.toLocaleString("ko-KR")}`;
+      expect(html).toContain(`<button type="button" aria-label="${label}"`);
+    }
+    expect(html).toContain('<button type="button" aria-label="크레딧 23,400,000"');
+  });
+
   it("hides the shop currency when there is no shop comparison", () => {
     const view = cardGameFixtureView({ held: 0 });
     const html = render({ status: "ready", view: { ...view, shop: null } });
