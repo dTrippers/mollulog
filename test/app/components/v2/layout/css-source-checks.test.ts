@@ -169,6 +169,7 @@ describe("corr-4 layout motion, spacing, and tab geometry", () => {
     const motionUtility = /\b(?:translate|scale|rotate)-/;
     const usingFiles = tsxFiles.filter((file) => motionUtility.test(readFileSync(join(componentRoot, file), "utf8")));
     expect(usingFiles.sort()).toEqual([
+      "features/card-game/CardGameGuide.tsx",
       "features/raids/RaidSelector.tsx",
       "features/students/FilterGroupDisclosure.tsx",
       "features/walkthroughs/WalkthroughPartyDetail.tsx",
