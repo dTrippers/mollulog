@@ -27,7 +27,7 @@ import {
 } from "~/models/recruitment";
 import { pageRecruitmentList, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { eventCardImageUrl } from "./assets";
-import { transformCardGame, transformCardGameMissions } from "./card-game-content";
+import { hasCardGameMissions, transformCardGame, transformCardGameMissions } from "./card-game-content";
 import type { RunType } from "./timeline-content";
 import { getEventScheduleRows } from "./timeline-content.server";
 import { getTimelineContent, getTimelineContents } from "./timeline-dates.server";
@@ -446,6 +446,9 @@ const eventContentMinigameTypeQuery = graphql(`
       shopResources(runType: $runType) {
         uid
       }
+      missions(runType: $runType) {
+        condition { type }
+      }
     }
   }
 `);
@@ -454,6 +457,8 @@ type CachedEventMinigameType = {
   minigameType: MinigameConfig["minigameType"] | null;
   /** Whether BAQL had any stage, shop item, or minigame for the run when this was cached. */
   registered: boolean;
+  /** The run has card game missions but no card game configuration yet, which BAQL enters later. */
+  awaitingCardGame: boolean;
 };
 
 type EventContentData = NonNullable<EventContentShopContentQuery["eventContent"]>;
@@ -1204,7 +1209,7 @@ export async function getEventShopContentForMetadata(env: Env, metadata: EventMe
 
   return fetchLazySourceCached(
     env,
-    cacheKey("source", "event-shop", 8, cacheQuery({ contentUid: shopContentUid, runType })),
+    cacheKey("source", "event-shop", 9, cacheQuery({ contentUid: shopContentUid, runType })),
     async () => {
       const { data, error } = await runQuery(eventContentShopContentQuery, {
         eventUid: shopContentUid,
@@ -1220,13 +1225,19 @@ export async function getEventShopContentForMetadata(env: Env, metadata: EventMe
         shopResources: transformShopResources(shopResources),
         eventRewardBonus: transformBonuses(bonuses),
         minigameConfig: transformMinigameConfigs(minigameConfigs, missions),
+        // BAQL enters the card game's missions before its configuration, so a run with the first and not the second
+        // is waiting for the card game, not without one.
+        ...(hasCardGameMissions(missions) && !minigameConfigs.some(({ minigameType }) => minigameType === "card_game")
+          ? { awaitingCardGame: true as const }
+          : {}),
       };
     },
     // The shop screens show "no data" for a missing or itemless shop, so that snapshot must not outlive data entry.
     // BAQL also fills box gacha and card game details after the event itself, so one without them is rechecked as soon.
     (shop) =>
       shop === null || shop.shopResources.length === 0 || shop.minigameConfig?.boxGacha?.status === "unavailable" ||
-      shop.minigameConfig?.cardGame?.status === "unavailable"
+      shop.minigameConfig?.cardGame?.status === "unavailable" ||
+      shop.awaitingCardGame === true
         ? EVENT_UNREGISTERED_CONTENT_TTL
         : EVENT_STATIC_CONTENT_TTL,
     forceRefresh,
@@ -1247,7 +1258,7 @@ export async function getEventMinigameType(
   const { runType } = metadata;
   const cached = await fetchLazySourceCached<CachedEventMinigameType>(
     env,
-    cacheKey("source", "event-minigame-type", 4, cacheQuery({ contentUid, runType })),
+    cacheKey("source", "event-minigame-type", 5, cacheQuery({ contentUid, runType })),
     async () => {
       const { data, error } = await runQuery(eventContentMinigameTypeQuery, {
         eventUid: contentUid,
@@ -1263,10 +1274,13 @@ export async function getEventMinigameType(
         minigameType,
         registered:
           minigameType !== null || (content !== null && (content.stages.length > 0 || content.shopResources.length > 0)),
+        awaitingCardGame: minigameType !== "card_game" && content !== null && hasCardGameMissions(content.missions),
       };
     },
-    // Many events have no minigame at all, so only a run with nothing entered yet is rechecked soon.
-    ({ registered }) => (registered ? EVENT_STATIC_CONTENT_TTL : EVENT_UNREGISTERED_CONTENT_TTL),
+    // Many events have no minigame at all, so only a run with nothing entered yet, or with the card game's missions
+    // and not yet its configuration, is rechecked soon.
+    ({ registered, awaitingCardGame }) =>
+      registered && !awaitingCardGame ? EVENT_STATIC_CONTENT_TTL : EVENT_UNREGISTERED_CONTENT_TTL,
     forceRefresh,
   );
   return cached.minigameType;

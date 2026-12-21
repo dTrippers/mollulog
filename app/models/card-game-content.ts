@@ -134,11 +134,18 @@ export function transformCardGame(cardGame: ServerCardGame | null | undefined): 
   };
 }
 
+const CARD_GAME_MISSION_TYPES: readonly string[] = [RESULT_COUNT, COMPLETE_COUNT, ACTIVATE_PERK_COUNT];
+
+// Whether the event run has missions of the card game, which BAQL enters before the card game's own configuration.
+export function hasCardGameMissions(missions: readonly { condition: { type: string } }[] | null | undefined): boolean {
+  return (missions ?? []).some(({ condition }) => CARD_GAME_MISSION_TYPES.includes(condition.type));
+}
+
 // The card game's missions of the event run. null when BAQL returns none of them: the screen then says the mission
 // information is missing instead of leaving the missions out of the totals unannounced.
 export function transformCardGameMissions(missions: readonly ServerMission[] | null | undefined): CardGameMissions | null {
   const rows = (missions ?? [])
-    .filter(({ condition }) => [RESULT_COUNT, COMPLETE_COUNT, ACTIVATE_PERK_COUNT].includes(condition.type))
+    .filter(({ condition }) => CARD_GAME_MISSION_TYPES.includes(condition.type))
     .sort((a, b) => a.displayOrder - b.displayOrder);
   if (rows.length === 0) return null;
   const toReward = ({ reward }: ServerMission): CardGameRewardItem | null =>
