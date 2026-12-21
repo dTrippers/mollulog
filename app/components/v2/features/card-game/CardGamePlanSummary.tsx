@@ -1,4 +1,5 @@
 import { CheckIcon, PencilSquareIcon } from "@heroicons/react/16/solid";
+import { Button } from "~/components/v2/primitives/Button";
 import {
   type CardGameFloor,
   type CardGamePlan,
@@ -6,12 +7,12 @@ import {
   firstFullClearIndex,
   isAfterFullClear,
 } from "~/domain/event-shop/card-game";
-import { cardGameLocale } from "~/locales/ko";
-import { Button } from "~/components/v2/primitives/Button";
+import { sweepsDoneOf } from "~/domain/event-shop/card-game-plan";
 import { cn } from "~/lib/utils";
-import { cardGameProgressLabel } from "./card-game-labels";
+import { cardGameLocale } from "~/locales/ko";
 import { CardGameProgressBar } from "./CardGameProgressBar";
 import { CardGameSection } from "./CardGameSection";
+import { cardGameProgressLabel } from "./card-game-labels";
 
 // S2: the plan as a read-only summary. The inputs open in the plan sheet.
 export function CardGamePlanSummary({
@@ -76,9 +77,10 @@ export function CardGamePlanSummary({
           {full ? (
             <span className="col-span-2 text-[0.9375rem] font-semibold tabular-nums">
               {t.sweepCount(plan.sweeps)}
-              {plan.sweepsDone > 0 ? (
-                <span className="ml-1.5 text-[0.78125rem] font-normal text-v2-fg-tertiary">
-                  {t.sweepsDone(plan.sweepsDone)}
+              {sweepsDoneOf(plan) > 0 ? (
+                <span className="text-[0.78125rem] font-normal text-v2-fg-tertiary">
+                  {" · "}
+                  {t.sweepsDone(sweepsDoneOf(plan))}
                 </span>
               ) : null}
             </span>

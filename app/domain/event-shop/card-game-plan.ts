@@ -57,9 +57,20 @@ export function removeGame(plan: CardGamePlan, index: number): CardGamePlan {
   return { ...plan, games: plan.games.filter((_, at) => at !== index) };
 }
 
+// The sweeps done stay as entered while the sweep count is edited: typing 19 → 1 → 17 passes through 1 sweep, and must not
+// forget the 10 already done. Where the count is read or saved, `sweepsDoneOf` and `clampSweepsDone` cap it by the sweeps.
 export function setSweeps(plan: CardGamePlan, sweeps: number): CardGamePlan {
   const next = Math.max(0, Math.floor(Number.isFinite(sweeps) ? sweeps : 0));
-  return { ...plan, sweeps: next, sweepsDone: Math.min(plan.sweepsDone, next) };
+  return { ...plan, sweeps: next };
+}
+
+export function sweepsDoneOf(plan: CardGamePlan): number {
+  return Math.min(plan.sweepsDone, plan.sweeps);
+}
+
+// The plan as it is saved: no more sweeps done than planned.
+export function clampSweepsDone(plan: CardGamePlan): CardGamePlan {
+  return plan.sweepsDone > plan.sweeps ? { ...plan, sweepsDone: plan.sweeps } : plan;
 }
 
 export function setSweepsDone(plan: CardGamePlan, sweepsDone: number): CardGamePlan {

@@ -20,6 +20,7 @@ import {
   setGameProgress,
   setSweeps,
   setSweepsDone,
+  sweepsDoneOf,
   toggleGameDone,
 } from "~/domain/event-shop/card-game-plan";
 import { cn } from "~/lib/utils";
@@ -191,7 +192,7 @@ export function CardGamePlanSheet({
                   aria-label={t.sweepsDone}
                   min={0}
                   max={plan.sweeps}
-                  value={plan.sweepsDone}
+                  value={sweepsDoneOf(plan)}
                   onValueChange={(next) => onPlanChange(setSweepsDone(plan, next))}
                   className="w-28"
                 />
