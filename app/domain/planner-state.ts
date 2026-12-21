@@ -191,8 +191,9 @@ export function normalizeJankenPlannerProgress(value: unknown): JankenPlannerPro
   return result;
 }
 
-// A stored card game plan: at least one game, every count a non-negative integer, and no more sweeps done than planned.
-// Progress is not bounded here because the floors it is read against belong to the data, which clamps it.
+// A stored card game plan: at least one game and every count a non-negative integer. The sweeps done may exceed the
+// sweeps, which are read capped (see `sweepsDoneOf`). Progress is not bounded here because the floors it is read
+// against belong to the data, which clamps it.
 export function normalizeCardGamePlan(value: unknown): CardGamePlan | null {
   if (!isRecord(value) || !Array.isArray(value.games) || value.games.length === 0) return null;
   const games: CardGamePlan["games"] = [];
@@ -200,9 +201,11 @@ export function normalizeCardGamePlan(value: unknown): CardGamePlan | null {
     if (!isRecord(game) || !isNonNegativeInteger(game.progress) || typeof game.done !== "boolean") return null;
     games.push({ progress: game.progress, done: game.done });
   }
-  const { sweeps, sweepsDone } = value;
-  if (!isNonNegativeInteger(sweeps) || !isNonNegativeInteger(sweepsDone) || sweepsDone > sweeps) return null;
-  return { games, sweeps, sweepsDone };
+  const { sweeps, sweepsDone, editedAt } = value;
+  if (!isNonNegativeInteger(sweeps) || !isNonNegativeInteger(sweepsDone)) return null;
+  if (editedAt === undefined) return { games, sweeps, sweepsDone };
+  if (!isNonNegativeInteger(editedAt)) return null;
+  return { games, sweeps, sweepsDone, editedAt };
 }
 
 export function normalizeCardGamePlannerProgress(value: unknown): CardGamePlannerProgress | null {

@@ -24,7 +24,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
     return data({ success: false, error: t.invalidInput }, { status: 400 });
   }
   const plan = normalizeCardGamePlan(body.plan);
-  if (!plan) return data({ success: false, error: t.invalidInput }, { status: 400 });
+  if (!plan || plan.editedAt === undefined) return data({ success: false, error: t.invalidInput }, { status: 400 });
   try {
     return data({ success: true, plan: await saveCardGamePlan(env, sensei.id, body.shopStateUid, plan, { ctx }) });
   } catch {

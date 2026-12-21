@@ -166,7 +166,19 @@ export async function saveJankenPlannerEntry(
   );
 }
 
-/** Saves the card game plan of one shop state. The latest save wins: the plan is one small value one person edits. */
+// Thrown inside the save's transaction to leave without writing; it carries the plan that is stored.
+class StaleCardGamePlanSignal extends Error {
+  constructor(readonly stored: CardGamePlan) {
+    super("The stored card game plan is newer.");
+  }
+}
+
+/**
+ * Saves the card game plan of one shop state when its `editedAt` is newer than the stored plan's; otherwise it writes
+ * nothing and returns the stored plan. A request that arrives late (a save in flight when the page left, then the save the
+ * page sent on leaving) can then not overwrite the newer edit. A stored plan without a stamp is the oldest. The comparison
+ * and the write run in the same transaction, which holds the user's planner state lock.
+ */
 export async function saveCardGamePlan(
   env: Pick<Env, "HYPERDRIVE">,
   userId: number,
@@ -175,14 +187,24 @@ export async function saveCardGamePlan(
   options: PlannerStateDatabaseOptions = {},
 ): Promise<CardGamePlan> {
   const plan = normalizeCardGamePlan(submitted);
-  if (!plan) throw new InvalidCardGamePlanError();
-  return updatePostgresPlannerStateDocument(
-    env,
-    userId,
-    async (_tx, document) => ({
-      document: { ...document, cardGameProgress: { ...document.cardGameProgress, [shopStateUid]: plan } },
-      result: plan,
-    }),
-    { ...options, retryable: true },
-  );
+  if (!plan || plan.editedAt === undefined) throw new InvalidCardGamePlanError();
+  const { editedAt } = plan;
+  try {
+    return await updatePostgresPlannerStateDocument(
+      env,
+      userId,
+      async (_tx, document) => {
+        const stored = document.cardGameProgress?.[shopStateUid] ?? null;
+        if (stored && (stored.editedAt ?? -1) >= editedAt) throw new StaleCardGamePlanSignal(stored);
+        return {
+          document: { ...document, cardGameProgress: { ...document.cardGameProgress, [shopStateUid]: plan } },
+          result: plan,
+        };
+      },
+      { ...options, retryable: true },
+    );
+  } catch (error) {
+    if (error instanceof StaleCardGamePlanSignal) return error.stored;
+    throw error;
+  }
 }

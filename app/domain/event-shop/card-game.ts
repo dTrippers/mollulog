@@ -88,7 +88,12 @@ export type CardGamePlan = {
   games: CardGameGame[];
   // sweeps after the first full clear, and how many of them are already done
   sweeps: number;
+  // Not capped by `sweeps` as it is stored: typing the sweep count passes through smaller numbers, and the done count
+  // must survive them. Readers cap it (`sweepsDoneOf`).
   sweepsDone: number;
+  // When the Sensei last changed the plan, in client milliseconds. The account keeps the plan with the newest stamp, so
+  // a request that arrives late cannot overwrite a newer one. A plan saved without a stamp is the oldest.
+  editedAt?: number;
 };
 
 export type CardGameTotal = { resource: CardGameResource; quantity: number };

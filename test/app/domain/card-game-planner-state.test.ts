@@ -41,12 +41,25 @@ describe("card game plan storage", () => {
       ["a fractional progress", { ...plan, games: [{ progress: 1.5, done: false }] }],
       ["a game without done", { ...plan, games: [{ progress: 1 }] }],
       ["a negative sweep count", { ...plan, sweeps: -1 }],
-      ["more sweeps done than planned", { ...plan, sweeps: 1, sweepsDone: 2 }],
+      ["an edit stamp that is not a count", { ...plan, editedAt: "now" }],
+      ["a negative edit stamp", { ...plan, editedAt: -1 }],
       ["a missing sweep count", { games: plan.games }],
       ["a string", "plan"],
       ["null", null],
     ])("rejects %s", (_name, value) => {
       expect(normalizeCardGamePlan(value)).toBeNull();
+    });
+
+    it("keeps more sweeps done than sweeps, which are read capped", () => {
+      expect(normalizeCardGamePlan({ ...plan, sweeps: 1, sweepsDone: 10 })).toEqual({ ...plan, sweeps: 1, sweepsDone: 10 });
+    });
+
+    it("keeps the edit stamp when there is one, and has none when there is not", () => {
+      expect(normalizeCardGamePlan({ ...plan, editedAt: 1_700_000_000_000 })).toEqual({
+        ...plan,
+        editedAt: 1_700_000_000_000,
+      });
+      expect(normalizeCardGamePlan(plan)).not.toHaveProperty("editedAt");
     });
 
     it("drops fields it does not know", () => {
