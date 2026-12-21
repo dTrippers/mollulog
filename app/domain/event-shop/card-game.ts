@@ -15,6 +15,10 @@ export type CardGamePerk = {
   shopOrder: number;
 };
 
+export type CardGameStriker = { uid: string; name: string; maxHealth: number; exCost: number };
+
+export type CardGameDeckCard = { uid: string; name: string; cost: number; copies: number };
+
 export type CardGameFloor = { floor: number; mapCount: number; nodesPerPath: number };
 
 // One source reward tier: the rows paid at exactly `minPoint` (a run receives every tier up to its progress).
@@ -33,6 +37,8 @@ export type CardGameConfig = {
   entryCost: RewardItem;
   perkCostResource: CardGameResource | null;
   perks: CardGamePerk[];
+  startingStrikers: CardGameStriker[];
+  startingDeck: CardGameDeckCard[];
   floors: CardGameFloor[];
   rewardTiers: CardGameRewardTier[];
   // null while the data has no mission information
@@ -47,6 +53,8 @@ export type CardGameDisplay = {
   stageColumnOrder: CardGameResource[];
   // materials shown in small groups under the result's rewards, one group per kind
   growthGroups: CardGameResource[][];
+  // the growth material of the starting student that the game text names; null when no reward is one
+  studentGrowth: CardGameResource | null;
 };
 
 // The event shop's calculation, which the shop currency comparison reads. null while it is not ready.
@@ -344,7 +352,9 @@ export function buildPerkTree(perks: readonly CardGamePerk[]): CardGamePerkTree 
   const levelOf = sorted.map((perk) => depthOf(perk));
   const depthCount = levelOf.length ? Math.max(...levelOf) + 1 : 0;
   const grouped: CardGamePerk[][] = Array.from({ length: depthCount }, () => []);
-  sorted.forEach((perk, index) => grouped[levelOf[index]].push(perk));
+  sorted.forEach((perk, index) => {
+    grouped[levelOf[index]].push(perk);
+  });
   const columns = Math.max(1, ...grouped.map((level) => level.length));
   let cumulative = 0;
   const cumulativeByUid = new Map<string, number>();
@@ -423,4 +433,25 @@ export function placeAxisMarkers(boxes: readonly AxisMarkerBox[], axisWidth: num
     }
   }
   return placed.map(({ id, left, lane }) => ({ id, left, lane }));
+}
+
+// The run numbers under the axis: each is centered under its run, kept inside the axis, and dropped to the next row when
+// it would touch a number already placed there. Items are sorted by run.
+export type AxisNumberBox = { id: string; x: number; width: number };
+export type AxisNumberPlacement = { id: string; left: number; row: number };
+
+export function placeAxisNumbers(boxes: readonly AxisNumberBox[], axisWidth: number, gap = 4): AxisNumberPlacement[] {
+  const rowEnds: number[] = [];
+  return [...boxes]
+    .sort((a, b) => a.x - b.x)
+    .map(({ id, x, width }) => {
+      const left = Math.min(Math.max(x - width / 2, 0), Math.max(0, axisWidth - width));
+      let row = rowEnds.findIndex((end) => end + gap <= left);
+      if (row < 0) {
+        row = rowEnds.length;
+        rowEnds.push(Number.NEGATIVE_INFINITY);
+      }
+      rowEnds[row] = left + width;
+      return { id, left, row };
+    });
 }

@@ -9,6 +9,7 @@ import {
   cumulativeStageRewards,
   evaluateCardGamePlan,
   placeAxisMarkers,
+  placeAxisNumbers,
 } from "~/domain/event-shop/card-game";
 import {
   CARD_GAME_FIXTURE_EXPECTED,
@@ -89,7 +90,14 @@ describe("card game plan evaluation", () => {
 
   it("settles the games after the first full clear at the maximum and keeps sweeps out before it", () => {
     const view = cardGameFixtureView();
-    const runs = cardGameRuns(view.config, { games: [{ progress: 21, done: false }, { progress: 3, done: false }], sweeps: 2, sweepsDone: 5 });
+    const runs = cardGameRuns(view.config, {
+      games: [
+        { progress: 21, done: false },
+        { progress: 3, done: false },
+      ],
+      sweeps: 2,
+      sweepsDone: 5,
+    });
     expect(runs.map(({ progress, sweep, done }) => [progress, sweep, done])).toEqual([
       [21, false, false],
       [21, false, false],
@@ -147,8 +155,12 @@ describe("card game stage rewards", () => {
         .reduce((sum, { quantity }) => sum + quantity, 0);
     expect(bundleTotal("산해경 다원의 명차")).toBe(10);
     expect(bundleTotal("이치카(수영복)의 엘레프")).toBe(5);
-    expect(table.bundles.map(({ rewards }) => rewards.map(({ resource }) => resource.resourceName))[0]).toContain("토템폴 조각");
-    expect(table.bundles[2].rewards.map(({ resource }) => resource.resourceName)).toContain("온전한 머리가 자라는 인형");
+    expect(table.bundles.map(({ rewards }) => rewards.map(({ resource }) => resource.resourceName))[0]).toContain(
+      "토템폴 조각",
+    );
+    expect(table.bundles[2].rewards.map(({ resource }) => resource.resourceName)).toContain(
+      "온전한 머리가 자라는 인형",
+    );
   });
 });
 
@@ -184,8 +196,27 @@ describe("goal axis marker placement", () => {
     expect(placements).toHaveLength(4);
     for (const lane of new Set(placements.map(({ lane }) => lane))) {
       const row = placements.filter((placement) => placement.lane === lane).sort((a, b) => a.left - b.left);
-      row.slice(1).forEach((placement, index) => expect(placement.left).toBeGreaterThanOrEqual(row[index].left + 44));
+      row.slice(1).forEach((placement, index) => {
+        expect(placement.left).toBeGreaterThanOrEqual(row[index].left + 44);
+      });
     }
+  });
+});
+
+describe("goal axis numbers", () => {
+  it("keeps numbers inside the axis and moves a colliding one to the next row", () => {
+    const placements = placeAxisNumbers(
+      [
+        { id: "1", x: 2, width: 12 },
+        { id: "3", x: 10, width: 12 },
+        { id: "10", x: 200, width: 30 },
+      ],
+      220,
+    );
+    expect(placements.find(({ id }) => id === "1")).toEqual({ id: "1", left: 0, row: 0 });
+    expect(placements.find(({ id }) => id === "3")?.row).toBe(1);
+    const last = placements.find(({ id }) => id === "10");
+    expect(last).toEqual({ id: "10", left: 185, row: 0 });
   });
 });
 

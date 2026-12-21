@@ -96,7 +96,20 @@ const display: CardGameView["display"] = {
     [TOTEM_1, TOTEM_2, TOTEM_3, TOTEM_4],
     [DOLL_1, DOLL_2, DOLL_3, DOLL_4],
   ],
+  studentGrowth: ELEPH,
 };
+
+const startingStrikers: CardGameView["config"]["startingStrikers"] = [
+  { uid: "striker-ichika-swimsuit", name: "이치카(수영복)", maxHealth: 8, exCost: 2 },
+];
+
+const startingDeck: CardGameView["config"]["startingDeck"] = [
+  { uid: "card-1", name: "전속 전진", cost: 1, copies: 2 },
+  { uid: "card-2", name: "난공불락", cost: 1, copies: 2 },
+  { uid: "card-3", name: "작열하는 더위", cost: 1, copies: 2 },
+  { uid: "card-4", name: "백화요란식 제압술", cost: 1, copies: 2 },
+  { uid: "card-5", name: "장전된 물총", cost: 1, copies: 2 },
+];
 
 // The shop calculator's state for the example plans: every limited product picked, no 산해경 다원의 명차 owned.
 export const CARD_GAME_FIXTURE_SHOP_REQUIRED = 186;
@@ -108,6 +121,8 @@ export function cardGameFixtureView(options: { held?: number; withMissions?: boo
       entryCost: item(ARMBAND, 2000),
       perkCostResource: PERK_CURRENCY,
       perks,
+      startingStrikers,
+      startingDeck,
       floors,
       rewardTiers,
       missions: withMissions ? missions : null,
