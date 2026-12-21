@@ -570,8 +570,11 @@ export function flushGuestPlannerEventShopPlan(
   return updateGuestPlannerImmediately((envelope) => mergeGuestPlannerEventShopPlan(envelope, { ...plan, baseState }));
 }
 
-/** Writes the card game plan against a fresh synchronous storage read, for a page that is about to go away. */
-export function flushGuestPlannerCardGamePlan(shopStateUid: string, plan: CardGamePlan): GuestPlannerSnapshot {
+/**
+ * Writes the card game plan against a fresh synchronous storage read. Every edit of the plan is one such write, so the
+ * writes happen in the order of the edits, and the last edit is stored the moment it is made.
+ */
+export function writeGuestPlannerCardGamePlan(shopStateUid: string, plan: CardGamePlan): GuestPlannerSnapshot {
   return updateGuestPlannerImmediately((envelope) => setGuestPlannerCardGamePlan(envelope, shopStateUid, plan));
 }
 

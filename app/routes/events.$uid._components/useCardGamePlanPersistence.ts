@@ -1,25 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import type { CardGamePlan } from "~/domain/event-shop/card-game";
-import { clampSweepsDone, defaultCardGamePlan } from "~/domain/event-shop/card-game-plan";
-import { setGuestPlannerCardGamePlan } from "~/domain/guest-planner";
-import { normalizeCardGamePlan } from "~/domain/planner-state";
+import { defaultCardGamePlan } from "~/domain/event-shop/card-game-plan";
+import { writeGuestPlannerCardGamePlan } from "~/lib/guest-planner.client";
 import type { CardGamePlanPersistenceState } from "~/lib/event-shop/plan-context";
-import { flushGuestPlannerCardGamePlan, updateGuestPlanner } from "~/lib/guest-planner.client";
 import { cardGameLocale } from "~/locales/ko";
 
 type CardGameSaveResponse = { success?: boolean; error?: string; plan?: CardGamePlan };
 
 const SAVE_DELAY_MS = 800;
 
-// What would be saved: the sweeps done are held back to the sweeps only here, so editing the sweep count does not lose them.
-function savablePlan(plan: CardGamePlan): CardGamePlan {
-  return clampSweepsDone(plan);
+// What a plan holds, without the stamp of its last edit: two plans with the same key are the same plan to the Sensei.
+function contentKey(plan: CardGamePlan | null): string {
+  return JSON.stringify(plan && { games: plan.games, sweeps: plan.sweeps, sweepsDone: plan.sweepsDone });
 }
 
-function planKey(plan: CardGamePlan | null): string {
-  const savable = plan && savablePlan(plan);
-  return JSON.stringify(savable && (normalizeCardGamePlan(savable) ?? savable));
+function stampOf(plan: CardGamePlan | null): number {
+  return plan?.editedAt ?? 0;
 }
 
 // Sends the account's plan so that it still arrives while the page is going away.
@@ -36,9 +33,15 @@ function sendAccountPlanOnLeave(shopStateUid: string, plan: CardGamePlan) {
   }
 }
 
-// Keeps the card game plan the Sensei edits and saves it apart from the shop plan: to the account when signed in, to
-// the browser otherwise. A plan that equals the default and was never saved is not saved, so visiting the screen
-// leaves nothing behind. The plan the shop calculator counts is null until a plan exists.
+// Keeps the card game plan the Sensei edits and saves it apart from the shop plan: to the browser when signed out, to the
+// account otherwise. A plan that equals the default and was never saved is not saved, so visiting the screen leaves
+// nothing behind. The plan the shop calculator counts is null until a plan exists.
+//
+// Every edit is stamped with the time it was made, and the newest stamp wins wherever plans meet.
+// - Signed out: each edit is written to the browser at once, in order, by one synchronous write. There is no delay to
+//   leave early and no second writer to overtake it.
+// - Signed in: the plan is sent a moment after the last edit, and at once when the page unmounts or hides. The server keeps
+//   the plan with the newer stamp, so a request that arrives late cannot overwrite a newer edit.
 export function useCardGamePlanPersistence({
   shopStateUid,
   signedIn,
@@ -60,58 +63,69 @@ export function useCardGamePlanPersistence({
   const lastExternalRef = useRef(savedPlan);
   const submittedRef = useRef<CardGamePlan | null>(null);
   const handledResponseRef = useRef<unknown>(null);
-  const guestSaveInFlightRef = useRef(false);
   const flushedKeyRef = useRef<string | null>(null);
-  const [guestSaving, setGuestSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const setPlan = useCallback((next: CardGamePlan) => {
+  // The plan the page shows changes to a plan that is already saved (the loader's, or the one the server kept).
+  const adoptPlan = useCallback((next: CardGamePlan) => {
     planRef.current = next;
     setPlanState(next);
   }, []);
 
-  const isDirty = planKey(plan) !== planKey(stored ?? defaultCardGamePlan());
-
-  // The loader's saved plan changes when the shop changes or the page reloads its data. An untouched plan follows it.
-  useEffect(() => {
-    const shopChanged = loadedShopStateUidRef.current !== shopStateUid;
-    const savedChanged = planKey(lastExternalRef.current) !== planKey(savedPlan);
-    if (!shopChanged && !savedChanged) return;
-    loadedShopStateUidRef.current = shopStateUid;
-    lastExternalRef.current = savedPlan;
-    const untouched = planKey(planRef.current) === planKey(storedRef.current ?? defaultCardGamePlan());
-    if (shopChanged || untouched) {
-      submittedRef.current = null;
-      setSaveError(null);
-      setStored(savedPlan);
-      setPlan(savedPlan ?? defaultCardGamePlan());
-    }
-  }, [savedPlan, setPlan, shopStateUid]);
-
-  const saveGuestPlan = useCallback(
-    async (submitted: CardGamePlan) => {
-      if (guestSaveInFlightRef.current) return;
-      guestSaveInFlightRef.current = true;
-      setGuestSaving(true);
-      setSaveError(null);
+  const writeGuestPlan = useCallback(
+    (next: CardGamePlan) => {
       try {
-        const snapshot = await updateGuestPlanner((envelope) =>
-          setGuestPlannerCardGamePlan(envelope, shopStateUid, savablePlan(submitted)),
-        );
-        if (snapshot.status !== "ready") {
-          setSaveError(cardGameLocale.save.guestFailed);
+        if (writeGuestPlannerCardGamePlan(shopStateUid, next).status === "ready") {
+          setStored(next);
+          setSaveError(null);
           return;
         }
-        setStored(savablePlan(submitted));
       } catch {
-        setSaveError(cardGameLocale.save.guestFailed);
-      } finally {
-        guestSaveInFlightRef.current = false;
-        setGuestSaving(false);
+        // Reported below, as for any write the browser refuses.
       }
+      setSaveError(cardGameLocale.save.guestFailed);
     },
     [shopStateUid],
   );
+
+  // An edit by the Sensei. Its stamp is later than the plan's before it, even within one millisecond.
+  const setPlan = useCallback(
+    (next: CardGamePlan) => {
+      const stamped = { ...next, editedAt: Math.max(Date.now(), stampOf(planRef.current) + 1) };
+      adoptPlan(stamped);
+      if (signedIn) return;
+      if (contentKey(stamped) === contentKey(storedRef.current ?? defaultCardGamePlan())) return;
+      writeGuestPlan(stamped);
+    },
+    [adoptPlan, signedIn, writeGuestPlan],
+  );
+
+  const isDirty = contentKey(plan) !== contentKey(stored ?? defaultCardGamePlan());
+
+  // The loader's saved plan, or the browser's, changes when the shop changes, the page reloads its data, or this page
+  // wrote it. The newest stamp wins: a saved plan that is the plan on screen or older than it changes nothing, so the
+  // echo of a write cannot reset what the Sensei is typing. An untouched plan follows a saved plan that is not older.
+  useEffect(() => {
+    const shopChanged = loadedShopStateUidRef.current !== shopStateUid;
+    const savedChanged = JSON.stringify(lastExternalRef.current) !== JSON.stringify(savedPlan);
+    if (!shopChanged && !savedChanged) return;
+    loadedShopStateUidRef.current = shopStateUid;
+    lastExternalRef.current = savedPlan;
+    const local = planRef.current;
+    if (!shopChanged && savedPlan && JSON.stringify(savedPlan) === JSON.stringify(local)) {
+      setStored(savedPlan);
+      return;
+    }
+    const untouched = contentKey(local) === contentKey(storedRef.current ?? defaultCardGamePlan());
+    const newer = stampOf(savedPlan) > stampOf(local);
+    const older = stampOf(savedPlan) < stampOf(local);
+    if (shopChanged || (untouched && !older) || newer) {
+      submittedRef.current = null;
+      setSaveError(null);
+      setStored(savedPlan);
+      adoptPlan(savedPlan ?? defaultCardGamePlan());
+    }
+  }, [adoptPlan, savedPlan, shopStateUid]);
 
   const submitAccountPlan = useCallback(
     (submitted: CardGamePlan) => {
@@ -119,7 +133,7 @@ export function useCardGamePlanPersistence({
       setSaveError(null);
       try {
         fetcher.submit(
-          { shopStateUid, plan: savablePlan(submitted) },
+          { shopStateUid, plan: submitted },
           { method: "post", action: "/api/planner/card-game", encType: "application/json" },
         );
       } catch {
@@ -134,45 +148,37 @@ export function useCardGamePlanPersistence({
     const response = fetcher.data;
     if (!response || handledResponseRef.current === response) return;
     handledResponseRef.current = response;
+    const submitted = submittedRef.current;
+    submittedRef.current = null;
     if (response.success && response.plan) {
-      submittedRef.current = null;
       setStored(response.plan);
       setSaveError(null);
+      // The server kept a plan newer than the one sent, which another page saved: that plan is the plan now.
+      if (submitted && stampOf(response.plan) > stampOf(planRef.current)) adoptPlan(response.plan);
     } else {
-      submittedRef.current = null;
       setSaveError(response.error ?? cardGameLocale.save.failed);
     }
-  }, [fetcher.data]);
+  }, [adoptPlan, fetcher.data]);
 
-  // Saves the plan a moment after the last change. A failed save waits for the retry button instead of looping.
+  // Signed in: sends the plan a moment after the last change. A failed save waits for the retry button instead of looping.
   useEffect(() => {
-    if (!isDirty || saveError || guestSaving || guestSaveInFlightRef.current || fetcher.state !== "idle") return;
-    const timeout = setTimeout(() => {
-      if (signedIn) submitAccountPlan(plan);
-      else void saveGuestPlan(plan);
-    }, SAVE_DELAY_MS);
+    if (!signedIn || !isDirty || saveError || fetcher.state !== "idle") return;
+    const timeout = setTimeout(() => submitAccountPlan(plan), SAVE_DELAY_MS);
     return () => clearTimeout(timeout);
-  }, [fetcher.state, guestSaving, isDirty, plan, saveError, saveGuestPlan, signedIn, submitAccountPlan]);
+  }, [fetcher.state, isDirty, plan, saveError, signedIn, submitAccountPlan]);
 
-  // An edit made in the last moments before the page goes away (a link, a reload, closing the tab) is saved at once
-  // instead of waiting for the delay: to the browser synchronously, to the account by a request that outlives the page.
-  // A plan that is saved already, or was flushed a moment ago by the page hiding, is not sent again.
+  // Signed in: an edit made in the last moments before the page goes away (a link, a reload, closing the tab) is sent at
+  // once by a request that outlives the page. A plan that is saved already, or was sent a moment ago by the page hiding,
+  // is not sent again. If an earlier request is still on its way, the newer stamp decides on the server.
   useEffect(() => {
+    if (!signedIn) return;
     const flush = () => {
       const latest = planRef.current;
-      const key = planKey(latest);
-      if (key === planKey(storedRef.current ?? defaultCardGamePlan()) || key === flushedKeyRef.current) return;
-      flushedKeyRef.current = key;
-      const savable = savablePlan(latest);
-      if (signedIn) {
-        sendAccountPlanOnLeave(shopStateUid, savable);
+      const key = JSON.stringify(latest);
+      if (contentKey(latest) === contentKey(storedRef.current ?? defaultCardGamePlan()) || key === flushedKeyRef.current)
         return;
-      }
-      try {
-        if (flushGuestPlannerCardGamePlan(shopStateUid, savable).status === "ready") setStored(savable);
-      } catch {
-        // The browser refused the write while the page is leaving; the debounced save has already reported failures.
-      }
+      flushedKeyRef.current = key;
+      sendAccountPlanOnLeave(shopStateUid, latest);
     };
     window.addEventListener("pagehide", flush);
     return () => {
@@ -181,7 +187,14 @@ export function useCardGamePlanPersistence({
     };
   }, [shopStateUid, signedIn]);
 
-  const retrySave = useCallback(() => setSaveError(null), []);
+  // The browser write is retried by writing the plan again; the account save is retried by the effect above.
+  const retrySave = useCallback(() => {
+    if (signedIn) {
+      setSaveError(null);
+      return;
+    }
+    writeGuestPlan(planRef.current);
+  }, [signedIn, writeGuestPlan]);
 
   return {
     plan,
@@ -189,7 +202,7 @@ export function useCardGamePlanPersistence({
     // What the shop calculator counts: nothing until a plan is saved or the Sensei changes the default.
     calculationPlan: stored === null && !isDirty ? null : plan,
     persistence: {
-      isSaving: guestSaving || fetcher.state !== "idle",
+      isSaving: fetcher.state !== "idle",
       saveError,
       retrySave,
     } satisfies CardGamePlanPersistenceState,

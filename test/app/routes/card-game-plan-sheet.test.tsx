@@ -5,7 +5,6 @@ import { TextDecoder, TextEncoder } from "node:util";
 import { createElement, useState } from "react";
 import { type CardGamePlan, evaluateCardGamePlan } from "~/domain/event-shop/card-game";
 import { cardGameFixtureView } from "~/domain/event-shop/card-game-fixture";
-import { clampSweepsDone } from "~/domain/event-shop/card-game-plan";
 import { cardGameLocale } from "~/locales/ko";
 
 // react-router needs these in jsdom, so the sheet (which imports it) is loaded after them.
@@ -48,6 +47,5 @@ describe("CardGamePlanSheet sweep count", () => {
     fireEvent.change(sweeps, { target: { value: "17" } });
     expect(latestPlan).toMatchObject({ sweeps: 17, sweepsDone: 10 });
     expect(done()).toBe("10");
-    expect(clampSweepsDone(latestPlan)).toBe(latestPlan);
   });
 });

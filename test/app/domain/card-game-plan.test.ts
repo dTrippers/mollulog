@@ -2,7 +2,6 @@ import { describe, expect, it } from "@jest/globals";
 import { cardGameFixtureView } from "~/domain/event-shop/card-game-fixture";
 import {
   addGame,
-  clampSweepsDone,
   defaultCardGamePlan,
   hasFullClear,
   pressGameProgressCell,
@@ -37,7 +36,7 @@ describe("card game plan edits", () => {
     const plan = setSweepsDone(setSweeps(defaultCardGamePlan(), 7), 5);
     expect(plan).toMatchObject({ sweeps: 7, sweepsDone: 5 });
     expect(sweepsDoneOf(setSweeps(plan, 3))).toBe(3);
-    expect(clampSweepsDone(setSweeps(plan, 3))).toMatchObject({ sweeps: 3, sweepsDone: 3 });
+    expect(setSweeps(plan, 3)).toMatchObject({ sweeps: 3, sweepsDone: 5 });
     expect(setSweepsDone(plan, 99).sweepsDone).toBe(7);
     expect(setSweeps(plan, Number.NaN).sweeps).toBe(0);
   });
@@ -47,13 +46,13 @@ describe("card game plan edits", () => {
     const start = setSweepsDone(setSweeps(defaultCardGamePlan(), 19), 10);
     const passing = setSweeps(start, 1);
     expect(sweepsDoneOf(passing)).toBe(1);
-    expect(clampSweepsDone(passing)).toMatchObject({ sweeps: 1, sweepsDone: 1 });
+    expect(passing).toMatchObject({ sweeps: 1, sweepsDone: 10 });
     const end = setSweeps(passing, 17);
     expect(end).toMatchObject({ sweeps: 17, sweepsDone: 10 });
     expect(sweepsDoneOf(end)).toBe(10);
-    expect(clampSweepsDone(end)).toBe(end);
-    // The sweeps done never go above the sweeps once the plan is saved.
-    expect(clampSweepsDone(setSweeps(start, 0))).toMatchObject({ sweeps: 0, sweepsDone: 0 });
+    // Read with no sweeps, the sweeps done are none; the stored value is still the 10.
+    expect(sweepsDoneOf(setSweeps(start, 0))).toBe(0);
+    expect(setSweeps(start, 0).sweepsDone).toBe(10);
   });
 
   it("marks a game settled and knows when a game is a full clear", () => {
