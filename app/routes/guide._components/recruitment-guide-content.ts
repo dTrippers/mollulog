@@ -8,7 +8,7 @@ export type RecruitmentQuestionId = "types" | "rate" | "stack-mileage" | "carry-
 // its place on the topic screen, and the screen's own question list jumps to the same ids.
 export const RECRUITMENT_GUIDE_QUESTIONS: readonly { id: RecruitmentQuestionId; title: string; shortTitle: string }[] =
   [
-    { id: "types", title: "모집 종류는 무엇이 다른가요?", shortTitle: "모집 종류" },
+    { id: "types", title: "모집 종류에는 무엇이 있나요?", shortTitle: "모집 종류" },
     { id: "rate", title: "픽업 학생은 얼마나 자주 나오나요?", shortTitle: "픽업 확률" },
     { id: "stack-mileage", title: "스택과 마일리지는 어떻게 다른가요?", shortTitle: "스택과 마일리지" },
     { id: "carry-over", title: "쌓은 스택은 다음에 어떤 모집에서 쓸 수 있나요?", shortTitle: "스택 이월" },

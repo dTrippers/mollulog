@@ -87,7 +87,7 @@ describe("recruitment guide structure", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "모집" })).not.toBeNull();
     expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
-      "모집 종류는 무엇이 다른가요?",
+      "모집 종류에는 무엇이 있나요?",
       "픽업 학생은 얼마나 자주 나오나요?",
       "스택과 마일리지는 어떻게 다른가요?",
       "쌓은 스택은 다음에 어떤 모집에서 쓸 수 있나요?",

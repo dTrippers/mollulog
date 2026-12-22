@@ -17,12 +17,13 @@ import { GuideQuestion, guidePanelClassName, guideProseClassName } from "./Guide
 
 const subheadingClassName = "mt-6 text-[0.9375rem] leading-snug font-semibold text-v2-fg";
 
-// A term as the community and the game each say it: a row of a definition list. No borders; the rows are spaced apart.
+// A term as the community and the game each say it: a row of a definition list, read as a table, so a line
+// divides the rows.
 function TermList({ rows }: { rows: readonly { term: string; gameTerm?: string; description: string }[] }) {
   return (
-    <dl className="mt-3 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-4 @min-[34rem]/guide:grid-cols-[8rem_minmax(0,1fr)]">
+    <dl className="mt-3 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 @min-[34rem]/guide:grid-cols-[8rem_minmax(0,1fr)]">
       {rows.map((row) => (
-        <div key={row.term} className="col-span-2 grid grid-cols-subgrid">
+        <div key={row.term} className="col-span-2 grid grid-cols-subgrid border-t border-v2-divider py-2.5">
           <dt className="text-[0.9375rem] leading-snug font-semibold text-v2-fg">
             {row.term}
             {row.gameTerm ? (
@@ -41,8 +42,8 @@ export function TypesQuestion({ id, title }: { id: string; title: string }) {
   return (
     <GuideQuestion id={id} title={title}>
       <p className={guideProseClassName}>
-        픽업이 끝난 뒤에도 그 학생을 모집할 수 있는지가 다릅니다. 통상과 한정은 커뮤니티에서 많이 쓰는 이름이고,
-        게임에서는 픽업 모집과 특별 픽업 모집이라고 합니다.
+        모집은 크게 픽업이 끝난 뒤 픽업 학생을 어디에서 모집할 수 있는지에 따라 통상, 한정, 페스로 나뉩니다. 통상과
+        한정은 커뮤니티에서 많이 쓰는 이름이고, 게임에서는 픽업 모집과 특별 픽업 모집이라고 합니다.
       </p>
       <TermList
         rows={[
