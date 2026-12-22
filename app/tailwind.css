@@ -1260,6 +1260,11 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   transition: opacity var(--transition-duration-v2-slow) var(--ease-v2-standard);
 }
 
+/* On the start screen the composer is in the page flow, where the veil would widen a phone's page. */
+.v2-chat-root[data-start="true"] .v2-chat-composer::before {
+  display: none;
+}
+
 .v2-chat-composer[data-covers="true"]::before {
   opacity: 1;
 }

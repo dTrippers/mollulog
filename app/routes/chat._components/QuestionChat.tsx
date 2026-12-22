@@ -36,6 +36,7 @@ import {
   chatAnswerCopyText,
   isChatMessageInterrupted,
 } from "~/domain/chat-conversation";
+import { getContentScrollContainer } from "~/lib/content-scroll-restoration";
 import { cn } from "~/lib/utils";
 import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question-contract";
 import { bossImageUrl } from "~/models/assets";
@@ -49,6 +50,7 @@ import {
   reconcileChatTurns,
   settledChatTurnState,
 } from "./chat-ui-state";
+import { scrollAnswerEndAboveComposer } from "./scroll-answer-end";
 
 export type ChatAskHandlers = {
   onStarted: (started: { conversationUid: string; messageUid: string }) => void;
@@ -521,6 +523,7 @@ export function QuestionChat({
   const glideFromTop = useRef<number | null>(null);
   const scrollQuestionId = useRef<string | null>(null);
   const scrollConversationEnd = useRef(false);
+  const stopAnswerScroll = useRef<(() => void) | null>(null);
   const isComposing = useRef(false);
   const focusDraftAfterConsent = useRef(false);
   const [composerHeight, setComposerHeight] = useState(0);
@@ -620,6 +623,7 @@ export function QuestionChat({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      stopAnswerScroll.current?.();
     };
   }, []);
 
@@ -713,9 +717,8 @@ export function QuestionChat({
       scrollConversationEnd.current = false;
       const answer = latestTurnRef.current?.lastElementChild;
       const composer = composerRef.current;
-      if (answer && composer && answer.getBoundingClientRect().bottom > composer.getBoundingClientRect().top) {
-        answer.scrollIntoView({ behavior: "smooth", block: "end" });
-      }
+      stopAnswerScroll.current?.();
+      if (answer && composer) stopAnswerScroll.current = scrollAnswerEndAboveComposer(answer, composer);
     }
   });
 
@@ -779,6 +782,7 @@ export function QuestionChat({
       return;
     }
 
+    stopAnswerScroll.current?.();
     setComposerError(null);
     setDraft("");
     setPending(true);
@@ -806,12 +810,17 @@ export function QuestionChat({
         ),
       );
     } else {
-      if (turns.length === 0) glideFromTop.current = frameRef.current?.getBoundingClientRect().top ?? null;
+      if (turns.length === 0) {
+        glideFromTop.current = frameRef.current?.getBoundingClientRect().top ?? null;
+        // The first question stands at the top of the page, where root also puts the page when the address changes.
+        getContentScrollContainer()?.scrollTo({ top: 0 });
+      } else {
+        scrollQuestionId.current = id;
+      }
       setTurns((current) => [
         ...current,
         { id, key: id, question, personalMode: activePersonalMode, pending: true, localInFlight: true, fresh: true },
       ]);
-      scrollQuestionId.current = id;
     }
 
     try {
@@ -997,8 +1006,11 @@ export function QuestionChat({
                 key={turn.key}
                 ref={index === turns.length - 1 ? latestTurnRef : undefined}
                 id={`question-${turn.id}`}
-                // Stacked, the toolbar stays at the top of the screen, so a question scrolls to just below it.
-                className={cn(stacked ? "scroll-mt-16" : "scroll-mt-4", index === turns.length - 1 && "v2-chat-latest-turn")}
+                // Stacked, the site header and the toolbar stay at the top, so a question scrolls to just below them.
+                className={cn(
+                  stacked ? "scroll-mt-[calc(var(--mobile-header-height)+3.5rem)]" : "scroll-mt-4",
+                  index === turns.length - 1 && "v2-chat-latest-turn",
+                )}
               >
                 <div
                   style={entrance.style}
