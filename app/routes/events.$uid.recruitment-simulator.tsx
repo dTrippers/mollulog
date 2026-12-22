@@ -148,6 +148,14 @@ function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+/** Moves the bar from where the card's buttons were (`from`) to its own place, its buttons starting right on theirs. */
+function moveBarFromStart(bar: HTMLElement, buttons: DOMRect, from: DOMRect) {
+  bar.style.setProperty("--v2-move-x", `${from.left + from.width / 2 - (buttons.left + buttons.width / 2)}px`);
+  bar.style.setProperty("--v2-move-y", `${from.top - buttons.top}px`);
+  bar.classList.add("v2-move-in");
+  bar.addEventListener("animationend", () => bar.classList.remove("v2-move-in"), { once: true });
+}
+
 // `wide` is for the section that sticks (the bar): from two columns it must be a direct child of its column, because a sticky
 // box moves only inside its parent.
 function Section({ order, wide, children }: { order: string; wide?: boolean; children: ReactNode }) {
@@ -242,28 +250,37 @@ function RecruitmentSimulatorScreen({
     const newest = rowsRef.current?.lastElementChild;
     if (!(newest instanceof HTMLElement)) return;
     const bar = barRef.current;
-    const barCover = bar ? Math.max(0, window.innerHeight - bar.getBoundingClientRect().top) : 0;
+    // From its size and its resting place, not from where it is now: it may still be on its way down from the card.
+    const barCover = bar ? bar.offsetHeight + (Number.parseFloat(getComputedStyle(bar).bottom) || 0) : 0;
     newest.style.scrollMarginBottom = `${barCover + 12}px`;
     newest.scrollIntoView({ block: "end", behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }, [pullSignal]);
 
-  // On a wide screen the buttons sit in the empty results card until the first pull, and then in the floating bar. The
-  // button that was pressed is gone by then, so its focus goes to the same button of the bar.
+  // On a wide screen the buttons sit in the empty results card until the first pull, and then in the floating bar. The bar
+  // sets out from where the card's buttons were and moves down to its place, so the eye follows it there. The button that
+  // was pressed is gone by then, so its focus goes to the same button of the bar.
   const pulled = run.total > 0;
   const startRef = useRef<HTMLDivElement>(null);
-  const focusedStartButtonRef = useRef(-1);
+  const leftStartRef = useRef<{ place: DOMRect; focusedButton: number } | null>(null);
   const fromStart = (action: () => void) => () => {
-    const buttons = Array.from(startRef.current?.querySelectorAll("button") ?? []);
-    focusedStartButtonRef.current = buttons.findIndex((button) => button === document.activeElement);
+    const start = startRef.current;
+    if (start) {
+      const buttons = Array.from(start.querySelectorAll("button"));
+      leftStartRef.current = {
+        place: start.getBoundingClientRect(),
+        focusedButton: buttons.findIndex((button) => button === document.activeElement),
+      };
+    }
     action();
   };
   useLayoutEffect(() => {
-    const index = focusedStartButtonRef.current;
-    focusedStartButtonRef.current = -1;
-    if (!pulled || index < 0) return;
-    barRef.current
-      ?.querySelectorAll<HTMLElement>("[data-recruit-buttons] button")
-      [index]?.focus({ preventScroll: true });
+    const left = leftStartRef.current;
+    leftStartRef.current = null;
+    const bar = barRef.current;
+    const buttons = bar?.querySelector<HTMLElement>("[data-recruit-buttons]");
+    if (!pulled || !left || !bar || !buttons) return;
+    buttons.querySelectorAll("button")[left.focusedButton]?.focus({ preventScroll: true });
+    moveBarFromStart(bar, buttons.getBoundingClientRect(), left.place);
   }, [pulled]);
 
   const spending = calculateRecruitmentSpending({ ruleSet, pulls: run.total, freePulls });
@@ -358,11 +375,7 @@ function RecruitmentSimulatorScreen({
       completed={completed}
       onReset={simulator.requestReset}
       // Hidden by width in CSS, not by script, so the page looks the same before it is hydrated.
-      className={
-        pulled
-          ? "motion-safe:min-[1200px]:animate-[v2-fade-in_var(--transition-duration-v2-base)_var(--ease-v2-enter)]"
-          : HIDDEN_BY_CARD
-      }
+      className={pulled ? undefined : HIDDEN_BY_CARD}
       {...controls}
     />
   );
