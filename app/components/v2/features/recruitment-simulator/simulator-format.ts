@@ -20,10 +20,14 @@ export function formatTier3Rate(tier3: number, pulls: number): string {
   return pulls === 0 ? "0.0%" : `${((tier3 / pulls) * 100).toFixed(1)}%`;
 }
 
-/** Tick positions of a pulls axis, on round steps and at most seven of them so the labels fit a phone. */
+/**
+ * Tick positions of a pulls axis, on round steps. The labels have to fit a phone: at most seven of them, or five on an axis
+ * past 1,000 pulls, where most have four digits.
+ */
 export function getAxisTicks(axisMax: number): number[] {
   let step = axisMax <= 200 ? 50 : axisMax <= 500 ? 100 : 200;
-  while (axisMax / step > 6) step = String(step).startsWith("2") ? step * 2.5 : step * 2;
+  const maxSteps = axisMax <= 1000 ? 6 : 4;
+  while (axisMax / step > maxSteps) step = String(step).startsWith("2") ? step * 2.5 : step * 2;
   const ticks: number[] = [];
   for (let pulls = 0; pulls <= axisMax; pulls += step) ticks.push(pulls);
   return ticks;

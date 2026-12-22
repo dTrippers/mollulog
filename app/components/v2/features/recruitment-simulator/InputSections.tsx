@@ -123,12 +123,7 @@ function TargetSearchDialog({
     : [];
   return (
     <Dialog open={open} onClose={onClose} title="목표 학생을 선택해주세요" size="sm">
-      <SearchInput
-        aria-label="픽업 외 학생 검색"
-        placeholder="픽업 외 학생 검색"
-        value={query}
-        onChange={setQuery}
-      />
+      <SearchInput aria-label="픽업 외 학생 검색" placeholder="픽업 외 학생 검색" value={query} onChange={setQuery} />
       <div className="min-h-24 overflow-y-auto">
         {normalized && found.length === 0 ? (
           <p className="text-sm text-v2-fg-secondary">검색 결과가 없어요.</p>

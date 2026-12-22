@@ -24,9 +24,11 @@ describe("getAxisTicks", () => {
 
   it("widens the step on the axis of a long run, so the labels do not run into each other", () => {
     expect(getAxisTicks(3050)).toEqual([0, 1000, 2000, 3000]);
-    expect(getAxisTicks(12_000)).toEqual([0, 2000, 4000, 6000, 8000, 10_000, 12_000]);
+    expect(getAxisTicks(1400)).toEqual([0, 500, 1000]);
+    expect(getAxisTicks(3000)).toEqual([0, 1000, 2000, 3000]);
+    expect(getAxisTicks(12_000)).toEqual([0, 5000, 10_000]);
     for (let axisMax = 100; axisMax <= 40_000; axisMax += 50) {
-      expect(getAxisTicks(axisMax).length).toBeLessThanOrEqual(7);
+      expect(getAxisTicks(axisMax).length).toBeLessThanOrEqual(axisMax > 1000 ? 5 : 7);
     }
   });
 });
