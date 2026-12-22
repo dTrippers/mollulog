@@ -1,5 +1,6 @@
 import type { ApPlannerState } from "~/domain/ap-planner";
 import { DEFAULT_CARD_FLIP_STRATEGY } from "~/domain/event-shop";
+import type { CardGamePlan } from "~/domain/event-shop/card-game";
 import { type EventShopState, normalizeEventShopState } from "~/domain/event-shop-state";
 import type { GrowthPlannerState } from "~/domain/growth-planner";
 import type { GuestPyroxeneResources } from "~/domain/guest-pyroxene-planner";
@@ -71,6 +72,9 @@ export type JankenPlannerEntry = {
 
 export type JankenPlannerProgress = Record<string, JankenPlannerEntry>;
 
+// The card game plans, keyed by the shop state uid like the shop plan they belong to but stored apart from it.
+export type CardGamePlannerProgress = Record<string, CardGamePlan>;
+
 export type PlannerStateDocumentV1 = {
   schemaVersion: 1;
   pyroxene: {
@@ -82,6 +86,8 @@ export type PlannerStateDocumentV1 = {
   };
   eventShops: Record<string, EventShopState>;
   jankenProgress: JankenPlannerProgress;
+  // Absent until a card game plan is saved.
+  cardGameProgress?: CardGamePlannerProgress;
   ap: ApPlannerState | null;
   // The student growth planner's sort choice. Absent until the Sensei picks one; the default order applies meanwhile.
   growth?: GrowthPlannerState;
@@ -100,6 +106,7 @@ export type PlannerStateProjectionRows = {
   eventData: readonly unknown[];
   eventShops: readonly unknown[];
   jankenProgress?: unknown;
+  cardGameProgress?: unknown;
 };
 
 export class PlannerStateProjectionError extends Error {
@@ -180,6 +187,35 @@ export function normalizeJankenPlannerProgress(value: unknown): JankenPlannerPro
         targetEquipmentTier: targetEquipmentTier as number | null,
       },
     };
+  }
+  return result;
+}
+
+// A stored card game plan: at least one game and every count a non-negative integer. The sweeps done may exceed the
+// sweeps, which are read capped (see `sweepsDoneOf`). Progress is not bounded here because the floors it is read
+// against belong to the data, which clamps it.
+export function normalizeCardGamePlan(value: unknown): CardGamePlan | null {
+  if (!isRecord(value) || !Array.isArray(value.games) || value.games.length === 0) return null;
+  const games: CardGamePlan["games"] = [];
+  for (const game of value.games) {
+    if (!isRecord(game) || !isNonNegativeInteger(game.progress) || typeof game.done !== "boolean") return null;
+    games.push({ progress: game.progress, done: game.done });
+  }
+  const { sweeps, sweepsDone, editedAt } = value;
+  if (!isNonNegativeInteger(sweeps) || !isNonNegativeInteger(sweepsDone)) return null;
+  if (editedAt === undefined) return { games, sweeps, sweepsDone };
+  if (!isNonNegativeInteger(editedAt)) return null;
+  return { games, sweeps, sweepsDone, editedAt };
+}
+
+export function normalizeCardGamePlannerProgress(value: unknown): CardGamePlannerProgress | null {
+  if (value === undefined) return {};
+  if (!isRecord(value)) return null;
+  const result: CardGamePlannerProgress = {};
+  for (const [uid, raw] of Object.entries(value)) {
+    const plan = uid ? normalizeCardGamePlan(raw) : null;
+    if (!plan) return null;
+    result[uid] = plan;
   }
   return result;
 }
@@ -389,6 +425,8 @@ export function projectPlannerStateDocument(rows: PlannerStateProjectionRows): P
 
   const jankenProgress = normalizeJankenPlannerProgress(rows.jankenProgress);
   if (!jankenProgress) return invalid("janken_progress.payload");
+  const cardGameProgress = normalizeCardGamePlannerProgress(rows.cardGameProgress);
+  if (!cardGameProgress) return invalid("card_game_progress.payload");
 
   return {
     schemaVersion: 1,
@@ -401,6 +439,7 @@ export function projectPlannerStateDocument(rows: PlannerStateProjectionRows): P
     },
     eventShops: Object.fromEntries(Object.entries(eventShops).sort(([left], [right]) => left.localeCompare(right))),
     jankenProgress,
+    ...(Object.keys(cardGameProgress).length > 0 ? { cardGameProgress } : {}),
     ap: null,
   };
 }

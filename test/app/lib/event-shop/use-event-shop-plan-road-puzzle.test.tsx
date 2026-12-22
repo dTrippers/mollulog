@@ -161,6 +161,12 @@ const input: EventShopControllerInput = {
     overwrite: () => undefined,
     retrySave: () => undefined,
   },
+  cardGame: {
+    plan: { games: [{ progress: 0, done: false }], sweeps: 0, sweepsDone: 0 },
+    setPlan: () => undefined,
+    calculationPlan: null,
+    persistence: { isSaving: false, saveError: null, retrySave: () => undefined },
+  },
 };
 
 describe("useEventShopPlan road puzzle hold", () => {

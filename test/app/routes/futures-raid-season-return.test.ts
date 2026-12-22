@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { RaidSchedule, RaidScheduleListItem } from "~/models/raid";
 import { getAllRaidSchedules, getRaidSchedule } from "~/models/raid";
 import { getKoreanRaidScheduleByTypeAndSeason } from "~/models/raid-season.server";
@@ -99,9 +99,15 @@ async function seasonPageVerifies(
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // The fixtures hold dated schedules, and which `gl` season is listed depends on the time.
+  jest.useFakeTimers({ now: new Date("2026-12-10T00:00:00Z") });
   const { raidSeason: _raidSeason, ...timelineRow } = row;
   jest.mocked(getAllTimelineContentRows).mockResolvedValue([timelineRow]);
   jest.mocked(getAllRaidRows).mockResolvedValue([row]);
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe("the futures return from a raid season page", () => {

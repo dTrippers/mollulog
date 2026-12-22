@@ -132,11 +132,17 @@ describe("integrated planner view", () => {
     mockGetAllStudents.mockResolvedValue([{ uid: "26016", initialTier: 2 }]);
     mockGetRecruitedStudents.mockResolvedValue([{ studentUid: "26016", tier: 4 }]);
     mockGetUserResourceInventory.mockResolvedValue({ "26016": 45 });
-    mockGetPlannerState.mockResolvedValue({ jankenProgress: { "canonical-shop-1": entry }, ap: null });
+    const cardGamePlan = { games: [{ progress: 3, done: false }], sweeps: 0, sweepsDone: 0 };
+    mockGetPlannerState.mockResolvedValue({
+      jankenProgress: { "canonical-shop-1": entry },
+      cardGameProgress: { "canonical-shop-1": cardGamePlan },
+      ap: null,
+    });
 
     const result = await getIntegratedPlannerData(env, 7, ctx);
 
     expect(result.accountState?.jankenProgress["canonical-shop-1"]).toEqual(entry);
+    expect(result.accountState?.cardGameProgress).toEqual({ "canonical-shop-1": cardGamePlan });
     expect(result.shopEvents[0]).toMatchObject({
       jankenStudentGrowthUid: "26016",
       jankenDefaultProgress: { currentTier: 4, heldEleph: 45 },

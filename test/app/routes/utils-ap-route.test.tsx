@@ -37,6 +37,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, useLoaderData } from "react-router";
 import type { MinigameConfig, ShopResource, Stage } from "~/domain/event-shop";
 import { calculateShopApRequirement } from "~/domain/event-shop/calculations/calculate-shop-ap";
+import { cardGameRemaining, type CardGamePlan } from "~/domain/event-shop/card-game";
+import { cardGameFixtureView } from "~/domain/event-shop/card-game-fixture";
 import { createDefaultEventShopState } from "~/domain/event-shop-state";
 import { createDefaultJankenPlannerEntry, deriveJankenPlan } from "~/domain/event-shop/janken";
 import { type ApPlannerCalculation, calculateApPlannerEvent } from "~/domain/ap-planner";
@@ -90,6 +92,7 @@ function loaderData(overriddenRequiredQuantities: Record<string, number> = {}) {
         { uid: "other-record", source: "buy", eventAt: "2026-09-30T04:00:00+09:00", autoRepurchase: false },
       ],
       jankenProgress: {},
+      cardGameProgress: {},
     },
     shopEvents: [previous, next].map((event) => ({
       timelineUid: event.uid,
@@ -264,6 +267,120 @@ describe("AP planner route", () => {
 
     expect(card?.calculation?.requiredAp).toBe(expected.totalApWithExtras);
     expect(card?.calculation?.requiredAp).toBeGreaterThan(0);
+  });
+
+  describe("a card game event", () => {
+    const view = cardGameFixtureView();
+    const armband = view.config.entryCost;
+    const tea = { type: ResourceTypeEnum.Item, uid: "85433", name: "산해경 다원의 명차" };
+    const minigameConfig: MinigameConfig = {
+      minigameType: "card_game",
+      payment: armband,
+      payments: [armband],
+      rewardGroups: [],
+      cardGame: { status: "available", config: view.config },
+    };
+    // A quest that pays 100 armbands for 20 AP, so every armband the plan needs turns into AP.
+    const quest: Stage = {
+      uid: "armband-quest",
+      entryAp: 20,
+      index: "9-1",
+      difficulty: 1,
+      rewards: [
+        {
+          amount: 100,
+          rewardRequirement: null,
+          chance: null,
+          item: {
+            uid: armband.resourceUid,
+            name: armband.resourceName ?? "armband",
+            category: "coin",
+            rarity: 1,
+            resourceType: ResourceTypeEnum.Item,
+          },
+        },
+      ],
+    };
+    // The shop sells one item for 90 tea, which no quest pays: only the card game can fill it.
+    const shopResource: ShopResource = {
+      uid: "tea-item",
+      resource: { type: ResourceTypeEnum.Item, uid: "tea-item-resource", name: "tea-item-resource", rarity: 1 },
+      resourceAmount: 1,
+      paymentResource: tea,
+      purchaseTiers: [{ tierIndex: 1, startQuantity: 0, quantity: 1, unitPrice: 90, paymentResource: tea }],
+      shopAmount: 1,
+    };
+    // Nine runs that each reach the first stage, which pays 10 tea.
+    const nine: CardGamePlan = {
+      games: Array.from({ length: 9 }, () => ({ progress: 1, done: false })),
+      sweeps: 0,
+      sweepsDone: 0,
+    };
+
+    function cardGameData(plan: CardGamePlan | null) {
+      const data = loaderData();
+      const shop = data.shopEvents[1] as unknown as IntegratedPlannerShopEvent;
+      const shopState = shop.accountState;
+      if (!shopState) throw new Error("Expected AP shop fixture.");
+      shop.shopStateUid = "next-shop";
+      shop.content = { stages: [quest as never], shopResources: [shopResource], eventRewardBonus: [], minigameConfig };
+      shop.accountState = {
+        ...shopState,
+        includeFirstClear: false,
+        itemQuantities: { [shopResource.uid]: 1 },
+        enabledStages: { [quest.uid]: true },
+      };
+      if (plan) (data.accountState.cardGameProgress as Record<string, CardGamePlan>)["next-shop"] = plan;
+      return { data, shopState: shop.accountState };
+    }
+
+    // What the shop calculator asks of the same plan: the entry cost and the rewards of the runs not marked settled.
+    function shopCalculatorAp(plan: CardGamePlan, shopState: NonNullable<IntegratedPlannerShopEvent["accountState"]>) {
+      const remaining = cardGameRemaining(view.config, plan);
+      return calculateShopApRequirement({
+        state: { ...shopState, minigamePlayCount: remaining.runs },
+        stages: [quest],
+        shopResources: [shopResource],
+        appliedBonusRatio: {},
+        minigamePaymentCosts: [{ ...remaining.entry.resource, quantity: remaining.entry.quantity }],
+        minigameRewards: remaining.rewards,
+        minigameConfig,
+      });
+    }
+
+    it("counts the saved plan's remaining runs, so the shop target the card game fills is not unobtainable", () => {
+      const { data, shopState } = cardGameData(nine);
+      const expected = shopCalculatorAp(nine, shopState);
+      // 9 runs pay 90 tea; their 18,000 armbands cost 3,600 AP at 100 armbands per 20 AP.
+      expect(expected.totalApWithExtras).toBe(3600);
+      expect(Object.keys(expected.unobtainableTargets)).toEqual([]);
+
+      const card = renderNextCard(data);
+
+      expect(card?.rewardDataPending).toBe(false);
+      expect(card?.calculationError).toBeNull();
+      expect(card?.calculation?.requiredAp).toBe(expected.totalApWithExtras);
+    });
+
+    it("leaves a run marked settled out, as the shop calculator does", () => {
+      const withOneDone: CardGamePlan = { ...nine, games: nine.games.map((game, index) => ({ ...game, done: index === 0 })) };
+      const { data, shopState } = cardGameData(withOneDone);
+      const expected = shopCalculatorAp(withOneDone, shopState);
+      const card = renderNextCard(data);
+
+      // 8 remaining runs pay 80 tea, which cannot fill the 90 tea the shop item needs.
+      expect(Object.keys(expected.unobtainableTargets)).toEqual([tea.uid]);
+      expect(card?.rewardDataPending).toBe(true);
+      expect(expected.itemBreakdown.toPlayMinigame[armband.resourceUid]).toBe(16000);
+    });
+
+    it("plans no card game run without a saved plan, as the shop calculator does", () => {
+      const { data } = cardGameData(null);
+      const card = renderNextCard(data);
+
+      expect(card?.calculation).toBeNull();
+      expect(card?.rewardDataPending).toBe(true);
+    });
   });
 
   it.each([false, true])("does not undercount a treasure-hunt plan with first-clear AP %s", (includeFirstClear) => {

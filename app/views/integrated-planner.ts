@@ -57,6 +57,7 @@ export type IntegratedPlannerAccountState = {
   // Owned tiers and held eleph of the favorited pickup students; null when either source is unavailable.
   recruitmentOwnedSnapshot: RecruitmentOwnedSnapshot | null;
   jankenProgress: PlannerStateDocumentV1["jankenProgress"];
+  cardGameProgress: NonNullable<PlannerStateDocumentV1["cardGameProgress"]>;
   recruitmentCompletions: { eventUid: string; recruitmentGroupUid: string }[];
   apPlanner: ApPlannerState | null;
 };
@@ -293,6 +294,7 @@ async function loadAccountState(
           favoriteHeldEleph,
         ),
         jankenProgress: plannerState.jankenProgress,
+        cardGameProgress: plannerState.cardGameProgress ?? {},
         recruitmentCompletions,
         apPlanner: plannerState.ap,
       },

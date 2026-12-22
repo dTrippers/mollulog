@@ -10,6 +10,7 @@ import type {
   Stage,
 } from "~/domain/event-shop";
 import type { CalculationResult } from "~/domain/event-shop/calculations";
+import type { CardGamePlan, CardGameShop } from "~/domain/event-shop/card-game";
 import type { JankenDefaultProgress, JankenEvaluation } from "~/domain/event-shop/janken";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
 import type { ClueSearchExchange } from "~/domain/event-shop/clue-search";
@@ -44,6 +45,12 @@ export type JankenPlannerPersistenceState = {
   retrySave: () => void;
 };
 
+export type CardGamePlanPersistenceState = {
+  isSaving: boolean;
+  saveError: string | null;
+  retrySave: () => void;
+};
+
 export type EventShopPlanContext = {
   stages: Stage[];
   shopResources: ShopResource[];
@@ -64,6 +71,14 @@ export type EventShopPlanContext = {
   jankenPlan: JankenEvaluation;
   jankenShopCurrency: { uid: string | null; required: number; total: number; owned: number };
   jankenPersistence: JankenPlannerPersistenceState;
+  // The card game plan being edited, stored apart from the shop plan.
+  cardGamePlan: CardGamePlan;
+  setCardGamePlan: (plan: CardGamePlan) => void;
+  // The plan the shop calculator counts; null until the card game has a plan.
+  cardGameCalculationPlan: CardGamePlan | null;
+  // The shop currency the card game pays and the shop calculator's numbers for it; null when the card game pays none.
+  cardGameShop: CardGameShop | null;
+  cardGamePersistence: CardGamePlanPersistenceState;
   state: ShopState;
   actions: ShopActions;
   minigameConfig: MinigameConfig | null;

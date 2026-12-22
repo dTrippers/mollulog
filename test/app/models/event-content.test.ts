@@ -17,6 +17,7 @@ import {
 } from "../../../app/models/event-content";
 import { getEventList } from "../../../app/views/events";
 import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
+import { cardGameBaqlSource } from "../domain/fixtures/card-game-baql-response";
 import { janken860Fixture } from "../domain/fixtures/janken-860";
 
 jest.mock("~/models/timeline-content.server", () => ({
@@ -1153,7 +1154,7 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v7::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1186,7 +1187,7 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v7::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       true,
@@ -1201,7 +1202,7 @@ describe("getEventShopContent", () => {
     await expect(getEventShopContent(env, "main-story-timeline")).rejects.toThrow("shop query failed");
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v7::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1775,7 +1776,7 @@ describe("getEventMinigameType", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-minigame-type::v3::contentUid=shop-content::runType=rerun",
+      "source::event-minigame-type::v5::contentUid=shop-content::runType=rerun",
       expect.any(Function),
       expect.any(Function),
       true,
@@ -1811,7 +1812,7 @@ describe("getEventMinigameType", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-minigame-type::v3::contentUid=base-content::runType=permanent",
+      "source::event-minigame-type::v5::contentUid=base-content::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1866,7 +1867,7 @@ describe("getEventMinigameType", () => {
     });
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v7::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1942,6 +1943,93 @@ describe("event snapshots that BAQL has not filled yet", () => {
     expect(ttl(null)).toBe(unregisteredTtl);
     expect(ttl({ stages: [{}], shopResources: [], eventRewardBonus: [], minigameConfig: null })).toBe(unregisteredTtl);
     expect(ttl({ stages: [], shopResources: [{}], eventRewardBonus: [], minigameConfig: null })).toBe(staticTtl);
+  });
+
+  const cardGameMissions = [
+    {
+      uid: "mission-1",
+      displayOrder: 1,
+      condition: { type: "reset_ccg_result_count", count: 1 },
+      reward: { amount: 30, resource: { type: "item", uid: "85433", name: "산해경 다원의 명차" } },
+    },
+  ];
+
+  it("rechecks a shop that has the card game's missions and not its configuration soon, and keeps one without them", async () => {
+    mockedGetTimelineContent.mockResolvedValue(createTimelineContent());
+    // A shop with an item keeps the run from counting as empty, so the TTL changes only with the card game's data.
+    const shopResources = [
+      {
+        uid: "r",
+        resourceAmount: 1,
+        shopAmount: 1,
+        purchaseTiers: [],
+        resource: { type: "item", uid: "85433", name: "산해경 다원의 명차" },
+        paymentResource: { type: "item", uid: "85430", name: "정의실현부 완장" },
+      },
+    ];
+    const load = async (eventContent: Record<string, unknown>) => {
+      mockedRunQuery.mockResolvedValue(
+        queryResult({
+          eventContent: { stages: [], shopResources, bonuses: [], missions: [], minigameConfigs: [], ...eventContent },
+        }) as never,
+      );
+      const shop = await getEventShopContent(env, "main-story-timeline", true);
+      const call = mockedFetchLazySourceCached.mock.calls.at(-1);
+      const fetched = await (call?.[2] as () => Promise<unknown>)();
+      return { shop, ttl: lastFreshTtl()(fetched) };
+    };
+
+    // BAQL has the missions and the shop, and `minigameConfigs` is still empty.
+    expect((await load({ missions: cardGameMissions })).ttl).toBe(unregisteredTtl);
+    // The run has no card game missions: an event without a minigame stays for the static TTL.
+    expect((await load({})).ttl).toBe(staticTtl);
+    expect(
+      (await load({ missions: [{ ...cardGameMissions[0], condition: { type: "clear_stage_count", count: 1 } }] })).ttl,
+    ).toBe(staticTtl);
+    // Once the card game configuration is entered, the snapshot is kept again.
+    const config = {
+      minigameType: "card_game",
+      payment: { quantity: 2000, resource: cardGameBaqlSource.entryCost.resource },
+      payments: [cardGameBaqlSource.entryCost],
+      rewardGroups: [],
+      cardGame: cardGameBaqlSource,
+    };
+    expect((await load({ missions: cardGameMissions, minigameConfigs: [config] })).ttl).toBe(staticTtl);
+    // A configuration of the card game that has no details yet is rechecked soon too.
+    expect((await load({ missions: cardGameMissions, minigameConfigs: [{ ...config, cardGame: null }] })).ttl).toBe(
+      unregisteredTtl,
+    );
+  });
+
+  it.each([
+    [
+      "card game missions without a configuration",
+      { missions: cardGameMissions, minigameConfigs: [] },
+      null,
+      unregisteredTtl,
+    ],
+    [
+      "card game missions with the card game configuration",
+      { missions: cardGameMissions, minigameConfigs: [{ minigameType: "card_game" }] },
+      "card_game",
+      staticTtl,
+    ],
+    [
+      "other missions and a shop",
+      { missions: [{ condition: { type: "clear_stage_count" } }], minigameConfigs: [] },
+      null,
+      staticTtl,
+    ],
+  ])("caches the minigame type for %s with the matching fresh TTL", async (_label, extra, type, expectedTtl) => {
+    mockedRunQuery.mockResolvedValue(
+      queryResult({ eventContent: { stages: [{ uid: "s" }], shopResources: [{ uid: "r" }], ...extra } }) as never,
+    );
+
+    await expect(getEventMinigameType(env, createEventMetadata({ runType: "rerun" }))).resolves.toBe(type);
+
+    const call = mockedFetchLazySourceCached.mock.calls.at(-1);
+    const cached = await (call?.[2] as () => Promise<unknown>)();
+    expect(lastFreshTtl()(cached)).toBe(expectedTtl);
   });
 
   it.each([

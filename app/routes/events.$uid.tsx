@@ -19,7 +19,7 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { selectFutureMediaSource } from "~/domain/futures/futures-view-model";
 import { compareInstantAsc, nowUtcIso } from "~/lib/date-time";
-import { isEventShopStateSubmission } from "~/lib/revalidation";
+import { isCardGamePlanSaveSubmission, isEventShopStateSubmission } from "~/lib/revalidation";
 import { timelineContentTypeLocale } from "~/locales/ko";
 import { getEventMetadata, getEventMinigameType, getShopAvailableEvents } from "~/models/event-content";
 import { readPageSimulationAvailability } from "~/models/recruitment-pages.server";
@@ -120,6 +120,7 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
 // load or drop the selector's events. Shop state submissions never change the event metadata this loader reads.
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
   !isEventShopStateSubmission(args) &&
+  !isCardGamePlanSaveSubmission(args) &&
   (hasEventSelector(args.currentUrl.pathname, args.currentParams.uid ?? "") !==
     hasEventSelector(args.nextUrl.pathname, args.nextParams.uid ?? "") ||
     args.defaultShouldRevalidate);
