@@ -22,6 +22,9 @@ export type CommentSaveFailure = {
   mode: "reply" | "update";
   commentUid: string;
   body: string;
+  // What the failed save asked for, so the editor opens again with the same choice and a retry cannot publish a comment
+  // that was being kept private.
+  visibility: CommentVisibility;
   message: string;
 };
 
@@ -68,6 +71,7 @@ export function CommentThread({
   onInlineComposerChange,
   saveFailure = null,
   noun = "의견",
+  showEditVisibility = true,
 }: {
   comments: NestedComment[];
   now: UtcIsoString;
@@ -78,6 +82,8 @@ export function CommentThread({
   // What the thread calls its entries in its own labels. A feed post's entries are comments (댓글); events and students
   // keep opinions (의견).
   noun?: CommentNoun;
+  // Whether the editor of a top-level entry offers the visibility choice. Without it an edit keeps the entry's own.
+  showEditVisibility?: boolean;
 }) {
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [editingUid, setEditingUid] = useState<string | null>(null);
@@ -149,7 +155,12 @@ export function CommentThread({
                     initialBody={
                       restored?.mode === "update" && restored.commentUid === comment.uid ? restored.body : comment.body
                     }
-                    initialVisibility={comment.visibility}
+                    initialVisibility={
+                      restored?.mode === "update" && restored.commentUid === comment.uid
+                        ? restored.visibility
+                        : comment.visibility
+                    }
+                    showVisibility={showEditVisibility}
                     submitLabel="저장"
                     submitKind="save"
                     disabled={submitting}

@@ -1,4 +1,4 @@
-import { Suspense, useCallback } from "react";
+import { Suspense, useCallback, useState } from "react";
 import type {
   ClientLoaderFunctionArgs,
   LoaderFunctionArgs,
@@ -26,6 +26,10 @@ import {
   parseSelectedPostTypes,
 } from "./community._components/feed-type-filter";
 
+// The first page of the feed, with the viewer's setting that decides what the empty feed says. The setting is read with
+// the page, so a failed read is a failed feed and never a guess that queries the posts.
+type CommunityFeedPage = FeedPageData & { hideRecruitmentOpinions: boolean };
+
 // The first page is answered as data, with its own failure state, and not thrown: a failure must not read as an empty
 // feed, and the next pages (`fetcher.load`) could not show a thrown error at the end of the list.
 async function loadFeed(
@@ -33,24 +37,25 @@ async function loadFeed(
   ctx: ExecutionContext,
   logger: ReturnType<typeof getLogger>,
   options: {
-    currentUserId: number | undefined;
+    currentUser: Awaited<ReturnType<typeof getActiveSensei>>;
     postTypes: CommunityVisiblePostType[];
     page: number;
-    hideRecruitmentOpinions: boolean;
   },
-): Promise<FeedPageData> {
-  const signedIn = options.currentUserId !== undefined;
+): Promise<CommunityFeedPage> {
+  const currentUserId = options.currentUser?.id;
+  const signedIn = currentUserId !== undefined;
   try {
+    const hideRecruitmentOpinions = await getHideRecruitmentOpinions(env, options.currentUser, { ctx });
     const feedPage = await getCommunityFeedPage(env, {
-      currentUserId: options.currentUserId,
+      currentUserId,
       postTypes: options.postTypes,
       youtubeChannelKey: "kr",
       page: options.page,
       pageSize: COMMUNITY_FEED_PAGE_SIZE,
-      hideRecruitmentOpinions: options.hideRecruitmentOpinions,
+      hideRecruitmentOpinions,
       ctx,
     });
-    const enriched = await enrichCommunityFeedPosts(env, feedPage.items, { ctx, currentUserId: options.currentUserId });
+    const enriched = await enrichCommunityFeedPosts(env, feedPage.items, { ctx, currentUserId });
     return {
       page: feedPage.page,
       totalPages: feedPage.totalPages,
@@ -58,10 +63,19 @@ async function loadFeed(
       studentsByUid: enriched.studentsByUid,
       posts: enriched.posts,
       failed: false,
+      hideRecruitmentOpinions,
     };
   } catch (error) {
     logger.error("Community feed failed to load", error);
-    return { page: options.page, totalPages: options.page, signedIn, studentsByUid: {}, posts: [], failed: true };
+    return {
+      page: options.page,
+      totalPages: options.page,
+      signedIn,
+      studentsByUid: {},
+      posts: [],
+      failed: true,
+      hideRecruitmentOpinions: true,
+    };
   }
 }
 
@@ -71,23 +85,23 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const searchParams = new URL(request.url).searchParams;
   const postTypes = parseSelectedPostTypes(searchParams);
   const page = parseFeedPage(searchParams);
-  const hideRecruitmentOpinions = await getHideRecruitmentOpinions(env, currentUser, { ctx });
   const logger = getLogger(env, ctx, { route: "community" });
 
   return {
     postTypes,
-    hideRecruitmentOpinions,
     now: nowUtcIso(),
     // Not awaited: the page and its filter draw first, and the list streams in behind a loading state.
     feed: loadFeed(env, ctx, logger, {
-      currentUserId: currentUser?.id,
+      currentUser,
       postTypes: getFeedQueryPostTypes(postTypes),
       page,
-      hideRecruitmentOpinions,
     }),
   };
 };
 
+// The approved prototype draws six placeholder posts for a first load and four after a type switch.
+const FIRST_LOAD_ROWS = 6;
+const TYPE_SWITCH_ROWS = 4;
 const FEED_FAILED_TEXT = "피드를 불러오지 못했어요.";
 
 // A request that gets no answer at all (no connection) on a client navigation, on the next page or on a retry is answered as
@@ -102,17 +116,17 @@ export const clientLoader = async ({ request, serverLoader }: ClientLoaderFuncti
     }
     const searchParams = new URL(request.url).searchParams;
     const page = parseFeedPage(searchParams);
-    const failedPage: FeedPageData = {
+    const failedPage: CommunityFeedPage = {
       page,
       totalPages: page,
       signedIn: false,
       studentsByUid: {},
       posts: [],
       failed: true,
+      hideRecruitmentOpinions: true,
     };
     return {
       postTypes: parseSelectedPostTypes(searchParams),
-      hideRecruitmentOpinions: false,
       now: nowUtcIso(),
       feed: Promise.resolve(failedPage),
     };
@@ -139,12 +153,18 @@ export const meta: MetaFunction = ({ location }) => {
 };
 
 export default function CommunityPage() {
-  const { postTypes, hideRecruitmentOpinions, now, feed } = useLoaderData<typeof loader>();
+  const { postTypes, now, feed } = useLoaderData<typeof loader>();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const getPageUrl = useCallback((nextPage: number) => buildFeedPageUrl(searchParams, nextPage), [searchParams]);
 
   const listKey = `${location.pathname}${location.search}`;
+  // The list this screen opened with is a first load; once another list has been picked on it, every load is a switch.
+  const [listState, setListState] = useState({ key: listKey, switched: false });
+  if (listState.key !== listKey) {
+    setListState({ key: listKey, switched: true });
+  }
+  const loadingRows = listState.switched || listState.key !== listKey ? TYPE_SWITCH_ROWS : FIRST_LOAD_ROWS;
 
   return (
     // centered: the approved prototype centres the feed's column; the reading width otherwise left-aligns a page.
@@ -155,10 +175,10 @@ export default function CommunityPage() {
       </PageToolbar>
       <PageMain>
         {/* A new address (another type) is another list: it shows its own loading state and its own loaded pages. */}
-        <Suspense key={listKey} fallback={<FeedLoading />}>
+        <Suspense key={listKey} fallback={<FeedLoading count={loadingRows} />}>
           {/* A stream that breaks before the first page arrives shows the same failure as a first page that failed. */}
           <Await resolve={feed} errorElement={<FeedFailed text={FEED_FAILED_TEXT} feed />}>
-            {(firstPage) => (
+            {({ hideRecruitmentOpinions, ...firstPage }) => (
               <InfiniteFeed
                 {...firstPage}
                 variant="feed"

@@ -92,12 +92,6 @@ export const action = async ({ request, params, context }: ActionFunctionArgs) =
     } else {
       throw new Response("Invalid action", { status: 400 });
     }
-
-    return {
-      kind: "communityPostCommentsChanged",
-      postUid,
-      comments: await getNestedCommunityComments(env, postUid, currentUser.id),
-    } satisfies CommunityPostCommentsChangedActionResult;
   } catch (error) {
     // A malformed request is the caller's bug and stays a thrown response. A save that fails is answered as data, so the
     // screen keeps the typed text and says the comment was not saved.
@@ -111,6 +105,22 @@ export const action = async ({ request, params, context }: ActionFunctionArgs) =
         status: 500,
       },
     );
+  }
+
+  // The write went through. Only the write may answer "not saved": a screen that is told so keeps the draft open and
+  // offers it for sending again, which would post the comment twice. A failed read-back is an error page, as before.
+  try {
+    return {
+      kind: "communityPostCommentsChanged",
+      postUid,
+      comments: await getNestedCommunityComments(env, postUid, currentUser.id),
+    } satisfies CommunityPostCommentsChangedActionResult;
+  } catch (error) {
+    getLogger(env, ctx, { route: "api.community.posts.comments" }).error(
+      "A community comment was saved but the thread could not be read back",
+      error,
+    );
+    throw new Response("The comment was saved, but the comments could not be loaded", { status: 500 });
   }
 };
 

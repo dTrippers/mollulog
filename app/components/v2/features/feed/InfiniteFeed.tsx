@@ -85,7 +85,7 @@ function useIsHydrating(): boolean {
 
 const USER_SCROLL_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
-const SKELETON_KEYS = ["first", "second", "third"] as const;
+const SKELETON_KEYS = ["first", "second", "third", "fourth", "fifth", "sixth"] as const;
 
 function FeedSkeleton({ count }: { count: number }) {
   return (
@@ -111,10 +111,10 @@ const FEED_SURFACE_CLASS_NAME =
   "rounded-lg bg-v2-surface @max-[48rem]/page-available:-mx-(--v2-gutter) @max-[48rem]/page-available:rounded-none";
 
 // The feed's place while its first page is on the way.
-export function FeedLoading() {
+export function FeedLoading({ count = 3 }: { count?: number }) {
   return (
     <div className={FEED_SURFACE_CLASS_NAME}>
-      <FeedSkeleton count={3} />
+      <FeedSkeleton count={count} />
       <p className="sr-only" role="status">
         불러오는 중…
       </p>
@@ -178,15 +178,16 @@ export function InfiniteFeed({
   const [moreFailed, setMoreFailed] = useState(false);
   // A page was asked for and has not been applied yet. It also covers a streamed answer that is still arriving.
   const [awaitingMore, setAwaitingMore] = useState(false);
-  // Pages still to load to get back to where the visitor left.
-  const [restoreRemaining, setRestoreRemaining] = useState(0);
+  // Getting back to where the visitor left: the page to load up to and the scroll offset to apply once that page is on
+  // screen. It stays through a failed page and its retry, and goes when the visitor scrolls or the restore is done.
+  const [restore, setRestore] = useState<{ targetPage: number; offset: number | null } | null>(null);
+  const restoreEntryRef = useRef<string | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const retryRef = useRef<HTMLButtonElement | null>(null);
   const lastAppliedPageRef = useRef(initialPage);
   const requestedResetKeyRef = useRef<string | null>(null);
   const pageRef = useRef(initialPage);
   const firstPageRef = useRef(initialPage);
-  const restoreActiveRef = useRef(false);
-  const userScrolledRef = useRef(false);
   const entryKey = getContentScrollEntryKey(location);
   const loading = awaitingMore;
   const hasMore = page < totalPages;
@@ -217,22 +218,28 @@ export function InfiniteFeed({
     return () => saveFeedPageDepth(getFeedRestoreStorage(), entryKey, pageRef.current - firstPageRef.current);
   }, [feedVariant, entryKey]);
 
-  // Coming back by the back button, the pages that were open load again, one after the other, from the server.
+  // Coming back by the back button, the pages that were open load again, one after the other, from the server. Each
+  // history entry is handled once, so a second run of the effect (Strict Mode) does not undo the first.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new history entry starts a restore
   useEffect(() => {
     if (!feedVariant || navigationType !== "POP" || mountedByHydrationRef.current) {
       return;
     }
-    const extraPages = takeFeedPageDepth(getFeedRestoreStorage(), entryKey);
-    if (extraPages > 0) {
-      restoreActiveRef.current = true;
-      userScrolledRef.current = false;
-      setRestoreRemaining(extraPages);
+    if (restoreEntryRef.current === entryKey) {
+      return;
     }
+    restoreEntryRef.current = entryKey;
+    const storage = getFeedRestoreStorage();
+    const extraPages = takeFeedPageDepth(storage, entryKey);
+    setRestore(
+      extraPages > 0
+        ? { targetPage: firstPageRef.current + extraPages, offset: readContentScrollPosition(storage, entryKey) }
+        : null,
+    );
   }, [entryKey]);
 
   // A restore never pulls the page back once the visitor scrolls on their own.
-  const restoring = restoreRemaining > 0;
+  const restoring = restore !== null;
   useEffect(() => {
     if (!restoring) {
       return;
@@ -241,15 +248,18 @@ export function InfiniteFeed({
     if (!container) {
       return;
     }
-    const markScrolled = () => {
-      userScrolledRef.current = true;
+    // Pressing the retry of a failed page asks for the restore to go on, so it does not count as scrolling away.
+    const dropRestore = (event: Event) => {
+      if (!(event.target instanceof Node) || !retryRef.current?.contains(event.target)) {
+        setRestore(null);
+      }
     };
     for (const type of USER_SCROLL_EVENTS) {
-      container.addEventListener(type, markScrolled, { passive: true });
+      container.addEventListener(type, dropRestore, { passive: true });
     }
     return () => {
       for (const type of USER_SCROLL_EVENTS) {
-        container.removeEventListener(type, markScrolled);
+        container.removeEventListener(type, dropRestore);
       }
     };
   }, [restoring]);
@@ -258,8 +268,6 @@ export function InfiniteFeed({
     setAwaitingMore(false);
     if (data.failed) {
       setMoreFailed(true);
-      setRestoreRemaining(0);
-      restoreActiveRef.current = false;
       return;
     }
     if (data.page <= lastAppliedPageRef.current) {
@@ -274,7 +282,6 @@ export function InfiniteFeed({
       const known = new Set(previous.map((post) => post.uid));
       return [...previous, ...data.posts.filter((post) => !known.has(post.uid))];
     });
-    setRestoreRemaining((remaining) => Math.max(0, remaining - 1));
   }, []);
 
   useEffect(() => {
@@ -309,32 +316,26 @@ export function InfiniteFeed({
     fetcher.load(getPageUrl(page + 1));
   }, [fetcher, getPageUrl, hasMore, loading, page, resetKey]);
 
-  // Pages to restore load one after the other without a press.
+  // Pages to restore load one after the other without a press. A failed page waits for its retry button.
   useEffect(() => {
-    if (restoreRemaining > 0 && !loading && !moreFailed) {
-      if (hasMore) {
-        loadNextPage();
-      } else {
-        setRestoreRemaining(0);
-      }
+    if (restore && page < restore.targetPage && hasMore && !loading && !moreFailed) {
+      loadNextPage();
     }
-  }, [restoreRemaining, loading, moreFailed, hasMore, loadNextPage]);
+  }, [restore, page, hasMore, loading, moreFailed, loadNextPage]);
 
-  // When the last page to restore is in, the saved scroll offset applies again: the shorter list had clamped it.
+  // Once the target page is on screen (or the list has no more pages), the saved scroll offset applies again: the shorter
+  // list had clamped it. This runs after the render that holds the page, never before the pages have arrived.
+  const restoreReached = restore !== null && (page >= restore.targetPage || !hasMore);
   useEffect(() => {
-    if (!restoreActiveRef.current || restoreRemaining > 0 || loading) {
+    if (!restore || !restoreReached || loading) {
       return;
     }
-    restoreActiveRef.current = false;
-    if (userScrolledRef.current) {
-      return;
-    }
+    setRestore(null);
     const container = getContentScrollContainer();
-    const saved = readContentScrollPosition(getFeedRestoreStorage(), entryKey);
-    if (container && saved !== null && container.scrollTop < saved - 1) {
-      restoreContentScrollPosition(container, saved);
+    if (container && restore.offset !== null && container.scrollTop < restore.offset - 1) {
+      restoreContentScrollPosition(container, restore.offset);
     }
-  }, [restoreRemaining, loading, entryKey]);
+  }, [restore, restoreReached, loading]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -405,7 +406,7 @@ export function InfiniteFeed({
               글을 더 불러오지 못했어요.
             </StatusNotice>
           ) : null}
-          <Button size={moreFailed ? "sm" : "md"} onClick={loadNextPage} disabled={loading}>
+          <Button ref={retryRef} size={moreFailed ? "sm" : "md"} onClick={loadNextPage} disabled={loading}>
             {loading ? "불러오는 중…" : moreFailed ? "다시 시도" : "더 보기"}
           </Button>
         </div>

@@ -5,7 +5,7 @@ import "../../layout/layout-test-polyfills";
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
-import { FeedPostGroup, type FeedPostItem } from "~/components/v2/features/feed/FeedPost";
+import { FeedPost, FeedPostGroup, type FeedPostItem } from "~/components/v2/features/feed/FeedPost";
 import { InfiniteFeed } from "~/components/v2/features/feed/InfiniteFeed";
 import { stubCoarsePointer } from "../comments/pointer-media-stub";
 
@@ -20,6 +20,25 @@ class NoopIntersectionObserver {
 Object.defineProperty(globalThis, "IntersectionObserver", { value: NoopIntersectionObserver, configurable: true });
 
 const NOW = "2026-12-20T12:00:00.000Z";
+
+// jsdom has no Fetch API, and the layout polyfill's Request keeps no body. A json submission's body is what these tests
+// read, so this Request keeps the body and answers json().
+class BodyRequest {
+  readonly url: string;
+  readonly method: string;
+  readonly signal: AbortSignal | undefined;
+  private readonly rawBody: unknown;
+  constructor(input: string, init?: { method?: string; signal?: AbortSignal; body?: unknown }) {
+    this.url = input;
+    this.method = init?.method ?? "GET";
+    this.signal = init?.signal;
+    this.rawBody = init?.body;
+  }
+  async json() {
+    return JSON.parse(String(this.rawBody));
+  }
+}
+Object.assign(globalThis, { Request: BodyRequest });
 
 function comment(uid: string, username: string, body: string, createdAt: string) {
   return {
@@ -206,5 +225,75 @@ describe("InfiniteFeed as the community feed", () => {
     expect(screen.getAllByRole("button", { name: "댓글 삭제" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: "댓글 메뉴" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /의견/ })).toBeNull();
+  });
+
+  const publicComment = () => ({ ...privateComment(), visibility: "public" });
+  const privateComment = () => {
+    const mine = comment("c1", "arona", "나만 볼 댓글", "2026-12-20T05:00:00.000Z");
+    mine.sensei.me = true;
+    return { ...mine, visibility: "private", pinned: false };
+  };
+
+  it("keeps the visibility chosen for a failed edit when the editor opens again, on the profile", async () => {
+    const calls: unknown[] = [];
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: () => (
+          <FeedPost post={post("p1", { comments: [publicComment()] })} signedIn studentsByUid={{}} />
+        ),
+      },
+      {
+        path: "/api/community/posts/p1/comments",
+        action: async ({ request }: { request: Request }) => {
+          calls.push(await request.json());
+          return { kind: "communityEngagementFailed", targetUid: "p1" };
+        },
+      },
+    ]);
+    render(<Stub initialEntries={["/"]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "댓글 1개" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "댓글 수정" }))[0]);
+    // The profile's editor keeps its visibility control, as before. A public comment is made private in the edit.
+    fireEvent.click(screen.getByRole("button", { name: "공개 범위: 전체 공개" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "댓글 수정" }), { target: { value: "고친 댓글" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("댓글을 반영하지 못했어요.")).toBeTruthy();
+    expect(calls).toEqual([expect.objectContaining({ action: "update", visibility: "private" })]);
+    // The reopened editor still says private, and a second save sends private again.
+    expect(screen.getByRole("button", { name: "공개 범위: 나만 보기" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "댓글 수정" }) as HTMLTextAreaElement).value).toBe("고친 댓글");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toEqual(expect.objectContaining({ action: "update", visibility: "private" }));
+  });
+
+  it("offers no visibility control on /community, for writing or editing, and keeps the comment's own", async () => {
+    const calls: unknown[] = [];
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: () => (
+          <FeedPostGroup posts={[post("p1", { comments: [privateComment()] })]} signedIn studentsByUid={{}} now={NOW} />
+        ),
+      },
+      {
+        path: "/api/community/posts/p1/comments",
+        action: async ({ request }: { request: Request }) => {
+          calls.push(await request.json());
+          return { kind: "communityEngagementFailed", targetUid: "p1" };
+        },
+      },
+    ]);
+    render(<Stub initialEntries={["/"]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "댓글 1개" }));
+    expect(screen.queryByRole("button", { name: /공개 범위/ })).toBeNull();
+    fireEvent.click((await screen.findAllByRole("button", { name: "댓글 수정" }))[0]);
+    expect(screen.queryByRole("button", { name: /공개 범위/ })).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "댓글 수정" }), { target: { value: "고친 댓글" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    // A private comment stays private when it is edited without the control.
+    expect(calls[0]).toEqual(expect.objectContaining({ action: "update", visibility: "private" }));
   });
 });

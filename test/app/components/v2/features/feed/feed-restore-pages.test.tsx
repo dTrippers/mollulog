@@ -3,8 +3,10 @@
  */
 import "../../layout/layout-test-polyfills";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
+import { saveContentScrollPosition } from "~/lib/content-scroll-restoration";
 import { saveFeedPageDepth } from "~/components/v2/features/feed/feed-restore";
 import { type FeedPageData, InfiniteFeed } from "~/components/v2/features/feed/InfiniteFeed";
 
@@ -143,5 +145,145 @@ describe("a return to the feed by the back button", () => {
     expect(window.sessionStorage.getItem("mllg:community-feed-page-depth")).toBe(
       '[{"entryKey":"feed-entry","extraPages":2}]',
     );
+  });
+});
+
+// The content area of the real app is the scroll container. This one is as tall as its posts (300px each) in a 400px
+// window, and a scroll offset beyond the end is clamped, as in a browser.
+const POST_HEIGHT = 300;
+const VIEW_HEIGHT = 400;
+function ScrollArea() {
+  return (
+    <div
+      className="mllg-content-area"
+      ref={(element) => {
+        if (!element || "scrollTopStub" in element) {
+          return;
+        }
+        let top = 0;
+        const max = () => Math.max(0, element.querySelectorAll("article").length * POST_HEIGHT - VIEW_HEIGHT);
+        Object.defineProperty(element, "scrollTopStub", { value: true });
+        Object.defineProperty(element, "scrollTop", {
+          get: () => Math.min(top, max()),
+          set: (value: number) => {
+            top = Math.min(Math.max(0, value), max());
+          },
+          configurable: true,
+        });
+      }}
+    >
+      <Outlet />
+    </div>
+  );
+}
+
+type SlowOptions = { delayMs: number; failPage3Once?: boolean; strict: boolean };
+
+function renderSlowHistory(requested: number[], { delayMs, failPage3Once = false, strict }: SlowOptions) {
+  let page3Failures = failPage3Once ? 1 : 0;
+  const router = createMemoryRouter(
+    [
+      {
+        element: <ScrollArea />,
+        children: [
+          {
+            path: "/community",
+            loader: async ({ request }) => {
+              const requestedPage = Number(new URL(request.url).searchParams.get("page") ?? "1");
+              requested.push(requestedPage);
+              await new Promise((resolve) => setTimeout(resolve, delayMs));
+              if (requestedPage === 3 && page3Failures > 0) {
+                page3Failures -= 1;
+                return { feed: { ...page(3, 5, []), failed: true } };
+              }
+              return { feed: page(requestedPage, 5, [`page${requestedPage}`]) };
+            },
+            element: (
+              <InfiniteFeed
+                {...page(1, 5, ["a", "b"])}
+                variant="feed"
+                now="2026-12-20T12:00:00.000Z"
+                emptyText="비어 있음"
+                resetKey="/community"
+                getPageUrl={(next) => `/community?page=${next}`}
+              />
+            ),
+          },
+          { path: "/other", element: <p>다른 화면</p> },
+        ],
+      },
+    ],
+    { initialEntries: [{ pathname: "/community", key: "feed-entry" }, "/other"], initialIndex: 1 },
+  );
+  const tree = <RouterProvider router={router} />;
+  render(strict ? <StrictMode>{tree}</StrictMode> : tree);
+  return router;
+}
+
+const scrollArea = () => document.querySelector(".mllg-content-area") as HTMLElement;
+
+describe.each([
+  ["without Strict Mode", false],
+  ["with Strict Mode", true],
+])("the scroll place on a return by the back button, %s", (_label, strict) => {
+  beforeEach(() => window.sessionStorage.clear());
+  afterEach(() => window.sessionStorage.clear());
+
+  // Three pages saved, so the list gets five posts: 1500px tall, which holds the offset of 1000px. The pages arrive after
+  // 750ms each, 2.25 seconds in all, longer than the root's own two-second retry of a saved offset.
+  it("applies the offset after the last page is in, even when the pages take longer than two seconds", async () => {
+    saveFeedPageDepth(window.sessionStorage, "feed-entry", 3);
+    saveContentScrollPosition(window.sessionStorage, "feed-entry", 1000);
+    const requested: number[] = [];
+    const router = renderSlowHistory(requested, { delayMs: 750, strict });
+    await screen.findByText("다른 화면");
+    scrollArea().scrollTop = 0;
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    await screen.findByText(/post a/);
+    // Nothing has been scrolled while the pages are still on their way.
+    expect(scrollArea().scrollTop).toBe(0);
+    await screen.findByText(/post page4/, undefined, { timeout: 4000 });
+    await waitFor(() => expect(scrollArea().scrollTop).toBe(1000));
+    expect(requested.filter((value) => value > 1)).toEqual([2, 3, 4]);
+  }, 10000);
+
+  it("keeps the offset through a failed page and applies it after the retry", async () => {
+    saveFeedPageDepth(window.sessionStorage, "feed-entry", 3);
+    saveContentScrollPosition(window.sessionStorage, "feed-entry", 1000);
+    const requested: number[] = [];
+    const router = renderSlowHistory(requested, { delayMs: 20, failPage3Once: true, strict });
+    await screen.findByText("다른 화면");
+    scrollArea().scrollTop = 0;
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    // A real press also sends these before the click, and they must not count as the visitor scrolling away.
+    const retry = await screen.findByRole("button", { name: "다시 시도" });
+    fireEvent.pointerDown(retry);
+    fireEvent.touchStart(retry);
+    fireEvent.keyDown(retry, { key: "Enter" });
+    fireEvent.click(retry);
+    await screen.findByText(/post page4/);
+    await waitFor(() => expect(scrollArea().scrollTop).toBe(1000));
+    // The retry went on to the saved depth: page 3 asked for twice, nothing past page 4.
+    expect(requested.filter((value) => value > 1)).toEqual([2, 3, 3, 4]);
+  });
+
+  it("drops the restore once the visitor scrolls: no offset, and no further pages", async () => {
+    saveFeedPageDepth(window.sessionStorage, "feed-entry", 3);
+    saveContentScrollPosition(window.sessionStorage, "feed-entry", 1000);
+    const router = renderSlowHistory([], { delayMs: 150, strict });
+    await screen.findByText("다른 화면");
+    scrollArea().scrollTop = 0;
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    await screen.findByText(/post a/);
+    fireEvent.wheel(scrollArea());
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(scrollArea().scrollTop).toBe(0);
+    expect(screen.queryByText(/post page4/)).toBeNull();
   });
 });

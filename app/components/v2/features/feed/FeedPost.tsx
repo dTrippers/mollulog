@@ -133,11 +133,13 @@ function FeedPostContent({
     mode: CommentSaveFailure["mode"] | "create" | "delete";
     commentUid: string;
     body: string;
+    visibility: CommentVisibility;
   } | null>(null);
   const lastSubmitRef = useRef<{
     mode: "create" | "reply" | "update" | "delete";
     commentUid: string;
     body: string;
+    visibility: CommentVisibility;
   } | null>(null);
   const failureCounterRef = useRef(0);
   const canComment =
@@ -180,6 +182,7 @@ function FeedPostContent({
       mode: data.action === "createSubcomment" ? "reply" : data.action,
       commentUid: data.parentCommentUid ?? data.commentUid ?? "",
       body: data.body ?? "",
+      visibility: data.visibility ?? "public",
     };
     setCommentFailure(null);
     commentFetcher.submit(data, {
@@ -230,6 +233,7 @@ function FeedPostContent({
           mode: commentFailure.mode,
           commentUid: commentFailure.commentUid,
           body: commentFailure.body,
+          visibility: commentFailure.visibility,
           message: COMMENT_FAILED_TEXT,
         } satisfies CommentSaveFailure)
       : null;
@@ -426,6 +430,8 @@ function FeedPostContent({
           {threadComments.length > 0 ? (
             <CommentThread
               noun="댓글"
+              // The community feed's comment editor has no visibility control (it had none before); the profile's keeps it.
+              showEditVisibility={!feed}
               comments={threadComments}
               now={nowUtcIso()}
               submitting={submitting}
