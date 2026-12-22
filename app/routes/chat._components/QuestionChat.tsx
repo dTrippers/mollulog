@@ -977,28 +977,17 @@ export function QuestionChat({
       AI 답변은 틀릴 수 있어요. 질문과 답변은 대화 기록에 저장돼요.
     </p>
   );
-  // Side by side, the start screen is greeting, composer, suggestions and the note; stacked, the suggestions sit above the
-  // composer, which stays at the bottom.
-  const startGroup = isStart && !stacked;
 
   return (
     <div
       className="v2-chat-root flex flex-col"
       data-start={isStart}
-      data-stacked={stacked}
       style={{ "--question-composer-height": `${composerHeight}px` } as CSSProperties}
     >
       {isStart ? (
-        stacked ? (
-          <div key="start" className="v2-chat-turn-list flex flex-1 flex-col gap-3.5 pt-2">
-            <div className="my-auto">{greeting}</div>
-            {suggestions}
-          </div>
-        ) : (
-          <div key="start" className="mb-[1.625rem]">
-            {greeting}
-          </div>
-        )
+        <div key="start" className="mb-[1.625rem]">
+          {greeting}
+        </div>
       ) : (
         <div key="turns" className="v2-chat-turn-list flex-1 space-y-8">
           {turns.map((turn, index) => {
@@ -1104,11 +1093,11 @@ export function QuestionChat({
             </div>
           </div>
         </div>
-        {startGroup ? null : footnote}
+        {isStart ? null : footnote}
       </div>
 
-      {startGroup ? <div className="mt-3.5">{suggestions}</div> : null}
-      {startGroup ? footnote : null}
+      {isStart ? <div className="mt-3.5">{suggestions}</div> : null}
+      {isStart ? footnote : null}
 
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
