@@ -339,8 +339,12 @@ describe("the chart axis and the distribution per ten pulls", () => {
     // 40 pulls are left of the stack: the axis keeps its 100-pull minimum.
     expect(axis(["usual-a"], { regular: 160, limited: 0 })).toBe(100);
     // A non-pickup target needs a long axis whatever the pickups need.
-    expect(axis(["t3-1"])).toBe(400);
-    expect(axis(["usual-a", "t3-1"])).toBe(400);
+    // A non-pickup target: up to 99%, or to the end of the calculation, so a budget past 400 pulls can be planned.
+    expect(axis(["t3-1"])).toBe(3000);
+    expect(axis(["usual-a", "t3-1"])).toBe(3000);
+    expect(axis(["t2-1"])).toBeGreaterThan(400);
+    expect(axis(["t2-1"])).toBeLessThan(3000);
+    expect(axis(["t1-1"])).toBe(400);
   });
 
   it("stretches the axis to the pulls already made", () => {

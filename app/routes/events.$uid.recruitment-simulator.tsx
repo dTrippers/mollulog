@@ -140,9 +140,10 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData, location }) => {
 const TWO_COLUMNS_QUERY = "(min-width: 1200px)";
 
 // Where the buttons that begin a run are in the results card: a wide screen on which that card is in view from the start. Under
-// 1360px the stacks go below the targets and push the card down, so a low window keeps the floating bar from the start.
-const SHOWN_IN_CARD = "min-[1360px]:block min-[1200px]:[@media(min-height:800px)]:block";
-const HIDDEN_BY_CARD = "min-[1360px]:hidden min-[1200px]:[@media(min-height:800px)]:hidden";
+// 1360px the stacks go below the targets and push the card down, so it takes a taller window. A lower window keeps the floating
+// bar from the start.
+const SHOWN_IN_CARD = "min-[1360px]:[@media(min-height:640px)]:block min-[1200px]:[@media(min-height:800px)]:block";
+const HIDDEN_BY_CARD = "min-[1360px]:[@media(min-height:640px)]:hidden min-[1200px]:[@media(min-height:800px)]:hidden";
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;

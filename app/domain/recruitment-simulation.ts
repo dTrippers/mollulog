@@ -52,6 +52,8 @@ export function getNonPickupPullLimit(pullsMade: number): number {
 /** The axis of a probability chart is at least this long (a multiple of `AXIS_STEP`). */
 const AXIS_MIN_PULLS = 100;
 const AXIS_MIN_PULLS_WITH_NON_PICKUP = 400;
+/** With a non-pickup target the axis goes on until the targets are this likely, or to the end of the calculation. */
+const AXIS_PROBABILITY_WITH_NON_PICKUP = 0.99;
 const AXIS_STEP = 50;
 // The axis stops where the distribution's tail drops below this, and a distribution that adds up to less than
 // one minus this was cut short.
@@ -332,7 +334,8 @@ export function calculateRecruitmentOdds(input: RecruitmentOddsInput): Recruitme
   // A walk that stopped early leaves the rest of the probability unaccounted for, so it has no mean.
   const mean = sum >= 1 - TAIL_PROBABILITY ? distribution.reduce((total, p, pulls) => total + p * pulls, 0) : null;
 
-  // The axis follows the pickup targets alone, as a non-pickup target's tail may run for thousands of pulls.
+  // The axis holds every run of the pickup targets. A non-pickup target's tail may run for many thousands of pulls, so of
+  // those the axis holds the pulls a user can plan with, not the whole tail.
   const pickupDistribution =
     hasNonPickupTarget && pickupTargets.length > 0
       ? computeRecruitmentCompletionDistribution({
@@ -344,10 +347,13 @@ export function calculateRecruitmentOdds(input: RecruitmentOddsInput): Recruitme
         }).distribution
       : distribution;
   const pickupPulls = pickupTargets.length > 0 ? lastPullsAbove(pickupDistribution, TAIL_PROBABILITY) : 0;
+  const likely = cumulative.findIndex((probability) => probability >= AXIS_PROBABILITY_WITH_NON_PICKUP);
+  const likelyPulls = likely >= 0 ? likely : Math.min(coveredPulls, NON_PICKUP_PULL_LIMIT);
   const baseAxisMax = Math.max(
     AXIS_MIN_PULLS,
     Math.ceil(pickupPulls / AXIS_STEP) * AXIS_STEP,
     hasNonPickupTarget ? AXIS_MIN_PULLS_WITH_NON_PICKUP : 0,
+    hasNonPickupTarget ? Math.ceil(likelyPulls / AXIS_STEP) * AXIS_STEP : 0,
   );
 
   const odds: RecruitmentOdds = {
@@ -372,8 +378,8 @@ export function probabilityWithin(odds: RecruitmentOdds, pulls: number): number 
 }
 
 /**
- * The pulls the chart's horizontal axis ends at: the length of the distribution rounded up to 50 (at least 100,
- * and 400 with a non-pickup target), and never shorter than the pulls already made, so the current result
+ * The pulls the chart's horizontal axis ends at: the length of the distribution rounded up to 50 (at least 100; with a
+ * non-pickup target at least 400, and on to where the targets are 99% likely or to 3,000), and never shorter than the pulls already made, so the current result
  * stays on the chart.
  */
 export function getOddsAxisMax(odds: RecruitmentOdds, pullsMade = 0): number {
