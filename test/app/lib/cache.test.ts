@@ -97,6 +97,16 @@ describe("fetchCached", () => {
     expect(kv.put).not.toHaveBeenCalled();
   });
 
+  it("reads and writes under CACHE_KEY_PREFIX when it is set", async () => {
+    const { env, kv } = createEnv(null);
+    env.CACHE_KEY_PREFIX = "preview:some-branch";
+
+    await fetchCached(env, "youtube", async () => ["new-video"], 60 * 30);
+
+    expect(kv.get).toHaveBeenCalledWith("preview:some-branch::youtube");
+    expect(kv.put).toHaveBeenCalledWith("preview:some-branch::youtube", expect.any(String), expect.any(Object));
+  });
+
   it("returns fresh cached data without calling fn", async () => {
     const now = 1_800_000_000_000;
     jest.spyOn(Date, "now").mockReturnValue(now);

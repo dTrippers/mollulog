@@ -9,7 +9,27 @@ import type { Sensei } from "~/models/sensei";
 export const pendingSenseiRegistrationSessionKey = "pendingSenseiRegistrationUid";
 export const authenticatorSessionKey = "user";
 export const sessionValidationSessionKey = "auth:sessionValidation";
-export const sessionValidationCookieName = "__session_validation";
+
+/** What the session cookies need from the environment: the signing secret, and where the cookies are valid. */
+export type SessionCookieEnv = Pick<Env, "SESSION_SECRET"> & Partial<Pick<Env, "STAGE" | "HOST">>;
+
+export type SessionCookieScope = { sessionName: string; validationName: string; domain?: string };
+
+/**
+ * Production session cookies belong to the exact host. On staging they also cover the subdomains of the staging host,
+ * where branch builds run, so one sign-in on staging is valid on every branch build. Staging has its own cookie names:
+ * a host-only cookie of the same name from an earlier build would be sent along and read first.
+ */
+export function sessionCookieScope(env: Partial<Pick<Env, "STAGE" | "HOST">>): SessionCookieScope {
+  if (env.STAGE !== "staging" || !env.HOST) {
+    return { sessionName: "__session", validationName: "__session_validation" };
+  }
+  return {
+    sessionName: "__staging_session",
+    validationName: "__staging_session_validation",
+    domain: new URL(env.HOST).hostname,
+  };
+}
 
 export function redirectTo(request: Request): string | null {
   const cookieHeader = request.headers.get("Cookie");
@@ -42,10 +62,12 @@ export function redirectTo(request: Request): string | null {
   return null;
 }
 
-export function sessionStorage(env: Pick<Env, "SESSION_SECRET">): SessionStorage {
+export function sessionStorage(env: SessionCookieEnv): SessionStorage {
+  const { sessionName, domain } = sessionCookieScope(env);
   return createCookieSessionStorage({
     cookie: {
-      name: "__session",
+      name: sessionName,
+      domain,
       path: "/",
       httpOnly: true,
       secure: true,
@@ -56,10 +78,12 @@ export function sessionStorage(env: Pick<Env, "SESSION_SECRET">): SessionStorage
   });
 }
 
-export function sessionValidationStorage(env: Pick<Env, "SESSION_SECRET">): SessionStorage {
+export function sessionValidationStorage(env: SessionCookieEnv): SessionStorage {
+  const { validationName, domain } = sessionCookieScope(env);
   return createCookieSessionStorage({
     cookie: {
-      name: sessionValidationCookieName,
+      name: validationName,
+      domain,
       path: "/",
       httpOnly: true,
       secure: true,
@@ -83,7 +107,7 @@ export type SessionAuthenticator = {
  * the shape Remix Auth wrote (`user` holds the signed-in Sensei), so existing
  * sessions stay valid.
  */
-export function getAuthenticator(env: Pick<Env, "SESSION_SECRET">, _ctx?: ExecutionContext): SessionAuthenticator {
+export function getAuthenticator(env: SessionCookieEnv, _ctx?: ExecutionContext): SessionAuthenticator {
   const storage = sessionStorage(env);
   return {
     sessionKey: authenticatorSessionKey,

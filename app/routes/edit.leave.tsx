@@ -3,6 +3,7 @@ import { data, Form, redirect, useActionData, useNavigation } from "react-router
 import {
   getActiveSensei,
   getAuthenticator,
+  sessionCookieScope,
   sessionStorage,
   sessionValidationStorage,
 } from "~/auth/authenticator.server";
@@ -82,8 +83,10 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
         "Cache-Control": "no-store",
         Location: "/?account=left",
       });
-      headers.append("Set-Cookie", "__session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax");
-      headers.append("Set-Cookie", "__session_validation=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax");
+      const { sessionName, validationName, domain } = sessionCookieScope(env);
+      const attributes = `Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax${domain ? `; Domain=${domain}` : ""}`;
+      headers.append("Set-Cookie", `${sessionName}=; ${attributes}`);
+      headers.append("Set-Cookie", `${validationName}=; ${attributes}`);
       headers.append("Set-Cookie", createAnalyticsEventsCookie(request.url, [{ eventName: "account_deleted" }]));
       return new Response(null, {
         status: 302,
