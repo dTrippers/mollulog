@@ -1,0 +1,18 @@
+import { describe, expect, it } from "@jest/globals";
+import { getAxisTicks } from "~/components/v2/features/recruitment-simulator/simulator-format";
+
+describe("getAxisTicks", () => {
+  it("labels short axes on 50, 100 and 200 pulls", () => {
+    expect(getAxisTicks(200)).toEqual([0, 50, 100, 150, 200]);
+    expect(getAxisTicks(400)).toEqual([0, 100, 200, 300, 400]);
+    expect(getAxisTicks(1000)).toEqual([0, 200, 400, 600, 800, 1000]);
+  });
+
+  it("widens the step on the axis of a long run, so the labels do not run into each other", () => {
+    expect(getAxisTicks(3050)).toEqual([0, 1000, 2000, 3000]);
+    expect(getAxisTicks(12_000)).toEqual([0, 2000, 4000, 6000, 8000, 10_000, 12_000]);
+    for (let axisMax = 100; axisMax <= 40_000; axisMax += 50) {
+      expect(getAxisTicks(axisMax).length).toBeLessThanOrEqual(7);
+    }
+  });
+});

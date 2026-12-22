@@ -649,7 +649,8 @@ type PickupTrialDistributions = {
 };
 
 // Pull distributions for one event. Under the call charge rules each scope starts from its carried
-// stack and earns its own mileage tickets; free pulls are subtracted from the combined total.
+// stack, while mileage tickets and free pulls are counted once on the summed pulls of the scoped
+// recruitments: the mileage is shared by every recruitment of the period, and free pulls earn it too.
 function getPickupTrialDistributions(
   event: PickupEvent,
   pickupRecruitments: PickupRecruitment[],
@@ -680,10 +681,9 @@ function getPickupTrialDistributions(
           ? simulateCallChargeScope(event, scopeRecruitments, stacks[scope])
           : simulatePickupTrialDistribution(event, scopeRecruitments, "without_pity");
       gross = convolvePullCostDistributions(gross, pulls);
-      paid = convolvePullCostDistributions(paid, applyRecruitmentFunding(pulls, { recruitmentPerks: true }));
     }
     if (hasScopedTargets) {
-      paid = applyRecruitmentFunding(paid, { freePulls: getFreeRecruitmentPulls(event) });
+      paid = applyRecruitmentFunding(gross, { freePulls: getFreeRecruitmentPulls(event), recruitmentPerks: true });
     }
 
     const excludedRecruitments = pickupRecruitments.filter(
@@ -1074,14 +1074,14 @@ function resolveEventPickupTrial(
       };
     }
     const allocation = allocateManualPulls(manualPulls, groups);
-    let scopedPaidPulls = 0;
+    let scopedPulls = 0;
     for (const [scope] of scopedGroups) {
       const pulls = allocation.get(scope) ?? 0;
-      scopedPaidPulls += getFundedRecruitmentPulls(pulls, { recruitmentPerks: true });
+      scopedPulls += pulls;
       stacks[scope] = normalizeRecruitmentCharge(stacks[scope] + pulls);
     }
-    const scopedPulls = scopedGroups.length > 0 ? Math.max(0, scopedPaidPulls - freePulls) : 0;
-    return { pickupTrial: scopedPulls + (allocation.get(null) ?? 0), plan: plan("manual", manualPulls) };
+    const scopedPaidPulls = getFundedRecruitmentPulls(scopedPulls, { freePulls, recruitmentPerks: true });
+    return { pickupTrial: scopedPaidPulls + (allocation.get(null) ?? 0), plan: plan("manual", manualPulls) };
   }
 
   for (const [scope] of scopedGroups) {
@@ -1096,13 +1096,10 @@ function resolveEventPickupTrial(
       return { pickupTrial: subtractFreeRecruitmentTrial(pulls, freePulls), plan: plan("ceil", pulls) };
     }
     let scopedPulls = 0;
-    let scopedPaidPulls = 0;
     for (const [scope, group] of scopedGroups) {
-      const pulls = Math.max(0, group.length * ceil - startStacks[scope]);
-      scopedPulls += pulls;
-      scopedPaidPulls += getFundedRecruitmentPulls(pulls, { recruitmentPerks: true });
+      scopedPulls += Math.max(0, group.length * ceil - startStacks[scope]);
     }
-    const paidScopedPulls = scopedGroups.length > 0 ? Math.max(0, scopedPaidPulls - freePulls) : 0;
+    const paidScopedPulls = getFundedRecruitmentPulls(scopedPulls, { freePulls, recruitmentPerks: true });
     return {
       pickupTrial: paidScopedPulls + excludedCopyCount * ceil,
       plan: plan("ceil", scopedPulls + excludedCopyCount * ceil),

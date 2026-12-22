@@ -87,7 +87,7 @@ const eventRules = {
   furniture_inventory_saved: {},
   connect_export_requested: { format: ["schaledb", "justin163"] },
   event_shop_plan_saved: {},
-  recruitment_simulated: { mode: ["ten_pull", "until_target"] },
+  recruitment_simulated: { mode: ["ten_pull", "hundred_pull", "until_target"] },
   minigame_calculated: { game: ["card_flip", "treasure_hunt"] },
   pyroxene_plan_saved: {
     section: [

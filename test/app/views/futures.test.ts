@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getPostgresRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { fetchRouteCached } from "~/lib/cache";
 import { getEventMinigameType } from "~/models/event-content";
-import { getAllHistoricalRecruitmentGroupsOrThrow, getRecruitmentPoolStudents } from "~/models/recruitment";
+import {
+  getAllHistoricalRecruitmentGroups,
+  getAllHistoricalRecruitmentGroupsOrThrow,
+  getRecruitmentPoolStudents,
+} from "~/models/recruitment";
 import { getAllTimelineContentRows } from "~/models/timeline-content.server";
 import { readTimelineDateLists } from "~/models/timeline-dates.server";
 import { getFutureContents } from "~/views/futures";
@@ -25,6 +29,7 @@ jest.mock("~/lib/baql", () => ({ runQuery: jest.fn(async () => ({ data: { conten
 jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({ getPostgresRecruitmentGroupRows: jest.fn() }));
 
 jest.mock("~/models/recruitment", () => ({
+  getAllHistoricalRecruitmentGroups: jest.fn(),
   getAllHistoricalRecruitmentGroupsOrThrow: jest.fn(),
   getRecruitmentPoolStudents: jest.fn(),
 }));
@@ -94,6 +99,7 @@ beforeEach(() => {
   mockedGetUpcomingRaidContents.mockResolvedValue([] as never);
   mockedGetEventMinigameType.mockResolvedValue(null);
   mockedGetRecruitmentGroups.mockResolvedValue([recruitmentGroup] as never);
+  jest.mocked(getAllHistoricalRecruitmentGroups).mockResolvedValue([recruitmentGroup] as never);
   jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([]);
   // Each content's row names group-a by its confirmed link row.
   jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(async () => {
@@ -122,7 +128,7 @@ describe("getFutureContents recruitment periods", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::futures::v12::all",
+      "route::futures::v13::all",
       expect.any(Function),
       false,
     );
@@ -135,6 +141,33 @@ describe("getFutureContents recruitment periods", () => {
     }>;
     expect(cachedShape).toEqual([expect.objectContaining({ recruitmentPeriod })]);
     expect(cachedShape[0]).not.toHaveProperty("recruitmentPeriodNotice");
+  });
+
+  it("marks the contents the recruitment simulator accepts, from one read of BAQL's groups", async () => {
+    const result = await getFutureContents(env);
+
+    expect(result.map((content) => [content.uid, content.simulatorAvailable])).toEqual([["future-event", true]]);
+    expect(getAllHistoricalRecruitmentGroups).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not mark a content whose pickup names a student only by name", async () => {
+    jest.mocked(getAllHistoricalRecruitmentGroups).mockResolvedValue([
+      {
+        ...recruitmentGroup,
+        recruitments: [{ recruitmentType: "limited", pickup: true, rerun: false, studentName: "A", student: null }],
+      },
+    ] as never);
+
+    const result = await getFutureContents(env);
+
+    expect(result.map((content) => content.simulatorAvailable)).toEqual([false]);
+  });
+
+  it("fails the build when the availability read fails, as the other recruitment reads do", async () => {
+    const error = new Error("BAQL groups unavailable");
+    jest.mocked(getAllHistoricalRecruitmentGroups).mockRejectedValue(error);
+
+    await expect(getFutureContents(env)).rejects.toBe(error);
   });
 
   it("propagates strict recruitment lookup failures instead of returning an empty result", async () => {

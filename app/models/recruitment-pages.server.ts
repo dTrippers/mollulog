@@ -628,35 +628,69 @@ export function pageSimulationAvailable(
 export type PageSimulationAvailability = "available" | "none" | "unresolved-students";
 
 /**
- * `pageSimulationAvailable` of one content, reading the index, then whether the period the simulator would run on has a
- * featured student named only by name: a forecast part whose forecast JP banners name one, or a BAQL group that has one.
- * A group BAQL's list does not return here is left to the simulator's own read.
+ * What `pageSimulationAvailable` leaves open for one content: `available` and `none` are decided by the index alone;
+ * `check-group` needs the BAQL group `groupUid` to be read for a featured student named only by name.
  */
-export async function readPageSimulationAvailability(
-  env: Env,
+type SimulationAvailabilityStep =
+  | { kind: "decided"; availability: PageSimulationAvailability }
+  | { kind: "check-group"; groupUid: string };
+
+function simulationAvailabilityStep(
+  index: Pick<RecruitmentGroupPageIndex, "rows" | "periods">,
   content: Pick<TimelineContent, "uid">,
-  options: ReadOptions = {},
-): Promise<PageSimulationAvailability> {
-  const index = await readRecruitmentGroupPageIndex(env, options);
-  if (!pageSimulationAvailable(index, content)) return "none";
+): SimulationAvailabilityStep {
+  if (!pageSimulationAvailable(index, content)) return { kind: "decided", availability: "none" };
   const link = index.rows.find((row) => row.kind === "confirmed" && row.timelineContentUid === content.uid);
   let groupUid = link?.kind === "confirmed" ? link.recruitmentGroupUid : null;
   if (groupUid === null) {
     const period = index.periods.find(
       (candidate) => candidate.kind === "resolved" && candidate.row.timelineContentUid === content.uid,
     );
-    if (period?.kind !== "resolved") return "available";
+    if (period?.kind !== "resolved") return { kind: "decided", availability: "available" };
     groupUid = period.confirmedGroupUids[0] ?? null;
     if (groupUid === null) {
       const named = period.banners.some(
         (banner) => banner.state === "forecast" && banner.jpBanner.featuredStudentNames.length > 0,
       );
-      return named ? "unresolved-students" : "available";
+      return { kind: "decided", availability: named ? "unresolved-students" : "available" };
     }
   }
-  const groups = await getAllHistoricalRecruitmentGroups(env, options.forceRefresh);
-  const group = groups.find((candidate) => candidate.uid === groupUid);
-  return group && hasUnresolvedFeaturedRecruitment(group.recruitments) ? "unresolved-students" : "available";
+  return { kind: "check-group", groupUid };
+}
+
+/**
+ * `pageSimulationAvailable` of each content, reading the index once, then whether the period the simulator would run on
+ * has a featured student named only by name: a forecast part whose forecast JP banners name one, or a BAQL group that has
+ * one. A group BAQL's list does not return here is left to the simulator's own read. The cost does not grow with the
+ * contents: one cached index read, plus one cached read of BAQL's groups, and only when a content needs it.
+ */
+export async function readPageSimulationAvailabilities(
+  env: Env,
+  contents: readonly Pick<TimelineContent, "uid">[],
+  options: ReadOptions = {},
+): Promise<Map<string, PageSimulationAvailability>> {
+  const index = await readRecruitmentGroupPageIndex(env, options);
+  const steps = contents.map((content) => [content.uid, simulationAvailabilityStep(index, content)] as const);
+  const needsGroups = steps.some(([, step]) => step.kind === "check-group");
+  const groups = needsGroups ? await getAllHistoricalRecruitmentGroups(env, options.forceRefresh) : [];
+  const groupByUid = new Map(groups.map((group) => [group.uid, group]));
+  return new Map(
+    steps.map(([uid, step]): [string, PageSimulationAvailability] => {
+      if (step.kind === "decided") return [uid, step.availability];
+      const group = groupByUid.get(step.groupUid);
+      return [uid, group && hasUnresolvedFeaturedRecruitment(group.recruitments) ? "unresolved-students" : "available"];
+    }),
+  );
+}
+
+/** `readPageSimulationAvailabilities` of one content. */
+export async function readPageSimulationAvailability(
+  env: Env,
+  content: Pick<TimelineContent, "uid">,
+  options: ReadOptions = {},
+): Promise<PageSimulationAvailability> {
+  const availabilities = await readPageSimulationAvailabilities(env, [content], options);
+  return availabilities.get(content.uid) ?? "none";
 }
 
 /**

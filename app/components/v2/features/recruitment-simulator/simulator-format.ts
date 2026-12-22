@@ -1,0 +1,26 @@
+/** A probability as the screen writes it: never a rounded 0% or 100% for a run that can still go either way. */
+export function formatProbability(probability: number): string {
+  if (probability >= 0.99995) return "100%";
+  if (probability > 0.995) return `${(probability * 100).toFixed(1)}%`;
+  if (probability >= 0.01) return `${Math.round(probability * 100)}%`;
+  if (probability >= 0.001) return `${(probability * 100).toFixed(1)}%`;
+  return "0.1% 미만";
+}
+
+export function formatCount(value: number): string {
+  return value.toLocaleString("ko-KR");
+}
+
+/** The ★3 share of the pulls made, to one decimal. */
+export function formatTier3Rate(tier3: number, pulls: number): string {
+  return pulls === 0 ? "0.0%" : `${((tier3 / pulls) * 100).toFixed(1)}%`;
+}
+
+/** Tick positions of a pulls axis, on round steps and at most seven of them so the labels fit a phone. */
+export function getAxisTicks(axisMax: number): number[] {
+  let step = axisMax <= 200 ? 50 : axisMax <= 500 ? 100 : 200;
+  while (axisMax / step > 6) step = String(step).startsWith("2") ? step * 2.5 : step * 2;
+  const ticks: number[] = [];
+  for (let pulls = 0; pulls <= axisMax; pulls += step) ticks.push(pulls);
+  return ticks;
+}

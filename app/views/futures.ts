@@ -11,6 +11,7 @@ import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { isInstantAfter, normalizeInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { Role } from "~/models/content.d";
 import { getEventMinigameType } from "~/models/event-content";
+import { readPageSimulationAvailabilities } from "~/models/recruitment-pages.server";
 import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
 import type { PageRecruitment, PageShownRecruitment, WebRecruitmentScreen } from "~/models/recruitment-pages.server";
 import type { TimelineContent } from "~/models/timeline-content";
@@ -49,6 +50,8 @@ export type FutureContent = TimelineContent & {
    * return from futures against it. Null for a raid row without a season page.
    */
   raidSeasonUid?: string | null;
+  /** Whether the recruitment simulator accepts the content (`readPageSimulationAvailabilities`), for 미래시's link to it. */
+  simulatorAvailable: boolean;
 };
 
 function normalizeInstantValue(value: string | Date | null | undefined): string | null {
@@ -119,8 +122,8 @@ export async function getFutureContents(
   const allEnriched = await fetchRouteCached(
     env,
     ctx,
-    // Version 12: a featured student named only by name has a provisional `favoriteKey`.
-    cacheKey("route", "futures", 12, "all"),
+    // Version 13: each content carries `simulatorAvailable`.
+    cacheKey("route", "futures", 13, "all"),
     async () => {
       const now = nowUtcIso();
       // A content that names a BAQL group BAQL does not have fails the read; a forecast period needs no group.
@@ -131,6 +134,13 @@ export async function getFutureContents(
       const screen = futureScreen<WebRecruitmentScreen, TimelineContent>(data, now);
       reportUnresolvedTimelineRows(env, ctx, screen.unresolvedTimelineContentUids);
       const upcomingRaidMap = new Map(upcomingRaidContents.map((content) => [content.uid, content]));
+      // One batched read for all contents, from the same cached recruitment sources as the screen's own reads; a failure
+      // fails the build like them.
+      const simulatorAvailability = await readPageSimulationAvailabilities(
+        env,
+        screen.contents.map(({ content }) => content),
+        { forceRefresh, ctx },
+      );
 
       // Enrich only when rebuilding the shared route cache, with bounded source lookups.
       return mapWithConcurrencyLimit(screen.contents, 4, async ({ content, recruitments, recruitmentPeriod }) => {
@@ -143,6 +153,7 @@ export async function getFutureContents(
             recruitmentPeriod,
             raidInfo: upcomingRaidMap.get(content.uid)?.raidInfo,
             raidSeasonUid: raidSchedule ? getRaidSeasonIdentityUid(raidSchedule) : null,
+            simulatorAvailable: false,
           };
         }
 
@@ -157,6 +168,7 @@ export async function getFutureContents(
           minigameType,
           recruitments: toRecruitmentInfos(recruitments),
           recruitmentPeriod,
+          simulatorAvailable: simulatorAvailability.get(content.uid) === "available",
         };
       });
     },
