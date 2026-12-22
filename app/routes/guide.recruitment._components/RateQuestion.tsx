@@ -8,7 +8,7 @@ import {
   getGuideRateGroups,
 } from "~/domain/recruitment-guide";
 import { cn } from "~/lib/utils";
-import { guideProseClassName, GuideQuestion } from "./GuideQuestion";
+import { GuideQuestion, guidePanelClassName, guideProseClassName } from "./GuideQuestion";
 
 const RATE_KIND_OPTIONS = [
   { value: "pickup", label: "픽업 · 특별 픽업" },
@@ -51,7 +51,7 @@ export function RateQuestion({ id, title }: { id: string; title: string }) {
       <p className="mt-1 max-w-prose text-[0.8125rem] leading-normal break-keep text-v2-fg-tertiary">
         ★3 픽업 학생 기준이며, 스택과 10회 모집의 ★2 이상 보장은 제외한 수치입니다.
       </p>
-      <div className="mt-4 rounded-lg bg-v2-surface p-4 @min-[34rem]/guide:p-5">
+      <div className={cn(guidePanelClassName, "mt-4 p-4 @min-[34rem]/guide:p-5")}>
         <SegmentedControl label="모집 종류" options={RATE_KIND_OPTIONS} value={kind} onChange={setKind} />
         <div
           role="img"

@@ -10,19 +10,19 @@ import { useSignIn } from "~/contexts/SignInProvider";
 import { guideSimulatorPath, selectGuideSimulatorEventUid } from "~/domain/recruitment-guide";
 import { nowUtcIso } from "~/lib/date-time";
 import { captureServerError, getLogger } from "~/lib/observability.server";
-import { cn } from "~/lib/utils";
 import { canonicalLink, socialMeta } from "~/lib/seo";
+import { cn } from "~/lib/utils";
 import { getFutureContents } from "~/views/futures";
 import { getGuideFeatureCards } from "./guide._components/guide-content";
 import { useGuideContext } from "./guide._components/guide-context";
-import { useHashFocus } from "./guide._components/use-hash-focus";
 import {
   RECRUITMENT_GUIDE_NEXT_FEATURES,
   RECRUITMENT_GUIDE_QUESTION_FEATURES,
   RECRUITMENT_GUIDE_QUESTIONS,
 } from "./guide._components/recruitment-guide-content";
+import { useHashFocus } from "./guide._components/use-hash-focus";
 import { CostQuestion } from "./guide.recruitment._components/CostQuestion";
-import { GuideFeatureLink } from "./guide.recruitment._components/GuideQuestion";
+import { GuideFeatureLink, guidePanelClassName } from "./guide.recruitment._components/GuideQuestion";
 import { QuestionChipNav, QuestionSideNav } from "./guide.recruitment._components/QuestionNav";
 import { RateQuestion } from "./guide.recruitment._components/RateQuestion";
 import {
@@ -65,7 +65,8 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
 };
 
 const nextCardClassName = cn(
-  "flex h-full w-full min-w-0 flex-col gap-1 rounded-lg bg-v2-surface p-3.5 text-left hover:bg-v2-filled-hover v2-interaction-transition",
+  guidePanelClassName,
+  "flex h-full w-full min-w-0 flex-col gap-1 p-3.5 text-left hover:bg-v2-filled-hover v2-interaction-transition",
   v2FocusRing,
 );
 
@@ -139,12 +140,12 @@ export default function RecruitmentGuidePage() {
   const [types, rate, stackMileage, carryOver, cost] = RECRUITMENT_GUIDE_QUESTIONS;
 
   return (
-    <V2Page width="reading">
+    <V2Page width="wide">
       <PageHeader back={{ title: GUIDE_TITLE, to: "/guide" }} title={TITLE} description={SUBTITLE} />
       <PageMain>
-        <div className="relative">
-          <QuestionSideNav />
-          <div className="@container/guide pb-12 [&>section+section]:mt-14">
+        {/* One container holds the answers and the question list, at the answers' 48rem reading width and the list's own. */}
+        <div className="mb-12 max-w-5xl @min-[40rem]/page-available:rounded-lg @min-[40rem]/page-available:bg-v2-surface @min-[40rem]/page-available:p-8 @min-[60rem]/page-available:flex @min-[60rem]/page-available:gap-8">
+          <div className="@container/guide min-w-0 flex-1 [&>section+section]:mt-14">
             <QuestionChipNav />
             <TypesQuestion id={types.id} title={types.title} />
             <RateQuestion id={rate.id} title={rate.title} />
@@ -188,6 +189,7 @@ export default function RecruitmentGuidePage() {
             />
             <NextFeatures onSignIn={showSignIn} />
           </div>
+          <QuestionSideNav />
         </div>
       </PageMain>
     </V2Page>

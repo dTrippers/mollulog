@@ -12,7 +12,8 @@ import {
   getGuideRecruitmentNeed,
 } from "~/domain/recruitment-guide";
 import { ResourceTypeEnum } from "~/graphql/graphql";
-import { guideProseClassName, GuideQuestion } from "./GuideQuestion";
+import { cn } from "~/lib/utils";
+import { GuideQuestion, guidePanelClassName, guideProseClassName } from "./GuideQuestion";
 
 // ChartMargin.left (34) and .right (10) of OddsCurve, less the slider thumb's half width (7), so the thumb sits under the
 // chart's cursor.
@@ -39,7 +40,7 @@ export function CostQuestion({
       <p className={guideProseClassName}>
         스택 0에서 시작해 픽업 학생 한 명을 모집할 확률과, 그때까지 필요한 재화입니다.
       </p>
-      <div className="mt-4 rounded-lg bg-v2-surface p-4 @min-[34rem]/guide:p-5">
+      <div className={cn(guidePanelClassName, "mt-4 p-4 @min-[34rem]/guide:p-5")}>
         <div className="flex items-baseline justify-between gap-4 tabular-nums">
           <p className="text-2xl leading-tight font-bold text-v2-fg @min-[34rem]/guide:text-3xl">{need.pulls}회 모집</p>
           <p className="text-2xl leading-tight font-bold text-v2-accent @min-[34rem]/guide:text-3xl">

@@ -13,7 +13,7 @@ import {
   getGuideCarryOverStack,
 } from "~/domain/recruitment-guide";
 import { cn } from "~/lib/utils";
-import { guideProseClassName, GuideQuestion } from "./GuideQuestion";
+import { GuideQuestion, guidePanelClassName, guideProseClassName } from "./GuideQuestion";
 
 const subheadingClassName = "mt-6 text-[0.9375rem] leading-snug font-semibold text-v2-fg";
 
@@ -232,7 +232,12 @@ export function CarryOverQuestion({ id, title, footer }: { id: string; title: st
         스택은 통상끼리, 한정끼리 함께 쌓이고, 같은 스택을 쓰는 다음 모집으로 이어집니다. <ExampleDate />에 시작한
         모집을 예로 들면 다음과 같습니다.
       </p>
-      <div className="mt-4 grid gap-8 rounded-lg bg-v2-surface p-4 tabular-nums @min-[34rem]/guide:p-5 @min-[40rem]/guide:grid-cols-[auto_minmax(1.5rem,1fr)_6.25rem_minmax(1.5rem,1fr)_minmax(12rem,auto)] @min-[40rem]/guide:gap-x-3 @min-[40rem]/guide:gap-y-0">
+      <div
+        className={cn(
+          guidePanelClassName,
+          "mt-4 grid gap-8 p-4 tabular-nums @min-[34rem]/guide:p-5 @min-[40rem]/guide:grid-cols-[auto_minmax(1.5rem,1fr)_6.25rem_minmax(1.5rem,1fr)_minmax(12rem,auto)] @min-[40rem]/guide:gap-x-3 @min-[40rem]/guide:gap-y-0",
+        )}
+      >
         <div
           aria-hidden="true"
           className="hidden pb-1 text-[0.8125rem] text-v2-fg-tertiary @min-[40rem]/guide:col-span-5 @min-[40rem]/guide:grid @min-[40rem]/guide:grid-cols-subgrid"

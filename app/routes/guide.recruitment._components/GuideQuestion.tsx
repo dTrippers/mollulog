@@ -28,6 +28,11 @@ export function GuideQuestion({ id, title, children }: { id: string; title: stri
   );
 }
 
+// A panel that stands apart from the text around it: the pictures and the cards of the next features. From 40rem the page
+// sits in one surface container, so the panel takes the canvas tone: `inset` would swallow the segmented control's track
+// and the stack tints. On a phone the page has no container and the panel is the surface.
+export const guidePanelClassName = "rounded-lg bg-v2-surface @min-[40rem]/page-available:bg-v2-canvas";
+
 export const guideProseClassName = "mt-2 max-w-prose text-[0.9375rem] leading-relaxed break-keep text-v2-fg-secondary";
 
 const featureLinkClassName = cn(
