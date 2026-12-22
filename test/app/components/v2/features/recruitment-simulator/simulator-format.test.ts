@@ -1,5 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
-import { formatProbability, getAxisTicks, getProbabilityTicks } from "~/components/v2/features/recruitment-simulator/simulator-format";
+import {
+  formatProbability,
+  getAxisTicks,
+  getProbabilityTicks,
+} from "~/components/v2/features/recruitment-simulator/simulator-format";
 
 describe("formatProbability", () => {
   it("writes 0% only for what cannot happen, not for a small chance", () => {
