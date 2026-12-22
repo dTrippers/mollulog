@@ -130,7 +130,10 @@ const settle = () =>
     jest.advanceTimersByTime(500);
   });
 const bar = () => document.querySelector<HTMLElement>(".v2-floating-inverse") as HTMLElement;
-const tenPull = () => screen.getByRole("button", { name: "10회 모집" });
+// The buttons are in the empty results card (wide screens) and in the bar (narrow ones) until the first pull. CSS shows one
+// of the two, and jsdom has no CSS, so the tests name the place they press.
+const startCard = () => screen.getByText("아직 모집 결과가 없어요").parentElement as HTMLElement;
+const tenPull = () => within(bar()).getByRole("button", { name: "10회 모집" });
 const toggleTarget = (name: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}\\(수영복\\) 선택`) }));
 
 beforeEach(() => {
@@ -162,7 +165,8 @@ describe("event recruitment simulator screen", () => {
 
     expect(screen.getByRole("button", { name: /^키사키\(수영복\) 선택, .*목표 1순위/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^슌\(수영복\) 선택, .*목표/ })).toBeNull();
-    expect(screen.queryByText("목표 학생을 선택해주세요")).toBeNull();
+    // Only the heading over the students asks for a target.
+    expect(screen.getAllByText("목표 학생을 선택해주세요")).toHaveLength(1);
     expect(screen.getByText("아직 모집 결과가 없어요")).toBeTruthy();
     expect(within(bar()).queryByText(/회$/)).toBeNull();
     expect(within(bar()).getByRole("button", { name: /^픽업 학생: 키사키\(수영복\)/ })).toBeTruthy();
@@ -173,8 +177,22 @@ describe("event recruitment simulator screen", () => {
 
     toggleTarget("키사키");
 
-    expect(screen.getAllByText("목표 학생을 선택해주세요")).toHaveLength(2);
-    expect((screen.getByRole("button", { name: "모두 얻을 때까지" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByText("목표 학생을 선택해주세요")).toHaveLength(3);
+    expect((within(bar()).getByRole("button", { name: "모두 얻을 때까지" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("starts from the empty results card and carries on in the bar, with the focus on the same button", () => {
+    renderScreen();
+    expect(screen.getByRole("heading", { name: "목표 학생을 선택해주세요" })).toBeTruthy();
+
+    const hundred = within(startCard()).getByRole("button", { name: "100회 모집" });
+    hundred.focus();
+    fireEvent.click(hundred);
+
+    expect(screen.queryByText("아직 모집 결과가 없어요")).toBeNull();
+    expect(within(bar()).getByText("100회")).toBeTruthy();
+    expect(document.activeElement).toBe(within(bar()).getByRole("button", { name: "100회 모집" }));
+    expect(screen.getByRole("heading", { name: "목표 학생" })).toBeTruthy();
   });
 
   it("starts again from the first pickup of another event's recruitment, with no result or target of the first", () => {
@@ -270,14 +288,14 @@ describe("event recruitment simulator screen", () => {
     mockDraw = (args) => draw(args, ++draws === 3 ? kisakiPull(4) : {});
     renderScreen();
 
-    fireEvent.click(screen.getByRole("button", { name: "모두 얻을 때까지" }));
-    expect(screen.getByRole("button", { name: "중지" })).toBeTruthy();
+    fireEvent.click(within(bar()).getByRole("button", { name: "모두 얻을 때까지" }));
+    expect(within(bar()).getByRole("button", { name: "중지" })).toBeTruthy();
     act(() => {
       jest.advanceTimersByTime(5000);
     });
 
     expect(draws).toBe(3);
-    expect(screen.getByRole("button", { name: "모두 얻을 때까지" })).toBeTruthy();
+    expect(within(bar()).getByRole("button", { name: "모두 얻을 때까지" })).toBeTruthy();
     expect(within(bar()).getByRole("img", { name: "목표 학생을 모두 얻음" })).toBeTruthy();
     expect(within(bar()).getByText("30회")).toBeTruthy();
     expect(mockTrack).toHaveBeenCalledWith("recruitment_simulated", { mode: "until_target" });
@@ -286,11 +304,11 @@ describe("event recruitment simulator screen", () => {
     fireEvent.click(within(bar()).getByRole("button", { name: "초기화" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "초기화" }));
     draws = -100;
-    fireEvent.click(screen.getByRole("button", { name: "모두 얻을 때까지" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "모두 얻을 때까지" }));
     act(() => {
       jest.advanceTimersByTime(1100);
     });
-    fireEvent.click(screen.getByRole("button", { name: "중지" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "중지" }));
     const stoppedAt = within(bar()).getByText(/^\d+회$/).textContent;
     act(() => {
       jest.advanceTimersByTime(3000);
@@ -302,7 +320,7 @@ describe("event recruitment simulator screen", () => {
   it("recruits a hundred at once, and counts it apart from a ten-pull", () => {
     renderScreen();
 
-    fireEvent.click(screen.getByRole("button", { name: "100회 모집" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "100회 모집" }));
 
     expect(within(bar()).getByText("100회")).toBeTruthy();
     expect(mockTrack).toHaveBeenCalledWith("recruitment_simulated", { mode: "hundred_pull" });
@@ -329,8 +347,8 @@ describe("event recruitment simulator screen", () => {
     renderScreen();
     toggleTarget("슌");
 
-    fireEvent.click(screen.getByRole("button", { name: "100회 모집" }));
-    fireEvent.click(screen.getByRole("button", { name: "100회 모집" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "100회 모집" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "100회 모집" }));
 
     expect(screen.getByText("200회 모집 포인트 교환")).toBeTruthy();
     expect(screen.queryByRole("spinbutton", { name: "시작 특별 스택" })).toBeNull();
@@ -413,7 +431,7 @@ describe("event recruitment simulator screen", () => {
   it("stops the repeat timer when the screen unmounts", () => {
     const spy = jest.spyOn(window, "clearInterval");
     const { unmount } = renderScreen();
-    fireEvent.click(screen.getByRole("button", { name: "모두 얻을 때까지" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "모두 얻을 때까지" }));
 
     unmount();
 

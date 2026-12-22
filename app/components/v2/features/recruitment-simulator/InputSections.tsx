@@ -25,6 +25,8 @@ import { SimulatorStudentThumb } from "./SimulatorStudentThumb";
 import { formatCount } from "./simulator-format";
 
 const blockHeadingClassName = "text-[0.8125rem] font-bold text-v2-fg-secondary";
+// Before the first pull the targets are the first thing to do on the screen, so their heading is as large as a section's.
+const startHeadingClassName = "text-base font-semibold text-v2-fg";
 const cellLabelClassName = "truncate text-center text-[0.6875rem] leading-[0.9375rem] text-v2-fg-tertiary";
 const orderBadgeClassName =
   "absolute top-0.5 right-0.5 min-w-[1.125rem] rounded-full bg-v2-selected-on-media px-1 text-center text-[0.6875rem] leading-[1.125rem] font-bold text-v2-on-media tabular-nums";
@@ -42,6 +44,7 @@ function TargetCell({
   obtainedAt,
   label,
   dimmed,
+  selectable = false,
   onToggle,
 }: {
   student: SimulationStudent;
@@ -50,6 +53,8 @@ function TargetCell({
   obtainedAt: number | null;
   label: string | null;
   dimmed: boolean;
+  /** Shows an empty mark where the order number goes, so an unselected student reads as one to choose. */
+  selectable?: boolean;
   onToggle: () => void;
 }) {
   const selected = index >= 0;
@@ -73,6 +78,11 @@ function TargetCell({
           <span aria-hidden="true" className={orderBadgeClassName}>
             {index + 1}
           </span>
+        ) : selectable ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0.5 right-0.5 size-[1.125rem] rounded-full border-2 border-v2-on-media bg-v2-scrim/50"
+          />
         ) : null}
       </div>
       {label ? <span className={cellLabelClassName}>{label}</span> : null}
@@ -166,7 +176,7 @@ export function TargetsBlock({
   const extraTargets = targets
     .filter((uid) => !isPickupTarget(snapshot, uid))
     .flatMap((uid) => candidates.find((student) => student.uid === uid) ?? []);
-  const hasTargets = targets.length > 0;
+  const pulled = run.total > 0;
   const cell = (student: SimulationStudent, label: string | null) => (
     <TargetCell
       key={student.uid}
@@ -174,14 +184,18 @@ export function TargetsBlock({
       index={targets.indexOf(student.uid)}
       obtainedAt={targets.includes(student.uid) ? getObtainedPull(run, student.uid) : null}
       label={label}
-      dimmed={hasTargets}
+      // Grey students look unavailable, so only a run that has started sets the others apart from its targets.
+      dimmed={pulled && targets.length > 0}
+      selectable={!pulled}
       onToggle={() => onToggle(student.uid)}
     />
   );
   return (
     <div className="min-w-0">
       <div className="mb-2.5 flex min-h-7 items-center justify-between gap-2">
-        <h2 className={blockHeadingClassName}>목표 학생</h2>
+        <h2 className={pulled ? blockHeadingClassName : startHeadingClassName}>
+          {pulled ? "목표 학생" : "목표 학생을 선택해주세요"}
+        </h2>
         <Button size="sm" onClick={() => setSearching(true)}>
           <PlusIcon className="size-3.5" aria-hidden="true" />
           픽업 외 학생

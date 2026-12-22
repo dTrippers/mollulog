@@ -206,6 +206,7 @@ export function ResultsSection({
   onExpand,
   onChooseExchange,
   rowsRef,
+  start,
 }: {
   snapshot: RecruitmentPoolSnapshot;
   run: SimulationRun;
@@ -220,6 +221,8 @@ export function ResultsSection({
   onExpand: () => void;
   onChooseExchange: (rowId: string, uid: string) => void;
   rowsRef: RefObject<HTMLDivElement | null>;
+  /** The buttons that begin a run, shown in the empty card on a screen that keeps no floating bar before the first pull. */
+  start: ReactNode;
 }) {
   const phone = useMediaQuery("(max-width: 639px)", false);
   const openRows = phone ? OPEN_ROWS_ON_PHONE : OPEN_ROWS;
@@ -237,9 +240,10 @@ export function ResultsSection({
   let body: ReactNode;
   if (run.rows.length === 0) {
     body = (
-      <p className="rounded-lg bg-v2-surface px-3 py-5 text-center text-sm text-v2-fg-secondary">
-        아직 모집 결과가 없어요
-      </p>
+      <div className="rounded-lg bg-v2-surface px-v2-block-p py-5 min-[1200px]:py-8">
+        <p className="text-center text-sm text-v2-fg-secondary">아직 모집 결과가 없어요</p>
+        {start}
+      </div>
     );
   } else if (star3Only) {
     body = (

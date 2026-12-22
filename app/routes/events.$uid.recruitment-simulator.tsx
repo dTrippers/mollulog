@@ -12,6 +12,8 @@ import { OddsSection, PositionSection } from "~/components/v2/features/recruitme
 import { ResultsSection } from "~/components/v2/features/recruitment-simulator/ResultsSection";
 import {
   type PickupChoice,
+  RecruitControls,
+  type RecruitControlsProps,
   SimulatorActionBar,
 } from "~/components/v2/features/recruitment-simulator/SimulatorActionBar";
 import {
@@ -38,6 +40,7 @@ import { canRunUntilTargets } from "~/domain/recruitment-simulation-session";
 import { buildRecruitmentPoolSnapshotFromBaql, type RecruitmentPoolSnapshot } from "~/domain/recruitment-simulator";
 import { getLogger } from "~/lib/observability.server";
 import { socialMeta } from "~/lib/seo";
+import { cn } from "~/lib/utils";
 import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import { getLatestPyroxeneOwnedResource } from "~/models/pyroxene-planner";
 import { getRecruitmentGroupByUid } from "~/models/recruitment";
@@ -135,6 +138,11 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData, location }) => {
 // right. The sections keep their reading order in the page: one column goes targets, odds, results, position; two columns
 // go left column, then right column.
 const TWO_COLUMNS_QUERY = "(min-width: 1200px)";
+
+// Where the buttons that begin a run are in the results card: a wide screen on which that card is in view from the start. Under
+// 1360px the stacks go below the targets and push the card down, so a low window keeps the floating bar from the start.
+const SHOWN_IN_CARD = "min-[1360px]:block min-[1200px]:[@media(min-height:800px)]:block";
+const HIDDEN_BY_CARD = "min-[1360px]:hidden min-[1200px]:[@media(min-height:800px)]:hidden";
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -239,6 +247,25 @@ function RecruitmentSimulatorScreen({
     newest.scrollIntoView({ block: "end", behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }, [pullSignal]);
 
+  // On a wide screen the buttons sit in the empty results card until the first pull, and then in the floating bar. The
+  // button that was pressed is gone by then, so its focus goes to the same button of the bar.
+  const pulled = run.total > 0;
+  const startRef = useRef<HTMLDivElement>(null);
+  const focusedStartButtonRef = useRef(-1);
+  const fromStart = (action: () => void) => () => {
+    const buttons = Array.from(startRef.current?.querySelectorAll("button") ?? []);
+    focusedStartButtonRef.current = buttons.findIndex((button) => button === document.activeElement);
+    action();
+  };
+  useLayoutEffect(() => {
+    const index = focusedStartButtonRef.current;
+    focusedStartButtonRef.current = -1;
+    if (!pulled || index < 0) return;
+    barRef.current
+      ?.querySelectorAll<HTMLElement>("[data-recruit-buttons] button")
+      [index]?.focus({ preventScroll: true });
+  }, [pulled]);
+
   const spending = calculateRecruitmentSpending({ ruleSet, pulls: run.total, freePulls });
   const completed = simulator.completionPulls !== null;
 
@@ -277,6 +304,17 @@ function RecruitmentSimulatorScreen({
       onCursorChange={setCursor}
     />
   );
+  const controls: RecruitControlsProps = {
+    status,
+    canRunUntilTargets: canRunUntilTargets(session),
+    pickups: pickupChoices,
+    activeUid,
+    onPullTen: simulator.pullTen,
+    onPullHundred: simulator.pullHundred,
+    onRunUntilTargets: simulator.runUntilTargets,
+    onStop: simulator.stop,
+    onChoosePickup: simulator.choosePickup,
+  };
   const results = (
     <ResultsSection
       snapshot={snapshot}
@@ -291,6 +329,16 @@ function RecruitmentSimulatorScreen({
       onExpand={simulator.expandHistory}
       onChooseExchange={simulator.chooseExchange}
       rowsRef={rowsRef}
+      start={
+        <div ref={startRef} className={cn("mx-auto mt-4 hidden max-w-[35rem]", SHOWN_IN_CARD)}>
+          <RecruitControls
+            {...controls}
+            onPullTen={fromStart(simulator.pullTen)}
+            onPullHundred={fromStart(simulator.pullHundred)}
+            onRunUntilTargets={fromStart(simulator.runUntilTargets)}
+          />
+        </div>
+      }
     />
   );
   const position = (
@@ -307,17 +355,15 @@ function RecruitmentSimulatorScreen({
       total={run.total}
       tier3={run.tier3}
       spending={spending}
-      status={status}
       completed={completed}
-      canRunUntilTargets={canRunUntilTargets(session)}
-      pickups={pickupChoices}
-      activeUid={activeUid}
-      onPullTen={simulator.pullTen}
-      onPullHundred={simulator.pullHundred}
-      onRunUntilTargets={simulator.runUntilTargets}
-      onStop={simulator.stop}
       onReset={simulator.requestReset}
-      onChoosePickup={simulator.choosePickup}
+      // Hidden by width in CSS, not by script, so the page looks the same before it is hydrated.
+      className={
+        pulled
+          ? "motion-safe:min-[1200px]:animate-[v2-fade-in_var(--transition-duration-v2-base)_var(--ease-v2-enter)]"
+          : HIDDEN_BY_CARD
+      }
+      {...controls}
     />
   );
 

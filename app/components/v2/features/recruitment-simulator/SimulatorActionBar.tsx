@@ -165,50 +165,74 @@ function StatusMark({ status, completed }: { status: SessionStatus; completed: b
   return null;
 }
 
+export type RecruitControlsProps = {
+  status: SessionStatus;
+  canRunUntilTargets: boolean;
+  pickups: readonly PickupChoice[];
+  activeUid: string | null;
+  onPullTen: () => void;
+  onPullHundred: () => void;
+  onRunUntilTargets: () => void;
+  onStop: () => void;
+  onChoosePickup: (uid: string) => void;
+};
+
+/** The pickup being recruited and the buttons that recruit: in the empty results card at first, then in the floating bar. */
+export function RecruitControls({
+  status,
+  canRunUntilTargets,
+  pickups,
+  activeUid,
+  onPullTen,
+  onPullHundred,
+  onRunUntilTargets,
+  onStop,
+  onChoosePickup,
+}: RecruitControlsProps) {
+  const running = status === "running";
+  return (
+    <div data-recruit-buttons className="flex items-center gap-1 sm:gap-1.5">
+      {activeUid ? (
+        <PickupMenu choices={pickups} activeUid={activeUid} disabled={running} onChoose={onChoosePickup} />
+      ) : null}
+      <Button
+        variant="primary"
+        className="flex-auto max-sm:px-1 max-sm:text-[0.8125rem]"
+        disabled={running}
+        onClick={onPullTen}
+      >
+        10회 모집
+      </Button>
+      <Button className="flex-auto max-sm:px-1 max-sm:text-[0.8125rem]" disabled={running} onClick={onPullHundred}>
+        100회 모집
+      </Button>
+      {/* One button in one place: pressing "중지" always lands on the button the run started from. */}
+      <Button
+        className="flex-auto max-sm:px-1 max-sm:text-[0.8125rem]"
+        disabled={!running && !canRunUntilTargets}
+        onClick={running ? onStop : onRunUntilTargets}
+      >
+        {running ? "중지" : "모두 얻을 때까지"}
+      </Button>
+    </div>
+  );
+}
+
 /**
  * The floating bar: what the run has used so far, and the buttons that move it on. The pickup being recruited is chosen
  * in the chip at its left. It is a two-row capsule, so it does not use `PageActionBar`'s single row of summary and actions.
  */
 export const SimulatorActionBar = forwardRef<
   HTMLDivElement,
-  {
+  RecruitControlsProps & {
     total: number;
     tier3: number;
     spending: RecruitmentSpending;
-    status: SessionStatus;
     completed: boolean;
-    canRunUntilTargets: boolean;
-    pickups: readonly PickupChoice[];
-    activeUid: string | null;
-    onPullTen: () => void;
-    onPullHundred: () => void;
-    onRunUntilTargets: () => void;
-    onStop: () => void;
     onReset: () => void;
-    onChoosePickup: (uid: string) => void;
     className?: string;
   }
->(function SimulatorActionBar(
-  {
-    total,
-    tier3,
-    spending,
-    status,
-    completed,
-    canRunUntilTargets,
-    pickups,
-    activeUid,
-    onPullTen,
-    onPullHundred,
-    onRunUntilTargets,
-    onStop,
-    onReset,
-    onChoosePickup,
-    className,
-  },
-  ref,
-) {
-  const running = status === "running";
+>(function SimulatorActionBar({ total, tier3, spending, status, completed, onReset, className, ...controls }, ref) {
   const rate = formatTier3Rate(tier3, total);
   return (
     <div
@@ -246,30 +270,7 @@ export const SimulatorActionBar = forwardRef<
           </Button>
         </div>
       ) : null}
-      <div className="flex items-center gap-1 sm:gap-1.5">
-        {activeUid ? (
-          <PickupMenu choices={pickups} activeUid={activeUid} disabled={running} onChoose={onChoosePickup} />
-        ) : null}
-        <Button
-          variant="primary"
-          className="flex-auto max-sm:px-1 max-sm:text-[0.8125rem]"
-          disabled={running}
-          onClick={onPullTen}
-        >
-          10회 모집
-        </Button>
-        <Button className="flex-auto max-sm:px-1 max-sm:text-[0.8125rem]" disabled={running} onClick={onPullHundred}>
-          100회 모집
-        </Button>
-        {/* One button in one place: pressing "중지" always lands on the button the run started from. */}
-        <Button
-          className="flex-auto max-sm:px-1 max-sm:text-[0.8125rem]"
-          disabled={!running && !canRunUntilTargets}
-          onClick={running ? onStop : onRunUntilTargets}
-        >
-          {running ? "중지" : "모두 얻을 때까지"}
-        </Button>
-      </div>
+      <RecruitControls {...controls} status={status} />
     </div>
   );
 });
