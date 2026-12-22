@@ -947,18 +947,16 @@ export const eventLocationLocale = {
   invalid: "아르바이트 설정을 확인하지 못했어요.",
   guide: {
     title: "게임 방법",
-    eventPoints: "이벤트 포인트",
     selectPlace: "장소 선택",
     runDone: "1회 완료",
     repeatNote: "하루 횟수 제한 없이 같은 장소를 반복할 수 있어요.",
-    student: "방문 학생",
     relationship: "인연",
     exp: (quantity: number) => `EXP +${formatCount(quantity)}`,
     // `chance` is the lowest and highest eleph chance in percent; the same number twice is one chance.
     rewardNote: (chance: { min: string; max: string } | null) =>
       chance
-        ? `보유한 학생이 방문하면 인연 경험치를 받고, ${chance.min === chance.max ? chance.max : `${chance.min}~${chance.max}`}% 확률로 엘레프도 받아요.`
-        : "보유한 학생이 방문하면 인연 경험치를 받아요.",
+        ? `모집한 학생이 방문하면 인연 경험치를 받고, ${chance.min === chance.max ? chance.max : `${chance.min}~${chance.max}`}% 확률로 엘레프도 받아요.`
+        : "모집한 학생이 방문하면 인연 경험치를 받아요.",
     runs: (runs: number) => `${formatCount(runs)}회`,
     visitorCycle: (runs: number) => `${formatCount(runs)}회마다 교체`,
     visitorNote: (runs: number) => `${formatCount(runs)}회마다 방문 학생이 바뀌어요.`,
@@ -970,22 +968,18 @@ export const eventLocationLocale = {
     oparts: "모을 오파츠",
     rankShortcut: (rank: number) => `랭크 ${rank}`,
     allRewards: "누적 보상 전체",
-    decrease: (label: string) => `${label} 줄이기`,
-    increase: (label: string) => `${label} 늘리기`,
   },
   result: {
     title: "계산 결과",
     need: "필요 재화",
-    eventPoints: "이벤트 포인트",
     ap: "AP",
     apPending: "계산 중",
     apFailed: "계산하지 못했어요",
     apUnobtainable: "이벤트 포인트를 얻는 퀘스트 정보가 없어요",
-    apManual: "상점 계산기에 직접 입력한 이벤트 포인트를 써요",
+    apManual: "상점 계산기에 직접 입력한 이벤트 포인트를 적용 중이에요",
     runs: "횟수",
     rank: "랭크",
     memory: "추억",
-    memoryMark: "추억 열림",
     bars: (target: number, rank: number) => `총 ${formatCount(target)}회, 랭크 ${rank} 도달`,
     barTitle: (rank: number, runs: number | null, done: number, planned: number) =>
       runs === null
@@ -993,7 +987,7 @@ export const eventLocationLocale = {
         : `랭크 ${rank}: ${formatCount(runs)}회 중 완료 ${formatCount(done)}회, 예정 ${formatCount(planned)}회`,
     missions: "미션 보상",
     noMission: "미션 정보 없음",
-    average: "평균 보상",
+    average: "예상 보상",
     none: "없음",
   },
   total: {
