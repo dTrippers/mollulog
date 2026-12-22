@@ -3,6 +3,7 @@ import type { RecruitmentRuleSet } from "~/domain/recruitment-cost";
 import { createRandomSource } from "~/domain/recruitment-sampling";
 import {
   calculateRecruitmentOdds,
+  probabilityObtainedBy,
   probabilityWithin,
   type RecruitmentStacks,
   simulateAutoRecruitment,
@@ -12,7 +13,7 @@ import { buildFixtureSnapshot } from "./recruitment-simulation-fixture";
 
 // The probability curve against many automatic runs of the same rules (`simulateAutoRecruitment`, which draws
 // every ten-pull with the real draw functions). The curve may differ from the runs' share that finished within n
-// pulls by at most 1 point at every multiple of 10. With 100,000 runs every condition is within 0.5 points; CI uses
+// pulls by at most 1 point at every multiple of 10, and so may the pull at which the last target came, at every pull. With 100,000 runs every condition is within 0.5 points; CI uses
 // fewer runs to keep the suite short.
 const RUNS = 25_000;
 const TOLERANCE = 0.01;
@@ -107,6 +108,7 @@ describe("recruitment probability against automatic runs", () => {
 
       const maxPulls = hasNonPickup ? NON_PICKUP_COMPARED_PULLS : 5_000;
       const finishedAt: number[] = [];
+      const obtainedBy = new Array<number>(maxPulls + 1).fill(0);
       const random = createRandomSource(0x1a2b3c4d);
       for (let run = 0; run < RUNS; run += 1) {
         const result = simulateAutoRecruitment({
@@ -117,7 +119,10 @@ describe("recruitment probability against automatic runs", () => {
           random,
           maxPulls,
         });
-        if (result.completed) finishedAt.push(result.totalPulls);
+        if (!result.completed) continue;
+        finishedAt.push(result.totalPulls);
+        const last = Math.max(...result.obtainedAt.values());
+        obtainedBy[last] = (obtainedBy[last] ?? 0) + 1;
       }
       const finishedWithin = new Array<number>(maxPulls + 1).fill(0);
       for (const pulls of finishedAt) finishedWithin[pulls] = (finishedWithin[pulls] ?? 0) + 1;
@@ -138,6 +143,14 @@ describe("recruitment probability against automatic runs", () => {
         `| ${condition.name} | ${(worst * 100).toFixed(2)} | ${worstAt} | ${odds.mean?.toFixed(1) ?? "-"} | ${calculationMs.toFixed(1)} |`,
       );
       expect(worst).toBeLessThanOrEqual(TOLERANCE);
+
+      let obtained = 0;
+      let worstPull = 0;
+      for (let pulls = 1; pulls <= maxPulls; pulls += 1) {
+        obtained += obtainedBy[pulls] ?? 0;
+        worstPull = Math.max(worstPull, Math.abs(obtained / RUNS - probabilityObtainedBy(odds, pulls)));
+      }
+      expect(worstPull).toBeLessThanOrEqual(TOLERANCE);
     },
     600_000,
   );

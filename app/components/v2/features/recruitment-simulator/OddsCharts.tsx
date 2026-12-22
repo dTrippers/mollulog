@@ -1,5 +1,10 @@
 import { type PointerEvent, useRef } from "react";
-import { getOddsBins, probabilityWithin, type RecruitmentOdds } from "~/domain/recruitment-simulation";
+import {
+  getOddsBins,
+  probabilityObtainedBy,
+  probabilityWithin,
+  type RecruitmentOdds,
+} from "~/domain/recruitment-simulation";
 import { cn } from "~/lib/utils";
 import { formatCount, getAxisTicks, getProbabilityTicks } from "./simulator-format";
 import { useElementWidth } from "./simulator-hooks";
@@ -153,8 +158,8 @@ export function OddsCurve({
 }
 
 /**
- * The distribution of the pulls it takes to obtain every target, as bars per ten pulls. With a finished run, the bars
- * up to the run's pull count are tinted and the run is marked; with a run in progress, the pulls made are marked.
+ * The distribution of the pulls it takes to obtain every target, as bars per ten pulls. With a finished run, the share of
+ * runs that finish by the same pull is tinted and the run is marked; with a run in progress, the pulls made are marked.
  */
 export function PositionHistogram({
   odds,
@@ -165,7 +170,7 @@ export function PositionHistogram({
   odds: RecruitmentOdds;
   axisMax: number;
   pullsMade: number;
-  /** The ten-pull count at which the run obtained every target; null while it has not. */
+  /** The pull at which the run obtained its last target; null while it has not. */
   completedAt: number | null;
 }) {
   const { ref, width } = useChartWidth();
@@ -182,7 +187,7 @@ export function PositionHistogram({
   const barHeightOf = (probability: number) => (probability / tallest) * barArea;
 
   const marker = (pulls: number, label: string, tone: "hit" | "now") => {
-    const markerX = Math.min(x(pulls) - (tone === "hit" ? barWidth / 2 : 0), width - MARGIN.right);
+    const markerX = Math.min(x(pulls), width - MARGIN.right);
     const onLeft = markerX > width - 90;
     return (
       <>
@@ -244,27 +249,38 @@ export function PositionHistogram({
       ))}
       {bins.map((bin) => {
         if (bin.probability <= 0) return null;
+        const start = bin.pulls - PULLS_PER_BIN;
         const barHeight = Math.max(1.5, barHeightOf(bin.probability));
-        const tone =
-          completedAt !== null
-            ? bin.pulls < completedAt
-              ? "fill-v2-accent/40"
-              : bin.pulls === completedAt
-                ? "fill-v2-accent"
-                : "fill-v2-fg-tertiary/55 dark:fill-v2-fg-tertiary/40"
-            : pullsMade > 0 && bin.pulls <= pullsMade
-              ? "fill-v2-fg-tertiary/25 dark:fill-v2-fg-tertiary/15"
-              : "fill-v2-fg-tertiary/55 dark:fill-v2-fg-tertiary/40";
-        return (
+        // Of the run's own bar only the part that comes by the same pull is tinted, from the bottom up.
+        const isRunBar = completedAt !== null && start < completedAt && completedAt <= bin.pulls;
+        const tinted = isRunBar
+          ? barHeight *
+            Math.min(1, (probabilityObtainedBy(odds, completedAt) - probabilityWithin(odds, start)) / bin.probability)
+          : completedAt !== null && bin.pulls < completedAt
+            ? barHeight
+            : 0;
+        const bar = (top: number, tone: string) => (
           <rect
-            key={bin.pulls}
             className={tone}
-            x={(x(bin.pulls - PULLS_PER_BIN) + 0.75).toFixed(1)}
-            y={(baseline - barHeight).toFixed(1)}
+            x={(x(start) + 0.75).toFixed(1)}
+            y={(baseline - top).toFixed(1)}
             width={Math.max(1, barWidth - 1.5).toFixed(1)}
-            height={barHeight.toFixed(1)}
+            height={top.toFixed(1)}
             rx={1}
           />
+        );
+        return (
+          <g key={bin.pulls}>
+            {tinted < barHeight
+              ? bar(
+                  barHeight,
+                  completedAt === null && pullsMade > 0 && bin.pulls <= pullsMade
+                    ? "fill-v2-fg-tertiary/25 dark:fill-v2-fg-tertiary/15"
+                    : "fill-v2-fg-tertiary/55 dark:fill-v2-fg-tertiary/40",
+                )
+              : null}
+            {tinted > 0 ? bar(tinted, isRunBar ? "fill-v2-accent" : "fill-v2-accent/40") : null}
+          </g>
         );
       })}
       {getAxisTicks(axisMax).map((pulls) => (

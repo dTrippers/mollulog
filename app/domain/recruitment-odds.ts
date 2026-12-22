@@ -103,6 +103,11 @@ export type OddsEngineInput = {
 export type OddsEngineResult = {
   /** P(every target is obtained at exactly this many pulls), indexed by pulls. */
   distribution: number[];
+  /**
+   * P(the last target comes at exactly this pull), indexed by pulls: `distribution` before its completions are billed at
+   * the end of their ten-pull. A legacy exchange counts at its own pull count.
+   */
+  obtainedAt: number[];
   /** The pull count the walk went up to; every completion up to it is in `distribution`. */
   coveredPulls: number;
 };
@@ -341,10 +346,11 @@ export function computeRecruitmentCompletionDistribution(input: OddsEngineInput)
   start.current[callCharge && firstScope ? startStacks[firstScope] : 0] = 1;
 
   const distribution: number[] = [];
-  const addCompletion = (pulls: number, mass: number) => {
+  const obtainedAt: number[] = [];
+  const addMass = (masses: number[], pulls: number, mass: number) => {
     if (mass <= 0) return;
-    while (distribution.length <= pulls) distribution.push(0);
-    distribution[pulls] = (distribution[pulls] ?? 0) + mass;
+    while (masses.length <= pulls) masses.push(0);
+    masses[pulls] = (masses[pulls] ?? 0) + mass;
   };
 
   let alive: Node[] = [start];
@@ -410,7 +416,8 @@ export function computeRecruitmentCompletionDistribution(input: OddsEngineInput)
       }
     }
     finishStep();
-    addCompletion(pulls, sink);
+    addMass(distribution, pulls, sink);
+    addMass(obtainedAt, pulls, sink);
     sink = 0;
   };
 
@@ -452,11 +459,12 @@ export function computeRecruitmentCompletionDistribution(input: OddsEngineInput)
     }
     finishStep();
     linkPending();
+    addMass(obtainedAt, pulls, sink);
     pendingCompletion += sink;
     sink = 0;
 
     if (pulls % PULLS_PER_BATCH !== 0) continue;
-    addCompletion(pulls, pendingCompletion);
+    addMass(distribution, pulls, pendingCompletion);
     pendingCompletion = 0;
     let remaining = 0;
     for (const node of alive) for (let index = 0; index < stackValues; index += 1) remaining += node.current[index]!;
@@ -464,5 +472,5 @@ export function computeRecruitmentCompletionDistribution(input: OddsEngineInput)
     applyBoundary(pulls);
     linkPending();
   }
-  return { distribution, coveredPulls: pulls };
+  return { distribution, obtainedAt, coveredPulls: pulls };
 }

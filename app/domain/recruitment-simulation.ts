@@ -232,6 +232,11 @@ export type RecruitmentOdds = {
   distribution: number[];
   /** P(every target is obtained within this many pulls), indexed by pulls. */
   cumulative: number[];
+  /**
+   * P(the last target has come by this pull), indexed by pulls. Equal to `cumulative` at multiples of 10; in between it
+   * counts the pulls of the ten-pull one by one.
+   */
+  obtainedBy: number[];
   /** Mean pulls until every target is obtained; null when the calculation stopped before all runs finished. */
   mean: number | null;
   /** Whether a target is a non-pickup student. */
@@ -278,6 +283,14 @@ function oddsCacheKey({
   ]);
 }
 
+function runningTotal(masses: readonly number[]): number[] {
+  let sum = 0;
+  return masses.map((mass) => {
+    sum += mass;
+    return sum;
+  });
+}
+
 function lastPullsAbove(distribution: readonly number[], minProbability: number): number {
   let last = distribution.length - 1;
   while (last > 0 && (distribution[last] ?? 0) < minProbability) last -= 1;
@@ -306,7 +319,7 @@ export function calculateRecruitmentOdds(input: RecruitmentOddsInput): Recruitme
   const pickupTargets = targets.filter((uid) => isPickupTarget(snapshot, uid));
   const hasNonPickupTarget = pickupTargets.length < targets.length;
   const pickupMaxPulls = Math.max(1, pickupTargets.length) * MAX_PULLS_PER_PICKUP;
-  const { distribution, coveredPulls } = computeRecruitmentCompletionDistribution({
+  const { distribution, obtainedAt, coveredPulls } = computeRecruitmentCompletionDistribution({
     snapshot,
     ruleSet,
     targets,
@@ -314,12 +327,8 @@ export function calculateRecruitmentOdds(input: RecruitmentOddsInput): Recruitme
     maxPulls: hasNonPickupTarget ? nonPickupPullLimit : pickupMaxPulls,
   });
 
-  const cumulative: number[] = [];
-  let sum = 0;
-  distribution.forEach((probability, pulls) => {
-    sum += probability;
-    cumulative[pulls] = sum;
-  });
+  const cumulative = runningTotal(distribution);
+  const sum = cumulative.at(-1) ?? 0;
   // A walk that stopped early leaves the rest of the probability unaccounted for, so it has no mean.
   const mean = sum >= 1 - TAIL_PROBABILITY ? distribution.reduce((total, p, pulls) => total + p * pulls, 0) : null;
 
@@ -344,6 +353,7 @@ export function calculateRecruitmentOdds(input: RecruitmentOddsInput): Recruitme
   const odds: RecruitmentOdds = {
     distribution,
     cumulative,
+    obtainedBy: runningTotal(obtainedAt),
     mean,
     hasNonPickupTarget,
     coveredPulls: Math.max(coveredPulls, distribution.length - 1),
@@ -378,6 +388,13 @@ export type RecruitmentOddsBin = {
   /** P(every target is obtained within this many pulls). */
   cumulative: number;
 };
+
+/** P(the last target has come by the pull `pulls`), pull by pull; 0 for no pulls. */
+export function probabilityObtainedBy(odds: RecruitmentOdds, pulls: number): number {
+  if (pulls <= 0) return 0;
+  const index = Math.min(Math.floor(pulls), odds.obtainedBy.length - 1);
+  return Math.min(1, odds.obtainedBy[index] ?? 0);
+}
 
 /** The distribution per ten pulls up to `axisMax`, for a bar chart of the pulls needed. */
 export function getOddsBins(odds: RecruitmentOdds, axisMax: number): RecruitmentOddsBin[] {

@@ -11,6 +11,7 @@ import {
   isLegacyExchangePoint,
   isPickupTarget,
   listRecruitmentTargetCandidates,
+  probabilityObtainedBy,
   probabilityWithin,
   selectActivePickup,
   selectLegacyExchangeTarget,
@@ -209,6 +210,24 @@ describe("calculateRecruitmentOdds", () => {
     }
     expect(probabilityWithin(odds, 100_000)).toBeCloseTo(1, 9);
     expect(odds.mean).not.toBeNull();
+  });
+
+  it("counts pull by pull when the last target came, and meets the ten-pull odds at every ten", () => {
+    const one = calculateRecruitmentOdds({ snapshot, ruleSet: "call_charge_v1", targets: ["usual-a"] });
+    if (!one) throw new Error("no odds");
+    // Before the 100th pull of the stack every pull has the pickup's own rate of 0.7%.
+    for (const pulls of [1, 9, 92, 99]) expect(probabilityObtainedBy(one, pulls)).toBeCloseTo(1 - 0.993 ** pulls, 10);
+    expect(probabilityObtainedBy(one, 100)).toBeCloseTo(1 - 0.993 ** 99 / 2, 10);
+    expect(probabilityObtainedBy(one, 199)).toBeLessThan(0.9);
+    expect(probabilityObtainedBy(one, 200)).toBeCloseTo(1, 10);
+
+    for (const ruleSet of ["call_charge_v1", "legacy_points"] as const) {
+      const odds = calculateRecruitmentOdds({ snapshot, ruleSet, targets: ["usual-a", "limited-b", "t2-3"] });
+      if (!odds) throw new Error("no odds");
+      for (let pulls = 0; pulls <= 600; pulls += 10) {
+        expect(probabilityObtainedBy(odds, pulls)).toBeCloseTo(probabilityWithin(odds, pulls), 10);
+      }
+    }
   });
 
   it("is certain within ten pulls when the next pull is the 200th of the stack", () => {

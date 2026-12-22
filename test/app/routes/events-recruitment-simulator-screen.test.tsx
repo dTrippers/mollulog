@@ -339,8 +339,8 @@ describe("event recruitment simulator screen", () => {
 
     expect(screen.getByRole("img", { name: /★3 키사키\(수영복\), 픽업, 스택 0으로 초기화, 목표 학생/ })).toBeTruthy();
     expect(screen.getAllByText(/5회째/).length).toBeGreaterThan(0);
-    // The run's place counts its own ten-pull, so even the earliest finish is not "0%".
-    expect(screen.getByText(/^상위 [1-9]\d*%$/)).toBeTruthy();
+    // The run's place goes by the pull the target came at (1 - 0.993^5), not by the ten pulls recruited.
+    expect(screen.getByText("상위 3%")).toBeTruthy();
   });
 
   it("shows the legacy rule's exchange after 200 pulls and recruits the exchanged student as a target", () => {

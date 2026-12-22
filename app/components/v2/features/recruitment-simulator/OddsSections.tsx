@@ -3,6 +3,7 @@ import { RangeSlider } from "~/components/v2/primitives/RangeSlider";
 import {
   calculateRecruitmentSpending,
   getOddsAxisMax,
+  probabilityObtainedBy,
   probabilityWithin,
   type RecruitmentOdds,
   type RecruitmentRuleSet,
@@ -141,10 +142,10 @@ export function PositionSection({
     );
   }
   const axisMax = getOddsAxisMax(odds, pullsMade);
-  const completedAt = completionPulls === null ? null : Math.ceil(completionPulls / PULLS_PER_BIN) * PULLS_PER_BIN;
-  // The share of runs that end as early as this one or earlier, so it counts the run's own ten-pull and is never 0%. A run
-  // that is not finished has no place yet.
-  const rank = completedAt === null ? null : formatProbability(probabilityWithin(odds, completedAt));
+  // The share of runs whose last target comes at this pull or earlier. It goes by the pull itself, not by the ten-pull that is
+  // paid for: a target at the 92nd pull came before the 100th pull of the stack, whose chance is a half. A run that is not
+  // finished has no place yet.
+  const rank = completionPulls === null ? null : formatProbability(probabilityObtainedBy(odds, completionPulls));
   return (
     <section className={sectionClassName} aria-busy={stale}>
       <div className="mb-3 flex items-baseline justify-between gap-2.5">
@@ -154,7 +155,7 @@ export function PositionSection({
         ) : null}
       </div>
       <div className={cn("v2-interaction-transition", stale && "opacity-60")}>
-        <PositionHistogram odds={odds} axisMax={axisMax} pullsMade={pullsMade} completedAt={completedAt} />
+        <PositionHistogram odds={odds} axisMax={axisMax} pullsMade={pullsMade} completedAt={completionPulls} />
         {rank ? <p className="mt-2 text-xl leading-tight font-bold text-v2-fg tabular-nums">상위 {rank}</p> : null}
       </div>
     </section>
