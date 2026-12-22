@@ -508,6 +508,8 @@ export default function App() {
               hasUnreadFeedbackReplies={navigationBarContents.hasUnreadFeedbackReplies}
               unreadNotificationCount={navigationBarContents.unreadNotificationCount}
               menuBadgeOverrides={navigationBarContents.menuBadgeOverrides}
+              nowCard={navigationBarContents.nowCard}
+              displayTimeZone={displayTimeZone}
               siteBanner={siteBanner}
               onDismissSiteBanner={dismissSiteBanner}
             />

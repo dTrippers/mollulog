@@ -18,7 +18,7 @@ import { syncYoutubeCommunityPosts } from "~/models/youtube";
 import { getEventList, warmActiveUpcomingEventContent } from "~/views/events";
 import { getFutureContents } from "~/views/futures";
 import { refreshIndexContents } from "~/views/home";
-import { getNavigationBarContentsRaw } from "~/views/navigation";
+import { getNavigationBarContentsRaw, refreshNavigationNowCardSources } from "~/views/navigation";
 
 const SAFE_TASK_ERROR = "작업을 완료하지 못했어요. 로그에서 job ID를 확인해주세요.";
 
@@ -83,7 +83,8 @@ async function executeCacheRefreshTask(env: Env, ctx: ExecutionContext, name: Ca
       await getFutureContents(env, true, ctx);
       return;
     case "getNavigationBarContentsRaw":
-      await getNavigationBarContentsRaw(env, true, ctx);
+      // The card of the navigation reads its own cached sources; they refresh with the navigation payload.
+      await Promise.all([getNavigationBarContentsRaw(env, true, ctx), refreshNavigationNowCardSources(env, ctx)]);
       return;
   }
 

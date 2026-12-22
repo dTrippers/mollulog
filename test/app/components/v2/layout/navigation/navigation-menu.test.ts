@@ -1,6 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
 import { NAVIGATION_ICONS } from "~/components/v2/layout/navigation/navigation-icons";
 import {
+  arrangeDesktopGroupItems,
+  DESKTOP_NAVIGATION_GROUP_ORDER,
+  DESKTOP_PRIMARY_MENU_LIMIT,
   getAccountNavigationActions,
   getDesktopNavigation,
   getMobileNavigationItems,
@@ -11,6 +14,8 @@ import {
   getNavigationGroupBadgeSummary,
   getSearchableMenuItems,
   isAccountNavigationActive,
+  NAVIGATION_GROUPS,
+  type NavigationItem,
 } from "~/components/v2/layout/navigation/navigation-menu";
 import { getAvailableNavigationFavorites } from "~/domain/navigation-favorites";
 import { NAVIGATION_MENU_IDS, resolveMenuBadgeOverrides } from "~/domain/navigation-menu-badges";
@@ -233,12 +238,13 @@ describe("global navigation catalog", () => {
     expect(desktop.groups.map(({ name }) => name)).toEqual([
       "게임 정보",
       "플래너·계산기",
+      "나의 데이터",
       "Arona Intelligence",
       "커뮤니티",
-      "나의 데이터",
       "소식·도움말",
     ]);
-    expect(desktop.groups.map(({ id }) => id)).toEqual(["game", "planner", "ai", "community", "personal", "news"]);
+    expect(desktop.groups.map(({ id }) => id)).toEqual(["game", "planner", "personal", "ai", "community", "news"]);
+    expect(desktop.groups.map(({ id }) => id)).toEqual([...DESKTOP_NAVIGATION_GROUP_ORDER]);
     expect(desktop.groups.flatMap(({ name }) => [name])).not.toEqual(
       expect.arrayContaining(["컨텐츠", "플래너 & 계산기", "게임 외 정보", "내 정보", "서비스"]),
     );
@@ -247,9 +253,9 @@ describe("global navigation catalog", () => {
     expect(signedIn.groups.map(({ name }) => name)).toEqual([
       "게임 정보",
       "플래너·계산기",
+      "나의 데이터",
       "Arona Intelligence",
       "커뮤니티",
-      "나의 데이터",
       "소식·도움말",
     ]);
     expect(signedIn.groups.find(({ id }) => id === "personal")?.items.map(({ to }) => to)).toEqual([
@@ -261,8 +267,8 @@ describe("global navigation catalog", () => {
       "/developers",
     ]);
     expect(signedIn.groups.find(({ id }) => id === "community")?.items.map(({ to }) => to)).toEqual([
-      "/community",
       "/timelines",
+      "/community",
     ]);
   });
 
@@ -272,27 +278,27 @@ describe("global navigation catalog", () => {
 
     expect(itemsByGroup.game).toEqual([
       "/futures",
-      "/events",
       "/raids",
       "/students",
-      "/story/main",
-      "/furniture",
+      "/events",
       "/products/recruit-tickets",
       "/coupons",
+      "/story/main",
+      "/furniture",
     ]);
     expect(itemsByGroup.planner).toEqual([
-      "/planner",
       "/utils/pyroxene",
-      "/utils/ap",
-      "/utils/growth/students",
       "/utils/resources/inventory",
-      "/utils/resources/farming",
+      "/utils/growth/students",
       "/utils/event-shop",
       "/utils/relationship",
+      "/planner",
+      "/utils/ap",
+      "/utils/resources/farming",
       "/utils/raidscore",
     ]);
     expect(itemsByGroup.ai).toEqual(["/ai/recruit", "/chat"]);
-    expect(itemsByGroup.community).toEqual(["/community", "/timelines"]);
+    expect(itemsByGroup.community).toEqual(["/timelines", "/community"]);
     expect(itemsByGroup.personal).toEqual(["/developers"]);
     expect(itemsByGroup.news).toEqual(["/news", "/contact"]);
   });
@@ -618,5 +624,106 @@ describe("global navigation catalog", () => {
 
     expect(raidItem?.badgeLabel).toBe("진행중");
     expect(guestPlanner?.badgeLabel).toBeUndefined();
+  });
+});
+
+describe("desktop menu layout", () => {
+  const nameOf = (item: NavigationItem) => item.name;
+
+  it("puts one column of main menus above two columns in a group of seven or more", () => {
+    const desktop = getDesktopNavigation(guestOptions);
+    const game = desktop.groups.find(({ id }) => id === "game");
+    const planner = desktop.groups.find(({ id }) => id === "planner");
+
+    expect(game?.items.slice(0, game.primaryCount).map(nameOf)).toEqual([
+      "미래시",
+      "총력전 / 대결전",
+      "학생부",
+      "이벤트",
+    ]);
+    expect(game?.items.slice(game.primaryCount).map(nameOf)).toEqual(["상품 / 패키지", "쿠폰", "스토리", "가구 도감"]);
+    expect(planner?.items.slice(0, planner.primaryCount).map(nameOf)).toEqual([
+      "청휘석 플래너",
+      "재화 플래너",
+      "학생 성장 플래너",
+      "이벤트 상점 계산기",
+      "인연 랭크 계산기",
+    ]);
+    expect(planner?.items.slice(planner.primaryCount).map(nameOf)).toEqual([
+      "통합 플래너",
+      "AP 플래너",
+      "파밍 계산기",
+      "총력전 점수 계산기",
+    ]);
+    expect(planner?.primaryCount).toBeLessThanOrEqual(DESKTOP_PRIMARY_MENU_LIMIT);
+  });
+
+  it("keeps a group of six or fewer menus in one column, whatever the sign-in state", () => {
+    for (const options of [guestOptions, signedInOptions, adminOptions]) {
+      for (const group of getDesktopNavigation(options).groups) {
+        if (group.items.length <= 6) expect(group.primaryCount).toBe(group.items.length);
+      }
+    }
+    const signedInPersonal = getDesktopNavigation(signedInOptions).groups.find(({ id }) => id === "personal");
+    expect(signedInPersonal?.items.map(nameOf)).toEqual([
+      "프로필",
+      "모집한 학생",
+      "모집 기록",
+      "총력전·대결전 기록",
+      "화면 인식·데이터 연동",
+      "개발자 센터",
+    ]);
+    expect(signedInPersonal?.primaryCount).toBe(6);
+  });
+
+  it("falls back to one column when sign-in or the menu set leaves a group with six or fewer menus", () => {
+    const game = getDesktopNavigation(guestOptions).groups.find(({ id }) => id === "game");
+    const sixOfGame = arrangeDesktopGroupItems("game", game?.items.slice(0, 6) ?? []);
+    expect(sixOfGame.primaryCount).toBe(6);
+    const sevenOfGame = arrangeDesktopGroupItems("game", game?.items.slice(0, 7) ?? []);
+    expect(sevenOfGame.primaryCount).toBe(4);
+  });
+
+  it("still shows a menu that has no place, after the others", () => {
+    const planner = getDesktopNavigation(guestOptions).groups.find(({ id }) => id === "planner");
+    const extra = { ...(planner?.items[0] as NavigationItem), menuId: undefined, name: "새 메뉴", to: "/new" };
+    const arranged = arrangeDesktopGroupItems("planner", [...(planner?.items ?? []), extra]);
+    expect(arranged.items.at(-1)?.name).toBe("새 메뉴");
+    expect(arranged.items).toHaveLength((planner?.items.length ?? 0) + 1);
+    expect(arranged.primaryCount).toBe(5);
+
+    const community = getDesktopNavigation(guestOptions).groups.find(({ id }) => id === "community");
+    const small = arrangeDesktopGroupItems("community", [...(community?.items ?? []), extra]);
+    expect(small.items.map(nameOf)).toEqual(["공략/택틱 영상", "피드", "새 메뉴"]);
+    expect(small.primaryCount).toBe(3);
+  });
+
+  it("keeps the order and groups of /more, search and the mobile tabs as before", () => {
+    const sections = getMoreNavigationSections(signedInOptions);
+    expect(sections.map(({ id }) => id)).toEqual([
+      "game",
+      "planner",
+      "ai",
+      "community",
+      "personal",
+      "news",
+      "settings",
+    ]);
+    expect(NAVIGATION_GROUPS.map(({ id }) => id)).toEqual(["game", "planner", "ai", "community", "personal", "news"]);
+    expect(sections.find(({ id }) => id === "game")?.items.map(nameOf)).toEqual([
+      "이벤트",
+      "총력전 / 대결전",
+      "학생부",
+      "스토리",
+      "가구 도감",
+      "상품 / 패키지",
+      "쿠폰",
+    ]);
+    expect(sections.find(({ id }) => id === "community")?.items.map(nameOf)).toEqual(["피드", "공략/택틱 영상"]);
+    expect(
+      getSearchableMenuItems({ currentUsername: "sensei" })
+        .map(({ id }) => id)
+        .slice(0, 4),
+    ).toEqual(["home", "guide", "futures", "events"]);
   });
 });

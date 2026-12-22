@@ -33,6 +33,7 @@ const navigationBarContents: NavigationBarContents = {
   hasUnreadFeedbackReplies: false,
   unreadNotificationCount: 0,
   menuBadgeOverrides: {},
+  nowCard: { now: "2026-12-22T03:00:00.000Z", event: { status: "success", data: null }, raid: { status: "success", data: null } },
 };
 
 const account: MoreAccount = { username: "sensei", profileStudentId: null };

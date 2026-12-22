@@ -161,7 +161,7 @@ function RailMenuLink({ item, label }: { item: NavigationItem; label: string }) 
         v2FocusRing,
       )}
       onClick={() => {
-        if (item.menuId) trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: item.menuId });
+        if (item.menuId) trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: item.menuId, surface: "rail" });
       }}
     >
       <span className="relative flex size-5 items-center justify-center">

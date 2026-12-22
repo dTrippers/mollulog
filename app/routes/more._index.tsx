@@ -265,7 +265,7 @@ function GuideEntry({ badgeLabel, dot }: { badgeLabel?: string; dot?: Navigation
         "flex items-center gap-2.5 rounded-lg bg-v2-surface px-3.5 py-3 hover:bg-v2-inset v2-interaction-transition",
         v2FocusRing,
       )}
-      onClick={() => trackGoogleAnalyticsEventIfAllowed("nav_menu_click", { menu_id: "guide" })}
+      onClick={() => trackGoogleAnalyticsEventIfAllowed("nav_menu_click", { menu_id: "guide", surface: "more" })}
     >
       <LightBulbIcon className="size-5 shrink-0 text-v2-accent" aria-hidden="true" />
       <span className="flex min-w-0 flex-1 items-center gap-x-2">
@@ -650,7 +650,7 @@ function MenuCell({ item }: { item: MoreMenuItem }) {
         v2FocusRing,
       )}
       onClick={() => {
-        if (item.menuId) trackGoogleAnalyticsEventIfAllowed("nav_menu_click", { menu_id: item.menuId });
+        if (item.menuId) trackGoogleAnalyticsEventIfAllowed("nav_menu_click", { menu_id: item.menuId, surface: "more" });
       }}
     >
       {content}
