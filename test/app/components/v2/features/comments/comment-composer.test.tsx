@@ -78,4 +78,30 @@ describe("CommentComposer", () => {
     render(composer);
     expect(screen.getByRole("textbox").getAttribute("placeholder")).toBe("의견을 남겨보세요");
   });
+
+  it("takes focus when it is enabled, even if it started disabled", () => {
+    // jsdom has no layout, so it does not define scrollIntoView.
+    Element.prototype.scrollIntoView = jest.fn();
+    const element = (disabled: boolean) => (
+      <CommentComposer
+        label="의견 작성"
+        placeholder="의견을 남겨보세요"
+        submitLabel="등록"
+        autoFocus
+        disabled={disabled}
+        onSubmit={() => undefined}
+      />
+    );
+    const { rerender } = render(element(true));
+    expect(document.activeElement).not.toBe(screen.getByRole("textbox"));
+
+    rerender(element(false));
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+
+    // The focus is given once: a later disabled and enabled round does not take it back from the page.
+    (document.activeElement as HTMLElement).blur();
+    rerender(element(true));
+    rerender(element(false));
+    expect(document.activeElement).not.toBe(screen.getByRole("textbox"));
+  });
 });

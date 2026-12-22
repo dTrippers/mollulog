@@ -5,8 +5,7 @@ import { describe, expect, it } from "@jest/globals";
 const root = process.cwd();
 
 const migratedViewFiles = [
-  "app/components/features/community/CommunityFeed.tsx",
-  "app/components/features/community/community-feed-presentation.ts",
+  "app/components/v2/features/feed/feed-model.ts",
   "app/components/v2/features/students/StudentGradingTimeline.tsx",
   "app/components/v2/features/students/RecruitmentHistoryList.tsx",
   "app/components/features/contents/CommentView.tsx",
@@ -44,7 +43,6 @@ describe("date-time guardrails", () => {
     expect(source).not.toContain(".toLocaleDateString(");
     if (
       file !== "app/components/v2/features/raids/RaidVideosScreen.tsx" &&
-      file !== "app/components/features/community/CommunityFeed.tsx" &&
       // The layout leaves the event period to event-screens.tsx.
       file !== "app/routes/events.$uid.tsx" &&
       file !== "app/routes/events.$uid.recruitment-simulator.tsx" &&

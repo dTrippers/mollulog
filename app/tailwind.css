@@ -1265,6 +1265,14 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   }
 }
 
+/* A centred page (V2Page `centered`): one 40rem column holds the header, toolbar and main, so their left edges line up. */
+@container page-available (width >= 48rem) {
+  [data-v2-layout][data-centered="true"] {
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+}
+
 @container page-available (width >= 48rem) {
   .v2-stacked-summary,
   /* Content that stands in for the aside while the aside is hidden. */

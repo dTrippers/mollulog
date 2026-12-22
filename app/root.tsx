@@ -36,7 +36,7 @@ import { StudentCardPopupProvider } from "./contexts/StudentCardPopupProvider";
 import { TimeZoneProvider } from "./contexts/TimeZoneProvider";
 import { type MobileNavigationPair, normalizeMobileNavigationIds } from "./domain/mobile-navigation";
 import { DEFAULT_TIME_ZONE, getBrowserTimeZone, normalizeTimeZone } from "./lib/date-time";
-import { isRootIndependentSubmission } from "./lib/revalidation";
+import { isCommunityFeedLoad, isRootIndependentSubmission } from "./lib/revalidation";
 import {
   initializeGoogleAnalytics,
   setGoogleAnalyticsEnabled,
@@ -155,7 +155,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
 // The root loader reads the session, preferences, and navigation badges on every page. Background submissions that
 // cannot change any of them, such as likes or the event shop autosave, skip it.
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
-  !isRootIndependentSubmission(args) && args.defaultShouldRevalidate;
+  !isRootIndependentSubmission(args) && !isCommunityFeedLoad(args) && args.defaultShouldRevalidate;
 
 export const links: LinksFunction = () => [
   {
