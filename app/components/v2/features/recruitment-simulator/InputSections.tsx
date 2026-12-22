@@ -36,7 +36,7 @@ export type PlannerStacksState = { kind: "stacks"; stacks: RecruitmentStacks } |
 
 // Not in the audited copy: the notice when the planner's stacks could not be read. It stays until the copy audit
 // settles its wording.
-const PLANNER_STACKS_FAILED_COPY = "청휘석 플래너의 스택을 불러오지 못했어요";
+const PLANNER_STACKS_FAILED_COPY = "청휘석 플래너에서 스택을 불러오지 못했어요";
 
 function TargetCell({
   student,
@@ -124,7 +124,7 @@ function TargetSearchDialog({
   return (
     <Dialog open={open} onClose={onClose} title="목표 학생을 선택해주세요" size="sm">
       <SearchInput
-        aria-label="픽업 외 목표 학생 검색"
+        aria-label="픽업 외 학생 검색"
         placeholder="픽업 외 학생 검색"
         value={query}
         onChange={setQuery}

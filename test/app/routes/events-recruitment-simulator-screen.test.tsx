@@ -241,7 +241,7 @@ describe("event recruitment simulator screen", () => {
     mockPlannerStacks = { kind: "failed" };
     renderScreen();
 
-    expect(screen.getByText("청휘석 플래너의 스택을 불러오지 못했어요")).toBeTruthy();
+    expect(screen.getByText("청휘석 플래너에서 스택을 불러오지 못했어요")).toBeTruthy();
     expect((screen.getByRole("spinbutton", { name: "시작 모집 스택" }) as HTMLInputElement).value).toBe("0");
   });
 
@@ -420,10 +420,10 @@ describe("event recruitment simulator screen", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "픽업 외 학생" }));
     const dialog = screen.getByRole("dialog", { name: "목표 학생을 선택해주세요" });
-    fireEvent.change(within(dialog).getByRole("searchbox", { name: "픽업 외 목표 학생 검색" }), { target: { value: "없는" } });
+    fireEvent.change(within(dialog).getByRole("searchbox", { name: "픽업 외 학생 검색" }), { target: { value: "없는" } });
     settle();
     expect(within(dialog).getByText("검색 결과가 없어요.")).toBeTruthy();
-    fireEvent.change(within(dialog).getByRole("searchbox", { name: "픽업 외 목표 학생 검색" }), { target: { value: "히나" } });
+    fireEvent.change(within(dialog).getByRole("searchbox", { name: "픽업 외 학생 검색" }), { target: { value: "히나" } });
     settle();
     fireEvent.click(within(dialog).getByRole("button", { name: /^히나\(수영복\) 선택/ }));
 
