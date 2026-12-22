@@ -1,5 +1,9 @@
+// Below this a probability is a rounding remainder of the sums, not a chance.
+const IMPOSSIBLE_PROBABILITY = 1e-9;
+
 /** A probability as the screen writes it: never a rounded 0% or 100% for a run that can still go either way. */
 export function formatProbability(probability: number): string {
+  if (probability < IMPOSSIBLE_PROBABILITY) return "0%";
   if (probability >= 0.99995) return "100%";
   if (probability > 0.995) return `${(probability * 100).toFixed(1)}%`;
   if (probability >= 0.01) return `${Math.round(probability * 100)}%`;

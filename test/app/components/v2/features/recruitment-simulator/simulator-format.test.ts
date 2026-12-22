@@ -1,5 +1,15 @@
 import { describe, expect, it } from "@jest/globals";
-import { getAxisTicks } from "~/components/v2/features/recruitment-simulator/simulator-format";
+import { formatProbability, getAxisTicks } from "~/components/v2/features/recruitment-simulator/simulator-format";
+
+describe("formatProbability", () => {
+  it("writes 0% only for what cannot happen, not for a small chance", () => {
+    expect(formatProbability(0)).toBe("0%");
+    expect(formatProbability(1 - 0.9999999999999996)).toBe("0%");
+    expect(formatProbability(0.0002)).toBe("0.1% 미만");
+    expect(formatProbability(0.47)).toBe("47%");
+    expect(formatProbability(1)).toBe("100%");
+  });
+});
 
 describe("getAxisTicks", () => {
   it("labels short axes on 50, 100 and 200 pulls", () => {
