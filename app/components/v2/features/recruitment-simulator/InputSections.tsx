@@ -122,7 +122,7 @@ function TargetSearchDialog({
       )
     : [];
   return (
-    <Dialog open={open} onClose={onClose} title="목표 학생을 선택해주세요">
+    <Dialog open={open} onClose={onClose} title="목표 학생을 선택해주세요" size="sm">
       <SearchInput
         aria-label="픽업 외 목표 학생 검색"
         placeholder="픽업 외 학생 검색"
