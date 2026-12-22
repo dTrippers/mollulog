@@ -6,7 +6,9 @@ import { useSignIn } from "~/contexts/SignInProvider";
 import type { LikeChangedActionResult } from "~/domain/like";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { cn } from "~/lib/utils";
+import type { CommunityEngagementFailedActionResult } from "~/models/community-engagement";
 import { Button } from "../../primitives/Button";
+import { LIKE_FAILED_TEXT } from "../like-failure-text";
 
 // The like toggle of a guide. It counts at once and the server answer corrects it. An author cannot like their own
 // guide, so for them it only shows the count.
@@ -28,19 +30,33 @@ export function WalkthroughLikeButton({
   className?: string;
 }) {
   const { showSignIn } = useSignIn();
-  const fetcher = useFetcher<LikeChangedActionResult>();
+  const fetcher = useFetcher<LikeChangedActionResult | CommunityEngagementFailedActionResult>();
   const [liked, setLiked] = useState(initialLiked);
   const [likeCount, setLikeCount] = useState(initialLikeCount);
+  // What the server last confirmed: a like that could not be saved goes back to it.
+  const confirmedRef = useRef({ liked: initialLiked, likeCount: initialLikeCount });
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    confirmedRef.current = { liked: initialLiked, likeCount: initialLikeCount };
     setLiked(initialLiked);
     setLikeCount(initialLikeCount);
   }, [initialLiked, initialLikeCount]);
 
   useEffect(() => {
-    if (fetcher.data?.kind === "likeChanged" && fetcher.data.targetUid === timelineUid) {
-      setLiked(fetcher.data.liked);
-      setLikeCount(fetcher.data.likeCount);
+    const result = fetcher.data;
+    if (!result || result.targetUid !== timelineUid) {
+      return;
+    }
+    if (result.kind === "likeChanged") {
+      confirmedRef.current = { liked: result.liked, likeCount: result.likeCount };
+      setLiked(result.liked);
+      setLikeCount(result.likeCount);
+      setFailed(false);
+    } else if (result.kind === "communityEngagementFailed") {
+      setLiked(confirmedRef.current.liked);
+      setLikeCount(confirmedRef.current.likeCount);
+      setFailed(true);
     }
   }, [fetcher.data, timelineUid]);
 
@@ -51,6 +67,7 @@ export function WalkthroughLikeButton({
     }
     const next = !liked;
     if (next && !canLike) return;
+    setFailed(false);
     setLiked(next);
     setLikeCount((count) => Math.max(0, count + (next ? 1 : -1)));
     fetcher.submit(
@@ -60,22 +77,29 @@ export function WalkthroughLikeButton({
   };
 
   return (
-    <Button
-      size="sm"
-      variant={variant}
-      onClick={toggle}
-      disabled={fetcher.state === "submitting" || (signedIn && !liked && !canLike)}
-      aria-label={`좋아요 ${likeCount}개`}
-      aria-pressed={liked}
-      className={cn("tabular-nums", className)}
-    >
-      {liked ? (
-        <HeartIcon className="size-4 text-v2-favorite" aria-hidden="true" />
-      ) : (
-        <HeartOutlineIcon className="size-4" aria-hidden="true" />
-      )}
-      {likeCount}
-    </Button>
+    <>
+      <Button
+        size="sm"
+        variant={variant}
+        onClick={toggle}
+        disabled={fetcher.state === "submitting" || (signedIn && !liked && !canLike)}
+        aria-label={`좋아요 ${likeCount}개`}
+        aria-pressed={liked}
+        className={cn("tabular-nums", className)}
+      >
+        {liked ? (
+          <HeartIcon className="size-4 text-v2-favorite" aria-hidden="true" />
+        ) : (
+          <HeartOutlineIcon className="size-4" aria-hidden="true" />
+        )}
+        {likeCount}
+      </Button>
+      {failed ? (
+        <span role="alert" className="shrink-0 text-xs text-v2-danger">
+          {LIKE_FAILED_TEXT}
+        </span>
+      ) : null}
+    </>
   );
 }
 

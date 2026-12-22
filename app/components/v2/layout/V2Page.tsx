@@ -68,6 +68,10 @@ export type V2PageProps = {
   // (such as tabs) keep it in place whether or not a screen has an Aside. It also adds a full-width row for a page
   // notice (`PageNotice`) between the toolbar and the content.
   toolbarSpan?: "main" | "full";
+  // Centres the whole page (header, toolbar and content, with their left edges together) as a column of at most 40rem
+  // in the page-available width. This is an exception to the reading width's left alignment, made for the community feed
+  // whose approved prototype centres its column. Stacked widths are unchanged; only the side-by-side layout centres.
+  centered?: boolean;
   children: ReactNode;
 };
 
@@ -78,6 +82,7 @@ export function V2Page({
   onPanelCloseRequestHandled,
   onStackedChange,
   toolbarSpan = "main",
+  centered = false,
   children,
 }: V2PageProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -219,6 +224,7 @@ export function V2Page({
         data-width={width}
         data-stacked={stacked ? "true" : "false"}
         data-toolbar-span={toolbarSpan === "full" ? "full" : undefined}
+        data-centered={centered ? "true" : undefined}
         className="min-w-0"
       >
         {children}

@@ -72,3 +72,15 @@ export function isRootIndependentSubmission(args: SubmissionArgs): boolean {
     pathname !== null && ROOT_INDEPENDENT_ACTION_PATHS.some((pattern) => pattern.test(pathname)) && staysOnPage(args)
   );
 }
+
+// A load of the feed that is not a submission: switching its post types (only the address's search changes) or the retry
+// of a first page that failed (the same address again). The root loader reads nothing from either, and if the root
+// loader fails too (for example offline), its failure would replace the whole page. Skipping it lets the feed show its own
+// failure in place, with its retry. A submission's revalidation is not a feed load; it follows the submission rules above.
+export function isCommunityFeedLoad({
+  currentUrl,
+  nextUrl,
+  formMethod,
+}: Pick<ShouldRevalidateFunctionArgs, "currentUrl" | "nextUrl" | "formMethod">): boolean {
+  return currentUrl.pathname === "/community" && nextUrl.pathname === "/community" && formMethod === undefined;
+}

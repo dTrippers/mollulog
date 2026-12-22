@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import {
+  isCommunityFeedLoad,
   isEventShopPlanSaveSubmission,
   isEventShopStateSubmission,
   isRootIndependentSubmission,
@@ -53,5 +54,37 @@ describe("revalidation submissions", () => {
         formAction,
       }),
     ).toBe(false);
+  });
+});
+
+describe("isCommunityFeedLoad", () => {
+  const at = (path: string) => new URL(`https://mollulog.test${path}`);
+
+  it("recognizes a change of the feed's post types", () => {
+    expect(isCommunityFeedLoad({ currentUrl: at("/community"), nextUrl: at("/community?type=youtube_video") })).toBe(
+      true,
+    );
+    expect(isCommunityFeedLoad({ currentUrl: at("/community?type=youtube_video"), nextUrl: at("/community") })).toBe(
+      true,
+    );
+  });
+
+  it("recognizes the retry of a first page that failed: the same address again, with no submission", () => {
+    expect(
+      isCommunityFeedLoad({
+        currentUrl: at("/community?type=youtube_video"),
+        nextUrl: at("/community?type=youtube_video"),
+      }),
+    ).toBe(true);
+    expect(isCommunityFeedLoad({ currentUrl: at("/community"), nextUrl: at("/community") })).toBe(true);
+  });
+
+  it("leaves a submission's revalidation to the submission rules, and every other screen to the root", () => {
+    expect(isCommunityFeedLoad({ currentUrl: at("/community"), nextUrl: at("/community"), formMethod: "POST" })).toBe(
+      false,
+    );
+    expect(isCommunityFeedLoad({ currentUrl: at("/community"), nextUrl: at("/students?type=a") })).toBe(false);
+    expect(isCommunityFeedLoad({ currentUrl: at("/students"), nextUrl: at("/students?type=a") })).toBe(false);
+    expect(isCommunityFeedLoad({ currentUrl: at("/@arona"), nextUrl: at("/@arona") })).toBe(false);
   });
 });

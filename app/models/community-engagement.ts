@@ -7,7 +7,17 @@ export type CommunityPostCommentsChangedActionResult = {
   comments: NestedCommunityComment[];
 };
 
-export type CommunityEngagementActionResult = CommunityPostCommentsChangedActionResult | LikeChangedActionResult;
+// The server could not save a like or a comment. The action answers with this instead of throwing, so the screen can say
+// so next to the control instead of the whole page turning into an error page.
+export type CommunityEngagementFailedActionResult = {
+  kind: "communityEngagementFailed";
+  targetUid: string;
+};
+
+export type CommunityEngagementActionResult =
+  | CommunityPostCommentsChangedActionResult
+  | LikeChangedActionResult
+  | CommunityEngagementFailedActionResult;
 
 export function isCommunityEngagementActionResult(value: unknown): value is CommunityEngagementActionResult {
   if (!value || typeof value !== "object" || !("kind" in value)) {
@@ -18,6 +28,10 @@ export function isCommunityEngagementActionResult(value: unknown): value is Comm
     return (
       "postUid" in value && typeof value.postUid === "string" && "comments" in value && Array.isArray(value.comments)
     );
+  }
+
+  if (value.kind === "communityEngagementFailed") {
+    return "targetUid" in value && typeof value.targetUid === "string";
   }
 
   if (value.kind === "likeChanged") {
