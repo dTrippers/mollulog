@@ -22,6 +22,7 @@ import {
   pageSimulationPeriod,
   readForecastReleaseDates,
   readPageRecruitments,
+  readPageSimulationAvailabilities,
   readPageSimulationAvailability,
   readRecruitmentGroupPageIndex,
   readShownRecruitmentGroups,
@@ -663,6 +664,37 @@ describe("the pages of a BAQL group (C1 A)", () => {
     await expect(readPageSimulationAvailability(env, page)).resolves.toBe("available");
     banners = [jpBanners[0], { ...jpBanners[1], featuredStudentNames: ["A"] }];
     await expect(readPageSimulationAvailability(env, page)).resolves.toBe("unresolved-students");
+  });
+
+  it("reads the availability of several contents with one read of BAQL's groups", async () => {
+    jest.mocked(getAllHistoricalRecruitmentGroups).mockClear();
+    jest.mocked(getAllHistoricalRecruitmentGroups).mockResolvedValue([
+      {
+        uid: "summer-limited",
+        recruitmentType: "limited",
+        startAt: START,
+        endAt: END,
+        recruitments: [{ recruitmentType: "limited", pickup: true, rerun: false, studentName: "A", student: null }],
+      },
+    ] as never);
+
+    const availabilities = await readPageSimulationAvailabilities(env, [page, { uid: "other-1" }, { uid: "other-2" }]);
+
+    expect([...availabilities]).toEqual([
+      ["art-on-strings", "unresolved-students"],
+      ["other-1", "none"],
+      ["other-2", "none"],
+    ]);
+    expect(getAllHistoricalRecruitmentGroups).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not read BAQL's groups when the index alone decides every content", async () => {
+    jest.mocked(getAllHistoricalRecruitmentGroups).mockClear();
+
+    const availabilities = await readPageSimulationAvailabilities(env, [{ uid: "other-1" }, { uid: "other-2" }]);
+
+    expect([...availabilities.values()]).toEqual(["none", "none"]);
+    expect(getAllHistoricalRecruitmentGroups).not.toHaveBeenCalled();
   });
 
   it("takes the simulator's period from the page's first period when it can run", () => {

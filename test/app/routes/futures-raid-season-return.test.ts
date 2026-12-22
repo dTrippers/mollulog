@@ -37,6 +37,7 @@ jest.mock("~/models/recruitment-pages.server", () => ({
   ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
   readRecruitmentRowsAndBanners: jest.fn(async () => ({ rows: [], jpBanners: [], glBanners: [] })),
   readContentRunStudents: jest.fn(async () => []),
+  readPageSimulationAvailabilities: jest.fn(async () => new Map()),
 }));
 jest.mock("~/models/recruitment", () => ({
   getAllHistoricalRecruitmentGroupsOrThrow: jest.fn(async () => []),

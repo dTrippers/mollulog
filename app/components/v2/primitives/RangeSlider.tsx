@@ -10,6 +10,8 @@ export type RangeSliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type
   valuePrefix?: string;
   valueSuffix?: string;
   accessibleLabel?: string;
+  /** Leaves the visible label out; the slider keeps its accessible name. */
+  hideLabel?: boolean;
   showValue?: boolean;
   layout?: "inline" | "stacked";
   valueClassName?: string;
@@ -26,6 +28,7 @@ export function RangeSlider({
   valuePrefix,
   valueSuffix,
   accessibleLabel,
+  hideLabel = false,
   showValue = true,
   layout = "inline",
   valueClassName,
@@ -88,11 +91,16 @@ export function RangeSlider({
     <label
       htmlFor={inputId}
       className={cn(
-        "grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 text-xs",
+        "grid min-w-0 items-center gap-1.5 text-xs",
+        hideLabel
+          ? showValue
+            ? "grid-cols-[minmax(0,1fr)_auto]"
+            : "grid-cols-[minmax(0,1fr)]"
+          : "grid-cols-[auto_minmax(0,1fr)_auto]",
         disabled && disabledAppearance === "all" && "opacity-50",
       )}
     >
-      <span className="min-w-0 truncate text-xs text-v2-fg-tertiary">{label}</span>
+      {hideLabel ? null : <span className="min-w-0 truncate text-xs text-v2-fg-tertiary">{label}</span>}
       {rangeInput}
       {valueLabel}
     </label>

@@ -5,8 +5,15 @@ const mockGetTimelineContent = jest.fn<(env: unknown, uid: string, options?: unk
 const mockGetRecruitmentGroupByUid = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockGetRecruitmentPoolStudents = jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
 const mockBuildSnapshot = jest.fn<(...args: unknown[]) => RecruitmentPoolSnapshot>();
+const mockGetActiveSensei = jest.fn<(...args: unknown[]) => Promise<{ id: string } | null>>();
+const mockGetLatestPyroxeneOwnedResource =
+  jest.fn<(...args: unknown[]) => Promise<{ recruitmentStacks?: unknown } | null>>();
+const mockLoggerError = jest.fn();
 
 jest.mock("~/models/timeline-dates.server", () => ({ getTimelineContent: mockGetTimelineContent }));
+jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: mockGetActiveSensei }));
+jest.mock("~/models/pyroxene-planner", () => ({ getLatestPyroxeneOwnedResource: mockGetLatestPyroxeneOwnedResource }));
+jest.mock("~/lib/observability.server", () => ({ getLogger: () => ({ error: mockLoggerError }) }));
 jest.mock("~/models/forecast-release-dates.server", () => ({
   getForecastReleaseDates: jest.fn(async () => new Map()),
   getKoreanRecruitmentPoolStudents: (...args: unknown[]) =>
@@ -76,7 +83,9 @@ function runLoader() {
 beforeEach(() => {
   jest.clearAllMocks();
   anchor = { startAt: ANCHOR_START };
-  eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: "group-1" };
+  eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: "group-1", tags: [] };
+  mockGetActiveSensei.mockResolvedValue(null);
+  mockGetLatestPyroxeneOwnedResource.mockResolvedValue(null);
   mockGetTimelineContent.mockImplementation(async (_env, uid) =>
     uid === CALL_CHARGE_ANCHOR_TIMELINE_UID ? anchor : eventContent,
   );
@@ -94,6 +103,15 @@ describe("recruitment simulator loader", () => {
 
     await expect(runLoader()).resolves.toMatchObject({ eventName: "이벤트", ruleSet });
     expect(mockGetTimelineContent).toHaveBeenCalledWith(env, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx });
+  });
+
+  it("grants the free recruits the event's tag names", async () => {
+    mockBuildSnapshot.mockReturnValue(snapshot(ANCHOR_START));
+    eventContent = { ...(eventContent as object), tags: ["recruit_free_100"] };
+    await expect(runLoader()).resolves.toMatchObject({ freePulls: 100 });
+
+    eventContent = { ...(eventContent as object), tags: [] };
+    await expect(runLoader()).resolves.toMatchObject({ freePulls: 0 });
   });
 
   it("fails instead of guessing the rule set when the anchor timeline is missing", async () => {
@@ -125,7 +143,7 @@ describe("recruitment simulator loader", () => {
   });
 
   it("responds 404 when the event has no recruitment period", async () => {
-    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null };
+    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null, tags: [] };
 
     const error = await runLoader().catch((thrown: unknown) => thrown);
     expect(error).toBeInstanceOf(Response);
@@ -140,7 +158,7 @@ describe("recruitment simulator loader", () => {
   });
 
   it("simulates a forecast period of a page without a BAQL group", async () => {
-    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null };
+    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null, tags: [] };
     const featured = {
       recruitmentType: "fes",
       pickup: true,
@@ -207,7 +225,7 @@ describe("recruitment simulator loader", () => {
     await expect(runLoader()).rejects.toMatchObject({ status: 404 });
 
     // A forecast period whose banner names its student only by name.
-    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null };
+    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null, tags: [] };
     jest.mocked(readPageRecruitments).mockImplementation(
       fakeReadPageRecruitments({
         periods: {
@@ -231,7 +249,7 @@ describe("recruitment simulator loader", () => {
   });
 
   it("answers 404 for a forecast period without a recruitment type, which the simulator cannot run", async () => {
-    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null };
+    eventContent = { uid: "event-1", name: "이벤트", contentType: "event", recruitmentGroupUid: null, tags: [] };
     jest.mocked(readPageRecruitments).mockImplementation(
       fakeReadPageRecruitments({
         periods: {
@@ -248,6 +266,49 @@ describe("recruitment simulator loader", () => {
     );
 
     await expect(runLoader()).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("recruitment simulator loader planner stacks", () => {
+  beforeEach(() => {
+    mockBuildSnapshot.mockReturnValue(snapshot(ANCHOR_START));
+  });
+
+  it("has no planner stacks for a signed-out visitor, without reading the planner", async () => {
+    await expect(runLoader()).resolves.toMatchObject({ plannerStacks: { kind: "none" } });
+    expect(mockGetLatestPyroxeneOwnedResource).not.toHaveBeenCalled();
+  });
+
+  it("hands over the stacks the signed-in user last entered in the planner", async () => {
+    mockGetActiveSensei.mockResolvedValue({ id: "user-1" });
+    mockGetLatestPyroxeneOwnedResource.mockResolvedValue({ recruitmentStacks: { regular: 57, limited: 23 } });
+
+    await expect(runLoader()).resolves.toMatchObject({
+      plannerStacks: { kind: "stacks", stacks: { regular: 57, limited: 23 } },
+    });
+    expect(mockGetLatestPyroxeneOwnedResource).toHaveBeenCalledWith(env, "user-1", { ctx });
+  });
+
+  it("has no planner stacks for a user who never entered any", async () => {
+    mockGetActiveSensei.mockResolvedValue({ id: "user-1" });
+    mockGetLatestPyroxeneOwnedResource.mockResolvedValue({});
+
+    await expect(runLoader()).resolves.toMatchObject({ plannerStacks: { kind: "none" } });
+  });
+
+  it("reports a failed read as its own state and logs it, instead of stacks of 0", async () => {
+    mockGetActiveSensei.mockResolvedValue({ id: "user-1" });
+    mockGetLatestPyroxeneOwnedResource.mockRejectedValue(new Error("planner db down"));
+
+    await expect(runLoader()).resolves.toMatchObject({ plannerStacks: { kind: "failed" } });
+    expect(mockLoggerError).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports stacks that are not a valid pair as a failed read", async () => {
+    mockGetActiveSensei.mockResolvedValue({ id: "user-1" });
+    mockGetLatestPyroxeneOwnedResource.mockResolvedValue({ recruitmentStacks: { regular: 500, limited: -1 } });
+
+    await expect(runLoader()).resolves.toMatchObject({ plannerStacks: { kind: "failed" } });
   });
 });
 

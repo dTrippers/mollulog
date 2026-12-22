@@ -50,6 +50,8 @@ export type FutureViewContent = {
   opinion: FutureOpinionState | null;
   // Recruitment group result edit link for a content with completed students. Null otherwise.
   resultEditLink: string | null;
+  // The recruitment simulator of the content. Null when the simulator does not accept it, or the check failed.
+  simulatorLink: string | null;
   studentAnalysisFavoriteKey: string | null;
   pendingFavoriteKey: string | null;
 };

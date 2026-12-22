@@ -18,7 +18,15 @@ import {
   type PyroxeneTimelineBandMode,
   type PyroxeneTimelineEventData,
 } from "~/domain/pyroxene-timeline";
-import type { RecruitmentRuleSet } from "~/domain/recruitment-cost";
+import {
+  applyRecruitmentFunding,
+  convolvePullCostDistributions,
+  getUsableRecruitmentPerkTenPullTicketCount,
+  type RecruitmentCostPeriod,
+  type RecruitmentRuleSet,
+  simulateRecruitmentCost,
+} from "~/domain/recruitment-cost";
+import { calculateRecruitmentSpending } from "~/domain/recruitment-simulation";
 import { RecruitmentTypeEnum } from "~/graphql/graphql";
 
 // Pull distributions are sampled, so quantiles may differ from the exact values by a few pulls.
@@ -1120,7 +1128,7 @@ describe("buildTimeline recruitment rework planning", () => {
     expect(eventCost(timeline, "event-b")).toBe(-15_600);
   });
 
-  it("earns mileage tickets separately for each scope", () => {
+  it("earns mileage tickets once on the pulls of both scopes", () => {
     const timeline = buildTestTimeline({
       eventDataMap: new Map([
         ["event-a", { completed: false, expectedTrials: null, targetTiers: { "student-3-한정 학생": 5 } }],
@@ -1130,8 +1138,8 @@ describe("buildTimeline recruitment rework planning", () => {
       ],
       options: ceilOptions,
     });
-    // Regular: 200 pulls, 4 tickets. Limited ★5: 3 copies × 200 = 600 pulls, 8 tickets.
-    expect(eventCost(timeline, "event-a")).toBe(-(160 + 520) * 120);
+    // Regular 200 pulls plus limited ★5 (3 copies × 200 = 600 pulls): 800 pulls earn the 8 tickets once.
+    expect(eventCost(timeline, "event-a")).toBe(-(800 - 80) * 120);
   });
 
   it("plans every copy a target tier needs under the legacy rules", () => {
@@ -1169,6 +1177,139 @@ describe("buildTimeline recruitment rework planning", () => {
       eventDataMap: new Map([["event-a", { completed: false, expectedTrials: 90 }]]),
     });
     expect(eventCost(withCarry, "event-b")!).toBeGreaterThan(eventCost(withoutCarry, "event-b")!);
+  });
+});
+
+describe("buildTimeline mileage shared by both charge scopes", () => {
+  const regularPickup = pickupRecruitment({ name: "모집 학생", recruitmentType: RecruitmentTypeEnum.Usual });
+  const limitedPickup = pickupRecruitment({ name: "특별 학생", recruitmentType: RecruitmentTypeEnum.Limited });
+  const bothScopes = [regularPickup, limitedPickup];
+  const recruitmentPool = { tier2Count: 150, tier3Count: 202 };
+
+  beforeAll(() => {
+    jest.useFakeTimers({ now: new Date("2026-07-01T00:00:00.000Z") });
+  });
+
+  afterAll(() => {
+    jest.useRealTimers();
+  });
+
+  function eventCost({
+    pickupChance,
+    recruitments = bothScopes,
+    expectedTrials = null,
+    targetTiers,
+    tags = [],
+    recruitmentStacks,
+  }: {
+    pickupChance: "average_pity" | "ceil";
+    recruitments?: typeof bothScopes;
+    expectedTrials?: number | null;
+    targetTiers?: Record<string, 3 | 4 | 5 | 6 | 7 | 8 | 9>;
+    tags?: string[];
+    recruitmentStacks?: RecruitmentStacks;
+  }): number | undefined {
+    const timeline = buildTestTimeline({
+      eventDataMap: new Map([["event-a", { completed: false, expectedTrials, targetTiers }]]),
+      scheduleItems: [
+        eventItem({ uid: "event-a", recruitmentRuleSet: "call_charge_v1", recruitments, recruitmentPool, tags }),
+      ],
+      options: { ...defaultOptions, event: { pickupChance } },
+      recruitmentStacks,
+    });
+    return timeline.find((entry) => entry.source.event?.uid === "event-a")?.resourceDelta.pyroxene;
+  }
+
+  // The expected paid pulls from the rules alone: sum the pulls of both scopes, then take the mileage tickets
+  // and the free pulls off once.
+  function expectedAveragePyroxene(freePulls: number): number {
+    const scopeDistribution = (recruitmentType: RecruitmentTypeEnum) => {
+      const period: RecruitmentCostPeriod = {
+        uid: "event-a",
+        recruitmentType,
+        targets: [{ key: "target", initialTier: 3, recruitmentType }],
+        tier2PoolCount: recruitmentPool.tier2Count,
+        tier3PoolCount: recruitmentPool.tier3Count,
+      };
+      return simulateRecruitmentCost(period, "call_charge_v1", { initialCharge: 0 });
+    };
+    const gross = convolvePullCostDistributions(
+      scopeDistribution(RecruitmentTypeEnum.Usual),
+      scopeDistribution(RecruitmentTypeEnum.Limited),
+    );
+    const paid = applyRecruitmentFunding(gross, { freePulls, recruitmentPerks: true });
+    const total = paid.reduce((sum, probability) => sum + probability, 0);
+    const mean = paid.reduce((sum, probability, pulls) => sum + (probability / total) * pulls, 0);
+    return -Math.round(mean) * 120;
+  }
+
+  it("counts the mileage once on the pulls of both scopes for the average_pity distribution", () => {
+    expect(eventCost({ pickupChance: "average_pity" })).toBe(expectedAveragePyroxene(0));
+  });
+
+  it("takes the free pulls off once and lets them earn mileage for the average_pity distribution", () => {
+    expect(eventCost({ pickupChance: "average_pity", tags: ["recruit_free_200"] })).toBe(expectedAveragePyroxene(200));
+  });
+
+  it("counts the mileage once on a manual pull count split across both scopes", () => {
+    // 150 pulls per scope, 300 together: the 70, 130, 150, 170 and 270 tickets leave 250 paid pulls.
+    expect(eventCost({ pickupChance: "ceil", expectedTrials: 300 })).toBe(-250 * 120);
+  });
+
+  it("takes the free pulls off the shared total of a manual pull count", () => {
+    // 300 pulls - 200 free - 5 tickets of 10 pulls = 50 paid pulls.
+    expect(eventCost({ pickupChance: "ceil", expectedTrials: 300, tags: ["recruit_free_200"] })).toBe(-50 * 120);
+  });
+
+  it("counts the mileage once on the ceiling pulls of both scopes", () => {
+    const targetTiers = { "student-3-특별 학생": 5 as const };
+    // Regular 200 pulls plus limited ★5 600 pulls: 800 pulls earn 8 tickets once, leaving 720 paid pulls.
+    expect(eventCost({ pickupChance: "ceil", targetTiers })).toBe(-720 * 120);
+  });
+
+  it("takes the free pulls off the shared total of the ceiling pulls", () => {
+    const targetTiers = { "student-3-특별 학생": 5 as const };
+    // 800 pulls - 200 free - 8 tickets of 10 pulls = 520 paid pulls.
+    expect(eventCost({ pickupChance: "ceil", targetTiers, tags: ["recruit_free_200"] })).toBe(-520 * 120);
+  });
+
+  it("starts each scope of the ceiling pulls from its own stack and still counts the mileage once", () => {
+    // Regular stack 100 leaves 100 pulls and limited stack 150 leaves 50: 150 together earn the 70 and 130 tickets.
+    expect(eventCost({ pickupChance: "ceil", recruitmentStacks: { regular: 100, limited: 150 } })).toBe(-130 * 120);
+  });
+
+  it("gives the same tickets and pyroxene as the recruitment simulator for the same pulls and free pulls", () => {
+    for (const ruleSet of ["call_charge_v1", "legacy_points"] as const) {
+      for (const pulls of [60, 70, 80, 100, 120, 150, 160, 200, 300, 400]) {
+        for (const freePulls of [0, 100, 200]) {
+          const timeline = buildTestTimeline({
+            eventDataMap: new Map([["event-a", { completed: false, expectedTrials: pulls }]]),
+            scheduleItems: [
+              eventItem({
+                uid: "event-a",
+                recruitmentRuleSet: ruleSet,
+                recruitments: bothScopes,
+                recruitmentPool,
+                tags: freePulls > 0 ? [`recruit_free_${freePulls}`] : [],
+              }),
+            ],
+            options: { ...defaultOptions, event: { pickupChance: "ceil" } },
+          });
+          const entry = timeline.find((item) => item.source.event?.uid === "event-a");
+          const spending = calculateRecruitmentSpending({ ruleSet, pulls, freePulls });
+          expect(entry?.pickupPlan?.pulls).toBe(pulls);
+          expect(Math.abs(entry?.resourceDelta.pyroxene ?? 0)).toBe(spending.pyroxene);
+          expect(spending.tickets).toBe(
+            ruleSet === "call_charge_v1" ? getUsableRecruitmentPerkTenPullTicketCount(pulls) : 0,
+          );
+        }
+      }
+    }
+  });
+
+  it("keeps the mileage of a single scope as before", () => {
+    // Regular only: 200 pulls earn 4 tickets, leaving 160 paid pulls.
+    expect(eventCost({ pickupChance: "ceil", recruitments: [regularPickup] })).toBe(-160 * 120);
   });
 });
 

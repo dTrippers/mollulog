@@ -210,6 +210,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
       raidInfo: content.raidInfo,
       raidSeasonUid: content.raidSeasonUid ?? null,
       eventImage: content.contentType !== "raid" ? timelineContentEventImage(content, now) : null,
+      simulatorAvailable: content.simulatorAvailable,
     }));
 
     const allStudentUids = contents
@@ -377,6 +378,7 @@ type FutureContentForView = Pick<
 type FutureContentsLoaderContent = FutureContentForView &
   Pick<FutureContent, "contentUid" | "shopContentUid" | "recruitmentGroupUid" | "raidSeasonUid"> & {
     eventImage: EventImage | null;
+    simulatorAvailable: boolean;
   };
 type RecruitmentResultState = {
   uid: string;
@@ -1352,6 +1354,7 @@ function FutureContentsScreen({
       students,
       opinion,
       resultEditLink,
+      simulatorLink: content.simulatorAvailable ? `/events/${content.uid}/recruitment-simulator` : null,
       studentAnalysisFavoriteKey:
         content.uid === studentAnalysisBannerContentUid
           ? getFutureFavoriteKeyForStudentAnalysis(

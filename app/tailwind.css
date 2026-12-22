@@ -1940,6 +1940,18 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   animation: v2-highlight calc(var(--transition-duration-v2-slow) * 4) both;
 }
 
+/* An element that carries on from another place in the window: it starts `--v2-move-x` and `--v2-move-y` away and moves to its
+   own place. Slow enough to be followed by eye. Without motion it only fades in where it is. */
+.v2-move-in {
+  animation: v2-move-in calc(var(--transition-duration-v2-slow) * 2) var(--ease-v2-standard) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-move-in {
+    animation: v2-fade-in var(--transition-duration-v2-base) var(--ease-v2-enter) both;
+  }
+}
+
 .v2-featured-target {
   scroll-margin-top: 1rem;
 }
@@ -1964,6 +1976,15 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   to {
     opacity: 0;
     transform: translateY(-0.25rem);
+  }
+}
+
+@keyframes v2-move-in {
+  from {
+    transform: translate(var(--v2-move-x, 0), var(--v2-move-y, 0));
+  }
+  to {
+    transform: none;
   }
 }
 
