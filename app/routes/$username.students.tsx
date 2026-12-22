@@ -443,7 +443,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
 
 const SCANNER_LINK = {
   title: "게임 화면 인식기",
-  description: "게임 내 학생 목록 녹화로 정보 가져오기",
+  description: "학생 기본 정보 스크린샷·녹화로 성장도 등록",
   to: "/scanner/student",
 } as const;
 
