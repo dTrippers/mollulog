@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import {
   applyScannerJobStatusUpdate,
+  getScannerJobInputLabel,
   mergeScannerJobsPreservingSelected,
   mergeScannerJobsWithStatusUpdates,
   type ScannerJobSummary,
@@ -81,5 +82,16 @@ describe("scanner jobs panel synchronization", () => {
     const next = applyScannerJobStatusUpdate(list, staleDetail);
 
     expect(next[0]).toMatchObject({ status: "processing", updatedAt: list[0].updatedAt });
+  });
+});
+
+describe("scanner jobs panel input label", () => {
+  it("counts a screen-share job's images as captures and an upload job's as screenshots", () => {
+    const shared = { ...job("a", "review_ready"), progress: { completed: 3, failed: 0, total: 3 } };
+
+    expect(getScannerJobInputLabel({ ...shared, inputSource: "screen_share" })).toBe("캡처 3장");
+    expect(getScannerJobInputLabel({ ...shared, inputSource: "upload" })).toBe("스크린샷 3장");
+    // A job listed by a server from before screen-share scans has no input source: it is an upload.
+    expect(getScannerJobInputLabel(shared)).toBe("스크린샷 3장");
   });
 });

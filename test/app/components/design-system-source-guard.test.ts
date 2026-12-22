@@ -74,6 +74,10 @@ describe("design system source guard", () => {
 const v2Root = "components/v2";
 // Migrated route files and their route-only components (relative to app/) join the 2.0 guard here.
 const migratedRouteFiles: string[] = [
+  "routes/utils.resources.inventory.tsx",
+  "routes/utils.resources._components/ResourceInventoryEditor.tsx",
+  "routes/utils.resources._components/ResourceInventoryFilterPanel.tsx",
+  "routes/utils.resources._components/resource-inventory-model.ts",
   "routes/students.$id.tsx",
   "routes/students.$id._index.tsx",
   "routes/students.$id.statistics.tsx",
@@ -98,7 +102,17 @@ const migratedRouteFiles: string[] = [
   "routes/students.$id._components/UsageBarChart.tsx",
   "routes/students.$id._components/raidTierVisual.ts",
   "routes/students.$id._components/formatUsagePercent.ts",
+  "routes/community.tsx",
+  "routes/community._components/FeedTypeChips.tsx",
+  "routes/community._components/feed-type-filter.ts",
+  "routes/ai.recruit.tsx",
+  "routes/ai._index.tsx",
   "routes/futures.tsx",
+  "routes/guide.tsx",
+  "routes/guide._components/guide-content.ts",
+  "routes/guide._components/GuideDiagram.tsx",
+  "routes/guide._components/GuideFlowMap.tsx",
+  "routes/guide._components/GuideStageSection.tsx",
   "routes/futures._components/futures-navigation.ts",
   "routes/futures._components/futures-view-state.ts",
   "routes/futures._components/use-futures-navigation.ts",
@@ -119,6 +133,10 @@ const migratedRouteFiles: string[] = [
   "routes/_index._components/HomeMain.tsx",
   "routes/news.tsx",
   "routes/news._components/news-scroll-state.ts",
+  "routes/products._index.tsx",
+  "routes/products.recruit-tickets.tsx",
+  "routes/products.recruit-tickets._components/RecruitTicketCard.tsx",
+  "routes/products.recruit-tickets._components/recruit-ticket-format.ts",
   "routes/posts.$uid.tsx",
   "routes/scanner.tsx",
   "routes/scanner._index.tsx",
@@ -144,6 +162,7 @@ const migratedRouteFiles: string[] = [
   "routes/scanner.resource._components/resource-cell-review.tsx",
   "routes/scanner.student._components/StudentScanner.tsx",
   "routes/contact._index.tsx",
+  "routes/coupons.tsx",
   "routes/contact.$uid.tsx",
   "routes/developers.tsx",
   "routes/developers._index.tsx",
@@ -151,6 +170,8 @@ const migratedRouteFiles: string[] = [
   "routes/developers.keys.tsx",
   "routes/developers.history.tsx",
   "routes/developers._components/ApiDocsComponents.tsx",
+  "routes/developers._components/ApiDocsToc.tsx",
+  "routes/developers._components/OAuthGuide.tsx",
   "routes/developers._components/api-key-expiry.ts",
   "routes/connect.export._index.tsx",
   "routes/connect.import._index.tsx",
@@ -176,6 +197,8 @@ const migratedRouteFiles: string[] = [
   "routes/events.$uid.shop.tsx",
   "routes/events.$uid.shop._index.tsx",
   "routes/events.$uid.shop.card-flip.tsx",
+  "routes/events.$uid.shop.card-game.tsx",
+  "routes/events.$uid._components/CardGameScreen.tsx",
   "routes/events.$uid.recruitment-simulator.tsx",
   "routes/events.$uid.treasure-hunt.tsx",
   "routes/events.$uid._components/CardFlipScreen.tsx",
@@ -232,9 +255,75 @@ const migratedRouteFiles: string[] = [
   "routes/$username.pickups._components/pickup-record.ts",
   "routes/$username.pickups._index.tsx",
   "routes/$username_.pickups.edit.$id.tsx",
+  "routes/$username._components/UserStateMessage.tsx",
+  "routes/$username.raids._index.tsx",
+  "routes/$username.raids._components/RaidRecordPageError.tsx",
+  "routes/$username.raids._components/raid-record-form.server.ts",
+  "routes/$username.raids._components/raid-record-list-query.ts",
+  "routes/$username.raids._components/raid-record-owner.server.ts",
+  "routes/$username.raids._components/raid-record-table.server.ts",
+  "routes/$username_.raids.$id.tsx",
+  "routes/$username_.raids.$id_.edit.tsx",
+  "routes/$username_.raids.new.tsx",
+  "routes/$username_.raids.table.tsx",
+  "routes/raids.$raidType.$seasonIndex.tsx",
+  "routes/raids.$raidType.$seasonIndex._index.tsx",
+  "routes/raids.$raidType.$seasonIndex.students.tsx",
+  "routes/raids.$raidType.$seasonIndex.combos.tsx",
+  "routes/raids.$raidType.$seasonIndex.ranks.tsx",
+  "routes/raids.$raidType.$seasonIndex.compare.tsx",
+  "routes/raids.$raidType.$seasonIndex.videos.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/FilterChoiceRow.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/RaidChartMyRecord.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/RaidPartyListParts.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/RaidRangeSnapshot.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/RaidRankStudentPicker.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/RaidScoreHistogram.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/RaidScoreHistogramBars.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/RaidSeasonFrame.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/RaidUnavailableState.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/RaidVideosPanel.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/StudentValueRows.tsx",
+  "routes/raids.$raidType.$seasonIndex._components/raid-range-stats.ts",
+  "routes/raids.$raidType.$seasonIndex._components/raid-score-distribution-model.ts",
+  "routes/raids.$raidType.$seasonIndex._components/use-raid-ranks.ts",
+  "routes/raids.$raidType.$seasonIndex._components/use-ranks-data.ts",
+  "routes/raids.$raidType.$seasonIndex._components/use-score-distribution.ts",
+  "routes/furniture.tsx",
+  "routes/furniture._components/action-data.ts",
+  "routes/furniture._components/furniture-state.ts",
+  "routes/furniture._components/FurnitureQuantityField.tsx",
+  "routes/furniture._components/FurnitureCatalogScreen.tsx",
+  "routes/timelines.$uid.tsx",
+  "routes/timelines._index.tsx",
+  "routes/more._index.tsx",
+  "routes/story.tsx",
+  "routes/story._index.tsx",
+  "routes/story.main.tsx",
+  "routes/story.mini.tsx",
+  "routes/story.group.tsx",
+  "routes/story._components/GroupStoryBlock.tsx",
+  "routes/story._components/MainStoryReleaseOrder.tsx",
+  "routes/story._components/MainStoryStoryOrder.tsx",
+  "routes/story._components/StoryParts.tsx",
+  "routes/story._components/story-screens.ts",
+  "routes/raids._index.tsx",
+  "routes/raids._components/RaidPortalClearChart.tsx",
+  "routes/raids._components/RaidPortalHero.tsx",
+  "routes/raids._components/RaidPortalScreen.tsx",
+  "routes/raids._components/RaidPortalSeasonDirectory.tsx",
+  "routes/raids._components/RaidPortalStudentUsage.tsx",
+  "routes/raids._components/RaidPortalVideoCard.tsx",
+  "routes/raids._components/raid-portal-parts.tsx",
 ];
-// Allowed exceptions: the file, the line pattern, and the reason. The list starts empty.
-const v2GuardExceptions: { file: string; pattern: RegExp; reason: string }[] = [];
+// Allowed exceptions: the file, the line pattern, and the reason.
+const v2GuardExceptions: { file: string; pattern: RegExp; reason: string }[] = [
+  {
+    file: "routes/timelines.$uid.tsx",
+    pattern: /"~\/components\/features\/walkthrough-timeline\/useWalkthroughViewerWindow"/,
+    reason: "The timeline viewer window stays on the 1.x viewer until MLLG-73 redesigns it.",
+  },
+];
 
 const colorPrefixes =
   "ring-offset|border-[trblxyse]|bg|text|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|caret|accent|decoration|shadow";
@@ -253,6 +342,8 @@ const literalDuration = /\b\d+(?:\.\d+)?(?:ms|s)\b/;
 const cubicBezier = /cubic-bezier\(/;
 const utilityDuration = /(?<![\w-])duration-(?:\d|\[)/;
 const utilityEase = /(?<![\w-])ease-(?:linear|in|out|in-out|\[)/;
+// Hover feedback never moves or resizes an element (Motion in design-system-v2.md).
+const hoverMotion = /(?:^|[\s"'`:])(?:group-|peer-)?hover:(?:[\w-]+:)*-?(?:scale|translate|rotate|skew)-/;
 const importSpecifier = /(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["']([^"']+)["']/g;
 // 1.x color variables (semantic names, `--color-<hue>-<shade>`, white, black) referenced through var().
 // Also matches the Tailwind 4 shorthand `prefix-(--name)` and `prefix-(color:--name)`.
@@ -290,7 +381,7 @@ function hasStyleViolation(line: string): boolean {
   if (colorLiteral.test(line) || literalDuration.test(line) || cubicBezier.test(line)) {
     return true;
   }
-  if (colorVariable.test(line) || utilityDuration.test(line) || utilityEase.test(line)) {
+  if (colorVariable.test(line) || utilityDuration.test(line) || utilityEase.test(line) || hoverMotion.test(line)) {
     return true;
   }
   return [...line.matchAll(utilityValue)].some(([, value]) => isForbiddenColor(value));
@@ -362,6 +453,10 @@ const styleViolationFixtures: [string, string][] = [
   ["components/v2/features/Fixture.tsx", `<p className="text-[color:rebeccapurple]" />`],
   ["components/v2/features/Fixture.tsx", `<div className="bg-(--card)" />`],
   ["components/v2/features/Fixture.tsx", `<div className="bg-(color:--muted)" />`],
+  ["components/v2/features/Fixture.tsx", `<a className="hover:scale-105" />`],
+  ["components/v2/features/Fixture.tsx", `<a className="[@media(hover:hover)_and_(pointer:fine)]:hover:scale-105" />`],
+  ["components/v2/features/Fixture.tsx", `<svg className="group-hover:translate-x-0.5" />`],
+  ["routes/fixture.tsx", `<a className="hover:-translate-y-0.5" />`],
 ];
 
 const allowedFixtures: [string, string][] = [
@@ -384,10 +479,12 @@ const allowedFixtures: [string, string][] = [
   ["components/v2/features/Fixture.tsx", `<p className="text-[13px] border-[1.5px]" />`],
   ["components/v2/features/Fixture.tsx", `<div className="bg-[url(/a.png)]" />`],
   ["components/v2/features/Fixture.tsx", `<div className="border-[thin] bg-[transparent]" />`],
+  ["components/v2/features/Fixture.tsx", `<a className="hover:opacity-80 v2-interaction-transition" />`],
+  ["components/v2/features/Fixture.tsx", `<svg className="motion-safe:transition-transform group-open:rotate-180" />`],
 ];
 
 describe("design system 2.0 source guard", () => {
-  it("keeps 2.0 files off 1.x components and non-v2 colors, durations, and easings", () => {
+  it("keeps 2.0 files off 1.x components, non-v2 colors, durations, and easings, and hover motion", () => {
     expect(findGuardViolations()).toEqual([]);
   });
 

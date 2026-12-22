@@ -3,15 +3,17 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { calculateShopPurchaseDays } from "~/domain/event-shop/calculations";
 import { getJankenStudentGrowthUid } from "~/domain/event-shop/janken";
 import { buildEventShopStateIdentity, type SavedShopStateSource } from "~/domain/event-shop-state-key";
+import type { CardGamePlan } from "~/domain/event-shop/card-game";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
 import { captureServerError, getLogger } from "~/lib/observability.server";
-import { isEventShopPlanSaveSubmission } from "~/lib/revalidation";
+import { isCardGamePlanSaveSubmission, isEventShopPlanSaveSubmission } from "~/lib/revalidation";
+import { socialMeta } from "~/lib/seo";
 import { getEventContentSchedule, getEventMetadata, getEventShopContentForMetadata } from "~/models/event-content";
 import { type EventShopState, getEventShopState } from "~/models/event-shop-state";
 import { getPlannerState } from "~/models/planner-state";
 import { getRecruitedStudents } from "~/models/recruited-student";
 import { getAllStudents } from "~/models/student";
-import { getTimelineContentDatesByContentUid } from "~/models/timeline-content.server";
+import { getTimelineContentDatesByContentUid } from "~/models/timeline-dates.server";
 import { getUserResourceInventoryMapByItemUids } from "~/models/user-resource-inventory";
 import { getEventShopOwnedQuantities } from "~/views/event-shop-owned-quantities";
 import EventShopController from "./events.$uid._components/EventShopController";
@@ -40,7 +42,9 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   try {
     const [shopContent, shopSchedule, canonicalShopDates, currentUser] = await Promise.all([
       getEventShopContentForMetadata(env, metadata),
-      metadata.shopContentUid ? getEventContentSchedule(env, metadata.shopContentUid, metadata.runType) : null,
+      metadata.shopContentUid
+        ? getEventContentSchedule(env, metadata.shopContentUid, metadata.runType, metadata.uid, { ctx })
+        : null,
       metadata.shopContentUid ? getTimelineContentDatesByContentUid(env, metadata.shopContentUid, { ctx }) : null,
       getActiveSensei(env, request),
     ]);
@@ -55,7 +59,10 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
         : [];
     const jankenStudentGrowthUid =
       janken?.status === "available"
-        ? getJankenStudentGrowthUid(janken, allStudents.map(({ uid }) => uid))
+        ? getJankenStudentGrowthUid(
+            janken,
+            allStudents.map(({ uid }) => uid),
+          )
         : null;
     const jankenStudent = allStudents.find(({ uid }) => uid === jankenStudentGrowthUid);
 
@@ -70,21 +77,24 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     let savedShopState: EventShopState | null = null;
     let savedShopStateSource: SavedShopStateSource = "none";
     let savedJankenEntry: JankenPlannerEntry | null = null;
+    let savedCardGamePlan: CardGamePlan | null = null;
     let jankenDefaultProgress = { currentTier: jankenStudent?.initialTier ?? 1, heldEleph: 0 };
     if (currentUser) {
       const plannerStatePromise =
-        shopContent.minigameConfig?.minigameType === "janken"
+        shopContent.minigameConfig?.minigameType === "janken" ||
+        shopContent.minigameConfig?.minigameType === "card_game"
           ? getPlannerState(env, currentUser.id, { ctx })
           : Promise.resolve(null);
-      const [recruitedStudents, userOwnedQuantities, primaryShopState, plannerState, jankenInventory] = await Promise.all([
-        getRecruitedStudents(env, currentUser.id),
-        getEventShopOwnedQuantities(env, currentUser.id, shopContent.shopResources),
-        getEventShopState(env, currentUser.id, stateIdentity.shopStateUid),
-        plannerStatePromise,
-        jankenStudentGrowthUid
-          ? getUserResourceInventoryMapByItemUids(env, currentUser.id, [jankenStudentGrowthUid])
-          : Promise.resolve({} as Record<string, number>),
-      ]);
+      const [recruitedStudents, userOwnedQuantities, primaryShopState, plannerState, jankenInventory] =
+        await Promise.all([
+          getRecruitedStudents(env, currentUser.id),
+          getEventShopOwnedQuantities(env, currentUser.id, shopContent.shopResources),
+          getEventShopState(env, currentUser.id, stateIdentity.shopStateUid),
+          plannerStatePromise,
+          jankenStudentGrowthUid
+            ? getUserResourceInventoryMapByItemUids(env, currentUser.id, [jankenStudentGrowthUid])
+            : Promise.resolve({} as Record<string, number>),
+        ]);
       recruitedStudentUids = recruitedStudents.map((student) => student.studentUid);
       const recruitedJankenStudent = recruitedStudents.find(({ studentUid }) => studentUid === jankenStudentGrowthUid);
       jankenDefaultProgress = {
@@ -94,6 +104,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       ownedQuantities = userOwnedQuantities;
       savedShopState = primaryShopState;
       savedJankenEntry = plannerState?.jankenProgress[stateIdentity.shopStateUid] ?? null;
+      savedCardGamePlan = plannerState?.cardGameProgress?.[stateIdentity.shopStateUid] ?? null;
       if (savedShopState) savedShopStateSource = "primary";
       else if (stateIdentity.fallbackStateUid) {
         savedShopState = await getEventShopState(env, currentUser.id, stateIdentity.fallbackStateUid);
@@ -112,6 +123,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       recruitedStudentUids,
       savedShopState,
       savedJankenEntry,
+      savedCardGamePlan,
       jankenDefaultProgress,
       savedShopStateSource,
       availablePurchaseDays: calculateShopPurchaseDays(shopSince, shopUntil),
@@ -129,15 +141,11 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 // The plan autosave only stores the state already on screen and reads its result from the fetcher, so reloading the
 // shop data after every save is unnecessary. Owned quantity updates still reload it.
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
-  !isEventShopPlanSaveSubmission(args) && args.defaultShouldRevalidate;
+  !isEventShopPlanSaveSubmission(args) && !isCardGamePlanSaveSubmission(args) && args.defaultShouldRevalidate;
 
-export const meta: MetaFunction<typeof loader> = ({ data, params }) => {
+export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
   const title = `${data?.eventName ?? "이벤트"} - 상점 계산기`;
-  return [
-    { title: `${title} | 몰루로그` },
-    { name: "og:title", content: title },
-    { name: "og:url", content: `https://mollulog.net/events/${params.uid}/shop` },
-  ];
+  return [{ title: `${title} | 몰루로그` }, ...socialMeta({ title, pathname: location.pathname })];
 };
 
 export default function EventShop() {

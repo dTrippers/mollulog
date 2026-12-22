@@ -29,8 +29,17 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   }
 
   try {
-    const result = await commitOcrTaskResult(env, task, resultEnvelope, { ctx });
-    ctx.waitUntil(publishPendingOcrOutbox(env, 25, { ctx }));
+    const { liveScan, ...result } = await commitOcrTaskResult(env, task, resultEnvelope, { ctx });
+    // A screen-share result may have queued its scan's finalizer: screen-share tasks are published first, so the
+    // finalizer does not wait behind older batch rows. When this result queued it, the answer also carries it
+    // (`finalizeTask`) and the runner runs it right away; the published copy is the recovery path.
+    ctx.waitUntil(
+      liveScan
+        ? publishPendingOcrOutbox(env, 25, { ctx, liveOnly: true }).then(() =>
+            publishPendingOcrOutbox(env, 25, { ctx }),
+          )
+        : publishPendingOcrOutbox(env, 25, { ctx }),
+    );
     return data(result);
   } catch (error) {
     if (error instanceof OcrTaskResultRejectedError) {

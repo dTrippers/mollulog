@@ -5,20 +5,26 @@
   "main": "./workers/cron.ts",
   "workers_dev": false,
   "preview_urls": false,
+  // @cloudflare/vite-plugin 1.64 emits and uploads Worker source maps unless this is false.
+  // Keep them off so builds and deploys match the earlier plugin; enabling them is a separate decision.
+  "upload_source_maps": false,
 
+  // Traces and logs go to the OTel Collector gateway in lynlab-cluster, named by Cloudflare destinations
+  // (Workers Observability > Destinations). persist: false keeps no copy in Cloudflare, which bills stored
+  // observability data by GB.
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
     "traces": {
       "enabled": true,
       "head_sampling_rate": 1,
-      "destinations": ["axiom-traces"],
-      "persist": true
+      "destinations": ["lynlab-cluster-traces"],
+      "persist": false
     },
     "logs": {
       "head_sampling_rate": 1,
-      "destinations": ["axiom-logs"],
-      "persist": true
+      "destinations": ["lynlab-cluster-logs"],
+      "persist": false
     }
   },
   "triggers": {
@@ -36,11 +42,15 @@
   ],
   "queues": {
     "producers": [
-      { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-dev" }
+      { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-dev" },
+      { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-dev" },
+      { "binding": "OCR_LIVE_TASKS", "queue": "mollulog-aoi-live-tasks-dev" }
     ]
   },
   // Secrets configuration
   // - SERVER_SENTRY_DSN
+  // - BAQL_API_KEY (optional; BAQL public GraphQL key with the `query` permission)
+  // - YOUTUBE_API_KEY (raid video collection: YouTube Data API v3 search/channels/playlistItems/videos)
   "env": {
     "staging": {
       // Do not duplicate the production cache warm and YouTube sync load on
@@ -62,7 +72,9 @@
       ],
       "queues": {
         "producers": [
-          { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-prod" }
+          { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-prod" },
+          { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-prod" },
+          { "binding": "OCR_LIVE_TASKS", "queue": "mollulog-aoi-live-tasks-prod" }
         ]
       }
     },
@@ -81,9 +93,21 @@
       ],
       "queues": {
         "producers": [
-          { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-prod" }
+          { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-prod" },
+          { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-prod" },
+          { "binding": "OCR_LIVE_TASKS", "queue": "mollulog-aoi-live-tasks-prod" }
         ]
       },
+      "federated_credentials": [
+        {
+          "binding": "ANTHROPIC",
+          "provider": "anthropic",
+          "organization_id": "f6995359-7403-46f7-b2dc-a309d548dcb0",
+          "federation_rule_id": "fdrl_01SDr48cosgb3XvhTePx1GoL",
+          "workspace_id": "wrkspc_01J46npPtfX3odhs6fHtdC4P",
+          "service_account_id": "svac_01PgorEEUntB6JX5gFXAQuYA"
+        }
+      ],
       "logpush": true
     }
   }

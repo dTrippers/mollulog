@@ -1,6 +1,6 @@
 import {
-  createDefaultRecruitmentRateTable,
-  drawRecruitmentSingleSlot,
+  createRecruitmentDrawContext,
+  drawRecruitmentSlotInContext,
   type RecruitmentDrawResult,
   type RecruitmentPoolSnapshot,
 } from "~/domain/recruitment-simulator";
@@ -52,7 +52,7 @@ export function simulateCallChargeTenPull({
     throw new Error("Call-charge simulation supports only two-star or three-star pickups");
   }
 
-  const rateTable = createDefaultRecruitmentRateTable(snapshot, activePickupStudentUid);
+  const drawContext = createRecruitmentDrawContext({ snapshot, activePickupStudentUid });
   const pickupResult: RecruitmentDrawResult = { rarity: pickupRarity, pickup: true, student: pickup };
   const results: CallChargeDrawResult[] = [];
   let charge = startingCharge;
@@ -68,13 +68,7 @@ export function simulateCallChargeTenPull({
       adjustment = CALL_CHARGE_CEILING;
       result = pickupResult;
     } else {
-      result = drawRecruitmentSingleSlot({
-        snapshot,
-        activePickupStudentUid,
-        rateTable,
-        guaranteed: slot === 9,
-        random,
-      });
+      result = drawRecruitmentSlotInContext(drawContext, { guaranteed: slot === 9, random });
     }
 
     const resetCharge = result.pickup && result.student.uid === activePickupStudentUid;

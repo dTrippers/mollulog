@@ -7,6 +7,7 @@ import type {
   CommunityFeedStatsTimelineContent,
   RecruitmentFeedStats,
 } from "./community-feed";
+import type { RecruitmentPoolStudent } from "./recruitment";
 import type { RecruitmentResultStudent } from "./recruitment-result";
 
 export type {
@@ -33,6 +34,8 @@ export async function getRecruitmentFeedStatsByPostUid(
   posts: CommunityFeedPost[],
   options: {
     allStudentsMap: CommunityFeedStatsStudentMap;
+    /** BAQL's students with their GL acquisition type, which a record's pickup count reads. */
+    poolStudentsMap: Map<string, RecruitmentPoolStudent>;
     recruitmentGroupMap: Map<string, CommunityFeedStatsRecruitmentGroup>;
     timelineContentMap: Map<string, CommunityFeedStatsTimelineContent>;
   },
@@ -49,10 +52,8 @@ export async function getRecruitmentFeedStatsByPostUid(
       if (!post?.author || post.author.id !== row.userId) return [];
 
       const recruitedStudents = parseRecruitmentResultStudents(row.recruitedStudents);
-      const subjectContentUid = post.subjectContentUid;
-      const group = subjectContentUid
-        ? options.recruitmentGroupMap.get(options.timelineContentMap.get(subjectContentUid)?.recruitmentGroupUid ?? "")
-        : null;
+      // The record's own BAQL group; the post's subject is a page of it (its link row or confirmed period).
+      const group = post.subjectContentUid ? options.recruitmentGroupMap.get(row.recruitmentGroupUid) : null;
       const stats = getRecruitmentResultCountStats(
         {
           recruitedStudents,
@@ -61,6 +62,7 @@ export async function getRecruitmentFeedStatsByPostUid(
         },
         {
           allStudentsMap: options.allStudentsMap,
+          poolStudentsMap: options.poolStudentsMap,
           group,
         },
       );

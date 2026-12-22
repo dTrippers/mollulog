@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import { getActiveSensei } from "../../../app/auth/authenticator.server";
 import { RecruitmentTypeEnum } from "../../../app/graphql/graphql";
 import { getUserFavoritedStudents } from "../../../app/models/favorite-students";
-import { addRecruitedStudentToResult, deleteRecruitmentResult } from "../../../app/models/recruitment-result.server";
+import {
+  addRecruitedStudentToResult,
+  deleteRecruitmentResult,
+  setRecruitmentResultCompletion,
+  upsertRecruitmentResult,
+} from "../../../app/models/recruitment-result.server";
 import { action } from "../../../app/routes/api.recruitment-results";
 import { getFutureContents } from "../../../app/views/futures";
 
@@ -58,7 +63,13 @@ function createActionArgs(body: Record<string, unknown>): Parameters<typeof acti
   } as never;
 }
 
-function futureRecruitmentContent({ recruitmentSince }: { recruitmentSince: string }) {
+function futureRecruitmentContent({
+  recruitmentSince,
+  recruitmentGroupUid = "group-a",
+}: {
+  recruitmentSince: string;
+  recruitmentGroupUid?: string | null;
+}) {
   return {
     uid: "content-a",
     contentUid: "timeline-content-a",
@@ -71,6 +82,7 @@ function futureRecruitmentContent({ recruitmentSince }: { recruitmentSince: stri
         since: recruitmentSince,
         until: "2026-06-15T00:00:00.000Z",
         studentName: "히나",
+        recruitmentGroupUid,
         student: {
           uid: "hina",
           initialTier: 3,
@@ -136,6 +148,31 @@ describe("api.recruitment-results", () => {
     });
   });
 
+  it("rejects completeStudent for a forecast recruitment, which belongs to no BAQL group", async () => {
+    mockedGetFutureContents.mockResolvedValue([
+      futureRecruitmentContent({ recruitmentSince: "2026-06-07T00:00:00.000Z", recruitmentGroupUid: null }),
+    ] as unknown as Awaited<ReturnType<typeof getFutureContents>>);
+    mockedGetUserFavoritedStudents.mockResolvedValue([
+      { contentId: "content-a", studentId: "hina", uid: "favorite-a" },
+    ] as Awaited<ReturnType<typeof getUserFavoritedStudents>>);
+
+    const response = expectDataResult<{ error: string }>(
+      await action(
+        createActionArgs({
+          action: "completeStudent",
+          recruitmentGroupUid: "group-a",
+          contentUid: "content-a",
+          studentUid: "hina",
+          tier: 3,
+          pickup: true,
+        }),
+      ),
+    );
+
+    expect(response.init?.status).toBe(400);
+    expect(mockedAddRecruitedStudentToResult).not.toHaveBeenCalled();
+  });
+
   it("rejects completeStudent before recruitment start", async () => {
     mockedGetFutureContents.mockResolvedValue([
       futureRecruitmentContent({ recruitmentSince: "2026-06-09T00:00:00.000Z" }),
@@ -180,6 +217,21 @@ describe("api.recruitment-results", () => {
     expect(response.init?.status).toBe(400);
     expect(response.data.error).toBe("Recruitment completion is not allowed");
     expect(mockedAddRecruitedStudentToResult).not.toHaveBeenCalled();
+  });
+
+  it.each(["upsert", "complete"])("rejects an offPickup flag sent through %s", async (actionName) => {
+    const response = expectDataResult<{ error: string }>(
+      await action(
+        createActionArgs({
+          action: actionName,
+          recruitmentGroupUid: "group-a",
+          recruitedStudents: [{ studentUid: "not-pickup", tier: 3, pickup: false, offPickup: true }],
+        }),
+      ),
+    );
+    expect(response.init?.status).toBe(400);
+    expect(upsertRecruitmentResult).not.toHaveBeenCalled();
+    expect(setRecruitmentResultCompletion).not.toHaveBeenCalled();
   });
 
   it("deletes recruitment history", async () => {

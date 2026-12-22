@@ -1,10 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { getAuthenticator } from "~/auth/authenticator.server";
+import { handleProviderOAuthCallback } from "~/auth/provider-oauth.server";
 
 export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
-  return getAuthenticator(env, ctx).authenticate("github", request, {
-    successRedirect: "/register",
-    failureRedirect: "/",
-  });
+  return handleProviderOAuthCallback(env, request, "github", "signin", ctx);
 };

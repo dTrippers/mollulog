@@ -1,4 +1,5 @@
-import { raidTypeToParam } from "~/domain/raid";
+import type { EventImage } from "~/domain/event-image";
+import { raidSeasonPagePath } from "~/domain/raid";
 import { getAvailableFreeRecruitmentPulls } from "~/domain/recruitment-notice";
 import { getRecruitmentPeriodNoticeKind, type RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import {
@@ -82,21 +83,21 @@ export function isNewRecruitment({ recruitmentType, rerun }: { recruitmentType: 
 export type FutureMediaSource =
   | { kind: "placeholder" }
   | { kind: "boss"; boss: string }
-  | { kind: "logo"; contentUid: string }
+  | { kind: "logo"; image: EventImage }
   | { kind: "type" };
 
-// Raids show the boss image. Events show their logo when one exists. Anything else shows the type icon. A hidden
-// spoiler shows an empty placeholder.
+// Raids show the boss image. Events show their BAQL event image when they have one (`timelineContentEventImage`).
+// Anything else shows the type icon. A hidden spoiler shows an empty placeholder.
 export function selectFutureMediaSource({
   hidden,
   isRaid,
   boss,
-  logoContentUid,
+  eventImage,
 }: {
   hidden: boolean;
   isRaid: boolean;
   boss: string | null;
-  logoContentUid: string | null;
+  eventImage: EventImage | null;
 }): FutureMediaSource {
   if (hidden) {
     return { kind: "placeholder" };
@@ -104,7 +105,7 @@ export function selectFutureMediaSource({
   if (isRaid) {
     return boss ? { kind: "boss", boss } : { kind: "type" };
   }
-  return logoContentUid ? { kind: "logo", contentUid: logoContentUid } : { kind: "type" };
+  return eventImage ? { kind: "logo", image: eventImage } : { kind: "type" };
 }
 
 export function getFutureContentLink(content: {
@@ -117,9 +118,12 @@ export function getFutureContentLink(content: {
     return `/events/${content.uid}`;
   }
 
-  return content.raidInfo?.seasonIndex != null
-    ? `/raids/${raidTypeToParam(content.raidInfo.raidType)}/${content.raidInfo.seasonIndex}`
-    : "/raids";
+  const seasonIndex = content.raidInfo?.seasonIndex;
+  const seasonPagePath =
+    content.raidInfo && seasonIndex != null
+      ? raidSeasonPagePath({ raidType: content.raidInfo.raidType, seasonIndex })
+      : null;
+  return seasonPagePath ?? "/raids";
 }
 
 // A title links to the detail page only for linkable types, and never while a spoiler is hidden.
@@ -250,7 +254,6 @@ export function getFutureSpecialCases({
   contentType,
   tags,
   recruitments,
-  recruitmentGroupUid,
   recruitmentPeriod,
   since,
   until,
@@ -261,7 +264,6 @@ export function getFutureSpecialCases({
   contentType: EventType | RaidType;
   tags: string[];
   recruitments: { until: UtcIsoString | null }[];
-  recruitmentGroupUid?: string | null;
   recruitmentPeriod?: RecruitmentPeriod | null;
   since: UtcIsoString;
   until: UtcIsoString | null;
@@ -276,7 +278,7 @@ export function getFutureSpecialCases({
   }
 
   const noticeKind = getRecruitmentPeriodNoticeKind(
-    { recruitmentGroupUid, contentType, startAt: since, endAt: until, endless },
+    { contentType, startAt: since, endAt: until, endless },
     recruitmentPeriod,
     now,
   );

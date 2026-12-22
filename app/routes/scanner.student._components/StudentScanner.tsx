@@ -55,9 +55,13 @@ import ScannerUploadSection from "../scanner._components/ScannerUploadSection";
 import ScannerUploadTargetGuide from "../scanner._components/ScannerUploadTargetGuide";
 import {
   formatScannerBytes,
+  reportScannerExpiredSubmitIfNeeded,
+  reportScannerUploadFailure,
   requestScannerJson,
   ScannerApiRequestError,
+  ScannerInputError,
   type ScannerPhase,
+  type ScannerUploadStage,
   toScannerErrorMessage,
   uploadScannerFile,
 } from "../scanner._components/scanner-client";
@@ -327,6 +331,7 @@ export type StudentUploadSubmissionOptions = {
   hashFile?: typeof sha256FileInWorker;
   requestJson?: typeof requestScannerJson;
   uploadFile?: typeof uploadScannerFile;
+  reportUploadFailure?: typeof reportScannerUploadFailure;
   onHashProgress?: (progress: number) => void;
   onUploadProgress?: (progress: number) => void;
   onImageQuota?: (quota: ScannerUploadQuota) => void;
@@ -346,6 +351,7 @@ export async function submitStudentUploadSelection(
   const hashFile = options.hashFile ?? sha256FileInWorker;
   const requestJson = options.requestJson ?? requestScannerJson;
   const uploadFile = options.uploadFile ?? uploadScannerFile;
+  const reportUploadFailure = options.reportUploadFailure ?? reportScannerUploadFailure;
   const selectedFiles = [...selection.images, ...(selection.video ? [selection.video] : [])];
   const totalBytes = selectedFiles.reduce((sum, file) => sum + file.size, 0);
   let uploadedBytes = 0;
@@ -375,7 +381,7 @@ export async function submitStudentUploadSelection(
       }> = [];
       for (const file of files) {
         const contentType = kind === "image" ? getScannerImageContentType(file) : getScannerVideoContentType(file);
-        if (!contentType) throw new Error("지원하는 파일은 PNG, JPEG, WebP 이미지와 MP4, MOV 영상이에요.");
+        if (!contentType) throw new ScannerInputError("지원하는 파일은 PNG, JPEG, WebP 이미지와 MP4, MOV 영상이에요.");
         const key = `${kind}:${scannerFileKey(file)}`;
         try {
           const sha256 = await hashFile(file, (processed) => reportHashProgress(key, file, processed));
@@ -392,7 +398,52 @@ export async function submitStudentUploadSelection(
     }
   };
 
-  const uploadFileWithProgress = async (url: string, file: File, contentType: string) => {
+  // Tracks one branch's progress so a failure report says which stage it stopped at.
+  type BranchProgress = {
+    stage: ScannerUploadStage;
+    jobUid: string | null;
+    uploadedFileCount: number;
+    failedFileBytes?: number;
+  };
+
+  const runBranch = async (
+    jobKind: "student_detail_images_v1" | "student_detail_video_v1",
+    files: File[],
+    run: (progress: BranchProgress) => Promise<StudentVideoJob>,
+  ) => {
+    const progress: BranchProgress = { stage: "hashing", jobUid: null, uploadedFileCount: 0 };
+    const failureContext = () => ({
+      jobKind,
+      jobUid: progress.jobUid,
+      files,
+      contentTypes: files.map(
+        (file) =>
+          (jobKind === "student_detail_video_v1"
+            ? getScannerVideoContentType(file)
+            : getScannerImageContentType(file)) ??
+          (file.type || "unknown"),
+      ),
+      uploadedFileCount: progress.uploadedFileCount,
+    });
+    let submitted: StudentVideoJob;
+    try {
+      submitted = await run(progress);
+    } catch (error) {
+      reportUploadFailure({
+        ...failureContext(),
+        stage: progress.stage,
+        error,
+        failedFileBytes: progress.failedFileBytes,
+      });
+      throw error;
+    }
+    // The screen handles an expired job like any other submitted job; it is only reported here.
+    reportScannerExpiredSubmitIfNeeded(submitted, failureContext(), reportUploadFailure);
+    return submitted;
+  };
+
+  const uploadFileWithProgress = async (progress: BranchProgress, url: string, file: File, contentType: string) => {
+    progress.failedFileBytes = file.size;
     let previousUploadedBytes = 0;
     await uploadFile({
       url,
@@ -405,6 +456,8 @@ export async function submitStudentUploadSelection(
         options.onUploadProgress?.(Math.min(1, uploadedBytes / Math.max(1, totalBytes)));
       },
     });
+    progress.failedFileBytes = undefined;
+    progress.uploadedFileCount += 1;
   };
 
   const submissions: Array<{ kind: StudentUploadFailure["kind"]; promise: Promise<StudentVideoJob> }> = [];
@@ -412,7 +465,7 @@ export async function submitStudentUploadSelection(
   if (selection.images.length > 0) {
     submissions.push({
       kind: "images",
-      promise: (async () => {
+      promise: runBranch("student_detail_images_v1", selection.images, async (progress) => {
         const imageFiles = await prepareFiles("image", selection.images);
         const inputs: OcrUploadInput[] = imageFiles.map(({ file, contentType, sha256 }) => ({
           filename: file.name,
@@ -420,6 +473,7 @@ export async function submitStudentUploadSelection(
           byteSize: file.size,
           sha256,
         }));
+        progress.stage = "job_creation";
         const created = await requestJson<{
           jobUid: string;
           quota: ScannerUploadQuota;
@@ -432,22 +486,26 @@ export async function submitStudentUploadSelection(
             trainingConsent: allowsTrainingDataUse,
           }),
         });
+        progress.jobUid = created.jobUid;
         options.onImageQuota?.(created.quota);
+        progress.stage = "file_upload";
         for (const [index, { file, contentType }] of imageFiles.entries()) {
-          await uploadFileWithProgress(created.images[index].uploadUrl, file, contentType);
+          await uploadFileWithProgress(progress, created.images[index].uploadUrl, file, contentType);
         }
+        progress.stage = "submit";
         return requestJson<StudentVideoJob>(`/api/ocr/jobs/${created.jobUid}/submit`, {
           method: "POST",
         });
-      })(),
+      }),
     });
   }
 
   if (selection.video) {
     submissions.push({
       kind: "video",
-      promise: (async () => {
+      promise: runBranch("student_detail_video_v1", [selection.video], async (progress) => {
         const [videoFile] = await prepareFiles("video", [selection.video as File]);
+        progress.stage = "job_creation";
         const created = await requestJson<{
           jobUid: string;
           quota: ScannerUploadQuota;
@@ -465,12 +523,15 @@ export async function submitStudentUploadSelection(
             trainingConsent: allowsTrainingDataUse,
           }),
         });
+        progress.jobUid = created.jobUid;
         options.onVideoQuota?.(created.quota);
-        await uploadFileWithProgress(created.video.uploadUrl, videoFile.file, videoFile.contentType);
+        progress.stage = "file_upload";
+        await uploadFileWithProgress(progress, created.video.uploadUrl, videoFile.file, videoFile.contentType);
+        progress.stage = "submit";
         return requestJson<StudentVideoJob>(`/api/ocr/jobs/${created.jobUid}/submit`, {
           method: "POST",
         });
-      })(),
+      }),
     });
   }
 
@@ -1026,7 +1087,7 @@ export default function StudentScanner() {
     <div
       className={cn(
         "flex flex-col gap-v2-block-gap",
-        hasFixedBar ? "pb-[calc(var(--mobile-nav-height)+5.5rem)]" : "pb-v2-block-p",
+        hasFixedBar ? "pb-[calc(var(--mobile-nav-height)+6.25rem)]" : "pb-v2-block-p",
       )}
     >
       {error && stepBody !== "unavailable" && phase !== "review" && phase !== "applying" ? (
@@ -1102,7 +1163,7 @@ function StudentCompletionCard({ student }: { student: { uid: string; name?: str
           <Link
             to={`/students/${student.uid}`}
             prefetch="intent"
-            className="flex min-h-v2-row-min items-center rounded-md px-2 text-sm text-v2-fg hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+            className="flex min-h-v2-row-min items-center rounded-md px-2 text-sm text-v2-fg hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
           >
             학생부 보기 (평가·통계)
           </Link>
@@ -1389,7 +1450,8 @@ function ReviewPanel({
             {rowsEmpty}
           </div>
         ) : (
-          <div className="max-w-full overflow-x-auto rounded-lg bg-v2-surface">
+          // isolate keeps the sticky header cells' z-index inside the table, below the pinned page toolbar.
+          <div className="relative isolate max-w-full overflow-x-auto rounded-lg bg-v2-surface">
             <table className="w-full min-w-[50rem] table-fixed border-separate border-spacing-0 text-sm">
               <colgroup>
                 <col className="w-[12rem]" />
@@ -1531,7 +1593,6 @@ function ReviewPanel({
         ref={actionBarRef}
         placement="sticky"
         expandActions
-        className="bottom-0 px-0 py-v2-block-gap"
         summary={phase === "applying" ? "반영 중이에요" : null}
       >
         <Button variant="danger-subtle" disabled={phase === "applying" || isCancelling} onClick={onCancel}>
@@ -1594,7 +1655,7 @@ function StudentIdentity({
   const registerAction = (wrapper: HTMLSpanElement | null) =>
     excludeRef(wrapper?.querySelector<HTMLButtonElement>("button") ?? null);
   const actionClassName = cn(
-    "border border-v2-control-border bg-v2-surface px-1.5 text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg",
+    "border border-v2-control-border bg-v2-surface px-1.5 text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
     stacked ? "min-h-8 text-sm" : "min-h-6 text-[0.6875rem]",
   );
   const nameLine = (

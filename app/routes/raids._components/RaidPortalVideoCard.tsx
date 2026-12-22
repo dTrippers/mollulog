@@ -1,121 +1,104 @@
-import { PlayIcon } from "@heroicons/react/24/outline";
-import { Link } from "react-router";
-import { RaidPartyCard, type RaidPartyStudentMap } from "~/components/features/raids";
-import { toRaidPartyRow } from "~/components/features/raids/toRaidPartyRow";
-import { AttributeBadge } from "~/components/primitives";
-import { defenseTypeColor, defenseTypeLocale } from "~/locales/ko";
-import { getRaidVideoParties, type RaidVideoItem } from "~/models/raid-videos";
+import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
+import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
+import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
+import { cn } from "~/lib/utils";
+import { getRaidVideoParties, type RaidVideoItem, raidVideoScoreLabel } from "~/models/raid-videos";
+import type { RaidPortalStudent } from "~/views/raid-portal";
 
+// A party has four strikers and two specials; the two groups sit apart by a narrow gap.
+const STRIKER_SLOTS = 4;
+
+export function videoRankLabel(video: Pick<RaidVideoItem, "rankMatch" | "rankHint">): string | null {
+  if (video.rankMatch && video.rankMatch.finalRank > 0)
+    return `최종 ${video.rankMatch.finalRank.toLocaleString("ko-KR")}위`;
+  if (video.rankHint && video.rankHint.rank > 0) return `최고 ${video.rankHint.rank.toLocaleString("ko-KR")}위`;
+  return null;
+}
+
+function VideoThumbnail({ src, rankLabel }: { src: string; rankLabel: string | null }) {
+  const image = useImageFailure(src);
+  return (
+    <span className="relative block aspect-video overflow-hidden rounded-md bg-v2-inset">
+      {image.failed ? null : (
+        <img
+          ref={image.ref}
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={image.onError}
+          className="size-full object-cover group-hover:opacity-85 v2-interaction-transition"
+        />
+      )}
+      {rankLabel ? (
+        <span className="absolute bottom-1.5 left-1.5 rounded-sm bg-v2-scrim px-1.5 text-[0.6875rem] leading-4 font-semibold text-v2-on-media tabular-nums">
+          {rankLabel}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+// A recent video of the season: its thumbnail with the rank, the score, and the first party's six students.
 export default function RaidPortalVideoCard({
   video,
-  allStudents,
-  maxLevel,
+  students,
   raidType,
 }: {
   video: RaidVideoItem;
-  allStudents: RaidPartyStudentMap;
-  maxLevel: number;
+  students: Record<string, RaidPortalStudent>;
   raidType: string;
 }) {
   const parties = getRaidVideoParties(video);
-  const firstParty = parties[0];
-  const rankLabel =
-    video.rankMatch && video.rankMatch.finalRank > 0
-      ? `최종 ${video.rankMatch.finalRank.toLocaleString()}위`
-      : video.rankHint && video.rankHint.rank > 0
-        ? `최대 ${video.rankHint.rank.toLocaleString()}위`
-        : null;
-  const scoreLabel = typeof video.score === "number" ? `${video.score.toLocaleString()}점` : null;
-  const publishedDateLabel = video.publishedAt ? video.publishedAt.slice(0, 10).replaceAll("-", "/") : null;
+  const slots = [...(parties[0]?.slots ?? [])].sort((a, b) => a.slotIndex - b.slotIndex);
+  const scoreLabel = raidVideoScoreLabel(video);
+  const rankLabel = videoRankLabel(video);
 
   return (
-    <article className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-lg bg-card shadow-lg shadow-black/5 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-black/10 dark:shadow-md dark:shadow-black/20 dark:hover:shadow-lg dark:hover:shadow-black/30">
-      <Link
-        to={`https://www.youtube.com/watch?v=${video.youtubeId}`}
-        onClick={() => trackGoogleAnalyticsEventIfAllowed("raid_video_opened", { raid_type: raidType })}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="block transition-colors after:absolute after:inset-0 after:z-10 group-hover:bg-muted/40"
-        aria-label={`${video.title} 영상 보기`}
-      >
-        <div className="flex gap-3 p-3 lg:block lg:p-0">
-          <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg lg:w-auto lg:rounded-none">
-            <img
-              src={video.thumbnailUrl}
-              alt={video.title}
-              className="size-full object-cover"
-              loading="lazy"
-              decoding="async"
-            />
-            <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity group-hover:opacity-100">
-              <PlayIcon className="size-7 text-white lg:size-12" />
-            </div>
-            {rankLabel ? (
-              <span className="absolute top-2 left-2 rounded-md bg-black/70 px-2 py-1 text-xs font-semibold text-white">
-                {rankLabel}
-              </span>
-            ) : null}
-            {scoreLabel ? (
-              <span className="absolute top-9 left-2 hidden rounded-md bg-black/70 px-2 py-1 text-[11px] text-white lg:inline">
-                {scoreLabel}
-              </span>
-            ) : null}
-            {publishedDateLabel ? (
-              <span className="absolute top-2 right-2 hidden rounded-md bg-black/70 px-2 py-1 text-xs font-semibold text-white lg:inline">
-                {publishedDateLabel}
-              </span>
-            ) : null}
-            {video.defenseType ? (
-              <span className="absolute right-2 bottom-2 hidden lg:inline-flex">
-                <AttributeBadge
-                  text={defenseTypeLocale[video.defenseType]}
-                  color={defenseTypeColor[video.defenseType]}
-                />
-              </span>
-            ) : null}
-          </div>
-
-          <div className="min-w-0 flex-1 lg:p-4">
-            <div className="mb-1 flex items-center justify-between gap-2 lg:hidden">
-              {video.defenseType ? (
-                <AttributeBadge
-                  text={defenseTypeLocale[video.defenseType]}
-                  color={defenseTypeColor[video.defenseType]}
-                />
-              ) : (
-                <span />
-              )}
-              {publishedDateLabel ? (
-                <span className="text-xs whitespace-nowrap text-muted-foreground">{publishedDateLabel}</span>
-              ) : null}
-            </div>
-            <h3 className="mb-2 line-clamp-2 text-sm font-semibold transition-colors group-hover:text-primary">
-              {video.title}
-            </h3>
-            <p className="hidden line-clamp-1 text-xs text-muted-foreground lg:block">{video.channelTitle}</p>
-            {scoreLabel ? <p className="text-xs tabular-nums text-muted-foreground lg:hidden">{scoreLabel}</p> : null}
-          </div>
-        </div>
-      </Link>
-
-      {firstParty ? (
-        <RaidPartyCard
-          rows={[
-            {
-              ...toRaidPartyRow({ party: firstParty, allStudents, maxLevel, showLevel: false }),
-              label: "",
-            },
-          ]}
-          summaryItems={[]}
-          centerRowLabels
-          popupIdPrefix={`portal-video-${video.youtubeId}`}
-          className="grow rounded-none pt-0 md:pt-0"
-        />
+    <a
+      href={`https://www.youtube.com/watch?v=${video.youtubeId}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() => trackGoogleAnalyticsEventIfAllowed("raid_video_opened", { raid_type: raidType })}
+      aria-label={`${video.title} 영상 보기`}
+      className="group flex min-w-0 snap-start flex-col gap-1.5 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+    >
+      <VideoThumbnail src={video.thumbnailUrl} rankLabel={rankLabel} />
+      <span className="flex items-baseline justify-between gap-1.5">
+        <span className="truncate text-[0.8125rem] font-semibold text-v2-fg tabular-nums">
+          {scoreLabel ?? video.title}
+        </span>
+        {parties.length > 1 ? (
+          <span className="shrink-0 text-[0.6875rem] text-v2-fg-tertiary tabular-nums">{parties.length}파티</span>
+        ) : null}
+      </span>
+      {slots.length > 0 ? (
+        <ul className="grid max-w-56 grid-cols-[repeat(4,minmax(0,1fr))_0.125rem_repeat(2,minmax(0,1fr))] gap-0.75">
+          {slots.map((slot, index) => {
+            const student = slot.studentUid ? students[slot.studentUid] : undefined;
+            const { name, variant } = splitVisibleStudentName(student?.name ?? "");
+            return (
+              <li key={slot.slotIndex} className={cn("min-w-0", index === STRIKER_SLOTS && "col-start-6")}>
+                {slot.studentUid ? (
+                  <>
+                    <StudentThumb
+                      studentUid={slot.studentUid}
+                      name={name}
+                      variant={variant}
+                      showCaption={false}
+                      fluid
+                    />
+                    <span className="sr-only">{variant ? `${name}(${variant})` : name}</span>
+                  </>
+                ) : (
+                  <span aria-hidden="true" className="block aspect-[5/6] rounded-sm bg-v2-inset" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
       ) : null}
-      {parties.length > 1 ? (
-        <p className="px-4 pb-3 text-right text-xs text-muted-foreground">외 {parties.length - 1}개 편성</p>
-      ) : null}
-    </article>
+    </a>
   );
 }

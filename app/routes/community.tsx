@@ -1,117 +1,142 @@
-import { ChevronDownIcon } from "@heroicons/react/16/solid";
-import {
-  BookOpenIcon,
-  ChatBubbleLeftRightIcon,
-  PlayCircleIcon,
-  SparklesIcon,
-  Squares2X2Icon,
-  UsersIcon,
-} from "@heroicons/react/24/outline";
-import { type ElementType, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { LoaderFunctionArgs, MetaFunction, ShouldRevalidateFunction } from "react-router";
-import { useLoaderData, useNavigate, useSearchParams } from "react-router";
+import { Suspense, useCallback, useState } from "react";
+import type {
+  ClientLoaderFunctionArgs,
+  LoaderFunctionArgs,
+  MetaFunction,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { Await, isRouteErrorResponse, useLoaderData, useLocation, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { CommunityInfiniteFeed } from "~/components/features/community";
-import { Page } from "~/components/features/layout";
-import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { canonicalLink } from "~/lib/seo";
-import { cn } from "~/lib/utils";
+import { FeedFailed, FeedLoading, type FeedPageData, InfiniteFeed } from "~/components/v2/features/feed/InfiniteFeed";
+import { PageHeader, PageMain, PageToolbar, V2Page } from "~/components/v2/layout";
+import { nowUtcIso } from "~/lib/date-time";
+import { getLogger } from "~/lib/observability.server";
+import { canonicalLink, socialMeta } from "~/lib/seo";
 import { getCommunityFeedPage } from "~/models/community.server";
 import { isCommunityEngagementActionResult } from "~/models/community-engagement";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
-import { COMMUNITY_FEED_PAGE_SIZE, COMMUNITY_VISIBLE_POST_TYPES } from "~/views/community";
+import { COMMUNITY_FEED_PAGE_SIZE } from "~/views/community";
 import { enrichCommunityFeedPosts } from "~/views/community.server";
+import { FeedTypeChips } from "./community._components/FeedTypeChips";
+import {
+  buildFeedPageUrl,
+  type CommunityVisiblePostType,
+  getFeedQueryPostTypes,
+  parseFeedPage,
+  parseSelectedPostTypes,
+} from "./community._components/feed-type-filter";
 
-type CommunityVisiblePostType = (typeof COMMUNITY_VISIBLE_POST_TYPES)[number];
-
-const COMMUNITY_POST_TYPE_FILTERS: {
-  type: CommunityVisiblePostType;
-  label: string;
-  Icon: ElementType;
-}[] = [
-  {
-    type: "student_review",
-    label: "학생 평가",
-    Icon: UsersIcon,
+// The first page is answered as data, with its own failure state, and not thrown: a failure must not read as an empty
+// feed, and the next pages (`fetcher.load`) could not show a thrown error at the end of the list.
+async function loadFeed(
+  env: Env,
+  ctx: ExecutionContext,
+  logger: ReturnType<typeof getLogger>,
+  options: {
+    currentUser: Awaited<ReturnType<typeof getActiveSensei>>;
+    postTypes: CommunityVisiblePostType[];
+    page: number;
+    hideRecruitmentOpinions: boolean;
   },
-  {
-    type: "event_opinion",
-    label: "이벤트 의견",
-    Icon: ChatBubbleLeftRightIcon,
-  },
-  {
-    type: "youtube_video",
-    label: "영상 컨텐츠",
-    Icon: PlayCircleIcon,
-  },
-  {
-    type: "recruitment_result",
-    label: "모집 결과",
-    Icon: SparklesIcon,
-  },
-  {
-    type: "walkthrough_timeline",
-    label: "공략 타임라인",
-    Icon: BookOpenIcon,
-  },
-];
-
-function isCommunityVisiblePostType(type: string): type is CommunityVisiblePostType {
-  return COMMUNITY_VISIBLE_POST_TYPES.includes(type as CommunityVisiblePostType);
-}
-
-function parseCommunityPostTypes(request: Request): CommunityVisiblePostType[] {
-  const url = new URL(request.url);
-  const types = url.searchParams.getAll("type").filter(isCommunityVisiblePostType);
-
-  if (types.length > 0) {
-    return Array.from(new Set(types));
+): Promise<FeedPageData> {
+  const currentUserId = options.currentUser?.id;
+  const signedIn = currentUserId !== undefined;
+  try {
+    const feedPage = await getCommunityFeedPage(env, {
+      currentUserId,
+      postTypes: options.postTypes,
+      youtubeChannelKey: "kr",
+      page: options.page,
+      pageSize: COMMUNITY_FEED_PAGE_SIZE,
+      hideRecruitmentOpinions: options.hideRecruitmentOpinions,
+      ctx,
+    });
+    const enriched = await enrichCommunityFeedPosts(env, feedPage.items, { ctx, currentUserId });
+    return {
+      page: feedPage.page,
+      totalPages: feedPage.totalPages,
+      signedIn,
+      studentsByUid: enriched.studentsByUid,
+      posts: enriched.posts,
+      failed: false,
+    };
+  } catch (error) {
+    logger.error("Community feed failed to load", error);
+    return failedFeedPage(options.page, signedIn);
   }
-
-  return [...COMMUNITY_VISIBLE_POST_TYPES];
 }
 
-function parsePage(request: Request) {
-  const url = new URL(request.url);
-  const pageParam = Number.parseInt(url.searchParams.get("page") ?? "1", 10);
-  return Number.isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
+function failedFeedPage(page: number, signedIn: boolean): FeedPageData {
+  return { page, totalPages: page, signedIn, studentsByUid: {}, posts: [], failed: true };
 }
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
-  const publicReadEnv = env;
   const currentUser = await getActiveSensei(env, request);
-  const postTypes = parseCommunityPostTypes(request);
-  const page = parsePage(request);
-  const hideRecruitmentOpinions = await getHideRecruitmentOpinions(env, currentUser, { ctx });
-
-  const feedPage = await getCommunityFeedPage(env, {
-    currentUserId: currentUser?.id,
-    postTypes,
-    youtubeChannelKey: "kr",
-    page,
-    pageSize: COMMUNITY_FEED_PAGE_SIZE,
-    hideRecruitmentOpinions,
-    ctx,
-  });
-  const enrichedFeed = await enrichCommunityFeedPosts(publicReadEnv, feedPage.items, {
-    ctx,
-    currentUserId: currentUser?.id,
-  });
+  const searchParams = new URL(request.url).searchParams;
+  const postTypes = parseSelectedPostTypes(searchParams);
+  const page = parseFeedPage(searchParams);
+  const logger = getLogger(env, ctx, { route: "community" });
+  // Whether the viewer hides recruitment results decides which chips there are, so it is read before the page draws. When
+  // it cannot be read, the feed has failed: the posts are not queried with a guessed setting.
+  const hideRecruitmentOpinions = await getHideRecruitmentOpinions(env, currentUser, { ctx }).catch(
+    (error: unknown) => {
+      logger.error("Community feed failed to read the recruitment setting", error);
+      return null;
+    },
+  );
 
   return {
     postTypes,
-    page: feedPage.page,
-    totalPages: feedPage.totalPages,
-    signedIn: currentUser !== null,
     hideRecruitmentOpinions,
-    studentsByUid: enrichedFeed.studentsByUid,
-    posts: enrichedFeed.posts,
+    now: nowUtcIso(),
+    // Not awaited: the page and its filter draw first, and the list streams in behind a loading state.
+    feed:
+      hideRecruitmentOpinions === null
+        ? Promise.resolve(failedFeedPage(page, currentUser !== null))
+        : loadFeed(env, ctx, logger, {
+            currentUser,
+            postTypes: getFeedQueryPostTypes(postTypes, { recruitmentResultsVisible: !hideRecruitmentOpinions }),
+            page,
+            hideRecruitmentOpinions,
+          }),
   };
 };
 
-export const shouldRevalidate: ShouldRevalidateFunction = ({ actionResult, defaultShouldRevalidate }) => {
-  if (isCommunityEngagementActionResult(actionResult)) {
+// The approved prototype draws six placeholder posts for a first load and four after a type switch.
+const FIRST_LOAD_ROWS = 6;
+const TYPE_SWITCH_ROWS = 4;
+const FEED_FAILED_TEXT = "피드를 불러오지 못했어요.";
+
+// A request that gets no answer at all (no connection) on a client navigation, on the next page or on a retry is answered as
+// a feed that failed to load, which the page shows in place with its retry. A real answer that is an error (a thrown
+// response) goes on to the error page as before. The first load of a visit is the server's and does not come here.
+export const clientLoader = async ({ request, serverLoader }: ClientLoaderFunctionArgs) => {
+  try {
+    return await serverLoader<typeof loader>();
+  } catch (error) {
+    if (error instanceof Response || isRouteErrorResponse(error)) {
+      throw error;
+    }
+    const searchParams = new URL(request.url).searchParams;
+    return {
+      postTypes: parseSelectedPostTypes(searchParams),
+      hideRecruitmentOpinions: null,
+      now: nowUtcIso(),
+      feed: Promise.resolve(failedFeedPage(parseFeedPage(searchParams), false)),
+    };
+  }
+};
+
+// A like or a comment does not load the list again. When it is answered while another type is loading, though, the router
+// finishes that navigation with this revalidation, so the new address must load or it would show the previous list.
+export const shouldRevalidate: ShouldRevalidateFunction = ({
+  actionResult,
+  currentUrl,
+  nextUrl,
+  defaultShouldRevalidate,
+}) => {
+  if (isCommunityEngagementActionResult(actionResult) && currentUrl.href === nextUrl.href) {
     return false;
   }
 
@@ -120,151 +145,60 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({ actionResult, defau
 
 export const meta: MetaFunction = ({ location }) => {
   const title = "피드 | 몰루로그";
-  const description = "선생님들의 학생 평가, 이벤트 의견, 모집 결과와 공략 타임라인을 확인해보세요.";
+  const description = "선생님들의 학생 평가, 이벤트 의견, 모집 결과와 공략/타임라인을 확인해 보세요.";
   return [
     { title },
     { name: "description", content: description },
-    { name: "og:title", content: title },
-    { name: "og:description", content: description },
-    { name: "twitter:title", content: title },
-    { name: "twitter:description", content: description },
+    ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),
   ];
 };
 
 export default function CommunityPage() {
-  const { posts, signedIn, hideRecruitmentOpinions, studentsByUid, postTypes, page, totalPages } =
-    useLoaderData<typeof loader>();
+  const { postTypes, hideRecruitmentOpinions, now, feed } = useLoaderData<typeof loader>();
+  // A load that failed does not know the setting: the chips stay as they were.
+  const [knownHide, setKnownHide] = useState(hideRecruitmentOpinions);
+  if (hideRecruitmentOpinions !== null && hideRecruitmentOpinions !== knownHide) {
+    setKnownHide(hideRecruitmentOpinions);
+  }
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const getPageUrl = useCallback(
-    (nextPage: number) => {
-      const nextSearchParams = new URLSearchParams(searchParams);
-      nextSearchParams.set("page", String(nextPage));
+  const getPageUrl = useCallback((nextPage: number) => buildFeedPageUrl(searchParams, nextPage), [searchParams]);
 
-      const query = nextSearchParams.toString();
-      return query ? `/community?${query}` : "/community";
-    },
-    [searchParams],
-  );
+  const listKey = `${location.pathname}${location.search}`;
+  // The list this screen opened with is a first load; once another list has been picked on it, every load is a switch.
+  const [listState, setListState] = useState({ key: listKey, switched: false });
+  if (listState.key !== listKey) {
+    setListState({ key: listKey, switched: true });
+  }
+  const loadingRows = listState.switched || listState.key !== listKey ? TYPE_SWITCH_ROWS : FIRST_LOAD_ROWS;
 
   return (
-    <Page
-      title="피드"
-      description="선생님들의 평가, 의견, 모집 결과와 공략 타임라인을 한곳에서 확인해보세요"
-      belowTitle={<CommunityPostTypeFilter selectedPostTypes={postTypes} />}
-      layout="vertical"
-    >
-      <CommunityInfiniteFeed
-        posts={posts}
-        signedIn={signedIn}
-        studentsByUid={studentsByUid}
-        page={page}
-        totalPages={totalPages}
-        emptyText={hideRecruitmentOpinions ? "표시할 피드 컨텐츠가 없어요" : "아직 표시할 피드 컨텐츠가 없어요"}
-        resetKey={postTypes.join(",")}
-        getPageUrl={getPageUrl}
-      />
-    </Page>
-  );
-}
-
-function CommunityPostTypeFilter({ selectedPostTypes }: { selectedPostTypes: CommunityVisiblePostType[] }) {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const [isOpen, setIsOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const selectedSet = useMemo(() => new Set(selectedPostTypes), [selectedPostTypes]);
-  const selectedCount = selectedPostTypes.length;
-  const allSelected = selectedCount === COMMUNITY_VISIBLE_POST_TYPES.length;
-  const label = allSelected ? "모든 컨텐츠" : `${selectedCount}개 컨텐츠`;
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [isOpen]);
-
-  const getNextUrl = (type: CommunityVisiblePostType, active: boolean) => {
-    const nextTypes = active
-      ? selectedPostTypes.filter((selectedType) => selectedType !== type)
-      : [...selectedPostTypes, type];
-    const normalizedTypes = COMMUNITY_VISIBLE_POST_TYPES.filter((visibleType) => nextTypes.includes(visibleType));
-    const nextSearchParams = new URLSearchParams(searchParams);
-    nextSearchParams.delete("type");
-    nextSearchParams.delete("page");
-
-    if (normalizedTypes.length < COMMUNITY_VISIBLE_POST_TYPES.length) {
-      for (const selectedType of normalizedTypes) {
-        nextSearchParams.append("type", selectedType);
-      }
-    }
-
-    const query = nextSearchParams.toString();
-    return query ? `/community?${query}` : "/community";
-  };
-
-  return (
-    <div ref={rootRef} className="relative z-50 w-fit">
-      <button
-        type="button"
-        className="inline-flex min-h-8 items-center justify-between gap-2 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen((prev) => !prev)}
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <Squares2X2Icon className="size-3.5 text-muted-foreground" />
-          {label}
-        </span>
-        <ChevronDownIcon className={cn("size-4 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
-      </button>
-      {isOpen && (
-        <div className="absolute top-full left-0 z-20 mt-2 w-64 overflow-hidden rounded-md bg-popover py-1 text-xs text-popover-foreground shadow-lg">
-          {COMMUNITY_POST_TYPE_FILTERS.map(({ type, label, Icon }) => {
-            const active = selectedSet.has(type);
-            const disabled = active && selectedCount <= 1;
-            return (
-              <button
-                key={type}
-                type="button"
-                className={cn(
-                  "flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-foreground transition-colors hover:bg-muted",
-                  disabled && "cursor-not-allowed opacity-60",
-                )}
-                role="menuitemcheckbox"
-                aria-checked={active}
-                disabled={disabled}
-                onClick={() => {
-                  navigate(getNextUrl(type, active));
-                  trackGoogleAnalyticsEvent("filter_apply", { scope: "community", filter: "type" });
-                }}
-              >
-                <span className="inline-flex min-w-0 items-center gap-2">
-                  <Icon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate font-medium">{label}</span>
-                </span>
-                <input
-                  type="checkbox"
-                  className="size-4 shrink-0 rounded-sm border-input bg-background text-primary focus:ring-2 focus:ring-ring/30"
-                  checked={active}
-                  disabled={disabled}
-                  readOnly
-                  tabIndex={-1}
-                />
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    // centered: the approved prototype centres the feed's column; the reading width otherwise left-aligns a page.
+    <V2Page width="reading" centered>
+      <PageHeader title="피드" />
+      <PageToolbar>
+        <FeedTypeChips selected={postTypes} recruitmentResultsVisible={knownHide === false} />
+      </PageToolbar>
+      <PageMain>
+        {/* A new address (another type) is another list: it shows its own loading state and its own loaded pages. */}
+        <Suspense key={listKey} fallback={<FeedLoading count={loadingRows} />}>
+          {/* A stream that breaks before the first page arrives shows the same failure as a first page that failed. */}
+          <Await resolve={feed} errorElement={<FeedFailed text={FEED_FAILED_TEXT} feed />}>
+            {(firstPage) => (
+              <InfiniteFeed
+                {...firstPage}
+                variant="feed"
+                now={now}
+                emptyText={hideRecruitmentOpinions ? "표시할 피드 컨텐츠가 없어요" : "아직 표시할 피드 컨텐츠가 없어요"}
+                failedText={FEED_FAILED_TEXT}
+                resetKey={listKey}
+                getPageUrl={getPageUrl}
+              />
+            )}
+          </Await>
+        </Suspense>
+      </PageMain>
+    </V2Page>
   );
 }

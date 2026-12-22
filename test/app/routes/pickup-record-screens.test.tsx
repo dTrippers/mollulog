@@ -24,7 +24,7 @@ const stats = {
 
 const history = (uid: string, eventSince: UtcIsoString, overrides: Record<string, unknown> = {}) => ({
   uid,
-  event: { events: [{ uid: `event-${uid}`, name: `이벤트 ${uid}` }], logoContentUid: null, type: "pickup", since: eventSince },
+  event: { events: [{ uid: `event-${uid}`, name: `이벤트 ${uid}` }], eventImage: null, type: "pickup", since: eventSince },
   recruitedStudents: [],
   exchangedStudents: [],
   stats: { totalTrial: 100, tier3Count: 0, pickupCount: 0 },

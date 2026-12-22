@@ -35,11 +35,18 @@ function DeveloperShell() {
   );
 }
 
+const oauth = {
+  authorizeUrl: "https://mollulog.net/oauth/authorize",
+  tokenUrl: "https://api.mollulog.net/oauth/token",
+  expiresIn: 31536000,
+};
+
 function renderApplicationsList(
   applications = [
     { uid: "one", name: "Roster Tool", scopes: ["profile"] },
     { uid: "two", name: "Student Viewer", scopes: ["students:read"] },
   ],
+  loadError = false,
 ) {
   const RoutesStub = createRoutesStub([
     {
@@ -50,7 +57,7 @@ function renderApplicationsList(
         {
           id: "applications",
           path: "applications",
-          loader: () => ({ applications, loadError: false }),
+          loader: () => ({ applications, loadError, oauth }),
           Component: DeveloperApplications,
         },
       ],
@@ -63,7 +70,8 @@ function renderApplicationsList(
         loaderData: {
           applications: {
             applications,
-            loadError: false,
+            loadError,
+            oauth,
           },
         },
       }}
@@ -150,6 +158,83 @@ describe("developer application screens", () => {
     expect(emptyState?.className).toContain("py-8");
   });
 
+  it.each([
+    ["a list", [{ uid: "one", name: "Roster Tool", scopes: ["profile"] }], false],
+    ["no applications", [], false],
+    ["a load failure", [], true],
+  ] as const)("shows the OAuth guide below the application list with %s", (_, applications, loadError) => {
+    renderApplicationsList(
+      applications.map((application) => ({ ...application, scopes: [...application.scopes] })),
+      loadError,
+    );
+
+    const guide = screen.getByRole("region", { name: "OAuth 연동" });
+    expect(guide.id).toBe("oauth-guide");
+    expect(guide.className).toContain("@min-[48rem]/page-available:scroll-mt-4");
+    expect(within(guide).getByRole("heading", { name: "몰루로그 계정으로 로그인", level: 3 })).toBeTruthy();
+    expect(within(guide).getByText(oauth.authorizeUrl)).toBeTruthy();
+    expect(within(guide).getByText(oauth.tokenUrl)).toBeTruthy();
+    expect(within(guide).getByRole("button", { name: "인증 URL 복사하기" })).toBeTruthy();
+    expect(within(guide).getByRole("button", { name: "토큰 URL 복사하기" })).toBeTruthy();
+    const authorization = within(guide).getByRole("region", { name: "인증 요청 예시 코드" }).textContent ?? "";
+    expect(authorization).toContain(`${oauth.authorizeUrl}?response_type=code`);
+    expect(authorization).toContain("&scope=profile%20account%3Awrite");
+    expect(authorization).not.toContain("students");
+    expect(within(guide).getByRole("region", { name: "토큰 요청 예시 코드" }).textContent).toContain(
+      `curl -X POST ${oauth.tokenUrl}`,
+    );
+    const tokenResponse = JSON.parse(within(guide).getByRole("region", { name: "토큰 응답 코드" }).textContent ?? "");
+    expect(tokenResponse).toEqual({
+      access_token: "<ACCESS_TOKEN>",
+      token_type: "Bearer",
+      expires_in: oauth.expiresIn,
+      scope: "profile account:read account:write",
+    });
+    for (const rule of [
+      "Redirect URI는 등록한 주소와 정확히 일치해야 합니다.",
+      "PKCE는 선택 사항이며 S256만 지원합니다.",
+    ]) {
+      expect(guide.textContent?.replace(/\s+/g, " ")).toContain(rule);
+    }
+
+    const list = screen.queryByRole("navigation", { name: "내 애플리케이션" });
+    const empty = screen.queryByRole("heading", { name: "애플리케이션이 없어요" });
+    const failure = screen.queryByRole("alert");
+    expect([Boolean(list), Boolean(empty), Boolean(failure)]).toEqual([
+      applications.length > 0 && !loadError,
+      applications.length === 0 && !loadError,
+      loadError,
+    ]);
+    if (failure) expect(failure.textContent).toBe("애플리케이션 목록을 불러오지 못했어요.");
+    const state = list ?? empty ?? failure;
+    expect(state && state.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("links the created application card to the OAuth guide on the applications screen", () => {
+    renderNewApplication({
+      ok: true,
+      uid: "created-app",
+      name: "New Tool",
+      clientId: "mllg_oc_created",
+      clientSecret: "mllg_os_created",
+      scopes: ["profile"],
+    });
+
+    const createdCard = screen.getByRole("region", { name: "애플리케이션을 만들었어요" });
+    expect(within(createdCard).getByRole("link", { name: "OAuth 문서" }).getAttribute("href")).toBe(
+      "/developers/applications#oauth-guide",
+    );
+  });
+
+  it("links the application credentials to the OAuth guide on the applications screen", () => {
+    renderApplicationDetail();
+
+    const credentials = screen.getByRole("region", { name: "인증 정보" });
+    expect(within(credentials).getByRole("link", { name: "OAuth 문서" }).getAttribute("href")).toBe(
+      "/developers/applications#oauth-guide",
+    );
+  });
+
   it("allows typing into the new application Redirect URI input", () => {
     renderNewApplication();
     const input = screen.getByLabelText("Redirect URI 1") as HTMLInputElement;
@@ -166,7 +251,7 @@ describe("developer application screens", () => {
     renderNewApplication();
 
     const rows = screen.getByRole("table").querySelectorAll("tbody tr");
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
 
     rows.forEach((row) => {
       expect(row.classList.contains("bg-v2-inset")).toBe(false);

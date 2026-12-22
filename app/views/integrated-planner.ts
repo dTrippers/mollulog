@@ -4,8 +4,14 @@ import { buildEventShopStateIdentity } from "~/domain/event-shop-state-key";
 import { getJankenStudentGrowthUid, type JankenDefaultProgress } from "~/domain/event-shop/janken";
 import type { PlannerStateDocumentV1 } from "~/domain/planner-state";
 import type { PyroxenePlannerOptions } from "~/domain/pyroxene-planner";
+import { nowUtcIso } from "~/lib/date-time";
 import { defaultPyroxenePlannerOptions } from "~/domain/pyroxene-planner";
-import { EMPTY_RECRUITMENT_STACKS, type RecruitmentStacks } from "~/domain/pyroxene-recruitment-goal";
+import {
+  buildRecruitmentOwnedSnapshot,
+  EMPTY_RECRUITMENT_STACKS,
+  type RecruitmentOwnedSnapshot,
+  type RecruitmentStacks,
+} from "~/domain/pyroxene-recruitment-goal";
 import type { ShopAvailableEvent } from "~/models/event-content";
 import {
   getEventContentSchedule,
@@ -25,7 +31,7 @@ import type { RecruitmentGroup } from "~/models/recruitment";
 import { getRecruitmentGroupsByUids } from "~/models/recruitment";
 import { getRecruitmentResultsByRecruitmentGroupUids } from "~/models/recruitment-result.server";
 import type { TimelineContent } from "~/models/timeline-content.server";
-import { getTimelineContentDatesByContentUid, getTimelineContents } from "~/models/timeline-content.server";
+import { getTimelineContentDatesByContentUid, getTimelineContents } from "~/models/timeline-dates.server";
 import type { PyroxenePlannerContent } from "~/views/pyroxene";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
 
@@ -48,7 +54,10 @@ export type IntegratedPlannerAccountState = {
   favoritedStudents: { contentUid: string; studentUid: string }[];
   recruitedStudentUids: string[] | null;
   recruitedStudentTiers: Record<string, number> | null;
+  // Owned tiers and held eleph of the favorited pickup students; null when either source is unavailable.
+  recruitmentOwnedSnapshot: RecruitmentOwnedSnapshot | null;
   jankenProgress: PlannerStateDocumentV1["jankenProgress"];
+  cardGameProgress: NonNullable<PlannerStateDocumentV1["cardGameProgress"]>;
   recruitmentCompletions: { eventUid: string; recruitmentGroupUid: string }[];
   apPlanner: ApPlannerState | null;
 };
@@ -99,6 +108,7 @@ export type IntegratedPlannerTimelineEvent = Pick<
   | "runType"
   | "contentType"
   | "contentUid"
+  | "shopContentUid"
   | "tags"
 >;
 
@@ -122,7 +132,7 @@ export async function getIntegratedPlannerData(
 ): Promise<IntegratedPlannerData> {
   const [pyroxeneSchedulesResult, timelineEventsResult, shopAvailableEventsResult] = await Promise.allSettled([
     getPyroxenePlannerContents(env, false, ctx),
-    getTimelineContents(env, undefined, { ctx }),
+    getTimelineContents(env, nowUtcIso(), { ctx }),
     getShopAvailableEvents(env, ctx),
   ]);
 
@@ -139,19 +149,35 @@ export async function getIntegratedPlannerData(
               content.contentType === "main_story" ||
               content.contentType === "pickup",
           )
-          .map(({ uid, name, startAt, endAt, endless, imageUrl, imageBlurhash, runType, contentType, contentUid, tags }) => ({
-            uid,
-            name,
-            startAt,
-            endAt,
-            endless,
-            imageUrl,
-            imageBlurhash,
-            runType,
-            contentType,
-            contentUid,
-            tags,
-          }))
+          .map(
+            ({
+              uid,
+              name,
+              startAt,
+              endAt,
+              endless,
+              imageUrl,
+              imageBlurhash,
+              runType,
+              contentType,
+              contentUid,
+              shopContentUid,
+              tags,
+            }) => ({
+              uid,
+              name,
+              startAt,
+              endAt,
+              endless,
+              imageUrl,
+              imageBlurhash,
+              runType,
+              contentType,
+              contentUid,
+              shopContentUid,
+              tags,
+            }),
+          )
       : [];
 
   let recruitmentGroups: IntegratedPlannerRecruitmentGroup[] = [];
@@ -215,13 +241,22 @@ async function loadAccountState(
     const groupUids = schedules.flatMap((content) =>
       content.kind === "event" && content.recruitmentGroupUid ? [content.recruitmentGroupUid] : [],
     );
-    const [pyroxeneState, plannerState, favorites, recruitmentResults, recruitedStudents] = await Promise.all([
-      getPyroxeneUserState(env, userId, { ctx }),
-      getPlannerState(env, userId, { ctx }),
-      getUserFavoritedStudents(env, userId, undefined, { ctx }),
-      getRecruitmentResultsByRecruitmentGroupUids(env, userId, groupUids),
-      getRecruitedStudents(env, userId).catch(() => null),
-    ]);
+    const readAt = new Date().toISOString();
+    const favoritesPromise = getUserFavoritedStudents(env, userId, undefined, { ctx });
+    const [pyroxeneState, plannerState, favorites, recruitmentResults, recruitedStudents, favoriteHeldEleph] =
+      await Promise.all([
+        getPyroxeneUserState(env, userId, { ctx }),
+        getPlannerState(env, userId, { ctx }),
+        favoritesPromise,
+        getRecruitmentResultsByRecruitmentGroupUids(env, userId, groupUids),
+        getRecruitedStudents(env, userId).catch(() => null),
+        favoritesPromise
+          .then((items) => getUserResourceInventoryMapByItemUids(env, userId, items.map(({ studentId }) => studentId)))
+          .catch(() => null),
+      ]);
+    const recruitedStudentTiers = recruitedStudents
+      ? Object.fromEntries(recruitedStudents.map(({ studentUid, tier }) => [studentUid, tier]))
+      : null;
     const recruitmentCompletions = recruitmentResults.flatMap((result) => {
       if (!result.completedAt) return [];
       const content = schedules.find(
@@ -251,10 +286,15 @@ async function loadAccountState(
           studentUid: studentId,
         })),
         recruitedStudentUids: recruitedStudents?.map(({ studentUid }) => studentUid) ?? null,
-        recruitedStudentTiers: recruitedStudents
-          ? Object.fromEntries(recruitedStudents.map(({ studentUid, tier }) => [studentUid, tier]))
-          : null,
+        recruitedStudentTiers,
+        recruitmentOwnedSnapshot: buildRecruitmentOwnedSnapshot(
+          readAt,
+          favorites.map(({ studentId }) => studentId),
+          recruitedStudentTiers,
+          favoriteHeldEleph,
+        ),
         jankenProgress: plannerState.jankenProgress,
+        cardGameProgress: plannerState.cardGameProgress ?? {},
         recruitmentCompletions,
         apPlanner: plannerState.ap,
       },
@@ -344,7 +384,7 @@ async function loadShopEvents(
           ? await getTimelineContentDatesByContentUid(env, metadata.shopContentUid, { ctx })
           : null;
         const shopSchedule = metadata.shopContentUid
-          ? await getEventContentSchedule(env, metadata.shopContentUid, metadata.runType)
+          ? await getEventContentSchedule(env, metadata.shopContentUid, metadata.runType, metadata.uid, { ctx })
           : null;
         const { startAt, endAt } = resolveExplicitShopDates(shopSchedule, canonicalShopDates);
         const identity = buildEventShopStateIdentity({

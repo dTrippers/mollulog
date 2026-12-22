@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import { calculateShopApRequirement } from "~/domain/event-shop/calculations/calculate-shop-ap";
 import { calculateResourceLedger } from "~/domain/event-shop/calculations/ledger";
 import {
@@ -15,6 +16,7 @@ import { calculateBonusSummary } from "~/lib/event-shop/hooks/useBonusCalculatio
 import type { ShopState } from "~/lib/event-shop/hooks/useShopState";
 import { calculateMinigamePaymentCosts } from "~/domain/event-shop/utils";
 import { DEFAULT_CARD_FLIP_STRATEGY } from "~/domain/event-shop";
+import { type CardGamePlan, cardGameRemaining } from "~/domain/event-shop/card-game";
 import { createDefaultJankenPlannerEntry, deriveJankenPlan, getJankenResourceRoles } from "~/domain/event-shop/janken";
 import { resolveCardFlipMinigameInputs } from "~/domain/card-flip-strategy";
 import { useGuestPlanner } from "~/components/features/futures";
@@ -52,11 +54,8 @@ import dayjs from "~/lib/dayjs";
 import { getEventMetadata } from "~/models/event-content";
 import { isPlannerStateRevisionConflictError, updateApPlannerState } from "~/models/planner-state";
 import { updatePyroxenePlannerOptions } from "~/models/pyroxene-planner";
-import { getTimelineContent } from "~/models/timeline-content.server";
-import {
-  trackGoogleAnalyticsEvent,
-  trackGoogleAnalyticsEventOncePerPage,
-} from "~/lib/google-analytics-events.client";
+import { getTimelineContent } from "~/models/timeline-dates.server";
+import { trackGoogleAnalyticsEvent, trackGoogleAnalyticsEventOncePerPage } from "~/lib/google-analytics-events.client";
 import { ApPlannerConditionsPanelContent } from "~/routes/utils.ap._components/ApPlannerConditionsPanel";
 import ApCalculationMethodSheet from "~/routes/utils.ap._components/ApCalculationMethodSheet";
 import ApPlannerConditionsSheet, {
@@ -66,6 +65,7 @@ import ApPlannerListSkeleton from "~/routes/utils.ap._components/ApPlannerListSk
 import ApTimelineEvent from "~/routes/utils.ap._components/ApTimelineEvent";
 import type { IntegratedPlannerShopEvent, IntegratedPlannerTimelineEvent } from "~/views/integrated-planner";
 import { getIntegratedPlannerData } from "~/views/integrated-planner";
+import { socialMeta } from "~/lib/seo";
 
 const KST = "Asia/Seoul";
 const EMPTY_JANKEN_STAGE_PLAYS: Record<string, number> = {};
@@ -87,7 +87,7 @@ type ApConditionField = "accountLevel" | "cafeRank" | "comfort" | "tacticalApSho
 type ApDisplayEvent = Pick<ApPlannerEvent, "timelineUid" | "name" | "startAt" | "exchangeUntil"> & {
   runType?: IntegratedPlannerTimelineEvent["runType"] | null;
   endAt: string | null;
-  contentUid: string | null;
+  eventImage: EventImage | null;
   shop: IntegratedPlannerShopEvent;
 };
 
@@ -102,10 +102,15 @@ type CalculatedApEvent = {
   actionError: string | null;
 };
 
-export const meta: MetaFunction = () => [
-  { title: "AP 플래너 | 몰루로그" },
-  { name: "description", content: "이벤트 상점 목표에 필요한 AP와 AP 모으기 순서를 확인해보세요" },
-];
+export const meta: MetaFunction = ({ location }) => {
+  const title = "AP 플래너";
+  const description = "이벤트 상점 목표에 필요한 AP와 AP 모으기 순서를 확인해보세요";
+  return [
+    { title: `${title} | 몰루로그` },
+    { name: "description", content: description },
+    ...socialMeta({ title, description, pathname: location.pathname }),
+  ];
+};
 
 export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
@@ -513,6 +518,7 @@ function calculateShopRequiredAp(
   shop: IntegratedPlannerShopEvent,
   state: PlannerStateDocumentV1["eventShops"][string],
   savedJankenEntry: JankenPlannerEntry | null,
+  savedCardGamePlan: CardGamePlan | null,
 ): {
   requiredAp: number;
   breakdown: { firstClearAp: number; questSweepAp: number; extraSweepAp: number };
@@ -557,9 +563,7 @@ function calculateShopRequiredAp(
       overriddenRequiredQuantities: state.overriddenRequiredQuantities,
     });
     const plan = deriveJankenPlan(minigameConfig.janken, jankenEntry, shop.jankenDefaultProgress, {
-      shopCurrencyRequired: resourceRoles.shopUid
-        ? (linkedShopLedger.remainingToFarm[resourceRoles.shopUid] ?? 0)
-        : 0,
+      shopCurrencyRequired: resourceRoles.shopUid ? (linkedShopLedger.remainingToFarm[resourceRoles.shopUid] ?? 0) : 0,
       shopCurrencyResourceUid: resourceRoles.shopUid ?? undefined,
       studentGrowthResourceUid: shop.jankenStudentGrowthUid,
     });
@@ -570,6 +574,12 @@ function calculateShopRequiredAp(
       averageScore: jankenEntry.goals.averageScore,
     };
   }
+  // The card game plans only the runs not marked settled, as the shop calculator does; without a saved plan it plans none.
+  const cardGameConfig =
+    minigameConfig?.minigameType === "card_game" && minigameConfig.cardGame?.status === "available"
+      ? minigameConfig.cardGame.config
+      : null;
+  const cardGameRemainingRuns = cardGameConfig && savedCardGamePlan ? cardGameRemaining(cardGameConfig, savedCardGamePlan) : null;
   const bonusSummary = calculateBonusSummary({
     eventRewardBonus,
     selectedStudentUids: state.selectedBonusStudentUids,
@@ -590,7 +600,11 @@ function calculateShopRequiredAp(
   const costs = minigameConfig
     ? minigameConfig.minigameType === "card_flip"
       ? (cardFlipInputs?.costs ?? [])
-      : calculateMinigamePaymentCosts(
+      : minigameConfig.minigameType === "card_game"
+        ? cardGameRemainingRuns && cardGameRemainingRuns.runs > 0
+          ? [{ ...cardGameRemainingRuns.entry.resource, quantity: cardGameRemainingRuns.entry.quantity }]
+          : []
+        : calculateMinigamePaymentCosts(
           minigameConfig,
           state.minigamePlayCount,
           state.minigamePaymentQuantityMode,
@@ -603,9 +617,14 @@ function calculateShopRequiredAp(
       : clueExchange?.supported && costs
         ? convertClueSearchCostsToPoints(costs, clueExchange)
         : costs;
-  const minigameRewards = minigameConfig?.minigameType === "card_flip" ? (cardFlipInputs?.rewards ?? []) : undefined;
+  const minigameRewards =
+    minigameConfig?.minigameType === "card_flip"
+      ? (cardFlipInputs?.rewards ?? [])
+      : minigameConfig?.minigameType === "card_game"
+        ? (cardGameRemainingRuns?.rewards ?? [])
+        : undefined;
   const calculation = calculateShopApRequirement({
-    state: state as ShopState,
+    state: (cardGameRemainingRuns ? { ...state, minigamePlayCount: cardGameRemainingRuns.runs } : state) as ShopState,
     stages,
     shopResources: visibleShopResources,
     appliedBonusRatio,
@@ -643,6 +662,13 @@ function getJankenEntry(
   return shop.shopStateUid ? (progress?.[shop.shopStateUid] ?? null) : null;
 }
 
+function getCardGamePlan(
+  shop: IntegratedPlannerShopEvent,
+  progress: PlannerStateDocumentV1["cardGameProgress"] | undefined,
+): CardGamePlan | null {
+  return shop.shopStateUid ? (progress?.[shop.shopStateUid] ?? null) : null;
+}
+
 function updateCondition(state: ApPlannerState, field: ApConditionField, value: number | null): ApPlannerState {
   const next = { ...state };
   if (field === "accountLevel") next.accountLevel = value;
@@ -672,11 +698,7 @@ function updateCondition(state: ApPlannerState, field: ApConditionField, value: 
 function isAccessAtWithinEvent(event: ApDisplayEvent, accessAt: string) {
   const timestamp = Date.parse(accessAt);
   if (!event.endAt) return false;
-  return (
-    Number.isFinite(timestamp) &&
-    timestamp >= Date.parse(event.startAt) &&
-    timestamp < Date.parse(event.endAt)
-  );
+  return Number.isFinite(timestamp) && timestamp >= Date.parse(event.startAt) && timestamp < Date.parse(event.endAt);
 }
 
 function ApMonthDivider({ month }: { month: string }) {
@@ -711,6 +733,9 @@ export default function ApPlannerRoute() {
   const jankenProgress = loaderData.signedIn
     ? loaderData.accountState?.jankenProgress
     : guestEnvelope?.document.jankenProgress;
+  const cardGameProgress = loaderData.signedIn
+    ? loaderData.accountState?.cardGameProgress
+    : guestEnvelope?.document.cardGameProgress;
   const guestApState = guestEnvelope?.document.ap ?? null;
   const apState = loaderData.signedIn ? (loaderData.accountState?.apPlanner ?? null) : guestApState;
   const effectiveApState = apState ?? createEmptyApPlannerState();
@@ -772,13 +797,14 @@ export default function ApPlannerRoute() {
             endAt: timeline.endAt,
             runType: timeline.runType,
             exchangeUntil: shop.endAt,
-            contentUid: timeline.contentUid,
+            // The loader's clock, so the server render and the hydration read the same image files.
+            eventImage: timelineContentEventImage(timeline, loaderData.now),
             shop,
           },
         ];
       })
       .sort((left, right) => Date.parse(left.startAt) - Date.parse(right.startAt));
-  }, [loaderData.shopEvents, loaderData.timelineEvents]);
+  }, [loaderData.now, loaderData.shopEvents, loaderData.timelineEvents]);
   const events = useMemo(
     () => allEvents.filter((entry) => !entry.endAt || Date.parse(entry.endAt) > Date.parse(loaderData.now)),
     [allEvents, loaderData.now],
@@ -791,7 +817,12 @@ export default function ApPlannerRoute() {
         const shopState = loaderData.signedIn ? entry.shop.accountState : getGuestShopState(guestPlans, entry.shop);
         if (!shopState) return [];
         try {
-          const required = calculateShopRequiredAp(entry.shop, shopState, getJankenEntry(entry.shop, jankenProgress));
+          const required = calculateShopRequiredAp(
+            entry.shop,
+            shopState,
+            getJankenEntry(entry.shop, jankenProgress),
+            getCardGamePlan(entry.shop, cardGameProgress),
+          );
           return !required || required.hasUnobtainableTargets ? [entry.timelineUid] : [];
         } catch {
           return [];
@@ -830,7 +861,12 @@ export default function ApPlannerRoute() {
       let calculationError = shopError ?? guestStorageError;
       if (!calculationError && shopState) {
         try {
-          const required = calculateShopRequiredAp(entry.shop, shopState, getJankenEntry(entry.shop, jankenProgress));
+          const required = calculateShopRequiredAp(
+            entry.shop,
+            shopState,
+            getJankenEntry(entry.shop, jankenProgress),
+            getCardGamePlan(entry.shop, cardGameProgress),
+          );
           shopTargetExists = !required || required.hasUnobtainableTargets || hasApShopTarget(required.requiredAp);
           if (!required) {
             calculationError = "보물찾기가 포함된 AP는 이벤트 상점 계산기에서 확인해주세요.";
@@ -879,6 +915,7 @@ export default function ApPlannerRoute() {
     actionError,
     actionEventUid,
     allEvents,
+    cardGameProgress,
     effectiveApState,
     events,
     guestErrors,
@@ -1042,12 +1079,16 @@ export default function ApPlannerRoute() {
       submitAction({ intent: operation, eventUid });
       return;
     }
-    void updateGuestAp((current) => {
-      const eventPlans = { ...current.eventPlans };
-      if (operation === "add-plan") eventPlans[eventUid] ??= { accessAt: null };
-      else delete eventPlans[eventUid];
-      return { ...current, eventPlans };
-    }, eventUid, operation);
+    void updateGuestAp(
+      (current) => {
+        const eventPlans = { ...current.eventPlans };
+        if (operation === "add-plan") eventPlans[eventUid] ??= { accessAt: null };
+        else delete eventPlans[eventUid];
+        return { ...current, eventPlans };
+      },
+      eventUid,
+      operation,
+    );
   };
 
   const saveAccessAt = async (event: ApDisplayEvent, accessAt: string): Promise<boolean> => {
@@ -1056,17 +1097,21 @@ export default function ApPlannerRoute() {
       const result = await submitActionForResult({ intent: "save-access-time", eventUid: event.timelineUid, accessAt });
       return result.success;
     }
-    return updateGuestAp((current) => {
-      const plan = current.eventPlans[event.timelineUid];
-      if (!plan) throw new Error("먼저 AP 모으기 계산을 등록해주세요.");
-      return {
-        ...current,
-        eventPlans: {
-          ...current.eventPlans,
-          [event.timelineUid]: { ...plan, accessAt: new Date(accessAt).toISOString() },
-        },
-      };
-    }, event.timelineUid, "save-access-time");
+    return updateGuestAp(
+      (current) => {
+        const plan = current.eventPlans[event.timelineUid];
+        if (!plan) throw new Error("먼저 AP 모으기 계산을 등록해주세요.");
+        return {
+          ...current,
+          eventPlans: {
+            ...current.eventPlans,
+            [event.timelineUid]: { ...plan, accessAt: new Date(accessAt).toISOString() },
+          },
+        };
+      },
+      event.timelineUid,
+      "save-access-time",
+    );
   };
 
   const addPlanWithAccessAt = async (event: ApDisplayEvent, accessAt: string): Promise<boolean> => {
@@ -1079,17 +1124,21 @@ export default function ApPlannerRoute() {
       });
       return result.success;
     }
-    return updateGuestAp((current) => {
-      const eventPlans = { ...current.eventPlans };
-      if (!Object.hasOwn(eventPlans, event.timelineUid) && Object.keys(eventPlans).length >= 500) {
-        throw new Error("AP 모으기 계산이 너무 많아요.");
-      }
-      eventPlans[event.timelineUid] = {
-        ...eventPlans[event.timelineUid],
-        accessAt: new Date(accessAt).toISOString(),
-      };
-      return { ...current, eventPlans };
-    }, event.timelineUid, "add-plan-with-access");
+    return updateGuestAp(
+      (current) => {
+        const eventPlans = { ...current.eventPlans };
+        if (!Object.hasOwn(eventPlans, event.timelineUid) && Object.keys(eventPlans).length >= 500) {
+          throw new Error("AP 모으기 계산이 너무 많아요.");
+        }
+        eventPlans[event.timelineUid] = {
+          ...eventPlans[event.timelineUid],
+          accessAt: new Date(accessAt).toISOString(),
+        };
+        return { ...current, eventPlans };
+      },
+      event.timelineUid,
+      "add-plan-with-access",
+    );
   };
 
   const applyException = (eventUid: string, suggestion: ApRefillSuggestion) => {

@@ -1,4 +1,5 @@
 import { DocumentArrowDownIcon } from "@heroicons/react/16/solid";
+import { timelineContentEventImage } from "~/domain/event-image";
 import { useState } from "react";
 import {
   type ActionFunctionArgs,
@@ -14,17 +15,19 @@ import {
   useSearchParams,
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { PageActionBar, PageHeader, PageMain, useV2Page, V2Page } from "~/components/v2/layout";
+import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Checkbox } from "~/components/v2/primitives/Checkbox";
 import { Dialog } from "~/components/v2/primitives/Dialog";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { CALL_CHARGE_ANCHOR_TIMELINE_UID, getRecruitmentRuleSet } from "~/domain/recruitment-cost";
 import {
   createRecruitmentResultStudentsFromPickupHistory,
   getRecruitmentResultTier3CountFromPickupHistory,
   getRecruitmentResultTrialFromPickupHistory,
   isRecordedRecruitmentResult,
+  isValidOffPickupSelection,
   mergeEditableRecruitmentResultStudents,
   resolveRecruitmentResultStudents,
 } from "~/domain/recruitment-result";
@@ -34,6 +37,7 @@ import { getLogger } from "~/lib/observability.server";
 import { cn } from "~/lib/utils";
 import type { PickupHistory } from "~/models/pickup-history";
 import { getPickupHistory } from "~/models/pickup-history.server";
+import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import { getAllHistoricalRecruitmentGroups, getRecruitmentGroupByUid } from "~/models/recruitment";
 import {
   getRecruitmentResult,
@@ -42,10 +46,7 @@ import {
   upsertRecruitmentResult,
 } from "~/models/recruitment-result.server";
 import { getAllStudents } from "~/models/student";
-import {
-  getTimelineContentsByRecruitmentGroupUids,
-  groupTimelineContentsByRecruitmentGroupUid,
-} from "~/models/timeline-content.server";
+import { getDatedRecruitmentGroupTimelineContents, getTimelineContent } from "~/models/timeline-dates.server";
 import PickupEventPicker, { type PickupEventOption } from "./$username.pickups._components/PickupEventPicker";
 import PickupHistoryImporter from "./$username.pickups._components/PickupHistoryImporter";
 import PickupStudentPicker, { FieldError } from "./$username.pickups._components/PickupStudentPicker";
@@ -54,6 +55,7 @@ import {
   getPickupRecordIssues,
   type PickupRecordField,
 } from "./$username.pickups._components/pickup-record-validation";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => [
   { title: `${data?.currentPickupHistory ? "모집 기록 편집" : "모집 기록 추가"} | 몰루로그` },
@@ -84,6 +86,7 @@ type EditablePickupHistory = Omit<PickupHistory, "result"> & {
     trial: number | null;
     tier3Count: number;
     tier3StudentIds: string[];
+    tier3StudentOffPickup?: boolean[];
   }[];
   comment?: string | null;
   exchangedStudentIds?: string[];
@@ -114,6 +117,9 @@ export function shouldSkipTier3StudentListInitially(tier3Count?: number, tier3St
   return (tier3Count ?? 0) > 0 && tier3StudentUids.length === 0;
 }
 
+// An editor of the signed-in person's own records; anyone else is sent elsewhere.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
+
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const publicReadEnv = env;
@@ -137,11 +143,15 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
   const now = nowUtcIso();
 
-  const [allGroups, allStudentsList, allRecruitmentResults] = await Promise.all([
+  const [allGroups, allStudentsList, allRecruitmentResults, callChargeAnchor] = await Promise.all([
     getAllHistoricalRecruitmentGroups(env),
     getAllStudents(env),
     getRecruitmentResults(env, sensei.id),
+    getTimelineContent(publicReadEnv, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx }),
   ]);
+  if (!callChargeAnchor) {
+    throw new Error(`call-charge anchor timeline is missing: ${CALL_CHARGE_ANCHOR_TIMELINE_UID}`);
+  }
   // Saving a record for a recruitment that already has one overwrites it, so the form warns about those.
   const existingRecordUids: Record<string, string> = {};
   for (const result of allRecruitmentResults) {
@@ -152,12 +162,12 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const pickupGroups = allGroups.filter(
     (g) => g.recruitments.some((r) => r.pickup && r.student) && isInstantBefore(g.startAt, now),
   );
-  const timelineContents = await getTimelineContentsByRecruitmentGroupUids(
+  // A group's pages: the contents that name it, its link rows, and the forecast periods GL banners confirm for it.
+  const timelineContentsByGroupUid = await getDatedRecruitmentGroupTimelineContents(
     publicReadEnv,
     pickupGroups.map((group) => group.uid),
     { ctx },
   );
-  const timelineContentsByGroupUid = groupTimelineContentsByRecruitmentGroupUid(timelineContents);
   const allStudentsMap = Object.fromEntries(allStudentsList.map((student) => [student.uid, student] as const));
 
   const missingTimelineGroupUids = pickupGroups
@@ -182,12 +192,14 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
     return {
       uid: group.uid,
-      logoContentUid: groupTimelineContents[0].contentUid ?? null,
+      eventImage: timelineContentEventImage(groupTimelineContents[0], now),
       type: group.recruitmentType ?? "pickup",
       name: groupTimelineContents.map((content) => content.name).join(" / "),
       since: toUtcIso(group.startAt),
       until: group.endAt ? toUtcIso(group.endAt) : null,
       isSpoiler: groupTimelineContents.some((content) => content.isSpoiler),
+      // The call-charge recruitment system replaced recruitment point exchange with stacks.
+      exchangeable: getRecruitmentRuleSet(group.startAt, callChargeAnchor.startAt) === "legacy_points",
       recruitments: group.recruitments
         .filter((r) => r.pickup && r.student)
         .map((r) => ({
@@ -202,13 +214,22 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
   if (params.id && params.id !== "new") {
     if (currentRecruitmentResult) {
-      const recruitmentGroup = allGroups.find((group) => group.uid === currentRecruitmentResult.recruitmentGroupUid);
-      const tier3StudentIds = resolveRecruitmentResultStudents(currentRecruitmentResult.recruitedStudents, {
+      const baqlRecruitmentGroup = allGroups.find(
+        (group) => group.uid === currentRecruitmentResult.recruitmentGroupUid,
+      );
+      // A stored student's pickup reads the group's "픽업 외 모집 가능" students from MolluLog's lists.
+      const recruitmentGroup = baqlRecruitmentGroup
+        ? (await showRecruitmentGroups(env, [baqlRecruitmentGroup], { ctx }))[0]
+        : undefined;
+      const storedStudents = currentRecruitmentResult.recruitedStudents.filter(({ studentUid }) => studentUid);
+      // Resolution keeps the order and length of the stored entries, so each resolved student pairs with its entry.
+      const tier3Students = resolveRecruitmentResultStudents(storedStudents, {
         allStudentsMap,
         group: recruitmentGroup,
-      })
-        .filter((student) => student.tier === 3)
-        .map((student) => student.uid);
+      }).flatMap((student, index) =>
+        student.tier === 3 ? [{ uid: student.uid, offPickup: storedStudents[index]?.offPickup === true }] : [],
+      );
+      const tier3StudentIds = tier3Students.map((student) => student.uid);
       currentPickupHistory = {
         uid: currentRecruitmentResult.uid,
         userId: currentRecruitmentResult.userId,
@@ -218,6 +239,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
             trial: currentRecruitmentResult.trial,
             tier3Count: currentRecruitmentResult.tier3Count ?? tier3StudentIds.length,
             tier3StudentIds,
+            tier3StudentOffPickup: tier3Students.map((student) => student.offPickup),
           },
         ],
         rawResult: currentRecruitmentResult.rawResult,
@@ -241,8 +263,16 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   };
 };
 
+// A page that opened the editor, such as the pyroxene planner, gets the user back after saving. Only a path on this site
+// is accepted, so the parameter cannot send the user elsewhere.
+function editorReturnPath(value: string | null | undefined): string | null {
+  if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
+  return value;
+}
+
 type ActionData = {
   eventUid: string;
+  returnTo?: string | null;
   result: PickupHistory["result"];
   exchangedStudentIds?: string[];
   rawResult?: string;
@@ -270,10 +300,24 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   // When the group is shared by multiple events, default to the earliest one as the
   // representative content (e.g. for community post linking). See TODO in project notes:
   // this policy isn't user-facing yet.
-  const groupTimelineContents = (
-    await getTimelineContentsByRecruitmentGroupUids(publicReadEnv, [data.eventUid], { ctx })
-  ).sort((a, b) => compareInstantAsc(a.startAt, b.startAt));
+  const groupTimelineContents =
+    (await getDatedRecruitmentGroupTimelineContents(publicReadEnv, [data.eventUid], { ctx })).get(data.eventUid) ?? [];
   const timelineContent = groupTimelineContents[0];
+  const callChargeAnchor = await getTimelineContent(publicReadEnv, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx });
+  if (!callChargeAnchor) {
+    throw new Error(`call-charge anchor timeline is missing: ${CALL_CHARGE_ANCHOR_TIMELINE_UID}`);
+  }
+  const exchangeable = getRecruitmentRuleSet(recruitmentGroup.startAt, callChargeAnchor.startAt) === "legacy_points";
+  if (!exchangeable && (data.exchangedStudentIds?.length ?? 0) > 0) {
+    throw routeError(
+      400,
+      "pickup_history.exchange_unavailable",
+      "이 모집에서는 모집 포인트로 학생을 교환할 수 없어요",
+      {
+        recruitmentGroupUid: data.eventUid,
+      },
+    );
+  }
   const exchangeableStudentMap = new Map(
     recruitmentGroup.recruitments.flatMap((recruitment) => {
       if (!canExchangeRecruitmentStudent(recruitment)) {
@@ -317,6 +361,11 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
       isPickupRecruitmentStudent(recruitment) ? [recruitment.student.uid] : [],
     ),
   );
+  if (!data.result.every((trial) => isValidOffPickupSelection(trial, pickupStudentUids))) {
+    throw routeError(400, "pickup_history.off_pickup_student_invalid", "픽업 외로 고른 학생을 확인할 수 없어요", {
+      recruitmentGroupUid: data.eventUid,
+    });
+  }
   const groupStudentInitialTiers = Object.fromEntries(
     recruitmentGroup.recruitments.flatMap((recruitment) =>
       recruitment.student ? [[recruitment.student.uid, recruitment.student.initialTier] as const] : [],
@@ -359,7 +408,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
     });
     return routeData({ error: SAVE_FAILED }, { status: 500 });
   }
-  return redirect("/my?path=pickups");
+  return redirect(editorReturnPath(data.returnTo) ?? "/my?path=pickups");
 };
 
 export function ErrorBoundary() {
@@ -375,7 +424,6 @@ export function ErrorBoundary() {
       <PageMain>
         <div role="alert" className="rounded-lg bg-v2-surface px-v2-block-p py-10 text-center">
           <p className="text-base font-semibold text-v2-fg">이 모집 기록을 불러오지 못했어요</p>
-          <p className="mt-1 text-sm text-v2-fg-tertiary">잠시 후 다시 시도해주세요.</p>
           <Button className="mt-3" onClick={() => revalidator.revalidate()} disabled={revalidator.state !== "idle"}>
             다시 시도
           </Button>
@@ -414,7 +462,6 @@ function SectionHeading({ title, description }: { title: string; description?: s
 function EditPickupForm() {
   const { username, events, tier3Students, currentPickupHistory, existingRecordUids } = useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
-  const { stacked } = useV2Page();
   const isEditing = currentPickupHistory !== null;
 
   let initialEventUid: string | null = null;
@@ -427,6 +474,7 @@ function EditPickupForm() {
   let initialTotalCount: number | undefined;
   let initialTier3Count: number | undefined;
   let initialTier3StudentUids: string[] | undefined;
+  const initialOffPickupFlags: boolean[] = [];
   if (currentPickupHistory?.result) {
     const recordedTrials = currentPickupHistory.result
       .map((trial) => trial.trial)
@@ -435,6 +483,8 @@ function EditPickupForm() {
     for (const trial of currentPickupHistory.result) {
       initialTier3Count = (initialTier3Count ?? 0) + trial.tier3Count;
       initialTier3StudentUids = (initialTier3StudentUids ?? ([] as string[])).concat(trial.tier3StudentIds);
+      const offPickup = "tier3StudentOffPickup" in trial ? trial.tier3StudentOffPickup : undefined;
+      initialOffPickupFlags.push(...trial.tier3StudentIds.map((_, index) => offPickup?.[index] === true));
     }
   }
 
@@ -444,6 +494,8 @@ function EditPickupForm() {
   const [totalCount, setTotalCount] = useState(initialTotalCount);
   const [tier3Count, setTier3Count] = useState(initialTier3Count);
   const [tier3StudentUids, setTier3StudentUids] = useState(initialTier3StudentUids ?? []);
+  // Parallel to tier3StudentUids: true where the user chose 픽업 외 for that draw.
+  const [offPickupFlags, setOffPickupFlags] = useState(initialOffPickupFlags);
   const [skipTier3StudentList, setSkipTier3StudentList] = useState(
     shouldSkipTier3StudentListInitially(initialTier3Count, initialTier3StudentUids),
   );
@@ -462,13 +514,17 @@ function EditPickupForm() {
 
   const visibleTier3StudentUids = getVisibleTier3StudentUids(tier3StudentUids, tier3Count);
   const submittedTier3StudentUids = skipTier3StudentList ? [] : visibleTier3StudentUids;
+  const updateTier3StudentUids = (uids: string[], removedIndex?: number) => {
+    setOffPickupFlags((prev) => reconcileOffPickupFlags(visibleTier3StudentUids, prev, uids, removedIndex));
+    setTier3StudentUids(uids);
+  };
   const issues = getPickupRecordIssues({
     eventUid,
     totalCount,
     tier3Count,
     tier3StudentCount: submittedTier3StudentUids.length,
     skipTier3StudentList,
-    exchangedStudentCount: exchangedStudentUids.length,
+    exchangedStudentCount: selectedEvent?.exchangeable === false ? 0 : exchangedStudentUids.length,
   });
 
   // An issue shows under its field once the user has worked on that field, or as soon as it contradicts what was
@@ -485,6 +541,8 @@ function EditPickupForm() {
   const inlineMessage = (field: PickupRecordField) => inlineIssues.find((issue) => issue.field === field)?.message;
 
   const existingRecordUid = !isEditing && eventUid ? existingRecordUids[eventUid] : undefined;
+  // Before an event is chosen the exchange field stays, blocked, as it did before the call-charge system.
+  const exchangeable = selectedEvent?.exchangeable ?? true;
   const exchangeCountLimit = Math.floor((totalCount ?? 0) / 200);
   const exchangeableStudents =
     selectedEvent?.recruitments.flatMap((recruitment) =>
@@ -495,6 +553,23 @@ function EditPickupForm() {
       isPickupRecruitmentStudent(recruitment) ? [recruitment.student.uid] : [],
     ) ?? [],
   );
+  // A choice counts only on a pickup student of the chosen recruitment.
+  const visibleOffPickupFlags = visibleTier3StudentUids.map(
+    (uid, index) => pickupUids.has(uid) && offPickupFlags[index] === true,
+  );
+  const submittedOffPickupFlags = skipTier3StudentList ? [] : visibleOffPickupFlags;
+  const pickupDrawCount = visibleTier3StudentUids.filter(
+    (uid, index) => pickupUids.has(uid) && !visibleOffPickupFlags[index],
+  ).length;
+  const offPickupDrawCount = visibleOffPickupFlags.filter(Boolean).length;
+  const hasPickupDraw = visibleTier3StudentUids.some((uid) => pickupUids.has(uid));
+  const toggleOffPickup = (index: number) => {
+    setOffPickupFlags((prev) => {
+      const next = tier3StudentUids.map((_, at) => prev[at] === true);
+      next[index] = !next[index];
+      return next;
+    });
+  };
 
   const handleTotalCountChange = (value?: number) => {
     setTotalCount(value);
@@ -510,9 +585,17 @@ function EditPickupForm() {
     }
     const payload: ActionData = {
       eventUid,
-      result: [{ trial: totalCount, tier3Count, tier3StudentIds: submittedTier3StudentUids }],
-      exchangedStudentIds: exchangedStudentUids,
+      result: [
+        {
+          trial: totalCount,
+          tier3Count,
+          tier3StudentIds: submittedTier3StudentUids,
+          tier3StudentOffPickup: submittedOffPickupFlags,
+        },
+      ],
+      exchangedStudentIds: exchangeable ? exchangedStudentUids : [],
       comment: comment.trim() || null,
+      returnTo: editorReturnPath(searchParams.get("returnTo")),
     };
     saveFetcher.submit(payload, { method: "post", encType: "application/json" });
   };
@@ -529,7 +612,7 @@ function EditPickupForm() {
   let barMessage: string;
   let barTone: "danger" | "neutral" = "neutral";
   if (saveFailed) {
-    barMessage = "모집 결과를 저장하지 못했어요. 입력한 값은 그대로 있어요. 다시 시도해주세요.";
+    barMessage = "모집 기록을 저장하지 못했어요.";
     barTone = "danger";
   } else if (deleteFailed) {
     barMessage = "모집 기록을 삭제하지 못했어요. 다시 시도해주세요.";
@@ -542,14 +625,16 @@ function EditPickupForm() {
   } else if (issues.length > 0) {
     barMessage = issues[0].message;
   } else {
-    barMessage = "저장하면 ★3 학생과 교환 학생이 모집한 학생에 추가돼요.";
+    barMessage = exchangeable
+      ? "저장하면 ★3 학생과 교환 학생이 모집한 학생에 추가돼요."
+      : "저장하면 ★3 학생이 모집한 학생에 추가돼요.";
   }
 
   return (
-    <div className={cn("flex flex-col gap-v2-block-gap", stacked && "pb-24")}>
-      <div className="flex flex-col divide-y divide-v2-divider rounded-lg bg-v2-surface">
+    <div className="flex flex-col gap-v2-block-gap">
+      <div className="flex flex-col rounded-lg bg-v2-surface">
         <section className="flex flex-col gap-3 p-v2-block-p">
-          <SectionHeading title="모집 이벤트" description="모집을 진행한 이벤트를 선택해주세요." />
+          <SectionHeading title="모집 이벤트" />
           {isEditing && !initialEvent ? (
             <StatusNotice tone="danger">모집 이벤트 정보를 불러오지 못했어요.</StatusNotice>
           ) : (
@@ -560,6 +645,8 @@ function EditPickupForm() {
               onSelect={(uid) => {
                 setEventUid(uid);
                 setExchangedStudentUids([]);
+                // A choice made for the previous recruitment's pickup students does not carry over.
+                setOffPickupFlags([]);
               }}
             />
           )}
@@ -577,19 +664,14 @@ function EditPickupForm() {
               }
             >
               <p className="font-semibold">이 모집에는 이미 모집 기록이 있어요.</p>
-              <p className="text-v2-fg-secondary">
-                저장하면 기존 기록을 덮어써요. 기존 기록을 불러와서 고칠 수도 있어요.
-              </p>
+              <p className="text-v2-fg-secondary">저장하면 기존 기록을 덮어써요.</p>
             </StatusNotice>
           ) : null}
         </section>
 
         <section className="flex flex-col gap-v2-group-gap p-v2-block-p">
           <div className="flex items-start justify-between gap-3">
-            <SectionHeading
-              title="모집 결과"
-              description="총 모집 횟수와 획득한 ★3 학생, 모집 포인트 교환 학생을 입력해주세요."
-            />
+            <SectionHeading title="모집 결과" />
             <Button
               size="sm"
               className="shrink-0"
@@ -608,6 +690,7 @@ function EditPickupForm() {
                 handleTotalCountChange(importedTotal);
                 setTier3Count(importedTier3);
                 setTier3StudentUids(tier3StudentIds);
+                setOffPickupFlags([]);
                 setSkipTier3StudentList(false);
                 setTouched((prev) => ({ ...prev, totalCount: true, tier3Count: true }));
               }}
@@ -645,12 +728,18 @@ function EditPickupForm() {
 
           <PickupStudentPicker
             label="모집한 ★3 학생"
+            description={
+              hasPickupDraw && !skipTier3StudentList
+                ? "픽업 대상 학생을 그 학생의 픽업 모집이 아닌 곳에서 얻었다면 사진 아래 ‘픽업’을 눌러 ‘픽업 외’로 바꿔주세요. ‘픽업 외’로 바꾼 학생은 픽업 수에서만 빠져요."
+                : undefined
+            }
             options={tier3Students}
             pickupUids={pickupUids}
             selectedUids={visibleTier3StudentUids}
+            pickupChoice={{ offPickupFlags: visibleOffPickupFlags, onToggle: toggleOffPickup }}
             maxCount={tier3Count}
-            onChange={(uids) => {
-              setTier3StudentUids(uids);
+            onChange={(uids, removedIndex) => {
+              updateTier3StudentUids(uids, removedIndex);
               setTouched((prev) => ({ ...prev, tier3Students: true }));
             }}
             blockedReason={tier3Count === undefined ? "총 모집 횟수와 ★3 횟수를 먼저 입력해주세요." : undefined}
@@ -660,7 +749,21 @@ function EditPickupForm() {
               tier3Count !== undefined && tier3Count > 0 ? (
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-v2-fg-tertiary">
                   {skipTier3StudentList ? null : (
-                    <span className="tabular-nums">{submittedTier3StudentUids.length}명 선택됨</span>
+                    <span className="tabular-nums">
+                      {submittedTier3StudentUids.length}명 선택됨
+                      {selectedEvent ? (
+                        <>
+                          {" · 픽업 "}
+                          <span className="font-semibold text-v2-fg-secondary">{pickupDrawCount}명</span>
+                          {offPickupDrawCount > 0 ? (
+                            <>
+                              {" · 픽업 외 "}
+                              <span className="font-semibold text-v2-fg-secondary">{offPickupDrawCount}명</span>
+                            </>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </span>
                   )}
                   <Checkbox
                     id="pickup-skip-tier3"
@@ -674,7 +777,7 @@ function EditPickupForm() {
             }
           />
 
-          {exchangeCountLimit > 0 || totalCount === undefined || totalCount <= 0 ? (
+          {exchangeable && (exchangeCountLimit > 0 || totalCount === undefined || totalCount <= 0) ? (
             <PickupStudentPicker
               label="모집 포인트 교환 학생"
               description={
@@ -711,42 +814,29 @@ function EditPickupForm() {
         </section>
       </div>
 
-      <PageActionBar
-        placement={stacked ? "fixed" : "sticky"}
-        expandActions={stacked}
-        className={stacked ? "px-4 lg:px-v2-block-p" : undefined}
-        summary={
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            {isEditing ? (
-              <Button
-                variant="danger-subtle"
-                size="sm"
-                disabled={deleting || saving}
-                onClick={() => setDeleteOpen(true)}
-              >
-                삭제
-              </Button>
-            ) : null}
-            <span
-              role={barTone === "danger" ? "alert" : "status"}
-              className={cn(
-                "min-w-0 text-xs font-normal",
-                barTone === "danger" ? "text-v2-danger" : "text-v2-fg-secondary",
-              )}
-            >
-              {barMessage}
-            </span>
-          </div>
-        }
-      >
-        <Button
-          variant="primary"
-          disabled={(issues.length > 0 && !saveFailed) || saving || deleting}
-          onClick={handleSave}
+      {/* The save row closes the form in the page flow, with no bar of its own. */}
+      <div className="flex flex-wrap items-center justify-between gap-v2-block-gap">
+        <span
+          role={barTone === "danger" ? "alert" : "status"}
+          className={cn("min-w-0 text-xs", barTone === "danger" ? "text-v2-danger" : "text-v2-fg-secondary")}
         >
-          {saving ? "저장 중…" : saveFailed ? "다시 시도" : "모집 결과 저장"}
-        </Button>
-      </PageActionBar>
+          {barMessage}
+        </span>
+        <div className="ml-auto flex items-center gap-2">
+          {isEditing ? (
+            <Button variant="danger-subtle" disabled={deleting || saving} onClick={() => setDeleteOpen(true)}>
+              삭제
+            </Button>
+          ) : null}
+          <Button
+            variant="primary"
+            disabled={(issues.length > 0 && !saveFailed) || saving || deleting}
+            onClick={handleSave}
+          >
+            {saving ? "저장 중…" : saveFailed ? "다시 시도" : "모집 결과 저장"}
+          </Button>
+        </div>
+      </div>
 
       <Dialog
         open={deleteOpen}
@@ -766,6 +856,24 @@ function EditPickupForm() {
       </Dialog>
     </div>
   );
+}
+
+// Keeps each draw's choice with its draw when the picker removes one draw or appends one. Any other change, such as an
+// import, starts every draw as 픽업.
+export function reconcileOffPickupFlags(
+  prevUids: string[],
+  prevFlags: boolean[],
+  nextUids: string[],
+  removedIndex?: number,
+): boolean[] {
+  const flagAt = (index: number) => prevFlags[index] === true;
+  if (removedIndex !== undefined && nextUids.length === prevUids.length - 1) {
+    return prevUids.flatMap((_, index) => (index === removedIndex ? [] : [flagAt(index)]));
+  }
+  if (nextUids.length === prevUids.length + 1 && prevUids.every((uid, index) => nextUids[index] === uid)) {
+    return [...prevUids.map((_, index) => flagAt(index)), false];
+  }
+  return nextUids.map(() => false);
 }
 
 function CountField({

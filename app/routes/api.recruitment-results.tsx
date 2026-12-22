@@ -94,10 +94,6 @@ async function canCompleteRecruitmentAction(
   ]);
 
   for (const content of contents) {
-    if (content.recruitmentGroupUid !== actionData.recruitmentGroupUid) {
-      continue;
-    }
-
     if (
       actionData.contentUid &&
       actionData.contentUid !== content.uid &&
@@ -106,7 +102,10 @@ async function canCompleteRecruitmentAction(
       continue;
     }
 
-    const recruitment = content.recruitments.find((item) => item.student?.uid === actionData.studentUid);
+    // A recruitment is completed for the BAQL group it belongs to; a forecast belongs to none.
+    const recruitment = content.recruitments.find(
+      (item) => item.student?.uid === actionData.studentUid && item.recruitmentGroupUid === actionData.recruitmentGroupUid,
+    );
     if (!recruitment) {
       continue;
     }
@@ -180,6 +179,16 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
       actionData.studentUid,
     );
     return data({ success: true, result });
+  }
+
+  // 픽업 외 is set only through the record editor, which checks it against the group's pickup students.
+  if (
+    (actionData.action === "complete" || actionData.action === "upsert") &&
+    [...(actionData.recruitedStudents ?? []), ...(actionData.exchangedStudents ?? [])].some(
+      (student) => student.offPickup !== undefined,
+    )
+  ) {
+    return data({ error: "offPickup is not accepted here" }, { status: 400 });
   }
 
   if (actionData.action === "complete") {

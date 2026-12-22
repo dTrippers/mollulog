@@ -64,6 +64,7 @@ export const TOTAL_ASSAULT_BOSS_UIDS = [
   "geburah",
   "yesod",
   "drumbarka",
+  "nightmare",
 ] as const;
 
 export type Boss = (typeof TOTAL_ASSAULT_BOSS_UIDS)[number];
@@ -74,6 +75,8 @@ export const LEGACY_BOSS_UIDS: Partial<Record<string, Boss>> = {
   perorozilla: "perorodzilla",
   "kaiten-fx-mk0": "kaiten",
   "myouki-kurokage": "kurokage",
+  // 악몽 열차 is `nightmare` in BAQL's gl schedules and `nightmare_train` in its jp ones.
+  nightmare_train: "nightmare",
 };
 
 export function normalizeBossUid(boss: string): Boss | null {
@@ -172,4 +175,34 @@ export function scoreToDifficultyAndTime(
   }
 
   throw new Error("유효하지 않은 점수에요");
+}
+
+const BOSS_TIMES = [180, 240, 270] as const;
+
+/**
+ * The lowest and highest score of one clear at `difficulty`: cleared at the 60-minute limit, or at once. With no
+ * known boss, the range covers every boss time limit.
+ */
+export function raidClearScoreRange(difficulty: Difficulty, boss: Boss | null): { min: number; max: number } {
+  const times = boss ? [timeForBoss(boss)] : BOSS_TIMES;
+  const bases = times.map((time) => RAID_DIFFICULTY_SCORE[difficulty] + RAID_HP_SCORE[difficulty][time]);
+  return { min: Math.min(...bases), max: Math.max(...bases) + 3600 * RAID_TIME_SCORE_PER_SECOND[difficulty] };
+}
+
+/**
+ * Whether `score` can be one clear's score of the boss, at `difficulty` when it is known. In elimination one clear is
+ * one armor's, which is the score of a video: the three armors' total is not.
+ */
+export function isPossibleRaidClearScore(bossUid: string, difficulty: Difficulty | null, score: number): boolean {
+  const boss = normalizeBossUid(bossUid);
+  return (difficulty ? [difficulty] : DIFFICULTIES).some((each) => {
+    const { min, max } = raidClearScoreRange(each, boss);
+    return min <= score && score <= max;
+  });
+}
+
+/** Whether `score` can be the total of the three armors' clears of an elimination boss. */
+export function isPossibleEliminationTotalScore(bossUid: string, score: number): boolean {
+  const boss = normalizeBossUid(bossUid);
+  return 3 * raidClearScoreRange("normal", boss).min <= score && score <= 3 * raidClearScoreRange("lunatic", boss).max;
 }

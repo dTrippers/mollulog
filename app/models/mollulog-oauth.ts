@@ -9,7 +9,13 @@ import {
   pgOAuthGrantsTable,
   pgSenseisTable,
 } from "~/db/postgres/schema";
-import { API_SCOPES, normalizeApiScopes, OAUTH_ACCESS_TOKEN_LIFETIME_MONTHS, OAUTH_AUTHORIZATION_CODE_LIFETIME_SECONDS } from "~/domain/mollulog-api-spec";
+import {
+  API_SELECTABLE_SCOPES,
+  normalizeApiScopes,
+  addCalendarMonths,
+  OAUTH_ACCESS_TOKEN_LIFETIME_MONTHS,
+  OAUTH_AUTHORIZATION_CODE_LIFETIME_SECONDS,
+} from "~/domain/mollulog-api-spec";
 import type { ApiScope } from "~/domain/mollulog-api-spec";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
 
@@ -89,16 +95,6 @@ async function sha256(value: string): Promise<string> {
   return toHex(new Uint8Array(digest));
 }
 
-function addCalendarMonths(value: Date, months: number): Date {
-  const target = new Date(value);
-  const day = target.getUTCDate();
-  target.setUTCDate(1);
-  target.setUTCMonth(target.getUTCMonth() + months);
-  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-  target.setUTCDate(Math.min(day, lastDay));
-  return target;
-}
-
 function toApplication(row: typeof pgOAuthApplicationsTable.$inferSelect): OAuthApplication {
   return {
     id: row.id,
@@ -150,13 +146,17 @@ function validateRedirectUris(values: readonly string[]): string[] {
   }
   const duplicateIndex = values.findIndex((value, index) => values.indexOf(value) !== index);
   if (duplicateIndex !== -1) {
-    throw new OAuthApplicationInputError("같은 Redirect URI를 여러 번 등록할 수 없어요.", "redirectUris", duplicateIndex);
+    throw new OAuthApplicationInputError(
+      "같은 Redirect URI를 여러 번 등록할 수 없어요.",
+      "redirectUris",
+      duplicateIndex,
+    );
   }
   return [...values];
 }
 
 function validateScopes(values: readonly string[]): ApiScope[] {
-  if (values.some((scope) => !API_SCOPES.includes(scope as ApiScope))) {
+  if (values.some((scope) => !API_SELECTABLE_SCOPES.includes(scope as ApiScope))) {
     throw new OAuthApplicationInputError("권한을 확인해주세요.", "scopes");
   }
   const scopes = normalizeApiScopes(values as ApiScope[]);
@@ -311,7 +311,11 @@ export async function deleteOwnedOAuthApplication(
             isNull(pgOAuthApplicationsTable.deletedAt),
           ),
         )
-        .returning({ id: pgOAuthApplicationsTable.id, uid: pgOAuthApplicationsTable.uid, name: pgOAuthApplicationsTable.name });
+        .returning({
+          id: pgOAuthApplicationsTable.id,
+          uid: pgOAuthApplicationsTable.uid,
+          name: pgOAuthApplicationsTable.name,
+        });
       if (!applicationRow) return false;
 
       const grants = await tx
@@ -415,7 +419,12 @@ export async function issueOAuthAuthorizationCode(
           scopes: pgOAuthApplicationsTable.scopes,
         })
         .from(pgOAuthApplicationsTable)
-        .where(and(eq(pgOAuthApplicationsTable.id, input.applicationId), eq(pgOAuthApplicationsTable.uid, input.applicationUid)))
+        .where(
+          and(
+            eq(pgOAuthApplicationsTable.id, input.applicationId),
+            eq(pgOAuthApplicationsTable.uid, input.applicationUid),
+          ),
+        )
         .for("update")
         .limit(1);
       if (!application || application.deletedAt) throw new OAuthInvalidGrantError("The application is unavailable.");
@@ -638,8 +647,12 @@ export async function exchangeOAuthAuthorizationCode(
         const verifierDigest = new Uint8Array(
           await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input.codeVerifier)),
         );
-        const challenge = btoa(String.fromCharCode(...verifierDigest)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-        if (challenge !== authorization.codeChallenge) throw new OAuthInvalidGrantError("The PKCE verifier is invalid.");
+        const challenge = btoa(String.fromCharCode(...verifierDigest))
+          .replace(/\+/g, "-")
+          .replace(/\//g, "_")
+          .replace(/=+$/g, "");
+        if (challenge !== authorization.codeChallenge)
+          throw new OAuthInvalidGrantError("The PKCE verifier is invalid.");
       }
 
       const [validContext] = await tx

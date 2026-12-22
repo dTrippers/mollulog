@@ -11,15 +11,22 @@ import {
 import { getAllCoupons } from "~/models/coupon";
 import { getPersonalNavigationState } from "~/models/personal-navigation";
 import { getLatestPostTime } from "~/models/post";
-import { getAllRaidSchedules } from "~/models/raid";
+import { getKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getNavigationMenuBadges } from "~/models/navigation-menu-badges";
 import type { TimelineContent } from "~/models/timeline-content";
-import { getTimelineContentsByContentTypes } from "~/models/timeline-content.server";
+import { getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
+import {
+  type NavigationNowCard,
+  type NavigationNowPart,
+  selectNavigationNowEvent,
+  selectNavigationNowRaid,
+} from "~/domain/navigation-now-card";
 import {
   resolveMenuBadgeOverrides,
   type NavigationMenuId,
   type ResolvedMenuBadgeOverride,
 } from "~/domain/navigation-menu-badges";
+import { getNavigationNowEventCandidates, getNavigationNowRaidCandidates } from "./navigation-now";
 
 export type NavigationBarContents = {
   upcomingEvent: {
@@ -34,6 +41,7 @@ export type NavigationBarContents = {
   hasUnreadFeedbackReplies: boolean;
   unreadNotificationCount: number;
   menuBadgeOverrides: Partial<Record<NavigationMenuId, ResolvedMenuBadgeOverride>>;
+  nowCard: NavigationNowCard;
 };
 
 export type NavigationBarContentsRaw = {
@@ -93,6 +101,31 @@ async function getCachedNavigationMenuBadgeOverrides(
   return overrides;
 }
 
+// One source of the "what is on now" card. A failure stays in its own part of the card: the rest of the navigation and the page
+// load as usual, and the card shows the failure instead of looking like nothing is on.
+async function loadNowCardPart<Source, Selected>(
+  env: Env,
+  ctx: ExecutionContext | undefined,
+  name: "event" | "raid",
+  load: () => Promise<Source>,
+  select: (source: Source) => Selected | null,
+): Promise<NavigationNowPart<Selected>> {
+  try {
+    return { status: "success", data: select(await load()) };
+  } catch (error) {
+    getLogger(env, ctx, { view: "navigation_now_card" }).error("Failed to load navigation now card", error, {
+      part: name,
+    });
+    captureServerError(error, { view: "navigation_now_card", part: name });
+    return { status: "error" };
+  }
+}
+
+// Warms both sources of the card with the navigation's own cache refresh.
+export async function refreshNavigationNowCardSources(env: Env, ctx?: ExecutionContext): Promise<void> {
+  await Promise.all([getNavigationNowEventCandidates(env, true, ctx), getNavigationNowRaidCandidates(env, true, ctx)]);
+}
+
 export async function getNavigationBarContentsRaw(
   env: Env,
   forceRefresh = false,
@@ -101,14 +134,14 @@ export async function getNavigationBarContentsRaw(
   return fetchRouteCached(
     env,
     ctx,
-    cacheKey("route", "navigation-bar", 5, "raw"),
+    cacheKey("route", "navigation-bar", 6, "raw"),
     async () => {
       const now = nowUtcIso();
       const [contents, latestNewsTime, raidSchedules, coupons] = await Promise.all([
         // Main stories can own an event shop, so include those as calculator candidates too.
-        getTimelineContentsByContentTypes(env, ["event", "main_story"], now, { ctx }),
+        getTimelineContentsByContentTypes(env, ["event", "main_story"], { endAtOrAfter: now }, { forceRefresh, ctx }),
         getLatestPostTime(env, "news", { ctx }),
-        getAllRaidSchedules(env, forceRefresh),
+        getKoreanRaidSchedules(env, { forceRefresh, ctx }),
         getAllCoupons(env, { ctx }),
       ]);
 
@@ -152,12 +185,26 @@ export async function getNavigationBarContents(
 ): Promise<NavigationBarContents> {
   const now = nowUtcIso();
   const nowDate = new Date(now);
-  const [raw, personalNavigation, menuBadgeOverrides] = await Promise.all([
+  const [raw, personalNavigation, menuBadgeOverrides, nowEvent, nowRaid] = await Promise.all([
     getNavigationBarContentsRaw(publicReadEnv, forceRefresh, ctx),
     userId
       ? getPersonalNavigationState(env, userId, { ctx })
       : Promise.resolve({ hasUnconsumedCoupons: false, hasUnreadFeedbackReplies: false, unreadNotificationCount: 0 }),
     getCachedNavigationMenuBadgeOverrides(publicReadEnv, nowDate, ctx),
+    loadNowCardPart(
+      publicReadEnv,
+      ctx,
+      "event",
+      () => getNavigationNowEventCandidates(publicReadEnv, forceRefresh, ctx),
+      (candidates) => selectNavigationNowEvent(candidates, now),
+    ),
+    loadNowCardPart(
+      publicReadEnv,
+      ctx,
+      "raid",
+      () => getNavigationNowRaidCandidates(publicReadEnv, forceRefresh, ctx),
+      (candidates) => selectNavigationNowRaid(candidates, now),
+    ),
   ]);
   const shopCandidates = raw.eventCandidates.filter(
     (content) =>
@@ -201,5 +248,6 @@ export async function getNavigationBarContents(
     hasUnreadFeedbackReplies: personalNavigation.hasUnreadFeedbackReplies,
     unreadNotificationCount: personalNavigation.unreadNotificationCount,
     menuBadgeOverrides,
+    nowCard: { now, event: nowEvent, raid: nowRaid },
   };
 }

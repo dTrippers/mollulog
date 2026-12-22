@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronUpIcon, MoonIcon, SunIcon, UserCircleIcon } from "@heroicons/react/24/outline";
+import { ChevronUpDownIcon, MoonIcon, SunIcon, UserCircleIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { HaloModeIcon } from "~/components/media/HaloModeIcon";
@@ -23,6 +23,10 @@ type NavigationAccountPopoverProps = {
   onDarkModeChange: (darkMode: boolean) => void;
   onShowSignIn: () => void;
 };
+
+// The account button of the expanded sidebar has a surface at rest, like the search box, so it reads as a button.
+const EXPANDED_ACCOUNT_BUTTON_CLASS =
+  "flex h-9 min-w-0 items-center gap-2 rounded-lg bg-v2-surface pr-2 pl-1.5 text-left text-[13px] font-semibold text-v2-fg hover:bg-v2-nav-active v2-interaction-transition";
 
 type PopoverPosition = { top: number; left: number };
 
@@ -150,7 +154,7 @@ export function NavigationAccountPopover({
         <button
           type="button"
           className={cn(
-            "flex min-h-11 w-[60px] flex-col items-center justify-center gap-0.5 rounded-md text-v2-fg-secondary transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover hover:text-v2-fg",
+            "flex min-h-11 w-[60px] flex-col items-center justify-center gap-0.5 rounded-md text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
             v2FocusRing,
           )}
           onClick={onShowSignIn}
@@ -163,7 +167,7 @@ export function NavigationAccountPopover({
         <button
           type="button"
           className={cn(
-            "flex min-h-11 w-[60px] flex-col items-center justify-center gap-0.5 rounded-md text-v2-fg-secondary transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover hover:text-v2-fg",
+            "flex min-h-11 w-[60px] flex-col items-center justify-center gap-0.5 rounded-md text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
             v2FocusRing,
           )}
           onClick={() => toggleDarkMode(!darkMode)}
@@ -174,23 +178,22 @@ export function NavigationAccountPopover({
         </button>
       </div>
     ) : (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-0.5">
         <button
           type="button"
-          className={cn(
-            "flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium text-v2-fg-secondary transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover hover:text-v2-fg",
-            v2FocusRing,
-          )}
+          className={cn(EXPANDED_ACCOUNT_BUTTON_CLASS, "mr-1 flex-1", v2FocusRing)}
           onClick={onShowSignIn}
         >
-          <UserCircleIcon className="size-4 shrink-0" aria-hidden="true" />
+          <span className="flex size-6 shrink-0 items-center justify-center">
+            <UserCircleIcon className="size-5" aria-hidden="true" />
+          </span>
           <span className="truncate">로그인</span>
         </button>
         <HaloModeButton variant="expanded" haloMode={haloMode} onToggle={() => toggleHaloMode(!haloMode)} />
         <button
           type="button"
           className={cn(
-            "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-v2-fg-secondary transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover hover:text-v2-fg",
+            "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
             v2FocusRing,
           )}
           onClick={() => toggleDarkMode(!darkMode)}
@@ -209,10 +212,10 @@ export function NavigationAccountPopover({
         ref={triggerRef}
         type="button"
         className={cn(
-          "relative flex min-h-10 w-full items-center rounded-md text-v2-fg-secondary transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover hover:text-v2-fg",
+          "relative w-full",
           variant === "expanded"
-            ? "gap-2 px-2 py-1.5 text-left text-sm font-medium"
-            : "flex-col justify-center gap-0.5 px-1",
+            ? EXPANDED_ACCOUNT_BUTTON_CLASS
+            : "flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-md px-1 text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
           (isActive || isOpen) && "bg-v2-nav-active text-v2-fg",
           v2FocusRing,
         )}
@@ -224,17 +227,17 @@ export function NavigationAccountPopover({
       >
         {profileStudentId ? (
           <SenseiAvatar profileStudentId={profileStudentId} size={variant === "expanded" ? "compact" : "default"} />
+        ) : variant === "expanded" ? (
+          <span className="flex size-6 shrink-0 items-center justify-center">
+            <UserCircleIcon className="size-5" aria-hidden="true" />
+          </span>
         ) : (
-          <UserCircleIcon className={variant === "expanded" ? "size-5 shrink-0" : "size-6"} aria-hidden="true" />
+          <UserCircleIcon className="size-6" aria-hidden="true" />
         )}
         {variant === "expanded" ? (
           <>
             <span className="min-w-0 flex-1 truncate">{username}</span>
-            {isOpen ? (
-              <ChevronUpIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-            ) : (
-              <ChevronDownIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-            )}
+            <ChevronUpDownIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
           </>
         ) : (
           <span className="max-w-full truncate text-[11px] leading-4">계정</span>
@@ -249,7 +252,7 @@ export function NavigationAccountPopover({
           aria-label="계정 메뉴"
           aria-hidden={!position}
           className={cn(
-            "fixed z-layer-navigation-menu w-66 overflow-y-auto rounded-lg bg-v2-popover-surface p-1.5 shadow-md ring-1 ring-v2-popover-divider backdrop-blur-sm",
+            "fixed z-layer-navigation-menu w-66 overflow-y-auto rounded-lg bg-v2-popover-surface p-1.5 shadow-v2-popover backdrop-blur-md",
             !position && "pointer-events-none invisible opacity-0",
           )}
           style={{
@@ -263,7 +266,7 @@ export function NavigationAccountPopover({
               to={profileAction.to}
               aria-current={profileAction.isActive ? "page" : undefined}
               className={cn(
-                "flex items-center gap-2 rounded-md px-2 py-2 text-v2-fg transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover",
+                "flex items-center gap-2 rounded-md px-2 py-2 text-v2-fg hover:bg-v2-hover v2-interaction-transition",
                 v2FocusRing,
               )}
             >
@@ -282,7 +285,7 @@ export function NavigationAccountPopover({
                 to={action.to}
                 aria-current={action.isActive ? "page" : undefined}
                 className={cn(
-                  "flex min-h-10 items-center gap-3 rounded-md px-2 py-2 text-sm font-normal text-v2-fg transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover",
+                  "flex min-h-10 items-center gap-3 rounded-md px-2 py-2 text-sm font-normal text-v2-fg hover:bg-v2-hover v2-interaction-transition",
                   v2FocusRing,
                 )}
               >
@@ -320,7 +323,7 @@ export function NavigationAccountPopover({
             <Link
               to={signOutAction.to}
               className={cn(
-                "flex min-h-10 items-center rounded-md px-2 py-2 text-sm font-normal text-v2-danger transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover",
+                "flex min-h-10 items-center rounded-md px-2 py-2 text-sm font-normal text-v2-danger hover:bg-v2-hover v2-interaction-transition",
                 v2FocusRing,
               )}
             >
@@ -350,11 +353,11 @@ function HaloModeButton({
         className={
           variant === "rail"
             ? cn(
-                "flex min-h-11 w-[60px] flex-col items-center justify-center gap-0.5 rounded-md text-v2-fg-secondary transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover hover:text-v2-fg",
+                "flex min-h-11 w-[60px] flex-col items-center justify-center gap-0.5 rounded-md text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
                 v2FocusRing,
               )
             : cn(
-                "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-v2-fg-secondary transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover hover:text-v2-fg",
+                "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
                 v2FocusRing,
               )
         }

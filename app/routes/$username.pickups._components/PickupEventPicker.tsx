@@ -7,6 +7,7 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import type { EventImage } from "~/domain/event-image";
 import { formatInstant } from "~/lib/date-time";
 import { futuresRevealedSpoilerKey, parseRevealedSpoilerContentUids } from "~/lib/future-spoilers";
 import { cn } from "~/lib/utils";
@@ -15,8 +16,8 @@ import { getPickupTypeLabel } from "./pickup-record";
 export type PickupEventOption = {
   // The recruitment group the record belongs to.
   uid: string;
-  // The game content of the group's first timeline entry. Its logo is the event image.
-  logoContentUid: string | null;
+  // The BAQL event image of the group's first timeline entry (`timelineContentEventImage`).
+  eventImage: EventImage | null;
   name: string;
   type: string;
   since: string;
@@ -86,8 +87,8 @@ function EventSummary({
         source={
           hidden
             ? { kind: "placeholder" }
-            : event.logoContentUid
-              ? { kind: "logo", contentUid: event.logoContentUid }
+            : event.eventImage
+              ? { kind: "logo", image: event.eventImage }
               : { kind: "type" }
         }
         contentType="pickup"
@@ -101,7 +102,7 @@ function EventSummary({
         </span>
         {withPickups && pickups.length > 0 ? (
           <>
-            <span className="sr-only">픽업 학생 {pickups.map(({ name }) => name).join(", ")}</span>
+            <span className="sr-only">픽업 대상 학생 {pickups.map(({ name }) => name).join(", ")}</span>
             <span aria-hidden="true" className="mt-1.5 flex flex-wrap gap-1">
               {pickups.map(({ uid }) => (
                 <RoundStudentImage key={uid} studentUid={uid} size="md" />
@@ -153,7 +154,7 @@ export default function PickupEventPicker({
         aria-label={current ? undefined : "이벤트 선택"}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "flex min-h-14 w-full items-center gap-3 rounded-md bg-v2-surface px-3 py-2 text-left ring-1 ring-v2-control-border hover:bg-v2-hover",
+          "flex min-h-14 w-full items-center gap-3 rounded-md bg-v2-surface px-3 py-2 text-left ring-1 ring-v2-control-border hover:bg-v2-hover v2-interaction-transition",
           v2FocusRing,
         )}
       >
@@ -203,7 +204,7 @@ export default function PickupEventPicker({
                   setQuery("");
                 }}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left hover:bg-v2-hover",
+                  "flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left hover:bg-v2-hover v2-interaction-transition",
                   event.uid === value && "bg-v2-inset",
                   v2FocusRing,
                 )}

@@ -1,11 +1,14 @@
 import { FunnelIcon } from "@heroicons/react/24/outline";
+import { useMemo } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, redirect, useActionData, useLoaderData, useOutletContext } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { Page } from "~/components/features/layout";
+import { AsideLinks, PageAside, PageHeader, PageMain, PanelSheet, useV2Page, V2Page } from "~/components/v2/layout";
+import { Button } from "~/components/v2/primitives/Button";
 import {
   aggregateGrowthResourceRequirements,
   buildRelationshipGiftResourceRequirements,
+  buildRelationshipGiftResourceRequirementsByStudent,
   getEquipmentTypeKey,
   UNIVERSAL_EQUIPMENT_BLUEPRINT_TYPE_BY_UID,
 } from "~/domain/growth-resource";
@@ -23,6 +26,7 @@ import {
 import type { ResourcePlannerOutletContext } from "./utils.resources";
 import ResourceInventoryEditor from "./utils.resources._components/ResourceInventoryEditor";
 import ResourceInventoryFilterPanel from "./utils.resources._components/ResourceInventoryFilterPanel";
+import { buildResourceNeedBreakdown, hasAnyGrowthTarget } from "./utils.resources._components/resource-inventory-model";
 import { getResourcePlannerPageLinks } from "./utils.resources._components/resource-page-links";
 
 type ResourceInventorySavePayload = {
@@ -34,6 +38,13 @@ type ActionData = {
   saved?: boolean;
   savedAt?: number;
 };
+
+// A failure on the server is one neutral message, whichever step failed (MLLG-184 D4).
+const SAVE_FAILED_MESSAGE = "보유 재화를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.";
+
+const FILTER_PANEL_ID = "resource-inventory-filter";
+const PAGE_TITLE = "재화 플래너";
+const PAGE_DESCRIPTION = "각 재화의 보유·필요 수량을 관리해요";
 
 export const meta: MetaFunction = () => [{ title: "재화 플래너 | 몰루로그" }];
 
@@ -55,7 +66,13 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   return {
     resources: getGrowthPlannerCatalogResources(inventoryCatalogResources),
     ownedQuantities,
+    // The aggregate keeps the shape an already open page reads when it revalidates across a deploy.
     relationshipGiftRequirements: buildRelationshipGiftResourceRequirements(relationshipLevels, catalogResources),
+    // Per student, so the 필요량 내역 can split each gift by student.
+    relationshipGiftRequirementsByStudent: buildRelationshipGiftResourceRequirementsByStudent(
+      relationshipLevels,
+      catalogResources,
+    ),
   };
 };
 
@@ -90,13 +107,10 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     ]);
   } catch (error) {
     if (error instanceof Response) {
-      return data<ActionData>(
-        { error: "만능 설계도 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요" },
-        { status: 503 },
-      );
+      return data<ActionData>({ error: SAVE_FAILED_MESSAGE }, { status: 503 });
     }
     logger.error("Failed to load resource inventory save dependencies", error, { userId: currentUser.id });
-    return data<ActionData>({ error: "보유 재화를 확인하지 못했어요. 잠시 후 다시 시도해주세요" }, { status: 500 });
+    return data<ActionData>({ error: SAVE_FAILED_MESSAGE }, { status: 500 });
   }
 
   let parsedItems: Array<{ itemUid: string; quantity: number }>;
@@ -124,50 +138,116 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     await upsertUserResourceInventories(env, currentUser.id, items);
   } catch (error) {
     logger.error("Failed to save resource inventory", error, { userId: currentUser.id, itemCount: items.length });
-    return data<ActionData>({ error: "보유 재화를 저장하지 못했어요. 잠시 후 다시 시도해주세요" }, { status: 500 });
+    return data<ActionData>({ error: SAVE_FAILED_MESSAGE }, { status: 500 });
   }
 
   return data<ActionData>({ saved: true, savedAt: Date.now() });
 };
 
 export default function ResourceInventoryPage() {
-  const { resources, ownedQuantities, relationshipGiftRequirements } = useLoaderData<typeof loader>();
+  return (
+    <V2Page width="wide">
+      <ResourceInventoryScreen />
+    </V2Page>
+  );
+}
+
+function ResourceInventoryScreen() {
+  const { resources, ownedQuantities, relationshipGiftRequirements, relationshipGiftRequirementsByStudent } =
+    useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
-  const { managedStudents, resourceInventoryFilter, setResourceInventoryFilter } =
+  const { managedStudents, availableStudents, resourceInventoryFilter, setResourceInventoryFilter } =
     useOutletContext<ResourcePlannerOutletContext>();
-  const requiredResources = aggregateGrowthResourceRequirements([
-    ...managedStudents.flatMap((student) => (student.resourceRequirements ? [student.resourceRequirements] : [])),
-    relationshipGiftRequirements,
-  ]);
+  const { stacked, openSheet } = useV2Page();
+
+  const requiredResources = useMemo(
+    () =>
+      aggregateGrowthResourceRequirements([
+        ...managedStudents.flatMap((student) => (student.resourceRequirements ? [student.resourceRequirements] : [])),
+        relationshipGiftRequirements,
+      ]),
+    [managedStudents, relationshipGiftRequirements],
+  );
+  const breakdown = useMemo(
+    () =>
+      buildResourceNeedBreakdown({
+        students: managedStudents.map((student) => ({
+          uid: student.uid,
+          name: student.name,
+          resourceRequirements: student.resourceRequirements,
+        })),
+        relationshipGifts: relationshipGiftRequirementsByStudent,
+        // Gift plans can belong to students outside the growth planner; the planner's add list names every other one.
+        otherStudentNames: new Map(availableStudents.map((student) => [student.uid, student.name])),
+      }),
+    [availableStudents, managedStudents, relationshipGiftRequirementsByStudent],
+  );
+  const hasGrowthGoals = managedStudents.some(hasAnyGrowthTarget);
+
   const searchResultCount = resources.filter((resource) =>
     resource.name.toLowerCase().includes(resourceInventoryFilter.search.trim().toLowerCase()),
   ).length;
   useTrackGoogleAnalyticsSearch(resourceInventoryFilter.search, "resources", searchResultCount);
 
+  const links = getResourcePlannerPageLinks().map(({ to, title, description, Icon }) => ({
+    key: to,
+    title,
+    description,
+    Icon,
+    to,
+  }));
+
+  const filterApplied =
+    resourceInventoryFilter.search.trim() !== "" ||
+    resourceInventoryFilter.rarities.length > 0 ||
+    resourceInventoryFilter.shortageOnly === true;
+
   return (
-    <Page
-      title="재화 플래너"
-      description="각 재화의 보유·필요 수량을 관리해요"
-      contentWidth="full"
-      panels={[
-        {
-          title: "검색 및 필터",
-          Icon: FunnelIcon,
-          children: (
-            <ResourceInventoryFilterPanel value={resourceInventoryFilter} onChange={setResourceInventoryFilter} />
-          ),
-        },
-      ]}
-      links={getResourcePlannerPageLinks()}
-    >
-      <ResourceInventoryEditor
-        resources={resources}
-        requiredResources={requiredResources}
-        ownedQuantities={ownedQuantities}
-        filter={resourceInventoryFilter}
-        error={actionData?.error}
+    <>
+      <PageHeader
+        title={PAGE_TITLE}
+        description={PAGE_DESCRIPTION}
+        // Stacked layouts open the 검색 및 필터 sheet from beside the title; the Aside shows the panel itself.
+        trailing={
+          <Button variant="secondary" size="sm" aria-haspopup="dialog" onClick={() => openSheet(FILTER_PANEL_ID)}>
+            <FunnelIcon className="size-4" aria-hidden="true" />
+            검색 및 필터
+            {/* A saved grade filter, 부족 재화만, or a search narrows the view: the dot says so before the sheet opens. */}
+            {filterApplied ? (
+              <>
+                <span className="size-1.5 rounded-full bg-v2-accent" aria-hidden="true" />
+                <span className="sr-only">(적용 중)</span>
+              </>
+            ) : null}
+          </Button>
+        }
+        trailingInline
+        trailingClassName="@min-[48rem]/page-available:hidden"
       />
-    </Page>
+      <PageAside>
+        <PanelSheet panelId={FILTER_PANEL_ID} title="검색 및 필터" Icon={FunnelIcon}>
+          <ResourceInventoryFilterPanel value={resourceInventoryFilter} onChange={setResourceInventoryFilter} />
+          {/* The sheet also carries the related screens, which the Aside lists under the panel. */}
+          {stacked ? (
+            <div className="mt-v2-block-gap @min-[48rem]/page-available:hidden">
+              <AsideLinks items={links} />
+            </div>
+          ) : null}
+        </PanelSheet>
+        <AsideLinks items={links} />
+      </PageAside>
+      <PageMain>
+        <ResourceInventoryEditor
+          resources={resources}
+          requiredResources={requiredResources}
+          ownedQuantities={ownedQuantities}
+          filter={resourceInventoryFilter}
+          breakdown={breakdown}
+          hasGrowthGoals={hasGrowthGoals}
+          error={actionData?.error}
+        />
+      </PageMain>
+    </>
   );
 }
 

@@ -45,6 +45,8 @@ export type RaidVideoItem = {
   title: string;
   channelTitle: string;
   score?: number;
+  /** The abbreviated score the title or description states, when there is no exact score. */
+  approximateScore?: number;
   youtubeId: string;
   thumbnailUrl: string;
   publishedAt: string;
@@ -68,6 +70,47 @@ export function parseVideoSort(value: string | null | undefined): VideoSort {
   return isVideoSort(value) ? value : DEFAULT_VIDEO_SORT;
 }
 
+/**
+ * The score a video card shows: the exact score in full ("26,097,123점"), or the approximate score in 만 as the title
+ * states it, marked as approximate ("약 2,609.7만 점").
+ */
+export function raidVideoScoreLabel({
+  score,
+  approximateScore,
+}: {
+  score?: number | null;
+  approximateScore?: number | null;
+}): string | null {
+  if (typeof score === "number") return scoreWithUnit(score, false);
+  if (typeof approximateScore === "number") return scoreWithUnit(approximateScore, true);
+  return null;
+}
+
+// A score's number as `raidVideoScoreLabel` writes it, without the unit: in full, or in 만 marked as approximate.
+function scoreNumber(value: number, approximate: boolean): string {
+  return approximate
+    ? `약 ${(value / 10_000).toLocaleString("ko-KR", { maximumFractionDigits: 4 })}만`
+    : value.toLocaleString();
+}
+
+function scoreWithUnit(value: number, approximate: boolean): string {
+  return `${scoreNumber(value, approximate)}${approximate ? " 점" : "점"}`;
+}
+
+/**
+ * The lowest to the highest score of a formation's videos, each end written as `raidVideoScoreLabel` writes it and the
+ * unit once at the end ("25,912,345 ~ 26,097,123점", "약 2,591.2만 ~ 26,097,123점"); one score when both ends are the
+ * same ("26,097,123점").
+ */
+export function raidVideoScoreRangeLabel(range: {
+  min: { value: number; approximate: boolean };
+  max: { value: number; approximate: boolean };
+}): string {
+  const max = scoreWithUnit(range.max.value, range.max.approximate);
+  if (range.min.value === range.max.value && range.min.approximate === range.max.approximate) return max;
+  return `${scoreNumber(range.min.value, range.min.approximate)} ~ ${max}`;
+}
+
 export function getRaidVideoParties(
   video: Pick<RaidVideoItem, "rankMatch" | "sourceParties">,
 ): ParsedRaidRankDocument["parties"] {
@@ -86,14 +129,15 @@ export function buildRaidYoutubeSearchUrl({
   to,
 }: {
   raidType: string;
-  bossName: string;
+  /** The Japanese name the videos use; null when BAQL has none, which makes no search. */
+  bossName: string | null;
   defenseType: Defense;
   from: string;
   to: string;
 }): string | null {
   const raidTypeName = raidTypeSearchName[raidType];
   const defenseTypeName = defenseTypeSearchName[defenseType];
-  if (!raidTypeName || !bossName.trim() || !defenseTypeName) {
+  if (!raidTypeName || !bossName?.trim() || !defenseTypeName) {
     return null;
   }
 

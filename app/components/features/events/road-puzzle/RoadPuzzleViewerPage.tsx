@@ -61,7 +61,7 @@ function findRound(config: RoadPuzzleConfig, selectedRound: number) {
 
 function Legend() {
   return (
-    <div className="mt-3 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto whitespace-nowrap text-xs text-v2-fg-secondary">
+    <div className="relative mt-3 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto whitespace-nowrap text-xs text-v2-fg-secondary">
       <span className="inline-flex items-center gap-1">
         <PlayIcon className="size-3 text-v2-fg" aria-hidden="true" />
         {roadPuzzleLocale.start}
@@ -486,7 +486,7 @@ function SelectionChips({
         {label}
       </span>
       {/* biome-ignore lint/a11y/useSemanticElements: The pressed chips form a named single-selection control. */}
-      <div role="group" aria-labelledby={labelId} className="min-w-0 flex-1 overflow-x-auto pb-1">
+      <div role="group" aria-labelledby={labelId} className="relative min-w-0 flex-1 overflow-x-auto pb-1">
         <div className="flex w-max gap-1 whitespace-nowrap">
           {options.map(({ value, text }) => (
             <ToggleChip key={value} pressed={selected === value} onPressedChange={() => onSelect(value)}>

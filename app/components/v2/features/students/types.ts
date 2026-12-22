@@ -5,7 +5,11 @@ import type { RecruitmentCompletionMeta } from "~/models/recruitment-result";
 
 // One recruited student in one recruitment group, with the viewer's state for the quick panel.
 export type FutureStudentEntry = {
+  // The student's uid, or the provisional key of a student named only by name.
   favoriteKey: string;
+  // The key that tells the entry apart in a list and opens its panel: the student's uid, or the name key of a student
+  // named only by name. Never a favorite or record key.
+  entryKey: string;
   studentUid: string | null;
   // Full recruitment name, including the variant in parentheses.
   studentName: string;
@@ -31,6 +35,9 @@ export type FutureStudentEntry = {
   completionMeta: RecruitmentCompletionMeta;
   // Result edit link of this recruitment group. Null when the viewer has no result for it.
   resultEditLink: string | null;
+  // True when the Sensei's recruit recommendation goal recommends this pickup student. 미래시 sets it; other screens leave
+  // it out.
+  aiRecommended?: boolean;
   onToggleFavorite: (favorited: boolean) => void;
   onToggleComplete: (completed: boolean) => void;
 };

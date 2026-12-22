@@ -9,6 +9,11 @@ import {
 } from "~/lib/google-analytics.client";
 
 const menuIds = [...NAVIGATION_MENU_IDS, "more"] as const;
+// Where a navigation menu click came from: the group lists of the desktop sidebar, its favorites list, the rail's own
+// home and guide links, a rail flyout, a tab of the mobile bottom bar, or the /more screen.
+const navMenuSurfaces = ["menu", "favorite", "rail", "flyout", "mobile_tab", "more"] as const;
+// The "what is on now" card of the expanded desktop sidebar: the event and the raid season.
+const navNowCardTargets = ["event", "raid"] as const;
 const filterKeys = [
   "difficulty",
   "defenseType",
@@ -55,7 +60,8 @@ const filterKeys = [
 ] as const;
 
 const eventRules = {
-  nav_menu_click: { menu_id: menuIds },
+  nav_menu_click: { menu_id: menuIds, surface: navMenuSurfaces },
+  nav_now_card_click: { target: navNowCardTargets },
   search: {
     scope: ["global", "students", "my_students", "events", "furniture", "resources"],
     result_bucket: ["0", "1-5", "6+"],
@@ -65,7 +71,7 @@ const eventRules = {
     filter: filterKeys,
   },
   share: {
-    content_type: ["timeline", "post", "student_growth", "security_campaign"],
+    content_type: ["timeline", "post", "student_growth", "security_campaign", "page"],
     method: ["native", "copy"],
   },
   error_shown: { kind: ["not_found", "server", "other"] },
@@ -75,13 +81,13 @@ const eventRules = {
   notification_preference_saved: {},
   account_deleted: {},
   student_state_saved: { source: ["manual", "ocr", "connect_import"], scope: ["single", "bulk"] },
-  growth_plan_changed: { action: ["add", "remove", "enroll", "tier", "relationship", "growth"] },
+  growth_plan_changed: { action: ["add", "remove", "enroll", "tier", "relationship", "growth", "reorder"] },
   relationship_saved: { action: ["save", "delete"] },
   resource_inventory_saved: { source: ["manual", "draft"] },
   furniture_inventory_saved: {},
   connect_export_requested: { format: ["schaledb", "justin163"] },
   event_shop_plan_saved: {},
-  recruitment_simulated: { mode: ["ten_pull", "until_target"] },
+  recruitment_simulated: { mode: ["ten_pull", "hundred_pull", "until_target"] },
   minigame_calculated: { game: ["card_flip", "treasure_hunt"] },
   pyroxene_plan_saved: {
     section: [
@@ -131,6 +137,8 @@ type RuleValue<Rule> = Rule extends readonly (infer Value extends string)[]
 export type GoogleAnalyticsEventParameters<Event extends GoogleAnalyticsEventName> = {
   [Key in keyof EventRules[Event]]: RuleValue<EventRules[Event][Key]>;
 };
+export type NavMenuClickSurface = (typeof navMenuSurfaces)[number];
+export type NavNowCardClickTarget = (typeof navNowCardTargets)[number];
 export type AnalyticsAuthMethod = "google" | "github" | "discord" | "passkey";
 export type RecruitmentResultAnalyticsAction =
   | "complete"

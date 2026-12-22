@@ -41,15 +41,21 @@ export type TimelineContent = {
   occurrence: number | null;
   contentUid: string | null;
   shopContentUid: string | null;
+  /**
+   * The BAQL group of the content's confirmed `timeline_content_recruitment_groups` row (one with a
+   * `recruitment_group_uid`), or null when it has none.
+   */
   recruitmentGroupUid: string | null;
-  // null = 그룹의 모든 학생 노출(하위호환 기본값). 값이 있으면 이 이벤트 페이지엔 해당 uid의 학생만 필터링해서 보여줌.
-  recruitmentStudentUids: string[] | null;
+  /**
+   * That row's `student_uids`: the group's students this content's page shows. Null shows every student of the group,
+   * and a content without a confirmed row has null.
+   */
+  recruitmentGroupStudentUids: string[] | null;
   confirmed: boolean;
   isSpoiler: boolean;
   tags: string[];
   earnablePyroxene: number | null;
   featuredUntil: UtcIsoString | null;
-  syncedAt: UtcIsoString | null;
 };
 
 export type RawTimelineContent = Omit<TimelineContent, "name">;

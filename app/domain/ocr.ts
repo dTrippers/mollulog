@@ -23,6 +23,13 @@ export const OCR_ALLOWED_VIDEO_CONTENT_TYPES = ["video/mp4", "video/quicktime"] 
 export const OCR_ALLOWED_VIDEO_CONTAINERS = ["mp4", "mov"] as const;
 
 export type OcrJobKind = "item_inventory_images_v1" | "student_detail_images_v1" | "student_detail_video_v1";
+/**
+ * How an item inventory job got its images: "upload" (screenshots chosen as files) or "screen_share" (frames the
+ * page picked from a shared screen while the user scrolled the inventory).
+ */
+export type OcrInputSource = "upload" | "screen_share";
+/** The only content type a screen-share frame is uploaded as. */
+export const OCR_LIVE_FRAME_CONTENT_TYPE = "image/webp";
 export type OcrTaskType =
   | "ocr.image.recognize.v1"
   | "ocr.job.finalize.v1"
@@ -33,6 +40,17 @@ export type OcrTaskMessage = {
   type: OcrTaskType;
   taskUid: string;
   generation: number;
+  /**
+   * The screen-share job a task belongs to. Present only on screen-share tasks: it routes them to the live queue and
+   * lets the runner serve several scans interleaved.
+   */
+  scanUid?: string;
+};
+
+export type OcrLiveFrameReservationInput = {
+  contentType: typeof OCR_LIVE_FRAME_CONTENT_TYPE;
+  byteSize: number;
+  sha256: string;
 };
 
 export type OcrUploadInput = {
@@ -107,9 +125,52 @@ export type OcrResultEnvelope =
       result?: never;
     };
 
+/** Whether screen-share scans are on in this deployment (`OCR_LIVE_SCAN_ENABLED`, off unless "true"). */
+// Typed by the one field it reads, not `Pick<Env, ...>`: the API Worker compiles this module with its own `Env`,
+// which has no screen-share switch.
+export function isOcrLiveScanEnabled(env: { OCR_LIVE_SCAN_ENABLED?: string }): boolean {
+  return env.OCR_LIVE_SCAN_ENABLED === "true";
+}
+
 export class OcrTaskResultRejectedError extends Error {
   override readonly name = "OcrTaskResultRejectedError";
 }
+
+/** Stable codes for an expected rejection when a recognition result is applied, aggregated in logs instead of messages. */
+export type OcrApplyRejectionReason =
+  | "job_not_found"
+  | "job_not_review_ready"
+  | "application_in_progress"
+  | "unsupported_item_payload"
+  | "cells_missing"
+  | "cells_invalid"
+  | "result_generation_stale"
+  | "review_rule_version_stale"
+  | "review_mode_unsupported"
+  | "cell_not_found"
+  | "item_not_in_catalog"
+  | "no_safe_entries"
+  | "no_changed_quantities"
+  | "students_missing"
+  | "student_duplicated"
+  | "student_invalid"
+  | "student_not_in_result"
+  | "student_not_in_catalog"
+  | "confirmed_fields_missing"
+  | "confirmed_field_unknown"
+  | "confirmed_field_duplicated"
+  | "tier_not_confirmed"
+  | "field_not_equipped"
+  | "field_value_not_integer"
+  | "current_state_invalid"
+  | "growth_rule_violation"
+  | "stored_state_conflict";
+
+export type OcrPublicErrorDetails = {
+  reason?: OcrApplyRejectionReason;
+  /** A field name from the fixed schema; never a submitted or recognized value. */
+  field?: string;
+};
 
 export class OcrPublicError extends Error {
   override readonly name = "OcrPublicError";
@@ -117,9 +178,15 @@ export class OcrPublicError extends Error {
   constructor(
     message: string,
     readonly status = 400,
+    readonly details: OcrPublicErrorDetails = {},
   ) {
     super(message);
   }
+}
+
+/** An expected 400 rejection while applying a recognition result, tagged for log aggregation. */
+export function rejectOcrApply(message: string, reason: OcrApplyRejectionReason, field?: string): OcrPublicError {
+  return new OcrPublicError(message, 400, { reason, field });
 }
 
 export function toPublicOcrError(
@@ -267,11 +334,28 @@ export function parseOcrTaskMessage(value: unknown): OcrTaskMessage {
   if (!Number.isInteger(message.generation) || (message.generation as number) < 1) {
     throw new Error("OCR 작업 generation을 확인해주세요");
   }
+  if (message.scanUid !== undefined && (typeof message.scanUid !== "string" || !message.scanUid.trim())) {
+    throw new Error("OCR 화면 공유 작업 UID를 확인해주세요");
+  }
   return {
     type: message.type,
     taskUid: message.taskUid,
     generation: message.generation as number,
+    ...(typeof message.scanUid === "string" ? { scanUid: message.scanUid } : {}),
   };
+}
+
+export function parseOcrLiveFrameReservation(value: unknown): OcrLiveFrameReservationInput {
+  if (!value || typeof value !== "object") throw new OcrPublicError("캡처한 화면 정보를 확인하지 못했어요");
+  const input = value as Record<string, unknown>;
+  const byteSize = input.byteSize;
+  const sha256 = typeof input.sha256 === "string" ? input.sha256.toLowerCase() : "";
+  if (input.contentType !== OCR_LIVE_FRAME_CONTENT_TYPE) throw new OcrPublicError("캡처한 화면 정보를 확인하지 못했어요");
+  if (!Number.isInteger(byteSize) || (byteSize as number) <= 0 || (byteSize as number) > OCR_MAX_IMAGE_BYTES) {
+    throw new OcrPublicError("이미지 한 장은 10MB를 넘을 수 없어요");
+  }
+  if (!/^[a-f0-9]{64}$/.test(sha256)) throw new OcrPublicError("캡처한 화면 정보를 확인하지 못했어요");
+  return { contentType: OCR_LIVE_FRAME_CONTENT_TYPE, byteSize: byteSize as number, sha256 };
 }
 
 export function parseOcrArtifactPreparationRequest(value: unknown): OcrArtifactPreparationRequest {

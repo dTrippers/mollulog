@@ -8,7 +8,7 @@ import {
   MagnifyingGlassIcon,
   RectangleGroupIcon as RectangleGroupIconOutline,
 } from "@heroicons/react/24/outline";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ComponentType, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useMatches, useNavigate } from "react-router";
 import { SenseiAvatar } from "~/components/v2/features/comments/SenseiAvatar";
 import { FeatureHint } from "~/components/v2/features/feature-hint";
@@ -27,7 +27,8 @@ import {
   normalizeNavigationFavoriteIds,
   toggleNavigationFavoriteId,
 } from "~/domain/navigation-favorites";
-import type { NavigationMenuId, ResolvedMenuBadgeOverride } from "~/domain/navigation-menu-badges";
+import type { NavigationDot, NavigationMenuId, ResolvedMenuBadgeOverride } from "~/domain/navigation-menu-badges";
+import type { NavigationNowCard } from "~/domain/navigation-now-card";
 import type { SiteBanner as SiteBannerData } from "~/domain/site-banner";
 import { parseUtcTimestamp, type UtcIsoString } from "~/lib/date-time";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
@@ -36,10 +37,17 @@ import { cn } from "~/lib/utils";
 import { timelineContentTypeLocale } from "~/locales/ko";
 import type { SearchResponse, SearchResult } from "~/routes/api.search";
 import { v2FocusRing } from "../styles";
-import { mobileNavigationTutorialStorageKey } from "./mobile-navigation-tutorial";
+import { MobilePageShareButton } from "./MobilePageShareButton";
+import {
+  mobileNavigationSettingsPath,
+  mobileNavigationTutorialStorageKey,
+  useMobileNavigationSettingsArrival,
+} from "./mobile-navigation-tutorial";
 import { NavigationAccountPopover } from "./NavigationAccountPopover";
+import { NAVIGATION_DOT_LABELS, NavigationDotMark } from "./NavigationDotMark";
 import { NavigationFlyout } from "./NavigationFlyout";
 import { NavigationFavoriteMenuRow, NavigationMenuRow } from "./NavigationMenuRow";
+import { NavigationNowCardView } from "./NavigationNowCard";
 import { NavigationRail, type NavigationRailGroup } from "./NavigationRail";
 import NotificationHistoryPopover from "./NotificationHistoryPopover";
 import {
@@ -72,7 +80,10 @@ type NavigationBarProps = {
   hasUnreadFeedbackReplies: boolean;
   unreadNotificationCount: number;
   menuBadgeOverrides: Partial<Record<NavigationMenuId, ResolvedMenuBadgeOverride>>;
+  nowCard: NavigationNowCard;
+  displayTimeZone: string;
   siteBanner: SiteBannerData | null;
+  onDismissSiteBanner: (uid: string) => void;
 };
 
 type NavigationSearchVariant = "desktop" | "mobile" | "rail";
@@ -210,8 +221,8 @@ export function NavigationSearch({ variant }: { variant: NavigationSearchVariant
             variant === "rail"
               ? "relative -mx-2 mt-2 max-h-[calc(100dvh-8rem)] w-96 overflow-y-auto"
               : variant === "desktop"
-                ? "absolute top-full left-0 z-layer-navigation-menu mt-1 w-96 overflow-hidden rounded-lg bg-v2-popover-surface shadow-md ring-1 ring-v2-popover-divider backdrop-blur-sm"
-                : "absolute top-full left-0 right-0 z-layer-navigation-menu mt-1 overflow-hidden rounded-lg bg-v2-popover-surface shadow-md ring-1 ring-v2-popover-divider backdrop-blur-sm"
+                ? "absolute top-full left-0 z-layer-navigation-menu mt-1 w-96 overflow-hidden rounded-lg bg-v2-popover-surface shadow-v2-popover backdrop-blur-md"
+                : "absolute top-full left-0 right-0 z-layer-navigation-menu mt-1 overflow-hidden rounded-lg bg-v2-popover-surface shadow-v2-popover backdrop-blur-md"
           }
         />
       )}
@@ -244,7 +255,7 @@ function SearchResultPopup({
             key={`${result.type}:${result.to}`}
             to={result.to}
             className={cn(
-              "flex items-center gap-2 px-v2-row-x py-v2-row-y text-sm text-v2-fg transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover",
+              "flex items-center gap-2 px-v2-row-x py-v2-row-y text-sm text-v2-fg hover:bg-v2-hover v2-interaction-transition",
               v2FocusRing,
             )}
             onClick={onResultClick}
@@ -360,7 +371,10 @@ export default function NavigationBar({
   hasUnreadFeedbackReplies,
   unreadNotificationCount,
   menuBadgeOverrides,
+  nowCard,
+  displayTimeZone,
   siteBanner,
+  onDismissSiteBanner,
 }: NavigationBarProps) {
   const matches = useMatches();
   const location = useLocation();
@@ -407,10 +421,11 @@ export default function NavigationBar({
   const navigationMode = collapsedPreference === undefined ? "auto" : collapsedPreference ? "collapsed" : "expanded";
   const allFavoriteItems = getAvailableNavigationFavorites(localFavoriteNavigationIds, favoriteNavigationItems);
   const favoriteIdSet = new Set(localFavoriteNavigationIds);
-  const sectionById = new Map(desktopNavigation.groups.map((section) => [section.id, section]));
-  const railGroups: NavigationRailGroup[] = NAVIGATION_GROUPS.flatMap((group) => {
-    const section = sectionById.get(group.id);
-    return section ? [{ ...group, items: section.items }] : [];
+  const groupById = new Map(NAVIGATION_GROUPS.map((group) => [group.id, group]));
+  // The rail and its flyouts follow the desktop order of groups and menus.
+  const railGroups: NavigationRailGroup[] = desktopNavigation.groups.flatMap((section) => {
+    const group = groupById.get(section.id as (typeof NAVIGATION_GROUPS)[number]["id"]);
+    return group ? [{ ...group, items: section.items }] : [];
   });
   const railNewsGroup = railGroups.find((group) => group.id === "news") ?? null;
   const railScrollingGroups = railGroups.filter((group) => group.id !== "news");
@@ -444,6 +459,14 @@ export default function NavigationBar({
   const handleOpenBanner = useCallback(
     (anchorEl: HTMLButtonElement) => openFlyout({ id: "site-banner", title: "사이트 배너", kind: "banner", anchorEl }),
     [openFlyout],
+  );
+  const handleDismissSiteBanner = useCallback(
+    (uid: string) => {
+      // The rail trigger disappears with the banner, so there is nothing to return focus to.
+      setActiveFlyout((current) => (current?.kind === "banner" ? null : current));
+      onDismissSiteBanner(uid);
+    },
+    [onDismissSiteBanner],
   );
   const handleRailNotificationChange = useCallback((isOpen: boolean) => {
     setRailNotificationOpen(isOpen);
@@ -526,7 +549,7 @@ export default function NavigationBar({
       <button
         type="button"
         className={cn(
-          "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-v2-fg-tertiary transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover hover:text-v2-fg",
+          "inline-flex size-6 shrink-0 items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
           v2FocusRing,
         )}
         aria-label="메뉴 접기/펼치기"
@@ -536,9 +559,9 @@ export default function NavigationBar({
         onClick={() => handleCollapseToggle(expandedToggleCollapsed)}
       >
         {expandedToggleCollapsed ? (
-          <ChevronDoubleRightIcon className="size-4" aria-hidden="true" />
+          <ChevronDoubleRightIcon className="size-3.5" aria-hidden="true" />
         ) : (
-          <ChevronDoubleLeftIcon className="size-4" aria-hidden="true" />
+          <ChevronDoubleLeftIcon className="size-3.5" aria-hidden="true" />
         )}
       </button>
     </>
@@ -561,7 +584,7 @@ export default function NavigationBar({
       <button
         type="button"
         className={cn(
-          "flex min-h-11 w-[60px] flex-col items-center justify-center gap-0.5 rounded-md text-v2-fg-tertiary transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover hover:text-v2-fg",
+          "flex min-h-11 w-[60px] flex-col items-center justify-center gap-0.5 rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
           v2FocusRing,
         )}
         aria-label="메뉴 접기/펼치기"
@@ -592,7 +615,7 @@ export default function NavigationBar({
           <Link
             to="/"
             className={cn(
-              "flex h-14 shrink-0 items-center gap-1 px-3 transition-opacity duration-v2-fast ease-v2-standard hover:opacity-80",
+              "flex h-14 shrink-0 items-center gap-1 px-3 hover:opacity-80 v2-interaction-transition",
               v2FocusRing,
             )}
             aria-label="몰루로그 홈으로 이동"
@@ -622,13 +645,15 @@ export default function NavigationBar({
 
           {desktopBannerVisible && siteBanner ? (
             <div className="shrink-0 px-3 pb-2">
-              <SiteBanner banner={siteBanner} slot="desktop_navigation" />
+              <SiteBanner banner={siteBanner} slot="desktop_navigation" onDismiss={handleDismissSiteBanner} />
             </div>
           ) : null}
 
           <OverlayScrollArea aria-label="데스크톱 주요 메뉴" className="flex-1" contentClassName="px-3 py-2">
+            <NavigationNowCardView card={nowCard} timeZone={displayTimeZone} />
             <div className="space-y-0.5">
               <NavigationMenuRow {...desktopNavigation.homeItem} />
+              <NavigationMenuRow {...desktopNavigation.guideItem} />
               {favoriteRows.length > 0 ? (
                 <ul aria-label="즐겨찾기" className="m-0 list-none space-y-0.5 p-0">
                   {favoriteRows.map((item) => (
@@ -650,9 +675,11 @@ export default function NavigationBar({
                 key={section.id}
                 id={section.id as DesktopNavigationPreferenceGroupId}
                 title={section.name}
+                TitleMark={section.TitleMark}
                 items={section.items}
+                primaryCount={section.primaryCount}
                 expanded={groupIsExpanded(section.id as DesktopNavigationPreferenceGroupId)}
-                hasRedDot={getNavigationGroupBadgeSummary(section.items)}
+                dot={getNavigationGroupBadgeSummary(section.items)}
                 active={section.items.some((item) => item.isActive)}
                 favoriteIdSet={favoriteIdSet}
                 onFavoriteToggle={onFavoriteToggle}
@@ -661,13 +688,14 @@ export default function NavigationBar({
             ))}
           </OverlayScrollArea>
 
-          <div className="flex shrink-0 items-center gap-2 px-3 py-2">{accountFooter}</div>
+          <div className="flex shrink-0 items-center gap-1.5 px-3 py-2">{accountFooter}</div>
         </div>
 
         <div className="mllg-navigation-rail h-full min-h-0 min-w-0 flex-1">
           <NavigationRail
             darkMode={darkMode}
             homeItem={desktopNavigation.homeItem}
+            guideItem={desktopNavigation.guideItem}
             groups={railScrollingGroups}
             bottomGroup={railNewsGroup}
             favoriteItems={allFavoriteItems}
@@ -702,7 +730,7 @@ export default function NavigationBar({
                 <NavigationSearch key={`rail:${searchResetKey}`} variant="rail" />
               ) : activeFlyout.kind === "banner" ? (
                 siteBanner ? (
-                  <SiteBanner banner={siteBanner} slot="desktop_navigation" />
+                  <SiteBanner banner={siteBanner} slot="desktop_navigation" onDismiss={handleDismissSiteBanner} />
                 ) : null
               ) : activeFlyout.group ? (
                 activeFlyout.group.items.length === 0 && activeFlyout.group.id === "favorites" ? (
@@ -711,6 +739,7 @@ export default function NavigationBar({
                   activeFlyout.group.items.map((item) => (
                     <FlyoutNavigationRow
                       key={`${item.menuId ?? item.to}:${item.favoriteId ?? ""}`}
+                      surface="flyout"
                       {...item}
                       isFavorite={[item.favoriteId, ...(item.legacyFavoriteIds ?? [])].some((id) =>
                         Boolean(id && favoriteIdSet.has(id)),
@@ -732,6 +761,7 @@ export default function NavigationBar({
         searchResetKey={searchResetKey}
         pathname={pathname}
         siteBanner={siteBanner}
+        onDismissSiteBanner={onDismissSiteBanner}
       />
 
       <MobileBottomNavigation
@@ -753,9 +783,11 @@ export default function NavigationBar({
 function DesktopNavigationGroup({
   id,
   title,
+  TitleMark,
   items,
+  primaryCount,
   expanded,
-  hasRedDot,
+  dot,
   active,
   favoriteIdSet,
   onFavoriteToggle,
@@ -763,22 +795,37 @@ function DesktopNavigationGroup({
 }: {
   id: DesktopNavigationPreferenceGroupId;
   title: string;
+  TitleMark?: ComponentType<ComponentProps<"svg">>;
   items: NavigationItem[];
+  // The first menus stand in one column with icons; the rest follow in two columns.
+  primaryCount: number;
   expanded: boolean;
-  hasRedDot: boolean;
+  dot: NavigationDot | undefined;
   active: boolean;
   favoriteIdSet: Set<string>;
   onFavoriteToggle: (favoriteId: string) => void;
   onToggle?: (expanded: boolean) => void;
 }) {
   const controlsId = `desktop-navigation-group-${id}`;
+  const renderRow = (item: NavigationItem, twoColumn: boolean) => (
+    <NavigationMenuRow
+      key={`${item.menuId ?? item.to}:${item.favoriteId ?? ""}`}
+      {...item}
+      twoColumn={twoColumn}
+      isFavorite={[item.favoriteId, ...(item.legacyFavoriteIds ?? [])].some((id) =>
+        Boolean(id && favoriteIdSet.has(id)),
+      )}
+      onFavoriteToggle={onFavoriteToggle}
+    />
+  );
+  const secondaryItems = items.slice(primaryCount);
 
   return (
-    <section className="mt-4">
+    <section className="mt-3">
       <button
         type="button"
         className={cn(
-          "flex min-h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs font-semibold text-v2-fg-tertiary transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover hover:text-v2-fg",
+          "flex min-h-6 w-full items-center gap-2 rounded-md px-2 text-left text-xs font-semibold text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
           active && !expanded && "bg-v2-nav-active text-v2-fg",
           v2FocusRing,
         )}
@@ -786,27 +833,24 @@ function DesktopNavigationGroup({
         aria-controls={controlsId}
         onClick={() => onToggle?.(!expanded)}
       >
+        {TitleMark ? <TitleMark className="size-4" aria-hidden="true" /> : null}
         <span className="min-w-0 flex-1 truncate">{title}</span>
-        {!expanded && hasRedDot ? (
-          <span className="size-1.5 shrink-0 rounded-full bg-v2-unread" aria-hidden="true" />
-        ) : null}
+        {!expanded && dot ? <span className="sr-only">, {NAVIGATION_DOT_LABELS[dot]}</span> : null}
+        {!expanded && dot ? <NavigationDotMark dot={dot} className="shrink-0" /> : null}
         {expanded ? (
           <ChevronDownIcon className="size-3 shrink-0" aria-hidden="true" />
         ) : (
           <ChevronRightIcon className="size-3 shrink-0" aria-hidden="true" />
         )}
       </button>
-      <div id={controlsId} hidden={!expanded} className="mt-1 space-y-0.5">
-        {items.map((item) => (
-          <NavigationMenuRow
-            key={`${item.menuId ?? item.to}:${item.favoriteId ?? ""}`}
-            {...item}
-            isFavorite={[item.favoriteId, ...(item.legacyFavoriteIds ?? [])].some((id) =>
-              Boolean(id && favoriteIdSet.has(id)),
-            )}
-            onFavoriteToggle={onFavoriteToggle}
-          />
-        ))}
+      <div id={controlsId} hidden={!expanded} className="mt-0.5">
+        <div className="space-y-0.5">{items.slice(0, primaryCount).map((item) => renderRow(item, false))}</div>
+        {secondaryItems.length > 0 ? (
+          // Two columns in reading order: the DOM and the keyboard order are the same as the order on screen.
+          <div className="mt-0.5 grid grid-cols-[5.25rem_minmax(0,1fr)] gap-y-0.5 pl-7">
+            {secondaryItems.map((item) => renderRow(item, true))}
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -820,8 +864,34 @@ function MobileNavigationPersonalizationTutorial({
   isSignedIn: boolean;
 }) {
   const [isVisible, setIsVisible] = useState(false);
+  const tipRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const usesDefaultTabs = mobileNavigationIds.every((id, index) => id === DEFAULT_MOBILE_NAVIGATION_IDS[index]);
+
+  // While the tip shows it takes the space above the tab bar, so floating bars (the action bar, a page's save bar,
+  // toasts) rise above it through --mobile-nav-tip-space: its height plus the 0.5rem it sits above the tab bar.
+  useEffect(() => {
+    const tip = tipRef.current;
+    if (!isVisible || !tip) {
+      return;
+    }
+    const root = document.documentElement;
+    const updateSpace = () => {
+      const height = tip.getBoundingClientRect().height;
+      if (height > 0) {
+        root.style.setProperty("--mobile-nav-tip-space", `calc(${Math.ceil(height)}px + 0.5rem)`);
+      } else {
+        root.style.removeProperty("--mobile-nav-tip-space");
+      }
+    };
+    updateSpace();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateSpace);
+    observer?.observe(tip);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--mobile-nav-tip-space");
+    };
+  }, [isVisible]);
 
   useEffect(() => {
     const mobileMedia = window.matchMedia("(max-width: 1023px)");
@@ -885,7 +955,10 @@ function MobileNavigationPersonalizationTutorial({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--mobile-nav-height)+0.5rem)] z-layer-navigation-menu px-3 lg:hidden">
-      <div className="pointer-events-auto mx-auto max-w-sm rounded-lg bg-v2-elevated p-2 shadow-lg">
+      <div
+        ref={tipRef}
+        className="pointer-events-auto mx-auto max-w-sm rounded-lg bg-v2-popover-surface p-2 shadow-lg backdrop-blur-md"
+      >
         <div role="status" aria-live="polite">
           <FeatureHint
             Icon={InformationCircleIcon}
@@ -893,7 +966,7 @@ function MobileNavigationPersonalizationTutorial({
             actionLabel="바꾸기"
             onAction={() => {
               close();
-              navigate("/more#mobile-navigation-settings");
+              navigate(mobileNavigationSettingsPath);
             }}
             closeLabel="탭 설정 안내 닫기"
             onClose={close}
@@ -928,6 +1001,7 @@ function MobileBrandHeader({
   searchResetKey,
   pathname,
   siteBanner,
+  onDismissSiteBanner,
 }: {
   currentUsername: string | null;
   unreadNotificationCount: number;
@@ -935,6 +1009,7 @@ function MobileBrandHeader({
   searchResetKey: string;
   pathname: string;
   siteBanner: SiteBannerData | null;
+  onDismissSiteBanner: (uid: string) => void;
 }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -944,7 +1019,12 @@ function MobileBrandHeader({
     const root = document.documentElement;
     const shouldRenderBanner = siteBanner ? shouldRenderGlobalSiteBanner(siteBanner, "mobile_header", pathname) : false;
     const updateHeight = () => {
-      const height = shouldRenderBanner ? (bannerRef.current?.getBoundingClientRect().height ?? 0) : 0;
+      if (!shouldRenderBanner) {
+        // An explicit zero overrides the server's estimate after the banner is dismissed on the client.
+        root.style.setProperty("--mobile-site-banner-measured-height", "0px");
+        return;
+      }
+      const height = bannerRef.current?.getBoundingClientRect().height ?? 0;
       if (height > 0) {
         root.style.setProperty("--mobile-site-banner-measured-height", `${Math.ceil(height)}px`);
       } else {
@@ -974,7 +1054,10 @@ function MobileBrandHeader({
   }, [searchResetKey]);
 
   return (
-    <header className="lg:hidden fixed inset-x-0 top-0 z-layer-navigation flex flex-col bg-v2-nav">
+    <header
+      data-v2-fixed-bar="top"
+      className="lg:hidden fixed inset-x-0 top-0 z-layer-navigation flex flex-col bg-v2-nav"
+    >
       <div className="flex h-[var(--mobile-header-row-height)] w-full items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
         <Link
           to="/"
@@ -986,10 +1069,11 @@ function MobileBrandHeader({
         </Link>
 
         <div className="-mr-1 flex items-center gap-1">
+          <MobilePageShareButton />
           <button
             type="button"
             className={cn(
-              "inline-flex size-9 items-center justify-center rounded-md bg-transparent text-v2-fg transition-colors duration-v2-fast ease-v2-standard hover:bg-v2-hover",
+              "inline-flex size-9 items-center justify-center rounded-md bg-transparent text-v2-fg hover:bg-v2-hover v2-interaction-transition",
               v2FocusRing,
             )}
             onClick={() => {
@@ -1026,7 +1110,7 @@ function MobileBrandHeader({
 
       {siteBanner && shouldRenderGlobalSiteBanner(siteBanner, "mobile_header", pathname) ? (
         <div ref={bannerRef}>
-          <SiteBanner banner={siteBanner} slot="mobile_header" />
+          <SiteBanner banner={siteBanner} slot="mobile_header" onDismiss={onDismissSiteBanner} />
         </div>
       ) : null}
     </header>
@@ -1055,17 +1139,31 @@ function MobileBottomNavigation({
     mobileNavigationIds,
     menuBadgeOverrides,
   });
+  const settingsArrival = useMobileNavigationSettingsArrival();
 
   return (
     <nav
+      data-v2-fixed-bar="bottom"
       className="lg:hidden fixed inset-x-0 bottom-0 z-layer-navigation h-[var(--mobile-nav-height)] bg-v2-nav pb-[max(env(safe-area-inset-bottom),0.375rem)] pt-1"
       aria-label="주요 메뉴"
     >
+      {settingsArrival > 0 ? (
+        // Arriving at 하단 탭 고정 highlights the 3rd and 4th tabs, the ones that section changes. The layer sits apart
+        // from the tabs, so a tab that a pin replaces does not replay it.
+        <div
+          key={settingsArrival}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-1 mx-auto grid h-12 max-w-xl grid-cols-5"
+        >
+          <span className="col-start-3 mx-1.5 my-0.5 rounded-lg bg-v2-highlight opacity-0 v2-panel-highlight" />
+          <span className="col-start-4 mx-1.5 my-0.5 rounded-lg bg-v2-highlight opacity-0 v2-panel-highlight" />
+        </div>
+      ) : null}
       <div className="mx-auto grid h-12 max-w-xl grid-cols-5">
         {items.map((item) => {
           const Icon = item.isActive ? item.SolidIcon : item.OutlineIcon;
           const className = cn(
-            "relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0 text-xs font-medium text-v2-fg-secondary transition-colors duration-v2-fast ease-v2-standard hover:text-v2-fg",
+            "relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0 text-xs font-medium text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition",
             item.isActive && "font-semibold text-v2-fg",
             v2FocusRing,
           );
@@ -1090,7 +1188,8 @@ function MobileBottomNavigation({
               to={item.to}
               className={className}
               onClick={() => {
-                if (item.menuId) trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: item.menuId });
+                if (item.menuId)
+                  trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: item.menuId, surface: "mobile_tab" });
               }}
             >
               {content}

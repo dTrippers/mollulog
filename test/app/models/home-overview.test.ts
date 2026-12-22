@@ -59,7 +59,7 @@ describe("home BAQL source models", () => {
     );
   });
 
-  it("loads only the GL schedule fields needed for joint firing drill status", async () => {
+  it("loads every drill with its schedules of both regions, for drill rows to name by uid", async () => {
     mockedRunQuery.mockResolvedValue({
       data: {
         jointFiringDrills: [
@@ -81,6 +81,7 @@ describe("home BAQL source models", () => {
 
     await expect(getHomeJointFiringDrills(env)).resolves.toEqual([
       {
+        uid: "52",
         season: 52,
         drillType: "shooting",
         terrain: "outdoor",
@@ -91,17 +92,58 @@ describe("home BAQL source models", () => {
         ],
       },
     ]);
-    expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), {
-      endAfter: expect.any(Date),
-      startBefore: null,
-    });
+    expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), {});
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::home-joint-firing-drills::v2::region=gl",
+      "source::home-joint-firing-drills::v3::all",
       expect.any(Function),
       ROUTE_CACHE_FRESH_TTL,
       false,
     );
+  });
+
+  it("passes through a drill without a Korean season number, as BAQL imports a started JP season", async () => {
+    mockedRunQuery.mockResolvedValue({
+      data: {
+        jointFiringDrills: [
+          {
+            uid: "rUnannounced",
+            season: null,
+            drillType: "shooting",
+            terrain: "outdoor",
+            defenseType: "elastic",
+            schedules: [{ region: "jp", startAt: "2026-11-24T00:00:00Z", endAt: "2026-12-01T00:00:00Z" }],
+          },
+        ],
+      },
+      error: undefined,
+    } as never);
+
+    await expect(getHomeJointFiringDrills(env)).resolves.toEqual([
+      expect.objectContaining({ uid: "rUnannounced", season: null }),
+    ]);
+  });
+
+  it("passes through a drill whose terrain and defense type BAQL does not know yet", async () => {
+    mockedRunQuery.mockResolvedValue({
+      data: {
+        jointFiringDrills: [
+          {
+            uid: "rNoticed",
+            season: 56,
+            drillType: "shooting",
+            terrain: null,
+            defenseType: null,
+            schedules: [{ region: "gl", startAt: "2026-12-22T02:00:00Z", endAt: "2026-12-29T02:00:00Z" }],
+          },
+        ],
+      },
+      error: undefined,
+    } as never);
+
+    await expect(getHomeJointFiringDrills(env)).resolves.toEqual([
+      expect.objectContaining({ uid: "rNoticed", terrain: null, defenseType: null }),
+    ]);
   });
 
   it("throws on a BAQL error instead of returning an empty successful source", async () => {

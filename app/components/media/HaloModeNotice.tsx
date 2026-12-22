@@ -1,7 +1,7 @@
-import { HaloModeIcon } from "./HaloModeIcon";
 import { cn } from "~/lib/utils";
+import { HaloModeIcon } from "./HaloModeIcon";
 
-const noticeText = "헤일로 모드가 켜져있어요";
+const noticeText = "헤일로 모드가 켜져 있어요";
 
 // `center` suits a thumbnail with nothing else on it. `top-start` keeps a banner's overlaid text clear: the notice sits in
 // the top left corner, at the same offset as a time chip in the top right corner.

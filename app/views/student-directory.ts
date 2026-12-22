@@ -13,7 +13,7 @@ const defaultSources: StudentDirectoryPersonalSources = { getRecruitedStudents, 
 export async function loadStudentDirectoryPersonalState(
   env: Env,
   senseiId: number | null,
-  students: StudentDirectoryStudent[],
+  students: readonly Pick<StudentDirectoryStudent, "studentVariant">[],
   sources: StudentDirectoryPersonalSources = defaultSources,
 ): Promise<{ state: StudentDirectoryPersonalState; error?: unknown }> {
   if (senseiId === null) return { state: { status: "signed-out" } };

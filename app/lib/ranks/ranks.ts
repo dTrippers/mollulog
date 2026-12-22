@@ -79,6 +79,8 @@ type ServerRankResponse = {
 
 const getProtobufRoot = createProtobufRootCache();
 
+export type RaidRankPartyCountFilter = { eq?: number; gte?: number };
+
 export type ParsedRaidRankDocument = {
   raidType: RaidType;
   seasonIndex: number;
@@ -214,11 +216,24 @@ export async function fetchRanks(params: {
   includeStudents: { uid: string; tiers: Array<[number] | [number, number]> }[];
   excludeStudents: { uid: string; tiers: Array<[number] | [number, number]>; borrowable?: true }[];
   maxBorrowedSlots?: 0 | 1;
+  // Only entries with exactly `eq` parties, or with `gte` or more.
+  partyCount?: RaidRankPartyCountFilter;
   perPage: number;
   page: number;
+  signal?: AbortSignal;
 }): Promise<{ totalCount: number; ranks: ParsedRaidRankDocument[] }> {
-  const { raidType, season, defenseType, score, exactParties, includeStudents, excludeStudents, perPage, page } =
-    params;
+  const {
+    raidType,
+    season,
+    defenseType,
+    score,
+    exactParties,
+    includeStudents,
+    excludeStudents,
+    perPage,
+    page,
+    signal,
+  } = params;
 
   const queryParams = new URLSearchParams({
     raidType,
@@ -237,6 +252,7 @@ export async function fetchRanks(params: {
     includeStudents: typeof includeStudents;
     excludeStudents: typeof excludeStudents;
     maxBorrowedSlots?: 0 | 1;
+    partyCount?: RaidRankPartyCountFilter;
   } = {
     perPage,
     page,
@@ -246,6 +262,9 @@ export async function fetchRanks(params: {
 
   if (params.maxBorrowedSlots !== undefined) {
     body.maxBorrowedSlots = params.maxBorrowedSlots;
+  }
+  if (params.partyCount && (params.partyCount.eq !== undefined || params.partyCount.gte !== undefined)) {
+    body.partyCount = params.partyCount;
   }
 
   if (exactParties && exactParties.length > 0) {
@@ -269,6 +288,7 @@ export async function fetchRanks(params: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
+    signal,
     schema: RANKS_PROTO_SCHEMA,
     messageType: "ranks.RankResponse",
     getRoot: getProtobufRoot,

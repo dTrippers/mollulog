@@ -1,68 +1,192 @@
-import { getRecurringRaidStudents, type RaidPortalSeasonStudentUsage } from "~/domain/raid-portal";
+import {
+  compactStudentCounts,
+  pickFeaturedSeason,
+  RAID_PORTAL_USAGE_WINDOW_DAYS,
+  type RaidPortalBattle,
+  type RaidPortalRaidType,
+  type RaidPortalSeason,
+  raidPortalSeasonKey,
+} from "~/domain/raid-portal";
 import type { Defense } from "~/graphql/graphql";
-import { cacheKey, cacheQuery, fetchRouteCached } from "~/lib/cache";
-import { compareInstantAsc, isInstantAfter, nowUtcIso } from "~/lib/date-time";
-import { fetchRaidOverviewStudentUsage } from "~/lib/ranks/overview-student-usage";
-import { fetchRaidVideos } from "~/lib/ranks/videos";
-import type { RaidType } from "~/models/content.d";
-import { getAllRaidSchedules, type RaidScheduleListItem } from "~/models/raid";
+import { cacheKey, cacheQuery, fetchLazySourceCached, fetchRouteCached } from "~/lib/cache";
+import { mapWithConcurrencyLimit } from "~/lib/concurrency";
+import { nowUtcIso } from "~/lib/date-time";
+import { fetchRaidBattleUsage } from "~/lib/ranks/raid-battle-usage";
+import type { RaidScheduleListItem } from "~/models/raid";
+import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getRaidVideoParties, getVideoDateRange, type RaidVideoItem } from "~/models/raid-videos";
-import { getAllStudentsMap, getStudentForms, type Student, type StudentForm } from "~/models/student";
+import { getRaidVideos } from "~/models/raid-videos.server";
+import { getAllStudentsMap, getStudentForms } from "~/models/student";
 
-const SUPPORTED_RAID_TYPES = new Set(["total_assault", "elimination"]);
+const SUPPORTED_RAID_TYPES = new Set<string>(["total_assault", "elimination"]);
 const RECENT_VIDEO_LIMIT = 4;
 const RECENT_VIDEO_FETCH_LIMIT = 100;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-type LoadStatus = "ready" | "partial" | "unavailable" | "error";
+// Ranks API requests in flight at once while a cold cache fills.
+const BATTLE_FETCH_CONCURRENCY = 8;
+// A Japanese season's platinum clears stop changing some days after it starts; until then they refresh hourly.
+const BATTLE_SETTLED_AFTER_DAYS = 21;
+const BATTLE_SETTLED_FRESH_TTL = 7 * 24 * 60 * 60;
+const BATTLE_RECENT_FRESH_TTL = 60 * 60;
 
-export type RaidPortalCurrentRaid = {
-  raid: RaidScheduleListItem;
+export type RaidPortalLoadStatus = "ready" | "partial" | "unavailable" | "error";
+
+export type RaidPortalVideos = {
   videos: RaidVideoItem[];
-  videoStatus: LoadStatus;
-  partyStudents: Record<
-    string,
-    Pick<Student, "name" | "attackType" | "defenseType" | "role"> &
-      Partial<Pick<StudentForm, "primaryUid" | "formIndex">>
-  >;
+  status: RaidPortalLoadStatus;
 };
 
-export type RaidPortalUpcomingRaid = {
-  raid: RaidScheduleListItem;
-};
-
-export type RaidPortalRecurringStudentItem = {
-  studentUid: string;
+export type RaidPortalStudent = {
   name: string;
-  totalCount: number;
-  raidKeys: string[];
-  raidUsages: {
-    raidKey: string;
-    count: number;
-    usageRate: number;
-  }[];
+  role: string;
+  // Whether statistics keyed by this uid belong to a listed student rather than to one of its other forms.
+  representative: boolean;
 };
 
 export type RaidPortalData = {
-  currentRaids: RaidPortalCurrentRaid[];
-  upcomingRaids: RaidPortalUpcomingRaid[];
-  recurringStudents: RaidPortalRecurringStudentItem[];
-  recurringStudentsStatus: LoadStatus;
+  now: string;
+  // Every Korean-server 총력전 and 대결전 season with a season page, ongoing, upcoming and past.
+  seasons: RaidPortalSeason[];
+  featuredSeasonKey: string | null;
+  featuredVideos: RaidPortalVideos;
+  // The battles of the seasons of the last two years and the upcoming ones.
+  battles: RaidPortalBattle[];
+  battleStatus: RaidPortalLoadStatus;
+  // Names and roles of the students the battles and videos name.
+  students: Record<string, RaidPortalStudent>;
 };
 
-type RaidPortalSeasonUsage = RaidPortalSeasonStudentUsage & {
-  sampleSize: number;
+function toPortalSeason(raid: RaidScheduleListItem): RaidPortalSeason | null {
+  if (!SUPPORTED_RAID_TYPES.has(raid.raidType) || raid.seasonIndex == null || !raid.startAt) {
+    return null;
+  }
+  return {
+    key: raidPortalSeasonKey(raid.raidType, raid.seasonIndex),
+    raidType: raid.raidType as RaidPortalRaidType,
+    seasonIndex: raid.seasonIndex,
+    startAt: raid.startAt,
+    endAt: raid.endAt,
+    terrain: raid.terrain ?? null,
+    bossUid: raid.raidBoss.uid,
+    bossName: raid.raidBoss.name ?? null,
+    defenses: raid.defenseTypeSets.flatMap(({ defenseTypes, difficulty }) =>
+      defenseTypes.map((defenseType, index) => ({
+        defenseType,
+        difficulty: index === 0 ? (difficulty ?? null) : null,
+      })),
+    ),
+    // A forecast season is the Japanese schedule itself under a Korean season number.
+    isForecast: raid.jpSchedule !== null && raid.uid === raid.jpSchedule.uid,
+  };
+}
+
+type BattleRequest = {
+  seasonKey: string;
+  raidType: RaidPortalRaidType;
+  jpSeason: number;
+  jpStartAt: string | null;
+  defenseType: string;
 };
 
-function raidKey(raid: Pick<RaidScheduleListItem, "raidType" | "seasonIndex">) {
-  return `${raid.raidType}:${raid.seasonIndex}`;
+function battleRequests(raids: RaidScheduleListItem[], now: string): BattleRequest[] {
+  const windowStartMs = Date.parse(now) - RAID_PORTAL_USAGE_WINDOW_DAYS * MS_PER_DAY;
+  return raids.flatMap((raid) => {
+    const jpSeason = raid.jpSchedule?.seasonIndex;
+    if (
+      !SUPPORTED_RAID_TYPES.has(raid.raidType) ||
+      raid.seasonIndex == null ||
+      !raid.startAt ||
+      jpSeason == null ||
+      Date.parse(raid.startAt) < windowStartMs
+    ) {
+      return [];
+    }
+    const defenseTypes = [...new Set(raid.defenseTypeSets.map(({ primaryDefenseType }) => primaryDefenseType))];
+    return defenseTypes.map((defenseType) => ({
+      seasonKey: raidPortalSeasonKey(raid.raidType, raid.seasonIndex as number),
+      raidType: raid.raidType as RaidPortalRaidType,
+      jpSeason,
+      jpStartAt: raid.jpSchedule?.startAt ?? null,
+      defenseType,
+    }));
+  });
 }
 
-function isOngoingRaid(raid: RaidScheduleListItem, now: string) {
-  return Boolean(raid.startAt && raid.endAt && !isInstantAfter(raid.startAt, now) && isInstantAfter(raid.endAt, now));
+function battleFreshTtl(request: BattleRequest, now: string) {
+  if (!request.jpStartAt) return BATTLE_RECENT_FRESH_TTL;
+  const settled = Date.parse(now) - Date.parse(request.jpStartAt) > BATTLE_SETTLED_AFTER_DAYS * MS_PER_DAY;
+  return settled ? BATTLE_SETTLED_FRESH_TTL : BATTLE_RECENT_FRESH_TTL;
 }
 
-function isUpcomingRaid(raid: RaidScheduleListItem, now: string) {
-  return Boolean(raid.startAt && isInstantAfter(raid.startAt, now));
+// One battle's clears and student slots, cached on its own: a past season's numbers never change, so most of them come
+// from the cache even when the page's set of seasons does change.
+async function loadBattle(
+  env: Env,
+  request: BattleRequest,
+  now: string,
+  forceRefresh: boolean,
+): Promise<RaidPortalBattle> {
+  const usage = await fetchLazySourceCached(
+    env,
+    cacheKey(
+      "source",
+      "raid-battle-usage",
+      1,
+      cacheQuery({ raidType: request.raidType, season: request.jpSeason, defenseType: request.defenseType }),
+    ),
+    async () => {
+      const raw = await fetchRaidBattleUsage({
+        raidType: request.raidType,
+        season: request.jpSeason,
+        defenseType: request.defenseType as Defense,
+      });
+      const sampleSize = Object.values(raw.clearLevels).reduce((sum, count) => sum + count, 0);
+      return { clearLevels: raw.clearLevels, studentCounts: compactStudentCounts(raw.studentCounts, sampleSize) };
+    },
+    battleFreshTtl(request, now),
+    forceRefresh,
+  );
+  return { seasonKey: request.seasonKey, defenseType: request.defenseType, ...usage };
+}
+
+async function loadBattlesUncached(env: Env, requests: BattleRequest[], now: string, forceRefresh: boolean) {
+  const results = await mapWithConcurrencyLimit(requests, BATTLE_FETCH_CONCURRENCY, async (request) => {
+    try {
+      return await loadBattle(env, request, now, forceRefresh);
+    } catch {
+      return null;
+    }
+  });
+  const battles = results.filter((battle): battle is RaidPortalBattle => battle !== null);
+  const failedCount = results.length - battles.length;
+  const status: RaidPortalLoadStatus =
+    requests.length === 0 ? "unavailable" : battles.length === 0 ? "error" : failedCount > 0 ? "partial" : "ready";
+  return { battles, status };
+}
+
+async function loadBattles(
+  env: Env,
+  ctx: ExecutionContext | undefined,
+  requests: BattleRequest[],
+  now: string,
+  forceRefresh: boolean,
+): Promise<{ battles: RaidPortalBattle[]; status: RaidPortalLoadStatus }> {
+  const load = () => loadBattlesUncached(env, requests, now, forceRefresh);
+  try {
+    // The whole set in one read for most visits. A season entering or leaving the window shows at the set's next
+    // refresh, as the route cache refreshes it every few minutes.
+    return await fetchRouteCached(
+      env,
+      ctx,
+      cacheKey("route", "raid-portal-battles", 1, cacheQuery({})),
+      load,
+      forceRefresh,
+    );
+  } catch {
+    // A cold set can take longer than the route cache waits; the battles' own caches carry on from where it stopped.
+    return load();
+  }
 }
 
 async function loadRecentPartyVideos(
@@ -70,30 +194,31 @@ async function loadRecentPartyVideos(
   ctx: ExecutionContext | undefined,
   raid: RaidScheduleListItem,
   forceRefresh: boolean,
-): Promise<{
-  videos: RaidVideoItem[];
-  status: LoadStatus;
-}> {
+): Promise<RaidPortalVideos> {
   try {
     return await fetchRouteCached(
       env,
       ctx,
-      cacheKey("route", "raid-portal-videos", 2, cacheQuery({ uid: raid.uid })),
+      cacheKey("route", "raid-portal-videos", 3, cacheQuery({ uid: raid.uid })),
       async () => {
         const dateRange = await getVideoDateRange(env, raid, forceRefresh);
         if (!dateRange) {
           return { videos: [], status: "unavailable" as const };
         }
 
-        const result = await fetchRaidVideos({
-          raidType: raid.raidType,
-          boss: raid.raidBoss.uid,
-          from: dateRange.from,
-          to: dateRange.to,
-          limit: RECENT_VIDEO_FETCH_LIMIT,
-          offset: 0,
-          sort: "published_at_desc",
-        });
+        const result = await getRaidVideos(
+          env,
+          {
+            raidType: raid.raidType,
+            boss: raid.raidBoss.uid,
+            from: dateRange.from,
+            to: dateRange.to,
+            limit: RECENT_VIDEO_FETCH_LIMIT,
+            offset: 0,
+            sort: "published_at_desc",
+          },
+          { ctx },
+        );
         return {
           videos: result.videos.filter((video) => getRaidVideoParties(video).length > 0).slice(0, RECENT_VIDEO_LIMIT),
           status: "ready" as const,
@@ -106,151 +231,64 @@ async function loadRecentPartyVideos(
   }
 }
 
-async function loadUpcomingStudentUsage(upcomingRaids: RaidScheduleListItem[]): Promise<{
-  usages: RaidPortalSeasonUsage[];
-  status: LoadStatus;
-}> {
-  let attemptedCount = 0;
-  let failedCount = 0;
-  const usages = await Promise.all(
-    upcomingRaids.map(async (raid): Promise<RaidPortalSeasonUsage | null> => {
-      const jpSeason = raid.jpSchedule?.seasonIndex;
-      const defenseTypes = [...new Set(raid.defenseTypeSets.map(({ primaryDefenseType }) => primaryDefenseType))];
-      if (jpSeason == null || defenseTypes.length === 0) {
-        return null;
-      }
-
-      attemptedCount += defenseTypes.length;
-      const results = await Promise.allSettled(
-        defenseTypes.map((defenseType) =>
-          fetchRaidOverviewStudentUsage({
-            raidType: raid.raidType as RaidType,
-            season: jpSeason,
-            defenseType: defenseType as Defense,
-          }),
-        ),
-      );
-      const overviews = results.flatMap((result) => {
-        if (result.status === "fulfilled") {
-          return [result.value];
-        }
-        failedCount += 1;
-        return [];
-      });
-      if (overviews.length === 0) {
-        return null;
-      }
-
-      const studentCounts: Record<string, number> = {};
-      let sampleSize = 0;
-      for (const overview of overviews) {
-        sampleSize += overview.sampleSize;
-        for (const [studentUid, count] of Object.entries(overview.studentCounts)) {
-          studentCounts[studentUid] = (studentCounts[studentUid] ?? 0) + count;
-        }
-      }
-      const key = raidKey(raid);
-      return { raidKey: key, sampleSize, studentCounts };
-    }),
-  );
-
-  const availableUsages = usages.filter((usage): usage is RaidPortalSeasonUsage => usage !== null);
-  const status: LoadStatus =
-    availableUsages.length > 0 ? (failedCount > 0 ? "partial" : "ready") : attemptedCount > 0 ? "error" : "unavailable";
-  return { usages: availableUsages, status };
-}
-
 export async function getRaidPortalData(
   env: Env,
   ctx?: ExecutionContext,
   forceRefresh = false,
 ): Promise<RaidPortalData> {
   const now = nowUtcIso();
-  const [allSchedules, rawAllStudents, studentForms] = await Promise.all([
-    getAllRaidSchedules(env, forceRefresh),
+  const [allSchedules, allStudents, studentForms] = await Promise.all([
+    // Every season here links to its season page, so a forecast season without a season number is left out.
+    getNumberedKoreanRaidSchedules(env, { forceRefresh, ctx }),
     getAllStudentsMap(env, forceRefresh),
     getStudentForms(env),
   ]);
-  const schedules = allSchedules.filter(({ raidType }) => SUPPORTED_RAID_TYPES.has(raidType));
-  const current = schedules
-    .filter((raid) => isOngoingRaid(raid, now))
-    .sort((a, b) => compareInstantAsc(a.startAt ?? now, b.startAt ?? now));
-  const futureSchedules = schedules
-    .filter((raid) => isUpcomingRaid(raid, now))
-    .sort((a, b) => compareInstantAsc(a.startAt ?? now, b.startAt ?? now));
-  const upcoming = futureSchedules;
+  const raids = allSchedules.filter((raid) => SUPPORTED_RAID_TYPES.has(raid.raidType));
+  const seasons = raids
+    .map(toPortalSeason)
+    .filter((season): season is RaidPortalSeason => season !== null)
+    .sort((a, b) => Date.parse(b.startAt) - Date.parse(a.startAt));
+  const featured = pickFeaturedSeason(seasons, now);
+  const featuredRaid = featured ? raids.find((raid) => toPortalSeason(raid)?.key === featured.key) : undefined;
 
-  const [currentVideoResults, upcomingUsage] = await Promise.all([
-    Promise.all(current.map((raid) => loadRecentPartyVideos(env, ctx, raid, forceRefresh))),
-    loadUpcomingStudentUsage(upcoming),
+  const [featuredVideos, battleResult] = await Promise.all([
+    featuredRaid
+      ? loadRecentPartyVideos(env, ctx, featuredRaid, forceRefresh)
+      : Promise.resolve<RaidPortalVideos>({ videos: [], status: "unavailable" }),
+    loadBattles(env, ctx, battleRequests(raids, now), now, forceRefresh),
   ]);
-  const currentRaids = current.map((raid, index) => {
-    const videos = currentVideoResults[index]?.videos ?? [];
-    const partyStudentUids = new Set(
-      videos.flatMap((video) =>
-        getRaidVideoParties(video).flatMap((party) => party.slots.flatMap(({ studentUid }) => studentUid ?? [])),
-      ),
-    );
-    const partyStudents = Object.fromEntries(
-      [...partyStudentUids].flatMap((studentUid) => {
-        // Party records name the deployed form, which the student catalog omits for non-representative forms.
-        const form = studentForms[studentUid];
-        const student = form ?? rawAllStudents[studentUid];
-        return student
-          ? [
-              [
-                studentUid,
-                {
-                  name: student.name,
-                  attackType: student.attackType,
-                  defenseType: student.defenseType,
-                  role: student.role,
-                  ...(form ? { primaryUid: form.primaryUid, formIndex: form.formIndex } : {}),
-                },
-              ] as const,
-            ]
-          : [];
-      }),
-    );
-    return {
-      raid,
-      videos,
-      videoStatus: currentVideoResults[index]?.status ?? "error",
-      partyStudents,
-    };
-  });
-  const recurringStudents = getRecurringRaidStudents(upcomingUsage.usages).flatMap((student) => {
-    const name = rawAllStudents[student.studentUid]?.name;
-    if (!name) {
-      return [];
+
+  const studentUids = new Set<string>();
+  for (const battle of battleResult.battles) {
+    for (const studentUid of Object.keys(battle.studentCounts)) studentUids.add(studentUid);
+  }
+  for (const video of featuredVideos.videos) {
+    for (const party of getRaidVideoParties(video)) {
+      for (const slot of party.slots) if (slot.studentUid) studentUids.add(slot.studentUid);
     }
-    const raidUsages = upcomingUsage.usages.flatMap((usage) => {
-      const count = usage.studentCounts[student.studentUid] ?? 0;
-      return count > 0
-        ? [
-            {
-              raidKey: usage.raidKey,
-              count,
-              usageRate: usage.sampleSize > 0 ? count / usage.sampleSize : 0,
-            },
-          ]
-        : [];
-    });
-    return [
-      {
-        studentUid: student.studentUid,
-        name,
-        totalCount: student.totalCount,
-        raidKeys: student.raidKeys,
-        raidUsages,
-      },
-    ];
-  });
+  }
+  const students: Record<string, RaidPortalStudent> = {};
+  for (const studentUid of studentUids) {
+    // Party records and statistics can name a student's other form, which the student catalog leaves out.
+    const form = studentForms[studentUid];
+    const student = form ?? allStudents[studentUid];
+    if (student) {
+      students[studentUid] = {
+        name: student.name,
+        role: student.role,
+        // Usage of other forms stays out until statistics are aggregated by representative student (MLLG-159).
+        representative: form === undefined || form.primaryUid === studentUid,
+      };
+    }
+  }
 
   return {
-    currentRaids,
-    upcomingRaids: upcoming.map((raid) => ({ raid })),
-    recurringStudents,
-    recurringStudentsStatus: upcomingUsage.status,
+    now,
+    seasons,
+    featuredSeasonKey: featured?.key ?? null,
+    featuredVideos,
+    battles: battleResult.battles,
+    battleStatus: battleResult.status,
+    students,
   };
 }

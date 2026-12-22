@@ -4,7 +4,7 @@ import {
   createDefaultRecruitmentRateTable,
   drawRecruitmentTenPull,
 } from "~/domain/recruitment-simulator";
-import { Attack, Defense, RecruitmentTypeEnum } from "../../../app/graphql/graphql";
+import { Attack, Defense, RecruitmentTypeEnum, StudentAcquisitionType } from "../../../app/graphql/graphql";
 
 type PoolStudent = Parameters<typeof buildRecruitmentPoolSnapshot>[0]["students"][number];
 
@@ -15,7 +15,8 @@ function student(
     releaseAt = "2026-01-01T02:00:00.000Z",
     archiveAt = null,
     recruitments = [{ recruitmentType: RecruitmentTypeEnum.Usual }],
-  }: Partial<Pick<PoolStudent, "initialTier" | "releaseAt" | "archiveAt" | "recruitments">> = {},
+    acquisitionType = StudentAcquisitionType.Regular,
+  }: Partial<Pick<PoolStudent, "initialTier" | "releaseAt" | "archiveAt" | "recruitments" | "acquisitionType">> = {},
 ): PoolStudent {
   return {
     uid,
@@ -27,6 +28,7 @@ function student(
     releaseAt,
     archiveAt,
     recruitments,
+    acquisitionType,
   } as PoolStudent;
 }
 
@@ -50,7 +52,7 @@ describe("buildRecruitmentPoolSnapshot", () => {
     expect(snapshot.nonPickupStudentsByTier.tier3.map((s) => s.uid)).toEqual(["released"]);
   });
 
-  it("excludes students with no recruitment history or only given recruitments", () => {
+  it("excludes students with no recruitment history or only non-usual recruitments", () => {
     const snapshot = buildRecruitmentPoolSnapshot({
       recruitmentGroup: {
         uid: "group-1",
@@ -61,7 +63,6 @@ describe("buildRecruitmentPoolSnapshot", () => {
       students: [
         student("usual"),
         student("none", { recruitments: [] }),
-        student("given-only", { recruitments: [{ recruitmentType: RecruitmentTypeEnum.Given }] }),
         student("limited-only", { recruitments: [{ recruitmentType: RecruitmentTypeEnum.Limited }] }),
         student("fes-only", { recruitments: [{ recruitmentType: RecruitmentTypeEnum.Fes }] }),
       ],
@@ -83,6 +84,28 @@ describe("buildRecruitmentPoolSnapshot", () => {
 
     expect(snapshot.nonPickupStudentsByTier.tier1.map((s) => s.uid)).toEqual(["tier-1"]);
     expect(snapshot.nonPickupStudentsByTier.tier3).toEqual([]);
+  });
+
+  it("excludes a low-rarity student content runs hand out, unless a usual banner has it", () => {
+    const snapshot = buildRecruitmentPoolSnapshot({
+      recruitmentGroup: {
+        uid: "group-1",
+        recruitmentType: RecruitmentTypeEnum.Usual,
+        startAt: "2026-05-01T02:00:00.000Z",
+        recruitments: [],
+      },
+      students: [
+        student("tier-1", { initialTier: 1, recruitments: [] }),
+        student("handed-out", {
+          initialTier: 1,
+          recruitments: [],
+          acquisitionType: StudentAcquisitionType.EventReward,
+        }),
+        student("handed-out-usual", { initialTier: 1, acquisitionType: StudentAcquisitionType.EventReward }),
+      ],
+    });
+
+    expect(snapshot.nonPickupStudentsByTier.tier1.map((s) => s.uid)).toEqual(["tier-1", "handed-out-usual"]);
   });
 
   it("includes inactive pickup students in the non-pickup pool regardless of recruitment type", () => {

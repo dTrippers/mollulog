@@ -21,9 +21,20 @@ type WalkthroughTimelineCommunityPostBlocks = Array<
   { type: "plaintext"; text: string } | WalkthroughTimelineCommunityPostBlock
 >;
 
+// The feed shows the start of the body as plain text, as it showed the description before.
+export const WALKTHROUGH_COMMUNITY_TEXT_LENGTH = 300;
+
+// Cuts by code point, so an emoji is never split into a lone surrogate, which PostgreSQL's jsonb rejects.
+export function walkthroughCommunityText(bodyText: string): string {
+  const characters = Array.from(bodyText.trim());
+  return characters.length > WALKTHROUGH_COMMUNITY_TEXT_LENGTH
+    ? `${characters.slice(0, WALKTHROUGH_COMMUNITY_TEXT_LENGTH).join("").trimEnd()}…`
+    : characters.join("");
+}
+
 export function createWalkthroughTimelineCommunityPostBlocks({
   uid,
-  description,
+  bodyText,
   bossUid,
   terrain,
   defenseType,
@@ -31,7 +42,8 @@ export function createWalkthroughTimelineCommunityPostBlocks({
   document,
 }: {
   uid: string;
-  description: string;
+  // The body as plain text, with mentions as their names.
+  bodyText: string;
   bossUid: string;
   terrain: WalkthroughTimelineTerrain;
   defenseType: WalkthroughTimelineDefenseType;
@@ -43,7 +55,7 @@ export function createWalkthroughTimelineCommunityPostBlocks({
   ];
 
   return [
-    ...(description.trim().length > 0 ? [{ type: "plaintext" as const, text: description.trim() }] : []),
+    ...(bodyText.trim().length > 0 ? [{ type: "plaintext" as const, text: walkthroughCommunityText(bodyText) }] : []),
     {
       type: "walkthrough_timeline",
       timelineUid: uid,

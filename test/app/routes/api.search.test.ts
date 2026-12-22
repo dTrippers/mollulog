@@ -33,18 +33,12 @@ jest.mock("~/components/v2/layout/navigation/navigation-menu", () => ({
 jest.mock("~/models/student", () => ({
   getAllStudents: jest.fn(() =>
     Promise.resolve([
-      {
-        uid: "10001",
-        name: "출시학생",
-        familyName: null,
-        released: true,
-      },
-      {
-        uid: "10002",
-        name: "미출시학생",
-        familyName: null,
-        released: false,
-      },
+      { uid: "10001", name: "출시학생", familyName: null, altNames: [], order: 1, released: true },
+      { uid: "10002", name: "미출시학생", familyName: null, altNames: [], order: 2, released: false },
+      { uid: "10004", name: "히나", familyName: "소라사키", altNames: [], order: 4, released: true },
+      { uid: "10041", name: "미사키", familyName: "이마시노", altNames: [], order: 40, released: true },
+      { uid: "10072", name: "사키(수영복)", familyName: "소라이", altNames: ["수사키"], order: 72, released: true },
+      { uid: "20014", name: "사키", familyName: "소라이", altNames: [], order: 50, released: true },
     ]),
   ),
 }));
@@ -83,6 +77,25 @@ describe("api.search", () => {
       to: "/students/10002",
     });
     expect(mockedGetAllTimelineContentsMeta).toHaveBeenCalledWith(env, { ctx: undefined });
+  });
+
+  it("ranks a student whose given name is the query first, the original before its variants", async () => {
+    const response = await callLoader("사키");
+
+    expect(response.results.map((result) => result.name)).toEqual([
+      "소라이 사키",
+      "소라이 사키(수영복)",
+      "이마시노 미사키",
+      "소라사키 히나",
+    ]);
+  });
+
+  it("finds a student by an alternative name", async () => {
+    const response = await callLoader("수사키");
+
+    expect(response.results).toEqual([
+      { type: "student", name: "소라이 사키(수영복)", uid: "10072", to: "/students/10072" },
+    ]);
   });
 
   it("adds signed-in personal destinations to the request without caching them", async () => {

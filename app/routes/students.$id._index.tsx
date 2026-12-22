@@ -1,13 +1,15 @@
 import { ArrowRightIcon } from "@heroicons/react/24/outline";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, Link, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { StudentStatisticsState } from "~/components/v2/features/raids/StudentStatisticsState";
 import { RecruitmentHistoryList } from "~/components/v2/features/students/RecruitmentHistoryList";
 import { StudentPreparingState } from "~/components/v2/features/students/StudentPreparingState";
-import { StudentStatisticsState } from "~/components/v2/features/raids/StudentStatisticsState";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
+import { getPostgresConfirmedRecruitmentGroupRowsListingStudent } from "~/db/postgres/timeline-content-recruitment-groups";
 import { validateStudentEquipmentLevels } from "~/domain/student-calculator";
+import { buildStudentRelationshipStories } from "~/domain/student-relationship-stories";
 import {
   isStaleStudentStateRequestError,
   STUDENT_STATE_STALE_CODE,
@@ -19,18 +21,22 @@ import { toUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
 import { fetchRaidStatisticsByStudent, type RaidStatistics } from "~/lib/ranks/stats";
-import { getAllRaidSchedules } from "~/models/raid";
+import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
+import { getStudentRecruitmentGroupUids } from "~/models/recruitment";
 import { getRecruitedStudents, type RecruitedStudentCurrentStateInput } from "~/models/recruited-student";
 import { getRelationshipLevels, getStudentStateWriteMode } from "~/models/relationship-level";
-import { getStudentDetailData } from "~/models/student";
+import { getStudentDetailData, getStudentRelationshipStoryRows } from "~/models/student";
 import { saveStudentBasicInfo } from "~/models/student-basic-info";
 import { getStudentGradingsByStudentWithUsers } from "~/models/student-grading.server";
 import { getTagCountsByStudent } from "~/models/student-grading-tag.server";
-import { getTimelineContentsByRecruitmentGroupUids } from "~/models/timeline-content.server";
+import { readStudentRecruitmentPages } from "~/models/recruitment-pages.server";
+import { getTimelineContentsByRecruitmentGroupUids, getTimelineContentsByUids } from "~/models/timeline-content.server";
+import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 import { getStudentDetailContent } from "~/views/student-detail-content.server";
 import { getStudentRelevantTimelineContents } from "./students.$id";
 import StudentAiSummaryCard from "./students.$id._components/StudentAiSummaryCard";
 import StudentBasicInfo from "./students.$id._components/StudentBasicInfo";
+import { StudentRelationshipStorySection } from "./students.$id._components/StudentRelationshipStoryList";
 import StudentGradingChart from "./students.$id._components/StudentGradingChart";
 import { StudentKnowledgePopoverProvider } from "./students.$id._components/StudentKnowledgeAnnotations";
 import StudentRaidUsageChart from "./students.$id._components/StudentRaidUsageChart";
@@ -115,9 +121,11 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     studentUid: uid,
   });
   const currentUserPromise = getActiveSensei(env, request);
-  const allRaidsPromise = getAllRaidSchedules(env);
+  const allRaidsPromise = getNumberedKoreanRaidSchedules(env);
+  const relationshipStoryRowsPromise = getStudentRelationshipStoryRows(uid);
   currentUserPromise.catch(() => {});
   allRaidsPromise.catch(() => {});
+  relationshipStoryRowsPromise.catch(() => {});
 
   let studentDetailData: Awaited<ReturnType<typeof getStudentDetailData>>;
   try {
@@ -139,11 +147,61 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     throw routeError(404, "student.not_found", "해당하는 학생 정보가 없어요");
   }
 
+  // A failed story read fails only its section: the rest of the page, and a save's revalidation, keep working.
+  // Null when the read failed, so a failure never reads as a student without episodes. Joined in the final
+  // Promise.all below, so a slow story read does not hold back the page's other reads.
+  const relationshipStoriesResultPromise = relationshipStoryRowsPromise
+    .then((rows) => {
+      // StudentDetail returned the student, so a missing student here is an inconsistent BAQL read, not absent data.
+      if (!rows) throw new Error("relationship story read returned no student");
+      return {
+        relationshipStories: buildStudentRelationshipStories(rows),
+        relationshipStoriesStatus: "available" as const,
+      };
+    })
+    .catch((error: unknown) => {
+      logger.error("Failed to load student relationship stories", error);
+      return { relationshipStories: null, relationshipStoriesStatus: "failed" as const };
+    });
+
   const studentDetailContentPromise = getStudentDetailContent(publicReadEnv, uid, { ctx });
 
   const currentUser = await currentUserPromise;
   const writeModePromise = currentUser ? getStudentStateWriteMode(env) : Promise.resolve("legacy" as const);
-  const recruitmentGroupUids = student.recruitments.map(({ recruitmentGroup }) => recruitmentGroup.uid);
+  const primaryStudent = student.studentVariant.primaryStudent;
+  // The groups of the student's GL banners. A student's "픽업 외 모집 가능" appearances are the rows that list it, and a
+  // handed-out student appears on the pages whose run hands it out.
+  const recruitmentGroupUids = await getStudentRecruitmentGroupUids(publicReadEnv, primaryStudent.uid);
+  // The pages of forecast periods (featuring or listing the student, or confirmed into its groups) and of its runs.
+  const extraPagesPromise = readStudentRecruitmentPages(publicReadEnv, primaryStudent.uid, recruitmentGroupUids, {
+    ctx,
+  });
+  const nonPickupRowsPromise = getPostgresConfirmedRecruitmentGroupRowsListingStudent(
+    publicReadEnv,
+    primaryStudent.uid,
+    {
+      ctx,
+    },
+  );
+  const timelineContentsPromise = Promise.all([nonPickupRowsPromise, extraPagesPromise]).then(
+    async ([rows, extraPages]) => {
+      const extraPageUids = extraPages.map((page) => page.timelineContentUid);
+      const [byGroup, extra] = await Promise.all([
+        getTimelineContentsByRecruitmentGroupUids(
+          publicReadEnv,
+          [...recruitmentGroupUids, ...rows.map((row) => row.recruitmentGroupUid)],
+          { ctx },
+        ),
+        extraPageUids.length > 0 ? getTimelineContentsByUids(publicReadEnv, extraPageUids, { ctx }) : [],
+      ]);
+      // The recruitment history shows and orders the pages by their dates by the rule.
+      return applyTimelineDateRule(
+        env,
+        [...byGroup, ...extra.filter((content) => !byGroup.some((candidate) => candidate.uid === content.uid))],
+        { ctx },
+      );
+    },
+  );
   const variantPrimaryStudentUids = student.character.studentVariants.map((variant) => variant.primaryStudent.uid);
   const recruitedStudentsPromise = currentUser ? getRecruitedStudents(env, currentUser.id) : Promise.resolve([]);
   const relationshipLevelsPromise = currentUser
@@ -151,6 +209,8 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     : Promise.resolve(null);
 
   const [
+    nonPickupRows,
+    extraPages,
     timelineContents,
     tagCounts,
     allGradings,
@@ -159,15 +219,19 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     relationshipLevels,
     studentDetailContent,
     writeMode,
+    { relationshipStories, relationshipStoriesStatus },
   ] = await Promise.all([
-    getTimelineContentsByRecruitmentGroupUids(publicReadEnv, recruitmentGroupUids, { ctx }),
-    getTagCountsByStudent(env, uid),
-    getStudentGradingsByStudentWithUsers(env, uid, true, currentUser?.id),
+    nonPickupRowsPromise,
+    extraPagesPromise,
+    timelineContentsPromise,
+    getTagCountsByStudent(env, primaryStudent.uid),
+    getStudentGradingsByStudentWithUsers(env, primaryStudent.uid, true, currentUser?.id),
     allRaidsPromise,
     recruitedStudentsPromise,
     relationshipLevelsPromise,
     studentDetailContentPromise,
     writeModePromise,
+    relationshipStoriesResultPromise,
   ]);
 
   if (studentDetailContent.publishedSummaryError) {
@@ -181,7 +245,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     });
   }
 
-  const stateStudentUid = student.studentVariant.primaryStudent.uid;
+  const stateStudentUid = primaryStudent.uid;
   const myStudentState =
     recruitedStudents.find((recruitedStudent) => recruitedStudent.studentUid === stateStudentUid) ?? null;
   const sortedGradings = [...allGradings].sort((a, b) => {
@@ -196,6 +260,8 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       releaseAt: student.releaseAt ? toUtcIso(student.releaseAt) : null,
     },
     studentCatalog: studentDetailData.studentCatalog,
+    relationshipStories,
+    relationshipStoriesStatus,
     myStudentState,
     myRelationshipLevels: Object.fromEntries(
       (relationshipLevels ?? []).map((relationshipLevel) => [
@@ -203,15 +269,22 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
         relationshipLevel.currentLevel,
       ]),
     ),
-    recruitments: getStudentRelevantTimelineContents(timelineContents, recruitmentGroupUids, student.uid).map(
-      (content) => ({
-        uid: content.uid,
-        name: content.name,
-        since: content.startAt,
-        until: content.endAt,
-        imageUrl: content.imageUrl ?? null,
-      }),
-    ),
+    recruitments: getStudentRelevantTimelineContents(
+      timelineContents,
+      recruitmentGroupUids,
+      primaryStudent.uid,
+      [...nonPickupRows.map((row) => ({ timelineContentUid: row.timelineContentUid, pickup: false })), ...extraPages],
+    ).map(({ content, pickup }) => ({
+      uid: content.uid,
+      name: content.name,
+      since: content.startAt,
+      until: content.endAt,
+      // An endless content's endAt is when it leaves the timeline, not when its recruitment ends.
+      endless: content.endless,
+      imageUrl: content.imageUrl ?? null,
+      contentType: content.contentType,
+      pickup,
+    })),
     tagCounts,
     allGradings: sortedGradings.map((grading) => ({
       ...grading,
@@ -349,7 +422,7 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
       operation: "save",
     });
     return data<StudentBasicInfoActionData>(
-      { ok: false, error: "육성 상태를 저장하지 못했어요. 잠시 후 다시 시도해주세요", retryable: true },
+      { ok: false, error: "육성 상태를 프로필에 반영하지 못했어요.", retryable: true },
       { status: 500 },
     );
   }
@@ -366,6 +439,8 @@ export default function StudentDetail() {
     studentCatalog,
     myStudentState,
     myRelationshipLevels,
+    relationshipStories,
+    relationshipStoriesStatus,
     initialWriteMode,
     publishedSummary,
     knowledgeEntries,
@@ -407,10 +482,49 @@ export default function StudentDetail() {
     (grading) => currentUser && grading.user.username === currentUser.username,
   );
   const studentInfoReady = Boolean(studentCatalog && student.catalog);
+  // The page's current 인연 랭크 as StudentBasicInfo holds it, saved or not, for the 인연 스토리 section below. It is
+  // kept with the student it belongs to: after moving to another student the route stays mounted, so until that
+  // student's StudentBasicInfo reports its rank the section uses the new student's saved rank, not the last one's.
+  const primaryStudentUid = student.studentVariant.primaryStudent.uid;
+  const savedBond = myRelationshipLevels[primaryStudentUid] ?? null;
+  const [reportedBond, setReportedBond] = useState<{ studentUid: string; bond: number | null } | null>(null);
+  const currentBond = reportedBond?.studentUid === student.uid ? reportedBond.bond : savedBond;
+  const handleBondChange = useCallback(
+    (bond: number | null) => setReportedBond({ studentUid: student.uid, bond }),
+    [student.uid],
+  );
 
+  // The saved 성장도 that StudentBasicInfo lays the page's edits over. It is memoized so that it changes only when the
+  // route reloads its data, and then the fields the page has not edited follow the reloaded values.
+  const savedState = useMemo(
+    () => ({
+      level: myStudentState?.level ?? null,
+      tier: myStudentState?.tier ?? null,
+      bond: myRelationshipLevels[primaryStudentUid] ?? null,
+      skillEx: myStudentState?.skillEx ?? null,
+      skillNormal: myStudentState?.skillNormal ?? null,
+      skillEnhanced: myStudentState?.skillEnhanced ?? null,
+      skillSub: myStudentState?.skillSub ?? null,
+      equip1: myStudentState?.equip1 ?? null,
+      equip2: myStudentState?.equip2 ?? null,
+      equip3: myStudentState?.equip3 ?? null,
+      equip1Level: myStudentState?.equip1Level ?? null,
+      equip2Level: myStudentState?.equip2Level ?? null,
+      equip3Level: myStudentState?.equip3Level ?? null,
+      equipSpecial: myStudentState?.equipSpecial ?? null,
+      weaponLevel: myStudentState?.weaponLevel ?? null,
+      abilityHp: myStudentState?.abilityHp ?? null,
+      abilityAtk: myStudentState?.abilityAtk ?? null,
+      abilityHeal: myStudentState?.abilityHeal ?? null,
+    }),
+    [myStudentState, myRelationshipLevels, primaryStudentUid],
+  );
+
+  // The first five sections, then the last three: the main column and, from 90rem of page width, the right column
+  // (students.$id.tsx's V2Page width "reading-columns"). Narrower, they stack in this same order.
   return (
-    <>
-      <div className={studentInfoReady ? undefined : "space-y-6"}>
+    <div className="v2-main-columns">
+      <div className={studentInfoReady ? "min-w-0" : "min-w-0 space-y-6"}>
         <StudentKnowledgePopoverProvider>
           {studentInfoReady && studentCatalog && student.catalog ? (
             <StudentBasicInfo
@@ -423,6 +537,7 @@ export default function StudentDetail() {
               released={student.released}
               recruited={myStudentState !== null}
               relatedRelationshipLevels={myRelationshipLevels}
+              onBondChange={handleBondChange}
               nullableSemantics={writeMode === "nullable"}
               knowledgeEntries={knowledgeEntries}
               knowledgeLookupStatus={knowledgeLookupStatus}
@@ -442,26 +557,7 @@ export default function StudentDetail() {
                   variant="embedded"
                 />
               }
-              savedState={{
-                level: myStudentState?.level ?? null,
-                tier: myStudentState?.tier ?? null,
-                bond: myRelationshipLevels[student.studentVariant.primaryStudent.uid] ?? null,
-                skillEx: myStudentState?.skillEx ?? null,
-                skillNormal: myStudentState?.skillNormal ?? null,
-                skillEnhanced: myStudentState?.skillEnhanced ?? null,
-                skillSub: myStudentState?.skillSub ?? null,
-                equip1: myStudentState?.equip1 ?? null,
-                equip2: myStudentState?.equip2 ?? null,
-                equip3: myStudentState?.equip3 ?? null,
-                equip1Level: myStudentState?.equip1Level ?? null,
-                equip2Level: myStudentState?.equip2Level ?? null,
-                equip3Level: myStudentState?.equip3Level ?? null,
-                equipSpecial: myStudentState?.equipSpecial ?? null,
-                weaponLevel: myStudentState?.weaponLevel ?? null,
-                abilityHp: myStudentState?.abilityHp ?? null,
-                abilityAtk: myStudentState?.abilityAtk ?? null,
-                abilityHeal: myStudentState?.abilityHeal ?? null,
-              }}
+              savedState={savedState}
             />
           ) : (
             <div className="flex flex-col gap-6">
@@ -469,8 +565,12 @@ export default function StudentDetail() {
               <section>
                 <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
                   <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">학생 평가 요약</h2>
-                  <Link to={`/students/${student.uid}/gradings`} className="inline-flex min-h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg">
+                  <Link
+                    to={`/students/${student.uid}/gradings`}
+                    className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg active:bg-v2-filled-hover v2-interaction-transition"
+                  >
                     전체 평가 보기
+                    <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                   </Link>
                 </div>
                 <StudentGradingChart
@@ -488,38 +588,43 @@ export default function StudentDetail() {
         </StudentKnowledgePopoverProvider>
       </div>
 
-      <div className="mt-6">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">역대 편성 통계</h2>
-          <Link
-            to={`/students/${student.uid}/statistics`}
-            {...getV2LinkTransitionProps("crossfade")}
-            className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg"
-          >
-            상세 통계 보기<ArrowRightIcon className="size-3.5" aria-hidden="true" />
-          </Link>
-        </div>
+      <div className="flex min-w-0 flex-col gap-6">
         <div>
-          {statisticsLoading ? (
-            <StudentStatisticsState state="loading" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
-          ) : statisticsFailed ? (
-            <StudentStatisticsState state="failed" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
-          ) : rawStatistics.length === 0 ? (
-            <StudentStatisticsState state="empty" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
-          ) : (
-            <StudentRaidUsageChart
-              releaseAt={student.releaseAt}
-              raids={allRaids}
-              statistics={rawStatistics}
-              title={null}
-            />
-          )}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">역대 편성 통계</h2>
+            <Link
+              to={`/students/${student.uid}/statistics`}
+              {...getV2LinkTransitionProps("crossfade")}
+              className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg active:bg-v2-filled-hover v2-interaction-transition"
+            >
+              상세 통계 보기
+              <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <div>
+            {statisticsLoading ? (
+              <StudentStatisticsState state="loading" variant="chart" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
+            ) : statisticsFailed ? (
+              <StudentStatisticsState state="failed" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
+            ) : rawStatistics.length === 0 ? (
+              <StudentStatisticsState state="empty" onRetry={() => setStatisticsAttempt((value) => value + 1)} />
+            ) : (
+              <StudentRaidUsageChart
+                releaseAt={student.releaseAt}
+                raids={allRaids}
+                statistics={rawStatistics}
+                title={null}
+              />
+            )}
+          </div>
         </div>
-      </div>
 
-      {recruitments.length > 0 && (
-        <RecruitmentHistoryList recruitments={recruitments} />
-      )}
-    </>
+        {studentInfoReady ? (
+          <StudentRelationshipStorySection stories={relationshipStories} status={relationshipStoriesStatus} bond={currentBond} />
+        ) : null}
+
+        {recruitments.length > 0 && <RecruitmentHistoryList recruitments={recruitments} />}
+      </div>
+    </div>
   );
 }

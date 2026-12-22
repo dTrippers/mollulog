@@ -1,8 +1,10 @@
+import { isStudentReleased } from "~/domain/student-release";
 import { graphql } from "~/graphql";
 import type { StudentDirectoryQuery, StudentTerrainAdaptationRank } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
-import { toUtcIso } from "~/lib/date-time";
+import { toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { getForecastReleaseDates, koreanReleaseAt } from "~/models/forecast-release-dates.server";
 import type { Student } from "./student";
 
 /**
@@ -60,7 +62,6 @@ const studentDirectoryQuery = graphql(`
       birthday
       role
       equipments
-      released
       catalog {
         profile {
           age
@@ -77,9 +78,14 @@ const studentDirectoryQuery = graphql(`
   }
 `);
 
-const STUDENT_DIRECTORY_CACHE_KEY = cacheKey("source", "student-directory", 2, "all");
+/** A directory student as the source cache stores it, without the release state that goes stale. */
+type CachedStudentDirectoryStudent = Omit<StudentDirectoryStudent, "released">;
 
-function normalizeStudentDirectoryStudent(student: StudentDirectoryQuery["students"][number]): StudentDirectoryStudent {
+const STUDENT_DIRECTORY_CACHE_KEY = cacheKey("source", "student-directory", 3, "all");
+
+function normalizeStudentDirectoryStudent(
+  student: StudentDirectoryQuery["students"][number],
+): CachedStudentDirectoryStudent {
   return {
     uid: student.uid,
     name: student.name,
@@ -104,7 +110,6 @@ function normalizeStudentDirectoryStudent(student: StudentDirectoryQuery["studen
     birthday: student.birthday,
     role: student.role,
     equipments: student.equipments,
-    released: student.released,
     catalog: student.catalog
       ? {
           profile: {
@@ -122,7 +127,7 @@ function normalizeStudentDirectoryStudent(student: StudentDirectoryQuery["studen
   };
 }
 
-async function fetchStudentDirectoryFromBaql(): Promise<StudentDirectoryStudent[]> {
+async function fetchStudentDirectoryFromBaql(): Promise<CachedStudentDirectoryStudent[]> {
   const result = await runQuery(studentDirectoryQuery, {});
   if (result.error) {
     throw result.error;
@@ -134,16 +139,36 @@ async function fetchStudentDirectoryFromBaql(): Promise<StudentDirectoryStudent[
   return result.data.students.map(normalizeStudentDirectoryStudent);
 }
 
-export async function syncStudentDirectory(env: Env, forceRefresh = true): Promise<StudentDirectoryStudent[]> {
-  return fetchSourceCached(env, STUDENT_DIRECTORY_CACHE_KEY, fetchStudentDirectoryFromBaql, forceRefresh, {
-    rejectOnForcedRefresh: true,
+function toStudentDirectoryStudents(
+  cachedStudents: CachedStudentDirectoryStudent[],
+  forecastDates: ReadonlyMap<string, UtcIsoString>,
+  now = Date.now(),
+): StudentDirectoryStudent[] {
+  // The Korean release time: BAQL's, else the forecast's (rule 7); `released` is decided from it.
+  return cachedStudents.map((student) => {
+    const releaseAt = koreanReleaseAt(student.releaseAt, forecastDates, student.uid);
+    return { ...student, releaseAt, released: isStudentReleased(releaseAt, now) };
   });
+}
+
+export async function syncStudentDirectory(env: Env, forceRefresh = true): Promise<StudentDirectoryStudent[]> {
+  const [students, forecastDates] = await Promise.all([
+    fetchSourceCached(env, STUDENT_DIRECTORY_CACHE_KEY, fetchStudentDirectoryFromBaql, forceRefresh, {
+      rejectOnForcedRefresh: true,
+    }),
+    getForecastReleaseDates(env),
+  ]);
+  return toStudentDirectoryStudents(students, forecastDates);
 }
 
 export async function getStudentDirectoryStudents(
   env: Env,
   includeUnreleased = false,
 ): Promise<StudentDirectoryStudent[]> {
-  const students = await fetchSourceCached(env, STUDENT_DIRECTORY_CACHE_KEY, fetchStudentDirectoryFromBaql, false);
+  const [cachedStudents, forecastDates] = await Promise.all([
+    fetchSourceCached(env, STUDENT_DIRECTORY_CACHE_KEY, fetchStudentDirectoryFromBaql, false),
+    getForecastReleaseDates(env),
+  ]);
+  const students = toStudentDirectoryStudents(cachedStudents, forecastDates);
   return includeUnreleased ? students : students.filter(({ released }) => released);
 }

@@ -19,9 +19,10 @@ import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { formatInstant } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { renderMarkdownToSafeHtml } from "~/lib/markdown.server";
+import { copyTextToClipboard } from "~/lib/clipboard.client";
 import { captureClientError } from "~/lib/observability.client";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL } from "~/lib/seo";
+import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL, socialMeta } from "~/lib/seo";
 import { getPostDetailView } from "~/views/post-detail";
 
 function notFoundResponse() {
@@ -38,32 +39,6 @@ function newsBackLink(state: unknown, navigate: NavigateFunction): PageHeaderBac
     return { title: "업데이트 소식", onClick: () => navigate(-1) };
   }
   return { title: "업데이트 소식", to: "/news" };
-}
-
-async function copyPostUrl(url: string) {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url);
-      return;
-    }
-  } catch {
-    // Try the selection-based copy method if Clipboard API access is blocked.
-  }
-
-  const textarea = document.createElement("textarea");
-  textarea.value = url;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  document.body.appendChild(textarea);
-  textarea.select();
-  try {
-    if (!document.execCommand("copy")) {
-      throw new Error("clipboard unavailable");
-    }
-  } finally {
-    textarea.remove();
-  }
 }
 
 export const loader = async ({ context, params }: LoaderFunctionArgs) => {
@@ -89,12 +64,12 @@ export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
     ];
   }
 
-  const title = `${data.post.title} | 몰루로그`;
   const description = `${data.post.title} 게시물 내용을 확인해보세요.`;
   const imageUrl = data.post.thumbnailImageUrl ?? DEFAULT_OPEN_GRAPH_IMAGE_URL;
   return [
-    { title },
+    { title: `${data.post.title} | 몰루로그` },
     { name: "description", content: description },
+    ...socialMeta({ title: data.post.title, description, pathname: location.pathname, type: "article" }),
     { property: "og:image", content: imageUrl },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:image", content: imageUrl },
@@ -158,7 +133,7 @@ export default function PostDetailPage() {
       return;
     }
     try {
-      await copyPostUrl(url);
+      await copyTextToClipboard(url);
       setShareStatus("copied");
       trackGoogleAnalyticsEvent("share", { content_type: "post", method: "copy" });
     } catch {
@@ -182,8 +157,8 @@ export default function PostDetailPage() {
         back={backLink}
         title={post.title}
         meta={
-          <time dateTime={post.createdAt} className="tabular-nums">
-            {formatInstant(post.createdAt, { timeZone, format: "YYYY/MM/DD" })}
+          <time dateTime={post.publishedAt} className="tabular-nums">
+            {formatInstant(post.publishedAt, { timeZone, format: "YYYY/MM/DD" })}
           </time>
         }
       />

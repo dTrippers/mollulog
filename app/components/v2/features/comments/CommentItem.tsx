@@ -15,12 +15,16 @@ import { ActionMenu, type ActionMenuItem } from "../../primitives/ActionMenu";
 import { IconButton } from "../../primitives/IconButton";
 import { SenseiAvatar } from "./SenseiAvatar";
 
+// What an entry is called in its own labels: 댓글 in a feed post, 의견 on event and student pages.
+export type CommentNoun = "의견" | "댓글";
+
 export type CommentItemProps = {
   comment: NestedComment;
   // Relative posting time for the name line.
   timeLabel: string;
   // Top-level opinions can be replied to and pinned. Replies can be edited and deleted.
   level: "top" | "reply";
+  noun?: CommentNoun;
   canReply: boolean;
   replying: boolean;
   editing: boolean;
@@ -43,6 +47,7 @@ export function CommentItem({
   comment,
   timeLabel,
   level,
+  noun = "의견",
   canReply,
   replying,
   editing,
@@ -102,21 +107,21 @@ export function CommentItem({
         <>
           <IconButton
             icon={PencilSquareIcon}
-            label="의견 수정"
+            label={`${noun} 수정`}
             onClick={onEdit}
             disabled={submitting}
             className="max-lg:hidden"
           />
           <IconButton
             icon={TrashIcon}
-            label="의견 삭제"
+            label={`${noun} 삭제`}
             danger
             onClick={onDelete}
             disabled={submitting}
             className="max-lg:hidden"
           />
           <ActionMenu
-            label="의견 메뉴"
+            label={`${noun} 메뉴`}
             icon={EllipsisHorizontalIcon}
             items={menuItems}
             className="lg:hidden"
@@ -147,7 +152,10 @@ export function CommentItem({
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-4">
-            <Link to={`/@${username}`} className="text-[0.8125rem] font-semibold text-v2-fg hover:underline">
+            <Link
+              to={`/@${username}`}
+              className="text-[0.8125rem] font-semibold text-v2-fg underline decoration-transparent hover:decoration-current v2-interaction-transition"
+            >
               {username}
             </Link>
             {own ? <span className="text-v2-fg-tertiary">나</span> : null}

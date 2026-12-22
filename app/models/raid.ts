@@ -93,8 +93,17 @@ function flattenDefenseTypeSets(defenseTypeSets: RaidDefenseTypeSet[]): RaidDefe
   );
 }
 
+/**
+ * A raid boss with the name MolluLog shows: the Korean name, else the Japanese one (a boss BAQL created from a JP notice
+ * has only that until the client gives the Korean one); null with neither. `nameJa` stays BAQL's Japanese name.
+ */
+export function normalizeRaidBoss<B extends { name: string | null; nameJa: string | null }>(raidBoss: B): B {
+  return { ...raidBoss, name: raidBoss.name ?? raidBoss.nameJa };
+}
+
 function normalizeRaidSchedule<
   T extends {
+    raidBoss: { name: string | null; nameJa: string | null };
     startAt: Date | string | null;
     endAt: Date | string | null;
     jpSchedule: ({ startAt: Date | string | null } & RawRaidJpSchedule) | null;
@@ -112,6 +121,7 @@ function normalizeRaidSchedule<
   const defenseTypeSets = normalizeDefenseTypeSets(schedule.defenseTypeSets);
   return {
     ...schedule,
+    raidBoss: normalizeRaidBoss(schedule.raidBoss),
     startAt: schedule.startAt ? toUtcIso(schedule.startAt) : null,
     endAt: schedule.endAt ? toUtcIso(schedule.endAt) : null,
     jpSchedule: schedule.jpSchedule
@@ -169,7 +179,7 @@ const allRaidSchedulesQuery = graphql(`
     raidSchedules(region: $region, endAfter: $endAfter, raidType: $raidType) {
       nodes {
         uid raidType seasonIndex region terrain startAt endAt attackType
-        raidBoss { uid name }
+        raidBoss { uid name nameJa: name(lang: "ja") }
         defenseTypeSets { difficulty defenseTypes }
         jpSchedule { uid seasonIndex startAt }
       }
@@ -177,24 +187,27 @@ const allRaidSchedulesQuery = graphql(`
   }
 `);
 
-function allRaidSchedulesCacheKey(raidType: string | null) {
-  if (!raidType) {
+// BAQL names the Korean server's schedules "gl". A "jp" schedule carries no jpSchedule of its own.
+export type RaidScheduleRegion = "gl" | "jp";
+
+function allRaidSchedulesCacheKey(raidType: string | null, region: RaidScheduleRegion) {
+  if (!raidType && region === "gl") {
     return ALL_RAID_SCHEDULES_CACHE_KEY;
   }
 
-  return cacheKey("source", "raid-schedule", 1, cacheQuery({ region: "gl", raidType }));
+  return cacheKey("source", "raid-schedule", 1, cacheQuery(raidType ? { region, raidType } : { region }));
 }
 
 export function getAllRaidSchedules(
   env: Env,
   forceRefresh = false,
-  { raidType = null }: { raidType?: string | null } = {},
+  { raidType = null, region = "gl" }: { raidType?: string | null; region?: RaidScheduleRegion } = {},
 ) {
   return fetchSourceCached(
     env,
-    allRaidSchedulesCacheKey(raidType),
+    allRaidSchedulesCacheKey(raidType, region),
     async () => {
-      const { data, error } = await runQuery(allRaidSchedulesQuery, { region: "gl", endAfter: null, raidType });
+      const { data, error } = await runQuery(allRaidSchedulesQuery, { region, endAfter: null, raidType });
       if (error || !data) {
         throw error ?? "failed to fetch raid schedules";
       }
@@ -262,7 +275,11 @@ export async function findRaidScheduleSummaryByTypeAndJpSeason(
 
 export async function warmRaidCache(env: Env, forceRefresh = true) {
   const now = nowUtcIso();
-  const schedules = await getAllRaidSchedules(env, forceRefresh);
+  const [schedules] = await Promise.all([
+    getAllRaidSchedules(env, forceRefresh),
+    // Raid records of the Japanese server list its own seasons.
+    getAllRaidSchedules(env, forceRefresh, { region: "jp" }),
+  ]);
 
   await Promise.all(
     schedules

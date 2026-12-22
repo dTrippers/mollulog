@@ -141,7 +141,7 @@ export default function RaidStatisticsSlotCount({
           exclusive
           size="sm"
         />
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <TierCounts
             tierCounts={tierCounts[slotMode]}
             // From maxTier to 3

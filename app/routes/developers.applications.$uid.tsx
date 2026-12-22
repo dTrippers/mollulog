@@ -1,10 +1,11 @@
 import { PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
-import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { CopyTextButton } from "~/components/v2/features/developers/CopyTextButton";
 import { PageHeader } from "~/components/v2/layout/PageHeader";
 import { PageMain } from "~/components/v2/layout/PageMain";
+import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { Button } from "~/components/v2/primitives/Button";
 import { IconButton } from "~/components/v2/primitives/IconButton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
@@ -21,7 +22,9 @@ import {
   type OAuthApplication,
 } from "~/models/mollulog-oauth";
 import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
+import { OAUTH_GUIDE_ANCHOR } from "./developers._components/OAuthGuide";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction = () => [{ title: "애플리케이션 | 몰루로그" }];
 
@@ -36,6 +39,9 @@ type ApplicationView = Pick<OAuthApplication, "uid" | "name" | "clientId" | "red
   updatedAt: string;
   clientSecretIssuedAt: string;
 };
+
+// An OAuth application of the signed-in person only (`getOwnedOAuthApplication`).
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export async function loader({ context, request, params }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;
@@ -219,9 +225,18 @@ export default function DeveloperApplicationDetail() {
       />
       <div className="space-y-v2-block-gap">
         <section className="space-y-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p" aria-labelledby="application-credentials-title">
-          <h2 id="application-credentials-title" className="text-base font-semibold">
-            인증 정보
-          </h2>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="application-credentials-title" className="text-base font-semibold">
+              인증 정보
+            </h2>
+            <Link
+              to={`/developers/applications#${OAUTH_GUIDE_ANCHOR}`}
+              className="text-sm font-medium text-v2-link underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+              {...getV2LinkTransitionProps("crossfade")}
+            >
+              OAuth 문서
+            </Link>
+          </div>
           <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
             <dt className="text-sm text-v2-fg-secondary sm:pt-1.5">Client ID</dt>
             <dd className="flex min-w-0 items-start justify-between gap-3">

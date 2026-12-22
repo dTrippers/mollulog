@@ -1,4 +1,5 @@
 import { Bars3BottomLeftIcon, CalendarDaysIcon, TableCellsIcon } from "@heroicons/react/24/outline";
+import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import { FunnelIcon } from "@heroicons/react/24/solid";
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -13,6 +14,7 @@ import {
   useRouteError,
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { AronaMark } from "~/components/v2/features/ai/AronaMark";
 import type { CommentVisibility } from "~/components/v2/features/comments/CommentComposer";
 import { OpinionSheet } from "~/components/v2/features/comments/OpinionSheet";
 import {
@@ -30,6 +32,7 @@ import {
 } from "~/components/v2/features/futures/FutureStates";
 import { FutureTimeline } from "~/components/v2/features/futures/FutureTimeline";
 import { eventFilterOptions, raidFilterOptions } from "~/components/v2/features/futures/filter-options";
+import { RecruitRecommendationBanner } from "~/components/v2/features/futures/RecruitRecommendationBanner";
 import type { FutureBannerId, FutureOpinionState, FutureViewContent } from "~/components/v2/features/futures/types";
 import type { FutureStudentEntry } from "~/components/v2/features/students/types";
 import {
@@ -60,7 +63,8 @@ import {
   isFutureContentLinkable,
   matchesContentFilter,
 } from "~/domain/futures/futures-view-model";
-import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
+import { isRecruitGoal, RECRUIT_GOAL_STORAGE_KEY } from "~/domain/recruit-recommendation";
+import { isRecruitPickupMarked, recruitPickupKey } from "~/domain/recruit-recommendation-timeline";
 import {
   applyRecruitmentResultStudentCompletion,
   canCompleteRecruitmentStudent,
@@ -71,7 +75,7 @@ import { futuresRevealedSpoilerKey, parseRevealedSpoilerContentUids } from "~/li
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
-import { canonicalLink } from "~/lib/seo";
+import { canonicalLink, socialMeta } from "~/lib/seo";
 import { recruitmentLabelLocale } from "~/locales/ko";
 import type { ContentCommentSummary, NestedComment } from "~/models/content";
 import type { EventType, RaidType } from "~/models/content.d";
@@ -84,6 +88,7 @@ import { getHideRecruitmentOpinions } from "~/models/sensei";
 import { type FutureContent, getFutureContents } from "~/views/futures";
 import type { ActionData as ContentsActionData } from "./api.contents";
 import type { ActionData as CommentActionData, CommentResponse } from "./api.contents.$uid.comments";
+import type { RecruitMarksLoaderData } from "./api.recruit-recommendations";
 import type { ActionData as RecruitmentResultActionData } from "./api.recruitment-results";
 import {
   applyFavoriteCountChange,
@@ -92,7 +97,7 @@ import {
   type FavoritedCountEntry,
   syncFavoriteCounts,
 } from "./futures._components/favorited-counts";
-import { createFutureDetailNavigationState } from "./futures._components/futures-navigation";
+import { createFutureDetailNavigationState, getFutureDetailContentUid } from "./futures._components/futures-navigation";
 import { useFuturesViewState } from "./futures._components/futures-view-state";
 import { useRecruitmentOpinionSetting } from "./futures._components/recruitment-opinion-setting";
 import {
@@ -119,10 +124,7 @@ export const meta: MetaFunction = ({ location }) => {
   return [
     { title: `${title} | 몰루로그` },
     { name: "description", content: description },
-    { name: "og:title", content: title },
-    { name: "og:description", content: description },
-    { name: "twitter:title", content: title },
-    { name: "twitter:description", content: description },
+    ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),
   ];
 };
@@ -184,6 +186,9 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
         },
       );
     const hideRecruitmentOpinions = hideRecruitmentOpinionsResult.value;
+    // The event image depends on whether a first run has started, so it is decided here, once, from the server's clock:
+    // the server render and the hydration then read the same files.
+    const now = nowUtcIso();
     const contents: FutureContentsLoaderContent[] = rawContents.map((content: FutureContent) => ({
       uid: content.uid,
       name: content.name,
@@ -194,14 +199,18 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
       contentType: content.contentType,
       runType: content.runType,
       contentUid: content.contentUid,
+      shopContentUid: content.shopContentUid,
       recruitmentGroupUid: content.recruitmentGroupUid,
       recruitmentPeriod: content.recruitmentPeriod,
       confirmed: content.confirmed,
       isSpoiler: content.isSpoiler,
       tags: content.tags,
       minigameType: content.minigameType,
-      recruitments: content.recruitments.map(normalizeFutureRecruitment),
+      recruitments: content.recruitments,
       raidInfo: content.raidInfo,
+      raidSeasonUid: content.raidSeasonUid ?? null,
+      eventImage: content.contentType !== "raid" ? timelineContentEventImage(content, now) : null,
+      simulatorAvailable: content.simulatorAvailable,
     }));
 
     const allStudentUids = contents
@@ -212,9 +221,16 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
 
     const currentUserId = currentUser?.id;
     const signedIn = currentUser !== null;
-    const recruitmentGroupUids = contents
-      .map((content) => content.recruitmentGroupUid)
-      .filter((uid): uid is string => uid !== null);
+    // The BAQL groups the shown recruitments belong to: a content's own, and the groups its forecast periods confirm.
+    const recruitmentGroupUids = [
+      ...new Set(
+        contents.flatMap((content) =>
+          content.recruitments.flatMap((recruitment) =>
+            recruitment.recruitmentGroupUid ? [recruitment.recruitmentGroupUid] : [],
+          ),
+        ),
+      ),
+    ];
     const commentSummariesPromise: Promise<CommentSummariesState> = ctx.tracing
       .enterSpan("comment_summaries", () =>
         getContentsCommentSummaries(
@@ -340,13 +356,6 @@ function toFavoritedCountEntries(counts: FavoritedCountLoaderData[]): FavoritedC
   }));
 }
 
-function normalizeFutureRecruitment(recruitment: FutureRecruitment): FutureRecruitment {
-  return {
-    ...recruitment,
-    favoriteKey: recruitment.favoriteKey ?? getRecruitmentFavoriteKey(recruitment),
-  };
-}
-
 type FavoritedStudentState = { contentUid: string; studentUid: string };
 type FutureContentForView = Pick<
   FutureContent,
@@ -366,7 +375,11 @@ type FutureContentForView = Pick<
   | "recruitmentPeriod"
   | "raidInfo"
 >;
-type FutureContentsLoaderContent = FutureContentForView & Pick<FutureContent, "contentUid" | "recruitmentGroupUid">;
+type FutureContentsLoaderContent = FutureContentForView &
+  Pick<FutureContent, "contentUid" | "shopContentUid" | "recruitmentGroupUid" | "raidSeasonUid"> & {
+    eventImage: EventImage | null;
+    simulatorAvailable: boolean;
+  };
 type RecruitmentResultState = {
   uid: string;
   recruitmentGroupUid: string;
@@ -510,7 +523,8 @@ function describeSelectedFilters(filter: ContentFilterState): string[] {
   return labels;
 }
 
-// Tabs for the three views. The skeleton and the screen share this, so the tab bar never changes shape.
+// Tabs for the three views, and on the stacked layout a link to 모집 추천, which the side-by-side layout offers in the
+// Aside. The skeleton and the screen share this, so the tab bar never changes shape.
 type FutureTabView = "timeline" | "compact" | "table";
 function buildFutureTabs(
   view: FutureTabView,
@@ -538,6 +552,14 @@ function buildFutureTabs(
       active: view === "table",
       onClick: () => onViewChange("table"),
       hiddenStacked: true,
+    },
+    {
+      key: "recruit-recommendation",
+      text: "모집 추천 (β)",
+      Icon: AronaMark,
+      link: "/ai/recruit",
+      stackedOnly: true,
+      accentIcon: true,
     },
   ];
 }
@@ -570,7 +592,7 @@ export function ErrorBoundary() {
 
   return (
     <V2Page width="wide">
-      <PageHeader title="미래시" description="일본 서버를 바탕으로 추정된 일정으로 추후 변경될 수 있어요" />
+      <PageHeader title="미래시" description="일본 서버를 기준으로 추정한 일정이라 추후 변경될 수 있어요" />
       <LoadFailureState onRetry={() => navigate(pathWithSearch, { replace: true })} />
     </V2Page>
   );
@@ -606,7 +628,7 @@ function FutureContentsResolved({
 function FutureSkeletonPage({ viewState }: { viewState: FutureViewState }) {
   return (
     <V2Page width="wide" onStackedChange={viewState.onStackedChange}>
-      <PageHeader title="미래시" description="일본 서버를 바탕으로 추정된 일정으로 추후 변경될 수 있어요" />
+      <PageHeader title="미래시" description="일본 서버를 기준으로 추정한 일정이라 추후 변경될 수 있어요" />
       <PageToolbar>
         <ScreenTabs items={buildFutureTabs(viewState.view, viewState.setView)} />
       </PageToolbar>
@@ -625,6 +647,7 @@ function FutureSkeletonPage({ viewState }: { viewState: FutureViewState }) {
             opinionSettingFocusRequest={0}
           />
         </PanelSheet>
+        <RecruitRecommendationBanner />
       </PageAside>
       <MobileActionBar panels={[{ panelId: FILTER_PANEL_ID, title: "필터", Icon: FunnelIcon }]} />
       <PageMain>
@@ -792,6 +815,25 @@ function FutureContentsScreen({
     );
     setRecruitmentResults(results.value);
   }, [resolvedViewer]);
+
+  // The "AI 추천" marks of the Sensei's 모집 추천 goal. A signed-in Sensei's goal is saved, so the request leaves it out;
+  // a guest's is in this browser, and a guest without one asks for nothing. Without a goal, or when a read failed, no
+  // mark shows.
+  const marksFetcher = useFetcher<RecruitMarksLoaderData>();
+  const loadMarksRef = useRef(marksFetcher.load);
+  loadMarksRef.current = marksFetcher.load;
+  useEffect(() => {
+    let goal: string | null = null;
+    if (!signedIn) {
+      try {
+        goal = localStorage.getItem(RECRUIT_GOAL_STORAGE_KEY);
+      } catch {
+        goal = null;
+      }
+      if (!isRecruitGoal(goal)) return;
+    }
+    void loadMarksRef.current(`/api/recruit-recommendations?view=marks${goal ? `&goal=${goal}` : ""}`);
+  }, [signedIn]);
 
   const commentFetcher = useFetcher<CommentResponse>();
   const submitComment = (contentUid: string, data: CommentActionData) =>
@@ -1149,6 +1191,18 @@ function FutureContentsScreen({
     () => new Set(completedRecruitmentStudents.map((item) => `${item.recruitmentGroupUid}\u0000${item.studentUid}`)),
     [completedRecruitmentStudents],
   );
+  // The marks wait for the viewer's own records, and stay hidden when they failed, so a recruited student is never
+  // marked. A student recruited on this screen loses the mark at once, before the marks are read again.
+  const aiMarkKeys = useMemo(() => {
+    const marks = marksFetcher.data;
+    if (!viewerStateReady || marks?.status !== "ok") return null;
+    const recruitedHere = new Set(completedRecruitmentStudents.map((item) => item.studentUid));
+    return new Set(
+      marks.marks
+        .filter((mark) => !recruitedHere.has(mark.studentUid))
+        .map((mark) => recruitPickupKey(mark.studentUid, mark.startAt)),
+    );
+  }, [marksFetcher.data, viewerStateReady, completedRecruitmentStudents]);
   const resultLinkByGroup = useMemo(
     () => new Map(recruitmentResultEditLinks.map((item) => [item.recruitmentGroupUid, item.link])),
     [recruitmentResultEditLinks],
@@ -1185,8 +1239,7 @@ function FutureContentsScreen({
   const getContentNavigationState = useCallback(
     (contentUid: string) => {
       const sourceContent = contents.find((content) => content.uid === contentUid);
-      const detailContentUid =
-        sourceContent?.contentType === "raid" ? (sourceContent.contentUid ?? contentUid) : contentUid;
+      const detailContentUid = sourceContent ? getFutureDetailContentUid(sourceContent) : contentUid;
       return createFutureDetailNavigationState(location.key, detailContentUid);
     },
     [contents, location.key],
@@ -1198,12 +1251,12 @@ function FutureContentsScreen({
     const effectiveType = (content.raidInfo?.raidType ?? content.contentType) as EventType | RaidType;
     const students: FutureStudentEntry[] = content.recruitments.map((recruitment) => {
       const studentUid = recruitment.student?.uid ?? null;
+      // A record belongs to the recruitment's BAQL group; a forecast has none, so it takes no completion.
+      const recruitmentGroupUid = recruitment.recruitmentGroupUid ?? null;
       const favorited = favoritedSet.has(favoriteKeyOf(content.uid, recruitment.favoriteKey));
       const favoritedCount = favoriteCountByKey.get(favoriteKeyOf(content.uid, recruitment.favoriteKey)) ?? 0;
       const completed = Boolean(
-        content.recruitmentGroupUid &&
-          studentUid &&
-          completedSet.has(`${content.recruitmentGroupUid}\u0000${studentUid}`),
+        recruitmentGroupUid && studentUid && completedSet.has(`${recruitmentGroupUid}\u0000${studentUid}`),
       );
       // The loader carries no initial tier, so completion records the default tier, as the 1.x timeline did.
       const completionMeta: RecruitmentCompletionMeta = {
@@ -1213,7 +1266,8 @@ function FutureContentsScreen({
       };
       const canComplete = Boolean(
         completed ||
-          (studentUid &&
+          (recruitmentGroupUid &&
+            studentUid &&
             canCompleteRecruitmentStudent({
               recruitmentSince: recruitment.since,
               favorited,
@@ -1222,6 +1276,7 @@ function FutureContentsScreen({
       );
       return {
         favoriteKey: recruitment.favoriteKey,
+        entryKey: recruitment.entryKey,
         studentUid,
         studentName: recruitment.studentName,
         attackType: recruitment.student?.attackType,
@@ -1239,14 +1294,20 @@ function FutureContentsScreen({
         canComplete,
         viewerPending: viewerStatus === "pending",
         viewerUnavailable: viewerStatus === "failed",
+        aiRecommended: isRecruitPickupMarked(aiMarkKeys, {
+          studentUid,
+          pickup: recruitment.pickup,
+          recruitmentType: recruitment.recruitmentType,
+          since: recruitment.since,
+        }),
         completionMeta,
-        resultEditLink: content.recruitmentGroupUid
-          ? (resultLinkByGroup.get(content.recruitmentGroupUid) ?? null)
-          : null,
+        // A student named only by name takes no record.
+        resultEditLink:
+          recruitmentGroupUid && studentUid ? (resultLinkByGroup.get(recruitmentGroupUid) ?? null) : null,
         onToggleFavorite: (next) => toggleFavorite(content.uid, recruitment.favoriteKey, next),
         onToggleComplete: (next) => {
-          if (content.recruitmentGroupUid && studentUid) {
-            setRecruitmentCompleted(content.uid, content.recruitmentGroupUid, studentUid, next, completionMeta);
+          if (recruitmentGroupUid && studentUid) {
+            setRecruitmentCompleted(content.uid, recruitmentGroupUid, studentUid, next, completionMeta);
           }
         },
       };
@@ -1268,13 +1329,12 @@ function FutureContentsScreen({
                   : null,
           }
         : null;
-    const completedAny = students.some((student) => student.completed);
-    const resultEditLink =
-      completedAny && content.recruitmentGroupUid ? (resultLinkByGroup.get(content.recruitmentGroupUid) ?? null) : null;
+    const resultEditLink = students.find((student) => student.completed)?.resultEditLink ?? null;
 
     return {
       uid: content.uid,
-      name: content.raidInfo ? content.raidInfo.name : content.name,
+      // A boss BAQL has no name for leaves the MolluLog row's own name.
+      name: content.raidInfo?.name ?? content.name,
       contentType: effectiveType,
       runType: content.runType,
       since: content.startAt,
@@ -1284,7 +1344,7 @@ function FutureContentsScreen({
       isSpoiler: content.isSpoiler,
       tags: content.tags,
       minigameType: content.minigameType ?? null,
-      logoContentUid: content.contentType !== "raid" ? (content.contentUid ?? null) : null,
+      eventImage: content.eventImage,
       raid: content.raidInfo ?? null,
       link: getFutureContentLink({ contentType: content.contentType, raidInfo: content.raidInfo, uid: content.uid }),
       linkable,
@@ -1294,6 +1354,7 @@ function FutureContentsScreen({
       students,
       opinion,
       resultEditLink,
+      simulatorLink: content.simulatorAvailable ? `/events/${content.uid}/recruitment-simulator` : null,
       studentAnalysisFavoriteKey:
         content.uid === studentAnalysisBannerContentUid
           ? getFutureFavoriteKeyForStudentAnalysis(
@@ -1314,7 +1375,7 @@ function FutureContentsScreen({
 
   const groups = groupFutureContents(viewContents, timeZone, now);
   const featuredViewContent = featuredContent
-    ? viewContents.find((content) => content.uid === featuredContent.uid) ?? null
+    ? (viewContents.find((content) => content.uid === featuredContent.uid) ?? null)
     : null;
 
   // The DOM target can change while the selected featured content object stays the same.
@@ -1331,9 +1392,7 @@ function FutureContentsScreen({
       return;
     }
     setFeaturedTarget((current) =>
-      current?.uid === featuredContent.uid && current.view === view
-        ? current
-        : { uid: featuredContent.uid, view },
+      current?.uid === featuredContent.uid && current.view === view ? current : { uid: featuredContent.uid, view },
     );
   }, [
     contentsStatus,
@@ -1465,7 +1524,7 @@ function FutureContentsScreen({
       onPanelCloseRequestHandled={showSignIn}
       onStackedChange={viewState.onStackedChange}
     >
-      <PageHeader title="미래시" description="일본 서버를 바탕으로 추정된 일정으로 추후 변경될 수 있어요" />
+      <PageHeader title="미래시" description="일본 서버를 기준으로 추정한 일정이라 추후 변경될 수 있어요" />
       <PageToolbar>
         <ScreenTabs items={tabs} />
       </PageToolbar>
@@ -1490,6 +1549,7 @@ function FutureContentsScreen({
             opinionSettingFocusRequest={opinionSettingFocusRequest}
           />
         </PanelSheet>
+        <RecruitRecommendationBanner />
         {showFeaturedContent && featuredViewContent ? (
           <FeaturedContentAsideBlock
             content={featuredViewContent}

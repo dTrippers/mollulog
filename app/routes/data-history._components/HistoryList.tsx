@@ -1,9 +1,9 @@
-import { KeyIcon, Squares2X2Icon } from "@heroicons/react/16/solid";
+import { ArchiveBoxIcon, HomeModernIcon, KeyIcon, Squares2X2Icon } from "@heroicons/react/16/solid";
 import { useId, useState } from "react";
 import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import { API_AUDIT_HISTORY_DIRECT_SOURCES } from "~/domain/api-audit-history";
+import { API_AUDIT_HISTORY_DIRECT_SOURCES, type InventoryAuditChange } from "~/domain/api-audit-history";
 import { type Change, getChangedValues } from "~/domain/data-history";
 import { type ApiScope, getDeveloperScopeSummary, getUserScopeSummary } from "~/domain/mollulog-api-spec";
 import { cn } from "~/lib/utils";
@@ -14,11 +14,13 @@ export default function HistoryList({
   events,
   studentsByUid,
   itemNamesByUid,
+  inventoryNamesByKey,
   apiKeysByUid,
 }: {
   events: ApiAuditEvent[];
   studentsByUid: Record<string, string>;
   itemNamesByUid: Record<string, string>;
+  inventoryNamesByKey: Record<string, string>;
   apiKeysByUid: Record<string, KeyMetadata>;
 }) {
   const displayTimeZone = useDisplayTimeZone();
@@ -36,6 +38,7 @@ export default function HistoryList({
                 timeZone={displayTimeZone}
                 studentName={event.studentUid ? (studentsByUid[event.studentUid] ?? null) : null}
                 itemNamesByUid={itemNamesByUid}
+                inventoryNamesByKey={inventoryNamesByKey}
                 apiKeysByUid={apiKeysByUid}
               />
             ))}
@@ -80,15 +83,24 @@ function HistoryEvent({
   timeZone,
   studentName,
   itemNamesByUid,
+  inventoryNamesByKey,
   apiKeysByUid,
 }: {
   event: ApiAuditEvent;
   timeZone: string;
   studentName: string | null;
   itemNamesByUid: Record<string, string>;
+  inventoryNamesByKey: Record<string, string>;
   apiKeysByUid: Record<string, KeyMetadata>;
 }) {
-  const changes = event.kind === "student" ? getChangedValues(event.beforeState, event.afterState) : [];
+  const inventoryTitle =
+    event.inventory === "resource" ? "보유 재화" : event.inventory === "furniture" ? "보유 가구" : null;
+  const changes =
+    event.kind === "student"
+      ? getChangedValues(event.beforeState, event.afterState)
+      : event.kind === "inventory"
+        ? getInventoryChanges(event, inventoryTitle ?? "", inventoryNamesByKey)
+        : [];
   const groups = [...new Set(changes.map(({ group }) => group))];
   const recruitmentChange = changes.find(({ key }) => key === "recruited");
   const subject =
@@ -103,20 +115,26 @@ function HistoryEvent({
       : event.kind === "key"
         ? event.action === "issued"
           ? "API 키 발급"
-          : event.action === "revoked"
-            ? "API 키 삭제"
-            : "키 정보를 확인할 수 없어요"
+          : event.action === "updated"
+            ? "API 키 수정"
+            : event.action === "revoked"
+              ? "API 키 삭제"
+              : "키 정보를 확인할 수 없어요"
         : recruitmentChange
           ? recruitmentChange.after
             ? "모집 등록"
             : "모집 해제"
-          : groups.join(" · ");
+          : event.kind === "inventory"
+            ? `${changes.length}개 항목 변경`
+            : groups.join(" · ");
   const title =
     event.kind === "connection"
       ? (event.oauthApplicationName ?? "애플리케이션 정보를 확인할 수 없어요")
       : event.kind === "key"
         ? (event.apiKeyName ?? "키 이름을 확인할 수 없어요")
-        : (studentName ?? "학생 정보를 찾을 수 없어요");
+        : event.kind === "inventory"
+          ? (inventoryTitle ?? "변경한 데이터를 확인할 수 없어요")
+          : (studentName ?? "학생 정보를 찾을 수 없어요");
   const time = new Intl.DateTimeFormat("ko-KR", {
     hour: "2-digit",
     minute: "2-digit",
@@ -137,7 +155,7 @@ function HistoryEvent({
           <span className="rounded-md bg-v2-inset px-2 py-0.5 text-xs text-v2-fg-secondary">
             {event.kind === "key" ? "API 키 관리" : getHistorySource(event.source)}
           </span>
-          {event.kind === "student" && event.source === "api" ? (
+          {(event.kind === "student" || event.kind === "inventory") && event.source === "api" ? (
             <p className="flex min-w-0 items-center justify-end gap-1 break-words text-xs text-v2-fg-tertiary">
               {event.oauthApplicationUid ? (
                 <Squares2X2Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -154,6 +172,8 @@ function HistoryEvent({
           <SubjectIcon Icon={Squares2X2Icon} />
         ) : event.kind === "key" ? (
           <SubjectIcon Icon={KeyIcon} />
+        ) : event.kind === "inventory" ? (
+          <SubjectIcon Icon={event.inventory === "furniture" ? HomeModernIcon : ArchiveBoxIcon} />
         ) : (
           <StudentThumb
             studentUid={event.studentUid && studentName ? event.studentUid : null}
@@ -195,13 +215,19 @@ function getHistorySource(source: string) {
   return "변경 경로를 확인할 수 없어요";
 }
 
+// The scopes the event stored; rows written before events stored scopes fall back to the key's current scopes.
 function KeySummary({ event, metadata, timeZone }: { event: ApiAuditEvent; metadata?: KeyMetadata; timeZone: string }) {
-  const scopes = metadata ? getDeveloperScopeSummary(metadata.scopes) : null;
+  const isKnownAction = event.action === "issued" || event.action === "updated" || event.action === "revoked";
+  const eventScopes = event.scopes ?? metadata?.scopes;
+  const scopes = isKnownAction && eventScopes ? getDeveloperScopeSummary(eventScopes) : null;
+  const date = !metadata
+    ? null
+    : event.action === "revoked"
+      ? `${formatDate(metadata.createdAt, timeZone)} 발급`
+      : `${formatDate(metadata.expiresAt, timeZone)} 만료`;
   return (
     <p className="mt-1 break-words text-sm text-v2-fg-secondary">
-      {metadata && scopes && (event.action === "issued" || event.action === "revoked")
-        ? `${scopes} · ${event.action === "issued" ? `${formatDate(metadata.expiresAt, timeZone)} 만료` : `${formatDate(metadata.createdAt, timeZone)} 발급`}`
-        : "키 정보를 확인할 수 없어요"}
+      {scopes ? (date ? `${scopes} · ${date}` : scopes) : "키 정보를 확인할 수 없어요"}
     </p>
   );
 }
@@ -262,7 +288,7 @@ function ChangedValues({ changes, itemNamesByUid }: { changes: Change[]; itemNam
             aria-controls={detailsId}
             onClick={() => setExpanded(!expanded)}
             className={cn(
-              "mt-1 cursor-pointer rounded-sm text-xs text-v2-fg-secondary underline hover:text-v2-fg",
+              "mt-1 cursor-pointer rounded-sm text-xs text-v2-fg-secondary underline hover:text-v2-fg v2-interaction-transition",
               v2FocusRing,
             )}
           >
@@ -316,6 +342,26 @@ function changeLabel(change: Change, itemNamesByUid: Record<string, string>) {
   return change.key.startsWith("gift:") ? (itemNamesByUid[change.label] ?? "선물 정보를 찾을 수 없어요") : change.label;
 }
 
+/** An inventory change as rows of the change table: a quantity the Sensei did not hold counts as 0. */
+function getInventoryChanges(
+  event: ApiAuditEvent,
+  group: string,
+  inventoryNamesByKey: Record<string, string>,
+): Change[] {
+  return (event.inventoryChanges ?? []).map((change: InventoryAuditChange) => {
+    const key = `${event.inventory === "furniture" ? "furniture" : change.type}:${change.uid}`;
+    return {
+      key: `inventory:${key}`,
+      group,
+      label:
+        inventoryNamesByKey[key] ??
+        (event.inventory === "furniture" ? "가구 정보를 찾을 수 없어요" : "재화 정보를 찾을 수 없어요"),
+      before: change.before ?? 0,
+      after: change.after ?? 0,
+    };
+  });
+}
+
 function renderAuditValue(key: string, value: unknown): React.ReactNode {
   if (value === null || value === undefined) return "미입력";
   if (key === "recruited" && typeof value === "boolean") return value ? "모집" : "미모집";
@@ -326,5 +372,5 @@ function renderAuditValue(key: string, value: unknown): React.ReactNode {
     return value === 0 ? "미장착" : <TierFace tier={5 + value} />;
   }
   if (typeof value !== "number" && typeof value !== "string") return "변경 값을 표시할 수 없어요";
-  return key.startsWith("gift:") ? `${value}개` : String(value);
+  return key.startsWith("gift:") || key.startsWith("inventory:") ? `${value}개` : String(value);
 }

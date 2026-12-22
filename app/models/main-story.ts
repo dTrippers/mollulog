@@ -1,8 +1,10 @@
 import { graphql } from "~/graphql";
+import type { MainStoriesQuery } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
+import type { UtcIsoString } from "~/lib/date-time";
 
-const MAIN_STORIES_CACHE_KEY = cacheKey("source", "main-story", 1, "all");
+const MAIN_STORIES_CACHE_KEY = cacheKey("source", "main-story", 2, "all");
 
 type MainStoryVolumeTitleInput = {
   season: number;
@@ -18,43 +20,25 @@ export function formatMainStoryVolumeTitle(volume: MainStoryVolumeTitleInput) {
   return [formatMainStorySeasonTitle(volume.season), volume.label, volume.name].filter(Boolean).join(" ");
 }
 
-export type MainStoryPartSchedule = {
-  region: string;
-  releasedAt: Date;
-  confirmed: boolean;
+/**
+ * A main story part's Korean-server release date: BAQL's `gl` date (`confirmed`), or the start of the part's
+ * `main_story` timeline row (`forecast`).
+ */
+export type MainStoryPartRelease = {
+  kind: "confirmed" | "forecast";
+  releasedAt: UtcIsoString;
 };
 
-export type MainStoryPart = {
-  uid: string;
-  name: string | null;
-  episodeStart: number | null;
-  episodeEnd: number | null;
-  sortOrder: number;
-  schedules: MainStoryPartSchedule[];
-};
+/** BAQL's main story volumes, as the source cache keeps them. */
+export type BaqlMainStoryVolume = MainStoriesQuery["mainStories"][number];
+type BaqlMainStoryChapter = BaqlMainStoryVolume["chapters"][number];
+type BaqlMainStoryPart = BaqlMainStoryChapter["parts"][number];
 
-export type MainStoryChapter = {
-  uid: string;
-  name: string | null;
-  chapterNumber: number;
-  parts: MainStoryPart[];
-};
+/** A main story part with its Korean-server release date, or null when it has none. */
+export type MainStoryPart = Omit<BaqlMainStoryPart, "schedules"> & { koreanRelease: MainStoryPartRelease | null };
+export type MainStoryChapter = Omit<BaqlMainStoryChapter, "parts"> & { parts: MainStoryPart[] };
+export type MainStoryVolume = Omit<BaqlMainStoryVolume, "chapters"> & { chapters: MainStoryChapter[] };
 
-export type MainStoryVolume = {
-  uid: string;
-  name: string | null;
-  label: string;
-  season: number;
-  sortOrder: number;
-  chapters: MainStoryChapter[];
-};
-
-type MainStoriesQueryResult = {
-  mainStories: MainStoryVolume[];
-};
-
-// The BAQL schema used by remote codegen is currently behind this query shape,
-// so we keep a local typed document until the published schema catches up.
 const mainStoriesQuery = graphql(`
   query MainStories {
     mainStories {
@@ -63,14 +47,15 @@ const mainStoriesQuery = graphql(`
         uid name chapterNumber
         parts {
           uid name episodeStart episodeEnd sortOrder
-          schedules { region releasedAt confirmed }
+          schedules { region releasedAt }
         }
       }
     }
   }
 `);
 
-export async function getMainStories(env: Env, forceRefresh = false) {
+/** BAQL's main stories, source cached. */
+export async function getMainStories(env: Env, forceRefresh = false): Promise<BaqlMainStoryVolume[]> {
   return fetchSourceCached(
     env,
     MAIN_STORIES_CACHE_KEY,

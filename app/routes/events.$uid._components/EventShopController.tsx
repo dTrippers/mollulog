@@ -6,6 +6,7 @@ import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { SaveToast } from "~/components/v2/primitives/SaveToast";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { guestPlannerEventShopPlans } from "~/domain/guest-planner";
+import type { CardGamePlan } from "~/domain/event-shop/card-game";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
 import { useEventShopPlan } from "~/lib/event-shop/useEventShopPlan";
 import { nowUtcIso } from "~/lib/date-time";
@@ -15,6 +16,7 @@ import type { loader } from "../events.$uid.shop";
 import { CloudSlashIcon } from "./CloudSlashIcon";
 import { EventShopPicker } from "./shop/EventShopPicker";
 import { ShopReportDialog } from "./shop/ShopResultPanel";
+import { useCardGamePlanPersistence } from "./useCardGamePlanPersistence";
 import { useJankenPlannerPersistence } from "./useJankenPlannerPersistence";
 
 export default function EventShopController() {
@@ -54,12 +56,16 @@ export default function EventShopController() {
   const savedJankenEntry: JankenPlannerEntry | null = data.signedIn
     ? data.savedJankenEntry
     : (guestEnvelope?.document.jankenProgress[data.shopStateUid] ?? null);
+  const savedCardGamePlan: CardGamePlan | null = data.signedIn
+    ? data.savedCardGamePlan
+    : (guestEnvelope?.document.cardGameProgress?.[data.shopStateUid] ?? null);
   const guestPlannerStatus = data.signedIn ? "none" : (guestSnapshot?.status ?? "unavailable");
   return (
     <ReadyEventShopController
       data={data}
       savedShopState={savedShopState}
       savedJankenEntry={savedJankenEntry}
+      savedCardGamePlan={savedCardGamePlan}
       guestPlannerStatus={guestPlannerStatus}
     />
   );
@@ -71,11 +77,13 @@ function ReadyEventShopController({
   data,
   savedShopState,
   savedJankenEntry,
+  savedCardGamePlan,
   guestPlannerStatus,
 }: {
   data: ReadyEventShopData;
   savedShopState: ReadyEventShopData["savedShopState"];
   savedJankenEntry: JankenPlannerEntry | null;
+  savedCardGamePlan: CardGamePlan | null;
   guestPlannerStatus: "ready" | "memory" | "conflict" | "corrupt" | "unavailable" | "loading" | "none";
 }) {
   const jankenPersistence = useJankenPlannerPersistence({
@@ -83,6 +91,11 @@ function ReadyEventShopController({
     signedIn: data.signedIn,
     defaultProgress: data.jankenDefaultProgress,
     savedEntry: savedJankenEntry,
+  });
+  const cardGame = useCardGamePlanPersistence({
+    shopStateUid: data.shopStateUid,
+    signedIn: data.signedIn,
+    savedPlan: savedCardGamePlan,
   });
   const controller = useEventShopPlan({
     stages: data.stages,
@@ -104,6 +117,7 @@ function ReadyEventShopController({
     setJankenEntry: jankenPersistence.setEntry,
     jankenDefaultProgress: data.jankenDefaultProgress,
     jankenPersistence: jankenPersistence.persistence,
+    cardGame,
   });
   const { stacked } = useV2Page();
   const plan = controller.plan;
@@ -111,11 +125,12 @@ function ReadyEventShopController({
     <>
       <Outlet context={plan} />
       <SaveToast
-        saving={!!plan.isSaving || jankenPersistence.persistence.isSaving}
-        failed={!!plan.saveError || !!jankenPersistence.persistence.saveError}
+        saving={!!plan.isSaving || jankenPersistence.persistence.isSaving || cardGame.persistence.isSaving}
+        failed={!!plan.saveError || !!jankenPersistence.persistence.saveError || !!cardGame.persistence.saveError}
         onRetry={() => {
           if (plan.saveError) plan.retrySave?.();
           if (jankenPersistence.persistence.saveError) jankenPersistence.persistence.retrySave();
+          if (cardGame.persistence.saveError) cardGame.persistence.retrySave();
         }}
         aboveActionBar={stacked}
       />

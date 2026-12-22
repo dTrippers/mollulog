@@ -16,7 +16,7 @@ import { cn } from "~/lib/utils";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
-import { StudentSlot } from "../students/StudentSlot";
+import { hasVariantName, StudentSlot } from "../students/StudentSlot";
 import { StudentThumbList } from "../students/StudentThumbList";
 import type { FutureStudentEntry } from "../students/types";
 import { ContentMedia } from "./ContentMedia";
@@ -77,6 +77,7 @@ export function FutureSchedule({
           until: entry.until,
           studentName: entry.studentName,
           favoriteKey: entry.favoriteKey,
+          entryKey: entry.entryKey,
           student: entry.studentUid
             ? {
                 uid: entry.studentUid,
@@ -111,7 +112,7 @@ export function FutureSchedule({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg bg-v2-surface">
+    <div className="relative overflow-x-auto rounded-lg bg-v2-surface">
       <table className="w-full table-fixed border-collapse text-sm">
         <colgroup>
           <col className="w-20" />
@@ -226,12 +227,13 @@ function ScheduleRow({
                       {section.title ? <p className="text-xs text-v2-fg-tertiary">{section.title}</p> : null}
                       <StudentThumbList>
                         {section.entries.map((entry) => (
-                          <li key={entry.favoriteKey}>
+                          <li key={entry.entryKey}>
                             <StudentSlot
                               entry={entry}
                               signedIn={signedIn}
-                              open={openKey === entry.favoriteKey}
-                              onOpenChange={(open) => onOpenKeyChange(open ? entry.favoriteKey : null)}
+                              open={openKey === entry.entryKey}
+                              onOpenChange={(open) => onOpenKeyChange(open ? entry.entryKey : null)}
+                              reserveVariantLine={hasVariantName(section.entries)}
                             />
                           </li>
                         ))}
@@ -280,7 +282,7 @@ function groupRecruitmentsForRow(
     if (!content || !isFutureRecruitmentTableContentVisible(group.content, revealedSpoilers.has(group.content.uid))) {
       continue;
     }
-    const entry = content.students.find((student) => student.favoriteKey === group.recruitment.favoriteKey);
+    const entry = content.students.find((student) => student.entryKey === group.recruitment.entryKey);
     if (!entry) {
       continue;
     }
@@ -362,7 +364,7 @@ function HeldContent({
           hidden: false,
           isRaid: view.raid !== null,
           boss: view.raid?.boss ?? null,
-          logoContentUid: view.logoContentUid,
+          eventImage: view.eventImage,
         })}
         contentType={view.contentType}
         typeLabel={typeLabel}
@@ -370,7 +372,7 @@ function HeldContent({
       />
       <div className="min-w-0 flex-1">
         <p className="text-xs text-v2-fg-tertiary">{typeLabel}</p>
-        <p className={cn("text-sm font-semibold whitespace-pre-line text-v2-fg", linkable && "group-hover:underline")}>
+        <p className={cn("text-sm font-semibold whitespace-pre-line text-v2-fg", linkable && "underline decoration-transparent group-hover:decoration-current v2-interaction-transition")}>
           {name}
         </p>
         {periodLabel ? <p className="text-xs text-v2-fg-tertiary tabular-nums">{periodLabel}</p> : null}
@@ -401,7 +403,7 @@ function HeldContent({
         state={view.navigationState}
         prefetch="intent"
         className={cn(
-          "group grid min-h-v2-row-min grid-cols-[minmax(0,1fr)_1rem] items-center gap-2 rounded-md hover:bg-v2-hover",
+          "group grid min-h-v2-row-min grid-cols-[minmax(0,1fr)_1rem] items-center gap-2 rounded-md hover:bg-v2-hover v2-interaction-transition",
           v2FocusRing,
         )}
         {...getV2LinkTransitionProps("forward", () => onOpenContent(content.uid))}

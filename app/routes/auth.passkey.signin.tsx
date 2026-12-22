@@ -1,6 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { AuthorizationError } from "remix-auth";
-import { getAuthenticator } from "~/auth/authenticator.server";
+import { PasskeyAuthenticationError, signInWithPasskey } from "~/auth/authenticator.server";
 import { getLogger } from "~/lib/observability.server";
 import { createPasskeyAuthenticationOptions } from "~/models/passkey";
 
@@ -15,16 +14,10 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     route: "auth.passkey.signin",
   });
   try {
-    return await getAuthenticator(env, ctx).authenticate("passkey", request, {
-      successRedirect: "/register",
-      throwOnError: true,
-    });
+    return await signInWithPasskey(env, request, ctx);
   } catch (error) {
-    if (error instanceof Response) {
-      throw error;
-    }
     logger.error("Passkey sign-in failed", error);
-    if (error instanceof AuthorizationError) {
+    if (error instanceof PasskeyAuthenticationError) {
       return { error: error.message };
     }
     throw error;

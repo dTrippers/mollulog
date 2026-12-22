@@ -55,27 +55,34 @@ export type HomeEntryPoint =
   | { key: "shop"; label: "상점 계산기"; href: string }
   | { key: "simulator"; label: "모집 시뮬레이션"; href: string }
   | { key: "card-flip"; label: "카드 뒤집기"; href: string }
+  | { key: "card-game"; label: "카드 게임"; href: string }
+  | { key: "janken"; label: "천하게일 무술대회"; href: string }
   | { key: "treasure-hunt"; label: "보물찾기"; href: string }
   | { key: "road-puzzle"; label: "철도 연결"; href: string };
 
-// Only the entry points the event can use. Card flip needs the shop; the simulator needs a recruitment group.
+// Only the entry points the event can use. Card flip, card game and janken need the shop; the simulator needs a recruitment period it runs on
+// (`simulatorAvailable`, the rule of the simulator's loader).
 export function getHomeEntryPoints(
-  content: Pick<
-    TimelineContent,
-    "uid" | "contentType" | "contentUid" | "shopContentUid" | "runType" | "recruitmentGroupUid"
-  >,
+  content: Pick<TimelineContent, "uid" | "contentType" | "contentUid" | "shopContentUid" | "runType">,
   minigameType: string | null,
+  simulatorAvailable: boolean,
 ): HomeEntryPoint[] {
   const shopAvailable = isHomeShopAvailable(content);
   const points: HomeEntryPoint[] = [];
   if (shopAvailable) {
     points.push({ key: "shop", label: "상점 계산기", href: `/events/${content.uid}/shop` });
   }
-  if (content.recruitmentGroupUid) {
+  if (simulatorAvailable) {
     points.push({ key: "simulator", label: "모집 시뮬레이션", href: `/events/${content.uid}/recruitment-simulator` });
   }
   if (minigameType === "card_flip" && shopAvailable) {
     points.push({ key: "card-flip", label: "카드 뒤집기", href: `/events/${content.uid}/shop/card-flip` });
+  }
+  if (minigameType === "card_game" && shopAvailable) {
+    points.push({ key: "card-game", label: "카드 게임", href: `/events/${content.uid}/shop/card-game` });
+  }
+  if (minigameType === "janken" && shopAvailable) {
+    points.push({ key: "janken", label: "천하게일 무술대회", href: `/events/${content.uid}/shop/janken` });
   }
   if (minigameType === "treasure_hunt") {
     points.push({ key: "treasure-hunt", label: "보물찾기", href: `/events/${content.uid}/treasure-hunt` });
@@ -122,25 +129,6 @@ export function selectHomeEventSlot(contents: TimelineContent[], now: UtcIsoStri
   return { main: null, together: [], upcoming: upcoming[0] ?? null };
 }
 
-export type HomeScheduledItem = { startAt: UtcIsoString; endAt: UtcIsoString | null };
-
-// A slot shows every ongoing item. With none, it shows the next single item. An item without an end is never ongoing.
-export function selectHomeScheduleSlot<T extends HomeScheduledItem>(
-  items: T[],
-  now: UtcIsoString,
-): { ongoing: T[]; upcoming: T | null } {
-  const ongoing = items
-    .filter((item) => item.endAt !== null && isOngoing(item.startAt, item.endAt, now))
-    .sort((a, b) => compareInstantAsc(a.startAt, b.startAt));
-  if (ongoing.length > 0) {
-    return { ongoing, upcoming: null };
-  }
-  const upcoming = items
-    .filter((item) => isInstantAfter(item.startAt, now))
-    .sort((a, b) => compareInstantAsc(a.startAt, b.startAt));
-  return { ongoing: [], upcoming: upcoming[0] ?? null };
-}
-
 export type HomeBirthdayCandidate = {
   uid: string;
   name: string;
@@ -176,6 +164,9 @@ export function toBirthdayMonthDay(birthday: Date | string | null): string | nul
 // The birthday list covers the next 30 calendar days, today included, and shows the nearest 5 entries.
 export const HOME_BIRTHDAY_WINDOW_DAYS = 30;
 export const HOME_BIRTHDAY_LIMIT = 5;
+
+// The home shows up to this many of the newest news posts.
+export const HOME_NEWS_LIMIT = 5;
 
 // The "MM-DD" values inside the birthday window. The route uses them to pick the students to look up.
 export function getHomeBirthdayMonthDays(todayKey: string, windowDays = HOME_BIRTHDAY_WINDOW_DAYS): string[] {

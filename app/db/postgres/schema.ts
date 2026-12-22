@@ -12,11 +12,29 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { AccountLabel } from "~/domain/account-label";
+import type { InventoryAuditChange, InventoryAuditKind } from "~/domain/api-audit-history";
 import type { CacheRefreshJobStatus, CacheRefreshTaskName, CacheRefreshTaskResults } from "~/domain/cache-refresh";
 import type { CouponReward } from "~/domain/coupon";
 import type { FeedbackAdditional } from "~/domain/feedback";
-import type { OcrJobKind, OcrTaskMessage } from "~/domain/ocr";
+import type { GuideBody } from "~/domain/guide-body";
+import type { OcrInputSource, OcrJobKind, OcrTaskMessage } from "~/domain/ocr";
 import type { PlannerStateDocumentV1 } from "~/domain/planner-state";
+import type {
+  RaidRecordParty,
+  RaidRecordRaidType,
+  RaidRecordScore,
+  RaidRecordScoreMode,
+  RaidRecordServer,
+} from "~/domain/raid-record";
+import type {
+  RaidVideoChannelFoundBy,
+  RaidVideoClassification,
+  RaidVideoCollectionProgress,
+  RaidVideoPartyStudentUids,
+  RaidVideoRankMatch,
+  RaidVideoSource,
+} from "~/domain/raid-video";
+import type { RecruitGoal } from "~/domain/recruit-recommendation";
 import type { SiteBannerPreset, SiteBannerScreen } from "~/domain/site-banner";
 import type {
   MenuBadgeLabelMode,
@@ -220,17 +238,15 @@ export const pgTimelineContentsTable = pgTable(
     contentType: text("content_type").notNull(),
     runType: text("run_type").notNull().default("first"),
     contentUid: text("content_uid"),
-    recruitmentGroupUid: text("recruitment_group_uid"),
     confirmed: boolean().notNull().default(false),
     tags: jsonb().$type<string[]>().notNull().default([]),
     occurrence: integer(),
-    syncedAt: timestamptz("synced_at"),
     isSpoiler: boolean("is_spoiler").notNull().default(false),
     earnablePyroxene: integer("earnable_pyroxene"),
     shopContentUid: text("shop_content_uid"),
     nameI18n: jsonb("name_i18n").$type<TimelineContentNameI18n>().notNull().default({}),
-    recruitmentStudentUids: text("recruitment_student_uids").array(),
     featuredUntil: timestamptz("featured_until"),
+    glRaidSeasonIndex: integer("gl_raid_season_index"),
     createdAt: timestamptz("created_at").notNull(),
     updatedAt: timestamptz("updated_at").notNull(),
   },
@@ -239,8 +255,37 @@ export const pgTimelineContentsTable = pgTable(
     index("timeline_contents_start_at_uid_idx").on(table.startAt, table.uid),
     index("timeline_contents_end_at_idx").on(table.endAt),
     index("timeline_contents_reward_exchange_end_at_idx").on(table.rewardExchangeEndAt),
-    index("timeline_contents_recruitment_group_uid_idx")
+  ],
+);
+
+// One row per recruitment banner set shown on a timeline content: a timeline content's confirmed group and its forecast
+// periods are read only from here. A row with `recruitmentGroupUid` is a confirmed BAQL group: BAQL owns its period,
+// type, and students, so `startAt` and `endAt` stay null, and `studentUids` limits it to those students (null means all
+// of them). A row without it is a forecast period named by the JP banners `jpRecruitmentBannerUids`, with its own
+// period; a null `endAt` means the recruitment has no end date. On either kind, `nonPickupStudentUids` lists the
+// students the period shows as "픽업 외 모집 가능" (pool students that are not featured), in order; null means none. It
+// is MolluLog's choice, not BAQL data.
+export const pgTimelineContentRecruitmentGroupsTable = pgTable(
+  "timeline_content_recruitment_groups",
+  {
+    id: integer().primaryKey().generatedByDefaultAsIdentity(),
+    timelineContentUid: text("timeline_content_uid").notNull(),
+    recruitmentGroupUid: text("recruitment_group_uid"),
+    startAt: timestamptz("start_at"),
+    endAt: timestamptz("end_at"),
+    studentUids: text("student_uids").array(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+    nonPickupStudentUids: text("non_pickup_student_uids").array(),
+    jpRecruitmentBannerUids: text("jp_recruitment_banner_uids").array(),
+  },
+  (table) => [
+    index("timeline_content_recruitment_groups_content_uid_idx").on(table.timelineContentUid),
+    index("timeline_content_recruitment_groups_group_uid_idx")
       .on(table.recruitmentGroupUid)
+      .where(sql`${table.recruitmentGroupUid} is not null`),
+    uniqueIndex("timeline_content_recruitment_groups_content_group_uidx")
+      .on(table.timelineContentUid, table.recruitmentGroupUid)
       .where(sql`${table.recruitmentGroupUid} is not null`),
   ],
 );
@@ -252,6 +297,7 @@ export type DiscordNotificationTrigger =
   | "reward-exchange-end"
   | "recruitment-start"
   | "shop-reset"
+  | "coupon-expiry"
   | "feedback-reply"
   | "event-opinion-reply";
 export type DiscordNotificationJobTrigger = DiscordNotificationTrigger | "connection-verification";
@@ -355,12 +401,16 @@ export const pgPostsTable = pgTable(
     board: text().notNull(),
     timelineContentUid: text("timeline_content_uid"),
     thumbnailImageUrl: text("thumbnail_image_url"),
+    // Null while the post is a draft. Drafts are visible only in the admin app.
+    publishedAt: timestamptz("published_at").default(sql`now()`),
     createdAt: timestamptz("created_at").notNull(),
     updatedAt: timestamptz("updated_at").notNull(),
   },
   (table) => [
     uniqueIndex("posts_uid_uidx").on(table.uid),
-    index("posts_board_created_at_uid_idx").on(table.board, table.createdAt.desc(), table.uid.desc()),
+    index("posts_board_published_at_uid_idx")
+      .on(table.board, table.publishedAt.desc(), table.uid.desc())
+      .where(sql`${table.publishedAt} is not null`),
     index("posts_timeline_content_uid_idx").on(table.timelineContentUid),
   ],
 );
@@ -569,7 +619,9 @@ export const pgWalkthroughTimelinesTable = pgTable(
     uid: text().primaryKey(),
     userId: integer("user_id").notNull(),
     title: text().notNull(),
+    // Copied into body when body was added; no longer read or written. Kept per docs/data/database.md.
     description: text().notNull().default(""),
+    body: jsonb().$type<GuideBody>(),
     visibility: text().$type<WalkthroughTimelineVisibility>().notNull(),
     isAuto: boolean("is_auto").notNull().default(false),
     bossUid: text("boss_uid").notNull(),
@@ -926,6 +978,8 @@ export const pgStudentTargetsTable = pgTable(
     relationshipTargetLevel: integer("relationship_target_level"),
     giftPlan: jsonb("gift_plan").$type<Record<string, number>>().notNull().default({}),
     plannerAddedAt: exactTimestamptz("planner_added_at"),
+    // The student growth planner's manual order, ascending from the top. Null sits above every positioned row.
+    plannerPosition: integer("planner_position"),
     deletedAt: timestamptz("deleted_at"),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
     updatedAt: timestamptz("updated_at").notNull().defaultNow(),
@@ -965,6 +1019,25 @@ export const pgStudentStateAuditsTable = pgTable(
   (table) => [
     index("student_state_audits_user_student_created_idx").on(table.userId, table.studentUid, table.createdAt),
   ],
+);
+
+/** One row per change of the owned resources or furniture made through the API, with every item it changed. */
+export const pgInventoryAuditsTable = pgTable(
+  "inventory_audits",
+  {
+    id: integer().primaryKey().generatedByDefaultAsIdentity(),
+    userId: integer("user_id").notNull(),
+    inventory: text().$type<InventoryAuditKind>().notNull(),
+    source: text().notNull(),
+    apiKeyUid: text("api_key_uid"),
+    apiKeyName: text("api_key_name"),
+    oauthApplicationUid: text("oauth_application_uid"),
+    oauthApplicationName: text("oauth_application_name"),
+    changes: jsonb().$type<InventoryAuditChange[]>().notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("inventory_audits_user_created_idx").on(table.userId, table.createdAt.desc())],
 );
 
 /** Personal API keys retain only a digest; the token itself is shown once at issuance. */
@@ -1114,6 +1187,8 @@ export const pgApiKeyEventsTable = pgTable(
     apiKeyUid: text("api_key_uid").notNull(),
     apiKeyName: text("api_key_name").notNull(),
     action: text().notNull(),
+    /** The key's scopes when the event happened; null on rows written before this column existed. */
+    scopes: text().array().$type<ApiScope[]>(),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
   },
   (table) => [index("api_key_events_user_created_idx").on(table.userId, table.createdAt.desc())],
@@ -1217,6 +1292,8 @@ export const pgSyncDraftEntriesTable = pgTable(
   ],
 );
 
+// No code reads the resource inventory draft tables. They stay until a later change renames them with the `zzz_`
+// prefix (docs/data/database.md).
 export const pgUserResourceInventoryDraftsTable = pgTable(
   "user_resource_inventory_drafts",
   {
@@ -1273,6 +1350,8 @@ export const pgOcrJobsTable = pgTable(
     storagePurgedAt: timestamptz("storage_purged_at"),
     trainingConsentAt: timestamptz("training_consent_at"),
     trainingConsentVersion: text("training_consent_version"),
+    // "upload": screenshots chosen as files. "screen_share": frames picked from a shared screen while capturing.
+    inputSource: text("input_source").$type<OcrInputSource>().notNull().default("upload"),
   },
   (table) => [
     index("ocr_jobs_user_created_idx").on(table.userId, table.createdAt.desc()),
@@ -1571,4 +1650,140 @@ export const pgChatMessagesTable = pgTable(
     completedAt: timestamptz("completed_at"),
   },
   (table) => [uniqueIndex("chat_messages_conversation_seq_uidx").on(table.conversationId, table.seq)],
+);
+
+// Recruitment ticket cards shown on the 상품 / 패키지 › 모집권 tab; only shown cards have a row. A product card is
+// (productUid, itemUid). A card outside products has one row per item with a null productUid.
+export const pgRecruitTicketsTable = pgTable(
+  "recruit_tickets",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    productUid: text("product_uid"),
+    itemUid: text("item_uid").notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("recruit_tickets_product_item_uidx")
+      .on(table.productUid, table.itemUid)
+      .where(sql`${table.productUid} is not null`),
+    uniqueIndex("recruit_tickets_item_uidx").on(table.itemUid).where(sql`${table.productUid} is null`),
+  ],
+);
+
+// The goal a Sensei chose on 모집 추천; one row per user.
+export const pgRecruitRecommendationProfilesTable = pgTable(
+  "recruit_recommendation_profiles",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    userId: integer("user_id").notNull(),
+    goal: text().$type<RecruitGoal>().notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("recruit_recommendation_profiles_user_id_uidx").on(table.userId)],
+);
+
+// A Sensei's own result in one 총력전 or 대결전 season on one game server; one row per (user, server, raid type, season).
+export const pgRaidRecordsTable = pgTable(
+  "raid_records",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    uid: text().notNull(),
+    userId: integer("user_id").notNull(),
+    server: text().$type<RaidRecordServer>().notNull(),
+    raidType: text("raid_type").$type<RaidRecordRaidType>().notNull(),
+    seasonIndex: integer("season_index").notNull(),
+    scores: jsonb().$type<RaidRecordScore[]>().notNull(),
+    scoreMode: text("score_mode").$type<RaidRecordScoreMode>().notNull().default("defense_type"),
+    totalScore: integer("total_score"),
+    rank: integer(),
+    rankRecordedAt: exactTimestamptz("rank_recorded_at"),
+    memo: text().notNull().default(""),
+    parties: jsonb().$type<RaidRecordParty[]>().notNull().default([]),
+    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("raid_records_uid_uidx").on(table.uid),
+    uniqueIndex("raid_records_user_server_raid_season_uidx").on(
+      table.userId,
+      table.server,
+      table.raidType,
+      table.seasonIndex,
+    ),
+  ],
+);
+
+export const pgRaidVideosTable = pgTable(
+  "raid_videos",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    youtubeId: text("youtube_id").notNull(),
+    title: text().notNull(),
+    description: text(),
+    channelId: text("channel_id"),
+    channelTitle: text("channel_title").notNull(),
+    thumbnailUrl: text("thumbnail_url").notNull(),
+    publishedAt: exactTimestamptz("published_at").notNull(),
+    raidType: text("raid_type").notNull(),
+    boss: text().notNull(),
+    defenseType: text("defense_type").notNull(),
+    terrain: text(),
+    score: bigint({ mode: "number" }),
+    approximateScore: bigint("approximate_score", { mode: "number" }),
+    isMock: boolean("is_mock").notNull(),
+    source: text().$type<RaidVideoSource>().notNull(),
+    searchQuery: text("search_query"),
+    classification: jsonb().$type<RaidVideoClassification>(),
+    classifiedAt: exactTimestamptz("classified_at"),
+    descriptionPartiesCheckedAt: exactTimestamptz("description_parties_checked_at"),
+    tlSearchParties: jsonb("tl_search_parties").$type<RaidVideoPartyStudentUids>(),
+    descriptionParties: jsonb("description_parties").$type<RaidVideoPartyStudentUids>(),
+    rankMatchRaidType: text("rank_match_raid_type"),
+    rankMatchSeason: integer("rank_match_season"),
+    rankMatchRanksLoaded: boolean("rank_match_ranks_loaded"),
+    rankMatchedAt: exactTimestamptz("rank_matched_at"),
+    rankMatch: jsonb("rank_match").$type<RaidVideoRankMatch>(),
+    rankHint: integer("rank_hint"),
+    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("raid_videos_youtube_id_uidx").on(table.youtubeId),
+    index("raid_videos_raid_type_boss_published_at_idx").on(table.raidType, table.boss, table.publishedAt),
+    index("raid_videos_raid_type_boss_score_idx").on(table.raidType, table.boss, table.score),
+    index("raid_videos_classified_at_idx").on(table.classifiedAt),
+    index("raid_videos_description_parties_checked_at_idx").on(table.descriptionPartiesCheckedAt),
+    index("raid_videos_rank_matched_at_idx").on(table.rankMatchedAt),
+  ],
+);
+
+export const pgRaidVideoChannelsTable = pgTable(
+  "raid_video_channels",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    channelId: text("channel_id").notNull(),
+    title: text().notNull(),
+    uploadsPlaylistId: text("uploads_playlist_id"),
+    foundBy: text("found_by").$type<RaidVideoChannelFoundBy>().notNull(),
+    foundByQuery: text("found_by_query"),
+    foundByYoutubeId: text("found_by_youtube_id"),
+    uploadsCheckedUntil: exactTimestamptz("uploads_checked_until"),
+    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("raid_video_channels_channel_id_uidx").on(table.channelId)],
+);
+
+export const pgRaidVideoCollectionRunsTable = pgTable(
+  "raid_video_collection_runs",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    startedAt: exactTimestamptz("started_at").notNull(),
+    completedAt: exactTimestamptz("completed_at"),
+    progress: jsonb().$type<RaidVideoCollectionProgress>().notNull(),
+    createdAt: exactTimestamptz("created_at").notNull().defaultNow(),
+    updatedAt: exactTimestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("raid_video_collection_runs_completed_at_idx").on(table.completedAt)],
 );

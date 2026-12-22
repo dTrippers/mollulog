@@ -8,14 +8,18 @@ import {
 import { Button } from "~/components/v2/primitives/Button";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
-import { formatScannerRelativeTime, getScannerJobStatusLabel } from "./scanner-messages";
+import { SCANNER_JOBS_UPDATED_EVENT } from "./scanner-jobs-events";
+import { formatScannerRelativeTime, getScannerImageCountLabel, getScannerJobStatusLabel } from "./scanner-messages";
 
-const SCANNER_JOBS_UPDATED_EVENT = "scanner-jobs-updated";
+export { notifyScannerJobsChanged } from "./scanner-jobs-events";
+
 const ACTIVE_JOB_STATUSES = new Set(["queued", "processing", "finalizing"]);
 
 export type ScannerJobSummary = {
   uid: string;
   jobKind: "item_inventory_images_v1" | "student_detail_images_v1" | "student_detail_video_v1";
+  /** Absent in an answer from before screen-share scans; such a job is an upload. */
+  inputSource?: "upload" | "screen_share";
   status: string;
   progress: { completed: number; failed: number; total: number };
   application: { status: string; appliedAt: string | null } | null;
@@ -74,12 +78,6 @@ export function mergeScannerJobsPreservingSelected(
     const currentJob = currentByUid.get(job.uid);
     return currentJob && isScannerJobStateNewer(currentJob, job) ? currentJob : job;
   });
-}
-
-export function notifyScannerJobsChanged(update?: ScannerJobStatusUpdate) {
-  window.dispatchEvent(
-    new CustomEvent<ScannerJobStatusUpdate | undefined>(SCANNER_JOBS_UPDATED_EVENT, { detail: update }),
-  );
 }
 
 // The list tone follows the same split as the label: an expired upload is a failure, and so is a failed recognition.
@@ -191,7 +189,7 @@ export default function ScannerJobsPanel() {
     return {
       uid: job.uid,
       kindLabel: jobKindLabel(job.jobKind),
-      detail: `${jobInputLabel(job)} · ${formatScannerRelativeTime(job.createdAt)}`,
+      detail: `${getScannerJobInputLabel(job)} · ${formatScannerRelativeTime(job.createdAt)}`,
       statusLabel: getScannerJobStatusLabel(job.status, isApplied),
       tone: getScannerJobTone(job.status, isApplied),
       href: getJobLink(job),
@@ -210,9 +208,10 @@ function jobKindLabel(jobKind: ScannerJobSummary["jobKind"]) {
   return jobKind === "item_inventory_images_v1" ? "아이템" : "학생 성장도";
 }
 
-function jobInputLabel(job: ScannerJobSummary) {
+/** What a job in the recent list was made from: its image count, or a video. */
+export function getScannerJobInputLabel(job: ScannerJobSummary) {
   if (job.jobKind === "item_inventory_images_v1" || job.jobKind === "student_detail_images_v1") {
-    return `스크린샷 ${job.progress.total}장`;
+    return getScannerImageCountLabel(job.inputSource, job.progress.total);
   }
   return "동영상";
 }

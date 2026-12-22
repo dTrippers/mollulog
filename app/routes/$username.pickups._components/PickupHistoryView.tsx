@@ -5,6 +5,7 @@ import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Dialog } from "~/components/v2/primitives/Dialog";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import type { EventImage } from "~/domain/event-image";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
 import PickupStudentList from "./PickupStudentList";
@@ -15,8 +16,8 @@ export type PickupHistoryViewProps = {
   uid: string;
   event: {
     events: { uid: string; name: string }[];
-    // The game content whose logo is the event image; null when the record has no content.
-    logoContentUid: string | null;
+    // The BAQL event image of the record's first timeline entry (`timelineContentEventImage`).
+    eventImage: EventImage | null;
     type: string;
     since: UtcIsoString;
   };
@@ -85,12 +86,12 @@ export default function PickupHistoryView({
 
 function PickupHeader({ event, typeLabel }: { event: PickupHistoryViewProps["event"]; typeLabel: string }) {
   const displayTimeZone = useDisplayTimeZone();
-  const logoContentUid = event.logoContentUid;
+  const eventImage = event.eventImage;
 
   return (
     <div className="flex min-w-0 items-center gap-v2-media-gap md:col-start-1">
       <ContentMedia
-        source={logoContentUid ? { kind: "logo", contentUid: logoContentUid } : { kind: "type" }}
+        source={eventImage ? { kind: "logo", image: eventImage } : { kind: "type" }}
         contentType="pickup"
         typeLabel={typeLabel}
         size="timeline"
@@ -102,7 +103,7 @@ function PickupHeader({ event, typeLabel }: { event: PickupHistoryViewProps["eve
             <Link
               key={eventItem.uid}
               to={`/events/${eventItem.uid}`}
-              className="block whitespace-pre-line hover:underline"
+              className="block whitespace-pre-line underline decoration-transparent hover:decoration-current v2-interaction-transition"
             >
               {eventItem.name}
             </Link>
@@ -180,7 +181,7 @@ function PickupActions({ username, uid }: { username: string; uid: string }) {
   };
 
   return (
-    <div className="mt-v2-group-gap flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t border-v2-divider pt-v2-block-gap">
+    <div className="mt-v2-group-gap flex flex-wrap items-center justify-end gap-2">
       {deleteFailed ? (
         <StatusNotice tone="danger" className="mr-auto">
           모집 기록을 삭제하지 못했어요. 다시 시도해주세요.

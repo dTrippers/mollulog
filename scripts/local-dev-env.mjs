@@ -32,7 +32,11 @@ export const workerEnvKeys = [
   "FRONT_SENTRY_DSN",
   "SERVER_SENTRY_DSN",
   "OCR_QUEUE_API_URL",
+  "OCR_VIDEO_QUEUE_API_URL",
+  "OCR_LIVE_QUEUE_API_URL",
+  "OCR_LIVE_SCAN_ENABLED",
   "OCR_QUEUE_API_TOKEN",
+  "BAQL_API_KEY",
 ];
 
 const requiredWorkerEnvKeys = ["HOST", "SESSION_SECRET"];

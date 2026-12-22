@@ -28,6 +28,7 @@ import {
   getPageSiteBannerSlot,
   shouldRenderGlobalSiteBanner,
   SiteBanner,
+  useSiteBannerDismissal,
 } from "./components/v2/layout/navigation";
 import { SignInProvider, useSignIn } from "./contexts/SignInProvider";
 import { HaloModeProvider } from "./contexts/HaloModeContext";
@@ -35,7 +36,7 @@ import { StudentCardPopupProvider } from "./contexts/StudentCardPopupProvider";
 import { TimeZoneProvider } from "./contexts/TimeZoneProvider";
 import { type MobileNavigationPair, normalizeMobileNavigationIds } from "./domain/mobile-navigation";
 import { DEFAULT_TIME_ZONE, getBrowserTimeZone, normalizeTimeZone } from "./lib/date-time";
-import { isRootIndependentSubmission } from "./lib/revalidation";
+import { isCommunityFeedLoad, isRootIndependentSubmission } from "./lib/revalidation";
 import {
   initializeGoogleAnalytics,
   setGoogleAnalyticsEnabled,
@@ -74,6 +75,7 @@ import { shouldKeepStudentDirectoryScrollOnNavigation } from "./routes/students.
 import styles from "./tailwind.css?url";
 import type { NavigationBarContents } from "./views/navigation";
 import { getNavigationBarContents } from "./views/navigation";
+import { excludeDismissedSiteBanner } from "./domain/site-banner";
 import { getSiteBanner } from "./views/site-banner";
 import { submitPreference } from "./lib/preference-submission.client";
 
@@ -135,7 +137,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
       desktopNavigationCollapsed: preference.desktopNavigationCollapsed,
       desktopNavigationExpandedGroups: preference.desktopNavigationExpandedGroups,
       navigationBarContents,
-      siteBanner,
+      siteBanner: excludeDismissedSiteBanner(siteBanner, preference.dismissedSiteBannerUids),
       publicEnv: {
         STAGE: env.STAGE ?? "local",
         FRONT_SENTRY_DSN: env.FRONT_SENTRY_DSN ?? "",
@@ -153,7 +155,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
 // The root loader reads the session, preferences, and navigation badges on every page. Background submissions that
 // cannot change any of them, such as likes or the event shop autosave, skip it.
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
-  !isRootIndependentSubmission(args) && args.defaultShouldRevalidate;
+  !isRootIndependentSubmission(args) && !isCommunityFeedLoad(args) && args.defaultShouldRevalidate;
 
 export const links: LinksFunction = () => [
   {
@@ -268,7 +270,7 @@ export default function App() {
     desktopNavigationCollapsed,
     desktopNavigationExpandedGroups,
     navigationBarContents,
-    siteBanner,
+    siteBanner: loadedSiteBanner,
   } = loaderData;
 
   const [darkMode, setDarkMode] = useState(loaderData.darkMode);
@@ -278,6 +280,7 @@ export default function App() {
   const [mobileNavigationIds, setMobileNavigationIds] = useState<MobileNavigationPair>(() =>
     normalizeMobileNavigationIds(initialMobileNavigationIds),
   );
+  const { siteBanner, dismissSiteBanner } = useSiteBannerDismissal(loadedSiteBanner);
   const loadingBarRef = useRef<LoadingBarRef>(null);
   const submittedTimeZoneRef = useRef<string | null>(null);
 
@@ -505,7 +508,10 @@ export default function App() {
               hasUnreadFeedbackReplies={navigationBarContents.hasUnreadFeedbackReplies}
               unreadNotificationCount={navigationBarContents.unreadNotificationCount}
               menuBadgeOverrides={navigationBarContents.menuBadgeOverrides}
+              nowCard={navigationBarContents.nowCard}
+              displayTimeZone={displayTimeZone}
               siteBanner={siteBanner}
+              onDismissSiteBanner={dismissSiteBanner}
             />
           )}
           <div
@@ -519,13 +525,15 @@ export default function App() {
               className={`page-available-width-container @container/page-available mx-auto flex w-full shrink-0 grow flex-col transition-all duration-300 ease-out motion-reduce:transition-none ${
                 isOAuthAuthorizeRoute
                   ? "min-h-dvh max-w-none p-0"
-                  : "max-w-7xl px-4 pt-2 pb-6 has-[[data-page-max-width=wide]]:max-w-screen-2xl has-[[data-page-max-width=full]]:max-w-none md:px-8 lg:py-6"
+                  : "max-w-7xl px-4 pt-2 pb-6 has-[[data-page-max-width=wide]]:max-w-screen-2xl has-[[data-page-max-width=reading-columns]]:max-w-[104rem] has-[[data-page-max-width=full]]:max-w-none md:px-8 lg:py-6"
               }`}
             >
               <div className="grow">
                 <TimeZoneProvider timeZone={displayTimeZone} resolved={displayTimeZoneResolved}>
                   <StudentCardPopupProvider key={routeParamsKey}>
-                    {pageBannerSlot && siteBanner ? <SiteBanner banner={siteBanner} slot={pageBannerSlot} /> : null}
+                    {pageBannerSlot && siteBanner ? (
+                      <SiteBanner banner={siteBanner} slot={pageBannerSlot} onDismiss={dismissSiteBanner} />
+                    ) : null}
                     <Outlet
                       context={
                         {

@@ -20,6 +20,7 @@ import { ScreenTabs } from "~/components/v2/layout/ScreenTabs";
 import { ScreenNavigationFocusScope } from "~/components/v2/layout/screen-navigation-focus";
 import { V2Page, type V2PanelRequest } from "~/components/v2/layout/V2Page";
 import { Button } from "~/components/v2/primitives/Button";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { getConnectScreenItems } from "./connect._components/connect-navigation";
 import ScannerJobsPanel from "./scanner._components/ScannerJobsPanel";
 import type { ScannerUploadQuota } from "./scanner._components/UploadQuotaMeter";
@@ -37,6 +38,9 @@ export type ScannerOutletContext = {
   // The stacked layout from V2Page. Stacked screens show their mobile controls: the select button, fixed bars, and the PC notice.
   stacked: boolean;
 };
+
+// Every scanner screen needs sign-in and shows the person's own jobs.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const sensei = await getActiveSensei(context.cloudflare.env, request);
@@ -72,7 +76,7 @@ export default function ScannerLayout() {
     <V2Page width="wide" panelRequest={panelRequest} onStackedChange={setStacked}>
       <PageHeader
         title="게임 화면 인식기"
-        description="게임 화면 스크린샷 또는 녹화 영상을 업로드하여 인게임 데이터를 인식 후 등록할 수 있어요"
+        description="스크린샷이나 녹화 영상을 올리면 게임 데이터를 인식해 등록해요"
         trailing={
           <ScannerQuota>
             <ScannerQuotaMeter subject="이미지" state={toMeterState(image)} />

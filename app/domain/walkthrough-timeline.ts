@@ -1,3 +1,5 @@
+import type { GuideBody } from "./guide-body";
+
 export const LEGACY_WALKTHROUGH_TIMELINE_SCHEMA_VERSION = 1 as const;
 export const WALKTHROUGH_TIMELINE_SCHEMA_VERSION = 2 as const;
 export const WALKTHROUGH_TIMELINE_LIMITS = {
@@ -98,7 +100,7 @@ export type WalkthroughTimelineRecord = {
   uid: string;
   userId: number;
   title: string;
-  description: string;
+  body: GuideBody | null;
   visibility: WalkthroughTimelineVisibility;
   isAuto: boolean;
   bossUid: string;
@@ -145,7 +147,7 @@ function assertMarker(value: unknown, path: string): asserts value is TimelineMa
   }
 }
 
-function assertAction(value: unknown, path: string): asserts value is TimelineAction {
+function assertAction(value: unknown, path: string, draft: boolean): asserts value is TimelineAction {
   if (!isObject(value)) {
     throw new InvalidWalkthroughTimelineDocumentError(`${path} 값이 올바른 action이 아니에요.`);
   }
@@ -163,12 +165,12 @@ function assertAction(value: unknown, path: string): asserts value is TimelineAc
   if ((value.kind === "student_ex" || value.kind === "normal_skill") && !value.studentUid) {
     throw new InvalidWalkthroughTimelineDocumentError(`${path}.studentUid 값이 필요해요.`);
   }
-  if ((value.kind === "free_text" || value.kind === "boss_gimmick") && !value.text) {
+  if (!draft && (value.kind === "free_text" || value.kind === "boss_gimmick") && !value.text) {
     throw new InvalidWalkthroughTimelineDocumentError(`${path}.text 값이 필요해요.`);
   }
 }
 
-function assertStep(value: unknown, path: string): asserts value is TimelineStep {
+function assertStep(value: unknown, path: string, draft: boolean): asserts value is TimelineStep {
   if (!isObject(value)) {
     throw new InvalidWalkthroughTimelineDocumentError(`${path} 값이 올바른 step이 아니에요.`);
   }
@@ -189,9 +191,9 @@ function assertStep(value: unknown, path: string): asserts value is TimelineStep
     );
   }
   value.actions.forEach((action, index) => {
-    assertAction(action, `${path}.actions[${index}]`);
+    assertAction(action, `${path}.actions[${index}]`, draft);
   });
-  if (value.kind === "actions" && value.actions.length === 0) {
+  if (!draft && value.kind === "actions" && value.actions.length === 0) {
     throw new InvalidWalkthroughTimelineDocumentError(`${path}.actions에 실행 내용이 필요해요.`);
   }
   if (value.note !== undefined && typeof value.note !== "string") {
@@ -207,6 +209,7 @@ function assertParty(
   path: string,
   partySize: 6 | 10,
   schemaVersion: typeof LEGACY_WALKTHROUGH_TIMELINE_SCHEMA_VERSION | typeof WALKTHROUGH_TIMELINE_SCHEMA_VERSION,
+  draft: boolean,
 ): asserts value is WalkthroughParty {
   if (!isObject(value)) {
     throw new InvalidWalkthroughTimelineDocumentError(`${path} 값이 올바른 party가 아니에요.`);
@@ -278,11 +281,16 @@ function assertParty(
     );
   }
   value.steps.forEach((step, index) => {
-    assertStep(step, `${path}.steps[${index}]`);
+    assertStep(step, `${path}.steps[${index}]`, draft);
   });
 }
 
-export function parseWalkthroughTimelineDocument(value: unknown): WalkthroughTimelineDocument {
+// `draft: true` reads a local draft: it keeps a step whose skill is not chosen yet and a skill whose text is not written
+// yet, which the save rules then report. Stored documents and save requests are read without it.
+export function parseWalkthroughTimelineDocument(
+  value: unknown,
+  { draft = false }: { draft?: boolean } = {},
+): WalkthroughTimelineDocument {
   if (!isObject(value) || value.type !== "walkthrough_timeline") {
     throw new InvalidWalkthroughTimelineDocumentError("walkthrough_timeline 문서가 아니에요.");
   }
@@ -320,7 +328,7 @@ export function parseWalkthroughTimelineDocument(value: unknown): WalkthroughTim
     );
   }
   value.parties.forEach((party, index) => {
-    assertParty(party, `parties[${index}]`, partySize, value.schemaVersion as 1 | 2);
+    assertParty(party, `parties[${index}]`, partySize, value.schemaVersion as 1 | 2, draft);
   });
 
   if (value.schemaVersion === LEGACY_WALKTHROUGH_TIMELINE_SCHEMA_VERSION) {
@@ -353,5 +361,113 @@ export function createEmptyWalkthroughTimelineDocument(
     partySize,
     context,
     parties: [],
+  };
+}
+
+// Strikers fill the front slots: four of a six-student party and six of a ten-student party.
+export function walkthroughStrikerSlotCount(partySize: WalkthroughTimelineDocument["partySize"]): number {
+  return partySize === 10 ? 6 : 4;
+}
+
+export function isWalkthroughStrikerSlot(slot: number, partySize: WalkthroughTimelineDocument["partySize"]): boolean {
+  return slot < walkthroughStrikerSlotCount(partySize);
+}
+
+// A party can start with at most one student fewer than it has.
+export function walkthroughStartingSkillLimit(partySize: WalkthroughTimelineDocument["partySize"]): number {
+  return partySize - 1;
+}
+
+export type WalkthroughSaveProblem =
+  | { field: "title" }
+  | { field: "boss" }
+  | { field: "parties" }
+  | { field: "party"; partyIndex: number; reason: "empty" | "no_striker" | "no_tier" }
+  | { field: "step"; partyIndex: number; stepIndex: number; reason: "no_action" | "empty_text" };
+
+// What keeps a guide from being saved: a title, a boss, and at least one party, where every party has a striker. The
+// growth values, the starting skill order, and the timeline are optional, but a timeline step needs at least one skill,
+// and a skill without a student needs its text.
+export function walkthroughSaveProblems(input: {
+  title: string;
+  document: Pick<WalkthroughTimelineDocument, "partySize" | "context" | "parties">;
+}): WalkthroughSaveProblem[] {
+  const problems: WalkthroughSaveProblem[] = [];
+  if (!input.title.trim()) problems.push({ field: "title" });
+  if (!input.document.context.bossUid.trim()) problems.push({ field: "boss" });
+  if (input.document.parties.length === 0) problems.push({ field: "parties" });
+  input.document.parties.forEach((party, partyIndex) => {
+    const filled = party.units.filter((unit) => unit.studentUid);
+    if (filled.length === 0) {
+      problems.push({ field: "party", partyIndex, reason: "empty" });
+    } else if (!filled.some((unit) => isWalkthroughStrikerSlot(unit.slot, input.document.partySize))) {
+      problems.push({ field: "party", partyIndex, reason: "no_striker" });
+    }
+    // 성급 is the one growth value a guide requires.
+    if (filled.some((unit) => unit.snapshot?.tier === undefined)) {
+      problems.push({ field: "party", partyIndex, reason: "no_tier" });
+    }
+    party.steps.forEach((step, stepIndex) => {
+      if (step.kind !== "actions") return;
+      if (step.actions.length === 0) {
+        problems.push({ field: "step", partyIndex, stepIndex, reason: "no_action" });
+      } else if (step.actions.some((action) => !action.studentUid && !action.text?.trim())) {
+        problems.push({ field: "step", partyIndex, stepIndex, reason: "empty_text" });
+      }
+    });
+  });
+  return problems;
+}
+
+export function walkthroughSaveProblemMessage(problem: WalkthroughSaveProblem): string {
+  switch (problem.field) {
+    case "title":
+      return "제목을 입력해 주세요.";
+    case "boss":
+      return "보스를 선택해 주세요.";
+    case "parties":
+      return "파티를 추가해 주세요.";
+    case "party":
+      if (problem.reason === "empty") return `파티 ${problem.partyIndex + 1}에 학생을 편성해 주세요.`;
+      if (problem.reason === "no_striker")
+        return `파티 ${problem.partyIndex + 1}에 스트라이커를 1명 이상 편성해 주세요.`;
+      return `파티 ${problem.partyIndex + 1} 학생의 성급을 모두 입력해 주세요.`;
+    case "step":
+      return problem.reason === "no_action"
+        ? `파티 ${problem.partyIndex + 1} 타임라인 ${problem.stepIndex + 1}단계에 스킬을 추가해 주세요.`
+        : `파티 ${problem.partyIndex + 1} 타임라인 ${problem.stepIndex + 1}단계의 빈 내용을 채우거나 지워 주세요.`;
+  }
+}
+
+// Adds a student to the end of the starting skill order, or takes them out of it. The order is full at the limit.
+export function toggleStartingSkillStudentUid(order: readonly string[], studentUid: string, limit: number): string[] {
+  if (order.includes(studentUid)) return order.filter((uid) => uid !== studentUid);
+  if (order.length >= limit) return [...order];
+  return [...order, studentUid];
+}
+
+// Moves a party between the six-student and ten-student layouts when the boss changes. Strikers keep their slots;
+// specials move with the striker count, and students that no longer fit are dropped along with their starting skill.
+export function resizeWalkthroughParty(
+  party: WalkthroughParty,
+  currentSize: WalkthroughTimelineDocument["partySize"],
+  size: WalkthroughTimelineDocument["partySize"],
+): WalkthroughParty {
+  if (currentSize === size) return party;
+  const remappedUnits = party.units.flatMap((unit) => {
+    if (size === 10) {
+      return [{ ...unit, slot: unit.slot < 4 ? unit.slot : unit.slot + 2 }];
+    }
+    if (unit.slot < 4) return [unit];
+    if (unit.slot >= 6 && unit.slot < 8) return [{ ...unit, slot: unit.slot - 2 }];
+    return [];
+  });
+  const selectedStudentUids = new Set(remappedUnits.flatMap((unit) => unit.studentUid ?? []));
+  return {
+    ...party,
+    units: remappedUnits,
+    startingSkillStudentUids: party.startingSkillStudentUids
+      .filter((uid) => selectedStudentUids.has(uid))
+      .slice(0, walkthroughStartingSkillLimit(size)),
   };
 }

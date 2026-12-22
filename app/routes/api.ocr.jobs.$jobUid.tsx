@@ -1,7 +1,11 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { buildOcrInventoryReview, normalizeOcrInventoryReviewResourceUids } from "~/domain/ocr-inventory-review";
+import {
+  buildOcrInventoryReview,
+  normalizeOcrInventoryReviewResourceUids,
+  OCR_INVENTORY_REVIEW_RULE_VERSION,
+} from "~/domain/ocr-inventory-review";
 import { parseStudentDetailImagesResult } from "~/domain/student-image-ocr";
 import { parseStudentDetailVideoResult } from "~/domain/student-video-ocr";
 import { getLogger } from "~/lib/observability.server";
@@ -124,6 +128,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
       ...job,
       result: null,
       reviewMode: "cells" as const,
+      reviewRuleVersion: OCR_INVENTORY_REVIEW_RULE_VERSION,
       completionSummary,
       cells: review.cells.map(({ observationId: _observationId, candidates: _candidates, itemUid, ...cell }) => {
         const resource = itemUid ? catalogResourceMap[itemUid] : undefined;

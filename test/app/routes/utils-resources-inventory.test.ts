@@ -1,31 +1,47 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { type ComponentProps, createElement } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { ResourceInventoryTile } from "~/components/features/growth";
-import { useNumberInputFlowNavigation } from "~/components/primitives";
-import { clampNumberInputValue } from "~/components/primitives/NumberInput";
-import { GROWTH_RESOURCE_KIND_ORDER } from "~/domain/growth-resource";
+import { ExpBalanceSummary } from "~/components/v2/features/resources/ExpBalanceSummary";
+import {
+  INVENTORY_QUANTITY_MAX,
+  InventoryTile,
+  type InventoryTileProps,
+  parseInventoryQuantity,
+} from "~/components/v2/features/resources/InventoryTile";
+import { NeedBreakdownContent } from "~/components/v2/features/resources/NeedBreakdownContent";
+import { aggregateGrowthResourceRequirements, GROWTH_RESOURCE_KIND_ORDER } from "~/domain/growth-resource";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { getLogger } from "~/lib/observability.server";
 import { getItemCatalogResources } from "~/models/item-catalog";
 import { getRelationshipLevels } from "~/models/relationship-level";
 import { getUserResourceInventoryMap, upsertUserResourceInventories } from "~/models/user-resource-inventory";
 import {
-  buildInventoryResources,
-  buildResourceGroups,
-  CHARACTER_EXP_PER_STUDENT,
-  CharacterExpSummary,
-  calculateOwnedCharacterExp,
-  EquipmentSubGroups,
-  formatCharacterExpEquivalent,
-  getResourceInventoryEmptyText,
-} from "~/routes/utils.resources._components/ResourceInventoryEditor";
-import {
   filterResourceInventoryResources,
+  normalizeStoredResourceInventoryFilter,
   RESOURCE_INVENTORY_RARITY_OPTIONS,
   type ResourceInventoryFilterState,
 } from "~/routes/utils.resources._components/ResourceInventoryFilterPanel";
+import {
+  buildGroupTileStates,
+  buildInventoryResources,
+  buildNeedBreakdownView,
+  buildResourceGroups,
+  buildResourceNeedBreakdown,
+  buildSectionLayout,
+  buildTileDetail,
+  CHARACTER_EXP_PER_STUDENT,
+  calculateMaterialExpBalance,
+  calculateOwnedCharacterExp,
+  countSectionShortages,
+  formatCharacterExpEquivalent,
+  getInventoryTileBadge,
+  getResourceGroupEmptyText,
+  getResourceInventoryEmptyText,
+  hasAnyGrowthTarget,
+  type InventoryResource,
+  normalizeCategoryModes,
+} from "~/routes/utils.resources._components/resource-inventory-model";
 import { action, loader } from "~/routes/utils.resources.inventory";
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
@@ -156,10 +172,18 @@ describe("resource inventory canonical identity", () => {
     const result = await loader(routeArgs(new Request("https://mollulog.net/utils/resources/inventory")));
 
     expect(result).toMatchObject({
+      // The aggregate keeps the field shape a page opened before the deploy reads.
       relationshipGiftRequirements: {
         items: [expect.objectContaining({ uid: "23", amount: 4, source: "relationship" })],
         characterExp: 0,
         credit: 0,
+      },
+      relationshipGiftRequirementsByStudent: {
+        "student-a": {
+          items: [expect.objectContaining({ uid: "23", amount: 4, source: "relationship" })],
+          characterExp: 0,
+          credit: 0,
+        },
       },
     });
   });
@@ -486,7 +510,7 @@ describe("resource inventory canonical identity", () => {
 
     expect(result).toMatchObject({
       type: "DataWithResponseInit",
-      data: { error: "만능 설계도 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요" },
+      data: { error: "보유 재화를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
       init: { status: 503 },
     });
     expect(mockedUpsertInventory).not.toHaveBeenCalled();
@@ -525,7 +549,7 @@ describe("resource inventory canonical identity", () => {
     );
 
     expect(result).toMatchObject({
-      data: { error: "보유 재화를 저장하지 못했어요. 잠시 후 다시 시도해주세요" },
+      data: { error: "보유 재화를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
       init: { status: 500 },
     });
     expect(JSON.stringify(result)).not.toContain("password=secret");
@@ -545,11 +569,13 @@ describe("resource inventory filter", () => {
   ];
 
   it("uses the canonical item rarity labels", () => {
-    expect(RESOURCE_INVENTORY_RARITY_OPTIONS.map(({ value, label, color }) => [value, label, color])).toEqual([
-      [1, "N", "grey"],
-      [2, "R", "blue"],
-      [3, "SR", "orange"],
-      [4, "SSR", "purple"],
+    expect(
+      RESOURCE_INVENTORY_RARITY_OPTIONS.map(({ value, label, swatchClassName }) => [value, label, swatchClassName]),
+    ).toEqual([
+      [1, "N", "bg-v2-item-rarity-1"],
+      [2, "R", "bg-v2-item-rarity-2"],
+      [3, "SR", "bg-v2-item-rarity-3"],
+      [4, "SSR", "bg-v2-item-rarity-4"],
     ]);
   });
 
@@ -640,6 +666,155 @@ describe("resource inventory filter", () => {
     expect(filteredGroups).toEqual([]);
   });
 
+  it("shows only short resources in a category set to the shortage mode", () => {
+    const inventoryResources = resources.map((resource) => ({
+      ...resource,
+      type: ResourceTypeEnum.Item,
+      category: "favor",
+      subCategory: null,
+      requiredAmount: resource.uid === "3" ? 0 : 3,
+      kindOrder: GROWTH_RESOURCE_KIND_ORDER.favor,
+    }));
+
+    const groups = buildResourceGroups(
+      inventoryResources,
+      { [GROWTH_RESOURCE_KIND_ORDER.favor]: "shortage" },
+      { search: "", rarities: [] },
+      0,
+      { "1": 3, "2": 1 },
+    );
+
+    expect(groups.map((group) => [group.mode, group.shortageOverride])).toEqual([["shortage", false]]);
+    expect(groups[0]?.resources.map((resource) => resource.uid)).toEqual(["2"]);
+  });
+
+  it("overrides every category mode with the shortage filter and restores them when it is cleared", () => {
+    const favorResources = resources.map((resource) => ({
+      ...resource,
+      type: ResourceTypeEnum.Item,
+      category: "favor",
+      subCategory: null,
+      requiredAmount: resource.uid === "1" ? 3 : 0,
+      kindOrder: GROWTH_RESOURCE_KIND_ORDER.favor,
+    }));
+    const elephResource = {
+      uid: "9001",
+      name: "학생 엘레프",
+      rarity: 1,
+      type: ResourceTypeEnum.Item,
+      category: "secretstone",
+      subCategory: null,
+      requiredAmount: 5,
+      kindOrder: GROWTH_RESOURCE_KIND_ORDER.eleph,
+    };
+    const categoryModes = {
+      [GROWTH_RESOURCE_KIND_ORDER.favor]: "all",
+      [GROWTH_RESOURCE_KIND_ORDER.eleph]: "needed",
+    } as const;
+    const quantities = { "1": 0, "9001": 5 };
+
+    const overridden = buildResourceGroups(
+      [...favorResources, elephResource],
+      categoryModes,
+      { search: "", rarities: [], shortageOnly: true },
+      0,
+      quantities,
+    );
+    expect(
+      overridden.map((group) => [group.kindOrder, group.mode, group.shortageOverride, group.resources.length]),
+    ).toEqual(
+      expect.arrayContaining([
+        [GROWTH_RESOURCE_KIND_ORDER.favor, "shortage", true, 1],
+        [GROWTH_RESOURCE_KIND_ORDER.eleph, "shortage", true, 0],
+      ]),
+    );
+    expect(overridden).toHaveLength(2);
+
+    const restored = buildResourceGroups(
+      [...favorResources, elephResource],
+      categoryModes,
+      { search: "", rarities: [], shortageOnly: false },
+      0,
+      quantities,
+    );
+    expect(restored.map((group) => [group.kindOrder, group.mode, group.shortageOverride])).toEqual(
+      expect.arrayContaining([
+        [GROWTH_RESOURCE_KIND_ORDER.favor, "all", false],
+        [GROWTH_RESOURCE_KIND_ORDER.eleph, "needed", false],
+      ]),
+    );
+  });
+
+  it("still hides categories without a match when a name filter is combined with the shortage filter", () => {
+    const inventoryResources = resources.map((resource) => ({
+      ...resource,
+      type: ResourceTypeEnum.Item,
+      category: "favor",
+      subCategory: null,
+      requiredAmount: 3,
+      kindOrder: GROWTH_RESOURCE_KIND_ORDER.favor,
+    }));
+
+    const groups = buildResourceGroups(
+      inventoryResources,
+      {},
+      { search: "zzz", rarities: [], shortageOnly: true },
+      0,
+      {},
+    );
+
+    expect(groups).toEqual([]);
+  });
+
+  it("keeps shortage-mode categories whose resources match the name or rarity filter even with no shortage", () => {
+    const inventoryResources = resources.map((resource) => ({
+      ...resource,
+      type: ResourceTypeEnum.Item,
+      category: "favor",
+      subCategory: null,
+      requiredAmount: 3,
+      kindOrder: GROWTH_RESOURCE_KIND_ORDER.favor,
+    }));
+    const stocked = { "1": 3, "2": 3, "3": 3 };
+    const allRarities = RESOURCE_INVENTORY_RARITY_OPTIONS.map(({ value }) => value);
+
+    const overridden = buildResourceGroups(
+      inventoryResources,
+      {},
+      { search: "", rarities: allRarities, shortageOnly: true },
+      0,
+      stocked,
+    );
+    expect(overridden.map((group) => [group.mode, group.resources.length])).toEqual([["shortage", 0]]);
+
+    const shortageTab = buildResourceGroups(
+      inventoryResources,
+      { [GROWTH_RESOURCE_KIND_ORDER.favor]: "shortage" },
+      { search: "hammer", rarities: [] },
+      0,
+      stocked,
+    );
+    expect(shortageTab.map((group) => [group.mode, group.resources.length])).toEqual([["shortage", 0]]);
+  });
+
+  it("keeps only known category modes when restoring them from storage", () => {
+    expect(normalizeCategoryModes({ "3": "shortage", "4": "needed", "5": "unknown", abc: "all", "6": 1 })).toEqual({
+      3: "shortage",
+      4: "needed",
+    });
+    expect(normalizeCategoryModes(null)).toEqual({});
+    expect(normalizeCategoryModes(["all"])).toEqual({});
+  });
+
+  it("restores only valid rarity and shortage filter values from storage", () => {
+    expect(normalizeStoredResourceInventoryFilter({ rarities: [4, 4, 9, "2", 1], shortageOnly: true })).toEqual({
+      rarities: [4, 1],
+      shortageOnly: true,
+    });
+    expect(normalizeStoredResourceInventoryFilter({ search: "망치", shortageOnly: "yes" })).toEqual({});
+    expect(normalizeStoredResourceInventoryFilter("broken")).toEqual({});
+  });
+
   it("does not classify a resource as short when its choice boxes cover the final deficit", () => {
     const inventoryResources = [
       {
@@ -672,7 +847,7 @@ describe("resource inventory filter", () => {
       { "101001": 0, "150028": 5 },
     );
 
-    expect(groups).toEqual([]);
+    expect(groups.map((group) => [group.mode, group.resources.length])).toEqual([["shortage", 0]]);
   });
 
   it("keeps shared equipment choice-box allocation stable when shortage filtering narrows tiles", () => {
@@ -835,7 +1010,7 @@ describe("resource inventory filter", () => {
       { "101004": 0, "150031": 0, "501000": 7 },
     );
 
-    expect(groups).toEqual([]);
+    expect(groups.map((group) => [group.mode, group.resources.length])).toEqual([["shortage", 0]]);
   });
 
   it("keeps shared skill-material choice-box allocation stable when shortage filtering narrows tiles", () => {
@@ -912,7 +1087,7 @@ describe("resource inventory filter", () => {
       10_000,
       { "13": 1 },
     );
-    expect(coveredGroups).toEqual([]);
+    expect(coveredGroups.map((group) => [group.mode, group.resources.length])).toEqual([["shortage", 0]]);
   });
 
   it("formats activity-report equivalents as floored natural-number counts", () => {
@@ -922,12 +1097,206 @@ describe("resource inventory filter", () => {
     expect(formatCharacterExpEquivalent(CHARACTER_EXP_PER_STUDENT)).toBe("1명분");
     expect(formatCharacterExpEquivalent(CHARACTER_EXP_PER_STUDENT * 2.9)).toBe("2명분");
   });
+});
 
+describe("resource inventory editor material EXP", () => {
+  const noWeaponExp = { a: 0, b: 0, c: 0, none: 0 };
+  const stones = ["1", "2", "3", "4"].map((uid) => ({
+    uid,
+    inventoryUid: `equipment:${uid}`,
+    name: `강화석 ${uid}`,
+    rarity: Number(uid),
+    type: ResourceTypeEnum.Equipment,
+    category: "exp",
+    subCategory: null,
+    requiredAmount: 0,
+    kindOrder: GROWTH_RESOURCE_KIND_ORDER.equipmentExp,
+  }));
+  const weaponMaterials = ["10", "20", "43"].map((uid) => ({
+    uid,
+    inventoryUid: `equipment:${uid}`,
+    name: `재료 ${uid}`,
+    rarity: (Number(uid) % 10) + 1,
+    type: ResourceTypeEnum.Equipment,
+    category: `weapon_exp_growth_${uid[0] === "1" ? "a" : uid[0] === "2" ? "b" : "z"}`,
+    subCategory: null,
+    requiredAmount: 0,
+    kindOrder: GROWTH_RESOURCE_KIND_ORDER.uniqueWeaponGrowth,
+  }));
+
+  it("totals enhancement-stone EXP by inventory UID against the required EXP", () => {
+    const balance = calculateMaterialExpBalance(
+      GROWTH_RESOURCE_KIND_ORDER.equipmentExp,
+      stones,
+      // Item UIDs 1-4 are other resources and must not count as stones.
+      { "1": 99, "equipment:1": 2, "equipment:4": 1 },
+      { equipmentExp: 6000, weaponExp: noWeaponExp },
+    );
+    expect(balance).toEqual({ requiredExp: 6000, ownedExp: 5940, balance: -60 });
+  });
+
+  it("applies the weapon bonus to the matching family and the universal family", () => {
+    const balance = calculateMaterialExpBalance(
+      GROWTH_RESOURCE_KIND_ORDER.uniqueWeaponGrowth,
+      weaponMaterials,
+      { "equipment:10": 10, "equipment:20": 10, "equipment:43": 1 },
+      { equipmentExp: 0, weaponExp: { a: 1650, b: 0, c: 0, none: 0 } },
+    );
+    // a: 100 x 1.5 = 150, z: 1000 x 1.5 = 1500, and b stays as 100 base EXP.
+    expect(balance).toEqual({ requiredExp: 1650, ownedExp: 1750, balance: 100 });
+  });
+
+  it("returns no balance for other categories", () => {
+    expect(
+      calculateMaterialExpBalance(GROWTH_RESOURCE_KIND_ORDER.bd, [], {}, { equipmentExp: 1, weaponExp: noWeaponExp }),
+    ).toBeNull();
+  });
+
+  it("marks every stone short in the shortage tab when the total EXP is short", () => {
+    const required = { equipmentExp: 6000, weaponExp: noWeaponExp };
+    const shortageGroups = buildResourceGroups(
+      stones,
+      {},
+      { search: "", rarities: [], shortageOnly: true },
+      0,
+      { "equipment:4": 1 },
+      required,
+    );
+    expect(shortageGroups[0]?.resources.map((resource) => resource.uid)).toEqual(["1", "2", "3", "4"]);
+
+    const coveredGroups = buildResourceGroups(
+      stones,
+      {},
+      { search: "", rarities: [], shortageOnly: true },
+      0,
+      { "equipment:4": 2 },
+      required,
+    );
+    expect(coveredGroups.map((group) => [group.mode, group.resources.length])).toEqual([["shortage", 0]]);
+  });
+
+  it("shows every stone in the all mode even without per-item requirements", () => {
+    const groups = buildResourceGroups(stones, {}, { search: "", rarities: [], shortageOnly: false }, 0, {});
+    expect(groups.map((group) => [group.mode, group.resources.length])).toEqual([["all", 4]]);
+  });
+});
+
+function inventoryResource(
+  overrides: Partial<InventoryResource> & Pick<InventoryResource, "uid" | "name" | "kindOrder">,
+): InventoryResource {
+  return {
+    rarity: 1,
+    type: ResourceTypeEnum.Item,
+    category: null,
+    subCategory: null,
+    requiredAmount: 0,
+    ...overrides,
+  };
+}
+
+const noFlowInputProps = {
+  "data-number-input-flow": "test",
+  onFocus: () => {},
+  onKeyDown: () => {},
+};
+
+function renderTile(props: Partial<InventoryTileProps> = {}) {
+  return renderToStaticMarkup(
+    createElement(InventoryTile, {
+      inventoryUid: "equipment:501000",
+      itemUid: "501000",
+      resourceType: ResourceTypeEnum.Equipment,
+      name: "모자 만능 설계도",
+      rarity: 1,
+      badge: "만능",
+      metrics: { required: 1400, result: { tone: "shortage", amount: 1397 }, segments: null },
+      owned: 3,
+      changed: false,
+      inputProps: noFlowInputProps,
+      onQuantityChange: jest.fn(),
+      ...props,
+    }),
+  );
+}
+
+describe("resource inventory tile", () => {
+  it("gives the quantity input a resource-specific accessible name and shows the badge", () => {
+    const markup = renderTile();
+
+    expect(markup).toContain('aria-label="모자 만능 설계도 보유 수량"');
+    expect(markup).toContain("만능");
+    expect(markup).toContain("1,397개 부족");
+    expect(getInventoryTileBadge({ uid: "501000" })).toBe("만능");
+    expect(getInventoryTileBadge({ uid: "101004" })).toBe("T5");
+    expect(getInventoryTileBadge({ uid: "150028" })).toBe("T2");
+    expect(getInventoryTileBadge({ uid: "3001" })).toBeNull();
+  });
+
+  it("keeps a result up to 12 characters on one line and wraps a longer one after the number", () => {
+    const short = renderTile({
+      metrics: { required: 0, result: { tone: "surplus", amount: 999_999 }, segments: null },
+    });
+    expect(short).toContain("999,999개 여유");
+    expect(short).not.toContain("<wbr/>");
+
+    const long = renderTile({
+      metrics: { required: 20, result: { tone: "surplus", amount: 2_147_483_627 }, segments: null },
+    });
+    expect(long).toContain(
+      '<span class="whitespace-nowrap">2,147,483,627</span><wbr/><span class="whitespace-nowrap">개 여유</span>',
+    );
+    expect(long).toContain("text-[0.5625rem]");
+  });
+
+  it("clamps overlarge quantities to the database integer bound and keeps only digits", () => {
+    expect(parseInventoryQuantity(String(INVENTORY_QUANTITY_MAX + 1))).toEqual({
+      value: INVENTORY_QUANTITY_MAX,
+      digits: String(INVENTORY_QUANTITY_MAX),
+    });
+    expect(parseInventoryQuantity("1,2a3")).toEqual({ value: 123, digits: "123" });
+    expect(parseInventoryQuantity("")).toEqual({ value: 0, digits: "" });
+    expect(renderTile({ owned: INVENTORY_QUANTITY_MAX })).toContain('value="2,147,483,647"');
+  });
+
+  it("keeps the 필요 line out of the Tab order when it opens the 필요량 내역", () => {
+    const markup = renderTile({ needTrigger: { key: "item:1", open: false } });
+
+    expect(markup).toContain('data-need-trigger="item:1"');
+    expect(markup).toContain('tabindex="-1"');
+    expect(markup).toContain('aria-expanded="false"');
+  });
+
+  it("shows only the icon and the 보유 input for an item outside the current view", () => {
+    const markup = renderTile({ metrics: null });
+
+    expect(markup).not.toContain("필요");
+    expect(markup).not.toContain("부족");
+    expect(markup).toContain("보유");
+  });
+
+  it("leaves out the result, bar, and 필요 rows in a compact section", () => {
+    const markup = renderTile({ compact: true });
+
+    expect(markup).not.toContain("필요");
+    expect(markup).not.toContain("1,397개 부족");
+  });
+
+  it("shows the name of a resource that has no image", () => {
+    expect(
+      renderTile({ itemUid: "unknown-item", resourceType: ResourceTypeEnum.Emblem, name: "이름 있는 재화" }),
+    ).toContain("이름 있는 재화</p>");
+  });
+});
+
+describe("resource inventory EXP summary", () => {
   it("shows owned activity-report EXP even when no growth target is set", () => {
+    const owned = calculateOwnedCharacterExp({ "13": 1 });
     const markup = renderToStaticMarkup(
-      createElement(CharacterExpSummary, {
-        requiredCharacterExp: 0,
-        draftQuantities: { "13": 1 },
+      createElement(ExpBalanceSummary, {
+        requiredExp: 0,
+        ownedExp: owned,
+        balance: owned,
+        equivalentOf: (exp: number) => `레벨 1 → 90 기준 ${formatCharacterExpEquivalent(exp)}`,
       }),
     );
 
@@ -938,142 +1307,536 @@ describe("resource inventory filter", () => {
     expect(markup).not.toContain("여유 경험치");
   });
 
-  it("gives universal blueprint quantity inputs a resource-specific accessible name and label", () => {
+  it("renders required, owned, and shortage EXP with the calculation note and the 내역 button", () => {
     const markup = renderToStaticMarkup(
-      createElement(ResourceInventoryTile, {
-        resource: {
-          itemUid: "501000",
-          resourceType: ResourceTypeEnum.Equipment,
-          rarity: 1,
-          name: "모자 만능 설계도",
-          label: "만능",
-        },
-        currentQuantity: 0,
-        draftQuantity: 0,
-        onQuantityChange: jest.fn(),
+      createElement(ExpBalanceSummary, {
+        requiredExp: 6000,
+        ownedExp: 5940,
+        balance: -60,
+        note: "참고 문구",
+        needTrigger: { key: "exp:9", open: false },
       }),
     );
-
-    expect(markup).toContain('aria-label="모자 만능 설계도 보유 수량"');
-    expect(markup).toContain(">만능</div>");
+    expect(markup).toContain("필요 경험치");
+    expect(markup).toContain('data-need-exp="exp:9"');
+    expect(markup).toContain("6,000");
+    expect(markup).toContain("부족 경험치");
+    expect(markup).toContain(">60<");
+    expect(markup).toContain("참고 문구");
   });
 
-  it("clamps overlarge inventory quantities to the database integer bound", () => {
-    const maxQuantity = 2_147_483_647;
-    const pastedQuantity = maxQuantity + 1;
-    const clampedQuantity = clampNumberInputValue(pastedQuantity, 0, maxQuantity);
-
-    expect(clampedQuantity).toBe(maxQuantity);
-
+  it("renders only owned EXP and no note without a growth target", () => {
     const markup = renderToStaticMarkup(
-      createElement(ResourceInventoryTile, {
-        resource: {
-          itemUid: "501000",
-          resourceType: ResourceTypeEnum.Equipment,
-          rarity: 1,
-          name: "모자 만능 설계도",
-          label: "만능",
-        },
-        currentQuantity: 0,
-        draftQuantity: clampedQuantity,
-        onQuantityChange: jest.fn(),
-      }),
+      createElement(ExpBalanceSummary, { requiredExp: 0, ownedExp: 900, balance: 900, note: "참고 문구" }),
     );
-
-    expect(markup).toContain(`value="${maxQuantity}"`);
+    expect(markup).toContain("보유 경험치");
+    expect(markup).not.toContain("필요 경험치");
+    expect(markup).not.toContain("참고 문구");
   });
 });
 
-type EquipmentSubGroupsProps = ComponentProps<typeof EquipmentSubGroups>;
+describe("resource inventory tile states", () => {
+  const blueprint = inventoryResource({
+    uid: "101004",
+    inventoryUid: "equipment:101004",
+    name: "T5 모자 설계도",
+    type: ResourceTypeEnum.Equipment,
+    category: "hat",
+    requiredAmount: 200,
+    kindOrder: GROWTH_RESOURCE_KIND_ORDER.equipment,
+  });
+  const universal = inventoryResource({
+    uid: "501000",
+    inventoryUid: "equipment:501000",
+    name: "모자 만능 설계도",
+    type: ResourceTypeEnum.Equipment,
+    category: "hat",
+    kindOrder: GROWTH_RESOURCE_KIND_ORDER.equipment,
+  });
 
-function EquipmentSubGroupsWithInputNavigation(props: Omit<EquipmentSubGroupsProps, "numberInputFlowNavigation">) {
-  const numberInputFlowNavigation = useNumberInputFlowNavigation();
-  return createElement(EquipmentSubGroups, { ...props, numberInputFlowNavigation });
-}
-
-function renderEquipmentSubGroups(props: Omit<EquipmentSubGroupsProps, "numberInputFlowNavigation">) {
-  return renderToStaticMarkup(createElement(EquipmentSubGroupsWithInputNavigation, props));
-}
-
-function extractTileMarkup(markup: string, tileName: string): string {
-  const start = markup.indexOf(`<div title="${tileName}"`);
-  if (start === -1) {
-    throw new Error(`tile markup not found: ${tileName}`);
+  function equipmentStates(quantities: Record<string, number>, resources = [blueprint, universal]) {
+    return buildGroupTileStates(GROWTH_RESOURCE_KIND_ORDER.equipment, resources, quantities, 0);
   }
-  const nextTileStart = markup.indexOf('<div title="', start + 1);
-  return markup.slice(start, nextTileStart === -1 ? undefined : nextTileStart);
-}
 
-describe("resource inventory editor universal blueprint tile", () => {
-  const equipmentResources = [
-    {
+  it("keeps the universal blueprint requirement independent of its stock and shows the pool balance", () => {
+    // T5 shortfall 200 × universal cost 7 = 1,400, whatever the universal stock.
+    for (const owned of [3, 7]) {
+      const state = equipmentStates({ "equipment:101004": 0, "equipment:501000": owned }).tiles.get("equipment:501000");
+      expect(state?.required).toBe(1400);
+      expect(state?.allocation).toBe("universal");
+      expect(state?.result).toEqual({ tone: "shortage", amount: 1400 - owned });
+    }
+  });
+
+  it("splits a short blueprint into owned, choice box, universal, and shortage segments", () => {
+    const state = equipmentStates({ "equipment:101004": 50, "equipment:501000": 70 }).tiles.get("equipment:101004");
+
+    expect(state?.allocation).toBe("equipment");
+    expect(state?.segments).toEqual([
+      { kind: "own", amount: 50 },
+      { kind: "choiceBox", amount: 0 },
+      { kind: "universal", amount: 10 },
+      { kind: "shortage", amount: 140 },
+    ]);
+    expect(state?.result).toEqual({ tone: "shortage", amount: 140 });
+    expect(state?.universalCost).toBe(7);
+    expect(state?.tier).toBe(5);
+  });
+
+  it("shows the surplus of a direct blueprint when its own stock covers the requirement", () => {
+    const state = equipmentStates({ "equipment:101004": 215 }).tiles.get("equipment:101004");
+
+    expect(state?.required).toBe(200);
+    expect(state?.result).toEqual({ tone: "surplus", amount: 15 });
+    expect(state?.shortage).toBe(false);
+  });
+
+  it("drops the result line when choice boxes cover a short skill material entirely", () => {
+    const bd = (uid: string, name: string) =>
+      inventoryResource({
+        uid,
+        name,
+        subCategory: "cd_item",
+        requiredAmount: 4,
+        kindOrder: GROWTH_RESOURCE_KIND_ORDER.bd,
+      });
+    const choiceBox = inventoryResource({
+      uid: "150004",
+      name: "1등급 BD 선택 상자",
+      kindOrder: GROWTH_RESOURCE_KIND_ORDER.bd,
+    });
+    const resources = [bd("3001", "A BD"), bd("3002", "B BD"), choiceBox];
+
+    const surplus = buildGroupTileStates(GROWTH_RESOURCE_KIND_ORDER.bd, resources, { "3001": 10, "3002": 4 }, 0);
+    expect(surplus.tiles.get("3001")?.result).toEqual({ tone: "surplus", amount: 6 });
+    expect(surplus.tiles.get("3002")?.result).toEqual({ tone: "surplus", amount: 0 });
+
+    const partly = buildGroupTileStates(
+      GROWTH_RESOURCE_KIND_ORDER.bd,
+      resources,
+      { "3001": 10, "3002": 1, "150004": 2 },
+      0,
+    );
+    expect(partly.tiles.get("3002")?.segments).toEqual([
+      { kind: "own", amount: 1 },
+      { kind: "choiceBox", amount: 2 },
+      { kind: "shortage", amount: 1 },
+    ]);
+    expect(partly.tiles.get("3002")?.result).toEqual({ tone: "shortage", amount: 1 });
+    expect(partly.tiles.get("150004")?.required).toBeNull();
+    expect(partly.tiles.get("150004")?.result).toEqual({ tone: "shortage", amount: 1 });
+
+    const covered = buildGroupTileStates(
+      GROWTH_RESOURCE_KIND_ORDER.bd,
+      resources,
+      { "3001": 10, "3002": 1, "150004": 3 },
+      0,
+    );
+    expect(covered.tiles.get("3002")?.result).toBeNull();
+    expect(covered.tiles.get("3002")?.shortage).toBe(false);
+
+    // The box's detail names the demand its 보유 row is counted against, not the whole stock alone.
+    const boxSurplus = buildGroupTileStates(
+      GROWTH_RESOURCE_KIND_ORDER.bd,
+      resources,
+      { "3001": 10, "3002": 1, "150004": 8 },
+      0,
+    );
+    const boxDetail = buildTileDetail(boxSurplus.tiles.get("150004") ?? null, 8);
+    expect(boxSurplus.tiles.get("150004")?.required).toBeNull();
+    expect(boxDetail.required).toBe(3);
+    expect(boxDetail.rows.map((row) => [row.kind, row.amount])).toEqual([
+      ["own", 3],
+      ["shortage", 0],
+    ]);
+  });
+
+  it("counts short items but not the pools in the section's 종 부족", () => {
+    const states = equipmentStates({ "equipment:101004": 0, "equipment:501000": 0 });
+
+    expect(countSectionShortages(GROWTH_RESOURCE_KIND_ORDER.equipment, states)).toBe(1);
+    expect(countSectionShortages(GROWTH_RESOURCE_KIND_ORDER.equipmentExp, states)).toBe(0);
+  });
+
+  it("lists every equipment segment in the tile detail with the universal exchange note", () => {
+    const state = equipmentStates({ "equipment:101004": 50, "equipment:501000": 70 }).tiles.get("equipment:101004");
+    const detail = buildTileDetail(state ?? null, 50);
+
+    expect(detail.required).toBe(200);
+    expect(detail.rows.map((row) => [row.kind, row.amount])).toEqual([
+      ["own", 50],
+      ["choiceBox", 0],
+      ["universal", 10],
+      ["shortage", 140],
+    ]);
+    expect(detail.rows.find((row) => row.kind === "universal")?.universalUsed).toBe(70);
+    expect(detail.universal).toEqual({ tier: 5, cost: 7 });
+    expect(buildTileDetail(null, 12)).toEqual({ required: null, rows: [], ownedOnly: 12, universal: null });
+  });
+});
+
+describe("resource inventory section layout", () => {
+  it("lines up each blueprint type's tiers with its universal blueprint at the end", () => {
+    const t5 = inventoryResource({
       uid: "101004",
       name: "T5 모자 설계도",
-      rarity: 1,
       type: ResourceTypeEnum.Equipment,
-      category: "hat",
-      subCategory: null,
-      requiredAmount: 200,
+      requiredAmount: 1,
       kindOrder: GROWTH_RESOURCE_KIND_ORDER.equipment,
-    },
-    {
+    });
+    const universal = inventoryResource({
       uid: "501000",
       name: "모자 만능 설계도",
-      rarity: 1,
       type: ResourceTypeEnum.Equipment,
-      category: "hat",
-      subCategory: null,
-      requiredAmount: 0,
       kindOrder: GROWTH_RESOURCE_KIND_ORDER.equipment,
-    },
-  ] as const;
-  function renderHatGroupEditor(universalOwnedAmount = 3) {
-    const draftQuantities = { "101004": 0, "501000": universalOwnedAmount };
-    return renderEquipmentSubGroups({
-      resources: [...equipmentResources],
-      allocationResources: [...equipmentResources],
-      ownedQuantities: draftQuantities,
-      draftQuantities,
-      onQuantityChange: jest.fn(),
     });
-  }
+    const layout = buildSectionLayout({
+      kindOrder: GROWTH_RESOURCE_KIND_ORDER.equipment,
+      resources: [t5],
+      allocationResources: [t5, universal],
+    });
 
-  it("renders the universal blueprint tile after direct blueprint tiles in its equipment type group", () => {
-    const markup = renderHatGroupEditor();
-
-    const directTileIndex = markup.indexOf('<div title="T5 모자 설계도"');
-    const universalTileIndex = markup.indexOf('<div title="모자 만능 설계도"');
-    expect(directTileIndex).toBeGreaterThan(-1);
-    expect(universalTileIndex).toBeGreaterThan(directTileIndex);
+    expect(layout).toHaveLength(1);
+    const row = layout[0];
+    expect(row?.kind).toBe("tierRow");
+    if (row?.kind !== "tierRow") return;
+    expect(row.label).toBe("모자");
+    expect(row.cells).toHaveLength(10);
+    expect(row.cells[3]).toEqual({ resource: t5, inView: true });
+    expect(row.cells[9]).toEqual({ resource: universal, inView: false });
+    expect(row.cells[0]).toBeNull();
   });
 
-  it("shows a single required metric with the ownership-independent universal amount", () => {
-    const markup = renderHatGroupEditor();
-    const universalTileMarkup = extractTileMarkup(markup, "모자 만능 설계도");
+  it("puts each item's four grades in one group, choice boxes first and single items last", () => {
+    const note = (uid: string, rarity: number) =>
+      inventoryResource({ uid, name: `노트 ${uid}`, rarity, kindOrder: GROWTH_RESOURCE_KIND_ORDER.techNote });
+    const family = [note("2010", 1), note("2011", 2), note("2012", 3), note("2013", 4)];
+    const secret = note("9999", 4);
+    const box = inventoryResource({ uid: "150000", name: "선택 상자", kindOrder: GROWTH_RESOURCE_KIND_ORDER.techNote });
+    const layout = buildSectionLayout({
+      kindOrder: GROWTH_RESOURCE_KIND_ORDER.techNote,
+      resources: [family[2], family[3], secret, box],
+      allocationResources: [box, ...family, secret],
+    });
 
-    // T5 부족분 200 × 만능 설계도 코스트 7 = 1400 (보유량 3과 무관)
-    expect(universalTileMarkup).toContain(">필요</span>");
-    expect(universalTileMarkup).toContain(">1,400</span>");
+    expect(layout.map((block) => block.kind)).toEqual(["gradeGroups", "gradeGroups", "tiles"]);
+    const [boxes, groups, singles] = layout;
+    expect(boxes?.kind === "gradeGroups" && boxes.label).toBe("선택 상자");
+    expect(
+      groups?.kind === "gradeGroups" &&
+        groups.groups[0]?.map((cell) => (cell ? [cell.resource.uid, cell.inView] : null)),
+    ).toEqual([
+      ["2010", false],
+      ["2011", false],
+      ["2012", true],
+      ["2013", true],
+    ]);
+    expect(singles?.kind === "tiles" && singles.resources.map((resource) => resource.uid)).toEqual(["9999"]);
+  });
+});
+
+describe("resource inventory 필요량 내역", () => {
+  const requirements = (
+    items: Array<{ uid: string; amount: number }>,
+    extra: Partial<{ skillUnavailable: boolean; characterExp: number }> = {},
+  ) => ({
+    items: items.map((item) => ({
+      ...item,
+      type: ResourceTypeEnum.Item,
+      name: `재화 ${item.uid}`,
+      rarity: 1,
+      source: "skill" as const,
+    })),
+    characterExp: extra.characterExp ?? 0,
+    equipmentExp: 0,
+    weaponExp: { a: 0, b: 0, c: 0, none: 0 },
+    credit: 0,
+    skillUnavailable: extra.skillUnavailable ?? false,
   });
 
-  it("keeps the required amount independent of universal blueprint ownership", () => {
-    const markup = renderHatGroupEditor(7);
-    const universalTileMarkup = extractTileMarkup(markup, "모자 만능 설계도");
+  it("sums each student's need per resource and orders students by amount", () => {
+    const breakdown = buildResourceNeedBreakdown({
+      relationshipGifts: {},
+      otherStudentNames: new Map(),
+      students: [
+        {
+          uid: "10001",
+          name: "아루",
+          resourceRequirements: requirements([{ uid: "2010", amount: 5 }], { characterExp: 100 }),
+        },
+        {
+          uid: "10002",
+          name: "무츠키",
+          resourceRequirements: requirements(
+            [
+              { uid: "2010", amount: 4 },
+              { uid: "2010", amount: 4 },
+            ],
+            { skillUnavailable: true },
+          ),
+        },
+        { uid: "10003", name: "카요코", resourceRequirements: null },
+      ],
+    });
 
-    // 보유 7개로 T5 설계도 1개(코스트 7)를 대체해도 필요량은 1400으로 유지된다.
-    // 보유량 의존 값(requiredAmount - usedAmount = 1400 - 7)이라면 1,393이 렌더된다.
-    expect(universalTileMarkup).toContain(">필요</span>");
-    expect(universalTileMarkup).toContain(">1,400</span>");
+    expect(breakdown.items[`${ResourceTypeEnum.Item}:2010`]).toEqual([
+      { studentUid: "10002", studentName: "무츠키", amount: 8, amountsBySource: { skill: 8 } },
+      { studentUid: "10001", studentName: "아루", amount: 5, amountsBySource: { skill: 5 } },
+    ]);
+    expect(breakdown.exp[GROWTH_RESOURCE_KIND_ORDER.characterExp]).toEqual([
+      { studentUid: "10001", studentName: "아루", amount: 100 },
+    ]);
+    expect(breakdown.skillUnavailableStudentUids).toEqual(["10002"]);
   });
 
-  it("no longer shows substitute-required or balance metrics on the universal blueprint tile", () => {
-    const markup = renderHatGroupEditor();
-    const universalTileMarkup = extractTileMarkup(markup, "모자 만능 설계도");
-    const directTileMarkup = extractTileMarkup(markup, "T5 모자 설계도");
+  const giftRequirement = (items: Array<{ uid: string; amount: number }>) => ({
+    items: items.map((item) => ({
+      ...item,
+      type: ResourceTypeEnum.Item,
+      name: `선물 ${item.uid}`,
+      rarity: 2,
+      category: "favor",
+      source: "relationship" as const,
+    })),
+    characterExp: 0,
+    equipmentExp: 0,
+    weaponExp: { a: 0, b: 0, c: 0, none: 0 },
+    credit: 0,
+    skillUnavailable: false,
+  });
 
-    expect(markup).not.toContain("대체 필요");
-    expect(universalTileMarkup).not.toContain("여유");
-    expect(universalTileMarkup).not.toContain("부족");
-    expect(directTileMarkup).toContain("부족");
+  it("splits gifts per student, one row for a student who needs a resource for gear and a gift plan", () => {
+    const gear = {
+      ...requirements([]),
+      items: [
+        {
+          uid: "5000",
+          type: ResourceTypeEnum.Item,
+          name: "선물 5000",
+          rarity: 2,
+          category: "favor",
+          amount: 4,
+          source: "gear" as const,
+        },
+      ],
+    };
+    const students = [{ uid: "10001", name: "아루", resourceRequirements: gear }];
+    const relationshipGifts = {
+      "10001": giftRequirement([{ uid: "5000", amount: 3 }]),
+      "20001": giftRequirement([{ uid: "5000", amount: 7 }]),
+    };
+    const breakdown = buildResourceNeedBreakdown({
+      students,
+      relationshipGifts,
+      otherStudentNames: new Map([["20001", "히나"]]),
+    });
+
+    const rows = breakdown.items[`${ResourceTypeEnum.Item}:5000`];
+    expect(rows).toEqual([
+      { studentUid: "10001", studentName: "아루", amount: 7, amountsBySource: { gear: 4, relationship: 3 } },
+      { studentUid: "20001", studentName: "히나", amount: 7, amountsBySource: { relationship: 7 } },
+    ]);
+
+    // The rows explain the total the tile shows.
+    const aggregated = aggregateGrowthResourceRequirements([gear, ...Object.values(relationshipGifts)]);
+    const [tile] = buildInventoryResources(
+      [
+        {
+          uid: "5000",
+          name: "선물 5000",
+          rarity: 2,
+          type: ResourceTypeEnum.Item,
+          category: "favor",
+          subCategory: null,
+        },
+      ],
+      aggregated.items,
+    );
+    const view = buildNeedBreakdownView(rows, tile?.requiredAmount ?? null, null);
+    expect(view?.total).toBe(14);
+    expect(view?.rows.map((row) => [row.studentName, row.sourceText])).toEqual([
+      ["아루", "애용품 4 · 인연 3"],
+      ["히나", "인연"],
+    ]);
+  });
+
+  it("gives no rows to a student without a known name, so the 내역 stays closed", () => {
+    const breakdown = buildResourceNeedBreakdown({
+      students: [],
+      relationshipGifts: {
+        "20001": giftRequirement([{ uid: "5000", amount: 7 }]),
+        "29999": giftRequirement([{ uid: "5000", amount: 2 }]),
+      },
+      otherStudentNames: new Map([["20001", "히나"]]),
+    });
+
+    const rows = breakdown.items[`${ResourceTypeEnum.Item}:5000`];
+    expect(rows?.map((row) => row.studentUid)).toEqual(["20001"]);
+    expect(buildNeedBreakdownView(rows, 9, null)).toBeNull();
+  });
+
+  it("gives no rows to a managed student whose name fell back to the uid (missing metadata)", () => {
+    const breakdown = buildResourceNeedBreakdown({
+      relationshipGifts: {},
+      otherStudentNames: new Map(),
+      students: [
+        {
+          uid: "10001",
+          name: "아루",
+          resourceRequirements: requirements([{ uid: "2010", amount: 5 }], { characterExp: 100 }),
+        },
+        {
+          uid: "19999",
+          name: "19999",
+          resourceRequirements: requirements([{ uid: "2010", amount: 3 }], { characterExp: 50 }),
+        },
+      ],
+    });
+
+    const rows = breakdown.items[`${ResourceTypeEnum.Item}:2010`];
+    expect(rows?.map((row) => row.studentName)).toEqual(["아루"]);
+    expect(buildNeedBreakdownView(rows, 8, null)).toBeNull();
+    const expRows = breakdown.exp[GROWTH_RESOURCE_KIND_ORDER.characterExp];
+    expect(expRows?.map((row) => row.studentName)).toEqual(["아루"]);
+    expect(buildNeedBreakdownView(expRows, 150, null)).toBeNull();
+  });
+
+  it("names the growth items of one student's need when they differ", () => {
+    const breakdown = buildResourceNeedBreakdown({
+      relationshipGifts: {},
+      otherStudentNames: new Map(),
+      students: [
+        {
+          uid: "10001",
+          name: "에리",
+          resourceRequirements: {
+            ...requirements([]),
+            items: [
+              {
+                uid: "150",
+                type: ResourceTypeEnum.Item,
+                name: "로혼치 사본 페이지",
+                rarity: 1,
+                amount: 111,
+                source: "gear" as const,
+                amountsBySource: { gear: 80, skill: 31 },
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const view = buildNeedBreakdownView(breakdown.items[`${ResourceTypeEnum.Item}:150`], 111, null);
+    expect(view?.rows[0]?.sourceText).toBe("애용품 80 · 스킬 31");
+  });
+
+  it("opens only on rows that add up to the number it explains", () => {
+    const rows = [
+      { studentUid: "1", studentName: "가", amount: 3 },
+      { studentUid: "2", studentName: "나", amount: 2 },
+    ];
+
+    expect(buildNeedBreakdownView(rows, 6, null)).toBeNull();
+    expect(buildNeedBreakdownView(rows, null, null)).toBeNull();
+    expect(buildNeedBreakdownView([], 0, null)).toBeNull();
+    expect(buildNeedBreakdownView(rows, 5, new Set(["2"]))).toMatchObject({
+      total: 5,
+      commonSourceLabel: null,
+      hasGap: true,
+      rows: [
+        { studentUid: "1", sourceText: null, gap: false },
+        { studentUid: "2", sourceText: null, gap: true },
+      ],
+    });
+  });
+
+  it("names a growth item once when every row shares it, and per row when they differ", () => {
+    const shared = buildNeedBreakdownView(
+      [
+        { studentUid: "1", studentName: "가", amount: 3, amountsBySource: { skill: 3 } },
+        { studentUid: "2", studentName: "나", amount: 2, amountsBySource: { skill: 2 } },
+      ],
+      5,
+      null,
+    );
+    expect(shared?.commonSourceLabel).toBe("스킬");
+    expect(shared?.rows.map((row) => row.sourceText)).toEqual([null, null]);
+
+    const mixed = buildNeedBreakdownView(
+      [
+        { studentUid: "1", studentName: "에리", amount: 111, amountsBySource: { skill: 31, gear: 80 } },
+        { studentUid: "2", studentName: "치나츠(온천)", amount: 90, amountsBySource: { skill: 90 } },
+      ],
+      201,
+      null,
+    );
+    expect(mixed?.commonSourceLabel).toBeNull();
+    expect(mixed?.rows.map((row) => row.sourceText)).toEqual(["애용품 80 · 스킬 31", "스킬"]);
+  });
+
+  it("renders the summary, rows, and the gap note", () => {
+    const markup = renderToStaticMarkup(
+      createElement(NeedBreakdownContent, {
+        title: "로혼치 사본 페이지",
+        total: 201,
+        unit: "item",
+        rows: [
+          { studentUid: "1", studentName: "에리", amount: 111, sourceText: "애용품 80 · 스킬 31", gap: true },
+          { studentUid: "2", studentName: "치나츠(온천)", amount: 90, sourceText: null, gap: false },
+        ],
+        commonSourceLabel: null,
+        hasGap: true,
+        twoColumns: false,
+      }),
+    );
+
+    expect(markup).toContain("로혼치 사본 페이지");
+    expect(markup).toContain("필요 201개 · 학생 2명");
+    expect(markup).toContain("111개");
+    expect(markup).toContain("애용품 80 · 스킬 31");
+    expect(markup).toContain("표시한 학생은 필요량을 일부 계산하지 못해, 실제보다 적을 수 있어요.");
+  });
+
+  it("names EXP totals without the item unit", () => {
+    const markup = renderToStaticMarkup(
+      createElement(NeedBreakdownContent, {
+        title: "활동 보고서",
+        total: 12_444_555,
+        unit: "exp",
+        rows: [{ studentUid: "1", studentName: "에리", amount: 12_444_555, sourceText: null, gap: false }],
+        commonSourceLabel: null,
+        hasGap: false,
+        twoColumns: false,
+      }),
+    );
+
+    expect(markup).toContain("필요 경험치 12,444,555 · 학생 1명");
+    expect(markup).not.toContain("12,444,555개");
+  });
+});
+
+describe("resource inventory empty states", () => {
+  it("uses the section empty copy for each view", () => {
+    expect(getResourceGroupEmptyText("needed", { hasGrowthGoals: true, requirementGap: false })).toBe(
+      "여기에는 성장 목표에 필요한 재화가 없어요",
+    );
+    expect(getResourceGroupEmptyText("needed", { hasGrowthGoals: true, requirementGap: true })).toBe(
+      "계산된 범위에서는 여기에 필요한 재화가 없어요",
+    );
+    expect(getResourceGroupEmptyText("needed", { hasGrowthGoals: false, requirementGap: false })).toBe(
+      "학생들의 성장 목표를 선택하여 필요 재화량을 계산해보세요",
+    );
+    expect(getResourceGroupEmptyText("shortage", { hasGrowthGoals: true, requirementGap: true })).toBe(
+      "계산된 필요량으로는 부족한 재화가 없어요",
+    );
+    expect(getResourceGroupEmptyText("all", { hasGrowthGoals: true, requirementGap: false })).toBe(
+      "표시할 재화가 없어요",
+    );
+  });
+
+  it("detects a growth goal from any target value", () => {
+    expect(hasAnyGrowthTarget({ uid: "1", level: 10, targetLevel: null })).toBe(false);
+    expect(hasAnyGrowthTarget({ uid: "1", targetSkillEx: 3 })).toBe(true);
   });
 });

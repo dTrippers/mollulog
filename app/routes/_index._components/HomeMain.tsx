@@ -28,7 +28,7 @@ export function HomeMain({
   onRetry: () => void;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-5 md:gap-7">
+    <div className="flex min-w-0 flex-col gap-v2-section-gap">
       <HomeEventSection events={contents.events} now={now} timeZone={timeZone} onRetry={onRetry} />
       <HomeRecruitmentSection
         groups={contents.recruitmentGroups}

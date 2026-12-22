@@ -35,6 +35,7 @@ import {
   QuestionChat,
   type QuestionChatActionResult,
 } from "./chat._components/QuestionChat";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 type ChatSensei = { id: number; username: string; role: "guest" | "app_developer" | "admin" };
 type ChatPageData = {
@@ -55,6 +56,9 @@ type RouteInFlightChatSend = InFlightChatSend & {
   activeProgressIds: string[];
   outcome?: QuestionChatActionResult;
 };
+
+// The chat answers 404 signed out and lists only the signed-in person's own conversations.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const meta: MetaFunction = () => [{ title: "AI 챗봇 | 몰루로그" }];
 export const ErrorBoundary = RouteErrorBoundary;

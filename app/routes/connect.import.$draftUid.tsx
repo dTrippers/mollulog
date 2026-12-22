@@ -23,6 +23,7 @@ import {
 import { createAnalyticsEventsCookie } from "~/lib/analytics-redirect.server";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { isServerRouteError, normalizeRouteError } from "~/lib/route-error";
 import { cn } from "~/lib/utils";
 import { getStudentGearData } from "~/models/growth-resource";
@@ -61,6 +62,9 @@ type ActionData = SyncDraftReviewActionData;
 export const meta: MetaFunction = () => [{ title: "가져온 데이터 검토 | 몰루로그" }];
 
 const DRAFT_NOT_FOUND_MESSAGE = "가져온 데이터를 찾을 수 없어요";
+
+// An import draft of the signed-in person.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const env = context.cloudflare.env;
@@ -230,7 +234,7 @@ export default function ConnectDraftDetailPage() {
     <ConnectScreenLayout
       current="import"
       title="가져온 데이터 검토"
-      description="가져온 데이터를 확인하고 잘못된 값을 수정하여 반영할 수 있어요"
+      description={draft.status === "pending" ? "잘못된 값이 있는지 확인하고 수정하여 반영해요" : undefined}
       back={{ title: "데이터 가져오기", to: "/connect/import" }}
       meta={<DraftMeta draft={draft} />}
     >

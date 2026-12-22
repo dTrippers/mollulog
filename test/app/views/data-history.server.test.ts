@@ -25,8 +25,8 @@ describe("getDataHistoryView", () => {
       { uid: "student-2", name: "무츠키" },
     ];
     const itemResources = [
-      { uid: "gift-1", name: "선물 1" },
-      { uid: "gift-2", name: "선물 2" },
+      { uid: "gift-1", name: "선물 1", type: "item" },
+      { uid: "gift-2", name: "선물 2", type: "item" },
     ];
     const apiKeys = [
       {
@@ -48,6 +48,7 @@ describe("getDataHistoryView", () => {
       filter: "api",
       studentsByUid: { "student-1": "아루", "student-2": "무츠키" },
       itemNamesByUid: { "gift-1": "선물 1", "gift-2": "선물 2" },
+      inventoryNamesByKey: { "item:gift-1": "선물 1", "item:gift-2": "선물 2" },
       apiKeysByUid: {
         "key-1": {
           scopes: ["students:read"],

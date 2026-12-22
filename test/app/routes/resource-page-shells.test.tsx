@@ -17,7 +17,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { useActionData, useLoaderData, useOutletContext } from "react-router";
 import { Page } from "~/components/features/layout";
 import ResourceFarmingPage, { meta as farmingMeta } from "~/routes/utils.resources.farming";
-import ResourceInventoryPage, { meta as inventoryMeta } from "~/routes/utils.resources.inventory";
 
 const mockPage = Page as unknown as jest.Mock;
 const mockUseActionData = useActionData as unknown as jest.Mock;
@@ -29,44 +28,8 @@ beforeEach(() => {
   mockUseActionData.mockReturnValue(undefined);
 });
 
+// The inventory page is on the 2.0 layout; its shell is checked in utils-resources-inventory-page.test.tsx.
 describe("split resource planner page shells", () => {
-  it("renders the inventory page with the farming counterpart first and no screen selector", () => {
-    mockUseLoaderData.mockReturnValue({
-      resources: [],
-      ownedQuantities: {},
-      relationshipGiftRequirements: { items: [], characterExp: 0, credit: 0, skillUnavailable: false },
-    });
-    mockUseOutletContext.mockReturnValue({
-      managedStudents: [],
-      resourceInventoryFilter: {},
-      setResourceInventoryFilter: jest.fn(),
-    });
-
-    renderToStaticMarkup(createElement(ResourceInventoryPage));
-    const page = mockPage.mock.calls.at(-1)?.[0] as {
-      title: string;
-      description: string;
-      contentWidth: string;
-      screens?: unknown;
-      panels: Array<{ title: string }>;
-      links: Array<{ title: string; to: string }>;
-    };
-
-    expect(page).toMatchObject({
-      title: "재화 플래너",
-      description: "각 재화의 보유·필요 수량을 관리해요",
-      contentWidth: "full",
-    });
-    expect(page.panels.map(({ title }) => title)).toEqual(["검색 및 필터"]);
-    expect(page.links.map(({ title, to }) => [title, to])).toEqual([
-      ["파밍 계산기", "/utils/resources/farming"],
-      ["스크린샷 인식기", "/scanner/resource"],
-      ["학생 성장 플래너", "/utils/growth/students"],
-    ]);
-    expect(page.screens).toBeUndefined();
-    expect(inventoryMeta({} as never)).toContainEqual({ title: "재화 플래너 | 몰루로그" });
-  });
-
   it("renders the farming page with the inventory counterpart first and no screen selector", () => {
     mockUseLoaderData.mockReturnValue({ ownedQuantities: {}, stages: [] });
     mockUseOutletContext.mockReturnValue({

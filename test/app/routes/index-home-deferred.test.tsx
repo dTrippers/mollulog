@@ -100,8 +100,9 @@ describe("home route with deferred sources that reject", () => {
     expect(screen.getAllByText("일정을 불러오지 못했어요").length).toBeGreaterThanOrEqual(4);
     const retryButtons = screen.getAllByRole("button", { name: /다시 시도/ });
     expect(retryButtons.length).toBeGreaterThanOrEqual(4);
-    // The retry's left padding is pulled back, so its icon lines up with the tile text.
-    expect(retryButtons.every((button) => button.className.includes("-ml-3"))).toBe(true);
+    // The retry is the block's own action, so it is a small secondary button.
+    expect(retryButtons.every((button) => button.className.includes("bg-v2-inset"))).toBe(true);
+    expect(screen.getByText("메인 스토리를 불러오지 못했어요")).toBeTruthy();
     // No raw error text reaches the page.
     expect(document.body.textContent).not.toMatch(/Server Timeout|Unexpected Application Error/);
   });
@@ -137,7 +138,7 @@ describe("home route with deferred sources that reject", () => {
     renderHome(loaderData({ birthdays: timedOut() }));
 
     expect(await screen.findByRole("heading", { name: "다가오는 생일" })).toBeTruthy();
-    expect(await screen.findByText("일정을 불러오지 못했어요")).toBeTruthy();
+    expect(await screen.findByText("생일을 불러오지 못했어요")).toBeTruthy();
     // The news block is part of the same bottom section and still renders.
     expect(screen.getByRole("heading", { name: "몰루로그 소식" })).toBeTruthy();
     expect(screen.getByText("등록된 소식이 없어요")).toBeTruthy();

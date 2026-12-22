@@ -14,8 +14,12 @@ import {
 } from "~/models/discord-notifications.server";
 import NotificationChannelCard from "./notifications._components/NotificationChannelCard";
 import NotificationPreferencesCard from "./notifications._components/NotificationPreferencesCard";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction = () => [{ title: "알림 설정 | 몰루로그" }];
+
+// The signed-in person's notification settings.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

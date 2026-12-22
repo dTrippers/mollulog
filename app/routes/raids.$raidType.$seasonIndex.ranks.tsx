@@ -1,217 +1,586 @@
+import { PlayIcon } from "@heroicons/react/16/solid";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { type LoaderFunctionArgs, useLoaderData, useOutletContext, useSearchParams } from "react-router";
+import { useCallback, useEffect, useMemo } from "react";
+import { type LoaderFunctionArgs, redirect, useLoaderData, useOutletContext, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { buildRaidPartyStudentMap, RaidRankScreen } from "~/components/features/raids";
-import RaidRankFilter, {
+import { FormationTierBadge } from "~/components/v2/features/raid-formations/FormationParts";
+import { DifficultyName, difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
+import {
+  EXCLUDE_ACTION_ICON,
+  INCLUDE_ACTION_ICON,
+  RaidPartyCard,
+  type RaidPartyStudentAction,
+} from "~/components/v2/features/raids/RaidPartyCard";
+import { PanelAction, PanelSheet } from "~/components/v2/layout";
+import { v2FocusRing } from "~/components/v2/layout/styles";
+import { v2ButtonClassName } from "~/components/v2/primitives/Button";
+import { Pagination } from "~/components/v2/primitives/Pagination";
+import { RemovableChip } from "~/components/v2/primitives/RemovableChip";
+import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { Switch } from "~/components/v2/primitives/Switch";
+import { useSignIn } from "~/contexts/SignInProvider";
+import { EXACT_PARTY_SEARCH_PARAM, parseExactParties } from "~/domain/raid-exact-parties";
+import { canClearWithRecruitedTiers } from "~/domain/raid-formation";
+import { buildRaidPartyStudentMap, type PartySlotView, partySlotsFromRank } from "~/domain/raid-party";
+import {
+  buildRaidRankApiFilter,
+  difficultyScoreRange,
   mergeFilteredStudents,
   type RaidRankFilterState,
-} from "~/components/features/raids/RaidRankFilter";
-import { Button } from "~/components/primitives";
-import { EXACT_PARTY_SEARCH_PARAM, parseExactParties } from "~/domain/raid-exact-parties";
-import { getFilterableRaidDifficulties } from "~/domain/raid-score";
-import { nowUtcIso } from "~/lib/date-time";
-import { fetchRaidStatisticsByRaid } from "~/lib/ranks/stats";
+} from "~/domain/raid-rank-filter";
+import { getRaidDifficultyScoreRange, parseDifficulty } from "~/domain/raid-score";
+import {
+  buildPartyCountOptions,
+  difficultyLabel,
+  formatClearTimeMillisec,
+  formatPartyCountParam,
+  formatScoreRangeLabel,
+  parsePartyCountParam,
+  partyCountFilterKey,
+  scoreToClearTime,
+  seasonDifficulties,
+} from "~/domain/raid-season-detail";
 import { trackGoogleAnalyticsEvent, trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
+import { type ClearTimeDistribution, fetchClearTimeDistribution } from "~/lib/ranks/clear-time-distribution";
+import { fetchRaidOverview } from "~/lib/ranks/overview";
+import { fetchRangeStats } from "~/lib/ranks/range-stats";
+import type { ParsedRaidRankDocument } from "~/lib/ranks/ranks";
+import { cn } from "~/lib/utils";
 import type { RaidType } from "~/models/content.d";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
+import { ChoiceStripe, FilterChoiceRow } from "./raids.$raidType.$seasonIndex._components/FilterChoiceRow";
+import {
+  parseScoreParam,
+  RaidPartyCardGrid,
+  RaidPartyListSkeleton,
+  ScoreWithTime,
+} from "./raids.$raidType.$seasonIndex._components/RaidPartyListParts";
+import { RaidRankStudentPicker } from "./raids.$raidType.$seasonIndex._components/RaidRankStudentPicker";
+import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/RaidUnavailableState";
+import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 import {
   hasAppliedRaidRankFilterSettings,
   normalizeRaidRankFilterSettings,
   useRaidRankFilterSettings,
 } from "./raids.$raidType.$seasonIndex._components/rank-filter-settings";
+import { RANKS_PER_PAGE, useRaidRanks } from "./raids.$raidType.$seasonIndex._components/use-raid-ranks";
+import { useRanksData } from "./raids.$raidType.$seasonIndex._components/use-ranks-data";
 
-export const loader = async ({ context, request }: LoaderFunctionArgs) => {
+export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
+  assertRaidSeasonPageType(params.raidType);
+  const url = new URL(request.url);
+  if (url.searchParams.get("view") === "combos" && params.raidType && params.seasonIndex) {
+    url.searchParams.delete("view");
+    const query = url.searchParams.toString();
+    return redirect(`/raids/${params.raidType}/${params.seasonIndex}/combos${query ? `?${query}` : ""}`);
+  }
   const { env } = context.cloudflare;
-  const [rawAllStudents, studentForms] = await Promise.all([getAllStudentsMap(env, true), getStudentForms(env)]);
-  const allStudents = buildRaidPartyStudentMap(rawAllStudents, studentForms);
-
-  const sensei = await getActiveSensei(env, request);
-  const recruitedStudentTiers = sensei ? await getRecruitedStudentTiers(env, sensei.id) : {};
+  const [rawAllStudents, studentForms, sensei] = await Promise.all([
+    getAllStudentsMap(env, true),
+    getStudentForms(env),
+    getActiveSensei(env, request),
+  ]);
 
   return {
-    allStudents,
-    recruitedStudentTiers,
+    allStudents: buildRaidPartyStudentMap(rawAllStudents, studentForms),
+    recruitedStudentTiers: sensei ? await getRecruitedStudentTiers(env, sensei.id) : {},
+    hasRecruitedStudentData: sensei !== null,
   };
 };
 
-export default function RaidRanks() {
-  const { currentRaid, defenseType, defenseTypeSet, setPanel, signedIn } = useOutletContext<RaidPageContext>();
-  const { allStudents, recruitedStudentTiers } = useLoaderData<typeof loader>();
-  const [searchParams, setSearchParams] = useSearchParams();
+const FILTER_PANEL_ID = "raid-ranks-filter";
 
-  const jpSeasonIndex = currentRaid.jpSchedule?.seasonIndex ?? null;
+const TRACKED_FIELDS = [
+  "difficulty",
+  "includeStudents",
+  "excludeStudents",
+  "filterNotOwned",
+  "allowBorrowedStudent",
+] as const;
+
+export default function RaidRanks() {
+  const page = useOutletContext<RaidPageContext>();
+  const season = page.currentRaid.jpSchedule?.seasonIndex ?? null;
+  if (season === null) {
+    return (
+      <RaidSeasonFrame>
+        <RaidUnavailableState />
+      </RaidSeasonFrame>
+    );
+  }
+  return <RaidRanksContent page={page} season={season} />;
+}
+
+function RaidRanksContent({ page, season }: { page: RaidPageContext; season: number }) {
+  const { currentRaid, defenseType, raidPath, signedIn } = page;
+  const { allStudents, recruitedStudentTiers, hasRecruitedStudentData } = useLoaderData<typeof loader>();
+  const raidType = currentRaid.raidType as RaidType;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { showSignIn } = useSignIn();
+
   const exactParties = useMemo(() => parseExactParties(searchParams), [searchParams]);
-  const {
-    settings: rankFilterSettings,
-    setSettings: setRankFilterSettings,
-    clearSettings: clearRankFilterSettings,
-  } = useRaidRankFilterSettings({
-    raidType: currentRaid.raidType as RaidType,
-    seasonIndex: jpSeasonIndex ?? currentRaid.seasonIndex,
+  const partyCount = parsePartyCountParam(searchParams.get("partyCount"));
+  const scoreGte = parseScoreParam(searchParams.get("scoreGte"));
+  const scoreLt = parseScoreParam(searchParams.get("scoreLt"));
+  const hasRange = scoreGte !== undefined || scoreLt !== undefined;
+  const currentPage = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
+
+  const updateParams = useCallback(
+    (changes: Record<string, string | null>, options: { keepPage?: boolean } = {}) => {
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          for (const [key, value] of Object.entries(changes)) {
+            if (value === null) next.delete(key);
+            else next.set(key, value);
+          }
+          if (!options.keepPage) next.delete("page");
+          return next;
+        },
+        { replace: true, preventScrollReset: true, state: page.linkState },
+      );
+    },
+    [page.linkState, setSearchParams],
+  );
+
+  const { settings, setSettings, clearSettings } = useRaidRankFilterSettings({
+    raidType,
+    seasonIndex: season,
     defenseType,
   });
-  const rankFilterState = useMemo(() => ({ ...rankFilterSettings, exactParties }), [exactParties, rankFilterSettings]);
-  const appliedRankFilterState = useMemo(
-    () => (signedIn ? rankFilterState : { ...rankFilterState, filterNotOwned: false, allowBorrowedStudent: false }),
-    [rankFilterState, signedIn],
+
+  // A link from 학생 메타 or 인기 조합 names a student to include or exclude; it joins the saved filter once and leaves the URL.
+  const includeParam = searchParams.get("include");
+  const excludeParam = searchParams.get("exclude");
+  useEffect(() => {
+    if (!includeParam && !excludeParam) return;
+    setSettings((previous) => ({
+      ...previous,
+      includeStudents: includeParam
+        ? mergeFilteredStudents(previous.includeStudents, { uid: includeParam, tiers: [] })
+        : previous.includeStudents,
+      excludeStudents: excludeParam
+        ? mergeFilteredStudents(previous.excludeStudents, { uid: excludeParam, tiers: [] })
+        : previous.excludeStudents,
+    }));
+    updateParams({ include: null, exclude: null });
+  }, [includeParam, excludeParam, setSettings, updateParams]);
+
+  const filterState: RaidRankFilterState = useMemo(() => ({ ...settings, exactParties }), [settings, exactParties]);
+  const appliedFilterState = useMemo(
+    () => (signedIn ? filterState : { ...filterState, filterNotOwned: false, allowBorrowedStudent: false }),
+    [filterState, signedIn],
   );
-  const setRankFilterState = useCallback<React.Dispatch<React.SetStateAction<RaidRankFilterState>>>(
-    (updater) => {
-      setRankFilterSettings((previous) => {
+  const setFilterState = useCallback(
+    (updater: (previous: RaidRankFilterState) => RaidRankFilterState) => {
+      setSettings((previous) => {
         const previousState = { ...previous, exactParties };
-        const nextState = typeof updater === "function" ? updater(previousState) : updater;
-        const nextWithExactParties = { ...nextState, exactParties };
-        const trackedFields: [keyof RaidRankFilterState, string][] = [
-          ["difficulty", "difficulty"],
-          ["includeStudents", "includeStudents"],
-          ["excludeStudents", "excludeStudents"],
-          ["filterNotOwned", "filterNotOwned"],
-          ["allowBorrowedStudent", "allowBorrowedStudent"],
-          ["exactParties", "exactParties"],
-        ];
-        for (const [field, filter] of trackedFields) {
-          if (JSON.stringify(previousState[field]) !== JSON.stringify(nextWithExactParties[field])) {
-            trackGoogleAnalyticsEventIfAllowed("filter_apply", { scope: "raid_ranks", filter });
+        const nextState = updater(previousState);
+        for (const field of TRACKED_FIELDS) {
+          if (JSON.stringify(previousState[field]) !== JSON.stringify(nextState[field])) {
+            trackGoogleAnalyticsEventIfAllowed("filter_apply", { scope: "raid_ranks", filter: field });
           }
         }
         return normalizeRaidRankFilterSettings(nextState);
       });
+      updateParams({});
     },
-    [exactParties, setRankFilterSettings],
-  );
-  const hasAppliedFilters = hasAppliedRaidRankFilterSettings(rankFilterSettings, signedIn);
-
-  // Get all students for current raid
-  const [filterableStudents, setFilterableStudents] = useState<{ uid: string; name: string; tiers: number[] }[]>([]);
-  useEffect(() => {
-    if (jpSeasonIndex === null) {
-      return;
-    }
-    const loadFilterableStudents = async () => {
-      const statistics = await fetchRaidStatisticsByRaid(currentRaid.raidType as RaidType, jpSeasonIndex, defenseType);
-      setFilterableStudents(
-        statistics
-          .map(({ studentUid, slotsByTier, assistsByTier }) => {
-            if (!allStudents[studentUid]) {
-              return null;
-            }
-            return {
-              uid: studentUid,
-              name: allStudents[studentUid].name,
-              tiers: Array.from(
-                new Set([...slotsByTier.map((slot) => slot.tier), ...assistsByTier.map((assist) => assist.tier)]),
-              ),
-            };
-          })
-          .filter((student) => student !== null),
-      );
-    };
-    loadFilterableStudents();
-  }, [currentRaid.raidType, jpSeasonIndex, defenseType, allStudents]);
-
-  const filterableDifficulties = useMemo(
-    () => getFilterableRaidDifficulties(defenseTypeSet.difficulty),
-    [defenseTypeSet.difficulty],
+    [exactParties, setSettings, updateParams],
   );
 
-  useEffect(() => {
-    if (jpSeasonIndex === null) {
-      return;
+  // Season data: the difficulties, the clear time bands, and the students and party counts that appear.
+  const seasonKey = `${raidType}:${season}:${defenseType}`;
+  const overview = useRanksData(seasonKey, () => fetchRaidOverview({ raidType, season, defenseType }));
+  const distribution = useRanksData<ClearTimeDistribution>(seasonKey, () =>
+    fetchClearTimeDistribution({ raidType, season, defenseType }),
+  );
+  const seasonStats = useRanksData(seasonKey, () => fetchRangeStats({ raidType, season, defenseType, topParties: 1 }));
+  const bands = distribution.data?.bands ?? [];
+  const difficulties = useMemo(() => {
+    const clearLevels: Record<string, number> = {};
+    for (const [difficulty, count] of Object.entries(overview.data?.clearLevels ?? {})) {
+      clearLevels[difficulty] = Number(count);
     }
+    return seasonDifficulties({ bands, clearLevels });
+  }, [overview.data, bands]);
+  const difficulty =
+    !hasRange && appliedFilterState.difficulty && difficulties.includes(appliedFilterState.difficulty)
+      ? appliedFilterState.difficulty
+      : null;
+  const scoreRange = hasRange
+    ? { gte: scoreGte, lt: scoreLt }
+    : (difficultyScoreRange(difficulty, bands) ?? getRaidDifficultyScoreRange(parseDifficulty(difficulty)));
 
-    setPanel({
-      title: "편성 찾기",
-      description: "특정 학생을 포함/제외한 편성을 찾아보세요",
-      Icon: MagnifyingGlassIcon,
-      headerAction: hasAppliedFilters ? (
-        <Button
-          text="필터 해제"
-          size="xs"
-          variant="danger-subtle"
-          onClick={() => {
-            for (const [field, filter] of [
-              ["difficulty", "difficulty"],
-              ["includeStudents", "includeStudents"],
-              ["excludeStudents", "excludeStudents"],
-              ["filterNotOwned", "filterNotOwned"],
-              ["allowBorrowedStudent", "allowBorrowedStudent"],
-            ] as const) {
-              const value = rankFilterState[field as keyof RaidRankFilterState];
-              if (Array.isArray(value) ? value.length > 0 : Boolean(value)) {
-                trackGoogleAnalyticsEvent("filter_apply", { scope: "raid_ranks", filter });
-              }
-            }
-            clearRankFilterSettings();
-          }}
-        />
-      ) : undefined,
-      children: (
-        <RaidRankFilter
-          state={appliedRankFilterState}
-          setState={setRankFilterState}
-          signedIn={signedIn}
-          onClearExactParties={() => {
-            setSearchParams(
-              (prev) => {
-                const next = new URLSearchParams(prev);
-                next.delete(EXACT_PARTY_SEARCH_PARAM);
-                return next;
-              },
-              { replace: true },
-            );
-          }}
-          filterableStudents={filterableStudents}
-          filterableDifficulties={filterableDifficulties}
-        />
-      ),
-    });
-  }, [
-    appliedRankFilterState,
-    clearRankFilterSettings,
-    filterableDifficulties,
-    filterableStudents,
-    hasAppliedFilters,
-    jpSeasonIndex,
-    rankFilterState,
-    setPanel,
-    setRankFilterState,
-    setSearchParams,
+  const pickableStudents = useMemo(
+    () =>
+      (seasonStats.data?.studentUsage ?? []).flatMap((usage) => {
+        const student = allStudents[usage.studentUid];
+        if (!student) return [];
+        const tiers = new Set([...usage.slotsByTier, ...usage.assistsByTier].map((item) => item.tier));
+        return [{ uid: usage.studentUid, name: student.name, altNames: student.altNames, tiers: [...tiers] }];
+      }),
+    [seasonStats.data, allStudents],
+  );
+  const partyCountOptions = useMemo(
+    () => buildPartyCountOptions((seasonStats.data?.partyCounts ?? []).map((bucket) => bucket.partyCount)),
+    [seasonStats.data],
+  );
+
+  const recruitedTiers = hasRecruitedStudentData ? recruitedStudentTiers : null;
+  const apiFilter = buildRaidRankApiFilter({
+    filterState: appliedFilterState,
+    allStudents,
+    recruitedStudentTiers,
     signedIn,
-  ]);
+    score: scoreRange,
+  });
+  // As in the rank list before, a party marks unrecruited students only while 조력자 1명 허용 is on.
+  const forDisplay = (parties: PartySlotView[][]) =>
+    apiFilter.showUnrecruitedStudents
+      ? parties
+      : parties.map((slots) => slots.map((slot) => ({ ...slot, unrecruited: false })));
+  const studentForms = useMemo(() => {
+    const forms: Record<string, { primaryUid: string }> = {};
+    for (const [uid, student] of Object.entries(allStudents)) {
+      if (student.primaryUid) forms[uid] = { primaryUid: student.primaryUid };
+    }
+    return forms;
+  }, [allStudents]);
+  const tierBadgeFor = (parties: PartySlotView[][]) => {
+    if (!hasRecruitedStudentData) return null;
+    const slots = parties.flat().flatMap((slot) => (slot.uid ? [{ uid: slot.uid, tier: slot.tier }] : []));
+    return canClearWithRecruitedTiers(slots, recruitedStudentTiers, studentForms) ? <FormationTierBadge /> : null;
+  };
 
-  if (jpSeasonIndex === null) {
-    return <RaidUnavailableState raidType={currentRaid.raidType as RaidType} />;
+  const getStudentActions = (slot: PartySlotView): RaidPartyStudentAction[] => {
+    const uid = slot.uid;
+    if (!uid) return [];
+    const tiers = slot.tier ? [slot.tier] : [];
+    return [
+      {
+        key: "include",
+        label: "이 학생을 포함한 편성만 보기",
+        Icon: INCLUDE_ACTION_ICON,
+        onSelect: () =>
+          setFilterState((previous) => ({
+            ...previous,
+            includeStudents: mergeFilteredStudents(previous.includeStudents, { uid, tiers }),
+          })),
+      },
+      {
+        key: "exclude",
+        label: "이 학생을 제외한 편성만 보기",
+        Icon: EXCLUDE_ACTION_ICON,
+        onSelect: () =>
+          setFilterState((previous) => ({
+            ...previous,
+            excludeStudents: mergeFilteredStudents(previous.excludeStudents, { uid, tiers }),
+          })),
+      },
+    ];
+  };
+
+  const filtersApplied = hasAppliedRaidRankFilterSettings(settings, signedIn) || partyCount !== null;
+  const resetFilters = () => {
+    for (const field of TRACKED_FIELDS) {
+      const value = filterState[field];
+      if (Array.isArray(value) ? value.length > 0 : Boolean(value)) {
+        trackGoogleAnalyticsEvent("filter_apply", { scope: "raid_ranks", filter: field });
+      }
+    }
+    clearSettings();
+    updateParams({ partyCount: null });
+  };
+
+  const selectedPartyKey = partyCountFilterKey(partyCount);
+  const filterPanel = (
+    <PanelSheet
+      panelId={FILTER_PANEL_ID}
+      title="편성 찾기"
+      Icon={MagnifyingGlassIcon}
+      headerAction={
+        filtersApplied ? (
+          <PanelAction variant="danger" onClick={resetFilters}>
+            필터 해제
+          </PanelAction>
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col gap-5">
+        {exactParties.length > 0 ? (
+          <div className="flex flex-col gap-1.5">
+            <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">정확한 편성</h3>
+            <RemovableChip
+              label={`${exactParties.length.toLocaleString()}개 파티가 모두 일치`}
+              ariaLabel="정확한 편성 해제"
+              onRemove={() => updateParams({ [EXACT_PARTY_SEARCH_PARAM]: null })}
+            />
+          </div>
+        ) : null}
+        {difficulties.length > 1 && !hasRange ? (
+          <FilterChoiceRow
+            title="난이도"
+            choices={[
+              { value: "all", label: "전체" },
+              ...difficulties.map((item) => ({
+                value: item,
+                label: difficultyLabel(item),
+                mark: <ChoiceStripe color={difficultyColor(item)} />,
+              })),
+            ]}
+            value={difficulty ?? "all"}
+            onChange={(value) =>
+              setFilterState((previous) => ({ ...previous, difficulty: value === "all" ? null : value }))
+            }
+          />
+        ) : null}
+        {partyCountOptions.length > 2 ? (
+          <FilterChoiceRow
+            title="파티 수"
+            choices={partyCountOptions.map((option) => ({ value: option.key, label: option.label }))}
+            value={selectedPartyKey}
+            onChange={(key) => {
+              const option = partyCountOptions.find((item) => item.key === key);
+              trackGoogleAnalyticsEventIfAllowed("filter_apply", { scope: "raid_ranks", filter: "partyCount" });
+              updateParams({ partyCount: formatPartyCountParam(option?.filter ?? null) });
+            }}
+          />
+        ) : null}
+        <div className="flex flex-col gap-1.5">
+          <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">포함할 학생</h3>
+          <RaidRankStudentPicker
+            label="포함할 학생 검색"
+            students={pickableStudents}
+            selected={filterState.includeStudents}
+            onSelect={(student) =>
+              setFilterState((previous) => ({
+                ...previous,
+                includeStudents: mergeFilteredStudents(previous.includeStudents, student),
+              }))
+            }
+            onRemove={(uid) =>
+              setFilterState((previous) => ({
+                ...previous,
+                includeStudents: previous.includeStudents.filter((student) => student.uid !== uid),
+              }))
+            }
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">제외할 학생</h3>
+          <RaidRankStudentPicker
+            label="제외할 학생 검색"
+            students={pickableStudents}
+            selected={filterState.excludeStudents}
+            onSelect={(student) =>
+              setFilterState((previous) => ({
+                ...previous,
+                excludeStudents: mergeFilteredStudents(previous.excludeStudents, student),
+              }))
+            }
+            onRemove={(uid) =>
+              setFilterState((previous) => ({
+                ...previous,
+                excludeStudents: previous.excludeStudents.filter((student) => student.uid !== uid),
+              }))
+            }
+          />
+          <div className="flex flex-col gap-1.5 pt-1">
+            <div className="relative">
+              <Switch
+                id="raid-ranks-filter-not-owned"
+                size="sm"
+                checked={signedIn && filterState.filterNotOwned}
+                disabled={!signedIn}
+                onCheckedChange={(checked) => setFilterState((previous) => ({ ...previous, filterNotOwned: checked }))}
+                label="내가 모집하지 않은 학생 제외"
+              />
+              {!signedIn ? (
+                <button
+                  type="button"
+                  onClick={showSignIn}
+                  aria-label="로그인 후 내가 모집하지 않은 학생 제외 필터 사용"
+                  className={cn("absolute inset-0 cursor-pointer rounded-md", v2FocusRing)}
+                />
+              ) : null}
+            </div>
+            {signedIn && filterState.filterNotOwned ? (
+              <Switch
+                id="raid-ranks-allow-borrowed"
+                size="sm"
+                checked={filterState.allowBorrowedStudent}
+                onCheckedChange={(checked) =>
+                  setFilterState((previous) => ({ ...previous, allowBorrowedStudent: checked }))
+                }
+                label="조력자 1명 허용"
+              />
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </PanelSheet>
+  );
+
+  const clearTimeOf = (score: number) => {
+    const time = scoreToClearTime({
+      bossUid: currentRaid.raidBoss.uid,
+      score,
+      bands,
+      timeBudgetSec: distribution.data?.timeBudgetSec ?? 0,
+    });
+    return time ? formatClearTimeMillisec(time.clearTimeMillisec) : "—";
+  };
+  const difficultyOf = (score: number) =>
+    scoreToClearTime({
+      bossUid: currentRaid.raidBoss.uid,
+      score,
+      bands,
+      timeBudgetSec: distribution.data?.timeBudgetSec ?? 0,
+    })?.difficulty ?? null;
+
+  return (
+    <RaidSeasonFrame
+      filterPanel={filterPanel}
+      mobilePanels={[{ panelId: FILTER_PANEL_ID, title: "편성 찾기", shortTitle: "필터", Icon: MagnifyingGlassIcon }]}
+    >
+      <section aria-labelledby="raid-ranks-title" className="flex flex-col gap-v2-block-gap">
+        <h2 id="raid-ranks-title" className="text-lg font-bold text-v2-fg">
+          상위권 편성 탐색
+        </h2>
+        {hasRange ? (
+          <div className="flex flex-wrap gap-1.5">
+            <RemovableChip
+              label={`선택 구간 · ${formatScoreRangeLabel(scoreGte, scoreLt)}`}
+              ariaLabel="선택 구간 해제"
+              onRemove={() => updateParams({ scoreGte: null, scoreLt: null })}
+            />
+          </div>
+        ) : null}
+        <RankList
+          raidType={raidType}
+          season={season}
+          defenseType={defenseType}
+          apiFilter={apiFilter}
+          partyCount={partyCount}
+          currentPage={currentPage}
+          pageHref={(pageNumber) => {
+            const next = new URLSearchParams(searchParams);
+            if (pageNumber <= 1) next.delete("page");
+            else next.set("page", String(pageNumber));
+            const query = next.toString();
+            return query ? `${raidPath}/ranks?${query}` : `${raidPath}/ranks`;
+          }}
+          toSlots={(rank) =>
+            forDisplay(rank.parties.map((party) => partySlotsFromRank(party.slots, allStudents, recruitedTiers)))
+          }
+          tierBadgeFor={tierBadgeFor}
+          getStudentActions={getStudentActions}
+          clearTimeOf={clearTimeOf}
+          difficultyOf={difficultyOf}
+        />
+      </section>
+    </RaidSeasonFrame>
+  );
+}
+
+function RankList({
+  raidType,
+  season,
+  defenseType,
+  apiFilter,
+  partyCount,
+  currentPage,
+  pageHref,
+  toSlots,
+  tierBadgeFor,
+  getStudentActions,
+  clearTimeOf,
+  difficultyOf,
+}: {
+  raidType: RaidType;
+  season: number;
+  defenseType: RaidPageContext["defenseType"];
+  apiFilter: ReturnType<typeof buildRaidRankApiFilter>;
+  partyCount: { eq?: number; gte?: number } | null;
+  currentPage: number;
+  pageHref: (page: number) => string;
+  toSlots: (rank: ParsedRaidRankDocument) => PartySlotView[][];
+  tierBadgeFor: (parties: PartySlotView[][]) => React.ReactNode;
+  getStudentActions: (slot: PartySlotView) => RaidPartyStudentAction[];
+  clearTimeOf: (score: number) => string;
+  difficultyOf: (score: number) => string | null;
+}) {
+  const ranks = useRaidRanks({ raidType, season, defenseType, apiFilter, partyCount, page: currentPage });
+
+  if (ranks.status === "error") {
+    return <StatusNotice tone="danger">{`순위를 불러오지 못했어요: ${ranks.message}`}</StatusNotice>;
+  }
+  if (!ranks.data) {
+    return <RaidPartyListSkeleton />;
+  }
+  if (ranks.data.ranks.length === 0) {
+    return (
+      <p className="rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
+        조건에 맞는 순위 정보가 없어요
+      </p>
+    );
   }
 
   return (
-    <RaidRankScreen
-      currentRaid={{
-        boss: currentRaid.raidBoss.uid,
-        since: currentRaid.startAt ?? nowUtcIso(),
-        raidType: currentRaid.raidType as RaidType,
-        seasonIndex: jpSeasonIndex,
-        defenseType,
-      }}
-      filterState={rankFilterState}
-      allStudents={allStudents}
-      recruitedStudentTiers={recruitedStudentTiers}
-      signedIn={signedIn}
-      onIncludeStudent={({ uid }) => {
-        setRankFilterState((prev) => ({
-          ...prev,
-          includeStudents: mergeFilteredStudents(prev.includeStudents, { uid, tiers: [] }),
-        }));
-      }}
-      onExcludeStudent={({ uid }) => {
-        setRankFilterState((prev) => ({
-          ...prev,
-          excludeStudents: mergeFilteredStudents(prev.excludeStudents, { uid, tiers: [] }),
-        }));
-      }}
-    />
+    <div className={cn("flex flex-col gap-v2-block-gap", ranks.status === "loading" && "opacity-60")}>
+      <RaidPartyCardGrid>
+        {ranks.data.ranks.map((rank) => {
+          const parties = toSlots(rank);
+          const rankDifficulty = difficultyOf(rank.score);
+          return (
+            <RaidPartyCard
+              key={`${rank.rank}-${rank.score}`}
+              heading={
+                <span className="flex items-center gap-2">
+                  <span className="min-w-14 text-sm font-semibold text-v2-fg tabular-nums">{`${rank.rank.toLocaleString()}위`}</span>
+                  {rankDifficulty ? (
+                    <DifficultyName difficulty={rankDifficulty} className="text-xs font-medium text-v2-fg-secondary" />
+                  ) : null}
+                </span>
+              }
+              parties={parties}
+              stats={[
+                {
+                  label: "점수/시간",
+                  value: <ScoreWithTime score={rank.score} time={clearTimeOf(rank.score)} />,
+                },
+              ]}
+              tierBadge={tierBadgeFor(parties)}
+              getStudentActions={getStudentActions}
+              actions={
+                rank.youtubeIds.length > 0
+                  ? rank.youtubeIds.map((youtubeId) => (
+                      <a
+                        key={youtubeId}
+                        href={`https://www.youtube.com/watch?v=${youtubeId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => trackGoogleAnalyticsEvent("raid_video_opened", { raid_type: raidType })}
+                        className={v2ButtonClassName({ variant: "secondary", size: "sm", className: "gap-1" })}
+                      >
+                        <PlayIcon className="size-3.5" aria-hidden="true" />
+                        영상 보기
+                      </a>
+                    ))
+                  : undefined
+              }
+            />
+          );
+        })}
+      </RaidPartyCardGrid>
+      <Pagination
+        currentPage={currentPage}
+        totalPages={Math.ceil(ranks.data.totalCount / RANKS_PER_PAGE)}
+        getHref={pageHref}
+      />
+    </div>
   );
 }

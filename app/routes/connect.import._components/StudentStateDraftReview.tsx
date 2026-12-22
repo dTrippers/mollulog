@@ -432,11 +432,7 @@ export default function StudentStateDraftReview({
         {tabRows.length === 0 ? (
           <ConnectStateMessage Icon={ArchiveBoxIcon} title="검토할 항목이 없어요" />
         ) : (
-          <ConnectStateMessage
-            Icon={ArchiveBoxIcon}
-            title="바뀌는 값이 없어요"
-            description="가져온 값이 모두 지금 값과 같아요. 전체를 눌러 모든 학생을 볼 수 있어요."
-          />
+          <ConnectStateMessage Icon={ArchiveBoxIcon} title="바뀌는 값이 없어요" />
         )}
       </div>
     ) : stacked ? (
@@ -459,7 +455,7 @@ export default function StudentStateDraftReview({
         ))}
       </ul>
     ) : (
-      <div className="overflow-x-auto rounded-lg bg-v2-surface py-1">
+      <div className="relative overflow-x-auto rounded-lg bg-v2-surface py-1">
         <table className="w-max min-w-full border-collapse">
           <thead>
             <ReviewTableHead

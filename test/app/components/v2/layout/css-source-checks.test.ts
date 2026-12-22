@@ -28,7 +28,22 @@ function panelTransitionValue(source: string, name: string): string {
 
 describe("corr-2 layout CSS", () => {
   it("T1: side-by-side grid has the v2 column gap between Aside and Main", () => {
-    expect(ruleBody(css, "  [data-v2-layout]:has(> .v2-aside)")).toContain("column-gap: var(--spacing-v2-column-gap);");
+    expect(ruleBody(css, '  [data-v2-layout]:has(> .v2-aside:not([data-reveal="extra-wide"]))')).toContain(
+      "column-gap: var(--spacing-v2-column-gap);",
+    );
+  });
+
+  it("T1: an extra-wide Aside joins the page only from 96rem", () => {
+    const selector = '  [data-v2-layout]:has(> .v2-aside[data-reveal="extra-wide"])';
+    const rule = css.indexOf(`${selector} {`);
+    const extraWide = css.lastIndexOf("@container page-available (width >= 96rem) {", rule);
+    const sideBySide = css.lastIndexOf("@container page-available (width >= 48rem) {", rule);
+
+    expect(rule).toBeGreaterThan(-1);
+    expect(extraWide).toBeGreaterThan(sideBySide);
+    expect(ruleBody(css, selector)).toContain("column-gap: var(--spacing-v2-column-gap);");
+    expect(ruleBody(css, '  .v2-aside[data-reveal="extra-wide"]')).toContain("display: flex;");
+    expect(ruleBody(css, '  .v2-aside:not([data-reveal="extra-wide"])')).toContain("display: flex;");
   });
 
   it("T2: toolbar margin is on the toolbar only, and stacked uses the block gap", () => {
@@ -126,8 +141,10 @@ describe("corr-4 layout motion, spacing, and tab geometry", () => {
   it("V1: the measured indicator takes the active box's width directly and only translates", () => {
     expect(tabsSource).not.toContain("scaleX");
     expect(tabsSource).not.toContain("w-24");
-    expect(tabsSource).toMatch(/width: `calc\(\$\{indicator\.width\}px - 1\.5rem\)`/);
-    expect(tabsSource).toMatch(/transform: `translateX\(calc\(\$\{indicator\.x\}px \+ 0\.75rem\)\)`/);
+    expect(tabsSource).toMatch(/width: compact \? `calc\([^`]+\)` : `calc\(\$\{indicator\.width\}px - 1\.5rem\)`/);
+    expect(tabsSource).toMatch(
+      /transform: compact\s+\? `translateX\([^`]+\)`\s+: `translateX\(calc\(\$\{indicator\.x\}px \+ 0\.75rem\)\)`/,
+    );
     expect(tabsSource).toContain("z-10");
   });
 
@@ -144,7 +161,7 @@ describe("corr-4 layout motion, spacing, and tab geometry", () => {
     expect(sheetSource).not.toContain("transition-[transform,opacity]");
   });
 
-  it("V2: only sheets, popovers, dropdown chevrons, select icon alignment, and the opt-in student thumbnail hover use translate, scale, or rotate utilities", () => {
+  it("V2: only sheets, popovers, dropdown chevrons, and select icon alignment use translate, scale, or rotate utilities", () => {
     const componentRoot = join(process.cwd(), "app/components/v2");
     const tsxFiles = readdirSync(componentRoot, { recursive: true, encoding: "utf8" }).filter((file) =>
       file.endsWith(".tsx"),
@@ -152,8 +169,10 @@ describe("corr-4 layout motion, spacing, and tab geometry", () => {
     const motionUtility = /\b(?:translate|scale|rotate)-/;
     const usingFiles = tsxFiles.filter((file) => motionUtility.test(readFileSync(join(componentRoot, file), "utf8")));
     expect(usingFiles.sort()).toEqual([
+      "features/card-game/CardGameGuide.tsx",
+      "features/raids/RaidSelector.tsx",
       "features/students/FilterGroupDisclosure.tsx",
-      "features/students/StudentThumb.tsx",
+      "features/walkthroughs/WalkthroughPartyDetail.tsx",
       "layout/PanelSheet.tsx",
       "primitives/Popover.tsx",
       "primitives/Select.tsx",
@@ -179,9 +198,24 @@ describe("corr-4 layout motion, spacing, and tab geometry", () => {
     expect(popoverSource).toContain("duration-v2-base ease-v2-enter");
   });
 
+  it("V2b: hover never moves an element, and a thumbnail fades only under a fine pointer", () => {
+    // Hand-written rules escape the class-string guard, so a :hover rule here must not animate or transform.
+    const hoverRules = [...css.matchAll(/([^{}]*:hover[^{}]*)\{([^{}]*)\}/g)];
+    const moving = hoverRules.filter(([, , body]) => /\b(?:animation|transform|translate|scale|rotate)\s*:/.test(body));
+    expect(moving.map(([, selector]) => selector.trim())).toEqual([]);
+    // A touch leaves :hover on the tapped thumbnail, which would stay dimmed in a selection grid.
+    const thumbSource = readFileSync(
+      join(process.cwd(), "app/components/v2/features/students/StudentThumb.tsx"),
+      "utf8",
+    );
+    expect(thumbSource).toContain(
+      '"[@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 v2-interaction-transition"',
+    );
+  });
+
   it("V3: the panel section uses block padding, and only the collapsible header keeps the row minimum", () => {
     expect(panelSource).toMatch(
-      /togglesBody && phase === "collapsed"\s*\?\s*"px-v2-block-p py-2"\s*:\s*"p-v2-block-p"/,
+      /togglesBody \? cn\("px-v2-block-p pt-2", phase === "collapsed" \? "pb-2" : "pb-v2-block-p"\) : "p-v2-block-p"/,
     );
     expect(panelSource).toContain('className={cn("flex gap-2", togglesBody ? "items-center" : "items-start")}');
     expect(panelSource.split("min-h-v2-row-min").length - 1).toBe(1);
@@ -211,6 +245,12 @@ describe("corr-5 control border token, docs, and gutter comment", () => {
     expect(ruleBody(css, ".v2-tab-active::after")).toContain("left: 0.75rem;");
     expect(tabsSource).toMatch(/calc\(\$\{indicator\.width\}px - 1\.5rem\)/);
     expect(tabsSource).toMatch(/translateX\(calc\(\$\{indicator\.x\}px \+ 0\.75rem\)\)/);
+  });
+
+  it("W1b: compact tabs inset the first-paint bar and the measured indicator by their px-2", () => {
+    expect(ruleBody(css, '.v2-tabs[data-compact="true"] .v2-tab-active::after')).toContain("left: 0.5rem;");
+    expect(tabsSource).toMatch(/calc\(\$\{indicator\.width\}px - 1rem\)/);
+    expect(tabsSource).toMatch(/translateX\(calc\(\$\{indicator\.x\}px \+ 0\.5rem\)\)/);
   });
 
   it("W2: the control border token is defined for light and dark and exposed to utilities", () => {
@@ -250,15 +290,10 @@ describe("corr-5 control border token, docs, and gutter comment", () => {
     }
   });
 
-  it("W2: the docs use the control border, not the inset surface", () => {
+  it("W2: the docs keep token values in tailwind.css and borders on functional boundaries only", () => {
     const docs = readFileSync(join(process.cwd(), "docs/frontend/design-system-v2.md"), "utf8");
-    expect(docs).toContain(
-      "| `border-v2-control-border` | `oklch(0.968 0 0)` | `oklch(0.388 0 0)` | Idle boundary for text inputs, selects, textareas, and grouped inputs. The value is the former 40% border over `bg-v2-surface`, made opaque; do not add an opacity modifier. Not for cards, buttons, or region separation. |",
-    );
-    expect(docs).toContain(
-      "| `border-v2-control-border-strong`, `ring-v2-control-border-strong` | `oklch(0.92 0 0)` | `oklch(0.55 0 0)` | Focused input boundary (paired with the focus ring), hover boundary, popover ring, and the upload drop zone. |",
-    );
-    expect(docs).toContain("- Radius tokens. Keep the 1.x base radius");
+    expect(docs).toContain("`app/tailwind.css` is the single source of truth");
+    expect(docs).toContain("Borders appear only on functional boundaries: inputs, tables, timelines");
     expect(docs).not.toContain("Border and radius tokens");
   });
 
@@ -305,20 +340,16 @@ describe("corr-6 status tokens, PanelAction, and docs", () => {
     expect(panelActionSource).toContain("disabled:cursor-not-allowed");
   });
 
-  it("C15: the docs list the danger tokens, state the status rule, and drop danger from Not added yet", () => {
+  it("C15: the docs state the danger status rule", () => {
     const docs = readFileSync(join(process.cwd(), "docs/frontend/design-system-v2.md"), "utf8");
-    expect(docs).toContain("| `text-v2-danger` | `oklch(0.505 0.213 27.518)` | `oklch(0.704 0.191 22.216)` |");
-    expect(docs).toContain("| `bg-v2-danger-subtle` | `oklch(0.971 0.013 17.38)` | `oklch(0.31 0.092 26.042)` |");
-    expect(docs).toContain("- `danger` is status.");
+    expect(docs).toContain("- `danger`: a failure, a calculated shortfall, or a destructive action.");
     expect(docs).toContain("Always pair it with a verb label");
     expect(docs).toContain("Show the action only when there is something to clear.");
-    expect(docs).toContain("- Status: info and neutral.");
-    expect(docs).toContain('<PanelAction variant="danger" onClick={clearFilters}>초기화</PanelAction>');
   });
 });
 
 describe("treasure heatmap tokens", () => {
-  it("uses six blue steps with documented contrast in both themes", () => {
+  it("uses six blue steps in both themes", () => {
     const lightStart = css.indexOf("--v2-treasure-heat-0:");
     const lightBlock = css.slice(lightStart, css.indexOf("}", lightStart));
     const darkStart = css.indexOf("--v2-treasure-heat-0:", css.lastIndexOf(".dark {"));
@@ -339,13 +370,10 @@ describe("treasure heatmap tokens", () => {
     expect(darkBlock).toContain("--v2-treasure-heat-4: oklch(0.50 0.135 255);");
     expect(darkBlock).toContain("--v2-treasure-heat-5: oklch(0.55 0.155 255);");
     expect(themeBlock).toContain("--color-v2-treasure-heat-5: var(--v2-treasure-heat-5);");
-    expect(readFileSync(join(process.cwd(), "docs/frontend/design-system-v2.md"), "utf8")).toContain(
-      "Percent text contrast is at least 6.19:1 light and 4.90:1 dark",
-    );
   });
 });
 
-describe("corr-7 header action box and docs", () => {
+describe("corr-7 header action box", () => {
   it("X1: the header action sits in a one-title-line box, so the header row height never depends on the action", () => {
     // h-5 (1.25rem) is the title line height of text-sm, so the 28px action overflows the box without adding to the row.
     expect(panelSource).toContain(
@@ -353,18 +381,12 @@ describe("corr-7 header action box and docs", () => {
     );
     expect(panelSource).toContain('togglesBody ? "items-center" : "items-start"');
   });
-
-  it("X2: the PanelAction guidance says where focus goes after an action hides itself", () => {
-    const docs = readFileSync(join(process.cwd(), "docs/frontend/design-system-v2.md"), "utf8");
-    expect(docs).toContain("move focus to the panel heading or the first control so keyboard focus is not lost");
-  });
 });
 
 describe("corr-8 docs and tab bar motion", () => {
-  it("F3: the docs say the tab bar moves between link tabs only when ScreenTabs stays mounted", () => {
+  it("F3: the docs say link tabs move smoothly only from a shared parent layout route", () => {
     const docs = readFileSync(join(process.cwd(), "docs/frontend/design-system-v2.md"), "utf8");
-    expect(docs).toContain("the tab bar moves between routes only when `ScreenTabs` stays mounted across them");
-    expect(docs).toContain("Put the tabs in a shared parent layout route.");
+    expect(docs).toContain("for link tabs that move smoothly, keep the tabs in a shared parent layout route");
   });
 });
 
@@ -393,5 +415,40 @@ describe("corr-2 component values", () => {
     expect(panelSource).toContain(
       "-mx-v2-row-x flex min-h-v2-row-min min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-v2-row-x",
     );
+  });
+});
+
+describe("reading-columns page width", () => {
+  const rootSource = readFileSync(join(process.cwd(), "app/root.tsx"), "utf8");
+  const sideBySide = '[data-v2-layout][data-width="reading-columns"]:has(> .v2-aside:not([data-reveal="extra-wide"]))';
+
+  it("caps the page at 104rem, so its content is at most 100rem", () => {
+    expect(rootSource).toContain("has-[[data-page-max-width=reading-columns]]:max-w-[104rem]");
+  });
+
+  it("keeps the Aside and a 48rem Main below 90rem of page-available width", () => {
+    const rule = css.indexOf(`  ${sideBySide} {`);
+    expect(rule).toBeGreaterThan(css.lastIndexOf("@container page-available (width >= 48rem) {", rule));
+    expect(
+      ruleBody(
+        css,
+        `  [data-v2-layout][data-width="reading"]:has(> .v2-aside:not([data-reveal="extra-wide"])),\n  ${sideBySide}`,
+      ),
+    ).toContain("grid-template-columns: var(--v2-aside-w) minmax(0, 48rem);");
+    expect(ruleBody(css, ".v2-main-columns")).toContain("flex-direction: column;");
+  });
+
+  it("from 90rem gives a .v2-main-columns screen its 48rem column and a 20-30rem right column beside the Aside", () => {
+    const columns = `  ${sideBySide} > .v2-main > .v2-main-columns`;
+    const block = css.lastIndexOf("@container page-available (width >= 90rem) {", css.indexOf(`${columns} {`));
+
+    expect(block).toBeGreaterThan(-1);
+    expect(ruleBody(css, `  ${sideBySide}:has(> .v2-main > .v2-main-columns)`)).toContain(
+      "grid-template-columns: var(--v2-aside-w) minmax(0, 1fr);",
+    );
+    expect(ruleBody(css, `  ${sideBySide} > .v2-main:has(> .v2-main-columns)`)).toContain("max-width: none;");
+    const body = ruleBody(css, columns);
+    expect(body).toContain("grid-template-columns: 48rem minmax(20rem, 30rem);");
+    expect(body).toContain("column-gap: var(--spacing-v2-column-gap);");
   });
 });

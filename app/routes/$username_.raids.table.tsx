@@ -1,0 +1,68 @@
+import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction, ShouldRevalidateFunction } from "react-router";
+import { useLoaderData } from "react-router";
+import { RaidRecordTable } from "~/components/v2/features/raid-records/RaidRecordTable";
+import { RaidRecordTrophyHelp } from "~/components/v2/features/raid-records/RaidRecordTrophyHelp";
+import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { loadRaidRecordTable } from "~/views/raid-records";
+import { parseRaidRecordListQuery, raidRecordListTo } from "./$username.raids._components/raid-record-list-query";
+import { requireRaidRecordOwner } from "./$username.raids._components/raid-record-owner.server";
+import { handleRaidRecordTableAction } from "./$username.raids._components/raid-record-table.server";
+import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+
+export const meta: MetaFunction = () => [{ title: "총력전·대결전 기록 표로 입력 | 몰루로그" }];
+
+// An editor of the signed-in person's own records; anyone else is sent elsewhere.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
+
+export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
+  const { env, ctx } = context.cloudflare;
+  const url = new URL(request.url);
+  const sensei = await requireRaidRecordOwner(env, ctx, request, params, `raids/table${url.search}`);
+  const { server, raidType } = parseRaidRecordListQuery(url.searchParams);
+  const table = await loadRaidRecordTable(env, sensei.id, server, raidType, ctx);
+  return { username: sensei.username, table };
+};
+
+export const action = async ({ context, request, params }: ActionFunctionArgs) => {
+  const { env, ctx } = context.cloudflare;
+  const sensei = await requireRaidRecordOwner(env, ctx, request, params, "raids/table");
+  return handleRaidRecordTableAction({ env, ctx, request, userId: sensei.id, username: sensei.username });
+};
+
+// A save that went through leaves the table for the list, so the table is not loaded again first: a failed reload would
+// show the error screen over a save that was kept, before the table forgets the saved drafts and moves on.
+export const shouldRevalidate: ShouldRevalidateFunction = ({ actionResult, defaultShouldRevalidate }) =>
+  isSavedTableResult(actionResult) ? false : defaultShouldRevalidate;
+
+function isSavedTableResult(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { ok?: unknown }).ok === true &&
+    typeof (value as { redirectTo?: unknown }).redirectTo === "string"
+  );
+}
+
+export function ErrorBoundary() {
+  return <RaidRecordPageError title="표로 입력" />;
+}
+
+export default function RaidRecordTablePage() {
+  const { username, table } = useLoaderData<typeof loader>();
+  const listTo = raidRecordListTo(username, table.server);
+  return (
+    <V2Page width="wide">
+      <PageHeader
+        back={{ title: "총력전·대결전 기록", to: listTo }}
+        title="표로 입력"
+        trailing={<RaidRecordTrophyHelp />}
+        trailingInline
+      />
+      <PageMain>
+        {/* A new scope starts from what is saved, so drafts of the previous scope never carry over. */}
+        <RaidRecordTable key={`${table.server}:${table.raidType}`} view={table} username={username} listTo={listTo} />
+      </PageMain>
+    </V2Page>
+  );
+}

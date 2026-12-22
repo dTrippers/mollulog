@@ -1,15 +1,20 @@
 import { StarIcon as StarOutlineIcon } from "@heroicons/react/24/outline";
 import { StarIcon as StarSolidIcon } from "@heroicons/react/24/solid";
 import { Link } from "react-router";
-import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { type NavMenuClickSurface, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../styles";
+import { NAVIGATION_DOT_LABELS, NavigationDotMark } from "./NavigationDotMark";
 import type { NavigationItem } from "./navigation-menu";
 
 type NavigationMenuRowProps = NavigationItem & {
   isFavorite?: boolean;
   onFavoriteToggle?: (favoriteId: string) => void;
   compact?: boolean;
+  // A cell of the two-column part of a group: no icon, a lighter color, and the name starts where the one-column names do.
+  twoColumn?: boolean;
+  // Where the row stands, for the click event: the group lists, the favorites list, or a rail flyout.
+  surface?: Extract<NavMenuClickSurface, "menu" | "favorite" | "flyout">;
 };
 
 export function NavigationMenuRow({
@@ -20,54 +25,54 @@ export function NavigationMenuRow({
   isActive,
   isFavorite = false,
   onFavoriteToggle,
-  showRedDot,
+  dot,
   badgeLabel,
   favoriteId,
   menuId,
   disabled,
   compact = false,
+  twoColumn = false,
+  surface = "menu",
 }: NavigationMenuRowProps) {
   const Icon = isActive ? SolidIcon : OutlineIcon;
   const favoriteAction = favoriteId && onFavoriteToggle && !disabled ? { favoriteId, onFavoriteToggle } : null;
   const hasFavoriteStar = favoriteAction !== null;
-  const accessibleName = [name, badgeLabel, showRedDot ? "새 항목 있음" : null].filter(Boolean).join(", ");
+  // The label is not shown beside the name; it stays in the accessible name and in the hover title.
+  const accessibleName = [name, badgeLabel, dot ? NAVIGATION_DOT_LABELS[dot] : null].filter(Boolean).join(", ");
   const rowClassName = cn(
-    "group relative flex min-h-6.5 min-w-0 items-center rounded-md px-2 text-xs transition-colors duration-v2-fast ease-v2-standard",
+    "group relative flex min-h-6.5 min-w-0 items-center rounded-md text-xs v2-interaction-transition",
+    twoColumn ? "pr-0.5 pl-2" : "px-2",
     isActive
       ? "bg-v2-nav-active font-semibold text-v2-fg"
-      : "font-normal text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg",
+      : cn("font-normal hover:bg-v2-hover hover:text-v2-fg", twoColumn ? "text-v2-fg-secondary" : "text-v2-fg"),
     compact && "min-h-9",
     disabled && "cursor-default opacity-50",
   );
 
   const content = (
-    <span className="pointer-events-none relative z-[1] flex min-w-0 flex-1 items-center gap-3 pr-1">
-      <Icon className="size-4 shrink-0 text-current" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate">{name}</span>
-      <span
-        className={cn(
-          "flex shrink-0 items-center gap-1.5",
-          hasFavoriteStar &&
-            "transition-opacity duration-v2-fast ease-v2-standard group-hover:opacity-0 group-has-[button:focus-visible]:opacity-0",
-        )}
-      >
-        {badgeLabel ? (
-          <span
-            className={cn(
-              "whitespace-nowrap text-[10px] leading-4 font-normal",
-              isActive ? "text-v2-fg-secondary" : "text-v2-fg-tertiary",
-            )}
-          >
-            {badgeLabel}
-          </span>
-        ) : null}
-        {showRedDot ? <span className="size-1.5 rounded-full bg-v2-unread" aria-hidden="true" /> : null}
+    <span
+      className={cn(
+        "pointer-events-none relative z-[1] flex min-w-0 flex-1 items-center pr-1",
+        !twoColumn && "gap-3",
+        // A long name in a narrow cell ends before the star while the star shows, instead of running under it.
+        twoColumn && hasFavoriteStar && "group-hover:pr-7 group-has-[button:focus-visible]:pr-7",
+      )}
+    >
+      {twoColumn ? null : <Icon className="size-4 shrink-0 text-current" aria-hidden="true" />}
+      <span className="flex min-w-0 items-start gap-[3px]">
+        <span className="min-w-0 truncate">{name}</span>
+        {dot ? <NavigationDotMark dot={dot} className="mt-px shrink-0" /> : null}
+        {disabled && badgeLabel ? <span className="sr-only">, {badgeLabel}</span> : null}
       </span>
     </span>
   );
 
   if (disabled) {
-    return <div className={rowClassName}>{content}</div>;
+    return (
+      <div className={rowClassName} title={badgeLabel}>
+        {content}
+      </div>
+    );
   }
 
   return (
@@ -76,9 +81,11 @@ export function NavigationMenuRow({
         to={to}
         aria-current={isActive ? "page" : undefined}
         aria-label={accessibleName}
+        // A narrow cell can cut its name while the star shows, so its hover title gives the whole name.
+        title={twoColumn ? [name, badgeLabel].filter(Boolean).join(", ") : badgeLabel}
         className={cn("absolute inset-0 z-0 rounded-md", v2FocusRing)}
         onClick={() => {
-          if (menuId) trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: menuId });
+          if (menuId) trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: menuId, surface });
         }}
       />
       {content}
@@ -86,7 +93,7 @@ export function NavigationMenuRow({
         <button
           type="button"
           className={cn(
-            "absolute top-0 right-1 bottom-0 z-10 my-auto inline-flex size-6 items-center justify-center rounded-md text-v2-fg-secondary opacity-0 transition-opacity duration-v2-fast ease-v2-standard group-hover:opacity-100 focus-visible:opacity-100",
+            "absolute top-0 right-1 bottom-0 z-10 my-auto inline-flex size-6 items-center justify-center rounded-md text-v2-fg-secondary opacity-0 group-hover:opacity-100 focus-visible:opacity-100 v2-interaction-transition",
             "hover:bg-v2-hover hover:text-v2-fg",
             v2FocusRing,
           )}
@@ -111,5 +118,5 @@ export function NavigationMenuRow({
 }
 
 export function NavigationFavoriteMenuRow(props: NavigationMenuRowProps) {
-  return <NavigationMenuRow {...props} isActive={false} />;
+  return <NavigationMenuRow surface="favorite" {...props} isActive={false} />;
 }

@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
+import { timelineContentEventImage } from "~/domain/event-image";
 import { data, redirect, useLoaderData, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
@@ -7,32 +8,33 @@ import {
   isRecordedRecruitmentResult,
   resolveRecruitmentResultStudents,
 } from "~/domain/recruitment-result";
-import { compareInstantAsc, compareInstantDesc, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { compareInstantAsc, compareInstantDesc, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
-import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
+import { socialMeta } from "~/lib/seo";
+import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
+import { getRecruitmentGroupsByUids } from "~/models/recruitment";
+import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import {
   deleteRecruitmentResult,
   getRecruitmentResultComments,
   getRecruitmentResults,
 } from "~/models/recruitment-result.server";
 import { getAllStudentsMap } from "~/models/student";
-import {
-  getTimelineContentsByRecruitmentGroupUids,
-  groupTimelineContentsByRecruitmentGroupUid,
-} from "~/models/timeline-content.server";
+import { getDatedRecruitmentGroupTimelineContents } from "~/models/timeline-dates.server";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { useUserLayout } from "./$username._components/user-layout";
 import PickupHistoryList from "./$username.pickups._components/PickupHistoryList";
 import PickupStats from "./$username.pickups._components/PickupStats";
 import { DELETE_FAILED } from "./$username.pickups._components/pickup-record";
 
-export const meta: MetaFunction = ({ params }) => {
+export const meta: MetaFunction = ({ params, location }) => {
+  const title = `${params.username || ""} - 모집 기록 | 몰루로그`.trim();
+  const description = `${params.username} 선생님이 모집한 학생 목록을 확인해보세요`;
   return [
-    { title: `${params.username || ""} - 모집 기록 | 몰루로그`.trim() },
-    { name: "description", content: `${params.username} 선생님이 모집한 학생 목록을 확인해보세요` },
-    { name: "og:title", content: `${params.username || ""} - 모집 기록 | 몰루로그`.trim() },
-    { name: "og:description", content: `${params.username} 선생님이 모집한 학생 목록을 확인해보세요` },
+    { title },
+    { name: "description", content: description },
+    ...socialMeta({ title, description, pathname: location.pathname }),
   ];
 };
 
@@ -76,10 +78,12 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   ]);
   const eventUids = recruitmentResults.map((result) => result.recruitmentGroupUid);
 
-  const [groups, timelineContents, poolStudents] = await Promise.all([
-    getRecruitmentGroupsByUids(env, eventUids),
-    getTimelineContentsByRecruitmentGroupUids(publicReadEnv, eventUids, { ctx }),
-    getRecruitmentPoolStudents(env),
+  const [groups, timelineContentsByGroupUid, poolStudents] = await Promise.all([
+    // A record's pickup count reads the group's "픽업 외 모집 가능" students from MolluLog's lists.
+    getRecruitmentGroupsByUids(env, eventUids).then((groups) => showRecruitmentGroups(env, groups, { ctx })),
+    // A group's pages: the contents that name it, its link rows, and the forecast periods GL banners confirm for it.
+    getDatedRecruitmentGroupTimelineContents(publicReadEnv, eventUids, { ctx }),
+    getKoreanRecruitmentPoolStudents(env),
   ]);
   const commentMap = await getRecruitmentResultComments(
     env,
@@ -88,8 +92,8 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   );
 
   const groupMap = new Map(groups.map((group) => [group.uid, group] as const));
+  const now = nowUtcIso();
   const poolStudentsMap = new Map(poolStudents.map((student) => [student.uid, student] as const));
-  const timelineContentsByGroupUid = groupTimelineContentsByRecruitmentGroupUid(timelineContents);
 
   const logger = getLogger(env, ctx, { route: "$username.pickups" });
   let tier3Count = 0;
@@ -155,7 +159,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
           uid: result.uid,
           event: {
             events: timelineContents.map((content) => ({ uid: content.uid, name: content.name })),
-            logoContentUid: firstTimelineContent.contentUid ?? null,
+            eventImage: timelineContentEventImage(firstTimelineContent, now),
             type: group?.recruitmentType ?? "pickup",
             since: firstTimelineContent.startAt,
           },

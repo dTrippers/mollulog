@@ -115,6 +115,11 @@ describe("Google search crawler SEO containment", () => {
     expect(requiresSelfCanonical("/timelines")).toBe(true);
     expect(requiresSelfCanonical("/utils/pyroxene")).toBe(true);
     expect(requiresSelfCanonical("/utils/raidscore")).toBe(true);
+    expect(requiresSelfCanonical("/story/main")).toBe(true);
+    expect(requiresSelfCanonical("/story/mini")).toBe(true);
+    expect(requiresSelfCanonical("/story/group")).toBe(true);
+    // The old path only redirects.
+    expect(requiresSelfCanonical("/mainstory")).toBe(false);
     expect(requiresSelfCanonical("/api/preference")).toBe(false);
     expect(requiresSelfCanonical("/@someone")).toBe(false);
   });

@@ -7,6 +7,7 @@ import {
   MapIcon,
   PencilSquareIcon,
   RectangleStackIcon,
+  SparklesIcon,
   Squares2X2Icon,
   StarIcon,
 } from "@heroicons/react/16/solid";
@@ -40,6 +41,7 @@ import {
   defenseTypeColor,
   defenseTypeLocale,
   difficultyLocale,
+  minigameTypeLabel,
   terrainLocale,
 } from "~/locales/ko";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
@@ -47,7 +49,7 @@ import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
 import { HintChip } from "../../primitives/HintChip";
 import { TrailingIconText } from "../../primitives/TrailingIconText";
-import { StudentSlot } from "../students/StudentSlot";
+import { hasVariantName, StudentSlot } from "../students/StudentSlot";
 import { StudentThumbList } from "../students/StudentThumbList";
 import { ContentMedia } from "./ContentMedia";
 import { FeatureBanner } from "./FeatureBanner";
@@ -155,7 +157,6 @@ function TimelineItem({
     contentType: content.contentType,
     tags: content.tags,
     recruitments: content.students,
-    recruitmentGroupUid: content.recruitmentGroupUid,
     recruitmentPeriod: content.recruitmentPeriod,
     since: content.since,
     until: content.until,
@@ -169,7 +170,7 @@ function TimelineItem({
     hidden,
     isRaid,
     boss: content.raid?.boss ?? null,
-    logoContentUid: content.logoContentUid,
+    eventImage: content.eventImage,
   });
   const studentAnalysisKey = content.studentAnalysisFavoriteKey;
   const pendingKey = content.pendingFavoriteKey;
@@ -187,7 +188,10 @@ function TimelineItem({
       to={content.link}
       state={content.navigationState}
       prefetch="intent"
-      className={cn("group block text-base font-semibold whitespace-pre-line text-v2-fg hover:underline", v2FocusRing)}
+      className={cn(
+        "group block text-base font-semibold whitespace-pre-line text-v2-fg underline decoration-transparent hover:decoration-current v2-interaction-transition",
+        v2FocusRing,
+      )}
       {...getV2LinkTransitionProps("forward", () => onOpenContent(content.uid))}
     >
       <TrailingIconText text={content.name}>
@@ -297,7 +301,7 @@ function TimelineItem({
               >
                 <InformationCircleIcon className="size-4 shrink-0 text-v2-accent" aria-hidden="true" />
                 <span className="min-w-0 font-medium break-keep">무료 모집 횟수와 특별 스택에 대해 확인해 보세요</span>
-                <span className="inline-flex shrink-0 items-center font-semibold whitespace-nowrap text-v2-accent group-hover:underline">
+                <span className="inline-flex shrink-0 items-center font-semibold whitespace-nowrap text-v2-accent underline decoration-transparent group-hover:decoration-current v2-interaction-transition">
                   안내 보기
                   <ChevronRightIcon className="size-3.5" aria-hidden="true" />
                 </span>
@@ -323,19 +327,37 @@ function TimelineItem({
                 ) : null}
               </div>
             ) : null}
-            {content.resultEditLink ? (
-              <Link
-                to={content.resultEditLink}
-                prefetch="intent"
-                className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg",
-                  v2FocusRing,
-                )}
-                {...getV2LinkTransitionProps("forward")}
-              >
-                <PencilSquareIcon className="size-4" aria-hidden="true" />
-                모집 결과 데이터 상세 입력
-              </Link>
+            {content.resultEditLink || content.simulatorLink ? (
+              <div className="flex flex-wrap items-center gap-x-1">
+                {content.resultEditLink ? (
+                  <Link
+                    to={content.resultEditLink}
+                    prefetch="intent"
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
+                      v2FocusRing,
+                    )}
+                    {...getV2LinkTransitionProps("forward")}
+                  >
+                    <PencilSquareIcon className="size-4" aria-hidden="true" />
+                    모집 결과 데이터 상세 입력
+                  </Link>
+                ) : null}
+                {content.simulatorLink ? (
+                  <Link
+                    to={content.simulatorLink}
+                    prefetch="intent"
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
+                      v2FocusRing,
+                    )}
+                    {...getV2LinkTransitionProps("forward")}
+                  >
+                    <SparklesIcon className="size-4" aria-hidden="true" />
+                    모집 시뮬레이션
+                  </Link>
+                ) : null}
+              </div>
             ) : null}
           </>
         )}
@@ -360,7 +382,7 @@ function MetaSeparatorAnd({ children }: { children: ReactNode }) {
 }
 
 function MinigameMark({ minigameType }: { minigameType: string }) {
-  const label = minigameLabel(minigameType);
+  const label = minigameTypeLabel(minigameType);
   if (label === null) {
     return null;
   }
@@ -392,15 +414,18 @@ function SpecialCaseChip({ specialCase }: { specialCase: FutureSpecialCase }) {
   return null;
 }
 
-// Terrain, attack, and defense of a raid. The home raid tiles and the timeline share it.
+// Terrain, attack, and defense of a raid. The home raid tiles and the timeline share it. A null terrain (a joint firing
+// drill whose terrain BAQL does not know yet) is left out.
 export function RaidSummary({
   raid,
 }: {
-  raid: Pick<NonNullable<FutureViewContent["raid"]>, "terrain" | "attackType" | "defenseTypes">;
+  raid: Pick<NonNullable<FutureViewContent["raid"]>, "attackType" | "defenseTypes"> & {
+    terrain: NonNullable<FutureViewContent["raid"]>["terrain"] | null;
+  };
 }) {
   return (
     <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-v2-fg-secondary">
-      <span>{terrainLocale[raid.terrain]}</span>
+      {raid.terrain ? <span>{terrainLocale[raid.terrain]}</span> : null}
       {raid.attackType ? (
         <span className="inline-flex items-center gap-1.5">
           <span
@@ -494,7 +519,7 @@ function RecruitmentStudents({
             <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
               {pickups.length > 0 ? (
                 <StudentBlock
-                  label={others.length > 0 ? "픽업" : null}
+                  label={others.length > 0 ? "픽업 대상" : null}
                   entries={pickups}
                   signedIn={signedIn}
                   openKey={openKey}
@@ -534,6 +559,7 @@ function StudentBlock({
   openKey: string | null;
   onOpenKeyChange: (key: string | null) => void;
 }) {
+  const reserveVariantLine = hasVariantName(entries);
   return (
     <div className="space-y-2">
       {label || showPickupUnavailableNotice ? (
@@ -544,29 +570,17 @@ function StudentBlock({
       ) : null}
       <StudentThumbList>
         {entries.map((entry) => (
-          <li key={entry.favoriteKey} className="shrink-0">
+          <li key={entry.entryKey} className="shrink-0">
             <StudentSlot
               entry={entry}
               signedIn={signedIn}
-              open={openKey === entry.favoriteKey}
-              onOpenChange={(open) => onOpenKeyChange(open ? entry.favoriteKey : null)}
+              open={openKey === entry.entryKey}
+              onOpenChange={(open) => onOpenKeyChange(open ? entry.entryKey : null)}
+              reserveVariantLine={reserveVariantLine}
             />
           </li>
         ))}
       </StudentThumbList>
     </div>
   );
-}
-
-function minigameLabel(minigameType: string): string | null {
-  if (minigameType === "treasure_hunt") {
-    return "보물찾기";
-  }
-  if (minigameType === "card_flip") {
-    return "카드 뒤집기";
-  }
-  if (minigameType === "road_puzzle") {
-    return "철도 연결";
-  }
-  return null;
 }

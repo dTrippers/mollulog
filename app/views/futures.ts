@@ -1,5 +1,9 @@
+import {
+  futureRecruitmentList as sdkFutureRecruitmentList,
+  futureScreen,
+  getRaidSeasonIdentityUid,
+} from "@dtrippers/mollulog-sdk";
 import type { MinigameConfig } from "~/domain/event-shop";
-import { filterRecruitmentsByStudentUids, getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import type { RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
@@ -7,14 +11,13 @@ import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { isInstantAfter, normalizeInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { Role } from "~/models/content.d";
 import { getEventMinigameType } from "~/models/event-content";
-import {
-  type getRecruitmentGroupByUid,
-  getRecruitmentGroupsByUidsStrict,
-  normalizeRecruitmentGroupPeriod,
-} from "~/models/recruitment";
+import { readPageSimulationAvailabilities } from "~/models/recruitment-pages.server";
+import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
+import type { PageRecruitment, PageShownRecruitment, WebRecruitmentScreen } from "~/models/recruitment-pages.server";
 import type { TimelineContent } from "~/models/timeline-content";
-import { getTimelineContents } from "~/models/timeline-content.server";
+import { reportUnresolvedTimelineRows } from "~/models/timeline-dates.server";
 import { getUpcomingRaidContents, type RaidInfo } from "./raid-content";
+import { readFutureScreenData } from "./recruitment-screen.server";
 
 export type RecruitmentInfo = {
   recruitmentType: RecruitmentTypeEnum;
@@ -24,6 +27,10 @@ export type RecruitmentInfo = {
   until: UtcIsoString | null;
   studentName: string;
   favoriteKey: string;
+  /** The list key on screen (`recruitmentEntryKey`); never a favorite or record key. */
+  entryKey: string;
+  /** The BAQL group a record of this recruitment belongs to; null for a forecast, which takes no record. */
+  recruitmentGroupUid: string | null;
   student: {
     uid: string;
     attackType?: Attack;
@@ -38,6 +45,13 @@ export type FutureContent = TimelineContent & {
   recruitments: RecruitmentInfo[];
   recruitmentPeriod: RecruitmentPeriod | null;
   raidInfo?: RaidInfo;
+  /**
+   * The uid of a raid row's season, the same whether BAQL lists its `gl` schedule or not; the season page checks a
+   * return from futures against it. Null for a raid row without a season page.
+   */
+  raidSeasonUid?: string | null;
+  /** Whether the recruitment simulator accepts the content (`readPageSimulationAvailabilities`), for 미래시's link to it. */
+  simulatorAvailable: boolean;
 };
 
 function normalizeInstantValue(value: string | Date | null | undefined): string | null {
@@ -54,7 +68,6 @@ export function normalizeFutureContentDates(content: FutureContent): FutureConte
     startAt: normalizeInstantValue(content.startAt) ?? normalizeInstant(content.startAt),
     endAt: normalizeInstantValue(content.endAt),
     featuredUntil: normalizeInstantValue(content.featuredUntil),
-    syncedAt: normalizeInstantValue(content.syncedAt),
     recruitmentPeriod: content.recruitmentPeriod
       ? {
           startAt:
@@ -71,30 +84,34 @@ export function normalizeFutureContentDates(content: FutureContent): FutureConte
   };
 }
 
-export function toRecruitmentInfos(
-  group: Awaited<ReturnType<typeof getRecruitmentGroupByUid>>,
-  studentUids: string[] | null = null,
-): RecruitmentInfo[] {
-  return filterRecruitmentsByStudentUids(group?.recruitments ?? [], studentUids)
-    .sort((a, b) => Number(a.rerun) - Number(b.rerun))
-    .map((r) => ({
-      recruitmentType: r.recruitmentType,
-      pickup: r.pickup,
-      rerun: r.rerun,
-      since: toUtcIso(r.since),
-      until: r.until ? toUtcIso(r.until) : null,
-      studentName: r.studentName,
-      favoriteKey: getRecruitmentFavoriteKey(r),
-      student: r.student
-        ? {
-            uid: r.student.uid,
-            attackType: r.student.attackType,
-            defenseType: r.student.defenseType,
-            role: r.student.role as Role | undefined,
-            schaleDbId: r.student.schaleDbId,
-          }
-        : null,
-    }));
+/** A page's recruitments in 미래시's order (`futureRecruitmentList` of @dtrippers/mollulog-sdk). */
+export const futureRecruitmentList: (
+  page: PageRecruitment | undefined,
+  studentUids: readonly string[] | null,
+) => PageShownRecruitment[] = sdkFutureRecruitmentList;
+
+// Recruitments as 미래시 shows them, in the given order (`futureRecruitmentList`).
+export function toRecruitmentInfos(recruitments: readonly PageShownRecruitment[]): RecruitmentInfo[] {
+  return recruitments.map((r) => ({
+    recruitmentType: r.recruitmentType,
+    pickup: r.pickup,
+    rerun: r.rerun,
+    since: toUtcIso(r.since),
+    until: r.until ? toUtcIso(r.until) : null,
+    studentName: r.studentName,
+    favoriteKey: getRecruitmentFavoriteKey(r),
+    entryKey: recruitmentEntryKey(r),
+    recruitmentGroupUid: r.recruitmentGroupUid,
+    student: r.student
+      ? {
+          uid: r.student.uid,
+          attackType: r.student.attackType,
+          defenseType: r.student.defenseType,
+          role: r.student.role as Role | undefined,
+          schaleDbId: r.student.schaleDbId,
+        }
+      : null,
+  }));
 }
 
 export async function getFutureContents(
@@ -105,36 +122,38 @@ export async function getFutureContents(
   const allEnriched = await fetchRouteCached(
     env,
     ctx,
-    cacheKey("route", "futures", 5, "all"),
+    // Version 13: each content carries `simulatorAvailable`.
+    cacheKey("route", "futures", 13, "all"),
     async () => {
-      const [contents, upcomingRaidContents] = await Promise.all([
-        getTimelineContents(env, nowUtcIso(), { ctx }),
+      const now = nowUtcIso();
+      // A content that names a BAQL group BAQL does not have fails the read; a forecast period needs no group.
+      const [data, upcomingRaidContents] = await Promise.all([
+        readFutureScreenData(env, now, { forceRefresh, ctx }),
         getUpcomingRaidContents(env, { forceRefresh, ctx }),
       ]);
+      const screen = futureScreen<WebRecruitmentScreen, TimelineContent>(data, now);
+      reportUnresolvedTimelineRows(env, ctx, screen.unresolvedTimelineContentUids);
       const upcomingRaidMap = new Map(upcomingRaidContents.map((content) => [content.uid, content]));
-      const recruitmentGroupUids = contents
-        .map((content) => content.recruitmentGroupUid)
-        .filter((uid) => uid !== null) as string[];
-      const recruitmentGroups = await getRecruitmentGroupsByUidsStrict(env, recruitmentGroupUids, forceRefresh);
-      const recruitmentGroupMap = new Map(recruitmentGroups.map((group) => [group.uid, group]));
+      // One batched read for all contents, from the same cached recruitment sources as the screen's own reads; a failure
+      // fails the build like them.
+      const simulatorAvailability = await readPageSimulationAvailabilities(
+        env,
+        screen.contents.map(({ content }) => content),
+        { forceRefresh, ctx },
+      );
 
       // Enrich only when rebuilding the shared route cache, with bounded source lookups.
-      return mapWithConcurrencyLimit(contents, 4, async (content) => {
-        const group = content.recruitmentGroupUid
-          ? (recruitmentGroupMap.get(content.recruitmentGroupUid) ?? null)
-          : null;
-        if (content.recruitmentGroupUid && !group) {
-          throw new Error(`recruitment group not found: ${content.recruitmentGroupUid}`);
-        }
-        const recruitmentPeriod = group ? normalizeRecruitmentGroupPeriod(group) : null;
-
+      return mapWithConcurrencyLimit(screen.contents, 4, async ({ content, recruitments, recruitmentPeriod }) => {
         if (content.contentType === "raid") {
+          const raidSchedule = upcomingRaidMap.get(content.uid)?.raidSchedule;
           return {
             ...content,
             minigameType: null,
             recruitments: [],
             recruitmentPeriod,
             raidInfo: upcomingRaidMap.get(content.uid)?.raidInfo,
+            raidSeasonUid: raidSchedule ? getRaidSeasonIdentityUid(raidSchedule) : null,
+            simulatorAvailable: false,
           };
         }
 
@@ -144,16 +163,13 @@ export async function getFutureContents(
             ? null
             : await getEventMinigameType(env, content, forceRefresh);
 
-        if (group) {
-          return {
-            ...content,
-            minigameType,
-            recruitments: toRecruitmentInfos(group, content.recruitmentStudentUids),
-            recruitmentPeriod,
-          };
-        }
-
-        return { ...content, minigameType, recruitments: [], recruitmentPeriod };
+        return {
+          ...content,
+          minigameType,
+          recruitments: toRecruitmentInfos(recruitments),
+          recruitmentPeriod,
+          simulatorAvailable: simulatorAvailability.get(content.uid) === "available",
+        };
       });
     },
     forceRefresh,

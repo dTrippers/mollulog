@@ -459,7 +459,7 @@ export function filterAndSortStudentDirectory(
 }
 
 export function getStudentPersonalRecord(
-  student: StudentDirectoryStudent,
+  student: Pick<StudentDirectoryStudent, "studentVariant">,
   personal: StudentDirectoryPersonalState,
 ): StudentDirectoryPersonalRecord {
   const primaryUid = student.studentVariant?.primaryStudent.uid;

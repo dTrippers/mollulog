@@ -7,11 +7,11 @@ import { Page } from "~/components/features/layout";
 import { EmptyView, PanelBody, PanelIconToggleRow, PanelSearchField } from "~/components/primitives";
 import { formatInstant, nowUtcIso } from "~/lib/date-time";
 import { getGoogleAnalyticsResultBucket, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { canonicalLink } from "~/lib/seo";
-import { uploadedImageProps } from "~/models/assets";
+import { canonicalLink, socialMeta } from "~/lib/seo";
 import type { RunType } from "~/models/timeline-content";
 import { type EventFilterState, filterEventList } from "~/views/event-list-filter";
 import { type EventListItem, type EventListSchedule, getEventList } from "~/views/events";
+import { EventBanner } from "./events._index._components/EventBanner";
 
 const GL_TIME_ZONE = "Asia/Seoul";
 const runTypeLabels: Record<RunType, string> = {
@@ -33,10 +33,7 @@ export const meta: MetaFunction = ({ location }) => {
   return [
     { title: `${title} | 몰루로그` },
     { name: "description", content: description },
-    { name: "og:title", content: title },
-    { name: "og:description", content: description },
-    { name: "twitter:title", content: title },
-    { name: "twitter:description", content: description },
+    ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),
   ];
 };
@@ -130,32 +127,6 @@ function EventFilterPanel({
         onChange={(search) => onFilterChange({ ...filter, search })}
       />
     </PanelBody>
-  );
-}
-
-function EventBanner({ event }: { event: EventListItem }) {
-  const [imageUrl, setImageUrl] = useState(event.imageUrl);
-
-  if (imageUrl) {
-    return (
-      <img
-        {...uploadedImageProps(imageUrl, "(min-width: 768px) 128px, 112px")}
-        alt={event.name}
-        loading="lazy"
-        onError={() => {
-          setImageUrl((current) =>
-            event.fallbackImageUrl && current !== event.fallbackImageUrl ? event.fallbackImageUrl : null,
-          );
-        }}
-        className="aspect-[3/1] w-28 shrink-0 object-contain md:w-32"
-      />
-    );
-  }
-
-  return (
-    <div className="flex aspect-[3/1] w-28 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium text-muted-foreground md:w-32">
-      EVENT
-    </div>
   );
 }
 

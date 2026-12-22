@@ -161,7 +161,7 @@ describe("EventHero", () => {
 
     expect(markup).not.toContain("https://cdn.example.test/event.webp");
     expect(markup).not.toContain("video-one");
-    expect(markup).toContain("헤일로 모드가 켜져있어요");
+    expect(markup).toContain("헤일로 모드가 켜져 있어요");
   });
 
   it("keeps the source image out of halo mode even after the viewer starts playback", () => {

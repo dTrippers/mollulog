@@ -7,14 +7,7 @@ import { V2Page } from "~/components/v2/layout/V2Page";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { DEFAULT_TIME_ZONE, normalizeTimeZone, nowUtcIso } from "~/lib/date-time";
 import { getLogger } from "~/lib/observability.server";
-import {
-  canonicalLink,
-  canonicalUrl,
-  DEFAULT_OPEN_GRAPH_IMAGE_URL,
-  HOME_DESCRIPTION,
-  HOME_TITLE,
-  SITE_NAME,
-} from "~/lib/seo";
+import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL, HOME_DESCRIPTION, HOME_TITLE, socialMeta } from "~/lib/seo";
 import { getCommunityFeedPage } from "~/models/community.server";
 import { getUserFavoritedStudents } from "~/models/favorite-students";
 import { getRecruitmentResultsByRecruitmentGroupUids } from "~/models/recruitment-result.server";
@@ -39,14 +32,7 @@ export const meta: MetaFunction = ({ location }) => {
   return [
     { title: HOME_TITLE },
     { name: "description", content: HOME_DESCRIPTION },
-    { property: "og:type", content: "website" },
-    { property: "og:site_name", content: SITE_NAME },
-    { property: "og:locale", content: "ko_KR" },
-    { property: "og:title", content: HOME_TITLE },
-    { property: "og:description", content: HOME_DESCRIPTION },
-    { property: "og:url", content: canonicalUrl(location.pathname) },
-    { name: "twitter:title", content: HOME_TITLE },
-    { name: "twitter:description", content: HOME_DESCRIPTION },
+    ...socialMeta({ title: HOME_TITLE, description: HOME_DESCRIPTION, pathname: location.pathname }),
     { name: "twitter:image", content: DEFAULT_OPEN_GRAPH_IMAGE_URL },
     canonicalLink(location.pathname),
   ];
@@ -175,11 +161,12 @@ export default function Index() {
 
   return (
     <V2Page width="wide">
-      <main className="flex w-full min-w-0 flex-col gap-2.5 pt-2 md:gap-6 md:pt-4">
+      <main className="flex w-full min-w-0 flex-col gap-4 pt-2 md:gap-6 md:pt-4">
         <HomeHeader />
         {accountLeft ? <HomeAccountLeftNotice /> : null}
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-col gap-v2-section-gap lg:flex-row lg:items-start lg:gap-8">
+          {/* The main column is a size container: the home tiles step their names down when it is narrow. */}
+          <div className="@container/home-main min-w-0 flex-1">
             <Suspense fallback={<HomeMainSkeleton />}>
               {/* A public load that never settles fails on its own: every main section then shows its failure state. */}
               <Await
@@ -208,7 +195,7 @@ export default function Index() {
               </Await>
             </Suspense>
           </div>
-          <aside className="flex w-full min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:w-72 lg:flex-none">
+          <aside className="flex w-full min-w-0 flex-col gap-v2-section-gap lg:sticky lg:top-24 lg:w-72 lg:flex-none">
             <Suspense fallback={<HomeAsideSkeleton title="최근 피드" variant="feed" />}>
               <Await
                 resolve={feed}
@@ -217,7 +204,7 @@ export default function Index() {
                 {(state) => <HomeFeedBlock feed={state} timeZone={timeZone} onRetry={retry} />}
               </Await>
             </Suspense>
-            <div className="mt-3">
+            <div className="flex flex-col gap-2">
               <Suspense fallback={<HomeAsideSkeleton title="공식 유튜브 최근 영상" variant="video" />}>
                 <Await
                   resolve={youtube}
@@ -226,8 +213,8 @@ export default function Index() {
                   {(state) => <HomeYoutubeBlock youtube={state} timeZone={timeZone} onRetry={retry} />}
                 </Await>
               </Suspense>
+              <HomeChannelLinks channels={youtubeChannels} />
             </div>
-            <HomeChannelLinks channels={youtubeChannels} />
           </aside>
         </div>
       </main>

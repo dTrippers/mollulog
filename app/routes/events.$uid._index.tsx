@@ -6,23 +6,21 @@ import { Link, redirect, useFetcher, useLoaderData, useOutletContext, useRevalid
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { EventOverviewHero } from "~/components/v2/features/events/EventOverviewHero";
 import { RecruitmentStudentCard } from "~/components/v2/features/students/RecruitmentStudentCard";
+import { RecruitmentStudentCardRail } from "~/components/v2/features/students/RecruitmentStudentCardRail";
 import { AsideLinks, PageAside, PageMain, PanelSheet } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
 import { HintChip } from "~/components/v2/primitives/HintChip";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { groupEventRecruitments } from "~/domain/event-recruitment-groups";
 import { calendarDayDifference } from "~/domain/home-portal";
-import { filterRecruitmentsByStudentUids, getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
-import {
-  getAvailableFreeRecruitmentPulls,
-  isPickupUnavailableRecruitment,
-  RECRUITMENT_STACK_GUIDE_EVENT_UID,
-} from "~/domain/recruitment-notice";
+import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
+import { getAvailableFreeRecruitmentPulls, RECRUITMENT_STACK_GUIDE_EVENT_UID } from "~/domain/recruitment-notice";
 import { getRecruitmentPeriodNoticeKind } from "~/domain/recruitment-period-notice";
-import { formatInstant, formatInstantDateKey, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { formatInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { conjunctionParticle } from "~/lib/korean";
 import { captureServerError, getLogger } from "~/lib/observability.server";
-import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL } from "~/lib/seo";
+import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL, socialMeta } from "~/lib/seo";
 import { cn } from "~/lib/utils";
 import { recruitmentLabelLocale, timelineContentTypeLocale } from "~/locales/ko";
 import { getNestedContentComments } from "~/models/content.server";
@@ -33,9 +31,19 @@ import {
   getUserFavoritedStudents,
   unfavoriteStudent,
 } from "~/models/favorite-students";
-import { getRecruitmentGroupByUidStrict, normalizeRecruitmentGroupPeriod } from "~/models/recruitment";
+import { getRecruitmentGroupByUidStrict } from "~/models/recruitment";
+import {
+  type PageRecruitment,
+  pagePrimaryRecruitmentPeriod,
+  pageRecruitmentGroupUids,
+  pageRecruitmentList,
+  readPageRecruitments,
+  readRecruitmentGroupPageIndex,
+  readRecruitmentPagesSource,
+} from "~/models/recruitment-pages.server";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
-import { getTimelineContent, getTimelineContentsByRecruitmentGroupUids } from "~/models/timeline-content.server";
+import type { TimelineContent } from "~/models/timeline-content";
+import { getDatedRecruitmentGroupTimelineContents, getTimelineContent } from "~/models/timeline-dates.server";
 import { EventOpinions } from "./events.$uid._components/EventOpinions";
 import type { EventLayoutContext } from "./events.$uid._components/event-screens";
 import { type EventShopPortalData, getEventShopPortalData } from "./events.$uid._components/event-shop-availability";
@@ -52,39 +60,62 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   if (content.contentType === "live")
     return redirect(`/lives/${timelineUid}${new URL(request.url).search}`, { status: 301 });
 
-  let recruitmentGroup = null;
+  // The page's BAQL group, the groups GL banners confirm from its forecast periods, their forecast parts, and the
+  // students its run hands out. A failure shows the recruitment as unavailable.
+  // The other contents that show one of the page's BAQL groups share its recruitment points.
+  let page: PageRecruitment | undefined;
+  let siblingEvents: TimelineContent[] = [];
   let recruitmentUnavailable = false;
-  if (content.recruitmentGroupUid) {
-    try {
-      const group = await getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid);
-      recruitmentGroup = group;
-    } catch (error) {
-      recruitmentUnavailable = true;
-      logger.error("Failed to load event recruitment data", error, {
-        route: "events.$uid._index.loader",
-        operation: "recruitment",
-        contentUid: timelineUid,
-      });
-      captureServerError(error, {
-        route: "events.$uid._index.loader",
-        operation: "recruitment",
-        contentUid: timelineUid,
-      });
-    }
+  try {
+    const confirmedGroups = content.recruitmentGroupUid
+      ? [await getRecruitmentGroupByUidStrict(env, content.recruitmentGroupUid)]
+      : [];
+    // One read of the rows and banners serves the page's recruitment and its siblings.
+    const index = await readRecruitmentGroupPageIndex(env, { ctx });
+    const source = await readRecruitmentPagesSource(env, { ctx, index });
+    page = (
+      await readPageRecruitments(env, [content], new Map(confirmedGroups.map((group) => [group.uid, group])), {
+        ctx,
+        source,
+      })
+    ).get(content.uid);
+    const groupContents = await getDatedRecruitmentGroupTimelineContents(
+      env,
+      pageRecruitmentGroupUids(index, content),
+      {
+        ctx,
+        index,
+      },
+    );
+    siblingEvents = [
+      ...new Map(
+        [...groupContents.values()]
+          .flat()
+          .filter((sibling) => sibling.uid !== content.uid)
+          .map((sibling) => [sibling.uid, sibling]),
+      ).values(),
+    ];
+  } catch (error) {
+    // Nothing read before the failure is shown: the page shows the recruitment as unavailable only.
+    page = undefined;
+    siblingEvents = [];
+    recruitmentUnavailable = true;
+    logger.error("Failed to load event recruitment data", error, {
+      route: "events.$uid._index.loader",
+      operation: "recruitment",
+      contentUid: timelineUid,
+    });
+    captureServerError(error, {
+      route: "events.$uid._index.loader",
+      operation: "recruitment",
+      contentUid: timelineUid,
+    });
   }
 
-  const recruitments = filterRecruitmentsByStudentUids(
-    recruitmentGroup?.recruitments ?? [],
-    content.recruitmentStudentUids,
-  );
-  const siblingEvents = content.recruitmentGroupUid
-    ? (await getTimelineContentsByRecruitmentGroupUids(env, [content.recruitmentGroupUid], { ctx })).filter(
-        (sibling) => sibling.uid !== content.uid,
-      )
-    : [];
+  const recruitments = pageRecruitmentList(page, content.recruitmentGroupStudentUids);
   const currentUser = await getActiveSensei(env, request);
-  const canFilterRecruitmentOpinions = recruitmentGroup !== null;
-  const recruitmentPeriod = recruitmentGroup ? normalizeRecruitmentGroupPeriod(recruitmentGroup) : null;
+  const canFilterRecruitmentOpinions = (page?.periods.length ?? 0) > 0;
+  const recruitmentPeriod = pagePrimaryRecruitmentPeriod(page);
   const hideRecruitmentOpinions =
     canFilterRecruitmentOpinions && (await getHideRecruitmentOpinions(env, currentUser, { ctx }));
   const studentUids = recruitments.map(getRecruitmentFavoriteKey);
@@ -139,6 +170,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       since: toUtcIso(recruitment.since),
       until: recruitment.until ? toUtcIso(recruitment.until) : null,
       favoriteKey,
+      entryKey: recruitmentEntryKey(recruitment),
       favorited: favoritedStudents.some((favorite) => favorite.studentId === favoriteKey),
       favoritedCount:
         favoritedCounts.find((favorite) => favorite.studentId === favoriteKey && favorite.contentId === timelineUid)
@@ -157,7 +189,6 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       imageBlurhash: content.imageBlurhash,
       type: content.contentType,
       runType: content.runType,
-      recruitmentGroupUid: content.recruitmentGroupUid,
       recruitmentPeriod,
       recruitments: recruitmentsWithFavorites,
       videos: content.videos,
@@ -201,19 +232,15 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
   return {};
 };
 
-export const meta: MetaFunction<typeof loader> = ({ data, params, location }) => {
+export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
   if (!data) return [{ title: "이벤트 정보 | 몰루로그" }];
   const title = `${data.eventContent.name} - 이벤트 정보`;
   const description = `블루 아카이브 "${data.eventContent.name}" 이벤트의 픽업, 보상 정보를 확인해보세요.`;
   return [
     { title: `${title} | 몰루로그` },
     { name: "description", content: description },
-    { property: "og:title", content: title },
+    ...socialMeta({ title, description, pathname: location.pathname }),
     { property: "og:image", content: data.eventContent.imageUrl || DEFAULT_OPEN_GRAPH_IMAGE_URL },
-    { property: "og:description", content: description },
-    { property: "og:url", content: `https://mollulog.net/events/${params.uid}` },
-    { name: "twitter:title", content: title },
-    { name: "twitter:description", content: description },
     { name: "twitter:card", content: "summary_large_image" },
     canonicalLink(location.pathname),
   ];
@@ -231,35 +258,10 @@ export default function EventIndex() {
   const { eventContent } = data;
   const layout = useOutletContext<EventLayoutContext>();
 
-  const pickupRecruitments = eventContent.recruitments.filter(
-    (recruitment) => recruitment.pickup || recruitment.recruitmentType === "given",
+  const { dateGroups: recruitmentGroups, pickupUnavailable: limitedRecruitments } = groupEventRecruitments(
+    eventContent.recruitments,
+    timeZone,
   );
-  // Pickup students first, then the students handed out by the event.
-  const orderedPickupRecruitments = [
-    ...pickupRecruitments.filter((recruitment) => recruitment.recruitmentType !== "given"),
-    ...pickupRecruitments.filter((recruitment) => recruitment.recruitmentType === "given"),
-  ];
-  const recruitmentGroups = Object.values(
-    orderedPickupRecruitments.reduce(
-      (groups, recruitment) => {
-        const key = `${formatInstantDateKey(recruitment.since, timeZone)}-${
-          recruitment.until ? formatInstantDateKey(recruitment.until, timeZone) : "null"
-        }`;
-        groups[key] ??= { since: recruitment.since, until: recruitment.until, recruitments: [] };
-        groups[key].recruitments.push(recruitment);
-        return groups;
-      },
-      {} as Record<
-        string,
-        {
-          since: EventRecruitment["since"];
-          until: EventRecruitment["until"];
-          recruitments: EventRecruitment[];
-        }
-      >,
-    ),
-  ).sort((a, b) => a.since.localeCompare(b.since));
-  const limitedRecruitments = eventContent.recruitments.filter(isPickupUnavailableRecruitment);
   const showRecruitmentDateLabels = recruitmentGroups.length > 1;
   const toggleFavorite = (favoriteKey: string, favorited: boolean) => {
     if (!data.signedIn) return;
@@ -319,9 +321,9 @@ export default function EventIndex() {
             </section>
           ) : null}
 
-          {recruitmentGroups.length > 0 ? (
+          {!data.recruitmentUnavailable && recruitmentGroups.length > 0 ? (
             <section data-region="recruit-students" aria-labelledby="pickup-title" className="flex flex-col gap-3">
-              <SectionTitle id="pickup-title">픽업 학생</SectionTitle>
+              <SectionTitle id="pickup-title">픽업 대상 학생</SectionTitle>
               {facts}
               <div className="flex flex-col gap-3">
                 {recruitmentGroups.map((group, index) => (
@@ -344,7 +346,7 @@ export default function EventIndex() {
             </section>
           ) : null}
 
-          {limitedRecruitments.length > 0 ? (
+          {!data.recruitmentUnavailable && limitedRecruitments.length > 0 ? (
             <section data-region="nonpickup-students" aria-labelledby="nonpickup-title" className="flex flex-col gap-3">
               <SectionTitle id="nonpickup-title">픽업 외 모집 가능</SectionTitle>
               {recruitmentGroups.length === 0 ? facts : null}
@@ -447,7 +449,6 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
   const period = eventContent.recruitmentPeriod;
   const premiumDash = period?.recruitmentType === "premium_dash";
   const noticeContent = {
-    recruitmentGroupUid: eventContent.recruitmentGroupUid,
     contentType: eventContent.type,
     startAt: eventContent.since,
     endAt: eventContent.until,
@@ -538,7 +539,10 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
           {data.siblingEvents.map((sibling, index) => (
             <span key={sibling.uid}>
               {index > 0 ? ", " : null}
-              <Link to={`/events/${sibling.uid}`} className="text-v2-accent hover:underline">
+              <Link
+                to={`/events/${sibling.uid}`}
+                className="text-v2-accent underline decoration-transparent hover:decoration-current v2-interaction-transition"
+              >
                 {sibling.name.replaceAll("\n", " ")}
               </Link>
             </span>
@@ -622,9 +626,9 @@ function RecruitmentCardList({
   onToggleFavorite: (favoriteKey: string, favorited: boolean) => void;
 }) {
   return (
-    <ul className="flex flex-wrap gap-2">
+    <RecruitmentStudentCardRail className="-mx-4 md:mx-0" listClassName="px-4 md:px-0">
       {recruitments.map((recruitment) => (
-        <li key={recruitment.favoriteKey} className="list-none">
+        <li key={recruitment.entryKey} className="list-none">
           <RecruitmentStudentCard
             studentUid={recruitment.studentUid}
             favoriteKey={recruitment.favoriteKey}
@@ -640,6 +644,6 @@ function RecruitmentCardList({
           />
         </li>
       ))}
-    </ul>
+    </RecruitmentStudentCardRail>
   );
 }

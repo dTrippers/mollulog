@@ -5,9 +5,12 @@ import { data, Link, useLoaderData } from "react-router";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
-import { getDeveloperScopeSummary } from "~/domain/mollulog-api-spec";
+import { getOAuthAccessTokenLifetimeSeconds } from "~/domain/mollulog-api-guide";
+import { getDeveloperScopeSummary, resolveApiDocumentUrls } from "~/domain/mollulog-api-spec";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { getOAuthApplications } from "~/models/mollulog-oauth";
+import { OAuthGuide } from "./developers._components/OAuthGuide";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
 
 export const meta: MetaFunction = () => [{ title: "애플리케이션 | 몰루로그" }];
@@ -19,28 +22,37 @@ export const headers: HeadersFunction = ({ parentHeaders }) => {
   return responseHeaders;
 };
 
+// The signed-in person's own OAuth applications.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
+
 export async function loader({ context, request }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;
   const access = await requireOAuthAppManager(env, request, ctx);
   if (access instanceof Response) return access;
 
+  const oauth = {
+    authorizeUrl: `${env.HOST.replace(/\/+$/, "")}/oauth/authorize`,
+    tokenUrl: `${resolveApiDocumentUrls(env.API_HOST, request.url).origin}/oauth/token`,
+    expiresIn: getOAuthAccessTokenLifetimeSeconds(new Date()),
+  };
   try {
     const applications = await getOAuthApplications(env, access, { ctx });
     return data(
       {
         applications: applications.map(({ uid, name, scopes }) => ({ uid, name, scopes })),
         loadError: false,
+        oauth,
       },
       { headers: privateHeaders },
     );
   } catch (error) {
     console.error("[developers/applications] failed to load OAuth applications", sanitizeErrorForLogging(error));
-    return data({ applications: [], loadError: true }, { headers: privateHeaders });
+    return data({ applications: [], loadError: true, oauth }, { headers: privateHeaders });
   }
 }
 
 export default function DeveloperApplications() {
-  const { applications, loadError } = useLoaderData<typeof loader>();
+  const { applications, loadError, oauth } = useLoaderData<typeof loader>();
 
   return (
     <PageMain>
@@ -60,7 +72,7 @@ export default function DeveloperApplications() {
             애플리케이션 목록을 불러오지 못했어요.
           </p>
         ) : applications.length === 0 ? (
-            <section className="flex flex-col items-center justify-center gap-3 rounded-lg bg-v2-surface px-v2-block-p py-8 text-center">
+          <section className="flex flex-col items-center justify-center gap-3 rounded-lg bg-v2-surface px-v2-block-p py-8 text-center">
             <Squares2X2Icon aria-hidden="true" className="size-8 text-v2-fg-tertiary" />
             <h3 className="text-base font-semibold">애플리케이션이 없어요</h3>
           </section>
@@ -88,6 +100,7 @@ export default function DeveloperApplications() {
             </ul>
           </nav>
         )}
+        <OAuthGuide authorizeUrl={oauth.authorizeUrl} tokenUrl={oauth.tokenUrl} expiresIn={oauth.expiresIn} />
       </div>
     </PageMain>
   );

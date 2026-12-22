@@ -1,0 +1,183 @@
+import { ClockIcon } from "@heroicons/react/16/solid";
+import { DefenseTypeLabel } from "~/components/v2/features/raid-records/RaidRecordBits";
+import { formatRaidSeasonPeriod } from "~/components/v2/features/raid-records/raid-record-format";
+import { LiveDot } from "~/components/v2/primitives/LiveDot";
+import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
+import { getHomeOngoingChip, getHomeUpcomingChip } from "~/domain/home-portal";
+import { raidTypeToParam } from "~/domain/raid";
+import { type RaidPortalSeason, raidPortalSeasonState } from "~/domain/raid-portal";
+import { formatInstant } from "~/lib/date-time";
+import { cn } from "~/lib/utils";
+import { defenseTypeLocale, difficultyLocale, terrainLocale } from "~/locales/ko";
+import { bossImageUrl } from "~/models/assets";
+
+export const RAID_TYPE_LABEL = { total_assault: "총력전", elimination: "대결전" } as const;
+
+type KnownDefense = keyof typeof defenseTypeLocale;
+
+export function isKnownDefense(defenseType: string): defenseType is KnownDefense {
+  return defenseType in defenseTypeLocale;
+}
+
+// Spelled out so Tailwind sees every class.
+export const DEFENSE_FILL_CLASS: Record<string, string> = {
+  light: "bg-v2-attr-red",
+  heavy: "bg-v2-attr-yellow",
+  special: "bg-v2-attr-blue",
+  elastic: "bg-v2-attr-purple",
+  composite: "bg-v2-attr-green",
+  normal: "bg-v2-attr-grey",
+};
+
+export function seasonPath(season: Pick<RaidPortalSeason, "raidType" | "seasonIndex">) {
+  return `/raids/${raidTypeToParam(season.raidType)}/${season.seasonIndex}`;
+}
+
+// The guides list under the season's boss and terrain, and its armor when the season has one.
+export function seasonGuidesPath(season: Pick<RaidPortalSeason, "bossUid" | "terrain" | "defenses">) {
+  const params = new URLSearchParams({ bossUid: season.bossUid });
+  if (season.terrain) params.set("terrain", season.terrain);
+  const defenseTypes = [...new Set(season.defenses.map(({ defenseType }) => defenseType))];
+  if (defenseTypes.length === 1) params.set("defenseType", defenseTypes[0]);
+  return `/timelines?${params.toString()}`;
+}
+
+export function seasonName(season: Pick<RaidPortalSeason, "raidType" | "seasonIndex">) {
+  return `${RAID_TYPE_LABEL[season.raidType]} #${season.seasonIndex}`;
+}
+
+export function bossLabel(season: Pick<RaidPortalSeason, "bossName">) {
+  return season.bossName ?? "보스 정보 확인 불가";
+}
+
+// "12/15", the season's start in the display time zone.
+export function formatMonthDay(instant: string, timeZone: string) {
+  return formatInstant(instant, { timeZone, format: "M/D" });
+}
+
+// The season's time: what is left of a running one, how far an upcoming one is, or a past one's period. A forecast
+// season's start is marked 예상, as its date may still move.
+export function SeasonTimeChip({ season, now, timeZone }: { season: RaidPortalSeason; now: string; timeZone: string }) {
+  const state = raidPortalSeasonState(season, now);
+  if (state === "ongoing" && season.endAt) {
+    const chip = getHomeOngoingChip(season.endAt, now, timeZone);
+    const urgent = chip.kind === "ongoing-hours";
+    return (
+      <span
+        className={cn(
+          "inline-flex h-5.5 shrink-0 items-center gap-1 rounded-full bg-v2-inset px-2 text-xs font-medium whitespace-nowrap tabular-nums",
+          urgent ? "text-v2-warning" : "text-v2-fg",
+        )}
+      >
+        {urgent ? <ClockIcon className="size-3.5" aria-hidden="true" /> : <LiveDot />}
+        <span className="sr-only">진행 중, </span>
+        {chip.kind === "ongoing-hours"
+          ? `${chip.hours}시간 남음`
+          : chip.kind === "ongoing-days"
+            ? `${chip.days}일 남음`
+            : null}
+      </span>
+    );
+  }
+  if (state === "upcoming") {
+    const chip = getHomeUpcomingChip(season.startAt, now, timeZone);
+    return (
+      <span className="inline-flex h-5.5 shrink-0 items-center gap-1 rounded-full bg-v2-inset px-2 text-xs font-medium whitespace-nowrap text-v2-fg-secondary tabular-nums">
+        <span className="sr-only">예정, </span>
+        {chip.kind === "upcoming-days" ? `${chip.days}일 후 시작` : "오늘 시작"}
+        {season.isForecast ? <span className="font-normal text-v2-fg-tertiary">예상</span> : null}
+      </span>
+    );
+  }
+  return (
+    <span className="shrink-0 text-xs whitespace-nowrap text-v2-fg-tertiary tabular-nums">
+      {formatRaidSeasonPeriod(season.startAt, season.endAt, timeZone)}
+    </span>
+  );
+}
+
+// Terrain, then each armor with its highest difficulty: "실내 ┃특수장갑 루나틱".
+export function SeasonMetaLine({
+  season,
+  withDifficulty = true,
+  className,
+}: {
+  season: Pick<RaidPortalSeason, "terrain" | "defenses">;
+  withDifficulty?: boolean;
+  className?: string;
+}) {
+  const terrain = season.terrain ? (terrainLocale as Record<string, string>)[season.terrain] : null;
+  return (
+    <span className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-v2-fg-secondary", className)}>
+      {terrain ? <span>{terrain}</span> : null}
+      {season.defenses.map(({ defenseType, difficulty }) =>
+        isKnownDefense(defenseType) ? (
+          <span key={`${defenseType}:${difficulty ?? ""}`} className="inline-flex items-center gap-1 whitespace-nowrap">
+            <DefenseTypeLabel defenseType={defenseType} />
+            {withDifficulty && difficulty ? (
+              <span className="text-v2-fg-tertiary">{difficultyLocale[difficulty] ?? difficulty}</span>
+            ) : null}
+          </span>
+        ) : null,
+      )}
+    </span>
+  );
+}
+
+// The armors of a season as short colored marks, for headers too narrow for their names. The names are in the header's
+// accessible label.
+export function DefenseMarks({ defenseTypes, vertical = false }: { defenseTypes: string[]; vertical?: boolean }) {
+  return (
+    <span aria-hidden="true" className={cn("flex items-center gap-0.5", vertical ? "w-full flex-col" : "h-0.75")}>
+      {defenseTypes.map((defenseType) => (
+        <span
+          key={defenseType}
+          className={cn(
+            "block rounded-full",
+            vertical ? "h-0.75 w-3/4 max-w-2.5" : "h-0.75 w-2",
+            DEFENSE_FILL_CLASS[defenseType] ?? "bg-v2-attr-grey",
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
+// A small crop of the boss image for a column header or a list row. A boss without an image keeps an empty inset frame,
+// so the columns stay aligned and no broken image shows.
+export function BossThumb({ bossUid, className }: { bossUid: string; className?: string }) {
+  const src = bossImageUrl(bossUid);
+  const image = useImageFailure(src);
+  return (
+    <span aria-hidden="true" className={cn("block overflow-hidden rounded-sm bg-v2-inset", className)}>
+      {image.failed ? null : (
+        <img
+          ref={image.ref}
+          src={src}
+          alt=""
+          loading="lazy"
+          onError={image.onError}
+          className="size-full object-cover object-[50%_30%]"
+        />
+      )}
+    </span>
+  );
+}
+
+// The fill of each platinum difficulty in the clear bars: the hardest in the accent, the others in steps of the heat
+// scale, so the order reads without a legend while the legend still names each one.
+export const CLEAR_LEVEL_FILL_CLASS = {
+  lunatic: "bg-v2-accent",
+  torment: "bg-v2-treasure-heat-4",
+  insane: "bg-v2-treasure-heat-2",
+} as const;
+
+export function ClearLevelSwatch({ level }: { level: keyof typeof CLEAR_LEVEL_FILL_CLASS }) {
+  return (
+    <span aria-hidden="true" className={cn("inline-block size-2 shrink-0 rounded-xs", CLEAR_LEVEL_FILL_CLASS[level])} />
+  );
+}
+
+export function defenseName(defenseType: string) {
+  return isKnownDefense(defenseType) ? defenseTypeLocale[defenseType] : defenseType;
+}

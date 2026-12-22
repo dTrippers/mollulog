@@ -9,6 +9,7 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import { API_AUDIT_HISTORY_FILTERS, type ApiAuditHistoryFilter } from "~/domain/api-audit-history";
 import type { ApiScope } from "~/domain/mollulog-api-spec";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import type { ApiAuditEvent } from "~/models/mollulog-api";
 import { getDataHistoryView } from "~/views/data-history.server";
@@ -33,6 +34,9 @@ const filterLabels: Record<ApiAuditHistoryFilter, string> = {
   api: "API",
 };
 const historyFilters = API_AUDIT_HISTORY_FILTERS;
+
+// The signed-in person's own data change history.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;
@@ -60,6 +64,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
         filter,
         studentsByUid: {} as Record<string, string>,
         itemNamesByUid: {} as Record<string, string>,
+        inventoryNamesByKey: {} as Record<string, string>,
         apiKeysByUid: {} as Record<
           string,
           { scopes: ApiScope[]; createdAt: string; expiresAt: string; revokedAt: string | null }
@@ -123,6 +128,10 @@ function HistoryContent() {
   const events = pages.flatMap((page) => page.events);
   const studentsByUid = Object.assign({}, ...pages.map((page) => page.studentsByUid)) as Record<string, string>;
   const itemNamesByUid = Object.assign({}, ...pages.map((page) => page.itemNamesByUid)) as Record<string, string>;
+  const inventoryNamesByKey = Object.assign({}, ...pages.map((page) => page.inventoryNamesByKey)) as Record<
+    string,
+    string
+  >;
   const apiKeysByUid = Object.assign({}, ...pages.map((page) => page.apiKeysByUid)) as Record<
     string,
     HistoryKeyMetadata
@@ -151,7 +160,6 @@ function HistoryContent() {
             Icon={ExclamationCircleIcon}
             role="alert"
             title="데이터 변경 이력을 불러오지 못했어요"
-            description="잠시 후 다시 시도해주세요."
             action={
               <Button
                 type="button"
@@ -178,6 +186,7 @@ function HistoryContent() {
             events={events}
             studentsByUid={studentsByUid}
             itemNamesByUid={itemNamesByUid}
+            inventoryNamesByKey={inventoryNamesByKey}
             apiKeysByUid={apiKeysByUid}
           />
           {olderFailed ? (

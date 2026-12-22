@@ -17,6 +17,7 @@ import {
   getLatestAdminFeedbackReplyId,
   markFeedbackTicketAdminRepliesSeen,
 } from "~/models/feedback";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 type ContactDetailActionData = {
   success?: boolean;
@@ -28,6 +29,9 @@ type ContactDetailActionData = {
 function notFoundResponse() {
   return routeError(404, "feedback.not_found", "문의 내역을 찾을 수 없어요.");
 }
+
+// An inquiry of the signed-in person only.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

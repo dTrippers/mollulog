@@ -9,6 +9,7 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { serializeStudentStateDraftValue } from "~/domain/student-state";
 import { parseStudentStateImport } from "~/domain/student-state-serialization";
 import { getLogger } from "~/lib/observability.server";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { cn } from "~/lib/utils";
 import { getAllStudentsMap } from "~/models/student";
 import {
@@ -33,6 +34,9 @@ const PLACEHOLDER_STACKED = "SchaleDB 또는 Justin163 플래너에서 내보낸
 const PLACEHOLDER_WIDE = '{"characters":[{"id":10145,"star":3,"level":1,...}],"owned":{...}}';
 
 export const meta: MetaFunction = () => [{ title: "데이터 가져오기 | 몰루로그" }];
+
+// Imports into the signed-in person's own data.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const env = context.cloudflare.env;
@@ -139,12 +143,9 @@ export default function ConnectImportIndexPage() {
       <div className="flex flex-col gap-8">
         <ImportForm />
         <section aria-labelledby="pending-drafts-heading" className="flex flex-col gap-3">
-          <div>
-            <h2 id="pending-drafts-heading" className="text-base font-semibold text-v2-fg">
-              검토 대상 데이터 목록
-            </h2>
-            <p className="mt-1 text-sm text-v2-fg-secondary">가져온 데이터를 검토한 후 내 프로필에 반영할 수 있어요.</p>
-          </div>
+          <h2 id="pending-drafts-heading" className="text-base font-semibold text-v2-fg">
+            검토 대상 데이터 목록
+          </h2>
           <PendingSyncDraftList drafts={drafts} />
         </section>
       </div>

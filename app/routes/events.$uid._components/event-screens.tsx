@@ -9,8 +9,9 @@ import {
 import type { ScreenTabItem } from "~/components/v2/layout";
 import { calendarDayDifference } from "~/domain/home-portal";
 import { formatInstant, isInstantAfter, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
-import { cardFlipLocale, jankenLocale, roadPuzzleLocale, treasureHuntLocale } from "~/locales/ko";
+import { cardFlipLocale, cardGameLocale, jankenLocale, roadPuzzleLocale, treasureHuntLocale } from "~/locales/ko";
 import type { ShopAvailableEvent } from "~/models/event-content";
+import type { PageSimulationAvailability } from "~/models/recruitment-pages.server";
 import type { EventShopAvailability } from "./event-shop-availability";
 
 export type EventDetailTabKey =
@@ -18,6 +19,7 @@ export type EventDetailTabKey =
   | "shop"
   | "simulator"
   | "card-flip"
+  | "card-game"
   | "treasure-hunt"
   | "road-puzzle"
   | "janken";
@@ -25,29 +27,40 @@ export type EventDetailTabKey =
 // A screen of the event detail. The other tabs show it as a tab; the overview lists it in its aside with the description.
 export type EventScreen = ScreenTabItem & { key: EventDetailTabKey; description?: string };
 
-const MINIGAME_DESCRIPTION = "미니게임 정보와 결과 시뮬레이션";
+const MINIGAME_DESCRIPTION = "미니게임 정보 확인과 결과 시뮬레이션";
 
 export function getActiveEventDetailTab(pathname: string, uid: string): EventDetailTabKey | null {
   if (pathname === `/events/${uid}`) return "overview";
   if (pathname === `/events/${uid}/shop`) return "shop";
   if (pathname === `/events/${uid}/recruitment-simulator`) return "simulator";
   if (pathname === `/events/${uid}/shop/card-flip`) return "card-flip";
+  if (pathname === `/events/${uid}/shop/card-game`) return "card-game";
   if (pathname === `/events/${uid}/treasure-hunt`) return "treasure-hunt";
   if (pathname === `/events/${uid}/road-puzzle`) return "road-puzzle";
   if (pathname === `/events/${uid}/shop/janken`) return "janken";
   return null;
 }
 
+/** Whether the simulator runs on the page (`PageSimulationAvailability`), or that it could not be read. */
+export type EventSimulatorAvailability = PageSimulationAvailability | "unavailable";
+
+const UNAVAILABLE_REASON = "정보를 불러오지 못했어요";
+const SIMULATOR_DISABLED_REASONS: Record<Exclude<EventSimulatorAvailability, "available">, string> = {
+  none: "모집 시뮬레이션은 픽업이 있는 이벤트에서만 쓸 수 있어요.",
+  "unresolved-students": "아직 정보가 없는 픽업 학생이 있어요. 정보가 들어오면 바로 열려요.",
+  unavailable: UNAVAILABLE_REASON,
+};
+
 export function buildEventScreens({
   uid,
-  recruitmentGroupUid,
+  simulatorAvailability,
   minigameType,
   shopAvailability,
   activeTab,
   linkState,
 }: {
   uid: string;
-  recruitmentGroupUid: string | null | undefined;
+  simulatorAvailability: EventSimulatorAvailability;
   minigameType: string | null;
   shopAvailability: EventShopAvailability;
   activeTab: EventDetailTabKey | null;
@@ -56,7 +69,7 @@ export function buildEventScreens({
   const shopDisabled = shopAvailability === "no-data" || shopAvailability === "unavailable";
   const shopDisabledReason =
     shopAvailability === "unavailable"
-      ? "정보를 불러오지 못했어요"
+      ? UNAVAILABLE_REASON
       : "이 이벤트에는 상점 정보가 아직 없어요. 정보가 들어오면 바로 열려요.";
   const screens: EventScreen[] = [
     {
@@ -68,7 +81,7 @@ export function buildEventScreens({
     {
       key: "shop",
       text: "상점 계산기",
-      description: "상점 재화 구매에 필요한 AP를 계산",
+      description: "아이템 구매에 필요한 AP 계산",
       Icon: ShoppingCartIcon,
       link: `/events/${uid}/shop`,
       disabled: shopDisabled,
@@ -77,11 +90,12 @@ export function buildEventScreens({
     {
       key: "simulator",
       text: "모집 시뮬레이션",
-      description: "픽업/모집 결과 시뮬레이션",
+      description: "픽업 모집 결과 미리 확인",
       Icon: SparklesIcon,
       link: `/events/${uid}/recruitment-simulator`,
-      disabled: !recruitmentGroupUid,
-      disabledReason: "모집 시뮬레이션은 픽업이 있는 이벤트에서만 쓸 수 있어요.",
+      disabled: simulatorAvailability !== "available",
+      disabledReason:
+        simulatorAvailability === "available" ? undefined : SIMULATOR_DISABLED_REASONS[simulatorAvailability],
     },
   ];
   if (minigameType === "card_flip") {
@@ -91,6 +105,17 @@ export function buildEventScreens({
       description: MINIGAME_DESCRIPTION,
       Icon: RectangleStackIcon,
       link: `/events/${uid}/shop/card-flip`,
+      disabled: shopDisabled,
+      disabledReason: shopDisabledReason,
+    });
+  }
+  if (minigameType === "card_game") {
+    screens.push({
+      key: "card-game",
+      text: cardGameLocale.menuTitle,
+      description: MINIGAME_DESCRIPTION,
+      Icon: RectangleStackIcon,
+      link: `/events/${uid}/shop/card-game`,
       disabled: shopDisabled,
       disabledReason: shopDisabledReason,
     });

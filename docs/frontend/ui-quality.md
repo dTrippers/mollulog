@@ -27,11 +27,23 @@ The primary should perform basic actual visual QA before presenting an
 implemented result for the user to judge. Check the relevant density, hierarchy,
 alignment, redundant text or nested boxes, long labels and large values, and
 empty/failure states.
+Before presenting, list each description, caption, hint, note, tag, and
+placeholder, and each border, outline, ring, and divider the change adds.
+Remove every one the screen's design guide ([design](design.md) or
+[design system 2.0](design-system-v2.md)) does not call for.
 Visual changes need actual render evidence. Behavior changes need actual
 interaction evidence; a screenshot alone cannot prove a state transition. A
 description records evidence that was actually obtained and does not replace
 the check. Check the relevant breakpoint(s) and theme(s), including mobile and
 desktop when both are affected; do not require an exhaustive Cartesian matrix.
+Dark mode is MolluLog's primary theme: previews and visual checks start in dark
+mode, and light mode is checked as well when both themes are affected.
+For a layout that switches at a container width, also check widths just above
+the switch point, such as 1280px and 1366px screens with the Aside shown. A
+desktop check includes a wide screen (2560px), so a layout that only stretches
+shows. Pages that use a capped container width matching the home screen are
+intentionally bounded; check composition inside the container rather than
+forcing full-bleed expansion.
 
 For changed flows, check the applicable error draft retention, retry/control
 adjacency, focus recovery, mobile fixed bars, and keyboard behavior. Missing

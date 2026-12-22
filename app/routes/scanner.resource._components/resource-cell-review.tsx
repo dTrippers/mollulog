@@ -6,6 +6,15 @@ import { Button } from "~/components/v2/primitives/Button";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { Sheet } from "~/components/v2/primitives/Sheet";
+import {
+  addOcrUidQuantityPatches,
+  evaluateOcrInventoryReview,
+  type OcrCellPatch,
+  type OcrInventoryReview,
+  type OcrInventoryReviewCell,
+  type OcrInventoryReviewEvaluation,
+  type OcrReviewOmissionReason,
+} from "~/domain/ocr-inventory-review";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { cn } from "~/lib/utils";
 import { requestScannerJson, toScannerErrorMessage } from "../scanner._components/scanner-client";
@@ -25,6 +34,7 @@ export type ReviewCell = {
   position: number;
   imageUid: string;
   filename: string;
+  imageContentKey: string;
   width: number | null;
   height: number | null;
   bbox: { x: number; y: number; width: number; height: number } | null;
@@ -80,23 +90,123 @@ export function hasCellEditChanges(edit: CellEdit): boolean {
   return edit.itemTouched === true || edit.quantityTouched === true || edit.exclusionTouched === true;
 }
 
-export function buildCellApplyPayload(cells: ReviewCell[], edits: Record<string, CellEdit>) {
-  return cells.flatMap((cell) => {
-    const edit = edits[cellAddressKey(cell)];
-    if (!edit || !hasCellEditChanges(edit)) return [];
-    if (edit.exclusionTouched && edit.excluded) {
-      return [{ imageIndex: cell.imageIndex, position: cell.position, excluded: true }];
+function toCellPatch(cell: ReviewCell, edit: CellEdit | undefined, quantity: number | undefined): OcrCellPatch | null {
+  if (!edit || !hasCellEditChanges(edit)) return null;
+  if (edit.exclusionTouched && edit.excluded) {
+    return { imageUid: cell.imageUid, position: cell.position, excluded: true };
+  }
+  return {
+    imageUid: cell.imageUid,
+    position: cell.position,
+    ...(edit.itemTouched && (edit.itemUid ?? cell.itemUid)
+      ? { itemUid: (edit.itemUid ?? cell.itemUid) as string }
+      : {}),
+    ...(quantity === undefined ? {} : { quantity }),
+    ...(edit.exclusionTouched ? { excluded: false } : {}),
+  };
+}
+
+/**
+ * A quantity typed back to the cell's own reading (the same value, read exactly) is the reading again, not a value the
+ * user set: the cell then holds no user quantity, in the preview and in the apply request alike.
+ */
+function withoutRestoredQuantity(cell: ReviewCell, edit: CellEdit | undefined): CellEdit | undefined {
+  if (!edit?.quantityTouched) return edit;
+  const restored =
+    cell.quantityKnown &&
+    cell.quantityExact &&
+    cell.quantity !== null &&
+    parsePreviewQuantity(edit.quantity) === cell.quantity;
+  return restored ? { ...edit, quantityTouched: false } : edit;
+}
+
+/**
+ * The patch of one cell, as the apply request sends it and the preview evaluates it. A cleared quantity (or one that
+ * is not yet a valid number) leaves the cell without a quantity, so it is not applied. A patch cannot clear a reading,
+ * so such a cell is sent as excluded, which the evaluation also counts among the cells not applied.
+ */
+function cellPatchOf(cell: ReviewCell, rawEdit: CellEdit | undefined): OcrCellPatch | null {
+  const edit = withoutRestoredQuantity(cell, rawEdit);
+  const excluded = edit?.exclusionTouched === true && edit.excluded === true;
+  if (edit?.quantityTouched && !excluded) {
+    const quantity = parsePreviewQuantity(edit.quantity);
+    if (quantity === null) return { imageUid: cell.imageUid, position: cell.position, excluded: true };
+    return toCellPatch(cell, edit, quantity);
+  }
+  return toCellPatch(cell, edit, undefined);
+}
+
+/** A value the user picked for each UID whose cells read different quantities, keyed by item UID. */
+export type UidPicks = Record<string, number>;
+
+export function buildCellApplyPayload(
+  cells: ReviewCell[],
+  edits: Record<string, CellEdit>,
+  picks: UidPicks = {},
+): OcrCellPatch[] {
+  const { review, patches, catalogUids } = toCellReviewInput(cells, edits);
+  return addOcrUidQuantityPatches(review, patches, activePicks(review, patches, catalogUids, picks), catalogUids);
+}
+
+/** The cells as the shared evaluation reads them, with the edits as patches and the UIDs the catalog has. */
+function toCellReviewInput(
+  cells: ReviewCell[],
+  edits: Record<string, CellEdit>,
+): { review: OcrInventoryReview; patches: OcrCellPatch[]; catalogUids: Set<string> } {
+  const reviewCells: OcrInventoryReviewCell[] = [];
+  const patches: OcrCellPatch[] = [];
+  const catalogUids = new Set<string>();
+  for (const cell of cells) {
+    reviewCells.push({
+      ...cell,
+      observedQuantities: [],
+      candidates: cell.candidates ?? [],
+      observationId: null,
+    });
+    const patch = cellPatchOf(cell, edits[cellAddressKey(cell)]);
+    if (patch) patches.push(patch);
+    // The server marks a stored resource that is missing from the catalog as unavailable.
+    if (cell.itemUid && cell.resource?.unavailable !== true) catalogUids.add(cell.itemUid);
+    if (patch?.itemUid && !(patch.itemUid === cell.itemUid && cell.resource?.unavailable === true)) {
+      catalogUids.add(patch.itemUid);
     }
-    const quantity = edit.quantityTouched ? parseEditedCellQuantity(edit.quantity) : undefined;
-    const patch = {
-      imageIndex: cell.imageIndex,
-      position: cell.position,
-      ...(edit.itemTouched && (edit.itemUid ?? cell.itemUid) ? { itemUid: edit.itemUid ?? cell.itemUid } : {}),
-      ...(quantity === undefined ? {} : { quantity }),
-      ...(edit.exclusionTouched ? { excluded: false } : {}),
-    };
-    return [patch];
-  });
+  }
+  return { review: { reviewMode: "cells", cells: reviewCells, reason: null }, patches, catalogUids };
+}
+
+/** Picks count only for UIDs the cells and edits alone leave undecided. */
+function activePicks(
+  review: OcrInventoryReview,
+  patches: OcrCellPatch[],
+  catalogUids: ReadonlySet<string>,
+  picks: UidPicks,
+): UidPicks {
+  if (Object.keys(picks).length === 0) return {};
+  const unresolved = new Set(
+    evaluateOcrInventoryReview(review, patches, catalogUids, {}).unresolvedUids.map(({ itemUid }) => itemUid),
+  );
+  return Object.fromEntries(Object.entries(picks).filter(([itemUid]) => unresolved.has(itemUid)));
+}
+
+/**
+ * The shared evaluation of the cells with the edits and picks. `undecided` is the evaluation without the picks, so a
+ * picked UID stays listed with its readings and the pick can be changed.
+ */
+export function evaluateCellReview(
+  cells: ReviewCell[],
+  edits: Record<string, CellEdit>,
+  picks: UidPicks,
+  currentQuantities: Record<string, number>,
+): { evaluation: OcrInventoryReviewEvaluation; undecided: OcrInventoryReviewEvaluation } {
+  const { review, patches, catalogUids } = toCellReviewInput(cells, edits);
+  const undecided = evaluateOcrInventoryReview(review, patches, catalogUids, currentQuantities);
+  const withPicks = addOcrUidQuantityPatches(
+    review,
+    patches,
+    activePicks(review, patches, catalogUids, picks),
+    catalogUids,
+  );
+  return { evaluation: evaluateOcrInventoryReview(review, withPicks, catalogUids, currentQuantities), undecided };
 }
 
 export function mergeCellCandidateQuantities(
@@ -109,65 +219,30 @@ export function mergeCellCandidateQuantities(
   return next;
 }
 
-function parseEditedCellQuantity(value: string | undefined): number {
-  if (value == null || !value.trim()) throw new Error("수량을 입력해 주세요");
-  const quantity = Number(value);
-  if (!Number.isSafeInteger(quantity) || quantity < 0) throw new Error("수량은 0 이상의 정수여야 해요");
-  return quantity;
-}
-
 type CellReviewPreviewSummary = {
   applicableChanged: number;
   unchangedSafe: number;
   omitted: number;
-  omittedReasons: Record<string, number>;
+  omittedReasons: Partial<Record<OcrReviewOmissionReason, number>>;
 };
 
+/**
+ * Preview what the apply request would change, with the same evaluation the server runs on the same patches.
+ * A cleared quantity, or one being typed that is not yet a valid number, leaves its cell out of the apply.
+ */
 export function buildCellReviewPreviewSummary(
   cells: ReviewCell[],
   edits: Record<string, CellEdit>,
   currentQuantities: Record<string, number>,
+  picks: UidPicks = {},
 ): CellReviewPreviewSummary {
-  const effective = cells.map((cell) => {
-    const edit = edits[cellAddressKey(cell)] ?? {};
-    const itemUid = edit.itemUid ?? cell.itemUid;
-    const quantity = edit.quantityTouched ? parsePreviewQuantity(edit.quantity) : cell.quantity;
-    const unavailableStoredResource =
-      cell.resource?.unavailable === true && itemUid === cell.itemUid && itemUid !== null;
-    return { cell, edit, itemUid, quantity, unavailableStoredResource };
-  });
-  const includedByUid = new Map<string, typeof effective>();
-  for (const entry of effective) {
-    if (entry.edit.excluded || !entry.itemUid || entry.unavailableStoredResource) continue;
-    includedByUid.set(entry.itemUid, [...(includedByUid.get(entry.itemUid) ?? []), entry]);
-  }
-  const duplicateUids = new Set(
-    [...includedByUid.entries()].filter(([, entries]) => entries.length > 1).map(([itemUid]) => itemUid),
-  );
-  const omittedReasons: Record<string, number> = {};
-  let applicableChanged = 0;
-  let unchangedSafe = 0;
-  for (const entry of effective) {
-    let reason: string | null = null;
-    if (entry.edit.excluded) reason = "사용자 제외";
-    else if (!entry.itemUid || entry.unavailableStoredResource) reason = "아이템 확인 필요";
-    else if (duplicateUids.has(entry.itemUid)) reason = "아이템 중복";
-    else if (entry.quantity === null) reason = "수량 확인 필요";
-
-    if (reason) {
-      omittedReasons[reason] = (omittedReasons[reason] ?? 0) + 1;
-      continue;
-    }
-    const currentQuantity =
-      currentQuantities[entry.itemUid as string] ??
-      (entry.itemUid === entry.cell.itemUid ? (entry.cell.currentQuantity ?? 0) : 0);
-    if (entry.quantity === currentQuantity) unchangedSafe += 1;
-    else applicableChanged += 1;
-  }
+  const { evaluation } = evaluateCellReview(cells, edits, picks, currentQuantities);
+  const omittedReasons: Partial<Record<OcrReviewOmissionReason, number>> = {};
+  for (const cell of evaluation.omittedCells) omittedReasons[cell.reason] = (omittedReasons[cell.reason] ?? 0) + 1;
   return {
-    applicableChanged,
-    unchangedSafe,
-    omitted: Object.values(omittedReasons).reduce((sum, count) => sum + count, 0),
+    applicableChanged: evaluation.changedEntries.length,
+    unchangedSafe: evaluation.unchangedEntries.length,
+    omitted: evaluation.omittedCells.length,
     omittedReasons,
   };
 }
@@ -251,9 +326,7 @@ export function CellReviewPanel({
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <p className="text-sm font-semibold text-v2-fg tabular-nums">검토할 칸 {visibleCells.length}개</p>
-        {hasExistingValuesBelow ? (
-          <p className="text-xs text-v2-fg-tertiary">입력칸 아래 숫자는 기존 보유량</p>
-        ) : null}
+        {hasExistingValuesBelow ? <p className="text-xs text-v2-fg-tertiary">입력칸 아래 숫자는 기존 보유량</p> : null}
       </div>
       <div className="grid grid-cols-5 gap-x-2 gap-y-1">
         {visibleCells.map((cell) => (
@@ -307,7 +380,8 @@ function CellReviewTile({
   const currentQuantity = getSelectedCurrentQuantity(cell, selectedUid, details);
   const showCurrentQuantity =
     !excluded && currentQuantity != null && quantity !== "" && Number(quantity) < currentQuantity;
-  const matchesExisting = !excluded && currentQuantity != null && quantity !== "" && Number(quantity) === currentQuantity;
+  const matchesExisting =
+    !excluded && currentQuantity != null && quantity !== "" && Number(quantity) === currentQuantity;
   const unavailable = currentResource && "unavailable" in currentResource && currentResource.unavailable === true;
   const sameAppearanceCandidateCount = cell.sameAppearanceCandidateCount ?? 0;
   const requiresSameAppearanceSelection =
@@ -322,7 +396,8 @@ function CellReviewTile({
         }
       : !selectedUid || unavailable
         ? { label: "확인 필요", title: "아이템을 확인해 주세요", tone: "destructive" as const }
-        : quantity === ""
+        : // Empty, negative, fractional or anything else that is not a quantity: the cell is left out of the apply.
+          parsePreviewQuantity(quantity) === null
           ? { label: "수량 확인", title: "수량을 확인해 주세요", tone: "destructive" as const }
           : !cell.quantityExact && !edit.quantityTouched
             ? { label: "근사 수량", title: "근사 수량으로 인식됐어요", tone: "attention" as const }
@@ -348,6 +423,7 @@ function CellReviewTile({
               itemUid={currentResource.assetUid ?? selectedUid ?? ""}
               resourceType={currentResource.resourceType}
               name={currentResource.name}
+              rarity={currentResource.rarity}
               size="lg"
             />
           ) : requiresSameAppearanceSelection && cell.sameAppearanceResource?.assetUid ? (
@@ -355,6 +431,7 @@ function CellReviewTile({
               <ResourceThumb
                 itemUid={cell.sameAppearanceResource.assetUid}
                 resourceType={cell.sameAppearanceResource.resourceType}
+                rarity={cell.sameAppearanceResource.rarity}
                 size="lg"
               />
               <span
@@ -678,7 +755,7 @@ function CellCandidatePopover({
         }
         onMouseEnter={() => onHighlightChange(true)}
         onClick={() => setOpen(true)}
-        className="block cursor-pointer rounded-lg leading-none outline-none hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus disabled:cursor-default"
+        className="block cursor-pointer rounded-lg leading-none outline-none hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus disabled:cursor-default v2-interaction-transition"
       >
         {children}
       </button>
@@ -737,7 +814,7 @@ function CandidateChoiceButton({
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-2 rounded-md p-1.5 text-left outline-none hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
+        "flex w-full cursor-pointer items-center gap-2 rounded-md p-1.5 text-left outline-none hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition",
         selected && "bg-v2-highlight",
       )}
     >
@@ -745,6 +822,7 @@ function CandidateChoiceButton({
         itemUid={candidate.assetUid}
         resourceType={candidate.resourceType}
         name={candidate.name}
+        rarity={candidate.rarity}
         size="sm"
       />
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-v2-fg">{candidate.name}</span>

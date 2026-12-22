@@ -1,21 +1,33 @@
+import type { EventScheduleRow } from "@dtrippers/mollulog-sdk";
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { print } from "graphql";
 import { RunTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { fetchLazySourceCached, fetchRouteCached, fetchSourceCached } from "~/lib/cache";
-import { getAllTimelineContentsMeta, getTimelineContent, getTimelineContents } from "~/models/timeline-content.server";
+import { readPageRecruitments } from "~/models/recruitment-pages.server";
+import { getAllTimelineContentsMeta, getEventScheduleRows } from "~/models/timeline-content.server";
+import { getTimelineContent, getTimelineContents } from "~/models/timeline-dates.server";
 import {
   getEventContentSchedule,
   getEventMetadata,
   getEventMinigameType,
   getEventShopContent,
+  getEventShopContentForMetadata,
   getShopAvailableEvents,
 } from "../../../app/models/event-content";
 import { getEventList } from "../../../app/views/events";
+import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
+import { cardGameBaqlSource } from "../domain/fixtures/card-game-baql-response";
 import { janken860Fixture } from "../domain/fixtures/janken-860";
 
 jest.mock("~/models/timeline-content.server", () => ({
   getAllTimelineContentsMeta: jest.fn(),
+  getEventScheduleRows: jest.fn(),
+}));
+
+// The rows these tests pass carry the dates the rule would give them.
+jest.mock("~/models/timeline-dates.server", () => ({
+  applyTimelineDateRule: jest.fn(async (_env: unknown, contents: unknown[]) => contents),
   getTimelineContent: jest.fn(),
   getTimelineContents: jest.fn(),
 }));
@@ -38,11 +50,23 @@ jest.mock("~/lib/baql", () => ({
   runQuery: jest.fn(),
 }));
 
+// The pages module imports this one, so its actual functions are read when called, not while the mock is made.
+jest.mock("~/models/recruitment-pages.server", () => ({
+  pageRecruitmentList: (...args: Parameters<typeof import("~/models/recruitment-pages.server").pageRecruitmentList>) =>
+    jest
+      .requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server")
+      .pageRecruitmentList(...args),
+  readPageRecruitments: jest.fn((...args: Parameters<ReturnType<typeof fakeReadPageRecruitments>>) =>
+    fakeReadPageRecruitments()(...args),
+  ),
+}));
+
 const mockedGetTimelineContent = getTimelineContent as jest.MockedFunction<typeof getTimelineContent>;
 const mockedGetTimelineContents = getTimelineContents as jest.MockedFunction<typeof getTimelineContents>;
 const mockedGetAllTimelineContentsMeta = getAllTimelineContentsMeta as jest.MockedFunction<
   typeof getAllTimelineContentsMeta
 >;
+const mockedGetEventScheduleRows = getEventScheduleRows as jest.MockedFunction<typeof getEventScheduleRows>;
 const mockedRunQuery = runQuery as jest.MockedFunction<typeof runQuery>;
 const mockedFetchLazySourceCached = fetchLazySourceCached as jest.MockedFunction<typeof fetchLazySourceCached>;
 const mockedFetchSourceCached = fetchSourceCached as jest.MockedFunction<typeof fetchSourceCached>;
@@ -54,6 +78,7 @@ type EventMetadata = NonNullable<Awaited<ReturnType<typeof getEventMetadata>>>;
 
 function createEventMetadata(overrides: Partial<EventMetadata> = {}): EventMetadata {
   return {
+    uid: "event-timeline",
     name: "이벤트",
     contentType: "event",
     runType: "first",
@@ -99,7 +124,6 @@ function createTimelineContent(overrides: Partial<NonNullable<Awaited<ReturnType
     tags: ["shop"],
     earnablePyroxene: null,
     featuredUntil: null,
-    syncedAt: null,
     ...overrides,
   } as NonNullable<Awaited<ReturnType<typeof getTimelineContent>>>;
 }
@@ -202,6 +226,85 @@ function createJanken860SourceFixture() {
 async function loadJankenContent(janken: unknown) {
   mockedGetTimelineContent.mockResolvedValue(createTimelineContent());
   mockedRunQuery.mockResolvedValue(createJankenSource(janken));
+  return getEventShopContent(env, "main-story-timeline");
+}
+
+function createBoxGachaSource(boxGacha: unknown) {
+  const ticket = { type: "item", uid: "85420", name: "파르페 교환권" };
+  return queryResult({
+    eventContent: {
+      stages: [],
+      shopResources: [
+        {
+          uid: "offer",
+          resourceAmount: 1,
+          shopAmount: 1,
+          resource: { type: "item", uid: "10", name: "초급 활동 보고서", rarity: 1 },
+          paymentResource: ticket,
+          purchaseTiers: [],
+        },
+      ],
+      bonuses: [],
+      minigameConfigs: [
+        {
+          minigameType: "box_gacha",
+          payment: { quantity: 1800, resource: ticket },
+          payments: [{ quantity: 1800, resource: ticket }],
+          rewardGroups: [],
+          boxGacha,
+        },
+      ],
+    },
+  }) as never;
+}
+
+function createBoxGachaFixture() {
+  const ticket = { type: "item", uid: "85420", name: "파르페 교환권" };
+  return {
+    loopRound: 2,
+    rounds: [
+      {
+        round: 1,
+        drawCost: { quantity: 6, resource: ticket },
+        drawCount: 300,
+        items: [
+          {
+            groupId: 1,
+            displayOrder: 1,
+            count: 1,
+            isPrize: true,
+            rewards: [{ quantity: 150, resource: { type: "currency", uid: "3", name: "청휘석", rarity: 1 } }],
+          },
+          {
+            groupId: 2,
+            displayOrder: 2,
+            count: 299,
+            isPrize: false,
+            rewards: [{ quantity: 3, resource: { type: "item", uid: "10", name: "초급 활동 보고서", rarity: 1 } }],
+          },
+        ],
+      },
+      {
+        round: 2,
+        drawCost: { quantity: 6, resource: ticket },
+        drawCount: 300,
+        items: [
+          {
+            groupId: 1,
+            displayOrder: 1,
+            count: 300,
+            isPrize: false,
+            rewards: [{ quantity: 2, resource: { type: "item", uid: "10", name: "초급 활동 보고서", rarity: 1 } }],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+async function loadBoxGachaContent(boxGacha: unknown) {
+  mockedGetTimelineContent.mockResolvedValue(createTimelineContent());
+  mockedRunQuery.mockResolvedValue(createBoxGachaSource(boxGacha));
   return getEventShopContent(env, "main-story-timeline");
 }
 
@@ -413,7 +516,7 @@ describe("getEventList", () => {
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::events::v4::list",
+      "route::events::v7::list",
       expect.any(Function),
       false,
     );
@@ -425,13 +528,105 @@ describe("getEventList", () => {
     );
   });
 
+  it("lists a forecast run from its timeline row next to BAQL's confirmed runs, BAQL winning over a row", async () => {
+    mockedRunQuery.mockResolvedValue(
+      queryResult({
+        eventContents: [
+          {
+            uid: "850",
+            name: "BAQL 이벤트",
+            schedules: [
+              {
+                region: "gl",
+                runType: "first",
+                startAt: "2026-02-10T02:00:00.000Z",
+                endAt: "2026-03-03T02:00:00.000Z",
+              },
+              {
+                region: "jp",
+                runType: "rerun",
+                startAt: "2025-10-01T02:00:00.000Z",
+                endAt: "2025-10-15T02:00:00.000Z",
+              },
+            ],
+          },
+        ],
+      }) as never,
+    );
+    mockedGetAllTimelineContentsMeta.mockResolvedValue([
+      createTimelineContent({
+        uid: "art-for-someone",
+        name: "누군가를 위한 예술",
+        startAt: "2026-02-03T02:00:00.000Z",
+        endAt: "2026-02-24T02:00:00.000Z",
+        contentType: "event",
+        runType: "first",
+        contentUid: "850",
+        shopContentUid: null,
+      }),
+      createTimelineContent({
+        uid: "art-for-someone-rerun",
+        name: "누군가를 위한 예술 복각",
+        startAt: "2027-02-23T02:00:00.000Z",
+        endAt: "2027-03-09T02:00:00.000Z",
+        contentType: "event",
+        runType: "rerun",
+        contentUid: "850",
+        shopContentUid: null,
+      }),
+      createTimelineContent({
+        uid: "art-for-someone-permanent",
+        name: "누군가를 위한 예술 상설",
+        startAt: "2027-04-06T02:00:00.000Z",
+        endAt: "2027-04-13T02:00:00.000Z",
+        endless: true,
+        contentType: "event",
+        runType: "permanent",
+        contentUid: "850",
+        shopContentUid: null,
+      }),
+    ]);
+
+    await expect(getEventList(env, "2026-11-30T00:00:00.000Z")).resolves.toEqual([
+      expect.objectContaining({
+        uid: "850",
+        latestTimelineUid: "art-for-someone-permanent",
+        schedules: {
+          first: {
+            runType: "first",
+            since: "2026-02-10T02:00:00.000Z",
+            until: "2026-03-03T02:00:00.000Z",
+            status: "past",
+          },
+          rerun: {
+            runType: "rerun",
+            since: "2027-02-23T02:00:00.000Z",
+            until: "2027-03-09T02:00:00.000Z",
+            status: "upcoming",
+          },
+          permanent: {
+            runType: "permanent",
+            since: "2027-04-06T02:00:00.000Z",
+            until: null,
+            status: "upcoming",
+          },
+        },
+      }),
+    ]);
+  });
+
+  it("fails the event list when the timeline rows cannot be read", async () => {
+    mockedRunQuery.mockResolvedValue(queryResult({ eventContents: [] }) as never);
+    mockedGetAllTimelineContentsMeta.mockRejectedValue(new Error("database unavailable"));
+
+    await expect(getEventList(env, "2026-11-30T00:00:00.000Z")).rejects.toThrow("database unavailable");
+  });
+
   it("refreshes the full event list cache and recalculates schedule status per request", async () => {
     const cachedEvents = [
       {
         uid: "20",
         name: "스무 번째 이벤트",
-        imageUrl: "https://assets.baql.net/images/events/logo/20_kr.webp",
-        fallbackImageUrl: "https://assets.baql.net/images/events/logo/20_jp.webp",
         timelineImageUrl: null,
         timelineImageBlurhash: null,
         latestTimelineUid: "event-20",
@@ -440,6 +635,20 @@ describe("getEventList", () => {
             runType: "first",
             since: "2026-06-10T02:00:00.000Z",
             until: "2026-06-20T01:59:59.000Z",
+          },
+        },
+      },
+      {
+        uid: "21",
+        name: "스물한 번째 이벤트",
+        timelineImageUrl: null,
+        timelineImageBlurhash: null,
+        latestTimelineUid: "event-21",
+        schedules: {
+          first: {
+            runType: "first",
+            since: "2026-06-20T02:00:00.000Z",
+            until: "2026-06-30T01:59:59.000Z",
           },
         },
       },
@@ -464,11 +673,30 @@ describe("getEventList", () => {
           },
         },
       },
+      {
+        // BAQL publishes the Korean logo only after a Korean run starts, so an event whose runs are all upcoming
+        // requests the Japanese logo alone.
+        uid: "21",
+        name: "스물한 번째 이벤트",
+        imageUrl: "https://assets.baql.net/images/events/logo/21_jp.webp",
+        fallbackImageUrl: null,
+        timelineImageUrl: null,
+        timelineImageBlurhash: null,
+        latestTimelineUid: "event-21",
+        schedules: {
+          first: {
+            runType: "first",
+            since: "2026-06-20T02:00:00.000Z",
+            until: "2026-06-30T01:59:59.000Z",
+            status: "upcoming",
+          },
+        },
+      },
     ]);
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       undefined,
-      "route::events::v4::list",
+      "route::events::v7::list",
       expect.any(Function),
       true,
     );
@@ -532,7 +760,7 @@ describe("getShopAvailableEvents", () => {
         contentUid: "event-content",
         shopContentUid: "shop-content",
         recruitmentGroupUid: "banner-1",
-        recruitmentStudentUids: ["pickup-student"],
+        recruitmentGroupStudentUids: ["pickup-student"],
       }),
     ]);
     mockedRunQuery.mockResolvedValue(
@@ -540,9 +768,18 @@ describe("getShopAvailableEvents", () => {
         recruitmentGroups: [
           {
             uid: "banner-1",
-            recruitments: [
-              { pickup: true, studentName: "키사키", student: { uid: "pickup-student", name: "키사키" } },
-              { pickup: false, studentName: "다른 학생", student: { uid: "other-student", name: "다른 학생" } },
+            recruitmentBanners: [
+              {
+                uid: "gl_1",
+                recruitmentType: "limited",
+                startAt: "2026-06-09T02:00:00.000Z",
+                endAt: "2026-06-23T02:00:00.000Z",
+                featuredStudentNames: [],
+                students: [
+                  { studentUid: "pickup-student", rerun: false, student: { uid: "pickup-student", name: "키사키" } },
+                  { studentUid: "other-student", rerun: false, student: { uid: "other-student", name: "다른 학생" } },
+                ],
+              },
             ],
           },
         ],
@@ -555,6 +792,85 @@ describe("getShopAvailableEvents", () => {
         recruitments: [{ pickup: true, student: { uid: "pickup-student", name: "키사키" } }],
       },
     ]);
+  });
+
+  it("lists the featured students of a forecast period on a shop event without a BAQL group", async () => {
+    mockedGetTimelineContents.mockResolvedValue([
+      createTimelineContent({
+        uid: "art-on-strings",
+        name: "예정 이벤트",
+        contentType: "event",
+        runType: "first",
+        contentUid: "870",
+        recruitmentGroupUid: null,
+      }),
+    ]);
+    mockedRunQuery.mockResolvedValue(queryResult({ recruitmentGroups: [] }) as never);
+    jest.mocked(readPageRecruitments).mockImplementationOnce(
+      fakeReadPageRecruitments({
+        periods: {
+          "art-on-strings": [
+            {
+              kind: "forecast",
+              rowId: 40,
+              period: { startAt: "2027-03-09T02:00:00.000Z", endAt: null },
+              recruitments: [
+                {
+                  recruitmentType: "limited",
+                  pickup: true,
+                  rerun: false,
+                  since: "2027-03-09T02:00:00.000Z",
+                  until: null,
+                  studentName: "마코토(수영복)",
+                  student: { uid: "10146", name: "마코토(수영복)" },
+                } as never,
+                {
+                  recruitmentType: "limited",
+                  pickup: false,
+                  rerun: true,
+                  since: "2027-03-09T02:00:00.000Z",
+                  until: null,
+                  studentName: "목록 학생",
+                  student: { uid: "10155", name: "목록 학생" },
+                } as never,
+              ],
+            },
+          ],
+        },
+      }),
+    );
+
+    await expect(getShopAvailableEvents(env)).resolves.toMatchObject([
+      { uid: "art-on-strings", recruitments: [{ pickup: true, student: { uid: "10146", name: "마코토(수영복)" } }] },
+    ]);
+  });
+});
+
+describe("event rows that name their event only by shop_content_uid", () => {
+  it("reads the shop of the shop event for a row without content_uid", async () => {
+    mockedGetTimelineContent.mockResolvedValue(
+      createTimelineContent({
+        uid: "steel-continent-malkuth",
+        contentType: "event",
+        runType: "first",
+        contentUid: null,
+        shopContentUid: "854",
+      }),
+    );
+    mockedRunQuery.mockResolvedValue(
+      queryResult({ eventContent: { stages: [], shopResources: [], bonuses: [], minigameConfigs: [] } }) as never,
+    );
+
+    const metadata = await getEventMetadata(env, "steel-continent-malkuth");
+    expect(metadata).toMatchObject({
+      uid: "steel-continent-malkuth",
+      contentUid: null,
+      shopContentUid: "854",
+      shopAvailable: true,
+    });
+    await getEventShopContentForMetadata(env, metadata as EventMetadata);
+
+    expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), { eventUid: "854", runType: RunTypeEnum.First });
   });
 });
 
@@ -655,6 +971,52 @@ describe("getEventShopContent", () => {
     });
     expect(janken.multipleMax).toBe(99);
     expect(janken.challengeMultipleUnlockScore).toBe(2_000_000);
+  });
+
+  it("converts box gacha rounds, draw costs, and prize groups", async () => {
+    const shopContent = await loadBoxGachaContent(createBoxGachaFixture());
+    const boxGacha = shopContent?.minigameConfig?.boxGacha;
+
+    expect(boxGacha?.status).toBe("available");
+    if (boxGacha?.status !== "available") throw new Error("Expected the box gacha config to be available");
+    expect(boxGacha.loopRound).toBe(2);
+    expect(boxGacha.rounds[0]).toMatchObject({
+      round: 1,
+      drawCost: { resourceUid: "85420", quantity: 6 },
+      drawCount: 300,
+      items: [
+        { groupId: 1, count: 1, isPrize: true, rewards: [{ resourceUid: "3", quantity: 150, rarity: 1 }] },
+        { groupId: 2, count: 299, isPrize: false, rewards: [{ resourceUid: "10", quantity: 3 }] },
+      ],
+    });
+  });
+
+  it("marks box gacha details that BAQL has not filled yet unavailable and rechecks them soon", async () => {
+    const shopContent = await loadBoxGachaContent(null);
+
+    expect(shopContent?.minigameConfig?.boxGacha).toEqual({ status: "unavailable" });
+    const ttl = mockedFetchLazySourceCached.mock.calls.at(-1)?.[3] as (data: unknown) => number;
+    expect(ttl(shopContent)).toBe(10 * 60);
+    const filled = await loadBoxGachaContent(createBoxGachaFixture());
+    expect(ttl(filled)).toBe(7 * 24 * 60 * 60);
+  });
+
+  it.each([
+    ["a draw count that differs from the item counts", { drawCount: 299 }],
+    ["a draw cost without a resource", { drawCost: { quantity: 6, resource: null } }],
+    ["an empty item list", { items: [], drawCount: 0 }],
+  ])("marks box gacha details with %s invalid", async (_label, override) => {
+    const fixture = createBoxGachaFixture();
+    fixture.rounds[0] = { ...fixture.rounds[0], ...override } as (typeof fixture.rounds)[number];
+    const shopContent = await loadBoxGachaContent(fixture);
+
+    expect(shopContent?.minigameConfig?.boxGacha).toEqual({ status: "invalid" });
+  });
+
+  it("marks box gacha details whose loop round is not configured invalid", async () => {
+    const shopContent = await loadBoxGachaContent({ ...createBoxGachaFixture(), loopRound: 9 });
+
+    expect(shopContent?.minigameConfig?.boxGacha).toEqual({ status: "invalid" });
   });
 
   it("marks a missing janken payload unavailable", async () => {
@@ -792,9 +1154,9 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v6::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
       expect.any(Function),
-      7 * 24 * 60 * 60,
+      expect.any(Function),
       false,
     );
     expect(mockedRunQuery).toHaveBeenCalledWith(expect.any(Object), {
@@ -825,9 +1187,9 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v6::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
       expect.any(Function),
-      7 * 24 * 60 * 60,
+      expect.any(Function),
       true,
     );
   });
@@ -840,9 +1202,9 @@ describe("getEventShopContent", () => {
     await expect(getEventShopContent(env, "main-story-timeline")).rejects.toThrow("shop query failed");
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v6::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
       expect.any(Function),
-      7 * 24 * 60 * 60,
+      expect.any(Function),
       false,
     );
   });
@@ -1268,50 +1630,127 @@ describe("getEventShopContent", () => {
   });
 });
 
-describe("getEventContentSchedule", () => {
-  it("passes force refresh through to the event schedule source cache", async () => {
-    mockedRunQuery.mockResolvedValue({
-      data: {
-        eventContent: {
-          schedules: [
-            {
-              region: "gl",
-              runType: "rerun",
-              startAt: "2026-06-10T02:00:00.000Z",
-              endAt: "2026-06-20T01:59:59.000Z",
-            },
-          ],
-        },
-      },
-      error: undefined,
-      extensions: undefined,
-      operation: {} as never,
-      stale: false,
-      hasNext: false,
-    });
+function eventScheduleRow(overrides: Partial<EventScheduleRow> = {}): EventScheduleRow {
+  return {
+    uid: "event-timeline",
+    contentType: "event",
+    runType: "first",
+    contentUid: "861",
+    shopContentUid: null,
+    startAt: "2026-12-08T02:00:00.000Z",
+    endAt: "2026-12-22T02:00:00.000Z",
+    endless: false,
+    ...overrides,
+  };
+}
 
-    await getEventContentSchedule(env, "10", "rerun", true);
+function eventScheduleResult(schedules: unknown[] | null) {
+  return queryResult({ eventContent: schedules === null ? null : { schedules } }) as never;
+}
+
+describe("getEventContentSchedule", () => {
+  it("caches BAQL's gl schedules of the event under their own key and passes force refresh through", async () => {
+    mockedRunQuery.mockResolvedValue(
+      eventScheduleResult([
+        { region: "jp", runType: "rerun", startAt: "2025-06-10T02:00:00.000Z", endAt: "2025-06-20T01:59:59.000Z" },
+        { region: "gl", runType: "rerun", startAt: "2026-06-10T02:00:00.000Z", endAt: "2026-06-20T01:59:59.000Z" },
+      ]),
+    );
+    mockedGetEventScheduleRows.mockResolvedValue([]);
+
+    await expect(
+      getEventContentSchedule(env, "10", "rerun", "event-10-rerun", { forceRefresh: true }),
+    ).resolves.toEqual({
+      startAt: "2026-06-10T02:00:00.000Z",
+      endAt: "2026-06-20T01:59:59.000Z",
+    });
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-content-schedule::v2::eventUid=10::region=gl::runType=rerun",
+      "source::event-content-schedule::v3::eventUid=10::region=gl",
       expect.any(Function),
       7 * 24 * 60 * 60,
       true,
     );
+    expect(mockedGetEventScheduleRows).toHaveBeenCalledWith(env, ["10"], { ctx: undefined });
   });
 
   it("propagates schedule lookup errors instead of treating them as a missing schedule", async () => {
     mockedRunQuery.mockResolvedValue(queryResult(undefined, new Error("schedule query failed")) as never);
+    mockedGetEventScheduleRows.mockResolvedValue([]);
 
-    await expect(getEventContentSchedule(env, "10", "rerun")).rejects.toThrow("schedule query failed");
-    expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
-      env,
-      "source::event-content-schedule::v2::eventUid=10::region=gl::runType=rerun",
-      expect.any(Function),
-      7 * 24 * 60 * 60,
-      false,
+    await expect(getEventContentSchedule(env, "10", "rerun", "event-10-rerun")).rejects.toThrow(
+      "schedule query failed",
     );
+  });
+
+  it("surfaces a failure to read the timeline rows instead of returning BAQL's schedule alone", async () => {
+    mockedRunQuery.mockResolvedValue(
+      eventScheduleResult([
+        { region: "gl", runType: "first", startAt: "2026-06-10T02:00:00.000Z", endAt: "2026-06-20T01:59:59.000Z" },
+      ]),
+    );
+    mockedGetEventScheduleRows.mockRejectedValue(new Error("database unavailable"));
+
+    await expect(getEventContentSchedule(env, "10", "first", "event-10")).rejects.toThrow("database unavailable");
+  });
+
+  it("keeps BAQL's gl schedule over a timeline row of the same run", async () => {
+    mockedRunQuery.mockResolvedValue(
+      eventScheduleResult([
+        { region: "gl", runType: "first", startAt: "2026-12-08T02:00:00.000Z", endAt: "2026-12-22T01:59:59.000Z" },
+      ]),
+    );
+    mockedGetEventScheduleRows.mockResolvedValue([
+      eventScheduleRow({ startAt: "2026-12-01T02:00:00.000Z", endAt: "2026-12-15T02:00:00.000Z" }),
+    ]);
+
+    await expect(getEventContentSchedule(env, "861", "first", "event-timeline")).resolves.toEqual({
+      startAt: "2026-12-08T02:00:00.000Z",
+      endAt: "2026-12-22T01:59:59.000Z",
+    });
+  });
+
+  it("gives a run BAQL has not confirmed the page row's forecast schedule", async () => {
+    mockedRunQuery.mockResolvedValue(
+      eventScheduleResult([
+        { region: "jp", runType: "first", startAt: "2026-02-10T02:00:00.000Z", endAt: "2026-02-24T01:59:59.000Z" },
+      ]),
+    );
+    mockedGetEventScheduleRows.mockResolvedValue([eventScheduleRow()]);
+
+    await expect(getEventContentSchedule(env, "861", "first", "event-timeline")).resolves.toEqual({
+      startAt: "2026-12-08T02:00:00.000Z",
+      endAt: "2026-12-22T02:00:00.000Z",
+    });
+  });
+
+  it("gives an event named only by a main story row's shop_content_uid that row's forecast schedule", async () => {
+    // Event 863 has no event row: the main story row mainstory-s2-ex-3-1 carries its shop.
+    mockedRunQuery.mockResolvedValue(eventScheduleResult([]));
+    mockedGetEventScheduleRows.mockResolvedValue([
+      eventScheduleRow({
+        uid: "mainstory-s2-ex-3-1",
+        contentType: "main_story",
+        contentUid: "2-ex-3-1",
+        shopContentUid: "863",
+        startAt: "2027-02-02T02:00:00.000Z",
+        endAt: "2027-02-09T02:00:00.000Z",
+        endless: true,
+      }),
+    ]);
+
+    await expect(getEventContentSchedule(env, "863", "first", "mainstory-s2-ex-3-1")).resolves.toEqual({
+      startAt: "2027-02-02T02:00:00.000Z",
+      endAt: "2027-02-09T02:00:00.000Z",
+    });
+  });
+
+  it("returns null when neither BAQL nor a timeline row gives the run a schedule", async () => {
+    mockedRunQuery.mockResolvedValue(eventScheduleResult(null));
+    mockedGetEventScheduleRows.mockResolvedValue([eventScheduleRow({ runType: "rerun" })]);
+
+    await expect(getEventContentSchedule(env, "861", "first", "event-timeline")).resolves.toBeNull();
   });
 });
 
@@ -1321,6 +1760,8 @@ describe("getEventMinigameType", () => {
       queryResult({
         eventContent: {
           minigameConfigs: [{ minigameType: "dice" }, { minigameType: "treasure_hunt" }],
+          stages: [],
+          shopResources: [],
         },
       }) as never,
     );
@@ -1335,9 +1776,9 @@ describe("getEventMinigameType", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-minigame-type::v2::contentUid=shop-content::runType=rerun",
+      "source::event-minigame-type::v5::contentUid=shop-content::runType=rerun",
       expect.any(Function),
-      7 * 24 * 60 * 60,
+      expect.any(Function),
       true,
     );
     expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), {
@@ -1348,14 +1789,19 @@ describe("getEventMinigameType", () => {
     if (!queryCall) throw new Error("Expected the focused minigame type query to run.");
     const queryText = print(queryCall[0]);
     expect(queryText).toContain("minigameConfigs(runType: $runType)");
+    expect(queryText).toMatch(/stages\(runType: \$runType\) \{\s+uid\s+\}/);
+    expect(queryText).toMatch(/shopResources\(runType: \$runType\) \{\s+uid\s+\}/);
     expect(queryText).toContain("minigameType");
-    expect(queryText).not.toContain("shopResources");
-    expect(queryText).not.toContain("stages(");
+    // Stages and shop items are read only as uids, to tell a run with nothing entered yet from one without a minigame.
+    expect(queryText).not.toContain("rewards");
+    expect(queryText).not.toContain("purchaseTiers");
     expect(queryText).not.toContain("bonuses(");
   });
 
   it("falls back to contentUid and caches successful absence by run type", async () => {
-    mockedRunQuery.mockResolvedValue(queryResult({ eventContent: { minigameConfigs: [] } }) as never);
+    mockedRunQuery.mockResolvedValue(
+      queryResult({ eventContent: { minigameConfigs: [], stages: [{ uid: "stage-1" }], shopResources: [] } }) as never,
+    );
 
     await expect(
       getEventMinigameType(
@@ -1366,9 +1812,9 @@ describe("getEventMinigameType", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-minigame-type::v2::contentUid=base-content::runType=permanent",
+      "source::event-minigame-type::v5::contentUid=base-content::runType=permanent",
       expect.any(Function),
-      7 * 24 * 60 * 60,
+      expect.any(Function),
       false,
     );
     expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), {
@@ -1421,9 +1867,9 @@ describe("getEventMinigameType", () => {
     });
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v6::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
       expect.any(Function),
-      7 * 24 * 60 * 60,
+      expect.any(Function),
       false,
     );
 
@@ -1474,5 +1920,141 @@ describe("getEventMinigameType", () => {
 
     expect(mockedFetchLazySourceCached).not.toHaveBeenCalled();
     expect(mockedRunQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe("event snapshots that BAQL has not filled yet", () => {
+  const staticTtl = 7 * 24 * 60 * 60;
+  const unregisteredTtl = 10 * 60;
+
+  function lastFreshTtl(): (data: unknown) => number {
+    const call = mockedFetchLazySourceCached.mock.calls.at(-1);
+    if (!call || typeof call[3] !== "function") throw new Error("Expected a data-dependent fresh TTL.");
+    return call[3] as (data: unknown) => number;
+  }
+
+  it("rechecks a missing or itemless shop soon and keeps a filled shop for the static TTL", async () => {
+    mockedGetTimelineContent.mockResolvedValue(createTimelineContent());
+    mockedRunQuery.mockResolvedValue(queryResult({ eventContent: null }) as never);
+
+    await expect(getEventShopContent(env, "main-story-timeline")).resolves.toBeNull();
+    const ttl = lastFreshTtl();
+
+    expect(ttl(null)).toBe(unregisteredTtl);
+    expect(ttl({ stages: [{}], shopResources: [], eventRewardBonus: [], minigameConfig: null })).toBe(unregisteredTtl);
+    expect(ttl({ stages: [], shopResources: [{}], eventRewardBonus: [], minigameConfig: null })).toBe(staticTtl);
+  });
+
+  const cardGameMissions = [
+    {
+      uid: "mission-1",
+      displayOrder: 1,
+      condition: { type: "reset_ccg_result_count", count: 1 },
+      reward: { amount: 30, resource: { type: "item", uid: "85433", name: "산해경 다원의 명차" } },
+    },
+  ];
+
+  it("rechecks a shop that has the card game's missions and not its configuration soon, and keeps one without them", async () => {
+    mockedGetTimelineContent.mockResolvedValue(createTimelineContent());
+    // A shop with an item keeps the run from counting as empty, so the TTL changes only with the card game's data.
+    const shopResources = [
+      {
+        uid: "r",
+        resourceAmount: 1,
+        shopAmount: 1,
+        purchaseTiers: [],
+        resource: { type: "item", uid: "85433", name: "산해경 다원의 명차" },
+        paymentResource: { type: "item", uid: "85430", name: "정의실현부 완장" },
+      },
+    ];
+    const load = async (eventContent: Record<string, unknown>) => {
+      mockedRunQuery.mockResolvedValue(
+        queryResult({
+          eventContent: { stages: [], shopResources, bonuses: [], missions: [], minigameConfigs: [], ...eventContent },
+        }) as never,
+      );
+      const shop = await getEventShopContent(env, "main-story-timeline", true);
+      const call = mockedFetchLazySourceCached.mock.calls.at(-1);
+      const fetched = await (call?.[2] as () => Promise<unknown>)();
+      return { shop, ttl: lastFreshTtl()(fetched) };
+    };
+
+    // BAQL has the missions and the shop, and `minigameConfigs` is still empty.
+    expect((await load({ missions: cardGameMissions })).ttl).toBe(unregisteredTtl);
+    // The run has no card game missions: an event without a minigame stays for the static TTL.
+    expect((await load({})).ttl).toBe(staticTtl);
+    expect(
+      (await load({ missions: [{ ...cardGameMissions[0], condition: { type: "clear_stage_count", count: 1 } }] })).ttl,
+    ).toBe(staticTtl);
+    // Once the card game configuration is entered, the snapshot is kept again.
+    const config = {
+      minigameType: "card_game",
+      payment: { quantity: 2000, resource: cardGameBaqlSource.entryCost.resource },
+      payments: [cardGameBaqlSource.entryCost],
+      rewardGroups: [],
+      cardGame: cardGameBaqlSource,
+    };
+    expect((await load({ missions: cardGameMissions, minigameConfigs: [config] })).ttl).toBe(staticTtl);
+    // A configuration of the card game that has no details yet is rechecked soon too.
+    expect((await load({ missions: cardGameMissions, minigameConfigs: [{ ...config, cardGame: null }] })).ttl).toBe(
+      unregisteredTtl,
+    );
+  });
+
+  it.each([
+    [
+      "card game missions without a configuration",
+      { missions: cardGameMissions, minigameConfigs: [] },
+      null,
+      unregisteredTtl,
+    ],
+    [
+      "card game missions with the card game configuration",
+      { missions: cardGameMissions, minigameConfigs: [{ minigameType: "card_game" }] },
+      "card_game",
+      staticTtl,
+    ],
+    [
+      "other missions and a shop",
+      { missions: [{ condition: { type: "clear_stage_count" } }], minigameConfigs: [] },
+      null,
+      staticTtl,
+    ],
+  ])("caches the minigame type for %s with the matching fresh TTL", async (_label, extra, type, expectedTtl) => {
+    mockedRunQuery.mockResolvedValue(
+      queryResult({ eventContent: { stages: [{ uid: "s" }], shopResources: [{ uid: "r" }], ...extra } }) as never,
+    );
+
+    await expect(getEventMinigameType(env, createEventMetadata({ runType: "rerun" }))).resolves.toBe(type);
+
+    const call = mockedFetchLazySourceCached.mock.calls.at(-1);
+    const cached = await (call?.[2] as () => Promise<unknown>)();
+    expect(lastFreshTtl()(cached)).toBe(expectedTtl);
+  });
+
+  it.each([
+    ["no event content", null, null, unregisteredTtl],
+    ["nothing entered for the run", { minigameConfigs: [], stages: [], shopResources: [] }, null, unregisteredTtl],
+    ["stages without a minigame", { minigameConfigs: [], stages: [{ uid: "s" }], shopResources: [] }, null, staticTtl],
+    [
+      "shop items without a minigame",
+      { minigameConfigs: [], stages: [], shopResources: [{ uid: "r" }] },
+      null,
+      staticTtl,
+    ],
+    [
+      "a minigame",
+      { minigameConfigs: [{ minigameType: "card_flip" }], stages: [], shopResources: [] },
+      "card_flip",
+      staticTtl,
+    ],
+  ])("caches the minigame type for %s with the matching fresh TTL", async (_label, eventContent, type, expectedTtl) => {
+    mockedRunQuery.mockResolvedValue(queryResult({ eventContent }) as never);
+
+    await expect(getEventMinigameType(env, createEventMetadata({ runType: "rerun" }))).resolves.toBe(type);
+
+    const call = mockedFetchLazySourceCached.mock.calls.at(-1);
+    const cached = await (call?.[2] as () => Promise<unknown>)();
+    expect(lastFreshTtl()(cached)).toBe(expectedTtl);
   });
 });

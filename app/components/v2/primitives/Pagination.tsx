@@ -54,9 +54,9 @@ export function parseJumpPage(value: string, totalPages: number): number | null 
 }
 
 const itemClassName =
-  "inline-flex min-h-v2-row-min min-w-v2-row-min items-center justify-center rounded-md px-2 text-sm tabular-nums text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg";
+  "inline-flex min-h-v2-row-min min-w-v2-row-min items-center justify-center rounded-md px-2 text-sm tabular-nums text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition";
 const currentClassName =
-  "bg-v2-selected font-semibold text-v2-on-selected hover:bg-v2-selected hover:text-v2-on-selected";
+  "bg-v2-selected font-semibold text-v2-on-selected hover:bg-v2-selected hover:text-v2-on-selected v2-interaction-transition";
 const disabledClassName =
   "inline-flex min-h-v2-row-min min-w-v2-row-min items-center justify-center rounded-md px-2 text-v2-fg-disabled disabled:cursor-not-allowed";
 
@@ -164,7 +164,7 @@ function PageJumpForm({ totalPages, onJump }: { totalPages: number; onJump: (pag
         autoComplete="off"
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        className={`min-h-v2-row-min w-16 rounded-md border border-v2-control-border bg-v2-surface px-2 text-center text-sm text-v2-fg tabular-nums focus:border-v2-control-border-strong ${v2FocusRing}`}
+        className={`min-h-v2-row-min w-16 rounded-md border border-v2-divider bg-v2-surface px-2 text-center text-sm text-v2-fg tabular-nums focus:border-v2-control-border-strong ${v2FocusRing}`}
       />
       <span aria-hidden="true" className="tabular-nums">
         / {totalPages}

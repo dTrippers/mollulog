@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
+import { eventImage } from "~/domain/event-image";
 import {
   formatContentPeriod,
   formatFavoriteCount,
@@ -98,27 +99,31 @@ describe("getFavoriteLabelState", () => {
 
 describe("selectFutureMediaSource", () => {
   it("shows an empty placeholder for a hidden spoiler", () => {
-    expect(selectFutureMediaSource({ hidden: true, isRaid: false, boss: "A", logoContentUid: "x" })).toEqual({
+    expect(
+      selectFutureMediaSource({ hidden: true, isRaid: false, boss: "A", eventImage: eventImage("x", true) }),
+    ).toEqual({
       kind: "placeholder",
     });
   });
 
   it("uses the boss image for a raid and the type icon when the boss is missing", () => {
-    expect(selectFutureMediaSource({ hidden: false, isRaid: true, boss: "Hoshino", logoContentUid: null })).toEqual({
+    expect(selectFutureMediaSource({ hidden: false, isRaid: true, boss: "Hoshino", eventImage: null })).toEqual({
       kind: "boss",
       boss: "Hoshino",
     });
-    expect(selectFutureMediaSource({ hidden: false, isRaid: true, boss: null, logoContentUid: null })).toEqual({
+    expect(selectFutureMediaSource({ hidden: false, isRaid: true, boss: null, eventImage: null })).toEqual({
       kind: "type",
     });
   });
 
   it("uses the event logo when one exists and the type icon otherwise", () => {
-    expect(selectFutureMediaSource({ hidden: false, isRaid: false, boss: null, logoContentUid: "uid-1" })).toEqual({
+    expect(
+      selectFutureMediaSource({ hidden: false, isRaid: false, boss: null, eventImage: eventImage("uid-1", false) }),
+    ).toEqual({
       kind: "logo",
-      contentUid: "uid-1",
+      image: { eventUid: "uid-1", locales: ["jp"] },
     });
-    expect(selectFutureMediaSource({ hidden: false, isRaid: false, boss: null, logoContentUid: null })).toEqual({
+    expect(selectFutureMediaSource({ hidden: false, isRaid: false, boss: null, eventImage: null })).toEqual({
       kind: "type",
     });
   });
@@ -142,6 +147,9 @@ describe("links and filters", () => {
     expect(getFutureContentLink({ contentType: "raid", uid: "r1", raidInfo: { raidType: "total_assault" } })).toBe(
       "/raids",
     );
+    expect(
+      getFutureContentLink({ contentType: "raid", uid: "r2", raidInfo: { raidType: "allied", seasonIndex: 21 } }),
+    ).toBe("/raids");
     expect(getFutureContentLink({ contentType: "event", uid: "e1" })).toBe("/events/e1");
   });
 
@@ -168,7 +176,6 @@ describe("getFutureSpecialCases", () => {
     const base = {
       contentType: "event" as const,
       tags: ["recruit_free_100"],
-      recruitmentGroupUid: null,
       recruitmentPeriod: null,
       since: "2026-11-17T00:00:00.000Z",
       until: "2026-12-01T00:00:00.000Z",
@@ -194,7 +201,22 @@ describe("getFutureSpecialCases", () => {
       contentType: "event",
       tags: [],
       recruitments: [],
-      recruitmentGroupUid: "group-1",
+      recruitmentPeriod: { startAt: "2026-11-17T00:00:00.000Z", endAt: "2026-11-24T00:00:00.000Z" },
+      since: "2026-11-17T00:00:00.000Z",
+      until: "2026-12-01T00:00:00.000Z",
+      endless: false,
+      now,
+      timeZone,
+    });
+    expect(cases).toEqual([{ kind: "caution-period", range: "11/17 ~ 11/24" }]);
+  });
+
+  it("shows the period caution for a forecast period or a group GL banners confirm, which the content does not name", () => {
+    // `recruitmentPeriod` is the page's main period (`pagePrimaryRecruitmentPeriod`), whatever its source.
+    const cases = getFutureSpecialCases({
+      contentType: "event",
+      tags: [],
+      recruitments: [],
       recruitmentPeriod: { startAt: "2026-11-17T00:00:00.000Z", endAt: "2026-11-24T00:00:00.000Z" },
       since: "2026-11-17T00:00:00.000Z",
       until: "2026-12-01T00:00:00.000Z",
@@ -210,7 +232,6 @@ describe("getFutureSpecialCases", () => {
       contentType: "event",
       tags: [],
       recruitments: [],
-      recruitmentGroupUid: "group-1",
       recruitmentPeriod: { startAt: "2026-09-01T00:00:00.000Z", endAt: "2026-09-10T00:00:00.000Z" },
       since: "2026-11-17T00:00:00.000Z",
       until: "2026-12-01T00:00:00.000Z",
@@ -227,7 +248,6 @@ describe("getFutureSpecialCases", () => {
       contentType: "fes",
       tags: [],
       recruitments: [],
-      recruitmentGroupUid: null,
       recruitmentPeriod: null,
       since: "2026-11-17T00:00:00.000Z",
       until: null,

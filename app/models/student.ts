@@ -1,3 +1,4 @@
+import { isStudentReleased } from "~/domain/student-release";
 import { graphql } from "~/graphql";
 import type { Attack, Defense, StudentGrowthVisualsQuery, StudentSkillTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
@@ -8,6 +9,8 @@ import {
   fetchLazySourceCachedBatch,
   fetchSourceCached,
 } from "~/lib/cache";
+import { toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { getForecastReleaseDates, koreanReleaseAt } from "~/models/forecast-release-dates.server";
 import type { Position, TacticRole } from "./content.d";
 
 export type Role = "striker" | "special";
@@ -26,15 +29,20 @@ export type Student = {
   birthday: string | null;
   role: Role;
   equipments: string[];
+  weaponType: string | null;
+  /** Decided from the GL release time when the student is read, not stored in the source cache. */
   released: boolean;
 };
+
+/** A student as the source cache stores it: the release time instead of a release state that goes stale. */
+type CachedStudent = Omit<Student, "released"> & { releaseAt: string | null };
 
 export type StudentMap = { [id: string]: Student };
 
 const allStudentsQuery = graphql(`
   query AllStudents {
     students {
-      uid name familyName altNames school initialTier order attackType defenseType position tacticRole birthday role equipments released
+      uid name familyName altNames school initialTier order attackType defenseType position tacticRole birthday role equipments weaponType releaseAt
     }
   }
 `);
@@ -81,12 +89,10 @@ const studentDetailQuery = graphql(`
       studentVariant {
         uid
         isMulticlass
-        primaryStudent { uid name }
+        primaryStudent {
+          uid name
+        }
         students { uid name position tacticRole }
-      }
-      recruitments {
-        since rerun
-        recruitmentGroup { uid startAt endAt }
       }
       catalog {
         profile {
@@ -290,25 +296,21 @@ const studentGradeDetailQuery = graphql(`
 `);
 
 export async function getAllStudents(env: Env, includeUnreleased = false): Promise<Student[]> {
-  const rawStudents = await getRawStudents(env);
-  if (includeUnreleased) {
-    return rawStudents;
-  }
-  return rawStudents.filter(({ released }) => released);
+  const students = await getRawStudents(env);
+  return includeUnreleased ? students : students.filter(({ released }) => released);
 }
 
 export async function getAllStudentsMap(env: Env, includeUnreleased = false): Promise<StudentMap> {
-  const rawStudents = await getRawStudents(env);
-  const students = includeUnreleased ? rawStudents : rawStudents.filter(({ released }) => released);
+  const students = await getAllStudents(env, includeUnreleased);
   return students.reduce((acc, student) => {
     acc[student.uid] = student;
     return acc;
   }, {} as StudentMap);
 }
 
-const rawStudentsKey = cacheKey("source", "student", 1, "all");
+const rawStudentsKey = cacheKey("source", "student", 3, "all");
 
-async function fetchStudentsFromBaql(): Promise<Student[]> {
+async function fetchStudentsFromBaql(): Promise<CachedStudent[]> {
   const result = await runQuery(allStudentsQuery, {});
   if (result.error) {
     throw result.error;
@@ -316,17 +318,40 @@ async function fetchStudentsFromBaql(): Promise<Student[]> {
   if (!result.data || !Array.isArray(result.data.students)) {
     throw new Error("BAQL student catalog response is missing students");
   }
-  return result.data.students satisfies Student[];
+  return result.data.students.map(
+    ({ releaseAt, ...student }) =>
+      ({ ...student, releaseAt: releaseAt === null ? null : toUtcIso(releaseAt) }) satisfies CachedStudent,
+  );
+}
+
+function toStudents(
+  cachedStudents: CachedStudent[],
+  forecastDates: ReadonlyMap<string, UtcIsoString>,
+  now = Date.now(),
+): Student[] {
+  return cachedStudents.map(({ releaseAt, ...student }) => ({
+    ...student,
+    // The Korean release time: BAQL's, else the forecast's (rule 7).
+    released: isStudentReleased(koreanReleaseAt(releaseAt, forecastDates, student.uid), now),
+  }));
 }
 
 export async function syncRawStudents(env: Env, forceRefresh = true): Promise<Student[]> {
-  return fetchSourceCached(env, rawStudentsKey, fetchStudentsFromBaql, forceRefresh, {
-    rejectOnForcedRefresh: true,
-  });
+  const [students, forecastDates] = await Promise.all([
+    fetchSourceCached(env, rawStudentsKey, fetchStudentsFromBaql, forceRefresh, {
+      rejectOnForcedRefresh: true,
+    }),
+    getForecastReleaseDates(env),
+  ]);
+  return toStudents(students, forecastDates);
 }
 
 async function getRawStudents(env: Env): Promise<Student[]> {
-  return fetchSourceCached(env, rawStudentsKey, fetchStudentsFromBaql, false);
+  const [students, forecastDates] = await Promise.all([
+    fetchSourceCached(env, rawStudentsKey, fetchStudentsFromBaql, false),
+    getForecastReleaseDates(env),
+  ]);
+  return toStudents(students, forecastDates);
 }
 
 export async function getStudentDetail(env: Env, uid: string) {
@@ -334,12 +359,64 @@ export async function getStudentDetail(env: Env, uid: string) {
   return data?.student;
 }
 
-export async function getStudentDetailData(_env: Env, uid: string) {
-  const { data, error } = await runQuery(studentDetailQuery, { uid });
+/**
+ * `student` with its Korean release time (rule 7): BAQL's `gl` `releaseAt`, else its forecast release date, and
+ * `released` decided from that time. The wire value is an ISO string, as BAQL's own `releaseAt` is (codegen types it
+ * `Date`).
+ */
+function withKoreanRelease<S extends { uid: string; releaseAt: Date | null }>(
+  student: S,
+  forecastDates: ReadonlyMap<string, UtcIsoString>,
+  now = Date.now(),
+): S & { released: boolean } {
+  const releaseAt = koreanReleaseAt(
+    student.releaseAt === null ? null : toUtcIso(student.releaseAt),
+    forecastDates,
+    student.uid,
+  );
+  return {
+    ...student,
+    releaseAt: releaseAt as unknown as Date | null,
+    released: isStudentReleased(releaseAt, now),
+  };
+}
+
+export async function getStudentDetailData(env: Env, uid: string) {
+  const [{ data, error }, forecastDates] = await Promise.all([
+    runQuery(studentDetailQuery, { uid }),
+    getForecastReleaseDates(env),
+  ]);
   if (error) {
     throw error;
   }
-  return data;
+  if (!data?.student) return data;
+  return { ...data, student: withKoreanRelease(data.student, forecastDates) };
+}
+
+const studentRelationshipStoriesQuery = graphql(`
+  query StudentRelationshipStories($uid: String!) {
+    student(uid: $uid) {
+      studentVariant {
+        relationshipStories(region: jp) {
+          uid episode favorRank pyroxeneAmount memoryLobby
+          title(language: ko)
+        }
+      }
+    }
+  }
+`);
+
+/**
+ * The JP relationship story rows of the student's variant, in BAQL's order (by episode), read apart from
+ * `StudentDetail` so that a failure of these fields fails only the readers that show them. A GraphQL error or a
+ * transport failure throws; a student BAQL does not return is `null`.
+ */
+export async function getStudentRelationshipStoryRows(uid: string) {
+  const { data, error } = await runQuery(studentRelationshipStoriesQuery, { uid });
+  if (error) throw error;
+  if (!data) throw new Error("failed to fetch student relationship stories");
+  if (!data.student) return null;
+  return data.student.studentVariant.relationshipStories;
 }
 
 export type StudentGrowthVisuals = {
@@ -420,12 +497,15 @@ export async function getStudentGrowthEquipmentCatalog(
   );
 }
 
-export async function getStudentHeader(_env: Env, uid: string) {
-  const { data, error } = await runQuery(studentHeaderQuery, { uid });
+export async function getStudentHeader(env: Env, uid: string) {
+  const [{ data, error }, forecastDates] = await Promise.all([
+    runQuery(studentHeaderQuery, { uid }),
+    getForecastReleaseDates(env),
+  ]);
   if (error) {
     throw error;
   }
-  return data?.student;
+  return data?.student ? withKoreanRelease(data.student, forecastDates) : data?.student;
 }
 
 /**
@@ -528,6 +608,32 @@ async function fetchStudentFormsFromBaql(): Promise<Record<string, StudentForm>>
  */
 export async function getStudentForms(env: Env): Promise<Record<string, StudentForm>> {
   return fetchLazySourceCached(env, studentFormsKey, fetchStudentFormsFromBaql, STUDENT_FORM_UIDS_TTL);
+}
+
+const studentPrimaryUidQuery = graphql(`
+  query StudentPrimaryUid($uid: String!) {
+    student(uid: $uid) {
+      uid
+      studentVariant { primaryStudent { uid } }
+    }
+  }
+`);
+
+// Records shared by every form of a multiclass student (gradings, growth state) are keyed by the primary form's uid.
+// Read uncached from BAQL: a stale or incomplete form cache would file a form's records under its own uid.
+// Returns null when BAQL has no such student.
+export async function getPrimaryStudentUid(_env: Env, uid: string): Promise<string | null> {
+  const { data, error } = await runQuery(studentPrimaryUidQuery, { uid });
+  if (error) {
+    throw error;
+  }
+  if (!data) {
+    throw new Error("BAQL student primary uid response is missing data");
+  }
+  if (!data.student) {
+    return null;
+  }
+  return data.student.studentVariant.primaryStudent.uid;
 }
 
 export async function getStudentGradeDetail(_env: Env, uid: string) {

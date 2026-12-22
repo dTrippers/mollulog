@@ -9,15 +9,23 @@ export const SCANNER_STEP_LABELS = ["업로드", "인식", "검토", "반영"] a
 export type ScannerStepStates = [ScannerStepState, ScannerStepState, ScannerStepState, ScannerStepState];
 
 // The four-step indicator. Each step is a marker and a label. Failure uses the danger color and an ✕ marker, so color is not the only signal.
-export function ScannerSteps({ states }: { states: ScannerStepStates }) {
+// `firstLabel` names the input step when it is not an upload (a screen share).
+export function ScannerSteps({
+  states,
+  firstLabel = SCANNER_STEP_LABELS[0],
+}: {
+  states: ScannerStepStates;
+  firstLabel?: string;
+}) {
+  const labels = [firstLabel, ...SCANNER_STEP_LABELS.slice(1)];
   return (
     <ol
       aria-label="진행 단계"
       className="flex min-w-0 flex-nowrap items-center gap-x-1.5 text-xs sm:gap-x-2 sm:text-sm"
     >
-      {SCANNER_STEP_LABELS.map((label, index) => {
+      {labels.map((label, index) => {
         const state = states[index];
-        const isLast = index === SCANNER_STEP_LABELS.length - 1;
+        const isLast = index === labels.length - 1;
         return (
           <li
             key={label}
@@ -60,17 +68,19 @@ export function ScannerSteps({ states }: { states: ScannerStepStates }) {
 // Every step state uses this block. The title and its status line are the live region, so a step change is announced once.
 export function ScannerStepHeader({
   states,
+  firstStepLabel,
   action,
   children,
 }: {
   states: ScannerStepStates;
+  firstStepLabel?: string;
   action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p">
       <div className="flex flex-wrap items-center justify-between gap-x-v2-block-gap gap-y-2">
-        <ScannerSteps states={states} />
+        <ScannerSteps states={states} firstLabel={firstStepLabel} />
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
       <div aria-live="polite" className="flex flex-col gap-v2-group-gap">

@@ -1,19 +1,64 @@
-import { lazy, type MouseEvent, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { SectionCard } from "~/components/primitives";
-import Input from "~/components/primitives/Input";
+import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router";
+import { DifficultyDot } from "~/components/v2/features/raids/DifficultyDot";
+import { v2FocusRing } from "~/components/v2/layout/styles";
+import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
+import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import type { Attack, Defense } from "~/graphql/graphql";
 import {
   type ClearTimeDifficultyBand,
   type ClearTimeDistribution,
   fetchClearTimeDistribution,
 } from "~/lib/ranks/clear-time-distribution";
-import { fetchRangeStats, type RangeStats } from "~/lib/ranks/range-stats";
+import type { RangeStats } from "~/lib/ranks/range-stats";
+import { cn } from "~/lib/utils";
 import type { RaidType, Role } from "~/models/content.d";
-import { CHART_MARGIN_RIGHT, formatDifficulty, formatTimeLabel } from "./raid-score-histogram-format";
-import RaidScoreRangeDetail from "./RaidScoreRangeDetail";
-
-// recharts is large, so the bars load separately and the distribution fetch is not held behind that download.
-const RaidScoreHistogramBars = lazy(() => import("./RaidScoreHistogramBars"));
+import type { RaidChartRecordContextView } from "~/views/raid-records";
+import { RaidChartRecordLine, RaidChartSaveToast, RaidChartServerChoice } from "./RaidChartMyRecord";
+import {
+  RANGE_SNAPSHOT_CLEAR_ID,
+  RANGE_SNAPSHOT_TITLE_ID,
+  RaidRangeSnapshot,
+  type RangeLinks,
+} from "./RaidRangeSnapshot";
+import { type ChartBody, type ChartMotion, RaidScoreHistogramBars } from "./RaidScoreHistogramBars";
+import {
+  fetchSelectedRangeStats,
+  getCachedRangeStats,
+  getRangeStatsCacheKey,
+  type SelectedRange,
+  selectedRangeScoreBounds,
+  setCachedRangeStats,
+} from "./raid-range-stats";
+import {
+  assignBarCounts,
+  bandOf,
+  bandView,
+  type DistributionModel,
+  type DistributionView,
+  formatClockMilliseconds,
+  type LaidOutBar,
+  layoutDistribution,
+  narrowToPrevious,
+  normalizeDragPieces,
+  pieceScoreRange,
+  piecesFromBars,
+  planDistribution,
+  planDistributionBounds,
+  previousRangeInLayout,
+  type ScoreMarker,
+  scoreMarker,
+  searchWithView,
+  toDistributionModel,
+  viewContains,
+  viewFromSearch,
+  viewPieces,
+  WHOLE_SEASON_VIEW,
+  widenToSecond,
+} from "./raid-score-distribution-model";
+import { formatDifficulty } from "./raid-score-histogram-format";
+import { parseChartScoreInput, type RaidChartMyScore } from "./use-raid-chart-my-score";
+import { useScoreDistribution } from "./use-score-distribution";
 
 type StudentInfo = {
   name: string;
@@ -30,31 +75,17 @@ type RaidScoreHistogramProps = {
   allStudents: Record<string, StudentInfo>;
   recruitedStudentTiers: Record<string, number>;
   hasRecruitedStudentData: boolean;
-};
-
-export type ScoreRange = {
-  gte: number;
-  lt?: number;
-};
-
-type SelectedRange = {
-  scoreRanges: ScoreRange[];
-  displayRange: {
-    xStart: number;
-    xEnd: number;
-  };
-};
-
-export type HistogramChartRow = {
-  id: string;
-  x: number;
-  xStart: number;
-  xEnd: number;
-  count: number;
-  difficulty?: string;
-  timeStartSec: number;
-  timeEndSec: number;
-  scoreRange?: ScoreRange;
+  // The signed-in Sensei's record of the season, which "내 점수" reads and saves. Null for guests.
+  myRecordContext: RaidChartRecordContextView | null;
+  // "내 점수", kept by the season page so a save on its way survives this chart unmounting for another defense type.
+  myScore: RaidChartMyScore;
+  // The season's whole distribution once it loads, for the cutlines and the difficulty summary beside the chart.
+  onOverviewDistributionChange?: (distribution: ClearTimeDistribution | null) => void;
+  // Links to the student meta and top-party screens, filtered to a selected range's scores, or unfiltered for the
+  // whole season.
+  rangeLinks: (range: { scoreGte?: number; scoreLt?: number }) => RangeLinks;
+  // The page query after the chart wrote its view into it.
+  onAddressChange?: (search: string) => void;
 };
 
 type DifficultyBandStat = ClearTimeDifficultyBand & {
@@ -62,25 +93,16 @@ type DifficultyBandStat = ClearTimeDifficultyBand & {
   ratio: number;
 };
 
-export type HistogramChartData = {
-  rows: HistogramChartRow[];
-  xDomain: [number, number];
-  xTicks?: number[];
-  xTickLabels?: Record<string, string>;
-};
+type RangeStatsState = { key: string; stats: RangeStats | null; failed: boolean };
 
-export type ScoreMarker = {
-  x: number;
-  difficulty: string;
-  timeSec: number;
-};
+// Where focus goes when the focused button disappears: the first of these that is on the page.
+type PendingFocus = { from: Element; targets: (() => HTMLElement | null)[] };
 
-const rangeStatsCache = new Map<string, RangeStats>();
 const reportedDifficultyBandStatsMismatches = new Set<string>();
-const RANGE_STATS_CACHE_MAX_SIZE = 50;
-const MY_SCORE_STORAGE_PREFIX = "raid-clear-time-distribution:my-score";
-const CHART_PADDING_PX = 12;
-const Y_AXIS_WIDTH = 42;
+// Range stats wait this long after the range settles, so a quick series of changes sends one request.
+const RANGE_STATS_DELAY = 250;
+const HISTOGRAM_TITLE = "점수 · 클리어 시간 분포";
+const HISTOGRAM_TITLE_ID = "raid-clear-time-title";
 const CHART_SKELETON_BARS = [
   { key: "bar-1", heightClassName: "h-1/3" },
   { key: "bar-2", heightClassName: "h-1/2" },
@@ -104,84 +126,59 @@ export default function RaidScoreHistogram({
   allStudents,
   recruitedStudentTiers,
   hasRecruitedStudentData,
+  myRecordContext,
+  myScore,
+  onOverviewDistributionChange,
+  rangeLinks,
+  onAddressChange,
 }: RaidScoreHistogramProps) {
   const [overviewDistribution, setOverviewDistribution] = useState<ClearTimeDistribution | null>(null);
-  const [chartDistribution, setChartDistribution] = useState<ClearTimeDistribution | null>(null);
-  const [selectedRange, setSelectedRange] = useState<SelectedRange | null>(null);
-  const [selectedBandKey, setSelectedBandKey] = useState<string>("all");
-  const [distributionLoading, setDistributionLoading] = useState(false);
-  const [rangeStats, setRangeStats] = useState<RangeStats | null>(null);
-  const [rangeStatsLoading, setRangeStatsLoading] = useState(false);
-  const [rangeStatsLoadedKey, setRangeStatsLoadedKey] = useState<string | null>(null);
-  const myScoreStorageKey = `${MY_SCORE_STORAGE_PREFIX}:${raidType}:${season}:${defenseType}`;
-  const [myScoreInput, setMyScoreInput] = useState("");
-  const [myScoreStorageLoadedKey, setMyScoreStorageLoadedKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      setMyScoreInput(formatScoreInput(window.localStorage.getItem(myScoreStorageKey) ?? ""));
-    } catch {
-      setMyScoreInput("");
-    }
-    setMyScoreStorageLoadedKey(myScoreStorageKey);
-  }, [myScoreStorageKey]);
-
-  useEffect(() => {
-    if (myScoreStorageLoadedKey !== myScoreStorageKey) {
-      return;
-    }
-    try {
-      if (myScoreInput) {
-        window.localStorage.setItem(myScoreStorageKey, myScoreInput);
-      } else {
-        window.localStorage.removeItem(myScoreStorageKey);
-      }
-    } catch {
-      // Ignore localStorage errors.
-    }
-  }, [myScoreInput, myScoreStorageKey, myScoreStorageLoadedKey]);
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [view, setView] = useState<DistributionView>(WHOLE_SEASON_VIEW);
+  // The view has been read from the address; until then nothing is written back.
+  const [addressRead, setAddressRead] = useState(false);
+  // The history entry (router location key) the view was read from. The chart replaces its own entry's address without
+  // a navigation, so a new key means another entry (Back, Forward, or a link), whose address the view is read from again.
+  const location = useLocation();
+  const locationKeyRef = useRef(location.key);
+  locationKeyRef.current = location.key;
+  const [viewEntryKey, setViewEntryKey] = useState<string | null>(null);
+  const [motion, setMotion] = useState<ChartMotion | null>(null);
+  const motionIdRef = useRef(0);
+  const [plotWidth, setPlotWidth] = useState(0);
+  const [hoveredDifficulty, setHoveredDifficulty] = useState<string | null>(null);
+  const switcherRef = useRef<HTMLDivElement>(null);
+  const pendingFocusRef = useRef<PendingFocus | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setOverviewDistribution(null);
-    setChartDistribution(null);
-    setSelectedBandKey("all");
-    setSelectedRange(null);
-    setDistributionLoading(true);
-    setRangeStats(null);
-    setRangeStatsLoading(false);
-    setRangeStatsLoadedKey(null);
+    setOverviewLoading(true);
+    setView(WHOLE_SEASON_VIEW);
+    setAddressRead(false);
+    setMotion(null);
 
     const loadDistribution = async () => {
       try {
-        const response = await fetchClearTimeDistribution({
-          raidType,
-          season,
-          defenseType,
-        });
+        const response = await fetchClearTimeDistribution({ raidType, season, defenseType });
         if (cancelled) {
           return;
         }
         if (response.axis.binCount === 0 || response.totalCount === 0) {
           setOverviewDistribution(null);
-          setChartDistribution(null);
-          setRangeStats(null);
-          setRangeStatsLoading(false);
-          setRangeStatsLoadedKey(null);
-          setDistributionLoading(false);
+          setOverviewLoading(false);
           return;
         }
+        // D7: the address opens the view it names; anything invalid in it opens the whole season.
+        setView(viewFromSearch(toDistributionModel(response), new URLSearchParams(window.location.search)));
+        setViewEntryKey(locationKeyRef.current);
+        setAddressRead(true);
         setOverviewDistribution(response);
-        setChartDistribution(response);
-        setDistributionLoading(false);
+        setOverviewLoading(false);
       } catch {
         if (!cancelled) {
           setOverviewDistribution(null);
-          setChartDistribution(null);
-          setRangeStats(null);
-          setRangeStatsLoading(false);
-          setRangeStatsLoadedKey(null);
-          setDistributionLoading(false);
+          setOverviewLoading(false);
         }
       }
     };
@@ -193,390 +190,353 @@ export default function RaidScoreHistogram({
     };
   }, [raidType, season, defenseType]);
 
-  const bands = overviewDistribution?.bands ?? [];
-
   useEffect(() => {
-    if (!overviewDistribution) {
-      return;
-    }
+    onOverviewDistributionChange?.(overviewDistribution);
+  }, [onOverviewDistributionChange, overviewDistribution]);
 
-    if (selectedBandKey === "all") {
-      setChartDistribution(overviewDistribution);
-      setSelectedRange(null);
-      setDistributionLoading(false);
-      setRangeStats(null);
-      setRangeStatsLoadedKey(null);
-      return;
-    }
+  const model = useMemo(
+    () => (overviewDistribution ? toDistributionModel(overviewDistribution) : null),
+    [overviewDistribution],
+  );
 
-    let cancelled = false;
-    setSelectedRange(null);
-    setDistributionLoading(true);
-    setRangeStats(null);
-    setRangeStatsLoadedKey(null);
+  // Restored during render, so no effect ever sees the old entry's view with the new entry's address (and writes it there).
+  if (model && addressRead && viewEntryKey !== location.key) {
+    setViewEntryKey(location.key);
+    setView(viewFromSearch(model, new URLSearchParams(location.search)));
+  }
 
-    const loadDifficultyDistribution = async () => {
-      try {
-        const response = await fetchClearTimeDistribution({
-          raidType,
-          season,
-          defenseType,
-          difficulty: selectedBandKey,
-        });
-        if (cancelled) {
-          return;
-        }
-        setChartDistribution(response);
-        setSelectedRange(distributionToSelectedRange(response, selectedBandKey));
-        setDistributionLoading(false);
-      } catch {
-        if (!cancelled) {
-          setChartDistribution(overviewDistribution);
-          setSelectedRange(null);
-          setDistributionLoading(false);
-          setRangeStatsLoading(false);
-          setRangeStatsLoadedKey(null);
-        }
-      }
-    };
-
-    loadDifficultyDistribution();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [defenseType, overviewDistribution, raidType, season, selectedBandKey]);
-
-  const selectedSampleSize = useMemo(() => {
-    if (selectedBandKey === "all") {
-      return overviewDistribution?.totalCount ?? 0;
-    }
-    return overviewDistribution?.bands.find((band) => band.difficulty === selectedBandKey)?.sampleCount ?? 0;
-  }, [overviewDistribution, selectedBandKey]);
-
-  const currentRangeStatsCacheKey = useMemo(() => {
-    if (!overviewDistribution || (selectedBandKey !== "all" && !selectedRange)) {
-      return null;
-    }
-    return getRangeStatsCacheKey({ raidType, season, defenseType, range: selectedRange });
-  }, [defenseType, overviewDistribution, raidType, season, selectedBandKey, selectedRange]);
-
+  // The view is kept in the address (difficulty, range) without a navigation, so a shared link opens the same bars. A
+  // navigation would rerun the page's loaders and reset its scroll, so the history entry is replaced directly and the
+  // query goes to the page through onAddressChange instead, for the links that follow the chosen difficulty.
   useEffect(() => {
-    if (selectedBandKey !== "all" && !selectedRange) {
-      setRangeStats(null);
-      setRangeStatsLoading(distributionLoading);
+    if (!model || !addressRead) {
       return;
     }
+    const query = searchWithView(model, new URLSearchParams(window.location.search), view).toString();
+    const url = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
+    if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+      window.history.replaceState(window.history.state, "", url);
+    }
+    onAddressChange?.(query);
+  }, [addressRead, model, onAddressChange, view]);
 
-    const cacheKey = getRangeStatsCacheKey({ raidType, season, defenseType, range: selectedRange });
-    const cached = getCachedRangeStats(cacheKey);
+  const pieces = useMemo(() => (model ? viewPieces(model, view) : []), [model, view]);
+  const plan = useMemo(() => (model ? planDistribution(model, pieces) : null), [model, pieces]);
+  const requestPlan = useMemo(() => (model && plan ? planDistributionBounds(model, plan) : null), [model, plan]);
+  const distribution = useScoreDistribution(
+    requestPlan && requestPlan.bounds.length >= 2
+      ? { raidType, season, defenseType, bounds: requestPlan.bounds }
+      : null,
+  );
+  const layout = useMemo(() => (plan && plotWidth > 0 ? layoutDistribution(plan, plotWidth) : null), [plan, plotWidth]);
+
+  const body = useMemo<ChartBody>(() => {
+    if (!plan || !requestPlan || plan.bars.length === 0 || distribution.status === "idle") {
+      return { kind: "empty" };
+    }
+    if (distribution.status === "loading") {
+      return { kind: "loading" };
+    }
+    if (distribution.status === "error" || !distribution.bins) {
+      return { kind: "failed" };
+    }
+    const counts = assignBarCounts(requestPlan.bounds, requestPlan.barBins, distribution.bins);
+    return counts.some((count) => count.count > 0) ? { kind: "bars", counts } : { kind: "empty" };
+  }, [distribution.bins, distribution.status, plan, requestPlan]);
+  const live = body.kind === "bars" && layout !== null && layout.bars.length > 0;
+  const viewKey = useMemo(() => viewKeyOf(view), [view]);
+
+  // The details under the chart: a difficulty by name, a zoom by its score ranges, or the whole season.
+  const selectedRange = useMemo(() => (model ? selectedRangeOf(model, view) : null), [model, view]);
+  const rangeStatsKey = model ? getRangeStatsCacheKey({ raidType, season, defenseType, range: selectedRange }) : null;
+  const [rangeStatsState, setRangeStatsState] = useState<RangeStatsState | null>(null);
+  const [rangeStatsAttempt, setRangeStatsAttempt] = useState(0);
+  const selectedRangeRef = useRef(selectedRange);
+  selectedRangeRef.current = selectedRange;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The key stands for the range; the attempt re-runs a failed request.
+  useEffect(() => {
+    if (!rangeStatsKey) {
+      return;
+    }
+    const cached = getCachedRangeStats(rangeStatsKey);
     if (cached) {
-      setRangeStats(cached);
-      setRangeStatsLoading(false);
-      setRangeStatsLoadedKey(cacheKey);
+      setRangeStatsState({ key: rangeStatsKey, stats: cached, failed: false });
       return;
     }
-
     let cancelled = false;
-    setRangeStats(null);
-    setRangeStatsLoadedKey(null);
-    setRangeStatsLoading(true);
+    const range = selectedRangeRef.current;
     const timer = window.setTimeout(async () => {
       try {
-        const response = selectedRange
-          ? mergeRangeStats(
-              await Promise.all(
-                selectedRange.scoreRanges.map((range) =>
-                  fetchRangeStats({
-                    raidType,
-                    season,
-                    defenseType,
-                    scoreGte: range.gte,
-                    scoreLt: range.lt,
-                    topParties: selectedRange.scoreRanges.length > 1 ? 20 : 5,
-                  }),
-                ),
-              ),
-            )
-          : await fetchRangeStats({
-              raidType,
-              season,
-              defenseType,
-              topParties: 5,
-            });
+        const response = await fetchSelectedRangeStats({ raidType, season, defenseType, range });
         if (cancelled) {
           return;
         }
-        setCachedRangeStats(cacheKey, response);
-        setRangeStats(response);
-        setRangeStatsLoading(false);
-        setRangeStatsLoadedKey(cacheKey);
+        setCachedRangeStats(rangeStatsKey, response);
+        setRangeStatsState({ key: rangeStatsKey, stats: response, failed: false });
       } catch {
         if (!cancelled) {
-          setRangeStats(null);
-          setRangeStatsLoading(false);
-          setRangeStatsLoadedKey(cacheKey);
+          setRangeStatsState({ key: rangeStatsKey, stats: null, failed: true });
         }
       }
-    }, 250);
-
+    }, RANGE_STATS_DELAY);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [raidType, season, defenseType, selectedBandKey, selectedRange, distributionLoading]);
+  }, [rangeStatsKey, rangeStatsAttempt]);
 
-  if (!overviewDistribution || !chartDistribution) {
-    if (distributionLoading) {
-      return (
-        <RaidScoreHistogramSkeleton
-          allStudents={allStudents}
-          recruitedStudentTiers={recruitedStudentTiers}
-          sampleSize={Object.values(clearLevels).reduce((sum, count) => sum + count, 0)}
-        />
-      );
+  // Focus restore after 구간 해제 or 다시 시도 removed the focused button.
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending) {
+      return;
     }
-    return null;
+    pendingFocusRef.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) {
+      return;
+    }
+    for (const target of pending.targets) {
+      const element = target();
+      if (element) {
+        element.focus({ preventScroll: true });
+        return;
+      }
+    }
+  });
+
+  const onPlotWidth = useCallback((width: number) => setPlotWidth(width), []);
+
+  if (!overviewDistribution || !model || !plan) {
+    return overviewLoading ? <RaidScoreHistogramSkeleton /> : null;
   }
 
-  const selectBand = (bandKey: string) => {
-    setSelectedBandKey(bandKey);
+  const keepFocus = (targets: PendingFocus["targets"]) => {
+    const active = document.activeElement;
+    if (active && active !== document.body) {
+      pendingFocusRef.current = { from: active, targets };
+    }
+  };
+  const byId = (id: string) => () => document.getElementById(id);
+  const checkedDifficulty = () => switcherRef.current?.querySelector<HTMLElement>("input:checked") ?? null;
+
+  const changeView = (next: DistributionView, nextMotion: Omit<ChartMotion, "id">) => {
+    motionIdRef.current += 1;
+    setMotion({ id: motionIdRef.current, ...nextMotion });
+    setView(next);
   };
 
-  const selectRange = (range: SelectedRange) => {
-    setSelectedRange((current) => (current && isSameSelectedRange(current, range) ? current : range));
+  // A 난이도 button, including the one already selected: it returns to that difficulty's (or the season's) whole range.
+  const goBand = (bandKey: string) => {
+    const next = bandKey === "all" ? WHOLE_SEASON_VIEW : bandView(model, bandKey);
+    if (next.bandKey === view.bandKey && view.source !== "drag") {
+      return;
+    }
+    const previous = view.pieces;
+    if (previous && viewContains(model, next, previous)) {
+      const nextLayout =
+        plotWidth > 0 ? layoutDistribution(planDistribution(model, viewPieces(model, next)), plotWidth) : null;
+      changeView(next, { kind: "out", to: nextLayout ? previousRangeInLayout(previous, nextLayout) : null });
+      return;
+    }
+    changeView(next, { kind: "cross" });
   };
 
-  const displayedRangeStats = currentRangeStatsCacheKey
-    ? (rangeStats ?? getCachedRangeStats(currentRangeStatsCacheKey) ?? null)
-    : rangeStats;
-  const rangeStatsReady =
-    currentRangeStatsCacheKey === null ||
-    rangeStatsLoadedKey === currentRangeStatsCacheKey ||
-    rangeStatsCache.has(currentRangeStatsCacheKey);
-  const waitingForSelectedRange = selectedBandKey !== "all" && !selectedRange && distributionLoading;
-  const detailLoading = rangeStatsLoading || !rangeStatsReady || waitingForSelectedRange;
-  const displayedMyScoreInput = myScoreStorageLoadedKey === myScoreStorageKey ? myScoreInput : "";
+  // D3: the dragged bars become the view; P8 widens anything shorter than a second, inside the range on screen.
+  const commitDrag = (bars: LaidOutBar[], from: [number, number]) => {
+    if (bars.length === 0) {
+      return;
+    }
+    const nextPieces = piecesFromBars(bars).map((piece) => {
+      const segment = layout?.segments.find((item) => item.band.difficulty === piece.difficulty);
+      const band = bandOf(model, piece.difficulty);
+      const widened = widenToSecond(piece, segment?.a ?? band?.kMin ?? piece.a, segment?.b ?? band?.kMax ?? piece.b);
+      return narrowToPrevious(model, widened, view.pieces);
+    });
+    changeView(
+      { bandKey: view.bandKey, pieces: normalizeDragPieces(model, nextPieces), source: "drag" },
+      { kind: "in", from },
+    );
+  };
+
+  const clearRange = () => {
+    keepFocus([checkedDifficulty, byId(RANGE_SNAPSHOT_CLEAR_ID), byId(RANGE_SNAPSHOT_TITLE_ID)]);
+    goBand("all");
+  };
+
+  const retryChart = () => {
+    keepFocus([byId(HISTOGRAM_TITLE_ID)]);
+    distribution.retry();
+  };
+
+  const retryRangeStats = () => {
+    keepFocus([byId(RANGE_SNAPSHOT_TITLE_ID), byId(HISTOGRAM_TITLE_ID)]);
+    setRangeStatsState(null);
+    setRangeStatsAttempt((value) => value + 1);
+  };
+
+  const cachedRangeStats = rangeStatsKey ? getCachedRangeStats(rangeStatsKey) : undefined;
+  const settledRangeStats = rangeStatsState?.key === rangeStatsKey ? rangeStatsState : null;
+  const displayedRangeStats = settledRangeStats?.stats ?? cachedRangeStats ?? null;
+  const rangeStatsFailed = settledRangeStats?.failed === true;
+  const rangeStatsLoading = !settledRangeStats && !cachedRangeStats;
+  const selectedSampleSize =
+    view.bandKey === "all"
+      ? overviewDistribution.totalCount
+      : (bandOf(model, view.bandKey)?.sampleCount ?? overviewDistribution.totalCount);
+
+  const parsedMyScore = parseChartScoreInput(myScore.value);
+  const marker = parsedMyScore === null ? null : scoreMarker(model, layout, view.pieces, parsedMyScore);
+  const visibleDifficulties = new Set(pieces.map((piece) => piece.difficulty));
 
   return (
-    <div className="space-y-4">
-      <SectionCard
-        title="클리어 시간 분포"
-        description="구간을 드래그해서 해당 구간의 학생 출전 정보를 확인할 수 있어요"
+    <div className="flex flex-col gap-v2-block-gap">
+      <section
+        aria-labelledby={HISTOGRAM_TITLE_ID}
+        className="flex flex-col gap-v2-block-gap rounded-lg bg-v2-surface p-v2-block-p"
       >
-        <div className="space-y-3">
-          <HistogramChart
-            overviewDistribution={overviewDistribution}
-            chartDistribution={chartDistribution}
-            bands={bands}
-            clearLevels={clearLevels}
-            selectedRange={selectedRange}
-            selectedBandKey={selectedBandKey}
-            myScoreInput={displayedMyScoreInput}
-            onMyScoreInputChange={(value) => setMyScoreInput(formatScoreInput(value))}
-            onSelectRange={selectRange}
-            onSelectBand={selectBand}
+        <HistogramChart
+          clearLevels={clearLevels}
+          overviewDistribution={overviewDistribution}
+          bandKey={view.bandKey}
+          visibleDifficulties={visibleDifficulties}
+          switcherRef={switcherRef}
+          onSelectBand={goBand}
+          onHighlightDifficulty={setHoveredDifficulty}
+        >
+          <RaidScoreHistogramBars
+            layerKey={`${viewKey}|${body.kind}`}
+            layout={layout}
+            body={body}
+            motion={motion}
+            markerX={live ? (marker?.x ?? null) : null}
+            highlightDifficulty={
+              view.bandKey !== "all" && hoveredDifficulty === view.bandKey ? hoveredDifficulty : null
+            }
+            titleId={HISTOGRAM_TITLE_ID}
+            onPlotWidth={onPlotWidth}
+            onCommitDrag={commitDrag}
+            onRetry={retryChart}
           />
-        </div>
-      </SectionCard>
 
-      <RaidScoreRangeDetail
-        rangeStats={displayedRangeStats}
-        loading={detailLoading}
-        sampleSize={selectedSampleSize}
-        allStudents={allStudents}
-        recruitedStudentTiers={recruitedStudentTiers}
-        hasRecruitedStudentData={hasRecruitedStudentData}
-      />
+          <MyScoreInput
+            value={myScore.value}
+            marker={live ? marker : null}
+            dragView={view.source === "drag"}
+            onChange={myScore.onChange}
+            before={
+              myScore.serverOptions ? (
+                <RaidChartServerChoice value={myScore.server} onChange={myScore.selectServer} />
+              ) : null
+            }
+            recordLine={
+              <RaidChartRecordLine
+                mode={myScore.mode}
+                server={myScore.server}
+                seasonIndex={myScore.serverOptions?.[myScore.server] ?? myRecordContext?.kr.seasonIndex ?? null}
+                showSeasonIndex={myScore.serverOptions !== null}
+                raidType={myRecordContext?.raidType ?? null}
+                defenseType={defenseType}
+                record={myScore.record}
+                savedScore={myScore.savedScore}
+                inputEmpty={parsedMyScore === null}
+                status={myScore.status}
+                onRetry={myScore.retry}
+                username={myRecordContext?.username ?? null}
+              />
+            }
+          />
+        </HistogramChart>
+
+        <RaidRangeSnapshot
+          rangeStats={displayedRangeStats}
+          loading={rangeStatsLoading}
+          failed={rangeStatsFailed}
+          chartFailed={body.kind === "failed"}
+          onRetry={retryRangeStats}
+          sampleSize={selectedSampleSize}
+          totalCount={overviewDistribution.totalCount}
+          links={rangeLinks(selectedRange ? selectedRangeScoreBounds(selectedRange, overviewDistribution) : {})}
+          allStudents={allStudents}
+          recruitedStudentTiers={recruitedStudentTiers}
+          hasRecruitedStudentData={hasRecruitedStudentData}
+          onClear={view.pieces ? clearRange : null}
+        />
+      </section>
+
+      <RaidChartSaveToast visible={myScore.toastVisible} />
     </div>
   );
 }
 
-function RaidScoreHistogramSkeleton({
-  allStudents,
-  recruitedStudentTiers,
-  sampleSize,
-}: {
-  allStudents: Record<string, StudentInfo>;
-  recruitedStudentTiers: Record<string, number>;
-  sampleSize: number;
-}) {
+function RaidScoreHistogramSkeleton() {
   return (
-    <div className="space-y-4">
-      <SectionCard
-        title="클리어 시간 분포"
-        description="구간을 드래그해서 해당 구간의 학생 출전 정보를 확인할 수 있어요"
-      >
-        <div className="space-y-3" aria-hidden="true">
-          <div className="flex flex-wrap gap-1.5">
-            <span className="h-8 w-12 animate-pulse rounded-lg bg-neutral-200 dark:bg-neutral-700" />
-            <span className="h-8 w-24 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-800" />
-            <span className="h-8 w-24 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-800" />
-          </div>
-          <div className="h-64 rounded-md bg-white/40 p-3 dark:bg-neutral-900/30">
-            <div className="flex h-full items-end gap-1">
-              {CHART_SKELETON_BARS.map(({ key, heightClassName }) => (
-                <span
-                  key={key}
-                  className={`min-w-1 flex-1 animate-pulse rounded-t bg-neutral-200 dark:bg-neutral-700 ${heightClassName}`}
-                />
-              ))}
-            </div>
-          </div>
+    <div className="flex flex-col gap-v2-block-gap" aria-hidden="true">
+      <section className="rounded-lg bg-v2-surface p-v2-block-p">
+        <div className="flex flex-wrap items-center justify-between gap-3 max-md:flex-col max-md:items-start max-md:gap-2">
+          <h2 className="text-base font-semibold text-v2-fg">{HISTOGRAM_TITLE}</h2>
+          <Skeleton className="h-7 w-44" />
         </div>
-      </SectionCard>
-
-      <RaidScoreRangeDetail
-        rangeStats={null}
-        loading
-        sampleSize={sampleSize}
-        allStudents={allStudents}
-        recruitedStudentTiers={recruitedStudentTiers}
-        hasRecruitedStudentData={false}
-      />
+        <Skeleton className="mt-2 h-4 w-48" />
+        <div className="mt-3 flex h-59 items-end gap-1 rounded-lg bg-v2-inset p-3 max-md:h-55">
+          {CHART_SKELETON_BARS.map(({ key, heightClassName }) => (
+            <span key={key} className={`min-w-1 flex-1 rounded-t bg-v2-surface ${heightClassName}`} />
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
 
 function HistogramChart({
-  overviewDistribution,
-  chartDistribution,
-  bands,
   clearLevels,
-  selectedRange,
-  selectedBandKey,
-  myScoreInput,
-  onMyScoreInputChange,
-  onSelectRange,
+  overviewDistribution,
+  bandKey,
+  visibleDifficulties,
+  switcherRef,
   onSelectBand,
+  onHighlightDifficulty,
+  children,
 }: {
-  overviewDistribution: ClearTimeDistribution;
-  chartDistribution: ClearTimeDistribution;
-  bands: ClearTimeDifficultyBand[];
   clearLevels: Record<string, number>;
-  selectedRange: SelectedRange | null;
-  selectedBandKey: string;
-  myScoreInput: string;
-  onMyScoreInputChange: (value: string) => void;
-  onSelectRange: (range: SelectedRange) => void;
+  overviewDistribution: ClearTimeDistribution;
+  bandKey: string;
+  visibleDifficulties: Set<string>;
+  switcherRef: RefObject<HTMLDivElement | null>;
   onSelectBand: (bandKey: string) => void;
+  onHighlightDifficulty: (difficulty: string | null) => void;
+  children: ReactNode;
 }) {
-  const [dragStart, setDragStart] = useState<HistogramChartRow | null>(null);
-  const [dragCurrent, setDragCurrent] = useState<HistogramChartRow | null>(null);
-  const [highlightDifficulty, setHighlightDifficulty] = useState<string | null>(null);
-  const dragStartRef = useRef<HistogramChartRow | null>(null);
-  const dragCurrentRef = useRef<HistogramChartRow | null>(null);
-  const chartData = useMemo(
-    () => buildClearTimeChartData(chartDistribution, selectedBandKey),
-    [chartDistribution, selectedBandKey],
-  );
-  const { rows } = chartData;
-  const yAxisMax = Math.max(...rows.map((row) => row.count), 1);
   const difficultyBandStats = useMemo(
-    () => buildDifficultyBandStats({ bands, clearLevels, totalCount: overviewDistribution.totalCount }),
-    [bands, clearLevels, overviewDistribution.totalCount],
-  );
-  const previewRange =
-    dragStart && dragCurrent
-      ? rowsToDisplayRange(rowsBetween(dragStart, dragCurrent, rows))
-      : (selectedRange?.displayRange ?? null);
-  const highlightRange =
-    selectedBandKey !== "all" && highlightDifficulty === selectedBandKey ? rowsToDisplayRange(rows) : null;
-  const difficultyBoundaryLines = useMemo(
-    () => (selectedBandKey === "all" ? buildDifficultyBoundaryLines(rows) : []),
-    [rows, selectedBandKey],
-  );
-  const myScore = parseScoreInput(myScoreInput);
-  const myScoreMarker = useMemo(
     () =>
-      myScore === null
-        ? null
-        : buildScoreMarker({
-            score: myScore,
-            rows,
-            bands: chartDistribution.bands,
-            timeBudgetSec: chartDistribution.timeBudgetSec,
-          }),
-    [chartDistribution.bands, chartDistribution.timeBudgetSec, myScore, rows],
+      buildDifficultyBandStats({
+        bands: overviewDistribution.bands,
+        clearLevels,
+        totalCount: overviewDistribution.totalCount,
+      }),
+    [overviewDistribution, clearLevels],
   );
-
-  const updateDragStart = (row: HistogramChartRow | null) => {
-    dragStartRef.current = row;
-    dragCurrentRef.current = row;
-    setDragStart(row);
-    setDragCurrent(row);
-  };
-
-  const updateDragCurrent = (row: HistogramChartRow | null) => {
-    dragCurrentRef.current = row;
-    setDragCurrent(row);
-  };
-
-  const getPointerRow = (event: MouseEvent<HTMLDivElement>) =>
-    getRowFromPointer({ event, rows, xDomain: chartData.xDomain });
-
-  const handleDragEnd = () => {
-    if (dragStartRef.current && dragCurrentRef.current) {
-      const range = rowsToSelection(rowsBetween(dragStartRef.current, dragCurrentRef.current, rows));
-      if (range) {
-        onSelectRange(range);
-      }
-    }
-    updateDragStart(null);
-  };
-
-  const draggable = rows.length > 0;
 
   return (
-    <div className="space-y-2">
-      <DifficultySummaryRail
-        stats={difficultyBandStats}
-        selectedBandKey={selectedBandKey}
-        onSelectBand={onSelectBand}
-        onHighlightDifficulty={setHighlightDifficulty}
-      />
-
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: Pointer drag supplements the keyboard-accessible difficulty controls. */}
-      <div
-        className={`h-64 w-full select-none rounded-md border border-neutral-200 bg-white/40 p-3 [--raid-boundary-stroke:rgb(163,163,163)] [--raid-score-marker-stroke:rgb(37,99,235)] [--raid-selection-fill:rgb(14,165,233)] dark:border-neutral-700 dark:bg-neutral-900/30 dark:[--raid-boundary-stroke:rgb(115,115,115)] dark:[--raid-score-marker-stroke:rgb(96,165,250)] dark:[--raid-selection-fill:rgb(56,189,248)] ${
-          draggable ? "cursor-crosshair" : "cursor-default"
-        }`}
-        onMouseDown={(event) => {
-          if (!draggable) {
-            return;
-          }
-          if (event.button !== 0) {
-            return;
-          }
-          event.preventDefault();
-          updateDragStart(getPointerRow(event));
-        }}
-        onMouseMove={(event) => {
-          if (draggable && dragStartRef.current) {
-            updateDragCurrent(getPointerRow(event));
-          }
-        }}
-        onMouseUp={handleDragEnd}
-        onMouseLeave={handleDragEnd}
-      >
-        <Suspense fallback={null}>
-          <RaidScoreHistogramBars
-            chartData={chartData}
-            yAxisMax={yAxisMax}
-            highlightRange={highlightRange}
-            previewRange={previewRange}
-            difficultyBoundaryLines={difficultyBoundaryLines}
-            myScoreMarker={myScoreMarker}
+    <div className="flex flex-col gap-2">
+      {/* On mobile the difficulty switcher sits under the title, as in the approved prototype. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-md:flex-col max-md:items-start">
+        <h2 id={HISTOGRAM_TITLE_ID} tabIndex={-1} className="text-base font-semibold text-v2-fg">
+          {HISTOGRAM_TITLE}
+        </h2>
+        {difficultyBandStats.length > 1 ? (
+          <DifficultySwitcher
+            stats={difficultyBandStats}
+            bandKey={bandKey}
+            switcherRef={switcherRef}
+            onSelectBand={onSelectBand}
+            onHighlightDifficulty={onHighlightDifficulty}
           />
-        </Suspense>
+        ) : null}
       </div>
-
-      <MyScoreInput
-        value={myScoreInput}
-        marker={myScoreMarker}
-        selectedBandKey={selectedBandKey}
-        onChange={onMyScoreInputChange}
-      />
+      <DifficultyLegend stats={difficultyBandStats} visibleDifficulties={visibleDifficulties} />
+      {children}
     </div>
   );
 }
@@ -584,259 +544,212 @@ function HistogramChart({
 function MyScoreInput({
   value,
   marker,
-  selectedBandKey,
+  dragView,
   onChange,
+  before,
+  recordLine,
 }: {
   value: string;
+  // Null while the chart shows no bars (loading, failed, or empty): no position is claimed then.
   marker: ScoreMarker | null;
-  selectedBandKey: string;
+  dragView: boolean;
   onChange: (value: string) => void;
+  before: ReactNode;
+  recordLine: ReactNode;
 }) {
-  const parsedScore = parseScoreInput(value);
-  const helperText =
-    parsedScore === null
-      ? "내 점수 위치를 표시해요"
-      : marker
-        ? `${formatDifficulty(marker.difficulty)} / ${formatTimeLabelWithMilliseconds(marker.timeSec)}`
-        : selectedBandKey === "all"
-          ? "범위 밖의 점수예요"
-          : "선택한 난이도 밖의 점수예요";
-  const hasValidMarker = parsedScore !== null && marker !== null;
+  const coarsePointer = useCoarsePointer();
+  // P5: outside a zoom the difficulty and time stay and only the line goes; outside the selected difficulty says so.
+  let helper: { text: string; position: boolean } | null = null;
+  if (marker) {
+    if (!marker.band) {
+      helper = { text: "범위 밖의 점수예요", position: false };
+    } else if (marker.x === null && !dragView) {
+      helper = { text: "선택한 난이도 밖의 점수예요", position: false };
+    } else {
+      helper = {
+        text: `${formatDifficulty(marker.band.difficulty)} · ${formatClockMilliseconds(marker.timeSec)}`,
+        position: true,
+      };
+    }
+  }
 
   return (
-    <div className="flex flex-col items-end gap-1 pt-1">
-      <div className="flex items-center gap-1.5">
-        <label
-          htmlFor="raid-clear-time-my-score"
-          className="text-sm font-medium text-neutral-600 dark:text-neutral-300"
-        >
-          내 점수
-        </label>
-        <Input
-          id="raid-clear-time-my-score"
-          size="sm"
-          inputMode="numeric"
-          autoComplete="off"
-          value={value}
-          placeholder="점수 입력"
-          onChange={onChange}
-          containerClassName="w-36"
-          className="max-w-none text-right font-medium"
-          aria-label="내 점수"
-        />
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {before}
+          <label htmlFor="raid-clear-time-my-score" className="text-sm font-medium text-v2-fg-secondary">
+            내 점수
+          </label>
+          <input
+            id="raid-clear-time-my-score"
+            inputMode="numeric"
+            autoComplete="off"
+            value={value}
+            placeholder="점수 입력"
+            onChange={(event) => onChange(event.target.value)}
+            className={cn(
+              "min-h-v2-control-min w-36 rounded-md border border-v2-control-border bg-v2-surface px-2.5 text-right text-sm font-medium text-v2-fg tabular-nums placeholder:font-normal placeholder:text-v2-fg-tertiary focus:border-v2-control-border-strong",
+              v2FocusRing,
+            )}
+          />
+        </div>
+        {helper ? (
+          <p
+            className={cn(
+              "text-sm font-medium tabular-nums",
+              helper.position ? "text-v2-accent" : "text-v2-fg-tertiary",
+            )}
+          >
+            {helper.text}
+          </p>
+        ) : null}
+        <p className="ml-auto text-xs whitespace-nowrap text-v2-fg-tertiary">
+          {coarsePointer ? "막대를 가로로 드래그해 구간 확대" : "막대를 드래그해 구간 확대"}
+        </p>
       </div>
-      <p
-        className={`min-h-4 w-36 pr-3 text-right text-xs font-medium ${
-          parsedScore === null
-            ? "text-transparent"
-            : hasValidMarker
-              ? "text-blue-700 dark:text-blue-300"
-              : "text-neutral-500 dark:text-neutral-400"
-        }`}
-      >
-        {parsedScore === null ? "." : helperText}
-      </p>
+      {helper?.position ? <p className="text-xs text-v2-fg-tertiary">일본 서버 기록 기준 위치예요</p> : null}
+      {recordLine}
     </div>
   );
 }
 
-function DifficultySummaryRail({
+// A touch screen without a mouse gets the touch hint; the last pointer used decides on devices with both.
+function useCoarsePointer(): boolean {
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => {
+    setCoarse(
+      window.matchMedia("(pointer: coarse)").matches ||
+        (navigator.maxTouchPoints > 0 && window.matchMedia("(hover: none)").matches),
+    );
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType === "touch") {
+        setCoarse(true);
+      } else if (event.pointerType === "mouse") {
+        setCoarse(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, []);
+  return coarse;
+}
+
+function DifficultySwitcher({
   stats,
-  selectedBandKey,
+  bandKey,
+  switcherRef,
   onSelectBand,
   onHighlightDifficulty,
 }: {
   stats: DifficultyBandStat[];
-  selectedBandKey: string;
+  bandKey: string;
+  switcherRef: RefObject<HTMLDivElement | null>;
   onSelectBand: (bandKey: string) => void;
   onHighlightDifficulty: (difficulty: string | null) => void;
 }) {
-  if (stats.length === 0) {
-    return null;
-  }
-
+  // Hovering with a mouse or focusing by keyboard previews a difficulty's bars; 전체 previews nothing. A tap fires
+  // pointerover and focus but nothing to undo them, so a touch or a pointer focus would leave the preview on.
+  const highlightFrom = (target: EventTarget) => {
+    const value = (target as HTMLElement).closest("label")?.querySelector("input")?.value ?? null;
+    onHighlightDifficulty(value && value !== "all" ? value : null);
+  };
+  // The radios report only a change, so pressing the selected one (click, Space, or Enter) is caught here: it returns
+  // to that button's whole range.
+  const reselectFrom = (target: EventTarget) => {
+    if (target instanceof HTMLInputElement && target.type === "radio" && target.value === bandKey) {
+      onSelectBand(target.value);
+    }
+  };
   return (
-    <div className="my-2 flex flex-wrap items-center gap-x-1 gap-y-1.5 md:gap-x-1.5">
-      <button
-        type="button"
-        aria-pressed={selectedBandKey === "all"}
-        className={`inline-flex cursor-pointer items-center gap-x-1 rounded-lg border border-neutral-200 px-2 py-1 text-sm tracking-tighter transition-colors dark:border-neutral-700 ${
-          selectedBandKey === "all"
-            ? "bg-neutral-800 text-neutral-200 hover:bg-neutral-700 dark:bg-neutral-200 dark:text-neutral-700 dark:hover:bg-neutral-300"
-            : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-600"
-        }`}
-        onClick={() => onSelectBand("all")}
-      >
-        전체
-      </button>
-      {stats.map((stat) => {
-        const active = selectedBandKey === stat.difficulty;
-        return (
-          <button
-            key={stat.difficulty}
-            type="button"
-            aria-pressed={active}
-            className={`inline-flex cursor-pointer items-center gap-x-1 rounded-lg border border-neutral-200 px-2 py-1 text-left transition-colors dark:border-neutral-700 ${
-              active
-                ? "bg-neutral-800 text-neutral-200 hover:bg-neutral-700 dark:bg-neutral-200 dark:text-neutral-700 dark:hover:bg-neutral-300"
-                : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-600"
-            }`}
-            onClick={() => onSelectBand(stat.difficulty)}
-            onMouseEnter={() => onHighlightDifficulty(stat.difficulty)}
-            onMouseLeave={() => onHighlightDifficulty(null)}
-            onFocus={() => onHighlightDifficulty(stat.difficulty)}
-            onBlur={() => onHighlightDifficulty(null)}
-          >
-            <span className="shrink-0 text-sm tracking-tighter">{formatDifficulty(stat.difficulty)}</span>
-            <span
-              className={`text-xs ${active ? "text-neutral-300 dark:text-neutral-700" : "text-neutral-500 dark:text-neutral-400"}`}
-            >
-              {stat.count.toLocaleString()}명
-            </span>
-            <span
-              className={`text-xs ${active ? "text-neutral-300 dark:text-neutral-700" : "text-neutral-500 dark:text-neutral-400"}`}
-            >
-              {formatRatio(stat.ratio)}
-            </span>
-          </button>
-        );
-      })}
+    // biome-ignore lint/a11y/noStaticElementInteractions: The wrapper previews the band and catches a press on the selected radio.
+    <div
+      ref={switcherRef}
+      className="inline-flex"
+      onPointerOver={(event) => {
+        if (event.pointerType === "mouse") {
+          highlightFrom(event.target);
+        }
+      }}
+      onPointerLeave={() => onHighlightDifficulty(null)}
+      onFocus={(event) => {
+        if (event.target.matches(":focus-visible")) {
+          highlightFrom(event.target);
+        }
+      }}
+      onBlur={() => onHighlightDifficulty(null)}
+      onClick={(event) => reselectFrom(event.target)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          reselectFrom(event.target);
+        }
+      }}
+    >
+      <SegmentedControl
+        label="난이도"
+        size="sm"
+        options={[
+          { value: "all", label: "전체" },
+          ...stats.map((stat) => ({ value: stat.difficulty, label: formatDifficulty(stat.difficulty) })),
+        ]}
+        value={bandKey}
+        onChange={onSelectBand}
+      />
     </div>
   );
 }
 
-function buildClearTimeChartData(distribution: ClearTimeDistribution, selectedBandKey: string): HistogramChartData {
-  if (selectedBandKey === "all") {
-    return buildAllDifficultyClearTimeChartData(distribution);
-  }
-  return buildSingleDifficultyClearTimeChartData(distribution, selectedBandKey);
-}
-
-function buildAllDifficultyClearTimeChartData(distribution: ClearTimeDistribution): HistogramChartData {
-  const rows: HistogramChartRow[] = [];
-  const { axis } = distribution;
-  const seriesByDifficulty = new Map(distribution.series.map((series) => [series.difficulty, series]));
-
-  if (axis.binCount <= 0 || axis.binWidthSec <= 0) {
-    return {
-      rows,
-      xDomain: [0, 0],
-    };
-  }
-
-  for (const band of distribution.bands) {
-    const series = seriesByDifficulty.get(band.difficulty);
-    if (!series) {
-      continue;
-    }
-    const segmentRows = buildRowsForBand({ distribution, band, counts: series.counts });
-    for (const row of trimEmptyEdgeRows(segmentRows)) {
-      const xStart = rows.length;
-      rows.push({
-        ...row,
-        id: `${row.id}:${xStart}`,
-        x: xStart + 0.5,
-        xStart,
-        xEnd: xStart + 1,
-      });
-    }
-  }
-
-  const { ticks, labels } = buildDifficultySegmentTicks(rows);
-
-  return {
-    rows,
-    xDomain: [0, rows.length],
-    xTicks: ticks,
-    xTickLabels: labels,
-  };
-}
-
-function buildSingleDifficultyClearTimeChartData(
-  distribution: ClearTimeDistribution,
-  selectedBandKey: string,
-): HistogramChartData {
-  const { axis } = distribution;
-  const selectedBand = distribution.bands.find((band) => band.difficulty === selectedBandKey);
-  const selectedSeries = distribution.series.find((series) => series.difficulty === selectedBandKey);
-
-  if (axis.binCount <= 0 || axis.binWidthSec <= 0 || !selectedBand || !selectedSeries) {
-    return {
-      rows: [],
-      xDomain: [0, 0],
-    };
-  }
-
-  const rows = trimEmptyEdgeRows(
-    buildRowsForBand({
-      distribution,
-      band: selectedBand,
-      counts: selectedSeries.counts,
-    }),
-  ).map((row, index) => ({
-    ...row,
-    id: `${row.id}:${index}`,
-    x: index + 0.5,
-    xStart: index,
-    xEnd: index + 1,
-  }));
-  const { ticks, labels } = buildTimeTicksForRows(rows);
-
-  return {
-    rows,
-    xDomain: [0, rows.length],
-    xTicks: ticks,
-    xTickLabels: labels,
-  };
-}
-
-function buildRowsForBand({
-  distribution,
-  band,
-  counts,
+// Each difficulty's color in the bars and its share of the clears; difficulties outside the view are dimmed.
+function DifficultyLegend({
+  stats,
+  visibleDifficulties,
 }: {
-  distribution: ClearTimeDistribution;
-  band: ClearTimeDifficultyBand;
-  counts: number[];
-}): HistogramChartRow[] {
-  const rows: HistogramChartRow[] = [];
-  const { axis } = distribution;
-
-  for (let bucketEnd = axis.maxSec; bucketEnd > axis.minSec; bucketEnd -= axis.binWidthSec) {
-    const bucketStart = Math.max(axis.minSec, bucketEnd - axis.binWidthSec);
-    const overlapStartSec = Math.max(bucketStart, band.minSec);
-    const overlapEndSec = Math.min(bucketEnd, band.maxSec);
-    if (overlapStartSec >= overlapEndSec) {
-      continue;
-    }
-
-    const bucketIndex = Math.floor((bucketStart - axis.minSec) / axis.binWidthSec);
-    rows.push({
-      id: `${band.difficulty}:${bucketStart}`,
-      x: rows.length + 0.5,
-      xStart: rows.length,
-      xEnd: rows.length + 1,
-      count: counts[bucketIndex] ?? 0,
-      difficulty: band.difficulty,
-      timeStartSec: overlapStartSec,
-      timeEndSec: overlapEndSec,
-      scoreRange: timeBucketToScoreRange(band, distribution.timeBudgetSec, overlapStartSec, overlapEndSec),
-    });
+  stats: DifficultyBandStat[];
+  visibleDifficulties: Set<string>;
+}) {
+  if (stats.length === 0) {
+    return null;
   }
-
-  return rows;
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      {stats.map((stat) => {
+        const visible = visibleDifficulties.has(stat.difficulty);
+        return (
+          <li key={stat.difficulty} className="inline-flex items-center gap-1.5">
+            <DifficultyDot difficulty={stat.difficulty} className={visible ? undefined : "opacity-45"} />
+            <span className={visible ? "text-v2-fg-secondary" : "text-v2-fg-tertiary"}>
+              {formatDifficulty(stat.difficulty)}
+            </span>
+            <span className={cn("tabular-nums", visible ? "font-medium text-v2-fg" : "text-v2-fg-tertiary")}>
+              {formatRatio(stat.ratio)}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
-function trimEmptyEdgeRows(rows: HistogramChartRow[]): HistogramChartRow[] {
-  const firstNonEmptyIndex = rows.findIndex((row) => row.count > 0);
-  if (firstNonEmptyIndex < 0) {
-    return [];
+function viewKeyOf(view: DistributionView): string {
+  const pieces = (view.pieces ?? [])
+    .map(
+      (piece) =>
+        `${piece.difficulty}:${piece.a}-${piece.b}${piece.scores ? `:${piece.scores.gte}-${piece.scores.lt}` : ""}`,
+    )
+    .join(",");
+  return `${view.bandKey}|${view.source ?? "all"}|${pieces}`;
+}
+
+// The range the details describe: a difficulty by name, a zoom by its score ranges, or null for the whole season.
+function selectedRangeOf(model: DistributionModel, view: DistributionView): SelectedRange | null {
+  if (!view.pieces) {
+    return null;
   }
-  let lastNonEmptyIndex = rows.length - 1;
-  while (lastNonEmptyIndex > firstNonEmptyIndex && rows[lastNonEmptyIndex].count === 0) {
-    lastNonEmptyIndex -= 1;
+  if (view.source === "band") {
+    const band = bandOf(model, view.bandKey);
+    return band ? { difficulty: band.difficulty, scoreRanges: [{ gte: band.minScore, lt: band.maxScore + 1 }] } : null;
   }
-  return rows.slice(firstNonEmptyIndex, lastNonEmptyIndex + 1);
+  return { scoreRanges: view.pieces.map((piece) => pieceScoreRange(model, piece)) };
 }
 
 function buildDifficultyBandStats({
@@ -916,401 +829,6 @@ function reportDifficultyBandStatsMismatch({
   });
 }
 
-function getCachedRangeStats(cacheKey: string): RangeStats | undefined {
-  const cached = rangeStatsCache.get(cacheKey);
-  if (!cached) {
-    return undefined;
-  }
-
-  rangeStatsCache.delete(cacheKey);
-  rangeStatsCache.set(cacheKey, cached);
-  return cached;
-}
-
-function setCachedRangeStats(cacheKey: string, stats: RangeStats): void {
-  rangeStatsCache.delete(cacheKey);
-  rangeStatsCache.set(cacheKey, stats);
-
-  while (rangeStatsCache.size > RANGE_STATS_CACHE_MAX_SIZE) {
-    const oldestKey = rangeStatsCache.keys().next().value;
-    if (!oldestKey) {
-      return;
-    }
-    rangeStatsCache.delete(oldestKey);
-  }
-}
-
-function distributionToSelectedRange(
-  distribution: ClearTimeDistribution,
-  selectedBandKey: string,
-): SelectedRange | null {
-  return rowsToSelection(buildClearTimeChartData(distribution, selectedBandKey).rows);
-}
-
-function timeBucketToScoreRange(
-  band: ClearTimeDifficultyBand,
-  timeBudgetSec: number,
-  startSec: number,
-  endSec: number,
-): ScoreRange {
-  const startScore = timeToScoreFromBand(band, timeBudgetSec, startSec);
-  const endScore = timeToScoreFromBand(band, timeBudgetSec, endSec);
-  return {
-    gte: Math.min(startScore, endScore) + 1,
-    lt: Math.max(startScore, endScore) + 1,
-  };
-}
-
-function timeToScoreFromBand(band: ClearTimeDifficultyBand, timeBudgetSec: number, sec: number): number {
-  return band.floorScore + band.scorePerSecond * (timeBudgetSec - sec);
-}
-
-function scoreToTimeFromBand(band: ClearTimeDifficultyBand, timeBudgetSec: number, score: number): number {
-  return timeBudgetSec - (score - band.floorScore) / band.scorePerSecond;
-}
-
-function buildScoreMarker({
-  score,
-  rows,
-  bands,
-  timeBudgetSec,
-}: {
-  score: number;
-  rows: HistogramChartRow[];
-  bands: ClearTimeDifficultyBand[];
-  timeBudgetSec: number;
-}): ScoreMarker | null {
-  const row = rows.find(
-    (item) =>
-      item.scoreRange && score >= item.scoreRange.gte && score < (item.scoreRange.lt ?? Number.POSITIVE_INFINITY),
-  );
-  if (!row?.difficulty) {
-    return null;
-  }
-
-  const band = bands.find((item) => item.difficulty === row.difficulty);
-  if (!band) {
-    return null;
-  }
-
-  const timeSec = scoreToTimeFromBand(band, timeBudgetSec, score);
-  if (timeSec < row.timeStartSec || timeSec > row.timeEndSec) {
-    return {
-      x: row.x,
-      difficulty: row.difficulty,
-      timeSec,
-    };
-  }
-
-  const timeWidth = row.timeEndSec - row.timeStartSec;
-  const x =
-    timeWidth > 0
-      ? row.xStart + Math.min(Math.max((row.timeEndSec - timeSec) / timeWidth, 0), 1) * (row.xEnd - row.xStart)
-      : row.x;
-
-  return {
-    x,
-    difficulty: row.difficulty,
-    timeSec,
-  };
-}
-
-function rowsBetween(
-  start: HistogramChartRow,
-  current: HistogramChartRow,
-  rows: HistogramChartRow[],
-): HistogramChartRow[] {
-  const xStart = Math.min(start.x, current.x);
-  const xEnd = Math.max(start.x, current.x);
-  return rows.filter((row) => row.x >= xStart && row.x <= xEnd);
-}
-
-function rowsToSelection(rows: HistogramChartRow[]): SelectedRange | null {
-  if (rows.length === 0) {
-    return null;
-  }
-  const scoreRanges = mergeScoreRanges(rows.flatMap<ScoreRange>((row) => (row.scoreRange ? [row.scoreRange] : [])));
-  if (scoreRanges.length === 0) {
-    return null;
-  }
-
-  return {
-    scoreRanges,
-    displayRange: rowsToDisplayRange(rows),
-  };
-}
-
-function mergeScoreRanges(ranges: ScoreRange[]): ScoreRange[] {
-  const sortedRanges = [...ranges].sort((a, b) => a.gte - b.gte);
-  const mergedRanges: ScoreRange[] = [];
-
-  for (const range of sortedRanges) {
-    const lastRange = mergedRanges.at(-1);
-    if (!lastRange) {
-      mergedRanges.push({ ...range });
-      continue;
-    }
-
-    const lastLt = lastRange.lt ?? Number.POSITIVE_INFINITY;
-    const rangeLt = range.lt ?? Number.POSITIVE_INFINITY;
-    if (range.gte <= lastLt) {
-      lastRange.lt = Math.max(lastLt, rangeLt);
-      continue;
-    }
-    mergedRanges.push({ ...range });
-  }
-
-  return mergedRanges;
-}
-
-function rowsToDisplayRange(rows: HistogramChartRow[]): { xStart: number; xEnd: number } {
-  if (rows.length === 0) {
-    return { xStart: 0, xEnd: 0 };
-  }
-  return {
-    xStart: Math.min(...rows.map((row) => row.xStart)),
-    xEnd: Math.max(...rows.map((row) => row.xEnd)),
-  };
-}
-
-function buildDifficultyBoundaryLines(rows: HistogramChartRow[]): { key: string; x: number }[] {
-  if (rows.length === 0) {
-    return [];
-  }
-
-  const lines: { key: string; x: number }[] = [];
-  for (let index = 1; index < rows.length; index += 1) {
-    const previous = rows[index - 1];
-    const current = rows[index];
-    if (previous.difficulty !== current.difficulty) {
-      lines.push({ key: `${previous.difficulty}:${current.difficulty}:${index}`, x: index });
-    }
-  }
-  return lines;
-}
-
-function buildDifficultySegmentTicks(rows: HistogramChartRow[]): {
-  ticks: number[];
-  labels: Record<string, string>;
-} {
-  const labels: Record<string, string> = {};
-  const ticks: number[] = [];
-  let segmentStartIndex = 0;
-
-  for (let index = 1; index <= rows.length; index += 1) {
-    if (index < rows.length && rows[index - 1].difficulty === rows[index].difficulty) {
-      continue;
-    }
-
-    const startRow = rows[segmentStartIndex];
-    const endRow = rows[index - 1];
-    if (startRow?.difficulty && endRow) {
-      const tick = (startRow.xStart + endRow.xEnd) / 2;
-      const key = tick.toString();
-      ticks.push(tick);
-      labels[key] = formatDifficulty(startRow.difficulty);
-    }
-    segmentStartIndex = index;
-  }
-
-  return { ticks, labels };
-}
-
-function buildTimeTicksForRows(rows: HistogramChartRow[]): {
-  ticks: number[];
-  labels: Record<string, string>;
-} {
-  const labels: Record<string, string> = {};
-  const ticks: number[] = [];
-  const candidates = [rows[0], rows.find((row) => row.timeStartSec <= 1_800), rows.at(-1)].filter(
-    (row): row is HistogramChartRow => row !== undefined,
-  );
-
-  for (const row of candidates) {
-    const tick = row.x;
-    const key = tick.toString();
-    if (labels[key]) {
-      continue;
-    }
-    ticks.push(tick);
-    labels[key] = formatTimeLabel(row.timeEndSec >= 3_600 ? row.timeEndSec : row.timeStartSec);
-  }
-
-  return { ticks, labels };
-}
-
-function mergeRangeStats(stats: RangeStats[]): RangeStats {
-  if (stats.length === 0) {
-    return {
-      sampleSize: 0,
-      partyCounts: [],
-      studentUsage: [],
-      oftenUsedParties: [],
-    };
-  }
-  if (stats.length === 1) {
-    return stats[0];
-  }
-
-  const partyCounts = new Map<number, number>();
-  const studentUsage = new Map<
-    string,
-    {
-      ownCount: number;
-      assistCount: number;
-      slotsByTier: Map<number, number>;
-      assistsByTier: Map<number, number>;
-    }
-  >();
-  const oftenUsedParties = new Map<string, RangeStats["oftenUsedParties"][number]>();
-
-  for (const item of stats) {
-    for (const bucket of item.partyCounts) {
-      partyCounts.set(bucket.partyCount, (partyCounts.get(bucket.partyCount) ?? 0) + bucket.entryCount);
-    }
-
-    for (const usage of item.studentUsage) {
-      const merged = studentUsage.get(usage.studentUid) ?? {
-        ownCount: 0,
-        assistCount: 0,
-        slotsByTier: new Map<number, number>(),
-        assistsByTier: new Map<number, number>(),
-      };
-      merged.ownCount += usage.ownCount;
-      merged.assistCount += usage.assistCount;
-      for (const tier of usage.slotsByTier) {
-        merged.slotsByTier.set(tier.tier, (merged.slotsByTier.get(tier.tier) ?? 0) + tier.count);
-      }
-      for (const tier of usage.assistsByTier) {
-        merged.assistsByTier.set(tier.tier, (merged.assistsByTier.get(tier.tier) ?? 0) + tier.count);
-      }
-      studentUsage.set(usage.studentUid, merged);
-    }
-
-    for (const party of item.oftenUsedParties) {
-      const key = getOftenUsedPartySignature(party);
-      const current = oftenUsedParties.get(key);
-      if (!current) {
-        oftenUsedParties.set(key, { ...party });
-        continue;
-      }
-      current.count += party.count;
-      current.maxRank = Math.min(current.maxRank, party.maxRank);
-      current.maxScore = Math.max(current.maxScore, party.maxScore);
-    }
-  }
-
-  return {
-    sampleSize: stats.reduce((sum, item) => sum + item.sampleSize, 0),
-    partyCounts: Array.from(partyCounts.entries())
-      .map(([partyCount, entryCount]) => ({ partyCount, entryCount }))
-      .sort((a, b) => a.partyCount - b.partyCount),
-    studentUsage: Array.from(studentUsage.entries())
-      .map(([studentUid, usage]) => ({
-        studentUid,
-        ownCount: usage.ownCount,
-        assistCount: usage.assistCount,
-        slotsByTier: mapTierCountsToSortedArray(usage.slotsByTier),
-        assistsByTier: mapTierCountsToSortedArray(usage.assistsByTier),
-      }))
-      .sort((a, b) => b.ownCount + b.assistCount - (a.ownCount + a.assistCount)),
-    oftenUsedParties: Array.from(oftenUsedParties.values()).sort((a, b) => {
-      if (a.count !== b.count) {
-        return b.count - a.count;
-      }
-      return a.maxRank - b.maxRank;
-    }),
-  };
-}
-
-function mapTierCountsToSortedArray(tierCounts: Map<number, number>): { tier: number; count: number }[] {
-  return Array.from(tierCounts.entries())
-    .map(([tier, count]) => ({ tier, count }))
-    .sort((a, b) => b.tier - a.tier);
-}
-
-function getOftenUsedPartySignature(party: RangeStats["oftenUsedParties"][number]): string {
-  return JSON.stringify(party.parties);
-}
-
-function getRangeStatsCacheKey(params: {
-  raidType: RaidType;
-  season: number;
-  defenseType: Defense;
-  range: SelectedRange | null;
-}) {
-  if (!params.range) {
-    return `${params.raidType}:${params.season}:${params.defenseType}:all`;
-  }
-  const rangeKey = params.range.scoreRanges.map((range) => `${range.gte}:${range.lt ?? "open"}`).join(",");
-  return `${params.raidType}:${params.season}:${params.defenseType}:${rangeKey}`;
-}
-
-function isSameRange(left: ScoreRange, right: ScoreRange): boolean {
-  return left.gte === right.gte && left.lt === right.lt;
-}
-
-function isSameSelectedRange(left: SelectedRange, right: SelectedRange): boolean {
-  if (left.scoreRanges.length !== right.scoreRanges.length) {
-    return false;
-  }
-  return left.scoreRanges.every((range, index) => isSameRange(range, right.scoreRanges[index]));
-}
-
-function getRowFromPointer({
-  event,
-  rows,
-  xDomain,
-}: {
-  event: MouseEvent<HTMLDivElement>;
-  rows: HistogramChartRow[];
-  xDomain: [number, number];
-}): HistogramChartRow | null {
-  const rect = event.currentTarget.getBoundingClientRect();
-  const plotLeft = rect.left + CHART_PADDING_PX;
-  const plotRight = rect.right - CHART_PADDING_PX - Y_AXIS_WIDTH - CHART_MARGIN_RIGHT;
-  const plotWidth = plotRight - plotLeft;
-  if (plotWidth <= 0) {
-    return null;
-  }
-
-  const ratio = Math.min(Math.max((event.clientX - plotLeft) / plotWidth, 0), 1);
-  const x = xDomain[0] + (xDomain[1] - xDomain[0]) * ratio;
-  return getClosestRow(rows, x);
-}
-
-function getClosestRow(rows: HistogramChartRow[], x: number): HistogramChartRow | null {
-  return rows.reduce<HistogramChartRow | null>((closest, row) => {
-    if (!closest) {
-      return row;
-    }
-    return Math.abs(row.x - x) < Math.abs(closest.x - x) ? row : closest;
-  }, null);
-}
-
-function formatTimeLabelWithMilliseconds(totalSeconds: number): string {
-  const totalMilliseconds = Math.round(totalSeconds * 1_000);
-  const minute = Math.floor(totalMilliseconds / 60_000);
-  const second = Math.floor((totalMilliseconds % 60_000) / 1_000);
-  const millisecond = totalMilliseconds % 1_000;
-  return `${minute.toString().padStart(2, "0")}:${second.toString().padStart(2, "0")}.${millisecond.toString().padStart(3, "0")}`;
-}
-
-function parseScoreInput(value: string): number | null {
-  const digits = value.replace(/\D/g, "");
-  if (!digits) {
-    return null;
-  }
-  const score = Number.parseInt(digits, 10);
-  return Number.isFinite(score) && score > 0 ? score : null;
-}
-
-function formatScoreInput(value: string): string {
-  const score = parseScoreInput(value);
-  return score === null ? "" : score.toLocaleString();
-}
-
 function formatRatio(ratio: number): string {
   return `${(ratio * 100).toFixed(1)}%`;
 }
-
