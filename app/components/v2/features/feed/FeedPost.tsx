@@ -404,7 +404,7 @@ function FeedPostContent({
               type="button"
               onClick={() => setCommentsOpen(true)}
               className={cn(
-                "group flex min-w-0 cursor-pointer items-center gap-2 rounded-md text-left text-[0.84375rem] leading-[1.375rem]",
+                "group flex min-w-0 cursor-pointer items-start gap-2 rounded-md text-left text-[0.84375rem] leading-[1.375rem]",
                 v2FocusRing,
               )}
             >
@@ -413,8 +413,11 @@ function FeedPostContent({
                 labels={comment.sensei.labels}
                 size="compact"
               />
-              <b className="shrink-0 font-semibold text-v2-fg">{comment.sensei.username}</b>
-              <span className="min-w-0 truncate text-v2-fg-secondary group-hover:text-v2-fg">{comment.body}</span>
+              {/* The name and the text run on as one paragraph, so the second line has the full width on a phone. */}
+              <span className="mt-px line-clamp-2 min-w-0 text-v2-fg-secondary break-keep [overflow-wrap:anywhere] group-hover:text-v2-fg">
+                <b className="mr-2 font-semibold text-v2-fg">{comment.sensei.username}</b>
+                {comment.body}
+              </span>
             </button>
           ))}
         </div>
