@@ -55,10 +55,12 @@ export type HomeEntryPoint =
   | { key: "shop"; label: "상점 계산기"; href: string }
   | { key: "simulator"; label: "모집 시뮬레이션"; href: string }
   | { key: "card-flip"; label: "카드 뒤집기"; href: string }
+  | { key: "card-game"; label: "카드 게임"; href: string }
+  | { key: "janken"; label: "천하게일 무술대회"; href: string }
   | { key: "treasure-hunt"; label: "보물찾기"; href: string }
   | { key: "road-puzzle"; label: "철도 연결"; href: string };
 
-// Only the entry points the event can use. Card flip needs the shop; the simulator needs a recruitment period it runs on
+// Only the entry points the event can use. Card flip, card game and janken need the shop; the simulator needs a recruitment period it runs on
 // (`simulatorAvailable`, the rule of the simulator's loader).
 export function getHomeEntryPoints(
   content: Pick<TimelineContent, "uid" | "contentType" | "contentUid" | "shopContentUid" | "runType">,
@@ -75,6 +77,12 @@ export function getHomeEntryPoints(
   }
   if (minigameType === "card_flip" && shopAvailable) {
     points.push({ key: "card-flip", label: "카드 뒤집기", href: `/events/${content.uid}/shop/card-flip` });
+  }
+  if (minigameType === "card_game" && shopAvailable) {
+    points.push({ key: "card-game", label: "카드 게임", href: `/events/${content.uid}/shop/card-game` });
+  }
+  if (minigameType === "janken" && shopAvailable) {
+    points.push({ key: "janken", label: "천하게일 무술대회", href: `/events/${content.uid}/shop/janken` });
   }
   if (minigameType === "treasure_hunt") {
     points.push({ key: "treasure-hunt", label: "보물찾기", href: `/events/${content.uid}/treasure-hunt` });

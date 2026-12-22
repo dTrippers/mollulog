@@ -1,4 +1,5 @@
 import dayjs from "dayjs";
+import type { MinigameConfig } from "~/domain/event-shop";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { normalizeTimeZone } from "~/lib/date-time";
 import type { EventType, RaidType, Role, TacticRole, Terrain } from "~/models/content.d";
@@ -934,3 +935,26 @@ export const cardGameLocale = {
     shopSupply: "받을 상점 재화",
   },
 };
+
+// The minigame tag on the home event banner and the 미래시 timeline. Keyed by every BAQL minigame type, so a type added to
+// `MinigameConfig["minigameType"]` fails typecheck until it is named here; null shows no tag.
+export const minigameTypeLabels: Record<MinigameConfig["minigameType"], string | null> = {
+  roguelike: null,
+  prize_exchange: null,
+  dice: null,
+  defense: null,
+  card_flip: "카드 뒤집기",
+  fortune_gacha: null,
+  box_gacha: null,
+  clue_search: null,
+  treasure_hunt: "보물찾기",
+  road_puzzle: "철도 연결",
+  janken: "무술대회",
+  card_game: "카드 게임",
+};
+
+export function minigameTypeLabel(minigameType: string): string | null {
+  return Object.hasOwn(minigameTypeLabels, minigameType)
+    ? minigameTypeLabels[minigameType as MinigameConfig["minigameType"]]
+    : null;
+}

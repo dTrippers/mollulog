@@ -128,6 +128,9 @@ export type BoxGachaData =
   | { status: "invalid" };
 
 export type MinigameConfig = {
+  // A new type also needs, where it applies: its tag (`minigameTypeLabels` in `~/locales/ko`, read by home and 미래시),
+  // its event tab (`buildEventScreens`), its home entry point (`getHomeEntryPoints`), its shop section
+  // (`ShopMinigameSection`), and its BAQL fields (`transformMinigameConfigs` and its query in `~/models/event-content`).
   minigameType:
     | "roguelike"
     | "prize_exchange"

@@ -17,6 +17,7 @@ import { useHaloMode } from "~/contexts/HaloModeContext";
 import { getHomeEntryPoints, getHomeOngoingChip, getHomeUpcomingChip, type HomeEntryPoint } from "~/domain/home-portal";
 import type { UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
+import { minigameTypeLabel } from "~/locales/ko";
 import { uploadedImageProps } from "~/models/assets";
 import type { TimelineContent } from "~/models/timeline-content";
 import type { HomeEventsSource, HomeSourceResult } from "~/views/home";
@@ -29,17 +30,12 @@ import {
   homeCompactTileName,
 } from "./HomePrimitives";
 
-const minigameLabel: Record<string, string> = {
-  card_flip: "카드 뒤집기",
-  card_game: "카드 게임",
-  treasure_hunt: "보물찾기",
-  road_puzzle: "철도 연결",
-};
-
 const entryIcon = {
   shop: ShoppingCartIcon,
   simulator: SparklesIcon,
   "card-flip": RectangleStackIcon,
+  "card-game": RectangleStackIcon,
+  janken: RectangleStackIcon,
   "treasure-hunt": Squares2X2Icon,
   "road-puzzle": MapIcon,
 } as const;
@@ -55,7 +51,7 @@ function eventChip(content: TimelineContent, now: UtcIsoString, timeZone: string
 // The kind line: the event type, then the minigame with its icon, as in the reference.
 function EventKindLine({ content, minigameType }: { content: TimelineContent; minigameType: string | null }) {
   const kind = getFutureMediaTypeLabel(content);
-  const minigame = minigameType ? minigameLabel[minigameType] : undefined;
+  const minigame = minigameType ? minigameTypeLabel(minigameType) : null;
   const MinigameIcon =
     minigameType === "treasure_hunt" ? Squares2X2Icon : minigameType === "road_puzzle" ? MapIcon : RectangleStackIcon;
   return (

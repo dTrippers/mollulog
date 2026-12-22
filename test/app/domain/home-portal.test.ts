@@ -144,6 +144,17 @@ describe("getHomeEntryPoints", () => {
       "road-puzzle",
     ]);
 
+    for (const [minigameType, key] of [
+      ["card_game", "card-game"],
+      ["janken", "janken"],
+    ]) {
+      expect(getHomeEntryPoints(shopEvent, minigameType, true).map((point) => point.key)).toEqual([
+        "shop",
+        "simulator",
+        key,
+      ]);
+    }
+
     const permanent = content({ uid: "permanent", runType: "permanent", contentUid: "content-2" });
     expect(getHomeEntryPoints(permanent, "card_flip", false)).toEqual([]);
   });
@@ -160,9 +171,11 @@ describe("getHomeEntryPoints", () => {
     expect(getHomeEntryPoints(confirmedByPeriod, null, false).map((point) => point.key)).toEqual(["shop"]);
   });
 
-  it("keeps the card flip entry out when the event has no shop", () => {
+  it("keeps the shop minigame entries out when the event has no shop", () => {
     const noShop = content({ uid: "no-shop", contentUid: null, shopContentUid: null });
     expect(getHomeEntryPoints(noShop, "card_flip", false)).toEqual([]);
+    expect(getHomeEntryPoints(noShop, "card_game", false)).toEqual([]);
+    expect(getHomeEntryPoints(noShop, "janken", false)).toEqual([]);
   });
 
   it("follows the shop rule of the event metadata", () => {

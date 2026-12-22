@@ -40,6 +40,7 @@ import {
   defenseTypeColor,
   defenseTypeLocale,
   difficultyLocale,
+  minigameTypeLabel,
   terrainLocale,
 } from "~/locales/ko";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
@@ -362,7 +363,7 @@ function MetaSeparatorAnd({ children }: { children: ReactNode }) {
 }
 
 function MinigameMark({ minigameType }: { minigameType: string }) {
-  const label = minigameLabel(minigameType);
+  const label = minigameTypeLabel(minigameType);
   if (label === null) {
     return null;
   }
@@ -563,20 +564,4 @@ function StudentBlock({
       </StudentThumbList>
     </div>
   );
-}
-
-function minigameLabel(minigameType: string): string | null {
-  if (minigameType === "treasure_hunt") {
-    return "보물찾기";
-  }
-  if (minigameType === "card_flip") {
-    return "카드 뒤집기";
-  }
-  if (minigameType === "card_game") {
-    return "카드 게임";
-  }
-  if (minigameType === "road_puzzle") {
-    return "철도 연결";
-  }
-  return null;
 }
