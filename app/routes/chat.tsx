@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { RouteErrorBoundary } from "~/components/features/layout";
-import { PageAside, PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { PageAside, PageMain, V2Page } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
 import {
   CHAT_CONVERSATION_LIST_DAYS,
@@ -19,14 +19,18 @@ import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question
 import { listChatConversations, readChatConversation } from "~/models/chat-conversation";
 import { getQuestionMemberDataConsentAt } from "~/models/sensei";
 import { renderQuestionAnswer } from "~/models/al1s-question.server";
-import { ChatHistoryPanel, ChatMobileToolbar } from "./chat._components/ChatHistoryPanel";
+import { ChatAurora } from "./chat._components/ChatAurora";
+import { ChatHeader, ChatHistoryPanel } from "./chat._components/ChatHistoryPanel";
 import { mapChatActionErrorCode, postChatAction } from "./chat._components/chat-client";
 import {
   addInFlightChatSends,
   applyChatProgressEvent,
+  type ChatScreen,
+  type ChatScreenPhase,
   findChatSendOutcome,
-  getChatScreenKey,
+  getStoredChatPhase,
   type InFlightChatSend,
+  moveChatScreen,
   shouldKeepInFlightChatSend,
 } from "./chat._components/chat-ui-state";
 import {
@@ -133,11 +137,20 @@ export default function ChatRoute() {
   const pageData = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const revalidator = useRevalidator();
-  const [resetToken, setResetToken] = useState(0);
+  // When the address changes to the conversation that a new chat started with its first question, that screen is not
+  // rebuilt, so the composer's glide and the question's entrance are not replayed.
+  const [storedScreen, setScreen] = useState<ChatScreen>({ conversationUid: pageData.selectedUid, id: 0 });
+  const screen = moveChatScreen(storedScreen, pageData.selectedUid);
+  if (screen !== storedScreen) setScreen(screen);
   const [activeSends, setActiveSends] = useState<RouteInFlightChatSend[]>([]);
+  // The page light follows the chat. It starts from the stored conversation, so a page that opens on one does not
+  // first show the start screen's light.
+  const [phase, setPhase] = useState<ChatScreenPhase>(() =>
+    getStoredChatPhase(pageData.selectedConversation?.messages ?? [], pageData.loadedAt),
+  );
   const selectedConversation = pageData.selectedConversation;
   const onNewConversation = () => {
-    setResetToken((token) => token + 1);
+    setScreen((current) => (current.conversationUid === null ? { conversationUid: null, id: current.id + 1 } : current));
     navigate("/chat");
   };
 
@@ -195,6 +208,12 @@ export default function ChatRoute() {
           startedMessageUid = started.messageUid;
           startedConversationUid = started.conversationUid;
           handlers.onStarted(started);
+          if (input.conversationUid === null) {
+            // A start that comes late, after its screen was left, changes nothing on the screen now on show.
+            setScreen((current) =>
+              current.id === screen.id ? { ...current, startedUid: started.conversationUid } : current,
+            );
+          }
           setActiveSends((current) =>
             current.map((send) =>
               send.requestId === requestId
@@ -222,7 +241,13 @@ export default function ChatRoute() {
         ? { ok: true, result: result.result, conversationUid: result.conversationUid, messageUid: result.messageUid }
         : { ok: false, code: result.code, conversationUid: result.conversationUid, messageUid: result.messageUid };
     } catch (error) {
-      response = { ok: false, code: mapChatActionErrorCode(error) };
+      // The question is stored once it has started, so a retry must ask that message again.
+      response = {
+        ok: false,
+        code: mapChatActionErrorCode(error),
+        conversationUid: startedConversationUid,
+        messageUid: startedMessageUid,
+      };
     }
     const messageUid = response.messageUid ?? startedMessageUid;
     const conversationUid = response.conversationUid ?? startedConversationUid;
@@ -249,13 +274,19 @@ export default function ChatRoute() {
   const onConversationUid = (uid: string) => navigate(`/chat?c=${encodeURIComponent(uid)}`);
   const selectedProgress = activeSends.find((send) => send.conversationUid === pageData.selectedUid && send.messageUid);
   const selectedOutcome = findChatSendOutcome(activeSends, selectedProgress?.messageUid);
+  const liveProgress = useMemo(
+    () =>
+      selectedProgress?.messageUid
+        ? { ...selectedProgress, messageUid: selectedProgress.messageUid, outcome: selectedOutcome }
+        : undefined,
+    [selectedProgress, selectedOutcome],
+  );
 
   return (
     <V2Page width="wide">
-      <PageHeader title="AI 챗봇" />
-      <ChatMobileToolbar title={pageData.selectedConversation?.title ?? ""} onNewConversation={onNewConversation} />
+      <ChatHeader title={pageData.selectedConversation?.title ?? null} onNewConversation={onNewConversation} />
       <PageMain>
-        <div className="min-h-[calc(100dvh-8rem)] min-w-0 max-w-3xl">
+        <div className="mx-auto min-h-[calc(100dvh-8rem)] min-w-0 max-w-3xl">
           {pageData.selectedUid !== null && !pageData.selectedConversation ? (
             <div className="flex min-h-48 flex-col items-start justify-center gap-4">
               <p className="text-base text-v2-fg">대화를 찾을 수 없어요</p>
@@ -263,7 +294,7 @@ export default function ChatRoute() {
             </div>
           ) : (
             <QuestionChat
-              key={getChatScreenKey(pageData.selectedUid, pageData.selectedUid === null ? resetToken : 0)}
+              key={screen.id}
               isSignedIn={pageData.isSignedIn}
               initialConsent={pageData.initialConsent}
               consentUnavailable={pageData.consentUnavailable}
@@ -271,17 +302,10 @@ export default function ChatRoute() {
               onAsk={onAsk}
               initialConversationUid={pageData.selectedUid}
               initialMessages={pageData.selectedConversation?.messages ?? []}
-              liveProgress={
-                selectedProgress?.messageUid
-                  ? {
-                      ...selectedProgress,
-                      messageUid: selectedProgress.messageUid,
-                      outcome: selectedOutcome,
-                    }
-                  : undefined
-              }
+              liveProgress={liveProgress}
               loadedAt={pageData.loadedAt}
               onConversationUid={onConversationUid}
+              onPhaseChange={setPhase}
             />
           )}
         </div>
@@ -294,6 +318,7 @@ export default function ChatRoute() {
           onNewConversation={onNewConversation}
         />
       </PageAside>
+      <ChatAurora phase={pageData.selectedUid !== null && !pageData.selectedConversation ? "start" : phase} />
     </V2Page>
   );
 }

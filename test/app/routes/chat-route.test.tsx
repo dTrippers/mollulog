@@ -1,0 +1,277 @@
+/**
+ * @jest-environment jsdom
+ */
+import "../components/v2/layout/layout-test-polyfills";
+import { TextDecoder, TextEncoder } from "node:util";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+
+jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
+jest.mock("~/models/chat-conversation", () => ({ listChatConversations: jest.fn(), readChatConversation: jest.fn() }));
+jest.mock("~/models/sensei", () => ({ getQuestionMemberDataConsentAt: jest.fn() }));
+
+import type { ChatConversation, ChatMessage } from "~/domain/chat-conversation";
+import ChatRoute from "~/routes/chat";
+import { installLayoutTestEnv } from "../components/v2/layout/layout-test-env";
+
+const answer = {
+  text: "라이브 답변",
+  blocks: [{ type: "plaintext" as const, text: "라이브 답변" }],
+  sources: [],
+  limitations: [],
+};
+
+function message(uid: string, question: string, status: "pending" | "answered"): ChatMessage {
+  const now = new Date();
+  return {
+    uid,
+    seq: 1,
+    question,
+    personalMode: false,
+    status,
+    answer: status === "answered" ? answer : null,
+    progress: null,
+    failureCode: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+// One question to /api/chat whose stream the test writes line by line.
+type Ask = {
+  body: { conversationUid: string | null; question: string; retryMessageUid?: string };
+  write: (line: unknown) => Promise<void>;
+  disconnect: () => Promise<void>;
+};
+
+function setUp() {
+  const conversations = new Map<string, ChatConversation>();
+  const asks: Ask[] = [];
+  let gate: Promise<void> = Promise.resolve();
+  const encoder = new TextEncoder();
+
+  globalThis.TextDecoder = TextDecoder as typeof globalThis.TextDecoder;
+  globalThis.fetch = jest.fn(async (_url: unknown, init?: { body?: unknown }) => {
+    const chunks: Uint8Array[] = [];
+    let closed = false;
+    let wake: (() => void) | null = null;
+    asks.push({
+      body: JSON.parse(String(init?.body)),
+      write: (line) =>
+        act(async () => {
+          chunks.push(encoder.encode(`${JSON.stringify(line)}\n`));
+          wake?.();
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }),
+      disconnect: () =>
+        act(async () => {
+          closed = true;
+          wake?.();
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }),
+    });
+    const read = async () => {
+      while (chunks.length === 0) {
+        if (closed) throw new TypeError("network error");
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+      }
+      return { value: chunks.shift(), done: false };
+    };
+    return { ok: true, status: 200, body: { getReader: () => ({ read }) } };
+  }) as unknown as typeof fetch;
+
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/chat",
+        element: <ChatRoute />,
+        loader: async ({ request }) => {
+          const uid = new URL(request.url).searchParams.get("c");
+          await gate;
+          return {
+            isSignedIn: true,
+            initialConsent: false,
+            consentUnavailable: false,
+            conversations: [...conversations.values()].map((conversation) => ({
+              uid: conversation.uid,
+              title: conversation.title,
+              lastMessageAt: new Date(),
+              questionCount: conversation.messages.length,
+              latestMessage: { status: conversation.messages[0].status, updatedAt: new Date() },
+            })),
+            selectedUid: uid,
+            selectedConversation: uid ? (conversations.get(uid) ?? null) : null,
+            loadedAt: new Date(),
+          };
+        },
+      },
+    ],
+    { initialEntries: ["/chat"] },
+  );
+  return {
+    router,
+    asks,
+    store: (uid: string, question: string, status: "pending" | "answered") =>
+      conversations.set(uid, { uid, title: question, messages: [message(`${uid}-m1`, question, status)] } as ChatConversation),
+    // Page data requested from now on waits until the returned function is called.
+    holdPageData: () => {
+      let open = () => {};
+      gate = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      return () =>
+        act(async () => {
+          open();
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        });
+    },
+  };
+}
+
+const started = (uid: string) => ({ type: "started", conversationUid: uid, messageUid: `${uid}-m1` });
+const answered = (uid: string) => ({
+  type: "result",
+  intent: "question",
+  ok: true,
+  conversationUid: uid,
+  messageUid: `${uid}-m1`,
+  result: { status: "answered", answer },
+});
+
+async function ask(question: string) {
+  fireEvent.change(await screen.findByRole("textbox"), { target: { value: question } });
+  fireEvent.click(screen.getByRole("button", { name: "질문 보내기" }));
+}
+const bubble = (question: string) =>
+  [...document.querySelectorAll("article p")].find((element) => element.textContent === question);
+const greeting = () => screen.queryByText("블루 아카이브에 대해 궁금한 점을 물어보세요");
+
+describe("AI chat page", () => {
+  const originalFetch = globalThis.fetch;
+  const originalTextDecoder = globalThis.TextDecoder;
+
+  beforeEach(() => {
+    installLayoutTestEnv();
+    Element.prototype.scrollIntoView = () => {};
+  });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    globalThis.TextDecoder = originalTextDecoder;
+  });
+
+  it("keeps the first question on the screen while the conversation's page data is slow, and reveals its answer", async () => {
+    const { router, asks, store, holdPageData } = setUp();
+    render(<RouterProvider router={router} />);
+    await ask("첫 질문");
+    const element = bubble("첫 질문");
+    expect(element).toBeTruthy();
+
+    store("a", "첫 질문", "pending");
+    const releasePageData = holdPageData();
+    await asks[0].write(started("a"));
+    expect(bubble("첫 질문")).toBe(element);
+    expect(greeting()).toBeNull();
+
+    store("a", "첫 질문", "answered");
+    await asks[0].write(answered("a"));
+    expect(screen.getByText("라이브 답변").classList).toContain("v2-chat-enter");
+    expect(bubble("첫 질문")).toBe(element);
+
+    await releasePageData();
+    await waitFor(() => expect(router.state.location.search).toBe("?c=a"));
+    expect(bubble("첫 질문")).toBe(element);
+    expect(screen.getByText("라이브 답변").classList).toContain("v2-chat-enter");
+  });
+
+  it("starts a new conversation from the empty chat that one step back shows", async () => {
+    const { router, asks, store } = setUp();
+    render(<RouterProvider router={router} />);
+    await ask("첫 질문");
+    store("a", "첫 질문", "pending");
+    await asks[0].write(started("a"));
+    store("a", "첫 질문", "answered");
+    await asks[0].write(answered("a"));
+    await waitFor(() => expect(router.state.location.search).toBe("?c=a"));
+
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    await waitFor(() => expect(greeting()).toBeTruthy());
+
+    await ask("두 번째 질문");
+    await waitFor(() => expect(asks).toHaveLength(2));
+    expect(asks[1].body).toMatchObject({ question: "두 번째 질문", conversationUid: null });
+  });
+
+  it("carries nothing from a new chat into a conversation that an earlier chat started", async () => {
+    const { router, asks, store } = setUp();
+    render(<RouterProvider router={router} />);
+    await ask("첫 질문");
+    fireEvent.click(screen.getAllByRole("button", { name: "새 대화" })[0]);
+    await waitFor(() => expect(greeting()).toBeTruthy());
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "쓰던 글" } });
+
+    store("a", "첫 질문", "pending");
+    await asks[0].write(started("a"));
+    expect(router.state.location.search).toBe("");
+    store("a", "첫 질문", "answered");
+    await asks[0].write(answered("a"));
+
+    await act(async () => {
+      await router.navigate("/chat?c=a");
+    });
+    await screen.findByText("라이브 답변");
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
+    await ask("이어서 질문");
+    await waitFor(() => expect(asks).toHaveLength(2));
+    expect(asks[1].body).toMatchObject({ question: "이어서 질문", conversationUid: "a" });
+  });
+
+  it("retries the stored message when the connection drops after the question started", async () => {
+    const { router, asks, store } = setUp();
+    render(<RouterProvider router={router} />);
+    await ask("첫 질문");
+    store("a", "첫 질문", "pending");
+    await asks[0].write(started("a"));
+    await waitFor(() => expect(router.state.location.search).toBe("?c=a"));
+    await asks[0].disconnect();
+
+    // The server still works on the question, so the reloaded page data has it as pending.
+    await act(async () => {
+      await router.revalidate();
+    });
+    expect(document.querySelectorAll("article")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+    await waitFor(() => expect(asks).toHaveLength(2));
+    expect(asks[1].body).toMatchObject({ conversationUid: "a", retryMessageUid: "a-m1" });
+    expect(document.querySelectorAll("article")).toHaveLength(1);
+  });
+
+  it("keeps the screen of the current question when an earlier question starts late", async () => {
+    const { router, asks, store, holdPageData } = setUp();
+    render(<RouterProvider router={router} />);
+    await ask("첫 질문");
+    fireEvent.click(screen.getAllByRole("button", { name: "새 대화" })[0]);
+    await waitFor(() => expect(greeting()).toBeTruthy());
+    await ask("두 번째 질문");
+    const element = bubble("두 번째 질문");
+    expect(element).toBeTruthy();
+
+    store("b", "두 번째 질문", "pending");
+    const releasePageData = holdPageData();
+    await asks[1].write(started("b"));
+    store("a", "첫 질문", "pending");
+    await asks[0].write(started("a"));
+    store("b", "두 번째 질문", "answered");
+    await asks[1].write(answered("b"));
+    await releasePageData();
+
+    await waitFor(() => expect(router.state.location.search).toBe("?c=b"));
+    expect(bubble("두 번째 질문")).toBe(element);
+    expect(screen.getByText("라이브 답변").classList).toContain("v2-chat-enter");
+  });
+});

@@ -65,4 +65,41 @@ describe("chat answer blocks", () => {
     expect(chart).toContain("아코");
     expect(chart).toContain("40.1%");
   });
+
+  it("plays the entrance and the bar growth only for an answer that arrived live", () => {
+    const blocks = [
+      { type: "plaintext" as const, text: "본문" },
+      {
+        type: "bar_chart" as const, title: "사용률", unit: "percent" as const, categories: ["루나틱"],
+        series: [{ name: null, sourceIds: ["s1"], values: [32.3] }],
+      },
+    ];
+    const live = renderToStaticMarkup(<AnswerBlocks blocks={blocks} reveal />);
+    expect(live).toContain("v2-chat-enter");
+    expect(live).toContain("--n:1");
+    expect(live).toContain("v2-chat-grow");
+
+    const opened = renderToStaticMarkup(<AnswerBlocks blocks={blocks} reveal={false} />);
+    expect(opened).not.toContain("v2-chat-enter");
+    expect(opened).not.toContain("--n");
+  });
+
+  it("colors a single series with the gradient and several series with distinct AI colors", () => {
+    const single = renderToStaticMarkup(<AnswerBlocks blocks={[{
+      type: "bar_chart", title: "사용률", unit: "percent", categories: ["루나틱"],
+      series: [{ name: null, sourceIds: ["s1"], values: [32.3] }],
+    }]} />);
+    expect(single).toContain("bg-v2-ai-bar");
+
+    const several = renderToStaticMarkup(<AnswerBlocks blocks={[{
+      type: "bar_chart", title: "사용률", unit: "percent", categories: ["루나틱"],
+      series: [
+        { name: "미카", sourceId: "s1", values: [32.3] },
+        { name: "아리스", sourceId: "s2", values: [12] },
+      ],
+    }]} />);
+    expect(several).not.toContain("bg-v2-ai-bar");
+    expect(several).toContain("bg-v2-ai-hue-sky");
+    expect(several).toContain("bg-v2-ai-hue-violet");
+  });
 });

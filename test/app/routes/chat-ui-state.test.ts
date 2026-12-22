@@ -9,7 +9,9 @@ import {
   applyChatProgressEvent,
   canApplyChatResponse,
   findChatSendOutcome,
-  getChatScreenKey,
+  getChatScreenPhase,
+  getStoredChatPhase,
+  moveChatScreen,
   reconcileChatTurns,
   settledChatTurnState,
   shouldKeepInFlightChatSend,
@@ -52,8 +54,17 @@ function summary(uid: string, overrides: Partial<ChatConversationSummary> = {}):
 }
 
 describe("chat screen state", () => {
-  it("changes the screen key when 새 대화 resets the same /chat URL", () => {
-    expect(getChatScreenKey(null, 1)).not.toBe(getChatScreenKey(null, 2));
+  it("keeps the screen only on the move from a new chat to the conversation it started", () => {
+    const newChat = { conversationUid: null, id: 3, startedUid: "a" };
+    const opened = moveChatScreen(newChat, "a");
+    expect(opened).toEqual({ conversationUid: "a", id: 3 });
+    // Back to the empty chat, forward again, or a conversation this screen did not start: always a new screen.
+    const back = moveChatScreen(opened, null);
+    expect(back).toEqual({ conversationUid: null, id: 4 });
+    expect(moveChatScreen(back, "a").id).toBe(5);
+    expect(moveChatScreen(newChat, "b").id).toBe(4);
+    expect(moveChatScreen({ conversationUid: null, id: 3 }, "a").id).toBe(4);
+    expect(moveChatScreen(opened, "a")).toBe(opened);
   });
 
   it("ignores late starts and responses after their screen unmounts or another conversation is opening", () => {
@@ -228,5 +239,47 @@ describe("live chat progress state", () => {
       progress: [{ ...started.progress[0], ok: false, sourceCount: 1 }],
       activeProgressIds: [],
     });
+  });
+});
+
+describe("chat screen phase", () => {
+  it("follows the last turn: start, answering, answered, failed or interrupted", () => {
+    expect(getChatScreenPhase([])).toBe("start");
+    expect(getChatScreenPhase([{ pending: false }, { pending: true }])).toBe("answering");
+    expect(getChatScreenPhase([{ pending: false }, { pending: false }])).toBe("answered");
+    expect(getChatScreenPhase([{ pending: true }, { failure: "network" }])).toBe("failed");
+    expect(getChatScreenPhase([{ interrupted: true }])).toBe("failed");
+  });
+
+  it("derives the stored phase of a conversation for its first render", () => {
+    expect(getStoredChatPhase([], now)).toBe("start");
+    expect(getStoredChatPhase([message("a")], now)).toBe("answered");
+    expect(getStoredChatPhase([message("a"), message("b", "failed")], now)).toBe("failed");
+    expect(getStoredChatPhase([message("a"), message("b", "pending")], now)).toBe("answering");
+  });
+});
+
+describe("chat turn reconciliation keeps a turn's identity", () => {
+  it("hands the replaced turn to toTurn so its key can carry over", () => {
+    const current: Array<{ key: string; messageUid?: string; state: string }> = [
+      { key: "local-1", messageUid: "stored", state: "pending" },
+    ];
+    const next = reconcileChatTurns(current, [message("stored")], (stored, replaced) => ({
+      key: replaced?.key ?? stored.uid,
+      messageUid: stored.uid,
+      state: stored.status,
+    }));
+    expect(next).toEqual([{ key: "local-1", messageUid: "stored", state: "answered" }]);
+
+    const fresh = reconcileChatTurns<{ key: string; messageUid?: string; state: string }>(
+      [],
+      [message("other")],
+      (stored, replaced) => ({
+        key: replaced?.key ?? stored.uid,
+        messageUid: stored.uid,
+        state: stored.status,
+      }),
+    );
+    expect(fresh).toEqual([{ key: "other", messageUid: "other", state: "answered" }]);
   });
 });
