@@ -133,8 +133,15 @@ export const clientLoader = async ({ request, serverLoader }: ClientLoaderFuncti
   }
 };
 
-export const shouldRevalidate: ShouldRevalidateFunction = ({ actionResult, defaultShouldRevalidate }) => {
-  if (isCommunityEngagementActionResult(actionResult)) {
+// A like or a comment does not load the list again. When it is answered while another type is loading, though, the router
+// finishes that navigation with this revalidation, so the new address must load or it would show the previous list.
+export const shouldRevalidate: ShouldRevalidateFunction = ({
+  actionResult,
+  currentUrl,
+  nextUrl,
+  defaultShouldRevalidate,
+}) => {
+  if (isCommunityEngagementActionResult(actionResult) && currentUrl.href === nextUrl.href) {
     return false;
   }
 

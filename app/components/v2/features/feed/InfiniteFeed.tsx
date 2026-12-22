@@ -175,6 +175,8 @@ export function InfiniteFeed({
   const [studentsByUid, setStudentsByUid] = useState(initialStudentsByUid);
   const [page, setPage] = useState(initialPage);
   const [totalPages, setTotalPages] = useState(initialTotalPages);
+  // Changes together with the page numbers above, so a restore never reads the failed page's numbers as a loaded list's.
+  const [firstPageFailed, setFirstPageFailed] = useState(initialFailed);
   const [moreFailed, setMoreFailed] = useState(false);
   // A page was asked for and has not been applied yet. It also covers a streamed answer that is still arriving.
   const [awaitingMore, setAwaitingMore] = useState(false);
@@ -198,13 +200,14 @@ export function InfiniteFeed({
     setStudentsByUid(initialStudentsByUid);
     setPage(initialPage);
     setTotalPages(initialTotalPages);
+    setFirstPageFailed(initialFailed);
     setMoreFailed(false);
     setAwaitingMore(false);
     lastAppliedPageRef.current = initialPage;
     firstPageRef.current = initialPage;
     pageRef.current = initialPage;
     requestedResetKeyRef.current = null;
-  }, [initialPage, initialPosts, initialStudentsByUid, initialTotalPages, resetKey]);
+  }, [initialFailed, initialPage, initialPosts, initialStudentsByUid, initialTotalPages, resetKey]);
 
   useEffect(() => {
     pageRef.current = page;
@@ -238,8 +241,9 @@ export function InfiniteFeed({
     );
   }, [entryKey]);
 
-  // A restore never pulls the page back once the visitor scrolls on their own.
-  const restoring = restore !== null;
+  // A restore never pulls the page back once the visitor scrolls on their own. While the first page has failed there is no
+  // list to scroll, only the retry to press, so the restore waits for it.
+  const restoring = restore !== null && !firstPageFailed;
   useEffect(() => {
     if (!restoring) {
       return;
@@ -325,7 +329,8 @@ export function InfiniteFeed({
 
   // Once the target page is on screen (or the list has no more pages), the saved scroll offset applies again: the shorter
   // list had clamped it. This runs after the render that holds the page, never before the pages have arrived.
-  const restoreReached = restore !== null && (page >= restore.targetPage || !hasMore);
+  // A failed first page also says it is the last one, which is not the end of the list.
+  const restoreReached = restore !== null && !firstPageFailed && (page >= restore.targetPage || !hasMore);
   useEffect(() => {
     if (!restore || !restoreReached || loading) {
       return;
