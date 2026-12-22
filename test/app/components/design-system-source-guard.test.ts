@@ -199,6 +199,8 @@ const migratedRouteFiles: string[] = [
   "routes/events.$uid.shop.card-flip.tsx",
   "routes/events.$uid.shop.card-game.tsx",
   "routes/events.$uid._components/CardGameScreen.tsx",
+  "routes/events.$uid.shop.event-location.tsx",
+  "routes/events.$uid._components/EventLocationScreen.tsx",
   "routes/events.$uid.recruitment-simulator.tsx",
   "routes/events.$uid.treasure-hunt.tsx",
   "routes/events.$uid._components/CardFlipScreen.tsx",

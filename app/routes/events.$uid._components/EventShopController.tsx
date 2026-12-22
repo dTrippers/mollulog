@@ -7,6 +7,7 @@ import { SaveToast } from "~/components/v2/primitives/SaveToast";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { guestPlannerEventShopPlans } from "~/domain/guest-planner";
 import type { CardGamePlan } from "~/domain/event-shop/card-game";
+import type { EventLocationPlan } from "~/domain/event-shop/event-location";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
 import { useEventShopPlan } from "~/lib/event-shop/useEventShopPlan";
 import { nowUtcIso } from "~/lib/date-time";
@@ -17,6 +18,7 @@ import { CloudSlashIcon } from "./CloudSlashIcon";
 import { EventShopPicker } from "./shop/EventShopPicker";
 import { ShopReportDialog } from "./shop/ShopResultPanel";
 import { useCardGamePlanPersistence } from "./useCardGamePlanPersistence";
+import { useEventLocationPlanPersistence } from "./useEventLocationPlanPersistence";
 import { useJankenPlannerPersistence } from "./useJankenPlannerPersistence";
 
 export default function EventShopController() {
@@ -59,6 +61,9 @@ export default function EventShopController() {
   const savedCardGamePlan: CardGamePlan | null = data.signedIn
     ? data.savedCardGamePlan
     : (guestEnvelope?.document.cardGameProgress?.[data.shopStateUid] ?? null);
+  const savedEventLocationPlan: EventLocationPlan | null = data.signedIn
+    ? data.savedEventLocationPlan
+    : (guestEnvelope?.document.eventLocationProgress?.[data.shopStateUid] ?? null);
   const guestPlannerStatus = data.signedIn ? "none" : (guestSnapshot?.status ?? "unavailable");
   return (
     <ReadyEventShopController
@@ -66,6 +71,7 @@ export default function EventShopController() {
       savedShopState={savedShopState}
       savedJankenEntry={savedJankenEntry}
       savedCardGamePlan={savedCardGamePlan}
+      savedEventLocationPlan={savedEventLocationPlan}
       guestPlannerStatus={guestPlannerStatus}
     />
   );
@@ -78,12 +84,14 @@ function ReadyEventShopController({
   savedShopState,
   savedJankenEntry,
   savedCardGamePlan,
+  savedEventLocationPlan,
   guestPlannerStatus,
 }: {
   data: ReadyEventShopData;
   savedShopState: ReadyEventShopData["savedShopState"];
   savedJankenEntry: JankenPlannerEntry | null;
   savedCardGamePlan: CardGamePlan | null;
+  savedEventLocationPlan: EventLocationPlan | null;
   guestPlannerStatus: "ready" | "memory" | "conflict" | "corrupt" | "unavailable" | "loading" | "none";
 }) {
   const jankenPersistence = useJankenPlannerPersistence({
@@ -96,6 +104,11 @@ function ReadyEventShopController({
     shopStateUid: data.shopStateUid,
     signedIn: data.signedIn,
     savedPlan: savedCardGamePlan,
+  });
+  const eventLocation = useEventLocationPlanPersistence({
+    shopStateUid: data.shopStateUid,
+    signedIn: data.signedIn,
+    savedPlan: savedEventLocationPlan,
   });
   const controller = useEventShopPlan({
     stages: data.stages,
@@ -118,6 +131,7 @@ function ReadyEventShopController({
     jankenDefaultProgress: data.jankenDefaultProgress,
     jankenPersistence: jankenPersistence.persistence,
     cardGame,
+    eventLocation,
   });
   const { stacked } = useV2Page();
   const plan = controller.plan;
@@ -125,12 +139,23 @@ function ReadyEventShopController({
     <>
       <Outlet context={plan} />
       <SaveToast
-        saving={!!plan.isSaving || jankenPersistence.persistence.isSaving || cardGame.persistence.isSaving}
-        failed={!!plan.saveError || !!jankenPersistence.persistence.saveError || !!cardGame.persistence.saveError}
+        saving={
+          !!plan.isSaving ||
+          jankenPersistence.persistence.isSaving ||
+          cardGame.persistence.isSaving ||
+          eventLocation.persistence.isSaving
+        }
+        failed={
+          !!plan.saveError ||
+          !!jankenPersistence.persistence.saveError ||
+          !!cardGame.persistence.saveError ||
+          !!eventLocation.persistence.saveError
+        }
         onRetry={() => {
           if (plan.saveError) plan.retrySave?.();
           if (jankenPersistence.persistence.saveError) jankenPersistence.persistence.retrySave();
           if (cardGame.persistence.saveError) cardGame.persistence.retrySave();
+          if (eventLocation.persistence.saveError) eventLocation.persistence.retrySave();
         }}
         aboveActionBar={stacked}
       />

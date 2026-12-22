@@ -16,6 +16,7 @@ import {
 } from "~/domain/event-shop";
 import { type BoxGachaBox, groupBoxGachaBoxes } from "~/domain/event-shop/box-gacha";
 import { cardGameRemaining, cardGameResourceKey, cardGameRunCounts } from "~/domain/event-shop/card-game";
+import { deriveEventLocationModel, eventLocationRemaining } from "~/domain/event-shop/event-location";
 import { getJankenResourceRoles } from "~/domain/event-shop/janken";
 import { calculateTreasureHuntRoundEstimates } from "~/domain/event-shop/treasure-hunt";
 import { calculateMinigameRewards, hasVariableMinigamePayment } from "~/domain/event-shop/utils";
@@ -26,6 +27,7 @@ import {
   boxGachaLocale,
   cardFlipLocale,
   cardGameLocale,
+  eventLocationLocale,
   jankenLocale,
   minigameDescription,
   roadPuzzleLocale,
@@ -50,13 +52,15 @@ export function ShopMinigameSection({ plan }: { plan: EventShopPlanContext }) {
       ? { label: "세부 설정", to: `/events/${plan.eventUid}/shop/janken` }
       : type === "card_game"
         ? { label: cardGameLocale.shopCell.detailLink, to: `/events/${plan.eventUid}/shop/card-game` }
-        : type === "card_flip"
-          ? { label: "전략 비교", to: `/events/${plan.eventUid}/shop/card-flip` }
-          : type === "treasure_hunt"
-            ? { label: "보물찾기 탭", to: `/events/${plan.eventUid}/treasure-hunt` }
-            : type === "road_puzzle"
-              ? { label: "철도 연결 탭", to: roadPuzzleViewerLink(plan, plan.state.minigamePlayCount) }
-              : null;
+        : type === "event_location"
+          ? { label: eventLocationLocale.shopCell.detailLink, to: `/events/${plan.eventUid}/shop/event-location` }
+          : type === "card_flip"
+            ? { label: "전략 비교", to: `/events/${plan.eventUid}/shop/card-flip` }
+            : type === "treasure_hunt"
+              ? { label: "보물찾기 탭", to: `/events/${plan.eventUid}/treasure-hunt` }
+              : type === "road_puzzle"
+                ? { label: "철도 연결 탭", to: roadPuzzleViewerLink(plan, plan.state.minigamePlayCount) }
+                : null;
 
   return (
     <ShopSection id="shop-minigame-title" region="minigame">
@@ -79,6 +83,8 @@ export function ShopMinigameSection({ plan }: { plan: EventShopPlanContext }) {
         <JankenCard plan={plan} config={config} />
       ) : type === "card_game" ? (
         <CardGameCard plan={plan} config={config} />
+      ) : type === "event_location" ? (
+        <EventLocationCard plan={plan} config={config} />
       ) : type === "card_flip" ? (
         <CardFlipCard plan={plan} config={config} />
       ) : type === "treasure_hunt" ? (
@@ -487,6 +493,47 @@ function CardGameCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
           />
         ) : null}
       </div>
+    </MinigameCard>
+  );
+}
+
+// The event location's cell: how many runs the saved plan has, and the event points the runs not yet done cost. The plan
+// itself is edited on the event location tab.
+function EventLocationCard({ plan, config }: { plan: EventShopPlanContext; config: MinigameConfig }) {
+  const t = eventLocationLocale.shopCell;
+  const eventLocation = config.eventLocation ?? { status: "unavailable" as const };
+  const model = useMemo(
+    () => (eventLocation.status === "available" ? deriveEventLocationModel(eventLocation.config) : null),
+    [eventLocation],
+  );
+  const calculationPlan = plan.eventLocationCalculationPlan;
+  if (eventLocation.status === "invalid" || (eventLocation.status === "available" && !model)) {
+    return <StatusNotice tone="danger">{eventLocationLocale.invalid}</StatusNotice>;
+  }
+  if (eventLocation.status !== "available" || !model) {
+    return <StatusNotice tone="neutral">{eventLocationLocale.unavailable}</StatusNotice>;
+  }
+  if (!calculationPlan) {
+    return (
+      <MinigameCard>
+        <span className="text-xs text-v2-fg-secondary">{t.noPlan}</span>
+      </MinigameCard>
+    );
+  }
+  const { cost } = eventLocationRemaining(model, calculationPlan);
+  return (
+    <MinigameCard>
+      <span className="text-[0.8125rem] font-semibold tabular-nums text-v2-fg">
+        {t.summary(calculationPlan.targetRuns, calculationPlan.doneRuns)}
+      </span>
+      <AmountRow
+        label={<span className="min-w-0 truncate text-v2-fg-secondary">{t.pointsRequired}</span>}
+        uid={cost.resourceUid}
+        type={cost.resourceType}
+        imageUrl={cost.imageUrl}
+        name={cost.resourceName}
+        amount={formatCount(cost.quantity)}
+      />
     </MinigameCard>
   );
 }

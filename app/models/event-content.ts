@@ -28,6 +28,7 @@ import {
 import { pageRecruitmentList, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { eventCardImageUrl } from "./assets";
 import { hasCardGameMissions, transformCardGame, transformCardGameMissions } from "./card-game-content";
+import { transformEventLocation } from "./event-location-content";
 import type { RunType } from "./timeline-content";
 import { getEventScheduleRows } from "./timeline-content.server";
 import { getTimelineContent, getTimelineContents } from "./timeline-dates.server";
@@ -313,8 +314,12 @@ const eventContentShopContentQuery = graphql(`
       }
       missions(runType: $runType) {
         uid displayOrder
-        condition { type count }
+        condition { type count parameters }
         reward { amount resource { type uid name rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } } }
+      }
+      stageTotalRewards(runType: $runType) {
+        requiredAmount
+        items { amount resource { type uid name rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } } }
       }
       minigameConfigs(runType: $runType) {
         minigameType
@@ -416,6 +421,21 @@ const eventContentShopContentQuery = graphql(`
           rewardTiers {
             minPoint
             rewards { quantity resource { type uid name rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } } }
+          }
+        }
+        eventLocation {
+          runCost { quantity resource { type uid name ... on Emblem { imageUrl(lang: ko) } } }
+          runsPerVisitorChange
+          collectionUnlockRanks
+          zones {
+            uid rank rankUpPoints
+            rewardTiers {
+              minRank relationshipExp elephQuantity elephProbability
+              rewards {
+                quantity probability
+                resource { type uid name rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } }
+              }
+            }
           }
         }
         rewardGroups {
@@ -1088,6 +1108,7 @@ function withCardGameMissions(
 function transformMinigameConfigs(
   configs: NonNullable<EventContentData>["minigameConfigs"],
   missions: NonNullable<EventContentData>["missions"] = [],
+  stageTotalRewards: NonNullable<EventContentData>["stageTotalRewards"] = [],
 ): MinigameConfig | null {
   if (configs.length === 0) return null;
   const serverConfig = configs[0];
@@ -1096,11 +1117,20 @@ function transformMinigameConfigs(
       const transformedRoadPuzzle =
     serverConfig.minigameType === "road_puzzle" ? transformRoadPuzzle(serverConfig.roadPuzzle) : undefined;
   const transformedJanken = serverConfig.minigameType === "janken" ? transformJanken(serverConfig.janken) : undefined;
-  const transformedCardGame = serverConfig.minigameType === "card_game" ? withCardGameMissions(transformCardGame(serverConfig.cardGame), missions) : undefined;
+  const transformedCardGame =
+    serverConfig.minigameType === "card_game"
+      ? withCardGameMissions(transformCardGame(serverConfig.cardGame), missions)
+      : undefined;
+  const transformedEventLocation =
+    serverConfig.minigameType === "event_location"
+      ? transformEventLocation(serverConfig.eventLocation, missions, stageTotalRewards)
+      : undefined;
   const cardFlipPayment =
     transformedCardFlip?.status === "available" ? transformedCardFlip.flipCosts[0]?.payments[0] : null;
   const jankenPaymentResource = transformedJanken?.status === "available" ? transformedJanken.stages[0]?.entryCost : null;
   const cardGameEntryCost = transformedCardGame?.status === "available" ? transformedCardGame.config.entryCost : null;
+  const eventLocationRunCost =
+    transformedEventLocation?.status === "available" ? transformedEventLocation.config.runCost : null;
   const paymentResource = cardFlipPayment
     ? {
         type: cardFlipPayment.resourceType,
@@ -1109,10 +1139,27 @@ function transformMinigameConfigs(
         imageUrl: cardFlipPayment.imageUrl,
       }
     : cardGameEntryCost
-      ? { type: cardGameEntryCost.resourceType, uid: cardGameEntryCost.resourceUid, name: cardGameEntryCost.resourceName ?? "재화", imageUrl: cardGameEntryCost.imageUrl }
-    : jankenPaymentResource
-      ? { type: jankenPaymentResource.resourceType, uid: jankenPaymentResource.resourceUid, name: jankenPaymentResource.resourceName ?? "재화", imageUrl: jankenPaymentResource.imageUrl }
-      : serverConfig.payment.resource;
+      ? {
+          type: cardGameEntryCost.resourceType,
+          uid: cardGameEntryCost.resourceUid,
+          name: cardGameEntryCost.resourceName ?? "재화",
+          imageUrl: cardGameEntryCost.imageUrl,
+        }
+      : eventLocationRunCost
+        ? {
+            type: eventLocationRunCost.resourceType,
+            uid: eventLocationRunCost.resourceUid,
+            name: eventLocationRunCost.resourceName ?? "재화",
+            imageUrl: eventLocationRunCost.imageUrl,
+          }
+        : jankenPaymentResource
+          ? {
+              type: jankenPaymentResource.resourceType,
+              uid: jankenPaymentResource.resourceUid,
+              name: jankenPaymentResource.resourceName ?? "재화",
+              imageUrl: jankenPaymentResource.imageUrl,
+            }
+          : serverConfig.payment.resource;
   if (!paymentResource) {
     if (serverConfig.minigameType === "road_puzzle") {
       throw new Error("Road puzzle placement payment is missing its resource.");
@@ -1145,13 +1192,18 @@ function transformMinigameConfigs(
     ...(serverConfig.minigameType === "janken" ? { janken: transformedJanken ?? { status: "unavailable" as const } } : {}),
     ...(serverConfig.minigameType === "box_gacha" ? { boxGacha: transformBoxGacha(serverConfig.boxGacha) } : {}),
     ...(transformedCardGame ? { cardGame: transformedCardGame } : {}),
+    ...(transformedEventLocation ? { eventLocation: transformedEventLocation } : {}),
     payment: {
       resourceType: paymentResource.type,
       resourceUid: paymentResource.uid,
       resourceName: paymentResource.name,
       imageUrl: getEmblemImageUrl(paymentResource),
       quantity:
-        cardFlipPayment?.quantity ?? cardGameEntryCost?.quantity ?? jankenPaymentResource?.quantity ?? serverConfig.payment.quantity,
+        cardFlipPayment?.quantity ??
+        cardGameEntryCost?.quantity ??
+        eventLocationRunCost?.quantity ??
+        jankenPaymentResource?.quantity ??
+        serverConfig.payment.quantity,
     },
     payments,
     rewardGroups: serverConfig.rewardGroups.map((group) => ({
@@ -1209,7 +1261,7 @@ export async function getEventShopContentForMetadata(env: Env, metadata: EventMe
 
   return fetchLazySourceCached(
     env,
-    cacheKey("source", "event-shop", 9, cacheQuery({ contentUid: shopContentUid, runType })),
+    cacheKey("source", "event-shop", 10, cacheQuery({ contentUid: shopContentUid, runType })),
     async () => {
       const { data, error } = await runQuery(eventContentShopContentQuery, {
         eventUid: shopContentUid,
@@ -1219,12 +1271,12 @@ export async function getEventShopContentForMetadata(env: Env, metadata: EventMe
       if (!data) throw new Error("Failed to fetch event shop metadata.");
       if (!data.eventContent) return null;
 
-      const { stages, shopResources, bonuses, minigameConfigs, missions } = data.eventContent;
+      const { stages, shopResources, bonuses, minigameConfigs, missions, stageTotalRewards } = data.eventContent;
       return {
         stages: transformStages(stages),
         shopResources: transformShopResources(shopResources),
         eventRewardBonus: transformBonuses(bonuses),
-        minigameConfig: transformMinigameConfigs(minigameConfigs, missions),
+        minigameConfig: transformMinigameConfigs(minigameConfigs, missions, stageTotalRewards),
         // BAQL enters the card game's missions before its configuration, so a run with the first and not the second
         // is waiting for the card game, not without one.
         ...(hasCardGameMissions(missions) && !minigameConfigs.some(({ minigameType }) => minigameType === "card_game")
@@ -1237,6 +1289,7 @@ export async function getEventShopContentForMetadata(env: Env, metadata: EventMe
     (shop) =>
       shop === null || shop.shopResources.length === 0 || shop.minigameConfig?.boxGacha?.status === "unavailable" ||
       shop.minigameConfig?.cardGame?.status === "unavailable" ||
+      shop.minigameConfig?.eventLocation?.status === "unavailable" ||
       shop.awaitingCardGame === true
         ? EVENT_UNREGISTERED_CONTENT_TTL
         : EVENT_STATIC_CONTENT_TTL,
@@ -1258,7 +1311,7 @@ export async function getEventMinigameType(
   const { runType } = metadata;
   const cached = await fetchLazySourceCached<CachedEventMinigameType>(
     env,
-    cacheKey("source", "event-minigame-type", 5, cacheQuery({ contentUid, runType })),
+    cacheKey("source", "event-minigame-type", 6, cacheQuery({ contentUid, runType })),
     async () => {
       const { data, error } = await runQuery(eventContentMinigameTypeQuery, {
         eventUid: contentUid,

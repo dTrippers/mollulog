@@ -5,6 +5,7 @@ import { normalizeGrowthPlannerState } from "~/domain/growth-planner";
 import { normalizePyroxenePlannerOptions, type StoredPyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import {
   normalizeCardGamePlannerProgress,
+  normalizeEventLocationPlannerProgress,
   normalizeJankenPlannerProgress,
   type PlannerStateDocumentV1,
   projectPlannerStateDocument,
@@ -66,6 +67,7 @@ function readStoredPlannerStateDocument(value: unknown): PlannerStateDocumentV1 
   const pyroxene = value.pyroxene;
   const jankenProgress = normalizeJankenPlannerProgress(value.jankenProgress);
   const cardGameProgress = normalizeCardGamePlannerProgress(value.cardGameProgress);
+  const eventLocationProgress = normalizeEventLocationPlannerProgress(value.eventLocationProgress);
   if (
     !(pyroxene.resources === null || isRecord(pyroxene.resources)) ||
     !Array.isArray(pyroxene.records) ||
@@ -74,7 +76,8 @@ function readStoredPlannerStateDocument(value: unknown): PlannerStateDocumentV1 
     !isRecord(pyroxene.eventData) ||
     Object.values(value.eventShops).some((state) => !isRecord(state)) ||
     !jankenProgress ||
-    !cardGameProgress
+    !cardGameProgress ||
+    !eventLocationProgress
   ) {
     throw new Error("Unable to read planner state document");
   }
@@ -89,6 +92,7 @@ function readStoredPlannerStateDocument(value: unknown): PlannerStateDocumentV1 
     pyroxene: { ...pyroxene, options } as PlannerStateDocumentV1["pyroxene"],
     jankenProgress,
     ...(Object.keys(cardGameProgress).length > 0 ? { cardGameProgress } : {}),
+    ...(Object.keys(eventLocationProgress).length > 0 ? { eventLocationProgress } : {}),
     ap,
     ...(growth ? { growth } : {}),
   };

@@ -142,6 +142,12 @@ function inputFor(calculationPlan: CardGamePlan | null): EventShopControllerInpu
       calculationPlan,
       persistence: { isSaving: false, saveError: null, retrySave: () => undefined },
     },
+    eventLocation: {
+      plan: { targetRuns: 0, doneRuns: 0, opartsUid: null },
+      setPlan: () => undefined,
+      calculationPlan: null,
+      persistence: { isSaving: false, saveError: null, retrySave: () => undefined },
+    },
   };
 }
 

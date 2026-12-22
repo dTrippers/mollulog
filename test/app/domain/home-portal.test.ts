@@ -120,6 +120,7 @@ describe("getHomeEntryPoints", () => {
 
     for (const [minigameType, key] of [
       ["card_game", "card-game"],
+      ["event_location", "event-location"],
       ["janken", "janken"],
     ]) {
       expect(getHomeEntryPoints(shopEvent, minigameType, true).map((point) => point.key)).toEqual([
@@ -149,6 +150,7 @@ describe("getHomeEntryPoints", () => {
     const noShop = content({ uid: "no-shop", contentUid: null, shopContentUid: null });
     expect(getHomeEntryPoints(noShop, "card_flip", false)).toEqual([]);
     expect(getHomeEntryPoints(noShop, "card_game", false)).toEqual([]);
+    expect(getHomeEntryPoints(noShop, "event_location", false)).toEqual([]);
     expect(getHomeEntryPoints(noShop, "janken", false)).toEqual([]);
   });
 

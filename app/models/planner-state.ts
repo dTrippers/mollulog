@@ -9,9 +9,11 @@ import { type ApPlannerState, normalizeApPlannerState } from "~/domain/ap-planne
 import type { EventShopState } from "~/domain/event-shop-state";
 import { DEFAULT_GROWTH_SORT_ORDER, type GrowthSortOrder, isGrowthSortOrder } from "~/domain/growth-planner";
 import type { CardGamePlan } from "~/domain/event-shop/card-game";
+import type { EventLocationPlan } from "~/domain/event-shop/event-location";
 import {
   type JankenPlannerEntry,
   normalizeCardGamePlan,
+  normalizeEventLocationPlan,
   normalizeJankenPlannerProgress,
   type PlannerStateDocumentV1,
 } from "~/domain/planner-state";
@@ -34,6 +36,13 @@ export class InvalidCardGamePlanError extends Error {
   constructor() {
     super("Invalid card game plan.");
     this.name = "InvalidCardGamePlanError";
+  }
+}
+
+export class InvalidEventLocationPlanError extends Error {
+  constructor() {
+    super("Invalid event location plan.");
+    this.name = "InvalidEventLocationPlanError";
   }
 }
 
@@ -205,6 +214,50 @@ export async function saveCardGamePlan(
     );
   } catch (error) {
     if (error instanceof StaleCardGamePlanSignal) return error.stored;
+    throw error;
+  }
+}
+
+// Thrown inside the save's transaction to leave without writing; it carries the plan that is stored.
+class StaleEventLocationPlanSignal extends Error {
+  constructor(readonly stored: EventLocationPlan) {
+    super("The stored event location plan is newer.");
+  }
+}
+
+/**
+ * Saves the event location plan of one shop state when its `editedAt` is newer than the stored plan's; otherwise it writes
+ * nothing and returns the stored plan, as `saveCardGamePlan` does for the card game.
+ */
+export async function saveEventLocationPlan(
+  env: Pick<Env, "HYPERDRIVE">,
+  userId: number,
+  shopStateUid: string,
+  submitted: EventLocationPlan,
+  options: PlannerStateDatabaseOptions = {},
+): Promise<EventLocationPlan> {
+  const plan = normalizeEventLocationPlan(submitted);
+  if (!plan || plan.editedAt === undefined) throw new InvalidEventLocationPlanError();
+  const { editedAt } = plan;
+  try {
+    return await updatePostgresPlannerStateDocument(
+      env,
+      userId,
+      async (_tx, document) => {
+        const stored = document.eventLocationProgress?.[shopStateUid] ?? null;
+        if (stored && (stored.editedAt ?? -1) >= editedAt) throw new StaleEventLocationPlanSignal(stored);
+        return {
+          document: {
+            ...document,
+            eventLocationProgress: { ...document.eventLocationProgress, [shopStateUid]: plan },
+          },
+          result: plan,
+        };
+      },
+      { ...options, retryable: true },
+    );
+  } catch (error) {
+    if (error instanceof StaleEventLocationPlanSignal) return error.stored;
     throw error;
   }
 }

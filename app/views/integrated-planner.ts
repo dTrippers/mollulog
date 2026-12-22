@@ -58,6 +58,7 @@ export type IntegratedPlannerAccountState = {
   recruitmentOwnedSnapshot: RecruitmentOwnedSnapshot | null;
   jankenProgress: PlannerStateDocumentV1["jankenProgress"];
   cardGameProgress: NonNullable<PlannerStateDocumentV1["cardGameProgress"]>;
+  eventLocationProgress: NonNullable<PlannerStateDocumentV1["eventLocationProgress"]>;
   recruitmentCompletions: { eventUid: string; recruitmentGroupUid: string }[];
   apPlanner: ApPlannerState | null;
 };
@@ -295,6 +296,7 @@ async function loadAccountState(
         ),
         jankenProgress: plannerState.jankenProgress,
         cardGameProgress: plannerState.cardGameProgress ?? {},
+        eventLocationProgress: plannerState.eventLocationProgress ?? {},
         recruitmentCompletions,
         apPlanner: plannerState.ap,
       },

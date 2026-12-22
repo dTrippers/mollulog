@@ -936,6 +936,89 @@ export const cardGameLocale = {
   },
 };
 
+const formatCount = (value: number) => value.toLocaleString("ko-KR");
+
+// The event location minigame (`event_location`): the game calls it 아르바이트. The numbers in the sentences come from
+// the data the screen is given, never from the copy.
+export const eventLocationLocale = {
+  pageTitle: "아르바이트",
+  menuTitle: "아르바이트",
+  unavailable: "아르바이트 정보를 아직 사용할 수 없어요.",
+  invalid: "아르바이트 설정을 확인하지 못했어요.",
+  guide: {
+    title: "게임 방법",
+    eventPoints: "이벤트 포인트",
+    selectPlace: "장소 선택",
+    runDone: "1회 완료",
+    repeatNote: "하루 횟수 제한 없이 같은 장소를 반복할 수 있어요.",
+    student: "방문 학생",
+    relationship: "인연",
+    exp: (quantity: number) => `EXP +${formatCount(quantity)}`,
+    // `chance` is the lowest and highest eleph chance in percent; the same number twice is one chance.
+    rewardNote: (chance: { min: string; max: string } | null) =>
+      chance
+        ? `보유한 학생이 방문하면 인연 경험치를 받고, ${chance.min === chance.max ? chance.max : `${chance.min}~${chance.max}`}% 확률로 엘레프도 받아요.`
+        : "보유한 학생이 방문하면 인연 경험치를 받아요.",
+    runs: (runs: number) => `${formatCount(runs)}회`,
+    visitorCycle: (runs: number) => `${formatCount(runs)}회마다 교체`,
+    visitorNote: (runs: number) => `${formatCount(runs)}회마다 방문 학생이 바뀌어요.`,
+  },
+  plan: {
+    title: "플레이 계획",
+    targetRuns: "목표 횟수",
+    doneRuns: "완료한 횟수",
+    oparts: "모을 오파츠",
+    rankShortcut: (rank: number) => `랭크 ${rank}`,
+    allRewards: "누적 보상 전체",
+    decrease: (label: string) => `${label} 줄이기`,
+    increase: (label: string) => `${label} 늘리기`,
+  },
+  result: {
+    title: "계산 결과",
+    need: "필요 재화",
+    eventPoints: "이벤트 포인트",
+    ap: "AP",
+    apPending: "계산 중",
+    apFailed: "계산하지 못했어요",
+    apUnobtainable: "이벤트 포인트를 얻는 퀘스트 정보가 없어요",
+    apManual: "상점 계산기에 직접 입력한 이벤트 포인트를 써요",
+    runs: "횟수",
+    rank: "랭크",
+    memory: "추억",
+    memoryMark: "추억 열림",
+    bars: (target: number, rank: number) => `총 ${formatCount(target)}회, 랭크 ${rank} 도달`,
+    barTitle: (rank: number, runs: number | null, done: number, planned: number) =>
+      runs === null
+        ? `랭크 ${rank}: 완료 ${formatCount(done)}회, 예정 ${formatCount(planned)}회`
+        : `랭크 ${rank}: ${formatCount(runs)}회 중 완료 ${formatCount(done)}회, 예정 ${formatCount(planned)}회`,
+    missions: "미션 보상",
+    noMission: "미션 정보 없음",
+    average: "평균 보상",
+    none: "없음",
+  },
+  total: {
+    title: "누적 이벤트 포인트 보상",
+    progress: (points: number, max: number) => `${formatCount(points)} / ${formatCount(max)}`,
+    showAll: (count: number) => `${formatCount(count)}개 모두 보기`,
+    collapse: "접기",
+    reachedLabel: (points: number, reached: boolean) => `${formatCount(points)} 이벤트 포인트${reached ? " 달성" : ""}`,
+  },
+  save: {
+    invalidInput: "계획 내용을 확인해 주세요.",
+    loginRequired: "로그인이 필요해요.",
+    unreadableInput: "요청 내용을 읽지 못했어요.",
+    failed: "계획을 저장하지 못했어요.",
+    guestFailed: "브라우저에 계획을 저장하지 못했어요.",
+  },
+  shopCell: {
+    detailLink: "세부 설정",
+    noPlan: "계획을 세우지 않았어요",
+    summary: (target: number, done: number) =>
+      done > 0 ? `${formatCount(target)}회 · 완료 ${formatCount(done)}회` : `${formatCount(target)}회`,
+    pointsRequired: "필요 이벤트 포인트",
+  },
+};
+
 // The minigame tag on the home event banner and the 미래시 timeline. Keyed by every BAQL minigame type, so a type added to
 // `MinigameConfig["minigameType"]` fails typecheck until it is named here; null shows no tag.
 export const minigameTypeLabels: Record<MinigameConfig["minigameType"], string | null> = {
@@ -951,6 +1034,7 @@ export const minigameTypeLabels: Record<MinigameConfig["minigameType"], string |
   road_puzzle: "철도 연결",
   janken: "무술대회",
   card_game: "카드 게임",
+  event_location: "아르바이트",
 };
 
 export function minigameTypeLabel(minigameType: string): string | null {

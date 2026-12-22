@@ -56,6 +56,7 @@ export type HomeEntryPoint =
   | { key: "simulator"; label: "모집 시뮬레이션"; href: string }
   | { key: "card-flip"; label: "카드 뒤집기"; href: string }
   | { key: "card-game"; label: "카드 게임"; href: string }
+  | { key: "event-location"; label: "아르바이트"; href: string }
   | { key: "janken"; label: "천하게일 무술대회"; href: string }
   | { key: "treasure-hunt"; label: "보물찾기"; href: string }
   | { key: "road-puzzle"; label: "철도 연결"; href: string };
@@ -80,6 +81,9 @@ export function getHomeEntryPoints(
   }
   if (minigameType === "card_game" && shopAvailable) {
     points.push({ key: "card-game", label: "카드 게임", href: `/events/${content.uid}/shop/card-game` });
+  }
+  if (minigameType === "event_location" && shopAvailable) {
+    points.push({ key: "event-location", label: "아르바이트", href: `/events/${content.uid}/shop/event-location` });
   }
   if (minigameType === "janken" && shopAvailable) {
     points.push({ key: "janken", label: "천하게일 무술대회", href: `/events/${content.uid}/shop/janken` });

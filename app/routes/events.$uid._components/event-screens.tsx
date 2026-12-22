@@ -9,7 +9,14 @@ import {
 import type { ScreenTabItem } from "~/components/v2/layout";
 import { calendarDayDifference } from "~/domain/home-portal";
 import { formatInstant, isInstantAfter, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
-import { cardFlipLocale, cardGameLocale, jankenLocale, roadPuzzleLocale, treasureHuntLocale } from "~/locales/ko";
+import {
+  cardFlipLocale,
+  cardGameLocale,
+  eventLocationLocale,
+  jankenLocale,
+  roadPuzzleLocale,
+  treasureHuntLocale,
+} from "~/locales/ko";
 import type { ShopAvailableEvent } from "~/models/event-content";
 import type { PageSimulationAvailability } from "~/models/recruitment-pages.server";
 import type { EventShopAvailability } from "./event-shop-availability";
@@ -20,6 +27,7 @@ export type EventDetailTabKey =
   | "simulator"
   | "card-flip"
   | "card-game"
+  | "event-location"
   | "treasure-hunt"
   | "road-puzzle"
   | "janken";
@@ -35,6 +43,7 @@ export function getActiveEventDetailTab(pathname: string, uid: string): EventDet
   if (pathname === `/events/${uid}/recruitment-simulator`) return "simulator";
   if (pathname === `/events/${uid}/shop/card-flip`) return "card-flip";
   if (pathname === `/events/${uid}/shop/card-game`) return "card-game";
+  if (pathname === `/events/${uid}/shop/event-location`) return "event-location";
   if (pathname === `/events/${uid}/treasure-hunt`) return "treasure-hunt";
   if (pathname === `/events/${uid}/road-puzzle`) return "road-puzzle";
   if (pathname === `/events/${uid}/shop/janken`) return "janken";
@@ -116,6 +125,17 @@ export function buildEventScreens({
       description: MINIGAME_DESCRIPTION,
       Icon: RectangleStackIcon,
       link: `/events/${uid}/shop/card-game`,
+      disabled: shopDisabled,
+      disabledReason: shopDisabledReason,
+    });
+  }
+  if (minigameType === "event_location") {
+    screens.push({
+      key: "event-location",
+      text: eventLocationLocale.menuTitle,
+      description: MINIGAME_DESCRIPTION,
+      Icon: RectangleStackIcon,
+      link: `/events/${uid}/shop/event-location`,
       disabled: shopDisabled,
       disabledReason: shopDisabledReason,
     });

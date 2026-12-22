@@ -39,12 +39,23 @@ import type { MinigameConfig, ShopResource, Stage } from "~/domain/event-shop";
 import { calculateShopApRequirement } from "~/domain/event-shop/calculations/calculate-shop-ap";
 import { cardGameRemaining, type CardGamePlan } from "~/domain/event-shop/card-game";
 import { cardGameFixtureView } from "~/domain/event-shop/card-game-fixture";
+import {
+  deriveEventLocationModel,
+  type EventLocationPlan,
+  eventLocationRemaining,
+} from "~/domain/event-shop/event-location";
+import { transformEventLocation } from "~/models/event-location-content";
 import { createDefaultEventShopState } from "~/domain/event-shop-state";
 import { createDefaultJankenPlannerEntry, deriveJankenPlan } from "~/domain/event-shop/janken";
 import { type ApPlannerCalculation, calculateApPlannerEvent } from "~/domain/ap-planner";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
 import { defaultPyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import { ResourceTypeEnum } from "~/graphql/graphql";
+import {
+  eventLocationBaqlSource,
+  eventLocationMissionsSource,
+  eventLocationStageTotalRewardsSource,
+} from "../domain/fixtures/event-location-862";
 import { janken860Fixture } from "../domain/fixtures/janken-860";
 import ApPlannerRoute from "~/routes/utils.ap";
 import type { IntegratedPlannerShopEvent } from "~/views/integrated-planner";
@@ -93,6 +104,7 @@ function loaderData(overriddenRequiredQuantities: Record<string, number> = {}) {
       ],
       jankenProgress: {},
       cardGameProgress: {},
+      eventLocationProgress: {},
     },
     shopEvents: [previous, next].map((event) => ({
       timelineUid: event.uid,
@@ -380,6 +392,112 @@ describe("AP planner route", () => {
 
       expect(card?.calculation).toBeNull();
       expect(card?.rewardDataPending).toBe(true);
+    });
+  });
+
+  describe("an event location event", () => {
+    const eventLocation = transformEventLocation(
+      eventLocationBaqlSource as never,
+      eventLocationMissionsSource as never,
+      eventLocationStageTotalRewardsSource as never,
+    );
+    if (eventLocation.status !== "available") throw new Error("the fixture must be available");
+    const model = (() => {
+      const derived = deriveEventLocationModel(eventLocation.config);
+      if (!derived) throw new Error("the fixture must have a model");
+      return derived;
+    })();
+    const points = eventLocation.config.runCost;
+    const minigameConfig: MinigameConfig = {
+      minigameType: "event_location",
+      payment: points,
+      payments: [],
+      rewardGroups: [],
+      eventLocation,
+    };
+    const pointsResource = { type: ResourceTypeEnum.Item, uid: points.resourceUid, name: "이벤트 포인트" };
+    // A quest that pays 100 event points for 20 AP.
+    const quest: Stage = {
+      uid: "points-quest",
+      entryAp: 20,
+      index: "9-1",
+      difficulty: 1,
+      rewards: [
+        {
+          amount: 100,
+          rewardRequirement: null,
+          chance: null,
+          item: { ...pointsResource, category: "coin", rarity: 1, resourceType: ResourceTypeEnum.Item },
+        },
+      ],
+    };
+    // A shop item that costs 10 event points, so the shop calculator has a target for the plan's points to add to.
+    const shopResource: ShopResource = {
+      uid: "points-item",
+      resource: { type: ResourceTypeEnum.Item, uid: "points-item-resource", name: "points-item-resource", rarity: 1 },
+      resourceAmount: 1,
+      paymentResource: pointsResource,
+      purchaseTiers: [{ tierIndex: 1, startQuantity: 0, quantity: 1, unitPrice: 10, paymentResource: pointsResource }],
+      shopAmount: 1,
+    };
+    const plan = (targetRuns: number, doneRuns = 0): EventLocationPlan => ({ targetRuns, doneRuns, opartsUid: "110" });
+
+    function eventLocationData(saved: EventLocationPlan | null) {
+      const data = loaderData();
+      const shop = data.shopEvents[1] as unknown as IntegratedPlannerShopEvent;
+      const shopState = shop.accountState;
+      if (!shopState) throw new Error("Expected AP shop fixture.");
+      shop.shopStateUid = "next-shop";
+      shop.content = { stages: [quest as never], shopResources: [shopResource], eventRewardBonus: [], minigameConfig };
+      shop.accountState = {
+        ...shopState,
+        includeFirstClear: false,
+        itemQuantities: { [shopResource.uid]: 1 },
+        enabledStages: { [quest.uid]: true },
+      };
+      if (saved) (data.accountState.eventLocationProgress as Record<string, EventLocationPlan>)["next-shop"] = saved;
+      return { data, shopState: shop.accountState };
+    }
+
+    // What the shop calculator asks of the same plan: the event points and the rewards of the runs not marked done.
+    function shopCalculatorAp(saved: EventLocationPlan, shopState: NonNullable<IntegratedPlannerShopEvent["accountState"]>) {
+      const remaining = eventLocationRemaining(model, saved);
+      return calculateShopApRequirement({
+        state: { ...shopState, minigamePlayCount: remaining.runs },
+        stages: [quest],
+        shopResources: [shopResource],
+        appliedBonusRatio: {},
+        minigamePaymentCosts: remaining.runs > 0 ? [remaining.cost] : [],
+        minigameRewards: remaining.rewards,
+        minigameConfig,
+      });
+    }
+
+    it("counts the saved plan's remaining runs' event points, as the shop calculator does", () => {
+      const { data, shopState } = eventLocationData(plan(28));
+      const expected = shopCalculatorAp(plan(28), shopState);
+      // The 10 points of the shop item and the 14,000 of the plan: 14,010 points are 141 quests of 20 AP.
+      expect(expected.totalApWithExtras).toBe(2820);
+
+      const card = renderNextCard(data);
+
+      expect(card?.calculationError).toBeNull();
+      expect(card?.calculation?.requiredAp).toBe(expected.totalApWithExtras);
+    });
+
+    it("leaves the runs marked done out", () => {
+      const { data, shopState } = eventLocationData(plan(28, 8));
+      const expected = shopCalculatorAp(plan(28, 8), shopState);
+      // 20 runs remain, which are 10,000 points; with the shop item, 10,010 points are 101 quests of 20 AP.
+      expect(expected.totalApWithExtras).toBe(2020);
+      expect(renderNextCard(data)?.calculation?.requiredAp).toBe(expected.totalApWithExtras);
+    });
+
+    it("plans no event location run without a saved plan, as the shop calculator does", () => {
+      const { data, shopState } = eventLocationData(null);
+      const expected = shopCalculatorAp({ targetRuns: 0, doneRuns: 0, opartsUid: null }, shopState);
+      expect(expected.totalApWithExtras).toBe(20);
+      expect(renderNextCard(data)?.calculation?.requiredAp).toBe(20);
     });
   });
 

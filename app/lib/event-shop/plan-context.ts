@@ -11,6 +11,7 @@ import type {
 } from "~/domain/event-shop";
 import type { CalculationResult } from "~/domain/event-shop/calculations";
 import type { CardGamePlan, CardGameShop } from "~/domain/event-shop/card-game";
+import type { EventLocationPlan } from "~/domain/event-shop/event-location";
 import type { JankenDefaultProgress, JankenEvaluation } from "~/domain/event-shop/janken";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
 import type { ClueSearchExchange } from "~/domain/event-shop/clue-search";
@@ -51,6 +52,21 @@ export type CardGamePlanPersistenceState = {
   retrySave: () => void;
 };
 
+export type EventLocationPlanPersistenceState = {
+  isSaving: boolean;
+  saveError: string | null;
+  retrySave: () => void;
+};
+
+// The AP the event location plan adds to the shop plan, or why it is not known. `manual`: the shop calculator holds an event
+// point quantity the user typed, which replaces what any plan adds.
+export type EventLocationApState =
+  | { status: "ready"; ap: number }
+  | { status: "pending" }
+  | { status: "failed" }
+  | { status: "unobtainable" }
+  | { status: "manual" };
+
 export type EventShopPlanContext = {
   stages: Stage[];
   shopResources: ShopResource[];
@@ -79,6 +95,14 @@ export type EventShopPlanContext = {
   // The shop currency the card game pays and the shop calculator's numbers for it; null when the card game pays none.
   cardGameShop: CardGameShop | null;
   cardGamePersistence: CardGamePlanPersistenceState;
+  // The event location plan being edited, stored apart from the shop plan.
+  eventLocationPlan: EventLocationPlan;
+  setEventLocationPlan: (plan: EventLocationPlan) => void;
+  // The plan the shop calculator counts; null until the event location has a plan.
+  eventLocationCalculationPlan: EventLocationPlan | null;
+  // The AP the plan adds to the shop plan; null when the event has no usable event location.
+  eventLocationAp: EventLocationApState | null;
+  eventLocationPersistence: EventLocationPlanPersistenceState;
   state: ShopState;
   actions: ShopActions;
   minigameConfig: MinigameConfig | null;
