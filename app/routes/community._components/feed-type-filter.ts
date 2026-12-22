@@ -14,31 +14,44 @@ export function isCommunityVisiblePostType(type: string): type is CommunityVisib
   return COMMUNITY_VISIBLE_POST_TYPES.includes(type as CommunityVisiblePostType);
 }
 
-// The types the address asks for, once each and in the chips' order. Unknown values are ignored. An address with none,
-// or with all five, is the unfiltered feed and reads as an empty list.
+// The types the address asks for, once each and in the chips' order. Unknown values are ignored.
 export function parseSelectedPostTypes(searchParams: URLSearchParams): CommunityVisiblePostType[] {
   const requested = new Set(searchParams.getAll("type").filter(isCommunityVisiblePostType));
-  const selected = COMMUNITY_VISIBLE_POST_TYPES.filter((type) => requested.has(type));
-  return selected.length === COMMUNITY_VISIBLE_POST_TYPES.length ? [] : selected;
+  return COMMUNITY_VISIBLE_POST_TYPES.filter((type) => requested.has(type));
 }
 
-// What the loader asks the database for: the selected types, or all of them when nothing narrows the feed.
-export function getFeedQueryPostTypes(selected: readonly CommunityVisiblePostType[]): CommunityVisiblePostType[] {
-  return selected.length === 0 ? [...COMMUNITY_VISIBLE_POST_TYPES] : [...selected];
+// The types that get a chip. Walkthroughs have too few posts for one, and recruitment results only have one for a viewer
+// who can see them: for a guest, or with the setting that hides them, the chip would open an empty list. Both stay in the
+// unfiltered feed. A type the address already selects keeps its chip, so the visitor sees it and can turn it off.
+export function getFeedChipTypes(
+  selected: readonly CommunityVisiblePostType[],
+  { recruitmentResultsVisible }: { recruitmentResultsVisible: boolean },
+): CommunityVisiblePostType[] {
+  return COMMUNITY_VISIBLE_POST_TYPES.filter((type) => {
+    if (selected.includes(type)) {
+      return true;
+    }
+    return type === "recruitment_result" ? recruitmentResultsVisible : type !== "walkthrough_timeline";
+  });
 }
 
-// Pressing a type chip. From the unfiltered feed it narrows to just that type, otherwise it adds or removes the type.
-// Ending with none, or with all five, is the unfiltered feed again.
+// What the loader asks the database for: the selected types, or every type when nothing narrows the feed, which is with
+// no chip pressed and also with all of them pressed.
+export function getFeedQueryPostTypes(
+  selected: readonly CommunityVisiblePostType[],
+  viewer: { recruitmentResultsVisible: boolean },
+): CommunityVisiblePostType[] {
+  const narrowed = selected.length > 0 && selected.length < getFeedChipTypes(selected, viewer).length;
+  return narrowed ? [...selected] : [...COMMUNITY_VISIBLE_POST_TYPES];
+}
+
+// Pressing a type chip adds or removes the type.
 export function toggleSelectedPostType(
   selected: readonly CommunityVisiblePostType[],
   type: CommunityVisiblePostType,
 ): CommunityVisiblePostType[] {
-  if (selected.length === 0) {
-    return [type];
-  }
   const next = selected.includes(type) ? selected.filter((current) => current !== type) : [...selected, type];
-  const ordered = COMMUNITY_VISIBLE_POST_TYPES.filter((current) => next.includes(current));
-  return ordered.length === COMMUNITY_VISIBLE_POST_TYPES.length ? [] : ordered;
+  return COMMUNITY_VISIBLE_POST_TYPES.filter((current) => next.includes(current));
 }
 
 // The feed's address for a selection. Other parameters stay; the page starts over because the list is a different one.

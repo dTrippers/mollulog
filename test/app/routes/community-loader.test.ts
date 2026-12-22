@@ -18,9 +18,9 @@ const mockHide = getHideRecruitmentOpinions as jest.MockedFunction<typeof getHid
 const mockFeedPage = getCommunityFeedPage as jest.MockedFunction<typeof getCommunityFeedPage>;
 const mockEnrich = enrichCommunityFeedPosts as jest.MockedFunction<typeof enrichCommunityFeedPosts>;
 
-function callLoader() {
+function callLoader(search = "") {
   return loader({
-    request: new Request("https://mollulog.test/community"),
+    request: new Request(`https://mollulog.test/community${search}`),
     context: { cloudflare: { env: {} as Env, ctx: {} as ExecutionContext } },
     params: {},
   } as never);
@@ -34,25 +34,30 @@ beforeEach(() => {
 });
 
 describe("community loader", () => {
-  it("does not wait for the viewer's setting before it answers, and returns it with the feed", async () => {
-    let resolveHide: (value: boolean) => void = () => undefined;
-    mockHide.mockReturnValue(new Promise<boolean>((resolve) => (resolveHide = resolve)));
+  it("answers with the viewer's setting before the feed has loaded, and queries the feed with it", async () => {
+    mockHide.mockResolvedValue(false);
+    mockFeedPage.mockReturnValue(new Promise(() => undefined) as never);
 
-    // The loader answers while the setting is still being read: the page and its filter draw first.
     const data = await callLoader();
-    expect(mockFeedPage).not.toHaveBeenCalled();
-    resolveHide(false);
-    expect(await data.feed).toMatchObject({ failed: false, hideRecruitmentOpinions: false });
+    expect(data.hideRecruitmentOpinions).toBe(false);
     expect(mockFeedPage).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ hideRecruitmentOpinions: false }),
     );
   });
 
+  it("asks for every type when a viewer without recruitment results has all of their chips pressed", async () => {
+    mockHide.mockResolvedValue(true);
+    await (await callLoader("?type=student_review&type=event_opinion&type=youtube_video")).feed;
+    const postTypes = (mockFeedPage.mock.calls[0]?.[1] as { postTypes: string[] }).postTypes;
+    expect(postTypes).toHaveLength(5);
+  });
+
   it("answers a feed that failed, and queries no posts, when the setting cannot be read", async () => {
     mockHide.mockRejectedValue(new Error("db down"));
 
     const data = await callLoader();
+    expect(data.hideRecruitmentOpinions).toBeNull();
     expect(await data.feed).toMatchObject({ failed: true, posts: [] });
     expect(mockFeedPage).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledTimes(1);

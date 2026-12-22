@@ -173,3 +173,33 @@ describe("a like that is answered while another type is loading", () => {
     expect(loads).toEqual([""]);
   });
 });
+
+describe("the type buttons when another type fails to load", () => {
+  it("keep 모집 결과 for a viewer who sees recruitment results", async () => {
+    let loads = 0;
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/community",
+          Component: CommunityPage,
+          loader: ({ request }) => {
+            loads += 1;
+            return {
+              postTypes: new URL(request.url).searchParams.getAll("type"),
+              // A load that failed cannot tell the setting.
+              hideRecruitmentOpinions: loads === 1 ? false : null,
+              now: NOW,
+              feed: Promise.resolve(feedPage(1, "all", loads > 1)),
+            };
+          },
+        },
+      ],
+      { initialEntries: ["/community"] },
+    );
+    render(<RouterProvider router={router} />);
+    await screen.findByText("all");
+    fireEvent.click(screen.getByRole("button", { name: "학생 평가" }));
+    await screen.findByText("피드를 불러오지 못했어요.");
+    expect(screen.getByRole("button", { name: "모집 결과" })).toBeTruthy();
+  });
+});

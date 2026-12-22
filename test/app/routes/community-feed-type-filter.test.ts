@@ -2,6 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import {
   buildFeedPageUrl,
   buildFeedTypeUrl,
+  getFeedChipTypes,
   getFeedQueryPostTypes,
   parseFeedPage,
   parseSelectedPostTypes,
@@ -17,18 +18,52 @@ describe("parseSelectedPostTypes", () => {
     );
   });
 
-  it("ignores unknown types, and an address with none left is the unfiltered feed", () => {
+  it("ignores unknown types", () => {
     expect(parseSelectedPostTypes(params("type=nope&type=event_opinion"))).toEqual(["event_opinion"]);
     expect(parseSelectedPostTypes(params("type=nope"))).toEqual([]);
     expect(parseSelectedPostTypes(params(""))).toEqual([]);
   });
 
-  it("reads all five types as the unfiltered feed", () => {
+  it("keeps an address that selects every type as it is", () => {
     const all =
       "type=student_review&type=event_opinion&type=youtube_video&type=recruitment_result&type=walkthrough_timeline";
-    expect(parseSelectedPostTypes(params(all))).toEqual([]);
-    expect(getFeedQueryPostTypes([])).toHaveLength(5);
-    expect(getFeedQueryPostTypes(["youtube_video"])).toEqual(["youtube_video"]);
+    expect(parseSelectedPostTypes(params(all))).toHaveLength(5);
+  });
+});
+
+const seesResults = { recruitmentResultsVisible: true };
+const noResults = { recruitmentResultsVisible: false };
+
+describe("getFeedChipTypes", () => {
+  it("has no chip for walkthroughs, and one for recruitment results only for a viewer who can see them", () => {
+    expect(getFeedChipTypes([], seesResults)).toEqual([
+      "student_review",
+      "event_opinion",
+      "youtube_video",
+      "recruitment_result",
+    ]);
+    expect(getFeedChipTypes([], noResults)).toEqual(["student_review", "event_opinion", "youtube_video"]);
+  });
+
+  it("keeps the chip of a type that the address already selects, so it can be turned off", () => {
+    expect(getFeedChipTypes(["walkthrough_timeline"], noResults)).toContain("walkthrough_timeline");
+    expect(getFeedChipTypes(["recruitment_result"], noResults)).toContain("recruitment_result");
+  });
+});
+
+describe("getFeedQueryPostTypes", () => {
+  it("asks for every type, also those without a chip, when none or all of the chips are pressed", () => {
+    expect(getFeedQueryPostTypes([], noResults)).toHaveLength(5);
+    expect(getFeedQueryPostTypes(["student_review", "event_opinion", "youtube_video"], noResults)).toHaveLength(5);
+    expect(
+      getFeedQueryPostTypes(["student_review", "event_opinion", "youtube_video", "recruitment_result"], seesResults),
+    ).toHaveLength(5);
+  });
+
+  it("asks for the pressed types otherwise", () => {
+    expect(getFeedQueryPostTypes(["youtube_video"], noResults)).toEqual(["youtube_video"]);
+    expect(getFeedQueryPostTypes(["student_review", "event_opinion", "youtube_video"], seesResults)).toHaveLength(3);
+    expect(getFeedQueryPostTypes(["walkthrough_timeline"], noResults)).toEqual(["walkthrough_timeline"]);
   });
 });
 
@@ -45,13 +80,12 @@ describe("toggleSelectedPostType", () => {
     expect(toggleSelectedPostType(["youtube_video"], "youtube_video")).toEqual([]);
   });
 
-  it("returns to the unfiltered feed when the fifth type is turned on", () => {
-    expect(
-      toggleSelectedPostType(
-        ["student_review", "event_opinion", "youtube_video", "recruitment_result"],
-        "walkthrough_timeline",
-      ),
-    ).toEqual([]);
+  it("keeps every type pressed when the last one is turned on", () => {
+    expect(toggleSelectedPostType(["student_review", "event_opinion"], "youtube_video")).toEqual([
+      "student_review",
+      "event_opinion",
+      "youtube_video",
+    ]);
   });
 });
 

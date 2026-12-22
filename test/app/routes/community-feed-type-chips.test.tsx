@@ -14,19 +14,20 @@ jest.mock("~/lib/google-analytics-events.client", () => ({
 import { FeedTypeChips } from "~/routes/community._components/FeedTypeChips";
 import { parseSelectedPostTypes } from "~/routes/community._components/feed-type-filter";
 
-function Page() {
+function Page({ recruitmentResultsVisible = true }: { recruitmentResultsVisible?: boolean }) {
   const location = useLocation();
   const selected = parseSelectedPostTypes(new URLSearchParams(location.search));
   return (
     <>
-      <FeedTypeChips selected={selected} />
+      <FeedTypeChips selected={selected} recruitmentResultsVisible={recruitmentResultsVisible} />
       <output data-testid="url">{`${location.pathname}${location.search}`}</output>
     </>
   );
 }
 
-function renderAt(url: string) {
-  const router = createMemoryRouter([{ path: "/community", element: <Page /> }], { initialEntries: [url] });
+function renderAt(url: string, recruitmentResultsVisible = true) {
+  const element = <Page recruitmentResultsVisible={recruitmentResultsVisible} />;
+  const router = createMemoryRouter([{ path: "/community", element }], { initialEntries: [url] });
   render(<RouterProvider router={router} />);
 }
 
@@ -38,36 +39,50 @@ describe("FeedTypeChips", () => {
     trackGoogleAnalyticsEvent.mockClear();
   });
 
-  it("presses only 모든 컨텐츠 when no type is selected", async () => {
+  const names = () => screen.getAllByRole("button").map((button) => button.textContent);
+
+  it("presses nothing when no type is selected", async () => {
     renderAt("/community");
     await screen.findByRole("group", { name: "컨텐츠 종류" });
-    expect(pressed("모든 컨텐츠")).toBe("true");
-    expect(pressed("학생 평가")).toBe("false");
+    expect(names()).toEqual(["학생 평가", "이벤트 의견", "영상 컨텐츠", "모집 결과"]);
+    expect(names().map((name) => pressed(name as string))).toEqual(["false", "false", "false", "false"]);
+  });
+
+  it("leaves 모집 결과 out for a viewer who cannot see recruitment results", async () => {
+    renderAt("/community", false);
+    await screen.findByRole("group", { name: "컨텐츠 종류" });
+    expect(names()).toEqual(["학생 평가", "이벤트 의견", "영상 컨텐츠"]);
+  });
+
+  it("shows the chip of a type that only the address selects, pressed, until it is turned off", async () => {
+    renderAt("/community?type=walkthrough_timeline", false);
+    fireEvent.click(await screen.findByRole("button", { name: "공략/타임라인", pressed: true }));
+    expect(url()).toBe("/community");
+    expect(screen.queryByRole("button", { name: "공략/타임라인" })).toBeNull();
   });
 
   it("narrows to one type on the first press, adds a second on the next, and drops page", async () => {
     renderAt("/community?page=3");
     fireEvent.click(await screen.findByRole("button", { name: "영상 컨텐츠" }));
     expect(url()).toBe("/community?type=youtube_video");
-    expect(pressed("모든 컨텐츠")).toBe("false");
     expect(pressed("영상 컨텐츠")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "학생 평가" }));
     expect(url()).toBe("/community?type=student_review&type=youtube_video");
   });
 
-  it("returns to the unfiltered feed when the last type is turned off or 모든 컨텐츠 is pressed", async () => {
+  it("returns to the unfiltered feed when the last type is turned off", async () => {
     renderAt("/community?type=youtube_video");
     fireEvent.click(await screen.findByRole("button", { name: "영상 컨텐츠" }));
     expect(url()).toBe("/community");
-    fireEvent.click(screen.getByRole("button", { name: "학생 평가" }));
-    fireEvent.click(screen.getByRole("button", { name: "모든 컨텐츠" }));
-    expect(url()).toBe("/community");
   });
 
-  it("returns to the unfiltered feed when all five types are on", async () => {
-    renderAt("/community?type=student_review&type=event_opinion&type=youtube_video&type=recruitment_result");
-    fireEvent.click(await screen.findByRole("button", { name: "공략/타임라인" }));
-    expect(url()).toBe("/community");
+  it("keeps all of them pressed when the last one is turned on", async () => {
+    renderAt("/community?type=student_review&type=event_opinion&type=youtube_video");
+    fireEvent.click(await screen.findByRole("button", { name: "모집 결과" }));
+    expect(url()).toBe(
+      "/community?type=student_review&type=event_opinion&type=youtube_video&type=recruitment_result",
+    );
+    expect(names().map((name) => pressed(name as string))).toEqual(["true", "true", "true", "true"]);
   });
 
   it("sends one filter_apply event for each press that changes the filter", async () => {
@@ -83,7 +98,7 @@ describe("FeedTypeChips", () => {
     // The route's own loader answers with the selection of the address, as the feed's loader does, but only when released.
     function LoadedPage() {
       const loaded = useLoaderData() as { postTypes: ReturnType<typeof parseSelectedPostTypes> };
-      return <FeedTypeChips selected={loaded.postTypes} />;
+      return <FeedTypeChips selected={loaded.postTypes} recruitmentResultsVisible />;
     }
     const router = createMemoryRouter(
       [
@@ -107,7 +122,6 @@ describe("FeedTypeChips", () => {
     fireEvent.click(await screen.findByRole("button", { name: "영상 컨텐츠" }));
     // The loader has not answered, yet the pressed state already follows the destination.
     expect(pressed("영상 컨텐츠")).toBe("true");
-    expect(pressed("모든 컨텐츠")).toBe("false");
     fireEvent.click(screen.getByRole("button", { name: "학생 평가" }));
     expect(pressed("영상 컨텐츠")).toBe("true");
     expect(pressed("학생 평가")).toBe("true");

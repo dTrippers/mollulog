@@ -2,11 +2,11 @@ import { useEffect, useRef } from "react";
 import { useNavigate, useNavigation, useSearchParams } from "react-router";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { COMMUNITY_VISIBLE_POST_TYPES } from "~/views/community";
 import {
   buildFeedTypeUrl,
   COMMUNITY_POST_TYPE_LABELS,
   type CommunityVisiblePostType,
+  getFeedChipTypes,
   parseSelectedPostTypes,
   toggleSelectedPostType,
 } from "./feed-type-filter";
@@ -30,10 +30,16 @@ function showFirstSelected(row: HTMLElement) {
   }
 }
 
-// The feed's kinds as buttons. "모든 컨텐츠" is on while nothing narrows the feed. Each press goes to the new address,
+// The feed's kinds as buttons. With none or all of them pressed the feed shows everything. Each press goes to the new address,
 // which starts the list over from its first page. While that navigation is pending, the buttons already show (and the
 // next press builds on) the address being loaded, so a quick second tap does not drop the first.
-export function FeedTypeChips({ selected: loaded }: { selected: readonly CommunityVisiblePostType[] }) {
+export function FeedTypeChips({
+  selected: loaded,
+  recruitmentResultsVisible,
+}: {
+  selected: readonly CommunityVisiblePostType[];
+  recruitmentResultsVisible: boolean;
+}) {
   const navigate = useNavigate();
   const navigation = useNavigation();
   const [searchParams] = useSearchParams();
@@ -43,7 +49,6 @@ export function FeedTypeChips({ selected: loaded }: { selected: readonly Communi
     navigation.state !== "idle" && navigation.location?.pathname === "/community" ? navigation.location : null;
   const params = pending ? new URLSearchParams(pending.search) : searchParams;
   const selected = pending ? parseSelectedPostTypes(params) : loaded;
-  const unfiltered = selected.length === 0;
   const selectionKey = selected.join(",");
 
   // The first selected button shows on the first draw and whenever the selection changes by other means than a press
@@ -73,18 +78,7 @@ export function FeedTypeChips({ selected: loaded }: { selected: readonly Communi
       aria-label="컨텐츠 종류"
       className="relative flex gap-2 overflow-x-auto py-1 [scrollbar-width:none] @max-[48rem]/page-available:px-(--v2-gutter) [&::-webkit-scrollbar]:hidden"
     >
-      <ToggleChip
-        pressed={unfiltered}
-        onPressedChange={() => {
-          if (!unfiltered) {
-            go([]);
-          }
-        }}
-        className="shrink-0 px-3"
-      >
-        모든 컨텐츠
-      </ToggleChip>
-      {COMMUNITY_VISIBLE_POST_TYPES.map((type) => (
+      {getFeedChipTypes(selected, { recruitmentResultsVisible }).map((type) => (
         <ToggleChip
           key={type}
           pressed={selected.includes(type)}
