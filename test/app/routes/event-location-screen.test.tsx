@@ -95,6 +95,13 @@ describe("EventLocationScreen", () => {
     expect(name.split(t.result.memoryMark)).toHaveLength(5);
   });
 
+  it("names only the memories the plan reaches as open", () => {
+    render(<Interactive initial={{ targetRuns: 1, doneRuns: 0, opartsUid: "110" }} />);
+    const name = screen.getByRole("img", { name: /랭크 2 도달/ }).getAttribute("aria-label") ?? "";
+    expect(name.split(t.result.memoryMark)).toHaveLength(2);
+    expect(name).toContain(`${t.result.barTitle(2, 2, 0, 0)}, ${t.result.memoryMark}`);
+  });
+
   it("says why there is no AP instead of showing 0", () => {
     for (const [ap, text] of [
       [{ status: "pending" }, t.result.apPending],

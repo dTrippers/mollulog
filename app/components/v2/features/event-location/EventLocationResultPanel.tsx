@@ -78,8 +78,8 @@ function RankBars({ model, evaluation }: { model: EventLocationModel; evaluation
   const description = [
     t.bars(evaluation.targetRuns, evaluation.rank),
     ...evaluation.columns.map(
-      ({ rank, runs, done, planned, collection }) =>
-        `${t.barTitle(rank, runs, done, planned)}${collection ? `, ${t.memoryMark}` : ""}`,
+      ({ rank, runs, done, planned, collection, reached }) =>
+        `${t.barTitle(rank, runs, done, planned)}${collection && reached ? `, ${t.memoryMark}` : ""}`,
     ),
   ].join(". ");
   const cellClassName = { done: "bg-v2-success", planned: "bg-v2-accent", empty: "bg-v2-inset" } as const;
