@@ -132,16 +132,41 @@ describe("Google Analytics events", () => {
     });
   });
 
+  it("keeps only the fixed surface and target values of the navigation events", () => {
+    const sanitize = (name: Parameters<typeof sanitizeGoogleAnalyticsEventParameters>[0], parameters: unknown) =>
+      sanitizeGoogleAnalyticsEventParameters(name, parameters, false);
+
+    for (const surface of ["menu", "favorite", "rail", "flyout", "mobile_tab", "more"]) {
+      expect(sanitize("nav_menu_click", { menu_id: "events", surface })).toMatchObject({ menu_id: "events", surface });
+    }
+    expect(sanitize("nav_menu_click", { menu_id: "events", surface: "/events?x=1" })).not.toHaveProperty("surface");
+    expect(sanitize("nav_menu_click", { menu_id: "events" })).not.toHaveProperty("surface");
+
+    for (const target of ["event", "raid"]) {
+      expect(sanitize("nav_now_card_click", { target })).toMatchObject({ target });
+    }
+    // No free text and no ids: an event uid or a title is dropped.
+    const rejected = sanitize("nav_now_card_click", { target: "fx-event-123", uid: "fx-event-123" });
+    expect(rejected).not.toHaveProperty("target");
+    expect(rejected).not.toHaveProperty("uid");
+  });
+
   it("does not forward runtime-added keys or send when GA is unavailable", () => {
     const gtag = jest.fn();
     Object.defineProperty(window, "gtag", { configurable: true, value: gtag });
     setGoogleAnalyticsLoggedIn(true);
 
-    trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: "students", arbitrary: "secret" } as unknown as {
+    trackGoogleAnalyticsEvent("nav_menu_click", {
+      menu_id: "students",
+      surface: "menu",
+      arbitrary: "secret",
+    } as unknown as {
       menu_id: "students";
+      surface: "menu";
     });
     expect(gtag).toHaveBeenCalledWith("event", "nav_menu_click", {
       menu_id: "students",
+      surface: "menu",
       logged_in: true,
       page_location: "https://mollulog.net/test",
       page_title: "/test",

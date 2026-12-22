@@ -9,6 +9,11 @@ import {
 } from "~/lib/google-analytics.client";
 
 const menuIds = [...NAVIGATION_MENU_IDS, "more"] as const;
+// Where a navigation menu click came from: the group lists of the desktop sidebar, its favorites list, the rail's own
+// home and guide links, a rail flyout, a tab of the mobile bottom bar, or the /more screen.
+const navMenuSurfaces = ["menu", "favorite", "rail", "flyout", "mobile_tab", "more"] as const;
+// The "what is on now" card of the expanded desktop sidebar: the event and the raid season.
+const navNowCardTargets = ["event", "raid"] as const;
 const filterKeys = [
   "difficulty",
   "defenseType",
@@ -55,7 +60,8 @@ const filterKeys = [
 ] as const;
 
 const eventRules = {
-  nav_menu_click: { menu_id: menuIds },
+  nav_menu_click: { menu_id: menuIds, surface: navMenuSurfaces },
+  nav_now_card_click: { target: navNowCardTargets },
   search: {
     scope: ["global", "students", "my_students", "events", "furniture", "resources"],
     result_bucket: ["0", "1-5", "6+"],
@@ -131,6 +137,8 @@ type RuleValue<Rule> = Rule extends readonly (infer Value extends string)[]
 export type GoogleAnalyticsEventParameters<Event extends GoogleAnalyticsEventName> = {
   [Key in keyof EventRules[Event]]: RuleValue<EventRules[Event][Key]>;
 };
+export type NavMenuClickSurface = (typeof navMenuSurfaces)[number];
+export type NavNowCardClickTarget = (typeof navNowCardTargets)[number];
 export type AnalyticsAuthMethod = "google" | "github" | "discord" | "passkey";
 export type RecruitmentResultAnalyticsAction =
   | "complete"

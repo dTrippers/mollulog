@@ -752,11 +752,87 @@ export function getNavigationCatalog({
   });
 }
 
+export type DesktopNavigationSection = {
+  id: NavigationGroupId;
+  name: string;
+  TitleMark?: IconComponent;
+  // Every menu of the group in desktop order. The first `primaryCount` stand in one column with their icons; the rest
+  // follow in two columns without icons. The rail flyouts list all of them in one column in this order.
+  items: NavigationItem[];
+  primaryCount: number;
+};
+
 export type DesktopNavigation = {
   homeItem: NavigationItem;
   guideItem: NavigationItem;
-  groups: { id: NavigationGroupId; name: string; TitleMark?: IconComponent; items: NavigationItem[] }[];
+  groups: DesktopNavigationSection[];
 };
+
+// The desktop sidebar and its rail flyouts order the groups like this. /more, search and the mobile tabs keep
+// NAVIGATION_GROUPS' order. A group missing here follows the listed ones.
+export const DESKTOP_NAVIGATION_GROUP_ORDER: readonly NavigationGroup["id"][] = [
+  "game",
+  "planner",
+  "personal",
+  "ai",
+  "community",
+  "news",
+];
+
+// A group with this many available menus or fewer stands in one column.
+export const DESKTOP_SINGLE_COLUMN_MAX_MENUS = 6;
+// A larger group keeps at most this many main menus in one column. The rest go to two columns.
+export const DESKTOP_PRIMARY_MENU_LIMIT = 5;
+
+type DesktopMenuPlacement = { primary: readonly NavigationMenuId[]; secondary: readonly NavigationMenuId[] };
+
+// `primary` is the main menus in one column, `secondary` the others for two columns, each in reading order (left to
+// right, then down). A group of six or fewer available menus lists primary, then secondary, in one column. A menu that is
+// in neither list still shows: after the others in a one-column group, and at the end of the two columns in a larger one.
+const DESKTOP_MENU_PLACEMENT: Partial<Record<NavigationGroup["id"], DesktopMenuPlacement>> = {
+  game: {
+    primary: ["futures", "raids", "students", "events"],
+    secondary: ["products", "coupons", "main-story", "furniture-catalog"],
+  },
+  planner: {
+    primary: [
+      "pyroxene-planner",
+      "resource-planner",
+      "student-growth-planner",
+      "event-shop-calculator",
+      "relationship-calculator",
+    ],
+    secondary: ["integrated-planner", "ap-planner", "farming-calculator", "raid-score-calculator"],
+  },
+  personal: {
+    primary: ["profile", "my-students", "pickup-history", "raid-records", "screen-scanner", "mollulog-api"],
+    secondary: [],
+  },
+  ai: { primary: ["recruit-recommendation", "ai-question"], secondary: [] },
+  community: { primary: ["community-timelines", "community-feed"], secondary: [] },
+  news: { primary: ["news", "contact"], secondary: [] },
+};
+
+export function arrangeDesktopGroupItems(
+  groupId: NavigationGroup["id"],
+  items: readonly NavigationItem[],
+): { items: NavigationItem[]; primaryCount: number } {
+  const placement = DESKTOP_MENU_PLACEMENT[groupId] ?? { primary: [], secondary: [] };
+  const byMenuId = new Map(items.flatMap((item) => (item.menuId ? [[item.menuId, item] as const] : [])));
+  const pick = (ids: readonly NavigationMenuId[]) => ids.flatMap((id) => byMenuId.get(id) ?? []);
+  const primary = pick(placement.primary);
+  const secondary = pick(placement.secondary);
+  const placed = new Set<NavigationItem>([...primary, ...secondary]);
+  const unplaced = items.filter((item) => !placed.has(item));
+
+  if (items.length <= DESKTOP_SINGLE_COLUMN_MAX_MENUS) {
+    const all = [...primary, ...secondary, ...unplaced];
+    return { items: all, primaryCount: all.length };
+  }
+  const oneColumn = primary.slice(0, DESKTOP_PRIMARY_MENU_LIMIT);
+  const twoColumns = [...primary.slice(DESKTOP_PRIMARY_MENU_LIMIT), ...secondary, ...unplaced];
+  return { items: [...oneColumn, ...twoColumns], primaryCount: oneColumn.length };
+}
 
 export function getDesktopNavigation(options: NavigationCatalogOptions): DesktopNavigation {
   const catalog = getNavigationCatalog(options).filter(
@@ -770,15 +846,29 @@ export function getDesktopNavigation(options: NavigationCatalogOptions): Desktop
   const guideItem = catalog.find((item) => item.menuId === "guide");
   if (!guideItem) throw new Error("Navigation catalog is missing the guide item");
 
+  const desktopRank = new Map(DESKTOP_NAVIGATION_GROUP_ORDER.map((id, index) => [id, index]));
+  const orderedGroups = [...NAVIGATION_GROUPS].sort(
+    (left, right) =>
+      (desktopRank.get(left.id) ?? Number.POSITIVE_INFINITY) - (desktopRank.get(right.id) ?? Number.POSITIVE_INFINITY),
+  );
+
   return {
     homeItem,
     guideItem,
-    groups: NAVIGATION_GROUPS.map((group) => ({
-      id: group.id,
-      name: group.name,
-      ...(group.TitleMark ? { TitleMark: group.TitleMark } : {}),
-      items: catalog.filter((item) => item.group === group.id),
-    })).filter((group) => group.items.length > 0),
+    groups: orderedGroups.flatMap((group) => {
+      const groupItems = catalog.filter((item) => item.group === group.id);
+      if (groupItems.length === 0) return [];
+      const arranged = arrangeDesktopGroupItems(group.id, groupItems);
+      return [
+        {
+          id: group.id,
+          name: group.name,
+          ...(group.TitleMark ? { TitleMark: group.TitleMark } : {}),
+          items: arranged.items,
+          primaryCount: arranged.primaryCount,
+        },
+      ];
+    }),
   };
 }
 

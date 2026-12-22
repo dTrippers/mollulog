@@ -28,6 +28,7 @@ import {
   toggleNavigationFavoriteId,
 } from "~/domain/navigation-favorites";
 import type { NavigationDot, NavigationMenuId, ResolvedMenuBadgeOverride } from "~/domain/navigation-menu-badges";
+import type { NavigationNowCard } from "~/domain/navigation-now-card";
 import type { SiteBanner as SiteBannerData } from "~/domain/site-banner";
 import { parseUtcTimestamp, type UtcIsoString } from "~/lib/date-time";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
@@ -46,6 +47,7 @@ import { NavigationAccountPopover } from "./NavigationAccountPopover";
 import { NAVIGATION_DOT_LABELS, NavigationDotMark } from "./NavigationDotMark";
 import { NavigationFlyout } from "./NavigationFlyout";
 import { NavigationFavoriteMenuRow, NavigationMenuRow } from "./NavigationMenuRow";
+import { NavigationNowCardView } from "./NavigationNowCard";
 import { NavigationRail, type NavigationRailGroup } from "./NavigationRail";
 import NotificationHistoryPopover from "./NotificationHistoryPopover";
 import {
@@ -78,6 +80,8 @@ type NavigationBarProps = {
   hasUnreadFeedbackReplies: boolean;
   unreadNotificationCount: number;
   menuBadgeOverrides: Partial<Record<NavigationMenuId, ResolvedMenuBadgeOverride>>;
+  nowCard: NavigationNowCard;
+  displayTimeZone: string;
   siteBanner: SiteBannerData | null;
   onDismissSiteBanner: (uid: string) => void;
 };
@@ -367,6 +371,8 @@ export default function NavigationBar({
   hasUnreadFeedbackReplies,
   unreadNotificationCount,
   menuBadgeOverrides,
+  nowCard,
+  displayTimeZone,
   siteBanner,
   onDismissSiteBanner,
 }: NavigationBarProps) {
@@ -415,10 +421,11 @@ export default function NavigationBar({
   const navigationMode = collapsedPreference === undefined ? "auto" : collapsedPreference ? "collapsed" : "expanded";
   const allFavoriteItems = getAvailableNavigationFavorites(localFavoriteNavigationIds, favoriteNavigationItems);
   const favoriteIdSet = new Set(localFavoriteNavigationIds);
-  const sectionById = new Map(desktopNavigation.groups.map((section) => [section.id, section]));
-  const railGroups: NavigationRailGroup[] = NAVIGATION_GROUPS.flatMap((group) => {
-    const section = sectionById.get(group.id);
-    return section ? [{ ...group, items: section.items }] : [];
+  const groupById = new Map(NAVIGATION_GROUPS.map((group) => [group.id, group]));
+  // The rail and its flyouts follow the desktop order of groups and menus.
+  const railGroups: NavigationRailGroup[] = desktopNavigation.groups.flatMap((section) => {
+    const group = groupById.get(section.id as (typeof NAVIGATION_GROUPS)[number]["id"]);
+    return group ? [{ ...group, items: section.items }] : [];
   });
   const railNewsGroup = railGroups.find((group) => group.id === "news") ?? null;
   const railScrollingGroups = railGroups.filter((group) => group.id !== "news");
@@ -542,7 +549,7 @@ export default function NavigationBar({
       <button
         type="button"
         className={cn(
-          "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
+          "inline-flex size-6 shrink-0 items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
           v2FocusRing,
         )}
         aria-label="메뉴 접기/펼치기"
@@ -552,9 +559,9 @@ export default function NavigationBar({
         onClick={() => handleCollapseToggle(expandedToggleCollapsed)}
       >
         {expandedToggleCollapsed ? (
-          <ChevronDoubleRightIcon className="size-4" aria-hidden="true" />
+          <ChevronDoubleRightIcon className="size-3.5" aria-hidden="true" />
         ) : (
-          <ChevronDoubleLeftIcon className="size-4" aria-hidden="true" />
+          <ChevronDoubleLeftIcon className="size-3.5" aria-hidden="true" />
         )}
       </button>
     </>
@@ -643,6 +650,7 @@ export default function NavigationBar({
           ) : null}
 
           <OverlayScrollArea aria-label="데스크톱 주요 메뉴" className="flex-1" contentClassName="px-3 py-2">
+            <NavigationNowCardView card={nowCard} timeZone={displayTimeZone} />
             <div className="space-y-0.5">
               <NavigationMenuRow {...desktopNavigation.homeItem} />
               <NavigationMenuRow {...desktopNavigation.guideItem} />
@@ -669,6 +677,7 @@ export default function NavigationBar({
                 title={section.name}
                 TitleMark={section.TitleMark}
                 items={section.items}
+                primaryCount={section.primaryCount}
                 expanded={groupIsExpanded(section.id as DesktopNavigationPreferenceGroupId)}
                 dot={getNavigationGroupBadgeSummary(section.items)}
                 active={section.items.some((item) => item.isActive)}
@@ -679,7 +688,7 @@ export default function NavigationBar({
             ))}
           </OverlayScrollArea>
 
-          <div className="flex shrink-0 items-center gap-2 px-3 py-2">{accountFooter}</div>
+          <div className="flex shrink-0 items-center gap-1.5 px-3 py-2">{accountFooter}</div>
         </div>
 
         <div className="mllg-navigation-rail h-full min-h-0 min-w-0 flex-1">
@@ -730,6 +739,7 @@ export default function NavigationBar({
                   activeFlyout.group.items.map((item) => (
                     <FlyoutNavigationRow
                       key={`${item.menuId ?? item.to}:${item.favoriteId ?? ""}`}
+                      surface="flyout"
                       {...item}
                       isFavorite={[item.favoriteId, ...(item.legacyFavoriteIds ?? [])].some((id) =>
                         Boolean(id && favoriteIdSet.has(id)),
@@ -775,6 +785,7 @@ function DesktopNavigationGroup({
   title,
   TitleMark,
   items,
+  primaryCount,
   expanded,
   dot,
   active,
@@ -786,6 +797,8 @@ function DesktopNavigationGroup({
   title: string;
   TitleMark?: ComponentType<ComponentProps<"svg">>;
   items: NavigationItem[];
+  // The first menus stand in one column with icons; the rest follow in two columns.
+  primaryCount: number;
   expanded: boolean;
   dot: NavigationDot | undefined;
   active: boolean;
@@ -794,13 +807,25 @@ function DesktopNavigationGroup({
   onToggle?: (expanded: boolean) => void;
 }) {
   const controlsId = `desktop-navigation-group-${id}`;
+  const renderRow = (item: NavigationItem, twoColumn: boolean) => (
+    <NavigationMenuRow
+      key={`${item.menuId ?? item.to}:${item.favoriteId ?? ""}`}
+      {...item}
+      twoColumn={twoColumn}
+      isFavorite={[item.favoriteId, ...(item.legacyFavoriteIds ?? [])].some((id) =>
+        Boolean(id && favoriteIdSet.has(id)),
+      )}
+      onFavoriteToggle={onFavoriteToggle}
+    />
+  );
+  const secondaryItems = items.slice(primaryCount);
 
   return (
-    <section className="mt-4">
+    <section className="mt-3">
       <button
         type="button"
         className={cn(
-          "flex min-h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs font-semibold text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
+          "flex min-h-6 w-full items-center gap-2 rounded-md px-2 text-left text-xs font-semibold text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
           active && !expanded && "bg-v2-nav-active text-v2-fg",
           v2FocusRing,
         )}
@@ -818,17 +843,14 @@ function DesktopNavigationGroup({
           <ChevronRightIcon className="size-3 shrink-0" aria-hidden="true" />
         )}
       </button>
-      <div id={controlsId} hidden={!expanded} className="mt-1 space-y-0.5">
-        {items.map((item) => (
-          <NavigationMenuRow
-            key={`${item.menuId ?? item.to}:${item.favoriteId ?? ""}`}
-            {...item}
-            isFavorite={[item.favoriteId, ...(item.legacyFavoriteIds ?? [])].some((id) =>
-              Boolean(id && favoriteIdSet.has(id)),
-            )}
-            onFavoriteToggle={onFavoriteToggle}
-          />
-        ))}
+      <div id={controlsId} hidden={!expanded} className="mt-0.5">
+        <div className="space-y-0.5">{items.slice(0, primaryCount).map((item) => renderRow(item, false))}</div>
+        {secondaryItems.length > 0 ? (
+          // Two columns in reading order: the DOM and the keyboard order are the same as the order on screen.
+          <div className="mt-0.5 grid grid-cols-[5.25rem_minmax(0,1fr)] gap-y-0.5 pl-7">
+            {secondaryItems.map((item) => renderRow(item, true))}
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -1166,7 +1188,8 @@ function MobileBottomNavigation({
               to={item.to}
               className={className}
               onClick={() => {
-                if (item.menuId) trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: item.menuId });
+                if (item.menuId)
+                  trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: item.menuId, surface: "mobile_tab" });
               }}
             >
               {content}
