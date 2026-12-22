@@ -549,7 +549,7 @@ export default function NavigationBar({
       <button
         type="button"
         className={cn(
-          "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
+          "inline-flex size-6 shrink-0 items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
           v2FocusRing,
         )}
         aria-label="메뉴 접기/펼치기"
@@ -559,9 +559,9 @@ export default function NavigationBar({
         onClick={() => handleCollapseToggle(expandedToggleCollapsed)}
       >
         {expandedToggleCollapsed ? (
-          <ChevronDoubleRightIcon className="size-4" aria-hidden="true" />
+          <ChevronDoubleRightIcon className="size-3.5" aria-hidden="true" />
         ) : (
-          <ChevronDoubleLeftIcon className="size-4" aria-hidden="true" />
+          <ChevronDoubleLeftIcon className="size-3.5" aria-hidden="true" />
         )}
       </button>
     </>
@@ -688,7 +688,7 @@ export default function NavigationBar({
             ))}
           </OverlayScrollArea>
 
-          <div className="flex shrink-0 items-center gap-2 px-3 py-2">{accountFooter}</div>
+          <div className="flex shrink-0 items-center gap-1.5 px-3 py-2">{accountFooter}</div>
         </div>
 
         <div className="mllg-navigation-rail h-full min-h-0 min-w-0 flex-1">
