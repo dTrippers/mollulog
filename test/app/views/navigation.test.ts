@@ -6,8 +6,9 @@ import { getNavigationMenuBadges } from "~/models/navigation-menu-badges";
 import { getPersonalNavigationState } from "~/models/personal-navigation";
 import { getLatestPostTime } from "~/models/post";
 import { getAllRaidSchedules } from "~/models/raid";
-import { getTimelineContentsByContentTypes } from "~/models/timeline-content.server";
+import { getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 import { getNavigationBarContents } from "~/views/navigation";
+import { getNavigationNowEventCandidates, getNavigationNowRaidCandidates } from "~/views/navigation-now";
 
 jest.mock("~/lib/cache", () => ({
   cacheKey: jest.fn((...parts: unknown[]) => parts.join("::")),
@@ -17,12 +18,25 @@ jest.mock("~/lib/observability.server", () => ({
   captureServerError: jest.fn(),
   getLogger: jest.fn(),
 }));
+jest.mock("~/views/navigation-now", () => ({
+  getNavigationNowEventCandidates: jest.fn(),
+  getNavigationNowRaidCandidates: jest.fn(),
+}));
 jest.mock("~/models/coupon", () => ({ getAllCoupons: jest.fn() }));
 jest.mock("~/models/personal-navigation", () => ({ getPersonalNavigationState: jest.fn() }));
 jest.mock("~/models/post", () => ({ getLatestPostTime: jest.fn() }));
 jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn() }));
 jest.mock("~/models/navigation-menu-badges", () => ({ getNavigationMenuBadges: jest.fn() }));
-jest.mock("~/models/timeline-content.server", () => ({ getTimelineContentsByContentTypes: jest.fn() }));
+jest.mock("~/models/timeline-dates.server", () => ({
+  getTimelineContentsByContentTypes: jest.fn(),
+}));
+jest.mock("~/models/timeline-content.server", () => ({
+  // No raid row has a forecast season, so the Korean-server season list is BAQL's gl list.
+  getAllRaidRows: jest.fn(async () => []),
+}));
+
+const mockedNowEvents = getNavigationNowEventCandidates as jest.MockedFunction<typeof getNavigationNowEventCandidates>;
+const mockedNowRaids = getNavigationNowRaidCandidates as jest.MockedFunction<typeof getNavigationNowRaidCandidates>;
 
 const env = {} as Env;
 const ctx = {} as ExecutionContext;
@@ -60,6 +74,56 @@ beforeEach(() => {
   mockedGetAllRaidSchedules.mockResolvedValue([]);
   mockedGetAllCoupons.mockResolvedValue([]);
   mockedGetTimelineContents.mockResolvedValue([]);
+  mockedNowEvents.mockResolvedValue([]);
+  mockedNowRaids.mockResolvedValue([]);
+});
+
+describe("navigation now card", () => {
+  it("chooses the raid season and the event by the request time, not the time of the cached candidates", async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date("2026-12-22T03:00:00.000Z"));
+      mockedNowRaids.mockResolvedValue([
+        {
+          uid: "r1",
+          raidType: "total_assault",
+          seasonIndex: 89,
+          bossUid: "boss",
+          bossName: "보스",
+          startAt: "2026-12-20T03:00:00.000Z",
+          endAt: "2026-12-27T03:00:00.000Z",
+        },
+      ]);
+
+      const contents = await getNavigationBarContents(env, false, undefined, ctx);
+
+      expect(contents.nowCard.now).toBe("2026-12-22T03:00:00.000Z");
+      expect(contents.nowCard.event).toEqual({ status: "success", data: null });
+      expect(contents.nowCard.raid).toMatchObject({
+        status: "success",
+        data: { raidType: "total_assault", seasonIndex: 89, bossName: "보스", ongoing: true },
+      });
+
+      jest.setSystemTime(new Date("2026-12-28T03:00:00.000Z"));
+      const later = await getNavigationBarContents(env, false, undefined, ctx);
+      expect(later.nowCard.raid).toEqual({ status: "success", data: null });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("reports a failed source as a failure of its own part and keeps the rest of the navigation", async () => {
+    const error = new Error("timeline unavailable");
+    mockedNowEvents.mockRejectedValue(error);
+
+    const contents = await getNavigationBarContents(env, false, 1, ctx);
+
+    expect(contents.nowCard.event).toEqual({ status: "error" });
+    expect(contents.nowCard.raid).toEqual({ status: "success", data: null });
+    expect(contents.hasUnconsumedCoupons).toBe(true);
+    expect(logger.error).toHaveBeenCalledWith("Failed to load navigation now card", error, { part: "event" });
+    expect(mockedCaptureServerError).toHaveBeenCalledWith(error, { view: "navigation_now_card", part: "event" });
+  });
 });
 
 describe("navigation view composition", () => {

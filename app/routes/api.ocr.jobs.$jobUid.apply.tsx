@@ -5,8 +5,11 @@ import { OcrPublicError, rejectOcrApply, toPublicOcrError } from "~/domain/ocr";
 import {
   buildOcrInventoryReview,
   evaluateOcrInventoryReview,
-  getOcrReviewCell,
+  getOcrReviewCellByPatchAddress,
   normalizeOcrInventoryReviewResourceUids,
+  OCR_INVENTORY_REVIEW_RULE_VERSION,
+  OCR_REVIEW_RULE_STALE_MESSAGE,
+  OCR_REVIEW_RULE_VERSION_STALE_CODE,
   type OcrCellPatch,
   type OcrInventoryReviewEvaluation,
   parseOcrCellPatches,
@@ -97,7 +100,12 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
         field: details.field,
       });
     }
-    return data({ error: publicError.message }, { status: publicError.status });
+    // A page built with another review rule is told so, apart from a stale result generation, so it asks for a reload.
+    const ruleStale = error instanceof OcrPublicError && error.details.reason === OCR_REVIEW_RULE_VERSION_STALE_CODE;
+    return data(
+      { error: publicError.message, ...(ruleStale ? { code: OCR_REVIEW_RULE_VERSION_STALE_CODE } : {}) },
+      { status: publicError.status },
+    );
   }
 };
 
@@ -114,6 +122,12 @@ async function applyCellReview(
       reason: "result_generation_stale",
     });
   }
+  // A page computed its preview with the rule it was built with; a different rule could apply other quantities.
+  if (body.reviewRuleVersion !== OCR_INVENTORY_REVIEW_RULE_VERSION) {
+    throw new OcrPublicError(OCR_REVIEW_RULE_STALE_MESSAGE, 409, {
+      reason: OCR_REVIEW_RULE_VERSION_STALE_CODE,
+    });
+  }
   const resources = buildOcrInventoryCatalogResources(await getItemCatalogResources(env));
   const review = normalizeOcrInventoryReviewResourceUids(buildOcrInventoryReview(job.result, job.images), resources);
   if (review.reviewMode !== "cells") {
@@ -126,7 +140,7 @@ async function applyCellReview(
     throw rejectOcrApply("반영할 셀 정보를 확인해주세요", "cells_invalid");
   }
   for (const patch of patches) {
-    if (!getOcrReviewCell(review, patch)) throw rejectOcrApply("존재하지 않는 셀은 반영할 수 없어요", "cell_not_found");
+    if (!getOcrReviewCellByPatchAddress(review, patch)) throw rejectOcrApply("존재하지 않는 셀은 반영할 수 없어요", "cell_not_found");
   }
 
   const catalogUids = new Set(resources.map((resource) => resource.inventoryUid));
@@ -155,7 +169,7 @@ async function applyCellReview(
     source: "first_party_ocr",
     sourceRef: job.uid,
     type: "item_inventory",
-    toolName: "아이템 스크린샷 인식",
+    toolName: job.inputSource === "screen_share" ? "화면 공유로 아이템 인식" : "아이템 스크린샷 인식",
     toolVersion: job.versions?.model,
     catalogVersion: job.versions?.catalog,
     entries: evaluation.changedEntries.map((entry) => ({
@@ -198,7 +212,8 @@ function toReviewSummary(evaluation: OcrInventoryReviewEvaluation) {
     unchanged: evaluation.unchangedEntries.length,
     omitted: evaluation.omittedCells.length,
     omittedCells: evaluation.omittedCells,
-    duplicateUids: evaluation.duplicateUids,
+    unresolvedUids: evaluation.unresolvedUids,
+    unreadUids: evaluation.unreadUids,
     appliedItemUids: evaluation.changedEntries.map((entry) => entry.itemUid),
     unchangedItemUids: evaluation.unchangedEntries.map((entry) => entry.itemUid),
   };

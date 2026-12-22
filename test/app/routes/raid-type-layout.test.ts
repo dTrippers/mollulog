@@ -29,6 +29,19 @@ describe("raid type layout loader", () => {
     });
   });
 
+  it("answers an allied raid path with the raid-not-found 404, since allied seasons have no page", async () => {
+    for (const params of [{ raidType: "allied" }, { raidType: "allied", seasonIndex: "21" }]) {
+      await expect(loader(loaderArgs(params))).rejects.toMatchObject({
+        data: { error: { code: "raid.not_found" } },
+        init: { status: 404 },
+      });
+    }
+  });
+
+  it("lets an unlimit season path through to its child route", async () => {
+    await expect(loader(loaderArgs({ raidType: "unlimit", seasonIndex: "29" }))).resolves.toBeNull();
+  });
+
   it("keeps an unknown raid type a 404", async () => {
     await expect(loader(loaderArgs({ raidType: "unknown" }))).rejects.toMatchObject({ init: { status: 404 } });
   });

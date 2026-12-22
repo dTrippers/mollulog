@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import type { FavoriteLabelState } from "~/domain/futures/futures-view-model";
 import { cn } from "~/lib/utils";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
+import { AiRecommendedMark } from "../ai/AiMarks";
 import { FavoriteLabel } from "./FavoriteLabel";
 import StudentPortrait from "./StudentPortrait";
 
@@ -17,9 +18,14 @@ export type StudentThumbProps = {
   isNew?: boolean;
   favorite?: FavoriteLabelState;
   personalStatePending?: boolean;
+  // A control of its own on the thumbnail's top-right edge, in place of the display-only favorite label, such as a
+  // favorite toggle. It sits beside the thumbnail's button, not inside it, so both stay separate controls.
+  favoriteControl?: ReactNode;
   // Clicking opens the quick panel. Hover and focus styling belong to the button. Without it the thumbnail is not interactive:
   // it has no button role and cannot take focus.
   onOpen?: () => void;
+  // What opening shows, as the button's accessible name says it after the student's name. The default is "상세".
+  openActionLabel?: string;
   // Selection is opt-in. It turns the thumbnail into a pressed button without changing passive and quick-panel uses.
   onSelect?: () => void;
   selected?: boolean;
@@ -54,9 +60,16 @@ export type StudentThumbProps = {
   scrimLabel?: ReactNode;
   scrimAriaLabel?: string;
   fluid?: boolean;
+  // Crops the frame to 1:1 instead of the default 5:6 portrait ratio, for dense multi-party rows.
+  square?: boolean;
   captionPlacement?: "below" | "overlay";
   // Hides an overlay caption below the md breakpoint, for dense mobile grids where portraits stay clean.
   hideOverlayCaptionOnMobile?: boolean;
+  // The 미래시 mark of a student the Sensei's recruit recommendation goal recommends, as a caption line under the name.
+  aiRecommended?: boolean;
+  // Keeps an empty variant line above the mark when the student has no variant, so the mark sits at the same height as
+  // a neighbor's under a variant. Lists without any variant leave it out, and the mark follows the name.
+  reserveVariantLine?: boolean;
 };
 
 // A linked or clickable thumbnail fades on hover, as every 2.0 pressable element does. It never scales. The fade needs a
@@ -75,7 +88,9 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
     isNew,
     favorite,
     personalStatePending = false,
+    favoriteControl,
     onOpen,
+    openActionLabel = "상세",
     onSelect,
     selected = false,
     selectionActionLabel,
@@ -96,22 +111,35 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
     scrimLabel,
     scrimAriaLabel,
     fluid = false,
+    square = false,
     captionPlacement = "below",
     hideOverlayCaptionOnMobile = false,
+    aiRecommended = false,
+    reserveVariantLine = false,
   },
   ref,
 ) {
   // The button's aria-label replaces the names of its children, so the favorite label's count and own state join the
   // button's own name. A hidden label (no count, no own state) adds nothing.
-  const actionLabel = onSelect ? (selectionActionLabel ?? "상세") : "상세";
+  const actionLabel = onSelect ? (selectionActionLabel ?? "상세") : openActionLabel;
   const detailName = `${name}${variant ? `(${variant})` : ""} ${actionLabel}`;
   const selectionName = onSelect ? (selected ? "선택됨" : "선택 안 됨") : null;
-  const accessibleName = [detailName, scrimAriaLabel, favorite?.visible ? favorite.accessibleName : null, selectionName]
+  const showAiMark = aiRecommended && showCaption && captionPlacement === "below";
+  const accessibleName = [
+    detailName,
+    scrimAriaLabel,
+    favorite?.visible ? favorite.accessibleName : null,
+    showAiMark ? "AI 추천" : null,
+    selectionName,
+  ]
     .filter(Boolean)
     .join(", ");
   const overlayCaption = captionPlacement === "overlay";
   const showBand = !overlayCaption && (scrimLabel != null || (showRecruitmentLabel && !!recruitmentLabel));
-  const frameClassName = "relative block aspect-[5/6] w-full overflow-hidden rounded-md bg-v2-inset";
+  const frameClassName = cn(
+    "relative block w-full overflow-hidden rounded-md bg-v2-inset",
+    square ? "aspect-square" : "aspect-[5/6]",
+  );
   const frame = (
     <>
       <StudentPortrait
@@ -194,9 +222,48 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
           <span className="block w-full truncate text-center text-[0.6875rem] leading-4 text-v2-fg-tertiary">
             {variant}
           </span>
+        ) : showAiMark && reserveVariantLine ? (
+          <span aria-hidden="true" className="block h-4" />
         ) : null}
+        {showAiMark ? <AiRecommendedMark size="sm" className="mt-0.5" /> : null}
       </>
     ) : null;
+
+  const interactiveFrame = linkTo ? (
+    <Link
+      to={linkTo}
+      prefetch="intent"
+      aria-label={accessibleName}
+      {...getV2LinkTransitionProps("forward")}
+      className={cn(
+        "block w-full rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
+        pressableClassName,
+      )}
+    >
+      <span className={frameClassName}>{frame}</span>
+      {caption}
+    </Link>
+  ) : onOpen || onSelect ? (
+    <button
+      ref={ref}
+      type="button"
+      aria-haspopup={onOpen ? "dialog" : undefined}
+      aria-expanded={onOpen ? expanded : undefined}
+      aria-pressed={onSelect ? selected : undefined}
+      aria-label={accessibleName}
+      onClick={onSelect ?? onOpen}
+      className={cn(
+        frameClassName,
+        mutedWhenUnselected && onSelect && !selected && "opacity-50",
+        "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
+        pressableClassName,
+      )}
+    >
+      {frame}
+    </button>
+  ) : (
+    <span className={frameClassName}>{frame}</span>
+  );
 
   return (
     <div
@@ -217,40 +284,13 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
                     : "w-14 sm:w-16",
       )}
     >
-      {linkTo ? (
-        <Link
-          to={linkTo}
-          prefetch="intent"
-          aria-label={accessibleName}
-          {...getV2LinkTransitionProps("forward")}
-          className={cn(
-            "block w-full rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
-            pressableClassName,
-          )}
-        >
-          <span className={frameClassName}>{frame}</span>
-          {caption}
-        </Link>
-      ) : onOpen || onSelect ? (
-        <button
-          ref={ref}
-          type="button"
-          aria-haspopup={onOpen ? "dialog" : undefined}
-          aria-expanded={onOpen ? expanded : undefined}
-          aria-pressed={onSelect ? selected : undefined}
-          aria-label={accessibleName}
-          onClick={onSelect ?? onOpen}
-          className={cn(
-            frameClassName,
-            mutedWhenUnselected && onSelect && !selected && "opacity-50",
-            "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
-            pressableClassName,
-          )}
-        >
-          {frame}
-        </button>
+      {favoriteControl ? (
+        <span className="relative block w-full">
+          {interactiveFrame}
+          {favoriteControl}
+        </span>
       ) : (
-        <span className={frameClassName}>{frame}</span>
+        interactiveFrame
       )}
       {!linkTo ? caption : null}
     </div>

@@ -9,13 +9,14 @@ activities, and plan events.
 - Local setup, the shared PostgreSQL database, and environment diagnosis:
   [development](docs/development.md).
 - PostgreSQL models, schemas, and migrations: [database](docs/data/database.md).
-- BAQL queries, codegen, and timestamps: [BAQL](docs/data/baql.md) and
+- BAQL data rules, queries, codegen, and timestamps: [BAQL](docs/data/baql.md) and
   [date and time](docs/data/date-time.md).
 - User-visible UI: read only the relevant [design](docs/frontend/design.md),
   [components](docs/frontend/components.md), [patterns](docs/frontend/patterns.md),
   and [UI quality](docs/frontend/ui-quality.md) guidance. For route restructuring,
   also read [routing](docs/frontend/routing.md).
-- Screens migrated to 2.0 also read [design system 2.0](docs/frontend/design-system-v2.md).
+- Screens migrated to 2.0 also read [design system 2.0](docs/frontend/design-system-v2.md)
+  and the matching file in [design criteria](docs/frontend/design-criteria/README.md).
 - Review and scope-proportional checks: [code review](docs/contributing/code-review.md)
   and [verification](docs/contributing/verification.md).
 
@@ -30,6 +31,10 @@ activities, and plan events.
   own PostgreSQL, BAQL, source cache, and normalization; domain code is pure.
   A route may call one model for a simple single-source operation. See
   [architecture](docs/architecture.md) and [routing](docs/frontend/routing.md).
+- Add no new internal structure to this app: no new database tables or
+  migrations, BAQL queries, deployment or operations settings, or data access
+  code. They belong to the private data layer; see the direction in
+  [architecture](docs/architecture.md).
 - Use `.server.ts` only for modules that must stay out of the browser bundle
   because they use secrets, Node runtimes, PostgreSQL clients, or other
   server-only dependencies; never import them into browser-reachable code.

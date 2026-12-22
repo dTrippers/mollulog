@@ -31,7 +31,7 @@ import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPag
 
 export const meta: MetaFunction<typeof loader> = ({ data, params, location }) => {
   const title = data
-    ? `${params.username} - ${RAID_RECORD_RAID_TYPE_LABEL[data.row.season.raidType]} #${data.row.season.seasonIndex} ${data.row.season.boss.name} 기록 | 몰루로그`
+    ? `${params.username} - ${[RAID_RECORD_RAID_TYPE_LABEL[data.row.season.raidType], `#${data.row.season.seasonIndex}`, data.row.season.boss.name].filter(Boolean).join(" ")} 기록 | 몰루로그`
     : "총력전·대결전 기록 | 몰루로그";
   return [{ title }, ...socialMeta({ title, pathname: location.pathname })];
 };
@@ -45,7 +45,10 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   // The owner reads and changes a record on the edit screen.
   if (currentUser?.id === sensei.id) throw redirect(`/@${sensei.username}/raids/${record.uid}/edit`);
 
-  const [seasons, students] = await Promise.all([getRaidRecordSeasons(env, record.server), getAllStudents(env, true)]);
+  const [seasons, students] = await Promise.all([
+    getRaidRecordSeasons(env, record.server, { forecastCounterparts: true }),
+    getAllStudents(env, true),
+  ]);
   const season = seasons.find(
     (candidate) => candidate.raidType === record.raidType && candidate.seasonIndex === record.seasonIndex,
   );
@@ -77,10 +80,10 @@ export default function RaidRecordDetail() {
   const defenseTypes = season.scoreDefenseTypes.map(({ defenseType }) => defenseType);
 
   return (
-    <V2Page width="reading">
+    <V2Page width="wide">
       <PageHeader
         back={{ title: `@${username}의 총력전·대결전 기록`, to: listTo }}
-        title={`#${season.seasonIndex} ${season.boss.name}`}
+        title={[`#${season.seasonIndex}`, season.boss.name].filter(Boolean).join(" ")}
         details={
           <span className="flex flex-col gap-0.5">
             <span className="text-xs text-v2-fg-secondary">
@@ -195,7 +198,8 @@ function ClearResult({ difficulty, clearTimeMs }: { difficulty: string | null; c
   const [label, time] = text.split(" · ");
   return (
     <span className="text-sm text-v2-fg-secondary tabular-nums">
-      <span className="font-semibold text-v2-fg">{label}</span> · {time}
+      <span className="font-semibold text-v2-fg">{label}</span>
+      {time === undefined ? null : ` · ${time}`}
     </span>
   );
 }

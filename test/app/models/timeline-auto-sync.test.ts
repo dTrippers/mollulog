@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { applyPostgresTimelineAutoSyncPlan, getPostgresTimelineAutoSyncRows } from "~/db/postgres/timeline-contents";
+import type { TimelineAutoSyncExistingRow } from "~/domain/timeline-auto-sync";
 import { runQuery } from "~/lib/baql";
 import { toUtcIso } from "~/lib/date-time";
 import { syncTimelineContentsFromSources, type TimelineAutoSyncSource } from "~/models/timeline-auto-sync.server";
 
 const mockLoggerError = jest.fn();
+const mockLoggerInfo = jest.fn();
 
 jest.mock("~/db/postgres/timeline-contents", () => ({
   applyPostgresTimelineAutoSyncPlan: jest.fn(),
@@ -12,7 +14,7 @@ jest.mock("~/db/postgres/timeline-contents", () => ({
 }));
 jest.mock("~/lib/baql", () => ({ runQuery: jest.fn() }));
 jest.mock("~/lib/observability.server", () => ({
-  getLogger: jest.fn(() => ({ info: jest.fn(), error: mockLoggerError })),
+  getLogger: jest.fn(() => ({ info: mockLoggerInfo, error: mockLoggerError })),
 }));
 
 const mockedRunQuery = runQuery as unknown as jest.Mock<(...args: unknown[]) => Promise<unknown>>;
@@ -25,16 +27,6 @@ function campaign(uid: string, category: string[]) {
   return { uid, category, multiplier: 2, startAt: "2099-11-02T19:00:00Z", endAt: "2099-11-09T19:00:00Z" };
 }
 
-function drill(
-  uid: string,
-  drillType: string,
-  schedules: Array<{ region: string; startAt: string; endAt: string | null }> = [
-    { region: "gl", startAt: "2099-11-24T02:00:00Z", endAt: "2099-11-30T19:00:00Z" },
-  ],
-) {
-  return { uid, season: Number(uid), drillType, schedules };
-}
-
 type BaqlResult = { data?: unknown; error?: Error };
 
 function operationName(document: unknown): string | undefined {
@@ -42,22 +34,40 @@ function operationName(document: unknown): string | undefined {
   return definitions?.[0]?.name?.value;
 }
 
-/** Answers each source's query separately; a source left out gets an empty list. */
-function mockBaql(results: { campaigns?: BaqlResult; jointFiringDrills?: BaqlResult }) {
+/** Answers the campaign query; any other query fails the test. */
+function mockBaql(campaigns?: BaqlResult) {
   mockedRunQuery.mockImplementation(async (document) => {
-    switch (operationName(document)) {
-      case "TimelineAutoSyncCampaigns":
-        return results.campaigns ?? { data: { campaigns: [] } };
-      case "TimelineAutoSyncJointFiringDrills":
-        return results.jointFiringDrills ?? { data: { jointFiringDrills: [] } };
-      default:
-        throw new Error(`unexpected BAQL query: ${operationName(document)}`);
-    }
+    if (operationName(document) === "TimelineAutoSyncCampaigns") return campaigns ?? { data: { campaigns: [] } };
+    throw new Error(`unexpected BAQL query: ${operationName(document)}`);
   });
 }
 
+const appliedPlans = new Map<string, Parameters<typeof applyPostgresTimelineAutoSyncPlan>[1]>();
+
+/** The plan applied for a content type, keyed by the type whose rows were read last. */
 function planFor(contentType: string) {
-  return mockedApply.mock.calls.find((call) => call[1].creates.some((row) => row.contentType === contentType))?.[1];
+  return appliedPlans.get(contentType);
+}
+
+function existingRow(overrides: Partial<TimelineAutoSyncExistingRow>): TimelineAutoSyncExistingRow {
+  return {
+    uid: "row",
+    contentType: "campaign",
+    contentUid: "20991103",
+    runType: "first",
+    occurrence: null,
+    startAt: toUtcIso("2099-12-01T02:00:00Z"),
+    endAt: toUtcIso("2099-12-15T02:00:00Z"),
+    endless: false,
+    ...overrides,
+  };
+}
+
+/** Rows of each content type the sync reads; other types have none. */
+function mockRows(rowsByType: Record<string, TimelineAutoSyncExistingRow[]>) {
+  mockedGetRows.mockImplementation(async (_env, contentType, uids) =>
+    uids.length > 0 ? [] : (rowsByType[contentType] ?? []),
+  );
 }
 
 function queryVariables(name: string) {
@@ -66,14 +76,23 @@ function queryVariables(name: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockedGetRows.mockResolvedValue([]);
-  mockedApply.mockResolvedValue();
-  mockBaql({});
+  mockRows({});
+  appliedPlans.clear();
+  mockedApply.mockImplementation(async (_env, plan) => {
+    const typeCalls = mockedGetRows.mock.calls.filter((call) => call[2].length === 0);
+    const contentType = typeCalls[typeCalls.length - 1]?.[1];
+    if (contentType) appliedPlans.set(contentType, plan);
+    return {
+      createdUids: plan.creates.map((row) => row.uid),
+      updatedUids: plan.updates.map((row) => row.uid),
+    };
+  });
+  mockBaql();
 });
 
 describe("syncTimelineContentsFromSources", () => {
-  it("creates confirmed campaign rows in the existing uid and name format, asking BAQL for GL campaigns", async () => {
-    mockBaql({ campaigns: { data: { campaigns: [campaign("20991103", ["mission_normal", "mission_hard"])] } } });
+  it("creates campaign rows in the existing uid and name format, asking BAQL for GL campaigns", async () => {
+    mockBaql({ data: { campaigns: [campaign("20991103", ["mission_normal", "mission_hard"])] } });
 
     await syncTimelineContentsFromSources(env);
 
@@ -90,15 +109,21 @@ describe("syncTimelineContentsFromSources", () => {
         startAt: toUtcIso("2099-11-02T19:00:00Z"),
         endAt: toUtcIso("2099-11-09T19:00:00Z"),
         endless: false,
-        confirmed: true,
+        confirmed: false,
       },
     ]);
   });
 
+  it("reads and writes campaign rows only", async () => {
+    await syncTimelineContentsFromSources(env);
+
+    expect(mockedGetRows.mock.calls.map((call) => call[1])).toEqual(["campaign"]);
+    expect(mockedApply).toHaveBeenCalledTimes(1);
+    expect(mockedRunQuery.mock.calls.map((call) => operationName(call[0]))).toEqual(["TimelineAutoSyncCampaigns"]);
+  });
+
   it("syncs valid campaigns but fails the run for an unknown category instead of inventing a name", async () => {
-    mockBaql({
-      campaigns: { data: { campaigns: [campaign("20991103", ["exp"]), campaign("20991104", ["new_category"])] } },
-    });
+    mockBaql({ data: { campaigns: [campaign("20991103", ["exp"]), campaign("20991104", ["new_category"])] } });
 
     await expect(syncTimelineContentsFromSources(env)).rejects.toThrow(AggregateError);
 
@@ -113,87 +138,24 @@ describe("syncTimelineContentsFromSources", () => {
     );
   });
 
-  it("creates unconfirmed joint firing drill rows in the existing uid and name format from the GL schedule", async () => {
-    mockBaql({
-      jointFiringDrills: {
-        data: {
-          jointFiringDrills: [
-            drill("98", "escort", [
-              { region: "jp", startAt: "2099-10-01T02:00:00Z", endAt: "2099-10-07T19:00:00Z" },
-              { region: "gl", startAt: "2099-11-24T02:00:00Z", endAt: "2099-11-30T19:00:00Z" },
-            ]),
-          ],
-        },
-      },
-    });
+  it("logs a future campaign row that BAQL no longer lists, and leaves it as it is", async () => {
+    mockRows({ campaign: [existingRow({ uid: "campaign-20991201", contentUid: "20991201" })] });
 
     await syncTimelineContentsFromSources(env);
 
-    expect(queryVariables("TimelineAutoSyncJointFiringDrills")).toEqual({ endAfter: expect.any(Date) });
-    expect(planFor("joint_firing_drill")?.creates).toEqual([
-      {
-        uid: "jfd-98",
-        contentType: "joint_firing_drill",
-        contentUid: "98",
-        runType: "first",
-        occurrence: null,
-        nameI18n: { ko: "98차: 호위시험" },
-        startAt: toUtcIso("2099-11-24T02:00:00Z"),
-        endAt: toUtcIso("2099-11-30T19:00:00Z"),
-        endless: false,
-        confirmed: false,
-      },
-    ]);
-  });
-
-  it("skips drills without a GL schedule or whose GL schedule has ended", async () => {
-    mockBaql({
-      jointFiringDrills: {
-        data: {
-          jointFiringDrills: [
-            drill("97", "shooting", [{ region: "jp", startAt: "2099-10-01T02:00:00Z", endAt: "2099-10-07T19:00:00Z" }]),
-            drill("96", "defense", [
-              { region: "gl", startAt: "2000-01-01T02:00:00Z", endAt: "2000-01-07T19:00:00Z" },
-              { region: "jp", startAt: "2099-10-01T02:00:00Z", endAt: "2099-10-07T19:00:00Z" },
-            ]),
-            drill("95", "assault"),
-          ],
-        },
-      },
-    });
-
-    await syncTimelineContentsFromSources(env);
-
-    expect(planFor("joint_firing_drill")?.creates.map((row) => row.uid)).toEqual(["jfd-95"]);
-    expect(mockLoggerError).not.toHaveBeenCalled();
-  });
-
-  it("syncs valid drills but fails the run for an unknown drill type instead of inventing a name", async () => {
-    mockBaql({
-      jointFiringDrills: { data: { jointFiringDrills: [drill("95", "assault"), drill("94", "new_type")] } },
-    });
-
-    await expect(syncTimelineContentsFromSources(env)).rejects.toThrow(AggregateError);
-
-    expect(planFor("joint_firing_drill")?.creates.map((row) => row.uid)).toEqual(["jfd-95"]);
-    expect(mockLoggerError).toHaveBeenCalledWith(
-      "Timeline auto sync rejected source items",
-      expect.objectContaining({ message: expect.stringContaining("94 (unknown drill type: new_type)") }),
-      { contentType: "joint_firing_drill" },
+    expect(planFor("campaign")).toEqual(expect.objectContaining({ creates: [], updates: [] }));
+    expect(mockLoggerInfo).toHaveBeenCalledWith(
+      "Timeline auto sync completed",
+      expect.objectContaining({ contentType: "campaign", missingAtSource: ["campaign-20991201"] }),
     );
   });
 
-  it("writes nothing for a source and fails the run when its BAQL query fails", async () => {
-    mockBaql({
-      campaigns: { error: new Error("baql down") },
-      jointFiringDrills: { data: { jointFiringDrills: [drill("95", "assault")] } },
-    });
+  it("writes nothing and fails the run when the BAQL query fails", async () => {
+    mockBaql({ error: new Error("baql down") });
 
     await expect(syncTimelineContentsFromSources(env)).rejects.toThrow(AggregateError);
 
-    expect(mockedApply).toHaveBeenCalledTimes(1);
-    expect(planFor("campaign")).toBeUndefined();
-    expect(planFor("joint_firing_drill")?.creates.map((row) => row.uid)).toEqual(["jfd-95"]);
+    expect(mockedApply).not.toHaveBeenCalled();
     expect(mockLoggerError).toHaveBeenCalledWith(
       "Timeline auto sync source failed",
       expect.objectContaining({ message: "baql down" }),
@@ -209,12 +171,50 @@ describe("syncTimelineContentsFromSources", () => {
       },
     };
     const working: TimelineAutoSyncSource = {
-      contentType: "raid",
+      contentType: "campaign",
       fetchCandidates: async () => ({ candidates: [], rejected: [] }),
     };
 
     await expect(syncTimelineContentsFromSources(env, undefined, [failing, working])).rejects.toThrow(AggregateError);
 
     expect(mockedApply).toHaveBeenCalledTimes(1);
+  });
+
+  it("updates the row of a running campaign when its end changes", async () => {
+    mockRows({
+      campaign: [
+        existingRow({
+          uid: "campaign-20991103",
+          startAt: toUtcIso("2000-11-02T19:00:00Z"),
+          endAt: toUtcIso("2099-11-09T19:00:00Z"),
+        }),
+      ],
+    });
+    mockBaql({
+      data: {
+        campaigns: [
+          { ...campaign("20991103", ["exp"]), startAt: "2000-11-02T19:00:00Z", endAt: "2099-11-10T19:00:00Z" },
+        ],
+      },
+    });
+
+    await syncTimelineContentsFromSources(env);
+
+    expect(planFor("campaign")).toEqual(
+      expect.objectContaining({
+        updateStartedRows: true,
+        creates: [],
+        updates: [
+          {
+            uid: "campaign-20991103",
+            match: { contentType: "campaign", contentUid: "20991103", runType: "first", occurrence: null },
+            readSchedule: expect.any(Object),
+            startAt: toUtcIso("2000-11-02T19:00:00Z"),
+            endAt: toUtcIso("2099-11-10T19:00:00Z"),
+            endless: false,
+          },
+        ],
+      }),
+    );
   });
 });

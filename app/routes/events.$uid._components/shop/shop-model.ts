@@ -1,6 +1,6 @@
 import { isSweepableStage } from "~/domain/event-shop";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
-import { jankenLocale, roadPuzzleLocale, treasureHuntLocale } from "~/locales/ko";
+import { cardGameLocale, jankenLocale, roadPuzzleLocale, treasureHuntLocale } from "~/locales/ko";
 
 export type StageRunRow = {
   stage: EventShopPlanContext["stages"][number];
@@ -101,6 +101,7 @@ export function minigameTitle(type: string) {
         clue_search: "단서 찾기",
         dice: "주사위",
         card_flip: "카드 뒤집기",
+        card_game: cardGameLocale.menuTitle,
         treasure_hunt: "보물찾기",
         box_gacha: "상자 뽑기",
         fortune_gacha: "운세 뽑기",

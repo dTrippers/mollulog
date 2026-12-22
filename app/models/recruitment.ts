@@ -1,41 +1,153 @@
+import { unresolvedFeaturedRecruitments } from "~/domain/recruitment-identity";
 import type { RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import { graphql } from "~/graphql";
-import type { RecruitmentGroupsListQuery, RecruitmentPoolStudentsQuery } from "~/graphql/graphql";
+import type { RecruitmentGroupsListQuery, RecruitmentPoolStudentsQuery, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
-import { toUtcIso } from "~/lib/date-time";
+import { toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 
-const RECRUITMENT_GROUPS_CACHE_KEY = cacheKey("source", "recruitment-group", 1, "endAfterDays=7");
-const HISTORICAL_RECRUITMENT_GROUPS_CACHE_KEY = cacheKey("source", "recruitment-group", 1, "all");
-const RECRUITMENT_POOL_STUDENTS_CACHE_KEY = cacheKey("source", "recruitment-pool-student", 1, "all");
+// Version 3: a group's recruitments also hold the featured students its GL banners name only by name.
+const RECRUITMENT_GROUPS_CACHE_KEY = cacheKey("source", "recruitment-group", 3, "endAfterDays=7");
+const HISTORICAL_RECRUITMENT_GROUPS_CACHE_KEY = cacheKey("source", "recruitment-group", 3, "all");
+// Version 2: a student's recruitment types are read from GL banners, with its GL acquisition type.
+const RECRUITMENT_POOL_STUDENTS_CACHE_KEY = cacheKey("source", "recruitment-pool-student", 2, "all");
 const BAQL_HISTORY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
+// A Korean recruitment period and its GL banners, in start and id order, each with its students by student uid and the
+// official names of its featured students BAQL has no student for yet.
 const recruitmentGroupsQuery = graphql(`
   query RecruitmentGroupsList($endAfter: ISO8601DateTime, $uids: [String!]) {
     recruitmentGroups(endAfter: $endAfter, uids: $uids) {
-      uid contentType contentUid startAt endAt recruitmentType
-      recruitments {
-        recruitmentType pickup rerun since until studentName
-        student { uid attackType defenseType role name schaleDbId initialTier releaseAt archiveAt }
+      uid startAt endAt recruitmentType
+      recruitmentBanners {
+        uid recruitmentType startAt endAt featuredStudentNames
+        students {
+          studentUid rerun
+          student { uid attackType defenseType role name schaleDbId initialTier releaseAt archiveAt }
+        }
       }
     }
   }
 `);
 
+// Every student, with its GL acquisition type, and the students of every GL banner of a Korean recruitment period.
 const recruitmentPoolStudentsQuery = graphql(`
   query RecruitmentPoolStudents {
     students {
       uid name initialTier attackType defenseType role releaseAt archiveAt
-      recruitments {
-        recruitmentType
-      }
+      acquisitionType(region: gl)
+    }
+    recruitmentBanners(region: gl) {
+      recruitmentType
+      recruitmentGroup { uid }
+      students { studentUid }
     }
   }
 `);
 
-export type RecruitmentGroup = NonNullable<RecruitmentGroupsListQuery["recruitmentGroups"][number]>;
-export type RecruitmentPoolStudent = RecruitmentPoolStudentsQuery["students"][number];
+type BaqlRecruitmentGroup = RecruitmentGroupsListQuery["recruitmentGroups"][number];
+type BaqlRecruitmentBanner = BaqlRecruitmentGroup["recruitmentBanners"][number];
+type BaqlPoolStudent = RecruitmentPoolStudentsQuery["students"][number];
+
+/**
+ * A Korean recruitment of one student: a student of one of the group's GL banners, featured or a select candidate, as
+ * BAQL's computed `RecruitmentGroup.recruitments` gave it (BAQL's `KoreanRecruitmentRows`): the banner's recruitment
+ * type and period, `pickup` true, and the student's derived 신규/복각.
+ *
+ * A featured student the banner names only by its official name (`RecruitmentBanner.featuredStudentNames`, before BAQL
+ * links a student) is a recruitment without a student (`unresolvedFeaturedRecruitments`): `studentName` is the official
+ * name as BAQL gives it, `student` is null, `rerun` is false (신규), and `nameKey` tells it apart on a screen.
+ */
+export type GroupRecruitment = {
+  recruitmentType: RecruitmentTypeEnum;
+  pickup: boolean;
+  rerun: boolean;
+  since: BaqlRecruitmentBanner["startAt"];
+  until: BaqlRecruitmentBanner["endAt"];
+  studentName: string;
+  student: BaqlRecruitmentBanner["students"][number]["student"] | null;
+  /**
+   * For a student named only by name, a key unique among a screen's recruitments (`unresolvedFeaturedNameKey`). It is
+   * a screen's list key only: never stored, sent, or used as a student, favorite or record key.
+   */
+  nameKey?: string;
+};
+
+/** A Korean recruitment period with its GL banners' students as recruitments, in banner and student order. */
+export type RecruitmentGroup = Omit<BaqlRecruitmentGroup, "recruitmentBanners"> & { recruitments: GroupRecruitment[] };
+
+/**
+ * A student as the recruitment simulator's "픽업 외" pool reads it: its GL acquisition type, and the recruitment type of
+ * each GL banner of a Korean recruitment period that has it.
+ */
+export type RecruitmentPoolStudent = BaqlPoolStudent & { recruitments: { recruitmentType: RecruitmentTypeEnum }[] };
+
+type BaqlGroupRecruitment = GroupRecruitment;
+
+/** A GL banner's type as a recruitment's; BAQL gives none for a category it does not map, and the read fails. */
+function bannerRecruitmentType(banner: {
+  uid?: string;
+  recruitmentType: RecruitmentTypeEnum | null;
+}): RecruitmentTypeEnum {
+  if (banner.recruitmentType === null) {
+    throw new Error(`GL recruitment banner ${banner.uid ?? "(unnamed)"} has no recruitment type`);
+  }
+  return banner.recruitmentType;
+}
+
+function toRecruitmentGroup(group: BaqlRecruitmentGroup): RecruitmentGroup {
+  const { recruitmentBanners, ...rest } = group;
+  return {
+    ...rest,
+    recruitments: recruitmentBanners.flatMap((banner): GroupRecruitment[] => [
+      ...banner.students.map(
+        (student): GroupRecruitment => ({
+          recruitmentType: bannerRecruitmentType(banner),
+          pickup: true,
+          rerun: student.rerun,
+          since: banner.startAt,
+          until: banner.endAt,
+          studentName: student.student.name,
+          student: student.student,
+        }),
+      ),
+      ...unresolvedFeaturedRecruitments({
+        uid: banner.uid,
+        featuredStudentNames: banner.featuredStudentNames,
+        recruitmentType: bannerRecruitmentType(banner),
+        since: banner.startAt,
+        until: banner.endAt,
+      }),
+    ]),
+  };
+}
+
+function toRecruitmentPoolStudents(data: RecruitmentPoolStudentsQuery): RecruitmentPoolStudent[] {
+  const types = new Map<string, { recruitmentType: RecruitmentTypeEnum }[]>();
+  for (const banner of data.recruitmentBanners) {
+    if (banner.recruitmentGroup === null) continue;
+    const recruitmentType = bannerRecruitmentType(banner);
+    for (const { studentUid } of banner.students) {
+      types.set(studentUid, [...(types.get(studentUid) ?? []), { recruitmentType }]);
+    }
+  }
+  return data.students.map((student) => ({ ...student, recruitments: types.get(student.uid) ?? [] }));
+}
+
+/**
+ * A recruitment a screen shows for a group: one of BAQL's, or a student of MolluLog's "픽업 외 모집 가능" list
+ * (`non_pickup_student_uids`), which is read from BAQL's student list and so has no `schaleDbId`.
+ */
+export type ShownRecruitment = Omit<BaqlGroupRecruitment, "student" | "since" | "until"> & {
+  /** BAQL's instant as it arrives (a string on the wire, typed `Date` by codegen), or a forecast's UTC instant. */
+  since: BaqlGroupRecruitment["since"] | UtcIsoString;
+  until: BaqlGroupRecruitment["until"] | UtcIsoString;
+  student: (Omit<NonNullable<BaqlGroupRecruitment["student"]>, "schaleDbId"> & { schaleDbId?: string | null }) | null;
+};
+
+/** A BAQL group whose recruitments are what a screen shows (`withNonPickupStudents`). */
+export type ShownRecruitmentGroup = Omit<RecruitmentGroup, "recruitments"> & { recruitments: ShownRecruitment[] };
 
 async function fetchAllRecruitmentGroups(env: Env, forceRefresh = false): Promise<RecruitmentGroup[]> {
   return fetchSourceCached(
@@ -53,7 +165,7 @@ async function fetchAllRecruitmentGroups(env: Env, forceRefresh = false): Promis
         throw error ?? new Error("failed to fetch recruitment groups");
       }
 
-      return data.recruitmentGroups;
+      return data.recruitmentGroups.map(toRecruitmentGroup);
     },
     forceRefresh,
   );
@@ -73,7 +185,7 @@ async function fetchAllHistoricalRecruitmentGroups(env: Env, forceRefresh = fals
         throw error ?? new Error("failed to fetch historical recruitment groups");
       }
 
-      return data.recruitmentGroups;
+      return data.recruitmentGroups.map(toRecruitmentGroup);
     },
     forceRefresh,
   );
@@ -91,6 +203,11 @@ export async function getAllRecruitmentGroups(env: Env, forceRefresh = false): P
     console.error("[getAllRecruitmentGroups] Failed", sanitizeErrorForLogging(error));
     return [];
   }
+}
+
+// Unlike getAllHistoricalRecruitmentGroups, a read failure rejects.
+export function getAllHistoricalRecruitmentGroupsOrThrow(env: Env, forceRefresh = false): Promise<RecruitmentGroup[]> {
+  return fetchAllHistoricalRecruitmentGroups(env, forceRefresh);
 }
 
 export async function getAllHistoricalRecruitmentGroups(env: Env, forceRefresh = false): Promise<RecruitmentGroup[]> {
@@ -122,6 +239,29 @@ export async function getRecruitmentGroupByUidStrict(
   }
 
   return group;
+}
+
+/**
+ * The groups of the GL banners that have `studentUid`, featured or a select candidate: a group once per such banner, by
+ * the banner's start (as BAQL's `Student.recruitments` listed them). A read failure rejects.
+ */
+export async function getStudentRecruitmentGroupUids(
+  env: Env,
+  studentUid: string,
+  forceRefresh = false,
+): Promise<string[]> {
+  const groups = await fetchAllHistoricalRecruitmentGroups(env, forceRefresh);
+  return groups
+    .flatMap((group) =>
+      group.recruitments.flatMap((recruitment) =>
+        recruitment.student?.uid === studentUid
+          ? [{ groupUid: group.uid, since: new Date(recruitment.since).getTime() }]
+          : [],
+      ),
+    )
+    .map((entry, index) => ({ ...entry, index }))
+    .sort((left, right) => left.since - right.since || left.index - right.index)
+    .map(({ groupUid }) => groupUid);
 }
 
 export async function getActiveRecruitmentGroups(
@@ -199,7 +339,7 @@ export async function getRecruitmentPoolStudents(env: Env, forceRefresh = false)
         throw error ?? new Error("failed to fetch recruitment pool students");
       }
 
-      return data.students;
+      return toRecruitmentPoolStudents(data);
     },
     forceRefresh,
   );

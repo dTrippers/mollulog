@@ -94,10 +94,6 @@ async function canCompleteRecruitmentAction(
   ]);
 
   for (const content of contents) {
-    if (content.recruitmentGroupUid !== actionData.recruitmentGroupUid) {
-      continue;
-    }
-
     if (
       actionData.contentUid &&
       actionData.contentUid !== content.uid &&
@@ -106,7 +102,10 @@ async function canCompleteRecruitmentAction(
       continue;
     }
 
-    const recruitment = content.recruitments.find((item) => item.student?.uid === actionData.studentUid);
+    // A recruitment is completed for the BAQL group it belongs to; a forecast belongs to none.
+    const recruitment = content.recruitments.find(
+      (item) => item.student?.uid === actionData.studentUid && item.recruitmentGroupUid === actionData.recruitmentGroupUid,
+    );
     if (!recruitment) {
       continue;
     }

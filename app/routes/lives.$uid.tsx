@@ -19,7 +19,7 @@ import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL, socialMeta } from "~/lib/s
 import { uploadedImageProps } from "~/models/assets";
 import { getNestedContentComments } from "~/models/content.server";
 import { getPostByTimelineContentUid } from "~/models/post";
-import { getTimelineContent } from "~/models/timeline-content.server";
+import { getTimelineContent } from "~/models/timeline-dates.server";
 import { EventOpinions } from "./events.$uid._components/EventOpinions";
 import { useFutureDetailReturn } from "./futures._components/use-futures-navigation";
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { calculateCardFlipStrategyComparison } from "~/domain/card-flip-strategy";
 import type { MinigameConfig, RoadPuzzleMap } from "~/domain/event-shop";
 import { calculateResourceLedger } from "~/domain/event-shop/calculations/ledger";
+import { type CardGamePlan, cardGameRemaining, deriveCardGameDisplay } from "~/domain/event-shop/card-game";
 import { buildCollectableResources } from "~/domain/event-shop/calculations/collectable-resources";
 import {
   convertClueSearchCostsToPoints,
@@ -23,7 +24,11 @@ import type { GuestPlannerStatus } from "~/lib/event-shop/hooks";
 import { useAutoSave, useBonusCalculation, useShopCalculations, useShopState } from "~/lib/event-shop/hooks";
 import { useRoadPuzzleStats } from "~/lib/event-shop/hooks/useRoadPuzzleStats";
 import { useTreasureHuntStats } from "~/lib/event-shop/hooks/useTreasureHuntStats";
-import type { EventShopPlanContext, TreasureHuntSectionState } from "~/lib/event-shop/plan-context";
+import type {
+  CardGamePlanPersistenceState,
+  EventShopPlanContext,
+  TreasureHuntSectionState,
+} from "~/lib/event-shop/plan-context";
 import type { EventShopState } from "~/models/event-shop-state";
 
 const EMPTY_ROAD_PUZZLE_MAPS: RoadPuzzleMap[] = [];
@@ -49,6 +54,13 @@ export type EventShopControllerInput = {
   setJankenEntry: EventShopPlanContext["setJankenEntry"];
   jankenDefaultProgress: EventShopPlanContext["jankenDefaultProgress"];
   jankenPersistence: EventShopPlanContext["jankenPersistence"];
+  cardGame: {
+    plan: CardGamePlan;
+    setPlan: (plan: CardGamePlan) => void;
+    // What the shop calculator counts; null until the card game has a plan.
+    calculationPlan: CardGamePlan | null;
+    persistence: CardGamePlanPersistenceState;
+  };
 };
 
 export function useEventShopPlan(input: EventShopControllerInput) {
@@ -72,6 +84,7 @@ export function useEventShopPlan(input: EventShopControllerInput) {
     setJankenEntry,
     jankenDefaultProgress,
     jankenPersistence,
+    cardGame,
   } = input;
   const clueSearchExchange = useMemo(
     () => resolveClueSearchExchange(minigameConfig, shopResources),
@@ -181,6 +194,64 @@ export function useEventShopPlan(input: EventShopControllerInput) {
     if (minigameConfig?.minigameType !== "card_flip" || minigameConfig.cardFlip?.status !== "available") return null;
     return calculateCardFlipStrategyComparison(minigameConfig.cardFlip, state.minigamePlayCount);
   }, [minigameConfig, state.minigamePlayCount]);
+  const cardGameData = minigameConfig?.minigameType === "card_game" ? (minigameConfig.cardGame ?? null) : null;
+  const cardGameConfig = cardGameData?.status === "available" ? cardGameData.config : null;
+  const cardGameShopCurrency = useMemo(
+    () =>
+      cardGameConfig
+        ? (deriveCardGameDisplay(
+            cardGameConfig,
+            visibleShopResources.flatMap(({ paymentResource, purchaseTiers }) => [
+              paymentResource.uid,
+              ...purchaseTiers.map((tier) => tier.paymentResource.uid),
+            ]),
+          ).shopCurrency ?? null)
+        : null,
+    [cardGameConfig, visibleShopResources],
+  );
+  // The shop's own need for the shop currency, before any card game run: what the card game screen compares against.
+  const cardGameShopLedger = useMemo(
+    () =>
+      cardGameShopCurrency
+        ? calculateResourceLedger({
+            shopResources: visibleShopResources,
+            itemQuantities: state.itemQuantities,
+            itemPurchaseDays: state.itemPurchaseDays,
+            existingPaymentItemQuantities: state.existingPaymentItemQuantities,
+            stages,
+            includeFirstClear: state.includeFirstClear,
+            minigamePlayCount: 0,
+            overriddenRequiredQuantities: state.overriddenRequiredQuantities,
+          })
+        : null,
+    [
+      cardGameShopCurrency,
+      stages,
+      state.existingPaymentItemQuantities,
+      state.includeFirstClear,
+      state.itemPurchaseDays,
+      state.itemQuantities,
+      state.overriddenRequiredQuantities,
+      visibleShopResources,
+    ],
+  );
+  const cardGameShop = useMemo(
+    () =>
+      cardGameShopCurrency && cardGameShopLedger
+        ? {
+            currency: cardGameShopCurrency,
+            required: cardGameShopLedger.requiredTotals[cardGameShopCurrency.resourceUid] ?? 0,
+            held: cardGameShopLedger.existing[cardGameShopCurrency.resourceUid] ?? 0,
+          }
+        : null,
+    [cardGameShopCurrency, cardGameShopLedger],
+  );
+  // The shop calculator plans only the runs not marked settled; a run marked settled already is in the held quantities.
+  const cardGameRemainingRuns = useMemo(
+    () =>
+      cardGameConfig && cardGame.calculationPlan ? cardGameRemaining(cardGameConfig, cardGame.calculationPlan) : null,
+    [cardGame.calculationPlan, cardGameConfig],
+  );
   const selectedCardFlipResult =
     cardFlipComparison?.find(({ strategy }) => strategy === state.cardFlipStrategy) ?? null;
   const roadPuzzleCalculation = useRoadPuzzleStats(roadPuzzle?.maps ?? EMPTY_ROAD_PUZZLE_MAPS, Boolean(roadPuzzle));
@@ -286,6 +357,11 @@ export function useEventShopPlan(input: EventShopControllerInput) {
     if (minigameConfig.minigameType === "treasure_hunt")
       return treasureHuntCalculation.estimate ? [treasureHuntCalculation.estimate.payment] : [];
     if (minigameConfig.minigameType === "card_flip") return selectedCardFlipResult?.costs ?? [];
+    if (minigameConfig.minigameType === "card_game") {
+      if (!cardGameRemainingRuns || cardGameRemainingRuns.runs === 0) return [];
+      const { resource, quantity } = cardGameRemainingRuns.entry;
+      return [{ ...resource, quantity }];
+    }
     const costs = calculateMinigamePaymentCosts(
       minigameConfig,
       state.minigamePlayCount,
@@ -296,6 +372,7 @@ export function useEventShopPlan(input: EventShopControllerInput) {
       ? convertClueSearchCostsToPoints(costs, clueSearchExchange)
       : costs;
   }, [
+    cardGameRemainingRuns,
     clueSearchExchange,
     minigameConfig,
     roadPuzzleTotalCost,
@@ -307,6 +384,7 @@ export function useEventShopPlan(input: EventShopControllerInput) {
   ]);
   const minigameRewards = useMemo(() => {
     if (minigameConfig?.minigameType === "card_flip") return selectedCardFlipResult?.rewards ?? [];
+    if (minigameConfig?.minigameType === "card_game") return cardGameRemainingRuns?.rewards ?? [];
     if (minigameConfig?.minigameType === "road_puzzle") {
       return roadPuzzle
         ? getRoadPuzzleTotalRewards(roadPuzzle, Math.max(1, state.minigameStartRound), state.minigamePlayCount)
@@ -316,6 +394,7 @@ export function useEventShopPlan(input: EventShopControllerInput) {
     const estimate = treasureHuntCalculation.estimate;
     return estimate ? [...estimate.treasureRewards, ...estimate.openCellRewards] : [];
   }, [
+    cardGameRemainingRuns,
     isTreasureHunt,
     minigameConfig,
     roadPuzzle,
@@ -332,8 +411,13 @@ export function useEventShopPlan(input: EventShopControllerInput) {
     (roadPuzzleCalculation.status !== "ready" || roadPuzzleTotalCost === null);
   const minigameConfigForCalculations =
     isTreasureHunt || holdTreasureHuntCalculations || holdRoadPuzzleCalculationInput ? null : minigameConfig;
+  // The card game's play count is not a shop input: the calculation counts the runs not marked settled.
+  const calculationState = useMemo(
+    () => (cardGameRemainingRuns ? { ...state, minigamePlayCount: cardGameRemainingRuns.runs } : state),
+    [cardGameRemainingRuns, state],
+  );
   const stageCalculations = useShopCalculations({
-    state,
+    state: calculationState,
     stages,
     shopResources: visibleShopResources,
     appliedBonusRatio: appliedBonusRatios,
@@ -381,6 +465,11 @@ export function useEventShopPlan(input: EventShopControllerInput) {
     jankenPlan,
     jankenShopCurrency,
     jankenPersistence,
+    cardGamePlan: cardGame.plan,
+    setCardGamePlan: cardGame.setPlan,
+    cardGameCalculationPlan: cardGame.calculationPlan,
+    cardGameShop,
+    cardGamePersistence: cardGame.persistence,
     state,
     actions,
     minigameConfig,

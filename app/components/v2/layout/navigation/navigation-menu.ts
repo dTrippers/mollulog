@@ -12,6 +12,7 @@ import {
   FireIcon as FireIconOutline,
   HomeIcon as HomeIconOutline,
   IdentificationIcon as IdentificationIconOutline,
+  LightBulbIcon as LightBulbIconOutline,
   ListBulletIcon as ListBulletIconOutline,
   MapIcon as MapIconOutline,
   MegaphoneIcon as MegaphoneIconOutline,
@@ -36,6 +37,7 @@ import {
   EnvelopeIcon as EnvelopeIconSolid,
   FireIcon as FireIconSolid,
   HomeIcon as HomeIconSolid,
+  LightBulbIcon as LightBulbIconSolid,
   ListBulletIcon as ListBulletIconSolid,
   MapIcon as MapIconSolid,
   MegaphoneIcon as MegaphoneIconSolid,
@@ -48,6 +50,7 @@ import {
   UserIcon as UserIconSolid,
 } from "@heroicons/react/24/solid";
 import type { ComponentProps, ComponentType } from "react";
+import { AronaMark } from "~/components/v2/features/ai/AronaMark";
 import {
   DEFAULT_MOBILE_NAVIGATION_IDS,
   MOBILE_NAVIGATION_IDS,
@@ -71,6 +74,7 @@ export type NavigationGroupId =
   | "home"
   | "game"
   | "planner"
+  | "ai"
   | "personal"
   | "community"
   | "news"
@@ -83,7 +87,6 @@ export type NavigationItem = {
   name: string;
   favoriteId?: string;
   legacyFavoriteIds?: string[];
-  description?: string;
   OutlineIcon: IconComponent;
   SolidIcon: IconComponent;
   isActive?: boolean;
@@ -94,6 +97,8 @@ export type NavigationItem = {
   requiresAdmin?: boolean;
   mobileNavigationId?: MobileNavigationId;
   mobileLabel?: string;
+  // The short label under the icon of an item that sits on the desktop rail by itself, such as 가이드.
+  railLabel?: string;
   group?: NavigationGroupId;
   surfaces?: readonly NavigationSurface[];
 };
@@ -132,6 +137,9 @@ export type NavigationGroup = {
   shortName: string;
   OutlineIcon: IconComponent;
   SolidIcon: IconComponent;
+  // A mark before the group's title in the expanded sidebar. Only Arona Intelligence has one, its logo; the menu rows
+  // and the rail keep their icons.
+  TitleMark?: IconComponent;
 };
 
 export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
@@ -148,6 +156,14 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
     shortName: "플래너",
     OutlineIcon: CalculatorIconOutline,
     SolidIcon: CalculatorIconSolid,
+  },
+  {
+    id: "ai",
+    name: "Arona Intelligence",
+    shortName: "Arona",
+    OutlineIcon: SparklesIconOutline,
+    SolidIcon: SparklesIconSolid,
+    TitleMark: AronaMark,
   },
   {
     id: "community",
@@ -172,10 +188,14 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   },
 ];
 
+export const GUIDE_TITLE = "몰루로그 활용 가이드";
+export const GUIDE_DESCRIPTION = "게임 컨텐츠와 플레이 방식에 맞춰 몰루로그를 활용하는 방법을 확인해보세요";
+
 const NAVIGATION_SEARCH_GROUP_ORDER: readonly NavigationGroupId[] = [
   "home",
   "game",
   "planner",
+  "ai",
   "community",
   "personal",
   "news",
@@ -206,6 +226,8 @@ function itemIsActive(menuId: NavigationMenuId, pathname: string, currentUsernam
   switch (menuId) {
     case "home":
       return pathname === "/";
+    case "guide":
+      return normalizedPathname === "/guide";
     case "futures":
       return pathname.startsWith("/futures");
     case "events":
@@ -215,13 +237,15 @@ function itemIsActive(menuId: NavigationMenuId, pathname: string, currentUsernam
     case "students":
       return pathname.startsWith("/students");
     case "main-story":
-      return pathname.startsWith("/mainstory");
+      return pathname === "/story" || pathname.startsWith("/story/");
     case "furniture-catalog":
       return pathname === "/furniture" || pathname.startsWith("/furniture/");
     case "products":
       return pathname === "/products" || pathname.startsWith("/products/");
     case "coupons":
       return pathname.startsWith("/coupons");
+    case "recruit-recommendation":
+      return normalizedPathname === "/ai" || normalizedPathname.startsWith("/ai/recruit");
     case "ai-question":
       return pathname === "/chat" || pathname.startsWith("/chat/");
     case "integrated-planner":
@@ -248,9 +272,6 @@ function itemIsActive(menuId: NavigationMenuId, pathname: string, currentUsernam
       return Boolean(currentUsername && pathname.startsWith(`/@${currentUsername}/pickups`));
     case "raid-records":
       return Boolean(currentUsername && pathname.startsWith(`/@${currentUsername}/raids`));
-    case "my-walkthroughs":
-      // The walkthrough list itself stays under 공략 타임라인; this entry owns the earlier parties page.
-      return Boolean(currentUsername && pathname.startsWith("/timelines/parties/"));
     case "screen-scanner":
       return isMyDataConnectionPath(pathname);
     case "mollulog-api":
@@ -264,9 +285,7 @@ function itemIsActive(menuId: NavigationMenuId, pathname: string, currentUsernam
     case "community-feed":
       return pathname.startsWith("/community");
     case "community-timelines":
-      return (
-        (pathname === "/timelines" || pathname.startsWith("/timelines/")) && !pathname.startsWith("/timelines/parties/")
-      );
+      return pathname === "/timelines" || pathname.startsWith("/timelines/");
     case "news":
       return pathname.startsWith("/news");
     case "contact":
@@ -286,6 +305,7 @@ export function getNavigationCatalog({
   upcomingEvent,
   hasOngoingRaid,
   hasUnconsumedCoupons,
+  isAdmin = false,
   currentUsername = null,
   hasRecentNews = false,
   hasUnreadFeedbackReplies = false,
@@ -302,6 +322,43 @@ export function getNavigationCatalog({
       OutlineIcon: HomeIconOutline,
       SolidIcon: HomeIconSolid,
       isActive: itemIsActive("home", pathname, currentUsername),
+    },
+    {
+      // 몰루로그 활용 가이드 sits right below 홈 on the desktop sidebar and rail, and as a card on /more.
+      menuId: "guide",
+      group: "home",
+      surfaces: ["desktop", "search"],
+      to: "/guide",
+      name: "활용 가이드",
+      railLabel: "가이드",
+      OutlineIcon: LightBulbIconOutline,
+      SolidIcon: LightBulbIconSolid,
+      isActive: itemIsActive("guide", pathname, currentUsername),
+    },
+    {
+      menuId: "recruit-recommendation",
+      group: "ai",
+      surfaces: ["desktop", "mobileBottom", "more", "search"],
+      to: "/ai/recruit",
+      name: "모집 추천 (β)",
+      mobileNavigationId: "recruit-recommendation",
+      favoriteId: "recruit-recommendation",
+      OutlineIcon: SparklesIconOutline,
+      SolidIcon: SparklesIconSolid,
+      isActive: itemIsActive("recruit-recommendation", pathname, currentUsername),
+    },
+    {
+      menuId: "ai-question",
+      group: "ai",
+      // Only admins can open the chatbot yet. Everyone else sees the entry as coming soon, and search leaves it out.
+      surfaces: isAdmin ? ["desktop", "more", "search"] : ["desktop", "more"],
+      to: "/chat",
+      name: "AI 챗봇",
+      disabled: !isAdmin,
+      badgeLabel: isAdmin ? undefined : "준비중",
+      OutlineIcon: ChatBubbleLeftRightIconOutline,
+      SolidIcon: ChatBubbleLeftRightIconSolid,
+      isActive: itemIsActive("ai-question", pathname, currentUsername),
     },
     {
       menuId: "community-feed",
@@ -321,7 +378,6 @@ export function getNavigationCatalog({
       to: "/futures",
       name: "미래시",
       favoriteId: "futures",
-      description: "이벤트와 모집 일정을 확인해보세요",
       mobileNavigationId: undefined,
       OutlineIcon: NAVIGATION_ICONS.futures.OutlineIcon,
       SolidIcon: NAVIGATION_ICONS.futures.SolidIcon,
@@ -335,7 +391,6 @@ export function getNavigationCatalog({
       name: "이벤트",
       mobileNavigationId: "events",
       favoriteId: "events",
-      description: "이벤트 개최, 복각, 상설 일정을 확인해보세요",
       OutlineIcon: ListBulletIconOutline,
       SolidIcon: ListBulletIconSolid,
       isActive: itemIsActive("events", pathname, currentUsername),
@@ -349,7 +404,6 @@ export function getNavigationCatalog({
       mobileNavigationId: "raids",
       mobileLabel: "총력전",
       favoriteId: "raids",
-      description: "시즌 요약, 상위권 편성, 공략 영상을 확인해보세요",
       badgeLabel: hasOngoingRaid ? "진행중" : undefined,
       OutlineIcon: FireIconOutline,
       SolidIcon: FireIconSolid,
@@ -363,7 +417,6 @@ export function getNavigationCatalog({
       name: "학생부",
       mobileNavigationId: "students",
       favoriteId: "students",
-      description: "학생 프로필과 평가를 확인해보세요",
       OutlineIcon: NAVIGATION_ICONS.students.OutlineIcon,
       SolidIcon: NAVIGATION_ICONS.students.SolidIcon,
       isActive: itemIsActive("students", pathname, currentUsername),
@@ -372,11 +425,10 @@ export function getNavigationCatalog({
       menuId: "main-story",
       group: "game",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
-      to: "/mainstory",
-      name: "메인 스토리",
+      to: "/story/main",
+      name: "스토리",
       mobileNavigationId: "main-story",
       favoriteId: "main-story",
-      description: "메인 스토리 공개 일정을 확인해보세요",
       OutlineIcon: BookOpenIconOutline,
       SolidIcon: BookOpenIconSolid,
       isActive: itemIsActive("main-story", pathname, currentUsername),
@@ -389,7 +441,6 @@ export function getNavigationCatalog({
       name: "가구 도감",
       mobileNavigationId: "furniture-catalog",
       favoriteId: "furniture-catalog",
-      description: "테마별 가구 구성과 보유 현황을 확인해보세요",
       OutlineIcon: NAVIGATION_ICONS["furniture-catalog"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["furniture-catalog"].SolidIcon,
       isActive: itemIsActive("furniture-catalog", pathname, currentUsername),
@@ -401,7 +452,6 @@ export function getNavigationCatalog({
       to: "/products/recruit-tickets",
       name: "상품 / 패키지",
       favoriteId: "products",
-      description: "모집권으로 모집할 수 있는 학생을 확인해보세요",
       OutlineIcon: ShoppingBagIconOutline,
       SolidIcon: ShoppingBagIconSolid,
       isActive: itemIsActive("products", pathname, currentUsername),
@@ -413,23 +463,10 @@ export function getNavigationCatalog({
       to: "/coupons",
       name: "쿠폰",
       favoriteId: "coupons",
-      description: "사용 가능한 쿠폰을 확인하고 등록해보세요",
       OutlineIcon: TicketIconOutline,
       SolidIcon: TicketIconSolid,
       isActive: itemIsActive("coupons", pathname, currentUsername),
       dot: hasUnconsumedCoupons ? "account" : undefined,
-    },
-    {
-      menuId: "ai-question",
-      group: "game",
-      surfaces: ["desktop", "more", "search"],
-      to: "/chat",
-      name: "AI 챗봇",
-      description: "블루 아카이브에 대해 궁금한 점을 AI에게 물어보세요",
-      requiresAdmin: true,
-      OutlineIcon: SparklesIconOutline,
-      SolidIcon: SparklesIconSolid,
-      isActive: itemIsActive("ai-question", pathname, currentUsername),
     },
     {
       menuId: "integrated-planner",
@@ -440,7 +477,6 @@ export function getNavigationCatalog({
       mobileNavigationId: "integrated-planner",
       mobileLabel: "통합 플래너",
       favoriteId: "integrated-planner",
-      description: "모집·청휘석·이벤트 상점 계획을 날짜별로 확인해보세요",
       OutlineIcon: NAVIGATION_ICONS["integrated-planner"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["integrated-planner"].SolidIcon,
       isActive: itemIsActive("integrated-planner", pathname, currentUsername),
@@ -453,7 +489,6 @@ export function getNavigationCatalog({
       name: "청휘석 플래너",
       mobileNavigationId: "pyroxene-planner",
       favoriteId: "pyroxene-planner",
-      description: "모집 시점의 청휘석을 계산해보세요",
       OutlineIcon: NAVIGATION_ICONS["pyroxene-planner"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["pyroxene-planner"].SolidIcon,
       isActive: itemIsActive("pyroxene-planner", pathname, currentUsername),
@@ -465,7 +500,6 @@ export function getNavigationCatalog({
       to: "/utils/ap",
       name: "AP 플래너",
       favoriteId: "ap-planner",
-      description: "상점 목표에 필요한 AP를 준비해보세요",
       OutlineIcon: NAVIGATION_ICONS["ap-planner"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["ap-planner"].SolidIcon,
       isActive: itemIsActive("ap-planner", pathname, currentUsername),
@@ -479,7 +513,6 @@ export function getNavigationCatalog({
       mobileNavigationId: "student-growth-planner",
       mobileLabel: "성장 플래너",
       favoriteId: "student-growth-planner",
-      description: "성장에 필요한 재화를 정리해보세요",
       OutlineIcon: NAVIGATION_ICONS["student-growth-planner"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["student-growth-planner"].SolidIcon,
       isActive: itemIsActive("student-growth-planner", pathname, currentUsername),
@@ -493,7 +526,6 @@ export function getNavigationCatalog({
       mobileNavigationId: "resource-planner",
       mobileLabel: "재화 플래너",
       favoriteId: "resource-planner",
-      description: "각 재화의 보유·필요 수량을 관리해요",
       OutlineIcon: NAVIGATION_ICONS["resource-planner"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["resource-planner"].SolidIcon,
       isActive: itemIsActive("resource-planner", pathname, currentUsername),
@@ -507,7 +539,6 @@ export function getNavigationCatalog({
       mobileNavigationId: "farming-calculator",
       mobileLabel: "파밍 계산기",
       favoriteId: "farming-calculator",
-      description: "필요 장비를 얻을 스테이지를 계산해요",
       OutlineIcon: MapIconOutline,
       SolidIcon: MapIconSolid,
       isActive: itemIsActive("farming-calculator", pathname, currentUsername),
@@ -521,7 +552,6 @@ export function getNavigationCatalog({
       mobileNavigationId: "event-shop-calculator",
       mobileLabel: "상점 계산기",
       favoriteId: "event-shop-calculator",
-      description: "이벤트 효율과 상점을 확인해보세요",
       OutlineIcon: NAVIGATION_ICONS["event-shop-calculator"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["event-shop-calculator"].SolidIcon,
       isActive: itemIsActive("event-shop-calculator", pathname, currentUsername),
@@ -535,7 +565,6 @@ export function getNavigationCatalog({
       mobileNavigationId: "relationship-calculator",
       mobileLabel: "인연 계산기",
       favoriteId: "relationship-calculator",
-      description: "학생별 인연 랭크를 계산해보세요",
       OutlineIcon: NAVIGATION_ICONS["relationship-calculator"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["relationship-calculator"].SolidIcon,
       isActive: itemIsActive("relationship-calculator", pathname, currentUsername),
@@ -549,7 +578,6 @@ export function getNavigationCatalog({
       mobileNavigationId: "raid-score-calculator",
       mobileLabel: "점수 계산기",
       favoriteId: "raid-score-calculator",
-      description: "클리어 시간 기준 점수를 계산해보세요",
       OutlineIcon: NAVIGATION_ICONS["raid-score-calculator"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["raid-score-calculator"].SolidIcon,
       isActive: itemIsActive("raid-score-calculator", pathname, currentUsername),
@@ -614,29 +642,29 @@ export function getNavigationCatalog({
       isActive: itemIsActive("screen-scanner", pathname, currentUsername),
     },
     {
+      // The one personal entry a signed-out visitor also sees: the API documentation is public, and keys and
+      // applications ask for sign-in on their own screens.
+      menuId: "mollulog-api",
+      group: "personal",
+      surfaces: ["desktop", "more", "search"],
+      to: "/developers",
+      name: "개발자 센터",
+      OutlineIcon: CodeBracketIconOutline,
+      SolidIcon: CodeBracketIconSolid,
+      isActive: itemIsActive("mollulog-api", pathname, currentUsername),
+    },
+    {
       menuId: "community-timelines",
       group: "community",
       surfaces: ["desktop", "more", "search"],
       to: "/timelines",
-      name: "공략 타임라인",
+      name: "공략/택틱 영상",
       mobileNavigationId: "strategy-timeline",
       mobileLabel: "공략",
       favoriteId: "strategy-timeline",
-      description: "공략을 찾아보고 실전에서 순서대로 확인해보세요",
       OutlineIcon: QueueListIconOutline,
       SolidIcon: QueueListIconSolid,
       isActive: itemIsActive("community-timelines", pathname, currentUsername),
-    },
-    {
-      menuId: "my-walkthroughs",
-      group: "community",
-      surfaces: ["desktop", "more", "search"],
-      to: currentUsername ? "/timelines?mine=1" : "/unauthorized",
-      name: "공략 작성하기",
-      requiresSignIn: true,
-      OutlineIcon: QueueListIconOutline,
-      SolidIcon: QueueListIconSolid,
-      isActive: itemIsActive("my-walkthroughs", pathname, currentUsername),
     },
     {
       menuId: "news",
@@ -688,22 +716,10 @@ export function getNavigationCatalog({
       to: "/notifications",
       name: "알림 설정",
       favoriteId: "notifications",
-      description: "게임 일정을 잊지 않도록 알림으로 받아보세요",
       OutlineIcon: Cog6ToothIconOutline,
       SolidIcon: Cog6ToothIconSolid,
       isActive: pathname.startsWith("/notifications"),
       requiresSignIn: true,
-    },
-    {
-      menuId: "mollulog-api",
-      group: "settings",
-      surfaces: ["account", "more", "search"],
-      to: "/developers",
-      name: "개발자 센터",
-      description: "외부 도구에서 모집 학생 데이터를 읽고 바꿔요",
-      OutlineIcon: CodeBracketIconOutline,
-      SolidIcon: CodeBracketIconSolid,
-      isActive: itemIsActive("mollulog-api", pathname, currentUsername),
     },
     {
       group: "account",
@@ -736,10 +752,87 @@ export function getNavigationCatalog({
   });
 }
 
+export type DesktopNavigationSection = {
+  id: NavigationGroupId;
+  name: string;
+  TitleMark?: IconComponent;
+  // Every menu of the group in desktop order. The first `primaryCount` stand in one column with their icons; the rest
+  // follow in two columns without icons. The rail flyouts list all of them in one column in this order.
+  items: NavigationItem[];
+  primaryCount: number;
+};
+
 export type DesktopNavigation = {
   homeItem: NavigationItem;
-  groups: { id: NavigationGroupId; name: string; items: NavigationItem[] }[];
+  guideItem: NavigationItem;
+  groups: DesktopNavigationSection[];
 };
+
+// The desktop sidebar and its rail flyouts order the groups like this. /more, search and the mobile tabs keep
+// NAVIGATION_GROUPS' order. A group missing here follows the listed ones.
+export const DESKTOP_NAVIGATION_GROUP_ORDER: readonly NavigationGroup["id"][] = [
+  "game",
+  "planner",
+  "personal",
+  "ai",
+  "community",
+  "news",
+];
+
+// A group with this many available menus or fewer stands in one column.
+export const DESKTOP_SINGLE_COLUMN_MAX_MENUS = 6;
+// A larger group keeps at most this many main menus in one column. The rest go to two columns.
+export const DESKTOP_PRIMARY_MENU_LIMIT = 5;
+
+type DesktopMenuPlacement = { primary: readonly NavigationMenuId[]; secondary: readonly NavigationMenuId[] };
+
+// `primary` is the main menus in one column, `secondary` the others for two columns, each in reading order (left to
+// right, then down). A group of six or fewer available menus lists primary, then secondary, in one column. A menu that is
+// in neither list still shows: after the others in a one-column group, and at the end of the two columns in a larger one.
+const DESKTOP_MENU_PLACEMENT: Partial<Record<NavigationGroup["id"], DesktopMenuPlacement>> = {
+  game: {
+    primary: ["futures", "raids", "students", "events"],
+    secondary: ["products", "coupons", "main-story", "furniture-catalog"],
+  },
+  planner: {
+    primary: [
+      "pyroxene-planner",
+      "resource-planner",
+      "student-growth-planner",
+      "event-shop-calculator",
+      "relationship-calculator",
+    ],
+    secondary: ["integrated-planner", "ap-planner", "farming-calculator", "raid-score-calculator"],
+  },
+  personal: {
+    primary: ["profile", "my-students", "pickup-history", "raid-records", "screen-scanner", "mollulog-api"],
+    secondary: [],
+  },
+  ai: { primary: ["recruit-recommendation", "ai-question"], secondary: [] },
+  community: { primary: ["community-timelines", "community-feed"], secondary: [] },
+  news: { primary: ["news", "contact"], secondary: [] },
+};
+
+export function arrangeDesktopGroupItems(
+  groupId: NavigationGroup["id"],
+  items: readonly NavigationItem[],
+): { items: NavigationItem[]; primaryCount: number } {
+  const placement = DESKTOP_MENU_PLACEMENT[groupId] ?? { primary: [], secondary: [] };
+  const byMenuId = new Map(items.flatMap((item) => (item.menuId ? [[item.menuId, item] as const] : [])));
+  const pick = (ids: readonly NavigationMenuId[]) => ids.flatMap((id) => byMenuId.get(id) ?? []);
+  const primary = pick(placement.primary);
+  const secondary = pick(placement.secondary);
+  const placed = new Set<NavigationItem>([...primary, ...secondary]);
+  const unplaced = items.filter((item) => !placed.has(item));
+
+  if (items.length <= DESKTOP_SINGLE_COLUMN_MAX_MENUS) {
+    const all = [...primary, ...secondary, ...unplaced];
+    return { items: all, primaryCount: all.length };
+  }
+  const oneColumn = primary.slice(0, DESKTOP_PRIMARY_MENU_LIMIT);
+  const twoColumns = [...primary.slice(DESKTOP_PRIMARY_MENU_LIMIT), ...secondary, ...unplaced];
+  return { items: [...oneColumn, ...twoColumns], primaryCount: oneColumn.length };
+}
 
 export function getDesktopNavigation(options: NavigationCatalogOptions): DesktopNavigation {
   const catalog = getNavigationCatalog(options).filter(
@@ -750,14 +843,32 @@ export function getDesktopNavigation(options: NavigationCatalogOptions): Desktop
   );
   const homeItem = catalog.find((item) => item.menuId === "home");
   if (!homeItem) throw new Error("Navigation catalog is missing the home item");
+  const guideItem = catalog.find((item) => item.menuId === "guide");
+  if (!guideItem) throw new Error("Navigation catalog is missing the guide item");
+
+  const desktopRank = new Map(DESKTOP_NAVIGATION_GROUP_ORDER.map((id, index) => [id, index]));
+  const orderedGroups = [...NAVIGATION_GROUPS].sort(
+    (left, right) =>
+      (desktopRank.get(left.id) ?? Number.POSITIVE_INFINITY) - (desktopRank.get(right.id) ?? Number.POSITIVE_INFINITY),
+  );
 
   return {
     homeItem,
-    groups: NAVIGATION_GROUPS.map((group) => ({
-      id: group.id,
-      name: group.name,
-      items: catalog.filter((item) => item.group === group.id),
-    })).filter((group) => group.items.length > 0),
+    guideItem,
+    groups: orderedGroups.flatMap((group) => {
+      const groupItems = catalog.filter((item) => item.group === group.id);
+      if (groupItems.length === 0) return [];
+      const arranged = arrangeDesktopGroupItems(group.id, groupItems);
+      return [
+        {
+          id: group.id,
+          name: group.name,
+          ...(group.TitleMark ? { TitleMark: group.TitleMark } : {}),
+          items: arranged.items,
+          primaryCount: arranged.primaryCount,
+        },
+      ];
+    }),
   };
 }
 

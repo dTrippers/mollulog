@@ -1,10 +1,11 @@
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import type { LoaderFunctionArgs } from "react-router";
-import { raidTypeToParam } from "~/domain/raid";
-import { getAllRaidSchedules } from "~/models/raid";
+import { raidSeasonPagePath } from "~/domain/raid";
+import { getRaidRowSeasonPages } from "~/models/raid-season.server";
 import { getAllStudents } from "~/models/student";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
+import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 
 type SitemapItem = {
   link: string;
@@ -39,6 +40,7 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
   const items: SitemapItem[] = [
     { link: `${HOST}/futures`, lastmod: dayjs(), changefreq: "daily", priority: 1.0 },
     { link: `${HOST}/more`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
+    { link: `${HOST}/guide`, lastmod: dayjs(), changefreq: "monthly", priority: 0.8 },
     { link: `${HOST}/events`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { link: `${HOST}/utils/relationship`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { link: `${HOST}/utils/pyroxene`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
@@ -46,22 +48,26 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
     { link: `${HOST}/timelines`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { link: `${HOST}/coupons`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { link: `${HOST}/students`, lastmod: dayjs(), changefreq: "monthly", priority: 0.5 },
+    { link: `${HOST}/story/main`, lastmod: dayjs(), changefreq: "weekly", priority: 0.5 },
+    { link: `${HOST}/story/mini`, lastmod: dayjs(), changefreq: "weekly", priority: 0.5 },
+    { link: `${HOST}/story/group`, lastmod: dayjs(), changefreq: "weekly", priority: 0.5 },
   ];
 
   const now = dayjs();
-  const [contents, students, raidSchedules] = await Promise.all([
-    getAllTimelineContentsMeta(publicReadEnv, { ctx }),
+  const [contents, students] = await Promise.all([
+    // `lastmod` follows each row's dates by the rule.
+    getAllTimelineContentsMeta(publicReadEnv, { ctx }).then((rows) => applyTimelineDateRule(env, rows, { ctx })),
     getAllStudents(env),
-    getAllRaidSchedules(env),
   ]);
-  const raidScheduleMap = new Map(raidSchedules.map((schedule) => [schedule.uid, schedule]));
+  const raidSeasonPages = await getRaidRowSeasonPages(env, contents, { ctx });
 
   for (const content of contents) {
     let link: string | null = null;
-    if (content.contentType === "raid" && content.contentUid) {
-      const schedule = raidScheduleMap.get(content.contentUid);
-      if (schedule) {
-        link = `${HOST}/raids/${raidTypeToParam(schedule.raidType)}/${schedule.seasonIndex}`;
+    if (content.contentType === "raid") {
+      const seasonPage = raidSeasonPages.get(content.uid);
+      const seasonPagePath = seasonPage ? raidSeasonPagePath(seasonPage) : null;
+      if (seasonPagePath) {
+        link = `${HOST}${seasonPagePath}`;
       }
     } else if (content.contentType === "live") {
       link = `${HOST}/lives/${content.uid}`;

@@ -27,7 +27,7 @@ export type PopoverProps = {
 
 // Fixed bars that cover an edge of the viewport, such as the mobile header and bottom navigation, carry
 // `data-v2-fixed-bar="top"` or `"bottom"`. A bar hidden at the current width measures as an empty box and is skipped.
-function getFixedBarInsets(viewportHeight: number) {
+export function getFixedBarInsets(viewportHeight: number) {
   let top = 0;
   let bottom = 0;
   for (const bar of document.querySelectorAll<HTMLElement>("[data-v2-fixed-bar]")) {

@@ -1,11 +1,11 @@
 import type { SetStateAction } from "react";
 import { useCallback, useEffect, useState } from "react";
-import { type Difficulty, parseDifficulty } from "~/domain/raid-score";
 import type { Defense } from "~/graphql/graphql";
 import type { RaidType } from "~/models/content.d";
 
 export type StoredRaidRankFilterSettings = {
-  difficulty: Difficulty | null;
+  // A difficulty key from the season's data. A key the season does not have is ignored where the filter is read.
+  difficulty: string | null;
   includeStudents: { uid: string; tiers: number[] }[];
   excludeStudents: { uid: string; tiers: number[] }[];
   filterNotOwned: boolean;
@@ -64,7 +64,8 @@ export function normalizeRaidRankFilterSettings(value: unknown): StoredRaidRankF
 
   const settings = value as Partial<Record<keyof StoredRaidRankFilterSettings, unknown>>;
   return {
-    difficulty: parseDifficulty(typeof settings.difficulty === "string" ? settings.difficulty : null),
+    difficulty:
+      typeof settings.difficulty === "string" && /^[a-z_]+$/.test(settings.difficulty) ? settings.difficulty : null,
     includeStudents: normalizeStudentFilters(settings.includeStudents),
     excludeStudents: normalizeStudentFilters(settings.excludeStudents),
     filterNotOwned: typeof settings.filterNotOwned === "boolean" ? settings.filterNotOwned : false,

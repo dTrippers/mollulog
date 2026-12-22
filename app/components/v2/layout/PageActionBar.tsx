@@ -11,7 +11,8 @@ export type PageActionBarProps = {
   // actions; below the sm breakpoint it takes its own row under them, so the actions stay beside the summary.
   details?: ReactNode;
   children: ReactNode;
-  // Sticky stays at the bottom of the main column (desktop). Fixed pins the bar above the mobile navigation bar on stacked layouts.
+  // Sticky stays at the bottom of the main column (desktop). Fixed pins the bar above the mobile navigation bar on stacked
+  // layouts, and above the bottom-tab tip while it shows.
   placement?: "sticky" | "fixed";
   // On mobile the actions take their own row, and the last action (the primary) fills the rest. Desktop keeps its
   // content width.
@@ -34,7 +35,7 @@ export const PageActionBar = forwardRef<HTMLDivElement, PageActionBarProps>(func
         "v2-floating-inverse z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] py-2 pr-2 shadow-lg backdrop-blur-md sm:gap-x-5",
         summary != null ? "pl-3.5 sm:pl-4.5" : "pl-2",
         placement === "fixed"
-          ? "fixed inset-x-3 bottom-[calc(var(--mobile-nav-height)+0.75rem)] z-30 sm:inset-x-4 sm:mx-auto sm:w-fit lg:bottom-4"
+          ? "fixed inset-x-3 bottom-[calc(var(--mobile-nav-height)+var(--mobile-nav-tip-space,0px)+0.75rem)] z-30 sm:inset-x-4 sm:mx-auto sm:w-fit lg:bottom-4"
           : "sticky bottom-4 sm:mx-auto sm:w-fit sm:max-w-full",
         className,
       )}

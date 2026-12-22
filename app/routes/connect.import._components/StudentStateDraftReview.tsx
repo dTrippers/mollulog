@@ -455,7 +455,7 @@ export default function StudentStateDraftReview({
         ))}
       </ul>
     ) : (
-      <div className="overflow-x-auto rounded-lg bg-v2-surface py-1">
+      <div className="relative overflow-x-auto rounded-lg bg-v2-surface py-1">
         <table className="w-max min-w-full border-collapse">
           <thead>
             <ReviewTableHead

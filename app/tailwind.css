@@ -83,7 +83,8 @@
   );
   --mobile-header-height: calc(var(--mobile-header-row-height) + var(--mobile-site-banner-height));
   --mobile-nav-height: calc(3.25rem + max(env(safe-area-inset-bottom), 0.375rem));
-  --mobile-bottom-offset: calc(var(--mobile-nav-height) + 1rem);
+  /* --mobile-nav-tip-space is set while the bottom-tab tip shows, so floating bars rise above it. */
+  --mobile-bottom-offset: calc(var(--mobile-nav-height) + var(--mobile-nav-tip-space, 0px) + 1rem);
   --mobile-page-bottom-padding: calc(var(--mobile-nav-height) + 2rem);
   --container-page-narrow: 52rem;
 }
@@ -119,6 +120,13 @@
    mask's alpha matters, which is why it uses literal black rather than a theme color. */
 @utility raid-boss-backdrop-mask {
   mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.2) 33%, rgb(0 0 0 / 0.45));
+}
+
+/* The boss image behind a formation card's band: gone where the text starts on the left and along the bottom, where the
+   score sits, and fully drawn at the top right. */
+@utility formation-boss-mask {
+  mask-image: linear-gradient(to right, transparent, black 60%), linear-gradient(to bottom, black 55%, transparent);
+  mask-composite: intersect;
 }
 
 @utility no-scrollbar {
@@ -370,6 +378,85 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   }
 }
 
+/* The developer center's connection lines: a dashed stroke (dash 4, gap 6) drifts toward the tools. */
+@keyframes v2-dev-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-v2-dev-flow {
+    animation: none;
+  }
+}
+
+/* The Arona Intelligence mark's flutter (`animated` on AronaMark and AronaGradientMark): each loop sways from its
+   base, the right one 0.45s further into its cycle than the left, and the halo bobs in SVG user units. It runs only
+   when the viewer allows motion, like `motion-safe:`. */
+@keyframes v2-arona-loop-left {
+  0%,
+  100% {
+    transform: rotate(0) skewX(0);
+  }
+  25% {
+    transform: rotate(-6deg) skewX(4deg);
+  }
+  50% {
+    transform: rotate(-1.5deg) skewX(-1.5deg);
+  }
+  75% {
+    transform: rotate(-4.5deg) skewX(2.5deg);
+  }
+}
+
+@keyframes v2-arona-loop-right {
+  0%,
+  100% {
+    transform: rotate(0) skewX(0);
+  }
+  25% {
+    transform: rotate(6deg) skewX(-4deg);
+  }
+  50% {
+    transform: rotate(1.5deg) skewX(1.5deg);
+  }
+  75% {
+    transform: rotate(4.5deg) skewX(-2.5deg);
+  }
+}
+
+@keyframes v2-arona-halo {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.6px);
+  }
+}
+
+.v2-arona-loop-left,
+.v2-arona-loop-right {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v2-arona-loop-left {
+    animation: v2-arona-loop-left 2.4s ease-in-out infinite;
+  }
+
+  .v2-arona-loop-right {
+    animation: v2-arona-loop-right 2.4s ease-in-out infinite;
+    animation-delay: -0.45s;
+  }
+
+  .v2-arona-halo {
+    animation: v2-arona-halo 2.4s ease-in-out infinite;
+  }
+}
+
 /*
   ---break---
 */
@@ -581,6 +668,11 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   --color-v2-popover-divider: var(--v2-popover-divider);
   --color-v2-backdrop: var(--v2-backdrop);
   --color-v2-highlight: var(--v2-highlight);
+  --color-v2-action-pair: var(--v2-action-pair);
+  --color-v2-start-skill-early: var(--v2-start-skill-early);
+  --color-v2-on-start-skill-early: var(--v2-on-start-skill-early);
+  --color-v2-start-skill-late: var(--v2-start-skill-late);
+  --color-v2-on-start-skill-late: var(--v2-on-start-skill-late);
   --color-v2-dev-accent: var(--v2-dev-accent);
   --color-v2-dev-accent-strong: var(--v2-dev-accent-strong);
   --color-v2-dev-on-accent: var(--v2-dev-on-accent);
@@ -618,6 +710,7 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   --shadow-v2-ai-glow: 0 0 1.25rem var(--v2-ai-glow);
   --shadow-v2-popover: 0 10px 15px -3px var(--v2-popover-shadow), 0 4px 6px -4px var(--v2-popover-shadow);
   --animate-v2-ai-working: v2-ai-working 2s ease-in-out infinite;
+  --animate-v2-dev-flow: v2-dev-flow 1.6s linear infinite;
 }
 
 /*
@@ -714,8 +807,17 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   --v2-popover-shadow: rgb(0 0 0 / 10%);
   --v2-backdrop: oklch(0 0 0 / 30%);
   --v2-highlight: color-mix(in srgb, var(--v2-accent) 16%, transparent);
+  /* Groups a skill's student with its target on an inset timeline row: one step darker than inset. */
+  --v2-action-pair: oklch(0.905 0 0);
+  /* Starting skill order on a portrait: 1-3 amber, 4 and later blue, as the raid rank screen marks them. */
+  --v2-start-skill-early: oklch(0.962 0.059 95.617);
+  --v2-on-start-skill-early: oklch(0.414 0.112 45.904);
+  --v2-start-skill-late: oklch(0.932 0.032 255.585);
+  --v2-on-start-skill-late: oklch(0.379 0.146 265.522);
   --v2-ai-from: oklch(0.623 0.214 259.815);
   --v2-ai-to: oklch(0.606 0.25 292.717);
+  /* Arona sky for the gradient Arona Intelligence mark, which runs it into --v2-ai-to. */
+  --v2-ai-sky: oklch(0.685 0.169 237.323);
   --v2-info: var(--v2-accent);
   --v2-ai-glow: oklch(0.606 0.25 292.717 / 16%);
   --v2-nav: oklch(0.945 0 0);
@@ -837,8 +939,14 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   --v2-popover-shadow: rgb(0 0 0 / 40%);
   --v2-backdrop: oklch(0 0 0 / 55%);
   --v2-highlight: color-mix(in srgb, var(--v2-accent) 20%, transparent);
+  --v2-action-pair: oklch(0.46 0 0);
+  --v2-start-skill-early: oklch(0.279 0.077 45.635);
+  --v2-on-start-skill-early: oklch(0.924 0.12 95.746);
+  --v2-start-skill-late: oklch(0.282 0.091 267.935);
+  --v2-on-start-skill-late: oklch(0.882 0.059 254.128);
   --v2-ai-from: oklch(0.707 0.165 254.624);
   --v2-ai-to: oklch(0.702 0.183 293.541);
+  --v2-ai-sky: oklch(0.746 0.16 232.661);
   --v2-info: var(--v2-accent);
   --v2-ai-glow: oklch(0.702 0.183 293.541 / 24%);
   --v2-nav: oklch(0.205 0 0);
@@ -1157,6 +1265,14 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   }
 }
 
+/* A centred page (V2Page `centered`): one 40rem column holds the header, toolbar and main, so their left edges line up. */
+@container page-available (width >= 48rem) {
+  [data-v2-layout][data-centered="true"] {
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+}
+
 @container page-available (width >= 48rem) {
   .v2-stacked-summary,
   /* Content that stands in for the aside while the aside is hidden. */
@@ -1185,7 +1301,8 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
       "aside main";
   }
 
-  [data-v2-layout][data-width="reading"]:has(> .v2-aside:not([data-reveal="extra-wide"])) {
+  [data-v2-layout][data-width="reading"]:has(> .v2-aside:not([data-reveal="extra-wide"])),
+  [data-v2-layout][data-width="reading-columns"]:has(> .v2-aside:not([data-reveal="extra-wide"])) {
     grid-template-columns: var(--v2-aside-w) minmax(0, 48rem);
   }
 
@@ -1237,6 +1354,35 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
     position: sticky;
     top: 0;
     z-index: 20;
+  }
+}
+
+/* A "reading-columns" screen (V2Page width) wraps its content in .v2-main-columns: the 48rem main column, then a right
+   column. They stack below 90rem of page-available width. From 90rem (Aside 18rem + 48rem + 20rem + two column gaps) Main
+   takes the width beside the Aside, so the toolbar spans both columns, and the right column grows from 20rem to 30rem
+   as the page grows to its 100rem of content. */
+.v2-main-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+@container page-available (width >= 90rem) {
+  [data-v2-layout][data-width="reading-columns"]:has(> .v2-aside:not([data-reveal="extra-wide"])):has(> .v2-main > .v2-main-columns) {
+    grid-template-columns: var(--v2-aside-w) minmax(0, 1fr);
+  }
+
+  [data-v2-layout][data-width="reading-columns"]:has(> .v2-aside:not([data-reveal="extra-wide"])) > .v2-main:has(> .v2-main-columns) {
+    max-width: none;
+  }
+
+  [data-v2-layout][data-width="reading-columns"]:has(> .v2-aside:not([data-reveal="extra-wide"])) > .v2-main > .v2-main-columns {
+    display: grid;
+    /* The main column stays 48rem; the right column takes what is left, from 20rem up to 30rem. A flexible main
+       column would share the free space with the right one and shrink below 48rem. */
+    grid-template-columns: 48rem minmax(20rem, 30rem);
+    column-gap: var(--spacing-v2-column-gap);
+    align-items: start;
   }
 }
 
@@ -1310,12 +1456,27 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
     padding-inline: var(--v2-gutter);
   }
 
+  /* Section tabs inside the main column (ScreenTabs standalone) sit in the padded column, so they keep the side-by-side
+     alignment instead of the full-bleed toolbar's. */
+  .v2-tabs[data-standalone="true"] {
+    margin-left: -0.75rem;
+  }
+
+  .v2-tabs[data-standalone="true"] .v2-tabs-list {
+    padding-inline: 0;
+  }
+
   .v2-hidden-stacked {
     display: none;
   }
 
   [data-v2-layout]:has(> .v2-action-bar) > .v2-main {
     padding-bottom: 4.5rem;
+  }
+
+  /* The footer at the page end clears the floating action bar too: its 3.5rem height above the bar's offset, and 1rem. */
+  .page-available-width-container:has(.v2-action-bar) > * {
+    --mobile-page-bottom-padding: calc(var(--mobile-bottom-offset) + 4.5rem);
   }
 }
 
@@ -1328,6 +1489,11 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   bottom: 0;
   height: 0.125rem;
   background-color: var(--color-v2-fg);
+}
+
+.v2-tabs[data-compact="true"] .v2-tab-active::after {
+  left: 0.5rem;
+  right: 0.5rem;
 }
 
 .v2-tabs[data-indicator-ready="true"] .v2-tab-active::after {
@@ -1350,6 +1516,18 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
 
 .v2-panel-highlight {
   animation: v2-highlight calc(var(--transition-duration-v2-slow) * 4) both;
+}
+
+/* An element that carries on from another place in the window: it starts `--v2-move-x` and `--v2-move-y` away and moves to its
+   own place. Slow enough to be followed by eye. Without motion it only fades in where it is. */
+.v2-move-in {
+  animation: v2-move-in calc(var(--transition-duration-v2-slow) * 2) var(--ease-v2-standard) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-move-in {
+    animation: v2-fade-in var(--transition-duration-v2-base) var(--ease-v2-enter) both;
+  }
 }
 
 .v2-featured-target {
@@ -1376,6 +1554,15 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   to {
     opacity: 0;
     transform: translateY(-0.25rem);
+  }
+}
+
+@keyframes v2-move-in {
+  from {
+    transform: translate(var(--v2-move-x, 0), var(--v2-move-y, 0));
+  }
+  to {
+    transform: none;
   }
 }
 

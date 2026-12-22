@@ -9,15 +9,23 @@ import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transiti
 import { Button } from "~/components/v2/primitives/Button";
 import { Checkbox } from "~/components/v2/primitives/Checkbox";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
-import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { type ApiFieldError, ApiInputError } from "~/domain/mollulog-api";
-import { getDeveloperScopeLabels } from "~/domain/mollulog-api-spec";
+import {
+  API_SELECTABLE_SCOPES,
+  type ApiScope,
+  getDeveloperScopeLabels,
+  normalizeApiScopes,
+} from "~/domain/mollulog-api-spec";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import {
   createPersonalApiKey,
   getPersonalApiKeys,
   type PersonalApiKey,
   revokePersonalApiKey,
+  updatePersonalApiKey,
 } from "~/models/mollulog-api";
+import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
 import { formatKeyExpiryRemaining } from "./developers._components/api-key-expiry";
 
 export const meta: MetaFunction = () => [{ title: "API 키 | 몰루로그" }];
@@ -35,6 +43,9 @@ type PersonalApiKeyView = Omit<PersonalApiKey, "createdAt" | "expiresAt" | "last
   lastUsedAt: string | null;
   revokedAt: string | null;
 };
+
+// The signed-in person's own API keys.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;
@@ -67,7 +78,9 @@ type KeyActionData =
       token: string;
     }
   | { ok: true; intent: "revoke"; keyName: string }
-  | { ok: false; intent: "issue" | "revoke"; message: string; fields?: ApiFieldError[] };
+  | { ok: true; intent: "update"; keyUid: string }
+  | { ok: false; intent: "issue" | "revoke"; message: string; fields?: ApiFieldError[] }
+  | { ok: false; intent: "update"; keyUid: string | null; message: string; fields?: ApiFieldError[] };
 
 export async function action({ context, request }: ActionFunctionArgs) {
   const { env, ctx } = context.cloudflare;
@@ -91,11 +104,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
         sensei.id,
         {
           name,
-          scopes: [
-            ...(form.get("profileScope") === "true" ? (["profile"] as const) : []),
-            ...(form.get("readScope") === "true" ? (["students:read"] as const) : []),
-            ...(form.get("writeScope") === "true" ? (["students:write"] as const) : []),
-          ],
+          scopes: form.getAll("scope").filter((value): value is string => typeof value === "string") as ApiScope[],
         },
         { ctx },
       );
@@ -117,6 +126,57 @@ export async function action({ context, request }: ActionFunctionArgs) {
       console.error("[developers/keys] failed to issue personal API key", sanitizeErrorForLogging(error));
       return data<KeyActionData>(
         { ok: false, intent, message: "API 키를 발급하지 못했어요. 잠시 후 다시 시도해주세요." },
+        { status: 500, headers: privateHeaders },
+      );
+    }
+  }
+
+  if (intent === "update") {
+    const uid = form.get("keyUid");
+    const name = form.get("name");
+    const baseName = form.get("baseName");
+    if (typeof uid !== "string" || uid.length === 0) {
+      return data<KeyActionData>(
+        { ok: false, intent, keyUid: null, message: "수정할 API 키를 찾지 못했어요." },
+        { status: 400, headers: privateHeaders },
+      );
+    }
+    if (typeof name !== "string") {
+      return data<KeyActionData>(
+        { ok: false, intent, keyUid: uid, message: "키 이름을 입력해주세요." },
+        { status: 400, headers: privateHeaders },
+      );
+    }
+    try {
+      const updated = await updatePersonalApiKey(
+        env,
+        sensei.id,
+        uid,
+        {
+          name,
+          scopes: formScopes(form, "scope"),
+          baseName: typeof baseName === "string" ? baseName : "",
+          baseScopes: formScopes(form, "baseScope"),
+        },
+        { ctx },
+      );
+      if (!updated) {
+        return data<KeyActionData>(
+          { ok: false, intent, keyUid: uid, message: "수정할 수 있는 API 키를 찾지 못했어요." },
+          { status: 404, headers: privateHeaders },
+        );
+      }
+      return data<KeyActionData>({ ok: true, intent, keyUid: uid }, { headers: privateHeaders });
+    } catch (error) {
+      if (error instanceof ApiInputError) {
+        return data<KeyActionData>(
+          { ok: false, intent, keyUid: uid, message: error.message, fields: error.fields },
+          { status: 400, headers: privateHeaders },
+        );
+      }
+      console.error("[developers/keys] failed to update personal API key", sanitizeErrorForLogging(error));
+      return data<KeyActionData>(
+        { ok: false, intent, keyUid: uid, message: "잠시 후 다시 시도해주세요." },
         { status: 500, headers: privateHeaders },
       );
     }
@@ -158,6 +218,10 @@ export async function action({ context, request }: ActionFunctionArgs) {
   );
 }
 
+function formScopes(form: FormData, field: string): ApiScope[] {
+  return form.getAll(field).filter((value): value is string => typeof value === "string") as ApiScope[];
+}
+
 function toPersonalApiKeyView(key: PersonalApiKey): PersonalApiKeyView {
   return {
     ...key,
@@ -168,6 +232,8 @@ function toPersonalApiKeyView(key: PersonalApiKey): PersonalApiKeyView {
   };
 }
 
+const DEFAULT_KEY_SCOPES: ApiScope[] = ["account:read"];
+
 export default function DevelopersKeys() {
   const { keys, loadError, loadedAt } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
@@ -177,10 +243,10 @@ export default function DevelopersKeys() {
   const [isRevealVisible, setIsRevealVisible] = useState(true);
   const [issueResponseDismissed, setIssueResponseDismissed] = useState(false);
   const [name, setName] = useState("");
-  const [profileScope, setProfileScope] = useState(false);
-  const [readScope, setReadScope] = useState(true);
-  const [writeScope, setWriteScope] = useState(false);
+  const [scopes, setScopes] = useState<ApiScope[]>(DEFAULT_KEY_SCOPES);
   const [confirmingUid, setConfirmingUid] = useState<string | null>(null);
+  const [editingUid, setEditingUid] = useState<string | null>(null);
+  const [updateResponseDismissed, setUpdateResponseDismissed] = useState(false);
   const [now, setNow] = useState(loadedAt);
   const isSubmitting = navigation.state === "submitting";
 
@@ -196,12 +262,14 @@ export default function DevelopersKeys() {
       setIsIssueOpen(false);
       setIssueResponseDismissed(false);
       setName("");
-      setProfileScope(false);
-      setReadScope(true);
-      setWriteScope(false);
+      setScopes(DEFAULT_KEY_SCOPES);
     } else if (actionData && actionData.intent === "issue") {
       setIssueResponseDismissed(false);
       setIsIssueOpen(true);
+    } else if (actionData?.ok && actionData.intent === "update") {
+      setEditingUid(null);
+    } else if (actionData && actionData.intent === "update") {
+      setUpdateResponseDismissed(false);
     }
   }, [actionData]);
 
@@ -213,12 +281,28 @@ export default function DevelopersKeys() {
   const nameError = issueError?.fields?.find((field) => field.field === "name")?.message;
   const scopeError = issueError?.fields?.find((field) => field.field === "scopes")?.message;
   const hasFieldErrors = Boolean(issueError?.fields?.length);
+  const updateError =
+    actionData && !actionData.ok && actionData.intent === "update" && !updateResponseDismissed ? actionData : null;
+  // A failure for a key whose form is no longer open (for example, it expired meanwhile) shows above the list.
+  const isUpdateErrorInForm =
+    updateError !== null &&
+    updateError.keyUid === editingUid &&
+    activeKeys.some((key) => key.uid === updateError.keyUid);
+
+  function startEditing(uid: string) {
+    setConfirmingUid(null);
+    setUpdateResponseDismissed(true);
+    setEditingUid(uid);
+  }
+
+  function cancelEditing() {
+    setUpdateResponseDismissed(true);
+    setEditingUid(null);
+  }
 
   function resetIssueForm() {
     setName("");
-    setProfileScope(false);
-    setReadScope(true);
-    setWriteScope(false);
+    setScopes(DEFAULT_KEY_SCOPES);
     setIssueResponseDismissed(true);
     setIsIssueOpen(false);
   }
@@ -277,102 +361,7 @@ export default function DevelopersKeys() {
                   </p>
                 ) : null}
               </div>
-              <fieldset
-                className="space-y-2"
-                aria-describedby={scopeError ? "api-key-scopes-error" : undefined}
-                aria-invalid={scopeError ? true : undefined}
-              >
-                <legend className="text-sm font-semibold">권한</legend>
-                <table className="w-full max-w-md border-separate border-spacing-y-1 text-sm">
-                  <thead>
-                    <tr className="text-left text-xs font-semibold text-v2-fg-tertiary">
-                      <th className="pb-2" scope="col">
-                        데이터
-                      </th>
-                      <th className="w-[4.5rem] pb-2 text-center" scope="col">
-                        읽기
-                      </th>
-                      <th className="w-[4.5rem] pb-2 text-center" scope="col">
-                        쓰기
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <th className="rounded-l-md bg-v2-inset py-2.5 pl-3 text-left font-medium" scope="row">
-                        프로필
-                        <span className="block text-xs font-normal text-v2-fg-secondary">닉네임 · 프로필 학생</span>
-                      </th>
-                      <td className="bg-v2-inset py-2.5 text-center">
-                        <div className="flex justify-center">
-                          <Checkbox
-                            id="api-key-profile-scope"
-                            name="profileScope"
-                            value="true"
-                            checked={profileScope}
-                            onCheckedChange={setProfileScope}
-                            aria-describedby={scopeError ? "api-key-scopes-error" : undefined}
-                            aria-invalid={scopeError ? true : undefined}
-                          >
-                            <span className="sr-only">프로필 보기</span>
-                          </Checkbox>
-                        </div>
-                      </td>
-                      <td className="rounded-r-md bg-v2-inset py-2.5 text-center text-v2-fg-tertiary" aria-label="쓰기 권한 없음">
-                        –
-                      </td>
-                    </tr>
-                    <tr>
-                      <th className="rounded-l-md bg-v2-inset py-2.5 pl-3 text-left font-medium" scope="row">
-                        학생
-                        <span className="block text-xs font-normal text-v2-fg-secondary">
-                          학생 모집 여부, 성장도, 인연 랭크 등
-                        </span>
-                      </th>
-                      <td className="bg-v2-inset py-2.5 text-center">
-                        {writeScope ? <input type="hidden" name="readScope" value="true" /> : null}
-                        <div className="flex justify-center">
-                          <Checkbox
-                            id="api-key-read-scope"
-                            name="readScope"
-                            value="true"
-                            checked={readScope}
-                            disabled={writeScope}
-                            onCheckedChange={setReadScope}
-                            aria-describedby={scopeError ? "api-key-scopes-error" : undefined}
-                            aria-invalid={scopeError ? true : undefined}
-                          >
-                            <span className="sr-only">학생 읽기</span>
-                          </Checkbox>
-                        </div>
-                      </td>
-                      <td className="rounded-r-md bg-v2-inset py-2.5 text-center">
-                        <div className="flex justify-center">
-                          <Checkbox
-                            id="api-key-write-scope"
-                            name="writeScope"
-                            value="true"
-                            checked={writeScope}
-                            onCheckedChange={(checked) => {
-                              setWriteScope(checked);
-                              if (checked) setReadScope(true);
-                            }}
-                            aria-describedby={scopeError ? "api-key-scopes-error" : undefined}
-                            aria-invalid={scopeError ? true : undefined}
-                          >
-                            <span className="sr-only">학생 쓰기</span>
-                          </Checkbox>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-                {scopeError ? (
-                  <p id="api-key-scopes-error" className="text-sm font-medium text-v2-danger">
-                    {scopeError}
-                  </p>
-                ) : null}
-              </fieldset>
+              <ApplicationPermissionMatrix scopes={scopes} onChange={setScopes} error={scopeError} idPrefix="api-key" />
               <p className="text-sm text-v2-fg-secondary">
                 발급일로부터 <strong className="font-semibold text-v2-fg">1년</strong> 동안 사용할 수 있어요.
               </p>
@@ -426,6 +415,16 @@ export default function DevelopersKeys() {
           </StatusNotice>
         ) : null}
 
+        {actionData?.ok && actionData.intent === "update" ? (
+          <StatusNotice tone="success">변경사항을 저장했어요.</StatusNotice>
+        ) : null}
+
+        {updateError && !isUpdateErrorInForm ? (
+          <StatusNotice tone="danger">
+            <span className="font-semibold">API 키를 수정하지 못했어요.</span> {updateError.message}
+          </StatusNotice>
+        ) : null}
+
         {actionData && !actionData.ok && actionData.intent === "revoke" ? (
           <StatusNotice tone="danger">
             <span className="font-semibold">API 키를 삭제하지 못했어요.</span> {actionData.message}
@@ -462,9 +461,18 @@ export default function DevelopersKeys() {
                     keyRecord={key}
                     now={now}
                     confirming={confirmingUid === key.uid}
+                    editing={editingUid === key.uid}
+                    editDisabled={Boolean(reveal)}
+                    updateError={isUpdateErrorInForm && updateError?.keyUid === key.uid ? updateError : null}
                     isSubmitting={isSubmitting}
-                    onConfirm={() => setConfirmingUid(key.uid)}
+                    onConfirm={() => {
+                      setEditingUid(null);
+                      setConfirmingUid(key.uid);
+                    }}
                     onCancel={() => setConfirmingUid(null)}
+                    onEdit={() => startEditing(key.uid)}
+                    onCancelEdit={cancelEditing}
+                    onSubmitEdit={() => setUpdateResponseDismissed(false)}
                   />
                 ))}
               </ul>
@@ -486,9 +494,14 @@ export default function DevelopersKeys() {
                       keyRecord={key}
                       now={now}
                       confirming={false}
+                      editing={false}
+                      updateError={null}
                       isSubmitting={isSubmitting}
                       onConfirm={() => {}}
                       onCancel={() => {}}
+                      onEdit={() => {}}
+                      onCancelEdit={() => {}}
+                      onSubmitEdit={() => {}}
                     />
                   ))}
                 </ul>
@@ -501,29 +514,57 @@ export default function DevelopersKeys() {
   );
 }
 
+// Returns focus to a card's trigger after its panel closes, unless the person already moved focus elsewhere (for
+// example, to another card's panel).
+function focusIfLost(id: string) {
+  const active = document.activeElement;
+  if (active === null || active === document.body) document.getElementById(id)?.focus();
+}
+
+type KeyUpdateError = { message: string; fields?: ApiFieldError[] };
+
 function KeyRow({
   keyRecord,
   now,
   confirming,
+  editing,
+  editDisabled = false,
+  updateError,
   isSubmitting,
   onConfirm,
   onCancel,
+  onEdit,
+  onCancelEdit,
+  onSubmitEdit,
 }: {
   keyRecord: PersonalApiKeyView;
   now: number;
   confirming: boolean;
+  editing: boolean;
+  /** While a newly issued token is shown, editing would replace that response and hide the token. */
+  editDisabled?: boolean;
+  updateError: KeyUpdateError | null;
   isSubmitting: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  onEdit: () => void;
+  onCancelEdit: () => void;
+  onSubmitEdit: () => void;
 }) {
   const triggerId = useId();
+  const editTriggerId = useId();
   const confirmationRef = useRef<HTMLFieldSetElement>(null);
   const wasConfirming = useRef(false);
+  const wasEditing = useRef(false);
   useEffect(() => {
     if (confirming) confirmationRef.current?.focus();
-    else if (wasConfirming.current) document.getElementById(triggerId)?.focus();
+    else if (wasConfirming.current) focusIfLost(triggerId);
     wasConfirming.current = confirming;
   }, [confirming, triggerId]);
+  useEffect(() => {
+    if (!editing && wasEditing.current) focusIfLost(editTriggerId);
+    wasEditing.current = editing;
+  }, [editing, editTriggerId]);
 
   const isActive = keyRecord.revokedAt === null && new Date(keyRecord.expiresAt).getTime() > now;
   const scopeLabels = getDeveloperScopeLabels(keyRecord.scopes);
@@ -536,6 +577,20 @@ function KeyRow({
         timeZone: "Asia/Seoul",
       }).format(new Date(keyRecord.lastUsedAt))
     : null;
+
+  if (editing && isActive) {
+    return (
+      <li>
+        <KeyEditForm
+          keyRecord={keyRecord}
+          error={updateError}
+          isSubmitting={isSubmitting}
+          onCancel={onCancelEdit}
+          onSubmit={onSubmitEdit}
+        />
+      </li>
+    );
+  }
 
   return (
     <li>
@@ -604,6 +659,17 @@ function KeyRow({
           </Link>
           {isActive ? (
             <Button
+              id={editTriggerId}
+              type="button"
+              disabled={isSubmitting || confirming || editDisabled}
+              onClick={onEdit}
+            >
+              <span className="sr-only">{keyRecord.name} API 키 </span>
+              수정
+            </Button>
+          ) : null}
+          {isActive ? (
+            <Button
               id={triggerId}
               type="button"
               variant="danger"
@@ -637,6 +703,102 @@ function KeyRow({
         ) : null}
       </article>
     </li>
+  );
+}
+
+function KeyEditForm({
+  keyRecord,
+  error,
+  isSubmitting,
+  onCancel,
+  onSubmit,
+}: {
+  keyRecord: PersonalApiKeyView;
+  error: KeyUpdateError | null;
+  isSubmitting: boolean;
+  onCancel: () => void;
+  onSubmit: () => void;
+}) {
+  const idPrefix = `api-key-edit-${keyRecord.uid}`;
+  const titleId = `${idPrefix}-title`;
+  const nameInputId = `${idPrefix}-name`;
+  const nameErrorId = `${idPrefix}-name-error`;
+  const [name, setName] = useState(keyRecord.name);
+  const [scopes, setScopes] = useState<ApiScope[]>(keyRecord.scopes);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameInputRef.current?.focus();
+  }, []);
+
+  const nameError = error?.fields?.find((field) => field.field === "name")?.message;
+  const scopeError = error?.fields?.find((field) => field.field === "scopes")?.message;
+  const hasFieldErrors = Boolean(error?.fields?.length);
+  // The values the form started from, captured once so a list reload does not move them. The matrix offers only
+  // selectable scopes; legacy scopes the key holds are kept by the server.
+  const [baseName] = useState(keyRecord.name);
+  const [baseScopes] = useState(() =>
+    normalizeApiScopes(keyRecord.scopes).filter((scope) => API_SELECTABLE_SCOPES.includes(scope)),
+  );
+  const isDirty =
+    name.trim() !== baseName ||
+    normalizeApiScopes(scopes)
+      .filter((scope) => API_SELECTABLE_SCOPES.includes(scope))
+      .join() !== baseScopes.join();
+
+  return (
+    <section aria-labelledby={titleId} className="rounded-lg bg-v2-surface p-v2-block-p">
+      <h3 id={titleId} className="text-base font-semibold">
+        API 키 수정
+      </h3>
+      <Form method="post" className="mt-v2-group-gap space-y-v2-group-gap" onSubmit={onSubmit}>
+        <input type="hidden" name="intent" value="update" />
+        <input type="hidden" name="keyUid" value={keyRecord.uid} />
+        {/* The values the form started from: the server writes only the fields changed from them. */}
+        <input type="hidden" name="baseName" value={baseName} />
+        {baseScopes.map((scope) => (
+          <input key={scope} type="hidden" name="baseScope" value={scope} />
+        ))}
+        <div>
+          <label htmlFor={nameInputId} className="block text-sm font-medium">
+            이름
+          </label>
+          <input
+            ref={nameInputRef}
+            id={nameInputId}
+            name="name"
+            type="text"
+            maxLength={80}
+            required
+            value={name}
+            placeholder="API 키 구분을 위한 이름"
+            autoComplete="off"
+            aria-invalid={nameError ? true : undefined}
+            aria-describedby={nameError ? nameErrorId : undefined}
+            onChange={(event) => setName(event.currentTarget.value)}
+            className="mt-2 min-h-v2-input-min w-full max-w-md rounded-md border border-v2-control-border bg-v2-surface px-3 text-sm text-v2-fg placeholder:text-v2-fg-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+          />
+          {nameError ? (
+            <p id={nameErrorId} className="mt-1 text-sm font-medium text-v2-danger">
+              {nameError}
+            </p>
+          ) : null}
+        </div>
+        <ApplicationPermissionMatrix scopes={scopes} onChange={setScopes} error={scopeError} idPrefix={idPrefix} />
+        {error && !hasFieldErrors ? (
+          <StatusNotice tone="danger">
+            <span className="font-semibold">API 키를 수정하지 못했어요.</span> {error.message}
+          </StatusNotice>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="text" onClick={onCancel} disabled={isSubmitting}>
+            취소
+          </Button>
+          <Button type="submit" variant="primary" className="min-w-24" disabled={!isDirty || isSubmitting}>
+            {isSubmitting ? "저장 중..." : "저장"}
+          </Button>
+        </div>
+      </Form>
+    </section>
   );
 }
 

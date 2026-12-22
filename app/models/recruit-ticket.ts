@@ -30,13 +30,12 @@ const recruitTicketProductsQuery = graphql(`
     shopProducts(region: gl, endAfter: $endAfter, after: $after, first: $first) {
       nodes {
         uid
-        clientUid
         name
         startAt
         endAt
         endType
         contents { rewardType rewardUid }
-        studentPools { uid clientUid itemUid sourceType startAt endAt entries { studentUid } }
+        studentPools { uid itemUid sourceType startAt endAt entries { studentUid } }
       }
       pageInfo { hasNextPage endCursor }
     }
@@ -46,7 +45,7 @@ const recruitTicketProductsQuery = graphql(`
 const recruitTicketProductItemsQuery = graphql(`
   query RecruitTicketProductItems($after: String, $first: Int) {
     shopProducts(region: gl, after: $after, first: $first) {
-      nodes { clientUid contents { rewardType rewardUid } }
+      nodes { contents { rewardType rewardUid } }
       pageInfo { hasNextPage endCursor }
     }
   }
@@ -55,7 +54,7 @@ const recruitTicketProductItemsQuery = graphql(`
 const recruitTicketPoolsQuery = graphql(`
   query RecruitTicketPools($openAfter: ISO8601DateTime) {
     itemStudentPools(region: gl, openAfter: $openAfter) {
-      uid clientUid itemUid sourceType startAt endAt entries { studentUid }
+      uid itemUid sourceType startAt endAt entries { studentUid }
     }
   }
 `);
@@ -73,9 +72,7 @@ function optionalInstant(value: unknown): string | null {
   return toUtcIso(value as string | Date);
 }
 
-// A pool without clientUid is an operator's candidate for a planned product, not a pool the client gives.
-function normalizePool(pool: PoolNode): RecruitTicketPoolSource | null {
-  if (pool.clientUid === null) return null;
+function normalizePool(pool: PoolNode): RecruitTicketPoolSource {
   return {
     uid: pool.uid,
     itemUid: pool.itemUid,
@@ -95,9 +92,7 @@ async function readProducts(endAfter: Date): Promise<RecruitTicketProductSource[
     if (!data) throw new Error("BAQL shop products response is missing data");
     const page: RecruitTicketProductsQuery["shopProducts"] = data.shopProducts;
     for (const node of page.nodes) {
-      // Planned products (no clientUid) are not in the client yet.
-      if (node.clientUid === null) continue;
-      const pools = node.studentPools.flatMap((pool) => normalizePool(pool) ?? []);
+      const pools = node.studentPools.map(normalizePool);
       if (pools.length === 0) continue;
       products.push({
         uid: node.uid,
@@ -117,7 +112,7 @@ async function readProducts(endAfter: Date): Promise<RecruitTicketProductSource[
   }
 }
 
-// Items any GL client product gives, ended products included. Planned products (no clientUid) are left out.
+// Items any GL product gives, ended products included.
 async function readProductItemUids(): Promise<string[]> {
   const itemUids = new Set<string>();
   let after: string | null = null;
@@ -127,7 +122,6 @@ async function readProductItemUids(): Promise<string[]> {
     if (!data) throw new Error("BAQL shop product items response is missing data");
     const page: RecruitTicketProductItemsQuery["shopProducts"] = data.shopProducts;
     for (const node of page.nodes) {
-      if (node.clientUid === null) continue;
       for (const content of node.contents) if (content.rewardType === "item") itemUids.add(content.rewardUid);
     }
     const { hasNextPage, endCursor } = page.pageInfo;
@@ -141,7 +135,7 @@ async function readPools(openAfter: Date): Promise<RecruitTicketPoolSource[]> {
   const { data, error } = await runQuery(recruitTicketPoolsQuery, { openAfter });
   if (error) throw error;
   if (!data || !Array.isArray(data.itemStudentPools)) throw new Error("BAQL item student pools response is missing");
-  return data.itemStudentPools.flatMap((pool) => normalizePool(pool) ?? []);
+  return data.itemStudentPools.map(normalizePool);
 }
 
 async function readItems(uids: string[]): Promise<Record<string, RecruitTicketItemSource>> {

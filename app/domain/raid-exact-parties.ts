@@ -26,3 +26,21 @@ export function buildExactPartiesPath(path: string, exactParties: string[][]): s
   const nextSearch = searchParams.toString();
   return nextSearch ? `${pathname}?${nextSearch}` : pathname;
 }
+
+/**
+ * Whether a record's parties hold every party of an exact formation. A party matches when it has the same students in
+ * any order; the record may hold more parties than the formation.
+ */
+export function partiesContainExactParties(
+  parties: (string | null | undefined)[][],
+  exactParties: string[][],
+): boolean {
+  const keyOf = (party: string[]) => [...party].sort().join(",");
+  const remaining = compactExactParties(parties).map(keyOf);
+  for (const party of compactExactParties(exactParties)) {
+    const index = remaining.indexOf(keyOf(party));
+    if (index < 0) return false;
+    remaining.splice(index, 1);
+  }
+  return true;
+}

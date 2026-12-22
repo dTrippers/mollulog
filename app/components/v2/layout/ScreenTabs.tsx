@@ -1,18 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "~/lib/utils";
 import { useScreenNavigationFocus } from "./screen-navigation-focus";
-import { ScreenNavigationItemRenderer } from "./screen-navigation-item";
 import type { ScreenTabItem } from "./screen-navigation-item";
+import { ScreenNavigationItemRenderer } from "./screen-navigation-item";
 
 export type { ScreenTabItem } from "./screen-navigation-item";
 
-export type ScreenTabsProps = { items: ScreenTabItem[] };
+// compact drops the tab icons and tightens the tab padding (px-2), for a screen whose tabs must all fit a phone width.
+// standalone is for tabs of one section inside a screen that already has its own screen navigation: they look and
+// behave the same, but stay out of the screen navigation focus scope so they never take over its focus restore.
+// ariaLabel names the tab list; it defaults to the screen navigation's name.
+export type ScreenTabsProps = { items: ScreenTabItem[]; compact?: boolean; standalone?: boolean; ariaLabel?: string };
 
-// x is the tab box's offset from the list's inner edge, width is the box's width. The bar is inset by the tab's px-3 (0.75rem) on both sides, so it spans the text and icon area.
+// x is the tab box's offset from the list's inner edge, width is the box's width. The bar is inset by the tab's side
+// padding (px-3, or px-2 when compact) on both sides, so it spans the text and icon area.
 type IndicatorState = { visible: boolean; x: number; width: number };
 
-export function ScreenTabs({ items }: ScreenTabsProps) {
-  const focus = useScreenNavigationFocus();
+export function ScreenTabs({ items, compact = false, standalone = false, ariaLabel = "화면 탐색" }: ScreenTabsProps) {
+  const scopeFocus = useScreenNavigationFocus();
+  const focus = standalone ? null : scopeFocus;
   const listRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [indicator, setIndicator] = useState<IndicatorState>({ visible: false, x: 0, width: 0 });
@@ -83,13 +89,15 @@ export function ScreenTabs({ items }: ScreenTabsProps) {
   return (
     <nav
       ref={focus ? (element) => focus.registerNavigation("horizontal", element) : undefined}
-      aria-label="화면 탐색"
+      aria-label={ariaLabel}
       className="v2-tabs min-w-0"
+      data-compact={compact ? "true" : undefined}
+      data-standalone={standalone ? "true" : undefined}
       data-indicator-ready={indicator.visible ? "true" : undefined}
       onBlurCapture={focus?.onNavigationBlur}
       onFocusCapture={focus ? (event) => focus.onNavigationFocus("horizontal", event) : undefined}
     >
-      <div ref={listRef} className="no-scrollbar overflow-x-auto">
+      <div ref={listRef} className="relative no-scrollbar overflow-x-auto">
         <div ref={innerRef} className="v2-tabs-list relative flex w-max items-center gap-1">
           {items.map((item) => (
             <ScreenNavigationItemRenderer
@@ -97,6 +105,7 @@ export function ScreenTabs({ items }: ScreenTabsProps) {
               item={item}
               orientation="horizontal"
               responsiveNavigation={focus !== null}
+              compact={compact}
             />
           ))}
           <span
@@ -107,8 +116,10 @@ export function ScreenTabs({ items }: ScreenTabsProps) {
             )}
             style={{
               opacity: indicator.visible ? 1 : 0,
-              width: `calc(${indicator.width}px - 1.5rem)`,
-              transform: `translateX(calc(${indicator.x}px + 0.75rem))`,
+              width: compact ? `calc(${indicator.width}px - 1rem)` : `calc(${indicator.width}px - 1.5rem)`,
+              transform: compact
+                ? `translateX(calc(${indicator.x}px + 0.5rem))`
+                : `translateX(calc(${indicator.x}px + 0.75rem))`,
             }}
           />
         </div>

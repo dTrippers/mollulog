@@ -24,12 +24,13 @@ Database access uses `withPostgresClient` from `app/lib/postgres.server.ts`. A r
 
 ## Schema and type rules
 
-- Every table has a generated `id` identity, `created_at`, and `updated_at` where the domain requires modification timestamps.
+- Every table has a generated `id` identity, `created_at` and `updated_at`, even one whose rows are never changed, such as an audit or event log. `pnpm run lint:postgres-migrations` checks it; the tables that existed without one of them when the rule was set are listed under `standardColumns` in `db/postgres/existing-database-logic.json`, and adding the column to one means removing its entry.
 - Use PostgreSQL-native `timestamptz`, `boolean`, `jsonb`, identity columns, indexes, and unique indexes.
 - Keep user-visible JSON/domain types at the repository boundary. Malformed required data is an explicit failure, not a fake empty value.
 - Keep natural-key uniqueness and ordering in the schema and query. Add an index for every repeated lookup/order path.
-- Domain validation belongs in application code and tests. Structural constraints such as `PRIMARY KEY`, `NOT NULL`, and unique indexes belong in the migration.
-- Do not add PostgreSQL `CHECK` constraints. Validate value ranges and domain rules in application code instead; `pnpm run lint:postgres-migrations` rejects `CHECK` constraints in both migrations and the Drizzle schema.
+- Domain validation belongs in application code and tests. Structural constraints such as `PRIMARY KEY`, `NOT NULL`, and unique indexes over columns belong in the migration.
+- The database holds no business logic: do not add `CHECK` constraints, foreign keys, triggers, functions or procedures, in a migration or in the Drizzle schema (`.references()`, `foreignKey()`, `check()`). Validate value ranges and domain rules in application code, keep a reference as a plain column, and delete dependent rows in the application code that deletes the parent. Plain and unique indexes over columns are fine; an index or unique constraint with an expression (such as `CASE` or `coalesce(...)`), a `WHERE` clause, or `NULLS NOT DISTINCT` is not (in Drizzle: an `sql` argument to `.on()`, `.where()`, `.nullsNotDistinct()`, or a column's `.unique(name, { nulls: "not distinct" })`).
+- `pnpm run lint:postgres-migrations` enforces this. It replays the migrations, so an item that a later migration drops (or an index it drops or renames) no longer counts, and it also reads the Drizzle schema. The items that already exist are listed by name in `db/postgres/existing-database-logic.json`; the lint fails on an item that is not listed and on a listed item that no longer exists, so remove an entry in the change that removes the item.
 - The approved Pyroxene receipt `v1:` UTF-8 base64url representation is stable and must not be changed by unrelated work.
 
 ## PostgreSQL migration procedure
@@ -38,6 +39,8 @@ For the shared local development DB, follow [Local development](../development.m
 Run `mise exec -- pnpm dev:db:migrate <new-file.sql>` for the task's selected SQL.
 Existing untracked files have unknown application history and must not be replayed.
 This local command is separate from the production procedure below.
+
+A migration changes the schema only. One-off data scripts such as backfills and conversions are run by the owner and are not kept in the repository.
 
 Migration files use `yyyymmddhhmmss_{name}.sql` and are applied through the repository's approved PostgreSQL migration process. Apply and verify every required migration before deploying code that depends on the new schema. Runtime deploy commands never apply schema migrations automatically.
 

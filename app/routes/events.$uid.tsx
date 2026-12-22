@@ -1,4 +1,5 @@
 import { ArrowPathIcon, ExclamationTriangleIcon } from "@heroicons/react/16/solid";
+import { timelineContentEventImage } from "~/domain/event-image";
 import {
   type LoaderFunctionArgs,
   Outlet,
@@ -17,15 +18,17 @@ import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { selectFutureMediaSource } from "~/domain/futures/futures-view-model";
-import { compareInstantAsc } from "~/lib/date-time";
-import { isEventShopStateSubmission } from "~/lib/revalidation";
+import { compareInstantAsc, nowUtcIso } from "~/lib/date-time";
+import { isCardGamePlanSaveSubmission, isEventShopStateSubmission } from "~/lib/revalidation";
 import { timelineContentTypeLocale } from "~/locales/ko";
 import { getEventMetadata, getEventMinigameType, getShopAvailableEvents } from "~/models/event-content";
+import { readPageSimulationAvailability } from "~/models/recruitment-pages.server";
 import { CloudSlashIcon } from "./events.$uid._components/CloudSlashIcon";
 import {
   buildEventScreens,
   describeEventPeriod,
   type EventLayoutContext,
+  type EventSimulatorAvailability,
   getActiveEventDetailTab,
 } from "./events.$uid._components/event-screens";
 import { getEventShopAvailability } from "./events.$uid._components/event-shop-availability";
@@ -65,6 +68,14 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
   }
 
   const shopAvailability = await getEventShopAvailability(env, eventMetadata);
+  // The simulator runs on the page's first recruitment period: its BAQL group, a group GL banners confirm from its
+  // forecast periods, or a typed forecast part.
+  let simulatorAvailability: EventSimulatorAvailability;
+  try {
+    simulatorAvailability = await readPageSimulationAvailability(env, eventMetadata, { ctx });
+  } catch {
+    simulatorAvailability = "unavailable";
+  }
   const shopEventsRequested = hasEventSelector(url.pathname, uid);
   const overviewRequested = url.pathname === `/events/${uid}`;
   let shopAvailableEvents: Awaited<ReturnType<typeof getShopAvailableEvents>> = [];
@@ -94,9 +105,12 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
   return {
     status: "ready" as const,
     eventMetadata,
+    // Decided from the server's clock, so the server render and the hydration read the same image files.
+    eventImage: timelineContentEventImage({ ...eventMetadata, startAt: eventMetadata.since }, nowUtcIso()),
     minigameType,
     minigameUnavailable,
     shopAvailability,
+    simulatorAvailability,
     shopAvailableEvents,
     shopEventsUnavailable,
   };
@@ -106,6 +120,7 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
 // load or drop the selector's events. Shop state submissions never change the event metadata this loader reads.
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
   !isEventShopStateSubmission(args) &&
+  !isCardGamePlanSaveSubmission(args) &&
   (hasEventSelector(args.currentUrl.pathname, args.currentParams.uid ?? "") !==
     hasEventSelector(args.nextUrl.pathname, args.nextParams.uid ?? "") ||
     args.defaultShouldRevalidate);
@@ -170,7 +185,7 @@ export default function EventPage() {
     );
   }
 
-  const { eventMetadata, minigameType, minigameUnavailable, shopAvailability } = loaderData;
+  const { eventMetadata, minigameType, minigameUnavailable, shopAvailability, simulatorAvailability } = loaderData;
   const pathname = location.pathname;
   const activeTab = getActiveEventDetailTab(pathname, uid ?? "");
   const headerTitleHidden = matches.some((match) => (match.handle as DetailHandle | undefined)?.v2HeaderTitleHidden);
@@ -180,7 +195,7 @@ export default function EventPage() {
     : { title: "이벤트", to: "/events" };
   const tabs = buildEventScreens({
     uid: uid ?? "",
-    recruitmentGroupUid: eventMetadata.recruitmentGroupUid,
+    simulatorAvailability,
     minigameType,
     shopAvailability,
     activeTab,
@@ -210,7 +225,7 @@ export default function EventPage() {
                 hidden: false,
                 isRaid: false,
                 boss: null,
-                logoContentUid: eventMetadata.contentUid,
+                eventImage: loaderData.eventImage,
               })}
               contentType={eventMetadata.contentType}
               typeLabel={timelineContentTypeLocale[eventMetadata.contentType]}

@@ -5,8 +5,10 @@ import { MemoryRouter } from "react-router";
 import type { ReactNode } from "react";
 import { NumberInput } from "~/components/primitives";
 import { calculateApPlannerEvent, type ApPlannerEvent } from "~/domain/ap-planner";
+import { eventImage } from "~/domain/event-image";
 import { defaultPyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import PlannerEventThumbnail from "~/components/features/planner/PlannerEventThumbnail";
+import { eventIconImageUrl } from "~/models/assets";
 import ApPlannerConditionsSheet from "~/routes/utils.ap._components/ApPlannerConditionsSheet";
 import ApCalculationMethodSheet from "~/routes/utils.ap._components/ApCalculationMethodSheet";
 import ApPlannerListSkeleton from "~/routes/utils.ap._components/ApPlannerListSkeleton";
@@ -34,7 +36,7 @@ const event: ApPlannerEvent = {
   requiredBreakdown: { firstClearAp: 1_000, questSweepAp: 15_000, extraSweepAp: 500 },
 };
 
-const displayEvent = { ...event, contentUid: null };
+const displayEvent = { ...event, eventImage: null };
 const conditions = { accountLevel: 85, cafeRank: 8, comfort: 4_500 };
 
 function renderCard(props: Partial<ComponentProps<typeof ApTimelineEvent>> = {}) {
@@ -102,6 +104,27 @@ describe("AP planner event card", () => {
     expect(compactMarkup).toContain(`${prefix}9/30(수) 11:00 ~</span>`);
     expect(fullMarkup).toContain(`${prefix}9/30(수) 11:00 ~ 10/13(화) 10:59`);
   });
+
+  it.each([
+    { koreanRunStarted: true, first: "kr", absent: null },
+    { koreanRunStarted: false, first: "jp", absent: "kr" },
+  ] as const)(
+    "shows the $first logo first when a Korean run started is $koreanRunStarted",
+    ({ koreanRunStarted, first, absent }) => {
+      const eventWithImage = { ...displayEvent, eventImage: eventImage("854", koreanRunStarted) };
+      const compactMarkup = renderCard({ event: eventWithImage });
+      const fullMarkup = renderCard({
+        event: eventWithImage,
+        calculation: calculationFor(),
+        shopTargetExists: true,
+      });
+
+      for (const markup of [compactMarkup, fullMarkup]) {
+        expect(markup).toContain(eventIconImageUrl("854", first));
+        if (absent) expect(markup).not.toContain(eventIconImageUrl("854", absent));
+      }
+    },
+  );
 
   it("keeps a planned targetless event removable", () => {
     const markup = renderCard({ plan: { accessAt: null } });

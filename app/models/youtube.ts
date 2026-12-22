@@ -108,6 +108,17 @@ export async function fetchYoutubeFeedVideos(): Promise<YoutubeFeedVideo[]> {
     }),
   );
 
+  sectionResults.forEach((result, index) => {
+    if (result.status === "rejected") {
+      // Keep each channel's reason: YouTube's feed fails per channel (404/500/429...), and the
+      // all-channels error below cannot tell which channel failed or with which status.
+      console.warn("[youtube] channel feed fetch failed", {
+        channelKey: YOUTUBE_CHANNELS[index].key,
+        ...describeChannelFetchFailure(result.reason),
+      });
+    }
+  });
+
   const videos = sectionResults.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
   if (videos.length === 0) {
     throw new Error("All YouTube channel fetches failed or returned no videos");
@@ -124,13 +135,30 @@ export async function syncYoutubeCommunityPosts(env: Env, _ctx?: ExecutionContex
   return { synced: videos.length };
 }
 
+class YoutubeFeedHttpError extends Error {
+  readonly status: number;
+
+  constructor(channelId: string, status: number, statusText: string) {
+    super(`failed to fetch youtube feed: ${channelId} (${status} ${statusText})`);
+    this.name = "YoutubeFeedHttpError";
+    this.status = status;
+  }
+}
+
+function describeChannelFetchFailure(reason: unknown): { status?: number; reason: string } {
+  if (reason instanceof YoutubeFeedHttpError) {
+    return { status: reason.status, reason: reason.message };
+  }
+  return { reason: reason instanceof Error ? reason.message : String(reason) };
+}
+
 async function getChannelVideos(channelId: string): Promise<HomeYoutubeVideo[]> {
   const url = `https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`;
   const response = await fetchWithTimeout(url, {}, YOUTUBE_FEED_FETCH_TIMEOUT_MS, "youtube.feed.fetch", {
     channelId,
   });
   if (!response.ok) {
-    throw new Error(`failed to fetch youtube feed: ${channelId} (${response.status} ${response.statusText})`);
+    throw new YoutubeFeedHttpError(channelId, response.status, response.statusText);
   }
 
   const xml = await readBodyWithTimeout(() => response.text(), YOUTUBE_FEED_BODY_TIMEOUT_MS, "youtube.feed.body", {

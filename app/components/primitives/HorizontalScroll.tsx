@@ -113,7 +113,7 @@ function HorizontalScroll({
       {/* Scrollable container */}
       <div
         ref={scrollContainerRef}
-        className={`flex overflow-x-auto no-scrollbar ${gap}`}
+        className={`relative flex overflow-x-auto no-scrollbar ${gap}`}
         style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
       >
         {Children.toArray(children).map((child) => {

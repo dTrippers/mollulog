@@ -1,3 +1,5 @@
+import { type KoreanEventSchedule, toKoreanEventSchedules } from "@dtrippers/mollulog-sdk";
+import { eventImage } from "~/domain/event-image";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import {
@@ -8,14 +10,16 @@ import {
   toUtcIso,
   type UtcIsoString,
 } from "~/lib/date-time";
-import { getEventContentSchedule, getEventContentsList, getEventShopContent } from "~/models/event-content";
+import { eventLogoImageUrls } from "~/models/assets";
+import { getEventContentGlSchedules, getEventContentsList, getEventShopContent } from "~/models/event-content";
 import type { RunType } from "~/models/timeline-content";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
+import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 
 const EVENT_CONTENT_WARM_CONCURRENCY = 6;
 
 type EventContentListSource = Awaited<ReturnType<typeof getEventContentsList>>[number];
-type EventContentListSourceSchedule = EventContentListSource["schedules"][number];
+type KoreanEventListSchedule = KoreanEventSchedule<EventContentListSource["schedules"][number]>;
 export type EventListScheduleStatus = "past" | "current" | "upcoming";
 export type EventListSchedule = {
   runType: RunType;
@@ -24,7 +28,7 @@ export type EventListSchedule = {
   status: EventListScheduleStatus;
 };
 export type CachedEventListSchedule = Omit<EventListSchedule, "status">;
-export type CachedEventListItem = Omit<EventListItem, "schedules"> & {
+export type CachedEventListItem = Omit<EventListItem, "schedules" | "imageUrl" | "fallbackImageUrl"> & {
   schedules: Partial<Record<RunType, CachedEventListSchedule>>;
 };
 export type EventListItem = {
@@ -37,10 +41,6 @@ export type EventListItem = {
   latestTimelineUid: string;
   schedules: Partial<Record<RunType, EventListSchedule>>;
 };
-
-function getEventLogoImageUrl(eventUid: string, locale: "jp" | "kr"): string {
-  return `https://assets.baql.net/images/events/logo/${encodeURIComponent(eventUid)}_${locale}.webp`;
-}
 
 function parseEventListRunType(runType: string): RunType | null {
   if (runType === "first" || runType === "rerun" || runType === "permanent") {
@@ -65,18 +65,17 @@ function getScheduleStatus(
   return "past";
 }
 
-function groupEventListSchedules(schedules: EventContentListSourceSchedule[]): CachedEventListItem["schedules"] {
+function groupEventListSchedules(schedules: KoreanEventListSchedule[]): CachedEventListItem["schedules"] {
   const grouped: CachedEventListItem["schedules"] = {};
   for (const schedule of schedules) {
-    if (schedule.region !== "gl") continue;
-
     const runType = parseEventListRunType(schedule.runType);
     if (!runType) continue;
 
+    const { startAt, endAt } = schedule.kind === "confirmed" ? schedule.schedule : schedule;
     const nextSchedule = {
       runType,
-      since: toUtcIso(schedule.startAt),
-      until: schedule.endAt ? toUtcIso(schedule.endAt) : null,
+      since: toUtcIso(startAt),
+      until: endAt ? toUtcIso(endAt) : null,
     };
     const existing = grouped[runType];
     if (existing && compareInstantDesc(existing.since, nextSchedule.since) <= 0) {
@@ -110,9 +109,13 @@ function addEventListScheduleStatuses(event: CachedEventListItem, now: UtcIsoStr
       },
     ]),
   ) as EventListItem["schedules"];
+  // The Korean logo is published once a Korean run has started; an event whose every run is still upcoming has the
+  // Japanese one only.
+  const koreanRunStarted = Object.values(schedules).some((schedule) => schedule.status !== "upcoming");
 
   return {
     ...event,
+    ...eventLogoImageUrls(eventImage(event.uid, koreanRunStarted)),
     schedules,
   };
 }
@@ -125,12 +128,19 @@ async function getEventListCachedItems(
   return fetchRouteCached<CachedEventListItem[]>(
     env,
     ctx,
-    cacheKey("route", "events", 4, "list"),
+    cacheKey("route", "events", 7, "list"),
     async () => {
       const [eventContents, timelineContents] = await Promise.all([
         getEventContentsList(env, forceRefresh),
         getAllTimelineContentsMeta(env, { ctx }),
       ]);
+      // An entry's first name, latest row and image follow the rows' dates by the rule. The schedules below read the
+      // stored rows, as `toKoreanEventSchedules` takes them.
+      const eventRows = await applyTimelineDateRule(
+        env,
+        timelineContents.filter((content) => content.contentType === "event"),
+        { forceRefresh, ctx },
+      );
 
       const timelineContentByContentUid = new Map<
         string,
@@ -140,12 +150,15 @@ async function getEventListCachedItems(
           timelineImage: { imageUrl: string; imageBlurhash: string | null; startAt: UtcIsoString } | null;
         }
       >();
-      for (const content of timelineContents) {
-        if (content.contentType !== "event" || !content.contentUid) continue;
+      for (const content of eventRows) {
+        // A row without its own `content_uid` belongs to the entry of the event whose shop it carries (the two phase
+        // rows of event 854), as its logo does.
+        const eventUid = content.contentType === "event" ? (content.contentUid ?? content.shopContentUid) : null;
+        if (!eventUid) continue;
 
-        const existing = timelineContentByContentUid.get(content.contentUid);
+        const existing = timelineContentByContentUid.get(eventUid);
         if (!existing) {
-          timelineContentByContentUid.set(content.contentUid, {
+          timelineContentByContentUid.set(eventUid, {
             first: { name: content.name, startAt: content.startAt },
             latest: { uid: content.uid, startAt: content.startAt },
             timelineImage: content.imageUrl
@@ -175,8 +188,10 @@ async function getEventListCachedItems(
         }
       }
 
-      return eventContents
-        .flatMap((eventContent) => {
+      // The Korean-server schedules: BAQL's `gl` schedules, and forecasts from the timeline rows for runs BAQL has not
+      // confirmed (`@dtrippers/mollulog-sdk`).
+      return toKoreanEventSchedules(eventContents, timelineContents)
+        .events.flatMap(({ event: eventContent, schedules }) => {
           const timelineContent = timelineContentByContentUid.get(eventContent.uid) ?? null;
           if (!timelineContent) {
             return [];
@@ -185,12 +200,10 @@ async function getEventListCachedItems(
           return {
             uid: eventContent.uid,
             name: timelineContent.first.name || eventContent.name,
-            imageUrl: getEventLogoImageUrl(eventContent.uid, "kr"),
-            fallbackImageUrl: getEventLogoImageUrl(eventContent.uid, "jp"),
             timelineImageUrl: timelineContent.timelineImage?.imageUrl ?? null,
             timelineImageBlurhash: timelineContent.timelineImage?.imageBlurhash ?? null,
             latestTimelineUid: timelineContent.latest.uid,
-            schedules: groupEventListSchedules(eventContent.schedules),
+            schedules: groupEventListSchedules(schedules),
           };
         })
         .sort((a, b) => compareEventContentUidAsc(a.uid, b.uid));
@@ -214,8 +227,19 @@ export async function warmActiveUpcomingEventContent(
   forceRefresh = false,
   ctx?: ExecutionContext,
 ): Promise<void> {
-  const events = await getEventList(env, undefined, forceRefresh, ctx);
+  const now = nowUtcIso();
+  const [events, timelineContents] = await Promise.all([
+    getEventList(env, now, forceRefresh, ctx),
+    getAllTimelineContentsMeta(env, { ctx }).then((contents) =>
+      applyTimelineDateRule(
+        env,
+        contents.filter((content) => content.shopContentUid !== null),
+        { forceRefresh, ctx },
+      ),
+    ),
+  ]);
   const warmTasks: Array<() => Promise<unknown>> = [];
+  const scheduleEventUids = new Set<string>();
   const shopTimelineUids = new Set<string>();
 
   for (const event of events) {
@@ -227,9 +251,21 @@ export async function warmActiveUpcomingEventContent(
     }
 
     shopTimelineUids.add(event.latestTimelineUid);
-    for (const schedule of activeUpcomingSchedules) {
-      warmTasks.push(() => getEventContentSchedule(env, event.uid, schedule.runType, forceRefresh));
+    scheduleEventUids.add(event.uid);
+  }
+
+  // The shop period of a row reads its shop event's `gl` schedule. An event named only by the `shop_content_uid` of a
+  // row of another type (event 863, the shop of the main story part 2-ex-3-1) has no entry in the event list, so the
+  // shop events of the rows that have not ended are warmed too.
+  for (const content of timelineContents) {
+    if (!content.shopContentUid || (content.endAt && compareInstantAsc(content.endAt, now) < 0)) {
+      continue;
     }
+    scheduleEventUids.add(content.shopContentUid);
+  }
+
+  for (const eventUid of scheduleEventUids) {
+    warmTasks.push(() => getEventContentGlSchedules(env, eventUid, forceRefresh));
   }
 
   for (const timelineUid of shopTimelineUids) {

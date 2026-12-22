@@ -2,7 +2,7 @@
 
 작성일: 2026년 8월 30일
 
-시행일: 2026년 10월 24일
+시행일: 2026년 12월 2일
 
 개인정보처리자: Dimension Trippers
 
@@ -62,7 +62,7 @@
 | Amazon Web Services | 에셋 제공과 인프라 운영 |
 | Google Analytics | 방문 및 기능 사용 통계 분석 |
 | Sentry | 오류 분석 및 안정성 개선 |
-| Axiom | 서비스 운영 로그 분석 |
+| Grafana Labs | 서비스 운영 로그 분석 |
 
 ## 5. 이용자의 권리
 

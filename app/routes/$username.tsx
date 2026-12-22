@@ -41,6 +41,7 @@ import { UserFollowButton } from "./$username._components/UserFollowButton";
 import { UserHeaderDetails } from "./$username._components/UserHeaderDetails";
 import { UserStateMessage } from "./$username._components/UserStateMessage";
 import { buildUserScreenItems, type UserLayoutContext } from "./$username._components/user-layout";
+import { hideOnPrivateProfile, type PageShareHandle } from "~/lib/page-share";
 
 const SCANNER_LINK = {
   title: "화면 인식·데이터 연동",
@@ -57,6 +58,8 @@ async function countOrNull(label: string, logger: ReturnType<typeof getLogger>, 
     return null;
   }
 }
+
+export const handle = { pageShare: hideOnPrivateProfile } satisfies PageShareHandle;
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

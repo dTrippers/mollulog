@@ -1,460 +1,422 @@
-import { BoltIcon } from "@heroicons/react/16/solid";
-import { ArrowRightIcon, FunnelIcon, PlusIcon } from "@heroicons/react/24/outline";
-import { useState } from "react";
+import {
+  AdjustmentsHorizontalIcon,
+  ChatBubbleOvalLeftIcon,
+  FunnelIcon,
+  InformationCircleIcon,
+  PlusIcon,
+} from "@heroicons/react/16/solid";
+import { type ReactNode, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import LikeButton from "~/components/features/engagement/LikeButton";
-import { Page, RouteErrorBoundary } from "~/components/features/layout";
-import { RaidPartyCard, type RaidPartyRow } from "~/components/features/raids";
-import { WalkthroughTimelineFeedbackButton } from "~/components/features/walkthrough-timeline";
-import WalkthroughBossSelect from "~/components/features/walkthrough-timeline/WalkthroughBossSelect";
-import { AttributeBadge, Button, PanelFilterButtonsSection, PanelSwitchRow } from "~/components/primitives";
-import { PanelBody, PanelBodySection } from "~/components/primitives/PanelBody";
-import { getPostgresWalkthroughTimelineLikeSummaries } from "~/db/postgres/walkthrough-timeline-likes";
-import { listPostgresVisibleWalkthroughTimelines } from "~/db/postgres/walkthrough-timelines";
+import { FeatureHint } from "~/components/v2/features/feature-hint";
+import { FeedbackSheet } from "~/components/v2/features/feedback/FeedbackSheet";
+import { FormationCardGrid } from "~/components/v2/features/raid-formations/FormationCardGrid";
+import { WalkthroughBossSelect } from "~/components/v2/features/walkthroughs/WalkthroughBossSelect";
+import { WalkthroughRouteError } from "~/components/v2/features/walkthroughs/WalkthroughRouteError";
+import { UNKNOWN_STUDENT_NAME } from "~/components/v2/features/walkthroughs/walkthrough-parts";
+import { MobileActionBar } from "~/components/v2/layout/MobileActionBar";
+import { PageAside } from "~/components/v2/layout/PageAside";
+import { PageHeader } from "~/components/v2/layout/PageHeader";
+import { PageMain } from "~/components/v2/layout/PageMain";
+import { PanelAction } from "~/components/v2/layout/PanelAction";
+import { PanelSheet } from "~/components/v2/layout/PanelSheet";
+import { v2FocusRing } from "~/components/v2/layout/styles";
+import { V2Page } from "~/components/v2/layout/V2Page";
+import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
+import { Pagination } from "~/components/v2/primitives/Pagination";
+import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { Switch } from "~/components/v2/primitives/Switch";
+import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSignIn } from "~/contexts/SignInProvider";
+import { DEFAULT_RAID_FORMATION_SORT, parseRaidFormationSort, type RaidFormationSort } from "~/domain/raid-formation";
 import {
   WALKTHROUGH_TIMELINE_DEFENSE_TYPES,
   WALKTHROUGH_TIMELINE_DIFFICULTIES,
   WALKTHROUGH_TIMELINE_TERRAINS,
-  type WalkthroughTimelineRecord,
 } from "~/domain/walkthrough-timeline";
-import { DEMO_WALKTHROUGH_BOSS_NAME, DEMO_WALKTHROUGH_TIMELINE } from "~/domain/walkthrough-timeline-demo";
-import { formatInstant } from "~/lib/date-time";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
 import { canonicalLink, socialMeta } from "~/lib/seo";
-import {
-  defenseTypeColor,
-  defenseTypeLocale,
-  defenseTypeShortLocale,
-  difficultyLocale,
-  terrainLocale,
-} from "~/locales/ko";
-import { bossImageUrl } from "~/models/assets";
-import { getUserParties } from "~/models/party.server";
-import { getAllRaidSchedules } from "~/models/raid";
-import { getRecruitedStudentTiers } from "~/models/recruited-student";
-import { getVisibleSenseisById } from "~/models/sensei";
-import { getAllStudentsMap } from "~/models/student";
+import { cn } from "~/lib/utils";
+import { defenseTypeShortLocale, difficultyLocale, terrainLocale } from "~/locales/ko";
+import { getTacticVideosPage } from "~/views/tactic-videos.server";
+
+const PAGE_TITLE = "공략/택틱 영상";
+const FILTER_PANEL_ID = "timeline-filter";
+const DISPLAY_PANEL_ID = "timeline-display";
+const FEEDBACK_TITLE = "의견/오류 제보";
+const FILTER_KEYS = ["bossUid", "terrain", "defenseType", "difficulty", "auto", "mine", "liked", "recruited"] as const;
+const SORT_OPTIONS: { value: RaidFormationSort; label: string }[] = [
+  { value: "recent", label: "최신순" },
+  { value: "score", label: "최고 점수순" },
+];
 
 export const meta: MetaFunction = ({ location }) => {
-  const title = "공략 타임라인";
-  const description = "보스와 지형, 방어 타입, 난이도에 맞는 공략 타임라인을 찾아보세요.";
+  const description = "보스와 지형, 방어 타입, 난이도에 맞는 편성의 공략과 택틱 영상을 찾아보세요.";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: `${PAGE_TITLE} | 몰루로그` },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title: PAGE_TITLE, description, pathname: location.pathname }),
     canonicalLink(location.pathname),
   ];
 };
 
-export const ErrorBoundary = RouteErrorBoundary;
+export const ErrorBoundary = WalkthroughRouteError;
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
-  const [raids, rawStudents, sensei] = await Promise.all([
-    getAllRaidSchedules(env),
-    getAllStudentsMap(env, true),
-    getActiveSensei(env, request, ctx),
-  ]);
-  const bosses = [
-    ...new Map(
-      raids
-        .filter((raid) => ["total_assault", "elimination", "unlimit"].includes(raid.raidType))
-        .map((raid) => [raid.raidBoss.uid, { uid: raid.raidBoss.uid, name: raid.raidBoss.name }]),
-    ).values(),
-  ].sort((left, right) => left.name.localeCompare(right.name, "ko"));
-
+  const sensei = await getActiveSensei(env, request, ctx);
   const searchParams = new URL(request.url).searchParams;
-  const requestedBossUid = searchParams.get("bossUid");
-  const likedOnly = sensei !== null && searchParams.get("liked") === "1";
-  const mineOnly = sensei !== null && searchParams.get("mine") === "1";
-  const filters = {
-    bossUid: bosses.some((boss) => boss.uid === requestedBossUid) ? requestedBossUid : null,
-    terrain: WALKTHROUGH_TIMELINE_TERRAINS.find((terrain) => terrain === searchParams.get("terrain")) ?? null,
-    defenseType:
-      WALKTHROUGH_TIMELINE_DEFENSE_TYPES.find((defenseType) => defenseType === searchParams.get("defenseType")) ?? null,
-    maxDifficulty:
-      WALKTHROUGH_TIMELINE_DIFFICULTIES.find((difficulty) => difficulty === searchParams.get("difficulty")) ?? null,
-    autoOnly: searchParams.get("auto") === "1",
-    likedOnly,
-    mineOnly,
-  };
-  const timelines = await listPostgresVisibleWalkthroughTimelines(
-    env,
-    {
-      bossUid: filters.bossUid,
-      terrain: filters.terrain,
-      defenseType: filters.defenseType,
-      maxDifficulty: filters.maxDifficulty,
-      isAuto: filters.autoOnly ? true : undefined,
-      likedByUserId: likedOnly ? sensei.id : null,
-      authorUserId: mineOnly ? sensei.id : null,
-      viewerUserId: sensei?.id,
+  const sort = parseRaidFormationSort(searchParams.get("sort"));
+  const pageIndex = Math.max(0, Number.parseInt(searchParams.get("page") ?? "1", 10) - 1 || 0);
+  const page = await getTacticVideosPage(env, {
+    ctx,
+    sensei,
+    sort,
+    pageIndex,
+    filters: {
+      bossUid: searchParams.get("bossUid"),
+      terrain: WALKTHROUGH_TIMELINE_TERRAINS.find((terrain) => terrain === searchParams.get("terrain")) ?? null,
+      defenseType:
+        WALKTHROUGH_TIMELINE_DEFENSE_TYPES.find((defenseType) => defenseType === searchParams.get("defenseType")) ??
+        null,
+      maxDifficulty:
+        WALKTHROUGH_TIMELINE_DIFFICULTIES.find((difficulty) => difficulty === searchParams.get("difficulty")) ?? null,
+      autoOnly: searchParams.get("auto") === "1",
+      likedOnly: searchParams.get("liked") === "1",
+      mineOnly: searchParams.get("mine") === "1",
+      recruitedOnly: searchParams.get("recruited") === "1",
     },
-    { ctx },
-  );
-  const authors = await getVisibleSenseisById(
-    env,
-    timelines.map((timeline) => timeline.userId),
-    sensei?.id,
-    { ctx },
-  );
-  const visibleAuthorIds = new Set(authors.map((author) => author.id));
-  const visibleTimelines = timelines.filter((timeline) => visibleAuthorIds.has(timeline.userId));
-  const timelineUids = visibleTimelines.map((timeline) => timeline.uid);
-  const [recruitedStudentTiers, engagementByUid, earlierPartiesPath] = await Promise.all([
-    sensei ? getRecruitedStudentTiers(env, sensei.id) : Promise.resolve({}),
-    getPostgresWalkthroughTimelineLikeSummaries(env, timelineUids, sensei?.id, { ctx }),
-    // The earlier parties page is only offered to someone who still has parties there.
-    mineOnly
-      ? getUserParties(env, sensei.username, { includePrivate: true }).then((parties) =>
-          parties.length > 0 ? `/timelines/parties/@${sensei.username}` : null,
-        )
-      : null,
-  ]);
-
-  return {
-    timelines: visibleTimelines,
-    filters,
-    engagementByUid,
-    bosses,
-    authorsById: Object.fromEntries(authors.map((author) => [author.id, author.username])),
-    studentsByUid: Object.fromEntries(
-      Object.entries(rawStudents).map(([uid, student]) => [
-        uid,
-        {
-          name: student.name,
-          attackType: student.attackType,
-          defenseType: student.defenseType,
-          role: student.role,
-        },
-      ]),
-    ),
-    recruitedStudentTiers,
-    hasRecruitedStudentData: sensei !== null,
-    signedIn: sensei !== null,
-    earlierPartiesPath,
-  };
+  });
+  return { ...page, pageIndex, sort, signedIn: sensei !== null };
 };
+
+function FilterSignInPrompt() {
+  const { showSignIn } = useSignIn();
+  return (
+    <FeatureHint
+      Icon={InformationCircleIcon}
+      message="로그인 후 모집한 학생에 맞는 공략을 모아볼 수 있어요"
+      actionLabel="로그인"
+      onAction={showSignIn}
+    />
+  );
+}
+
+function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-xs font-semibold text-v2-fg-tertiary">{title}</legend>
+      <div className="flex flex-wrap gap-1.5">{children}</div>
+    </fieldset>
+  );
+}
+
+function ChoiceChips<T extends string>({
+  title,
+  options,
+  value,
+  label,
+  onChange,
+}: {
+  title: string;
+  options: readonly T[];
+  value: T | null;
+  label: (option: T) => string;
+  onChange: (value: T | null) => void;
+}) {
+  return (
+    <FilterGroup title={title}>
+      <ToggleChip pressed={value === null} onPressedChange={() => onChange(null)}>
+        전체
+      </ToggleChip>
+      {options.map((option) => (
+        <ToggleChip key={option} pressed={value === option} onPressedChange={() => onChange(option)}>
+          {label(option)}
+        </ToggleChip>
+      ))}
+    </FilterGroup>
+  );
+}
 
 export default function WalkthroughTimelineCatalogPage() {
   const {
-    timelines,
+    cards,
+    total,
+    pageIndex,
+    pageCount,
+    sort,
     filters,
-    engagementByUid,
     bosses,
-    authorsById,
-    studentsByUid,
-    recruitedStudentTiers,
-    hasRecruitedStudentData,
+    studentNames,
+    recruitedStudentUids,
     signedIn,
     earlierPartiesPath,
   } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [showUnrecruitedStudents, setShowUnrecruitedStudents] = useState(true);
+  const [showStudentNames, setShowStudentNames] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const recruited = new Set(recruitedStudentUids);
+  const studentName = (uid: string) => studentNames[uid] ?? UNKNOWN_STUDENT_NAME;
+  const isUnrecruited = (uid: string) => signedIn && showUnrecruitedStudents && !recruited.has(uid);
+  const filterActive = FILTER_KEYS.some((key) => searchParams.has(key));
 
-  const setFilter = (key: string, value: string | null) => {
+  // A new filter or sort starts again from the first page.
+  const setFilter = (key: (typeof FILTER_KEYS)[number] | "sort", value: string | null) => {
     if (searchParams.get(key) === value) return;
     const next = new URLSearchParams(searchParams);
     if (value) next.set(key, value);
     else next.delete(key);
-    setSearchParams(next, { replace: true });
+    next.delete("page");
+    setSearchParams(next, { replace: true, preventScrollReset: true });
     trackGoogleAnalyticsEventIfAllowed("filter_apply", { scope: "timelines", filter: key });
   };
+  // A chosen boss offers only the terrains its seasons were held on (every terrain when none is known); a terrain a
+  // link chose is kept in view.
+  const selectedBoss = bosses.find((boss) => boss.uid === filters.bossUid && boss.terrains.length > 0);
+  const terrainOptions = selectedBoss
+    ? WALKTHROUGH_TIMELINE_TERRAINS.filter(
+        (terrain) => selectedBoss.terrains.includes(terrain) || terrain === filters.terrain,
+      )
+    : WALKTHROUGH_TIMELINE_TERRAINS;
+  // Choosing a boss drops a chosen terrain that boss was never held on, so the list does not come up empty.
+  const changeBoss = (value: string) => {
+    const bossUid = value || null;
+    if (searchParams.get("bossUid") === bossUid) return;
+    const next = new URLSearchParams(searchParams);
+    if (bossUid) next.set("bossUid", bossUid);
+    else next.delete("bossUid");
+    const boss = bosses.find((candidate) => candidate.uid === bossUid);
+    const terrain = searchParams.get("terrain");
+    if (boss && boss.terrains.length > 0 && terrain && !boss.terrains.some((candidate) => candidate === terrain))
+      next.delete("terrain");
+    next.delete("page");
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+    trackGoogleAnalyticsEventIfAllowed("filter_apply", { scope: "timelines", filter: "bossUid" });
+  };
+  const resetFilters = () => {
+    const next = new URLSearchParams(searchParams);
+    for (const key of [...FILTER_KEYS, "sort", "page"]) next.delete(key);
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+  };
+  const pageHref = (page: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (page > 1) next.set("page", String(page));
+    else next.delete("page");
+    const query = next.toString();
+    return query ? `/timelines?${query}` : "/timelines";
+  };
+  // The card's next videos follow the page's filters and sort.
+  const videoQuery = new URLSearchParams();
+  for (const key of ["terrain", "difficulty", "auto", "sort"] as const) {
+    const value = searchParams.get(key);
+    if (value) videoQuery.set(key, value);
+  }
+  // "내 공략" and "좋아요한 공략" list only formations with guides, so they speak of guides; the other filters, "오토" too,
+  // pick videos as well.
+  const emptyMessage = filters.mineOnly
+    ? "조건에 맞는 내 공략이 없어요."
+    : filters.likedOnly
+      ? "조건에 맞는 좋아요한 공략이 없어요."
+      : filters.recruitedOnly
+        ? "모집한 학생으로 가능한 공략이나 영상이 없어요."
+        : filters.autoOnly
+          ? "조건에 맞는 오토 공략이나 오토 영상이 없어요."
+          : "조건에 맞는 공략이나 영상이 없어요.";
 
   return (
-    <Page
-      title="공략 타임라인 (β)"
-      description="다른 선생님들이 작성한 총력전/대결전 공략과 타임라인을 확인해보세요"
-      contentWidth="full"
-      panels={[
-        {
-          title: "필터",
-          Icon: FunnelIcon,
-          children: (
-            <PanelBody>
-              <PanelBodySection title="보스">
-                <WalkthroughBossSelect
-                  value={filters.bossUid ?? ""}
-                  options={[{ uid: "", name: "전체" }, ...bosses]}
-                  onChange={(bossUid) => setFilter("bossUid", bossUid || null)}
-                />
-              </PanelBodySection>
-              <PanelFilterButtonsSection
-                title="지형"
-                buttonProps={[
-                  {
-                    text: "전체",
-                    active: filters.terrain === null,
-                    onToggle: () => setFilter("terrain", null),
-                  },
-                  ...WALKTHROUGH_TIMELINE_TERRAINS.map((terrain) => ({
-                    text: terrainLocale[terrain],
-                    active: filters.terrain === terrain,
-                    onToggle: () => setFilter("terrain", terrain),
-                  })),
-                ]}
-                exclusive
-                atLeastOne
-                size="sm"
-              />
-              <PanelFilterButtonsSection
-                title="방어 타입"
-                buttonProps={[
-                  {
-                    text: "전체",
-                    active: filters.defenseType === null,
-                    onToggle: () => setFilter("defenseType", null),
-                  },
-                  ...WALKTHROUGH_TIMELINE_DEFENSE_TYPES.map((defenseType) => ({
-                    text: defenseTypeShortLocale[defenseType],
-                    color: defenseTypeColor[defenseType],
-                    active: filters.defenseType === defenseType,
-                    onToggle: () => setFilter("defenseType", defenseType),
-                  })),
-                ]}
-                exclusive
-                atLeastOne
-                size="sm"
-              />
-              <PanelFilterButtonsSection
-                title="난이도"
-                buttonProps={[
-                  {
-                    text: "전체",
-                    active: filters.maxDifficulty === null,
-                    onToggle: () => setFilter("difficulty", null),
-                  },
-                  ...WALKTHROUGH_TIMELINE_DIFFICULTIES.map((difficulty) => ({
-                    text: difficultyLocale[difficulty],
-                    active: filters.maxDifficulty === difficulty,
-                    onToggle: () => setFilter("difficulty", difficulty),
-                  })),
-                ]}
-                exclusive
-                atLeastOne
-                size="sm"
-              />
-              <div className="space-y-0">
-                <PanelSwitchRow
-                  title="오토 공략만 보기"
-                  checked={filters.autoOnly}
-                  onChange={(checked) => setFilter("auto", checked ? "1" : null)}
-                  className="border-t-0 pt-0"
-                />
-                {hasRecruitedStudentData ? (
-                  <PanelSwitchRow
-                    title="미모집 학생 표시"
-                    checked={showUnrecruitedStudents}
-                    onChange={setShowUnrecruitedStudents}
-                    className="border-t-0 pt-0"
-                  />
-                ) : null}
-                {signedIn ? (
-                  <PanelSwitchRow
-                    title="내 공략만 보기"
-                    checked={filters.mineOnly}
-                    onChange={(checked) => setFilter("mine", checked ? "1" : null)}
-                    className="border-t-0 pt-0"
-                  />
-                ) : null}
-                {signedIn ? (
-                  <PanelSwitchRow
-                    title="좋아요한 공략만 보기"
-                    checked={filters.likedOnly}
-                    onChange={(checked) => setFilter("liked", checked ? "1" : null)}
-                    className="border-t-0 pt-0"
-                  />
-                ) : null}
-              </div>
-            </PanelBody>
-          ),
-        },
-      ]}
-      belowPanels={<WalkthroughTimelineFeedbackButton signedIn={signedIn} />}
-    >
-      <div className="py-4">
-        {signedIn ? (
-          <div className="mb-4 flex justify-end">
-            <Button to="/timelines/new" icon={PlusIcon} text="공략 작성" variant="primary" />
-          </div>
-        ) : null}
-
-        {filters.mineOnly && earlierPartiesPath ? (
-          <p className="mb-4 text-sm text-muted-foreground">
-            이전 방식으로 등록한 편성과 공략은{" "}
-            <Link to={earlierPartiesPath} className="font-medium text-foreground underline">
-              이전 편성·공략
+    // Full width: a wide screen adds columns of cards rather than leaving margins beside a capped page.
+    <V2Page width="full">
+      <PageHeader
+        title={PAGE_TITLE}
+        trailing={
+          signedIn ? (
+            <Link to="/timelines/new" className={v2ButtonClassName({ variant: "primary" })}>
+              <PlusIcon className="size-4" aria-hidden="true" />
+              공략 작성
             </Link>
-            에서 볼 수 있어요.
-          </p>
-        ) : null}
-
-        {(filters.autoOnly || filters.mineOnly) && timelines.length === 0 ? (
-          <div
-            className="rounded-lg bg-card p-8 text-center text-sm text-muted-foreground"
-            role="status"
-            aria-live="polite"
-          >
-            {filters.mineOnly ? "조건에 맞는 내 공략이 없어요." : "조건에 맞는 오토 공략이 없어요."}
-          </div>
-        ) : (
-          <div className="grid gap-4 xl:grid-cols-2">
-            {!filters.autoOnly && !filters.mineOnly ? (
-              <WalkthroughTimelineCard
-                timeline={DEMO_WALKTHROUGH_TIMELINE}
-                bossName={
-                  bosses.find((boss) => boss.uid === DEMO_WALKTHROUGH_TIMELINE.bossUid)?.name ??
-                  DEMO_WALKTHROUGH_BOSS_NAME
-                }
-                studentsByUid={studentsByUid}
-                recruitedStudentTiers={recruitedStudentTiers}
-                showUnrecruitedStudents={false}
-                engagement={{ liked: false, likeCount: 0 }}
-                signedIn={signedIn}
-                demo
+          ) : undefined
+        }
+        trailingInline
+      />
+      <PageAside>
+        <PanelSheet
+          panelId={FILTER_PANEL_ID}
+          title="필터"
+          Icon={FunnelIcon}
+          headerAction={
+            filterActive || sort !== DEFAULT_RAID_FORMATION_SORT ? (
+              <PanelAction variant="danger" onClick={resetFilters}>
+                초기화
+              </PanelAction>
+            ) : undefined
+          }
+        >
+          <div className="space-y-4">
+            {/* The same chips as the filters below, so the chosen order reads the same way as a chosen filter. */}
+            <FilterGroup title="정렬">
+              {SORT_OPTIONS.map((option) => (
+                <ToggleChip
+                  key={option.value}
+                  pressed={sort === option.value}
+                  onPressedChange={() =>
+                    setFilter("sort", option.value === DEFAULT_RAID_FORMATION_SORT ? null : option.value)
+                  }
+                >
+                  {option.label}
+                </ToggleChip>
+              ))}
+            </FilterGroup>
+            <div className="space-y-2">
+              <p id="timeline-filter-boss" className="text-xs font-semibold text-v2-fg-tertiary">
+                보스
+              </p>
+              <WalkthroughBossSelect
+                describedBy="timeline-filter-boss"
+                value={filters.bossUid ?? ""}
+                options={[{ uid: "", name: "전체" }, ...bosses]}
+                onChange={changeBoss}
               />
-            ) : null}
-            {timelines.map((timeline) => (
-              <WalkthroughTimelineCard
-                key={timeline.uid}
-                timeline={timeline}
-                bossName={bosses.find((boss) => boss.uid === timeline.bossUid)?.name ?? null}
-                author={authorsById[timeline.userId]}
-                studentsByUid={studentsByUid}
-                recruitedStudentTiers={recruitedStudentTiers}
-                showUnrecruitedStudents={hasRecruitedStudentData && showUnrecruitedStudents}
-                engagement={engagementByUid[timeline.uid] ?? { liked: false, likeCount: 0 }}
-                signedIn={signedIn}
+            </div>
+            <ChoiceChips
+              title="지형"
+              options={terrainOptions}
+              value={filters.terrain}
+              label={(terrain) => terrainLocale[terrain]}
+              onChange={(terrain) => setFilter("terrain", terrain)}
+            />
+            <ChoiceChips
+              title="방어 타입"
+              options={WALKTHROUGH_TIMELINE_DEFENSE_TYPES}
+              value={filters.defenseType}
+              label={(defenseType) => defenseTypeShortLocale[defenseType]}
+              onChange={(defenseType) => setFilter("defenseType", defenseType)}
+            />
+            <ChoiceChips
+              title="난이도"
+              options={WALKTHROUGH_TIMELINE_DIFFICULTIES}
+              value={filters.maxDifficulty}
+              label={(difficulty) => difficultyLocale[difficulty]}
+              onChange={(difficulty) => setFilter("difficulty", difficulty)}
+            />
+            <div className="space-y-1">
+              <Switch
+                id="timeline-filter-auto"
+                label="오토 공략만 보기"
+                checked={filters.autoOnly}
+                onCheckedChange={(checked) => setFilter("auto", checked ? "1" : null)}
               />
-            ))}
-          </div>
-        )}
-      </div>
-    </Page>
-  );
-}
-
-type TimelineStudent = Awaited<ReturnType<typeof loader>>["studentsByUid"][string];
-
-function WalkthroughTimelineCard({
-  timeline,
-  bossName,
-  author,
-  studentsByUid,
-  recruitedStudentTiers,
-  showUnrecruitedStudents,
-  engagement,
-  signedIn,
-  demo = false,
-}: {
-  timeline: Omit<WalkthroughTimelineRecord, "userId">;
-  bossName: string | null;
-  author?: string;
-  studentsByUid: Record<string, TimelineStudent>;
-  recruitedStudentTiers: Record<string, number>;
-  showUnrecruitedStudents: boolean;
-  engagement: { liked: boolean; likeCount: number };
-  signedIn: boolean;
-  demo?: boolean;
-}) {
-  const rows: RaidPartyRow[] = timeline.document.parties.map((party, partyIndex) => ({
-    key: party.uid,
-    label: String(partyIndex + 1),
-    slots: Array.from({ length: timeline.document.partySize }, (_, slot) => {
-      const unit = party.units.find((candidate) => candidate.slot === slot);
-      const studentUid = unit?.studentUid;
-      if (!studentUid) return { uid: null };
-      const student = studentsByUid[studentUid];
-      const isUnrecruited = showUnrecruitedStudents && recruitedStudentTiers[studentUid] === undefined;
-      return {
-        uid: studentUid,
-        name: student?.name,
-        attackType: student?.attackType,
-        defenseType: student?.defenseType,
-        role: student?.role,
-        tier: unit.snapshot?.tier,
-        grayscale: isUnrecruited,
-        unrecruited: isUnrecruited,
-      };
-    }),
-  }));
-
-  return (
-    <article
-      className="flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-lg shadow-black/5 ring-primary/30 dark:shadow-md dark:shadow-black/20 data-[demo=true]:ring-1"
-      data-demo={demo}
-    >
-      <div>
-        <div className="relative overflow-hidden p-4">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-3/5 bg-contain bg-right bg-no-repeat opacity-55"
-            style={{ backgroundImage: `url(${bossImageUrl(timeline.bossUid)})` }}
-          />
-          <span className="pointer-events-none absolute inset-0 bg-linear-to-r from-card from-45% via-card/90 via-70% to-card/30" />
-          <div className="relative min-w-0">
-            <p className="mb-1 text-xs font-medium text-muted-foreground">{bossName ?? "보스 정보 확인 불가"}</p>
-            <h2 className="line-clamp-2 text-lg font-bold text-foreground">{timeline.title}</h2>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              <span>
-                {demo
-                  ? "데모 타임라인으로 동작을 확인해보세요"
-                  : `${author ? `@${author} · ` : ""}${formatInstant(timeline.updatedAt, { timeZone: "Asia/Seoul" })}`}
-              </span>
-              {timeline.visibility !== "public" ? (
-                <span className="rounded-full bg-muted px-2 py-0.5">
-                  {timeline.visibility === "unlisted" ? "목록 미노출" : "나만 보기"}
-                </span>
-              ) : null}
+              {signedIn ? (
+                <>
+                  <Switch
+                    id="timeline-filter-recruited"
+                    label="모집한 학생으로 가능한 공략만 보기"
+                    checked={filters.recruitedOnly}
+                    onCheckedChange={(checked) => setFilter("recruited", checked ? "1" : null)}
+                  />
+                  <Switch
+                    id="timeline-filter-mine"
+                    label="내 공략만 보기"
+                    checked={filters.mineOnly}
+                    onCheckedChange={(checked) => setFilter("mine", checked ? "1" : null)}
+                  />
+                  <Switch
+                    id="timeline-filter-liked"
+                    label="좋아요한 공략만 보기"
+                    checked={filters.likedOnly}
+                    onCheckedChange={(checked) => setFilter("liked", checked ? "1" : null)}
+                  />
+                </>
+              ) : (
+                // Where a signed-in Sensei finds "내 공략" and "좋아요한 공략", and in the sheet a phone shows.
+                <FilterSignInPrompt />
+              )}
             </div>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 px-4 py-3">
-          {timeline.isAuto ? (
-            <span className="inline-flex w-fit shrink-0 items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 text-xs font-semibold leading-none text-emerald-700 dark:text-emerald-300">
-              <BoltIcon className="size-3.5" aria-hidden="true" />
-              오토
-            </span>
-          ) : null}
-          <AttributeBadge text={terrainLocale[timeline.terrain]} color={null} />
-          <AttributeBadge text={difficultyLocale[timeline.maxDifficulty]} color={null} />
-          <AttributeBadge
-            text={defenseTypeLocale[timeline.defenseType]}
-            color={defenseTypeColor[timeline.defenseType]}
-          />
-        </div>
-      </div>
-
-      <RaidPartyCard
-        rows={rows}
-        summaryItems={[]}
-        popupIdPrefix={`walkthrough-${timeline.uid}`}
-        slotCount={timeline.document.partySize}
-        tierPlacement="below"
-        centerRowLabels
-        emptyText="편성 정보가 없어요"
-        className="grow rounded-none pt-0 md:pt-0"
-      />
-      <div className="flex items-center justify-between gap-2 px-4 pb-4">
-        {!demo && timeline.visibility === "public" ? (
-          <LikeButton
-            targetUid={timeline.uid}
-            action={`/api/timelines/${timeline.uid}/likes`}
-            liked={engagement.liked}
-            likeCount={engagement.likeCount}
-            signedIn={signedIn}
-          />
+        </PanelSheet>
+        {/* How the cards look, which changes no result, so "초기화" leaves it alone. */}
+        <PanelSheet panelId={DISPLAY_PANEL_ID} title="표시 설정" Icon={AdjustmentsHorizontalIcon} collapsible>
+          <div className="space-y-1">
+            <Switch
+              id="timeline-filter-student-names"
+              label="학생 이름 표시"
+              checked={showStudentNames}
+              onCheckedChange={setShowStudentNames}
+            />
+            {signedIn ? (
+              <Switch
+                id="timeline-filter-unrecruited"
+                label="미모집 학생 표시"
+                checked={showUnrecruitedStudents}
+                onCheckedChange={setShowUnrecruitedStudents}
+              />
+            ) : null}
+          </div>
+        </PanelSheet>
+        {signedIn ? (
+          <div className="flex justify-end">
+            <Button variant="secondary" className="text-xs" onClick={() => setFeedbackOpen(true)}>
+              <ChatBubbleOvalLeftIcon className="size-4" aria-hidden="true" />
+              {FEEDBACK_TITLE}
+            </Button>
+          </div>
         ) : null}
-        <Button
-          to={`/timelines/${timeline.uid}`}
-          text="자세히 보기"
-          icon={ArrowRightIcon}
-          size="xs"
-          className="ml-auto"
-        />
-      </div>
-    </article>
+      </PageAside>
+      <MobileActionBar
+        panels={[
+          { panelId: FILTER_PANEL_ID, title: "필터", Icon: FunnelIcon },
+          { panelId: DISPLAY_PANEL_ID, title: "표시", shortTitle: "표시", Icon: AdjustmentsHorizontalIcon },
+        ]}
+        links={
+          signedIn
+            ? [
+                {
+                  key: "feedback",
+                  title: FEEDBACK_TITLE,
+                  Icon: ChatBubbleOvalLeftIcon,
+                  onClick: () => setFeedbackOpen(true),
+                },
+              ]
+            : []
+        }
+      />
+      <PageMain>
+        <div className="flex flex-col gap-4">
+          {filters.mineOnly && earlierPartiesPath ? (
+            <StatusNotice tone="neutral">
+              이전 방식으로 등록한 편성과 공략은{" "}
+              <Link to={earlierPartiesPath} className={cn("font-medium text-v2-link hover:underline", v2FocusRing)}>
+                이전 편성·공략
+              </Link>
+              에서 볼 수 있어요.
+            </StatusNotice>
+          ) : null}
+          {total === 0 && filterActive ? (
+            <p role="status" className="rounded-lg bg-v2-surface p-v2-block-p text-sm text-v2-fg-secondary">
+              {emptyMessage}
+            </p>
+          ) : null}
+          {cards.length > 0 ? (
+            <FormationCardGrid
+              cards={cards}
+              sort={sort}
+              signedIn={signedIn}
+              studentName={studentName}
+              isUnrecruited={isUnrecruited}
+              showNames={showStudentNames}
+              videoQuery={videoQuery}
+            />
+          ) : null}
+          <Pagination currentPage={pageIndex + 1} totalPages={pageCount} getHref={pageHref} />
+        </div>
+      </PageMain>
+      <FeedbackSheet
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        featureName={PAGE_TITLE}
+        feedbackType="walkthrough_timeline_feedback"
+      />
+    </V2Page>
   );
 }

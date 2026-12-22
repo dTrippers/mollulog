@@ -286,7 +286,7 @@ function MobileTabBar({ screens, isSticky }: { screens: PageScreenSelectorProps[
       ${isSticky ? "shadow-sm" : ""}
     `)}
     >
-      <div ref={scrollContainerRef} className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <div ref={scrollContainerRef} className="relative flex items-center gap-2 overflow-x-auto no-scrollbar">
         {screens.map((screen) => (
           <ResponsiveTabItem key={screen.link ?? screen.text} {...screen} compact />
         ))}
@@ -379,7 +379,7 @@ function VerticalDesktopTabBar({
       ${isSticky ? "shadow-sm" : ""}
     `)}
     >
-      <div className="flex items-center gap-2 py-2 overflow-x-auto no-scrollbar">
+      <div className="relative flex items-center gap-2 py-2 overflow-x-auto no-scrollbar">
         {screens.map((screen) => (
           <ResponsiveTabItem key={screen.link ?? screen.text} {...screen} />
         ))}

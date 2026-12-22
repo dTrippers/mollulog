@@ -10,7 +10,6 @@ const now = "2026-09-07T00:00:00.000Z";
 
 function content(overrides: Partial<RecruitmentPeriodNoticeContent> = {}): RecruitmentPeriodNoticeContent {
   return {
-    recruitmentGroupUid: "group-a",
     contentType: "event",
     startAt: "2026-09-10T00:00:00.000Z",
     endAt: "2026-09-20T00:00:00.000Z",
@@ -54,6 +53,13 @@ describe("getRecruitmentPeriodNotice", () => {
     );
   });
 
+  it("notices a page whose period comes from a forecast period or a group GL banners confirm, not from its column", () => {
+    // The caller passes the page's main period (`pagePrimaryRecruitmentPeriod`); the content names no group.
+    expect(getRecruitmentPeriodNotice(content({ startAt: "2026-09-11T00:00:00.000Z" }), period(), now)).toBe(
+      "이벤트 기간과 모집 개최 기간이 달라요",
+    );
+  });
+
   it("uses the general wording for a non-event content end mismatch", () => {
     expect(
       getRecruitmentPeriodNotice(
@@ -76,8 +82,7 @@ describe("getRecruitmentPeriodNotice", () => {
   });
 
   it.each([
-    ["no recruitment group uid", content({ recruitmentGroupUid: null }), period()],
-    ["missing recruitment group", content(), null],
+    ["no recruitment period", content(), null],
     ["recruitment without an end", content({ startAt: "2026-09-11T00:00:00.000Z" }), period({ endAt: null })],
     ["content without an end", content({ endAt: null }), period({ endAt: null })],
     ["endless content", content({ endless: true }), period({ startAt: "2026-09-11T00:00:00.000Z" })],

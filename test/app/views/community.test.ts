@@ -1,11 +1,41 @@
-import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getPostgresRecruitmentStatsRows } from "~/db/postgres/community";
+import {
+  getPostgresConfirmedRecruitmentGroupRows,
+  getPostgresRecruitmentGroupRows,
+} from "~/db/postgres/timeline-content-recruitment-groups";
 import type { CommunityFeedPost } from "~/models/community";
-import { getRecruitmentGroupsByUids } from "~/models/recruitment";
+import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents } from "~/models/recruitment";
+import { readPageRecruitments, readRecruitmentGroupPageIndex } from "~/models/recruitment-pages.server";
 import { getAllStudentsMap } from "~/models/student";
 import { getGradingTagsByGradingUids } from "~/models/student-grading-tag.server";
 import { getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { enrichCommunityFeedPosts } from "~/views/community.server";
+import { confirmedRowsFor, poolStudent } from "../../helpers/non-pickup-students";
+import { fakeReadPageRecruitments, linkedPages } from "../../helpers/recruitment-pages";
+
+jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
+  getPostgresConfirmedRecruitmentGroupRows: jest.fn(),
+  getPostgresRecruitmentGroupRows: jest.fn(async () => []),
+}));
+jest.mock("~/models/recruitment-pages.server", () => ({
+  ...jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server"),
+  readPageRecruitments: jest.fn(),
+  readRecruitmentGroupPageIndex: jest.fn(
+    jest.requireActual<typeof import("~/models/recruitment-pages.server")>("~/models/recruitment-pages.server")
+      .readRecruitmentGroupPageIndex,
+  ),
+}));
+
+beforeEach(() => {
+  jest.mocked(getPostgresConfirmedRecruitmentGroupRows).mockImplementation(confirmedRowsFor([]));
+  jest.mocked(readPageRecruitments).mockImplementation(fakeReadPageRecruitments());
+  // A subject page's group comes from its confirmed link row: one row for each content the test's read gave.
+  jest.mocked(getPostgresRecruitmentGroupRows).mockImplementation(async () => {
+    const read = jest.mocked(getTimelineContentsByUids).mock.results.at(-1)?.value;
+    return linkedPages(((await read) ?? []) as never).rows();
+  });
+});
 
 jest.mock("~/models/student", () => ({
   getAllStudentsMap: jest.fn(),
@@ -21,6 +51,7 @@ jest.mock("~/models/timeline-content.server", () => ({
 
 jest.mock("~/models/recruitment", () => ({
   getRecruitmentGroupsByUids: jest.fn(),
+  getRecruitmentPoolStudents: jest.fn(async () => []),
 }));
 jest.mock("~/db/postgres/community", () => ({
   getPostgresRecruitmentStatsRows: jest.fn(),
@@ -110,6 +141,7 @@ describe("enrichCommunityFeedPosts", () => {
     mockedGetPostgresRecruitmentStatsRows.mockResolvedValue([
       {
         userId: 1,
+        recruitmentGroupUid: "group-1",
         recruitedStudents: [
           { studentUid: "hina", tier: 3, pickup: true },
           { studentUid: "aru", tier: 3, pickup: false },
@@ -149,10 +181,44 @@ describe("enrichCommunityFeedPosts", () => {
     });
   });
 
+  it("counts a record against the group a GL banner confirms from the subject page's forecast period", async () => {
+    mockedGetPostgresRecruitmentStatsRows.mockResolvedValue([
+      {
+        userId: 1,
+        recruitmentGroupUid: "period-group",
+        recruitedStudents: [{ studentUid: "hina", tier: 3, pickup: true }],
+        trial: 10,
+        commentPostUid: "post-1",
+        tier3Count: null,
+      },
+    ]);
+    mockedGetAllStudentsMap.mockResolvedValue({});
+    mockedGetGradingTagsByGradingUids.mockResolvedValue({});
+    mockedGetTimelineContentsByUids.mockResolvedValue([
+      { uid: "content-1", name: "예정 이벤트", recruitmentGroupUid: null },
+    ] as Awaited<ReturnType<typeof getTimelineContentsByUids>>);
+    jest.mocked(readRecruitmentGroupPageIndex).mockResolvedValueOnce({
+      rows: [],
+      periods: [],
+      groupPages: new Map([
+        ["period-group", [{ timelineContentUid: "content-1", rowId: 40, via: "period", nonPickupStudentUids: [] }]],
+      ]),
+    } as never);
+    mockedGetRecruitmentGroupsByUids.mockResolvedValue([
+      { uid: "period-group", recruitments: [{ pickup: true, student: { uid: "hina", name: "히나" } }] },
+    ]);
+
+    const enriched = await enrichCommunityFeedPosts(env, [createRecruitmentResultPost()]);
+
+    expect(mockedGetRecruitmentGroupsByUids).toHaveBeenCalledWith(env, ["period-group"]);
+    expect(enriched.posts[0].recruitmentStats).toEqual({ totalTrial: 10, tier3Count: 1, pickupCount: 1 });
+  });
+
   it("uses shared recruitment result counting rules for given pickups and stored tier drift", async () => {
     mockedGetPostgresRecruitmentStatsRows.mockResolvedValue([
       {
         userId: 1,
+        recruitmentGroupUid: "main-story-decagrammaton-3-2",
         recruitedStudents: [
           { studentUid: "20054", tier: 3, pickup: false },
           { studentUid: "10070", tier: 3, pickup: false },
@@ -202,14 +268,13 @@ describe("enrichCommunityFeedPosts", () => {
             recruitmentType: "limited",
             student: { uid: "20054", name: "히마리(무장)", initialTier: 3 },
           },
-          {
-            pickup: true,
-            recruitmentType: "given",
-            student: { uid: "16019", name: "토키(무장)", initialTier: 1 },
-          },
         ],
       },
     ]);
+    // 토키(무장) is handed out by the run, not a student of the group's GL banners.
+    jest
+      .mocked(getRecruitmentPoolStudents)
+      .mockResolvedValueOnce([{ ...(poolStudent("16019") as object), acquisitionType: "event_reward" }] as never);
 
     const enriched = await enrichCommunityFeedPosts(env, [createRecruitmentResultPost()]);
 
@@ -221,7 +286,7 @@ describe("enrichCommunityFeedPosts", () => {
     expect(enriched.posts[0].pickupStudents.map((student) => student.uid)).toEqual(["10133", "20054"]);
   });
 
-  it("restricts pickupStudents to the subject event's recruitmentStudentUids when a group is shared", async () => {
+  it("restricts pickupStudents to the subject event's recruitmentGroupStudentUids when a group is shared", async () => {
     mockedGetAllStudentsMap.mockResolvedValue({});
     mockedGetGradingTagsByGradingUids.mockResolvedValue({});
     mockedGetTimelineContentsByUids.mockResolvedValue([
@@ -229,7 +294,7 @@ describe("enrichCommunityFeedPosts", () => {
         uid: "content-1",
         name: "이벤트#1",
         recruitmentGroupUid: "shared-group",
-        recruitmentStudentUids: ["a"],
+        recruitmentGroupStudentUids: ["a"],
       },
     ] as Awaited<ReturnType<typeof getTimelineContentsByUids>>);
     mockedGetRecruitmentGroupsByUids.mockResolvedValue([
@@ -245,5 +310,79 @@ describe("enrichCommunityFeedPosts", () => {
     const enriched = await enrichCommunityFeedPosts(env, [createRecruitmentResultPost()]);
 
     expect(enriched.posts[0].pickupStudents.map((student) => student.uid)).toEqual(["a"]);
+  });
+});
+
+describe("enrichCommunityFeedPosts 픽업 외 모집 가능 students", () => {
+  it("counts a listed student as not featured", async () => {
+    // A record that stored the listed student as featured: the group's list decides, not the stored flag.
+    mockedGetPostgresRecruitmentStatsRows.mockResolvedValue([
+      {
+        userId: 1,
+        recruitmentGroupUid: "fes-group",
+        recruitedStudents: [
+          { studentUid: "a", tier: 3, pickup: true },
+          { studentUid: "k", tier: 3, pickup: true },
+        ],
+        trial: 200,
+        commentPostUid: "post-1",
+        tier3Count: null,
+      },
+    ]);
+    mockedGetAllStudentsMap.mockResolvedValue({});
+    mockedGetGradingTagsByGradingUids.mockResolvedValue({});
+    mockedGetTimelineContentsByUids.mockResolvedValue([
+      { uid: "content-1", name: "페스", recruitmentGroupUid: "fes-group" },
+    ] as Awaited<ReturnType<typeof getTimelineContentsByUids>>);
+    const since = "2026-06-01T02:00:00.000Z";
+    const until = "2026-06-08T02:00:00.000Z";
+    mockedGetRecruitmentGroupsByUids.mockResolvedValue([
+      {
+        uid: "fes-group",
+        recruitmentType: "fes",
+        startAt: since,
+        endAt: until,
+        recruitments: [{ recruitmentType: "fes", pickup: true, student: { uid: "a", name: "에이", initialTier: 3 } }],
+      },
+    ]);
+    jest
+      .mocked(getPostgresConfirmedRecruitmentGroupRows)
+      .mockImplementation(confirmedRowsFor(["content-1"], { "content-1:fes-group": ["k"] }));
+    jest.mocked(readPageRecruitments).mockImplementation(
+      fakeReadPageRecruitments({
+        lists: { "content-1:fes-group": ["k"] },
+        poolStudents: () => getRecruitmentPoolStudents({} as Env),
+      }),
+    );
+    jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([poolStudent("k")]);
+
+    const enriched = await enrichCommunityFeedPosts(env, [createRecruitmentResultPost()]);
+
+    expect(enriched.posts[0].recruitmentStats).toEqual({ totalTrial: 200, tier3Count: 2, pickupCount: 1 });
+  });
+
+  it("fails when a list names a student BAQL does not have", async () => {
+    mockedGetAllStudentsMap.mockResolvedValue({});
+    mockedGetGradingTagsByGradingUids.mockResolvedValue({});
+    mockedGetTimelineContentsByUids.mockResolvedValue([
+      { uid: "content-1", name: "페스", recruitmentGroupUid: "fes-group" },
+    ] as Awaited<ReturnType<typeof getTimelineContentsByUids>>);
+    mockedGetRecruitmentGroupsByUids.mockResolvedValue([
+      { uid: "fes-group", recruitmentType: "fes", startAt: "2026-06-01T02:00:00.000Z", endAt: null, recruitments: [] },
+    ]);
+    jest
+      .mocked(getPostgresConfirmedRecruitmentGroupRows)
+      .mockImplementation(confirmedRowsFor(["content-1"], { "content-1:fes-group": ["x"] }));
+    jest.mocked(readPageRecruitments).mockImplementation(
+      fakeReadPageRecruitments({
+        lists: { "content-1:fes-group": ["x"] },
+        poolStudents: () => getRecruitmentPoolStudents({} as Env),
+      }),
+    );
+    jest.mocked(getRecruitmentPoolStudents).mockResolvedValue([]);
+
+    await expect(enrichCommunityFeedPosts(env, [createRecruitmentResultPost()])).rejects.toThrow(
+      "non-pickup student x of recruitment group fes-group is not a BAQL student",
+    );
   });
 });

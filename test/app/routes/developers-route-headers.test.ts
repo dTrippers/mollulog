@@ -6,6 +6,7 @@ jest.mock("~/models/mollulog-api", () => ({
   createPersonalApiKey: jest.fn(),
   getPersonalApiKeys: jest.fn(),
   revokePersonalApiKey: jest.fn(),
+  updatePersonalApiKey: jest.fn(),
 }));
 jest.mock("~/views/data-history.server", () => ({ getDataHistoryView: jest.fn() }));
 

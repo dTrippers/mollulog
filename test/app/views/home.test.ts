@@ -1,11 +1,12 @@
-import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import type { HomeCampaign, HomeJointFiringDrill } from "~/domain/home-content";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import type { BaqlJointFiringDrill, HomeCampaign } from "~/domain/home-content";
+import { Defense, Terrain } from "~/graphql/graphql";
 import { fetchRouteCached } from "~/lib/cache";
 import { getHomeCampaigns, getHomeJointFiringDrills } from "~/models/home-overview";
-import { getHomeMainStoryContent } from "~/models/timeline-content.server";
+import { getHomeMainStoryContent, getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 import { getHomeOverviewSources } from "~/views/home";
 
-const mockLogger = { error: jest.fn() };
+const mockLogger = { error: jest.fn(), warn: jest.fn() };
 
 jest.mock("~/lib/cache", () => ({
   cacheKey: (category: string, domain: string, version: number, query: string) =>
@@ -26,9 +27,11 @@ jest.mock("~/models/home-overview", () => ({
 }));
 jest.mock("~/models/timeline-content.server", () => ({
   findEventsForRecruitmentStudent: jest.fn(),
+  groupTimelineContentsByRecruitmentGroupUid: jest.fn(),
+}));
+jest.mock("~/models/timeline-dates.server", () => ({
   getHomeMainStoryContent: jest.fn(),
   getTimelineContentsByContentTypes: jest.fn(),
-  groupTimelineContentsByRecruitmentGroupUid: jest.fn(),
 }));
 
 const mockedGetHomeCampaigns = getHomeCampaigns as jest.MockedFunction<typeof getHomeCampaigns>;
@@ -38,13 +41,56 @@ const mockedFetchRouteCached = fetchRouteCached as jest.MockedFunction<typeof fe
 const env = {} as Env;
 const ctx = {} as ExecutionContext;
 
+beforeEach(() => {
+  jest.mocked(getTimelineContentsByContentTypes).mockResolvedValue([]);
+});
+
 afterEach(() => {
   jest.clearAllMocks();
 });
 
 describe("getHomeOverviewSources", () => {
+  it("keeps the drill source successful and logs a row that names no BAQL drill", async () => {
+    const drills: BaqlJointFiringDrill[] = [
+      {
+        uid: "55",
+        season: 55,
+        drillType: "shooting",
+        terrain: Terrain.Outdoor,
+        defenseType: Defense.Elastic,
+        schedules: [{ region: "gl", startAt: "2099-01-05T02:00:00.000Z", endAt: "2099-01-12T02:00:00.000Z" }],
+      },
+    ];
+    const unlinked = {
+      uid: "jfd-57",
+      contentUid: null,
+      startAt: "2099-02-02T02:00:00.000Z",
+      endAt: "2099-02-09T02:00:00.000Z",
+      nameI18n: { ko: "57차: 방어시험" },
+    };
+    mockedGetHomeCampaigns.mockResolvedValue([]);
+    mockedGetHomeJointFiringDrills.mockResolvedValue(drills);
+    mockedGetHomeMainStoryContent.mockResolvedValue(null);
+    jest.mocked(getTimelineContentsByContentTypes).mockResolvedValue([unlinked] as never);
+
+    const sources = await getHomeOverviewSources(env);
+
+    expect(sources.jointFiringDrills).toEqual({
+      status: "success",
+      data: [
+        expect.objectContaining({ season: 55 }),
+        { unlinked: true, schedules: [{ startAt: unlinked.startAt, endAt: unlinked.endAt, row: unlinked }] },
+      ],
+    });
+    expect(mockLogger.warn).toHaveBeenCalledWith("Home joint firing drill row names no BAQL drill", {
+      rowUid: "jfd-57",
+      contentUid: null,
+    });
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+
   it("isolates a campaign source failure while keeping the other new sources available", async () => {
-    const drills: HomeJointFiringDrill[] = [];
+    const drills: BaqlJointFiringDrill[] = [];
     const story = null;
     mockedGetHomeCampaigns.mockRejectedValue(new Error("BAQL unavailable"));
     mockedGetHomeJointFiringDrills.mockResolvedValue(drills);
@@ -88,13 +134,13 @@ describe("getHomeOverviewSources", () => {
     expect(mockLogger.error).toHaveBeenCalledWith("Failed to load home joint firing drills", expect.any(Error));
     expect(mockedGetHomeCampaigns).toHaveBeenCalledWith(env, false);
     expect(mockedGetHomeJointFiringDrills).toHaveBeenCalledWith(env, false);
-    expect(mockedGetHomeMainStoryContent).toHaveBeenCalledWith(env, expect.any(String), { ctx });
+    expect(mockedGetHomeMainStoryContent).toHaveBeenCalledWith(env, expect.any(String), { forceRefresh: false, ctx });
     expect(mockedFetchRouteCached).not.toHaveBeenCalled();
   });
 
   it("reports a failed main story source independently from other home overview sources", async () => {
     const campaigns: HomeCampaign[] = [];
-    const drills: HomeJointFiringDrill[] = [];
+    const drills: BaqlJointFiringDrill[] = [];
     mockedGetHomeCampaigns.mockResolvedValue(campaigns);
     mockedGetHomeJointFiringDrills.mockResolvedValue(drills);
     mockedGetHomeMainStoryContent.mockRejectedValue(new Error("PostgreSQL unavailable"));

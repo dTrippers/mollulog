@@ -1,11 +1,11 @@
 import type {
   Attack,
   Defense,
-  RecruitmentGroupsListQuery,
-  RecruitmentPoolStudentsQuery,
   RecruitmentTypeEnum,
+  StudentAcquisitionType,
 } from "~/graphql/graphql";
 import type { Role } from "~/models/content.d";
+import type { RecruitmentPoolStudent as BaqlRecruitmentPoolStudent, ShownRecruitmentGroup } from "~/models/recruitment";
 
 export type SimulationStudent = {
   uid: string;
@@ -19,9 +19,12 @@ export type SimulationStudent = {
 export type RecruitmentPoolStudent = SimulationStudent & {
   releaseAt: string | Date | null;
   archiveAt: string | Date | null;
+  /** The type of each of the student's GL banners (BAQL's Korean recruitments). */
   recruitments: {
     recruitmentType: RecruitmentTypeEnum;
   }[];
+  /** BAQL's GL acquisition type of the student. */
+  acquisitionType: StudentAcquisitionType;
 };
 
 export type RecruitmentPoolGroup = {
@@ -87,8 +90,12 @@ type DrawRecruitmentTenPullArgs = {
   random?: () => number;
 };
 
-type BaqlRecruitmentGroup = NonNullable<RecruitmentGroupsListQuery["recruitmentGroups"][number]>;
-type BaqlRecruitmentPoolStudent = RecruitmentPoolStudentsQuery["students"][number];
+// A page's recruitment period in a BAQL group's shape: a BAQL group as its page shows it (its GL banners' students,
+// then the page's "픽업 외 모집 가능" list), or a forecast period (`pageSimulationGroup`).
+export type SimulationRecruitmentGroup = Pick<ShownRecruitmentGroup, "uid" | "recruitmentType" | "recruitments"> & {
+  startAt: string | Date;
+};
+type BaqlRecruitmentGroup = SimulationRecruitmentGroup;
 
 const EXCLUDED_RECRUITMENT_POOL_STUDENT_UIDS = new Set(["13004"]);
 
@@ -137,6 +144,7 @@ function toPoolStudentFromBaql(student: BaqlRecruitmentPoolStudent): Recruitment
     recruitments: student.recruitments.map((recruitment) => ({
       recruitmentType: recruitment.recruitmentType,
     })),
+    acquisitionType: student.acquisitionType,
   };
 }
 
@@ -185,6 +193,11 @@ function canAppearInNonPickupPool(student: RecruitmentPoolStudent, recruitmentGr
 
   if (student.recruitments.some((recruitment) => isUsualRecruitmentType(recruitment.recruitmentType))) {
     return true;
+  }
+
+  // A student content runs hand out on the Korean server is not recruited (decision record 1.1.67).
+  if (student.acquisitionType === "event_reward") {
+    return false;
   }
 
   return (student.initialTier === 1 || student.initialTier === 2) && student.recruitments.length === 0;
@@ -415,31 +428,91 @@ function normalizeSlotRate(
   };
 }
 
-function drawRecruitmentSlot({
+/**
+ * What a draw needs of one active pickup and rate table: the normalized slot rates and the students of each
+ * tier. It depends only on those, so a ten-pull builds it once instead of for each of its slots.
+ */
+export type RecruitmentDrawContext = {
+  activePickupStudentUid: string | null;
+  /** The slot's rates with the tiers nobody can be drawn from left out; computed when a slot first needs them. */
+  effectiveSlotRate: (guaranteed: boolean) => RecruitmentSlotRate;
+  pickupRates: Record<string, number>;
+  activePickupsByTier: Record<1 | 2 | 3, SimulationStudent[]>;
+  nonPickupStudentsByTier: Record<1 | 2 | 3, SimulationStudent[]>;
+};
+
+// A snapshot never changes once built, so the context of its default rate table is kept per active pickup.
+const defaultDrawContexts = new WeakMap<RecruitmentPoolSnapshot, Map<string | null, RecruitmentDrawContext>>();
+
+/** The draw context of an active pickup; without a `rateTable` it is the snapshot's default one, shared by every draw. */
+export function createRecruitmentDrawContext({
   snapshot,
-  slotRate,
-  pickupRates,
   activePickupStudentUid,
-  random,
+  rateTable,
 }: {
   snapshot: RecruitmentPoolSnapshot;
-  slotRate: RecruitmentSlotRate;
-  pickupRates: Record<string, number>;
   activePickupStudentUid: string | null;
-  random: () => number;
-}): RecruitmentDrawResult {
-  const effectiveSlotRate = normalizeSlotRate(snapshot, slotRate, pickupRates, activePickupStudentUid);
+  rateTable?: RecruitmentRateTable;
+}): RecruitmentDrawContext {
+  if (rateTable) return buildRecruitmentDrawContext(snapshot, activePickupStudentUid, rateTable);
+  let contexts = defaultDrawContexts.get(snapshot);
+  if (!contexts) {
+    contexts = new Map();
+    defaultDrawContexts.set(snapshot, contexts);
+  }
+  let context = contexts.get(activePickupStudentUid);
+  if (!context) {
+    context = buildRecruitmentDrawContext(snapshot, activePickupStudentUid, undefined);
+    contexts.set(activePickupStudentUid, context);
+  }
+  return context;
+}
+
+function buildRecruitmentDrawContext(
+  snapshot: RecruitmentPoolSnapshot,
+  activePickupStudentUid: string | null,
+  rateTable: RecruitmentRateTable | undefined,
+): RecruitmentDrawContext {
+  const effectiveRateTable = rateTable ?? createDefaultRecruitmentRateTable(snapshot, activePickupStudentUid);
+  const activePickups = getActivePickupStudents(snapshot, activePickupStudentUid);
+  const effectiveSlotRates: [RecruitmentSlotRate | null, RecruitmentSlotRate | null] = [null, null];
+  return {
+    activePickupStudentUid,
+    effectiveSlotRate: (guaranteed) => {
+      const index = guaranteed ? 1 : 0;
+      effectiveSlotRates[index] ??= normalizeSlotRate(
+        snapshot,
+        guaranteed ? effectiveRateTable.guaranteedSlot : effectiveRateTable.normalSlot,
+        effectiveRateTable.pickupRates,
+        activePickupStudentUid,
+      );
+      return effectiveSlotRates[index];
+    },
+    pickupRates: effectiveRateTable.pickupRates,
+    activePickupsByTier: {
+      1: activePickups.filter((student) => student.initialTier === 1),
+      2: activePickups.filter((student) => student.initialTier === 2),
+      3: activePickups.filter((student) => student.initialTier === 3),
+    },
+    nonPickupStudentsByTier: {
+      1: getNonPickupStudentsByTier(snapshot, 1, activePickupStudentUid),
+      2: getNonPickupStudentsByTier(snapshot, 2, activePickupStudentUid),
+      3: getNonPickupStudentsByTier(snapshot, 3, activePickupStudentUid),
+    },
+  };
+}
+
+export function drawRecruitmentSlotInContext(
+  context: RecruitmentDrawContext,
+  { guaranteed = false, random = Math.random }: { guaranteed?: boolean; random?: () => number } = {},
+): RecruitmentDrawResult {
+  const effectiveSlotRate = context.effectiveSlotRate(guaranteed);
   const rarityRoll = random();
   const rarity: 1 | 2 | 3 =
     rarityRoll < effectiveSlotRate.tier3 ? 3 : rarityRoll < effectiveSlotRate.tier3 + effectiveSlotRate.tier2 ? 2 : 1;
   const rarityRate =
     rarity === 3 ? effectiveSlotRate.tier3 : rarity === 2 ? effectiveSlotRate.tier2 : effectiveSlotRate.tier1;
-  const pickupStudent = pickPickupStudent(
-    getActivePickupStudents(snapshot, activePickupStudentUid).filter((student) => student.initialTier === rarity),
-    pickupRates,
-    rarityRate,
-    random,
-  );
+  const pickupStudent = pickPickupStudent(context.activePickupsByTier[rarity], context.pickupRates, rarityRate, random);
 
   if (pickupStudent) {
     return {
@@ -449,7 +522,7 @@ function drawRecruitmentSlot({
     };
   }
 
-  const student = pickRandomStudent(getNonPickupStudentsByTier(snapshot, rarity, activePickupStudentUid), random);
+  const student = pickRandomStudent(context.nonPickupStudentsByTier[rarity], random);
   return {
     rarity,
     pickup: false,
@@ -470,12 +543,8 @@ export function drawRecruitmentSingleSlot({
   guaranteed?: boolean;
   random?: () => number;
 }): RecruitmentDrawResult {
-  const effectiveRateTable = rateTable ?? createDefaultRecruitmentRateTable(snapshot, activePickupStudentUid);
-  return drawRecruitmentSlot({
-    snapshot,
-    slotRate: guaranteed ? effectiveRateTable.guaranteedSlot : effectiveRateTable.normalSlot,
-    pickupRates: effectiveRateTable.pickupRates,
-    activePickupStudentUid,
+  return drawRecruitmentSlotInContext(createRecruitmentDrawContext({ snapshot, activePickupStudentUid, rateTable }), {
+    guaranteed,
     random,
   });
 }
@@ -490,17 +559,11 @@ export function drawRecruitmentTenPull({
     throw new Error("activePickupStudentUid is required");
   }
 
-  const effectiveRateTable = rateTable ?? createDefaultRecruitmentRateTable(snapshot, activePickupStudentUid);
+  const context = createRecruitmentDrawContext({ snapshot, activePickupStudentUid, rateTable });
 
   return Array.from({ length: 10 }, (_, index) => {
     const guaranteedSlot = index === 9;
 
-    return drawRecruitmentSlot({
-      snapshot,
-      slotRate: guaranteedSlot ? effectiveRateTable.guaranteedSlot : effectiveRateTable.normalSlot,
-      pickupRates: effectiveRateTable.pickupRates,
-      activePickupStudentUid,
-      random,
-    });
+    return drawRecruitmentSlotInContext(context, { guaranteed: guaranteedSlot, random });
   });
 }

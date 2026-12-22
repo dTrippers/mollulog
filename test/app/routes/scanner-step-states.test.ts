@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { getScannerJobTone } from "~/routes/scanner._components/ScannerJobsPanel";
-import { getResourceStepStates } from "~/routes/scanner.resource._components/ResourceScanner";
+import { getResourceJobTransition, getResourceStepStates } from "~/routes/scanner.resource._components/ResourceScanner";
 import { getStudentStepStates } from "~/routes/scanner.student._components/StudentScanner";
 
 const baseJob = {
@@ -38,6 +38,12 @@ describe("scanner step states", () => {
     for (const status of ["queued", "processing", "finalizing"]) {
       expect(getResourceStepStates("waiting", { ...baseJob, status } as never)[1]).toBe("active");
     }
+  });
+
+  it("waits on a screen share opened from its address while it is still capturing", () => {
+    const job = { ...baseJob, status: "capturing", inputSource: "screen_share" };
+    expect(getResourceJobTransition(job as never)).toEqual({ phase: "waiting" });
+    expect(getResourceStepStates("waiting", job as never)).toEqual(["done", "active", "pending", "pending"]);
   });
 
   it("marks the apply step active while applying and all steps done once applied", () => {

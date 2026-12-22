@@ -46,6 +46,7 @@ import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client"
 import { useTrackGoogleAnalyticsSearch } from "~/lib/google-analytics-hooks";
 import { withDirectionParticle, withObjectParticle } from "~/lib/korean";
 import { captureServerError, getLogger } from "~/lib/observability.server";
+import { hideOnGrowthViewOthersCannotOpen, type PageShareHandle } from "~/lib/page-share";
 import { normalizeRouteError } from "~/lib/route-error";
 import { socialMeta } from "~/lib/seo";
 import { cn } from "~/lib/utils";
@@ -115,6 +116,8 @@ const STUDENT_REMOVE_ERROR = "학생을 제외하지 못했어요. 잠시 후 �
 const SINGLE_TIER_INVALID_ERROR = "성급 범위가 올바르지 않아요";
 const METHOD_NOT_ALLOWED_ERROR = "지원하지 않는 요청 방식이에요";
 const GROWTH_PAYLOAD_ERROR = "저장할 값이 올바르지 않아요";
+
+export const handle = { pageShare: hideOnGrowthViewOthersCannotOpen } satisfies PageShareHandle;
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
@@ -880,12 +883,7 @@ export default function UserPage() {
   const dirtyMessage = `바꾼 값 ${changes.values}개가 아직 저장되지 않았어요. 나가면 입력한 값이 사라져요.`;
 
   return (
-    <div
-      className={cn(
-        "min-w-0 space-y-v2-group-gap",
-        (editing || batchBarShown) && stacked && "pb-24",
-      )}
-    >
+    <div className={cn("min-w-0 space-y-v2-group-gap", (editing || batchBarShown) && stacked && "pb-24")}>
       {/* Stacked layouts always show a bottom bar, the edit or batch bar or else the mobile action bar, so the toast sits
           above it either way. */}
       <ResultToast toast={toast} onClose={closeToast} aboveActionBar={stacked} />
@@ -1075,10 +1073,7 @@ export default function UserPage() {
                 >
                   모두 선택
                 </Button>
-                <Button
-                  disabled={batchSubmitting || batchUids.size === 0}
-                  onClick={() => setBatchUids(new Set())}
-                >
+                <Button disabled={batchSubmitting || batchUids.size === 0} onClick={() => setBatchUids(new Set())}>
                   모두 해제
                 </Button>
                 <Button
@@ -1220,7 +1215,9 @@ function ViewSwitch({
           onClick={() => onChange(key)}
           className={cn(
             "inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium",
-            view === key ? "bg-v2-surface text-v2-fg shadow-sm" : "text-v2-fg-secondary hover:bg-v2-hover v2-interaction-transition",
+            view === key
+              ? "bg-v2-surface text-v2-fg shadow-sm"
+              : "text-v2-fg-secondary hover:bg-v2-hover v2-interaction-transition",
             "disabled:cursor-not-allowed disabled:text-v2-fg-disabled disabled:hover:bg-transparent v2-interaction-transition",
             "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
           )}

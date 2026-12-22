@@ -9,7 +9,6 @@ import {
   isHomeShopAvailable,
   selectHomeBirthdays,
   selectHomeEventSlot,
-  selectHomeScheduleSlot,
   toBirthdayMonthDay,
 } from "~/domain/home-portal";
 import type { TimelineContent } from "~/domain/timeline-content";
@@ -33,13 +32,12 @@ function content(overrides: Partial<TimelineContent> & Pick<TimelineContent, "ui
     contentUid: "event-content",
     shopContentUid: null,
     recruitmentGroupUid: null,
-    recruitmentStudentUids: null,
+    recruitmentGroupStudentUids: null,
     confirmed: true,
     isSpoiler: false,
     tags: [],
     earnablePyroxene: null,
     featuredUntil: null,
-    syncedAt: null,
     ...overrides,
   };
 }
@@ -97,62 +95,61 @@ describe("selectHomeEventSlot", () => {
   });
 });
 
-describe("selectHomeScheduleSlot", () => {
-  it("keeps every ongoing item, and falls back to the earliest upcoming one", () => {
-    const ongoing = selectHomeScheduleSlot(
-      [
-        { startAt: "2026-10-10T00:00:00.000Z", endAt: "2026-10-20T00:00:00.000Z", id: "a" },
-        { startAt: "2026-10-12T00:00:00.000Z", endAt: "2026-10-30T00:00:00.000Z", id: "b" },
-        { startAt: "2026-10-30T00:00:00.000Z", endAt: "2026-11-05T00:00:00.000Z", id: "c" },
-      ],
-      now,
-    );
-    expect(ongoing.ongoing.map((item) => item.id)).toEqual(["a", "b"]);
-    expect(ongoing.upcoming).toBeNull();
-
-    const upcoming = selectHomeScheduleSlot(
-      [
-        { startAt: "2026-10-30T00:00:00.000Z", endAt: "2026-11-05T00:00:00.000Z", id: "late" },
-        { startAt: "2026-10-20T00:00:00.000Z", endAt: "2026-10-27T00:00:00.000Z", id: "next" },
-      ],
-      now,
-    );
-    expect(upcoming.ongoing).toEqual([]);
-    expect(upcoming.upcoming?.id).toBe("next");
-  });
-});
-
 describe("getHomeEntryPoints", () => {
   it("shows only the entry points an event can use", () => {
     const shopEvent = content({
       uid: "shop",
       contentUid: "content-1",
       runType: "first",
-      recruitmentGroupUid: "group-1",
     });
-    expect(getHomeEntryPoints(shopEvent, "card_flip").map((point) => point.key)).toEqual([
+    expect(getHomeEntryPoints(shopEvent, "card_flip", true).map((point) => point.key)).toEqual([
       "shop",
       "simulator",
       "card-flip",
     ]);
-    expect(getHomeEntryPoints(shopEvent, "treasure_hunt").map((point) => point.key)).toEqual([
+    expect(getHomeEntryPoints(shopEvent, "treasure_hunt", true).map((point) => point.key)).toEqual([
       "shop",
       "simulator",
       "treasure-hunt",
     ]);
-    expect(getHomeEntryPoints(shopEvent, "road_puzzle").map((point) => point.key)).toEqual([
+    expect(getHomeEntryPoints(shopEvent, "road_puzzle", true).map((point) => point.key)).toEqual([
       "shop",
       "simulator",
       "road-puzzle",
     ]);
 
+    for (const [minigameType, key] of [
+      ["card_game", "card-game"],
+      ["janken", "janken"],
+    ]) {
+      expect(getHomeEntryPoints(shopEvent, minigameType, true).map((point) => point.key)).toEqual([
+        "shop",
+        "simulator",
+        key,
+      ]);
+    }
+
     const permanent = content({ uid: "permanent", runType: "permanent", contentUid: "content-2" });
-    expect(getHomeEntryPoints(permanent, "card_flip")).toEqual([]);
+    expect(getHomeEntryPoints(permanent, "card_flip", false)).toEqual([]);
   });
 
-  it("keeps the card flip entry out when the event has no shop", () => {
+  it("shows the simulator by the page's recruitment period, not by its group column", () => {
+    // A page whose forecast period a GL banner confirms names no group in `recruitment_group_uid`.
+    const confirmedByPeriod = content({
+      uid: "period",
+      contentUid: "content-3",
+      runType: "first",
+      recruitmentGroupUid: null,
+    });
+    expect(getHomeEntryPoints(confirmedByPeriod, null, true).map((point) => point.key)).toEqual(["shop", "simulator"]);
+    expect(getHomeEntryPoints(confirmedByPeriod, null, false).map((point) => point.key)).toEqual(["shop"]);
+  });
+
+  it("keeps the shop minigame entries out when the event has no shop", () => {
     const noShop = content({ uid: "no-shop", contentUid: null, shopContentUid: null });
-    expect(getHomeEntryPoints(noShop, "card_flip")).toEqual([]);
+    expect(getHomeEntryPoints(noShop, "card_flip", false)).toEqual([]);
+    expect(getHomeEntryPoints(noShop, "card_game", false)).toEqual([]);
+    expect(getHomeEntryPoints(noShop, "janken", false)).toEqual([]);
   });
 
   it("follows the shop rule of the event metadata", () => {

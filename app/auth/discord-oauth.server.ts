@@ -1,12 +1,17 @@
 import { redirect } from "react-router";
 import {
-  authenticatorSessionKey,
   getActiveSensei,
-  pendingSenseiRegistrationSessionKey,
   redirectTo,
   resolveProviderAuthentication,
   sessionStorage,
+  setPendingRegistrationSession,
+  setSignedInSession,
 } from "~/auth/authenticator.server";
+import {
+  createAuthorizationRequest,
+  exchangeAuthorizationCode,
+  isOAuthRequestChecks,
+} from "~/auth/oauth-client.server";
 import { linkAuthIdentity } from "~/models/auth-identity";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import {
@@ -22,28 +27,14 @@ export type DiscordOAuthIntent = "signin" | "link" | "notification-connect";
 
 export type DiscordOAuthState = {
   state: string;
+  codeVerifier: string;
   intent: DiscordOAuthIntent;
   userId?: number;
   createdAt: number;
 };
 
-type DiscordTokenResponse = {
-  access_token?: unknown;
-};
-
-type DiscordUserResponse = {
-  id?: unknown;
-};
-
 function getDiscordOAuthCallbackUrl(host: string): string {
   return new URL("/auth/discord/callback", host).toString();
-}
-
-class DiscordOAuthProviderError extends Error {
-  constructor() {
-    super("Discord OAuth request failed");
-    this.name = "DiscordOAuthProviderError";
-  }
 }
 
 function queueDiscordConnectionVerification(
@@ -77,8 +68,7 @@ export function isDiscordOAuthStateValid(
   const state = value as Partial<DiscordOAuthState>;
   const createdAt = state.createdAt;
   if (
-    typeof state.state !== "string" ||
-    state.state.length < 16 ||
+    !isOAuthRequestChecks({ state: state.state, codeVerifier: state.codeVerifier }, "discord") ||
     state.state !== returnedState ||
     !isOAuthIntent(state.intent) ||
     typeof createdAt !== "number" ||
@@ -117,44 +107,6 @@ function errorLocation(
   return `/?auth_error=${code}`;
 }
 
-async function readJson<T>(response: Response): Promise<T | null> {
-  try {
-    return await response.json<T>();
-  } catch {
-    return null;
-  }
-}
-
-async function exchangeCode(env: Env, code: string): Promise<string> {
-  const response = await fetch("https://discord.com/api/v10/oauth2/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: env.DISCORD_OAUTH_CLIENT_ID,
-      client_secret: env.DISCORD_OAUTH_CLIENT_SECRET,
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: getDiscordOAuthCallbackUrl(env.HOST),
-    }),
-  });
-  const result = await readJson<DiscordTokenResponse>(response);
-  if (!response.ok || typeof result?.access_token !== "string" || result.access_token.length === 0) {
-    throw new DiscordOAuthProviderError();
-  }
-  return result.access_token;
-}
-
-async function fetchDiscordIdentity(accessToken: string): Promise<string> {
-  const response = await fetch("https://discord.com/api/v10/users/@me", {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  const result = await readJson<DiscordUserResponse>(response);
-  if (!response.ok || typeof result?.id !== "string" || !/^\d{2,32}$/.test(result.id)) {
-    throw new DiscordOAuthProviderError();
-  }
-  return result.id;
-}
-
 export async function startDiscordOAuth(
   env: Env,
   request: Request,
@@ -165,8 +117,18 @@ export async function startDiscordOAuth(
     return redirect(errorLocation(intent, "signin_required"));
   }
 
+  const { url: authorizeUrl, checks } = await createAuthorizationRequest(
+    env,
+    "discord",
+    getDiscordOAuthCallbackUrl(env.HOST),
+    {
+      scope: intent === "notification-connect" ? "identify applications.commands" : "identify",
+      ...(intent === "notification-connect" ? { integration_type: "1" } : {}),
+    },
+  );
   const state: DiscordOAuthState = {
-    state: crypto.randomUUID().replaceAll("-", ""),
+    state: checks.state,
+    codeVerifier: checks.codeVerifier,
     intent,
     ...(intent !== "signin" ? { userId } : {}),
     createdAt: Date.now(),
@@ -174,17 +136,6 @@ export async function startDiscordOAuth(
   const storage = sessionStorage(env);
   const session = await storage.getSession(request.headers.get("Cookie"));
   session.set(DISCORD_OAUTH_STATE_SESSION_KEY, state);
-
-  const authorizeUrl = new URL("https://discord.com/oauth2/authorize");
-  authorizeUrl.searchParams.set("client_id", env.DISCORD_OAUTH_CLIENT_ID);
-  authorizeUrl.searchParams.set("response_type", "code");
-  authorizeUrl.searchParams.set("redirect_uri", getDiscordOAuthCallbackUrl(env.HOST));
-  authorizeUrl.searchParams.set(
-    "scope",
-    intent === "notification-connect" ? "identify applications.commands" : "identify",
-  );
-  if (intent === "notification-connect") authorizeUrl.searchParams.set("integration_type", "1");
-  authorizeUrl.searchParams.set("state", state.state);
 
   return redirect(authorizeUrl.toString(), {
     headers: { "Set-Cookie": await storage.commitSession(session) },
@@ -202,17 +153,6 @@ async function consumeState(
   const value = session.get(DISCORD_OAUTH_STATE_SESSION_KEY);
   session.unset(DISCORD_OAUTH_STATE_SESSION_KEY);
   return { value, session, storage };
-}
-
-function setUserSession(session: DiscordOAuthSession, sensei: Awaited<ReturnType<typeof getActiveSensei>>): void {
-  if (!sensei) throw new Error("Cannot commit an anonymous session");
-  session.set(authenticatorSessionKey, sensei);
-  session.unset(pendingSenseiRegistrationSessionKey);
-}
-
-function setPendingRegistrationSession(session: DiscordOAuthSession, registrationUid: string): void {
-  session.unset(authenticatorSessionKey);
-  session.set(pendingSenseiRegistrationSessionKey, registrationUid);
 }
 
 /**
@@ -261,8 +201,12 @@ export async function handleDiscordOAuthCallback(
       }
     }
 
-    const accessToken = await exchangeCode(env, code);
-    const discordUserId = await fetchDiscordIdentity(accessToken);
+    const callbackUrl = new URL(getDiscordOAuthCallbackUrl(env.HOST));
+    callbackUrl.search = url.search;
+    const discordUserId = await exchangeAuthorizationCode(env, "discord", callbackUrl, {
+      state: value.state,
+      codeVerifier: value.codeVerifier,
+    });
     if (value.intent === "link") {
       const result = await linkAuthIdentity(env, value.userId as number, "discord", discordUserId, { ctx });
       if (!result.ok) {
@@ -283,7 +227,7 @@ export async function handleDiscordOAuthCallback(
 
     const resolution = await resolveProviderAuthentication(env, "discord", discordUserId, ctx);
     if (resolution.kind === "authenticated") {
-      setUserSession(session, resolution.sensei);
+      setSignedInSession(session, resolution.sensei);
       return redirectWithCookies(redirectTo(request) ?? `/@${resolution.sensei.username}`, [
         await storage.commitSession(session),
       ]);

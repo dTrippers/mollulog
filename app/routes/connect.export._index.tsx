@@ -10,12 +10,16 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import { type StudentStateExportFormat, serializeStudentStateExport } from "~/domain/student-state-serialization";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { cn } from "~/lib/utils";
 import { getConnectExportData } from "~/views/connect-export.server";
 import { ConnectStateMessage } from "./connect._components/ConnectStateMessage";
 import { ConnectScreenLayout } from "./connect._components/connect-navigation";
 
 export const meta: MetaFunction = () => [{ title: "데이터 내보내기 | 몰루로그" }];
+
+// Exports the signed-in person's own data.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const env = context.cloudflare.env;

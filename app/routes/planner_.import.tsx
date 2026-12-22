@@ -54,9 +54,11 @@ import { favoriteStudent, getUserFavoritedStudents } from "~/models/favorite-stu
 import { type GuestPlannerImportPlan, importGuestPlannerState } from "~/models/guest-pyroxene-import";
 import { getPlannerState } from "~/models/planner-state";
 import { getPyroxeneUserState } from "~/models/pyroxene-planner";
-import { getTimelineContents } from "~/models/timeline-content.server";
+import { getTimelineContents } from "~/models/timeline-dates.server";
+import { nowUtcIso } from "~/lib/date-time";
 import type { EventShopPlanDisplayCatalog, EventShopStateLookupResponse } from "~/routes/api.planner.event-shop-states";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 type GuestPlannerSelection = {
   resources: boolean;
@@ -198,6 +200,9 @@ const emptySelection = (): GuestPlannerSelection => ({
 
 export const meta: MetaFunction = () => [{ title: "데이터 가져오기 | 몰루로그" }];
 
+// Imports guest data into the signed-in person's account.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
+
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const user = await getActiveSensei(env, request);
@@ -207,7 +212,7 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     getPyroxenePlannerContents(env, false, ctx),
     getPyroxeneUserState(env, user.id, { ctx }),
     getPlannerState(env, user.id, { ctx }),
-    getTimelineContents(env, undefined, { ctx }),
+    getTimelineContents(env, nowUtcIso(), { ctx }),
     getUserFavoritedStudents(env, user.id, undefined, { ctx }),
   ]);
   return {

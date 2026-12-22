@@ -19,6 +19,7 @@ import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { formatInstant } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { renderMarkdownToSafeHtml } from "~/lib/markdown.server";
+import { copyTextToClipboard } from "~/lib/clipboard.client";
 import { captureClientError } from "~/lib/observability.client";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL, socialMeta } from "~/lib/seo";
@@ -38,32 +39,6 @@ function newsBackLink(state: unknown, navigate: NavigateFunction): PageHeaderBac
     return { title: "업데이트 소식", onClick: () => navigate(-1) };
   }
   return { title: "업데이트 소식", to: "/news" };
-}
-
-async function copyPostUrl(url: string) {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url);
-      return;
-    }
-  } catch {
-    // Try the selection-based copy method if Clipboard API access is blocked.
-  }
-
-  const textarea = document.createElement("textarea");
-  textarea.value = url;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  document.body.appendChild(textarea);
-  textarea.select();
-  try {
-    if (!document.execCommand("copy")) {
-      throw new Error("clipboard unavailable");
-    }
-  } finally {
-    textarea.remove();
-  }
 }
 
 export const loader = async ({ context, params }: LoaderFunctionArgs) => {
@@ -158,7 +133,7 @@ export default function PostDetailPage() {
       return;
     }
     try {
-      await copyPostUrl(url);
+      await copyTextToClipboard(url);
       setShareStatus("copied");
       trackGoogleAnalyticsEvent("share", { content_type: "post", method: "copy" });
     } catch {

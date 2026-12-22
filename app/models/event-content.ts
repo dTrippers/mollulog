@@ -1,3 +1,5 @@
+import { koreanEventRunSchedules } from "@dtrippers/mollulog-sdk";
+import type { CardGameData } from "~/domain/event-shop/card-game";
 import type {
   BoxGachaData,
   BoxGachaItem,
@@ -11,16 +13,24 @@ import { graphql } from "~/graphql";
 import type {
   EventContentShopContentQuery,
   EventContentsListQuery,
-  RecruitmentGroupsListQuery,
+  RecruitmentTypeEnum,
 } from "~/graphql/graphql";
 import { ResourceTypeEnum, RunTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, cacheQuery, fetchLazySourceCached, fetchSourceCached } from "~/lib/cache";
-import { compareInstantAsc, toUtcIso, type UtcIsoString } from "~/lib/date-time";
-import { getAllRecruitmentGroups, getRecruitmentGroupsByUids, getRecruitmentGroupsByUidsStrict } from "~/models/recruitment";
+import { compareInstantAsc, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import {
+  getAllRecruitmentGroups,
+  getRecruitmentGroupsByUids,
+  getRecruitmentGroupsByUidsStrict,
+  type RecruitmentGroup,
+} from "~/models/recruitment";
+import { pageRecruitmentList, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { eventCardImageUrl } from "./assets";
+import { hasCardGameMissions, transformCardGame, transformCardGameMissions } from "./card-game-content";
 import type { RunType } from "./timeline-content";
-import { getTimelineContent, getTimelineContents } from "./timeline-content.server";
+import { getEventScheduleRows } from "./timeline-content.server";
+import { getTimelineContent, getTimelineContents } from "./timeline-dates.server";
 
 const EVENT_CONTENTS_LIST_CACHE_KEY = cacheKey("source", "event-content", 2, "list");
 const EVENT_STATIC_CONTENT_TTL = 7 * 24 * 60 * 60;
@@ -44,6 +54,7 @@ export async function getEventMetadata(env: Env, timelineUid: string, ctx?: Exec
   }
 
   return {
+    uid: content.uid,
     name: content.name,
     contentType: content.contentType,
     runType: content.runType,
@@ -68,7 +79,7 @@ export type ShopAvailableEvent = {
   since: UtcIsoString;
   until: UtcIsoString | null;
   isSpoiler: boolean;
-  recruitments?: { student: { uid: string; name: string } | null; pickup: boolean; recruitmentType?: RecruitmentGroupsListQuery["recruitmentGroups"][number]["recruitments"][number]["recruitmentType"] }[];
+  recruitments?: { student: { uid: string; name: string } | null; pickup: boolean; recruitmentType?: RecruitmentTypeEnum }[];
 };
 
 const eventContentScheduleQuery = graphql(`
@@ -89,50 +100,75 @@ type EventContentSchedule = {
   endAt: UtcIsoString | null;
 };
 
-type CachedEventContentSchedule = {
+/** One of BAQL's `gl` schedules of an event, as the source cache keeps it. */
+type CachedGlEventSchedule = {
+  region: "gl";
+  runType: string;
   startAt: string;
   endAt: string | null;
 };
 
-export async function getEventContentSchedule(
+/** BAQL's `gl` schedules of an event (none for an event BAQL does not have), source cached. */
+export async function getEventContentGlSchedules(
   env: Env,
   eventUid: string,
-  runType: RunType,
   forceRefresh = false,
-): Promise<EventContentSchedule | null> {
-  const schedule = await fetchLazySourceCached<CachedEventContentSchedule | null>(
+): Promise<CachedGlEventSchedule[]> {
+  return fetchLazySourceCached<CachedGlEventSchedule[]>(
     env,
-    cacheKey("source", "event-content-schedule", 2, cacheQuery({ eventUid, region: "gl", runType })),
+    cacheKey("source", "event-content-schedule", 3, cacheQuery({ eventUid, region: "gl" })),
     async () => {
       const { data, error } = await runQuery(eventContentScheduleQuery, { eventUid });
       if (error) throw error;
       if (!data) throw new Error("Failed to fetch event content schedule.");
-      if (!data.eventContent) return null;
+      if (!data.eventContent) return [];
 
-      const schedules = data.eventContent.schedules;
-      const schedule = schedules.find((item) => item.region === "gl" && item.runType === runType) ?? null;
-      if (!schedule) {
-        return null;
-      }
-      return {
-        startAt: toUtcIso(schedule.startAt),
-        endAt: schedule.endAt ? toUtcIso(schedule.endAt) : null,
-      };
+      return data.eventContent.schedules
+        .filter((schedule) => schedule.region === "gl")
+        .map((schedule) => ({
+          region: "gl" as const,
+          runType: schedule.runType,
+          startAt: toUtcIso(schedule.startAt),
+          endAt: schedule.endAt ? toUtcIso(schedule.endAt) : null,
+        }));
     },
     EVENT_STATIC_CONTENT_TTL,
     forceRefresh,
   );
+}
+
+/**
+ * The Korean-server schedule of one run of an event, as `timelineUid`'s page shows it (`koreanEventRunSchedules` of
+ * `@dtrippers/mollulog-sdk`): BAQL's `gl` schedule when there is one, otherwise the forecast of `timelineUid`'s own
+ * row, which names the event as its `content_uid` or `shop_content_uid`. Null when neither exists.
+ */
+export async function getEventContentSchedule(
+  env: Env,
+  eventUid: string,
+  runType: RunType,
+  timelineUid: string,
+  { forceRefresh = false, ctx }: { forceRefresh?: boolean; ctx?: ExecutionContext } = {},
+): Promise<EventContentSchedule | null> {
+  const [glSchedules, rows] = await Promise.all([
+    getEventContentGlSchedules(env, eventUid, forceRefresh),
+    getEventScheduleRows(env, [eventUid], { ctx }),
+  ]);
+  const schedules = koreanEventRunSchedules(eventUid, runType, glSchedules, rows);
+  const schedule =
+    schedules.find((item) => item.kind === "confirmed") ??
+    schedules.find((item) => item.kind === "forecast" && item.timelineContentUid === timelineUid);
   if (!schedule) {
     return null;
   }
+  const { startAt, endAt } = schedule.kind === "confirmed" ? schedule.schedule : schedule;
   return {
-    startAt: toUtcIso(schedule.startAt),
-    endAt: schedule.endAt ? toUtcIso(schedule.endAt) : null,
+    startAt: toUtcIso(startAt),
+    endAt: endAt ? toUtcIso(endAt) : null,
   };
 }
 
 export async function getShopAvailableEvents(env: Env, ctx?: ExecutionContext): Promise<ShopAvailableEvent[]> {
-  const contents = await getTimelineContents(env, undefined, { ctx });
+  const contents = await getTimelineContents(env, nowUtcIso(), { ctx });
   const shopContents = contents.filter(
     (content) =>
       content.shopContentUid != null ||
@@ -142,21 +178,22 @@ export async function getShopAvailableEvents(env: Env, ctx?: ExecutionContext): 
     env,
     shopContents.flatMap(({ recruitmentGroupUid }) => recruitmentGroupUid ? [recruitmentGroupUid] : []),
   );
-  const groupsByUid = new Map(groups.map((group) => [group.uid, group]));
+  // The page's BAQL groups and the featured students of its forecast periods, and the students its run hands out.
+  const pages = await readPageRecruitments(env, shopContents, new Map(groups.map((group) => [group.uid, group])), { ctx });
 
   return shopContents
     .map((content) => {
-      const group = content.recruitmentGroupUid ? groupsByUid.get(content.recruitmentGroupUid) : undefined;
-      const studentUids = content.recruitmentStudentUids;
+      const page = pages.get(content.uid);
+      const shown = page && (page.periods.length > 0 || page.handedOut.length > 0);
       return {
         uid: content.uid,
         name: content.name,
         since: content.startAt,
         until: content.endAt,
         isSpoiler: content.isSpoiler,
-        ...(group ? {
-          recruitments: group.recruitments
-            .filter(({ pickup, student }) => pickup && student && (studentUids === null || studentUids.includes(student.uid)))
+        ...(shown ? {
+          recruitments: pageRecruitmentList(page, content.recruitmentGroupStudentUids)
+            .filter(({ pickup, student }) => pickup && student)
             .map(({ pickup, recruitmentType, student, studentName }) => ({
               pickup,
               recruitmentType,
@@ -212,7 +249,7 @@ export function syncEventContentsList(env: Env, forceRefresh = true): Promise<Ev
 //
 // Get Recruitment Groups (plural)
 //
-export type RecruitmentGroupsResult = RecruitmentGroupsListQuery["recruitmentGroups"];
+export type RecruitmentGroupsResult = RecruitmentGroup[];
 
 export async function getRecruitmentGroups(
   env: Env,
@@ -273,6 +310,11 @@ const eventContentShopContentQuery = graphql(`
         percentage
         resource { uid name }
         student { uid name role }
+      }
+      missions(runType: $runType) {
+        uid displayOrder
+        condition { type count }
+        reward { amount resource { type uid name rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } } }
       }
       minigameConfigs(runType: $runType) {
         minigameType
@@ -364,6 +406,18 @@ const eventContentShopContentQuery = graphql(`
             }
           }
         }
+        cardGame {
+          entryCost { quantity resource { type uid name ... on Emblem { imageUrl(lang: ko) } } }
+          perkCostResource { type uid name ... on Emblem { imageUrl(lang: ko) } }
+          perks { uid name(lang: ko) description(lang: ko) cost requiredPerkUids shopOrder }
+          startingStrikers { uid name(lang: ko) maxHealth exCost }
+          startingDeck { uid name(lang: ko) cost copies }
+          floors { floor mapCount nodesPerPath }
+          rewardTiers {
+            minPoint
+            rewards { quantity resource { type uid name rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } } }
+          }
+        }
         rewardGroups {
           condition { type value values divisor remainders }
           payments {
@@ -392,6 +446,9 @@ const eventContentMinigameTypeQuery = graphql(`
       shopResources(runType: $runType) {
         uid
       }
+      missions(runType: $runType) {
+        condition { type }
+      }
     }
   }
 `);
@@ -400,6 +457,8 @@ type CachedEventMinigameType = {
   minigameType: MinigameConfig["minigameType"] | null;
   /** Whether BAQL had any stage, shop item, or minigame for the run when this was cached. */
   registered: boolean;
+  /** The run has card game missions but no card game configuration yet, which BAQL enters later. */
+  awaitingCardGame: boolean;
 };
 
 type EventContentData = NonNullable<EventContentShopContentQuery["eventContent"]>;
@@ -1016,7 +1075,20 @@ function transformCardFlip(cardFlip: ServerCardFlip): MinigameConfig["cardFlip"]
   };
 }
 
-function transformMinigameConfigs(configs: NonNullable<EventContentData>["minigameConfigs"]): MinigameConfig | null {
+// The card game's missions come with the event run, not with the minigame config.
+function withCardGameMissions(
+  cardGame: CardGameData,
+  missions: NonNullable<EventContentData>["missions"],
+): CardGameData {
+  return cardGame.status === "available"
+    ? { status: "available", config: { ...cardGame.config, missions: transformCardGameMissions(missions) } }
+    : cardGame;
+}
+
+function transformMinigameConfigs(
+  configs: NonNullable<EventContentData>["minigameConfigs"],
+  missions: NonNullable<EventContentData>["missions"] = [],
+): MinigameConfig | null {
   if (configs.length === 0) return null;
   const serverConfig = configs[0];
   const transformedCardFlip =
@@ -1024,9 +1096,11 @@ function transformMinigameConfigs(configs: NonNullable<EventContentData>["miniga
       const transformedRoadPuzzle =
     serverConfig.minigameType === "road_puzzle" ? transformRoadPuzzle(serverConfig.roadPuzzle) : undefined;
   const transformedJanken = serverConfig.minigameType === "janken" ? transformJanken(serverConfig.janken) : undefined;
+  const transformedCardGame = serverConfig.minigameType === "card_game" ? withCardGameMissions(transformCardGame(serverConfig.cardGame), missions) : undefined;
   const cardFlipPayment =
     transformedCardFlip?.status === "available" ? transformedCardFlip.flipCosts[0]?.payments[0] : null;
   const jankenPaymentResource = transformedJanken?.status === "available" ? transformedJanken.stages[0]?.entryCost : null;
+  const cardGameEntryCost = transformedCardGame?.status === "available" ? transformedCardGame.config.entryCost : null;
   const paymentResource = cardFlipPayment
     ? {
         type: cardFlipPayment.resourceType,
@@ -1034,6 +1108,8 @@ function transformMinigameConfigs(configs: NonNullable<EventContentData>["miniga
         name: cardFlipPayment.resourceName ?? "재화",
         imageUrl: cardFlipPayment.imageUrl,
       }
+    : cardGameEntryCost
+      ? { type: cardGameEntryCost.resourceType, uid: cardGameEntryCost.resourceUid, name: cardGameEntryCost.resourceName ?? "재화", imageUrl: cardGameEntryCost.imageUrl }
     : jankenPaymentResource
       ? { type: jankenPaymentResource.resourceType, uid: jankenPaymentResource.resourceUid, name: jankenPaymentResource.resourceName ?? "재화", imageUrl: jankenPaymentResource.imageUrl }
       : serverConfig.payment.resource;
@@ -1068,12 +1144,14 @@ function transformMinigameConfigs(configs: NonNullable<EventContentData>["miniga
     ...(serverConfig.minigameType === "road_puzzle" ? { roadPuzzle: transformedRoadPuzzle } : {}),
     ...(serverConfig.minigameType === "janken" ? { janken: transformedJanken ?? { status: "unavailable" as const } } : {}),
     ...(serverConfig.minigameType === "box_gacha" ? { boxGacha: transformBoxGacha(serverConfig.boxGacha) } : {}),
+    ...(transformedCardGame ? { cardGame: transformedCardGame } : {}),
     payment: {
       resourceType: paymentResource.type,
       resourceUid: paymentResource.uid,
       resourceName: paymentResource.name,
       imageUrl: getEmblemImageUrl(paymentResource),
-      quantity: cardFlipPayment?.quantity ?? jankenPaymentResource?.quantity ?? serverConfig.payment.quantity,
+      quantity:
+        cardFlipPayment?.quantity ?? cardGameEntryCost?.quantity ?? jankenPaymentResource?.quantity ?? serverConfig.payment.quantity,
     },
     payments,
     rewardGroups: serverConfig.rewardGroups.map((group) => ({
@@ -1131,7 +1209,7 @@ export async function getEventShopContentForMetadata(env: Env, metadata: EventMe
 
   return fetchLazySourceCached(
     env,
-    cacheKey("source", "event-shop", 7, cacheQuery({ contentUid: shopContentUid, runType })),
+    cacheKey("source", "event-shop", 9, cacheQuery({ contentUid: shopContentUid, runType })),
     async () => {
       const { data, error } = await runQuery(eventContentShopContentQuery, {
         eventUid: shopContentUid,
@@ -1141,18 +1219,25 @@ export async function getEventShopContentForMetadata(env: Env, metadata: EventMe
       if (!data) throw new Error("Failed to fetch event shop metadata.");
       if (!data.eventContent) return null;
 
-      const { stages, shopResources, bonuses, minigameConfigs } = data.eventContent;
+      const { stages, shopResources, bonuses, minigameConfigs, missions } = data.eventContent;
       return {
         stages: transformStages(stages),
         shopResources: transformShopResources(shopResources),
         eventRewardBonus: transformBonuses(bonuses),
-        minigameConfig: transformMinigameConfigs(minigameConfigs),
+        minigameConfig: transformMinigameConfigs(minigameConfigs, missions),
+        // BAQL enters the card game's missions before its configuration, so a run with the first and not the second
+        // is waiting for the card game, not without one.
+        ...(hasCardGameMissions(missions) && !minigameConfigs.some(({ minigameType }) => minigameType === "card_game")
+          ? { awaitingCardGame: true as const }
+          : {}),
       };
     },
     // The shop screens show "no data" for a missing or itemless shop, so that snapshot must not outlive data entry.
-    // BAQL also fills box gacha details after the event itself, so a box gacha without them is rechecked as soon.
+    // BAQL also fills box gacha and card game details after the event itself, so one without them is rechecked as soon.
     (shop) =>
-      shop === null || shop.shopResources.length === 0 || shop.minigameConfig?.boxGacha?.status === "unavailable"
+      shop === null || shop.shopResources.length === 0 || shop.minigameConfig?.boxGacha?.status === "unavailable" ||
+      shop.minigameConfig?.cardGame?.status === "unavailable" ||
+      shop.awaitingCardGame === true
         ? EVENT_UNREGISTERED_CONTENT_TTL
         : EVENT_STATIC_CONTENT_TTL,
     forceRefresh,
@@ -1173,7 +1258,7 @@ export async function getEventMinigameType(
   const { runType } = metadata;
   const cached = await fetchLazySourceCached<CachedEventMinigameType>(
     env,
-    cacheKey("source", "event-minigame-type", 3, cacheQuery({ contentUid, runType })),
+    cacheKey("source", "event-minigame-type", 5, cacheQuery({ contentUid, runType })),
     async () => {
       const { data, error } = await runQuery(eventContentMinigameTypeQuery, {
         eventUid: contentUid,
@@ -1189,10 +1274,13 @@ export async function getEventMinigameType(
         minigameType,
         registered:
           minigameType !== null || (content !== null && (content.stages.length > 0 || content.shopResources.length > 0)),
+        awaitingCardGame: minigameType !== "card_game" && content !== null && hasCardGameMissions(content.missions),
       };
     },
-    // Many events have no minigame at all, so only a run with nothing entered yet is rechecked soon.
-    ({ registered }) => (registered ? EVENT_STATIC_CONTENT_TTL : EVENT_UNREGISTERED_CONTENT_TTL),
+    // Many events have no minigame at all, so only a run with nothing entered yet, or with the card game's missions
+    // and not yet its configuration, is rechecked soon.
+    ({ registered, awaitingCardGame }) =>
+      registered && !awaitingCardGame ? EVENT_STATIC_CONTENT_TTL : EVENT_UNREGISTERED_CONTENT_TTL,
     forceRefresh,
   );
   return cached.minigameType;

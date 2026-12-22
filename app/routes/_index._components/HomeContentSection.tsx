@@ -4,7 +4,12 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { RaidSummary } from "~/components/v2/features/futures/FutureTimeline";
 import { TrailingIconText } from "~/components/v2/primitives/TrailingIconText";
-import { selectHomeCampaigns, selectHomeJointFiringDrill, selectHomeMainStory } from "~/domain/home-content";
+import {
+  homeJointFiringDrillName,
+  selectHomeCampaigns,
+  selectHomeJointFiringDrill,
+  selectHomeMainStory,
+} from "~/domain/home-content";
 import {
   getHomeOngoingChip,
   getHomePublishChip,
@@ -13,17 +18,21 @@ import {
 } from "~/domain/home-portal";
 import type { UtcIsoString } from "~/lib/date-time";
 import type { HomeOverviewSources, HomeSourceResult } from "~/views/home";
-import { HomeRetryButton, HomeSection, HomeTile } from "./HomePrimitives";
+import { HomeFailure, HomeSection, HomeTile, HomeTileEmpty } from "./HomePrimitives";
 
-function FailureTile({ label, icon, onRetry }: { label: string; icon: ReactNode; onRetry: () => void }) {
+function FailureTile({
+  label,
+  icon,
+  message = "일정을 불러오지 못했어요",
+  onRetry,
+}: {
+  label: string;
+  icon: ReactNode;
+  message?: string;
+  onRetry: () => void;
+}) {
   return (
-    <HomeTile
-      dense
-      label={label}
-      icon={icon}
-      name="일정을 불러오지 못했어요"
-      detail={<HomeRetryButton onClick={onRetry} />}
-    />
+    <HomeTile label={label} icon={icon} status={<HomeFailure className="mt-1" message={message} onRetry={onRetry} />} />
   );
 }
 
@@ -52,27 +61,36 @@ function JointFiringDrillTile({
     return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
   if (selection.kind === "none") {
-    return <HomeTile dense label={label} icon={icon} name="예정된 시즌이 없어요" />;
+    return <HomeTile label={label} icon={icon} status={<HomeTileEmpty>예정된 시즌이 없어요</HomeTileEmpty>} />;
+  }
+  // A drill without a name to show (a forecast row without a Korean title) shows the failure state; no name is made up.
+  const name = homeJointFiringDrillName(selection);
+  if (name === null) {
+    return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
   const chip: HomeTimeChipValue =
     selection.kind === "ongoing"
       ? getHomeOngoingChip(selection.endAt, now, timeZone)
       : getHomeUpcomingChip(selection.startAt, now, timeZone);
+  // BAQL leaves the terrain and the defense type empty for a drill made from a notice that does not state them: an empty
+  // one is left out, with no placeholder, and the detail line goes when both are.
+  const { terrain, defenseType } = selection;
   return (
     <HomeTile
-      dense
       label={label}
       icon={icon}
       chip={chip}
-      name={`${selection.season}차 ${selection.drillTypeLabel}시험`}
+      name={name}
       detail={
-        <RaidSummary
-          raid={{
-            terrain: selection.terrain,
-            attackType: null,
-            defenseTypes: [{ defenseType: selection.defenseType, difficulty: null }],
-          }}
-        />
+        terrain === null && defenseType === null ? undefined : (
+          <RaidSummary
+            raid={{
+              terrain,
+              attackType: null,
+              defenseTypes: defenseType === null ? [] : [{ defenseType, difficulty: null }],
+            }}
+          />
+        )
       }
     />
   );
@@ -100,11 +118,10 @@ function CampaignTile({
   }
   const [first] = selection.campaigns;
   if (!first) {
-    return <HomeTile dense label={label} icon={icon} name="예정된 캠페인이 없어요" />;
+    return <HomeTile label={label} icon={icon} status={<HomeTileEmpty>예정된 캠페인이 없어요</HomeTileEmpty>} />;
   }
   return (
     <HomeTile
-      dense
       label={label}
       icon={icon}
       chip={getHomeOngoingChip(first.endAt, now, timeZone)}
@@ -131,27 +148,26 @@ function MainStoryTile({
   const label = "메인 스토리";
   const icon = iconFor(BookOpenIcon);
   if (result.status === "error") {
-    return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
+    return <FailureTile label={label} icon={icon} message="메인 스토리를 불러오지 못했어요" onRetry={onRetry} />;
   }
   const story = selectHomeMainStory(result.data, now);
   if (!story) {
-    return <HomeTile dense label={label} icon={icon} name="공개된 메인 스토리가 없어요" />;
+    return <HomeTile label={label} icon={icon} status={<HomeTileEmpty>공개된 메인 스토리가 없어요</HomeTileEmpty>} />;
   }
   return (
     <HomeTile
-      dense
       label={label}
       icon={icon}
       chip={getHomePublishChip(story.startAt, timeZone)}
       name={
         <Link
-          to="/mainstory"
+          to="/story/main"
           className="-mx-1 rounded-md px-1 whitespace-pre-line hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
         >
           <TrailingIconText text={story.name}>
             <ChevronRightIcon
               aria-hidden="true"
-              className="ml-1 inline-block size-4 align-middle text-v2-fg-tertiary"
+              className="ml-0.5 inline-block size-4 align-middle text-v2-fg-tertiary"
             />
           </TrailingIconText>
         </Link>

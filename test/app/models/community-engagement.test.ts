@@ -21,6 +21,11 @@ describe("isCommunityEngagementActionResult", () => {
     ).toBe(true);
   });
 
+  it("accepts a failed like or comment save, so a failure does not reload the feed either", () => {
+    expect(isCommunityEngagementActionResult({ kind: "communityEngagementFailed", targetUid: "post-1" })).toBe(true);
+    expect(isCommunityEngagementActionResult({ kind: "communityEngagementFailed" })).toBe(false);
+  });
+
   it("rejects unrelated action results", () => {
     expect(isCommunityEngagementActionResult(null)).toBe(false);
     expect(isCommunityEngagementActionResult({ kind: "listChange" })).toBe(false);

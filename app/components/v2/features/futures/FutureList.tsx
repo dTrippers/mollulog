@@ -132,7 +132,6 @@ function ListRow({
     contentType: content.contentType,
     tags: content.tags,
     recruitments: content.students,
-    recruitmentGroupUid: content.recruitmentGroupUid,
     recruitmentPeriod: content.recruitmentPeriod,
     since: content.since,
     until: content.until,
@@ -156,7 +155,7 @@ function ListRow({
         hidden,
         isRaid: content.raid !== null,
         boss: content.raid?.boss ?? null,
-        logoContentUid: content.logoContentUid,
+        eventImage: content.eventImage,
       })}
       contentType={content.contentType}
       typeLabel={typeLabel}
@@ -231,7 +230,7 @@ function ListRow({
       </div>
       <div className="hidden items-center lg:flex" aria-hidden="true">
         {faces.shown.map((entry, index) => (
-          <FaceImage key={entry.favoriteKey} studentUid={entry.studentUid} overlapped={index > 0} />
+          <FaceImage key={entry.entryKey} studentUid={entry.studentUid} overlapped={index > 0} />
         ))}
         {faces.extra > 0 ? <span className="ml-1 text-xs text-v2-fg-tertiary tabular-nums">+{faces.extra}</span> : null}
       </div>

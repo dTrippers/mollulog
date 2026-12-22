@@ -8,6 +8,14 @@ jest.mock("~/lib/baql", () => ({
   runQuery: jest.fn(),
 }));
 
+const mockForecastReleaseDates = jest.fn<() => Promise<ReadonlyMap<string, string>>>(async () => new Map());
+jest.mock("~/models/forecast-release-dates.server", () => ({
+  ...jest.requireActual<typeof import("~/models/forecast-release-dates.server")>(
+    "~/models/forecast-release-dates.server",
+  ),
+  getForecastReleaseDates: () => mockForecastReleaseDates(),
+}));
+
 const env = { DISABLE_CACHE: "true" } as unknown as Env;
 
 function rawStudent(overrides: Record<string, unknown> = {}) {
@@ -81,6 +89,20 @@ describe("student directory source", () => {
 
     await expect(getStudentDirectoryStudents(env)).resolves.toEqual([
       expect.objectContaining({ uid: "student-a", released: true }),
+    ]);
+  });
+
+  it("gives a student without a BAQL GL release its forecast release date as `releaseAt`", async () => {
+    mockedRunQuery.mockResolvedValueOnce({
+      data: {
+        students: [rawStudent({ uid: "forecast", releaseAt: null }), rawStudent({ uid: "none", releaseAt: null })],
+      },
+      error: undefined,
+    } as never);
+    mockForecastReleaseDates.mockResolvedValueOnce(new Map([["forecast", "2025-01-01T02:00:00.000Z"]]));
+
+    await expect(getStudentDirectoryStudents(env)).resolves.toEqual([
+      expect.objectContaining({ uid: "forecast", releaseAt: "2025-01-01T02:00:00.000Z", released: true }),
     ]);
   });
 

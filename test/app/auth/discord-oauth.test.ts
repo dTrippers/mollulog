@@ -66,6 +66,15 @@ const ctx = {
   },
 } as ExecutionContext;
 
+const codeVerifier = "v".repeat(43);
+
+function discordTokenResponse(): Response {
+  return new Response(JSON.stringify({ access_token: "temporary-token", token_type: "Bearer" }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
 function cookieValue(setCookie: string): string {
   return setCookie.split(";", 1)[0];
 }
@@ -106,9 +115,16 @@ beforeEach(() => {
 describe("Discord OAuth state", () => {
   it("binds intent and link user, rejects expiry, and rejects a mismatched callback state", () => {
     const now = 1_000_000;
-    const linkState = { state: "state-with-enough-entropy", intent: "link" as const, userId: 7, createdAt: now };
+    const linkState = {
+      state: "state-with-enough-entropy",
+      codeVerifier,
+      intent: "link" as const,
+      userId: 7,
+      createdAt: now,
+    };
     const notificationState = {
       state: "notification-state-with-entropy",
+      codeVerifier,
       intent: "notification-connect" as const,
       userId: 7,
       createdAt: now,
@@ -120,10 +136,12 @@ describe("Discord OAuth state", () => {
     );
     expect(isDiscordOAuthStateValid({ ...linkState, userId: 8 }, linkState.state, now)).toBe(true);
     expect(isDiscordOAuthStateValid(linkState, "other-state", now)).toBe(false);
+    expect(isDiscordOAuthStateValid({ ...linkState, codeVerifier: undefined }, linkState.state, now)).toBe(false);
+    expect(isDiscordOAuthStateValid({ ...linkState, codeVerifier: "short" }, linkState.state, now)).toBe(false);
     expect(isDiscordOAuthStateValid(linkState, linkState.state, now + DISCORD_OAUTH_STATE_TTL_MS + 1)).toBe(false);
     expect(
       isDiscordOAuthStateValid(
-        { state: linkState.state, intent: "signin", userId: 7, createdAt: now },
+        { state: linkState.state, codeVerifier, intent: "signin", userId: 7, createdAt: now },
         linkState.state,
         now,
       ),
@@ -137,6 +155,8 @@ describe("Discord OAuth state", () => {
     expect(location.searchParams.get("redirect_uri")).toBe("https://mollulog.example/auth/discord/callback");
     expect(location.searchParams.get("scope")).toBe("identify");
     expect(location.searchParams.get("integration_type")).toBeNull();
+    expect(location.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(location.searchParams.get("code_challenge")).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
     const stateCookie = response.headers.get("Set-Cookie");
     expect(stateCookie).toBeTruthy();
@@ -175,7 +195,7 @@ describe("Discord OAuth callback", () => {
     const state = (startSession.get(DISCORD_OAUTH_STATE_SESSION_KEY) as { state: string }).state;
     const fetchSpy = jest
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "temporary-token" }), { status: 200 }))
+      .mockResolvedValueOnce(discordTokenResponse())
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "1234567890" }), { status: 200 }));
 
     const response = await handleDiscordOAuthCallback(
@@ -188,6 +208,14 @@ describe("Discord OAuth callback", () => {
     expect(response.headers.get("Location")).toBe("/edit?discord_auth=linked#connected-services");
     expect(mockLinkAuthIdentity).toHaveBeenCalledWith(env, 7, "discord", "1234567890", { ctx: undefined });
     expect(fetchSpy).toHaveBeenCalledTimes(2);
+    const [tokenUrl, tokenInit] = fetchSpy.mock.calls[0] as [string | URL, RequestInit];
+    expect(String(tokenUrl)).toBe("https://discord.com/api/v10/oauth2/token");
+    const tokenBody = new URLSearchParams(String(tokenInit.body));
+    expect(tokenBody.get("code")).toBe("one-time-code");
+    expect(tokenBody.get("redirect_uri")).toBe("https://mollulog.example/auth/discord/callback");
+    expect(tokenBody.get("code_verifier")).toBe(
+      (startSession.get(DISCORD_OAUTH_STATE_SESSION_KEY) as { codeVerifier: string }).codeVerifier,
+    );
     const consumedSession = await sessionFromCookie(cookieValue(response.headers.get("Set-Cookie") as string));
     expect(consumedSession.get(DISCORD_OAUTH_STATE_SESSION_KEY)).toBeUndefined();
     fetchSpy.mockRestore();
@@ -203,7 +231,7 @@ describe("Discord OAuth callback", () => {
     );
     const fetchSpy = jest
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "temporary-token" }), { status: 200 }))
+      .mockResolvedValueOnce(discordTokenResponse())
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "1234567890" }), { status: 200 }));
 
     const response = await handleDiscordOAuthCallback(
@@ -269,7 +297,7 @@ describe("Discord OAuth callback", () => {
     const state = (startSession.get(DISCORD_OAUTH_STATE_SESSION_KEY) as { state: string }).state;
     const fetchSpy = jest
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "temporary-token" }), { status: 200 }))
+      .mockResolvedValueOnce(discordTokenResponse())
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "1234567890" }), { status: 200 }));
 
     const response = await handleDiscordOAuthCallback(
@@ -306,7 +334,7 @@ describe("Discord OAuth callback", () => {
     const state = (startSession.get(DISCORD_OAUTH_STATE_SESSION_KEY) as { state: string }).state;
     const fetchSpy = jest
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "temporary-token" }), { status: 200 }))
+      .mockResolvedValueOnce(discordTokenResponse())
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "1234567890" }), { status: 200 }));
     const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
     mockDiscordNotificationQueueSend.mockRejectedValueOnce(new Error("Queue unavailable"));
@@ -372,7 +400,7 @@ describe("Discord OAuth callback", () => {
     mockUpsertPendingDiscordConnection.mockRejectedValueOnce(new MockDiscordIdentityAlreadyLinkedError());
     const fetchSpy = jest
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "temporary-token" }), { status: 200 }))
+      .mockResolvedValueOnce(discordTokenResponse())
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "1234567890" }), { status: 200 }));
 
     const response = await handleDiscordOAuthCallback(

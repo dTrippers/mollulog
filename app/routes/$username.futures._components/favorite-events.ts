@@ -9,7 +9,7 @@ const RAID_CONTENT_TYPES = new Set(["total_assault", "elimination", "unlimit", "
 const RECENT_OPINION_DAYS = 3;
 
 export type FavoriteEventStudent = {
-  // The favorite key: the student uid, or a provisional key for a student whose data is still being prepared.
+  // The favorite key: the student uid.
   key: string;
   uid: string | null;
   name: string;

@@ -156,6 +156,41 @@ describe("futures loader data source routing", () => {
     });
   });
 
+  it("hands the cached view's simulator availability of each content to the page, without a read of its own", async () => {
+    const content = (uid: string, simulatorAvailable: boolean) =>
+      ({
+        uid,
+        name: uid,
+        startAt: "2026-12-20T00:00:00.000Z",
+        endAt: "2026-12-30T00:00:00.000Z",
+        featuredUntil: null,
+        endless: false,
+        contentType: "event",
+        runType: "first",
+        contentUid: uid,
+        shopContentUid: null,
+        recruitmentGroupUid: null,
+        recruitmentPeriod: null,
+        confirmed: true,
+        isSpoiler: false,
+        tags: [],
+        minigameType: null,
+        recruitments: [],
+        raidInfo: null,
+        simulatorAvailable,
+      }) as never;
+    mockedGetFutureContents.mockResolvedValue([content("accepted", true), content("other", false)]);
+    mockedGetActiveSensei.mockResolvedValue(null);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.contents.map((item) => [item.uid, item.simulatorAvailable])).toEqual([
+      ["accepted", true],
+      ["other", false],
+    ]);
+    expect(ctx.tracing.enterSpan).not.toHaveBeenCalledWith("simulator_availability", expect.anything());
+  });
+
   it("routes anonymous public aggregates through the PostgreSQL environment", async () => {
     mockedGetActiveSensei.mockResolvedValue(null);
 
@@ -245,6 +280,7 @@ describe("futures loader data source routing", () => {
         contentType: "event",
         runType: "first",
         contentUid: "event-1",
+        shopContentUid: "event-1-shop",
         recruitmentGroupUid: "group-a",
         recruitmentPeriod: {
           startAt: "2030-01-11T00:00:00.000Z",
@@ -262,6 +298,9 @@ describe("futures loader data source routing", () => {
     const result = await loader(createLoaderArgs());
 
     expect(result.contents[0]).toMatchObject({
+      // The page picks the logo from these: the shop event's for a row without content_uid.
+      contentUid: "event-1",
+      shopContentUid: "event-1-shop",
       recruitmentGroupUid: "group-a",
       minigameType: "treasure_hunt",
       recruitmentPeriod: {

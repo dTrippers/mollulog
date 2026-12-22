@@ -1,3 +1,4 @@
+import { isProvisionalRecruitmentStudentKey } from "~/domain/recruitment-identity";
 import { studentImageUrl } from "~/models/assets";
 
 export const HALO_ASSET_BASE_URL = "https://assets.mollulog.net/assets/images/halos";
@@ -14,8 +15,11 @@ export function getStudentPortraitPresentation(
   imageUid: string | null = null,
 ): StudentPortraitPresentation {
   if (!uid) return { kind: "neutral" };
-  // The in-game placeholder icon is not character artwork, so halo mode shows it as is.
-  if (uid === "unlisted") return { kind: "collection", src: studentImageUrl(uid) };
+  // The in-game placeholder icon is not character artwork, so halo mode shows it as is. A favorite of a student named only
+  // by name has a provisional key and no artwork.
+  if (uid === "unlisted" || isProvisionalRecruitmentStudentKey(uid)) {
+    return { kind: "collection", src: studentImageUrl("unlisted") };
+  }
   const src = studentImageUrl(imageUid ?? uid);
   if (!haloMode) return { kind: "collection", src };
   const portraitKey = imageUid ?? uid;

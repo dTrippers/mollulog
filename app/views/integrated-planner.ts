@@ -4,6 +4,7 @@ import { buildEventShopStateIdentity } from "~/domain/event-shop-state-key";
 import { getJankenStudentGrowthUid, type JankenDefaultProgress } from "~/domain/event-shop/janken";
 import type { PlannerStateDocumentV1 } from "~/domain/planner-state";
 import type { PyroxenePlannerOptions } from "~/domain/pyroxene-planner";
+import { nowUtcIso } from "~/lib/date-time";
 import { defaultPyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import {
   buildRecruitmentOwnedSnapshot,
@@ -31,7 +32,7 @@ import type { RecruitmentGroup } from "~/models/recruitment";
 import { getRecruitmentGroupsByUids } from "~/models/recruitment";
 import { getRecruitmentResultsByRecruitmentGroupUids } from "~/models/recruitment-result.server";
 import type { TimelineContent } from "~/models/timeline-content.server";
-import { getTimelineContentDatesByContentUid, getTimelineContents } from "~/models/timeline-content.server";
+import { getTimelineContentDatesByContentUid, getTimelineContents } from "~/models/timeline-dates.server";
 import type { PyroxenePlannerContent } from "~/views/pyroxene";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
 
@@ -57,6 +58,7 @@ export type IntegratedPlannerAccountState = {
   // Owned tiers and held eleph of the favorited pickup students; null when either source is unavailable.
   recruitmentOwnedSnapshot: RecruitmentOwnedSnapshot | null;
   jankenProgress: PlannerStateDocumentV1["jankenProgress"];
+  cardGameProgress: NonNullable<PlannerStateDocumentV1["cardGameProgress"]>;
   recruitmentCompletions: { eventUid: string; recruitmentGroupUid: string }[];
   apPlanner: ApPlannerState | null;
 };
@@ -107,6 +109,7 @@ export type IntegratedPlannerTimelineEvent = Pick<
   | "runType"
   | "contentType"
   | "contentUid"
+  | "shopContentUid"
   | "tags"
 >;
 
@@ -130,7 +133,7 @@ export async function getIntegratedPlannerData(
 ): Promise<IntegratedPlannerData> {
   const [pyroxeneSchedulesResult, timelineEventsResult, shopAvailableEventsResult] = await Promise.allSettled([
     getPyroxenePlannerContents(env, false, ctx),
-    getTimelineContents(env, undefined, { ctx }),
+    getTimelineContents(env, nowUtcIso(), { ctx }),
     getShopAvailableEvents(env, ctx),
   ]);
 
@@ -147,19 +150,35 @@ export async function getIntegratedPlannerData(
               content.contentType === "main_story" ||
               content.contentType === "pickup",
           )
-          .map(({ uid, name, startAt, endAt, endless, imageUrl, imageBlurhash, runType, contentType, contentUid, tags }) => ({
-            uid,
-            name,
-            startAt,
-            endAt,
-            endless,
-            imageUrl,
-            imageBlurhash,
-            runType,
-            contentType,
-            contentUid,
-            tags,
-          }))
+          .map(
+            ({
+              uid,
+              name,
+              startAt,
+              endAt,
+              endless,
+              imageUrl,
+              imageBlurhash,
+              runType,
+              contentType,
+              contentUid,
+              shopContentUid,
+              tags,
+            }) => ({
+              uid,
+              name,
+              startAt,
+              endAt,
+              endless,
+              imageUrl,
+              imageBlurhash,
+              runType,
+              contentType,
+              contentUid,
+              shopContentUid,
+              tags,
+            }),
+          )
       : [];
 
   let recruitmentGroups: IntegratedPlannerRecruitmentGroup[] = [];
@@ -274,6 +293,7 @@ async function loadAccountState(
           favoriteHeldEleph,
         ),
         jankenProgress: plannerState.jankenProgress,
+        cardGameProgress: plannerState.cardGameProgress ?? {},
         recruitmentCompletions,
         apPlanner: plannerState.ap,
       },
@@ -363,7 +383,7 @@ async function loadShopEvents(
           ? await getTimelineContentDatesByContentUid(env, metadata.shopContentUid, { ctx })
           : null;
         const shopSchedule = metadata.shopContentUid
-          ? await getEventContentSchedule(env, metadata.shopContentUid, metadata.runType)
+          ? await getEventContentSchedule(env, metadata.shopContentUid, metadata.runType, metadata.uid, { ctx })
           : null;
         const { startAt, endAt } = resolveExplicitShopDates(shopSchedule, canonicalShopDates);
         const identity = buildEventShopStateIdentity({

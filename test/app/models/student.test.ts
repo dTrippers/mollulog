@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { type DocumentNode, print } from "graphql";
 import { Attack, Defense, RoleEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import {
   getAllStudents,
   getAllStudentsMap,
   getPrimaryStudentUid,
+  getStudentDetailData,
   getStudentForms,
+  getStudentHeader,
+  getStudentRelationshipStoryRows,
   getStudentSkillItemsBatch,
   getStudentWeaponAvailability,
   syncRawStudents,
@@ -13,6 +17,14 @@ import {
 
 jest.mock("~/lib/baql", () => ({
   runQuery: jest.fn(),
+}));
+
+const mockForecastReleaseDates = jest.fn<() => Promise<ReadonlyMap<string, string>>>(async () => new Map());
+jest.mock("~/models/forecast-release-dates.server", () => ({
+  ...jest.requireActual<typeof import("~/models/forecast-release-dates.server")>(
+    "~/models/forecast-release-dates.server",
+  ),
+  getForecastReleaseDates: () => mockForecastReleaseDates(),
 }));
 
 const mockedRunQuery = runQuery as jest.MockedFunction<typeof runQuery>;
@@ -224,6 +236,29 @@ describe("student release state", () => {
     expect(all[0]).not.toHaveProperty("releaseAt");
   });
 
+  it("releases a student without a GL release time at its forecast release date", async () => {
+    mockedRunQuery.mockReset();
+    mockedRunQuery.mockResolvedValue({
+      data: { students: [baqlStudent("forecast-fes", null), baqlStudent("later", "2026-12-01T00:00:00.000Z")] },
+      error: undefined,
+    } as never);
+    mockForecastReleaseDates.mockResolvedValue(
+      new Map([
+        ["forecast-fes", releaseAt],
+        // BAQL's GL release time wins over a forecast date.
+        ["later", "2026-01-01T00:00:00.000Z"],
+      ]),
+    );
+    const env = createKvEnv();
+    const now = jest.spyOn(Date, "now");
+
+    now.mockReturnValue(releaseTime - 1);
+    await expect(getAllStudents(env)).resolves.toEqual([]);
+    now.mockReturnValue(releaseTime + 1);
+    expect((await getAllStudents(env)).map(({ uid }) => uid)).toEqual(["forecast-fes"]);
+    mockForecastReleaseDates.mockResolvedValue(new Map());
+  });
+
   it("caches the release time as a UTC ISO string instead of the release state", async () => {
     mockedRunQuery.mockReset();
     mockedRunQuery.mockResolvedValue({
@@ -239,5 +274,103 @@ describe("student release state", () => {
     const cached = JSON.parse(put?.[1] as string).data;
     expect(cached).toEqual([expect.objectContaining({ uid: "new-fes", releaseAt })]);
     expect(cached[0]).not.toHaveProperty("released");
+  });
+});
+
+describe("student detail and header release", () => {
+  const env = { DISABLE_CACHE: "true" } as unknown as Env;
+
+  it("gives a student without a BAQL GL release its forecast release date and release state", async () => {
+    mockForecastReleaseDates.mockResolvedValue(new Map([["forecast", "2025-01-01T02:00:00.000Z"]]));
+    mockedRunQuery.mockResolvedValueOnce({
+      data: { student: { uid: "forecast", name: "학생", releaseAt: null } },
+      error: undefined,
+    } as never);
+    mockedRunQuery.mockResolvedValueOnce({
+      data: { student: { uid: "forecast", name: "학생", releaseAt: null } },
+      error: undefined,
+    } as never);
+
+    await expect(getStudentDetailData(env, "forecast")).resolves.toEqual({
+      student: { uid: "forecast", name: "학생", releaseAt: "2025-01-01T02:00:00.000Z", released: true },
+    });
+    await expect(getStudentHeader(env, "forecast")).resolves.toEqual({
+      uid: "forecast",
+      name: "학생",
+      releaseAt: "2025-01-01T02:00:00.000Z",
+      released: true,
+    });
+    mockForecastReleaseDates.mockResolvedValue(new Map());
+  });
+
+  it("keeps BAQL's GL release over a forecast date", async () => {
+    mockForecastReleaseDates.mockResolvedValue(new Map([["glr", "2025-01-01T02:00:00.000Z"]]));
+    mockedRunQuery.mockResolvedValueOnce({
+      data: { student: { uid: "glr", releaseAt: "2999-01-01T00:00:00.000Z" } },
+      error: undefined,
+    } as never);
+
+    await expect(getStudentHeader(env, "glr")).resolves.toEqual({
+      uid: "glr",
+      releaseAt: "2999-01-01T00:00:00.000Z",
+      released: false,
+    });
+    mockForecastReleaseDates.mockResolvedValue(new Map());
+  });
+});
+
+describe("getStudentRelationshipStoryRows", () => {
+  const jpRows = [
+    { uid: "jp-1", episode: 1, favorRank: 2, pyroxeneAmount: 40, memoryLobby: false, title: "첫 화" },
+    { uid: "jp-2", episode: 2, favorRank: 5, pyroxeneAmount: 40, memoryLobby: false, title: "둘째 화" },
+  ];
+
+  it("returns the variant's JP rows in BAQL's order", async () => {
+    mockedRunQuery.mockResolvedValueOnce({
+      data: { student: { studentVariant: { relationshipStories: jpRows } } },
+      error: undefined,
+    } as never);
+
+    await expect(getStudentRelationshipStoryRows("10000")).resolves.toEqual(jpRows);
+    expect(mockedRunQuery).toHaveBeenLastCalledWith(expect.anything(), { uid: "10000" });
+  });
+
+  it("reads only the JP rows", async () => {
+    mockedRunQuery.mockResolvedValueOnce({ data: { student: null }, error: undefined } as never);
+    await getStudentRelationshipStoryRows("10000");
+
+    const document = mockedRunQuery.mock.lastCall?.[0];
+    expect(document).toBeDefined();
+    const query = print(document as DocumentNode);
+    expect(query).toContain("relationshipStories(region: jp)");
+    expect(query).not.toContain("region: gl");
+    expect(query).not.toContain("jpRelationshipStoryUid");
+  });
+
+  it("returns null for a student BAQL does not return", async () => {
+    mockedRunQuery.mockResolvedValueOnce({ data: { student: null }, error: undefined } as never);
+
+    await expect(getStudentRelationshipStoryRows("missing")).resolves.toBeNull();
+  });
+
+  it("throws a GraphQL error instead of returning no rows", async () => {
+    const error = new Error("Field 'relationshipStories' doesn't exist on type 'StudentVariant'");
+    mockedRunQuery.mockResolvedValueOnce({ data: undefined, error } as never);
+
+    await expect(getStudentRelationshipStoryRows("10000")).rejects.toBe(error);
+  });
+
+  it("throws when BAQL returns no data", async () => {
+    mockedRunQuery.mockResolvedValueOnce({ data: undefined, error: undefined } as never);
+
+    await expect(getStudentRelationshipStoryRows("10000")).rejects.toThrow(
+      "failed to fetch student relationship stories",
+    );
+  });
+
+  it("passes a transport failure through", async () => {
+    mockedRunQuery.mockRejectedValueOnce(new Error("network down"));
+
+    await expect(getStudentRelationshipStoryRows("10000")).rejects.toThrow("network down");
   });
 });

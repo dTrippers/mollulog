@@ -26,7 +26,9 @@ import {
 } from "~/auth/security-campaign.server";
 import { getSecurityCampaignVisitCount } from "~/lib/security-campaign-referrals.server";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
+import { copyTextToClipboard } from "~/lib/clipboard.client";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { dropSearchParams, type PageShareHandle } from "~/lib/page-share";
 import { canonicalLink, socialMeta } from "~/lib/seo";
 import { cn } from "~/lib/utils";
 import StudentPortrait from "~/components/primitives/StudentPortrait";
@@ -69,24 +71,6 @@ type QuizMessage = { kind: "text"; text: string } | { kind: "link"; text: string
 type SecurityCampaignActionResult =
   | { ok: true; shareToken: string; visitCount: number; countCapped: boolean }
   | { ok: false; error: string };
-
-async function copyTextToClipboard(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return;
-  } catch {
-    const textarea = document.createElement("textarea");
-    textarea.value = text;
-    textarea.setAttribute("readonly", "");
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-    textarea.select();
-    const copied = document.execCommand("copy");
-    textarea.remove();
-    if (!copied) throw new Error("Clipboard copy failed");
-  }
-}
 
 const INCIDENT_TIMELINE = [
   {
@@ -194,6 +178,9 @@ const QUIZ_SCENARIOS = [
       "주소에서 mollulog의 첫 번째 o는 알파벳이 아닌 키릴 문자 о였어요. 비슷하게 생긴 글자를 이용해 피싱 사이트로 유도하는 경우가 있으니 조심해야 해요.",
   },
 ] as const;
+
+// `ref` credits a visit to the person whose link it is, and `from` marks how this visit arrived; neither travels on.
+export const handle = { pageShare: dropSearchParams(["ref", "from"]) } satisfies PageShareHandle;
 
 export const meta: MetaFunction = ({ location }) => {
   const campaignTitle = '"코유키의 난"으로부터 1년';

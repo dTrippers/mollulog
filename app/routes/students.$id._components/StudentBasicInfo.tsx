@@ -1,11 +1,11 @@
 import { ExclamationTriangleIcon, LockClosedIcon, PencilSquareIcon, SparklesIcon, XCircleIcon } from "@heroicons/react/24/outline";
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
+import { ArrowPathIcon, ArrowRightIcon } from "@heroicons/react/24/outline";
 import { StarIcon } from "@heroicons/react/24/solid";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useFetcher, useLocation, useNavigationType } from "react-router";
 import { calculateStudentStats, getEquipmentMaxLevel, getEquipmentSlotUnlockLevel, renderStudentSkillDescriptionParts, resolveStudentCalculatorState, type StudentCalculatorCatalog, type StudentCalculatorSource, type StudentCalculatorState, type DisplayedLinkedStudentSkill, type DisplayedStudentSkill, selectDisplayedStudentSkills, selectStudentSkills } from "~/domain/student-calculator";
-import { createStudentGrowthDraftStorageKey, parseStudentGrowthDraft, serializeStudentGrowthDraft } from "~/domain/student-growth-draft";
+import { applyStudentGrowthEdits, createStudentGrowthDraftStorageKey, dropSavedStudentGrowthEdits, getStudentGrowthDraftEdits, getStudentGrowthDraftState, parseStudentGrowthDraft, serializeStudentGrowthDraft, type StudentGrowthEdits } from "~/domain/student-growth-draft";
 import { getWeaponLevelMaxByTier } from "~/domain/student-growth-state";
 import { isStaleStudentStateActionResult, STUDENT_STATE_STALE_MESSAGE } from "~/domain/student-state-errors";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
@@ -32,6 +32,8 @@ type StudentBasicInfoProps = {
   recruited: boolean;
   savedState: StudentCalculatorState;
   relatedRelationshipLevels: Record<string, number | null>;
+  /** Called with the page's current 인연 랭크 (`state.bond`) whenever it changes, saved or not. */
+  onBondChange?: (bond: number | null) => void;
   nullableSemantics: boolean;
   knowledgeEntries: PublicKnowledgeEntry[];
   knowledgeLookupStatus: "available" | "failed";
@@ -89,13 +91,16 @@ export function getAbilityReleaseDisabledReason(tier: number, level = 90): strin
 
 export default function StudentBasicInfo({
   student, catalog, signedIn, currentUserId, released, recruited, savedState,
-  relatedRelationshipLevels, nullableSemantics, knowledgeEntries, knowledgeLookupStatus, aiSummary, gradingSummary,
+  relatedRelationshipLevels, onBondChange, nullableSemantics, knowledgeEntries, knowledgeLookupStatus, aiSummary, gradingSummary,
 }: StudentBasicInfoProps) {
   const fetcher = useFetcher<SaveResult>();
   const { hash } = useLocation();
   const navigationType = useNavigationType();
   const stateStudentUid = student.studentVariant.primaryStudent.uid;
-  const [state, setState] = useState<StudentCalculatorState>(savedState);
+  // Only the fields Sensei changed are held here; every other field follows savedState, which the route reloads.
+  const [edits, setEdits] = useState<StudentGrowthEdits>({});
+  const state = useMemo(() => applyStudentGrowthEdits(savedState, edits), [savedState, edits]);
+  const savedStateRef = useRef(savedState);
   const [skillEffectsState, setSkillEffectsState] = useState({ studentUid: student.uid, enabled: false });
   const [growthSheetOpen, setGrowthSheetOpen] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -110,6 +115,9 @@ export default function StudentBasicInfo({
     [currentUserId, stateStudentUid],
   );
   const resolved = useMemo(() => resolveStudentCalculatorState(student, state, catalog), [student, state, catalog]);
+  useEffect(() => {
+    onBondChange?.(state.bond);
+  }, [onBondChange, state.bond]);
   const selectedGearTier = student.catalog?.gear?.tiers.find((tier) => tier.tier === resolved.equipSpecial);
   const relatedFavorStates = useMemo(
     () => student.character.studentVariants.flatMap((variant) => {
@@ -152,6 +160,10 @@ export default function StudentBasicInfo({
   }, [hash, navigationType]);
 
   useEffect(() => {
+    savedStateRef.current = savedState;
+  });
+
+  useEffect(() => {
     if (fetcher.state !== "idle" || !fetcher.data) return;
     if (isStaleStudentStateActionResult(fetcher.data)) {
       staleWriteBlockedRef.current = true;
@@ -167,6 +179,8 @@ export default function StudentBasicInfo({
       }
       submittedPayloadRef.current = null;
       setRetryAvailable(false);
+      // The route has reloaded savedState by the time the fetcher is idle.
+      setEdits((current) => dropSavedStudentGrowthEdits(current, savedStateRef.current));
     } else {
       setRetryAvailable(fetcher.data.retryable === true);
     }
@@ -186,7 +200,7 @@ export default function StudentBasicInfo({
       const serializedDraft = localStorage.getItem(draftStorageKey);
       const draft = serializedDraft ? parseStudentGrowthDraft(serializedDraft) : null;
       if (draft) {
-        setState((current) => ({ ...current, ...draft }));
+        setEdits((current) => ({ ...current, ...getStudentGrowthDraftEdits(draft) }));
         setDraftStatus("saved");
       }
     } catch {
@@ -201,28 +215,29 @@ export default function StudentBasicInfo({
     setDraftStatus("saving");
     const timeout = window.setTimeout(() => {
       try {
-        localStorage.setItem(draftStorageKey, serializeStudentGrowthDraft(state));
+        localStorage.setItem(draftStorageKey, serializeStudentGrowthDraft(getStudentGrowthDraftState(edits)));
         setDraftStatus("saved");
       } catch { setDraftStatus("error"); }
     }, 300);
     return () => window.clearTimeout(timeout);
-  }, [draftReady, draftStorageKey, recruited, released, state]);
+  }, [draftReady, draftStorageKey, recruited, released, edits]);
 
   const updateState = <K extends keyof StudentCalculatorState>(key: K, value: StudentCalculatorState[K]) => {
     setSaved(false);
-    setState((current) => ({ ...current, [key]: value }));
+    setEdits((current) => ({ ...current, [key]: value }));
   };
   const updateTier = (tier: number) => {
     const weaponLevelMax = getWeaponLevelMaxByTier(tier);
     setSaved(false);
-    setState((current) => ({
-      ...current,
-      tier,
-      weaponLevel: weaponLevelMax === 0 ? null : Math.min(current.weaponLevel ?? 1, weaponLevelMax),
-      abilityHp: tier <= 5 ? null : current.abilityHp,
-      abilityAtk: tier <= 5 ? null : current.abilityAtk,
-      abilityHeal: tier <= 5 ? null : current.abilityHeal,
-    }));
+    setEdits((current) => {
+      const next = applyStudentGrowthEdits(savedState, current);
+      return {
+        ...current,
+        tier,
+        weaponLevel: weaponLevelMax === 0 ? null : Math.min(next.weaponLevel ?? 1, weaponLevelMax),
+        ...(tier <= 5 ? { abilityHp: null, abilityAtk: null, abilityHeal: null } : {}),
+      };
+    });
   };
   const submitSave = (payload: StudentBasicInfoSavePayload) => {
     if (staleWriteBlockedRef.current) return;
@@ -285,7 +300,7 @@ export default function StudentBasicInfo({
           ) : (
             <StudentPreparingState compact />
           )}
-          <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-v2-divider pt-3">
+          <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <GrowthSummaryRow growth={resolved} abilityReleaseDisabledReason={abilityReleaseDisabledReason} />
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
               {saved && !growthSheetOpen ? <span className="text-xs leading-[1.43] font-medium text-v2-success">반영됨</span> : null}
@@ -342,17 +357,8 @@ export default function StudentBasicInfo({
         />
       </section>
 
-      {gradingSummary ? (
-        <section className="mt-6">
-          <SectionHeading title="학생 평가 요약">
-            <Link to={`/students/${student.uid}/gradings`} className="inline-flex min-h-7 items-center rounded-md px-2 text-xs leading-[1.43] font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition">
-              전체 평가 보기
-            </Link>
-          </SectionHeading>
-          {gradingSummary}
-          {aiSummary}
-        </section>
-      ) : null}
+      {/* The AI 요약 card, only with a published summary; it stays after 능력치 when 학생 평가 요약 moves to the end. */}
+      {aiSummary}
 
       {knowledgeLookupStatus === "failed" ? <StatusNotice className="mt-6 [&>div:first-of-type]:leading-[1.43]" tone="neutral">용어 설명을 불러오지 못했어요.</StatusNotice> : null}
 
@@ -362,13 +368,12 @@ export default function StudentBasicInfo({
           {displayedSkills.length === 0 ? (
             <p className="text-sm leading-[1.43] text-v2-fg-secondary">현재 상태에 맞는 스킬 정보를 불러오지 못했어요</p>
           ) : (
-            displayedSkills.map((row, index) => (
+            displayedSkills.map((row) => (
               <SkillRow
                 key={`${row.skill.slot}-${row.skill.position}-${row.skill.uid}`}
                 row={row}
                 entries={knowledgeEntries}
                 attackType={student.attackType}
-                last={index === displayedSkills.length - 1}
                 onLevelChange={(value) => updateState(skillFieldForSlot(row.skill.slot), value)}
               />
             ))
@@ -376,10 +381,10 @@ export default function StudentBasicInfo({
         </div>
       </section>
 
-      <div className="mt-6 grid items-stretch gap-y-6 md:grid-cols-2 md:gap-x-4">
+      <div className="mt-6 grid items-start gap-y-6 md:grid-cols-2 md:gap-x-4">
         <section className="flex min-w-0 flex-col">
           <SectionHeading title="고유무기" />
-                <div className="flex flex-1 items-center rounded-lg bg-v2-surface px-v2-block-p py-3">
+          <div className="flex items-center rounded-lg bg-v2-surface px-v2-block-p py-3">
             <div className="grid w-full grid-cols-[9.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 max-[767px]:grid-cols-[8.5rem_minmax(0,1fr)]">
               <div className="relative flex h-[4.75rem] min-h-0 min-w-0 items-center justify-center rounded-md bg-v2-inset max-[767px]:h-[4.25rem]">
                 {student.catalog?.weapon.imageUrl ? <img src={student.catalog.weapon.imageUrl} alt={student.catalog.weapon.name} className="h-full w-full object-contain" /> : null}
@@ -418,13 +423,13 @@ export default function StudentBasicInfo({
                     <span className="absolute bottom-1.5 left-2 text-xs leading-[1.43] text-v2-fg-secondary">{equipmentLabel}</span>
                   </div>
                   {locked ? (
-                    <p className="flex min-h-12 items-start gap-1 pt-1 text-xs leading-[1.43] text-v2-fg-tertiary"><LockClosedIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" /><span>학생 Lv.{unlockLevel} 필요</span></p>
+                    <p className="flex min-h-12 items-start gap-1 pt-1 text-xs leading-[1.43] text-v2-fg-tertiary"><LockClosedIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" /><span className="break-keep">학생 Lv.{unlockLevel} 필요</span></p>
                   ) : selectedEquipment && maxTier !== null ? (
                   <div className="flex flex-col [&>label]:grid-cols-[auto_minmax(0,1fr)_20px] [&_label_span]:!leading-[1.43]">
                       <RangeSlider label="티어" accessibleLabel={`${equipmentLabel} 티어`} value={resolved[key]} min={1} max={maxTier} showValue onChange={(value) => {
                         const maxLevel = getEquipmentMaxLevel(catalog, category, value);
                         setSaved(false);
-                        setState((current) => ({ ...current, [key]: value, [levelKey]: maxLevel }));
+                        setEdits((current) => ({ ...current, [key]: value, [levelKey]: maxLevel }));
                       }} valueClassName="text-[13px]" />
                       <RangeSlider label="레벨" accessibleLabel={`${equipmentLabel} 레벨`} value={resolved[levelKey]} min={1} max={selectedEquipment.maxLevel} showValue onChange={(value) => updateState(levelKey, value)} valueClassName="text-[13px]" />
                     </div>
@@ -448,6 +453,19 @@ export default function StudentBasicInfo({
           </div>
         </section>
       </div>
+
+      {/* 학생 평가 요약 is the centre column's last section, after the in-game information (능력치 to 장비). */}
+      {gradingSummary ? (
+        <section className="mt-6">
+          <SectionHeading title="학생 평가 요약">
+            <Link to={`/students/${student.uid}/gradings`} className="inline-flex min-h-7 items-center gap-1 rounded-md px-2 text-xs leading-[1.43] font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg active:bg-v2-filled-hover v2-interaction-transition">
+              전체 평가 보기
+              <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+            </Link>
+          </SectionHeading>
+          {gradingSummary}
+        </section>
+      ) : null}
     </>
   );
 }
@@ -478,11 +496,10 @@ export function GrowthSummaryRow({
   );
 }
 
-function SkillRow({ row, entries, attackType, last, onLevelChange }: {
+function SkillRow({ row, entries, attackType, onLevelChange }: {
   row: DisplayedStudentSkill;
   entries: PublicKnowledgeEntry[];
   attackType: Attack;
-  last: boolean;
   onLevelChange: (value: number) => void;
 }) {
   const { skill } = row;
@@ -504,7 +521,6 @@ function SkillRow({ row, entries, attackType, last, onLevelChange }: {
       <div className="col-span-2 md:col-span-1 [&_label_span]:!leading-[1.43]">
         <RangeSlider layout="stacked" label="레벨" value={skill.selectedLevel} min={1} max={skill.maxLevel} onChange={onLevelChange} />
       </div>
-      {!last ? <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-v2-divider" /> : null}
     </div>
   );
 }
@@ -517,7 +533,7 @@ function LinkedSkill({ linked, slot, level, entries }: {
 }) {
   const { skill, link } = linked;
   return (
-    <div className="mt-2 border-l-2 border-v2-divider pl-3">
+    <div className="mt-3 pl-4">
       <span className="text-xs leading-[1.43] text-v2-fg-tertiary">
         {link.kind === "additional" ? "추가" : skillSelectionConditionLabels[link.condition]}
       </span>

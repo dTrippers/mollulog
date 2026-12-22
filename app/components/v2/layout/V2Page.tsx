@@ -12,7 +12,9 @@ import {
 import { useLocation, useNavigationType } from "react-router";
 import { commitV2Navigation, handleV2PopState, settleV2LinkTransition } from "./screen-transition";
 
-export type V2PageWidth = "reading" | "wide" | "full";
+// "reading-columns" is a reading page (Main 48rem) whose screen may add a right column beside Main from 90rem of
+// page-available width, by wrapping its content in `.v2-main-columns`; the page grows to 104rem (100rem of content).
+export type V2PageWidth = "reading" | "reading-columns" | "wide" | "full";
 
 export type V2PanelRequest = { panelId: string; requestId: number };
 
@@ -47,7 +49,7 @@ function getSideBySideBreakpointPx(): number {
 // Layout effects run before the browser paints. Server render has no layout, so it uses useEffect.
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-function getPageMaxWidth(width: V2PageWidth): "default" | "wide" | "full" {
+function getPageMaxWidth(width: V2PageWidth): "default" | "reading-columns" | "wide" | "full" {
   if (width === "reading") {
     return "default";
   }
@@ -66,6 +68,10 @@ export type V2PageProps = {
   // (such as tabs) keep it in place whether or not a screen has an Aside. It also adds a full-width row for a page
   // notice (`PageNotice`) between the toolbar and the content.
   toolbarSpan?: "main" | "full";
+  // Centres the whole page (header, toolbar and content, with their left edges together) as a column of at most 40rem
+  // in the page-available width. This is an exception to the reading width's left alignment, made for the community feed
+  // whose approved prototype centres its column. Stacked widths are unchanged; only the side-by-side layout centres.
+  centered?: boolean;
   children: ReactNode;
 };
 
@@ -76,6 +82,7 @@ export function V2Page({
   onPanelCloseRequestHandled,
   onStackedChange,
   toolbarSpan = "main",
+  centered = false,
   children,
 }: V2PageProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -217,6 +224,7 @@ export function V2Page({
         data-width={width}
         data-stacked={stacked ? "true" : "false"}
         data-toolbar-span={toolbarSpan === "full" ? "full" : undefined}
+        data-centered={centered ? "true" : undefined}
         className="min-w-0"
       >
         {children}

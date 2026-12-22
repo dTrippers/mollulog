@@ -1,11 +1,18 @@
-import hangul from "hangul-js";
 import type { LoaderFunctionArgs } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getSearchableMenuItems } from "~/components/v2/layout/navigation/navigation-menu";
+import {
+  type GlobalSearchEntry,
+  type PreparedGlobalSearchEntry,
+  prepareGlobalSearchEntries,
+  searchGlobalIndex,
+  studentSearchTerms,
+} from "~/domain/global-search";
 import { getAllStudents } from "~/models/student";
 import { formatStudentFullName } from "~/models/student-name";
 import type { TimelineContent } from "~/models/timeline-content";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
+import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 
 const SEARCHABLE_TIMELINE_CONTENT_TYPES = ["event", "main_story", "pickup"] as const;
 const SEARCH_RESULT_LIMIT = 5;
@@ -41,10 +48,7 @@ export type SearchResponse = {
   results: SearchResult[];
 };
 
-type SearchIndexEntry = {
-  candidate: string;
-  result: SearchResult;
-};
+type SearchIndexEntry = PreparedGlobalSearchEntry<SearchResult>;
 
 type SearchIndexCache = {
   expiresAt: number;
@@ -53,23 +57,19 @@ type SearchIndexCache = {
 
 const searchIndexCaches = new WeakMap<object, SearchIndexCache>();
 
-function matchesSearch(candidate: string, query: string): boolean {
-  return hangul.search(candidate, query) >= 0;
-}
-
 function isSearchableTimelineContent(
   content: TimelineContent,
 ): content is TimelineContent & { contentType: SearchableTimelineContentType } {
   return SEARCHABLE_TIMELINE_CONTENT_TYPES.includes(content.contentType as SearchableTimelineContentType);
 }
 
-function getMenuSearchIndexEntries(username?: string | null, isAdmin = false): SearchIndexEntry[] {
+function getMenuSearchIndexEntries(username?: string | null, isAdmin = false): GlobalSearchEntry<SearchResult>[] {
   return getSearchableMenuItems({
     currentUsername: username ?? null,
     isSignedIn: Boolean(username),
     isAdmin,
   }).map((item) => ({
-    candidate: item.name,
+    terms: { names: [item.name], longNames: [] },
     result: { type: "menu", name: item.name, to: item.to },
   }));
 }
@@ -126,13 +126,22 @@ async function getSearchIndex(env: Env, ctx?: ExecutionContext): Promise<SearchI
 async function buildSearchIndex(env: Env, ctx?: ExecutionContext): Promise<SearchIndexEntry[]> {
   const [students, timelineContents] = await Promise.all([
     getAllStudents(env, true),
-    getAllTimelineContentsMeta(env, { ctx }),
+    // The latest row of a content and the shown start follow the rows' dates by the rule, read for the searchable
+    // types only: the rule keeps a row's type, and no `content_uid` is shared with a type the index leaves out.
+    getAllTimelineContentsMeta(env, { ctx }).then((contents) =>
+      applyTimelineDateRule(env, contents.filter(isSearchableTimelineContent), { ctx }),
+    ),
   ]);
 
-  const studentEntries: SearchIndexEntry[] = students.map((student) => {
+  // Within a match tier, an original comes before its variants (a name with a label), then the earlier student by the
+  // BAQL `order` the student lists sort by release with.
+  const orderedStudents = [...students].sort(
+    (a, b) => Number(a.name.includes("(")) - Number(b.name.includes("(")) || a.order - b.order,
+  );
+  const studentEntries: GlobalSearchEntry<SearchResult>[] = orderedStudents.map((student) => {
     const fullName = formatStudentFullName(student);
     return {
-      candidate: fullName,
+      terms: studentSearchTerms({ ...student, fullName }),
       result: {
         type: "student",
         name: fullName,
@@ -142,10 +151,12 @@ async function buildSearchIndex(env: Env, ctx?: ExecutionContext): Promise<Searc
     };
   });
 
-  const eventEntries: SearchIndexEntry[] = deduplicateTimelineContentsByContentUid(timelineContents)
+  // Within a match tier, the latest content comes first.
+  const eventEntries: GlobalSearchEntry<SearchResult>[] = deduplicateTimelineContentsByContentUid(timelineContents)
     .filter(isSearchableTimelineContent)
+    .sort((a, b) => (a.startAt === b.startAt ? 0 : a.startAt < b.startAt ? 1 : -1))
     .map((content) => ({
-      candidate: content.name,
+      terms: { names: [content.name], longNames: [] },
       result: {
         type: "event",
         name: content.name,
@@ -156,24 +167,7 @@ async function buildSearchIndex(env: Env, ctx?: ExecutionContext): Promise<Searc
       },
     }));
 
-  return [...studentEntries, ...eventEntries];
-}
-
-function searchIndex(index: SearchIndexEntry[], query: string): SearchResult[] {
-  const results: SearchResult[] = [];
-
-  for (const entry of index) {
-    if (!matchesSearch(entry.candidate, query)) {
-      continue;
-    }
-
-    results.push(entry.result);
-    if (results.length >= SEARCH_RESULT_LIMIT) {
-      break;
-    }
-  }
-
-  return results;
+  return prepareGlobalSearchEntries([...studentEntries, ...eventEntries]);
 }
 
 export const loader = async ({ request, context }: LoaderFunctionArgs): Promise<SearchResponse> => {
@@ -184,6 +178,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs): Promise<
 
   const { env, ctx } = context.cloudflare;
   const [index, sensei] = await Promise.all([getSearchIndex(env, ctx), getActiveSensei(env, request)]);
-  const menuEntries = getMenuSearchIndexEntries(sensei?.username, sensei?.role === "admin");
-  return { results: searchIndex([...menuEntries, ...index], q) };
+  // Within a match tier, menus come first, then students, then contents.
+  const menuEntries = prepareGlobalSearchEntries(getMenuSearchIndexEntries(sensei?.username, sensei?.role === "admin"));
+  return { results: searchGlobalIndex([...menuEntries, ...index], q, SEARCH_RESULT_LIMIT) };
 };

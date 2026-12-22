@@ -1,4 +1,5 @@
 import dayjs from "dayjs";
+import type { MinigameConfig } from "~/domain/event-shop";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { normalizeTimeZone } from "~/lib/date-time";
 import type { EventType, RaidType, Role, TacticRole, Terrain } from "~/models/content.d";
@@ -165,7 +166,7 @@ export function recruitmentLabelLocale({
   } else if (type === "encore") {
     return "앙코르";
   } else if (type === "usual") {
-    return rerun ? "복각" : "신규";
+    return rerun ? "통상 복각" : "통상 신규";
   } else if (type === "limited") {
     return rerun ? "한정 복각" : "한정 신규";
   } else if (type === "fes") {
@@ -658,3 +659,302 @@ export const roadPuzzleLocale = {
   mapRound: (round: number) => (round >= 7 ? "7회차~" : `${round}회차`),
   witnessStep: (index: number, type: string) => `${index + 1}단계: ${type}`,
 } as const;
+
+// Draft copy taken from the approved prototype; the Korean copy audit runs after the screen is built.
+export type CardGameRichText = (string | { b: string } | { icon: "entry" | "perk" })[];
+export type CardGameGuideBlock = { kind: "p"; text: CardGameRichText } | { kind: "ul"; items: CardGameRichText[] };
+export type CardGameGuideFacts = {
+  entryName: string;
+  entryQuantity: number;
+  strikerName: string;
+  deck: { name: string; copies: number }[];
+  floorCount: number;
+  stagesPerFloor: number;
+  lastStageLabel: string;
+  perkCount: number;
+  perkTotalCost: number;
+  perkCurrencyName: string;
+  studentGrowthName: string | null;
+  shopCurrencyName: string | null;
+};
+
+export const cardGameLocale = {
+  pageTitle: "카드 게임",
+  menuTitle: "카드 게임",
+  unavailable: "카드 게임 정보를 아직 사용할 수 없어요.",
+  invalid: "카드 게임 설정을 확인하지 못했어요.",
+  guide: {
+    title: "게임 방법",
+    expand: "펼치기",
+    collapse: "접기",
+    lead: (facts: CardGameGuideFacts): CardGameRichText => [
+      `로그라이크 덱 빌딩 카드 게임이에요. 기본 덱으로 출발해 전투에서 이길 때마다 카드가 추가돼요. 1단계부터 ${facts.floorCount}단계까지 클리어할 수 있으며, 한 게임이 끝나면 모은 덱은 초기화돼요.`,
+    ],
+    parts: (facts: CardGameGuideFacts): { column: 1 | 2; title: string; blocks: CardGameGuideBlock[] }[] => {
+      const deckCount = facts.deck.reduce((sum, { copies }) => sum + copies, 0);
+      const deckNames = facts.deck.map(({ name }) => name).join(", ");
+      const sameCopies = facts.deck.length > 0 && facts.deck.every(({ copies }) => copies === facts.deck[0].copies);
+      const deckText = sameCopies ? `${deckNames} 각 ${facts.deck[0].copies}장` : deckNames;
+      return [
+        {
+          column: 1,
+          title: "입장과 시작 구성",
+          blocks: [
+            {
+              kind: "p",
+              text: [
+                "이벤트 스토리 9화까지 읽으면 플레이할 수 있어요. 한 게임을 시작할 때 이벤트 퀘스트에서 모은 ",
+                { icon: "entry" },
+                { b: `${facts.entryName} ${facts.entryQuantity.toLocaleString("ko-KR")}개` },
+                "가 필요해요.",
+              ],
+            },
+            {
+              kind: "p",
+              text: [
+                "처음에는 학생 ",
+                { b: facts.strikerName },
+                ` 한 명과 카드 ${deckCount}장(${deckText})으로 출발해요.`,
+              ],
+            },
+          ],
+        },
+        {
+          column: 1,
+          title: "맵 진행과 전투",
+          blocks: [
+            {
+              kind: "p",
+              text: [
+                "맵은 ",
+                { b: `1단계부터 ${facts.floorCount}단계` },
+                "까지 있고, 단계마다 ",
+                { b: `${facts.stagesPerFloor}스테이지` },
+                `를 이동해요. 각 단계 마지막 스테이지(${Array.from({ length: facts.floorCount }, (_, index) => `${index + 1}-${facts.stagesPerFloor}`).join(", ")})는 보스 전투이며, 길이 갈라지면 다음으로 이동할 스테이지를 하나 고를 수 있어요.`,
+              ],
+            },
+            {
+              kind: "ul",
+              items: [
+                [{ b: "전투:" }, " 이기면 카드 3장 중 1장을 골라 덱에 넣을 수 있어요."],
+                [{ b: "사건:" }, " 학생 한 명이 무작위로 합류해요. 편성이 가득 찼다면 교체할지 고를 수 있어요."],
+                [{ b: "휴식:" }, " 체력 회복, 퇴각한 학생 복귀, 덱에서 카드 빼기 중 하나를 고를 수 있어요."],
+              ],
+            },
+            {
+              kind: "p",
+              text: [
+                "전투는 매 턴 채워지는 ",
+                { b: "코스트" },
+                " 안에서 손패 카드를 내며 진행해요. 공격하거나 아군을 보호할 수 있고, 쓰지 않고 남긴 코스트는 다음 턴으로 넘어가지 않고 사라져요.",
+              ],
+            },
+            {
+              kind: "p",
+              text: [
+                "학생은 ",
+                { b: "전열" },
+                "과 ",
+                { b: "후열" },
+                "에 배치되며, 코스트 1을 소모하여 전열/후열 학생을 교환할 수 있어요. 단, 전열 학생이 EX 스킬을 쓰면 그 턴은 종료돼요.",
+              ],
+            },
+            { kind: "p", text: ["체력은 전투가 끝나도 회복되지 않고 휴식 스테이지에서만 보충할 수 있어요."] },
+          ],
+        },
+        {
+          column: 2,
+          title: "게임 종료와 보상",
+          blocks: [
+            { kind: "p", text: ["한 게임은 아래 조건으로 종료할 수 있어요."] },
+            {
+              kind: "ul",
+              items: [["플레이 그만두기"], ["학생이 모두 쓰러짐"], [`${facts.lastStageLabel} 전투 보스까지 클리어`]],
+            },
+            {
+              kind: "p",
+              text: [
+                "끝나면 해당 게임에서 클리어한 스테이지까지의 누적 보상을 한꺼번에 받아요. 클리어한 스테이지가 많을수록 보상이 늘어나며, ",
+                { b: facts.perkCurrencyName },
+                ...(facts.studentGrowthName ? [`과 성장 재료인 `, { b: facts.studentGrowthName }] : []),
+                ...(facts.shopCurrencyName ? [", 이벤트 상점 재화인 ", { b: facts.shopCurrencyName }] : []),
+                " 외에 크레딧·활동 보고서·성장 재료도 함께 획득할 수 있어요.",
+              ],
+            },
+          ],
+        },
+        {
+          column: 2,
+          title: "특성과 소탕",
+          blocks: [
+            {
+              kind: "p",
+              text: [
+                { icon: "perk" },
+                { b: facts.perkCurrencyName },
+                "으로 ",
+                { b: "특성" },
+                "을 해금할 수 있어요. 해금한 특성은 다음 게임에도 계속 유지돼요.",
+              ],
+            },
+            {
+              kind: "p",
+              text: [
+                `예: ${facts.strikerName}의 최대 체력 +1, 게임 시작 시 손패 카드 1장의 코스트 −1, 보상 선택 화면에서 다시 획득을 시도할 수 있는 횟수 +1`,
+              ],
+            },
+            {
+              kind: "p",
+              text: [
+                "특성은 모두 ",
+                { b: `${facts.perkCount}개` },
+                `이고 전부 여는 데 ${facts.perkCurrencyName} `,
+                { b: `${facts.perkTotalCost.toLocaleString("ko-KR")}개` },
+                "가 필요해요.",
+              ],
+            },
+            {
+              kind: "p",
+              text: [
+                { b: `${facts.lastStageLabel} 전투 보스를 처음 클리어하면 소탕이 열려요.` },
+                ` 그 뒤로는 맵을 돌지 않고 ${facts.entryName} ${facts.entryQuantity.toLocaleString("ko-KR")}개로 ${facts.lastStageLabel} 보상을 바로 받을 수 있어요. 효율적으로 재화를 획득하고 싶다면 ${facts.lastStageLabel} 전투까지 빠르게 1회 클리어하고 이후로는 소탕하는 것을 추천해요.`,
+              ],
+            },
+          ],
+        },
+      ];
+    },
+    pointer: [
+      "아래 ",
+      { b: "플레이 계획" },
+      "에서 게임마다 도달할 스테이지를 입력하여, 목표 재화를 획득하기까지의 플레이 횟수와 예상 보상을 계산해보세요.",
+    ] as CardGameRichText,
+  },
+  plan: {
+    title: "플레이 계획",
+    edit: "계획 수정",
+    game: (n: number) => `게임 ${n}`,
+    settled: "정산 완료",
+    sweep: "소탕",
+    sweepCount: (n: number) => `${n.toLocaleString("ko-KR")}회`,
+    sweepsDone: (n: number) => `소탕 완료 ${n.toLocaleString("ko-KR")}회`,
+    sweepLocked: "완주 후 열림",
+    afterFullClear: "완주 후 정산 · 최대 보상",
+    progress: {
+      none: "클리어 없음",
+      stage: (floor: number, stage: number) => `${floor}-${stage} 스테이지`,
+      full: "완주 · 소탕 개방",
+    },
+    progressBarLabel: (progress: string) => `진행도 ${progress}`,
+  },
+  sheet: {
+    title: "계획 수정",
+    close: "닫기",
+    gamesTitle: "첫 완주까지의 게임",
+    afterTitle: "완주 후 정산·소탕",
+    addGame: "게임 추가",
+    removeGame: (n: number) => `게임 ${n} 삭제`,
+    barLabel: (n: number) => `게임 ${n} 진행도`,
+    decrease: (n: number) => `게임 ${n} 한 스테이지 빼기`,
+    increase: (n: number) => `게임 ${n} 한 스테이지 더하기`,
+    settledDescription: "보상은 보유 수량에 반영된 것으로 보고, 앞으로 받을 양에서 빼요",
+    sweepCount: "소탕 횟수",
+    sweepsDone: "그중 소탕 완료한 횟수",
+    sweepLocked: "게임 하나를 완주로 설정하면 소탕 횟수를 입력할 수 있어요",
+    runs: (n: number) => `정산·소탕 ${n.toLocaleString("ko-KR")}회`,
+  },
+  result: {
+    title: "계산 결과",
+    noMission: "미션 정보 없음",
+    entryLabel: "필요 입장 재화 · 이벤트 전체",
+    entryName: "입장 재화",
+    shopCurrency: "상점 재화",
+    shopLink: "상점 계산기에서 보기",
+    short: (n: number) => `${n.toLocaleString("ko-KR")}개 부족`,
+    enough: "충분",
+    shopPending: "계산 중",
+    shopFailed: "계산 실패",
+    shopNoGoal: "목표 없음",
+    shopTooltip: (required: number, held: number) =>
+      `상점 계산기에서 고른 상품에 ${required.toLocaleString("ko-KR")}개 필요 · 보유 ${held.toLocaleString("ko-KR")}개`,
+    goalsTitle: "달성하는 목표",
+    noGoals: "이 계획으로 달성하는 목표가 없어요",
+    rewardsTitle: "받는 보상 · 이벤트 전체",
+    noRewards: "받는 보상이 없어요",
+    axisEnd: (n: number) => `${n.toLocaleString("ko-KR")}회`,
+    axisLabel: "정산·소탕 한 번이 한 칸",
+    markerMission: (run: number, quantity: number) =>
+      `${run}회 · 정산·소탕 ${run}회 미션 보상 ${quantity.toLocaleString("ko-KR")}개`,
+    markerFirstClear: (run: number, quantity: number) =>
+      `${run}회 · 최종 스테이지 초회 클리어 보상 ${quantity.toLocaleString("ko-KR")}개`,
+    markerPerks: (run: number, count: number, total: number) =>
+      `${run}회 · 특성 ${count}개 전부에 필요한 ${total.toLocaleString("ko-KR")}개를 채움`,
+    markerShop: (run: number, required: number) =>
+      `${run}회 · 상점 계산기에서 고른 상품에 필요한 상점 재화 ${required.toLocaleString("ko-KR")}개를 채움`,
+    markerPerksText: "특성 전부",
+    markerShopText: "상점",
+  },
+  stages: {
+    title: "진행도별 정산 보상",
+    note: "클리어한 스테이지까지의 보상을 모두 더한 값이에요. 단계 보상은 그 단계의 첫 스테이지를 클리어하면 정산 보상에 더해져요.",
+    stageHeader: "스테이지",
+    floor: (n: number) => `${n}단계`,
+    floorBundle: (n: number) => `${n}단계 보상`,
+    same: "위와 같음",
+  },
+  perks: {
+    title: "특성",
+    intro: "게임을 플레이해 얻은 재화로 특성을 활성화하면 새 게임을 진행할 때 다양한 추가 효과를 얻어요.",
+    mission: "특성 활성화 미션:",
+    cumulative: (n: number) => `누적 ${n.toLocaleString("ko-KR")}`,
+    required: (names: string) => `선행 ${names}`,
+    nodeLabel: (name: string, cost: number) => `${name} · ${cost.toLocaleString("ko-KR")}`,
+  },
+  save: {
+    invalidInput: "계획 내용을 확인해 주세요.",
+    loginRequired: "로그인이 필요해요.",
+    unreadableInput: "요청 내용을 읽지 못했어요.",
+    failed: "계획을 저장하지 못했어요.",
+    guestFailed: "브라우저에 계획을 저장하지 못했어요.",
+  },
+  shopCell: {
+    detailLink: "세부 설정",
+    summary: (settlements: number, sweeps: number) =>
+      sweeps > 0
+        ? `정산 ${settlements.toLocaleString("ko-KR")}회 · 소탕 ${sweeps.toLocaleString("ko-KR")}회`
+        : `정산 ${settlements.toLocaleString("ko-KR")}회`,
+    doneNote: (settlementsDone: number, sweepsDone: number) =>
+      [
+        settlementsDone > 0 ? `정산 완료 ${settlementsDone.toLocaleString("ko-KR")}회` : null,
+        sweepsDone > 0 ? `소탕 완료 ${sweepsDone.toLocaleString("ko-KR")}회` : null,
+      ]
+        .filter((part) => part != null)
+        .join(" · "),
+    noPlan: "계획을 세우지 않았어요",
+    entryRequired: "필요 입장 재화",
+    shopSupply: "받을 상점 재화",
+  },
+};
+
+// The minigame tag on the home event banner and the 미래시 timeline. Keyed by every BAQL minigame type, so a type added to
+// `MinigameConfig["minigameType"]` fails typecheck until it is named here; null shows no tag.
+export const minigameTypeLabels: Record<MinigameConfig["minigameType"], string | null> = {
+  roguelike: null,
+  prize_exchange: null,
+  dice: null,
+  defense: null,
+  card_flip: "카드 뒤집기",
+  fortune_gacha: null,
+  box_gacha: null,
+  clue_search: null,
+  treasure_hunt: "보물찾기",
+  road_puzzle: "철도 연결",
+  janken: "무술대회",
+  card_game: "카드 게임",
+};
+
+export function minigameTypeLabel(minigameType: string): string | null {
+  return Object.hasOwn(minigameTypeLabels, minigameType)
+    ? minigameTypeLabels[minigameType as MinigameConfig["minigameType"]]
+    : null;
+}

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "@jest/globals";
 import { NAVIGATION_ICONS } from "~/components/v2/layout/navigation/navigation-icons";
 import {
+  arrangeDesktopGroupItems,
+  DESKTOP_NAVIGATION_GROUP_ORDER,
+  DESKTOP_PRIMARY_MENU_LIMIT,
+  getAccountNavigationActions,
   getDesktopNavigation,
   getMobileNavigationItems,
   getMobileNavigationOptions,
@@ -10,6 +14,8 @@ import {
   getNavigationGroupBadgeSummary,
   getSearchableMenuItems,
   isAccountNavigationActive,
+  NAVIGATION_GROUPS,
+  type NavigationItem,
 } from "~/components/v2/layout/navigation/navigation-menu";
 import { getAvailableNavigationFavorites } from "~/domain/navigation-favorites";
 import { NAVIGATION_MENU_IDS, resolveMenuBadgeOverrides } from "~/domain/navigation-menu-badges";
@@ -58,7 +64,6 @@ describe("global navigation catalog", () => {
       "farming-calculator": "파밍 계산기",
       profile: "프로필",
       "my-students": "모집한 학생",
-      "my-walkthroughs": "공략 작성하기",
     });
   });
 
@@ -77,36 +82,40 @@ describe("global navigation catalog", () => {
     );
   });
 
-  it("places AI questions last in game information and omits them from the mobile bottom bar", () => {
-    const catalog = getNavigationCatalog({ ...guestOptions, pathname: "/chat" });
-    const item = catalog.find(({ menuId }) => menuId === "ai-question");
-    const mobile = getMobileNavigationItems(guestOptions);
+  it("groups recruit recommendations and the chatbot under Arona Intelligence", () => {
+    const catalog = getNavigationCatalog({ ...guestOptions, pathname: "/ai/recruit" });
+    const aiItems = catalog.filter(({ group }) => group === "ai");
 
-    expect(item).toMatchObject({
-      to: "/chat",
-      name: "AI 챗봇",
-      description: "블루 아카이브에 대해 궁금한 점을 AI에게 물어보세요",
-      group: "game",
-      surfaces: ["desktop", "more", "search"],
-      requiresAdmin: true,
+    expect(aiItems.map(({ menuId }) => menuId)).toEqual(["recruit-recommendation", "ai-question"]);
+    expect(aiItems[0]).toMatchObject({
+      to: "/ai/recruit",
+      name: "모집 추천 (β)",
+      favoriteId: "recruit-recommendation",
+      mobileNavigationId: "recruit-recommendation",
+      surfaces: ["desktop", "mobileBottom", "more", "search"],
       isActive: true,
     });
-    expect(catalog.filter(({ group }) => group === "game").at(-1)).toBe(item);
-    expect(mobile).not.toContainEqual(expect.objectContaining({ menuId: "ai-question" }));
+    expect(aiItems[0].requiresSignIn).toBeUndefined();
+    expect(aiItems[0].requiresAdmin).toBeUndefined();
+    const recruitActive = (pathname: string) =>
+      getNavigationCatalog({ ...guestOptions, pathname }).find(({ menuId }) => menuId === "recruit-recommendation")
+        ?.isActive;
+    expect(recruitActive("/ai")).toBe(true);
+    expect(recruitActive("/aibot")).toBe(false);
+    expect(recruitActive("/chat")).toBe(false);
+    expect(getDesktopNavigation(guestOptions).groups.find(({ id }) => id === "ai")?.name).toBe("Arona Intelligence");
   });
 
-  it("shows AI questions on desktop, more, and search only to admins", () => {
+  it("shows the chatbot as coming soon to non-admins and opens it only for admins", () => {
     for (const options of [guestOptions, signedInOptions]) {
-      expect(
-        getDesktopNavigation(options)
-          .groups.flatMap(({ items }) => items)
-          .some(({ to }) => to === "/chat"),
-      ).toBe(false);
-      expect(
-        getMoreNavigationSections(options)
-          .flatMap(({ items }) => items)
-          .some(({ to }) => to === "/chat"),
-      ).toBe(false);
+      const desktopChat = getDesktopNavigation(options)
+        .groups.flatMap(({ items }) => items)
+        .find(({ to }) => to === "/chat");
+      const moreChat = getMoreNavigationSections(options)
+        .flatMap(({ items }) => items)
+        .find(({ to }) => to === "/chat");
+      expect(desktopChat).toMatchObject({ name: "AI 챗봇", disabled: true, badgeLabel: "준비중" });
+      expect(moreChat).toMatchObject({ disabled: true, badgeLabel: "준비중" });
       expect(
         getSearchableMenuItems({
           currentUsername: options.isSignedIn ? "sensei" : null,
@@ -115,35 +124,47 @@ describe("global navigation catalog", () => {
       ).toBe(false);
     }
 
-    expect(
-      getDesktopNavigation(adminOptions)
-        .groups.flatMap(({ items }) => items)
-        .some(({ to }) => to === "/chat"),
-    ).toBe(true);
-    expect(
-      getMoreNavigationSections(adminOptions)
-        .flatMap(({ items }) => items)
-        .some(({ to }) => to === "/chat"),
-    ).toBe(true);
-    expect(getSearchableMenuItems({ currentUsername: "sensei", isAdmin: true }).some(({ to }) => to === "/chat")).toBe(
-      true,
+    const adminChat = getDesktopNavigation(adminOptions)
+      .groups.flatMap(({ items }) => items)
+      .find(({ to }) => to === "/chat");
+    expect(adminChat).toMatchObject({ name: "AI 챗봇", disabled: false, badgeLabel: undefined });
+    expect(adminChat?.OutlineIcon).not.toBe(
+      getNavigationCatalog(guestOptions).find(({ menuId }) => menuId === "recruit-recommendation")?.OutlineIcon,
+    );
+    expect(getSearchableMenuItems({ currentUsername: "sensei", isAdmin: true })).toContainEqual(
+      expect.objectContaining({ id: "ai-question", to: "/chat" }),
+    );
+    expect(getMobileNavigationItems(guestOptions)).not.toContainEqual(
+      expect.objectContaining({ menuId: "ai-question" }),
     );
   });
 
-  it("exposes the public API screens in the settings group and marks nested pages active", () => {
+  it("exposes the public API screens in the personal group and marks nested pages active", () => {
     const items = getNavigationCatalog({ ...guestOptions, pathname: "/developers/docs" });
     const api = items.find(({ to }) => to === "/developers");
 
     expect(api).toMatchObject({
       menuId: "mollulog-api",
       name: "개발자 센터",
-      group: "settings",
-      surfaces: ["account", "more", "search"],
+      group: "personal",
+      surfaces: ["desktop", "more", "search"],
       isActive: true,
     });
+    expect(api?.requiresSignIn).toBeUndefined();
     expect(getSearchableMenuItems()).toContainEqual(
       expect.objectContaining({ id: "mollulog-api", name: "개발자 센터", to: "/developers" }),
     );
+  });
+
+  it("shows a signed-out visitor only the developer center in the personal group", () => {
+    const guestPersonal = getDesktopNavigation(guestOptions).groups.find(({ id }) => id === "personal");
+    expect(guestPersonal?.items.map(({ name }) => name)).toEqual(["개발자 센터"]);
+    const guestMorePersonal = getMoreNavigationSections(guestOptions).find(({ id }) => id === "personal");
+    expect(guestMorePersonal?.items.map(({ name }) => name)).toEqual(["개발자 센터"]);
+
+    const signedInPersonal = getDesktopNavigation(signedInOptions).groups.find(({ id }) => id === "personal");
+    expect(signedInPersonal?.items.map(({ name }) => name).at(-1)).toBe("개발자 센터");
+    expect(getAccountNavigationActions(signedInOptions).some(({ to }) => to === "/developers")).toBe(false);
   });
 
   it("exposes AP planner as a favoritable sibling utility", () => {
@@ -158,7 +179,7 @@ describe("global navigation catalog", () => {
     ]);
     expect(warnings).toEqual([]);
     const options = { ...guestOptions, menuBadgeOverrides: overrides };
-    const more = getMoreNavigationSections(options).find(({ id }) => id === "settings");
+    const more = getMoreNavigationSections(options).find(({ id }) => id === "personal");
     expect(more?.items.find(({ to }) => to === "/developers")).toMatchObject({
       menuId: "mollulog-api",
       name: "개발자 센터",
@@ -180,12 +201,50 @@ describe("global navigation catalog", () => {
     });
   });
 
+  it("puts the guide right below home, outside the groups, and keeps it searchable", () => {
+    for (const options of [guestOptions, signedInOptions]) {
+      const desktop = getDesktopNavigation(options);
+      expect(desktop.guideItem).toMatchObject({
+        menuId: "guide",
+        to: "/guide",
+        name: "활용 가이드",
+        railLabel: "가이드",
+        isActive: false,
+      });
+      expect(desktop.groups.flatMap(({ items }) => items).some(({ menuId }) => menuId === "guide")).toBe(false);
+    }
+    expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide" }).guideItem.isActive).toBe(true);
+    expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide/" }).guideItem.isActive).toBe(true);
+    expect(getDesktopNavigation({ ...guestOptions, pathname: "/guides" }).guideItem.isActive).toBe(false);
+    expect(
+      getSearchableMenuItems()
+        .slice(0, 2)
+        .map(({ id, to }) => [id, to]),
+    ).toEqual([
+      ["home", "/"],
+      ["guide", "/guide"],
+    ]);
+    expect(
+      getMoreNavigationSections(guestOptions)
+        .flatMap(({ items }) => items)
+        .some(({ to }) => to === "/guide"),
+    ).toBe(false);
+  });
+
   it("uses the approved desktop group names and order", () => {
     const desktop = getDesktopNavigation(guestOptions);
 
-    // A signed-out visitor has no 나의 데이터 group, because every item in it needs a sign-in.
-    expect(desktop.groups.map(({ name }) => name)).toEqual(["게임 정보", "플래너·계산기", "커뮤니티", "소식·도움말"]);
-    expect(desktop.groups.map(({ id }) => id)).toEqual(["game", "planner", "community", "news"]);
+    // A signed-out visitor sees 나의 데이터 with the developer center alone; every other item in it needs a sign-in.
+    expect(desktop.groups.map(({ name }) => name)).toEqual([
+      "게임 정보",
+      "플래너·계산기",
+      "나의 데이터",
+      "Arona Intelligence",
+      "커뮤니티",
+      "소식·도움말",
+    ]);
+    expect(desktop.groups.map(({ id }) => id)).toEqual(["game", "planner", "personal", "ai", "community", "news"]);
+    expect(desktop.groups.map(({ id }) => id)).toEqual([...DESKTOP_NAVIGATION_GROUP_ORDER]);
     expect(desktop.groups.flatMap(({ name }) => [name])).not.toEqual(
       expect.arrayContaining(["컨텐츠", "플래너 & 계산기", "게임 외 정보", "내 정보", "서비스"]),
     );
@@ -194,8 +253,9 @@ describe("global navigation catalog", () => {
     expect(signedIn.groups.map(({ name }) => name)).toEqual([
       "게임 정보",
       "플래너·계산기",
-      "커뮤니티",
       "나의 데이터",
+      "Arona Intelligence",
+      "커뮤니티",
       "소식·도움말",
     ]);
     expect(signedIn.groups.find(({ id }) => id === "personal")?.items.map(({ to }) => to)).toEqual([
@@ -204,45 +264,42 @@ describe("global navigation catalog", () => {
       "/@sensei/pickups",
       "/@sensei/raids",
       "/scanner",
+      "/developers",
     ]);
     expect(signedIn.groups.find(({ id }) => id === "community")?.items.map(({ to }) => to)).toEqual([
-      "/community",
       "/timelines",
-      "/timelines?mine=1",
+      "/community",
     ]);
   });
 
   it("keeps every existing game and planner destination in its new group", () => {
     const desktop = getDesktopNavigation(guestOptions);
     const itemsByGroup = Object.fromEntries(desktop.groups.map(({ id, items }) => [id, items.map(({ to }) => to)]));
-    const adminGameDestinations = getDesktopNavigation(adminOptions)
-      .groups.find(({ id }) => id === "game")
-      ?.items.map(({ to }) => to);
 
     expect(itemsByGroup.game).toEqual([
       "/futures",
-      "/events",
       "/raids",
       "/students",
-      "/mainstory",
-      "/furniture",
+      "/events",
       "/products/recruit-tickets",
       "/coupons",
+      "/story/main",
+      "/furniture",
     ]);
-    expect(adminGameDestinations).toEqual([...itemsByGroup.game, "/chat"]);
     expect(itemsByGroup.planner).toEqual([
-      "/planner",
       "/utils/pyroxene",
-      "/utils/ap",
-      "/utils/growth/students",
       "/utils/resources/inventory",
-      "/utils/resources/farming",
+      "/utils/growth/students",
       "/utils/event-shop",
       "/utils/relationship",
+      "/planner",
+      "/utils/ap",
+      "/utils/resources/farming",
       "/utils/raidscore",
     ]);
-    expect(itemsByGroup.community).toEqual(["/community", "/timelines"]);
-    expect(itemsByGroup.personal).toBeUndefined();
+    expect(itemsByGroup.ai).toEqual(["/ai/recruit", "/chat"]);
+    expect(itemsByGroup.community).toEqual(["/timelines", "/community"]);
+    expect(itemsByGroup.personal).toEqual(["/developers"]);
     expect(itemsByGroup.news).toEqual(["/news", "/contact"]);
   });
 
@@ -277,13 +334,14 @@ describe("global navigation catalog", () => {
       "relationship-calculator",
       "strategy-timeline",
       "raid-score-calculator",
+      "recruit-recommendation",
     ]);
     expect(options.map(({ name }) => name)).toEqual([
       "피드",
       "학생부",
       "이벤트",
       "총력전",
-      "메인 스토리",
+      "스토리",
       "가구 도감",
       "통합 플래너",
       "청휘석 플래너",
@@ -294,10 +352,11 @@ describe("global navigation catalog", () => {
       "인연 계산기",
       "공략",
       "점수 계산기",
+      "모집 추천 (β)",
     ]);
   });
 
-  it("projects the More groups and keeps AI questions hidden from non-admins", () => {
+  it("projects the More groups with the chatbot as coming soon to non-admins", () => {
     const guestSections = getMoreNavigationSections(guestOptions);
     const signedInSections = getMoreNavigationSections(signedInOptions);
     const adminSections = getMoreNavigationSections(adminOptions);
@@ -305,7 +364,9 @@ describe("global navigation catalog", () => {
     expect(guestSections.map(({ name }) => name)).toEqual([
       "게임 정보",
       "플래너·계산기",
+      "Arona Intelligence",
       "커뮤니티",
+      "나의 데이터",
       "소식·도움말",
       "설정",
     ]);
@@ -313,17 +374,21 @@ describe("global navigation catalog", () => {
       "이벤트",
       "총력전 / 대결전",
       "학생부",
-      "메인 스토리",
+      "스토리",
       "가구 도감",
       "상품 / 패키지",
       "쿠폰",
     ]);
-    expect(guestSections.flatMap(({ items }) => items).some(({ to }) => to === "/chat")).toBe(false);
-    expect(signedInSections.flatMap(({ items }) => items).some(({ to }) => to === "/chat")).toBe(false);
-    expect(adminSections.find(({ id }) => id === "game")?.items.at(-1)?.to).toBe("/chat");
+    expect(guestSections.find(({ id }) => id === "ai")?.items.map(({ to, disabled }) => [to, disabled])).toEqual([
+      ["/ai/recruit", undefined],
+      ["/chat", true],
+    ]);
+    expect(signedInSections.find(({ id }) => id === "ai")?.items.at(-1)).toMatchObject({ to: "/chat", disabled: true });
+    expect(adminSections.find(({ id }) => id === "ai")?.items.at(-1)).toMatchObject({ to: "/chat", disabled: false });
     expect(signedInSections.map(({ name }) => name)).toEqual([
       "게임 정보",
       "플래너·계산기",
+      "Arona Intelligence",
       "커뮤니티",
       "나의 데이터",
       "소식·도움말",
@@ -335,16 +400,15 @@ describe("global navigation catalog", () => {
       "모집 기록",
       "총력전·대결전 기록",
       "화면 인식·데이터 연동",
+      "개발자 센터",
     ]);
     expect(signedInSections.find(({ id }) => id === "community")?.items.map(({ name }) => name)).toEqual([
       "피드",
-      "공략 타임라인",
-      "공략 작성하기",
+      "공략/택틱 영상",
     ]);
     expect(signedInSections.find(({ id }) => id === "settings")?.items.map(({ name }) => name)).toEqual([
       "프로필 편집",
       "알림 설정",
-      "개발자 센터",
     ]);
   });
 
@@ -365,6 +429,20 @@ describe("global navigation catalog", () => {
       requiresSignIn: true,
     });
     expect(catalog.some(({ menuId }) => (menuId as string) === "external-data")).toBe(false);
+  });
+
+  it.each(["/story/main", "/story/mini", "/story/group"])("activates the one story entry at %s", (pathname) => {
+    const catalog = getNavigationCatalog({ ...guestOptions, pathname });
+    expect(catalog.find(({ menuId }) => menuId === "main-story")).toMatchObject({
+      to: "/story/main",
+      name: "스토리",
+      isActive: true,
+    });
+  });
+
+  it("does not activate the story entry on a lookalike path", () => {
+    const catalog = getNavigationCatalog({ ...guestOptions, pathname: "/stories" });
+    expect(catalog.find(({ menuId }) => menuId === "main-story")?.isActive).toBe(false);
   });
 
   it("does not activate the entry on unrelated or lookalike paths", () => {
@@ -403,14 +481,14 @@ describe("global navigation catalog", () => {
     expect(guestItems.some(({ requiresSignIn }) => requiresSignIn)).toBe(false);
     expect(guestItems.some(({ to }) => to === "/chat")).toBe(false);
     expect(signedInItems.some(({ to }) => to === "/chat")).toBe(false);
-    expect(adminItems).toContainEqual(expect.objectContaining({ id: "ai-question", to: "/chat", requiresAdmin: true }));
+    expect(adminItems).toContainEqual(expect.objectContaining({ id: "ai-question", to: "/chat" }));
+    expect(guestItems).toContainEqual(expect.objectContaining({ id: "recruit-recommendation", to: "/ai/recruit" }));
     expect(guestItems.some(({ to }) => to === "/unauthorized")).toBe(false);
     expect(guestItems).toEqual(expect.arrayContaining([expect.objectContaining({ name: "이벤트", to: "/events" })]));
     expect(signedInItems).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: "profile", name: "프로필", to: "/@sensei" }),
         expect.objectContaining({ id: "my-students", name: "모집한 학생", to: "/@sensei/students" }),
-        expect.objectContaining({ id: "my-walkthroughs", name: "공략 작성하기", to: "/timelines?mine=1" }),
         expect.objectContaining({ id: "mollulog-api", name: "개발자 센터", to: "/developers" }),
         expect.objectContaining({ id: "farming-calculator", name: "파밍 계산기", to: "/utils/resources/farming" }),
         expect.objectContaining({ id: "screen-scanner", name: "화면 인식·데이터 연동", to: "/scanner" }),
@@ -546,5 +624,106 @@ describe("global navigation catalog", () => {
 
     expect(raidItem?.badgeLabel).toBe("진행중");
     expect(guestPlanner?.badgeLabel).toBeUndefined();
+  });
+});
+
+describe("desktop menu layout", () => {
+  const nameOf = (item: NavigationItem) => item.name;
+
+  it("puts one column of main menus above two columns in a group of seven or more", () => {
+    const desktop = getDesktopNavigation(guestOptions);
+    const game = desktop.groups.find(({ id }) => id === "game");
+    const planner = desktop.groups.find(({ id }) => id === "planner");
+
+    expect(game?.items.slice(0, game.primaryCount).map(nameOf)).toEqual([
+      "미래시",
+      "총력전 / 대결전",
+      "학생부",
+      "이벤트",
+    ]);
+    expect(game?.items.slice(game.primaryCount).map(nameOf)).toEqual(["상품 / 패키지", "쿠폰", "스토리", "가구 도감"]);
+    expect(planner?.items.slice(0, planner.primaryCount).map(nameOf)).toEqual([
+      "청휘석 플래너",
+      "재화 플래너",
+      "학생 성장 플래너",
+      "이벤트 상점 계산기",
+      "인연 랭크 계산기",
+    ]);
+    expect(planner?.items.slice(planner.primaryCount).map(nameOf)).toEqual([
+      "통합 플래너",
+      "AP 플래너",
+      "파밍 계산기",
+      "총력전 점수 계산기",
+    ]);
+    expect(planner?.primaryCount).toBeLessThanOrEqual(DESKTOP_PRIMARY_MENU_LIMIT);
+  });
+
+  it("keeps a group of six or fewer menus in one column, whatever the sign-in state", () => {
+    for (const options of [guestOptions, signedInOptions, adminOptions]) {
+      for (const group of getDesktopNavigation(options).groups) {
+        if (group.items.length <= 6) expect(group.primaryCount).toBe(group.items.length);
+      }
+    }
+    const signedInPersonal = getDesktopNavigation(signedInOptions).groups.find(({ id }) => id === "personal");
+    expect(signedInPersonal?.items.map(nameOf)).toEqual([
+      "프로필",
+      "모집한 학생",
+      "모집 기록",
+      "총력전·대결전 기록",
+      "화면 인식·데이터 연동",
+      "개발자 센터",
+    ]);
+    expect(signedInPersonal?.primaryCount).toBe(6);
+  });
+
+  it("falls back to one column when sign-in or the menu set leaves a group with six or fewer menus", () => {
+    const game = getDesktopNavigation(guestOptions).groups.find(({ id }) => id === "game");
+    const sixOfGame = arrangeDesktopGroupItems("game", game?.items.slice(0, 6) ?? []);
+    expect(sixOfGame.primaryCount).toBe(6);
+    const sevenOfGame = arrangeDesktopGroupItems("game", game?.items.slice(0, 7) ?? []);
+    expect(sevenOfGame.primaryCount).toBe(4);
+  });
+
+  it("still shows a menu that has no place, after the others", () => {
+    const planner = getDesktopNavigation(guestOptions).groups.find(({ id }) => id === "planner");
+    const extra = { ...(planner?.items[0] as NavigationItem), menuId: undefined, name: "새 메뉴", to: "/new" };
+    const arranged = arrangeDesktopGroupItems("planner", [...(planner?.items ?? []), extra]);
+    expect(arranged.items.at(-1)?.name).toBe("새 메뉴");
+    expect(arranged.items).toHaveLength((planner?.items.length ?? 0) + 1);
+    expect(arranged.primaryCount).toBe(5);
+
+    const community = getDesktopNavigation(guestOptions).groups.find(({ id }) => id === "community");
+    const small = arrangeDesktopGroupItems("community", [...(community?.items ?? []), extra]);
+    expect(small.items.map(nameOf)).toEqual(["공략/택틱 영상", "피드", "새 메뉴"]);
+    expect(small.primaryCount).toBe(3);
+  });
+
+  it("keeps the order and groups of /more, search and the mobile tabs as before", () => {
+    const sections = getMoreNavigationSections(signedInOptions);
+    expect(sections.map(({ id }) => id)).toEqual([
+      "game",
+      "planner",
+      "ai",
+      "community",
+      "personal",
+      "news",
+      "settings",
+    ]);
+    expect(NAVIGATION_GROUPS.map(({ id }) => id)).toEqual(["game", "planner", "ai", "community", "personal", "news"]);
+    expect(sections.find(({ id }) => id === "game")?.items.map(nameOf)).toEqual([
+      "이벤트",
+      "총력전 / 대결전",
+      "학생부",
+      "스토리",
+      "가구 도감",
+      "상품 / 패키지",
+      "쿠폰",
+    ]);
+    expect(sections.find(({ id }) => id === "community")?.items.map(nameOf)).toEqual(["피드", "공략/택틱 영상"]);
+    expect(
+      getSearchableMenuItems({ currentUsername: "sensei" })
+        .map(({ id }) => id)
+        .slice(0, 4),
+    ).toEqual(["home", "guide", "futures", "events"]);
   });
 });

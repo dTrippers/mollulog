@@ -25,6 +25,8 @@ export type FutureRecruitmentTableRecruitment = {
   until: UtcIsoString | null;
   studentName: string;
   favoriteKey: string;
+  /** The list key of the recruitment's entry (`FutureStudentEntry.entryKey`). */
+  entryKey: string;
   student: {
     uid: string;
     attackType?: Attack;
@@ -53,7 +55,7 @@ export type FutureRecruitmentTableContent = {
   raidInfo?: {
     raidType: RaidType;
     boss: string;
-    name: string;
+    name: string | null;
     terrain: Terrain;
     attackType: Attack | null;
     defenseTypes: {

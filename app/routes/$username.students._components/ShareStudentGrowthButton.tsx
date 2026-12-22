@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Popover } from "~/components/v2/primitives/Popover";
+import { copyTextToClipboard } from "~/lib/clipboard.client";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 
 export type ShareStudentGrowthResult = "shared" | "copied" | "cancelled";
@@ -14,30 +15,6 @@ function isShareCancelled(error: unknown): boolean {
     "name" in error &&
     (error as { name?: unknown }).name === "AbortError"
   );
-}
-
-export async function copyTextToClipboard(text: string): Promise<void> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return;
-    }
-  } catch {
-    // Use the same browser fallback as the existing share flows.
-  }
-
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  document.body.appendChild(textarea);
-  textarea.select();
-  const copied = document.execCommand("copy");
-  textarea.remove();
-  if (!copied) {
-    throw new Error("clipboard unavailable");
-  }
 }
 
 export async function shareStudentGrowthUrl(url: string): Promise<ShareStudentGrowthResult> {

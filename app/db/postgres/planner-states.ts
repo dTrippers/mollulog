@@ -3,7 +3,12 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { normalizeApPlannerState } from "~/domain/ap-planner";
 import { normalizeGrowthPlannerState } from "~/domain/growth-planner";
 import { normalizePyroxenePlannerOptions, type StoredPyroxenePlannerOptions } from "~/domain/pyroxene-planner";
-import { type PlannerStateDocumentV1, normalizeJankenPlannerProgress, projectPlannerStateDocument } from "~/domain/planner-state";
+import {
+  normalizeCardGamePlannerProgress,
+  normalizeJankenPlannerProgress,
+  type PlannerStateDocumentV1,
+  projectPlannerStateDocument,
+} from "~/domain/planner-state";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
 import { pgPlannerStatesTable } from "./schema";
 
@@ -60,13 +65,16 @@ function readStoredPlannerStateDocument(value: unknown): PlannerStateDocumentV1 
   }
   const pyroxene = value.pyroxene;
   const jankenProgress = normalizeJankenPlannerProgress(value.jankenProgress);
+  const cardGameProgress = normalizeCardGamePlannerProgress(value.cardGameProgress);
   if (
     !(pyroxene.resources === null || isRecord(pyroxene.resources)) ||
     !Array.isArray(pyroxene.records) ||
     !isRecord(pyroxene.options) ||
     !Array.isArray(pyroxene.collectedSourceKeys) ||
     !isRecord(pyroxene.eventData) ||
-    Object.values(value.eventShops).some((state) => !isRecord(state)) || !jankenProgress
+    Object.values(value.eventShops).some((state) => !isRecord(state)) ||
+    !jankenProgress ||
+    !cardGameProgress
   ) {
     throw new Error("Unable to read planner state document");
   }
@@ -80,6 +88,7 @@ function readStoredPlannerStateDocument(value: unknown): PlannerStateDocumentV1 
     ...rest,
     pyroxene: { ...pyroxene, options } as PlannerStateDocumentV1["pyroxene"],
     jankenProgress,
+    ...(Object.keys(cardGameProgress).length > 0 ? { cardGameProgress } : {}),
     ap,
     ...(growth ? { growth } : {}),
   };

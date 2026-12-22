@@ -4,6 +4,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { Outlet, redirect, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getLogger } from "~/lib/observability.server";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { loadGrowthPlannerData } from "./utils.growth._components/growth-data.server";
 import type { GrowthLayoutContext } from "./utils.growth._components/types";
 import {
@@ -36,6 +37,9 @@ export type ResourcePlannerOutletContext = Pick<
   setResourceInventoryFilter: Dispatch<SetStateAction<ResourceInventoryFilterState>>;
   setFarmingSettings: Dispatch<SetStateAction<FarmingPlannerSettings>>;
 };
+
+// The signed-in person's own resource plans; every screen under it needs sign-in.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const env = context.cloudflare.env;

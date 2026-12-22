@@ -258,7 +258,7 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
               <div
                 role="group"
                 aria-labelledby="treasure-hunt-round-label"
-                className="min-w-0 flex-1 overflow-x-auto pb-1"
+                className="relative min-w-0 flex-1 overflow-x-auto pb-1"
               >
                 <div className="flex w-max gap-1 whitespace-nowrap">
                   {Array.from({ length: config.loopRound }, (_, index) => index + 1).map((value) => {

@@ -20,6 +20,10 @@ The launcher's process environment may include these operational settings:
 - `MOLLULOG_AYUMU_CONFIG_PATH`: optional path to an Ayumu Wrangler config. It
   is used only when explicitly set and must point to an existing config file.
 - `VITE_BAQL_URL` and `VITE_RANK_API_BASE_URL`: optional public API endpoints.
+- `BAQL_API_KEY`: optional BAQL API key. The Worker receives it as a secret and
+  sends it to BAQL's GraphQL endpoint; `pnpm codegen` reads it from the process
+  environment. It is never a `VITE_` variable because it must stay out of the
+  browser bundle.
 
 The Worker receives only the explicit application keys listed in the
 environment templates and `workerEnvKeys` in `scripts/local-dev-env.mjs`.

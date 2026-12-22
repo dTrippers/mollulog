@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { Client } from "pg";
 import { OcrTaskResultRejectedError } from "~/domain/ocr";
 import type { StudentDetailImageTaskResult } from "~/domain/student-image-ocr";
@@ -35,6 +35,7 @@ const jobRow = {
   expiresAt: new Date("2026-07-21T00:00:00Z"),
   purgeAfter: new Date("2026-07-24T00:00:00Z"),
   storagePurgedAt: null as Date | null,
+  inputSource: "upload" as "upload" | "screen_share",
 };
 
 const imageRow = {
@@ -107,6 +108,7 @@ function jobDatabaseRow(overrides: Partial<typeof jobRow> = {}): unknown[] {
     row.storagePurgedAt,
     null,
     null,
+    row.inputSource,
   ];
 }
 
@@ -436,9 +438,10 @@ describe("PostgreSQL OCR control plane", () => {
         progress: { completed: 0, failed: 0, total: 1 },
       }),
     ]);
-    expect(queryText(query.mock.calls[0][0])).toContain('"ocr_jobs"."status" <> $2');
-    expect(queryText(query.mock.calls[0][0])).toContain('"ocr_jobs"."expires_at" > $3');
-    expect(query.mock.calls[0][1]?.slice(0, 2)).toEqual([7, "uploading"]);
+    // A screen share still taking frames is not listed either: it has no result to open yet.
+    expect(queryText(query.mock.calls[0][0])).toContain('"ocr_jobs"."status" not in ($2, $3)');
+    expect(queryText(query.mock.calls[0][0])).toContain('"ocr_jobs"."expires_at" > $4');
+    expect(query.mock.calls[0][1]?.slice(0, 3)).toEqual([7, "uploading", "capturing"]);
   });
 
   it("reports the rolling seven-day image quota", async () => {
@@ -1423,7 +1426,7 @@ describe("PostgreSQL OCR control plane", () => {
     );
   });
 
-  it("publishes student video tasks to the existing OCR queue", async () => {
+  it("publishes student video tasks to the video queue and nothing else", async () => {
     const task = {
       type: "ocr.student_detail_video.recognize.v1",
       taskUid: "job-1",
@@ -1435,11 +1438,41 @@ describe("PostgreSQL OCR control plane", () => {
       return [];
     });
     const send = jest.fn(async (_body: unknown, _options?: unknown) => undefined);
+    const sendVideo = jest.fn(async (_body: unknown, _options?: unknown) => undefined);
 
     await expect(
       publishPendingOcrOutbox(
         createEnv({
           OCR_TASKS: { send } as unknown as Queue,
+          OCR_VIDEO_TASKS: { send: sendVideo } as unknown as Queue,
+        }),
+        25,
+        { createClient: () => client },
+      ),
+    ).resolves.toBe(1);
+
+    expect(sendVideo).toHaveBeenCalledWith(task, { contentType: "json" });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { type: "ocr.image.recognize.v1", taskUid: "image-1", generation: 1 },
+    { type: "ocr.job.finalize.v1", taskUid: "job-1", generation: 1 },
+    { type: "ocr.student_detail_image.recognize.v1", taskUid: "student-image-1", generation: 1 },
+  ] as const)("keeps $type on the OCR task queue", async (task) => {
+    const { client } = createClient((sql) => {
+      if (sql.includes('select "id" from "ocr_outbox"')) return [[1]];
+      if (sql.includes('returning "uid", "payload", "attempts"')) return [["outbox-1", task, 0]];
+      return [];
+    });
+    const send = jest.fn(async (_body: unknown, _options?: unknown) => undefined);
+    const sendVideo = jest.fn(async (_body: unknown, _options?: unknown) => undefined);
+
+    await expect(
+      publishPendingOcrOutbox(
+        createEnv({
+          OCR_TASKS: { send } as unknown as Queue,
+          OCR_VIDEO_TASKS: { send: sendVideo } as unknown as Queue,
         }),
         25,
         { createClient: () => client },
@@ -1447,6 +1480,104 @@ describe("PostgreSQL OCR control plane", () => {
     ).resolves.toBe(1);
 
     expect(send).toHaveBeenCalledWith(task, { contentType: "json" });
+    expect(sendVideo).not.toHaveBeenCalled();
+  });
+
+  it("keeps a video task pending when the video queue binding is missing", async () => {
+    const task = {
+      type: "ocr.student_detail_video.recognize.v1",
+      taskUid: "job-1",
+      generation: 1,
+    } as const;
+    const { client, query } = createClient((sql) => {
+      if (sql.includes('select "id" from "ocr_outbox"')) return [[1]];
+      if (sql.includes('returning "uid", "payload", "attempts"')) return [["outbox-video", task, 0]];
+      return [];
+    });
+    const send = jest.fn(async (_body: unknown, _options?: unknown) => undefined);
+
+    await expect(
+      publishPendingOcrOutbox(createEnv({ OCR_TASKS: { send } as unknown as Queue }), 25, {
+        createClient: () => client,
+      }),
+    ).resolves.toBe(0);
+
+    expect(send).not.toHaveBeenCalled();
+    const retryUpdate = query.mock.calls.find(
+      ([queryConfig, values]) =>
+        queryText(queryConfig).startsWith('update "ocr_outbox" set') &&
+        values?.includes("OCR 동영상 Queue binding을 찾을 수 없어요"),
+    );
+    expect(retryUpdate).toBeDefined();
+  });
+
+  it("sends a video task to the video Queue REST endpoint in local E2E development", async () => {
+    const task = {
+      type: "ocr.student_detail_video.recognize.v1",
+      taskUid: "job-1",
+      generation: 1,
+    } as const;
+    const { client } = createClient((sql) => {
+      if (sql.includes('select "id" from "ocr_outbox"')) return [[1]];
+      if (sql.includes('returning "uid", "payload", "attempts"')) return [["outbox-video", task, 0]];
+      return [];
+    });
+    const fetchQueue = jest.fn(async (_input: Parameters<typeof fetch>[0], _init?: Parameters<typeof fetch>[1]) =>
+      Response.json({ success: true }),
+    );
+
+    await expect(
+      publishPendingOcrOutbox(
+        createEnv({
+          OCR_TASKS: { send: jest.fn() } as unknown as Queue,
+          OCR_QUEUE_API_URL: "https://api.cloudflare.com/client/v4/accounts/account/queues/queue",
+          OCR_VIDEO_QUEUE_API_URL: "https://api.cloudflare.com/client/v4/accounts/account/queues/video-queue/",
+          OCR_QUEUE_API_TOKEN: "queue-token",
+        }),
+        25,
+        { createClient: () => client, fetch: fetchQueue as unknown as typeof fetch },
+      ),
+    ).resolves.toBe(1);
+
+    expect(fetchQueue).toHaveBeenCalledTimes(1);
+    expect(fetchQueue).toHaveBeenCalledWith(
+      "https://api.cloudflare.com/client/v4/accounts/account/queues/video-queue/messages",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ authorization: "Bearer queue-token" }),
+        body: JSON.stringify({ body: task, content_type: "json" }),
+      }),
+    );
+  });
+
+  it("never sends a video task to the OCR task Queue REST endpoint", async () => {
+    const task = {
+      type: "ocr.student_detail_video.recognize.v1",
+      taskUid: "job-1",
+      generation: 1,
+    } as const;
+    const { client } = createClient((sql) => {
+      if (sql.includes('select "id" from "ocr_outbox"')) return [[1]];
+      if (sql.includes('returning "uid", "payload", "attempts"')) return [["outbox-video", task, 0]];
+      return [];
+    });
+    const fetchQueue = jest.fn(async (_input: Parameters<typeof fetch>[0], _init?: Parameters<typeof fetch>[1]) =>
+      Response.json({ success: true }),
+    );
+
+    await expect(
+      publishPendingOcrOutbox(
+        createEnv({
+          OCR_TASKS: { send: jest.fn() } as unknown as Queue,
+          OCR_QUEUE_API_URL: "https://api.cloudflare.com/client/v4/accounts/account/queues/queue",
+          OCR_QUEUE_API_TOKEN: "queue-token",
+        }),
+        25,
+        { createClient: () => client, fetch: fetchQueue as unknown as typeof fetch },
+      ),
+    ).resolves.toBe(0);
+
+    expect(fetchQueue).not.toHaveBeenCalled();
   });
 
   it("deletes expired source images while preserving their control-plane records", async () => {
@@ -1476,6 +1607,26 @@ describe("PostgreSQL OCR control plane", () => {
     expect(sql).not.toContain('delete from "ocr_outbox"');
     expect(sql).not.toContain('delete from "ocr_image_results"');
     expect(sql).not.toContain('delete from "ocr_job_results"');
+  });
+
+  it("leaves a still-uploading job's video to the expiry diagnostic and the expired-job purge", async () => {
+    const { client, query } = createClient(() => []);
+
+    await reconcileOcrJobs(createEnv({ OCR_UPLOADS: { delete: jest.fn() } as unknown as R2Bucket }), {
+      createClient: () => client,
+    });
+
+    const rawInputPurge = query.mock.calls
+      .map(([queryConfig, values]) => ({ sql: queryText(queryConfig), values }))
+      .find(
+        ({ sql }) =>
+          sql.includes('select "uid", "object_key" from "ocr_video_inputs"') &&
+          sql.includes('"raw_input_purge_after" <='),
+      );
+    expect(rawInputPurge?.sql).toContain(
+      'not exists (select "uid" from "ocr_jobs" where ("ocr_jobs"."uid" = "ocr_video_inputs"."job_uid" and "ocr_jobs"."status" = $',
+    );
+    expect(rawInputPurge?.values).toContain("uploading");
   });
 
   it("purges completed video input independently from the seven-day result", async () => {
@@ -1581,5 +1732,294 @@ describe("PostgreSQL OCR control plane", () => {
     expect(removeObjects).toHaveBeenCalledTimes(2);
     expect(removeObjects.mock.calls[0][0]).toHaveLength(1000);
     expect(removeObjects.mock.calls[1][0]).toHaveLength(1);
+  });
+
+  describe("expired upload diagnostics", () => {
+    const expiredAt = new Date("2026-07-20T00:20:00Z");
+    const createdAt = "2026-07-20T00:04:30.000Z";
+    const uploads: Array<[string, string, number]> = [
+      ["job-1", "ocr/local/job-1/image-1", 12],
+      ["job-1", "ocr/local/job-1/image-2", 20],
+      ["job-1", "ocr/local/job-1/image-3", 30],
+      ["job-1", "ocr/local/job-1/image-4", 40],
+    ];
+
+    function expiringClient(overrides: { failUploadRead?: boolean } = {}) {
+      return createClient((sql) => {
+        if (
+          sql.includes('update "ocr_jobs" set') &&
+          sql.includes('returning "uid", "job_kind", "created_at", "total_images"')
+        ) {
+          return [["job-1", "item_inventory_images_v1", createdAt, 4]];
+        }
+        if (sql.includes('select "job_uid", "object_key", "byte_size" from "ocr_images"')) {
+          if (overrides.failUploadRead) throw new Error("connection reset");
+          return uploads;
+        }
+        if (sql.includes('select "job_uid", "object_key", "byte_size" from "ocr_video_inputs"')) return [];
+        if (sql.includes('select "uid" from "ocr_jobs"') && sql.includes('"purge_after" <')) return [["job-1"]];
+        if (sql.includes('select "uid", "object_key" from "ocr_images"')) {
+          return uploads.map(([, objectKey], index) => [`image-${index + 1}`, objectKey]);
+        }
+        return [];
+      });
+    }
+
+    function logged(spy: jest.SpiedFunction<typeof console.info>) {
+      return spy.mock.calls.filter(([message]) => message === "OCR upload job expired").map(([, context]) => context);
+    }
+
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask", "setImmediate"] }).setSystemTime(expiredAt);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    it("records which upload objects reached R2 before the purge deletes them", async () => {
+      const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+      const { client } = expiringClient();
+      const head = jest.fn(async (key: string) => {
+        if (key.endsWith("image-1")) return { size: 12 };
+        if (key.endsWith("image-2")) return { size: 19 };
+        if (key.endsWith("image-3")) return { size: 30 };
+        return null;
+      });
+      const removeObjects = jest.fn(async (_keys: string | string[]) => undefined);
+
+      await reconcileOcrJobs(createEnv({ OCR_UPLOADS: { head, delete: removeObjects } as unknown as R2Bucket }), {
+        createClient: () => client,
+      });
+
+      expect(logged(info)).toEqual([
+        expect.objectContaining({
+          job: "ocr-maintenance",
+          jobUid: "job-1",
+          jobKind: "item_inventory_images_v1",
+          ageSeconds: 930,
+          declaredFileCount: 4,
+          presentCount: 3,
+          missingCount: 1,
+          sizeMismatchCount: 1,
+          checkFailedCount: 0,
+          storageCheck: "complete",
+        }),
+      ]);
+      expect(head).toHaveBeenCalledTimes(4);
+      expect(removeObjects).toHaveBeenCalledWith(uploads.map(([, objectKey]) => objectKey));
+      const lastHead = Math.max(...head.mock.invocationCallOrder);
+      expect(lastHead).toBeLessThan(removeObjects.mock.invocationCallOrder[0]);
+    });
+
+    it("logs a failed R2 check as failed, not missing, and still expires and purges", async () => {
+      const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+      const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      const { client, query } = expiringClient();
+      const head = jest.fn(async (key: string) => {
+        if (key.endsWith("image-2")) throw new Error("R2 unavailable");
+        return key.endsWith("image-4") ? null : { size: key.endsWith("image-1") ? 12 : 30 };
+      });
+      const removeObjects = jest.fn(async (_keys: string | string[]) => undefined);
+
+      await expect(
+        reconcileOcrJobs(createEnv({ OCR_UPLOADS: { head, delete: removeObjects } as unknown as R2Bucket }), {
+          createClient: () => client,
+        }),
+      ).resolves.toBeUndefined();
+
+      expect(logged(info)).toEqual([]);
+      expect(logged(error)).toEqual([
+        expect.objectContaining({
+          jobUid: "job-1",
+          declaredFileCount: 4,
+          presentCount: 2,
+          missingCount: 1,
+          sizeMismatchCount: 0,
+          checkFailedCount: 1,
+          storageCheck: "failed",
+          error: expect.objectContaining({ message: "R2 unavailable" }),
+        }),
+      ]);
+      expect(
+        query.mock.calls.some(([queryConfig]) => queryText(queryConfig).includes('returning "uid", "job_kind"')),
+      ).toBe(true);
+      expect(removeObjects).toHaveBeenCalled();
+    });
+
+    it("logs each job's own R2 check error", async () => {
+      const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      jest.spyOn(console, "info").mockImplementation(() => undefined);
+      const { client } = createClient((sql) => {
+        if (
+          sql.includes('update "ocr_jobs" set') &&
+          sql.includes('returning "uid", "job_kind", "created_at", "total_images"')
+        ) {
+          return [
+            ["job-1", "item_inventory_images_v1", createdAt, 2],
+            ["job-2", "student_detail_video_v1", createdAt, 1],
+          ];
+        }
+        if (sql.includes('select "job_uid", "object_key", "byte_size" from "ocr_images"')) {
+          return [
+            ["job-1", "ocr/local/job-1/image-1", 12],
+            ["job-1", "ocr/local/job-1/image-2", 20],
+          ];
+        }
+        if (sql.includes('select "job_uid", "object_key", "byte_size" from "ocr_video_inputs"')) {
+          return [["job-2", "ocr/local/job-2/video-1", 1024]];
+        }
+        return [];
+      });
+      const head = jest.fn(async (key: string) => {
+        if (key.startsWith("ocr/local/job-1/")) throw new Error("job-1 head timed out");
+        throw new Error("job-2 head refused");
+      });
+
+      await reconcileOcrJobs(createEnv({ OCR_UPLOADS: { head, delete: jest.fn() } as unknown as R2Bucket }), {
+        createClient: () => client,
+      });
+
+      expect(logged(error)).toEqual([
+        expect.objectContaining({
+          jobUid: "job-1",
+          checkFailedCount: 2,
+          error: expect.objectContaining({ message: "job-1 head timed out" }),
+        }),
+        expect.objectContaining({
+          jobUid: "job-2",
+          jobKind: "student_detail_video_v1",
+          declaredFileCount: 1,
+          checkFailedCount: 1,
+          error: expect.objectContaining({ message: "job-2 head refused" }),
+        }),
+      ]);
+    });
+
+    it("logs the job as unchecked when its upload rows cannot be read", async () => {
+      const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      jest.spyOn(console, "info").mockImplementation(() => undefined);
+      const { client } = expiringClient({ failUploadRead: true });
+      const head = jest.fn(async () => null);
+      const removeObjects = jest.fn(async (_keys: string | string[]) => undefined);
+
+      await reconcileOcrJobs(createEnv({ OCR_UPLOADS: { head, delete: removeObjects } as unknown as R2Bucket }), {
+        createClient: () => client,
+      });
+
+      expect(logged(error)).toEqual([
+        expect.objectContaining({ jobUid: "job-1", ageSeconds: 930, declaredFileCount: 4, storageCheck: "failed" }),
+      ]);
+      expect(logged(error)[0]).not.toHaveProperty("missingCount");
+      expect(head).not.toHaveBeenCalled();
+      expect(removeObjects).toHaveBeenCalled();
+    });
+
+    it("logs nothing when no upload expired", async () => {
+      const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+      const { client } = createClient(() => []);
+      const head = jest.fn(async () => null);
+
+      await reconcileOcrJobs(createEnv({ OCR_UPLOADS: { head, delete: jest.fn() } as unknown as R2Bucket }), {
+        createClient: () => client,
+      });
+
+      expect(logged(info)).toEqual([]);
+      expect(head).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe("publishing next to the video and screen-share queues", () => {
+  // A frame of a scan, a student video and every other task, each with all three queues configured.
+  const routed = [
+    {
+      kind: "a screen-share frame",
+      task: { type: "ocr.image.recognize.v1", taskUid: "frame-1", generation: 1, scanUid: "scan-1" },
+      queue: "live",
+    },
+    {
+      kind: "a screen-share finalizer",
+      task: { type: "ocr.job.finalize.v1", taskUid: "job-1", generation: 1, scanUid: "scan-1" },
+      queue: "live",
+    },
+    {
+      kind: "a student video",
+      task: { type: "ocr.student_detail_video.recognize.v1", taskUid: "video-1", generation: 1 },
+      queue: "video",
+    },
+    {
+      kind: "an uploaded image",
+      task: { type: "ocr.image.recognize.v1", taskUid: "image-1", generation: 1 },
+      queue: "shared",
+    },
+    {
+      kind: "a student image",
+      task: { type: "ocr.student_detail_image.recognize.v1", taskUid: "student-image-1", generation: 1 },
+      queue: "shared",
+    },
+  ] as const;
+
+  function outboxClient(task: unknown) {
+    return createClient((sql) => {
+      if (sql.includes('select "id" from "ocr_outbox"')) return [[1]];
+      if (sql.includes('returning "uid", "payload", "attempts"')) return [["outbox-1", task, 0]];
+      return [];
+    }).client;
+  }
+
+  it.each(routed)("sends $kind to the $queue queue binding only", async ({ task, queue }) => {
+    const sends = {
+      shared: jest.fn(async (_body: unknown, _options?: unknown) => undefined),
+      video: jest.fn(async (_body: unknown, _options?: unknown) => undefined),
+      live: jest.fn(async (_body: unknown, _options?: unknown) => undefined),
+    };
+    const client = outboxClient(task);
+
+    await expect(
+      publishPendingOcrOutbox(
+        createEnv({
+          OCR_TASKS: { send: sends.shared } as unknown as Queue,
+          OCR_VIDEO_TASKS: { send: sends.video } as unknown as Queue,
+          OCR_LIVE_TASKS: { send: sends.live } as unknown as Queue,
+        }),
+        25,
+        { createClient: () => client },
+      ),
+    ).resolves.toBe(1);
+
+    for (const [name, send] of Object.entries(sends)) {
+      if (name === queue) expect(send).toHaveBeenCalledWith(task, { contentType: "json" });
+      else expect(send).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each(routed)("posts $kind to the $queue Queue REST endpoint in local E2E development", async ({ task, queue }) => {
+    const fetchQueue = jest.fn(async (_input: Parameters<typeof fetch>[0], _init?: Parameters<typeof fetch>[1]) =>
+      Response.json({ success: true }),
+    );
+    const client = outboxClient(task);
+    const base = "https://api.cloudflare.com/client/v4/accounts/account/queues";
+
+    await expect(
+      publishPendingOcrOutbox(
+        createEnv({
+          OCR_TASKS: { send: jest.fn() } as unknown as Queue,
+          OCR_QUEUE_API_URL: `${base}/shared`,
+          OCR_VIDEO_QUEUE_API_URL: `${base}/video`,
+          OCR_LIVE_QUEUE_API_URL: `${base}/live`,
+          OCR_QUEUE_API_TOKEN: "queue-token",
+        }),
+        25,
+        { createClient: () => client, fetch: fetchQueue as unknown as typeof fetch },
+      ),
+    ).resolves.toBe(1);
+
+    expect(fetchQueue).toHaveBeenCalledTimes(1);
+    expect(fetchQueue).toHaveBeenCalledWith(
+      `${base}/${queue}/messages`,
+      expect.objectContaining({ body: JSON.stringify({ body: task, content_type: "json" }) }),
+    );
   });
 });

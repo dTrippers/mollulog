@@ -1,59 +1,82 @@
 import {
-  InformationCircleIcon,
+  ArrowsRightLeftIcon,
+  ChartBarIcon,
+  FilmIcon,
+  MagnifyingGlassIcon,
   QueueListIcon,
-  ShieldCheckIcon,
+  RectangleGroupIcon,
   TrophyIcon,
-  VideoCameraIcon,
+  UserGroupIcon,
 } from "@heroicons/react/24/outline";
 import dayjs from "dayjs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
-import { Link, Outlet, useLoaderData, useLocation, useNavigate, useSearchParams } from "react-router";
-import { createPageErrorBoundary, Page, type PagePanelProps } from "~/components/features/layout";
-import { RaidSelector } from "~/components/features/raids";
-import { FilterButtons } from "~/components/primitives";
+import { Link, Outlet, useLoaderData, useLocation, useNavigate, useRouteError, useSearchParams } from "react-router";
+import { DefenseTypeLabel } from "~/components/v2/features/raid-records/RaidRecordBits";
+import { RaidSelector } from "~/components/v2/features/raids/RaidSelector";
+import {
+  AsideLinks,
+  type MobileActionLink,
+  PageHeader,
+  PageMain,
+  ScreenNavigation,
+  ScreenNavigationFocusScope,
+  ScreenNavigationToolbar,
+  type ScreenTabItem,
+  V2Page,
+} from "~/components/v2/layout";
+import { v2FocusRing } from "~/components/v2/layout/styles";
+import { Button } from "~/components/v2/primitives/Button";
+import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { findCurrentOrClosestRaidSchedule, raidTypeToParam } from "~/domain/raid";
 import { WALKTHROUGH_TIMELINE_DIFFICULTIES } from "~/domain/walkthrough-timeline";
 import type { Defense } from "~/graphql/graphql";
-import { routeError } from "~/lib/http-errors";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { routeError } from "~/lib/http-errors";
+import { normalizeRouteError } from "~/lib/route-error";
 import { canonicalLink, socialMeta } from "~/lib/seo";
-import { defenseTypeColor, defenseTypeLocale, difficultyLocale, raidTypeLocale } from "~/locales/ko";
+import { cn } from "~/lib/utils";
+import { difficultyLocale, raidTypeLocale } from "~/locales/ko";
+import type { RaidType } from "~/models/content.d";
 import { getRaidDefenseTypeSetByQuery, getRaidDefenseTypeSetKey, type RaidDefenseTypeSet } from "~/models/raid";
 import { buildRaidYoutubeSearchUrl, getVideoDateRange } from "~/models/raid-videos";
 import { loadRaidSeasonPage } from "~/views/raid";
+import { getRaidSeasonReturnUid, readFutureDetailNavigationState } from "./futures._components/futures-navigation";
 import { useFutureDetailReturn } from "./futures._components/use-futures-navigation";
+import { RaidSeasonFrame, RaidSeasonFrameContext } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
+import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/RaidUnavailableState";
+import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 
-function getDefenseTypeSetLabel(defenseTypeSet: RaidDefenseTypeSet) {
-  return defenseTypeSet.defenseTypes.map((defenseType) => defenseTypeLocale[defenseType]).join(" / ");
-}
-
+// Null for a season BAQL has no defense types for yet (a JP schedule created from a notice, before its battles).
 function getAvailableDefenseTypeSet(
   defenseTypeSets: RaidDefenseTypeSet[],
   requestedDefenseTypeSet: string | null,
   requestedDefenseType: string | null,
-): RaidDefenseTypeSet {
-  return (
-    getRaidDefenseTypeSetByQuery(defenseTypeSets, requestedDefenseTypeSet, requestedDefenseType) ?? defenseTypeSets[0]
-  );
+): RaidDefenseTypeSet | null {
+  return getRaidDefenseTypeSetByQuery(defenseTypeSets, requestedDefenseTypeSet, requestedDefenseType);
+}
+
+function defenseTypeSetKey(defenseTypeSet: RaidDefenseTypeSet | null): string | null {
+  return defenseTypeSet ? getRaidDefenseTypeSetKey(defenseTypeSet) : null;
 }
 
 export const loader = async ({ request, context, params }: LoaderFunctionArgs) => {
   const { env } = context.cloudflare;
+  assertRaidSeasonPageType(params.raidType);
   const { raidType, seasonIndex } = params;
-  if (!raidType || !seasonIndex) {
-    throw routeError(404, "raid.not_found", "총력전/대결전 정보를 찾을 수 없어요");
+  if (!seasonIndex) {
+    throw routeError(404, "raid.not_found", "총력전·대결전 정보를 찾을 수 없어요");
   }
 
   const parsedSeasonIndex = Number.parseInt(seasonIndex, 10);
   if (Number.isNaN(parsedSeasonIndex)) {
-    throw routeError(404, "raid.not_found", "총력전/대결전 정보를 찾을 수 없어요");
+    throw routeError(404, "raid.not_found", "총력전·대결전 정보를 찾을 수 없어요");
   }
 
   const { currentRaid, allRaids, signedIn } = await loadRaidSeasonPage(env, request, raidType, parsedSeasonIndex);
 
   if (!currentRaid) {
-    throw routeError(404, "raid.not_found", "총력전/대결전 정보를 찾을 수 없어요");
+    throw routeError(404, "raid.not_found", "총력전·대결전 정보를 찾을 수 없어요");
   }
 
   const videoDateRange = await getVideoDateRange(env, currentRaid);
@@ -80,8 +103,11 @@ export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
 
   const { currentRaid } = data;
   const since = dayjs(currentRaid.startAt);
-  const title = `${raidTypeLocale[currentRaid.raidType as keyof typeof raidTypeLocale] ?? currentRaid.raidType} 시즌 #${currentRaid.seasonIndex} ${currentRaid.raidBoss.name}(${since.year()}년 ${since.month() + 1}월) 정보`;
-  const description = `${since.year()}년 ${since.month() + 1}월에 진행${dayjs(currentRaid.endAt).isAfter(dayjs()) ? "될" : "된"} ${raidTypeLocale[currentRaid.raidType as keyof typeof raidTypeLocale] ?? currentRaid.raidType} ${currentRaid.raidBoss.name}의 상위권 순위, 학생 통계, 공략 영상 정보 등을 확인해보세요.`;
+  const raidTypeName = raidTypeLocale[currentRaid.raidType as keyof typeof raidTypeLocale] ?? currentRaid.raidType;
+  // A boss BAQL has no name for in any language leaves its name out.
+  const bossName = currentRaid.raidBoss.name;
+  const title = `${[raidTypeName, "시즌", `#${currentRaid.seasonIndex}`, bossName].filter(Boolean).join(" ")}(${since.year()}년 ${since.month() + 1}월) 정보`;
+  const description = `${since.year()}년 ${since.month() + 1}월에 진행${dayjs(currentRaid.endAt).isAfter(dayjs()) ? "될" : "된"} ${[raidTypeName, bossName].filter(Boolean).join(" ")}의 상위권 순위, 학생 통계, 공략 영상 정보 등을 확인해 보세요.`;
   return [
     { title: `${title} | 몰루로그` },
     { name: "description", content: description },
@@ -90,19 +116,110 @@ export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
   ];
 };
 
-export const ErrorBoundary = createPageErrorBoundary({
-  title: "총력전 정보",
-  description: "일본 서버에서 개최된 총력전/대결전의 최상위권 편성, 통계, 공략 영상 정보를 확인할 수 있어요",
-});
+// A failed season keeps the page frame and shows the route's public message with a reload.
+export function ErrorBoundary() {
+  const normalized = normalizeRouteError(useRouteError());
+  return (
+    <V2Page width="wide">
+      <PageHeader back={{ title: "총력전·대결전", to: "/raids" }} title={normalized.title} />
+      <PageMain>
+        <section className="flex flex-col gap-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p">
+          <StatusNotice tone="danger">{normalized.message}</StatusNotice>
+          <div>
+            <Button variant="secondary" onClick={() => window.location.reload()}>
+              새로고침
+            </Button>
+          </div>
+        </section>
+      </PageMain>
+    </V2Page>
+  );
+}
 
 export type RaidPageContext = {
   currentRaid: Awaited<ReturnType<typeof loader>>["currentRaid"];
   allRaids: Awaited<ReturnType<typeof loader>>["allRaids"];
   defenseType: Defense;
   defenseTypeSet: RaidDefenseTypeSet;
-  setPanel: (panel: PagePanelProps) => void;
   signedIn: boolean;
+  // The season's path, such as /raids/total-assault/79, and the query that keeps the chosen defense type across screens.
+  raidPath: string;
+  defenseQuery: string;
+  linkState: unknown;
+  // The guide links the Aside lists, for screens that repeat them; the YouTube search is null without a date range.
+  timelinesUrl: string;
+  youtubeSearchUrl: string | null;
+  // The overview's distribution chart reports the query it wrote into the address.
+  onChartAddressChange: (search: string) => void;
 };
+
+const SCREENS = [
+  { key: "overview", path: "", text: "시즌 개요", Icon: ChartBarIcon },
+  { key: "students", path: "/students", text: "학생 메타", Icon: UserGroupIcon },
+  { key: "combos", path: "/combos", text: "인기 조합", Icon: RectangleGroupIcon },
+  { key: "ranks", path: "/ranks", text: "상위권 편성 탐색", Icon: TrophyIcon },
+  { key: "compare", path: "/compare", text: "시즌 비교", Icon: ArrowsRightLeftIcon },
+] as const;
+
+function buildDefenseQuery(defenseTypeSet: RaidDefenseTypeSet | null, multipleSets: boolean): string {
+  if (!defenseTypeSet || !multipleSets) return "";
+  const query = new URLSearchParams({
+    defenseTypeSet: getRaidDefenseTypeSetKey(defenseTypeSet),
+    defenseType: defenseTypeSet.primaryDefenseType,
+  });
+  return query.toString();
+}
+
+function withQuery(path: string, query: string) {
+  return query ? `${path}?${query}` : path;
+}
+
+// The defense type sets of a season with more than one, each with its armor stripes and difficulty.
+function DefenseTypeSwitcher({
+  defenseTypeSets,
+  selectedKey,
+  onSelect,
+}: {
+  defenseTypeSets: RaidDefenseTypeSet[];
+  selectedKey: string | null;
+  onSelect: (defenseTypeSet: RaidDefenseTypeSet) => void;
+}) {
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-1 rounded-lg bg-v2-surface p-2">
+      <legend className="sr-only">방어 타입</legend>
+      {defenseTypeSets.map((defenseTypeSet) => {
+        const key = getRaidDefenseTypeSetKey(defenseTypeSet);
+        const selected = key === selectedKey;
+        return (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onSelect(defenseTypeSet)}
+            className={cn(
+              "flex min-h-v2-row-min cursor-pointer items-center gap-2 rounded-md px-v2-row-x py-v2-row-y text-left text-sm v2-interaction-transition",
+              selected
+                ? "bg-v2-hover font-semibold text-v2-fg"
+                : "text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg",
+              v2FocusRing,
+            )}
+          >
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+              {defenseTypeSet.defenseTypes.map((defenseType) => (
+                <DefenseTypeLabel key={defenseType} defenseType={defenseType} />
+              ))}
+            </span>
+            {defenseTypeSet.difficulty ? (
+              <span className="shrink-0 text-xs text-v2-fg-tertiary">
+                {difficultyLocale[defenseTypeSet.difficulty] ?? defenseTypeSet.difficulty}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}
 
 export default function RaidPage() {
   const { currentRaid, currentOrClosestRaid, allRaids, signedIn, youtubeSearchDateRange } =
@@ -111,7 +228,21 @@ export default function RaidPage() {
   const location = useLocation();
   const { pathname } = location;
   const [searchParams, setSearchParams] = useSearchParams();
+  // The distribution chart keeps its view (difficulty, range) in the address with history.replaceState, which the
+  // router does not see. Until the next navigation, the page reads the query the chart reported instead of the router's.
+  const [chartAddress, setChartAddress] = useState<{ locationKey: string; search: string } | null>(null);
+  const locationKey = location.key;
+  const onChartAddressChange = useCallback(
+    (search: string) =>
+      setChartAddress((current) =>
+        current?.locationKey === locationKey && current.search === search ? current : { locationKey, search },
+      ),
+    [locationKey],
+  );
+  const pageSearchParams =
+    chartAddress?.locationKey === locationKey ? new URLSearchParams(chartAddress.search) : searchParams;
   const raidPath = `/raids/${raidTypeToParam(currentRaid.raidType)}/${currentRaid.seasonIndex}`;
+  const raidTypeLabel = raidTypeLocale[currentRaid.raidType as keyof typeof raidTypeLocale] ?? currentRaid.raidType;
   const currentOrClosestRaidPath = currentOrClosestRaid
     ? `/raids/${raidTypeToParam(currentOrClosestRaid.raidType)}/${currentOrClosestRaid.seasonIndex}`
     : null;
@@ -120,27 +251,13 @@ export default function RaidPage() {
     : null;
   const showCurrentOrClosestRaidLink = currentOrClosestRaidPath !== null && currentOrClosestRaidPath !== raidPath;
   const { navigationState, verifiedFutureReturn, returnToFutures } = useFutureDetailReturn(
-    currentRaid.uid,
+    getRaidSeasonReturnUid(readFutureDetailNavigationState(location.state), currentRaid),
     location.state,
     (delta) => navigate(delta),
   );
   const futureLinkState = navigationState ? location.state : undefined;
-  const backward = verifiedFutureReturn
-    ? {
-        title: "미래시",
-        to: "/futures",
-        onClick: returnToFutures,
-      }
-    : undefined;
 
-  const [panel, setPanel] = useState<PagePanelProps | undefined>(undefined);
-  useEffect(() => {
-    if (pathname !== `${raidPath}/ranks` && pathname !== `${raidPath}/videos`) {
-      setPanel(undefined);
-    }
-  }, [pathname, raidPath]);
-
-  const [selectedDefenseTypeSet, setDefenseTypeSet] = useState<RaidDefenseTypeSet>(() =>
+  const [selectedDefenseTypeSet, setDefenseTypeSet] = useState<RaidDefenseTypeSet | null>(() =>
     getAvailableDefenseTypeSet(
       currentRaid.defenseTypeSets,
       searchParams.get("defenseTypeSet"),
@@ -153,11 +270,12 @@ export default function RaidPage() {
       searchParams.get("defenseTypeSet"),
       searchParams.get("defenseType"),
     );
-    if (getRaidDefenseTypeSetKey(selectedDefenseTypeSet) !== getRaidDefenseTypeSetKey(nextDefenseTypeSet)) {
+    if (defenseTypeSetKey(selectedDefenseTypeSet) !== defenseTypeSetKey(nextDefenseTypeSet)) {
       setDefenseTypeSet(nextDefenseTypeSet);
     }
   }, [currentRaid.defenseTypeSets, searchParams, selectedDefenseTypeSet]);
 
+  const selectedDefenseTypeSetKey = defenseTypeSetKey(selectedDefenseTypeSet);
   const selectDefenseTypeSet = (defenseTypeSet: RaidDefenseTypeSet) => {
     if (getRaidDefenseTypeSetKey(defenseTypeSet) === selectedDefenseTypeSetKey) return;
     setDefenseTypeSet(defenseTypeSet);
@@ -166,136 +284,160 @@ export default function RaidPage() {
         const next = new URLSearchParams(prev);
         next.set("defenseTypeSet", getRaidDefenseTypeSetKey(defenseTypeSet));
         next.set("defenseType", defenseTypeSet.primaryDefenseType);
+        // The distribution chart's view (difficulty, range) belongs to the defense type it was chosen on.
         next.delete("difficulty");
+        next.delete("range");
         return next;
       },
       { replace: true, state: futureLinkState },
     );
     trackGoogleAnalyticsEvent("filter_apply", { scope: "raids", filter: "defenseTypeSet" });
   };
-  const selectedDefenseTypeSetKey = getRaidDefenseTypeSetKey(selectedDefenseTypeSet);
-  const selectedDefense = selectedDefenseTypeSet.primaryDefenseType;
-  const youtubeSearchUrl = youtubeSearchDateRange
-    ? buildRaidYoutubeSearchUrl({
-        raidType: currentRaid.raidType,
-        bossName: currentRaid.raidBoss.nameJa,
-        defenseType: selectedDefense,
-        from: youtubeSearchDateRange.from,
-        to: youtubeSearchDateRange.to,
-      })
-    : null;
+  const selectedDefense = selectedDefenseTypeSet?.primaryDefenseType ?? null;
+  const multipleSets = currentRaid.defenseTypeSets.length > 1;
+  const defenseQuery = buildDefenseQuery(selectedDefenseTypeSet, multipleSets);
+
+  // The search names a defense type, so a season without one has no search link.
+  const youtubeSearchUrl =
+    youtubeSearchDateRange && selectedDefense
+      ? buildRaidYoutubeSearchUrl({
+          raidType: currentRaid.raidType,
+          bossName: currentRaid.raidBoss.nameJa,
+          defenseType: selectedDefense,
+          from: youtubeSearchDateRange.from,
+          to: youtubeSearchDateRange.to,
+        })
+      : null;
   const timelineSearchParams = new URLSearchParams({
     bossUid: currentRaid.raidBoss.uid,
     terrain: currentRaid.terrain,
-    defenseType: selectedDefense,
   });
-  const selectedDifficulty = searchParams.get("difficulty");
+  if (selectedDefense) timelineSearchParams.set("defenseType", selectedDefense);
+  const selectedDifficulty = pageSearchParams.get("difficulty");
   if (selectedDifficulty && WALKTHROUGH_TIMELINE_DIFFICULTIES.some((difficulty) => difficulty === selectedDifficulty)) {
     timelineSearchParams.set("difficulty", selectedDifficulty);
   }
+  const timelinesUrl = `/timelines?${timelineSearchParams.toString()}`;
+  const videosUrl = withQuery(`${raidPath}/videos`, defenseQuery);
 
-  return (
-    <Page
-      title={`${raidTypeLocale[currentRaid.raidType as keyof typeof raidTypeLocale] ?? currentRaid.raidType} 정보`}
-      description="총력전/대결전의 편성, 통계, 공략 영상 정보를 확인할 수 있어요"
-      enableContentViewTransition
-      backward={backward}
-      belowTitle={
-        <RaidSelector
-          raids={allRaids}
-          currentRaid={currentRaid ?? null}
-          belowSelector={
-            showCurrentOrClosestRaidLink ? (
-              <Link
-                to={currentOrClosestRaidPath}
-                className="mt-2 block text-right text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                {`이번 개최 ${currentOrClosestRaidTypeLabel}으로 이동 →`}
-              </Link>
-            ) : null
-          }
-        />
-      }
-      panels={panel ? [panel] : undefined}
-      links={
-        youtubeSearchUrl
-          ? [
-              {
-                Icon: VideoCameraIcon,
-                title: "YouTube에서 영상 검색",
-                shortTitle: "YouTube 검색",
-                description: "일본 서버 개최 시점의 영상을 확인해보세요",
-                to: youtubeSearchUrl,
-              },
-            ]
-          : undefined
-      }
-      contentWidth={pathname.endsWith("/videos") ? "full" : "narrow"}
-      maxWidth={pathname.endsWith("/videos") ? "wide" : "default"}
-      screens={[
-        {
-          text: "시즌 통계",
-          description: "플래티넘 클리어 점수 및 통계 정보",
-          Icon: InformationCircleIcon,
-          link: raidPath,
-          active: pathname === raidPath,
-          linkState: futureLinkState,
-        },
-        {
-          text: "상위권 편성",
-          Icon: TrophyIcon,
-          description: "상위권 편성 정보를 학생/성장도로 찾기",
-          link: `${raidPath}/ranks`,
-          active: pathname === `${raidPath}/ranks`,
-          linkState: futureLinkState,
-        },
-        {
-          text: "영상",
-          Icon: VideoCameraIcon,
-          description: "공략 영상과 해당 영상에서 사용한 편성 정보 확인",
-          link: `${raidPath}/videos`,
-          active: pathname === `${raidPath}/videos`,
-          linkState: futureLinkState,
-        },
-        {
-          text: "타임라인 (β)",
-          Icon: QueueListIcon,
-          description: "선생님들이 공유한 공략 타임라인 정보",
-          link: `/timelines?${timelineSearchParams.toString()}`,
-          active: false,
-        },
-      ]}
-    >
-      {currentRaid.defenseTypeSets.length > 1 && !pathname.endsWith("/compare") && (
-        <div className="my-4">
-          <FilterButtons
-            surface="page"
-            key={`filters-${currentRaid.uid}`}
-            Icon={ShieldCheckIcon}
-            buttonProps={currentRaid.defenseTypeSets.map((defenseTypeSet) => ({
-              text: getDefenseTypeSetLabel(defenseTypeSet),
-              subText: defenseTypeSet.difficulty ? difficultyLocale[defenseTypeSet.difficulty] : undefined,
-              color: defenseTypeColor[defenseTypeSet.primaryDefenseType],
-              active: getRaidDefenseTypeSetKey(defenseTypeSet) === selectedDefenseTypeSetKey,
-              onToggle: () => selectDefenseTypeSet(defenseTypeSet),
-            }))}
-            exclusive
-            atLeastOne
-          />
-        </div>
-      )}
-      <Outlet
-        context={
-          {
-            currentRaid,
-            allRaids,
-            defenseType: selectedDefense,
-            defenseTypeSet: selectedDefenseTypeSet,
-            setPanel,
-            signedIn,
-          } satisfies RaidPageContext
+  const screens: ScreenTabItem[] = SCREENS.map((screen) => {
+    const path = `${raidPath}${screen.path}`;
+    return {
+      key: screen.key,
+      text: screen.text,
+      Icon: screen.Icon,
+      link: withQuery(path, defenseQuery),
+      linkState: futureLinkState,
+      active: pathname === path || (screen.path === "" && pathname === `${raidPath}/`),
+    };
+  });
+
+  const seasonControls = (
+    <div className="flex flex-col gap-v2-block-gap">
+      <RaidSelector
+        raids={allRaids}
+        currentRaid={currentRaid}
+        belowSelector={
+          showCurrentOrClosestRaidLink ? (
+            <Link
+              to={currentOrClosestRaidPath}
+              className={cn(
+                "self-end rounded text-xs font-medium text-v2-fg-tertiary hover:text-v2-fg v2-interaction-transition",
+                v2FocusRing,
+              )}
+            >
+              {`이번 개최 ${currentOrClosestRaidTypeLabel}으로 이동 →`}
+            </Link>
+          ) : null
         }
       />
-    </Page>
+      {multipleSets ? (
+        <DefenseTypeSwitcher
+          defenseTypeSets={currentRaid.defenseTypeSets}
+          selectedKey={selectedDefenseTypeSetKey}
+          onSelect={selectDefenseTypeSet}
+        />
+      ) : null}
+    </div>
+  );
+
+  const guideLinkItems = [
+    { key: "videos", title: "수집 영상", Icon: FilmIcon, to: videosUrl, linkState: futureLinkState },
+    { key: "timelines", title: "공략/택틱 영상", Icon: QueueListIcon, to: timelinesUrl },
+    ...(youtubeSearchUrl
+      ? [{ key: "youtube", title: "YouTube 검색", Icon: MagnifyingGlassIcon, to: youtubeSearchUrl }]
+      : []),
+  ];
+  const mobileLinks: MobileActionLink[] = [
+    { key: "videos", title: "수집 영상", shortTitle: "영상", Icon: FilmIcon, to: videosUrl },
+    { key: "timelines", title: "공략/택틱 영상", shortTitle: "공략", Icon: QueueListIcon, to: timelinesUrl },
+    ...(youtubeSearchUrl
+      ? [
+          {
+            key: "youtube",
+            title: "YouTube 검색",
+            shortTitle: "YouTube",
+            Icon: MagnifyingGlassIcon,
+            to: youtubeSearchUrl,
+          },
+        ]
+      : []),
+  ];
+
+  const pageBack = verifiedFutureReturn
+    ? { title: "미래시", onClick: returnToFutures }
+    : { title: "총력전·대결전", to: "/raids" };
+
+  const frame = {
+    seasonControls,
+    navigation: <ScreenNavigation items={screens} />,
+    guideLinks: (
+      <section aria-labelledby="raid-guide-links" className="flex flex-col gap-1">
+        <h2 id="raid-guide-links" className="px-v2-row-x text-xs font-semibold text-v2-fg-tertiary">
+          공략 · 영상
+        </h2>
+        <AsideLinks items={guideLinkItems} />
+      </section>
+    ),
+    mobileLinks,
+  };
+
+  return (
+    <V2Page width="wide">
+      <PageHeader
+        title={`${raidTypeLabel} 정보`}
+        description="총력전·대결전의 편성, 통계, 공략 영상 정보를 확인할 수 있어요"
+        back={pageBack}
+      />
+      <RaidSeasonFrameContext.Provider value={frame}>
+        <ScreenNavigationFocusScope>
+          <ScreenNavigationToolbar items={screens} compact />
+          {selectedDefenseTypeSet && selectedDefense ? (
+            <Outlet
+              context={
+                {
+                  currentRaid,
+                  allRaids,
+                  defenseType: selectedDefense,
+                  defenseTypeSet: selectedDefenseTypeSet,
+                  signedIn,
+                  raidPath,
+                  defenseQuery,
+                  linkState: futureLinkState,
+                  timelinesUrl,
+                  youtubeSearchUrl,
+                  onChartAddressChange,
+                } satisfies RaidPageContext
+              }
+            />
+          ) : (
+            // Every screen reads the season by a defense type: its statistics, top parties, videos and comparison.
+            <RaidSeasonFrame>
+              <RaidUnavailableState raidType={currentRaid.raidType as RaidType} />
+            </RaidSeasonFrame>
+          )}
+        </ScreenNavigationFocusScope>
+      </RaidSeasonFrameContext.Provider>
+    </V2Page>
   );
 }

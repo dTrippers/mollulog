@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 const mockGetActiveSensei = jest.fn<(env: Env, request: Request) => Promise<{ id: number } | null>>();
 const mockGetStudentDetailData = jest.fn<(env: Env, uid: string) => Promise<unknown>>();
 const mockGetRecruitedStudents = jest.fn<(env: Env, senseiId: number) => Promise<unknown[]>>();
+const mockGetStudentRelationshipStoryRows = jest.fn<(uid: string) => Promise<unknown>>();
 const mockGetRelationshipLevels =
   jest.fn<(env: Env, senseiId: number, studentIds: readonly string[]) => Promise<unknown[]>>();
 const mockGetStudentStateWriteMode = jest.fn<(env: Env) => Promise<"legacy" | "nullable">>();
@@ -26,7 +27,35 @@ const mockGetStudentDetailContent =
       knowledgeLookupError: unknown | null;
     }>
   >();
+const mockGetRowsListingStudent =
+  jest.fn<
+    (
+      env: Env,
+      studentUid: string,
+      options: { ctx?: unknown },
+    ) => Promise<
+      Array<{
+        id: number;
+        timelineContentUid: string;
+        recruitmentGroupUid: string;
+        nonPickupStudentUids: string[] | null;
+      }>
+    >
+  >();
+const mockReadStudentRecruitmentPages = jest.fn<
+  (
+    env: Env,
+    studentUid: string,
+    groupUids: readonly string[],
+    options: { ctx?: unknown },
+  ) => Promise<Array<{ timelineContentUid: string; pickup: boolean }>>
+>(async () => []);
+const mockGetTimelineContentsByUids = jest.fn<
+  (env: Env, uids: string[], options: { ctx?: unknown }) => Promise<unknown[]>
+>(async () => []);
+const mockGetStudentRecruitmentGroupUids = jest.fn<(env: Env, studentUid: string) => Promise<string[]>>(async () => []);
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+const mockGetEventContentsList = jest.fn<(env: Env) => Promise<unknown[]>>(async () => []);
 
 jest.mock("~/auth/authenticator.server", () => ({
   getActiveSensei: mockGetActiveSensei,
@@ -34,6 +63,7 @@ jest.mock("~/auth/authenticator.server", () => ({
 
 jest.mock("~/models/student", () => ({
   getStudentDetailData: mockGetStudentDetailData,
+  getStudentRelationshipStoryRows: mockGetStudentRelationshipStoryRows,
 }));
 
 jest.mock("~/models/recruited-student", () => ({
@@ -59,10 +89,29 @@ jest.mock("~/models/student-grading-tag.server", () => ({
 
 jest.mock("~/models/timeline-content.server", () => ({
   getTimelineContentsByRecruitmentGroupUids: mockGetTimelineContentsByRecruitmentGroupUids,
+  getTimelineContentsByUids: mockGetTimelineContentsByUids,
+  // No raid row has a forecast season, so the Korean-server season list is BAQL's gl list.
+  getAllRaidRows: jest.fn(async () => []),
+}));
+
+jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
+  getPostgresConfirmedRecruitmentGroupRowsListingStudent: mockGetRowsListingStudent,
+}));
+
+jest.mock("~/models/recruitment-pages.server", () => ({
+  readStudentRecruitmentPages: mockReadStudentRecruitmentPages,
+}));
+
+jest.mock("~/models/recruitment", () => ({
+  getStudentRecruitmentGroupUids: mockGetStudentRecruitmentGroupUids,
 }));
 
 jest.mock("~/views/student-detail-content.server", () => ({
   getStudentDetailContent: mockGetStudentDetailContent,
+}));
+
+jest.mock("~/models/event-content", () => ({
+  getEventContentsList: mockGetEventContentsList,
 }));
 
 jest.mock("~/lib/observability.server", () => ({
@@ -89,10 +138,11 @@ beforeEach(() => {
     student: {
       uid: "student-a",
       released: true,
-      studentVariant: { primaryStudent: { uid: "student-a", recruitments: [] } },
+      studentVariant: { primaryStudent: { uid: "student-a" } },
       character: { studentVariants: [{ primaryStudent: { uid: "student-a" } }] },
     },
   });
+  mockGetStudentRelationshipStoryRows.mockResolvedValue([]);
   mockGetRecruitedStudents.mockResolvedValue([]);
   mockGetRelationshipLevels.mockResolvedValue([]);
   mockGetStudentStateWriteMode.mockResolvedValue("legacy");
@@ -100,6 +150,7 @@ beforeEach(() => {
   mockGetStudentGradingsByStudentWithUsers.mockResolvedValue([]);
   mockGetTagCountsByStudent.mockResolvedValue([]);
   mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([]);
+  mockGetRowsListingStudent.mockResolvedValue([]);
   mockGetStudentDetailContent.mockResolvedValue({
     publishedSummary: null,
     publishedSummaryError: null,
@@ -118,11 +169,12 @@ describe("student detail loader for a multiclass form", () => {
         name: "폼 2",
         released: true,
         studentVariant: {
-          primaryStudent: { uid: "form-1", recruitments: [{ recruitmentGroup: { uid: "group-1" } }] },
+          primaryStudent: { uid: "form-1" },
         },
         character: { studentVariants: [{ primaryStudent: { uid: "form-1" } }] },
       },
     });
+    mockGetStudentRecruitmentGroupUids.mockResolvedValueOnce(["group-1"]);
     mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([
       {
         uid: "pickup-1",
@@ -131,7 +183,7 @@ describe("student detail loader for a multiclass form", () => {
         endAt: "2026-10-27T02:00:00.000Z",
         imageUrl: null,
         recruitmentGroupUid: "group-1",
-        recruitmentStudentUids: ["form-1"],
+        recruitmentGroupStudentUids: ["form-1"],
       },
     ]);
 
@@ -141,6 +193,7 @@ describe("student detail loader for a multiclass form", () => {
       request: new Request("https://mollulog.test/students/form-2"),
     } as never);
 
+    expect(mockGetStudentRecruitmentGroupUids).toHaveBeenCalledWith(env, "form-1");
     expect(mockGetTimelineContentsByRecruitmentGroupUids).toHaveBeenCalledWith(env, ["group-1"], { ctx: undefined });
     expect(result.recruitments.map(({ uid }) => uid)).toEqual(["pickup-1"]);
     expect(mockGetTagCountsByStudent).toHaveBeenCalledWith(env, "form-1");
@@ -237,5 +290,290 @@ describe("student detail loader published summary", () => {
       failure,
       expect.objectContaining({ studentUid: "student-a" }),
     );
+  });
+});
+
+describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 student", () => {
+  // 케이 (10135): a student of a GL banner of 5th-fes, and listed by MolluLog's row 71 of 5-5th-fes.
+  const contents = [
+    {
+      uid: "5th-fes",
+      name: "페스 모집",
+      startAt: "2026-06-09T02:00:00.000Z",
+      endAt: "2026-06-16T02:00:00.000Z",
+      imageUrl: null,
+      recruitmentGroupUid: "5th-fes",
+      recruitmentGroupStudentUids: null,
+    },
+    {
+      uid: "5-5th-fes",
+      name: "페스 모집",
+      startAt: "2026-11-24T02:00:00.000Z",
+      endAt: "2026-12-01T02:00:00.000Z",
+      imageUrl: null,
+      recruitmentGroupUid: "5-5th-fes",
+      recruitmentGroupStudentUids: null,
+    },
+  ];
+
+  beforeEach(() => {
+    mockGetStudentDetailData.mockResolvedValue({
+      studentCatalog: {},
+      student: {
+        uid: "10135",
+        name: "케이",
+        released: true,
+        studentVariant: { primaryStudent: { uid: "10135" } },
+        character: { studentVariants: [{ primaryStudent: { uid: "10135" } }] },
+      },
+    });
+    mockGetStudentRecruitmentGroupUids.mockResolvedValue(["5th-fes"]);
+  });
+
+  it("lists the pages of the student's GL banner groups and of the rows that list it", async () => {
+    mockGetRowsListingStudent.mockResolvedValueOnce([
+      { id: 71, timelineContentUid: "5-5th-fes", recruitmentGroupUid: "5-5th-fes", nonPickupStudentUids: ["10135"] },
+    ]);
+    mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce(contents);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockGetRowsListingStudent).toHaveBeenCalledWith(env, "10135", { ctx: undefined });
+    expect(mockGetTimelineContentsByRecruitmentGroupUids).toHaveBeenCalledWith(env, ["5th-fes", "5-5th-fes"], {
+      ctx: undefined,
+    });
+    expect(result.recruitments.map(({ uid }) => uid)).toEqual(["5th-fes", "5-5th-fes"]);
+    // Featured by its GL banner on 5th-fes, only listed as 픽업 외 모집 가능 on 5-5th-fes.
+    expect(result.recruitments.map(({ uid, pickup }) => [uid, pickup])).toEqual([
+      ["5th-fes", true],
+      ["5-5th-fes", false],
+    ]);
+  });
+
+  it("lists only the pages of the student's GL banner groups when no row lists the student", async () => {
+    mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([contents[0]]);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockGetTimelineContentsByRecruitmentGroupUids).toHaveBeenCalledWith(env, ["5th-fes"], { ctx: undefined });
+    expect(result.recruitments.map(({ uid }) => uid)).toEqual(["5th-fes"]);
+  });
+
+  it("lists the pages of forecast periods and handed-out runs", async () => {
+    const forecastPage = {
+      uid: "art-on-strings",
+      name: "예정 이벤트",
+      startAt: "2027-03-09T02:00:00.000Z",
+      endAt: "2027-03-23T02:00:00.000Z",
+      imageUrl: null,
+      contentType: "event",
+      recruitmentGroupUid: null,
+      recruitmentGroupStudentUids: null,
+    };
+    mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([contents[0]]);
+    mockReadStudentRecruitmentPages.mockResolvedValueOnce([{ timelineContentUid: "art-on-strings", pickup: true }]);
+    mockGetTimelineContentsByUids.mockResolvedValueOnce([forecastPage]);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockReadStudentRecruitmentPages).toHaveBeenCalledWith(env, "10135", ["5th-fes"], { ctx: undefined });
+    expect(mockGetTimelineContentsByRecruitmentGroupUids).toHaveBeenCalledWith(env, ["5th-fes"], { ctx: undefined });
+    expect(mockGetTimelineContentsByUids).toHaveBeenCalledWith(env, ["art-on-strings"], { ctx: undefined });
+    expect(result.recruitments.map(({ uid }) => uid)).toEqual(["5th-fes", "art-on-strings"]);
+    // The forecast page features the student, and its content type picks the icon of a row without an image.
+    expect(result.recruitments[1]).toEqual(
+      expect.objectContaining({ uid: "art-on-strings", pickup: true, contentType: "event" }),
+    );
+  });
+
+  it("passes whether each page is endless, so 모집 일정 does not read an endless page's timeline end as its end", async () => {
+    // 호시노 "아카이브 모집" (archive-pickup-1) is endless, with a timeline end of 2025-09-30.
+    const archive = {
+      ...contents[0],
+      uid: "archive-pickup-1",
+      name: "아카이브 모집",
+      startAt: "2025-09-23T02:00:00.000Z",
+      endAt: "2025-09-30T02:00:00.000Z",
+      endless: true,
+    };
+    mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([{ ...contents[0], endless: false }, archive]);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.recruitments).toEqual([
+      expect.objectContaining({ uid: "5th-fes", until: "2026-06-16T02:00:00.000Z", endless: false }),
+      expect.objectContaining({ uid: "archive-pickup-1", until: "2025-09-30T02:00:00.000Z", endless: true }),
+    ]);
+  });
+
+  it("shows a page that points at BAQL content with the rule's dates, not the stored ones", async () => {
+    // The stored row was entered as a forecast; BAQL's GL schedule of the run opens 90 minutes later and ends a day later.
+    const linked = {
+      ...contents[0],
+      uid: "5th-fes-event",
+      contentType: "event",
+      contentUid: "860",
+      runType: "first",
+      endless: false,
+      confirmed: false,
+    };
+    mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValueOnce([linked]);
+    mockGetEventContentsList.mockResolvedValueOnce([
+      {
+        uid: "860",
+        schedules: [
+          { region: "jp", runType: "first", startAt: "2025-12-09T03:00:00.000Z", endAt: "2025-12-23T03:00:00.000Z" },
+          { region: "gl", runType: "first", startAt: "2026-06-09T03:30:00.000Z", endAt: "2026-06-17T03:00:00.000Z" },
+        ],
+      },
+    ]);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockGetEventContentsList).toHaveBeenCalledTimes(1);
+    expect(result.recruitments).toEqual([
+      expect.objectContaining({
+        uid: "5th-fes-event",
+        since: "2026-06-09T03:30:00.000Z",
+        until: "2026-06-17T03:00:00.000Z",
+      }),
+    ]);
+  });
+
+  it("fails the page when the rows cannot be read", async () => {
+    mockGetRowsListingStudent.mockRejectedValueOnce(new Error("database unavailable"));
+
+    await expect(loader(createLoaderArgs())).rejects.toThrow("database unavailable");
+  });
+});
+
+describe("student detail loader 인연 스토리", () => {
+  function withStudent(released: boolean) {
+    mockGetStudentDetailData.mockResolvedValueOnce({
+      studentCatalog: {},
+      student: {
+        uid: "student-a",
+        released,
+        studentVariant: { primaryStudent: { uid: "student-a" } },
+        character: { studentVariants: [{ primaryStudent: { uid: "student-a" } }] },
+      },
+    });
+  }
+  const row = (uid: string, episode: number, title: string | null) => ({
+    uid,
+    episode,
+    favorRank: episode * 5,
+    pyroxeneAmount: 40,
+    memoryLobby: false,
+    title,
+  });
+
+  it("returns the JP episodes in BAQL's order", async () => {
+    withStudent(true);
+    mockGetStudentRelationshipStoryRows.mockResolvedValueOnce([row("jp-1", 1, "첫 화"), row("jp-2", 2, "둘째 화")]);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockGetStudentRelationshipStoryRows).toHaveBeenCalledWith("student-a");
+    expect(result.relationshipStoriesStatus).toBe("available");
+    expect(result.relationshipStories).toEqual([
+      { uid: "jp-1", episode: 1, title: "첫 화", favorRank: 5, pyroxeneAmount: 40, memoryLobby: false },
+      { uid: "jp-2", episode: 2, title: "둘째 화", favorRank: 10, pyroxeneAmount: 40, memoryLobby: false },
+    ]);
+  });
+
+  it("lists the episodes of a student not released on the Korean server the same way, with no mark", async () => {
+    withStudent(false);
+    mockGetStudentRelationshipStoryRows.mockResolvedValueOnce([row("jp-1", 1, "첫 화")]);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.relationshipStoriesStatus).toBe("available");
+    expect(result.relationshipStories).toEqual([
+      { uid: "jp-1", episode: 1, title: "첫 화", favorRank: 5, pyroxeneAmount: 40, memoryLobby: false },
+    ]);
+  });
+
+  it.each([
+    [
+      "a GraphQL error",
+      () => Promise.reject(new Error("Field 'relationshipStories' doesn't exist on type 'StudentVariant'")),
+    ],
+    ["a transport failure", () => Promise.reject(new TypeError("fetch failed"))],
+    ["a timeout", () => Promise.reject(new DOMException("The operation timed out.", "TimeoutError"))],
+    ["no student where StudentDetail returned one", () => Promise.resolve(null)],
+    ["an episode without a Korean title", () => Promise.resolve([row("jp-1", 1, null)])],
+    ["an episode with a blank Korean title", () => Promise.resolve([row("jp-1", 1, " ")])],
+  ])("keeps the page and marks only the stories failed on %s", async (_, read) => {
+    withStudent(true);
+    mockGetStudentRelationshipStoryRows.mockImplementationOnce(read);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.relationshipStoriesStatus).toBe("failed");
+    expect(result.relationshipStories).toBeNull();
+    expect(result.student.uid).toBe("student-a");
+    expect(logger.error).toHaveBeenCalledWith("Failed to load student relationship stories", expect.anything());
+  });
+
+  it("reports the stories available with their list when the read succeeds", async () => {
+    withStudent(true);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.relationshipStoriesStatus).toBe("available");
+    expect(result.relationshipStories).toEqual([]);
+  });
+
+  it("starts the page's other reads while the story read is still pending", async () => {
+    withStudent(true);
+    let resolveStories: (value: unknown) => void = () => {};
+    mockGetStudentRelationshipStoryRows.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveStories = resolve;
+        }),
+    );
+
+    const pending = loader(createLoaderArgs());
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(mockGetStudentDetailContent).toHaveBeenCalled();
+    expect(mockGetStudentGradingsByStudentWithUsers).toHaveBeenCalled();
+    expect(mockGetTagCountsByStudent).toHaveBeenCalled();
+
+    resolveStories([]);
+    await expect(pending).resolves.toMatchObject({ relationshipStoriesStatus: "available", relationshipStories: [] });
+  });
+
+  it("returns 404 without an unhandled rejection when the story read fails before an absent student resolves", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      let resolveDetail: (value: unknown) => void = () => {};
+      mockGetStudentDetailData.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveDetail = resolve;
+          }),
+      );
+      mockGetStudentRelationshipStoryRows.mockRejectedValueOnce(new Error("story read failed"));
+
+      const pending = loader(createLoaderArgs());
+      // Let the story read reject while StudentDetail is still pending.
+      await new Promise((resolve) => setImmediate(resolve));
+      resolveDetail({ studentCatalog: {}, student: null });
+
+      await expect(pending).rejects.toMatchObject({
+        data: { error: { code: "student.not_found" } },
+        init: { status: 404 },
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 });

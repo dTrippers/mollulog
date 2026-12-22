@@ -1,10 +1,25 @@
 import type { AnyVariables, OperationResult, TypedDocumentNode } from "urql";
 import { createClient, fetchExchange } from "urql";
+import { baqlAuthorizationHeaders } from "~/lib/baql/api-key";
 import { getIoWatchdogContext, watchIo } from "~/lib/io-watchdog";
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
 import { isTimeoutError, TimeoutError } from "~/lib/with-timeout";
 
 const BAQL_TIMEOUT_MS = RUNTIME_TIMEOUTS.baql.query;
+
+// The Worker's `BAQL_API_KEY` secret, handed over by each Worker entry module (`workers/app.ts`, `workers/cron.ts`)
+// when it loads. This module is also reachable from browser code, so it must not read the Worker env itself.
+let configuredApiKey: { value: string | undefined } | null = null;
+
+/** Sets the `BAQL_API_KEY` value every BAQL request sends; an empty or missing value sends requests without a key. */
+export function configureBaqlApiKey(value: string | undefined): void {
+  configuredApiKey = { value };
+}
+
+function authHeaders(): Record<string, string> {
+  if (configuredApiKey === null) throw new Error("The BAQL API key was not configured by the Worker entry module.");
+  return baqlAuthorizationHeaders(configuredApiKey.value);
+}
 
 export async function runQuery<Data = unknown, Variables extends AnyVariables = AnyVariables>(
   query: TypedDocumentNode<Data, Variables>,
@@ -17,11 +32,12 @@ export async function runQuery<Data = unknown, Variables extends AnyVariables = 
     variableKeys: Object.keys(variables ?? {}).sort(),
     url,
   };
+  const headers = authHeaders();
   const controller = new AbortController();
   const client = createClient({
     url,
     exchanges: [fetchExchange],
-    fetchOptions: () => ({ signal: controller.signal }),
+    fetchOptions: () => ({ signal: controller.signal, headers }),
     preferGetMethod: false,
   });
   let timeoutError: TimeoutError | null = null;

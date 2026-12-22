@@ -38,7 +38,9 @@ export function RaidSeasonSelect({
     const trimmed = query.trim().replace(/^#/, "");
     if (!trimmed) return options;
     return options.filter(
-      (option) => String(option.seasonIndex) === trimmed || hangul.search(option.boss.name, trimmed) >= 0,
+      (option) =>
+        String(option.seasonIndex) === trimmed ||
+        (option.boss.name !== null && hangul.search(option.boss.name, trimmed) >= 0),
     );
   }, [options, query]);
   const close = () => {
@@ -55,7 +57,11 @@ export function RaidSeasonSelect({
         aria-expanded={open}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        aria-label={value ? `시즌 #${value.seasonIndex} ${value.boss.name}, 바꾸기` : "시즌 선택"}
+        aria-label={
+          value
+            ? `${[`시즌 #${value.seasonIndex}`, value.boss.name].filter(Boolean).join(" ")}, 바꾸기`
+            : "시즌 선택"
+        }
         onClick={() => setOpen((current) => !current)}
         className={cn(
           "relative flex min-h-11 w-full max-w-[28.75rem] cursor-pointer items-center gap-2 overflow-hidden rounded-md border border-v2-control-border bg-v2-surface py-1.5 pr-2 pl-3 text-left hover:border-v2-control-border-strong v2-interaction-transition",

@@ -30,7 +30,7 @@ function FeaturedContentMedia({ content }: { content: FutureViewContent }) {
           hidden: content.isSpoiler,
           isRaid: content.raid !== null,
           boss: content.raid?.boss ?? null,
-          logoContentUid: content.logoContentUid,
+          eventImage: content.eventImage,
         })
       }
       contentType={content.contentType}

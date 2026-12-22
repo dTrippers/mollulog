@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import protobuf from "protobufjs";
 import { Defense } from "~/graphql/graphql";
 import { fetchProtobuf } from "~/lib/ranks/base";
-import { convertRangeStats, fetchRangeStats } from "~/lib/ranks/range-stats";
+import { convertRangeStats, fetchRangeStats, RANGE_STATS_PROTO_SCHEMA } from "~/lib/ranks/range-stats";
 
 jest.mock("~/lib/ranks/base", () => ({
   RANK_API_BASE_URL: "http://localhost:8080",
@@ -61,6 +62,67 @@ describe("convertRangeStats", () => {
       slotsByTier: [],
       assistsByTier: [],
     });
+  });
+});
+
+describe("range-stats student form usage and impact", () => {
+  const root = protobuf.parse(RANGE_STATS_PROTO_SCHEMA).root;
+  const responseType = root.lookupType("range_stats.RangeStatsResponse");
+
+  function fieldIds(typeName: string): Record<string, number> {
+    return Object.fromEntries(Object.values(root.lookupType(typeName).fields).map((field) => [field.name, field.id]));
+  }
+
+  it("uses the backend's field numbers", () => {
+    expect(fieldIds("range_stats.RangeStudentUsage")).toMatchObject({ formUsage: 5, impact: 6 });
+    expect(fieldIds("range_stats.StudentFormUsage")).toEqual({ studentUid: 1, partyCount: 2, ratio: 3 });
+    expect(fieldIds("range_stats.StudentImpact")).toEqual({
+      medianClearTimeDiffSec: 1,
+      avgPartyCountDiff: 2,
+      withCount: 3,
+      withoutCount: 4,
+    });
+  });
+
+  it("decodes the new fields from protobuf into numbers", () => {
+    const message = responseType.decode(
+      responseType
+        .encode(
+          responseType.create({
+            sampleSize: "10",
+            studentUsage: [
+              {
+                studentUid: "10000",
+                ownCount: "4",
+                assistCount: "1",
+                formUsage: [{ studentUid: "10000", partyCount: "3", ratio: 0.3 }],
+                impact: { medianClearTimeDiffSec: -12.5, avgPartyCountDiff: -0.4, withCount: "5", withoutCount: "5" },
+              },
+            ],
+            oftenUsedParties: [{ count: "3", maxRank: 1, maxScore: "100" }],
+          }),
+        )
+        .finish(),
+    );
+    const result = convertRangeStats(
+      responseType.toObject(message, { defaults: true, arrays: true, longs: String }) as RangeStatsResponse,
+    );
+
+    expect(result.studentUsage[0]).toMatchObject({
+      formUsage: [{ studentUid: "10000", partyCount: 3, ratio: 0.3 }],
+      impact: { medianClearTimeDiffSec: -12.5, avgPartyCountDiff: -0.4, withCount: 5, withoutCount: 5 },
+    });
+  });
+
+  it("gives empty values when an older response has none of the new fields", () => {
+    const result = convertRangeStats({
+      sampleSize: 1,
+      partyCounts: [],
+      studentUsage: [{ studentUid: "10000", ownCount: 1, assistCount: 0 }],
+      oftenUsedParties: [{ count: 1, maxRank: 1, maxScore: 1, parties: [] }],
+    } satisfies RangeStatsResponse);
+
+    expect(result.studentUsage[0]).toMatchObject({ formUsage: [], impact: null });
   });
 });
 

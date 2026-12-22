@@ -15,6 +15,7 @@ import {
   type RewardItem,
 } from "~/domain/event-shop";
 import { type BoxGachaBox, groupBoxGachaBoxes } from "~/domain/event-shop/box-gacha";
+import { cardGameRemaining, cardGameResourceKey, cardGameRunCounts } from "~/domain/event-shop/card-game";
 import { getJankenResourceRoles } from "~/domain/event-shop/janken";
 import { calculateTreasureHuntRoundEstimates } from "~/domain/event-shop/treasure-hunt";
 import { calculateMinigameRewards, hasVariableMinigamePayment } from "~/domain/event-shop/utils";
@@ -24,6 +25,7 @@ import { cn } from "~/lib/utils";
 import {
   boxGachaLocale,
   cardFlipLocale,
+  cardGameLocale,
   jankenLocale,
   minigameDescription,
   roadPuzzleLocale,
@@ -46,13 +48,15 @@ export function ShopMinigameSection({ plan }: { plan: EventShopPlanContext }) {
   const tabLink =
     type === "janken"
       ? { label: "세부 설정", to: `/events/${plan.eventUid}/shop/janken` }
-      : type === "card_flip"
-        ? { label: "전략 비교", to: `/events/${plan.eventUid}/shop/card-flip` }
-        : type === "treasure_hunt"
-          ? { label: "보물찾기 탭", to: `/events/${plan.eventUid}/treasure-hunt` }
-          : type === "road_puzzle"
-            ? { label: "철도 연결 탭", to: roadPuzzleViewerLink(plan, plan.state.minigamePlayCount) }
-            : null;
+      : type === "card_game"
+        ? { label: cardGameLocale.shopCell.detailLink, to: `/events/${plan.eventUid}/shop/card-game` }
+        : type === "card_flip"
+          ? { label: "전략 비교", to: `/events/${plan.eventUid}/shop/card-flip` }
+          : type === "treasure_hunt"
+            ? { label: "보물찾기 탭", to: `/events/${plan.eventUid}/treasure-hunt` }
+            : type === "road_puzzle"
+              ? { label: "철도 연결 탭", to: roadPuzzleViewerLink(plan, plan.state.minigamePlayCount) }
+              : null;
 
   return (
     <ShopSection id="shop-minigame-title" region="minigame">
@@ -73,6 +77,8 @@ export function ShopMinigameSection({ plan }: { plan: EventShopPlanContext }) {
       />
       {type === "janken" ? (
         <JankenCard plan={plan} config={config} />
+      ) : type === "card_game" ? (
+        <CardGameCard plan={plan} config={config} />
       ) : type === "card_flip" ? (
         <CardFlipCard plan={plan} config={config} />
       ) : type === "treasure_hunt" ? (
@@ -409,6 +415,78 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
         ) : null}
       </div>
       <ExpectedRewards caption="기대 획득 개수 · 누적 스코어 보상 포함" rewards={rewards} large />
+    </MinigameCard>
+  );
+}
+
+// The card game's cell: how many settlements and sweeps the saved plan has, what the runs not yet marked settled cost,
+// and the shop currency they pay. The plan itself is edited on the card game tab.
+function CardGameCard({ plan, config }: { plan: EventShopPlanContext; config: MinigameConfig }) {
+  const t = cardGameLocale.shopCell;
+  const cardGame = config.cardGame ?? { status: "unavailable" as const };
+  const cardGameConfig = cardGame.status === "available" ? cardGame.config : null;
+  const calculationPlan = plan.cardGameCalculationPlan;
+  const summary = useMemo(
+    () =>
+      cardGameConfig && calculationPlan
+        ? {
+            counts: cardGameRunCounts(cardGameConfig, calculationPlan),
+            remaining: cardGameRemaining(cardGameConfig, calculationPlan),
+          }
+        : null,
+    [calculationPlan, cardGameConfig],
+  );
+  if (cardGame.status !== "available") {
+    return (
+      <StatusNotice tone={cardGame.status === "invalid" ? "danger" : "neutral"}>
+        {cardGame.status === "invalid" ? cardGameLocale.invalid : cardGameLocale.unavailable}
+      </StatusNotice>
+    );
+  }
+  if (!summary) {
+    return (
+      <MinigameCard>
+        <span className="text-xs text-v2-fg-secondary">{t.noPlan}</span>
+      </MinigameCard>
+    );
+  }
+  const { counts, remaining } = summary;
+  const shopCurrency = plan.cardGameShop?.currency ?? null;
+  const shopSupply = shopCurrency
+    ? (remaining.rewards.find((reward) => cardGameResourceKey(reward) === cardGameResourceKey(shopCurrency))
+        ?.quantity ?? 0)
+    : 0;
+  const { resource: entry } = remaining.entry;
+  return (
+    <MinigameCard>
+      <div className="flex flex-col gap-0.5">
+        <span className="text-[0.8125rem] font-semibold tabular-nums text-v2-fg">
+          {t.summary(counts.settlements, counts.sweeps)}
+        </span>
+        {counts.settlementsDone + counts.sweepsDone > 0 ? (
+          <span className="text-xs text-v2-fg-tertiary">{t.doneNote(counts.settlementsDone, counts.sweepsDone)}</span>
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        <AmountRow
+          label={<span className="min-w-0 truncate text-v2-fg-secondary">{t.entryRequired}</span>}
+          uid={entry.resourceUid}
+          type={entry.resourceType}
+          imageUrl={entry.imageUrl}
+          name={entry.resourceName}
+          amount={formatCount(remaining.entry.quantity)}
+        />
+        {shopCurrency ? (
+          <AmountRow
+            label={<span className="min-w-0 truncate text-v2-fg-secondary">{t.shopSupply}</span>}
+            uid={shopCurrency.resourceUid}
+            type={shopCurrency.resourceType}
+            imageUrl={shopCurrency.imageUrl}
+            name={shopCurrency.resourceName}
+            amount={formatCount(shopSupply)}
+          />
+        ) : null}
+      </div>
     </MinigameCard>
   );
 }

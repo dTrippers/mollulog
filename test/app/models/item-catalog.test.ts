@@ -195,6 +195,40 @@ describe("item-catalog", () => {
     expect(getGrowthPlannerCatalogResources(resources).map((resource) => resource.uid)).toEqual(["150004", "150000"]);
   });
 
+  it("keeps only skill material artifacts in the growth planner catalog", () => {
+    const resources: ItemCatalogResource[] = [
+      {
+        uid: "100",
+        name: "네브라 디스크 조각",
+        rarity: 1,
+        type: ResourceTypeEnum.Item,
+        category: "material",
+        subCategory: "artifact",
+      },
+      {
+        uid: "293",
+        name: "온전한 위니페소키 스톤",
+        rarity: 4,
+        type: ResourceTypeEnum.Item,
+        category: "material",
+        subCategory: "artifact",
+      },
+      {
+        uid: "200001",
+        name: "산산이 조각난 어른의 카드",
+        rarity: 4,
+        type: ResourceTypeEnum.Item,
+        category: "material",
+        subCategory: "artifact",
+      },
+    ];
+
+    expect(getGrowthPlannerCatalogResourceKindOrder(resources[0])).toBe(GROWTH_RESOURCE_KIND_ORDER.artifact);
+    expect(getGrowthPlannerCatalogResourceKindOrder(resources[1])).toBe(GROWTH_RESOURCE_KIND_ORDER.artifact);
+    expect(getGrowthPlannerCatalogResourceKindOrder(resources[2])).toBeNull();
+    expect(getGrowthPlannerCatalogResources(resources).map((resource) => resource.uid)).toEqual(["100", "293"]);
+  });
+
   it("includes ability release WB items in the growth planner catalog", () => {
     const wbItem: ItemCatalogResource = {
       uid: "2000",

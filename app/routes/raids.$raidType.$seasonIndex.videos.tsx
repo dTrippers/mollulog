@@ -1,20 +1,34 @@
-import { FunnelIcon } from "@heroicons/react/24/outline";
+import { ArrowTopRightOnSquareIcon, FunnelIcon } from "@heroicons/react/24/outline";
 import { useEffect, useMemo, useState } from "react";
 import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useOutletContext } from "react-router";
+import { Link, useLoaderData, useOutletContext, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { buildRaidPartyStudentMap, getMaxLevelAt, RaidVideosScreen } from "~/components/features/raids";
+import { FormationTierBadge } from "~/components/v2/features/raid-formations/FormationParts";
+import { RaidVideosScreen } from "~/components/v2/features/raids/RaidVideosScreen";
+import { PanelSheet } from "~/components/v2/layout";
+import { v2ButtonClassName } from "~/components/v2/primitives/Button";
+import { RemovableChip } from "~/components/v2/primitives/RemovableChip";
 import { raidTypeFromParam, raidTypeToParam } from "~/domain/raid";
+import { EXACT_PARTY_SEARCH_PARAM, parseExactParties, partiesContainExactParties } from "~/domain/raid-exact-parties";
+import { canClearWithRecruitedTiers } from "~/domain/raid-formation";
+import { buildRaidPartyStudentMap, type PartySlotView } from "~/domain/raid-party";
 import { getFilterableRaidDifficulties, getRaidDifficultyScoreRange, parseDifficulty } from "~/domain/raid-score";
-import { fetchRaidVideos } from "~/lib/ranks";
-import { getRaidDefenseTypeSetByQuery, getRaidDefenseTypeSetKey, getRaidScheduleByTypeAndSeason } from "~/models/raid";
-import { getRaidVideoParties, parseVideoSort, RAID_VIDEOS_PAGE_SIZE } from "~/models/raid-videos";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { getRaidDefenseTypeSetByQuery } from "~/models/raid";
+import { getKoreanRaidScheduleByTypeAndSeason } from "~/models/raid-season.server";
+import { getRaidVideoParties, parseVideoSort, RAID_VIDEOS_PAGE_SIZE } from "~/models/raid-videos";
+import { getRaidVideos } from "~/models/raid-videos.server";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
+import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidVideosPanel from "./raids.$raidType.$seasonIndex._components/RaidVideosPanel";
+import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 import { useRaidVideosFeed } from "./raids.$raidType.$seasonIndex._components/useRaidVideosFeed";
+
+const FILTER_PANEL_ID = "raid-videos-filter";
+// The guide links beside the title, as buttons like every other cross-screen action on the season pages.
+const headerLinkClassName = v2ButtonClassName({ variant: "secondary", size: "sm" });
 
 function createErrorResponse(message: string, status: number) {
   return new Response(JSON.stringify({ error: { message } }), {
@@ -24,20 +38,21 @@ function createErrorResponse(message: string, status: number) {
 }
 
 export const loader = async ({ params, request, context }: LoaderFunctionArgs) => {
-  const { env } = context.cloudflare;
+  assertRaidSeasonPageType(params.raidType);
+  const { env, ctx } = context.cloudflare;
   const { raidType, seasonIndex } = params;
   if (!raidType || !seasonIndex) {
-    throw createErrorResponse("총력전/대결전 정보를 찾을 수 없어요", 404);
+    throw createErrorResponse("총력전·대결전 정보를 찾을 수 없어요", 404);
   }
 
   const parsedSeasonIndex = Number.parseInt(seasonIndex, 10);
   if (Number.isNaN(parsedSeasonIndex)) {
-    throw createErrorResponse("총력전/대결전 정보를 찾을 수 없어요", 404);
+    throw createErrorResponse("총력전·대결전 정보를 찾을 수 없어요", 404);
   }
 
-  const currentRaid = await getRaidScheduleByTypeAndSeason(env, raidTypeFromParam(raidType), parsedSeasonIndex);
+  const currentRaid = await getKoreanRaidScheduleByTypeAndSeason(env, raidTypeFromParam(raidType), parsedSeasonIndex);
   if (!currentRaid) {
-    throw createErrorResponse("총력전/대결전 정보를 찾을 수 없어요", 404);
+    throw createErrorResponse("총력전·대결전 정보를 찾을 수 없어요", 404);
   }
 
   const url = new URL(request.url);
@@ -60,17 +75,27 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
   const recruitedStudentTiers = sensei ? await getRecruitedStudentTiers(env, sensei.id) : {};
   const allStudents = buildRaidPartyStudentMap(rawAllStudents, studentForms);
 
+  // A season without defense type sets (a JP season created from a notice, before the client import gives its battles)
+  // renders the parent's unavailable state instead of this tab, so its videos are not fetched.
+  if (currentRaid.defenseTypeSets.length === 0) {
+    return { initialData: null, allStudents, recruitedStudentTiers, hasRecruitedStudentData: sensei !== null };
+  }
+
   try {
-    const initialData = await fetchRaidVideos({
-      raidType: currentRaid.raidType,
-      boss: currentRaid.raidBoss.uid,
-      defenseType: defenseTypeSet?.primaryDefenseType,
-      scoreGte: scoreRange?.gte,
-      scoreLt: scoreRange?.lt,
-      limit: RAID_VIDEOS_PAGE_SIZE,
-      offset: 0,
-      sort,
-    });
+    const initialData = await getRaidVideos(
+      env,
+      {
+        raidType: currentRaid.raidType,
+        boss: currentRaid.raidBoss.uid,
+        defenseType: defenseTypeSet?.primaryDefenseType,
+        scoreGte: scoreRange?.gte,
+        scoreLt: scoreRange?.lt,
+        limit: RAID_VIDEOS_PAGE_SIZE,
+        offset: 0,
+        sort,
+      },
+      { ctx },
+    );
     return {
       initialData,
       allStudents,
@@ -83,25 +108,33 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
 };
 
 export default function RaidVideos() {
-  const { currentRaid, defenseType, defenseTypeSet, setPanel } = useOutletContext<RaidPageContext>();
+  const {
+    currentRaid,
+    defenseType,
+    defenseTypeSet,
+    raidPath,
+    defenseQuery,
+    linkState,
+    timelinesUrl,
+    youtubeSearchUrl,
+  } = useOutletContext<RaidPageContext>();
   const { initialData, allStudents, recruitedStudentTiers, hasRecruitedStudentData } = useLoaderData<typeof loader>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { allVideos, hasMore, isLoading, loadingRef, difficulty, setDifficulty, sort, setSort } = useRaidVideosFeed({
     initialData,
     raidType: raidTypeToParam(currentRaid.raidType),
     seasonIndex: currentRaid.seasonIndex,
     defenseType,
+    linkState,
   });
   const [onlyWithParty, setOnlyWithParty] = useState(true);
   const [showUnrecruitedStudents, setShowUnrecruitedStudents] = useState(true);
+  const exactParties = useMemo(() => parseExactParties(searchParams), [searchParams]);
   const filterableDifficulties = useMemo(
     () => getFilterableRaidDifficulties(defenseTypeSet.difficulty),
     [defenseTypeSet.difficulty],
   );
-  const ranksSearchParams = new URLSearchParams({
-    defenseTypeSet: getRaidDefenseTypeSetKey(defenseTypeSet),
-    defenseType,
-  });
-  const ranksPath = `/raids/${raidTypeToParam(currentRaid.raidType)}/${currentRaid.seasonIndex}/ranks?${ranksSearchParams.toString()}`;
+  const ranksPath = defenseQuery ? `${raidPath}/ranks?${defenseQuery}` : `${raidPath}/ranks`;
 
   useEffect(() => {
     if (difficulty && !filterableDifficulties.includes(difficulty)) {
@@ -109,59 +142,115 @@ export default function RaidVideos() {
     }
   }, [difficulty, filterableDifficulties, setDifficulty]);
   const visibleVideos = useMemo(
-    () => (onlyWithParty ? allVideos.filter((video) => getRaidVideoParties(video).length > 0) : allVideos),
-    [allVideos, onlyWithParty],
+    () =>
+      allVideos.filter((video) => {
+        const parties = getRaidVideoParties(video);
+        if (onlyWithParty && parties.length === 0) return false;
+        if (exactParties.length === 0) return true;
+        return partiesContainExactParties(
+          parties.map((party) => party.slots.map((slot) => slot.studentUid)),
+          exactParties,
+        );
+      }),
+    [allVideos, onlyWithParty, exactParties],
   );
 
-  useEffect(() => {
-    setPanel({
-      title: "필터 및 정렬",
-      Icon: FunnelIcon,
-      children: (
-        <RaidVideosPanel
-          difficulty={difficulty}
-          filterableDifficulties={filterableDifficulties}
-          onDifficultyChange={setDifficulty}
-          sort={sort}
-          onSortChange={setSort}
-          onlyWithParty={onlyWithParty}
-          onOnlyWithPartyChange={(value) => {
-            if (value !== onlyWithParty) {
-              setOnlyWithParty(value);
-              trackGoogleAnalyticsEvent("filter_apply", { scope: "raid_videos", filter: "onlyWithParty" });
-            }
-          }}
-          showUnrecruitedStudents={showUnrecruitedStudents}
-          onShowUnrecruitedStudentsChange={setShowUnrecruitedStudents}
-          canShowUnrecruitedStudents={hasRecruitedStudentData}
-        />
-      ),
-    });
-  }, [
-    difficulty,
-    filterableDifficulties,
-    hasRecruitedStudentData,
-    onlyWithParty,
-    setDifficulty,
-    setPanel,
-    setSort,
-    showUnrecruitedStudents,
-    sort,
-  ]);
+  const studentForms = useMemo(() => {
+    const forms: Record<string, { primaryUid: string }> = {};
+    for (const [uid, student] of Object.entries(allStudents)) {
+      if (student.primaryUid) forms[uid] = { primaryUid: student.primaryUid };
+    }
+    return forms;
+  }, [allStudents]);
+  const tierBadgeFor = (parties: PartySlotView[][]) => {
+    const slots = parties.flat().flatMap((slot) => (slot.uid ? [{ uid: slot.uid, tier: slot.tier }] : []));
+    return canClearWithRecruitedTiers(slots, recruitedStudentTiers, studentForms) ? <FormationTierBadge /> : null;
+  };
+
+  const filterPanel = (
+    <PanelSheet panelId={FILTER_PANEL_ID} title="필터 및 정렬" Icon={FunnelIcon}>
+      <RaidVideosPanel
+        difficulty={difficulty}
+        filterableDifficulties={filterableDifficulties}
+        onDifficultyChange={setDifficulty}
+        sort={sort}
+        onSortChange={setSort}
+        onlyWithParty={onlyWithParty}
+        onOnlyWithPartyChange={(value) => {
+          if (value !== onlyWithParty) {
+            setOnlyWithParty(value);
+            trackGoogleAnalyticsEvent("filter_apply", { scope: "raid_videos", filter: "onlyWithParty" });
+          }
+        }}
+        showUnrecruitedStudents={showUnrecruitedStudents}
+        onShowUnrecruitedStudentsChange={setShowUnrecruitedStudents}
+        canShowUnrecruitedStudents={hasRecruitedStudentData}
+      />
+    </PanelSheet>
+  );
 
   return (
-    <RaidVideosScreen
-      videos={visibleVideos}
-      hasMore={hasMore}
-      isLoading={isLoading}
-      loadingRef={loadingRef}
-      allStudents={allStudents}
-      maxLevel={getMaxLevelAt(currentRaid.startAt ?? new Date())}
-      recruitedStudentTiers={recruitedStudentTiers}
-      showUnrecruitedStudents={hasRecruitedStudentData && showUnrecruitedStudents}
-      ranksPath={ranksPath}
-      raidType={currentRaid.raidType}
-      emptyText={onlyWithParty ? "편성 정보가 있는 공략 영상이 없어요" : undefined}
-    />
+    <RaidSeasonFrame
+      filterPanel={filterPanel}
+      mobilePanels={[{ panelId: FILTER_PANEL_ID, title: "필터 및 정렬", shortTitle: "필터", Icon: FunnelIcon }]}
+    >
+      <section aria-labelledby="raid-videos-title" className="flex flex-col gap-v2-block-gap">
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 id="raid-videos-title" className="text-lg font-bold text-v2-fg">
+              수집 영상
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to={timelinesUrl} className={headerLinkClassName}>
+                공략/택틱 영상 →
+              </Link>
+              {youtubeSearchUrl ? (
+                <a href={youtubeSearchUrl} target="_blank" rel="noopener noreferrer" className={headerLinkClassName}>
+                  YouTube 검색
+                  <ArrowTopRightOnSquareIcon className="size-3.5" aria-hidden="true" />
+                </a>
+              ) : null}
+            </div>
+          </div>
+          <p className="text-sm text-v2-fg-secondary">편성 정보는 자동 분류되어 정확하지 않을 수 있어요.</p>
+        </div>
+        {exactParties.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            <RemovableChip
+              label={`${exactParties.length.toLocaleString()}개 파티가 모두 일치하는 영상`}
+              ariaLabel="정확한 편성 해제"
+              onRemove={() =>
+                setSearchParams(
+                  (previous) => {
+                    const next = new URLSearchParams(previous);
+                    next.delete(EXACT_PARTY_SEARCH_PARAM);
+                    return next;
+                  },
+                  { replace: true, preventScrollReset: true, state: linkState },
+                )
+              }
+            />
+          </div>
+        ) : null}
+        <RaidVideosScreen
+          videos={visibleVideos}
+          hasMore={hasMore}
+          isLoading={isLoading}
+          loadingRef={loadingRef}
+          allStudents={allStudents}
+          recruitedStudentTiers={hasRecruitedStudentData && showUnrecruitedStudents ? recruitedStudentTiers : null}
+          ranksPath={ranksPath}
+          raidType={currentRaid.raidType}
+          tierBadgeFor={hasRecruitedStudentData ? tierBadgeFor : undefined}
+          emptyText={
+            exactParties.length > 0
+              ? "이 편성의 공략 영상이 없어요"
+              : onlyWithParty
+                ? "편성 정보가 있는 공략 영상이 없어요"
+                : undefined
+          }
+        />
+      </section>
+    </RaidSeasonFrame>
   );
 }

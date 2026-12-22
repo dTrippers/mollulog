@@ -8,8 +8,10 @@ import {
 import { type ApPlannerState, normalizeApPlannerState } from "~/domain/ap-planner";
 import type { EventShopState } from "~/domain/event-shop-state";
 import { DEFAULT_GROWTH_SORT_ORDER, type GrowthSortOrder, isGrowthSortOrder } from "~/domain/growth-planner";
+import type { CardGamePlan } from "~/domain/event-shop/card-game";
 import {
   type JankenPlannerEntry,
+  normalizeCardGamePlan,
   normalizeJankenPlannerProgress,
   type PlannerStateDocumentV1,
 } from "~/domain/planner-state";
@@ -25,6 +27,13 @@ export class InvalidJankenPlannerEntryError extends Error {
   constructor() {
     super("Invalid planner entry.");
     this.name = "InvalidJankenPlannerEntryError";
+  }
+}
+
+export class InvalidCardGamePlanError extends Error {
+  constructor() {
+    super("Invalid card game plan.");
+    this.name = "InvalidCardGamePlanError";
   }
 }
 
@@ -155,4 +164,47 @@ export async function saveJankenPlannerEntry(
     },
     { ...options, retryable: true },
   );
+}
+
+// Thrown inside the save's transaction to leave without writing; it carries the plan that is stored.
+class StaleCardGamePlanSignal extends Error {
+  constructor(readonly stored: CardGamePlan) {
+    super("The stored card game plan is newer.");
+  }
+}
+
+/**
+ * Saves the card game plan of one shop state when its `editedAt` is newer than the stored plan's; otherwise it writes
+ * nothing and returns the stored plan. A request that arrives late (a save in flight when the page left, then the save the
+ * page sent on leaving) can then not overwrite the newer edit. A stored plan without a stamp is the oldest. The comparison
+ * and the write run in the same transaction, which holds the user's planner state lock.
+ */
+export async function saveCardGamePlan(
+  env: Pick<Env, "HYPERDRIVE">,
+  userId: number,
+  shopStateUid: string,
+  submitted: CardGamePlan,
+  options: PlannerStateDatabaseOptions = {},
+): Promise<CardGamePlan> {
+  const plan = normalizeCardGamePlan(submitted);
+  if (!plan || plan.editedAt === undefined) throw new InvalidCardGamePlanError();
+  const { editedAt } = plan;
+  try {
+    return await updatePostgresPlannerStateDocument(
+      env,
+      userId,
+      async (_tx, document) => {
+        const stored = document.cardGameProgress?.[shopStateUid] ?? null;
+        if (stored && (stored.editedAt ?? -1) >= editedAt) throw new StaleCardGamePlanSignal(stored);
+        return {
+          document: { ...document, cardGameProgress: { ...document.cardGameProgress, [shopStateUid]: plan } },
+          result: plan,
+        };
+      },
+      { ...options, retryable: true },
+    );
+  } catch (error) {
+    if (error instanceof StaleCardGamePlanSignal) return error.stored;
+    throw error;
+  }
 }

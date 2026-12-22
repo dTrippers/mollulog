@@ -13,7 +13,9 @@ import { getDeveloperScopeSummary, type ApiScope } from "~/domain/mollulog-api-s
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { createOAuthApplication, getOAuthApplications, OAuthApplicationInputError } from "~/models/mollulog-oauth";
 import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
+import { OAUTH_GUIDE_ANCHOR } from "./developers._components/OAuthGuide";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction = () => [{ title: "새 애플리케이션 | 몰루로그" }];
 
@@ -23,6 +25,9 @@ export const headers: HeadersFunction = ({ parentHeaders }) => {
   responseHeaders.set("Cache-Control", privateHeaders["Cache-Control"]);
   return responseHeaders;
 };
+
+// Creates an OAuth application for the signed-in person.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;
@@ -129,7 +134,7 @@ export default function NewDeveloperApplication() {
             <RevealedField label="Client Secret" value={result.clientSecret} />
             <footer className="flex flex-wrap items-center justify-end gap-4">
               <Link
-                to="/developers/docs#oauth"
+                to={`/developers/applications#${OAUTH_GUIDE_ANCHOR}`}
                 className="text-sm font-medium text-v2-link underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
                 {...getV2LinkTransitionProps("crossfade")}
               >

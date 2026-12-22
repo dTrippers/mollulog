@@ -7,6 +7,7 @@ import { useGuestPlanner, usePyroxeneScheduleItems } from "~/components/features
 import { usePyroxeneTimeline } from "~/components/features/futures/usePyroxeneTimeline";
 import Page from "~/components/features/layout/Page";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { timelineContentEventImage } from "~/domain/event-image";
 import { createDefaultEventShopState, type EventShopState } from "~/domain/event-shop-state";
 import {
   type AccountEventShopPlanLookup,
@@ -47,7 +48,7 @@ import { EMPTY_RECRUITMENT_STACKS } from "~/domain/pyroxene-recruitment-goal";
 import { extractPyroxeneTimelineBaseUid, getPyroxeneGameDayStartAt } from "~/domain/pyroxene-sources";
 import type { PyroxeneTimelineEventData } from "~/domain/pyroxene-timeline";
 import type { GuestPlannerSnapshot } from "~/lib/guest-planner.client";
-import { eventIconImageUrl } from "~/models/assets";
+import { eventIconImageUrls } from "~/models/assets";
 import { saveIntegratedPlannerRecruitmentPlan } from "~/models/integrated-planner";
 import { isPlannerStateRevisionConflictError, PLANNER_STATE_REVISION_CONFLICT_MESSAGE } from "~/models/planner-state";
 import {
@@ -137,7 +138,10 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
         (content): content is Extract<PyroxenePlannerContent, { kind: "event" }> =>
           content.kind === "event" && content.uid === eventUid,
       );
-      if (!event?.recruitmentGroupUid) return response(false, "선택한 모집 일정을 확인할 수 없어요.", 404);
+      // A content with a BAQL group, or with a recruitment of its own (a forecast period or a handed-out student).
+      if (!event || (!event.recruitmentGroupUid && event.recruitments.length === 0)) {
+        return response(false, "선택한 모집 일정을 확인할 수 없어요.", 404);
+      }
       const availableStudentUids = new Set(
         contents.flatMap((content) =>
           content.kind !== "event"
@@ -657,8 +661,8 @@ export default function IntegratedPlannerRoute() {
     const getTimelineImages = (event: (typeof loaderData.timelineEvents)[number]) =>
       event.contentType === "event"
         ? {
-            imageUrl: eventIconImageUrl(event.contentUid, "kr"),
-            fallbackImageUrl: eventIconImageUrl(event.contentUid, "jp"),
+            // The loader's clock, so the server render and the hydration read the same image files.
+            ...eventIconImageUrls(timelineContentEventImage(event, loaderData.now)),
             imageIsTimeline: false,
           }
         : {
@@ -715,7 +719,7 @@ export default function IntegratedPlannerRoute() {
         tags: event.tags,
       }));
     return [...scheduleContents, ...supplementalEvents];
-  }, [loaderData.pyroxeneSchedules, loaderData.timelineEvents, loaderData.timelineEventsStatus]);
+  }, [loaderData.now, loaderData.pyroxeneSchedules, loaderData.timelineEvents, loaderData.timelineEventsStatus]);
   const calculationTimelineItems = useMemo(
     () =>
       localTimelineItems.map((item) => {

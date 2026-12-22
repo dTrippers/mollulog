@@ -42,11 +42,19 @@ export function isEventShopPlanSaveSubmission(
   );
 }
 
+const CARD_GAME_PLAN_PATH = "/api/planner/card-game";
+
+// A card game plan save only stores the plan the page already shows, so no loader has anything new to read.
+export function isCardGamePlanSaveSubmission(args: SubmissionArgs): boolean {
+  return getSubmissionPathname(args.formAction) === CARD_GAME_PLAN_PATH && staysOnPage(args);
+}
+
 // Endpoints whose actions never change what the root loader reads: the session, preferences, and the personal
 // navigation badges (unconsumed coupons, unread feedback replies and notifications). Anything not listed here,
 // including /api/preference and /api/notifications, still revalidates the root.
 const ROOT_INDEPENDENT_ACTION_PATHS = [
   EVENT_SHOP_STATE_PATH,
+  /^\/api\/planner\/card-game$/,
   /^\/api\/community\/posts\/[^/]+\/(likes|comments)$/,
   /^\/api\/timelines\/[^/]+\/likes$/,
   /^\/api\/contents\/[^/]+\/comments$/,
@@ -63,4 +71,16 @@ export function isRootIndependentSubmission(args: SubmissionArgs): boolean {
   return (
     pathname !== null && ROOT_INDEPENDENT_ACTION_PATHS.some((pattern) => pattern.test(pathname)) && staysOnPage(args)
   );
+}
+
+// A load of the feed that is not a submission: switching its post types (only the address's search changes) or the retry
+// of a first page that failed (the same address again). The root loader reads nothing from either, and if the root
+// loader fails too (for example offline), its failure would replace the whole page. Skipping it lets the feed show its own
+// failure in place, with its retry. A submission's revalidation is not a feed load; it follows the submission rules above.
+export function isCommunityFeedLoad({
+  currentUrl,
+  nextUrl,
+  formMethod,
+}: Pick<ShouldRevalidateFunctionArgs, "currentUrl" | "nextUrl" | "formMethod">): boolean {
+  return currentUrl.pathname === "/community" && nextUrl.pathname === "/community" && formMethod === undefined;
 }

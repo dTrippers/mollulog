@@ -4,7 +4,7 @@ import { getAllCoupons } from "~/models/coupon";
 import { getPersonalNavigationState } from "~/models/personal-navigation";
 import { getLatestPostTime } from "~/models/post";
 import { getAllRaidSchedules } from "~/models/raid";
-import { getTimelineContentsByContentTypes } from "~/models/timeline-content.server";
+import { getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 
 jest.mock("~/lib/cache", () => ({
   cacheKey: (category: string, domain: string, version: number, query: string) =>
@@ -36,11 +36,12 @@ jest.mock("~/models/raid", () => ({
   getAllRaidSchedules: jest.fn(),
 }));
 
-jest.mock("~/models/timeline-content.server", () => ({
+jest.mock("~/models/timeline-dates.server", () => ({
   getTimelineContentsByContentTypes: jest.fn(),
-  // Empty stubs for other exports imported from the same module by content.ts.
-  getFutureRaidContents: jest.fn(),
-  getTimelineContents: jest.fn(),
+}));
+jest.mock("~/models/timeline-content.server", () => ({
+  // No raid row has a forecast season, so the Korean-server season list is BAQL's gl list.
+  getAllRaidRows: jest.fn(async () => []),
 }));
 
 // Stub to block cascading imports.
@@ -85,13 +86,12 @@ function event(uid: string, startAt: string, endAt: string | null, runType: "fir
     contentUid: null,
     shopContentUid: null,
     recruitmentGroupUid: null,
-    recruitmentStudentUids: null,
+    recruitmentGroupStudentUids: null,
     confirmed: true,
     isSpoiler: false,
     tags: [],
     earnablePyroxene: null,
     featuredUntil: null,
-    syncedAt: null,
   };
 }
 
@@ -186,12 +186,16 @@ describe("getNavigationBarContents (raw + request-time filter)", () => {
     mockedGetTimelineContentsByContentTypes.mockResolvedValue([]);
     mockedGetAllRaidSchedules.mockResolvedValue([
       {
+        uid: "gl_total_assault_1",
         raidType: "total_assault",
+        jpSchedule: null,
         startAt: "2026-05-11T10:00:00.000Z",
         endAt: "2026-05-11T12:00:00.000Z",
       },
       {
+        uid: "gl_unlimit_1",
         raidType: "unlimit",
+        jpSchedule: null,
         startAt: "2026-05-11T10:00:00.000Z",
         endAt: "2026-05-11T14:00:00.000Z",
       },
@@ -211,21 +215,18 @@ describe("getNavigationBarContents (raw + request-time filter)", () => {
     }
   });
 
-  it("queries timeline_contents with a future window (no 5-year unbounded fetch)", async () => {
+  it("selects the rows not ended by the request time, by their dates by the rule", async () => {
     mockedGetTimelineContentsByContentTypes.mockResolvedValue([]);
 
     jest.useFakeTimers();
     try {
       jest.setSystemTime(new Date("2026-05-11T00:00:00.000Z").getTime());
       await getNavigationBarContents(env);
-      // Regression guard: this must not be called without the endAfter parameter.
       expect(mockedGetTimelineContentsByContentTypes).toHaveBeenCalledWith(
         env,
         ["event", "main_story"],
-        expect.any(String),
-        {
-          ctx: undefined,
-        },
+        { endAtOrAfter: "2026-05-11T00:00:00.000Z" },
+        { forceRefresh: false, ctx: undefined },
       );
     } finally {
       jest.useRealTimers();

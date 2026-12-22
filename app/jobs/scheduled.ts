@@ -1,7 +1,9 @@
+import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { getIoWatchdogContext, watchIo } from "~/lib/io-watchdog";
 import { getLogger } from "~/lib/observability.server";
+import { serializeErrorForLogging } from "~/lib/privacy-scrub";
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
 import { isTimeoutError, withTimeout } from "~/lib/with-timeout";
 import { syncEventContentsList } from "~/models/event-content";
@@ -10,9 +12,10 @@ import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resour
 import { getItemCatalogResources } from "~/models/item-catalog";
 import { getMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
-import { warmRaidCache } from "~/models/raid";
+import { collectRaidVideos } from "~/models/raid-video-collection.server";
+import { migrateProvisionalFavorites } from "~/models/provisional-favorite-migration.server";
+import { warmKoreanRaidCache } from "~/models/raid-season.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
-import { warmRecruitmentCache } from "~/models/recruitment";
 import { getAllStudentsFavoriteItems } from "~/models/resource";
 import { getCampaignFarmingStages } from "~/models/stage";
 import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/models/student";
@@ -26,11 +29,15 @@ type ScheduledJobName =
   | "maintainOcrJobs"
   | "syncYoutubeCommunityPosts"
   | "refreshSourceCaches"
-  | "syncTimelineContents";
+  | "syncTimelineContents"
+  | "migrateProvisionalFavorites"
+  | "collectRaidVideos";
 
 type ScheduledJob = {
   name: ScheduledJobName;
   run: () => Promise<unknown>;
+  // A soft-failing job logs its failure at warn level and does not fail the scheduled run.
+  softFailure?: boolean;
 };
 
 type ScheduledRunContext = {
@@ -57,6 +64,9 @@ const TIMELINE_AUTO_SYNC_MARKER_KEY = cacheKey(
   1,
   cacheQuery({ name: "timeline-contents" }),
 );
+
+const YOUTUBE_SYNC_WINDOW_SECONDS = 60 * 60;
+const YOUTUBE_SYNC_MARKER_KEY = cacheKey("source", "cron-youtube-sync", 1, cacheQuery({ name: "youtube-community-posts" }));
 
 async function runSourceRefreshTasks(tasks: Array<() => Promise<unknown>>, errorMessage: string): Promise<void> {
   const errors: unknown[] = [];
@@ -113,8 +123,8 @@ async function refreshForcedSourceCaches(env: Env, ctx?: ExecutionContext): Prom
   const tasks: Array<() => Promise<unknown>> = [
     () => syncRawStudents(env, true),
     () => syncStudentDirectory(env, true),
-    () => warmRecruitmentCache(env, true),
-    () => warmRaidCache(env, true),
+    () => warmRecruitmentPagesCache(env, true),
+    () => warmKoreanRaidCache(env, true, ctx),
     () => getMainStories(env, true),
     () => getAllStudentsFavoriteItems(env, true),
     () => syncAllTimelineContentsMeta(env, true, { ctx }),
@@ -148,6 +158,18 @@ async function syncTimelineContentsHourly(env: Env, ctx?: ExecutionContext): Pro
   await markKvCacheWindow(env, TIMELINE_AUTO_SYNC_MARKER_KEY);
 }
 
+async function syncYoutubeCommunityPostsHourly(env: Env, ctx?: ExecutionContext): Promise<void> {
+  if (await isKvCacheWindowFresh(env, YOUTUBE_SYNC_MARKER_KEY, YOUTUBE_SYNC_WINDOW_SECONDS)) {
+    return;
+  }
+
+  // Unlike the other hourly jobs, record the window before the attempt: a failed sync waits for
+  // the next hourly window instead of retrying on every 10-minute cron, since YouTube's feed
+  // endpoint fails intermittently and the data is not time-sensitive.
+  await markKvCacheWindow(env, YOUTUBE_SYNC_MARKER_KEY);
+  await syncYoutubeCommunityPosts(env, ctx);
+}
+
 export async function runScheduledJobs(
   env: Env,
   ctx?: ExecutionContext,
@@ -166,9 +188,18 @@ export async function runScheduledJobs(
           },
         ]
       : [
-          { name: "syncYoutubeCommunityPosts", run: () => syncYoutubeCommunityPosts(env, ctx) },
+          {
+            name: "syncYoutubeCommunityPosts",
+            run: () => syncYoutubeCommunityPostsHourly(env, ctx),
+            softFailure: true,
+          },
           { name: "refreshSourceCaches", run: () => refreshSourceCaches(env, ctx) },
           { name: "syncTimelineContents", run: () => syncTimelineContentsHourly(env, ctx) },
+          // Every 10 minutes, as fresh as the forecast banners a page reads: a name BAQL links to a student keeps its
+          // favorites. Favorites no single student takes over fail the job, so the cron failure alert fires.
+          { name: "migrateProvisionalFavorites", run: () => migrateProvisionalFavorites(env, ctx) },
+          // Once a day (its own KV window, marked when a run completes), a bounded part of the run on each tick.
+          { name: "collectRaidVideos", run: () => collectRaidVideos(env, { ctx }) },
         ];
 
   const results = await Promise.allSettled(
@@ -195,6 +226,16 @@ export async function runScheduledJobs(
             "[io-watchdog] timeout",
             getIoWatchdogContext({ label: "scheduled.job", timeoutMs: SCHEDULED_JOB_TIMEOUT_MS, ...context }),
           );
+        }
+        if (job.softFailure) {
+          logger.warn("Scheduled job failed softly", {
+            scheduledJob: job.name,
+            durationMs: Date.now() - startedAt,
+            cron: runContext.cron,
+            scheduledTime: runContext.scheduledTime,
+            error: serializeErrorForLogging(error),
+          });
+          return;
         }
         throw error;
       }

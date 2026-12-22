@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { getProvisionalRecruitmentStudentKey } from "~/domain/recruitment-identity";
 import "../../layout/layout-test-polyfills";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -12,6 +13,8 @@ import { installLayoutTestEnv, setLayoutWidth } from "../../layout/layout-test-e
 
 function makeEntry(onToggleFavorite: (favorited: boolean) => void): FutureStudentEntry {
   return {
+    favoriteKey: "student-1",
+    entryKey: "student-1",
     studentUid: "student-1",
     studentName: "키사키(수영복)",
     attackType: null,
@@ -133,5 +136,43 @@ describe("StudentSlot with an unknown favorited count", () => {
 
     const panel = screen.getByRole("dialog", { name: "키사키 빠른 보기" });
     expect(panel.textContent).toContain("1,284명 등록");
+  });
+});
+
+describe("StudentSlot for a featured student named only by name", () => {
+  beforeEach(() => {
+    installLayoutTestEnv();
+  });
+
+  it("shows the name and takes a favorite, without a student page or completion", () => {
+    setLayoutWidth(1024);
+    const onToggleFavorite = jest.fn();
+    const entry = {
+      ...makeEntry(onToggleFavorite),
+      favoriteKey: getProvisionalRecruitmentStudentKey("シミコ(マジカル)"),
+      entryKey: "featured-name gl_1 0 シミコ(マジカル)",
+      studentUid: null,
+      studentName: "シミコ(マジカル)",
+      recruitmentLabel: "한정 신규",
+      recruitmentType: "limited",
+      rerun: false,
+      favoritedCount: 0,
+      canComplete: true,
+      resultEditLink: null,
+    } as unknown as FutureStudentEntry;
+    render(
+      <MemoryRouter>
+        <V2Page width="wide">
+          <StudentSlot entry={entry} signedIn open onOpenChange={() => {}} />
+        </V2Page>
+      </MemoryRouter>,
+    );
+
+    const panel = screen.getByRole("dialog", { name: "シミコ 빠른 보기" });
+    expect(within(panel).getByText("シミコ(マジカル)")).toBeTruthy();
+    expect(within(panel).queryByRole("link")).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: /관심 학생/ }));
+    expect(onToggleFavorite).toHaveBeenCalledTimes(1);
+    expect(within(panel).queryByRole("button", { name: /모집 완료/ })).toBeNull();
   });
 });

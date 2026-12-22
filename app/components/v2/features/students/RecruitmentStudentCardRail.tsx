@@ -49,7 +49,7 @@ export function RecruitmentStudentCardRail({
       <ul
         ref={listRef}
         className={cn(
-          "flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:flex-wrap md:gap-3 md:overflow-visible md:pb-0",
+          "relative flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:flex-wrap md:gap-3 md:overflow-visible md:pb-0",
           listClassName,
         )}
       >

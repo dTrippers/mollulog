@@ -5,6 +5,7 @@ import {
   apPlannerStateHasData,
   normalizeApPlannerState,
 } from "~/domain/ap-planner";
+import type { CardGamePlan } from "~/domain/event-shop/card-game";
 import {
   type EventShopOwnedQuantityPatch,
   type EventShopState,
@@ -406,6 +407,7 @@ function projectDocument(value: unknown): GuestPlannerDocument | null {
       eventData: Object.entries(pyroxene.eventData).map(([eventUid, state]) => ({ eventUid, ...(state as object) })),
       eventShops: Object.entries(value.eventShops).map(([eventUid, state]) => ({ eventUid, ...(state as object) })),
       jankenProgress: value.jankenProgress,
+      cardGameProgress: value.cardGameProgress,
     });
     return { ...projected, ap };
   } catch {
@@ -1028,6 +1030,21 @@ export function upsertGuestPlannerEventShopPlan(
   };
 }
 
+/** Puts one shop's card game plan into the envelope, leaving every other key as it is. */
+export function setGuestPlannerCardGamePlan(
+  envelope: GuestPlannerEnvelope,
+  shopStateUid: string,
+  plan: CardGamePlan,
+): GuestPlannerEnvelope {
+  return {
+    ...envelope,
+    document: {
+      ...envelope.document,
+      cardGameProgress: { ...envelope.document.cardGameProgress, [shopStateUid]: plan },
+    },
+  };
+}
+
 /** Applies the submitted detail-page edit over the latest envelope, retaining concurrent per-key changes. */
 export function mergeGuestPlannerEventShopPlan(
   envelope: GuestPlannerEnvelope,
@@ -1073,6 +1090,7 @@ export function guestPlannerHasPrimaryData(envelope: GuestPlannerEnvelope): bool
       Object.keys(pyroxene.eventData).length ||
       Object.keys(envelope.document.eventShops).length ||
       Object.keys(envelope.document.jankenProgress).length ||
+      Object.keys(envelope.document.cardGameProgress ?? {}).length ||
       apPlannerStateHasData(envelope.document.ap) ||
       envelope.favorites.length,
   );

@@ -1,4 +1,5 @@
 import { DocumentArrowDownIcon } from "@heroicons/react/16/solid";
+import { timelineContentEventImage } from "~/domain/event-image";
 import { useState } from "react";
 import {
   type ActionFunctionArgs,
@@ -36,6 +37,7 @@ import { getLogger } from "~/lib/observability.server";
 import { cn } from "~/lib/utils";
 import type { PickupHistory } from "~/models/pickup-history";
 import { getPickupHistory } from "~/models/pickup-history.server";
+import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import { getAllHistoricalRecruitmentGroups, getRecruitmentGroupByUid } from "~/models/recruitment";
 import {
   getRecruitmentResult,
@@ -44,11 +46,7 @@ import {
   upsertRecruitmentResult,
 } from "~/models/recruitment-result.server";
 import { getAllStudents } from "~/models/student";
-import {
-  getTimelineContent,
-  getTimelineContentsByRecruitmentGroupUids,
-  groupTimelineContentsByRecruitmentGroupUid,
-} from "~/models/timeline-content.server";
+import { getDatedRecruitmentGroupTimelineContents, getTimelineContent } from "~/models/timeline-dates.server";
 import PickupEventPicker, { type PickupEventOption } from "./$username.pickups._components/PickupEventPicker";
 import PickupHistoryImporter from "./$username.pickups._components/PickupHistoryImporter";
 import PickupStudentPicker, { FieldError } from "./$username.pickups._components/PickupStudentPicker";
@@ -57,6 +55,7 @@ import {
   getPickupRecordIssues,
   type PickupRecordField,
 } from "./$username.pickups._components/pickup-record-validation";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => [
   { title: `${data?.currentPickupHistory ? "모집 기록 편집" : "모집 기록 추가"} | 몰루로그` },
@@ -118,6 +117,9 @@ export function shouldSkipTier3StudentListInitially(tier3Count?: number, tier3St
   return (tier3Count ?? 0) > 0 && tier3StudentUids.length === 0;
 }
 
+// An editor of the signed-in person's own records; anyone else is sent elsewhere.
+export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
+
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const publicReadEnv = env;
@@ -160,12 +162,12 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const pickupGroups = allGroups.filter(
     (g) => g.recruitments.some((r) => r.pickup && r.student) && isInstantBefore(g.startAt, now),
   );
-  const timelineContents = await getTimelineContentsByRecruitmentGroupUids(
+  // A group's pages: the contents that name it, its link rows, and the forecast periods GL banners confirm for it.
+  const timelineContentsByGroupUid = await getDatedRecruitmentGroupTimelineContents(
     publicReadEnv,
     pickupGroups.map((group) => group.uid),
     { ctx },
   );
-  const timelineContentsByGroupUid = groupTimelineContentsByRecruitmentGroupUid(timelineContents);
   const allStudentsMap = Object.fromEntries(allStudentsList.map((student) => [student.uid, student] as const));
 
   const missingTimelineGroupUids = pickupGroups
@@ -190,7 +192,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
     return {
       uid: group.uid,
-      logoContentUid: groupTimelineContents[0].contentUid ?? null,
+      eventImage: timelineContentEventImage(groupTimelineContents[0], now),
       type: group.recruitmentType ?? "pickup",
       name: groupTimelineContents.map((content) => content.name).join(" / "),
       since: toUtcIso(group.startAt),
@@ -212,7 +214,13 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
   if (params.id && params.id !== "new") {
     if (currentRecruitmentResult) {
-      const recruitmentGroup = allGroups.find((group) => group.uid === currentRecruitmentResult.recruitmentGroupUid);
+      const baqlRecruitmentGroup = allGroups.find(
+        (group) => group.uid === currentRecruitmentResult.recruitmentGroupUid,
+      );
+      // A stored student's pickup reads the group's "픽업 외 모집 가능" students from MolluLog's lists.
+      const recruitmentGroup = baqlRecruitmentGroup
+        ? (await showRecruitmentGroups(env, [baqlRecruitmentGroup], { ctx }))[0]
+        : undefined;
       const storedStudents = currentRecruitmentResult.recruitedStudents.filter(({ studentUid }) => studentUid);
       // Resolution keeps the order and length of the stored entries, so each resolved student pairs with its entry.
       const tier3Students = resolveRecruitmentResultStudents(storedStudents, {
@@ -292,9 +300,8 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   // When the group is shared by multiple events, default to the earliest one as the
   // representative content (e.g. for community post linking). See TODO in project notes:
   // this policy isn't user-facing yet.
-  const groupTimelineContents = (
-    await getTimelineContentsByRecruitmentGroupUids(publicReadEnv, [data.eventUid], { ctx })
-  ).sort((a, b) => compareInstantAsc(a.startAt, b.startAt));
+  const groupTimelineContents =
+    (await getDatedRecruitmentGroupTimelineContents(publicReadEnv, [data.eventUid], { ctx })).get(data.eventUid) ?? [];
   const timelineContent = groupTimelineContents[0];
   const callChargeAnchor = await getTimelineContent(publicReadEnv, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx });
   if (!callChargeAnchor) {

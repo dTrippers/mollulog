@@ -85,12 +85,16 @@ export function CommentComposer({
 
   // Focus moves to the editor when it opens for a reply or an edit, and the editor scrolls into view. The page never
   // autofocuses the editor on open.
+  // A disabled editor cannot take focus, and a composer that restarts after a failed save can still be disabled for the
+  // moment the failure arrives, so the focus waits for the first moment the editor is enabled.
+  const autoFocusedRef = useRef(false);
   useEffect(() => {
-    if (autoFocus) {
+    if (autoFocus && !disabled && !autoFocusedRef.current) {
+      autoFocusedRef.current = true;
       editorRef.current?.focus();
       containerRef.current?.scrollIntoView({ block: "nearest" });
     }
-  }, [autoFocus, editorRef]);
+  }, [autoFocus, disabled, editorRef]);
 
   // Runs after every render, so the height follows the text, including the clear after a submit.
   useLayoutEffect(() => {

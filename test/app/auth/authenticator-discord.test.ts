@@ -4,13 +4,6 @@ const mockGetSenseiByAuthIdentity = jest.fn<(...args: unknown[]) => Promise<unkn
 const mockAssertDiscordIdentityOwnership = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockCreatePendingSenseiRegistration = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 
-jest.mock("remix-auth", () => ({
-  Authenticator: class Authenticator {},
-  AuthorizationError: class AuthorizationError extends Error {},
-  Strategy: class Strategy {},
-}));
-jest.mock("remix-auth-github", () => ({ GitHubStrategy: class GitHubStrategy {} }));
-jest.mock("remix-auth-google", () => ({ GoogleStrategy: class GoogleStrategy {} }));
 jest.mock("~/models/auth-identity", () => ({
   assertDiscordIdentityOwnership: (...args: unknown[]) => mockAssertDiscordIdentityOwnership(...args),
   getSenseiByAuthIdentity: (...args: unknown[]) => mockGetSenseiByAuthIdentity(...args),

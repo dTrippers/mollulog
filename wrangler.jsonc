@@ -18,8 +18,11 @@
   "assets": {
     "directory": "./build/client",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/v1", "/v1/*", "/llms.txt", "/llms-full.txt"]
+    "run_worker_first": ["/v1", "/v1/*"]
   },
+  // Traces and logs go to the OTel Collector gateway in lynlab-cluster, named by Cloudflare destinations
+  // (Workers Observability > Destinations). persist: false keeps no copy in Cloudflare, which bills stored
+  // observability data by GB.
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
@@ -29,13 +32,13 @@
     "traces": {
       "enabled": true,
       "head_sampling_rate": 1,
-      "destinations": ["axiom-traces"],
-      "persist": true
+      "destinations": ["lynlab-cluster-traces"],
+      "persist": false
     },
     "logs": {
       "head_sampling_rate": 1,
-      "destinations": ["axiom-logs"],
-      "persist": true
+      "destinations": ["lynlab-cluster-logs"],
+      "persist": false
     }
   },
 
@@ -48,18 +51,14 @@
   ],
   "ratelimits": [
     {
-      "name": "API_READ_RATE_LIMITER",
-      "namespace_id": "2026101001",
-      "simple": { "limit": 60, "period": 60 }
-    },
-    {
       "name": "QUESTION_RATE_LIMITER",
       "namespace_id": "2026101901",
       "simple": { "limit": 10, "period": 60 }
     }
   ],
   "services": [
-    { "binding": "AL1S", "service": "mollulog-al1s", "entrypoint": "QuestionService" }
+    { "binding": "AL1S", "service": "mollulog-al1s", "entrypoint": "QuestionService" },
+    { "binding": "AL1S_RECOMMENDATIONS", "service": "mollulog-al1s", "entrypoint": "RecommendationService" }
   ],
   "r2_buckets": [
     { "binding": "OCR_UPLOADS", "bucket_name": "mollulog-aoi-uploads-dev", "remote": true }
@@ -71,9 +70,16 @@
       "class_name": "CacheRefreshWorkflow"
     }
   ],
+  // Screen-share scans stay off until the live queue, its DLQ, the runner secret and the runner are in place (see the
+  // deploy order in aoi/README.md). Local development turns them on with OCR_LIVE_SCAN_ENABLED in the local env file.
+  "vars": {
+    "OCR_LIVE_SCAN_ENABLED": "false"
+  },
   "queues": {
     "producers": [
       { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-dev" },
+      { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-dev" },
+      { "binding": "OCR_LIVE_TASKS", "queue": "mollulog-aoi-live-tasks-dev" },
       { "binding": "DISCORD_NOTIFICATIONS_QUEUE", "queue": "mollulog-discord-notifications-local" }
     ],
     "consumers": [
@@ -81,11 +87,20 @@
         "queue": "mollulog-aoi-dlq-dev",
         "max_batch_size": 10,
         "max_batch_timeout": 5
+      },
+      {
+        "queue": "mollulog-aoi-video-dlq-dev",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5
+      },
+      {
+        "queue": "mollulog-aoi-live-dlq-dev",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5
       }
     ]
   },
   // Secrets configuration
-  // - ANTHROPIC_API_KEY
   // - SESSION_SECRET
   // - GOOGLE_CLIENT_SECRET
   // - GITHUB_CLIENT_ID
@@ -96,6 +111,7 @@
   // - OCR_R2_SECRET_ACCESS_KEY
   // - OCR_WORKER_TOKEN
   // - FRONT_SENTRY_DSN
+  // - BAQL_API_KEY (optional; BAQL public GraphQL key with the `query` permission)
   "env": {
     "staging": {
       "triggers": {
@@ -110,7 +126,8 @@
       "vars": {
         "HOST": "https://staging.mollulog.net",
         "STAGE": "staging",
-        "OCR_R2_BUCKET_NAME": "mollulog-aoi-uploads-prod"
+        "OCR_R2_BUCKET_NAME": "mollulog-aoi-uploads-prod",
+        "OCR_LIVE_SCAN_ENABLED": "false"
       },
       "kv_namespaces": [
         { "binding": "KV_CACHE", "id": "b957557c116a41168c42136666ef5808" },
@@ -127,7 +144,8 @@
         }
       ],
       "services": [
-        { "binding": "AL1S", "service": "mollulog-al1s", "entrypoint": "QuestionService" }
+        { "binding": "AL1S", "service": "mollulog-al1s", "entrypoint": "QuestionService" },
+        { "binding": "AL1S_RECOMMENDATIONS", "service": "mollulog-al1s", "entrypoint": "RecommendationService" }
       ],
       "r2_buckets": [
         { "binding": "OCR_UPLOADS", "bucket_name": "mollulog-aoi-uploads-prod" }
@@ -142,6 +160,8 @@
       "queues": {
         "producers": [
           { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-prod" },
+          { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-prod" },
+          { "binding": "OCR_LIVE_TASKS", "queue": "mollulog-aoi-live-tasks-prod" },
           { "binding": "DISCORD_NOTIFICATIONS_QUEUE", "queue": "mollulog-discord-notifications-staging" }
         ]
       }
@@ -156,10 +176,6 @@
           "custom_domain": true
         },
         {
-          "pattern": "api.mollulog.net",
-          "custom_domain": true
-        },
-        {
           "pattern": "mollulog.net/*",
           "zone_name": "mollulog.net"
         }
@@ -168,7 +184,8 @@
         "HOST": "https://mollulog.net",
         "API_HOST": "api.mollulog.net",
         "STAGE": "prod",
-        "OCR_R2_BUCKET_NAME": "mollulog-aoi-uploads-prod"
+        "OCR_R2_BUCKET_NAME": "mollulog-aoi-uploads-prod",
+        "OCR_LIVE_SCAN_ENABLED": "false"
       },
       "kv_namespaces": [
         { "binding": "KV_CACHE", "id": "a613bc84ffeb4362b3deaa05c617a7b3"},
@@ -179,18 +196,14 @@
       ],
       "ratelimits": [
         {
-          "name": "API_READ_RATE_LIMITER",
-          "namespace_id": "2026101002",
-          "simple": { "limit": 60, "period": 60 }
-        },
-        {
           "name": "QUESTION_RATE_LIMITER",
           "namespace_id": "2026101903",
           "simple": { "limit": 10, "period": 60 }
         }
       ],
       "services": [
-        { "binding": "AL1S", "service": "mollulog-al1s", "entrypoint": "QuestionService" }
+        { "binding": "AL1S", "service": "mollulog-al1s", "entrypoint": "QuestionService" },
+        { "binding": "AL1S_RECOMMENDATIONS", "service": "mollulog-al1s", "entrypoint": "RecommendationService" }
       ],
       "r2_buckets": [
         { "binding": "OCR_UPLOADS", "bucket_name": "mollulog-aoi-uploads-prod" }
@@ -205,6 +218,8 @@
       "queues": {
         "producers": [
           { "binding": "OCR_TASKS", "queue": "mollulog-aoi-tasks-prod" },
+          { "binding": "OCR_VIDEO_TASKS", "queue": "mollulog-aoi-video-tasks-prod" },
+          { "binding": "OCR_LIVE_TASKS", "queue": "mollulog-aoi-live-tasks-prod" },
           { "binding": "DISCORD_NOTIFICATIONS_QUEUE", "queue": "mollulog-discord-notifications" }
         ],
         "consumers": [
@@ -212,9 +227,29 @@
             "queue": "mollulog-aoi-dlq-prod",
             "max_batch_size": 10,
             "max_batch_timeout": 5
+          },
+          {
+            "queue": "mollulog-aoi-video-dlq-prod",
+            "max_batch_size": 10,
+            "max_batch_timeout": 5
+          },
+          {
+            "queue": "mollulog-aoi-live-dlq-prod",
+            "max_batch_size": 10,
+            "max_batch_timeout": 5
           }
         ]
       },
+      "federated_credentials": [
+        {
+          "binding": "ANTHROPIC",
+          "provider": "anthropic",
+          "organization_id": "f6995359-7403-46f7-b2dc-a309d548dcb0",
+          "federation_rule_id": "fdrl_01Eo84Tc8BFDvyjetKpfDkew",
+          "workspace_id": "wrkspc_01J46npPtfX3odhs6fHtdC4P",
+          "service_account_id": "svac_019aBmngCjFXxdqmbia5YiUn"
+        }
+      ],
       "logpush": true
     }
   }

@@ -1,36 +1,38 @@
 import { mergedRecruitmentGroupEntryUid } from "~/domain/pyroxene-recruitment-group-entry";
+import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import {
   CALL_CHARGE_ANCHOR_TIMELINE_UID,
   getRecruitmentRuleSet,
   type RecruitmentRuleSet,
 } from "~/domain/recruitment-cost";
-import { filterRecruitmentsByStudentUids, getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
-import { buildRecruitmentPoolSnapshot } from "~/domain/recruitment-simulator";
+import { buildRecruitmentPoolSnapshot, type SimulationRecruitmentGroup } from "~/domain/recruitment-simulator";
 import type { RecruitmentTypeEnum } from "~/graphql/graphql";
-import { compareInstantAsc, compareInstantDesc, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { compareInstantAsc, compareInstantDesc, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { bossImageUrl } from "~/models/assets";
 import type { RaidType } from "~/models/content.d";
+import { formatMainStoryVolumeTitle, type MainStoryPart, type MainStoryVolume } from "~/models/main-story";
+import { getKoreanMainStories } from "~/models/main-story.server";
+import { getRaidRowScheduleDetail, loadRaidRowResolver } from "~/models/raid-season.server";
+import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import {
-  formatMainStoryVolumeTitle,
-  getMainStories,
-  type MainStoryPart,
-  type MainStoryVolume,
-} from "~/models/main-story";
-import { getRaidSchedule } from "~/models/raid";
-import { getRecruitmentGroupsByUids, getRecruitmentPoolStudents, type RecruitmentGroup } from "~/models/recruitment";
+  type PageRecruitment,
+  pageRecruitmentGroupUids,
+  pageRecruitmentList,
+  pageSimulationGroup,
+  pageSimulationPeriod,
+  type RecruitmentGroupPageIndex,
+  readPageRecruitments,
+  readRecruitmentGroupPageIndex,
+} from "~/models/recruitment-pages.server";
+import { getRecruitmentGroupsByUids, type ShownRecruitmentGroup as RecruitmentGroup } from "~/models/recruitment";
+import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import { getAllStudentsMap } from "~/models/student";
 import { getStudentDirectoryStudents } from "~/models/student-directory";
 import type { TimelineContent, TimelineContentType } from "~/models/timeline-content";
-import {
-  findEventsForRecruitmentStudent,
-  getFutureRaidContents,
-  getTimelineContent,
-  getTimelineContents,
-  groupTimelineContentsByRecruitmentGroupUid,
-} from "~/models/timeline-content.server";
+import { findEventsForRecruitmentStudent } from "~/models/timeline-content.server";
+import { getFutureRaidRows, getTimelineContent, getTimelineContents } from "~/models/timeline-dates.server";
 
 const EVENT_CONTENT_TYPES: TimelineContentType[] = ["event", "main_story", "pickup"];
-const MAIN_STORY_REWARD_REGION = "gl";
 const MAIN_STORY_PYROXENE_PER_EPISODE = 60;
 const MAIN_STORY_REWARD_ACTIVE_MS = 24 * 60 * 60 * 1000;
 
@@ -88,7 +90,7 @@ export function buildMainStoryRewardContents(volumes: MainStoryVolume[]): Pyroxe
     const volumeTitle = formatMainStoryVolumeTitle(volume);
     for (const chapter of volume.chapters) {
       for (const part of chapter.parts) {
-        const releasedAt = part.schedules.find((schedule) => schedule.region === MAIN_STORY_REWARD_REGION)?.releasedAt;
+        const releasedAt = part.koreanRelease?.releasedAt;
         const episodeCount = getMainStoryPartEpisodeCount(part);
         if (!releasedAt || episodeCount === null) {
           continue;
@@ -137,12 +139,20 @@ function getContentStartAt(content: TimelineContent | PyroxenePlannerContent) {
   return "kind" in content ? content.since : content.startAt;
 }
 
-function getContentRecruitmentGroupUid(content: TimelineContent | PyroxenePlannerContent) {
+/**
+ * The BAQL group a planner entry of `content` belongs to, which its record and completion match: the first group of its
+ * link rows, else of the forecast periods GL banners confirm (`pageRecruitmentGroupUids`). A page that shows several
+ * groups takes the first.
+ */
+function getContentRecruitmentGroupUid(
+  index: RecruitmentGroupPageIndex,
+  content: TimelineContent | PyroxenePlannerContent,
+): string | null {
   if ("kind" in content) {
     return content.kind === "event" ? content.recruitmentGroupUid : null;
   }
 
-  return content.recruitmentGroupUid;
+  return pageRecruitmentGroupUids(index, content)[0] ?? null;
 }
 
 type PyroxeneEventVariant = Extract<PyroxenePlannerContent, { kind: "event" }>;
@@ -159,12 +169,13 @@ function toRecruitmentDetail(
     pickup: recruitment.pickup,
     rerun: recruitment.rerun,
     until: recruitment.until ? toUtcIso(recruitment.until) : null,
+    // A featured student named only by name is listed under its provisional favorite key, with no image or attributes.
     student: recruitment.pickup
       ? {
           uid: getRecruitmentFavoriteKey(recruitment),
           imageUid: recruitment.student?.uid ?? null,
           name: recruitment.student?.name ?? recruitment.studentName,
-          // A pickup whose student is not in the catalog yet has no confirmed tier.
+          // A featured student named only by name has no confirmed tier.
           initialTier: recruitment.student
             ? (studentsMap[recruitment.student.uid]?.initialTier ?? recruitment.student.initialTier ?? null)
             : null,
@@ -176,16 +187,17 @@ function toRecruitmentDetail(
 }
 
 function buildRecruitmentPoolInfo(
-  group: RecruitmentGroup,
-  recruitmentPoolStudents: Awaited<ReturnType<typeof getRecruitmentPoolStudents>>,
+  group: SimulationRecruitmentGroup,
+  recruitmentPoolStudents: Awaited<ReturnType<typeof getKoreanRecruitmentPoolStudents>>,
 ): PyroxeneEventVariant["recruitmentPool"] {
   const snapshot = buildRecruitmentPoolSnapshot({ recruitmentGroup: group, students: recruitmentPoolStudents });
-  const provisionalTier3PickupCount = group.recruitments.filter(
+  // A featured student named only by name is not in the pool's students, so it is counted here.
+  const namedTier3PickupCount = group.recruitments.filter(
     (recruitment) => recruitment.pickup && recruitment.recruitmentType !== "given" && recruitment.student === null,
   ).length;
   return {
     tier2Count: snapshot.nonPickupStudentsByTier.tier2.length,
-    tier3Count: snapshot.nonPickupStudentsByTier.tier3.length + provisionalTier3PickupCount,
+    tier3Count: snapshot.nonPickupStudentsByTier.tier3.length + namedTier3PickupCount,
   };
 }
 
@@ -194,17 +206,18 @@ export async function getPyroxenePlannerContents(
   forceRefresh = false,
   ctx?: ExecutionContext,
 ): Promise<PyroxenePlannerContent[]> {
-  // Events require syncedAt (confirmed by BAQL); raids are fetched regardless of syncedAt
+  const now = nowUtcIso();
   const [eventContents, raidContents, mainStories, callChargeAnchor] = await Promise.all([
-    getTimelineContents(env, undefined, { ctx }),
-    getFutureRaidContents(env, ["raid"], { ctx }),
-    getMainStories(env, forceRefresh),
-    getTimelineContent(env, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx }),
+    getTimelineContents(env, now, { forceRefresh, ctx }),
+    getFutureRaidRows(env, now, { forceRefresh, ctx }),
+    getKoreanMainStories(env, { forceRefresh, ctx }),
+    getTimelineContent(env, CALL_CHARGE_ANCHOR_TIMELINE_UID, { forceRefresh, ctx }),
   ]);
   if (!callChargeAnchor) {
     throw new Error(`call-charge anchor timeline is missing: ${CALL_CHARGE_ANCHOR_TIMELINE_UID}`);
   }
   const raidUids = new Set(raidContents.map((c) => c.uid));
+  const raidRowsByUid = new Map(raidContents.map((row) => [row.uid, row]));
   const mainStoryRewardContents = buildMainStoryRewardContents(mainStories);
   const allContents: (TimelineContent | PyroxenePlannerContent)[] = [
     ...eventContents.filter((c) => !raidUids.has(c.uid)),
@@ -212,17 +225,51 @@ export async function getPyroxenePlannerContents(
     ...mainStoryRewardContents,
   ].sort((a, b) => compareInstantAsc(getContentStartAt(a), getContentStartAt(b)));
 
-  const recruitmentGroupUids = allContents.map(getContentRecruitmentGroupUid).filter((uid) => uid !== null) as string[];
-  const [recruitmentGroups, studentsMap, recruitmentPoolStudents, directoryStudents] = await Promise.all([
-    getRecruitmentGroupsByUids(env, recruitmentGroupUids, forceRefresh),
+  const index = await readRecruitmentGroupPageIndex(env, { ctx, forceRefresh });
+  const groupUidByContentUid = new Map(
+    allContents.map((content) => [content.uid, getContentRecruitmentGroupUid(index, content)] as const),
+  );
+  const recruitmentGroupUids = [
+    ...new Set([...groupUidByContentUid.values()].filter((uid) => uid !== null)),
+  ] as string[];
+  const recruitmentPagesPromise = getRecruitmentGroupsByUids(env, recruitmentGroupUids, forceRefresh).then(
+    async (groups): Promise<[RecruitmentGroup[], Map<string, PageRecruitment>]> => {
+      const pageContents = eventContents.filter(
+        (content) => !raidUids.has(content.uid) && EVENT_CONTENT_TYPES.includes(content.contentType),
+      );
+      return Promise.all([
+        // A shared group's "픽업 외 모집 가능" students come from MolluLog's lists, merged over the contents that show it.
+        showRecruitmentGroups(env, groups, { ctx, forceRefresh }),
+        // A content's own recruitment: its group, its forecast periods and the students its run hands out.
+        readPageRecruitments(env, pageContents, new Map(groups.map((group) => [group.uid, group])), {
+          ctx,
+          forceRefresh,
+        }),
+      ]);
+    },
+  );
+  const [
+    [recruitmentGroups, recruitmentPages],
+    studentsMap,
+    recruitmentPoolStudents,
+    directoryStudents,
+    { resolve: resolveRaidRow },
+  ] = await Promise.all([
+    recruitmentPagesPromise,
     getAllStudentsMap(env, true),
-    getRecruitmentPoolStudents(env, forceRefresh),
+    getKoreanRecruitmentPoolStudents(env, forceRefresh),
     getStudentDirectoryStudents(env, true),
+    loadRaidRowResolver(env, raidContents, { forceRefresh }),
   ]);
   const acquisitionTypes = new Map(directoryStudents.map((student) => [student.uid, student.acquisitionType]));
 
   const recruitmentGroupMap = new Map(recruitmentGroups.map((g) => [g.uid, g]));
-  const eventsByRecruitmentGroupUid = groupTimelineContentsByRecruitmentGroupUid(eventContents);
+  const eventsByRecruitmentGroupUid = new Map<string, TimelineContent[]>();
+  for (const content of eventContents) {
+    const groupUid = groupUidByContentUid.get(content.uid);
+    if (!groupUid) continue;
+    eventsByRecruitmentGroupUid.set(groupUid, [...(eventsByRecruitmentGroupUid.get(groupUid) ?? []), content]);
+  }
   // Multiple events can share one BAQL recruitment group (e.g. a rerun and its permanent
   // counterpart). Each event still gets its own reward-only entry (earnablePyroxene is tied
   // to that specific event, not the recruitment), but the group's recruitments are only
@@ -236,44 +283,58 @@ export async function getPyroxenePlannerContents(
       }
 
       if (EVENT_CONTENT_TYPES.includes(content.contentType)) {
-        const group = content.recruitmentGroupUid ? recruitmentGroupMap.get(content.recruitmentGroupUid) : undefined;
+        const contentGroupUid = groupUidByContentUid.get(content.uid) ?? null;
+        const group = contentGroupUid ? recruitmentGroupMap.get(contentGroupUid) : undefined;
+        const page = recruitmentPages.get(content.uid);
+        const earnablePyroxene = content.earnablePyroxene ?? null;
+        const siblingEvents = contentGroupUid ? (eventsByRecruitmentGroupUid.get(contentGroupUid) ?? []) : [];
+        const shared = siblingEvents.length > 1;
+        // A shared group is surfaced once, as the merged entry below; the content keeps its other periods.
+        const ownPage: PageRecruitment | undefined =
+          page && shared
+            ? {
+                ...page,
+                periods: page.periods.filter(
+                  (period) => !(period.kind === "group" && period.group.uid === contentGroupUid),
+                ),
+                handedOut: [],
+              }
+            : page;
+        const ownRecruitments = pageRecruitmentList(ownPage, content.recruitmentGroupStudentUids);
+        // The period the simulator runs on (`pageSimulationPeriod`); an untyped forecast part gives no rule set or pool.
+        const ownPrimaryPeriod = pageSimulationPeriod(ownPage);
+        const ownRecruitmentGroup = ownPrimaryPeriod ? pageSimulationGroup(ownPrimaryPeriod) : undefined;
 
         // Use the latest recruitment until date when endAt is missing.
         const until =
           content.endAt ??
-          group?.recruitments.reduce<UtcIsoString | null>(
+          [...(shared ? (group?.recruitments ?? []) : []), ...ownRecruitments].reduce<UtcIsoString | null>(
             (max, r) => (r.until ? (max && compareInstantDesc(max, r.until) < 0 ? max : toUtcIso(r.until)) : max),
             null,
           );
         if (!until) return [];
 
-        const earnablePyroxene = content.earnablePyroxene ?? null;
-        const siblingEvents = content.recruitmentGroupUid
-          ? (eventsByRecruitmentGroupUid.get(content.recruitmentGroupUid) ?? [])
-          : [];
-
-        if (siblingEvents.length <= 1) {
-          const recruitments = filterRecruitmentsByStudentUids(
-            group?.recruitments ?? [],
-            content.recruitmentStudentUids,
-          ).map((r) => toRecruitmentDetail(r, studentsMap, acquisitionTypes));
+        if (!shared) {
+          const recruitments = ownRecruitments.map((r) => toRecruitmentDetail(r, studentsMap, acquisitionTypes));
 
           return [
             {
               kind: "event" as const,
               uid: content.uid,
-              recruitmentGroupUid: content.recruitmentGroupUid,
+              recruitmentGroupUid: contentGroupUid,
               name: content.name,
               imageUrl: content.imageUrl,
               since: content.startAt,
               until,
               earnablePyroxene,
               tags: content.tags,
-              recruitmentRuleSet: group
-                ? getRecruitmentRuleSet(group.startAt, callChargeAnchor.startAt)
+              recruitmentRuleSet: ownRecruitmentGroup
+                ? getRecruitmentRuleSet(ownRecruitmentGroup.startAt, callChargeAnchor.startAt)
                 : "legacy_points",
               recruitments,
-              recruitmentPool: group ? buildRecruitmentPoolInfo(group, recruitmentPoolStudents) : undefined,
+              recruitmentPool: ownRecruitmentGroup
+                ? buildRecruitmentPoolInfo(ownRecruitmentGroup, recruitmentPoolStudents)
+                : undefined,
             },
           ];
         }
@@ -281,18 +342,23 @@ export async function getPyroxenePlannerContents(
         const rewardOnlyEntry: PyroxenePlannerContent = {
           kind: "event" as const,
           uid: content.uid,
-          recruitmentGroupUid: content.recruitmentGroupUid,
+          recruitmentGroupUid: contentGroupUid,
           name: content.name,
           imageUrl: content.imageUrl,
           since: content.startAt,
           until,
           earnablePyroxene,
           tags: content.tags,
-          recruitmentRuleSet: "legacy_points",
-          recruitments: [],
+          recruitmentRuleSet: ownRecruitmentGroup
+            ? getRecruitmentRuleSet(ownRecruitmentGroup.startAt, callChargeAnchor.startAt)
+            : "legacy_points",
+          recruitments: ownRecruitments.map((r) => toRecruitmentDetail(r, studentsMap, acquisitionTypes)),
+          ...(ownRecruitmentGroup
+            ? { recruitmentPool: buildRecruitmentPoolInfo(ownRecruitmentGroup, recruitmentPoolStudents) }
+            : {}),
         };
 
-        const recruitmentGroupUid = content.recruitmentGroupUid as string;
+        const recruitmentGroupUid = contentGroupUid as string;
         if (emittedGroupRecruitmentUids.has(recruitmentGroupUid)) {
           return [rewardOnlyEntry];
         }
@@ -335,15 +401,17 @@ export async function getPyroxenePlannerContents(
         let until: UtcIsoString | null = content.endAt;
         let raidBossImageUrl: string | null = null;
 
-        if (content.contentUid) {
-          const schedule = await getRaidSchedule(env, content.contentUid, forceRefresh);
-          if (schedule) {
-            raidName = schedule.raidBoss.name;
-            raidType = schedule.raidType as RaidType;
-            seasonIndex = schedule.seasonIndex ?? null;
-            until = until ?? schedule.endAt;
-            raidBossImageUrl = bossImageUrl(schedule.raidBoss.uid);
-          }
+        // A raid row resolves by the JP schedule its `content_uid` names; read with its raid columns, a forecast season
+        // also gets the Korean-server season number it owns.
+        const raidRow = raidRowsByUid.get(content.uid) ?? content;
+        const schedule = await getRaidRowScheduleDetail(env, raidRow, resolveRaidRow(raidRow), forceRefresh);
+        if (schedule) {
+          // A boss BAQL has no name for in any language keeps the row's own name.
+          raidName = schedule.raidBoss.name ?? raidName;
+          raidType = schedule.raidType as RaidType;
+          seasonIndex = schedule.seasonIndex ?? null;
+          until = until ?? schedule.endAt;
+          raidBossImageUrl = bossImageUrl(schedule.raidBoss.uid);
         }
 
         if (!until) return [];
