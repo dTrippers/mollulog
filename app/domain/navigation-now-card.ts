@@ -49,10 +49,7 @@ export type NavigationNowRaidCandidate = {
   endAt: UtcIsoString | null;
 };
 
-export function selectNavigationNowEvent(
-  candidates: TimelineContent[],
-  now: UtcIsoString,
-): NavigationNowEvent | null {
+export function selectNavigationNowEvent(candidates: TimelineContent[], now: UtcIsoString): NavigationNowEvent | null {
   const slot = selectHomeEventSlot(candidates, now);
   const hero = slot.main ?? slot.upcoming;
   if (!hero || hero.endAt === null) {

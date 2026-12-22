@@ -1188,7 +1188,8 @@ function MobileBottomNavigation({
               to={item.to}
               className={className}
               onClick={() => {
-                if (item.menuId) trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: item.menuId, surface: "mobile_tab" });
+                if (item.menuId)
+                  trackGoogleAnalyticsEvent("nav_menu_click", { menu_id: item.menuId, surface: "mobile_tab" });
               }}
             >
               {content}

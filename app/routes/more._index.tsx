@@ -650,7 +650,8 @@ function MenuCell({ item }: { item: MoreMenuItem }) {
         v2FocusRing,
       )}
       onClick={() => {
-        if (item.menuId) trackGoogleAnalyticsEventIfAllowed("nav_menu_click", { menu_id: item.menuId, surface: "more" });
+        if (item.menuId)
+          trackGoogleAnalyticsEventIfAllowed("nav_menu_click", { menu_id: item.menuId, surface: "more" });
       }}
     >
       {content}

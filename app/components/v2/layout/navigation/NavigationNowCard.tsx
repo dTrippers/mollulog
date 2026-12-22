@@ -5,18 +5,11 @@ import { getFutureMediaTypeLabel } from "~/components/v2/features/futures/labels
 import { RaidBossBackdrop } from "~/components/v2/features/raid-records/RaidRecordBits";
 import { LiveDot } from "~/components/v2/primitives/LiveDot";
 import { useHaloMode } from "~/contexts/HaloModeContext";
-import {
-  getHomeOngoingChip,
-  getHomeUpcomingChip,
-  type HomeTimeChip,
-} from "~/domain/home-portal";
+import { getHomeOngoingChip, getHomeUpcomingChip, type HomeTimeChip } from "~/domain/home-portal";
 import type { NavigationNowCard, NavigationNowEvent, NavigationNowRaid } from "~/domain/navigation-now-card";
 import { raidTypeToParam } from "~/domain/raid";
 import type { UtcIsoString } from "~/lib/date-time";
-import {
-  type NavNowCardClickTarget,
-  trackGoogleAnalyticsEvent,
-} from "~/lib/google-analytics-events.client";
+import { type NavNowCardClickTarget, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { cn } from "~/lib/utils";
 import { raidTypeLocale } from "~/locales/ko";
 import { uploadedImageProps } from "~/models/assets";
@@ -30,11 +23,15 @@ function track(target: NavNowCardClickTarget) {
 }
 
 function eventChip(event: NavigationNowEvent, now: UtcIsoString, timeZone: string): HomeTimeChip {
-  return event.ongoing ? getHomeOngoingChip(event.endAt, now, timeZone) : getHomeUpcomingChip(event.startAt, now, timeZone);
+  return event.ongoing
+    ? getHomeOngoingChip(event.endAt, now, timeZone)
+    : getHomeUpcomingChip(event.startAt, now, timeZone);
 }
 
 function raidChip(raid: NavigationNowRaid, now: UtcIsoString, timeZone: string): HomeTimeChip {
-  return raid.ongoing ? getHomeOngoingChip(raid.endAt, now, timeZone) : getHomeUpcomingChip(raid.startAt, now, timeZone);
+  return raid.ongoing
+    ? getHomeOngoingChip(raid.endAt, now, timeZone)
+    : getHomeUpcomingChip(raid.startAt, now, timeZone);
 }
 
 // The names of some events hold a line break between the title and the subtitle.
@@ -67,13 +64,7 @@ function Chip({ chip, className }: { chip: HomeTimeChip; className?: string }) {
   );
 }
 
-function EventImage({
-  event,
-  haloMode,
-}: {
-  event: NavigationNowEvent;
-  haloMode: boolean;
-}) {
+function EventImage({ event, haloMode }: { event: NavigationNowEvent; haloMode: boolean }) {
   if (event.imageUrl && haloMode) {
     // The card is too small for the notice the home puts on its banner; the image is simply hidden, as the mode asks.
     return <BlurhashPlaceholder blurhash={event.imageBlurhash} />;
@@ -117,9 +108,17 @@ function ExpandedEvent({ event, now, timeZone }: { event: NavigationNowEvent; no
             className="absolute inset-0 bg-linear-to-t from-v2-scrim via-v2-scrim/80 via-45% to-v2-scrim/25"
           />
         ) : null}
-        <Chip chip={eventChip(event, now, timeZone)} className={cn("absolute top-1.5 right-1.5", hasImage && "bg-v2-scrim/65")} />
+        <Chip
+          chip={eventChip(event, now, timeZone)}
+          className={cn("absolute top-1.5 right-1.5", hasImage && "bg-v2-scrim/65")}
+        />
         <span className="absolute inset-x-2.5 bottom-1.5 flex min-w-0 flex-col">
-          <span className={cn("truncate text-[11px] leading-[15px]", hasImage ? "text-v2-on-media/90" : "text-v2-fg-tertiary")}>
+          <span
+            className={cn(
+              "truncate text-[11px] leading-[15px]",
+              hasImage ? "text-v2-on-media/90" : "text-v2-fg-tertiary",
+            )}
+          >
             {getFutureMediaTypeLabel(event)}
           </span>
           <span
@@ -133,7 +132,12 @@ function ExpandedEvent({ event, now, timeZone }: { event: NavigationNowEvent; no
             {title}
           </span>
           {subtitle ? (
-            <span className={cn("truncate text-[11px] leading-[15px]", hasImage ? "text-v2-on-media/90" : "text-v2-fg-secondary")}>
+            <span
+              className={cn(
+                "truncate text-[11px] leading-[15px]",
+                hasImage ? "text-v2-on-media/90" : "text-v2-fg-secondary",
+              )}
+            >
               {subtitle}
             </span>
           ) : null}
@@ -167,13 +171,7 @@ function ExpandedRaid({ raid, now, timeZone }: { raid: NavigationNowRaid; now: U
 // The "what is on now" card of the expanded desktop sidebar; the collapsed rail has none. It shows the
 // home's main event and the current or next total / grand assault, and enters their screens. A part that failed to load
 // says so; a part with nothing on is left out.
-export function NavigationNowCardView({
-  card,
-  timeZone,
-}: {
-  card: NavigationNowCard;
-  timeZone: string;
-}) {
+export function NavigationNowCardView({ card, timeZone }: { card: NavigationNowCard; timeZone: string }) {
   const event = card.event.status === "success" ? card.event.data : null;
   const raid = card.raid.status === "success" ? card.raid.data : null;
   const eventFailed = card.event.status === "error";
