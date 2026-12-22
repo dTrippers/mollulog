@@ -141,7 +141,7 @@ export type GuideCard = {
 
 export type GuideStage = Omit<GuideStageDefinition, "cards"> & { cards: GuideCard[] };
 
-export function getGuideStages(username: string | null): GuideStage[] {
+function getGuideMenuItems(username: string | null) {
   const catalog = getNavigationCatalog({
     pathname: "/guide",
     upcomingEvent: null,
@@ -150,21 +150,39 @@ export function getGuideStages(username: string | null): GuideStage[] {
     isSignedIn: username !== null,
     currentUsername: username,
   });
-  const itemsById = new Map(catalog.flatMap((item) => (item.menuId ? [[item.menuId, item] as const] : [])));
+  return new Map(catalog.flatMap((item) => (item.menuId ? [[item.menuId, item] as const] : [])));
+}
 
+function resolveGuideCard(
+  itemsById: ReturnType<typeof getGuideMenuItems>,
+  card: GuideCardDefinition,
+  username: string | null,
+): GuideCard {
+  const item = itemsById.get(card.menuId);
+  if (!item) throw new Error(`Navigation catalog is missing the guide card menu ${card.menuId}`);
+  const requiresSignIn = Boolean(card.requiresSignIn || item.requiresSignIn);
+  return {
+    menuId: card.menuId,
+    name: item.name,
+    description: card.description,
+    requiresSignIn,
+    action: requiresSignIn && username === null ? { kind: "sign-in" } : { kind: "link", to: item.to },
+  };
+}
+
+/** Cards for menus a guide topic points to, named and routed by the navigation catalog like the stage cards. */
+export function getGuideFeatureCards(
+  username: string | null,
+  definitions: readonly GuideCardDefinition[],
+): GuideCard[] {
+  const itemsById = getGuideMenuItems(username);
+  return definitions.map((definition) => resolveGuideCard(itemsById, definition, username));
+}
+
+export function getGuideStages(username: string | null): GuideStage[] {
+  const itemsById = getGuideMenuItems(username);
   return GUIDE_STAGES.map((stage) => ({
     ...stage,
-    cards: stage.cards.map((card) => {
-      const item = itemsById.get(card.menuId);
-      if (!item) throw new Error(`Navigation catalog is missing the guide card menu ${card.menuId}`);
-      const requiresSignIn = Boolean(card.requiresSignIn || item.requiresSignIn);
-      return {
-        menuId: card.menuId,
-        name: item.name,
-        description: card.description,
-        requiresSignIn,
-        action: requiresSignIn && username === null ? { kind: "sign-in" } : { kind: "link", to: item.to },
-      };
-    }),
+    cards: stage.cards.map((card) => resolveGuideCard(itemsById, card, username)),
   }));
 }

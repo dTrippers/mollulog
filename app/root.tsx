@@ -56,6 +56,7 @@ import {
   readContentScrollPosition,
   restoreContentScrollPosition,
   saveContentScrollPosition,
+  setRestoredContentScrollEntry,
 } from "./lib/content-scroll-restoration";
 import { captureClientError } from "./lib/observability.client";
 import { createRequestDiagnostics } from "./lib/request-diagnostics";
@@ -463,6 +464,7 @@ export default function App() {
       // Only a back/forward navigation inside the app restores; the first render of a visit or reload starts at the top.
       const savedScrollTop =
         previousEntry && navigationType === "POP" ? readContentScrollPosition(storage, scrollEntryKey) : null;
+      setRestoredContentScrollEntry(savedScrollTop === null ? null : scrollEntryKey);
       if (savedScrollTop === null) {
         scrollableContainer.scrollTop = 0;
       } else {

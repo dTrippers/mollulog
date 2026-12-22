@@ -41,6 +41,7 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
     { link: `${HOST}/futures`, lastmod: dayjs(), changefreq: "daily", priority: 1.0 },
     { link: `${HOST}/more`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { link: `${HOST}/guide`, lastmod: dayjs(), changefreq: "monthly", priority: 0.8 },
+    { link: `${HOST}/guide/recruitment`, lastmod: dayjs(), changefreq: "monthly", priority: 0.8 },
     { link: `${HOST}/events`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { link: `${HOST}/utils/relationship`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { link: `${HOST}/utils/pyroxene`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },

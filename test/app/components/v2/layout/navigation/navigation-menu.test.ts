@@ -207,14 +207,15 @@ describe("global navigation catalog", () => {
       expect(desktop.guideItem).toMatchObject({
         menuId: "guide",
         to: "/guide",
-        name: "활용 가이드",
-        railLabel: "가이드",
+        name: "가이드",
         isActive: false,
       });
       expect(desktop.groups.flatMap(({ items }) => items).some(({ menuId }) => menuId === "guide")).toBe(false);
     }
     expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide" }).guideItem.isActive).toBe(true);
     expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide/" }).guideItem.isActive).toBe(true);
+    expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide/recruitment" }).guideItem.isActive).toBe(true);
+    expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide/recruitment/" }).guideItem.isActive).toBe(true);
     expect(getDesktopNavigation({ ...guestOptions, pathname: "/guides" }).guideItem.isActive).toBe(false);
     expect(
       getSearchableMenuItems()
@@ -723,7 +724,7 @@ describe("desktop menu layout", () => {
     expect(
       getSearchableMenuItems({ currentUsername: "sensei" })
         .map(({ id }) => id)
-        .slice(0, 4),
-    ).toEqual(["home", "guide", "futures", "events"]);
+        .slice(0, 5),
+    ).toEqual(["home", "guide", "/guide/recruitment", "futures", "events"]);
   });
 });

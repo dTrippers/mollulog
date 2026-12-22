@@ -188,8 +188,8 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   },
 ];
 
-export const GUIDE_TITLE = "몰루로그 활용 가이드";
-export const GUIDE_DESCRIPTION = "게임 컨텐츠와 플레이 방식에 맞춰 몰루로그를 활용하는 방법을 확인해보세요";
+export const GUIDE_TITLE = "가이드";
+export const GUIDE_DESCRIPTION = "게임 규칙을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요";
 
 const NAVIGATION_SEARCH_GROUP_ORDER: readonly NavigationGroupId[] = [
   "home",
@@ -227,7 +227,7 @@ function itemIsActive(menuId: NavigationMenuId, pathname: string, currentUsernam
     case "home":
       return pathname === "/";
     case "guide":
-      return normalizedPathname === "/guide";
+      return normalizedPathname === "/guide" || normalizedPathname.startsWith("/guide/");
     case "futures":
       return pathname.startsWith("/futures");
     case "events":
@@ -324,16 +324,25 @@ export function getNavigationCatalog({
       isActive: itemIsActive("home", pathname, currentUsername),
     },
     {
-      // 몰루로그 활용 가이드 sits right below 홈 on the desktop sidebar and rail, and as a card on /more.
+      // 가이드 sits right below 홈 on the desktop sidebar and rail, and as a card on /more.
       menuId: "guide",
       group: "home",
       surfaces: ["desktop", "search"],
       to: "/guide",
-      name: "활용 가이드",
-      railLabel: "가이드",
+      name: "가이드",
       OutlineIcon: LightBulbIconOutline,
       SolidIcon: LightBulbIconSolid,
       isActive: itemIsActive("guide", pathname, currentUsername),
+    },
+    {
+      // A topic of 가이드. Search is its only menu surface; the guide itself links to it.
+      group: "home",
+      surfaces: ["search"],
+      to: "/guide/recruitment",
+      name: "모집 가이드",
+      OutlineIcon: LightBulbIconOutline,
+      SolidIcon: LightBulbIconSolid,
+      isActive: false,
     },
     {
       menuId: "recruit-recommendation",

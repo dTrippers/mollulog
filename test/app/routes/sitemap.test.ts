@@ -45,6 +45,13 @@ describe("sitemap loader", () => {
     );
   });
 
+  it("lists the guide and its recruitment topic", async () => {
+    const locations = await sitemapLocations();
+    expect(locations).toEqual(
+      expect.arrayContaining(["https://mollulog.net/guide", "https://mollulog.net/guide/recruitment"]),
+    );
+  });
+
   it("lists the three story screens and not the old main story path", async () => {
     const locations = await sitemapLocations();
     expect(locations).toEqual(

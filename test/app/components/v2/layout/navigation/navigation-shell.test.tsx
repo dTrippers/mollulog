@@ -296,7 +296,7 @@ describe("desktop navigation shell rendering", () => {
     const railNav = html.slice(html.indexOf('data-navigation-variant="rail"'));
 
     const expandedHome = expandedNav.indexOf('aria-label="홈"');
-    const expandedGuide = expandedNav.indexOf('aria-label="활용 가이드"');
+    const expandedGuide = expandedNav.indexOf('aria-label="가이드"');
     const expandedFavorites = expandedNav.indexOf('<ul aria-label="즐겨찾기"');
     expect(expandedHome).toBeGreaterThanOrEqual(0);
     expect(expandedGuide).toBeGreaterThan(expandedHome);

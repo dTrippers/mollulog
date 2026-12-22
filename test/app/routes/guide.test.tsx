@@ -15,10 +15,12 @@ jest.mock("~/contexts/SignInProvider", () => ({
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import type { LoaderFunctionArgs } from "react-router";
-import { MemoryRouter, useLoaderData } from "react-router";
+import { MemoryRouter, Route, Routes, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import GuidePage, { loader } from "~/routes/guide";
+import GuideLayout, { loader } from "~/routes/guide";
+import GuidePage from "~/routes/guide._index";
 import { GUIDE_STAGES, getGuideStages } from "~/routes/guide._components/guide-content";
+import { RECRUITMENT_GUIDE_QUESTIONS } from "~/routes/guide._components/recruitment-guide-content";
 
 const mockUseLoaderData = useLoaderData as unknown as jest.Mock;
 const mockGetActiveSensei = getActiveSensei as unknown as jest.Mock<(...args: unknown[]) => Promise<unknown>>;
@@ -35,7 +37,21 @@ const SIGN_IN_CARDS = [
 
 function renderGuide(username: string | null) {
   mockUseLoaderData.mockReturnValue({ username });
-  return render(createElement(MemoryRouter, { initialEntries: ["/guide"] }, createElement(GuidePage)));
+  return render(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/guide"] },
+      createElement(
+        Routes,
+        null,
+        createElement(
+          Route,
+          { path: "/guide", element: createElement(GuideLayout) },
+          createElement(Route, { index: true, element: createElement(GuidePage) }),
+        ),
+      ),
+    ),
+  );
 }
 
 function cardList(stageTitle: string): HTMLElement {
@@ -114,6 +130,27 @@ describe("guide loader", () => {
 });
 
 describe("GuidePage", () => {
+  it("is titled 가이드 and starts with the recruitment topic, whose five questions lead into its screen", () => {
+    renderGuide(null);
+
+    expect(screen.getByRole("heading", { level: 1, name: "가이드" })).not.toBeNull();
+    expect(screen.queryByText(/활용 가이드/)).toBeNull();
+    const topic = screen.getByRole("region", { name: "모집" });
+    const links = within(topic).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(RECRUITMENT_GUIDE_QUESTIONS.map(({ title }) => title));
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/guide/recruitment#types",
+      "/guide/recruitment#rate",
+      "/guide/recruitment#stack-mileage",
+      "/guide/recruitment#carry-over",
+      "/guide/recruitment#cost",
+    ]);
+    // The topic comes before the five-stage menu section, which keeps the old anchors.
+    const flow = screen.getByRole("navigation", { name: "블루 아카이브 진행 흐름" });
+    expect(topic.compareDocumentPosition(flow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.getElementById("step-plan")).not.toBeNull();
+  });
+
   it("links the flow map to the five stage anchors", () => {
     renderGuide(null);
     const flow = screen.getByRole("navigation", { name: "블루 아카이브 진행 흐름" });
