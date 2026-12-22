@@ -9,6 +9,7 @@ type CardProps = {
 };
 
 const renderedCards: CardProps[] = [];
+let mockGuestSnapshot: unknown = null;
 
 jest.mock("react-router", () => {
   const actual = jest.requireActual<typeof import("react-router")>("react-router");
@@ -19,7 +20,7 @@ jest.mock("react-router", () => {
   };
 });
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
-jest.mock("~/components/features/futures", () => ({ useGuestPlanner: () => ({ snapshot: null }) }));
+jest.mock("~/components/features/futures", () => ({ useGuestPlanner: () => ({ snapshot: mockGuestSnapshot }) }));
 jest.mock("~/components/features/layout/Page", () => ({
   __esModule: true,
   default: ({ children }: { children: unknown }) => children,
@@ -48,6 +49,7 @@ import { transformEventLocation } from "~/models/event-location-content";
 import { createDefaultEventShopState } from "~/domain/event-shop-state";
 import { createDefaultJankenPlannerEntry, deriveJankenPlan } from "~/domain/event-shop/janken";
 import { type ApPlannerCalculation, calculateApPlannerEvent } from "~/domain/ap-planner";
+import { createEmptyGuestPlanner } from "~/domain/guest-planner";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
 import { defaultPyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import { ResourceTypeEnum } from "~/graphql/graphql";
@@ -491,6 +493,22 @@ describe("AP planner route", () => {
       // 20 runs remain, which are 10,000 points; with the shop item, 10,010 points are 101 quests of 20 AP.
       expect(expected.totalApWithExtras).toBe(2020);
       expect(renderNextCard(data)?.calculation?.requiredAp).toBe(expected.totalApWithExtras);
+    });
+
+    it("counts a signed-out plan on the shop defaults when the shop itself was never edited", () => {
+      const { data } = eventLocationData(null);
+      const envelope = createEmptyGuestPlanner();
+      envelope.document.ap = data.accountState.apPlanner as never;
+      envelope.document.eventLocationProgress = { "next-shop": plan(28) };
+      mockGuestSnapshot = { status: "ready", envelope, legacySources: {} };
+      try {
+        const card = renderNextCard({ ...data, signedIn: false, accountState: null } as never);
+        // 14,000 points are 140 quests of 20 AP; the shop default buys nothing.
+        expect(card?.calculationError).toBeNull();
+        expect(card?.calculation?.requiredAp).toBe(2800);
+      } finally {
+        mockGuestSnapshot = null;
+      }
     });
 
     it("plans no event location run without a saved plan, as the shop calculator does", () => {

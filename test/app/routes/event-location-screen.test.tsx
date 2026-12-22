@@ -87,6 +87,14 @@ describe("EventLocationScreen", () => {
     expect(html).toContain(t.total.progress(14000, 15000));
   });
 
+  it("gives a screen reader the runs of each rank and the ranks that open a memory", () => {
+    render(<Interactive initial={{ targetRuns: 28, doneRuns: 4, opartsUid: "110" }} />);
+    const name = screen.getByRole("img", { name: /랭크 8 도달/ }).getAttribute("aria-label") ?? "";
+    expect(name).toContain(t.result.barTitle(3, 3, 1, 2));
+    expect(name).toContain(`${t.result.barTitle(2, 2, 2, 0)}, ${t.result.memoryMark}`);
+    expect(name.split(t.result.memoryMark)).toHaveLength(5);
+  });
+
   it("says why there is no AP instead of showing 0", () => {
     for (const [ap, text] of [
       [{ status: "pending" }, t.result.apPending],

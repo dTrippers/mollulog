@@ -16,6 +16,7 @@ import { calculateBonusSummary } from "~/lib/event-shop/hooks/useBonusCalculatio
 import type { ShopState } from "~/lib/event-shop/hooks/useShopState";
 import { calculateMinigamePaymentCosts } from "~/domain/event-shop/utils";
 import { DEFAULT_CARD_FLIP_STRATEGY } from "~/domain/event-shop";
+import { createDefaultEventShopState } from "~/domain/event-shop-state";
 import { type CardGamePlan, cardGameRemaining } from "~/domain/event-shop/card-game";
 import {
   deriveEventLocationModel,
@@ -672,12 +673,19 @@ function calculateShopRequiredAp(
   };
 }
 
-function getGuestShopState(plans: ReturnType<typeof guestPlannerEventShopPlans>, shop: IntegratedPlannerShopEvent) {
+// A signed-out visitor who planned only the minigame has no saved shop plan. The shop calculator counts that minigame plan
+// on the shop defaults, so the same defaults stand in here.
+function getGuestShopState(
+  plans: ReturnType<typeof guestPlannerEventShopPlans>,
+  shop: IntegratedPlannerShopEvent,
+  hasMinigamePlan: boolean,
+) {
   if (!shop.shopStateUid) return null;
-  return (
-    plans.find((plan) => plan.shopStateUid === shop.shopStateUid && plan.timelineUid === shop.timelineUid)?.state ??
-    null
-  );
+  const saved = plans.find(
+    (plan) => plan.shopStateUid === shop.shopStateUid && plan.timelineUid === shop.timelineUid,
+  )?.state;
+  if (saved) return saved;
+  return hasMinigamePlan && shop.content ? createDefaultEventShopState(shop.content.stages, []) : null;
 }
 
 function getJankenEntry(
@@ -846,10 +854,18 @@ export default function ApPlannerRoute() {
   );
 
   const calculatedEvents = useMemo<CalculatedApEvent[]>(() => {
+    const shopStateOf = (shop: IntegratedPlannerShopEvent) =>
+      loaderData.signedIn
+        ? shop.accountState
+        : getGuestShopState(
+            guestPlans,
+            shop,
+            getCardGamePlan(shop, cardGameProgress) !== null || getEventLocationPlan(shop, eventLocationProgress) !== null,
+          );
     const invalidPlannedEventUids = new Set(
       allEvents.flatMap((entry) => {
         if (!effectiveApState.eventPlans[entry.timelineUid] || entry.shop.status !== "available") return [];
-        const shopState = loaderData.signedIn ? entry.shop.accountState : getGuestShopState(guestPlans, entry.shop);
+        const shopState = shopStateOf(entry.shop);
         if (!shopState) return [];
         try {
           const required = calculateShopRequiredAp(
@@ -890,7 +906,7 @@ export default function ApPlannerRoute() {
           : !loaderData.signedIn && guestPlanner.snapshot?.status === "unavailable"
             ? "게스트 플래너 저장소를 사용할 수 없어요."
             : null;
-      const shopState = loaderData.signedIn ? entry.shop.accountState : getGuestShopState(guestPlans, entry.shop);
+      const shopState = shopStateOf(entry.shop);
       let shopTargetExists = false;
       let rewardDataPending = false;
       let calculation: ApPlannerCalculation | null = null;

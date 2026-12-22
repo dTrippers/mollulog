@@ -162,5 +162,18 @@ describe("event location plan persistence", () => {
       expect(url).toBe("/api/planner/event-location");
       expect(JSON.parse(init.body as string).plan).toMatchObject(edited);
     });
+
+    it("sends the last edit on leave when it returns to the stored plan while another save is on its way", async () => {
+      jest.useFakeTimers();
+      const view = render(createElement(Host, { signedIn: true, savedPlan: null }));
+      act(() => latest.setPlan(edited));
+      await flushSaveDelay();
+      expect(mockFetcher.submit).toHaveBeenCalledTimes(1);
+      act(() => latest.setPlan(defaultEventLocationPlan()));
+      view.unmount();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+      expect(JSON.parse(init.body as string).plan).toMatchObject(defaultEventLocationPlan());
+    });
   });
 });

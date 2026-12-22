@@ -74,11 +74,19 @@ function RankBars({ model, evaluation }: { model: EventLocationModel; evaluation
     return Array.from({ length: count }, (_, index) => (index < column.done ? "done" : "planned"));
   };
   const count = evaluation.columns.length;
+  // The chart is one image to a screen reader, so its name carries what the bars and the icons show.
+  const description = [
+    t.bars(evaluation.targetRuns, evaluation.rank),
+    ...evaluation.columns.map(
+      ({ rank, runs, done, planned, collection }) =>
+        `${t.barTitle(rank, runs, done, planned)}${collection ? `, ${t.memoryMark}` : ""}`,
+    ),
+  ].join(". ");
   const cellClassName = { done: "bg-v2-success", planned: "bg-v2-accent", empty: "bg-v2-inset" } as const;
   return (
     <div
       role="img"
-      aria-label={t.bars(evaluation.targetRuns, evaluation.rank)}
+      aria-label={description}
       className="grid max-w-[27rem] gap-x-1.5"
       style={{ gridTemplateColumns: `auto repeat(${count}, minmax(0, 1fr))` }}
     >

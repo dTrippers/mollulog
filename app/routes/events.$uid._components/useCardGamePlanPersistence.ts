@@ -175,8 +175,12 @@ export function useCardGamePlanPersistence({
     const flush = () => {
       const latest = planRef.current;
       const key = JSON.stringify(latest);
-      if (contentKey(latest) === contentKey(storedRef.current ?? defaultCardGamePlan()) || key === flushedKeyRef.current)
-        return;
+      const content = contentKey(latest);
+      // A request on its way may store something else than the plan last known to be stored, so it must match as well.
+      const saved =
+        content === contentKey(storedRef.current ?? defaultCardGamePlan()) &&
+        (submittedRef.current === null || content === contentKey(submittedRef.current));
+      if (saved || key === flushedKeyRef.current) return;
       flushedKeyRef.current = key;
       sendAccountPlanOnLeave(shopStateUid, latest);
     };

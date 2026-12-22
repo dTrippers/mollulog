@@ -174,11 +174,12 @@ export function useEventLocationPlanPersistence({
     const flush = () => {
       const latest = planRef.current;
       const key = JSON.stringify(latest);
-      if (
-        contentKey(latest) === contentKey(storedRef.current ?? defaultEventLocationPlan()) ||
-        key === flushedKeyRef.current
-      )
-        return;
+      const content = contentKey(latest);
+      // A request on its way may store something else than the plan last known to be stored, so it must match as well.
+      const saved =
+        content === contentKey(storedRef.current ?? defaultEventLocationPlan()) &&
+        (submittedRef.current === null || content === contentKey(submittedRef.current));
+      if (saved || key === flushedKeyRef.current) return;
       flushedKeyRef.current = key;
       sendAccountPlanOnLeave(shopStateUid, latest);
     };

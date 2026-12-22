@@ -975,11 +975,12 @@ export const eventLocationLocale = {
     ap: "AP",
     apPending: "계산 중",
     apFailed: "계산하지 못했어요",
-    apUnobtainable: "이벤트 포인트를 얻는 퀘스트 정보가 없어요",
+    apUnobtainable: "획득할 수 없는 재화가 있어요",
     apManual: "상점 계산기에 직접 입력한 이벤트 포인트를 적용 중이에요",
     runs: "횟수",
     rank: "랭크",
     memory: "추억",
+    memoryMark: "추억 열림",
     bars: (target: number, rank: number) => `총 ${formatCount(target)}회, 랭크 ${rank} 도달`,
     barTitle: (rank: number, runs: number | null, done: number, planned: number) =>
       runs === null
