@@ -24,6 +24,8 @@ interface Env {
   OCR_LIVE_SCAN_ENABLED?: string;
   STAGE?: "staging" | "prod";
   DISABLE_CACHE?: string;
+  /** Prepended to every `lib/cache` KV key, so a staging branch build keeps its cache apart from the other builds. */
+  CACHE_KEY_PREFIX?: string;
   SESSION_SECRET: string;
   GOOGLE_CLIENT_SECRET: string;
   GITHUB_CLIENT_ID: string;

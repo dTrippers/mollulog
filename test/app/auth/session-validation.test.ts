@@ -23,7 +23,6 @@ jest.mock("~/models/account-security", () => ({
 }));
 jest.mock("~/auth/authenticator.server", () => ({
   authenticatorSessionKey: "user",
-  sessionValidationCookieName: "__session_validation",
   sessionValidationSessionKey: "auth:sessionValidation",
   sessionStorage: (env: { SESSION_SECRET: string }) => {
     const { createCookieSessionStorage } = jest.requireActual<typeof import("react-router")>("react-router");
@@ -284,6 +283,15 @@ describe("session validation", () => {
     );
 
     expect(response.headers.get("Set-Cookie")).toBe("__session=; Max-Age=0");
+  });
+
+  it("does not append a refresh over a downstream staging session cookie", () => {
+    const response = applySessionValidationResponse(
+      new Response(null, { headers: { "Set-Cookie": "__staging_session=; Max-Age=0" } }),
+      { kind: "validated", refreshCookie: "__staging_session_validation=refreshed" },
+    );
+
+    expect(response.headers.get("Set-Cookie")).toBe("__staging_session=; Max-Age=0");
   });
 
   it("detects downstream session cookies without splitting an Expires attribute on commas", () => {
