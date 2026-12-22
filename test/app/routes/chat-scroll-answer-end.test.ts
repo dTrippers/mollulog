@@ -17,8 +17,12 @@ function setUp(bottom: number) {
 }
 
 describe("scrollAnswerEndAboveComposer", () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
 
   it("does not move an answer that already ends above the composer", () => {
     const { answer, composer, scroll } = setUp(280);
