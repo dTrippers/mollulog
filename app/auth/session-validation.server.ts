@@ -1,7 +1,6 @@
 import {
   authenticatorSessionKey,
   sessionStorage,
-  sessionValidationCookieName,
   sessionValidationSessionKey,
   sessionValidationStorage,
 } from "~/auth/authenticator.server";
@@ -18,6 +17,10 @@ export type SessionValidationDecision =
   | { kind: "anonymous"; refreshCookie?: string }
   | { kind: "validated"; refreshCookie?: string }
   | { kind: "response"; response: Response };
+
+// Production and staging cookie names (sessionCookieScope).
+const SESSION_COOKIE_HEADER = /^__(?:staging_)?session=/;
+const LEASE_COOKIE_HEADER = /^__(?:staging_)?session_validation=/;
 
 const inFlightValidations = new Map<string, Promise<AccountSessionState | null>>();
 
@@ -155,10 +158,8 @@ export async function validateSessionRequest(
 export function applySessionValidationResponse(response: Response, decision: SessionValidationDecision): Response {
   const downstreamSetCookies = response.headers.getSetCookie();
   const hasDownstreamCookie = downstreamSetCookies.length > 0;
-  const hasDownstreamSessionCookie = downstreamSetCookies.some((cookie) => cookie.startsWith("__session="));
-  const hasDownstreamLeaseCookie = downstreamSetCookies.some((cookie) =>
-    cookie.startsWith(`${sessionValidationCookieName}=`),
-  );
+  const hasDownstreamSessionCookie = downstreamSetCookies.some((cookie) => SESSION_COOKIE_HEADER.test(cookie));
+  const hasDownstreamLeaseCookie = downstreamSetCookies.some((cookie) => LEASE_COOKIE_HEADER.test(cookie));
   const refreshCookie =
     decision.kind === "validated" || decision.kind === "anonymous" ? decision.refreshCookie : undefined;
   const shouldPreventCaching = hasDownstreamCookie || refreshCookie != null;

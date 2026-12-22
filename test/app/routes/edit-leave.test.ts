@@ -8,6 +8,11 @@ const mockGetSenseiById = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 jest.mock("~/auth/authenticator.server", () => ({
   getActiveSensei: (...args: unknown[]) => mockGetActiveSensei(...args),
   getAuthenticator: (...args: unknown[]) => mockGetAuthenticator(...args),
+  sessionCookieScope: () => ({
+    sessionName: "__staging_session",
+    validationName: "__staging_session_validation",
+    domain: "staging.mollulog.net",
+  }),
   sessionStorage: (storageEnv: { SESSION_SECRET: string }) => {
     const { createCookieSessionStorage } = jest.requireActual<typeof import("react-router")>("react-router");
     return createCookieSessionStorage({
@@ -118,6 +123,33 @@ describe("edit.leave", () => {
         expect.stringMatching(/^__session=/),
         expect.stringMatching(/^__session_validation=/),
         expect.stringMatching(/^__mllg_analytics_events=/),
+      ]),
+    );
+  });
+
+  it("expires the cookies of the environment when the session cannot be read during cleanup", async () => {
+    mockLeaveAccount.mockResolvedValue({ status: "left" });
+    mockGetAuthenticator.mockReturnValue({
+      logout: jest.fn(async (..._args: unknown[]) => {
+        throw new Error("logout failure");
+      }),
+    });
+
+    const request = formRequest();
+    // The lease cookie is read once before the logout; the cleanup's own reads fail.
+    const cookie = request.headers.get("Cookie");
+    jest
+      .spyOn(request.headers, "get")
+      .mockImplementationOnce(() => cookie)
+      .mockImplementation(() => {
+        throw new Error("unreadable");
+      });
+    const result = await action(args(request));
+
+    expect((result as Response).headers.getSetCookie()).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^__staging_session=; .*Domain=staging\.mollulog\.net$/),
+        expect.stringMatching(/^__staging_session_validation=; .*Domain=staging\.mollulog\.net$/),
       ]),
     );
   });

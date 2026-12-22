@@ -197,13 +197,18 @@ function toParsedCacheValue<T>(raw: string): ParsedCacheValue<T> | null {
   };
 }
 
+/** Builds that share a KV namespace but may differ in cached shapes (staging branch builds) each get a key prefix. */
+function kvKey(env: Env, dataKey: string): string {
+  return env.CACHE_KEY_PREFIX ? `${env.CACHE_KEY_PREFIX}::${dataKey}` : dataKey;
+}
+
 async function readKvCacheValue<T>(env: Env, dataKey: string): Promise<ParsedCacheValue<T> | null> {
   if (shouldSkipKv(env)) {
     return null;
   }
 
   try {
-    const raw = await watchIo("kv.get", withTimeout(env.KV_CACHE.get(dataKey), KV_TIMEOUT_MS, "kv.get"), {
+    const raw = await watchIo("kv.get", withTimeout(env.KV_CACHE.get(kvKey(env, dataKey)), KV_TIMEOUT_MS, "kv.get"), {
       dataKey,
     });
     return raw ? toParsedCacheValue<T>(raw) : null;
@@ -250,7 +255,7 @@ async function writeKvCacheValue<T>(
   try {
     await watchIo(
       "kv.put",
-      withTimeout(env.KV_CACHE.put(dataKey, serializeCacheValue(envelope), { expirationTtl }), KV_TIMEOUT_MS, "kv.put"),
+      withTimeout(env.KV_CACHE.put(kvKey(env, dataKey), serializeCacheValue(envelope), { expirationTtl }), KV_TIMEOUT_MS, "kv.put"),
       { dataKey },
     );
   } catch (error) {

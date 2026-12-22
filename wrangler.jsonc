@@ -120,7 +120,8 @@
       "routes": [
         {
           "pattern": "staging.mollulog.net",
-          "custom_domain": true
+          "custom_domain": true,
+          "previews_enabled": true  // branch builds on <branch>.staging.mollulog.net
         }
       ],
       "vars": {
