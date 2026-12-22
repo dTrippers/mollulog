@@ -1,7 +1,7 @@
 import { EnvelopeIcon } from "@heroicons/react/24/outline";
 import { type ReactNode, type RefObject, useMemo } from "react";
 import { Button } from "~/components/v2/primitives/Button";
-import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { Switch } from "~/components/v2/primitives/Switch";
 import type {
   SimulatedExchangeRow,
   SimulatedPullRow,
@@ -36,7 +36,6 @@ function ResultCard({
   pickupUid,
   hidden,
   isTarget,
-  showPosition,
 }: {
   result: SimulatedResult;
   pickupUid: string;
@@ -44,7 +43,6 @@ function ResultCard({
   hidden: boolean;
   /** The pull that gave the student, who is one of the targets. */
   isTarget: boolean;
-  showPosition: boolean;
 }) {
   const selectedPickup = result.pickup && result.student.uid === pickupUid;
   const label = [
@@ -110,11 +108,6 @@ function ResultCard({
           ) : null}
         </div>
       ) : null}
-      {showPosition ? (
-        <div className="text-center text-[0.6875rem] leading-3.5 text-v2-fg-tertiary tabular-nums">
-          {formatCount(result.index)}회째
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -152,7 +145,6 @@ function PullRowView({
             pickupUid={row.pickupUid}
             hidden={hidden}
             isTarget={targetHits.get(result.student.uid) === result.index}
-            showPosition={false}
           />
         ))}
       </div>
@@ -192,14 +184,12 @@ function ExchangeRowView({
   );
 }
 
-/** The results of the run: the latest ten-pulls open, earlier ones behind a button, or only the ★3 students. */
+/** The results of the run: the latest ten-pulls open, earlier ones behind a button. */
 export function ResultsSection({
   snapshot,
   run,
   targetHits,
   hiddenRowIds,
-  star3Only,
-  onStar3OnlyChange,
   skipEffects,
   onSkipEffectsChange,
   expanded,
@@ -213,8 +203,6 @@ export function ResultsSection({
   /** For each target obtained in a pull, the pull count; the card of that pull is marked. */
   targetHits: ReadonlyMap<string, number>;
   hiddenRowIds: ReadonlySet<string>;
-  star3Only: boolean;
-  onStar3OnlyChange: (value: boolean) => void;
   skipEffects: boolean;
   onSkipEffectsChange: (value: boolean) => void;
   expanded: boolean;
@@ -227,15 +215,6 @@ export function ResultsSection({
   const phone = useMediaQuery("(max-width: 639px)", false);
   const openRows = phone ? OPEN_ROWS_ON_PHONE : OPEN_ROWS;
   const pullRows = useMemo(() => run.rows.filter((row): row is SimulatedPullRow => row.type === "pull"), [run.rows]);
-  const star3Cards = useMemo(
-    () =>
-      star3Only
-        ? pullRows.flatMap((row) =>
-            row.results.filter((result) => result.rarity === 3).map((result) => ({ row, result })),
-          )
-        : [],
-    [pullRows, star3Only],
-  );
 
   let body: ReactNode;
   if (run.rows.length === 0) {
@@ -243,30 +222,6 @@ export function ResultsSection({
       <div className="rounded-lg bg-v2-surface px-v2-block-p py-5 min-[1200px]:py-8">
         <p className="text-center text-sm text-v2-fg-secondary">아직 모집 결과가 없어요</p>
         {start}
-      </div>
-    );
-  } else if (star3Only) {
-    body = (
-      <div className={rowClassName}>
-        <h3 className="mb-2.5 text-xs font-bold text-v2-fg-secondary tabular-nums">
-          ★3 {formatCount(star3Cards.length)}명
-        </h3>
-        {star3Cards.length > 0 ? (
-          <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
-            {star3Cards.map(({ row, result }) => (
-              <ResultCard
-                key={result.index}
-                result={result}
-                pickupUid={row.pickupUid}
-                hidden={hiddenRowIds.has(row.id)}
-                isTarget={targetHits.get(result.student.uid) === result.index}
-                showPosition
-              />
-            ))}
-          </div>
-        ) : (
-          <p className="text-xs text-v2-fg-tertiary">아직 ★3 학생이 없어요</p>
-        )}
       </div>
     );
   } else {
@@ -306,14 +261,13 @@ export function ResultsSection({
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-v2-fg">모집 결과</h2>
-        <div className="flex gap-1.5">
-          <ToggleChip pressed={skipEffects} onPressedChange={onSkipEffectsChange}>
-            연출 건너뛰기
-          </ToggleChip>
-          <ToggleChip pressed={star3Only} onPressedChange={onStar3OnlyChange}>
-            ★3만 보기
-          </ToggleChip>
-        </div>
+        <Switch
+          id="recruitment-simulator-skip-effects"
+          layout="inline"
+          label="연출 건너뛰기"
+          checked={skipEffects}
+          onCheckedChange={onSkipEffectsChange}
+        />
       </div>
       <div ref={rowsRef} className="flex flex-col gap-3">
         {body}

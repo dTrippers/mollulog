@@ -338,8 +338,6 @@ function RecruitmentSimulatorScreen({
       run={run}
       targetHits={simulator.targetHits}
       hiddenRowIds={simulator.hiddenRowIds}
-      star3Only={simulator.star3Only}
-      onStar3OnlyChange={simulator.setStar3Only}
       skipEffects={simulator.skipEffects}
       onSkipEffectsChange={simulator.setSkipEffects}
       expanded={simulator.historyExpanded}

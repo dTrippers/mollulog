@@ -51,7 +51,6 @@ export function useRecruitmentSimulator({
   const sessionRef = useRef(session);
   const [skipEffects, setSkipEffectsState] = useState(false);
   const skipEffectsRef = useRef(false);
-  const [star3Only, setStar3Only] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [hiddenRowIds, setHiddenRowIds] = useState<ReadonlySet<string>>(() => new Set());
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
@@ -172,8 +171,6 @@ export function useRecruitmentSimulator({
     targetHits,
     skipEffects,
     setSkipEffects,
-    star3Only,
-    setStar3Only,
     historyExpanded,
     expandHistory: useCallback(() => setHistoryExpanded(true), []),
     hiddenRowIds,

@@ -396,18 +396,19 @@ describe("event recruitment simulator screen", () => {
     expect(within(screen.getByRole("dialog", { name: "스택 설명" })).getByText("100까지 90회", { selector: "span" })).toBeTruthy();
   });
 
-  it("filters the results to the three-star students and lists them", () => {
-    mockDraw = (args) => draw(args, kisakiPull(2));
+  it("shows new results at once while the effects are skipped", () => {
     renderScreen();
-
     fireEvent.click(tenPull());
-    act(() => {
-      jest.advanceTimersByTime(1000);
-    });
-    fireEvent.click(screen.getByRole("button", { name: "★3만 보기" }));
+    expect(document.querySelectorAll(".opacity-100").length).toBe(10);
 
-    expect(screen.getByText("★3 1명")).toBeTruthy();
-    expect(screen.queryByRole("img", { name: /^★1 필러/ })).toBeNull();
+    const skip = screen.getByRole("switch", { name: "연출 건너뛰기" });
+    expect(skip.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(skip);
+    expect(skip.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(tenPull());
+
+    expect(screen.getByText("11~20회")).toBeTruthy();
+    expect(document.querySelectorAll(".opacity-100").length).toBe(0);
   });
 
   it("finds a student outside the pickups and takes the student as a target", () => {
