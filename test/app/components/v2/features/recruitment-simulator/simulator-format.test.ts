@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { formatProbability, getAxisTicks } from "~/components/v2/features/recruitment-simulator/simulator-format";
+import { formatProbability, getAxisTicks, getProbabilityTicks } from "~/components/v2/features/recruitment-simulator/simulator-format";
 
 describe("formatProbability", () => {
   it("writes 0% only for what cannot happen, not for a small chance", () => {
@@ -23,6 +23,22 @@ describe("getAxisTicks", () => {
     expect(getAxisTicks(12_000)).toEqual([0, 2000, 4000, 6000, 8000, 10_000, 12_000]);
     for (let axisMax = 100; axisMax <= 40_000; axisMax += 50) {
       expect(getAxisTicks(axisMax).length).toBeLessThanOrEqual(7);
+    }
+  });
+});
+
+describe("getProbabilityTicks", () => {
+  const percents = (tallest: number) => getProbabilityTicks(tallest).map((tick) => Number((tick * 100).toFixed(4)));
+
+  it("uses round steps with at least one tick above zero", () => {
+    expect(percents(0.28)).toEqual([0, 10, 20]);
+    expect(percents(0.5)).toEqual([0, 20, 40]);
+    expect(percents(0.07)).toEqual([0, 2, 4, 6]);
+    expect(percents(0.0068)).toEqual([0, 0.2, 0.4, 0.6]);
+    expect(percents(1)).toEqual([0, 50, 100]);
+    for (let tallest = 0.0005; tallest <= 1; tallest += 0.0005) {
+      expect(percents(tallest).length).toBeGreaterThanOrEqual(2);
+      expect(percents(tallest).length).toBeLessThanOrEqual(4);
     }
   });
 });

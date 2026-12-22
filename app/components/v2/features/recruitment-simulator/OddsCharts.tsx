@@ -1,7 +1,7 @@
 import { type PointerEvent, useRef } from "react";
 import { getOddsBins, probabilityWithin, type RecruitmentOdds } from "~/domain/recruitment-simulation";
 import { cn } from "~/lib/utils";
-import { formatCount, getAxisTicks } from "./simulator-format";
+import { formatCount, getAxisTicks, getProbabilityTicks } from "./simulator-format";
 import { useElementWidth } from "./simulator-hooks";
 
 const PULLS_PER_BIN = 10;
@@ -154,7 +154,7 @@ export function OddsCurve({
 
 /**
  * The distribution of the pulls it takes to obtain every target, as bars per ten pulls. With a finished run, the bars
- * before the run's pull count are tinted and the run is marked; with a run in progress, the pulls made are marked.
+ * up to the run's pull count are tinted and the run is marked; with a run in progress, the pulls made are marked.
  */
 export function PositionHistogram({
   odds,
@@ -169,7 +169,7 @@ export function PositionHistogram({
   completedAt: number | null;
 }) {
   const { ref, width } = useChartWidth();
-  const height = 106;
+  const height = 120;
   const plotWidth = width - MARGIN.left - MARGIN.right;
   const plotHeight = height - MARGIN.top - MARGIN.bottom;
   // The marker's label sits in the 14px above the bars.
@@ -179,6 +179,7 @@ export function PositionHistogram({
   const bins = getOddsBins(odds, axisMax);
   const tallest = Math.max(...bins.map((bin) => bin.probability), Number.MIN_VALUE);
   const baseline = MARGIN.top + plotHeight;
+  const barHeightOf = (probability: number) => (probability / tallest) * barArea;
 
   const marker = (pulls: number, label: string, tone: "hit" | "now") => {
     const markerX = Math.min(x(pulls) - (tone === "hit" ? barWidth / 2 : 0), width - MARGIN.right);
@@ -218,10 +219,32 @@ export function PositionHistogram({
       aria-label="필요한 모집 횟수의 분포"
       className="mt-2.5 block w-full overflow-visible"
     >
-      <line className="stroke-v2-divider" x1={MARGIN.left} x2={width - MARGIN.right} y1={baseline} y2={baseline} />
+      <text className={axisTextClassName} x={MARGIN.left - 6} y={MARGIN.top - 2} textAnchor="end">
+        확률
+      </text>
+      {getProbabilityTicks(tallest).map((probability) => (
+        <g key={probability}>
+          <line
+            className="stroke-v2-divider"
+            strokeDasharray={probability === 0 ? undefined : "3 3"}
+            x1={MARGIN.left}
+            x2={width - MARGIN.right}
+            y1={baseline - barHeightOf(probability)}
+            y2={baseline - barHeightOf(probability)}
+          />
+          <text
+            className={axisTextClassName}
+            x={MARGIN.left - 6}
+            y={baseline - barHeightOf(probability) + 4}
+            textAnchor="end"
+          >
+            {Number((probability * 100).toFixed(4))}%
+          </text>
+        </g>
+      ))}
       {bins.map((bin) => {
         if (bin.probability <= 0) return null;
-        const barHeight = Math.max(1.5, (bin.probability / tallest) * barArea);
+        const barHeight = Math.max(1.5, barHeightOf(bin.probability));
         const tone =
           completedAt !== null
             ? bin.pulls < completedAt
@@ -266,9 +289,9 @@ export function PositionHistogram({
         />
       ) : null}
       {completedAt !== null
-        ? marker(Math.min(completedAt, axisMax), `이번 결과 ${formatCount(completedAt)}회`, "hit")
+        ? marker(Math.min(completedAt, axisMax), `${formatCount(completedAt)}회`, "hit")
         : pullsMade > 0
-          ? marker(Math.min(pullsMade, axisMax), `지금 ${formatCount(pullsMade)}회`, "now")
+          ? marker(Math.min(pullsMade, axisMax), `${formatCount(pullsMade)}회`, "now")
           : null}
     </svg>
   );

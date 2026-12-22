@@ -28,3 +28,13 @@ export function getAxisTicks(axisMax: number): number[] {
   for (let pulls = 0; pulls <= axisMax; pulls += step) ticks.push(pulls);
   return ticks;
 }
+
+/** Tick values of a probability axis whose highest bar is `tallest`: 0 and at most three round steps above it. */
+export function getProbabilityTicks(tallest: number): number[] {
+  let unit = 1e-6;
+  while (unit * 10 * 3 < tallest) unit *= 10;
+  const step = [1, 2, 5, 10].map((factor) => factor * unit).find((value) => value * 4 > tallest) ?? 10 * unit;
+  const ticks: number[] = [];
+  for (let index = 0; index * step <= tallest; index++) ticks.push(index * step);
+  return ticks;
+}

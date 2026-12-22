@@ -142,12 +142,9 @@ export function PositionSection({
   }
   const axisMax = getOddsAxisMax(odds, pullsMade);
   const completedAt = completionPulls === null ? null : Math.ceil(completionPulls / PULLS_PER_BIN) * PULLS_PER_BIN;
-  let summary: string | null = null;
-  if (completedAt !== null) {
-    summary = `이보다 적은 횟수로 모두 얻는 경우 ${formatProbability(probabilityWithin(odds, completedAt - PULLS_PER_BIN))}`;
-  } else if (pullsMade > 0) {
-    summary = `${formatCount(pullsMade)}회까지 모두 얻지 못하는 경우 ${formatProbability(1 - probabilityWithin(odds, pullsMade))}`;
-  }
+  // The share of runs that end as early as this one or earlier, so it counts the run's own ten-pull and is never 0%. A run
+  // that is not finished has no place yet.
+  const rank = completedAt === null ? null : formatProbability(probabilityWithin(odds, completedAt));
   return (
     <section className={sectionClassName} aria-busy={stale}>
       <div className="mb-3 flex items-baseline justify-between gap-2.5">
@@ -158,7 +155,7 @@ export function PositionSection({
       </div>
       <div className={cn("v2-interaction-transition", stale && "opacity-60")}>
         <PositionHistogram odds={odds} axisMax={axisMax} pullsMade={pullsMade} completedAt={completedAt} />
-        {summary ? <p className="mt-1.5 text-[0.9375rem] font-bold text-v2-fg tabular-nums">{summary}</p> : null}
+        {rank ? <p className="mt-2 text-xl leading-tight font-bold text-v2-fg tabular-nums">상위 {rank}</p> : null}
       </div>
     </section>
   );
