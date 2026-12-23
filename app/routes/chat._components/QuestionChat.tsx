@@ -41,6 +41,7 @@ import { cn } from "~/lib/utils";
 import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question-contract";
 import { bossImageUrl } from "~/models/assets";
 import { AnswerBlocks, revealProps } from "./AnswerBlocks";
+import { AnswerLinks } from "./AnswerLinks";
 import {
   applyChatProgressEvent,
   canApplyChatResponse,
@@ -433,7 +434,14 @@ function AssistantTurn({ turn, onRetry }: { turn: QuestionTurn; onRetry: () => v
       <div className="mt-3">
         <AnswerBlocks blocks={result.answer.blocks} reveal={reveal} />
       </div>
-      <AnswerDetails result={result} reveal={reveal} n={result.answer.blocks.length} />
+      {result.answer.links ? (
+        <AnswerLinks links={result.answer.links} reveal={reveal} n={result.answer.blocks.length} />
+      ) : null}
+      <AnswerDetails
+        result={result}
+        reveal={reveal}
+        n={result.answer.blocks.length + (result.answer.links ? 1 : 0)}
+      />
     </AnswerRow>
   );
 }

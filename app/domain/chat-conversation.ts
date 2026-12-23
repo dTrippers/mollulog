@@ -5,6 +5,7 @@ import {
   type FailureCode,
   type HistoryMessage,
   parseAnswerBlocks,
+  parseAnswerLinks,
   parseSourceSubject,
   REQUEST_LIMITS,
   type SourceKind,
@@ -213,7 +214,7 @@ export function parseChatAnswer(value: unknown): Answer | null {
       ...(subject === undefined ? {} : { subject }),
     };
   });
-  return { text: answer.text, blocks: parseAnswerBlocks(answer.blocks, answer.text), sources, limitations: answer.limitations as string[] };
+  return { text: answer.text, blocks: parseAnswerBlocks(answer.blocks, answer.text), sources, limitations: answer.limitations as string[], ...parseAnswerLinks(answer.links) };
 }
 
 export function parseChatProgress(value: unknown): ChatProgressStep[] | null {
