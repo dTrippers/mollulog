@@ -51,11 +51,19 @@ type Ask = {
 function setUp(readQuota: () => ChatQuota = () => quota(0)) {
   const conversations = new Map<string, ChatConversation>();
   const asks: Ask[] = [];
+  // Ratings go to the same address as questions, as JSON.
+  const ratings: Array<{ intent: string; messageUid: string; feedback: unknown }> = [];
+  const ratingResponse = { current: { ok: true, status: 200, json: async () => ({ intent: "feedback", ok: true }) } as unknown };
   let gate: Promise<void> = Promise.resolve();
   const encoder = new TextEncoder();
 
   globalThis.TextDecoder = TextDecoder as typeof globalThis.TextDecoder;
   globalThis.fetch = jest.fn(async (_url: unknown, init?: { body?: unknown }) => {
+    const submitted = JSON.parse(String(init?.body));
+    if (submitted.intent === "feedback") {
+      ratings.push(submitted);
+      return ratingResponse.current;
+    }
     const chunks: Uint8Array[] = [];
     let closed = false;
     let wake: (() => void) | null = null;
@@ -118,6 +126,8 @@ function setUp(readQuota: () => ChatQuota = () => quota(0)) {
   return {
     router,
     asks,
+    ratings,
+    ratingResponse,
     store: (uid: string, question: string, status: "pending" | "answered") =>
       conversations.set(uid, { uid, title: question, messages: [message(`${uid}-m1`, question, status)] } as ChatConversation),
     // Page data requested from now on waits until the returned function is called.
@@ -188,6 +198,49 @@ describe("AI chat page", () => {
     await waitFor(() => expect(router.state.location.search).toBe("?c=a"));
     expect(bubble("첫 질문")).toBe(element);
     expect(screen.getByText("라이브 답변").classList).toContain("v2-chat-enter");
+  });
+
+  it("rates a live answer through /api/chat without asking a question, and keeps the rating over the stored message and a revalidation", async () => {
+    const { router, asks, ratings, store } = setUp();
+    render(<RouterProvider router={router} />);
+    await ask("첫 질문");
+    store("a", "첫 질문", "pending");
+    await asks[0].write(started("a"));
+    store("a", "첫 질문", "answered");
+    await asks[0].write(answered("a"));
+    await waitFor(() => expect(router.state.location.search).toBe("?c=a"));
+
+    fireEvent.click(screen.getByRole("button", { name: "좋아요" }));
+    await waitFor(() => expect(ratings).toHaveLength(1));
+    expect(ratings[0]).toEqual({ intent: "feedback", messageUid: "a-m1", feedback: { rating: "good" } });
+    expect(asks).toHaveLength(1);
+
+    // The stored conversation does not know the rating: the page data read again must not take it back.
+    await act(async () => {
+      await router.revalidate();
+    });
+    expect(screen.getByRole("button", { name: "좋아요" }).getAttribute("aria-pressed")).toBe("true");
+    expect(ratings).toHaveLength(1);
+  });
+
+  it("says the session expired when a rating gets the 404 of a signed-out request, and takes the rating back", async () => {
+    const { router, ratings, ratingResponse, store } = setUp();
+    store("a", "저장된 질문", "answered");
+    ratingResponse.current = { ok: false, status: 404, json: async () => ({}) };
+    await act(async () => {
+      await router.navigate("/chat?c=a");
+    });
+    render(<RouterProvider router={router} />);
+    fireEvent.click(await screen.findByRole("button", { name: "아쉬워요" }));
+    await waitFor(() => expect(ratings).toHaveLength(1));
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByText("로그인이 만료됐어요. 다시 로그인한 뒤 질문해 주세요.")
+          .filter((element) => !element.closest(".sr-only")),
+      ).toHaveLength(1),
+    );
+    expect(screen.getByRole("button", { name: "아쉬워요" }).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("starts a new conversation from the empty chat that one step back shows", async () => {

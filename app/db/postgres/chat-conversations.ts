@@ -1,4 +1,11 @@
-import { countChatQuestions, lockChatUsage, type SqlQuery } from "@dtrippers/mollulog-sdk";
+import {
+  countChatQuestions,
+  lockChatUsage,
+  readChatConversationFeedback,
+  removeChatAnswerFeedback,
+  saveChatAnswerFeedback,
+  type SqlQuery,
+} from "@dtrippers/mollulog-sdk";
 import { and, asc, desc, eq, gte } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { pgChatConversationsTable, pgChatMessagesTable } from "~/db/postgres/schema";
@@ -16,6 +23,7 @@ import {
   parseChatMessageFailureCode,
   parseChatMessageStatus,
 } from "~/domain/chat-conversation";
+import { type ChatAnswerFeedback, withChatFeedback } from "~/domain/chat-feedback";
 import { type ChatQuota, getChatQuotaWeek } from "~/domain/chat-quota";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
 
@@ -169,7 +177,7 @@ export async function readPostgresChatConversation(
   return withChatDatabase(
     env,
     "read_conversation",
-    async (db) => {
+    async (db, query) => {
       const [row] = await db
         .select({
           id: pgChatConversationsTable.id,
@@ -186,15 +194,37 @@ export async function readPostgresChatConversation(
         )
         .limit(1);
       if (!row) return null;
+      const messages = await selectMessages(db, row.id);
+      const feedback = await readChatConversationFeedback(query, {
+        senseiId: input.senseiId,
+        conversationUid: row.uid,
+      });
       return {
         uid: row.uid,
         title: row.title,
         lastMessageAt: row.lastMessageAt,
-        messages: await selectMessages(db, row.id),
+        messages: withChatFeedback(messages, feedback),
       };
     },
     options,
   );
+}
+
+// Stores the account's feedback on one of its answers in place of an earlier one. False: the account has no such answer.
+export async function savePostgresChatAnswerFeedback(
+  env: Pick<Env, "HYPERDRIVE">,
+  input: { senseiId: number; messageUid: string; feedback: ChatAnswerFeedback },
+  options: PostgresChatOptions = {},
+): Promise<boolean> {
+  return withChatDatabase(env, "save_feedback", (_db, query) => saveChatAnswerFeedback(query, input), options);
+}
+
+export async function removePostgresChatAnswerFeedback(
+  env: Pick<Env, "HYPERDRIVE">,
+  input: { senseiId: number; messageUid: string },
+  options: PostgresChatOptions = {},
+): Promise<void> {
+  return withChatDatabase(env, "remove_feedback", (_db, query) => removeChatAnswerFeedback(query, input), options);
 }
 
 // Locks the conversation row so that messages of one conversation start one at a time.

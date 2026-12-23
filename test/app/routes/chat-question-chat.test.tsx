@@ -45,6 +45,7 @@ function renderChat(props: Props = {}) {
             consentUnavailable={false}
             onConsent={onConsent}
             onAsk={onAsk}
+            onFeedback={async () => ({ ok: true })}
             initialConversationUid={null}
             initialMessages={[]}
             loadedAt={loadedAt}

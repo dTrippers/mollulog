@@ -8,6 +8,8 @@ jest.mock("~/models/chat-conversation", () => ({
   startChatMessage: jest.fn(),
   retryChatMessage: jest.fn(),
   completeChatMessage: jest.fn(),
+  saveChatAnswerFeedback: jest.fn(),
+  removeChatAnswerFeedback: jest.fn(),
   listChatConversations: jest.fn(),
   readChatConversation: jest.fn(),
   readChatQuota: jest.fn(),
@@ -26,6 +28,8 @@ import {
   listChatConversations,
   readChatConversation,
   readChatQuota,
+  removeChatAnswerFeedback,
+  saveChatAnswerFeedback,
   startChatMessage,
 } from "~/models/chat-conversation";
 import {
@@ -52,6 +56,8 @@ const mockedConsentToQuestionMemberData = consentToQuestionMemberData as jest.Mo
 >;
 const mockedStartChatMessage = startChatMessage as jest.MockedFunction<typeof startChatMessage>;
 const mockedCompleteChatMessage = completeChatMessage as jest.MockedFunction<typeof completeChatMessage>;
+const mockedSaveChatAnswerFeedback = saveChatAnswerFeedback as jest.MockedFunction<typeof saveChatAnswerFeedback>;
+const mockedRemoveChatAnswerFeedback = removeChatAnswerFeedback as jest.MockedFunction<typeof removeChatAnswerFeedback>;
 const mockedListChatConversations = listChatConversations as jest.MockedFunction<typeof listChatConversations>;
 const mockedReadChatConversation = readChatConversation as jest.MockedFunction<typeof readChatConversation>;
 const mockedRevokeQuestionMemberDataConsent = revokeQuestionMemberDataConsent as jest.MockedFunction<
@@ -127,6 +133,8 @@ function makeDependencies(overrides: Partial<ChatActionDependencies> = {}): Chat
     startMessage: async (input) => started([], input.question),
     retryMessage: async () => started(),
     completeMessage: async () => undefined,
+    saveFeedback: async () => true,
+    removeFeedback: async () => undefined,
     limiter: { limit: async () => ({ success: true }) },
     now: () => now,
     ...overrides,
@@ -277,10 +285,37 @@ describe("AI chatbot page and resource action", () => {
     );
   });
 
+  it("hands the stored feedback of the selected conversation's answers to the screen with the messages", async () => {
+    const env = {} as Env;
+    mockedGetActiveSensei.mockResolvedValue({ id: 18, username: "sensei", role: "guest" } as never);
+    mockedGetSenseiChatAccess.mockResolvedValue({ weeklyQuestionLimit: 30 });
+    mockedReadChatQuota.mockResolvedValue(quota);
+    mockedGetQuestionMemberDataConsentAt.mockResolvedValue(null);
+    mockedListChatConversations.mockResolvedValue([]);
+    const feedback = { rating: "bad" as const, reasons: ["incomplete" as const], comment: "빠진 내용이 있어요" };
+    mockedReadChatConversation.mockResolvedValue({
+      uid: "c1",
+      title: "제목",
+      lastMessageAt: now,
+      messages: [storedMessage("m1", { feedback }), storedMessage("m2", { seq: 2 })],
+    });
+
+    const data = await chatPageRoute.loader({
+      request: new Request("https://mollulog.test/chat?c=c1"),
+      context: routeContext(env),
+      params: {},
+    } as never);
+
+    expect(data.selectedConversation?.messages[0]).toMatchObject({ uid: "m1", feedback });
+    expect(data.selectedConversation?.messages[1]).not.toHaveProperty("feedback");
+  });
+
   it.each([
     ["question", { intent: "question", question: "Question" }],
     ["consent", { intent: "consent" }],
     ["revoke", { intent: "revoke" }],
+    ["feedback", { intent: "feedback", messageUid: "message-1", feedback: { rating: "good" } }],
+    ["feedback removal", { intent: "feedback", messageUid: "message-1", feedback: null }],
   ])("hides the %s action from sessions without access", async (_intent, body) => {
     const limiter = { limit: jest.fn(async () => ({ success: true })) };
     const bindingRunQuestion = jest.fn(async (_question: QuestionRequest) => answer);
@@ -300,6 +335,8 @@ describe("AI chatbot page and resource action", () => {
       bindingRunQuestion.mockClear();
       mockedConsentToQuestionMemberData.mockClear();
       mockedRevokeQuestionMemberDataConsent.mockClear();
+      mockedSaveChatAnswerFeedback.mockClear();
+      mockedRemoveChatAnswerFeedback.mockClear();
       const response = await args(sensei);
       expect(response.status).toBe(404);
       expect(await response.text()).toBe("Not Found");
@@ -307,6 +344,8 @@ describe("AI chatbot page and resource action", () => {
       expect(bindingRunQuestion).not.toHaveBeenCalled();
       expect(mockedConsentToQuestionMemberData).not.toHaveBeenCalled();
       expect(mockedRevokeQuestionMemberDataConsent).not.toHaveBeenCalled();
+      expect(mockedSaveChatAnswerFeedback).not.toHaveBeenCalled();
+      expect(mockedRemoveChatAnswerFeedback).not.toHaveBeenCalled();
     }
   });
 
@@ -944,6 +983,166 @@ describe("AI chatbot page and resource action", () => {
     await Promise.all(tasks);
     expect(completeMessage).toHaveBeenCalledWith(
       expect.objectContaining({ messageUid: "message-1", outcome: expect.objectContaining({ status: "answered" }) }),
+    );
+  });
+});
+
+describe("AI chatbot answer feedback action", () => {
+  const rate = (body: unknown, overrides: Partial<ChatActionDependencies> = {}) =>
+    handleChatAction(
+      actionRequest({ intent: "feedback", messageUid: "message-1", ...(body as object) }),
+      makeDependencies(overrides),
+    ).then(responseBody);
+
+  it("stores a good rating for the session account's answer", async () => {
+    const saveFeedback = jest.fn(async (_input: Parameters<ChatActionDependencies["saveFeedback"]>[0]) => true);
+    expect(await rate({ feedback: { rating: "good" } }, { saveFeedback })).toEqual({ intent: "feedback", ok: true });
+    expect(saveFeedback).toHaveBeenCalledWith({ senseiId: 7, messageUid: "message-1", feedback: { rating: "good" } });
+  });
+
+  it("stores a bad rating with its reasons in a fixed order and a trimmed comment, and an empty comment as null", async () => {
+    const saveFeedback = jest.fn(async (_input: Parameters<ChatActionDependencies["saveFeedback"]>[0]) => true);
+    await rate(
+      { feedback: { rating: "bad", reasons: ["unclear", "incorrect", "unclear"], comment: "  틀린 숫자가 있어요  " } },
+      { saveFeedback },
+    );
+    await rate({ feedback: { rating: "bad", reasons: [], comment: "   " } }, { saveFeedback });
+    await rate({ feedback: { rating: "bad" } }, { saveFeedback });
+    expect(saveFeedback.mock.calls.map(([input]) => input.feedback)).toEqual([
+      { rating: "bad", reasons: ["incorrect", "unclear"], comment: "틀린 숫자가 있어요" },
+      { rating: "bad", reasons: [], comment: null },
+      { rating: "bad", reasons: [], comment: null },
+    ]);
+  });
+
+  it("does not limit the length of the comment", async () => {
+    const saveFeedback = jest.fn(async (_input: Parameters<ChatActionDependencies["saveFeedback"]>[0]) => true);
+    const comment = "가".repeat(20_000);
+    await rate({ feedback: { rating: "bad", reasons: [], comment } }, { saveFeedback });
+    expect(saveFeedback.mock.calls[0][0].feedback).toEqual({ rating: "bad", reasons: [], comment });
+  });
+
+  it("takes a rating back for the session account and does nothing else", async () => {
+    const removeFeedback = jest.fn(
+      async (_input: Parameters<ChatActionDependencies["removeFeedback"]>[0]) => undefined,
+    );
+    const saveFeedback = jest.fn(async () => true);
+    expect(await rate({ feedback: null, senseiId: 999 }, { removeFeedback, saveFeedback })).toEqual({
+      intent: "feedback",
+      ok: true,
+    });
+    expect(removeFeedback).toHaveBeenCalledWith({ senseiId: 7, messageUid: "message-1" });
+    expect(saveFeedback).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a missing message uid", { messageUid: undefined, feedback: { rating: "good" } }],
+    ["an empty message uid", { messageUid: "", feedback: { rating: "good" } }],
+    ["a message uid that is not text", { messageUid: 5, feedback: { rating: "good" } }],
+    ["a message uid that is too long", { messageUid: "x".repeat(65), feedback: { rating: "good" } }],
+    ["no feedback field", {}],
+    ["an unknown rating", { feedback: { rating: "great" } }],
+    ["a rating that is not an object", { feedback: "good" }],
+    ["reasons that are not a list", { feedback: { rating: "bad", reasons: "incorrect" } }],
+    ["an unknown reason", { feedback: { rating: "bad", reasons: ["incorrect", "rude"] } }],
+    ["a reason that is not text", { feedback: { rating: "bad", reasons: [1] } }],
+    ["a comment that is not text", { feedback: { rating: "bad", reasons: [], comment: 3 } }],
+  ])("refuses %s without touching the store", async (_name, body) => {
+    const saveFeedback = jest.fn(async () => true);
+    const removeFeedback = jest.fn(async () => undefined);
+    expect(await rate(body, { saveFeedback, removeFeedback })).toEqual({
+      intent: "feedback",
+      ok: false,
+      code: "invalid_request",
+    });
+    expect(saveFeedback).not.toHaveBeenCalled();
+    expect(removeFeedback).not.toHaveBeenCalled();
+  });
+
+  it("fails, never succeeds, when the account has no such answer", async () => {
+    expect(await rate({ feedback: { rating: "good" } }, { saveFeedback: async () => false })).toEqual({
+      intent: "feedback",
+      ok: false,
+      code: "not_found",
+    });
+  });
+
+  it("reports an expired session and an unavailable store", async () => {
+    expect(await rate({ feedback: { rating: "good" } }, { getSensei: async () => null })).toEqual({
+      intent: "feedback",
+      ok: false,
+      code: "session_expired",
+    });
+    const reportError = jest.fn();
+    const failing = {
+      saveFeedback: async () => {
+        throw new Error("database details stay server-side");
+      },
+      removeFeedback: async () => {
+        throw new Error("database details stay server-side");
+      },
+      reportError,
+    };
+    expect(await rate({ feedback: { rating: "good" } }, failing)).toEqual({
+      intent: "feedback",
+      ok: false,
+      code: "service_unavailable",
+    });
+    expect(await rate({ feedback: null }, failing)).toEqual({
+      intent: "feedback",
+      ok: false,
+      code: "service_unavailable",
+    });
+    expect(reportError).toHaveBeenCalledTimes(2);
+  });
+
+  it("is not a question: it leaves the weekly quota and the question rate limit alone", async () => {
+    const limit = jest.fn(async () => ({ success: false }));
+    const startMessage = jest.fn(makeDependencies().startMessage);
+    const runQuestion = jest.fn(makeDependencies().runQuestion);
+    const getSensei = jest.fn(async () => ({ id: 7, username: "sensei", weeklyQuestionLimit: 0 }));
+    expect(
+      await rate({ feedback: { rating: "good" } }, { limiter: { limit }, startMessage, runQuestion, getSensei }),
+    ).toEqual({ intent: "feedback", ok: true });
+    expect(limit).not.toHaveBeenCalled();
+    expect(startMessage).not.toHaveBeenCalled();
+    expect(runQuestion).not.toHaveBeenCalled();
+  });
+
+  it("answers as JSON that is not cached", async () => {
+    const response = await handleChatAction(
+      actionRequest({ intent: "feedback", messageUid: "message-1", feedback: { rating: "good" } }),
+      makeDependencies(),
+    );
+    expect(response.headers.get("Content-Type")).toContain("application/json");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("stores through the model with the session account on the real route", async () => {
+    const env = {} as Env;
+    mockedGetActiveSensei.mockResolvedValue({ id: 18, username: "sensei", role: "guest" } as never);
+    mockedGetSenseiChatAccess.mockResolvedValue({ weeklyQuestionLimit: 30 });
+    mockedSaveChatAnswerFeedback.mockResolvedValue(true);
+    mockedRemoveChatAnswerFeedback.mockResolvedValue(undefined);
+    const call = (body: unknown) =>
+      chatResourceRoute.action({ request: actionRequest(body), context: routeContext(env), params: {} } as never);
+
+    expect(
+      await responseBody(await call({ intent: "feedback", messageUid: "message-1", feedback: { rating: "good" } })),
+    ).toEqual({ intent: "feedback", ok: true });
+    expect(mockedSaveChatAnswerFeedback).toHaveBeenCalledWith(
+      env,
+      { senseiId: 18, messageUid: "message-1", feedback: { rating: "good" } },
+      { ctx: undefined },
+    );
+    expect(await responseBody(await call({ intent: "feedback", messageUid: "message-1", feedback: null }))).toEqual({
+      intent: "feedback",
+      ok: true,
+    });
+    expect(mockedRemoveChatAnswerFeedback).toHaveBeenCalledWith(
+      env,
+      { senseiId: 18, messageUid: "message-1" },
+      { ctx: undefined },
     );
   });
 });

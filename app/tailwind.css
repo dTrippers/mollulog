@@ -1283,14 +1283,15 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   padding-bottom: 0;
 }
 
-/* Room under the last answer for the composer. An answer that arrives under the composer is scrolled up by the same room,
-   so its last line stops above it. */
+/* Room under the last answer for the composer. An answer that arrives under the composer, or a rating panel that opens
+   there, is scrolled up by the same room, so its end stops above it. */
 .v2-chat-turn-list {
   --v2-chat-end-room: calc(var(--question-composer-height) + 1rem);
   padding-bottom: var(--v2-chat-end-room);
 }
 
-.v2-chat-answer {
+.v2-chat-answer,
+.v2-chat-feedback-panel {
   scroll-margin-bottom: var(--v2-chat-end-room);
 }
 
@@ -1481,6 +1482,13 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
       left: var(--v2-gutter);
       width: min(48rem, calc(100vw - var(--v2-gutter) - var(--v2-gutter)));
       padding-bottom: 0.5rem;
+    }
+
+    /* While the focus is in an answer's rating panel the fixed composer would cover it. It keeps its place and size, so
+       the page does not shift, and the panel's button still lies where the finger is. */
+    .v2-chat-composer[data-feedback-focus="true"] {
+      visibility: hidden;
+      pointer-events: none;
     }
 
     .v2-chat-turn-list {
