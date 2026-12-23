@@ -15,7 +15,6 @@ export { default as HorizontalScroll } from "./HorizontalScroll";
 export { default as HoverTooltip } from "./HoverTooltip";
 export { default as Input } from "./Input";
 export { default as LoadingSkeleton } from "./LoadingSkeleton";
-export { default as MarkdownText } from "./MarkdownText";
 export { default as MultilineText } from "./MultilineText";
 export { default as NumberInput } from "./NumberInput";
 export { default as Pagination } from "./Pagination";

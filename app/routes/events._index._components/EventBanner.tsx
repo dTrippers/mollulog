@@ -27,7 +27,7 @@ export function EventBanner({ event }: { event: Pick<EventListItem, "name" | "im
   }
 
   return (
-    <div className="flex aspect-[3/1] w-28 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium text-muted-foreground md:w-32">
+    <div className="flex aspect-[3/1] w-28 shrink-0 items-center justify-center rounded-md bg-v2-inset text-xs font-medium text-v2-fg-tertiary md:w-32">
       EVENT
     </div>
   );

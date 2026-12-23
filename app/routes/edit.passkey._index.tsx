@@ -1,10 +1,14 @@
+import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { startRegistration } from "@simplewebauthn/browser";
 import type { PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/server";
 import dayjs from "dayjs";
 import { useState } from "react";
-import { type LoaderFunctionArgs, redirect, useLoaderData, useRevalidator } from "react-router";
+import { type LoaderFunctionArgs, Link, redirect, useLoaderData, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { ButtonForm, FormGroup, LinkForm } from "~/components/features/forms";
+import { getV2LinkTransitionProps } from "~/components/v2/layout";
+import { v2FocusRing } from "~/components/v2/layout/styles";
+import { Button } from "~/components/v2/primitives/Button";
+import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { getPasskeysBySensei } from "~/models/passkey";
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
@@ -59,22 +63,35 @@ export default function EditPasskeyIndex() {
   };
 
   return (
-    <>
-      <FormGroup>
-        {passkeys.map((passkey) => {
-          const daysDiff = dayjs().diff(dayjs(passkey.createdAt), "day");
-          return (
-            <LinkForm
-              key={passkey.uid}
-              label={passkey.memo}
-              value={daysDiff === 0 ? "오늘" : `${daysDiff}일 전`}
-              to={`/edit/passkey/${passkey.uid}`}
-            />
-          );
-        })}
-        <ButtonForm label="Passkey 추가" color="blue" onClick={addPasskey} />
-      </FormGroup>
-      {error && <p className="-mt-4 px-2 text-sm text-red-500">{error}</p>}
-    </>
+    <div className="space-y-v2-group-gap">
+      {passkeys.length > 0 ? (
+        <ul className="overflow-hidden rounded-lg bg-v2-surface">
+          {passkeys.map((passkey) => {
+            const daysDiff = dayjs().diff(dayjs(passkey.createdAt), "day");
+            return (
+              <li key={passkey.uid}>
+                <Link
+                  to={`/edit/passkey/${passkey.uid}`}
+                  className={`${v2FocusRing} flex min-h-v2-row-min items-center gap-3 px-v2-block-p py-3 text-sm hover:bg-v2-hover v2-interaction-transition`}
+                  {...getV2LinkTransitionProps("forward")}
+                >
+                  <span className="min-w-0 flex-1 truncate font-medium text-v2-fg">{passkey.memo}</span>
+                  <span className="shrink-0 text-v2-fg-secondary tabular-nums">
+                    {daysDiff === 0 ? "오늘" : `${daysDiff}일 전`}
+                  </span>
+                  <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      <div className="flex flex-col items-start gap-v2-block-gap">
+        <Button type="button" variant="primary" onClick={addPasskey}>
+          Passkey 추가
+        </Button>
+        {error ? <StatusNotice tone="danger">{error}</StatusNotice> : null}
+      </div>
+    </div>
   );
 }

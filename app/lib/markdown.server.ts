@@ -3,7 +3,7 @@ import sanitizeHtml from "sanitize-html";
 import type { AnswerStudentMention } from "~/models/al1s-question-contract";
 
 // Markdown is rendered in loaders so marked and sanitize-html (with its postcss dependency) stay out of the client
-// bundle. This allowlist is a security boundary: the returned HTML is injected as-is by MarkdownText and
+// bundle. This allowlist is a security boundary: the returned HTML is injected as-is by
 // MarkdownContent.
 const allowedTags = sanitizeHtml.defaults.allowedTags.concat(["img"]);
 const allowedAttributes = {

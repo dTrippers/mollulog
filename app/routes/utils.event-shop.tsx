@@ -1,10 +1,11 @@
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { redirect } from "react-router";
-import { EmptyView } from "~/components/primitives";
+import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
 import { getEventShopDestinationPath, selectEventShopDestination } from "~/domain/event-shop-destination";
 import { nowUtcIso } from "~/lib/date-time";
 import { socialMeta } from "~/lib/seo";
 import { getShopAvailableEvents } from "~/models/event-content";
+import { EventShopEmptyState } from "./utils.event-shop._components/EventShopEmptyState";
 
 export const loader = async ({ context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
@@ -25,9 +26,11 @@ export const meta: MetaFunction = ({ location }) => {
 
 export default function EventShopUtility() {
   return (
-    <EmptyView
-      text="이용 가능한 이벤트 상점이 없어요"
-      description="진행 중이거나 예정된 이벤트 상점이 생기면 여기에서 바로 이동할 수 있어요."
-    />
+    <V2Page width="reading">
+      <PageHeader title="이벤트 상점 계산기" titleHidden />
+      <PageMain>
+        <EventShopEmptyState />
+      </PageMain>
+    </V2Page>
   );
 }

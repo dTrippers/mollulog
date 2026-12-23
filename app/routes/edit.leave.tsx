@@ -7,7 +7,9 @@ import {
   sessionStorage,
   sessionValidationStorage,
 } from "~/auth/authenticator.server";
-import { Button, Callout, SectionCard, Title } from "~/components/primitives";
+import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { Button } from "~/components/v2/primitives/Button";
+import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { getLogger } from "~/lib/observability.server";
 import { createAnalyticsEventsCookie } from "~/lib/analytics-redirect.server";
 import { leaveAccount } from "~/models/account-security";
@@ -102,21 +104,21 @@ export default function LeaveAccount() {
   const isSubmitting = navigation.state === "submitting";
 
   return (
-    <div className="space-y-8">
-      <Title text="회원 탈퇴" parentPath="/edit" />
-      <SectionCard>
-        <div className="space-y-6">
+    <V2Page width="reading">
+      <PageHeader title="회원 탈퇴" back={{ title: "프로필 관리", to: "/edit" }} />
+      <PageMain>
+        <section className="space-y-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p">
           <AccountLeaveNotice />
-          <Form method="post" className="space-y-6">
-            {actionData?.error?.form ? <Callout tone="destructive" description={actionData.error.form} /> : null}
+          <Form method="post" className="space-y-v2-group-gap">
+            {actionData?.error?.form ? <StatusNotice tone="danger">{actionData.error.form}</StatusNotice> : null}
             <div className="flex justify-end">
               <Button type="submit" variant="danger" disabled={isSubmitting}>
                 {isSubmitting ? "탈퇴 처리 중..." : "회원 탈퇴"}
               </Button>
             </div>
           </Form>
-        </div>
-      </SectionCard>
-    </div>
+        </section>
+      </PageMain>
+    </V2Page>
   );
 }

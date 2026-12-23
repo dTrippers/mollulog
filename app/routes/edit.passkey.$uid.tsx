@@ -6,11 +6,13 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
-  useSubmit,
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { Button, Input } from "~/components/primitives";
+import { v2FocusRing } from "~/components/v2/layout/styles";
+import { Button } from "~/components/v2/primitives/Button";
+import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { deletePasskey, getPasskeysBySensei, updatePasskeyMemo } from "~/models/passkey";
+import { PasskeyDeleteConfirmation } from "./edit.passkey._components/PasskeyDeleteConfirmation";
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
@@ -60,51 +62,34 @@ export default function EditPasskey() {
   const { passkey } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
-  const submit = useSubmit();
-  const isSubmitting = navigation.state === "submitting";
+  // The form method stays set until the page after the action has loaded, so a form cannot be sent twice.
+  const isSubmitting = navigation.formMethod !== undefined;
   const isSaving = isSubmitting && navigation.formMethod?.toLowerCase() === "patch";
-  const isDeleting = isSubmitting && navigation.formMethod?.toLowerCase() === "delete";
+  const saved = actionData && "success" in actionData && actionData.success;
 
   return (
-    <Form
-      method="patch"
-      className="rounded-lg bg-card p-5 shadow-lg shadow-black/5 dark:shadow-md dark:shadow-black/20"
-    >
-      <Input
-        label="이름"
-        type="text"
-        name="memo"
-        defaultValue={passkey.memo}
-        className="max-w-none"
-        containerClassName="mt-0 mb-0"
-      />
-
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-700">
-        <div className="text-sm">
-          {actionData && "success" in actionData && actionData.success ? (
-            <p className="text-green-600 dark:text-green-400">Passkey 이름을 저장했어요.</p>
-          ) : null}
+    <section className="rounded-lg bg-v2-surface p-v2-block-p">
+      <Form id="passkey-rename" method="patch" className="flex flex-col gap-1.5">
+        <label htmlFor="passkey-memo" className="text-sm font-medium text-v2-fg">
+          이름
+        </label>
+        <input
+          id="passkey-memo"
+          type="text"
+          name="memo"
+          defaultValue={passkey.memo}
+          className={`${v2FocusRing} min-h-v2-input-min w-full rounded-md border border-v2-control-border bg-v2-surface px-3 py-2 text-sm text-v2-fg focus:border-v2-control-border-strong`}
+        />
+      </Form>
+      <div className="mt-v2-group-gap flex flex-wrap items-center justify-end gap-2">
+        <div className="mr-auto">
+          {saved ? <StatusNotice tone="success">Passkey 이름을 저장했어요.</StatusNotice> : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="submit"
-            variant="primary"
-            text={isSaving ? "저장 중..." : "이름 저장"}
-            disabled={isSubmitting}
-          />
-          <Button
-            type="button"
-            variant="danger"
-            text={isDeleting ? "삭제 중..." : "이 Passkey 삭제"}
-            disabled={isSubmitting}
-            onClick={() => {
-              if (confirm("정말 삭제할까요? 삭제된 Passkey는 복구할 수 없어요.")) {
-                submit(null, { method: "delete" });
-              }
-            }}
-          />
-        </div>
+        <Button type="submit" form="passkey-rename" variant="primary" disabled={isSubmitting}>
+          {isSaving ? "저장 중..." : "이름 저장"}
+        </Button>
+        <PasskeyDeleteConfirmation />
       </div>
-    </Form>
+    </section>
   );
 }

@@ -1,9 +1,6 @@
-import { QueueListIcon } from "@heroicons/react/24/outline";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { Page, RouteErrorBoundary } from "~/components/features/layout";
-import { Callout } from "~/components/primitives";
 import { hideOnPrivateProfile, type PageShareHandle } from "~/lib/page-share";
 import { socialMeta } from "~/lib/seo";
 import { getUserParties } from "~/models/party.server";
@@ -11,7 +8,8 @@ import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudents } from "~/models/student";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
-import PartyView from "./timelines.parties._components/PartyView";
+import { PartiesRouteError } from "./timelines.parties._components/PartiesRouteError";
+import { UserPartiesScreen } from "./timelines.parties._components/UserPartiesScreen";
 
 export const meta: MetaFunction = ({ params, location }) => {
   const title = `${params.username ?? ""} - 이전 편성·공략`.trim();
@@ -22,7 +20,7 @@ export const meta: MetaFunction = ({ params, location }) => {
   ];
 };
 
-export const ErrorBoundary = RouteErrorBoundary;
+export const ErrorBoundary = PartiesRouteError;
 
 // Outside the `$username` layout, so it declares the profile rule itself.
 export const handle = { pageShare: hideOnPrivateProfile } satisfies PageShareHandle;
@@ -56,26 +54,5 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 export default function UserPartiesPage() {
   const { username, parties, students, raids } = useLoaderData<typeof loader>();
 
-  return (
-    <Page
-      title="이전 편성·공략"
-      description={`@${username} 선생님이 이전 방식으로 등록한 편성과 공략이에요`}
-      backward={{ title: "공략/택틱 영상", to: "/timelines" }}
-    >
-      <div className="py-4">
-        <Callout
-          Icon={QueueListIcon}
-          title="공략/타임라인 작성 기능이 추가됐어요"
-          description="기존 페이지에서는 더 이상 작성할 수 없어요. 새로운 공략/타임라인 기능을 이용해 주세요."
-          tone="warning"
-        />
-
-        {parties.length === 0 && <p className="my-16 text-center">아직 등록한 공략 정보가 없어요</p>}
-
-        {parties.map((party) => (
-          <PartyView key={`party-${party.uid}`} party={party} students={students} raids={raids} />
-        ))}
-      </div>
-    </Page>
-  );
+  return <UserPartiesScreen username={username} parties={parties} students={students} raids={raids} />;
 }

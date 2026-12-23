@@ -1,13 +1,12 @@
 import { describe, expect, it } from "@jest/globals";
 import { renderToStaticMarkup } from "react-dom/server";
-import MarkdownText from "~/components/primitives/MarkdownText";
 import { MarkdownContent } from "~/components/v2/primitives/MarkdownContent";
 import { renderChatMarkdownToSafeHtml, renderMarkdownToSafeHtml } from "~/lib/markdown.server";
 
-describe.each([
-  ["MarkdownText", (text: string) => renderToStaticMarkup(<MarkdownText html={renderMarkdownToSafeHtml(text)} />)],
-  ["MarkdownContent", (text: string) => renderToStaticMarkup(<MarkdownContent html={renderMarkdownToSafeHtml(text)} headingLevel={2} />)],
-] as const)("%s sanitization", (_name, render) => {
+describe("MarkdownContent sanitization", () => {
+  const render = (text: string) =>
+    renderToStaticMarkup(<MarkdownContent html={renderMarkdownToSafeHtml(text)} headingLevel={2} />);
+
   it("rejects encoded executable URLs and event handlers while preserving safe content", () => {
     const markup = render(
       [

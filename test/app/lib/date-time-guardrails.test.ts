@@ -19,7 +19,6 @@ const migratedViewFiles = [
   "app/routes/events.$uid.recruitment-simulator.tsx",
   "app/routes/events.$uid.treasure-hunt.tsx",
   "app/routes/lives.$uid.tsx",
-  "app/components/features/forms/ContentSelectForm.tsx",
   "app/components/v2/features/raids/RaidSelector.tsx",
   "app/components/features/raids/RaidStatisticsSlotCount.tsx",
   "app/components/v2/features/raids/RaidVideosScreen.tsx",
