@@ -191,3 +191,68 @@ describe("parent-owned janken planner persistence", () => {
     expect(mockGuestEnvelope.document.jankenProgress["shop-1"]).toEqual(nextDraft);
   });
 });
+
+describe("janken planner when the screen is left", () => {
+  const fetchMock = jest.fn<typeof fetch>();
+  const originalFetch = globalThis.fetch;
+  const saved = makeEntry(100);
+  const host = () => createElement(Host, { signedIn: true, savedEntry: saved, plannerMounted: true });
+  const sentBodies = () => fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockFetcher = { state: "idle", data: undefined, submit: jest.fn() };
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue({} as Response);
+    globalThis.fetch = fetchMock;
+  });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it("sends an edit the delayed save has not sent, once for a switch away, a hide and an unmount", () => {
+    const view = render(host());
+    act(() => latestPersistence.setEntry(makeEntry(200)));
+    const visibility = jest.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    visibility.mockRestore();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    act(() => void window.dispatchEvent(new Event("pagehide")));
+    view.unmount();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith("/api/planner/janken", expect.objectContaining({ keepalive: true }));
+    expect(sentBodies()[0]).toEqual({ shopStateUid: "shop-1", entry: makeEntry(200), base: saved });
+  });
+
+  it("sends nothing when nothing changed", () => {
+    const view = render(host());
+    act(() => void window.dispatchEvent(new Event("pagehide")));
+    view.unmount();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a newer edit", 300],
+    ["the saved value put back", 100],
+  ])("names the running save's entry when it sends %s past it", (_label, score) => {
+    const view = render(host());
+    act(() => latestPersistence.setEntry(makeEntry(200)));
+    act(() => jest.advanceTimersByTime(800));
+    expect(mockFetcher.submit).toHaveBeenCalledTimes(1);
+    act(() => latestPersistence.setEntry(makeEntry(score)));
+    view.unmount();
+
+    expect(sentBodies()).toEqual([
+      { shopStateUid: "shop-1", entry: makeEntry(score), base: saved, unconfirmed: makeEntry(200) },
+    ]);
+  });
+
+  it("leaves an entry the running save carries to that save", () => {
+    const view = render(host());
+    act(() => latestPersistence.setEntry(makeEntry(200)));
+    act(() => jest.advanceTimersByTime(800));
+    view.unmount();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

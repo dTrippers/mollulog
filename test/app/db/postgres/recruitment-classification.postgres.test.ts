@@ -95,10 +95,17 @@ describeDatabase("recruitment classification on PostgreSQL", () => {
       updatePostgresContentOpinion(env, 1, "content-1", "before", "edited", "public", eligible),
     ).resolves.toBeNull();
     await admin.query("UPDATE community_posts SET created_at=$1 WHERE uid='auto'", [start]);
-    await expect(updatePostgresContentOpinion(env, 1, "content-1", "auto", "A", "public", eligible)).resolves.toEqual({
-      postUid: "auto",
-      body: "A",
-    });
+    await expect(
+      updatePostgresContentOpinion(env, 1, "content-1", "auto", "edited", "public", eligible),
+    ).resolves.toEqual({ postUid: "auto", body: "edited" });
+    await admin.query("UPDATE community_posts SET recruitment_classification='result' WHERE uid='auto'");
+    await expect(
+      updatePostgresContentOpinion(env, 1, "content-1", "auto", "edited", "private", eligible),
+    ).resolves.toBeNull();
+    const kept = await admin.query(
+      "SELECT recruitment_classification,visibility FROM community_posts WHERE uid='auto'",
+    );
+    expect(kept.rows[0]).toEqual({ recruitment_classification: "result", visibility: "private" });
     await expect(
       updatePostgresContentOpinion(env, 2, "content-1", "auto", "unauthorized", "public", eligible),
     ).resolves.toBeNull();

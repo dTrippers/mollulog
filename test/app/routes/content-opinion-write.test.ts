@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import {
   createPostgresContentComment,
+  createPostgresContentSubcomment,
   getPostgresCommunityPostByUid,
   getPostgresContentComments,
   updatePostgresCommunityComment,
@@ -9,6 +10,10 @@ import {
 } from "~/db/postgres/community";
 import { getContentRecruitmentPeriod, updateComment } from "~/models/content.server";
 import { getRecruitmentGroupByUidStrict } from "~/models/recruitment";
+import {
+  classifyAndPersistRecruitmentOpinion,
+  skipRecruitmentOpinionClassification,
+} from "~/models/recruitment-opinion-classifier.server";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
 import { getTimelineContentRow } from "~/models/timeline-content.server";
 import { action } from "~/routes/api.contents.$uid.comments";
@@ -17,6 +22,7 @@ import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
 jest.mock("~/db/postgres/community", () => ({
   createPostgresContentComment: jest.fn(),
+  createPostgresContentSubcomment: jest.fn(),
   getPostgresCommunityPostByUid: jest.fn(),
   getPostgresContentComments: jest.fn(),
   updatePostgresCommunityComment: jest.fn(),
@@ -34,6 +40,7 @@ jest.mock("~/models/recruitment", () => ({
 jest.mock("~/models/timeline-content.server", () => ({ getTimelineContentRow: jest.fn() }));
 jest.mock("~/models/recruitment-opinion-classifier.server", () => ({
   classifyAndPersistRecruitmentOpinion: jest.fn(),
+  skipRecruitmentOpinionClassification: jest.fn(),
 }));
 jest.mock("~/lib/observability.server", () => ({ getLogger: jest.fn() }));
 jest.mock("~/models/sensei", () => ({ getHideRecruitmentOpinions: jest.fn() }));
@@ -137,5 +144,70 @@ describe("opinion write classification boundaries", () => {
     expect(getTimelineContentRow).not.toHaveBeenCalled();
     expect(getRecruitmentGroupByUidStrict).not.toHaveBeenCalled();
     expect(ctx.waitUntil).not.toHaveBeenCalled();
+  });
+
+  const post = (
+    body: Record<string, unknown>,
+    limit: (input: { key: string }) => Promise<{ success: boolean }> = async () => ({ success: true }),
+  ) => {
+    const request = new Request("https://mollulog.test/api/contents/content-1/comments", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    const limitedEnv = { QUESTION_RATE_LIMITER: { limit } } as unknown as Env;
+    return action({
+      request,
+      url: new URL(request.url),
+      pattern: "/api/contents/:uid/comments",
+      params: { uid: "content-1" },
+      context: { cloudflare: { env: limitedEnv, ctx } },
+    });
+  };
+
+  const startRecruitment = () => {
+    jest.mocked(getTimelineContentRow).mockResolvedValue({ uid: "content-1", recruitmentGroupUid: "group-1" } as never);
+    jest.mocked(getRecruitmentGroupByUidStrict).mockResolvedValue({
+      uid: "group-1",
+      recruitmentType: "usual",
+      startAt: "2026-09-01T00:00:00.000Z",
+      endAt: "2026-09-08T00:00:00.000Z",
+      recruitments: [],
+    } as never);
+  };
+
+  const invalidBodies: unknown[] = [[{ type: "text", text: "x" }], { a: 1 }, 5, true, ""];
+  it.each(["create", "createSubcomment", "update"])("rejects a %s body that is not a text", async (intent) => {
+    startRecruitment();
+    for (const body of invalidBodies) {
+      await expect(
+        post({ action: intent, body, commentUid: "opinion-1", parentCommentUid: "opinion-1" }),
+      ).rejects.toMatchObject({ status: 400 });
+    }
+    expect(createPostgresContentComment).not.toHaveBeenCalled();
+    expect(createPostgresContentSubcomment).not.toHaveBeenCalled();
+    expect(updatePostgresContentOpinion).not.toHaveBeenCalled();
+    expect(updatePostgresCommunityComment).not.toHaveBeenCalled();
+    expect(ctx.waitUntil).not.toHaveBeenCalled();
+  });
+
+  it.each(["create", "update"])("classifies a %s only within the Sensei's limit", async (intent) => {
+    startRecruitment();
+    jest.mocked(createPostgresContentComment).mockResolvedValue("opinion-1");
+    const job = { postUid: "opinion-1", body: "edited" };
+    jest.mocked(updatePostgresContentOpinion).mockResolvedValue(job);
+    const submitted = { action: intent, body: "edited", commentUid: "opinion-1" };
+
+    const refuse = jest.fn(async (_input: { key: string }) => ({ success: false }));
+    await post(submitted, refuse);
+    await jest.mocked(ctx.waitUntil).mock.calls[0]?.[0];
+    expect(refuse).toHaveBeenCalledWith({ key: "opinion:1" });
+    expect(intent === "create" ? createPostgresContentComment : updatePostgresContentOpinion).toHaveBeenCalled();
+    expect(classifyAndPersistRecruitmentOpinion).not.toHaveBeenCalled();
+    expect(skipRecruitmentOpinionClassification).toHaveBeenCalledWith(expect.anything(), job, ctx);
+
+    await post(submitted);
+    await jest.mocked(ctx.waitUntil).mock.calls[1]?.[0];
+    expect(classifyAndPersistRecruitmentOpinion).toHaveBeenCalledWith(expect.anything(), job, ctx);
+    expect(skipRecruitmentOpinionClassification).toHaveBeenCalledTimes(1);
   });
 });
