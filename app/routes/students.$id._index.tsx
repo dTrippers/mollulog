@@ -10,6 +10,7 @@ import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transiti
 import { getPostgresConfirmedRecruitmentGroupRowsListingStudent } from "~/db/postgres/timeline-content-recruitment-groups";
 import { validateStudentEquipmentLevels } from "~/domain/student-calculator";
 import { buildStudentRelationshipStories } from "~/domain/student-relationship-stories";
+import { getExSkillLevelError, getStudentExSkillMaxLevel } from "~/domain/student-skill-configuration";
 import {
   isStaleStudentStateRequestError,
   STUDENT_STATE_STALE_CODE,
@@ -359,6 +360,11 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
       throw new Error(`성급은 최초 성급인 ${student.initialTier}성보다 낮게 설정할 수 없어요`);
     }
     currentState = toStudentBasicInfoCurrentStateInput(payload);
+    // The student list cache can still have the previous cap after a catalog update.
+    if (currentState.skillEx != null) {
+      const error = getExSkillLevelError(currentState.skillEx, getStudentExSkillMaxLevel(student.skills));
+      if (error) throw new Error(error);
+    }
     if (requestMode === "legacy") {
       validateStudentEquipmentLevels(student, studentDetailData?.studentCatalog, {
         equip1: currentState.equip1 ?? 1,

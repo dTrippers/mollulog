@@ -324,6 +324,7 @@ export async function getRaidRecordStudentInfo(
       const info: RaidRecordStudentInfo = {
         role: student.role === "special" ? "special" : "striker",
         equipmentSlots: student.equipments.length,
+        exSkillMaxLevel: student.exSkillMaxLevel,
       };
       if (gear.includes(student.uid)) {
         const visuals = growthVisuals.get(student.uid);

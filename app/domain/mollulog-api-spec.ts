@@ -1,3 +1,4 @@
+import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import { getAccumulatedRelationshipExpForLevel } from "~/domain/relationship-level";
 import {
   ABILITY_RELEASE_MAX_LEVEL,
@@ -233,11 +234,13 @@ export function getUserScopeSummary(scopes: readonly ApiScope[]): string {
   }).join(" · ");
 }
 
+export const API_EX_SKILL_MAX_LEVEL_NOTE = "학생별 EX 스킬 상한 적용 · 상한이 6인 학생만 6 입력 가능";
+
 export const API_STUDENT_STATE_FIELD_SPECS = {
   tier: { meaning: "학생 성급", min: 1, max: 5, nullable: false, requiredForRegistration: true },
   weaponTier: { meaning: "고유무기 성급", min: 0, max: 4, nullable: false, requiredForRegistration: true },
   level: { meaning: "학생 Lv", min: 1, max: 90, nullable: true, requiredForRegistration: false },
-  skillEx: { meaning: "EX 스킬", min: 1, max: 5, nullable: true, requiredForRegistration: false },
+  skillEx: { meaning: "EX 스킬", min: 1, max: EX_SKILL_MAX_LEVEL, nullable: true, requiredForRegistration: false },
   skillNormal: { meaning: "기본 스킬", min: 1, max: 10, nullable: true, requiredForRegistration: false },
   skillEnhanced: { meaning: "강화 스킬", min: 1, max: 10, nullable: true, requiredForRegistration: false },
   skillSub: { meaning: "서브 스킬", min: 1, max: 10, nullable: true, requiredForRegistration: false },

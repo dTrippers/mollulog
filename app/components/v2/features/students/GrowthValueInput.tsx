@@ -11,6 +11,7 @@ export function GrowthValueInput({
   value,
   min,
   max,
+  maxShortcut = max,
   showSteps,
   flowProps,
   onChange,
@@ -23,20 +24,21 @@ export function GrowthValueInput({
   value: number | null;
   min: number;
   max: number;
+  // The MAX label and shortcut may use a lower level than explicit input and step buttons.
+  maxShortcut?: number;
   showSteps: boolean;
   flowProps: NumberInputFlowNavigationInputProps;
   onChange: (value: number | null) => void;
   // A decorative mark right before the number, such as the 인연 heart. The mark and the number center together.
   leading?: ReactNode;
-  // Shown instead of the number while the value is at the maximum and the field is not focused, such as "MAX" for a
-  // skill. A focused field shows the number for editing.
+  // A focused field always shows the number for editing.
   maxText?: string;
   // The id of text that says more about the value, such as a legend for a highlighted value.
   describedBy?: string;
 }) {
   const [text, setText] = useState(value == null ? "" : String(value));
   const [focused, setFocused] = useState(false);
-  const showsMaxText = maxText != null && !focused && value === max;
+  const showsMaxText = maxText != null && !focused && value === maxShortcut;
   useEffect(() => {
     setText(value == null ? "" : String(value));
   }, [value]);
@@ -119,7 +121,12 @@ export function GrowthValueInput({
           >
             +
           </StepButton>
-          <StepButton label={`${label} 최대`} disabled={value === max} onClick={() => commit(max)} wide>
+          <StepButton
+            label={`${label} 최대`}
+            disabled={value != null && value >= maxShortcut && value <= max}
+            onClick={() => commit(maxShortcut)}
+            wide
+          >
             최대
           </StepButton>
         </>

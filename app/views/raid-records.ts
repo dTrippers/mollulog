@@ -201,6 +201,7 @@ export type RaidRecordFormStudent = {
   role: "striker" | "special";
   initialTier: number;
   equipmentSlots: number;
+  exSkillMaxLevel?: number | null;
   // Released on the Korean server. A Japanese server record can also hold the others.
   released: boolean;
 };
@@ -248,6 +249,7 @@ export async function loadRaidRecordFormData(
       role: student.role === "special" ? "special" : "striker",
       initialTier: student.initialTier,
       equipmentSlots: student.equipments.length,
+      exSkillMaxLevel: student.exSkillMaxLevel,
       released: student.released,
     })),
     recruited,

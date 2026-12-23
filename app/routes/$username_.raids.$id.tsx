@@ -60,10 +60,10 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     row,
     memo: record.memo,
     parties: record.parties,
-    // Only the names the parties need.
+    // Only the catalog entries the parties need.
     studentNames: students
       .filter((student) => partyStudentUids.has(student.uid))
-      .map((student) => ({ uid: student.uid, name: student.name })),
+      .map(({ uid, name, exSkillMaxLevel }) => ({ uid, name, exSkillMaxLevel })),
   };
 };
 

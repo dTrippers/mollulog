@@ -18,6 +18,7 @@ export type GrowthStudent = {
   isRecruited: boolean;
   released: boolean;
   hasGear: boolean;
+  exSkillMaxLevel?: number | null;
   equipments: string[];
   tier: number | null;
   initialTier: number;

@@ -1,3 +1,4 @@
+import { EX_SKILL_MAX_LEVEL, getExSkillLevelError } from "~/domain/student-skill-configuration";
 import { EQUIPMENT_TYPE_LABELS } from "~/domain/growth-resource";
 import {
   ABILITY_RELEASE_MAX_LEVEL,
@@ -18,7 +19,7 @@ export const fieldDefinitions = [
     min: 0,
     max: WEAPON_LEVEL_MAX_LEVEL,
   },
-  { key: "skillEx", targetKey: "targetSkillEx", label: "EX", name: "EX 스킬", min: 1, max: 5 },
+  { key: "skillEx", targetKey: "targetSkillEx", label: "EX", name: "EX 스킬", min: 1, max: EX_SKILL_MAX_LEVEL },
   { key: "skillNormal", targetKey: "targetSkillNormal", label: "기본", name: "기본 스킬", min: 1, max: 10 },
   { key: "skillEnhanced", targetKey: "targetSkillEnhanced", label: "강화", name: "강화 스킬", min: 1, max: 10 },
   { key: "skillSub", targetKey: "targetSkillSub", label: "서브", name: "서브 스킬", min: 1, max: 10 },
@@ -191,7 +192,13 @@ export function isFieldDisabledByTier(key: CurrentFieldKey | TargetFieldKey, tie
   return (isAbilityReleaseField(key) || isWeaponLevelField(key)) && tier <= 5;
 }
 
-export function getFieldMax(key: CurrentFieldKey | TargetFieldKey, fallbackMax: number, tier: number): number {
+export function getFieldMax(
+  key: CurrentFieldKey | TargetFieldKey,
+  fallbackMax: number,
+  tier: number,
+  exSkillMaxLevel?: number | null,
+): number | null {
+  if (key === "skillEx" || key === "targetSkillEx") return exSkillMaxLevel ?? null;
   return isWeaponLevelField(key) ? getWeaponLevelMaxByTier(tier) : fallbackMax;
 }
 
@@ -199,13 +206,19 @@ export function getClientValidationError(
   values: GrowthValues,
   currentTier: number,
   targetTier: number | null,
+  exSkillMaxLevel?: number | null,
 ): string | null {
   for (const { key, targetKey, name, min, max } of fieldDefinitions) {
     const current = values[key];
     const target = values[targetKey];
-    const currentMax = getFieldMax(key, max, currentTier);
+    if (key === "skillEx") {
+      const error = getExSkillLevelError(current, exSkillMaxLevel) ?? getExSkillLevelError(target, exSkillMaxLevel);
+      if (error) return error;
+      continue;
+    }
+    const currentMax = getFieldMax(key, max, currentTier) ?? max;
     const effectiveTargetTier = targetTier ?? currentTier;
-    const targetMax = getFieldMax(targetKey, max, effectiveTargetTier);
+    const targetMax = getFieldMax(targetKey, max, effectiveTargetTier) ?? max;
     if (isAbilityReleaseField(key) && isFieldDisabledByTier(key, currentTier) && (current ?? 0) > 0) {
       return "능력 개방은 고유무기 장착 후 입력할 수 있어요";
     }

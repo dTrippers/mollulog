@@ -40,6 +40,56 @@ import { getStudentGrowthResourceRequirements } from "../../../app/models/growth
 const mockedRunQuery = runQuery as jest.MockedFunction<typeof runQuery>;
 
 describe("growth-resource", () => {
+  const levelSixCosts = [12, 16, 10].map((amount, index) => ({
+    amount,
+    item: { uid: String(150 + index), rarity: 4 },
+  }));
+
+  it.each([
+    { max: 6, costs: levelSixCosts, available: true },
+    { max: 6, costs: [], available: false },
+    { max: 6, costs: levelSixCosts.slice(0, 2), available: false },
+    { max: 6, costs: [levelSixCosts[0], levelSixCosts[0], levelSixCosts[2]], available: false },
+    { max: 5, costs: levelSixCosts, available: false },
+    { max: null, costs: levelSixCosts, available: false },
+  ])("calculates EX 5→6 once and exposes incomplete data ($max, $available)", async ({ max, costs, available }) => {
+    mockedRunQuery.mockReset();
+    mockedRunQuery.mockResolvedValueOnce({ data: { students: [{ uid: "student", ex6: costs }] } } as never);
+    if (available) mockedRunQuery.mockResolvedValueOnce({ data: { items: [] } } as never);
+    const student = {
+      uid: "student",
+      initialTier: 3,
+      tier: 3,
+      level: null,
+      skillEx: 5,
+      skillNormal: null,
+      skillEnhanced: null,
+      skillSub: null,
+      equip1: null,
+      equip2: null,
+      equip3: null,
+      equipSpecial: null,
+      targetLevel: null,
+      targetSkillEx: 6,
+      targetSkillNormal: null,
+      targetSkillEnhanced: null,
+      targetSkillSub: null,
+      targetEquip1: null,
+      targetEquip2: null,
+      targetEquip3: null,
+      targetEquipSpecial: null,
+      targetTier: null,
+    };
+    const requirements = await getStudentGrowthResourceRequirements(
+      { DISABLE_CACHE: "true" } as unknown as Env,
+      [student],
+      { student: { exSkillMaxLevel: max, equipments: [] } } as never,
+      new Map(),
+    );
+    expect(requirements.student.skillUnavailable).toBe(!available);
+    const amounts = Object.fromEntries(requirements.student.items.map(({ uid, amount }) => [uid, amount]));
+    expect(amounts).toEqual(available ? { "150": 12, "151": 16, "152": 10 } : {});
+  });
   it("calculates exact character exp difference between levels", () => {
     expect(calculateCharacterExpDifference(1, 2)).toBe(10);
     expect(calculateCharacterExpDifference(80, 90)).toBe(635355);

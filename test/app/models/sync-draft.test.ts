@@ -15,6 +15,15 @@ jest.mock("~/lib/postgres.server", () => ({
     operation(env.__pgClient),
 }));
 
+jest.mock("~/models/student", () => ({
+  readStudentExSkillCaps: async () =>
+    new Map([
+      ["20048", 5],
+      ["20049", 6],
+      ["10000", 5],
+    ]),
+}));
+
 type SyncDraftRow = {
   id: number;
   uid: string;

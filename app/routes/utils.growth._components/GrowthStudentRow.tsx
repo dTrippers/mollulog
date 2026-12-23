@@ -7,6 +7,7 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button } from "~/components/v2/primitives/Button";
 import { Dialog } from "~/components/v2/primitives/Dialog";
 import type { NumberInputFlowNavigationInputProps } from "~/components/v2/primitives/use-number-input-flow-navigation";
+import { getCurrentExSkillMaxLevel } from "~/domain/student-skill-configuration";
 import { STUDENT_STATE_STALE_MESSAGE } from "~/domain/student-state-errors";
 import { cn } from "~/lib/utils";
 import {
@@ -131,6 +132,8 @@ function CellInput({ cell, side, context }: { cell: GrowthCell; side: GrowthRowS
   const key = side === "current" ? definition.key : definition.targetKey;
   if (!student.hasGear && isGearField(key)) return <DisabledSegment />;
   const value = row.draftValues[key];
+  const max = getFieldMax(key, definition.max, tier, student.exSkillMaxLevel);
+  if (max == null) return <span className="flex h-7 items-center justify-center tabular-nums">{value ?? "–"}</span>;
   // A stored value that the tier no longer allows stays editable, so it can be corrected here.
   if (isFieldDisabledByTier(key, tier) && (value ?? 0) <= 0) return <DisabledSegment />;
   return (
@@ -138,11 +141,11 @@ function CellInput({ cell, side, context }: { cell: GrowthCell; side: GrowthRowS
       label={`${name} ${sideName} ${definition.name}`}
       value={value}
       min={definition.min}
-      max={Math.max(definition.min, getFieldMax(key, definition.max, tier))}
+      max={Math.max(definition.min, max)}
+      maxShortcut={key === "skillEx" ? getCurrentExSkillMaxLevel(max) : undefined}
       showSteps={showSteps}
       flowProps={flowProps()}
       onChange={(next) => row.handleFieldChange(key, next)}
-      // A skill at its highest level reads "MAX", as the profile's growth table shows it.
       maxText={SKILL_FIELD_KEYS.has(definition.key) ? "MAX" : undefined}
     />
   );

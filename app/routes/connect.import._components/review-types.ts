@@ -7,6 +7,7 @@ export type SyncDraftDisplayMetadata = {
   equipments?: string[];
   hasGear?: boolean;
   initialTier?: number;
+  exSkillMaxLevel?: number | null;
 };
 
 /**

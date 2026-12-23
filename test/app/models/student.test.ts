@@ -12,6 +12,7 @@ import {
   getStudentRelationshipStoryRows,
   getStudentSkillItemsBatch,
   getStudentWeaponAvailability,
+  readStudentExSkillWriteError,
   syncRawStudents,
 } from "~/models/student";
 
@@ -69,6 +70,32 @@ describe("student skill items", () => {
 
 describe("student catalog source validation", () => {
   const env = { DISABLE_CACHE: "true" } as unknown as Env;
+
+  it("checks a submitted EX value against that student's default skill and rejects missing caps", async () => {
+    mockedRunQuery.mockResolvedValue({
+      data: {
+        students: [
+          {
+            uid: "standard",
+            releaseAt: null,
+            skills: [
+              { skillType: "ex", maxLevel: 5 },
+              { skillType: "public", maxLevel: 10 },
+            ],
+          },
+          { uid: "extended", releaseAt: null, skills: [{ skillType: "ex", maxLevel: 6 }] },
+          { uid: "missing", releaseAt: null, skills: [] },
+        ],
+      },
+      error: undefined,
+    } as never);
+
+    await expect(readStudentExSkillWriteError(env, "standard", 5)).resolves.toBeNull();
+    await expect(readStudentExSkillWriteError(env, "standard", 6)).resolves.toContain("1~5");
+    await expect(readStudentExSkillWriteError(env, "extended", 5, 6)).resolves.toBeNull();
+    await expect(readStudentExSkillWriteError(env, "extended", 7)).resolves.toContain("1~6");
+    await expect(readStudentExSkillWriteError(env, "missing", 6)).resolves.toBeTruthy();
+  });
 
   it("rejects a GraphQL error instead of returning an empty catalog", async () => {
     mockedRunQuery.mockResolvedValue({ data: undefined, error: new Error("GraphQL failure") } as never);
@@ -269,7 +296,7 @@ describe("student release state", () => {
 
     await syncRawStudents(env);
 
-    const put = (env.KV_CACHE.put as jest.Mock).mock.calls.find(([key]) => key === "source::student::v3::all");
+    const put = (env.KV_CACHE.put as jest.Mock).mock.calls.find(([key]) => key === "source::student::v4::all");
     expect(put).toBeDefined();
     const cached = JSON.parse(put?.[1] as string).data;
     expect(cached).toEqual([expect.objectContaining({ uid: "new-fes", releaseAt })]);

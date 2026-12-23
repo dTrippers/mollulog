@@ -113,6 +113,31 @@ beforeEach(() => {
 });
 
 describe("student basic info ability release", () => {
+  it.each([5, 6])("validates EX 6 against the fresh student detail cap of %i", async (maxLevel) => {
+    mockGetStudentDetailData.mockResolvedValueOnce({
+      student: {
+        uid: "student-a",
+        released: true,
+        initialTier: 3,
+        skills: [{ skillType: "ex", maxLevel }],
+        studentVariant: { primaryStudent: { uid: "student-a" } },
+        character: { studentVariants: [{ primaryStudent: { uid: "student-a" } }] },
+      },
+    });
+    const response = await action({
+      params: { id: "student-a" },
+      context: { cloudflare: { env } },
+      request: new Request("https://mollulog.test/students/student-a", {
+        method: "POST",
+        body: JSON.stringify({ stateFormat: "nullable", skillEx: 6, exSkillMaxLevel: 6 }),
+        headers: { "Content-Type": "application/json" },
+      }),
+    } as never);
+
+    expect(response).toMatchObject({ data: { ok: maxLevel === 6 } });
+    expect(mockSaveStudentBasicInfo).toHaveBeenCalledTimes(maxLevel === 6 ? 1 : 0);
+  });
+
   it("scrolls the student basic info anchor after a client transition", () => {
     const scrollIntoView = jest.fn<(options?: ScrollIntoViewOptions) => void>();
     const getElementById = jest.fn<(id: string) => { scrollIntoView: (options?: ScrollIntoViewOptions) => void }>(

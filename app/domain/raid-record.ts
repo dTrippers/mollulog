@@ -6,6 +6,7 @@ import {
   RAID_TIME_SCORE_PER_SECOND,
   timeForBoss,
 } from "./raid-score";
+import { getExSkillLevelError } from "~/domain/student-skill-configuration";
 import { STUDENT_GROWTH_EDIT_RANGES } from "./student-growth-edit";
 import { getWeaponLevelMaxByTier } from "./student-growth-state";
 
@@ -423,6 +424,7 @@ export type RaidRecordSeasonRules = {
 export type RaidRecordStudentInfo = {
   role: "striker" | "special";
   equipmentSlots: number;
+  exSkillMaxLevel?: number | null;
   gearAvailable?: boolean;
   weaponAvailable?: boolean;
 };
@@ -524,7 +526,8 @@ function parseSnapshot(value: unknown, path: string, student: RaidRecordStudentI
     if (fieldValue === null || fieldValue === undefined) continue;
     const field = key as RaidRecordSnapshotField;
     const range = STUDENT_GROWTH_EDIT_RANGES[field];
-    if (typeof fieldValue !== "number" || !Number.isInteger(fieldValue) || fieldValue < range.min || fieldValue > range.max) {
+    if (typeof fieldValue !== "number" || !Number.isInteger(fieldValue) || fieldValue < range.min || fieldValue > range.max ||
+      (field === "skillEx" && getExSkillLevelError(fieldValue, student.exSkillMaxLevel) !== null)) {
       throw new InvalidRaidRecordError(`${path}의 ${range.label} 값을 확인해 주세요.`);
     }
     snapshot[field] = fieldValue;

@@ -1,3 +1,4 @@
+import { getExSkillLevelError } from "~/domain/student-skill-configuration";
 import type { GuideBody, GuideBodyInline } from "~/domain/guide-body";
 import type {
   WalkthroughStudentNameLookup,
@@ -30,6 +31,7 @@ export type WalkthroughRouteStudent = {
   role: "striker" | "special";
   initialTier: number;
   equipmentSlots: number;
+  exSkillMaxLevel?: number | null;
   // For the 1.x viewer, which labels equipment by kind.
   equipments: string[];
 };
@@ -43,6 +45,7 @@ export function toWalkthroughRouteStudent(student: Student): WalkthroughRouteStu
     role: student.role,
     initialTier: student.initialTier,
     equipmentSlots: student.equipments.length,
+    exSkillMaxLevel: student.exSkillMaxLevel,
     equipments: student.equipments,
   };
 }
@@ -192,4 +195,17 @@ export function parseWalkthroughFormData(formData: FormData): WalkthroughTimelin
     maxDifficulty: document.context.maxDifficulty,
     document,
   };
+}
+
+export function validateWalkthroughExSkillLevels(
+  document: WalkthroughTimelineDocument,
+  students: Readonly<Record<string, Pick<Student, "exSkillMaxLevel">>>,
+) {
+  for (const party of document.parties) {
+    for (const { studentUid, snapshot } of party.units) {
+      if (studentUid == null) continue;
+      const error = getExSkillLevelError(snapshot?.skillEx, students[studentUid]?.exSkillMaxLevel);
+      if (error) throw new ActionValidationError(error);
+    }
+  }
 }

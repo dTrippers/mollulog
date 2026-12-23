@@ -1,4 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
+import { getExSkillLevelError } from "~/domain/student-skill-configuration";
 import type { RecruitedStudentCurrentStateInput } from "~/models/recruited-student";
 import {
   getStudentGrowth,
@@ -17,6 +18,11 @@ import { FakePostgresClient } from "../../helpers/fake-postgres";
 jest.mock("~/lib/postgres.server", () => ({
   withPostgresClient: async (env: { __pgClient: unknown }, operation: (client: unknown) => Promise<unknown>) =>
     operation(env.__pgClient),
+}));
+
+jest.mock("~/models/student", () => ({
+  readStudentExSkillWriteError: async (_env: Env, _uid: string, ...levels: (number | null | undefined)[]) =>
+    levels.map((level) => getExSkillLevelError(level, 5)).find(Boolean) ?? null,
 }));
 
 type StudentGrowthRow = {

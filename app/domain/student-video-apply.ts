@@ -1,3 +1,4 @@
+import { getExSkillLevelError } from "~/domain/student-skill-configuration";
 import { rejectOcrApply } from "~/domain/ocr";
 import { parseStudentDetailImagesResult, type StudentDetailImageStudent } from "~/domain/student-image-ocr";
 import {
@@ -45,11 +46,11 @@ type StudentGrowthStudent = StudentDetailVideoStudent | StudentDetailImageStuden
 export function buildStudentVideoSyncDraftEntries(
   rawResult: unknown,
   request: unknown,
-  validStudentUids: ReadonlySet<string>,
+  exSkillCaps: ReadonlyMap<string, number | null>,
 ): SyncDraftCreateInput["entries"] {
   const result = parseStudentDetailVideoResult(rawResult);
   const resultByUid = new Map(result.students.map((student) => [student.studentUid, student]));
-  const students = parseApplyRequest(request, resultByUid, validStudentUids);
+  const students = parseApplyRequest(request, resultByUid, exSkillCaps);
 
   return students.map(({ studentUid, current, confirmedFields }) => {
     const resultStudent = resultByUid.get(studentUid) as StudentDetailVideoStudent;
@@ -86,11 +87,11 @@ export function buildStudentVideoSyncDraftEntries(
 export function buildStudentImageSyncDraftEntries(
   rawResult: unknown,
   request: unknown,
-  validStudentUids: ReadonlySet<string>,
+  exSkillCaps: ReadonlyMap<string, number | null>,
 ): SyncDraftCreateInput["entries"] {
   const result = parseStudentDetailImagesResult(rawResult);
   const resultByUid = new Map(result.students.map((student) => [student.studentUid, student]));
-  const students = parseApplyRequest(request, resultByUid, validStudentUids);
+  const students = parseApplyRequest(request, resultByUid, exSkillCaps);
 
   return students.map(({ studentUid, current, confirmedFields }) => {
     const resultStudent = resultByUid.get(studentUid) as StudentDetailImageStudent;
@@ -127,13 +128,13 @@ export function buildStudentImageSyncDraftEntries(
 function parseApplyRequest(
   value: unknown,
   resultByUid: ReadonlyMap<string, StudentGrowthStudent>,
-  validStudentUids: ReadonlySet<string>,
+  exSkillCaps: ReadonlyMap<string, number | null>,
 ): ParsedStudentApply[] {
   if (!value || typeof value !== "object" || !Array.isArray((value as { students?: unknown }).students)) {
     throw rejectOcrApply("반영할 학생을 선택해주세요", "students_missing");
   }
   const students = (value as { students: unknown[] }).students.map((student) =>
-    parseApplyStudent(student, resultByUid, validStudentUids),
+    parseApplyStudent(student, resultByUid, exSkillCaps),
   );
   if (students.length === 0) throw rejectOcrApply("반영할 학생을 선택해주세요", "students_missing");
   if (new Set(students.map(({ studentUid }) => studentUid)).size !== students.length) {
@@ -145,7 +146,7 @@ function parseApplyRequest(
 function parseApplyStudent(
   value: unknown,
   resultByUid: ReadonlyMap<string, StudentGrowthStudent>,
-  validStudentUids: ReadonlySet<string>,
+  exSkillCaps: ReadonlyMap<string, number | null>,
 ): ParsedStudentApply {
   if (!value || typeof value !== "object") throw rejectOcrApply("반영할 학생 정보를 확인해주세요", "student_invalid");
   const input = value as Record<string, unknown>;
@@ -153,7 +154,7 @@ function parseApplyStudent(
   if (!studentUid || !resultByUid.has(studentUid)) {
     throw rejectOcrApply("인식 결과에 없는 학생은 반영할 수 없어요", "student_not_in_result");
   }
-  if (!validStudentUids.has(studentUid)) {
+  if (!exSkillCaps.has(studentUid)) {
     throw rejectOcrApply("현재 학생 목록에서 찾을 수 없는 학생은 반영할 수 없어요", "student_not_in_catalog");
   }
   if (!Array.isArray(input.confirmedFields)) {
@@ -179,6 +180,8 @@ function parseApplyStudent(
     current[field] = parseSubmittedInteger(submitted[field], field, field);
   }
 
+  const exSkillError = getExSkillLevelError(current.skillEx, exSkillCaps.get(studentUid));
+  if (exSkillError) throw rejectOcrApply("학생 성장도 값이 현재 성장 규칙에 맞지 않아요", "growth_rule_violation", "skillEx");
   if (!fitsGrowthRules(current)) {
     throw rejectOcrApply(
       "학생 성장도 값이 현재 성장 규칙에 맞지 않아요",

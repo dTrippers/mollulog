@@ -26,6 +26,7 @@ import {
   type StudentGrowthEditField,
   type StudentGrowthEditValues,
 } from "~/domain/student-growth-edit";
+import { getCurrentExSkillMaxLevel } from "~/domain/student-skill-configuration";
 import { cn } from "~/lib/utils";
 import { equipmentImageUrl } from "~/models/assets";
 import {
@@ -490,8 +491,10 @@ function isEntered(values: StudentGrowthEditValues): boolean {
   );
 }
 
-function maxMark(field: StudentGrowthEditField, value: number): ReactNode {
-  if (field === "skillEx" && value === 5) return "MAX";
+function maxMark(field: StudentGrowthEditField, value: number, exSkillMaxLevel?: number | null): ReactNode {
+  if (field === "skillEx" && exSkillMaxLevel != null && value === getCurrentExSkillMaxLevel(exSkillMaxLevel)) {
+    return "MAX";
+  }
   if ((field === "skillNormal" || field === "skillEnhanced" || field === "skillSub") && value === 10) return "MAX";
   return value;
 }
@@ -520,10 +523,10 @@ function ViewGroup({
         const applicable = isStudentGrowthFieldApplicable(field, row.student, values.tier);
         const value = values[field];
         let content: ReactNode;
-        if (!applicable) content = null;
+        if (!applicable && field !== "skillEx") content = null;
         else if (value === null) content = <span className="text-v2-fg-tertiary">–</span>;
         else if (field === "tier") content = <TierMark tier={value} />;
-        else content = maxMark(field, value);
+        else content = maxMark(field, value, row.student.exSkillMaxLevel);
         return (
           <span key={field} className="flex min-h-9 items-center justify-center tabular-nums">
             {content}
@@ -729,6 +732,7 @@ function EditSegment({
       aria-invalid={error ? true : undefined}
       compact
       step={1}
+      max={field === "skillEx" ? (row.student.exSkillMaxLevel ?? undefined) : undefined}
       placeholder="–"
       value={value ?? ""}
       disabled={disabled}

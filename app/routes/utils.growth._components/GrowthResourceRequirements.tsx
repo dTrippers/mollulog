@@ -58,15 +58,18 @@ type PartProps = {
   disclosure: GrowthResourceDisclosure;
 };
 
-// The line that says what the list holds: the toggle, "필요한 재화가 없어요", or the calculating status. While a save or
+// The line shows the toggle, an empty or failed calculation, or the calculating status. While a save or
 // the recalculation runs, the status takes the toggle's place and an open list stays dimmed, so it does not collapse.
 export function GrowthResourceToggle({ studentName, requirements, calculating, disclosure }: PartProps) {
   if (requirements == null || calculating) return <CalculatingStatus />;
   if (!hasResources(requirements)) {
+    if (requirements.skillUnavailable) {
+      return <p role="status" className="flex min-h-6 items-center text-xs text-v2-danger">필요 재화를 계산하지 못했어요</p>;
+    }
     return <p className="flex min-h-6 items-center text-xs text-v2-fg-secondary">필요한 재화가 없어요</p>;
   }
   const open = disclosure.phase === "open";
-  return (
+  const toggle = (
     <button
       type="button"
       aria-expanded={open}
@@ -87,6 +90,13 @@ export function GrowthResourceToggle({ studentName, requirements, calculating, d
         aria-hidden="true"
       />
     </button>
+  );
+  if (!requirements.skillUnavailable) return toggle;
+  return (
+    <div className="flex flex-wrap items-center gap-x-1">
+      {toggle}
+      <span role="status" className="text-xs text-v2-danger">(필요량 일부 계산 못함)</span>
+    </div>
   );
 }
 

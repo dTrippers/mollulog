@@ -53,6 +53,7 @@ export type UserStudent = {
   tacticRole: Awaited<ReturnType<typeof getAllStudents>>[number]["tacticRole"];
   order: number;
   initialTier: number;
+  exSkillMaxLevel?: number | null;
   tier: number | null;
   growth?: UserStudentsGrowth;
 };
@@ -198,6 +199,7 @@ export async function getUserStudentsView(
         tacticRole: student.tacticRole,
         order: student.order,
         initialTier: student.initialTier,
+        exSkillMaxLevel: student.exSkillMaxLevel,
         tier: recruitedStudent?.tier ?? null,
       };
       if (view !== "growth" || !recruitedStudent) return baseStudent;
