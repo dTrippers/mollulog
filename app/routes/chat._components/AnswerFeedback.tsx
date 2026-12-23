@@ -93,6 +93,8 @@ export function useChatAnswerFeedback({
   const [entries, setEntries] = useState<ReadonlyMap<string, Entry>>(() => new Map());
   const entriesRef = useRef(entries);
   const running = useRef(new Set<string>());
+  // Confirmed since the last conversation opened. The page data of the next one may have been read before that.
+  const confirmed = useRef(new Set<string>());
   const announceRef = useRef<((message: string) => void) | null>(null);
   const latest = useRef({ send, sessionExpiredCopy });
   latest.current = { send, sessionExpiredCopy };
@@ -106,8 +108,11 @@ export function useChatAnswerFeedback({
 
   const attach = useCallback((announce: (message: string) => void) => {
     announceRef.current = announce;
-    // The page data of a conversation that opens is newer than a rating confirmed before.
-    const kept = [...entriesRef.current].filter(([uid, entry]) => running.current.has(uid) || entry.error !== null);
+    // For the other answers the page data of the conversation that opens is newer.
+    const kept = [...entriesRef.current].filter(
+      ([uid, entry]) => running.current.has(uid) || confirmed.current.has(uid) || entry.error !== null,
+    );
+    confirmed.current.clear();
     if (kept.length !== entriesRef.current.size) {
       entriesRef.current = new Map(kept);
       setEntries(entriesRef.current);
@@ -138,11 +143,13 @@ export function useChatAnswerFeedback({
     async (uid: string) => {
       if (running.current.has(uid)) return;
       running.current.add(uid);
+      // A request that failed may still have been stored, so the choice after it goes out even if it equals `stored`.
+      let uncertain = false;
       try {
         for (;;) {
           const entry = entriesRef.current.get(uid);
           if (!entry) return;
-          if (chatAnswerFeedbackEquals(entry.wanted, entry.stored)) {
+          if (!uncertain && chatAnswerFeedbackEquals(entry.wanted, entry.stored)) {
             settle(uid, null);
             return;
           }
@@ -157,12 +164,17 @@ export function useChatAnswerFeedback({
           if (!current) return;
           if (!outcome.ok) {
             // The person has chosen something else since: that choice goes out, whatever became of the earlier one.
-            if (!chatAnswerFeedbackEquals(current.wanted, target)) continue;
+            if (!chatAnswerFeedbackEquals(current.wanted, target)) {
+              uncertain = true;
+              continue;
+            }
             const error = outcome.sessionExpired ? latest.current.sessionExpiredCopy : FAILED_COPY;
             commit(uid, { ...current, wanted: current.stored, sending: false, error });
             announceRef.current?.(error);
             return;
           }
+          uncertain = false;
+          confirmed.current.add(uid);
           commit(uid, { ...current, stored: target });
           if (chatAnswerFeedbackEquals(current.wanted, target)) {
             settle(

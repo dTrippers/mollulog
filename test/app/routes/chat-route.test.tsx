@@ -224,7 +224,7 @@ describe("AI chat page", () => {
   });
 
   it("keeps the order of an answer's ratings over leaving the conversation, and reads the stored one when it opens again", async () => {
-    const { router, store } = setUp();
+    const { router, store, holdPageData } = setUp();
     const stored = store("a", "대화 A", "answered");
     store("b", "대화 B", "answered");
     const requests: Array<{ feedback: ChatMessage["feedback"]; finish: () => Promise<void> }> = [];
@@ -258,12 +258,23 @@ describe("AI chat page", () => {
     await requests[1].finish();
     expect(rating("좋아요")).toBe("true");
 
+    // Confirmed after the returning page data was read: the older data must not hide it.
+    fireEvent.click(screen.getByRole("button", { name: "아쉬워요" }));
+    await open("b");
+    const release = holdPageData();
+    await act(async () => { void router.navigate("/chat?c=a"); });
+    await requests[2].finish();
+    stored.get("a")!.messages[0].feedback = { rating: "good" };
+    await release();
+    expect(rating("아쉬워요")).toBe("true");
+    stored.get("a")!.messages[0].feedback = { rating: "bad", reasons: [], comment: null };
+
     // Rated again elsewhere in the meantime.
     await open("b");
-    stored.get("a")!.messages[0].feedback = { rating: "bad", reasons: ["unclear"], comment: null };
+    stored.get("a")!.messages[0].feedback = { rating: "good" };
     await open("a");
-    expect(rating("좋아요")).toBe("false");
-    expect(rating("아쉬워요")).toBe("true");
+    expect(rating("좋아요")).toBe("true");
+    expect(rating("아쉬워요")).toBe("false");
   });
 
   it("says the session expired when a rating gets the 404 of a signed-out request, and takes the rating back", async () => {

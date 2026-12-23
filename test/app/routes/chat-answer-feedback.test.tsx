@@ -509,6 +509,21 @@ describe("rating an AI chat answer", () => {
       expect(shown(FAILED)).toHaveLength(1);
     });
 
+    it("send a cancel after a save whose answer was lost, because the save may have been stored", async () => {
+      const { send, requests } = manualFeedback();
+      renderChat({ initialMessages: [message("m1")], onFeedback: send });
+
+      fireEvent.click(bad());
+      fireEvent.click(bad());
+      await requests[0].settle({ ok: false, sessionExpired: false });
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(send).toHaveBeenLastCalledWith("m1", null);
+      await requests[1].settle(ok);
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(pressed(bad())).toBe("false");
+      expect(shown(FAILED)).toHaveLength(0);
+    });
+
     it("send nothing for a press that returns to what is stored, and keep the answers apart", async () => {
       const { send, requests } = manualFeedback();
       renderChat({
