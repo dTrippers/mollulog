@@ -11,7 +11,7 @@ import type {
   SourceKind,
   SourceRecord,
 } from "./al1s-question-contract";
-import { parseAnswerBlocks, parseSourceSubject } from "./al1s-question-contract";
+import { parseAnswerBlocks, parseAnswerLinks, parseSourceSubject } from "./al1s-question-contract";
 import { renderChatMarkdownToSafeHtml } from "~/lib/markdown.server";
 
 export type QuestionServiceCall =
@@ -235,7 +235,7 @@ export function parseQuestionRunResult(value: unknown): QuestionRunResult | null
   if (sourceRecords?.some((source) => source === null)) return null;
   return {
     status: result.status as AnswerStatus,
-    answer: { text: answer.text, blocks: parseAnswerBlocks(answer.blocks, answer.text), sources, limitations: answer.limitations as string[] },
+    answer: { text: answer.text, blocks: parseAnswerBlocks(answer.blocks, answer.text), sources, limitations: answer.limitations as string[], ...parseAnswerLinks(answer.links) },
     run,
     ...(sourceRecords ? { sourceRecords: sourceRecords as SourceRecord[] } : {}),
   };
