@@ -59,6 +59,7 @@ export function toGrowthRow(student: UserStudent): GrowthRow | null {
       initialTier: student.initialTier,
       equipments: growth.equipment.flatMap((slot) => (slot.category === null ? [] : [slot.category])),
       gearAvailable: growth.equipSpecialAvailable,
+      exSkillMaxLevel: student.exSkillMaxLevel,
     },
     weaponAvailable: growth.weaponAvailable,
     loaded,
@@ -113,8 +114,10 @@ export function validateGrowthDraft(
 ): Record<string, GrowthRowErrors> {
   const result: Record<string, GrowthRowErrors> = {};
   for (const row of rows) {
-    if (!draft[row.uid]) continue;
-    const errors = validateStudentGrowthEdit(getEffectiveValues(row, draft, baseline), row.student, equipmentLimits);
+    const changes = draft[row.uid];
+    if (!changes) continue;
+    const values = { ...getEffectiveValues(row, draft, baseline), skillEx: changes.skillEx ?? null };
+    const errors = validateStudentGrowthEdit(values, row.student, equipmentLimits);
     if (errors.length === 0) continue;
     const byField: GrowthRowErrors = {};
     for (const error of errors) byField[error.field] ??= error;

@@ -40,10 +40,15 @@ describe("student growth draft", () => {
     expect(parseStudentGrowthDraft(serializeStudentGrowthDraft(state))).toEqual(state);
   });
 
+  it("round-trips an EX level 6 draft", () => {
+    const extended = { ...state, skillEx: 6 };
+    expect(parseStudentGrowthDraft(serializeStudentGrowthDraft(extended))).toEqual(extended);
+  });
+
   it("rejects malformed, outdated, or out-of-range drafts", () => {
     expect(parseStudentGrowthDraft("not-json")).toBeNull();
     expect(parseStudentGrowthDraft(JSON.stringify({ version: 2, state }))).toBeNull();
-    expect(parseStudentGrowthDraft(JSON.stringify({ version: 1, state: { ...state, skillEx: 6 } }))).toBeNull();
+    expect(parseStudentGrowthDraft(JSON.stringify({ version: 1, state: { ...state, skillEx: 7 } }))).toBeNull();
     expect(parseStudentGrowthDraft(JSON.stringify({ version: 1, state: { ...state, level: "90" } }))).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { EX_SKILL_MAX_LEVEL, getExSkillLevelError } from "./student-skill-configuration";
 import { ABILITY_RELEASE_MAX_LEVEL, EQUIPMENT_LEVEL_MAX_LEVEL, getWeaponLevelMaxByTier } from "./student-growth-state";
 
 // Both the batch registration and the bulk growth save take at most this many students at once.
@@ -33,7 +34,7 @@ export const STUDENT_GROWTH_EDIT_RANGES: Record<StudentGrowthEditField, { label:
   level: { label: "학생 Lv", min: 1, max: 90 },
   weaponLevel: { label: "고유무기 Lv", min: 0, max: 60 },
   bond: { label: "인연 랭크", min: 1, max: 100 },
-  skillEx: { label: "EX 스킬", min: 1, max: 5 },
+  skillEx: { label: "EX 스킬", min: 1, max: EX_SKILL_MAX_LEVEL },
   skillNormal: { label: "기본 스킬", min: 1, max: 10 },
   skillEnhanced: { label: "강화 스킬", min: 1, max: 10 },
   skillSub: { label: "서브 스킬", min: 1, max: 10 },
@@ -65,6 +66,7 @@ export type StudentGrowthEditStudent = {
   // Equipment category per slot. A student with fewer than three slots has fewer entries.
   equipments: readonly string[];
   gearAvailable: boolean;
+  exSkillMaxLevel?: number | null;
 };
 
 export type StudentGrowthEquipmentLimit = { category: string; tier: number; maxLevel: number };
@@ -98,6 +100,8 @@ export function isStudentGrowthFieldApplicable(
   tier: number | null,
 ): boolean {
   switch (field) {
+    case "skillEx":
+      return student.exSkillMaxLevel != null;
     case "weaponLevel":
     case "abilityHp":
     case "abilityAtk":
@@ -138,6 +142,11 @@ export function validateStudentGrowthEdit(
     const value = values[field];
     if (value == null) continue;
     const range = STUDENT_GROWTH_EDIT_RANGES[field];
+    if (field === "skillEx") {
+      const message = getExSkillLevelError(value, student.exSkillMaxLevel);
+      if (message) errors.push({ field, message, max: student.exSkillMaxLevel ?? undefined });
+      continue;
+    }
     if (!Number.isInteger(value)) {
       errors.push({ field, message: `${range.label}${topicParticle(range.label)} 정수로 입력해주세요.` });
       continue;

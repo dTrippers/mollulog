@@ -19,6 +19,7 @@ import {
   isStaleStudentStateRequestError,
   STUDENT_STATE_STALE_MESSAGE,
   StudentStateMergeConflictError,
+  SyncDraftStudentStateValidationError,
 } from "~/domain/student-state-errors";
 import { createAnalyticsEventsCookie } from "~/lib/analytics-redirect.server";
 import { routeError } from "~/lib/http-errors";
@@ -180,6 +181,12 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
     }
     if (error instanceof SyncDraftSelectionError) {
       return data<ActionData>({ intent, code: "invalid_selection", error: error.message }, { status: 400 });
+    }
+    if (error instanceof SyncDraftStudentStateValidationError) {
+      return data<ActionData>(
+        { intent, code: "invalid_input", fieldErrors: { [error.studentUid]: error.message } },
+        { status: 400 },
+      );
     }
     if (isStaleStudentStateRequestError(error)) {
       return data<ActionData>({ intent, code: "conflict", error: STUDENT_STATE_STALE_MESSAGE }, { status: 409 });
@@ -357,6 +364,7 @@ async function loadDraftMetadata(env: Env, draft: SyncDraft): Promise<Record<str
               equipments: student.equipments,
               hasGear: gearDataByUid.get(entry.entryKey) != null,
               initialTier: student.initialTier,
+              exSkillMaxLevel: student.exSkillMaxLevel,
             },
           ],
         ];

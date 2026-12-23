@@ -25,39 +25,60 @@ function useChartWidth() {
   return { ref, width };
 }
 
-/** The cumulative curve of "every target is obtained within n pulls", with a cursor the user moves along the axis. */
+/**
+ * The cumulative curve of "every target is obtained within n pulls", with a cursor the user moves along the axis.
+ * Without `onCursorChange` the cursor is only drawn, and another control (the guide's slider) moves it.
+ */
 export function OddsCurve({
   odds,
   axisMax,
   cursor,
   pullsMade,
   onCursorChange,
+  height = 140,
+  ariaLabel = "모집 횟수별 목표 학생을 모두 얻을 확률",
+  coloredToCursor = false,
 }: {
   odds: RecruitmentOdds;
   axisMax: number;
   cursor: number;
   /** The pulls already made, drawn as a dashed line; 0 draws none. */
   pullsMade: number;
-  onCursorChange: (pulls: number) => void;
+  onCursorChange?: (pulls: number) => void;
+  height?: number;
+  /** The chart's text equivalent. */
+  ariaLabel?: string;
+  /**
+   * Colors only the pulls up to the cursor, and draws the curve pull by pull instead of per ten pulls, so the guaranteed
+   * pulls (100 and 200) show as the jumps they are.
+   */
+  coloredToCursor?: boolean;
 }) {
   const { ref, width } = useChartWidth();
   const dragging = useRef(false);
-  const height = 140;
   const plotWidth = width - MARGIN.left - MARGIN.right;
   const plotHeight = height - MARGIN.top - MARGIN.bottom;
   const x = (pulls: number) => MARGIN.left + (pulls / axisMax) * plotWidth;
   const y = (probability: number) => MARGIN.top + (1 - probability) * plotHeight;
 
-  let line = "";
-  for (let pulls = 0; pulls <= axisMax; pulls += PULLS_PER_BIN) {
-    line += `${pulls === 0 ? "M" : "L"}${x(pulls).toFixed(1)},${y(probabilityWithin(odds, pulls)).toFixed(1)}`;
-  }
-  const area = `${line}L${x(axisMax).toFixed(1)},${y(0).toFixed(1)}L${x(0).toFixed(1)},${y(0).toFixed(1)}Z`;
+  const step = coloredToCursor ? 1 : PULLS_PER_BIN;
+  const probabilityAt = coloredToCursor ? probabilityObtainedBy : probabilityWithin;
+  const curve = (from: number, to: number) => {
+    let path = "";
+    for (let pulls = from; pulls <= to; pulls += step) {
+      path += `${pulls === from ? "M" : "L"}${x(pulls).toFixed(1)},${y(probabilityAt(odds, pulls)).toFixed(1)}`;
+    }
+    return path;
+  };
+  const coloredEnd = coloredToCursor ? cursor : axisMax;
+  const line = curve(0, coloredEnd);
+  const area = `${line}L${x(coloredEnd).toFixed(1)},${y(0).toFixed(1)}L${x(0).toFixed(1)},${y(0).toFixed(1)}Z`;
   const cursorProbability = probabilityWithin(odds, cursor);
   const madeX = x(Math.min(pullsMade, axisMax));
   const madeLabelOnLeft = madeX > width - 80;
 
   const moveCursor = (event: PointerEvent<SVGSVGElement>) => {
+    if (!onCursorChange) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const scaled = ((event.clientX - rect.left) / rect.width) * width;
     const pulls = Math.round((((scaled - MARGIN.left) / plotWidth) * axisMax) / PULLS_PER_BIN) * PULLS_PER_BIN;
@@ -70,9 +91,13 @@ export function OddsCurve({
       viewBox={`0 0 ${width} ${height}`}
       height={height}
       role="img"
-      aria-label="모집 횟수별 목표 학생을 모두 얻을 확률"
-      className="mt-2.5 block w-full cursor-ew-resize touch-pan-y overflow-visible select-none"
+      aria-label={ariaLabel}
+      className={cn(
+        "mt-2.5 block w-full overflow-visible select-none",
+        onCursorChange && "cursor-ew-resize touch-pan-y",
+      )}
       onPointerDown={(event) => {
+        if (!onCursorChange) return;
         dragging.current = true;
         event.currentTarget.setPointerCapture(event.pointerId);
         moveCursor(event);
@@ -121,6 +146,13 @@ export function OddsCurve({
           {formatCount(pulls)}
         </text>
       ))}
+      {coloredEnd < axisMax ? (
+        <path
+          className="fill-none stroke-v2-fg-tertiary/60 stroke-2"
+          strokeLinejoin="round"
+          d={curve(coloredEnd, axisMax)}
+        />
+      ) : null}
       <path className="fill-v2-accent/15" d={area} />
       <path className="fill-none stroke-v2-accent stroke-2" strokeLinejoin="round" d={line} />
       {pullsMade > 0 ? (

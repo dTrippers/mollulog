@@ -1,10 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import type { RaidPartyStudentMap } from "~/components/features/raids/toRaidPartyRow";
-import {
-  buildRaidPartyStudentMap,
-  isRepresentativeStudent,
-  toRaidPartyRow,
-} from "~/components/features/raids/toRaidPartyRow";
+import { buildRaidPartyStudentMap, isRepresentativeStudent, type RaidPartyStudentMap } from "~/domain/raid-party";
 import {
   buildRaidRankApiFilter,
   difficultyScoreRange,
@@ -120,34 +115,6 @@ describe("rank API filter conversion", () => {
     expect(apiFilter).not.toHaveProperty("maxBorrowedSlots");
     expect(apiFilter.showUnrecruitedStudents).toBe(false);
   });
-
-  it("marks an unowned rank slot only when borrow mode enables unrecruited display", () => {
-    const party = {
-      partyIndex: 0,
-      slots: [
-        {
-          slotIndex: 0,
-          tier: 5,
-          level: 85,
-          isAssist: false,
-          startingSkillOrder: 2,
-          studentUid: "unowned",
-        },
-      ],
-    };
-
-    const borrowedRow = toRaidPartyRow({
-      party,
-      allStudents,
-      maxLevel: 90,
-      recruitedStudentTiers: { owned: 5 },
-      showUnrecruitedStudents: true,
-    });
-    const regularRow = toRaidPartyRow({ party, allStudents, maxLevel: 90 });
-
-    expect(borrowedRow.slots[0]).toMatchObject({ grayscale: true, unrecruited: true, startingSkillOrder: 2 });
-    expect(regularRow.slots[0]).toMatchObject({ grayscale: false, unrecruited: false, startingSkillOrder: 2 });
-  });
 });
 
 describe("multi-form students in rank parties", () => {
@@ -164,44 +131,6 @@ describe("multi-form students in rank parties", () => {
       "10144": { ...swimsuitShun, name: "슈에링(수영복)", primaryUid: "10143", formIndex: 2 },
     },
   );
-  const party = (studentUid: string) => ({
-    partyIndex: 0,
-    slots: [{ slotIndex: 0, tier: 8, level: 90, isAssist: false, startingSkillOrder: null, studentUid }],
-  });
-
-  it("shows the deployed form's name and form number", () => {
-    const row = toRaidPartyRow({ party: party("10144"), allStudents: formStudents, maxLevel: 90 });
-
-    expect(row.slots[0]).toMatchObject({ uid: "10144", name: "슈에링(수영복)", formIndex: 2 });
-    expect(toRaidPartyRow({ party: party("10143"), allStudents: formStudents, maxLevel: 90 }).slots[0]).toMatchObject({
-      name: "슌(수영복)",
-      formIndex: 1,
-    });
-    expect(toRaidPartyRow({ party: party("owned"), allStudents: formStudents, maxLevel: 90 }).slots[0]).toMatchObject({
-      formIndex: undefined,
-    });
-  });
-
-  it("judges ownership of every form by the representative student", () => {
-    const owned = toRaidPartyRow({
-      party: party("10144"),
-      allStudents: formStudents,
-      maxLevel: 90,
-      recruitedStudentTiers: { "10143": 5 },
-      showUnrecruitedStudents: true,
-    });
-    const unowned = toRaidPartyRow({
-      party: party("10144"),
-      allStudents: formStudents,
-      maxLevel: 90,
-      recruitedStudentTiers: { owned: 5 },
-      showUnrecruitedStudents: true,
-    });
-
-    expect(owned.slots[0]).toMatchObject({ unrecruited: false });
-    expect(unowned.slots[0]).toMatchObject({ unrecruited: true });
-  });
-
   it("excludes other forms only when the representative student is not owned", () => {
     const filterFor = (recruitedStudentTiers: Record<string, number>) =>
       buildRaidRankApiFilter({

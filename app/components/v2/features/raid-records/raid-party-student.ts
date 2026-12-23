@@ -9,6 +9,7 @@ export type RaidPartyStudent = {
   role: "striker" | "special";
   initialTier: number;
   equipmentSlots: number;
+  exSkillMaxLevel?: number | null;
 };
 
 // "시로코*테러" reads as "시로코(테러)", as the other v2 pickers show it.

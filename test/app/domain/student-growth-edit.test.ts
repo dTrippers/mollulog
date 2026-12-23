@@ -8,6 +8,7 @@ import {
 } from "~/domain/student-growth-edit";
 
 const student: StudentGrowthEditStudent = {
+  exSkillMaxLevel: 5,
   initialTier: 3,
   equipments: ["Hat", "Gloves", "Shoes"],
   gearAvailable: true,
@@ -44,6 +45,14 @@ describe("validateStudentGrowthEdit", () => {
         abilityHp: 25,
       }),
     ).toEqual([]);
+  });
+
+  it("uses the individual EX cap and rejects a missing cap", () => {
+    expect(fieldsOf({ skillEx: 5 })).toEqual([]);
+    expect(fieldsOf({ skillEx: 6 })).toEqual(["skillEx"]);
+    expect(fieldsOf({ skillEx: 6 }, { ...student, exSkillMaxLevel: 6 })).toEqual([]);
+    expect(fieldsOf({ skillEx: 7 }, { ...student, exSkillMaxLevel: 6 })).toEqual(["skillEx"]);
+    expect(fieldsOf({ skillEx: 6 }, { ...student, exSkillMaxLevel: null })).toEqual(["skillEx"]);
   });
 
   it("rejects values outside each range", () => {

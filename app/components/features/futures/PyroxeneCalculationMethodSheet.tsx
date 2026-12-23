@@ -1,5 +1,5 @@
 import { CheckIcon } from "@heroicons/react/24/solid";
-import { BottomSheet, Button } from "~/components/primitives";
+import { Button } from "~/components/primitives";
 import {
   getOfferedPickupChanceOptions,
   getPyroxeneRuleLabel,
@@ -16,13 +16,6 @@ type PyroxeneCalculationMethodContentProps = {
   showRange: boolean;
   onChangePickupChance?: () => void;
   changePickupChanceTo?: string;
-};
-
-type PyroxeneCalculationMethodSheetProps = PyroxeneCalculationMethodContentProps & {
-  open: boolean;
-  onClose: () => void;
-  onExited: () => void;
-  description: string;
 };
 
 function RuleDescriptions({ rule }: { rule: PyroxeneCalculationAssumptions["recruitmentRule"] }) {
@@ -126,34 +119,5 @@ export function PyroxeneCalculationMethodContent({
         </div>
       </section>
     </div>
-  );
-}
-
-export default function PyroxeneCalculationMethodSheet({
-  open,
-  onClose,
-  onExited,
-  assumptions,
-  showRange,
-  description,
-  onChangePickupChance,
-  changePickupChanceTo,
-}: PyroxeneCalculationMethodSheetProps) {
-  return (
-    <BottomSheet
-      title="계산 방식"
-      description={description}
-      fitContent
-      open={open}
-      onClose={onClose}
-      onExited={onExited}
-    >
-      <PyroxeneCalculationMethodContent
-        assumptions={assumptions}
-        showRange={showRange}
-        onChangePickupChance={onChangePickupChance}
-        changePickupChanceTo={changePickupChanceTo}
-      />
-    </BottomSheet>
   );
 }

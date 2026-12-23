@@ -35,3 +35,11 @@ export class StudentStateMergeConflictError extends Error {
     this.fields = fields;
   }
 }
+
+/** A submitted student value fails a catalog rule. */
+export class SyncDraftStudentStateValidationError extends Error {
+  override readonly name = "SyncDraftStudentStateValidationError";
+  constructor(readonly studentUid: string, message: string) {
+    super(message);
+  }
+}

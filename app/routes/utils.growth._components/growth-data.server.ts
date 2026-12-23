@@ -51,6 +51,7 @@ function buildStudentRowData(params: BuildStudentRowDataParams): Omit<GrowthStud
     isRecruited,
     released: student?.released ?? false,
     hasGear: gearData != null,
+    exSkillMaxLevel: student?.exSkillMaxLevel,
     equipments: student?.equipments ?? [],
     tier: recruitedStudent?.tier ?? null,
     initialTier: student?.initialTier ?? 1,

@@ -49,11 +49,6 @@ export type PyroxeneCalculationAssumptions = {
   freeRecruitment: boolean;
 };
 
-export type PyroxeneAssumptionItem = {
-  id: "rule" | "goal";
-  label: string;
-};
-
 export function buildPyroxeneCalculationAssumptions(
   scheduleItems: PyroxeneScheduleItem[],
   pickupChance: PyroxenePickupChance,
@@ -110,17 +105,6 @@ export function buildPyroxeneCalculationAssumptions(
 export function getPyroxeneRuleLabel(rule: PyroxeneRecruitmentRule): string | null {
   if (rule.kind === "none") return null;
   return rule.kind === "legacy" ? "모집 개편 전 규칙" : "모집 개편 반영";
-}
-
-export function buildPyroxeneAssumptionItems(assumptions: PyroxeneCalculationAssumptions): PyroxeneAssumptionItem[] {
-  const items: PyroxeneAssumptionItem[] = [];
-  const ruleLabel = getPyroxeneRuleLabel(assumptions.recruitmentRule);
-  if (ruleLabel) items.push({ id: "rule", label: ruleLabel });
-  const pickupChanceLabel =
-    PYROXENE_PICKUP_CHANCE_OPTIONS.find(({ value }) => value === assumptions.pickupChance)?.label ??
-    PYROXENE_PICKUP_CHANCE_OPTIONS[0].label;
-  items.push({ id: "goal", label: `계산 기준: ${pickupChanceLabel}` });
-  return items;
 }
 
 export { RECRUITMENT_PERK_TEN_PULL_THRESHOLDS };

@@ -1,4 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
+import { getExSkillLevelError } from "~/domain/student-skill-configuration";
 import {
   addRecruitedStudents,
   getRecruitedStudents,
@@ -12,6 +13,11 @@ import { FakePostgresClient } from "../../helpers/fake-postgres";
 jest.mock("~/lib/postgres.server", () => ({
   withPostgresClient: async (env: { __pgClient: unknown }, operation: (client: unknown) => Promise<unknown>) =>
     operation(env.__pgClient),
+}));
+
+jest.mock("~/models/student", () => ({
+  readStudentExSkillWriteError: async (_env: Env, uid: string, level?: number | null) =>
+    getExSkillLevelError(level, uid === "student-ex-6" ? 6 : 5),
 }));
 
 type RecruitedStudentRow = {
@@ -112,6 +118,23 @@ function createStudentStateRow(overrides: Record<string, unknown> = {}) {
 }
 
 describe("recruited-student current state", () => {
+  it("rejects a direct EX 6 patch for a student capped at 5 before writing", async () => {
+    const { db, env } = createEnv();
+    db.rows.push(createRecruitedStudentRow({ skillEx: 5 }));
+
+    await expect(updateRecruitedStudentCurrentState(env, 1, "student-a", { skillEx: 6 })).rejects.toThrow("1~5");
+    expect(db.rows[0].skillEx).toBe(5);
+  });
+
+  it("keeps a manually saved 6 through a later patch that omits EX", async () => {
+    const { db, env } = createEnv();
+    db.rows.push(createRecruitedStudentRow({ studentUid: "student-ex-6", skillEx: 5 }));
+
+    await updateRecruitedStudentCurrentState(env, 1, "student-ex-6", { skillEx: 6 });
+    await updateRecruitedStudentCurrentState(env, 1, "student-ex-6", { level: 80 });
+    expect(db.rows[0]).toMatchObject({ skillEx: 6, level: 80 });
+  });
+
   it("updates current fields for an existing recruited student without changing tier", async () => {
     const { db, env } = createEnv();
     db.rows.push(createRecruitedStudentRow({ tier: 6 }));

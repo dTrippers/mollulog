@@ -41,8 +41,6 @@ type PanelFilterButtonsSectionProps = FilterButtonsProps & {
   className?: string;
 };
 
-type PanelFilterButtonRowProps = Omit<FilterButtonsProps, "surface">;
-
 type PanelSearchFieldProps = {
   label: string;
   value: string;
@@ -130,23 +128,6 @@ export function PanelFilterButtonsSection({
       {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
       <FilterButtons {...filterButtonsProps} />
     </PanelBodySection>
-  );
-}
-
-export function PanelFilterButtonRow({
-  buttonProps,
-  className,
-  buttonGroupClassName,
-  ...props
-}: PanelFilterButtonRowProps) {
-  return (
-    <FilterButtons
-      {...props}
-      buttonProps={buttonProps}
-      surface="panel"
-      className={cn("my-1 w-full", className)}
-      buttonGroupClassName={cn("min-w-0 flex-1", buttonGroupClassName)}
-    />
   );
 }
 

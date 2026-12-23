@@ -15,7 +15,7 @@ import {
   parseOcrCellPatches,
 } from "~/domain/ocr-inventory-review";
 import { buildOcrInventoryCatalogResources } from "~/domain/ocr-resource-identity";
-import { StudentStateMergeConflictError } from "~/domain/student-state-errors";
+import { StudentStateMergeConflictError, SyncDraftStudentStateValidationError } from "~/domain/student-state-errors";
 import { buildStudentImageSyncDraftEntries, buildStudentVideoSyncDraftEntries } from "~/domain/student-video-apply";
 import { getLogger } from "~/lib/observability.server";
 import { getItemCatalogResources } from "~/models/item-catalog";
@@ -49,10 +49,11 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
 
     if (job.jobKind === "student_detail_video_v1" || job.jobKind === "student_detail_images_v1") {
       const studentsMap = await getAllStudentsMap(env, true);
+      const exSkillCaps = new Map(Object.entries(studentsMap).map(([uid, student]) => [uid, student.exSkillMaxLevel ?? null]));
       const entries =
         job.jobKind === "student_detail_video_v1"
-          ? buildStudentVideoSyncDraftEntries(job.result, await request.json(), new Set(Object.keys(studentsMap)))
-          : buildStudentImageSyncDraftEntries(job.result, await request.json(), new Set(Object.keys(studentsMap)));
+          ? buildStudentVideoSyncDraftEntries(job.result, await request.json(), exSkillCaps)
+          : buildStudentImageSyncDraftEntries(job.result, await request.json(), exSkillCaps);
       const applied = await createAndApplySyncDraft(env, sensei.id, {
         source: "first_party_ocr",
         sourceRef: job.uid,
@@ -62,6 +63,9 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
         catalogVersion: job.versions?.catalog,
         entries,
       }).catch((error) => {
+        if (error instanceof SyncDraftStudentStateValidationError) {
+          throw rejectOcrApply("학생 성장도 값이 현재 성장 규칙에 맞지 않아요", "growth_rule_violation", "skillEx");
+        }
         // OCR confirms only some fields, so values left stored can conflict without a concurrent edit.
         if (error instanceof StudentStateMergeConflictError) {
           throw rejectOcrApply(

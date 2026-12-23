@@ -1,3 +1,4 @@
+import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import {
   ABILITY_RELEASE_COST_BANDS,
   ABILITY_RELEASE_WB_UIDS,
@@ -140,6 +141,7 @@ export type SkillCostLevelKey =
   | "ex3"
   | "ex4"
   | "ex5"
+  | "ex6"
   | "normal2"
   | "normal3"
   | "normal4"
@@ -529,7 +531,7 @@ const EQUIPMENT_TIER_RECIPE: Record<number, readonly { tier: number; amount: num
   ],
 };
 
-const EX_SKILL_LEVELS = [2, 3, 4, 5] as const;
+const EX_SKILL_LEVELS = [2, 3, 4, 5, EX_SKILL_MAX_LEVEL] as const;
 const NORMAL_SKILL_LEVELS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 // BAQL currently omits non-EX level 10 materials. 9->10 uses Secret Tech Sheet, not Secret Tech Sheet Piece.
@@ -704,6 +706,12 @@ export function calculateGearResourceItems(
   }
 
   return Array.from(items.values());
+}
+
+export function hasCompleteExLevelSixCosts(costs: SkillCostStudent["ex6"]): boolean {
+  return costs?.length === 3 &&
+    new Set(costs.map(({ item }) => item.uid)).size === 3 &&
+    costs.every(({ amount }) => Number.isSafeInteger(amount) && amount > 0);
 }
 
 export function calculateSkillResourceItems(
@@ -1022,6 +1030,7 @@ function accumulateSkillRange(
       continue;
     }
 
+    if (prefix === "ex" && level === EX_SKILL_MAX_LEVEL && !hasCompleteExLevelSixCosts(skillCost.ex6)) continue;
     const levelKey = `${prefix}${level}` as SkillCostLevelKey;
     const levelItems = skillCost[levelKey] ?? [];
     for (const levelItem of levelItems) {

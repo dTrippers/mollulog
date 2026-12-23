@@ -256,7 +256,7 @@ function SignInPrompt() {
   );
 }
 
-// 몰루로그 활용 가이드 sits right below the sign-in prompt or the account summary, as a one-line surface row. The
+// 가이드 sits right below the sign-in prompt or the account summary, as a one-line surface row. The
 // description shares the line only from a 34rem body width.
 function GuideEntry({ badgeLabel, dot }: { badgeLabel?: string; dot?: NavigationDot }) {
   return (

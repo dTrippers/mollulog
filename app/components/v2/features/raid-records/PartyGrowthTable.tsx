@@ -264,7 +264,7 @@ export function PartyGrowthReadOnlyTable({
 }: {
   units: readonly ReadOnlyUnit[];
   title: string;
-  studentsByUid: ReadonlyMap<string, Pick<RaidPartyStudent, "name">>;
+  studentsByUid: ReadonlyMap<string, Pick<RaidPartyStudent, "name" | "exSkillMaxLevel">>;
 }) {
   const unitsBySlot = new Map(units.map((unit) => [unit.slot, unit]));
   const nameOf = (uid: string) => {
@@ -291,7 +291,7 @@ export function PartyGrowthReadOnlyTable({
                 key={cell.field}
                 className="flex h-7 min-w-0 items-center justify-center text-sm text-v2-fg tabular-nums"
               >
-                <GrowthValueText field={cell.field} value={unit.snapshot[cell.field]} />
+                <GrowthValueText field={cell.field} value={unit.snapshot[cell.field]} exSkillMaxLevel={studentsByUid.get(unit.studentUid)?.exSkillMaxLevel} />
               </span>
             ))}
           </span>
@@ -301,7 +301,11 @@ export function PartyGrowthReadOnlyTable({
   );
 }
 
-function GrowthValueText({ field, value }: { field: RaidRecordSnapshotField; value: number | undefined }) {
+function GrowthValueText({ field, value, exSkillMaxLevel }: {
+  field: RaidRecordSnapshotField;
+  value: number | undefined;
+  exSkillMaxLevel?: number | null;
+}) {
   if (value === undefined) {
     return (
       <span className="text-v2-fg-tertiary">
@@ -321,7 +325,7 @@ function GrowthValueText({ field, value }: { field: RaidRecordSnapshotField; val
     );
   }
   // A skill at its highest level reads "MAX", as the editor shows it.
-  if (SKILL_FIELDS.has(field) && value === STUDENT_GROWTH_EDIT_RANGES[field].max) return "MAX";
+  if (SKILL_FIELDS.has(field) && value === (field === "skillEx" ? exSkillMaxLevel : STUDENT_GROWTH_EDIT_RANGES[field].max)) return "MAX";
   return value;
 }
 
@@ -378,7 +382,11 @@ function GrowthFieldBox({
             </div>
           );
         }
-        if (!editable) {
+        const max = cell.field === "skillEx" ? row.student?.exSkillMaxLevel : range.max;
+        if (max == null && value !== null) {
+          return <span key={cell.field} className="flex h-7 items-center justify-center tabular-nums">{value}</span>;
+        }
+        if (!editable || max == null) {
           return <span key={cell.field} aria-hidden="true" className="block h-7 bg-v2-inset" />;
         }
         return (
@@ -387,7 +395,7 @@ function GrowthFieldBox({
               label={`${row.name} ${range.label}`}
               value={value}
               min={range.min}
-              max={range.max}
+              max={max}
               showSteps={false}
               flowProps={flowProps()}
               describedBy={describedBy}

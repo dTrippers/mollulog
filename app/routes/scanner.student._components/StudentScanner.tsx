@@ -1,3 +1,4 @@
+import { KOREAN_EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import { ArrowUpTrayIcon } from "@heroicons/react/24/outline";
 import { type Dispatch, type ReactNode, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router";
@@ -138,7 +139,7 @@ const abilityHealField = {
   min: 0,
   max: 25,
 } as const;
-const skillExField = { resultKey: "skillEx", applyKey: "skillEx", label: "EX", min: 1, max: 5 } as const;
+const skillExField = { resultKey: "skillEx", applyKey: "skillEx", label: "EX", min: 1, max: KOREAN_EX_SKILL_MAX_LEVEL } as const;
 const skillNormalField = {
   resultKey: "skillNormal",
   applyKey: "skillNormal",
@@ -245,7 +246,7 @@ type StudentVideoJob = {
     timestampSeconds: number;
   }>;
   currentStudentStates?: Record<string, CurrentStudentState>;
-  studentCatalog?: Record<string, { uid: string; name: string; initialTier: number; equipments: string[] }>;
+  studentCatalog?: Record<string, { uid: string; name: string; initialTier: number; equipments: string[]; exSkillMaxLevel?: number | null }>;
   application: JobApplication;
   createdAt: string;
   updatedAt: string;
@@ -1438,6 +1439,7 @@ function ReviewPanel({
                           getInputProps={numberInputNavigation.getInputProps}
                           onValueChange={updateValueFor(student.studentUid)}
                           initialTier={initialTier}
+                          exSkillMaxLevel={catalogStudent?.exSkillMaxLevel}
                           equipments={catalogStudent?.equipments}
                           mobile
                         />
@@ -1575,6 +1577,7 @@ function ReviewPanel({
                               getInputProps={numberInputNavigation.getInputProps}
                               onValueChange={updateValueFor(student.studentUid)}
                               initialTier={initialTier}
+                              exSkillMaxLevel={catalogStudent?.exSkillMaxLevel}
                               equipments={catalogStudent?.equipments}
                             />
                           </td>
@@ -1780,6 +1783,7 @@ type ReviewGroupProps = {
 type ReviewFieldProps = ReviewGroupProps & {
   field: FieldDefinition;
   initialTier: number;
+  exSkillMaxLevel?: number | null;
 };
 
 // The value control for one field: the tier box, a number input, or the mark of a value the recognizer did not read.
@@ -1795,6 +1799,7 @@ function ReviewFieldInput({
   onValueChange,
   equipments,
   initialTier,
+  exSkillMaxLevel,
   segment,
   compact = segment,
 }: ReviewFieldProps & { segment: boolean; compact?: boolean }) {
@@ -1832,7 +1837,7 @@ function ReviewFieldInput({
   return (
     <ReviewNumberInput
       studentName={studentName}
-      field={field}
+      field={field.applyKey === "skillEx" && exSkillMaxLevel != null ? { ...field, max: exSkillMaxLevel } : field}
       detail={detail}
       value={value}
       warning={warning}
@@ -1855,7 +1860,7 @@ function ReviewFieldGroup({
   fields: groupFields,
   mobile = false,
   ...props
-}: ReviewGroupProps & { fields: readonly FieldDefinition[]; initialTier: number; mobile?: boolean }) {
+}: ReviewGroupProps & { fields: readonly FieldDefinition[]; initialTier: number; exSkillMaxLevel?: number | null; mobile?: boolean }) {
   const gridClassName = groupFields.length === 3 ? "grid-cols-3" : "grid-cols-4";
   return (
     <div className="flex flex-col">

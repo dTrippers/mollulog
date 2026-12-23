@@ -1,4 +1,5 @@
 import { type OcrResultEnvelope, OcrTaskResultRejectedError } from "~/domain/ocr";
+import { KOREAN_EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import {
   type StudentVideoFieldDetail,
   type StudentVideoFieldName,
@@ -59,7 +60,7 @@ const fieldRanges: Record<StudentVideoFieldName, readonly [number, number]> = {
   abilityHp: [0, 25],
   abilityAtk: [0, 25],
   abilityHeal: [0, 25],
-  skillEx: [1, 5],
+  skillEx: [1, KOREAN_EX_SKILL_MAX_LEVEL],
   skillNormal: [1, 10],
   skillEnhanced: [1, 10],
   skillSub: [1, 10],

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
-import { type EventShopState, eventShopStatesEqual } from "~/domain/event-shop-state";
+import { type EventShopState, eventShopSaveBase, eventShopStatesEqual } from "~/domain/event-shop-state";
 import { mergeGuestPlannerEventShopPlan } from "~/domain/guest-planner";
 import {
   flushGuestPlannerEventShopPlan,
@@ -8,6 +8,7 @@ import {
   readGuestPlanner,
   updateGuestPlanner,
 } from "~/lib/guest-planner.client";
+import { sendAfter, sendOnLeave, useFlushOnLeave } from "~/lib/leave-save";
 import { trackEventShopPlanSaved } from "~/lib/google-analytics-events.client";
 import type { ShopState } from "./useShopState";
 
@@ -21,6 +22,15 @@ type UseAutoSaveParams = {
   savedShopState: EventShopState | null;
   isInitialLoad: boolean;
   guestPlannerStatus: GuestPlannerStatus;
+};
+
+type PendingAccountSave = {
+  state: EventShopState;
+  requestId: string;
+  // Settles when the request and the reload after it are done, also after the screen is gone.
+  settled: Promise<unknown>;
+  // The state sent on leaving before this save, which this save replaces once it lands.
+  replaces: EventShopState | null;
 };
 
 type SaveActionData = {
@@ -139,7 +149,8 @@ export function useAutoSave({
   const fetcherStateRef = useRef(fetcher.state);
   const fetcherSubmitRef = useRef(fetcher.submit);
   const lastSavedStateRef = useRef<EventShopState | null>(null);
-  const pendingAccountSaveRef = useRef<{ state: EventShopState; requestId: string } | null>(null);
+  const pendingAccountSaveRef = useRef<PendingAccountSave | null>(null);
+  const sentOnLeaveRef = useRef<EventShopState | null>(null);
   const accountSaveSequenceRef = useRef(0);
   const accountSaveFailedRef = useRef(false);
   const initialAccountSavePendingRef = useRef(signedIn && savedShopState === null);
@@ -233,6 +244,42 @@ export function useAutoSave({
     };
   }, [flushGuestState, guestPlannerStatus, signedIn]);
 
+  const submitAccountSave = useCallback(
+    (nextState: EventShopState) => {
+      const sentOnLeave = sentOnLeaveRef.current;
+      const baseState = eventShopSaveBase(
+        lastSavedStateRef.current ?? nextState,
+        sentOnLeave ? [sentOnLeave] : [],
+        nextState,
+      );
+      const requestId = `detail-save-${Date.now()}-${++accountSaveSequenceRef.current}`;
+      const pending: PendingAccountSave = {
+        state: nextState,
+        requestId,
+        settled: Promise.resolve(),
+        replaces: sentOnLeave,
+      };
+      pendingAccountSaveRef.current = pending;
+      try {
+        pending.settled = Promise.resolve(
+          fetcherSubmitRef.current(
+            { save: nextState, base: baseState, requestId },
+            {
+              method: "post",
+              action: `/api/events/${timelineUid}/shop-state`,
+              encType: "application/json",
+            },
+          ),
+        );
+      } catch {
+        pendingAccountSaveRef.current = null;
+        accountSaveFailedRef.current = true;
+        setSaveError("상점 계획을 저장하지 못했어요. 다시 시도해주세요.");
+      }
+    },
+    [timelineUid],
+  );
+
   useEffect(() => {
     if (!signedIn || isInitialLoad) return;
 
@@ -242,35 +289,42 @@ export function useAutoSave({
 
       const currentState = currentStateRef.current;
       const needsInitialSave = initialAccountSavePendingRef.current;
+      const sentOnLeave = sentOnLeaveRef.current;
       if (
         !needsInitialSave &&
         lastSavedStateRef.current &&
-        eventShopStatesEqual(lastSavedStateRef.current, currentState)
+        eventShopStatesEqual(lastSavedStateRef.current, currentState) &&
+        (!sentOnLeave || eventShopStatesEqual(sentOnLeave, currentState))
       ) {
         return;
       }
 
-      const baseState = lastSavedStateRef.current ?? currentState;
-      const requestId = `detail-save-${Date.now()}-${++accountSaveSequenceRef.current}`;
-      pendingAccountSaveRef.current = { state: currentState, requestId };
-      try {
-        fetcherSubmitRef.current(
-          { save: currentState, base: baseState, requestId },
-          {
-            method: "post",
-            action: `/api/events/${timelineUid}/shop-state`,
-            encType: "application/json",
-          },
-        );
-      } catch {
-        pendingAccountSaveRef.current = null;
-        accountSaveFailedRef.current = true;
-        setSaveError("상점 계획을 저장하지 못했어요. 다시 시도해주세요.");
-      }
+      submitAccountSave(currentState);
     }, 1500);
 
     return () => clearInterval(interval);
-  }, [isInitialLoad, signedIn, timelineUid]);
+  }, [isInitialLoad, signedIn, submitAccountSave]);
+
+  // Account edits that the interval has not saved yet are sent when the screen is left.
+  useFlushOnLeave((reason) => {
+    const confirmed = lastSavedStateRef.current;
+    if (!signedIn || isInitialLoad || !confirmed) return;
+    const nextState = currentStateRef.current;
+    const pending = pendingAccountSaveRef.current;
+    const sentOnLeave = sentOnLeaveRef.current;
+    if (sentOnLeave && eventShopStatesEqual(sentOnLeave, nextState)) return;
+    const unconfirmed = [sentOnLeave, pending?.state ?? null].filter((state) => state !== null);
+    if ([confirmed, ...unconfirmed].every((state) => eventShopStatesEqual(state, nextState))) return;
+    // The running save outlives a screen change and carries this state already.
+    if (reason === "unmount" && pending && eventShopStatesEqual(pending.state, nextState)) return;
+
+    const body = { save: nextState, base: eventShopSaveBase(confirmed, unconfirmed, nextState) };
+    const send = () => sendOnLeave(`/api/events/${timelineUid}/shop-state`, body);
+    // The server merges saves in the order it gets them, so a newer one waits for the running one while it can.
+    if (reason === "unmount" && pending) sendAfter(pending.settled, send);
+    else send();
+    sentOnLeaveRef.current = nextState;
+  });
 
   useEffect(() => {
     if (!pendingAccountSaveRef.current) return;
@@ -286,6 +340,7 @@ export function useAutoSave({
     pendingAccountSaveRef.current = null;
     if (resolution.status === "success") {
       lastSavedStateRef.current = pendingSave.state;
+      if (sentOnLeaveRef.current === pendingSave.replaces) sentOnLeaveRef.current = null;
       initialAccountSavePendingRef.current = false;
       accountSaveFailedRef.current = false;
       setSaveError(null);
@@ -314,25 +369,9 @@ export function useAutoSave({
     }
     if (fetcherStateRef.current !== "idle" || pendingAccountSaveRef.current) return;
 
-    const baseState = lastSavedStateRef.current ?? currentState;
-    const requestId = `detail-save-${Date.now()}-${++accountSaveSequenceRef.current}`;
-    pendingAccountSaveRef.current = { state: currentState, requestId };
     accountSaveFailedRef.current = false;
-    try {
-      fetcherSubmitRef.current(
-        { save: currentState, base: baseState, requestId },
-        {
-          method: "post",
-          action: `/api/events/${timelineUid}/shop-state`,
-          encType: "application/json",
-        },
-      );
-    } catch {
-      pendingAccountSaveRef.current = null;
-      accountSaveFailedRef.current = true;
-      setSaveError("상점 계획을 저장하지 못했어요. 다시 시도해주세요.");
-    }
-  }, [savedShopState, saveGuestState, signedIn, timelineUid]);
+    submitAccountSave(currentState);
+  }, [savedShopState, saveGuestState, signedIn, submitAccountSave]);
 
   const isSaving = fetcher.state === "submitting" || fetcher.state === "loading";
   return { isSaving, saveError, retrySave };

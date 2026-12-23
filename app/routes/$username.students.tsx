@@ -298,6 +298,7 @@ async function saveGrowth(env: Env, logger: ReturnType<typeof getLogger>, sensei
         initialTier: student.initialTier,
         equipments: student.equipments,
         gearAvailable: growthVisual.gearAvailable,
+        exSkillMaxLevel: student.exSkillMaxLevel,
       });
     }
     await saveStudentBasicInfoBatch(env, senseiId, payload.entries, {

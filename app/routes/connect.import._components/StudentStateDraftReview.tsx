@@ -788,6 +788,8 @@ function ReviewGroupFields({
               </span>
             );
           }
+          const isExSkill = state.field.currentKey === "skillEx";
+          const inputDisabled = disabled || (isExSkill && row.metadata.exSkillMaxLevel == null);
           const warning = state.decreased;
           const cellClassName = cn(
             segmentInputClassName,
@@ -816,12 +818,12 @@ function ReviewGroupFields({
           return (
             <NumberInput
               key={state.group.currentKey}
-              {...(flow.getInputProps({ disabled }) as NumberInputFlowNavigationInputProps)}
+              {...(flow.getInputProps({ disabled: inputDisabled }) as NumberInputFlowNavigationInputProps)}
               compact
               min={state.field.min}
-              max={state.field.max}
+              max={isExSkill ? (row.metadata.exSkillMaxLevel ?? undefined) : state.field.max}
               value={state.imported ?? ""}
-              disabled={disabled}
+              disabled={inputDisabled}
               warning={warning}
               className={cellClassName}
               aria-label={label}

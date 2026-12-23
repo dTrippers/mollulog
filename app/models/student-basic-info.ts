@@ -431,7 +431,8 @@ export async function saveStudentBasicInfoBatch(
               }
               const next = { ...current, ...entry.changes } as StudentGrowthEditValues;
               merged.set(entry.studentUid, next);
-              for (const error of validateStudentGrowthEdit(next, student, options.equipmentLimits)) {
+              const validationValues = { ...next, skillEx: entry.changes.skillEx ?? null };
+              for (const error of validateStudentGrowthEdit(validationValues, student, options.equipmentLimits)) {
                 errors.push({ studentUid: entry.studentUid, ...error });
               }
             }

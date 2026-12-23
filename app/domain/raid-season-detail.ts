@@ -455,9 +455,8 @@ type BossComparableRaid = ComparableRaid & {
 };
 
 /**
- * Every other hosting of the same boss with the same defense type and JP-server statistics, newest first. Unlike
- * `getSameOccurrenceRaids` it spans both 총력전 and 대결전 and every terrain, so a season can be compared with the
- * other content's hosting of the fight.
+ * Every other hosting of the same boss with the same defense type and JP-server statistics, newest first. It spans
+ * both 총력전 and 대결전 and every terrain, so a season can be compared with the other content's hosting of the fight.
  */
 export function getSameBossComparableRaids<T extends BossComparableRaid>(
   allRaids: T[],

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import {
+  calculateDiceMinigameStats,
   calculateMinigamePaymentCosts,
   calculateMinigameRewards,
   hasVariableMinigamePayment,
@@ -216,5 +217,23 @@ describe("minigame payment calculations", () => {
         quantity: 8,
       },
     ]);
+  });
+});
+
+describe("calculateDiceMinigameStats", () => {
+  // 18 tiles and an average roll of 3: six rolls a lap, five while a lap still grants a guaranteed-roll ticket.
+  const config = { tiles: 18, diceMin: 1, diceMax: 5, bonusRollUntilLap: 3 };
+
+  it.each([
+    [10, 2],
+    [15, 3],
+    [27, 5],
+  ])("estimates %i rolls as %i laps", (rollCount, laps) => {
+    expect(calculateDiceMinigameStats(config, rollCount)).toEqual({
+      totalCost: rollCount,
+      estimatedLaps: laps,
+      rollsPerLap: 6,
+      rollsPerLapWithBonus: 5,
+    });
   });
 });

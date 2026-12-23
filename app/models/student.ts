@@ -1,3 +1,4 @@
+import { getExSkillLevelError, getStudentExSkillMaxLevel } from "~/domain/student-skill-configuration";
 import { isStudentReleased } from "~/domain/student-release";
 import { graphql } from "~/graphql";
 import type { Attack, Defense, StudentGrowthVisualsQuery, StudentSkillTypeEnum } from "~/graphql/graphql";
@@ -30,6 +31,7 @@ export type Student = {
   role: Role;
   equipments: string[];
   weaponType: string | null;
+  exSkillMaxLevel?: number | null;
   /** Decided from the GL release time when the student is read, not stored in the source cache. */
   released: boolean;
 };
@@ -43,6 +45,7 @@ const allStudentsQuery = graphql(`
   query AllStudents {
     students {
       uid name familyName altNames school initialTier order attackType defenseType position tacticRole birthday role equipments weaponType releaseAt
+      skills { skillType maxLevel }
     }
   }
 `);
@@ -308,7 +311,7 @@ export async function getAllStudentsMap(env: Env, includeUnreleased = false): Pr
   }, {} as StudentMap);
 }
 
-const rawStudentsKey = cacheKey("source", "student", 3, "all");
+const rawStudentsKey = cacheKey("source", "student", 4, "all");
 
 async function fetchStudentsFromBaql(): Promise<CachedStudent[]> {
   const result = await runQuery(allStudentsQuery, {});
@@ -319,9 +322,33 @@ async function fetchStudentsFromBaql(): Promise<CachedStudent[]> {
     throw new Error("BAQL student catalog response is missing students");
   }
   return result.data.students.map(
-    ({ releaseAt, ...student }) =>
-      ({ ...student, releaseAt: releaseAt === null ? null : toUtcIso(releaseAt) }) satisfies CachedStudent,
+    ({ releaseAt, skills, ...student }) =>
+      ({
+        ...student,
+        releaseAt: releaseAt === null ? null : toUtcIso(releaseAt),
+        exSkillMaxLevel: getStudentExSkillMaxLevel(skills ?? []),
+      }) satisfies CachedStudent,
   );
+}
+
+/** The write-side catalog uses the stored student UID and does not depend on release forecasts. */
+export async function readStudentExSkillCaps(env: Env): Promise<ReadonlyMap<string, number | null>> {
+  const students = await fetchSourceCached(env, rawStudentsKey, fetchStudentsFromBaql, false);
+  return new Map(students.map(({ uid, exSkillMaxLevel }) => [uid, exSkillMaxLevel ?? null]));
+}
+
+export async function readStudentExSkillWriteError(
+  env: Env,
+  studentUid: string,
+  ...levels: (number | null | undefined)[]
+): Promise<string | null> {
+  if (levels.every((level) => level == null)) return null;
+  const maxLevel = (await readStudentExSkillCaps(env)).get(studentUid);
+  for (const level of levels) {
+    const error = getExSkillLevelError(level, maxLevel);
+    if (error) return error;
+  }
+  return null;
 }
 
 function toStudents(
@@ -432,7 +459,7 @@ export type StudentGrowthEquipment = Array<{ uid: string; category: string; tier
 const STUDENT_GROWTH_VISUALS_TTL = 7 * 24 * 60 * 60;
 
 function buildStudentGrowthVisualsCacheKey(uid: string): string {
-  return cacheKey("source", "student-growth-visuals", 2, cacheQuery({ uid }));
+  return cacheKey("source", "student-growth-visuals", 3, cacheQuery({ uid }));
 }
 
 async function fetchStudentGrowthVisualsFromBaql(studentUids: string[]): Promise<Map<string, StudentGrowthVisuals>> {

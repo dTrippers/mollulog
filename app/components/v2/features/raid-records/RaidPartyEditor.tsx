@@ -132,7 +132,7 @@ export function PartyMiniRow({
   studentsByUid,
 }: {
   party: Pick<RaidFormParty, "slots">;
-  studentsByUid: ReadonlyMap<string, Pick<RaidPartyStudent, "name">>;
+  studentsByUid: ReadonlyMap<string, Pick<RaidPartyStudent, "name" | "exSkillMaxLevel">>;
 }) {
   return (
     <span className="flex min-w-0 items-center gap-1">

@@ -13,7 +13,7 @@ export function RaidPartyView({
 }: {
   party: RaidRecordParty;
   title: string;
-  studentsByUid: ReadonlyMap<string, Pick<RaidPartyStudent, "name">>;
+  studentsByUid: ReadonlyMap<string, Pick<RaidPartyStudent, "name" | "exSkillMaxLevel">>;
 }) {
   const slots = Array.from({ length: RAID_RECORD_LIMITS.partySize }, (_, slot) => slot);
   const unitsBySlot = new Map(party.units.map((unit) => [unit.slot, unit]));
