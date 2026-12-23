@@ -189,4 +189,149 @@ describe("chat answer blocks", () => {
       expect(render([card()], false)).not.toContain("v2-chat-enter");
     });
   });
+
+  describe("student mentions", () => {
+    const seia = { uid: "10100", name: "세이아(수영복)" };
+    const mika = { uid: "10059", name: "미카" };
+    function markdown(text: string, mentions: Array<[string, { uid: string; name: string }]>): AnswerBlock {
+      let from = 0;
+      const students = mentions.map(([words, student]) => {
+        const start = text.indexOf(words, from);
+        from = start + words.length;
+        return { start, end: from, ...student };
+      });
+      return { type: "markdown", text, students, html: renderChatMarkdownToSafeHtml(text, students) };
+    }
+    const render = (block: AnswerBlock) =>
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <AnswerBlocks blocks={[block]} />
+        </MemoryRouter>,
+      );
+    // Each group that cannot wrap: the words of its chip, then what stays on its line.
+    const groups = (html: string) =>
+      [...html.matchAll(/<span class="whitespace-nowrap"><button.*?<\/button>(.*?)<\/span>/g)].map((match) => match[1]);
+    const chipWords = (html: string) =>
+      [...html.matchAll(/<button.*?<span>([^<]*)<\/span><\/span><\/button>/g)].map((match) => match[1]);
+
+    it("draws a chip for every mention with the words as written, in paragraphs, bold text and lists", () => {
+      const html = render(markdown("**수영복 세이아**를 씁니다.\n\n- 미카, A&B\n- 미카", [
+        ["수영복 세이아", seia],
+        ["미카", mika],
+        ["미카", mika],
+      ]));
+      expect(chipWords(html)).toEqual(["수영복 세이아", "미카", "미카"]);
+      expect(html.match(/aria-haspopup="dialog"/g)).toHaveLength(3);
+      expect(html).toMatch(/<ul><li>.*A&amp;B<\/li><li>.*<\/li><\/ul>/);
+      expect(html).not.toContain("data-student-uid");
+      expect(html).not.toContain("**");
+    });
+
+    it("keeps the punctuation or particle after a chip on its line, and long text free to wrap", () => {
+      const html = render(markdown("**미카**를 쓰고 미카, 미카입니다만은요 끝 **미카)**", [
+        ["미카", mika],
+        ["미카", mika],
+        ["미카", mika],
+        ["미카", mika],
+      ]));
+      expect(groups(html)).toEqual(["를", ",", "입니다만은요", "<strong>)</strong>"]);
+      expect(html).toContain("</span> 쓰고 ");
+      const long = render(markdown("미카abcdefghij", [["미카", mika]]));
+      expect(groups(long)).toEqual(["abcdef"]);
+      expect(long).toContain("</span>ghij");
+    });
+
+    it("lets two chips joined by a middle dot wrap between them", () => {
+      const html = render(markdown("미카·수영복 세이아", [["미카", mika], ["수영복 세이아", seia]]));
+      expect(groups(html)[0]).toBe("·");
+      expect(html).toContain('·</span><wbr/><span class="whitespace-nowrap">');
+    });
+
+    it("keeps today's HTML for an answer without mentions, and shows forged spans as text", () => {
+      const text = '**굵게** <span data-student-uid="1" data-student-name="x">가짜</span>';
+      const html = render({ type: "markdown", text, html: renderChatMarkdownToSafeHtml(text) });
+      expect(html).toContain("<p><strong>굵게</strong> 가짜</p>");
+      expect(html).not.toContain("<button");
+    });
+  });
+
+  describe("popular formation card", () => {
+    type ComboBlock = Extract<AnswerBlock, { type: "raid_combo" }>;
+    const combo = (overrides: Partial<ComboBlock> = {}): ComboBlock => ({
+      type: "raid_combo",
+      sourceId: "s1",
+      place: 1,
+      count: 2800,
+      sampleSize: 20_000,
+      maxRank: 1234,
+      maxScore: 39_352_561,
+      difficulty: "torment",
+      boss: "hod",
+      parties: [[{ uid: "10059", name: "미카" }, null, { uid: "10000", name: null }]],
+      page: { raidType: "total_assault", seasonIndex: 92, defenseType: "light" },
+      ...overrides,
+    });
+    const render = (block: ComboBlock) =>
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <V2Page width="wide">
+            <AnswerBlocks blocks={[block]} />
+          </V2Page>
+        </MemoryRouter>,
+      );
+
+    it("shows the place, usage share, difficulty, best score and rank, and the button to the formation", () => {
+      const html = render(combo());
+      for (const text of ["#1", "사용 비율 14%", "토먼트", "최고 점수/시간", "39,352,561", "최고 순위", "1,234위"]) {
+        expect(html).toContain(text);
+      }
+      expect(html).toMatch(/\d{2}:\d{2}\.\d{3}/);
+      expect(html).toContain("이 편성 순위 보기 →");
+      expect(html).toContain('href="/raids/total-assault/92/ranks?defenseType=light&amp;exactParty=10059%2C10000"');
+      expect(html).toContain('aria-label="미카 상세, 미카"');
+      expect(html).toContain('aria-label="알 수 없는 학생 상세, 알 수 없는 학생"');
+      expect(html).toContain("max-w-[30rem]");
+    });
+
+    it("says so when every difficulty was counted", () => {
+      const { difficulty: _difficulty, ...every } = combo();
+      expect(render(every as ComboBlock)).toContain("전체 난이도");
+    });
+
+    it("leaves out a difficulty it cannot name, the time without a boss and the button without a page", () => {
+      const { boss: _boss, page: _page, ...bare } = combo({ difficulty: "nightmare" });
+      const html = render(bare as ComboBlock);
+      expect(html).toContain("사용 비율 14%");
+      expect(html).not.toContain("nightmare");
+      expect(html).not.toMatch(/\d{2}:\d{2}\.\d{3}/);
+      expect(html).not.toContain("이 편성 순위 보기");
+    });
+  });
+
+  describe("chart faces", () => {
+    const chart = (categoryStudents?: Array<string | null>) =>
+      renderToStaticMarkup(
+        <AnswerBlocks
+          blocks={[{
+            type: "bar_chart", title: "사용률", unit: "percent", categories: ["미카", "합계"],
+            series: [{ name: null, sourceIds: ["s1"], values: [32.3, 40] }],
+            ...(categoryStudents ? { categoryStudents } : {}),
+          }]}
+        />,
+      );
+
+    it("shows the student's face before a student label only", () => {
+      const html = chart(["10059", null]);
+      expect(html.match(/<img[^>]*>/g)).toHaveLength(1);
+      expect(html).toMatch(/<img src="[^"]*10059[^"]*" alt="" class="size-5 shrink-0 rounded-full object-cover"/);
+      expect(html).toMatch(/<img[^>]*><span class="min-w-0">미카<\/span>/);
+      expect(html).toContain("fit-content(7.625rem)");
+    });
+
+    it("keeps the chart without faces as narrow as before", () => {
+      const html = chart();
+      expect(html).not.toContain("<img");
+      expect(html).toContain("grid-cols-[fit-content(6rem)_minmax(0,1fr)_auto]");
+    });
+  });
 });

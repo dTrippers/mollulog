@@ -120,7 +120,8 @@ export function parseSourceSubject(value: unknown): SourceSubject | undefined {
 /** A student of a ranked record's party. `weaponTier` 0 is no unique weapon; the total tier is `studentTier + weaponTier`. */
 export type AnswerPartyStudent = {
   uid: string;
-  name: string;
+  // Null when AL-1S could not confirm the name.
+  name: string | null;
   studentTier: number;
   weaponTier: number;
   isAssist: boolean;
@@ -133,15 +134,26 @@ export type AnswerPartyLookup =
   | { type: "student_filter"; include: AnswerPartyCondition[]; exclude: AnswerPartyCondition[] };
 /** The ranks screen of a Korean-server season that shows the records the answer was written from. */
 export type AnswerPartyPage = { raidType: string; seasonIndex: number; defenseType: string; lookup: AnswerPartyLookup };
+/**
+ * A student named in a markdown block. `start` and `end` (exclusive) are UTF-16 offsets into the block's text, which
+ * keeps the words as written there; `name` is the full official name.
+ */
+export type AnswerStudentMention = { start: number; end: number; uid: string; name: string };
+/** A student of a popular formation. */
+export type AnswerComboStudent = { uid: string; name: string | null };
+/** The Korean-server season whose ranks screen lists the records of a popular formation. */
+export type AnswerComboPage = { raidType: string; seasonIndex: number; defenseType: string };
 export type AnswerBlock =
   | { type: "plaintext"; text: string }
-  | { type: "markdown"; text: string; html?: string }
+  | { type: "markdown"; text: string; students?: AnswerStudentMention[]; html?: string }
   | {
       type: "bar_chart";
       title: string;
       unit: "percent" | "fraction" | "count" | "none";
       categories: string[];
       series: AnswerChartSeries[];
+      // The student each category names, in the order of `categories`.
+      categoryStudents?: Array<string | null>;
     }
   | {
       type: "raid_party";
@@ -151,6 +163,21 @@ export type AnswerBlock =
       boss?: string;
       parties: Array<Array<AnswerPartyStudent | null>>;
       page?: AnswerPartyPage;
+    }
+  | {
+      type: "raid_combo";
+      sourceId: string;
+      // 1 is the most used formation.
+      place: number;
+      count: number;
+      sampleSize: number;
+      maxRank: number;
+      maxScore: number;
+      // Set when the lookup was for one difficulty.
+      difficulty?: string;
+      boss?: string;
+      parties: Array<Array<AnswerComboStudent | null>>;
+      page?: AnswerComboPage;
     };
 /** A points chart has one unnamed series whose bars each come from a different source. */
 export type AnswerChartSeries =
@@ -246,7 +273,7 @@ function parsePartyStudent(value: unknown): AnswerPartyStudent | null {
   if (
     !student ||
     !nonEmptyString(student.uid) ||
-    !nonEmptyString(student.name) ||
+    (student.name !== null && !nonEmptyString(student.name)) ||
     !integerIn(student.studentTier, 1, 5) ||
     !integerIn(student.weaponTier, 0, 4) ||
     // A unique weapon is the 5-star's: any other pair has no total tier.
@@ -297,6 +324,24 @@ function parsePartyLookup(value: unknown): AnswerPartyLookup | null {
   return null;
 }
 
+// A card's parties, or null when a slot cannot be read or no slot has a student: a formation with a hole is not the
+// formation the answer is about.
+function parseParties<T>(value: unknown, parseStudent: (slot: unknown) => T | null): Array<Array<T | null>> | null {
+  if (!Array.isArray(value) || value.length < 1) return null;
+  const parties: Array<Array<T | null>> = [];
+  for (const party of value) {
+    if (!Array.isArray(party)) return null;
+    const slots: Array<T | null> = [];
+    for (const slot of party) {
+      const student = slot === null ? null : parseStudent(slot);
+      if (slot !== null && student === null) return null;
+      slots.push(student);
+    }
+    parties.push(slots);
+  }
+  return parties.some((party) => party.some((slot) => slot !== null)) ? parties : null;
+}
+
 // The page is only the card's button, so a page this app cannot read leaves the card without it.
 function parsePartyPage(value: unknown): AnswerPartyPage | null {
   const page = record(value);
@@ -310,23 +355,11 @@ function parseRaidPartyBlock(block: Record<string, unknown>): AnswerBlock | null
   if (
     !nonEmptyString(block.sourceId) ||
     !integerIn(block.rank, 1, Number.MAX_SAFE_INTEGER) ||
-    !integerIn(block.score, 0, Number.MAX_SAFE_INTEGER) ||
-    !Array.isArray(block.parties) ||
-    block.parties.length < 1
+    !integerIn(block.score, 0, Number.MAX_SAFE_INTEGER)
   )
     return null;
-  const parties: Array<Array<AnswerPartyStudent | null>> = [];
-  for (const party of block.parties) {
-    if (!Array.isArray(party)) return null;
-    const slots: Array<AnswerPartyStudent | null> = [];
-    for (const slot of party) {
-      const student = slot === null ? null : parsePartyStudent(slot);
-      if (slot !== null && student === null) return null;
-      slots.push(student);
-    }
-    parties.push(slots);
-  }
-  if (!parties.some((party) => party.some((slot) => slot !== null))) return null;
+  const parties = parseParties(block.parties, parsePartyStudent);
+  if (!parties) return null;
   const page = block.page === undefined ? null : parsePartyPage(block.page);
   return {
     type: "raid_party",
@@ -339,13 +372,82 @@ function parseRaidPartyBlock(block: Record<string, unknown>): AnswerBlock | null
   };
 }
 
+function parseComboStudent(value: unknown): AnswerComboStudent | null {
+  const student = record(value);
+  if (!student || !nonEmptyString(student.uid) || (student.name !== null && !nonEmptyString(student.name))) return null;
+  return { uid: student.uid, name: student.name };
+}
+
+// As with a raid party card's page, a page this app cannot read only takes the button away.
+function parseComboPage(value: unknown): AnswerComboPage | null {
+  const page = record(value);
+  if (!page || !nonEmptyString(page.raidType) || !integerIn(page.seasonIndex, 1, Number.MAX_SAFE_INTEGER) || !nonEmptyString(page.defenseType))
+    return null;
+  return { raidType: page.raidType, seasonIndex: page.seasonIndex, defenseType: page.defenseType };
+}
+
+function parseRaidComboBlock(block: Record<string, unknown>): AnswerBlock | null {
+  if (
+    !nonEmptyString(block.sourceId) ||
+    !integerIn(block.place, 1, Number.MAX_SAFE_INTEGER) ||
+    !integerIn(block.sampleSize, 1, Number.MAX_SAFE_INTEGER) ||
+    !integerIn(block.count, 0, block.sampleSize) ||
+    !integerIn(block.maxRank, 1, Number.MAX_SAFE_INTEGER) ||
+    !integerIn(block.maxScore, 0, Number.MAX_SAFE_INTEGER)
+  )
+    return null;
+  const parties = parseParties(block.parties, parseComboStudent);
+  if (!parties) return null;
+  const page = block.page === undefined ? null : parseComboPage(block.page);
+  return {
+    type: "raid_combo",
+    sourceId: block.sourceId,
+    place: block.place,
+    count: block.count,
+    sampleSize: block.sampleSize,
+    maxRank: block.maxRank,
+    maxScore: block.maxScore,
+    ...(nonEmptyString(block.difficulty) ? { difficulty: block.difficulty } : {}),
+    ...(nonEmptyString(block.boss) ? { boss: block.boss } : {}),
+    parties,
+    ...(page ? { page } : {}),
+  };
+}
+
+// Mentions are ascending and do not overlap; one that breaks this, leaves the text or cannot be read is left out, and
+// its words stay plain.
+function parseStudentMentions(value: unknown, text: string): { students?: AnswerStudentMention[] } {
+  const students: AnswerStudentMention[] = [];
+  for (const candidate of Array.isArray(value) ? value : []) {
+    const mention = record(candidate);
+    if (
+      !mention ||
+      !integerIn(mention.start, students.at(-1)?.end ?? 0, text.length) ||
+      !integerIn(mention.end, mention.start + 1, text.length) ||
+      !nonEmptyString(mention.uid) ||
+      !nonEmptyString(mention.name)
+    )
+      continue;
+    students.push({ start: mention.start, end: mention.end, uid: mention.uid, name: mention.name });
+  }
+  return students.length === 0 ? {} : { students };
+}
+
+// Students that do not line up with the categories could put a face beside the wrong name, so the field is left out.
+function parseCategoryStudents(value: unknown, categoryCount: number): { categoryStudents?: Array<string | null> } {
+  if (!Array.isArray(value) || value.length !== categoryCount) return {};
+  const students = value.map((uid) => (nonEmptyString(uid) ? uid : null));
+  return students.some((uid) => uid !== null) ? { categoryStudents: students } : {};
+}
+
 export function parseAnswerBlocks(value: unknown, fallbackText: string): AnswerBlock[] {
   if (!Array.isArray(value)) return [{ type: "plaintext", text: fallbackText }];
   const blocks = value.flatMap((candidate): AnswerBlock[] => {
     const block = record(candidate);
-    if (block?.type === "markdown" && typeof block.text === "string") return [{ type: "markdown", text: block.text }];
-    if (block?.type === "raid_party") {
-      const card = parseRaidPartyBlock(block);
+    if (block?.type === "markdown" && typeof block.text === "string")
+      return [{ type: "markdown", text: block.text, ...parseStudentMentions(block.students, block.text) }];
+    if (block?.type === "raid_party" || block?.type === "raid_combo") {
+      const card = block.type === "raid_party" ? parseRaidPartyBlock(block) : parseRaidComboBlock(block);
       return card ? [card] : [];
     }
     if (block?.type !== "bar_chart") return [];
@@ -408,7 +510,16 @@ export function parseAnswerBlocks(value: unknown, fallbackText: string): AnswerB
       return [{ name: item.name, sourceId: item.sourceId, values, ...(subject ? { subject } : {}) }];
     });
     if (series.length !== seriesInput.length) return [];
-    return [{ type: "bar_chart", title: block.title, unit, categories: categories as string[], series }];
+    return [
+      {
+        type: "bar_chart",
+        title: block.title,
+        unit,
+        categories: categories as string[],
+        series,
+        ...parseCategoryStudents(block.categoryStudents, categories.length),
+      },
+    ];
   });
   return blocks.length > 0 ? blocks : [{ type: "plaintext", text: fallbackText }];
 }

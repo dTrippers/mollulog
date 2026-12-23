@@ -10,7 +10,12 @@ import type { WalkthroughParty, WalkthroughTimelineDocument } from "~/domain/wal
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { Popover } from "../../primitives/Popover";
-import { RoundStudentImage } from "../students/RoundStudentImage";
+import {
+  mentionChipClassName,
+  mentionPopoverClassName,
+  StudentMentionChipFace,
+  StudentMentionPreview,
+} from "../students/StudentMentionChip";
 import {
   PartyFaceStack,
   TierBandLabel,
@@ -35,9 +40,6 @@ export function resolveGuideMention(context: GuideMentionContext, kind: GuideMen
   });
 }
 
-const chipClassName =
-  "inline-flex max-w-full items-center gap-1 rounded-full py-px pr-2 align-[-2px] text-[0.8125rem] leading-5 font-semibold whitespace-nowrap";
-
 // The look of a mention, shared by the body on the detail page and the editor. A party is its first faces and name on
 // the accent tint; a student is one face and the name on the inset fill; a target that no longer exists is its own
 // muted state with no faces.
@@ -50,13 +52,15 @@ export function GuideMentionChipFace({
 }) {
   const label = walkthroughMentionTargetLabel(target);
   if (target.kind === "missing") {
-    return <span className={cn(chipClassName, "bg-v2-inset pl-2 font-medium text-v2-fg-tertiary")}>{label}</span>;
+    return (
+      <span className={cn(mentionChipClassName, "bg-v2-inset pl-2 font-medium text-v2-fg-tertiary")}>{label}</span>
+    );
   }
   if (target.kind === "party") {
     return (
       <span
         className={cn(
-          chipClassName,
+          mentionChipClassName,
           "pl-[3px]",
           expanded ? "bg-v2-accent-solid text-v2-on-accent-solid" : "bg-v2-accent-subtle text-v2-fg",
         )}
@@ -66,14 +70,7 @@ export function GuideMentionChipFace({
       </span>
     );
   }
-  return (
-    <span
-      className={cn(chipClassName, "pl-0.5", expanded ? "bg-v2-filled-hover text-v2-fg" : "bg-v2-inset text-v2-fg")}
-    >
-      <RoundStudentImage studentUid={target.studentUid} size="sm" className="size-4" />
-      <span>{label}</span>
-    </span>
-  );
+  return <StudentMentionChipFace studentUid={target.studentUid} label={label} expanded={expanded} />;
 }
 
 // A mention in a rendered body. A party or student opens a small preview; a missing target is plain text.
@@ -110,7 +107,7 @@ export function GuideMentionChip({
         label={label}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
-        className="w-auto max-w-[min(26rem,calc(100vw-2rem))]"
+        className={mentionPopoverClassName}
       >
         <div id={panelId}>
           {target.kind === "party" ? (
@@ -173,34 +170,23 @@ function StudentPreview({
     return unit ? [{ partyIndex, tier: unit.snapshot?.tier }] : [];
   });
   return (
-    <div className="flex min-w-56 items-center gap-3">
-      <RoundStudentImage studentUid={target.studentUid} size="lg" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-v2-fg">{target.name}</p>
-        {placements.length > 0 ? (
-          <ul className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-v2-fg-secondary">
-            {placements.map(({ partyIndex, tier }) => (
-              <li key={partyIndex} className="inline-flex items-center gap-1">
-                <span>파티 {partyIndex + 1}</span>
-                {tier !== undefined ? (
-                  <span className="inline-flex" role="img" aria-label={tierMeaning(tier)}>
-                    <span aria-hidden="true">
-                      <TierBandLabel tier={tier} />
-                    </span>
+    <StudentMentionPreview studentUid={target.studentUid} name={target.name} onNavigate={onNavigate}>
+      {placements.length > 0 ? (
+        <ul className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-v2-fg-secondary">
+          {placements.map(({ partyIndex, tier }) => (
+            <li key={partyIndex} className="inline-flex items-center gap-1">
+              <span>파티 {partyIndex + 1}</span>
+              {tier !== undefined ? (
+                <span className="inline-flex" role="img" aria-label={tierMeaning(tier)}>
+                  <span aria-hidden="true">
+                    <TierBandLabel tier={tier} />
                   </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-      <Link
-        to={`/students/${target.studentUid}`}
-        onClick={onNavigate}
-        className={cn("shrink-0 text-xs font-medium text-v2-link hover:underline", v2FocusRing)}
-      >
-        학생 정보
-      </Link>
-    </div>
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </StudentMentionPreview>
   );
 }

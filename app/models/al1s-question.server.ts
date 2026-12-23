@@ -22,7 +22,7 @@ export function renderQuestionAnswer(answer: import("./al1s-question-contract").
   return {
     ...answer,
     blocks: answer.blocks.map((block) => block.type === "markdown"
-      ? { ...block, html: renderChatMarkdownToSafeHtml(block.text) }
+      ? { ...block, html: renderChatMarkdownToSafeHtml(block.text, block.students) }
       : block),
   };
 }

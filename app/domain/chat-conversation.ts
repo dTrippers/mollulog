@@ -1,3 +1,4 @@
+import { formatShare } from "~/domain/format-share";
 import {
   type Answer,
   type AnswerBlock,
@@ -112,6 +113,9 @@ export function chatConversationTitle(question: string): string {
   return [...question.trim().replace(/\s+/g, " ")].slice(0, CHAT_TITLE_CODE_POINTS).join("");
 }
 
+// The words the party cards show for a student without a name.
+const UNKNOWN_STUDENT_NAME = "알 수 없는 학생";
+
 // Kept here, not beside the card's other functions: `api/` bundles this file, and those import the ranks client, which only `web/` can load.
 /** The formation of a raid party card in words, for the copy of an answer. */
 export function raidPartyCopyText(block: Extract<AnswerBlock, { type: "raid_party" }>): string {
@@ -120,12 +124,21 @@ export function raidPartyCopyText(block: Extract<AnswerBlock, { type: "raid_part
       student === null
         ? []
         : [
-            `${student.name} ${student.studentTier}성${student.weaponTier > 0 ? `·전용무기 ${student.weaponTier}성` : ""}${student.isAssist ? "(조력)" : ""}`,
+            `${student.name ?? UNKNOWN_STUDENT_NAME} ${student.studentTier}성${student.weaponTier > 0 ? `·전용무기 ${student.weaponTier}성` : ""}${student.isAssist ? "(조력)" : ""}`,
           ],
     );
     return `- ${index + 1}파티: ${students.join(", ")}`;
   });
   return [`${block.rank.toLocaleString("ko-KR")}위 기록 (점수 ${block.score.toLocaleString("ko-KR")}점)`, ...lines].join("\n");
+}
+
+/** A popular formation in words, for the copy of an answer. */
+export function raidComboCopyText(block: Extract<AnswerBlock, { type: "raid_combo" }>): string {
+  const lines = block.parties.map((party, index) => {
+    const names = party.flatMap((student) => (student === null ? [] : [student.name ?? UNKNOWN_STUDENT_NAME]));
+    return `- ${index + 1}파티: ${names.join(", ")}`;
+  });
+  return [`인기 조합 #${block.place} (사용 비율 ${formatShare(block.count / block.sampleSize)})`, ...lines].join("\n");
 }
 
 export function chatAnswerCopyText(answer: Answer): string {
@@ -134,6 +147,7 @@ export function chatAnswerCopyText(answer: Answer): string {
     if (block.type === "plaintext") return block.text;
     if (block.type === "markdown") return block.text.replace(/\*\*(\S(?:[^\n]*?\S)?)\*\*/g, "$1").replace(/__(.*?)__/gs, "$1");
     if (block.type === "raid_party") return raidPartyCopyText(block);
+    if (block.type === "raid_combo") return raidComboCopyText(block);
     const all = block.series.flatMap((series) => series.values).filter((value): value is number => value !== null);
     const pcts = all.map((value) => block.unit === "fraction" ? value * 100 : value);
     const decimal = pcts.some((value) => Math.round(value * 10) % 10 !== 0);

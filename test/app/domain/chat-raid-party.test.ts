@@ -1,12 +1,16 @@
 import { describe, expect, it } from "@jest/globals";
 import { raidPartyCopyText } from "~/domain/chat-conversation";
 import {
+  type RaidComboBlock,
   type RaidPartyBlock,
+  raidComboRanksPath,
+  raidComboSlots,
   raidPartyButtonPaths,
   raidPartyDifficultyAndTime,
   raidPartySlots,
   raidRanksPath,
 } from "~/domain/chat-raid-party";
+import { parseExactParties } from "~/domain/raid-exact-parties";
 import type { AnswerPartyLookup, AnswerPartyPage } from "~/models/al1s-question-contract";
 
 function page(lookup: AnswerPartyLookup, overrides: Partial<AnswerPartyPage> = {}): AnswerPartyPage {
@@ -140,5 +144,53 @@ describe("raidPartyCopyText", () => {
         "- 2파티: 플라나 4성",
       ].join("\n"),
     );
+  });
+
+  it("calls a student without a name 알 수 없는 학생", () => {
+    const unnamed = { uid: "10059", name: null, studentTier: 3, weaponTier: 0, isAssist: false };
+    expect(raidPartyCopyText(card({ parties: [[unnamed]] }))).toContain("- 1파티: 알 수 없는 학생 3성");
+  });
+});
+
+function combo(overrides: Partial<RaidComboBlock> = {}): RaidComboBlock {
+  return {
+    type: "raid_combo",
+    sourceId: "s1",
+    place: 1,
+    count: 2800,
+    sampleSize: 20_000,
+    maxRank: 3,
+    maxScore: 44_000_000,
+    parties: [[{ uid: "10059", name: "미카" }, null, { uid: "10000", name: null }], [{ uid: "10001", name: "플라나" }]],
+    page: { raidType: "total_assault", seasonIndex: 92, defenseType: "light" },
+    ...overrides,
+  };
+}
+
+describe("raidComboSlots", () => {
+  it("draws every student without growth, and keeps empty slots and unnamed students", () => {
+    expect(raidComboSlots(combo())[0]).toEqual([
+      { uid: "10059", name: "미카", tier: null, isAssist: false, unrecruited: false },
+      { uid: null, name: null, tier: null, isAssist: false, unrecruited: false },
+      { uid: "10000", name: null, tier: null, isAssist: false, unrecruited: false },
+    ]);
+  });
+});
+
+describe("raidComboRanksPath", () => {
+  it("opens the ranks screen with exactly the formation, as that screen reads it", () => {
+    const path = raidComboRanksPath(combo());
+    expect(path).toBe("/raids/total-assault/92/ranks?defenseType=light&exactParty=10059%2C10000&exactParty=10001");
+    const query = new URL(path ?? "", "https://mollulog.net").searchParams;
+    expect(query.get("defenseType")).toBe("light");
+    expect(parseExactParties(query)).toEqual([["10059", "10000"], ["10001"]]);
+  });
+
+  it("is null without a page, or for a raid type without a season page", () => {
+    const { page: _page, ...withoutPage } = combo();
+    expect(raidComboRanksPath(withoutPage as RaidComboBlock)).toBeNull();
+    expect(
+      raidComboRanksPath(combo({ page: { raidType: "allied", seasonIndex: 1, defenseType: "light" } })),
+    ).toBeNull();
   });
 });

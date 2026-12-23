@@ -1,13 +1,15 @@
-import type { PartySlotView } from "~/domain/raid-party";
 import { raidSeasonPagePath } from "~/domain/raid";
+import { buildExactPartiesPath } from "~/domain/raid-exact-parties";
+import type { PartySlotView } from "~/domain/raid-party";
 import { RANKS_PER_PAGE, raidRankStudentParam } from "~/domain/raid-rank-filter";
 import { formatClearTimeMillisec, scoreToClearTime } from "~/domain/raid-season-detail";
 import type { AnswerBlock, AnswerPartyCondition, AnswerPartyPage } from "~/models/al1s-question-contract";
 
-// The raid party card of an AL-1S answer: one ranked record, drawn as the ranks screen draws it, and the address of the
-// ranks screen that shows the same records.
+// The formation cards of an AL-1S answer, drawn as the raid screens draw them: one ranked record or one popular
+// formation, and the address of the ranks screen that shows the same records.
 
 export type RaidPartyBlock = Extract<AnswerBlock, { type: "raid_party" }>;
+export type RaidComboBlock = Extract<AnswerBlock, { type: "raid_combo" }>;
 
 // A condition as the ranks screen reads it: one total tier (1–5 stars, 6–9 exclusive weapon levels 1–4), or none for any
 // tier. A 5-star condition without a weapon tier is the total tier 5, which the screen matches whatever its weapon tier.
@@ -67,11 +69,44 @@ export function raidPartySlots(block: RaidPartyBlock): PartySlotView[][] {
 }
 
 /**
- * The difficulty and the clear time of a card's score, from its boss's score table. Null when the card has no boss or
- * the table cannot place the score: the card then shows the score alone.
+ * The difficulty and the clear time of a score, from its boss's score table. Null when the boss is unknown or the table
+ * cannot place the score: the card then shows the score alone.
  */
-export function raidPartyDifficultyAndTime(block: RaidPartyBlock): { difficulty: string; time: string } | null {
-  if (block.boss === undefined) return null;
-  const placed = scoreToClearTime({ bossUid: block.boss, score: block.score, bands: [], timeBudgetSec: 0 });
+export function raidPartyDifficultyAndTime({
+  boss,
+  score,
+}: {
+  boss?: string;
+  score: number;
+}): { difficulty: string; time: string } | null {
+  if (boss === undefined) return null;
+  const placed = scoreToClearTime({ bossUid: boss, score, bands: [], timeBudgetSec: 0 });
   return placed ? { difficulty: placed.difficulty, time: formatClearTimeMillisec(placed.clearTimeMillisec) } : null;
+}
+
+/** The party rows of a popular formation, which has no growth, assist or ownership. */
+export function raidComboSlots(block: RaidComboBlock): PartySlotView[][] {
+  return block.parties.map((party) =>
+    party.map((student) => ({
+      uid: student?.uid ?? null,
+      name: student?.name ?? null,
+      tier: null,
+      isAssist: false,
+      unrecruited: false,
+    })),
+  );
+}
+
+/**
+ * The address of the ranks screen with the records of exactly this formation, as the 인기 조합 screen links to it. Null
+ * when the card has no page or the season has none.
+ */
+export function raidComboRanksPath({ page, parties }: RaidComboBlock): string | null {
+  const seasonPath = page ? raidSeasonPagePath(page) : null;
+  if (!page || seasonPath === null) return null;
+  const query = new URLSearchParams({ defenseType: page.defenseType });
+  return buildExactPartiesPath(
+    `${seasonPath}/ranks?${query.toString()}`,
+    parties.map((party) => party.flatMap((student) => (student ? [student.uid] : []))),
+  );
 }

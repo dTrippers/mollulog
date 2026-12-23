@@ -208,6 +208,138 @@ describe("AL1S question result parser", () => {
     });
   });
 
+  describe("visual additions", () => {
+    function blocksOf(...blocks: unknown[]) {
+      const result = parseQuestionRunResult({
+        status: "answered",
+        run,
+        answer: { text: "Answer", sources: [], limitations: [], blocks },
+      });
+      return result?.status === "answered" ? result.answer.blocks : null;
+    }
+
+    const text = "수영복 세이아와 미카";
+    const seia = { start: 0, end: 7, uid: "10100", name: "세이아(수영복)" };
+    const mika = { start: 9, end: 11, uid: "10059", name: "미카" };
+
+    it("keeps the student mentions of a markdown block", () => {
+      expect(blocksOf({ type: "markdown", text, students: [seia, mika] })).toEqual([
+        { type: "markdown", text, students: [seia, mika] },
+      ]);
+    });
+
+    it("drops only the mentions it cannot read, that leave the text, or that overlap", () => {
+      const malformed = [
+        null,
+        "미카",
+        { ...mika, start: -1 },
+        { ...mika, start: 1.5 },
+        { ...mika, end: 9 },
+        { ...mika, end: text.length + 1 },
+        { ...mika, uid: "" },
+        { ...mika, name: 3 },
+        { ...mika, start: 3 },
+      ];
+      for (const mention of malformed) {
+        expect(blocksOf({ type: "markdown", text, students: [seia, mention, mika] })?.[0]).toEqual({
+          type: "markdown",
+          text,
+          students: [seia, mika],
+        });
+      }
+      // Out of order counts as overlapping: the earlier words are behind the kept mention.
+      expect(blocksOf({ type: "markdown", text, students: [mika, seia] })?.[0]).toMatchObject({ students: [mika] });
+    });
+
+    it("leaves a markdown block without readable mentions as it was before", () => {
+      for (const students of [undefined, [], "미카", [{ ...mika, uid: "" }]]) {
+        expect(blocksOf({ type: "markdown", text, students })).toStrictEqual([{ type: "markdown", text }]);
+      }
+    });
+
+    const chart = {
+      type: "bar_chart",
+      title: "사용률",
+      unit: "percent",
+      categories: ["미카", "합계"],
+      series: [{ name: null, sourceIds: ["s1"], values: [1, 2] }],
+    };
+
+    it("keeps the students of a chart's categories", () => {
+      expect(blocksOf({ ...chart, categoryStudents: ["10059", null] })?.[0]).toMatchObject({
+        categoryStudents: ["10059", null],
+      });
+      expect(blocksOf({ ...chart, categoryStudents: ["10059", 3] })?.[0]).toMatchObject({
+        categoryStudents: ["10059", null],
+      });
+    });
+
+    it("ignores category students that do not line up, and keeps the chart", () => {
+      for (const categoryStudents of [undefined, ["10059"], ["10059", null, "10000"], "10059", [null, ""]]) {
+        const block = blocksOf({ ...chart, categoryStudents })?.[0];
+        expect(block).toMatchObject({ type: "bar_chart", categories: ["미카", "합계"] });
+        expect(block).not.toHaveProperty("categoryStudents");
+      }
+    });
+
+    it("keeps a party student whose name is unknown", () => {
+      const student = { uid: "10059", name: null, studentTier: 5, weaponTier: 2, isAssist: false };
+      expect(
+        blocksOf({ type: "raid_party", sourceId: "s1", rank: 1, score: 2, parties: [[student]] })?.[0],
+      ).toMatchObject({ parties: [[student]] });
+    });
+
+    const combo = {
+      type: "raid_combo",
+      sourceId: "s1",
+      place: 1,
+      count: 2800,
+      sampleSize: 20_000,
+      maxRank: 3,
+      maxScore: 44_000_000,
+      difficulty: "lunatic",
+      boss: "hod",
+      parties: [[{ uid: "10059", name: "미카" }, null, { uid: "10000", name: null }]],
+      page: { raidType: "total_assault", seasonIndex: 92, defenseType: "light" },
+    };
+    const around = [
+      { type: "markdown", text: "앞" },
+      { type: "markdown", text: "뒤" },
+    ];
+
+    it("keeps a popular formation", () => {
+      expect(blocksOf(combo)).toEqual([combo]);
+    });
+
+    it("drops only the optional fields of a popular formation that it cannot read", () => {
+      const block = blocksOf({ ...combo, difficulty: 3, boss: "", page: { ...combo.page, seasonIndex: 0 } })?.[0];
+      expect(block).toMatchObject({ type: "raid_combo", place: 1 });
+      expect(block).not.toHaveProperty("difficulty");
+      expect(block).not.toHaveProperty("boss");
+      expect(block).not.toHaveProperty("page");
+    });
+
+    it("drops a malformed popular formation and keeps the blocks around it", () => {
+      const malformed = [
+        { ...combo, sourceId: "" },
+        { ...combo, place: 0 },
+        { ...combo, count: -1 },
+        { ...combo, count: 20_001 },
+        { ...combo, sampleSize: 0 },
+        { ...combo, maxRank: 0 },
+        { ...combo, maxScore: "1" },
+        { ...combo, parties: [] },
+        { ...combo, parties: [[null]] },
+        { ...combo, parties: [[{ name: "미카" }]] },
+        { ...combo, parties: [[{ uid: "10059" }]] },
+        { ...combo, parties: [[{ uid: "10059", name: "" }]] },
+      ];
+      for (const card of malformed) {
+        expect(blocksOf(around[0], card, around[1])).toEqual(around);
+      }
+    });
+  });
+
   it("keeps valid blocks, skips malformed blocks, and keeps text if every block is malformed", () => {
     const result = parseQuestionRunResult({
       status: "answered",
