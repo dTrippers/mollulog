@@ -135,7 +135,8 @@ describe("GuidePage", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "가이드" })).not.toBeNull();
     expect(screen.queryByText(/활용 가이드/)).toBeNull();
-    const topic = screen.getByRole("region", { name: "모집" });
+    const topic = screen.getByRole("region", { name: "게임 시스템 알아보기" });
+    expect(within(topic).getByRole("heading", { level: 3, name: "모집" })).not.toBeNull();
     const links = within(topic).getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual(RECRUITMENT_GUIDE_QUESTIONS.map(({ title }) => title));
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
@@ -145,21 +146,16 @@ describe("GuidePage", () => {
       "/guide/recruitment#carry-over",
       "/guide/recruitment#cost",
     ]);
-    // The topic comes before the five-stage menu section, which keeps the old anchors.
-    const flow = screen.getByRole("navigation", { name: "블루 아카이브 진행 흐름" });
-    expect(topic.compareDocumentPosition(flow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(document.getElementById("step-plan")).not.toBeNull();
   });
 
-  it("links the flow map to the five stage anchors", () => {
+  it("shows the five stages after the topic, each at the anchor older links point to", () => {
     renderGuide(null);
-    const flow = screen.getByRole("navigation", { name: "블루 아카이브 진행 흐름" });
-    const links = within(flow).getAllByRole("link");
+    const topic = screen.getByRole("region", { name: "게임 시스템 알아보기" });
 
-    const anchors = ["step-info", "step-plan", "step-farming", "step-strategy", "step-record"];
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(anchors.map((id) => `#${id}`));
-    for (const id of anchors) {
-      expect(document.getElementById(id)).not.toBeNull();
+    for (const id of ["step-info", "step-plan", "step-farming", "step-strategy", "step-record"]) {
+      const stage = document.getElementById(id);
+      expect(stage).not.toBeNull();
+      expect(topic.compareDocumentPosition(stage as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });
 

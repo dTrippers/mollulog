@@ -5,12 +5,11 @@ import { PageMain } from "~/components/v2/layout/PageMain";
 import { V2Page } from "~/components/v2/layout/V2Page";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { canonicalLink, socialMeta } from "~/lib/seo";
-import { GuideFlowMap } from "./guide._components/GuideFlowMap";
 import { GuideStageSection } from "./guide._components/GuideStageSection";
+import { GuideTopicSection } from "./guide._components/GuideTopicSection";
 import { getGuideStages } from "./guide._components/guide-content";
 import { useGuideContext } from "./guide._components/guide-context";
 import { useHashFocus } from "./guide._components/use-hash-focus";
-import { RecruitmentTopicCard } from "./guide._components/RecruitmentTopicCard";
 
 export const meta: MetaFunction = ({ location }) => {
   const title = `${GUIDE_TITLE} | 몰루로그`;
@@ -38,9 +37,7 @@ export default function GuidePage() {
       />
       <PageMain>
         <div className="pb-12">
-          <RecruitmentTopicCard />
-          <h2 className="mt-12 text-lg leading-snug font-semibold text-v2-fg">몰루로그 기능 둘러보기</h2>
-          <GuideFlowMap stages={stages} />
+          <GuideTopicSection />
           {stages.map((stage) => (
             <GuideStageSection key={stage.id} stage={stage} onSignIn={showSignIn} />
           ))}

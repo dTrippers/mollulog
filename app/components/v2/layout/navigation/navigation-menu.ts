@@ -189,7 +189,7 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
 ];
 
 export const GUIDE_TITLE = "가이드";
-export const GUIDE_DESCRIPTION = "게임 규칙을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요";
+export const GUIDE_DESCRIPTION = "게임 시스템을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요";
 
 const NAVIGATION_SEARCH_GROUP_ORDER: readonly NavigationGroupId[] = [
   "home",

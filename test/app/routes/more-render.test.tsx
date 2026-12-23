@@ -128,7 +128,7 @@ describe("MoreIndexPage SSR rendering", () => {
 
     expect(guide).toContain(">가이드<");
     expect(guide).not.toContain("활용 가이드");
-    expect(guide).toContain("게임 규칙을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요");
+    expect(guide).toContain("게임 시스템을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요");
     expect(markup.indexOf(above)).toBeLessThan(markup.indexOf('href="/guide"'));
     expect(markup.indexOf('href="/guide"')).toBeLessThan(markup.indexOf("모든 메뉴"));
     if (data.account) expect(markup.indexOf('href="/guide"')).toBeLessThan(markup.indexOf("내 계획"));
