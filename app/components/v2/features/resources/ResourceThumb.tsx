@@ -122,7 +122,8 @@ export function ResourceThumb({
       {nameTooltip && name ? (
         <button
           type="button"
-          aria-label={`${name} 이름 표시`}
+          // The label hides the quantity chip from assistive technology, so the name carries the exact count.
+          aria-label={exactQuantity && labelProp == null ? `${name} ${exactQuantity}개 이름 표시` : `${name} 이름 표시`}
           aria-expanded={nameTooltipOpen}
           aria-describedby={nameTooltipOpen ? nameTooltipId : undefined}
           title={tooltip ? tooltipText : undefined}

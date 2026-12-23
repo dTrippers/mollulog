@@ -189,7 +189,7 @@ const cumulativeSwitch = (row: HTMLElement) => within(row).getByRole("switch", {
 function materialNames(row: HTMLElement): string[] {
   return within(row)
     .queryAllByRole("button", { name: / 이름 표시$/ })
-    .map((button) => button.getAttribute("aria-label")?.replace(/ 이름 표시$/, "") ?? "");
+    .map((button) => button.getAttribute("aria-label")?.replace(/ [\d,]+개 이름 표시$/, "") ?? "");
 }
 
 function setLevel(skillName: string, level: number) {
