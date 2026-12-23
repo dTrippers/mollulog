@@ -120,6 +120,29 @@ describe("AI chat composer", () => {
 describe("AI chat answer reveal", () => {
   beforeEach(() => installLayoutTestEnv());
 
+  it("marks the composer focused through the consent dialog and until the focus leaves or a question is sent", async () => {
+    const onAsk = jest.fn(() => new Promise(() => {})) as unknown as NonNullable<Props["onAsk"]>;
+    const { container } = renderChat({ onAsk });
+    const focused = () => container.querySelector(".v2-chat-frame")?.getAttribute("data-focused");
+    const input = screen.getByRole("textbox");
+    expect(focused()).toBe("false");
+
+    act(() => input.focus());
+    expect(focused()).toBe("true");
+    act(() => input.blur());
+    expect(focused()).toBe("false");
+
+    act(() => input.focus());
+    fireEvent.click(screen.getByRole("switch", { name: "내 데이터 함께 보내기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "취소" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(focused()).toBe("true");
+
+    fireEvent.change(input, { target: { value: "새 질문" } });
+    fireEvent.click(screen.getByRole("button", { name: "질문 보내기" }));
+    expect(focused()).toBe("false");
+  });
+
   it("plays the reveal only for an answer that arrives live, not for a stored one", async () => {
     const onAsk = jest.fn(async () => ({
       ok: true as const,

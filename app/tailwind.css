@@ -1851,6 +1851,44 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   padding: 0.75rem 0.75rem 0.625rem 1rem;
 }
 
+/* On phones the composer without the focus is small, to leave the height to the conversation: one line of text, and in a
+   conversation the send button beside it. The start screen keeps the switch for the user's own data in view. */
+@container page-available (width < 48rem) {
+  @media (max-width: 1023px) {
+    .v2-chat-frame[data-focused="false"] textarea {
+      min-height: 2.5rem;
+      max-height: 2.5rem;
+      padding-block: 0;
+      /* A border instead of padding: padding would show the top of a draft's second line. */
+      border-block: 0.5rem solid transparent;
+      overflow: hidden;
+    }
+
+    .v2-chat-root[data-start="false"] .v2-chat-frame[data-focused="false"] {
+      .v2-chat-composer-inner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 0.5rem;
+        padding: 0.375rem 0.5rem 0.375rem 1rem;
+      }
+
+      textarea {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+
+      .v2-chat-personal-mode {
+        display: none;
+      }
+
+      p {
+        flex-basis: 100%;
+      }
+    }
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .v2-chat-ring {
     animation: v2-chat-rotate 4s linear infinite paused;

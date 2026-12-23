@@ -527,6 +527,10 @@ export function QuestionChat({
   const isComposing = useRef(false);
   const focusDraftAfterConsent = useRef(false);
   const [composerHeight, setComposerHeight] = useState(0);
+  // On phones the composer is small until it has the focus. A question being answered disables the input, for which
+  // browsers do not all send a blur event.
+  const [composerFocused, setComposerFocused] = useState(false);
+  if (pending && composerFocused) setComposerFocused(false);
   const latestTurnRef = useRef<HTMLElement>(null);
   const [composerCovers, setComposerCovers] = useState(false);
   const [keyboardBottomInset, setKeyboardBottomInset] = useState<number | null>(null);
@@ -573,6 +577,8 @@ export function QuestionChat({
     textarea.style.height = "auto";
     const minHeight = Number.parseFloat(window.getComputedStyle(textarea).minHeight);
     textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, minHeight), 120)}px`;
+    // The small input shows the first line of a longer draft.
+    if (stacked && !composerFocused) textarea.scrollTop = 0;
   });
 
   useLayoutEffect(() => {
@@ -1042,7 +1048,19 @@ export function QuestionChat({
         className="v2-chat-composer z-10"
         data-covers={composerCovers}
       >
-        <div ref={frameRef} className="v2-chat-frame" data-answering={pending}>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the handlers only watch the focus of the controls inside. */}
+        <div
+          ref={frameRef}
+          className="v2-chat-frame"
+          data-answering={pending}
+          data-focused={composerFocused}
+          onFocus={() => setComposerFocused(true)}
+          onBlur={(event) => {
+            // The consent dialog gives the focus back to the switch, which has to be on the screen for that.
+            if (consentDialogOpen || event.currentTarget.contains(event.relatedTarget)) return;
+            setComposerFocused(false);
+          }}
+        >
           <div className="v2-chat-glow" aria-hidden="true" />
           <div className="v2-chat-ring-frame">
             <div className="v2-chat-ring" aria-hidden="true" />
@@ -1071,17 +1089,24 @@ export function QuestionChat({
               <span id="question-shortcut-help" className="sr-only">
                 Enter로 질문 보내기, Shift+Enter로 줄바꿈
               </span>
-              <div className="flex min-h-9 items-center justify-between gap-3">
-                <Switch
-                  id={PERSONAL_MODE_ID}
-                  layout="inline"
-                  tone="ai"
-                  checked={personalMode}
-                  onCheckedChange={(checked) => void updatePersonalMode(checked)}
-                  label="내 데이터 함께 보내기"
-                  description={personalModeDescription}
-                  disabled={!isSignedIn || consentUnavailable || savingConsent || pending}
-                />
+              {/* A press here leaves the focus where it is, so the composer keeps its size until the click lands. */}
+              {/* biome-ignore lint/a11y/noStaticElementInteractions: the handler only keeps the focus; the controls inside take the clicks. */}
+              <div
+                className="flex min-h-9 items-center justify-between gap-3"
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                <div className="v2-chat-personal-mode">
+                  <Switch
+                    id={PERSONAL_MODE_ID}
+                    layout="inline"
+                    tone="ai"
+                    checked={personalMode}
+                    onCheckedChange={(checked) => void updatePersonalMode(checked)}
+                    label="내 데이터 함께 보내기"
+                    description={personalModeDescription}
+                    disabled={!isSignedIn || consentUnavailable || savingConsent || pending}
+                  />
+                </div>
                 <button
                   type="button"
                   aria-label="질문 보내기"
@@ -1098,7 +1123,7 @@ export function QuestionChat({
                 </button>
               </div>
               {consentUnavailable ? (
-                <p className="mt-1 text-xs text-v2-fg-tertiary">{CONSENT_UNAVAILABLE_COPY}</p>
+                <p className="v2-chat-personal-mode mt-1 text-xs text-v2-fg-tertiary">{CONSENT_UNAVAILABLE_COPY}</p>
               ) : null}
               {consentError ? <p className="mt-1 text-xs text-v2-danger">{consentError}</p> : null}
               {composerError ? <p className="mt-1 text-xs text-v2-danger">{composerError}</p> : null}
