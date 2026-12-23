@@ -6,7 +6,8 @@ import {
   PencilSquareIcon,
 } from "@heroicons/react/24/outline";
 import { Link } from "react-router";
-import { PageToolbar, PanelSheet, useV2Page } from "~/components/v2/layout";
+import { AronaGradientMark } from "~/components/v2/features/ai/AronaMark";
+import { PageHeader, PageToolbar, PanelSheet, useV2Page } from "~/components/v2/layout";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button } from "~/components/v2/primitives/Button";
 import { useDisplayTimeZone, useIsDisplayTimeZoneResolved } from "~/contexts/TimeZoneProvider";
@@ -66,9 +67,7 @@ export function ChatHistoryPanel({ conversations, selectedUid, loadedAt, onNewCo
           }`}
         >
           <span className="min-w-0 flex-1">
-            <span className={`block truncate text-sm ${active ? "font-semibold" : "font-medium"}`}>
-              {conversation.title}
-            </span>
+            <span className="block truncate text-sm font-normal">{conversation.title}</span>
             <span className="block text-xs tabular-nums text-v2-fg-tertiary">{metadata}</span>
           </span>
           {status ? (
@@ -80,7 +79,7 @@ export function ChatHistoryPanel({ conversations, selectedUid, loadedAt, onNewCo
               {status === "failed" ? (
                 <ExclamationCircleIcon className="size-3.5" aria-hidden="true" />
               ) : (
-                <ArrowPathIcon className="size-3.5" aria-hidden="true" />
+                <ArrowPathIcon className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
               )}
               {status === "failed" ? "실패" : "답변 중"}
             </span>
@@ -131,24 +130,49 @@ export function ChatHistoryPanel({ conversations, selectedUid, loadedAt, onNewCo
   );
 }
 
-export function ChatMobileToolbar({ title, onNewConversation }: { title: string; onNewConversation: () => void }) {
-  const { openSheet } = useV2Page();
+// The heading of the screen. Side by side, the page header carries the mark and the title, as on 모집 추천. Stacked, the
+// toolbar replaces it: a small mark and the page title for a new conversation, the conversation's title otherwise. Either
+// way there is one h1.
+export function ChatHeader({ title, onNewConversation }: { title: string | null; onNewConversation: () => void }) {
+  const { stacked, openSheet } = useV2Page();
   return (
-    <PageToolbar stackedOnly>
-      <div className="flex min-h-10 items-center gap-2">
-        <Button
-          variant="text"
-          aria-label="대화 기록"
-          onClick={() => openSheet("chat-history")}
-          className="size-10 shrink-0 px-0"
-        >
-          <Bars3Icon className="size-5" aria-hidden="true" />
-        </Button>
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-v2-fg">{title}</span>
-        <Button variant="text" aria-label="새 대화" onClick={onNewConversation} className="size-10 shrink-0 px-0">
-          <PencilSquareIcon className="size-5" aria-hidden="true" />
-        </Button>
-      </div>
-    </PageToolbar>
+    <>
+      {stacked ? null : (
+        <PageHeader
+          media={<AronaGradientMark className="size-[3.25rem]" />}
+          title={
+            <>
+              <span className="mb-0.5 block text-[0.8125rem] font-medium text-v2-fg-tertiary">Arona Intelligence</span>
+              AI 챗봇
+            </>
+          }
+        />
+      )}
+      <PageToolbar stackedOnly>
+        {stacked ? (
+          <div className="flex min-h-10 items-center gap-2">
+            <Button
+              variant="text"
+              aria-label="대화 기록"
+              onClick={() => openSheet("chat-history")}
+              className="size-10 shrink-0 px-0"
+            >
+              <Bars3Icon className="size-5" aria-hidden="true" />
+            </Button>
+            {title ? (
+              <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-v2-fg">{title}</h1>
+            ) : (
+              <h1 className="flex min-w-0 flex-1 items-center justify-center gap-1.5 text-base font-semibold text-v2-fg">
+                <AronaGradientMark className="size-6" />
+                AI 챗봇
+              </h1>
+            )}
+            <Button variant="text" aria-label="새 대화" onClick={onNewConversation} className="size-10 shrink-0 px-0">
+              <PencilSquareIcon className="size-5" aria-hidden="true" />
+            </Button>
+          </div>
+        ) : null}
+      </PageToolbar>
+    </>
   );
 }

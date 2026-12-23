@@ -360,24 +360,6 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   }
 }
 
-@keyframes v2-ai-working {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(0.94);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.06);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-v2-ai-working {
-    animation: none;
-  }
-}
-
 /* The developer center's connection lines: a dashed stroke (dash 4, gap 6) drifts toward the tools. */
 @keyframes v2-dev-flow {
   to {
@@ -707,9 +689,15 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   --color-v2-raid-tier-gold: var(--v2-raid-tier-gold);
   --color-v2-raid-tier-silver: var(--v2-raid-tier-silver);
   --background-image-v2-ai-gradient: linear-gradient(135deg, var(--v2-ai-from), var(--v2-ai-to));
-  --shadow-v2-ai-glow: 0 0 1.25rem var(--v2-ai-glow);
+  --color-v2-ai-hue-sky: var(--v2-ai-hue-sky);
+  --color-v2-ai-hue-indigo: var(--v2-ai-hue-indigo);
+  --color-v2-ai-hue-violet: var(--v2-ai-hue-violet);
+  --color-v2-ai-hue-pink: var(--v2-ai-hue-pink);
+  --color-v2-ai-hue-amber: var(--v2-ai-hue-amber);
+  --background-image-v2-ai-text: linear-gradient(95deg, var(--v2-ai-text-from), var(--v2-ai-text-via) 55%, var(--v2-ai-text-to));
+  --background-image-v2-ai-user: linear-gradient(115deg, var(--v2-ai-user-from), var(--v2-ai-user-to));
+  --background-image-v2-ai-bar: linear-gradient(90deg, var(--v2-ai-hue-sky), var(--v2-ai-hue-violet));
   --shadow-v2-popover: 0 10px 15px -3px var(--v2-popover-shadow), 0 4px 6px -4px var(--v2-popover-shadow);
-  --animate-v2-ai-working: v2-ai-working 2s ease-in-out infinite;
   --animate-v2-dev-flow: v2-dev-flow 1.6s linear infinite;
 }
 
@@ -819,7 +807,19 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   /* Arona sky for the gradient Arona Intelligence mark, which runs it into --v2-ai-to. */
   --v2-ai-sky: oklch(0.685 0.169 237.323);
   --v2-info: var(--v2-accent);
-  --v2-ai-glow: oklch(0.606 0.25 292.717 / 16%);
+  /* The AI chat screen: five hues that light the page behind the chat, tint its start suggestions and color a chart's
+     series; the greeting's text gradient; the user's bubble, switch and send button; and how strong the page light is. */
+  --v2-ai-hue-sky: oklch(0.7 0.15 235);
+  --v2-ai-hue-indigo: oklch(0.62 0.19 268);
+  --v2-ai-hue-violet: oklch(0.62 0.22 298);
+  --v2-ai-hue-pink: oklch(0.72 0.17 350);
+  --v2-ai-hue-amber: oklch(0.78 0.14 75);
+  --v2-ai-text-from: oklch(0.56 0.15 240);
+  --v2-ai-text-via: oklch(0.52 0.22 285);
+  --v2-ai-text-to: oklch(0.57 0.21 350);
+  --v2-ai-user-from: oklch(0.56 0.16 245);
+  --v2-ai-user-to: oklch(0.52 0.2 290);
+  --v2-ai-aurora-strength: 0.3;
   --v2-nav: oklch(0.945 0 0);
   --v2-nav-active: oklch(0.89 0 0);
   --v2-unread: oklch(0.577 0.245 27.325);
@@ -948,7 +948,17 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   --v2-ai-to: oklch(0.702 0.183 293.541);
   --v2-ai-sky: oklch(0.746 0.16 232.661);
   --v2-info: var(--v2-accent);
-  --v2-ai-glow: oklch(0.702 0.183 293.541 / 24%);
+  --v2-ai-hue-sky: oklch(0.76 0.15 232);
+  --v2-ai-hue-indigo: oklch(0.68 0.17 268);
+  --v2-ai-hue-violet: oklch(0.68 0.19 298);
+  --v2-ai-hue-pink: oklch(0.76 0.15 350);
+  --v2-ai-hue-amber: oklch(0.82 0.13 75);
+  --v2-ai-text-from: oklch(0.8 0.13 230);
+  --v2-ai-text-via: oklch(0.76 0.14 290);
+  --v2-ai-text-to: oklch(0.81 0.12 350);
+  --v2-ai-user-from: oklch(0.56 0.16 245);
+  --v2-ai-user-to: oklch(0.52 0.2 290);
+  --v2-ai-aurora-strength: 0.34;
   --v2-nav: oklch(0.205 0 0);
   --v2-nav-active: oklch(0.30 0 0);
   --v2-unread: oklch(0.704 0.191 22.216);
@@ -1215,7 +1225,8 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   view-transition-name: v2-action-bar;
 }
 
-/* Tall enough that the empty-state composer reaches the viewport bottom and sticks like a conversation's. */
+/* Tall enough that the composer reaches the viewport bottom and sticks, and that the start screen has room to centre its
+   group. */
 .v2-chat-root {
   min-height: calc(100dvh - 5rem);
 }
@@ -1226,11 +1237,61 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   left: auto;
   width: 100%;
   margin-top: auto;
+  padding-top: 0.5rem;
   padding-bottom: 1rem;
+  isolation: isolate;
 }
 
+/* Content scrolling under the composer blurs behind a translucent veil whose top edge fades out, so the page light shows
+   through instead of a solid canvas band. It appears only while something is under the composer. */
+.v2-chat-composer::before {
+  content: "";
+  position: absolute;
+  inset: -1.75rem -1.5rem 0;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--v2-canvas) 78%, transparent);
+  backdrop-filter: blur(12px);
+  mask-image:
+    linear-gradient(to bottom, transparent, black 1.75rem),
+    linear-gradient(to right, transparent, black 1.5rem, black calc(100% - 1.5rem), transparent);
+  mask-composite: intersect;
+  opacity: 0;
+  transition: opacity var(--transition-duration-v2-slow) var(--ease-v2-standard);
+}
+
+/* On the start screen the composer is in the page flow, where the veil would widen a phone's page. */
+.v2-chat-root[data-start="true"] .v2-chat-composer::before {
+  display: none;
+}
+
+.v2-chat-composer[data-covers="true"]::before {
+  opacity: 1;
+}
+
+/* The start screen is one group centred in the page: greeting, composer and suggestions. The composer leaves its place at
+   the bottom until a question is sent, so on a short phone screen the group scrolls and nothing lies under the composer. */
+.v2-chat-root[data-start="true"] {
+  justify-content: center;
+  padding-bottom: 7vh;
+}
+
+.v2-chat-root[data-start="true"] .v2-chat-composer {
+  position: static;
+  margin-top: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Room under the last answer for the composer. An answer that arrives under the composer is scrolled up by the same room,
+   so its last line stops above it. */
 .v2-chat-turn-list {
-  padding-bottom: calc(var(--question-composer-height) + 1rem);
+  --v2-chat-end-room: calc(var(--question-composer-height) + 1rem);
+  padding-bottom: var(--v2-chat-end-room);
+}
+
+.v2-chat-answer {
+  scroll-margin-bottom: var(--v2-chat-end-room);
 }
 
 .v2-chat-latest-turn {
@@ -1244,11 +1305,15 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   }
 
   .v2-chat-turn-list {
-    padding-bottom: calc(var(--question-composer-height) + var(--mobile-nav-height) + 1rem);
+    --v2-chat-end-room: calc(var(--question-composer-height) + var(--mobile-nav-height) + 1rem);
   }
 
   .v2-chat-latest-turn {
     min-height: calc(100dvh - var(--question-composer-height) - var(--mobile-nav-height) - 1rem);
+  }
+
+  .v2-chat-root[data-start="true"] {
+    padding-bottom: calc(var(--mobile-nav-height) + 2rem);
   }
 }
 
@@ -1419,7 +1484,7 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
     }
 
     .v2-chat-turn-list {
-      padding-bottom: calc(var(--question-composer-height) + var(--mobile-nav-height) + 1rem);
+      --v2-chat-end-room: calc(var(--question-composer-height) + var(--mobile-nav-height) + 1rem);
     }
 
     .v2-chat-latest-turn {
@@ -1503,6 +1568,406 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
 /* Same-tier tabs and detail navigation only; the 1.x view transitions in this file are unchanged. */
 .mllg-content-area:has([data-v2-layout]) {
   background-color: var(--color-v2-canvas);
+}
+
+/* The AI chat screen's page light: three soft radial lights behind the content that drift slowly. Position and strength
+   follow the screen's phase (data-phase: start, answering, answered, failed). It is fixed to the viewport under the
+   navigation, clips its own overflow and takes no pointer events, and only the chat page renders it. Only transform and
+   opacity move; under reduced motion the lights stay put and only fade between phases. */
+[data-v2-layout]:has(> .v2-chat-aurora) {
+  isolation: isolate;
+}
+
+[data-v2-layout]:has(> .v2-chat-aurora) .v2-toolbar[data-sticky="false"] {
+  background-color: transparent;
+}
+
+.v2-chat-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.v2-chat-aurora[data-phase="answering"] {
+  --v2-chat-light: 1.15;
+  --v2-chat-light-y: 34%;
+}
+
+.v2-chat-aurora[data-phase="answered"] {
+  --v2-chat-light: 0.4;
+  --v2-chat-light-y: 46%;
+}
+
+.v2-chat-aurora[data-phase="failed"] {
+  --v2-chat-light: 0.15;
+  --v2-chat-light-y: 46%;
+}
+
+.v2-chat-aurora-layer {
+  position: absolute;
+  inset: 0;
+  opacity: calc(var(--v2-ai-aurora-strength) * var(--v2-chat-light, 1));
+  transform: translateY(var(--v2-chat-light-y, 0%));
+  transition:
+    opacity 1.2s ease,
+    transform 1.4s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.v2-chat-aurora-layer > i {
+  --v2-chat-lamp: var(--v2-ai-hue-sky);
+  position: absolute;
+  border-radius: 50%;
+  aspect-ratio: 1.5;
+  will-change: transform;
+  background: radial-gradient(
+    closest-side,
+    var(--v2-chat-lamp),
+    color-mix(in oklab, var(--v2-chat-lamp) 82%, transparent) 18%,
+    color-mix(in oklab, var(--v2-chat-lamp) 52%, transparent) 42%,
+    color-mix(in oklab, var(--v2-chat-lamp) 20%, transparent) 68%,
+    color-mix(in oklab, var(--v2-chat-lamp) 5%, transparent) 87%,
+    transparent
+  );
+}
+
+.v2-chat-aurora-layer > i:nth-child(1) {
+  width: 84%;
+  left: 12%;
+  top: -14%;
+}
+
+.v2-chat-aurora-layer > i:nth-child(2) {
+  --v2-chat-lamp: var(--v2-ai-hue-violet);
+  width: 80%;
+  left: 44%;
+  top: -4%;
+}
+
+.v2-chat-aurora-layer > i:nth-child(3) {
+  --v2-chat-lamp: var(--v2-ai-hue-pink);
+  width: 56%;
+  left: 36%;
+  top: 32%;
+  opacity: 0.55;
+}
+
+@container page-available (width < 48rem) {
+  .v2-chat-aurora-layer > i:nth-child(1) {
+    width: 130%;
+    left: -40%;
+  }
+
+  .v2-chat-aurora-layer > i:nth-child(2) {
+    width: 120%;
+    left: 20%;
+  }
+
+  .v2-chat-aurora-layer > i:nth-child(3) {
+    width: 100%;
+    left: 0;
+  }
+}
+
+@keyframes v2-chat-drift-a {
+  to {
+    transform: translate(14%, 16%) scale(1.15);
+  }
+}
+
+@keyframes v2-chat-drift-b {
+  to {
+    transform: translate(-16%, -10%) scale(0.9);
+  }
+}
+
+@keyframes v2-chat-drift-c {
+  to {
+    transform: translate(-22%, 14%) scale(1.2);
+  }
+}
+
+@keyframes v2-chat-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.625rem);
+  }
+}
+
+@keyframes v2-chat-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes v2-chat-grow {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes v2-chat-rotate {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes v2-chat-glide {
+  from {
+    transform: translateY(var(--v2-chat-glide));
+  }
+}
+
+@keyframes v2-chat-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes v2-chat-glow {
+  from {
+    opacity: 0.14;
+  }
+  to {
+    opacity: 0.36;
+  }
+}
+
+/* Entrances: a block rises and fades in, one after another (--n is its place in the line), and a bar grows in from the
+   left after its block. They run once, on the element a live answer or question puts on the screen. */
+.v2-chat-enter {
+  animation: v2-chat-fade 0.3s ease both;
+  animation-delay: calc(var(--n, 0) * 110ms);
+}
+
+.v2-chat-grow {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The composer moves from the middle of the start screen to the bottom once, as the first question is sent. */
+  .v2-chat-glide {
+    animation: v2-chat-glide 0.65s cubic-bezier(0.3, 0.8, 0.2, 1);
+  }
+
+  .v2-chat-aurora-layer > i:nth-child(1) {
+    animation: v2-chat-drift-a 19s ease-in-out infinite alternate;
+  }
+
+  .v2-chat-aurora-layer > i:nth-child(2) {
+    animation: v2-chat-drift-b 23s ease-in-out infinite alternate;
+  }
+
+  .v2-chat-aurora-layer > i:nth-child(3) {
+    animation: v2-chat-drift-c 17s ease-in-out infinite alternate;
+  }
+
+  .v2-chat-enter {
+    animation: v2-chat-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--n, 0) * 110ms);
+  }
+
+  .v2-chat-grow {
+    animation: v2-chat-grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(450ms + var(--n, 0) * 110ms);
+  }
+
+  .v2-chat-pulse {
+    animation: v2-chat-pulse 1.8s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-chat-aurora-layer {
+    transform: none;
+  }
+}
+
+/* The composer: a thin gradient ring that turns brighter on focus and turns round while a question is answered, over a
+   soft glow. The ring is a conic gradient in a rotating square that the frame clips. */
+.v2-chat-frame {
+  position: relative;
+}
+
+.v2-chat-glow {
+  position: absolute;
+  inset: -1.625rem -0.75rem;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    var(--v2-ai-hue-indigo),
+    color-mix(in oklab, var(--v2-ai-hue-indigo) 82%, transparent) 18%,
+    color-mix(in oklab, var(--v2-ai-hue-indigo) 52%, transparent) 42%,
+    color-mix(in oklab, var(--v2-ai-hue-indigo) 20%, transparent) 68%,
+    color-mix(in oklab, var(--v2-ai-hue-indigo) 5%, transparent) 87%,
+    transparent
+  );
+  opacity: 0.13;
+  transition: opacity 0.5s;
+}
+
+.v2-chat-frame:focus-within .v2-chat-glow {
+  opacity: 0.26;
+}
+
+.v2-chat-ring-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.375rem;
+  padding: 2px;
+  background: var(--v2-control-border);
+}
+
+.v2-chat-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 110%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(
+    from 200deg,
+    var(--v2-ai-hue-sky),
+    var(--v2-ai-hue-indigo),
+    var(--v2-ai-hue-violet),
+    var(--v2-ai-hue-pink),
+    var(--v2-ai-hue-violet),
+    var(--v2-ai-hue-sky)
+  );
+  opacity: 0.55;
+  transition: opacity 0.3s;
+}
+
+.v2-chat-ring-frame:focus-within .v2-chat-ring,
+.v2-chat-frame[data-answering="true"] .v2-chat-ring {
+  opacity: 1;
+}
+
+.v2-chat-composer-inner {
+  position: relative;
+  border-radius: 1.25rem;
+  background: var(--v2-surface);
+  padding: 0.75rem 0.75rem 0.625rem 1rem;
+}
+
+/* On phones the composer without the focus is small, to leave the height to the conversation: one line of text, and in a
+   conversation the send button beside it. The start screen keeps the switch for the user's own data in view. */
+@container page-available (width < 48rem) {
+  @media (max-width: 1023px) {
+    .v2-chat-frame[data-focused="false"] textarea {
+      min-height: 2.5rem;
+      max-height: 2.5rem;
+      padding-block: 0;
+      /* A border instead of padding: padding would show the top of a draft's second line. */
+      border-block: 0.5rem solid transparent;
+      overflow: hidden;
+    }
+
+    .v2-chat-root[data-start="false"] .v2-chat-frame[data-focused="false"] {
+      .v2-chat-composer-inner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 0.5rem;
+        padding: 0.375rem 0.5rem 0.375rem 1rem;
+      }
+
+      textarea {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+
+      .v2-chat-personal-mode {
+        display: none;
+      }
+
+      p {
+        flex-basis: 100%;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v2-chat-ring {
+    animation: v2-chat-rotate 4s linear infinite paused;
+  }
+
+  .v2-chat-frame[data-answering="true"] .v2-chat-ring {
+    animation-play-state: running;
+  }
+
+  .v2-chat-frame[data-answering="true"] .v2-chat-glow {
+    animation: v2-chat-glow 2s ease-in-out infinite alternate;
+  }
+}
+
+/* A start suggestion: a card tinted with its own hue (--h), brighter on hover. */
+.v2-chat-suggestion {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: linear-gradient(115deg, color-mix(in oklab, var(--h) 24%, var(--v2-surface)), var(--v2-surface) 75%);
+}
+
+.v2-chat-suggestion::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, color-mix(in oklab, var(--h) 26%, transparent), transparent);
+  opacity: 0;
+  transition: opacity var(--transition-duration-v2-fast) var(--ease-v2-standard);
+}
+
+.v2-chat-suggestion:hover::after {
+  opacity: 1;
+}
+
+.v2-chat-suggestion-label {
+  color: color-mix(in oklab, var(--h) 55%, var(--v2-fg));
+}
+
+.v2-chat-suggestion-pic {
+  background: color-mix(in oklab, var(--h) 34%, var(--v2-surface));
+}
+
+/* A progress step: a pill on the page light, in the gradient while its tool still runs. */
+.v2-chat-step {
+  background: color-mix(in oklab, var(--v2-surface) 80%, transparent);
+}
+
+.v2-chat-step[data-active="true"] {
+  background: linear-gradient(
+    100deg,
+    color-mix(in oklab, var(--v2-ai-hue-sky) 26%, var(--v2-surface)),
+    color-mix(in oklab, var(--v2-ai-hue-violet) 26%, var(--v2-surface))
+  );
+}
+
+.v2-chat-spinner {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+  border-radius: 50%;
+  background: conic-gradient(transparent 15%, var(--v2-ai-hue-sky), var(--v2-ai-hue-violet));
+  mask: radial-gradient(closest-side, transparent 68%, black 72%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v2-chat-spinner {
+    animation: v2-chat-rotate 0.9s linear infinite;
+  }
+}
+
+/* A chart card on the page light, tinted from sky to violet. */
+.v2-chat-chart {
+  background: linear-gradient(
+    120deg,
+    color-mix(in oklab, var(--v2-ai-hue-sky) 13%, var(--v2-surface)),
+    color-mix(in oklab, var(--v2-ai-hue-violet) 13%, var(--v2-surface))
+  );
 }
 
 /* 2.0 motion. Only transform and opacity animate. Durations come from the v2 tokens. */

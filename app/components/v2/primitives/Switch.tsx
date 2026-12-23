@@ -11,6 +11,9 @@ export type SwitchProps = {
   size?: "sm";
   layout?: "inline";
   hideLabel?: boolean;
+  // "ai" opts the inline switch into the AI gradient for its on color, with a white knob, on the AI screens. The default
+  // keeps the neutral on color.
+  tone?: "ai";
 };
 
 // Switch row. The track has a text label next to it, so the state is readable without its color.
@@ -24,6 +27,7 @@ export function Switch({
   size,
   layout,
   hideLabel = false,
+  tone,
 }: SwitchProps) {
   const descriptionId = `${id}-description`;
   if (layout === "inline") {
@@ -47,17 +51,33 @@ export function Switch({
           aria-hidden="true"
           className={cn(
             "relative inline-flex h-5 w-8 shrink-0 items-center rounded-full transition-colors duration-v2-base ease-v2-standard",
-            checked ? "bg-v2-fg" : "bg-v2-switch-off",
+            tone === "ai" ? "overflow-hidden bg-v2-switch-off" : checked ? "bg-v2-fg" : "bg-v2-switch-off",
           )}
         >
+          {tone === "ai" ? (
+            <span
+              className={cn(
+                "absolute inset-0 bg-v2-ai-user transition-opacity duration-v2-base ease-v2-standard",
+                checked ? "opacity-100" : "opacity-0",
+              )}
+            />
+          ) : null}
           <span
             className={cn(
-              "absolute size-4 rounded-full bg-v2-surface transition-[left] duration-v2-base ease-v2-standard",
+              "absolute size-4 rounded-full transition-[left] duration-v2-base ease-v2-standard",
+              tone === "ai" ? "bg-v2-on-media" : "bg-v2-surface",
               checked ? "left-[0.875rem]" : "left-0.5",
             )}
           />
         </span>
-        <span id={`${id}-label`} className={cn("text-[0.8125rem] font-medium text-v2-fg-secondary group-hover:text-v2-fg v2-interaction-transition", hideLabel && "sr-only")}>
+        <span
+          id={`${id}-label`}
+          className={cn(
+            "text-[0.8125rem] font-medium text-v2-fg-secondary group-hover:text-v2-fg v2-interaction-transition",
+            tone === "ai" && "group-aria-checked:text-v2-fg",
+            hideLabel && "sr-only",
+          )}
+        >
           {label}
         </span>
         {description ? (

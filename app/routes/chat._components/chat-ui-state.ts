@@ -1,4 +1,10 @@
-import type { ChatConversationSummary, ChatErrorCode, ChatMessage, ChatProgressStep } from "~/domain/chat-conversation";
+import {
+  type ChatConversationSummary,
+  type ChatErrorCode,
+  type ChatMessage,
+  type ChatProgressStep,
+  isChatMessageInterrupted,
+} from "~/domain/chat-conversation";
 import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question-contract";
 
 export type LiveChatProgress = { progress: ChatProgressStep[]; activeProgressIds: string[] };
@@ -81,8 +87,16 @@ export type InFlightChatSend = {
   questionCount: number;
 };
 
-export function getChatScreenKey(conversationUid: string | null, resetToken: number): string {
-  return `${conversationUid ?? "new"}:${resetToken}`;
+// The chat on the screen: the conversation in the address, and an id that is the component's key. A new id is a new
+// screen with nothing carried over. `startedUid` is the conversation that this screen, a new chat, started.
+export type ChatScreen = { conversationUid: string | null; id: number; startedUid?: string };
+
+// The screen after the address changes to `conversationUid`. It is a new one, except on the one move from a new chat to
+// the conversation that this very screen started: then the screen carries on through the answer.
+export function moveChatScreen(screen: ChatScreen, conversationUid: string | null): ChatScreen {
+  if (screen.conversationUid === conversationUid) return screen;
+  const carriesOn = screen.startedUid !== undefined && screen.startedUid === conversationUid;
+  return { conversationUid, id: carriesOn ? screen.id : screen.id + 1 };
 }
 
 export function canApplyChatResponse(
@@ -96,10 +110,40 @@ export function canApplyChatResponse(
   return new URLSearchParams(pendingLocation.search).get("c") === conversationUid;
 }
 
+// The state of the chat screen that the page light follows: nothing asked yet, an answer on its way, the last answer in,
+// or the last answer failed (or was interrupted).
+export type ChatScreenPhase = "start" | "answering" | "answered" | "failed";
+
+export function getChatScreenPhase(
+  turns: Array<{ pending?: boolean; failure?: unknown; interrupted?: boolean }>,
+): ChatScreenPhase {
+  const last = turns.at(-1);
+  if (!last) return "start";
+  if (last.pending) return "answering";
+  if (last.failure || last.interrupted) return "failed";
+  return "answered";
+}
+
+// The phase of a conversation as it is stored, for the screen's first render before the chat reports its own.
+export function getStoredChatPhase(messages: ChatMessage[], loadedAt: Date): ChatScreenPhase {
+  return getChatScreenPhase(
+    messages.map((message) => {
+      const interrupted = message.status === "pending" && isChatMessageInterrupted(message, loadedAt);
+      return {
+        pending: message.status === "pending" && !interrupted,
+        interrupted,
+        failure: message.status === "failed",
+      };
+    }),
+  );
+}
+
+// `toTurn` also receives the turn this one replaces, so the screen can carry over state that the stored message does not
+// hold, such as the turn's React key.
 export function reconcileChatTurns<T extends { messageUid?: string; localInFlight?: boolean }>(
   current: T[],
   messages: ChatMessage[],
-  toTurn: (message: ChatMessage) => T,
+  toTurn: (message: ChatMessage, replaced?: T) => T,
 ): T[] {
   const currentByUid = new Map<string, T>();
   for (const turn of current) {
@@ -107,7 +151,7 @@ export function reconcileChatTurns<T extends { messageUid?: string; localInFligh
   }
   const next = messages.map((message) => {
     const local = currentByUid.get(message.uid);
-    return local?.localInFlight && message.status === "pending" ? local : toTurn(message);
+    return local?.localInFlight && message.status === "pending" ? local : toTurn(message, local);
   });
   next.push(...current.filter((turn) => !turn.messageUid));
   return next;
