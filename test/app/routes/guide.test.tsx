@@ -130,14 +130,15 @@ describe("guide loader", () => {
 });
 
 describe("GuidePage", () => {
-  it("is titled 가이드 and starts with the recruitment topic, whose five questions lead into its screen", () => {
+  it("is titled 가이드 and starts with the recruitment topic, whose title and five questions lead into its screen", () => {
     renderGuide(null);
 
     expect(screen.getByRole("heading", { level: 1, name: "가이드" })).not.toBeNull();
     expect(screen.queryByText(/활용 가이드/)).toBeNull();
     const topic = screen.getByRole("region", { name: "게임 시스템 알아보기" });
-    expect(within(topic).getByRole("heading", { level: 3, name: "모집" })).not.toBeNull();
-    const links = within(topic).getAllByRole("link");
+    const [topicLink, ...links] = within(topic).getAllByRole("link");
+    expect(within(topicLink).getByRole("heading", { level: 3, name: "모집" })).not.toBeNull();
+    expect(topicLink.getAttribute("href")).toBe("/guide/recruitment");
     expect(links.map((link) => link.textContent)).toEqual(RECRUITMENT_GUIDE_QUESTIONS.map(({ title }) => title));
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/guide/recruitment#types",
