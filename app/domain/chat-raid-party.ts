@@ -75,18 +75,3 @@ export function raidPartyDifficultyAndTime(block: RaidPartyBlock): { difficulty:
   const placed = scoreToClearTime({ bossUid: block.boss, score: block.score, bands: [], timeBudgetSec: 0 });
   return placed ? { difficulty: placed.difficulty, time: formatClearTimeMillisec(placed.clearTimeMillisec) } : null;
 }
-
-/** The formation of a card in words, for the copy of an answer. */
-export function raidPartyCopyText(block: RaidPartyBlock): string {
-  const lines = block.parties.map((party, index) => {
-    const students = party.flatMap((student) =>
-      student === null
-        ? []
-        : [
-            `${student.name} ${student.studentTier}성${student.weaponTier > 0 ? `·전용무기 ${student.weaponTier}성` : ""}${student.isAssist ? "(조력)" : ""}`,
-          ],
-    );
-    return `- ${index + 1}파티: ${students.join(", ")}`;
-  });
-  return [`${block.rank.toLocaleString("ko-KR")}위 기록 (점수 ${block.score.toLocaleString("ko-KR")}점)`, ...lines].join("\n");
-}

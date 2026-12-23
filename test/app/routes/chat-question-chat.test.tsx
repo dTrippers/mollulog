@@ -116,10 +116,10 @@ describe("AI chat composer", () => {
   it("fills the draft from a suggestion, and the 내 데이터 one opens the consent dialog", async () => {
     renderChat();
 
-    fireEvent.click(screen.getByRole("button", { name: /다음 픽업 학생과 기간 알려 줘/ }));
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("다음 픽업 학생과 기간 알려 줘");
+    fireEvent.click(screen.getByRole("button", { name: /다음 픽업 학생, 뽑는 게 좋을까/ }));
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("다음 픽업 학생, 뽑는 게 좋을까?");
 
-    fireEvent.click(screen.getByRole("button", { name: /내가 모집한 학생으로 신비 편성 추천해 줘/ }));
+    fireEvent.click(screen.getByRole("button", { name: /내가 모집한 학생 중에 다음 총력전에 누구를 쓰면 좋을까/ }));
     expect(await screen.findByText("질문과 함께 내 데이터를 보낼까요?")).toBeTruthy();
   });
 });
@@ -144,7 +144,7 @@ describe("AI chat weekly limit", () => {
     expect(screen.getByText("11/02(월) 04:00부터 가능")).toBeTruthy();
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onAsk).not.toHaveBeenCalled();
-    expect((screen.getByText("미카 EX 스킬 효과 정리해 줘").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText("지금 하는 이벤트에서 어떤 보상부터 챙겨야 해?").closest("button") as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

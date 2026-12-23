@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
+import { raidPartyCopyText } from "~/domain/chat-conversation";
 import {
   type RaidPartyBlock,
   raidPartyButtonPaths,
-  raidPartyCopyText,
   raidPartyDifficultyAndTime,
   raidPartySlots,
   raidRanksPath,

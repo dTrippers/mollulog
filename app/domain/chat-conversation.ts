@@ -1,6 +1,6 @@
-import { raidPartyCopyText } from "~/domain/chat-raid-party";
 import {
   type Answer,
+  type AnswerBlock,
   type AnswerSource,
   type AnswerStatus,
   type FailureCode,
@@ -110,6 +110,22 @@ const messageFailureCodes = new Set<string>([
 
 export function chatConversationTitle(question: string): string {
   return [...question.trim().replace(/\s+/g, " ")].slice(0, CHAT_TITLE_CODE_POINTS).join("");
+}
+
+// Kept here, not beside the card's other functions: `api/` bundles this file, and those import the ranks client, which only `web/` can load.
+/** The formation of a raid party card in words, for the copy of an answer. */
+export function raidPartyCopyText(block: Extract<AnswerBlock, { type: "raid_party" }>): string {
+  const lines = block.parties.map((party, index) => {
+    const students = party.flatMap((student) =>
+      student === null
+        ? []
+        : [
+            `${student.name} ${student.studentTier}성${student.weaponTier > 0 ? `·전용무기 ${student.weaponTier}성` : ""}${student.isAssist ? "(조력)" : ""}`,
+          ],
+    );
+    return `- ${index + 1}파티: ${students.join(", ")}`;
+  });
+  return [`${block.rank.toLocaleString("ko-KR")}위 기록 (점수 ${block.score.toLocaleString("ko-KR")}점)`, ...lines].join("\n");
 }
 
 export function chatAnswerCopyText(answer: Answer): string {
