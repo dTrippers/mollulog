@@ -1,8 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
+import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { Client } from "pg";
+
+// The ratings live in storage this test's private schema does not build. The SDK's own tests run its statements against
+// the real database; here the read returns what the test hands it, so web's mapping onto the messages is what runs.
+const mockedReadFeedback = jest.fn(async (_query: unknown, _input: unknown) => new Map<string, unknown>());
+jest.mock("@dtrippers/mollulog-sdk", () => ({
+  ...jest.requireActual<object>("@dtrippers/mollulog-sdk"),
+  readChatConversationFeedback: (query: unknown, input: unknown) => mockedReadFeedback(query, input),
+}));
+
 import {
   completePostgresChatMessage,
   listPostgresChatConversations,
@@ -174,6 +183,34 @@ describeDatabase("chat conversations on PostgreSQL", () => {
       { seq: 1, status: "answered", run_id: "run-1" },
       { seq: 2, status: "failed", run_id: "run-2" },
     ]);
+  });
+
+  it("hands the account's ratings to the stored messages of its conversation", async () => {
+    const first = await start(null, "평가할 질문", at(0), 4);
+    if (!first.ok) throw new Error("first message should start");
+    await completePostgresChatMessage(
+      env,
+      { messageUid: first.started.messageUid, outcome: { status: "answered", answer, runId: "run-rated" }, now: at(1) },
+      options,
+    );
+    const second = await start(first.started.conversationUid, "평가하지 않은 질문", at(2), 4);
+    if (!second.ok) throw new Error("second message should start");
+
+    const feedback = { rating: "bad" as const, reasons: ["incorrect" as const], comment: "숫자가 달라요" };
+    mockedReadFeedback.mockResolvedValueOnce(new Map([[first.started.messageUid, feedback]]));
+    const stored = await readPostgresChatConversation(
+      env,
+      { senseiId: 4, conversationUid: first.started.conversationUid },
+      options,
+    );
+
+    expect(mockedReadFeedback).toHaveBeenLastCalledWith(expect.anything(), {
+      senseiId: 4,
+      conversationUid: first.started.conversationUid,
+    });
+    expect(stored?.messages[0]).toMatchObject({ uid: first.started.messageUid, feedback });
+    expect(stored?.messages[1]).toMatchObject({ uid: second.started.messageUid });
+    expect(stored?.messages[1]).not.toHaveProperty("feedback");
   });
 
   it("hides another sensei's conversation", async () => {

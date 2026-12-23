@@ -4,11 +4,14 @@ import {
   type PostgresChatOptions,
   readPostgresChatConversation,
   readPostgresChatQuota,
+  removePostgresChatAnswerFeedback,
   retryPostgresChatMessage,
+  savePostgresChatAnswerFeedback,
   type StartChatMessageResult,
   startPostgresChatMessage,
 } from "~/db/postgres/chat-conversations";
 import type { ChatConversation, ChatConversationSummary, ChatMessageOutcome } from "~/domain/chat-conversation";
+import type { ChatAnswerFeedback } from "~/domain/chat-feedback";
 import type { ChatQuota } from "~/domain/chat-quota";
 
 export type { StartChatMessageResult, StartedChatMessage } from "~/db/postgres/chat-conversations";
@@ -73,4 +76,21 @@ export function completeChatMessage(
   options: PostgresChatOptions = {},
 ): Promise<void> {
   return completePostgresChatMessage(env, input, options);
+}
+
+// False: the account has no such answer.
+export function saveChatAnswerFeedback(
+  env: Env,
+  input: { senseiId: number; messageUid: string; feedback: ChatAnswerFeedback },
+  options: PostgresChatOptions = {},
+): Promise<boolean> {
+  return savePostgresChatAnswerFeedback(env, input, options);
+}
+
+export function removeChatAnswerFeedback(
+  env: Env,
+  input: { senseiId: number; messageUid: string },
+  options: PostgresChatOptions = {},
+): Promise<void> {
+  return removePostgresChatAnswerFeedback(env, input, options);
 }

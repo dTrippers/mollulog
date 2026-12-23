@@ -1,3 +1,4 @@
+import type { ChatAnswerFeedback } from "~/domain/chat-feedback";
 import {
   type Answer,
   type AnswerBlock,
@@ -50,6 +51,8 @@ export type ChatMessage = {
   answer: Answer | null;
   progress: ChatProgressStep[] | null;
   failureCode: ChatMessageFailureCode | null;
+  // What the account said about the answer. An answer nobody rated has none.
+  feedback?: ChatAnswerFeedback;
   createdAt: Date;
   updatedAt: Date;
 };

@@ -9,6 +9,7 @@ import { V2Page } from "~/components/v2/layout";
 import { TimeZoneProvider } from "~/contexts/TimeZoneProvider";
 import type { ChatMessage } from "~/domain/chat-conversation";
 import { ChatHeader } from "~/routes/chat._components/ChatHistoryPanel";
+import type { AnswerFeedbackBinding } from "~/routes/chat._components/AnswerFeedback";
 import { QuestionChat } from "~/routes/chat._components/QuestionChat";
 import { installLayoutTestEnv, setLayoutWidth } from "../components/v2/layout/layout-test-env";
 
@@ -31,6 +32,19 @@ function storedAnswer(uid: string): ChatMessage {
 
 type Props = Partial<Parameters<typeof QuestionChat>[0]>;
 
+const unratedAnswer: AnswerFeedbackBinding = {
+  rating: null,
+  panel: null,
+  sentLine: false,
+  error: null,
+  press: () => {},
+  toggleReason: () => {},
+  changeComment: () => {},
+  send: () => {},
+  close: () => {},
+  edit: () => {},
+};
+
 function renderChat(props: Props = {}) {
   const onAsk = props.onAsk ?? (jest.fn() as unknown as NonNullable<Props["onAsk"]>);
   const onConsent = props.onConsent ?? jest.fn(async () => true);
@@ -45,6 +59,7 @@ function renderChat(props: Props = {}) {
             consentUnavailable={false}
             onConsent={onConsent}
             onAsk={onAsk}
+            answerFeedback={{ bind: () => unratedAnswer, attach: () => () => {} }}
             initialConversationUid={null}
             initialMessages={[]}
             loadedAt={loadedAt}
