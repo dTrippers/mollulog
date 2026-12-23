@@ -272,17 +272,6 @@ function getRelativeTimeParts(at: dayjs.Dayjs, { now = dayjs(), timeZone }: Rela
   return { remainingDays, remainingHours };
 }
 
-export function relativeTime(at: dayjs.Dayjs, options: RelativeTimeOptions = {}): string {
-  const { remainingDays, remainingHours } = getRelativeTimeParts(at, options);
-  if (remainingDays >= 2) {
-    return `${remainingDays}일 후`;
-  }
-  if (remainingDays === 1) {
-    return "내일";
-  }
-  return `${remainingHours}시간 후`;
-}
-
 export function remainingTime(
   at: dayjs.Dayjs,
   options: RelativeTimeOptions = {},

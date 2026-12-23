@@ -9,7 +9,6 @@ import { meta as eventMeta, handle as eventRouteHandle } from "~/routes/events.$
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
 jest.mock("~/auth/preference.server", () => ({ getPreference: jest.fn() }));
 jest.mock("~/components/features/auth/discord-signin-feedback", () => ({}));
-jest.mock("~/components/features/events", () => ({}));
 jest.mock("~/components/features/layout", () => ({}));
 jest.mock("~/components/primitives", () => ({}));
 jest.mock("~/contexts/SignInProvider", () => ({}));

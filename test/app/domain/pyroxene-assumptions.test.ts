@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
 import {
-  buildPyroxeneAssumptionItems,
   buildPyroxeneCalculationAssumptions,
   getOfferedPickupChanceOptions,
   getPyroxeneRuleLabel,
@@ -163,58 +162,16 @@ describe("buildPyroxeneCalculationAssumptions", () => {
   });
 });
 
-describe("buildPyroxeneAssumptionItems", () => {
-  it("shows the correct recruitment-rule wording and only the goal when no event applies", () => {
-    const ruleCases = [
-      { recruitmentRule: { kind: "rework" as const }, label: "모집 개편 반영" },
-      { recruitmentRule: { kind: "mixed" as const, firstReworkEventName: "이벤트" }, label: "모집 개편 반영" },
-      { recruitmentRule: { kind: "legacy" as const }, label: "모집 개편 전 규칙" },
-    ];
-
-    for (const { recruitmentRule, label } of ruleCases) {
-      expect(
-        buildPyroxeneAssumptionItems({
-          recruitmentRule,
-          pickupChance: "average_pity",
-          showsRange: true,
-          recruitmentPerks: false,
-          freeRecruitment: false,
-        })[0],
-      ).toEqual({ id: "rule", label });
-      expect(getPyroxeneRuleLabel(recruitmentRule)).toBe(label);
-    }
-
-    const noRule = {
-      recruitmentRule: { kind: "none" as const },
-      pickupChance: "average_pity" as const,
-      showsRange: true,
-      recruitmentPerks: false,
-      freeRecruitment: false,
-    };
-    expect(getPyroxeneRuleLabel(noRule.recruitmentRule)).toBeNull();
-    expect(buildPyroxeneAssumptionItems(noRule)).toEqual([{ id: "goal", label: "계산 기준: 평균" }]);
+describe("getPyroxeneRuleLabel", () => {
+  it("shows the correct recruitment-rule wording and none when no event applies", () => {
+    expect(getPyroxeneRuleLabel({ kind: "rework" })).toBe("모집 개편 반영");
+    expect(getPyroxeneRuleLabel({ kind: "mixed", firstReworkEventName: "이벤트" })).toBe("모집 개편 반영");
+    expect(getPyroxeneRuleLabel({ kind: "legacy" })).toBe("모집 개편 전 규칙");
+    expect(getPyroxeneRuleLabel({ kind: "none" })).toBeNull();
   });
+});
 
-  it("uses the exact goal text for all three modes without chips or separators", () => {
-    const expected = [
-      ["average", "계산 기준: 평균 (천장 미반영)"],
-      ["average_pity", "계산 기준: 평균"],
-      ["ceil", "계산 기준: 천장"],
-    ] as const;
-
-    for (const [pickupChance, label] of expected) {
-      const items = buildPyroxeneAssumptionItems({
-        recruitmentRule: { kind: "none" },
-        pickupChance,
-        showsRange: pickupChance !== "ceil",
-        recruitmentPerks: false,
-        freeRecruitment: false,
-      });
-      expect(items).toEqual([{ id: "goal", label }]);
-      expect(items.map(({ label: itemLabel }) => itemLabel).join(" ")).not.toMatch(/[차지·]/);
-    }
-  });
-
+describe("PYROXENE_PICKUP_CHANCE_OPTIONS", () => {
   it("shares concise mode descriptions between the settings panel and the method sheet", () => {
     expect(PYROXENE_PICKUP_CHANCE_OPTIONS.map(({ description }) => description)).toEqual([
       "픽업 확률대로 뽑았을 때의 평균 횟수로 계산해요.",
