@@ -1,5 +1,5 @@
 import { ExclamationTriangleIcon, LockClosedIcon, PencilSquareIcon, SparklesIcon, XCircleIcon } from "@heroicons/react/24/outline";
-import { ArrowPathIcon, ArrowRightIcon } from "@heroicons/react/24/outline";
+import { ArrowPathIcon, ArrowRightIcon, ChevronDownIcon } from "@heroicons/react/24/outline";
 import { StarIcon } from "@heroicons/react/24/solid";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -18,7 +18,10 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { Switch } from "~/components/v2/primitives/Switch";
 import { StudentSkillIcon } from "~/components/v2/features/students/StudentSkillIcon";
 import { StudentPreparingState } from "~/components/v2/features/students/StudentPreparingState";
+import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb";
+import { v2FocusRing } from "~/components/v2/layout/styles";
 import { EQUIPMENT_TYPE_LABELS } from "~/domain/growth-resource";
+import { findWeaponSkillEnhancement, selectSkillMaterials, type StudentSkillStepMaterials } from "~/domain/student-skill-growth";
 import GrowthEditorSheet from "./GrowthEditorSheet";
 import { KnowledgeAnnotatedDescription } from "./StudentKnowledgeAnnotations";
 
@@ -39,6 +42,18 @@ type StudentBasicInfoProps = {
   knowledgeLookupStatus: "available" | "failed";
   aiSummary?: ReactNode;
   gradingSummary?: ReactNode;
+  /** The materials of each skill level-up, for the 재료 panel of each skill row. */
+  skillStepMaterials: StudentSkillStepMaterials;
+};
+
+/** What Sensei opened or switched on in the 스킬 section. It changes only what is shown, never the 성장도. */
+type SkillViewState = {
+  studentUid: string;
+  /** The keys of the rows whose 재료 panel is open. */
+  openMaterials: string[];
+  cumulativeMaterials: boolean;
+  /** Shows the enhanced skill below the 고유무기 star that enhances it. */
+  weaponPreview: boolean;
 };
 
 type SaveResult = { ok: true } | { ok: false; error: string; code?: string; retryable?: boolean };
@@ -92,6 +107,7 @@ export function getAbilityReleaseDisabledReason(tier: number, level = 90): strin
 export default function StudentBasicInfo({
   student, catalog, signedIn, currentUserId, released, recruited, savedState,
   relatedRelationshipLevels, onBondChange, nullableSemantics, knowledgeEntries, knowledgeLookupStatus, aiSummary, gradingSummary,
+  skillStepMaterials,
 }: StudentBasicInfoProps) {
   const fetcher = useFetcher<SaveResult>();
   const { hash } = useLocation();
@@ -135,6 +151,28 @@ export default function StudentBasicInfo({
   const displayedSkills = useMemo(
     () => selectDisplayedStudentSkills(selectStudentSkills(student, state), student.skills),
     [student, state],
+  );
+  const [storedSkillView, setSkillView] = useState<SkillViewState>(() => initialSkillViewState(student.uid));
+  const skillView = storedSkillView.studentUid === student.uid ? storedSkillView : initialSkillViewState(student.uid);
+  const updateSkillView = (update: (view: SkillViewState) => Partial<SkillViewState>) =>
+    setSkillView((current) => {
+      const view = current.studentUid === student.uid ? current : initialSkillViewState(student.uid);
+      return { ...view, ...update(view) };
+    });
+  const weaponEnhancement = useMemo(
+    () => findWeaponSkillEnhancement(student.catalog?.weapon.stages),
+    [student.catalog?.weapon.stages],
+  );
+  // The skills as they are once the 고유무기 reaches the enhancing stage, for the rows below that stage.
+  const enhancedSkills = useMemo(
+    () =>
+      weaponEnhancement
+        ? selectDisplayedStudentSkills(
+            selectStudentSkills(student, { ...state, tier: 5 + weaponEnhancement.stage }),
+            student.skills,
+          )
+        : [],
+    [student, state, weaponEnhancement],
   );
   const statValues = useMemo(() => new Map(stats.map(({ stat, value }) => [stat, value])), [stats]);
   const primaryStatValues = primaryStats.flatMap(({ stat, label }) => {
@@ -364,19 +402,53 @@ export default function StudentBasicInfo({
 
       <section className="mt-6">
         <SectionHeading title="스킬" />
-        <div className="overflow-hidden rounded-lg bg-v2-surface p-v2-block-p">
+        <div className="rounded-lg bg-v2-surface p-v2-block-p">
           {displayedSkills.length === 0 ? (
             <p className="text-sm leading-[1.43] text-v2-fg-secondary">현재 상태에 맞는 스킬 정보를 불러오지 못했어요</p>
           ) : (
-            displayedSkills.map((row) => (
-              <SkillRow
-                key={`${row.skill.slot}-${row.skill.position}-${row.skill.uid}`}
-                row={row}
-                entries={knowledgeEntries}
-                attackType={student.attackType}
-                onLevelChange={(value) => updateState(skillFieldForSlot(row.skill.slot), value)}
-              />
-            ))
+            displayedSkills.map((row) => {
+              // Not the skill uid: the 고유무기 stage replaces the skill, and the row keeps its open panel and focus.
+              const rowKey = `${row.skill.slot}-${row.skill.position}`;
+              let enhancement: SkillRowEnhancement | null = null;
+              let shownRow = row;
+              if (weaponEnhancement?.slot === row.skill.slot) {
+                const { stage } = weaponEnhancement;
+                if (resolved.weaponStar >= stage) {
+                  enhancement = { stage, state: "applied" };
+                } else {
+                  const enhancedRow = enhancedSkills.find(
+                    (candidate) => candidate.skill.slot === row.skill.slot && candidate.skill.position === row.skill.position,
+                  );
+                  if (enhancedRow) {
+                    enhancement = { stage, state: skillView.weaponPreview ? "preview" : "available" };
+                    if (skillView.weaponPreview) shownRow = enhancedRow;
+                  }
+                }
+              }
+              return (
+                <SkillRow
+                  key={rowKey}
+                  id={rowKey}
+                  row={shownRow}
+                  entries={knowledgeEntries}
+                  attackType={student.attackType}
+                  enhancement={enhancement}
+                  onTogglePreview={() => updateSkillView((view) => ({ weaponPreview: !view.weaponPreview }))}
+                  materials={skillStepMaterials}
+                  materialsOpen={skillView.openMaterials.includes(rowKey)}
+                  onToggleMaterials={() =>
+                    updateSkillView((view) => ({
+                      openMaterials: view.openMaterials.includes(rowKey)
+                        ? view.openMaterials.filter((key) => key !== rowKey)
+                        : [...view.openMaterials, rowKey],
+                    }))
+                  }
+                  cumulative={skillView.cumulativeMaterials}
+                  onCumulativeChange={(cumulativeMaterials) => updateSkillView(() => ({ cumulativeMaterials }))}
+                  onLevelChange={(value) => updateState(skillFieldForSlot(row.skill.slot), value)}
+                />
+              );
+            })
           )}
         </div>
       </section>
@@ -496,18 +568,43 @@ export function GrowthSummaryRow({
   );
 }
 
-function SkillRow({ row, entries, attackType, onLevelChange }: {
+function initialSkillViewState(studentUid: string): SkillViewState {
+  return { studentUid, openMaterials: [], cumulativeMaterials: false, weaponPreview: false };
+}
+
+/**
+ * The 고유무기 enhancement of a skill row: applied once the page's star reaches the stage; below it, available to look
+ * at, or being looked at (preview).
+ */
+type SkillRowEnhancement = { stage: number; state: "applied" | "available" | "preview" };
+
+function SkillRow({
+  id, row, entries, attackType, enhancement, onTogglePreview, materials, materialsOpen, onToggleMaterials,
+  cumulative, onCumulativeChange, onLevelChange,
+}: {
+  id: string;
   row: DisplayedStudentSkill;
   entries: PublicKnowledgeEntry[];
   attackType: Attack;
+  enhancement: SkillRowEnhancement | null;
+  onTogglePreview: () => void;
+  materials: StudentSkillStepMaterials;
+  materialsOpen: boolean;
+  onToggleMaterials: () => void;
+  cumulative: boolean;
+  onCumulativeChange: (cumulative: boolean) => void;
   onLevelChange: (value: number) => void;
 }) {
   const { skill } = row;
+  const materialsId = `student-skill-materials-${id}`;
   return (
-    <div className="relative grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-x-[14px] gap-y-1 px-0 pt-[14px] pb-[15px] first:pt-0 last:pb-0 md:grid-cols-[2.5rem_minmax(0,1fr)_9.5rem]">
-      <StudentSkillIcon attackType={attackType} iconUrl={skill.iconUrl} size="sm" />
+    <div data-skill-row className="relative grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-x-[14px] gap-y-1 px-0 pt-[14px] pb-[15px] first:pt-0 last:pb-0 md:grid-cols-[2.5rem_minmax(0,1fr)_9.5rem]">
+      <StudentSkillIcon attackType={attackType} iconUrl={skill.iconUrl} size="sm" plus={enhancement !== null && enhancement.state !== "available"} />
       <div className="min-w-0">
-        <span className="block text-xs leading-[1.43] text-v2-fg-tertiary">{skillSlotLabels[skill.slot]}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs leading-[1.43] text-v2-fg-tertiary">{skillSlotLabels[skill.slot]}</span>
+          {enhancement ? <WeaponEnhancementChip enhancement={enhancement} onToggle={onTogglePreview} /> : null}
+        </div>
         <SkillName
           name={skill.name}
           cost={exSkillCost(skill, skill.slot, skill.selectedLevel)}
@@ -518,8 +615,110 @@ function SkillRow({ row, entries, attackType, onLevelChange }: {
           <LinkedSkill key={linked.skill.uid} linked={linked} slot={skill.slot} level={skill.selectedLevel} entries={entries} />
         ))}
       </div>
-      <div className="col-span-2 md:col-span-1 [&_label_span]:!leading-[1.43]">
-        <RangeSlider layout="stacked" label="레벨" value={skill.selectedLevel} min={1} max={skill.maxLevel} onChange={onLevelChange} />
+      {/* One line on a phone; from md the button and the level share the top line and the slider is below them. */}
+      <div className="col-span-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-[10px] max-md:mt-1 md:col-span-1 md:grid-cols-[minmax(0,1fr)_auto] md:gap-y-1">
+        <button
+          type="button"
+          aria-expanded={materialsOpen}
+          aria-controls={materialsOpen ? materialsId : undefined}
+          onClick={onToggleMaterials}
+          className={`relative -ml-1.5 inline-flex h-7 cursor-pointer items-center gap-[3px] justify-self-start rounded-md pr-1 pl-1.5 text-xs leading-[1.43] font-medium whitespace-nowrap before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-[''] hover:bg-v2-hover hover:text-v2-fg md:h-5 ${materialsOpen ? "text-v2-fg" : "text-v2-fg-secondary"} v2-interaction-transition ${v2FocusRing}`}
+        >
+          재료
+          <ChevronDownIcon className={`size-3.5 ${materialsOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
+        <div className="min-w-0 md:col-span-2 md:row-start-2">
+          <RangeSlider hideLabel showValue={false} label="레벨" accessibleLabel={`${skill.name} 레벨`} value={skill.selectedLevel} min={1} max={skill.maxLevel} onChange={onLevelChange} />
+        </div>
+        <span aria-hidden="true" className="flex items-center justify-self-end text-xs leading-[1.43] whitespace-nowrap text-v2-fg-tertiary md:col-start-2 md:row-start-1">
+          레벨<span className="ml-1 min-w-4 text-right text-sm font-semibold text-v2-fg tabular-nums">{skill.selectedLevel}</span>
+        </span>
+      </div>
+      {materialsOpen ? (
+        <SkillMaterialsPanel
+          id={materialsId}
+          skillName={skill.name}
+          view={selectSkillMaterials(materials, skill.slot, skill.selectedLevel, cumulative)}
+          cumulative={cumulative}
+          onCumulativeChange={onCumulativeChange}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The 고유무기 stage that enhances a skill, beside its slot label: a toggle to look at the enhanced skill below that
+ * stage, a fixed "on" mark from it. The exclusive weapon icon stands for 고유무기, as in the growth summary.
+ */
+function WeaponEnhancementChip({ enhancement, onToggle }: { enhancement: SkillRowEnhancement; onToggle: () => void }) {
+  const on = enhancement.state !== "available";
+  const className = `inline-flex h-5 items-center gap-[3px] rounded-[5px] pr-[7px] pl-[5px] text-xs leading-[1.43] whitespace-nowrap tabular-nums ${on ? "bg-v2-fg font-semibold text-v2-surface" : "bg-v2-inset font-medium text-v2-fg-secondary"}`;
+  const content = (
+    <>
+      <img src="/icons/exclusive_weapon.png" alt="" className="size-[13px] shrink-0" />
+      {enhancement.stage}성 강화
+    </>
+  );
+  // The negative margin keeps the chip from making the slot label's line taller.
+  if (enhancement.state === "applied") {
+    return (
+      <span className={`-my-0.5 ${className}`}>
+        <span className="sr-only">고유무기 </span>
+        {content}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={`고유무기 ${enhancement.stage}성 강화`}
+      onClick={onToggle}
+      className={`relative -my-0.5 cursor-pointer before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-[''] v2-interaction-transition ${className} ${v2FocusRing}`}
+    >
+      {content}
+    </button>
+  );
+}
+
+/** A skill row's 재료: the level-up into the selected level, or with 누적 every level-up from level 1. */
+function SkillMaterialsPanel({ id, skillName, view, cumulative, onCumulativeChange }: {
+  id: string;
+  skillName: string;
+  view: ReturnType<typeof selectSkillMaterials>;
+  cumulative: boolean;
+  onCumulativeChange: (cumulative: boolean) => void;
+}) {
+  const caption = view.kind === "none" ? `Lv.${view.toLevel}` : `Lv.${view.fromLevel} → ${view.toLevel}`;
+  const message = "min-w-0 flex-1 text-xs leading-8 max-md:order-last max-md:basis-full";
+  return (
+    <div id={id} className="col-span-2 mt-0.5 flex flex-wrap items-start gap-x-3 gap-y-1.5 md:col-start-2 md:mt-1.5 md:flex-nowrap">
+      <span className="text-xs leading-8 whitespace-nowrap text-v2-fg-tertiary tabular-nums">{caption}</span>
+      {view.kind === "items" ? (
+        <ul aria-label={`${skillName} 재료 ${caption}`} className="flex min-w-0 flex-1 flex-wrap gap-1 max-md:order-last max-md:basis-full">
+          {view.items.map((item) => (
+            <li key={`${item.type}:${item.uid}`} className="flex">
+              <ResourceThumb
+                itemUid={item.uid}
+                resourceType={item.type}
+                name={item.name}
+                rarity={item.rarity}
+                quantity={item.amount}
+                size="drop"
+                labelPlacement="inset"
+                nameTooltip
+              />
+            </li>
+          ))}
+        </ul>
+      ) : view.kind === "none" ? (
+        <p className={`text-v2-fg-tertiary ${message}`}>필요한 재료가 없어요</p>
+      ) : (
+        <p className={`text-v2-danger ${message}`}>재료를 불러오지 못했어요</p>
+      )}
+      <div className="ml-auto flex shrink-0">
+        <Switch id={`${id}-cumulative`} label="누적" size="sm" layout="inline" checked={cumulative} onCheckedChange={onCumulativeChange} />
       </div>
     </div>
   );

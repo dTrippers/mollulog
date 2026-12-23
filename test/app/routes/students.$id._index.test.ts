@@ -54,6 +54,7 @@ const mockGetTimelineContentsByUids = jest.fn<
   (env: Env, uids: string[], options: { ctx?: unknown }) => Promise<unknown[]>
 >(async () => []);
 const mockGetStudentRecruitmentGroupUids = jest.fn<(env: Env, studentUid: string) => Promise<string[]>>(async () => []);
+const mockGetStudentSkillStepMaterials = jest.fn<(env: Env, studentUid: string) => Promise<unknown>>();
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const mockGetEventContentsList = jest.fn<(env: Env) => Promise<unknown[]>>(async () => []);
 
@@ -114,6 +115,10 @@ jest.mock("~/models/event-content", () => ({
   getEventContentsList: mockGetEventContentsList,
 }));
 
+jest.mock("~/models/growth-resource", () => ({
+  getStudentSkillStepMaterials: mockGetStudentSkillStepMaterials,
+}));
+
 jest.mock("~/lib/observability.server", () => ({
   getLogger: () => logger,
 }));
@@ -151,6 +156,7 @@ beforeEach(() => {
   mockGetTagCountsByStudent.mockResolvedValue([]);
   mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([]);
   mockGetRowsListingStudent.mockResolvedValue([]);
+  mockGetStudentSkillStepMaterials.mockResolvedValue({});
   mockGetStudentDetailContent.mockResolvedValue({
     publishedSummary: null,
     publishedSummaryError: null,
@@ -575,5 +581,30 @@ describe("student detail loader 인연 스토리", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+});
+
+describe("student detail loader skill materials", () => {
+  const step = { uid: "9999", type: "item", rarity: 4, subCategory: "book_item", amount: 1, name: "비의서" };
+
+  it("reads the page student's level-up materials, for every visitor", async () => {
+    mockGetActiveSensei.mockResolvedValue(null);
+    mockGetStudentSkillStepMaterials.mockResolvedValueOnce({ normal10: [step] });
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockGetStudentSkillStepMaterials).toHaveBeenCalledWith(env, "student-a");
+    expect(result.skillStepMaterials).toEqual({ status: "available", steps: { normal10: [step] } });
+  });
+
+  it("keeps the page and marks only the materials failed when they cannot be read", async () => {
+    mockGetStudentSkillStepMaterials.mockRejectedValueOnce(new TypeError("fetch failed"));
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.skillStepMaterials).toEqual({ status: "failed" });
+    expect(result.student.uid).toBe("student-a");
+    expect(result.relationshipStoriesStatus).toBe("available");
+    expect(logger.error).toHaveBeenCalledWith("Failed to load student skill materials", expect.any(TypeError));
   });
 });

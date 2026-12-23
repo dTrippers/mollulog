@@ -10,6 +10,7 @@ import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transiti
 import { getPostgresConfirmedRecruitmentGroupRowsListingStudent } from "~/db/postgres/timeline-content-recruitment-groups";
 import { validateStudentEquipmentLevels } from "~/domain/student-calculator";
 import { buildStudentRelationshipStories } from "~/domain/student-relationship-stories";
+import type { StudentSkillStepMaterials } from "~/domain/student-skill-growth";
 import {
   isStaleStudentStateRequestError,
   STUDENT_STATE_STALE_CODE,
@@ -21,6 +22,7 @@ import { toUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
 import { fetchRaidStatisticsByStudent, type RaidStatistics } from "~/lib/ranks/stats";
+import { getStudentSkillStepMaterials } from "~/models/growth-resource";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getStudentRecruitmentGroupUids } from "~/models/recruitment";
 import { getRecruitedStudents, type RecruitedStudentCurrentStateInput } from "~/models/recruited-student";
@@ -165,6 +167,13 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     });
 
   const studentDetailContentPromise = getStudentDetailContent(publicReadEnv, uid, { ctx });
+  // The skill rows' level-up materials. A failed read fails only the materials, never the page.
+  const skillStepMaterialsPromise: Promise<StudentSkillStepMaterials> = getStudentSkillStepMaterials(publicReadEnv, uid)
+    .then((steps) => ({ status: "available" as const, steps }))
+    .catch((error: unknown) => {
+      logger.error("Failed to load student skill materials", error);
+      return { status: "failed" as const };
+    });
 
   const currentUser = await currentUserPromise;
   const writeModePromise = currentUser ? getStudentStateWriteMode(env) : Promise.resolve("legacy" as const);
@@ -220,6 +229,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     studentDetailContent,
     writeMode,
     { relationshipStories, relationshipStoriesStatus },
+    skillStepMaterials,
   ] = await Promise.all([
     nonPickupRowsPromise,
     extraPagesPromise,
@@ -232,6 +242,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     studentDetailContentPromise,
     writeModePromise,
     relationshipStoriesResultPromise,
+    skillStepMaterialsPromise,
   ]);
 
   if (studentDetailContent.publishedSummaryError) {
@@ -262,6 +273,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     studentCatalog: studentDetailData.studentCatalog,
     relationshipStories,
     relationshipStoriesStatus,
+    skillStepMaterials,
     myStudentState,
     myRelationshipLevels: Object.fromEntries(
       (relationshipLevels ?? []).map((relationshipLevel) => [
@@ -441,6 +453,7 @@ export default function StudentDetail() {
     myRelationshipLevels,
     relationshipStories,
     relationshipStoriesStatus,
+    skillStepMaterials,
     initialWriteMode,
     publishedSummary,
     knowledgeEntries,
@@ -558,6 +571,7 @@ export default function StudentDetail() {
                 />
               }
               savedState={savedState}
+              skillStepMaterials={skillStepMaterials}
             />
           ) : (
             <div className="flex flex-col gap-6">

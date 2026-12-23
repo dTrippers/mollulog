@@ -36,6 +36,13 @@ const sizeClassName = {
   lg: "size-12 md:size-14",
 } as const;
 
+// A name tooltip opens rightwards from its thumbnail, so one near the right edge is moved back inside the screen.
+function keepInViewport(tooltip: HTMLElement | null) {
+  if (!tooltip) return;
+  const overflow = tooltip.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+  if (overflow > 0) tooltip.style.marginLeft = `${-overflow}px`;
+}
+
 // Item image thumbnail. Without a known image type or image, a labeled neutral placeholder is shown instead of a guess.
 export function ResourceThumb({
   itemUid,
@@ -75,7 +82,7 @@ export function ResourceThumb({
   const inset = labelPlacement === "inset";
   const labelBadge =
     label == null ? null : inset ? (
-      <span className="absolute right-0 bottom-0 rounded-tl-[5px] bg-v2-scrim px-[3px] text-[0.625rem] leading-[0.8125rem] font-semibold tabular-nums text-v2-on-media">
+      <span className="absolute right-0 bottom-0 rounded-tl-[5px] rounded-br-md bg-v2-scrim px-[3px] text-[0.625rem] leading-[0.8125rem] font-semibold tabular-nums text-v2-on-media">
         {label}
       </span>
     ) : (
@@ -108,7 +115,7 @@ export function ResourceThumb({
     <span
       className={cn(
         "relative inline-flex shrink-0",
-        inset && "overflow-hidden rounded-md",
+        inset && "rounded-md",
         label != null && !bare && !inset && (!nameTooltip || !name) && "pr-1 pb-1",
       )}
     >
@@ -158,6 +165,7 @@ export function ResourceThumb({
           {labelBadge}
           {nameTooltipOpen ? (
             <span
+              ref={keepInViewport}
               id={nameTooltipId}
               role="tooltip"
               className="absolute bottom-full left-0 z-10 mb-2 w-max max-w-[calc(100vw-2rem)] break-words whitespace-normal rounded-md bg-v2-scrim px-2 py-1 text-xs font-normal text-v2-on-media shadow-md backdrop-blur-md"

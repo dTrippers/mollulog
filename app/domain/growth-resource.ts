@@ -720,6 +720,28 @@ export function calculateSkillResourceItems(
   return Array.from(items.values());
 }
 
+/**
+ * The items one skill level-up takes, from `level - 1` to `level`: none for level 1, the 비의서 for level 10 of a
+ * normal skill, else the cost table's row for that level. Null when the table has no items for that level, which no
+ * student's real table lacks, so a caller shows it as a failed read rather than a free level-up.
+ */
+export function calculateSkillStepResourceItems(
+  skillCost: SkillCostStudent,
+  prefix: "ex" | "normal",
+  level: number,
+): GrowthResourceItem[] | null {
+  if (level <= 1) return [];
+  const levels: readonly number[] = prefix === "ex" ? EX_SKILL_LEVELS : [...NORMAL_SKILL_LEVELS, 10];
+  if (!levels.includes(level)) return null;
+  if (!(prefix === "normal" && level === 10) && !skillCost[`${prefix}${level}` as SkillCostLevelKey]?.length) {
+    return null;
+  }
+
+  const items = new Map<string, GrowthResourceItem>();
+  accumulateSkillRange(items, skillCost, prefix, level - 1, level);
+  return Array.from(items.values());
+}
+
 export type AbilityReleaseRequirements = {
   items: GrowthResourceItem[];
   credit: number;
