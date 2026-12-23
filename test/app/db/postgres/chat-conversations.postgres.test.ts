@@ -376,8 +376,8 @@ describeDatabase("chat conversations on PostgreSQL", () => {
     await finish(failed.started.messageUid, at(1), "failed");
     await start(null, "Waiting", at(2), 71);
 
-    const quota = (now: Date) => readPostgresChatQuota(env, { senseiId: 71, weeklyQuestionLimit: 50, now }, options);
-    await expect(quota(at(3))).resolves.toEqual({ limit: 50, used: 3, resetsAt: "2026-11-01T19:00:00.000Z" });
+    const quota = (now: Date) => readPostgresChatQuota(env, { senseiId: 71, weeklyQuestionLimit: 30, now }, options);
+    await expect(quota(at(3))).resolves.toEqual({ limit: 30, used: 3, resetsAt: "2026-11-01T19:00:00.000Z" });
     // The waiting question is lost after the window and stops counting.
     await expect(quota(new Date(at(2).getTime() + CHAT_PENDING_STALE_MS + 1))).resolves.toMatchObject({ used: 2 });
     await expect(quota(new Date("2026-11-01T19:00:00.000Z"))).resolves.toMatchObject({ used: 0 });

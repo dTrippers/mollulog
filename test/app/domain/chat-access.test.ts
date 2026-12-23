@@ -7,7 +7,7 @@ describe("AI chat access", () => {
   it("opens the chat to admins without a limit and to selected accounts with the weekly limit", () => {
     expect(getChatAccess({ active: true, role: "admin", labels: [] })).toEqual({ weeklyQuestionLimit: null });
     expect(getChatAccess({ active: true, role: "guest", labels: ["official", "chat_early_access"] })).toEqual({
-      weeklyQuestionLimit: 50,
+      weeklyQuestionLimit: 30,
     });
   });
 

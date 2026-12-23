@@ -128,7 +128,7 @@ describe("api.search", () => {
     await callLoader("이벤트");
     expect(mockedGetSenseiChatAccess).not.toHaveBeenCalled();
 
-    mockedGetSenseiChatAccess.mockResolvedValueOnce({ weeklyQuestionLimit: 50 });
+    mockedGetSenseiChatAccess.mockResolvedValueOnce({ weeklyQuestionLimit: 30 });
     expect((await callLoader("AI 챗봇")).results).toEqual([{ type: "menu", name: "AI 챗봇", to: "/chat" }]);
     expect(mockedGetSenseiChatAccess).toHaveBeenCalledWith(expect.anything(), 18, { ctx: undefined });
 

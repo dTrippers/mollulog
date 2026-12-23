@@ -7,7 +7,7 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 
 /** Questions one account can get answered in a week. */
-export const CHAT_WEEKLY_QUESTION_LIMIT = 50;
+export const CHAT_WEEKLY_QUESTION_LIMIT = 30;
 
 /** An account's questions of the current week. A null limit means no weekly limit. */
 export type ChatQuota = { limit: number | null; used: number; resetsAt: UtcIsoString };

@@ -104,7 +104,7 @@ function setUp() {
             })),
             selectedUid: uid,
             selectedConversation: uid ? (conversations.get(uid) ?? null) : null,
-            quota: { limit: 50, used: 0, resetsAt: "2026-12-27T19:00:00.000Z" },
+            quota: { limit: 30, used: 0, resetsAt: "2026-12-27T19:00:00.000Z" },
             loadedAt: new Date(),
           };
         },
