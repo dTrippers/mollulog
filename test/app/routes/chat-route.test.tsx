@@ -223,6 +223,49 @@ describe("AI chat page", () => {
     expect(ratings).toHaveLength(1);
   });
 
+  it("keeps the order of an answer's ratings over leaving the conversation, and reads the stored one when it opens again", async () => {
+    const { router, store } = setUp();
+    const stored = store("a", "대화 A", "answered");
+    store("b", "대화 B", "answered");
+    const requests: Array<{ feedback: ChatMessage["feedback"]; finish: () => Promise<void> }> = [];
+    globalThis.fetch = jest.fn((_url: unknown, init?: { body?: unknown }) => {
+      const { feedback } = JSON.parse(String(init?.body));
+      return new Promise<Response>((resolve) => {
+        requests.push({
+          feedback,
+          finish: () =>
+            act(async () => {
+              stored.get("a")!.messages[0].feedback = feedback;
+              resolve({ ok: true, status: 200, json: async () => ({ intent: "feedback", ok: true }) } as Response);
+            }),
+        });
+      });
+    }) as unknown as typeof fetch;
+    const open = (uid: string) => act(async () => { await router.navigate(`/chat?c=${uid}`); });
+    const rating = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+
+    await router.navigate("/chat?c=a");
+    render(<RouterProvider router={router} />);
+    fireEvent.click(await screen.findByRole("button", { name: "아쉬워요" }));
+    await open("b");
+    expect(rating("아쉬워요")).toBe("false");
+    await open("a");
+    expect(rating("아쉬워요")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "좋아요" }));
+    expect(requests).toHaveLength(1);
+    await requests[0].finish();
+    expect(requests.map(({ feedback }) => feedback)).toEqual([{ rating: "bad", reasons: [], comment: null }, { rating: "good" }]);
+    await requests[1].finish();
+    expect(rating("좋아요")).toBe("true");
+
+    // Rated again elsewhere in the meantime.
+    await open("b");
+    stored.get("a")!.messages[0].feedback = { rating: "bad", reasons: ["unclear"], comment: null };
+    await open("a");
+    expect(rating("좋아요")).toBe("false");
+    expect(rating("아쉬워요")).toBe("true");
+  });
+
   it("says the session expired when a rating gets the 404 of a signed-out request, and takes the rating back", async () => {
     const { router, ratings, ratingResponse, store } = setUp();
     store("a", "저장된 질문", "answered");

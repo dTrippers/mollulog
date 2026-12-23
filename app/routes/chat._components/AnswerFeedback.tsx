@@ -70,31 +70,51 @@ export type AnswerFeedbackBinding = {
   edit: () => void;
 };
 
+export type ChatAnswerFeedbackState = {
+  bind: (messageUid: string, stored: ChatAnswerFeedback | null) => AnswerFeedbackBinding;
+  // Called by a conversation screen when it opens. Returns the function to call when it closes.
+  attach: (announce: (message: string) => void) => () => void;
+};
+
 /**
- * The ratings of a conversation's answers, by message uid. They live here, not in the turns or the buttons, so that
- * the replacement of a live turn by its stored message, a loader revalidation, or a remount takes neither a rating nor
- * what is typed in the panel. An answer the person has not touched shows what the page data says.
+ * The ratings the person gives, by message uid. The page holds them, not the conversation screen, the turns or the
+ * buttons: the replacement of a live turn by its stored message or a loader revalidation takes neither a rating nor
+ * what is typed in the panel, and a request still on its way stays ahead of the next choice when the person leaves the
+ * conversation and comes back. An answer the person has not touched since the conversation opened shows what the page
+ * data says.
  */
 export function useChatAnswerFeedback({
   send,
-  announce,
   sessionExpiredCopy,
 }: {
   send: ChatFeedbackSender;
-  announce: (message: string) => void;
   sessionExpiredCopy: string;
-}) {
+}): ChatAnswerFeedbackState {
   const [entries, setEntries] = useState<ReadonlyMap<string, Entry>>(() => new Map());
   const entriesRef = useRef(entries);
   const running = useRef(new Set<string>());
-  const latest = useRef({ send, announce, sessionExpiredCopy });
-  latest.current = { send, announce, sessionExpiredCopy };
+  const announceRef = useRef<((message: string) => void) | null>(null);
+  const latest = useRef({ send, sessionExpiredCopy });
+  latest.current = { send, sessionExpiredCopy };
 
   const commit = useCallback((uid: string, entry: Entry) => {
     const next = new Map(entriesRef.current);
     next.set(uid, entry);
     entriesRef.current = next;
     setEntries(next);
+  }, []);
+
+  const attach = useCallback((announce: (message: string) => void) => {
+    announceRef.current = announce;
+    // The page data of a conversation that opens is newer than a rating confirmed before.
+    const kept = [...entriesRef.current].filter(([uid, entry]) => running.current.has(uid) || entry.error !== null);
+    if (kept.length !== entriesRef.current.size) {
+      entriesRef.current = new Map(kept);
+      setEntries(entriesRef.current);
+    }
+    return () => {
+      if (announceRef.current === announce) announceRef.current = null;
+    };
   }, []);
 
   // The wanted state has been stored: the panel and the draft follow it.
@@ -107,7 +127,7 @@ export function useChatAnswerFeedback({
       } else if (current.sending) {
         commit(uid, { ...current, panelOpen: false, draft: draftOf(current.wanted), sending: false, error: null });
       }
-      if (announcement) latest.current.announce(announcement);
+      if (announcement) announceRef.current?.(announcement);
     },
     [commit],
   );
@@ -136,9 +156,11 @@ export function useChatAnswerFeedback({
           const current = entriesRef.current.get(uid);
           if (!current) return;
           if (!outcome.ok) {
+            // The person has chosen something else since: that choice goes out, whatever became of the earlier one.
+            if (!chatAnswerFeedbackEquals(current.wanted, target)) continue;
             const error = outcome.sessionExpired ? latest.current.sessionExpiredCopy : FAILED_COPY;
             commit(uid, { ...current, wanted: current.stored, sending: false, error });
-            latest.current.announce(error);
+            announceRef.current?.(error);
             return;
           }
           commit(uid, { ...current, stored: target });
@@ -219,7 +241,7 @@ export function useChatAnswerFeedback({
     };
   };
 
-  return { bind };
+  return { bind, attach };
 }
 
 // The size and colours of the answer's copy button.
@@ -320,7 +342,7 @@ function FeedbackPanel({
         <p id={titleId} className="text-[0.9375rem] leading-6 font-semibold text-v2-fg">
           어떤 점이 아쉬웠나요?
         </p>
-        <IconButton icon={XMarkIcon} label="닫기" onClick={feedback.close} onMouseDown={keepFocus} />
+        <IconButton icon={XMarkIcon} label="닫기" disabled={panel.sending} onClick={feedback.close} onMouseDown={keepFocus} />
       </div>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the handler only keeps the focus; the chips inside take the clicks. */}
       <div className="flex flex-wrap gap-2" onMouseDown={keepFocus}>
@@ -350,8 +372,7 @@ function FeedbackPanel({
       <div className="mt-2.5 flex justify-end">
         <Button
           variant="primary"
-          disabled={!panel.canSend}
-          aria-busy={panel.sending || undefined}
+          disabled={!panel.canSend || panel.sending}
           onClick={feedback.send}
           onMouseDown={keepFocus}
         >

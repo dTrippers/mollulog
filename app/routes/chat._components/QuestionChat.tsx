@@ -51,8 +51,7 @@ import {
   AnswerFeedbackDetail,
   type AnswerFeedbackBinding,
   answerActionClassName,
-  type ChatFeedbackSender,
-  useChatAnswerFeedback,
+  type ChatAnswerFeedbackState,
 } from "./AnswerFeedback";
 import { AnswerLinks } from "./AnswerLinks";
 import { ChatQuotaLine } from "./ChatQuotaLine";
@@ -116,8 +115,7 @@ type QuestionChatProps = {
   consentUnavailable: boolean;
   onConsent: (consented: boolean) => Promise<boolean>;
   onAsk: (input: ChatInput, handlers: ChatAskHandlers) => Promise<QuestionChatActionResult>;
-  // Stores the rating of an answer, or takes it back (null).
-  onFeedback: ChatFeedbackSender;
+  answerFeedback: ChatAnswerFeedbackState;
   initialConversationUid: string | null;
   initialMessages: ChatMessage[];
   liveProgress?: LiveChatProgress & { messageUid: string; outcome?: QuestionChatActionResult };
@@ -147,6 +145,7 @@ const SUGGESTIONS: Array<{
   { label: "내 데이터", question: "내가 모집한 학생으로 신비 편성 추천해 줘", hue: "violet", picture: "user", personal: true },
 ];
 
+export const SESSION_EXPIRED_COPY = "로그인이 만료됐어요. 다시 로그인한 뒤 질문해 주세요.";
 const ERROR_COPY: Record<ChatErrorCode | "question_too_long", string> = {
   rate_limited: "짧은 시간에 요청이 너무 많았어요.",
   weekly_quota_exceeded: "이번 주 질문 횟수를 모두 사용했어요. 월요일 오전 4시(한국 시간)부터 다시 질문할 수 있어요.",
@@ -161,7 +160,7 @@ const ERROR_COPY: Record<ChatErrorCode | "question_too_long", string> = {
     "내 데이터를 불러오지 못해 답하지 못했어요. 잠시 후 다시 시도하거나, ‘내 데이터 함께 보내기’를 끄고 질문해 주세요. 끄면 동의도 취소돼요.",
   snapshot_too_large:
     "내 데이터가 너무 많아 함께 보낼 수 없어요. ‘내 데이터 함께 보내기’를 끄고 질문해 주세요. 끄면 동의도 취소돼요.",
-  session_expired: "로그인이 만료됐어요. 다시 로그인한 뒤 질문해 주세요.",
+  session_expired: SESSION_EXPIRED_COPY,
   consent_required: "‘내 데이터 함께 보내기’에 대한 동의가 취소된 상태예요. 다시 켜서 동의한 뒤 질문해 주세요.",
   conversation_not_found: "대화를 찾을 수 없어요. 새 대화에서 다시 질문해 주세요.",
   conversation_busy: "이전 질문에 대한 답변을 기다리고 있어요. 답변이 끝난 뒤 다시 보내 주세요.",
@@ -556,7 +555,7 @@ export function QuestionChat({
   consentUnavailable,
   onConsent,
   onAsk,
-  onFeedback,
+  answerFeedback,
   initialConversationUid,
   initialMessages,
   liveProgress,
@@ -616,11 +615,6 @@ export function QuestionChat({
     : consentUnavailable
       ? CONSENT_UNAVAILABLE_COPY
       : "모집한 학생, 관심 학생, 편성, 재화와 모집 계획을 함께 보내요";
-  const answerFeedback = useChatAnswerFeedback({
-    send: onFeedback,
-    announce: setAnnouncement,
-    sessionExpiredCopy: ERROR_COPY.session_expired,
-  });
   const isStart = turns.length === 0;
   const phase = getChatScreenPhase(turns);
 
@@ -701,6 +695,9 @@ export function QuestionChat({
       observer?.disconnect();
     };
   }, [latestTurnKey, composerHeight, keyboardBottomInset]);
+
+  const { attach: attachFeedback } = answerFeedback;
+  useEffect(() => attachFeedback(setAnnouncement), [attachFeedback]);
 
   useEffect(() => {
     mountedRef.current = true;

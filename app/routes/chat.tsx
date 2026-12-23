@@ -23,7 +23,7 @@ import { getQuestionMemberDataConsentAt, getSenseiChatAccess } from "~/models/se
 import { renderQuestionAnswer } from "~/models/al1s-question.server";
 import { ChatAurora } from "./chat._components/ChatAurora";
 import { ChatHeader, ChatHistoryPanel } from "./chat._components/ChatHistoryPanel";
-import type { ChatFeedbackOutcome } from "./chat._components/AnswerFeedback";
+import { type ChatFeedbackOutcome, useChatAnswerFeedback } from "./chat._components/AnswerFeedback";
 import { mapChatActionErrorCode, postChatAction } from "./chat._components/chat-client";
 import {
   addInFlightChatSends,
@@ -41,6 +41,7 @@ import {
   type ChatInput,
   QuestionChat,
   type QuestionChatActionResult,
+  SESSION_EXPIRED_COPY,
 } from "./chat._components/QuestionChat";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
@@ -220,6 +221,7 @@ export default function ChatRoute() {
       return { ok: false, sessionExpired: mapChatActionErrorCode(error) === "session_expired" };
     }
   };
+  const answerFeedback = useChatAnswerFeedback({ send: onFeedback, sessionExpiredCopy: SESSION_EXPIRED_COPY });
   const onAsk = async (input: ChatInput, handlers: ChatAskHandlers): Promise<QuestionChatActionResult> => {
     const requestId = crypto.randomUUID();
     const savedConversation = pageData.conversations.find((conversation) => conversation.uid === input.conversationUid);
@@ -347,7 +349,7 @@ export default function ChatRoute() {
               consentUnavailable={pageData.consentUnavailable}
               onConsent={onConsent}
               onAsk={onAsk}
-              onFeedback={onFeedback}
+              answerFeedback={answerFeedback}
               initialConversationUid={pageData.selectedUid}
               initialMessages={pageData.selectedConversation?.messages ?? []}
               liveProgress={liveProgress}

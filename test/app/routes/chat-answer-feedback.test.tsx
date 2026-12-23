@@ -10,8 +10,8 @@ import { V2Page } from "~/components/v2/layout";
 import { TimeZoneProvider } from "~/contexts/TimeZoneProvider";
 import type { ChatMessage } from "~/domain/chat-conversation";
 import type { ChatAnswerFeedback } from "~/domain/chat-feedback";
-import type { ChatFeedbackOutcome } from "~/routes/chat._components/AnswerFeedback";
-import { QuestionChat } from "~/routes/chat._components/QuestionChat";
+import { type ChatFeedbackOutcome, useChatAnswerFeedback } from "~/routes/chat._components/AnswerFeedback";
+import { QuestionChat, SESSION_EXPIRED_COPY } from "~/routes/chat._components/QuestionChat";
 import { installLayoutTestEnv } from "../components/v2/layout/layout-test-env";
 
 const loadedAt = new Date("2026-10-30T09:30:30.000Z");
@@ -33,8 +33,8 @@ function message(uid: string, overrides: Partial<ChatMessage> = {}): ChatMessage
   };
 }
 
-type Props = Partial<Parameters<typeof QuestionChat>[0]>;
 type Send = (messageUid: string, feedback: ChatAnswerFeedback | null) => Promise<ChatFeedbackOutcome>;
+type Props = Partial<Parameters<typeof QuestionChat>[0]> & { onFeedback?: Send };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -77,7 +77,8 @@ const ok: ChatFeedbackOutcome = { ok: true };
 let setHostProps: (props: Props) => void = () => {};
 
 function Host({ initial }: { initial: Props }) {
-  const [props, setProps] = useState(initial);
+  const [{ onFeedback = async () => ok, ...props }, setProps] = useState(initial);
+  const answerFeedback = useChatAnswerFeedback({ send: onFeedback, sessionExpiredCopy: SESSION_EXPIRED_COPY });
   setHostProps = (next) => setProps((current) => ({ ...current, ...next }));
   return (
     <QuestionChat
@@ -86,7 +87,7 @@ function Host({ initial }: { initial: Props }) {
       consentUnavailable={false}
       onConsent={async () => true}
       onAsk={jest.fn() as unknown as NonNullable<Props["onAsk"]>}
-      onFeedback={async () => ok}
+      answerFeedback={answerFeedback}
       initialConversationUid="c1"
       initialMessages={[]}
       loadedAt={loadedAt}
@@ -288,6 +289,8 @@ describe("rating an AI chat answer", () => {
     fireEvent.click(chip("사실과 달라요"));
     type("  숫자가 달라요  ");
     fireEvent.click(sendButton());
+    expect(sendButton().disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "닫기" }) as HTMLButtonElement).disabled).toBe(true);
 
     expect(send).toHaveBeenLastCalledWith("m1", {
       rating: "bad",
@@ -488,6 +491,22 @@ describe("rating an AI chat answer", () => {
         { rating: "bad", reasons: [], comment: null },
         { rating: "good" },
       ]);
+    });
+
+    it("send the last choice also when the earlier one fails", async () => {
+      const { send, requests } = manualFeedback();
+      renderChat({ initialMessages: [message("m1")], onFeedback: send });
+
+      fireEvent.click(bad());
+      fireEvent.click(good());
+      await requests[0].settle({ ok: false, sessionExpired: false });
+      expect(send).toHaveBeenLastCalledWith("m1", { rating: "good" });
+      expect(pressed(good())).toBe("true");
+      expect(shown(FAILED)).toHaveLength(0);
+      await requests[1].settle({ ok: false, sessionExpired: false });
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(pressed(good())).toBe("false");
+      expect(shown(FAILED)).toHaveLength(1);
     });
 
     it("send nothing for a press that returns to what is stored, and keep the answers apart", async () => {
