@@ -64,6 +64,19 @@ export function saveContentScrollPosition(storage: StorageLike | null, entryKey:
   }
 }
 
+// The entry root restored last in this document. A route that moves to a section by itself (a hash in the address) asks
+// here, because the offsets alone cannot tell a restored page from a new one: a new visit can share the "default" key and
+// the offset 0 of an earlier visit in the same tab.
+let restoredEntryKey: string | null = null;
+
+export function setRestoredContentScrollEntry(entryKey: string | null): void {
+  restoredEntryKey = entryKey;
+}
+
+export function isContentScrollRestored(entryKey: string): boolean {
+  return restoredEntryKey !== null && restoredEntryKey === entryKey;
+}
+
 export function getContentScrollContainer(): HTMLElement | null {
   if (typeof document === "undefined") {
     return null;

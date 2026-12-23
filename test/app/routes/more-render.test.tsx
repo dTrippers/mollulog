@@ -127,8 +127,9 @@ describe("MoreIndexPage SSR rendering", () => {
     const markup = renderMore(data);
     const guide = findLink(markup, 'href="/guide"');
 
-    expect(guide).toContain("몰루로그 활용 가이드");
-    expect(guide).toContain("게임 컨텐츠와 플레이 방식에 맞춰 몰루로그를 활용하는 방법을 확인해보세요");
+    expect(guide).toContain(">가이드<");
+    expect(guide).not.toContain("활용 가이드");
+    expect(guide).toContain("게임 시스템을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요");
     expect(markup.indexOf(above)).toBeLessThan(markup.indexOf('href="/guide"'));
     expect(markup.indexOf('href="/guide"')).toBeLessThan(markup.indexOf("모든 메뉴"));
     if (data.account) expect(markup.indexOf('href="/guide"')).toBeLessThan(markup.indexOf("내 계획"));
@@ -250,7 +251,7 @@ describe("MoreIndexPage SSR rendering", () => {
     );
     const guideCard = findLink(markup, 'href="/guide"');
 
-    expect(guideCard).toContain("몰루로그 활용 가이드");
+    expect(guideCard).toContain(">가이드<");
     expect(guideCard).toContain("NEW");
     expect(guideCard).toContain('data-navigation-dot="attention"');
     expect(guideCard).toContain('<span class="sr-only">, 새 항목 있음</span>');

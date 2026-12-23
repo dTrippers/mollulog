@@ -21,15 +21,20 @@ jest.mock("~/models/timeline-dates.server", () => ({
 jest.mock("~/models/student", () => ({ getAllStudents: async () => [] }));
 jest.mock("~/models/raid-season.server", () => ({ getRaidRowSeasonPages: async () => seasonPages }));
 
+import { GUIDE_CONTENT_UPDATED_ON } from "~/domain/recruitment-guide";
 import { loader } from "~/routes/[sitemap.xml]";
 
-async function sitemapLocations() {
+async function sitemapXml() {
   const response = await loader({
     request: new Request("https://mollulog.net/sitemap.xml"),
     params: {},
     context: { cloudflare: { env: {}, ctx: {} } },
   } as unknown as LoaderFunctionArgs);
-  const xml = await response.text();
+  return response.text();
+}
+
+async function sitemapLocations() {
+  const xml = await sitemapXml();
   return Array.from(xml.matchAll(/<loc>([^<]+)<\/loc>/g), (match) => match[1]);
 }
 
@@ -43,6 +48,20 @@ describe("sitemap loader", () => {
         "https://mollulog.net/raids/unlimit/29",
       ]),
     );
+  });
+
+  it("lists the guide and its recruitment topic", async () => {
+    const locations = await sitemapLocations();
+    expect(locations).toEqual(
+      expect.arrayContaining(["https://mollulog.net/guide", "https://mollulog.net/guide/recruitment"]),
+    );
+  });
+
+  it("dates the guide pages by their last change, not by the day of the request", async () => {
+    const xml = await sitemapXml();
+    for (const path of ["/guide", "/guide/recruitment"]) {
+      expect(xml).toContain(`<loc>https://mollulog.net${path}</loc>\n  <lastmod>${GUIDE_CONTENT_UPDATED_ON}</lastmod>`);
+    }
   });
 
   it("lists the three story screens and not the old main story path", async () => {

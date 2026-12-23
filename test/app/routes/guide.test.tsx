@@ -15,10 +15,12 @@ jest.mock("~/contexts/SignInProvider", () => ({
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import type { LoaderFunctionArgs } from "react-router";
-import { MemoryRouter, useLoaderData } from "react-router";
+import { MemoryRouter, Route, Routes, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import GuidePage, { loader } from "~/routes/guide";
+import GuideLayout, { loader } from "~/routes/guide";
+import GuidePage, { meta } from "~/routes/guide._index";
 import { GUIDE_STAGES, getGuideStages } from "~/routes/guide._components/guide-content";
+import { RECRUITMENT_GUIDE_QUESTIONS } from "~/routes/guide._components/recruitment-guide-content";
 
 const mockUseLoaderData = useLoaderData as unknown as jest.Mock;
 const mockGetActiveSensei = getActiveSensei as unknown as jest.Mock<(...args: unknown[]) => Promise<unknown>>;
@@ -35,7 +37,21 @@ const SIGN_IN_CARDS = [
 
 function renderGuide(username: string | null) {
   mockUseLoaderData.mockReturnValue({ username });
-  return render(createElement(MemoryRouter, { initialEntries: ["/guide"] }, createElement(GuidePage)));
+  return render(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/guide"] },
+      createElement(
+        Routes,
+        null,
+        createElement(
+          Route,
+          { path: "/guide", element: createElement(GuideLayout) },
+          createElement(Route, { index: true, element: createElement(GuidePage) }),
+        ),
+      ),
+    ),
+  );
 }
 
 function cardList(stageTitle: string): HTMLElement {
@@ -114,15 +130,40 @@ describe("guide loader", () => {
 });
 
 describe("GuidePage", () => {
-  it("links the flow map to the five stage anchors", () => {
-    renderGuide(null);
-    const flow = screen.getByRole("navigation", { name: "블루 아카이브 진행 흐름" });
-    const links = within(flow).getAllByRole("link");
+  it("names the game in the search title and description", () => {
+    const tags = meta({ location: { pathname: "/guide" } } as Parameters<typeof meta>[0]);
 
-    const anchors = ["step-info", "step-plan", "step-farming", "step-strategy", "step-record"];
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(anchors.map((id) => `#${id}`));
-    for (const id of anchors) {
-      expect(document.getElementById(id)).not.toBeNull();
+    expect(tags).toContainEqual({ title: "블루 아카이브 가이드 | 몰루로그" });
+    expect(tags).toContainEqual({ name: "description", content: expect.stringContaining("블루 아카이브") });
+  });
+
+  it("is titled 가이드 and starts with the recruitment topic, whose title and five questions lead into its screen", () => {
+    renderGuide(null);
+
+    expect(screen.getByRole("heading", { level: 1, name: "가이드" })).not.toBeNull();
+    expect(screen.queryByText(/활용 가이드/)).toBeNull();
+    const topic = screen.getByRole("region", { name: "게임 시스템 알아보기" });
+    const [topicLink, ...links] = within(topic).getAllByRole("link");
+    expect(within(topicLink).getByRole("heading", { level: 3, name: "모집" })).not.toBeNull();
+    expect(topicLink.getAttribute("href")).toBe("/guide/recruitment");
+    expect(links.map((link) => link.textContent)).toEqual(RECRUITMENT_GUIDE_QUESTIONS.map(({ title }) => title));
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/guide/recruitment#types",
+      "/guide/recruitment#rate",
+      "/guide/recruitment#stack-mileage",
+      "/guide/recruitment#carry-over",
+      "/guide/recruitment#cost",
+    ]);
+  });
+
+  it("shows the five stages after the topic, each at the anchor older links point to", () => {
+    renderGuide(null);
+    const topic = screen.getByRole("region", { name: "게임 시스템 알아보기" });
+
+    for (const id of ["step-info", "step-plan", "step-farming", "step-strategy", "step-record"]) {
+      const stage = document.getElementById(id);
+      expect(stage).not.toBeNull();
+      expect(topic.compareDocumentPosition(stage as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });
 
