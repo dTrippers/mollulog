@@ -131,12 +131,81 @@ export type AnswerBlock =
 export type AnswerChartSeries =
   | { name: string; values: Array<number | null>; sourceId: string; subject?: SourceSubject }
   | { name: null; values: Array<number | null>; sourceIds: string[] };
-export type Answer = { text: string; blocks: AnswerBlock[]; sources: AnswerSource[]; limitations: string[] };
+/** A MolluLog page the answer leads to, in display order (AL-1S docs/contracts.md). This app owns its address and text. */
+export type AnswerLink =
+  | { type: "student"; uid: string; name: string; view: "profile" | "statistics" }
+  // `uid` is the event page's timeline content; `eventUid` is the BAQL event its image belongs to.
+  | { type: "event"; uid: string; eventUid: string; name: string }
+  | {
+      type: "raid";
+      raidType: string;
+      seasonIndex: number;
+      bossName: string;
+      boss?: string;
+      view: "overview" | "students" | "combos";
+    }
+  | { type: "page"; page: "recruit_recommendation" | "pyroxene_planner" | "student_growth_planner" | "futures" | "raids" };
+/** `links` is absent when the answer leads nowhere, and on answers stored before links existed. */
+export type Answer = {
+  text: string;
+  blocks: AnswerBlock[];
+  sources: AnswerSource[];
+  limitations: string[];
+  links?: AnswerLink[];
+};
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
+}
+
+const linkPages = new Set<string>([
+  "recruit_recommendation",
+  "pyroxene_planner",
+  "student_growth_planner",
+  "futures",
+  "raids",
+]);
+
+function parseAnswerLink(value: unknown): AnswerLink | null {
+  const link = record(value);
+  if (!link) return null;
+  const text = (field: unknown): field is string => typeof field === "string" && field.trim() !== "";
+  if (link.type === "student" && text(link.uid) && text(link.name)) {
+    return {
+      type: "student",
+      uid: link.uid,
+      name: link.name,
+      view: link.view === "statistics" ? "statistics" : "profile",
+    };
+  }
+  if (link.type === "event" && text(link.uid) && text(link.eventUid) && text(link.name)) {
+    return { type: "event", uid: link.uid, eventUid: link.eventUid, name: link.name };
+  }
+  if (link.type === "raid" && text(link.raidType) && Number.isSafeInteger(link.seasonIndex) && text(link.bossName)) {
+    return {
+      type: "raid",
+      raidType: link.raidType,
+      seasonIndex: link.seasonIndex as number,
+      bossName: link.bossName,
+      ...(text(link.boss) ? { boss: link.boss } : {}),
+      view: link.view === "students" || link.view === "combos" ? link.view : "overview",
+    };
+  }
+  if (link.type === "page" && text(link.page) && linkPages.has(link.page)) {
+    return { type: "page", page: link.page as Extract<AnswerLink, { type: "page" }>["page"] };
+  }
+  return null;
+}
+
+/**
+ * The `links` field of an answer. A link this app cannot open is left out: AL-1S and this app deploy apart, and a new
+ * kind of link must not make the answer unreadable.
+ */
+export function parseAnswerLinks(value: unknown): { links?: AnswerLink[] } {
+  const links = (Array.isArray(value) ? value : []).flatMap((item) => parseAnswerLink(item) ?? []);
+  return links.length === 0 ? {} : { links };
 }
 
 export function parseAnswerBlocks(value: unknown, fallbackText: string): AnswerBlock[] {

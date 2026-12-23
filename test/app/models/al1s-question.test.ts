@@ -131,6 +131,34 @@ describe("AL1S question result parser", () => {
     ).toMatchObject({ answer: { text: "Kept", blocks: [{ type: "plaintext", text: "Kept" }] } });
   });
 
+  it("keeps the links it can open and drops the rest without losing the answer", () => {
+    const links = [
+      { type: "student", uid: "20061", name: "카스미(수영복)", view: "profile" },
+      { type: "event", uid: "summer-sky-promise", eventUid: "848", name: "여름 하늘의 프로미스" },
+      { type: "raid", raidType: "elimination", seasonIndex: 38, bossName: "게부라", boss: "geburah", view: "students" },
+      { type: "page", page: "recruit_recommendation" },
+    ];
+    const parse = (value: unknown) =>
+      parseQuestionRunResult({
+        status: "answered",
+        run,
+        answer: { text: "Answer", sources: [], limitations: [], links: value },
+      });
+    expect(
+      parse([
+        ...links,
+        { type: "page", page: "later" },
+        { type: "guide", uid: "1" },
+        { type: "event", uid: "1" },
+        null,
+      ]),
+    ).toMatchObject({ answer: { links } });
+    for (const value of [undefined, "links", [], [{ type: "guide" }]]) {
+      expect(parse(value)).toMatchObject({ status: "answered" });
+      expect(parse(value)).not.toHaveProperty("answer.links");
+    }
+  });
+
   it("accepts one unnamed multi-source series, but not alongside other series", () => {
     const pointsChart = (series: unknown[]) =>
       parseQuestionRunResult({

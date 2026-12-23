@@ -231,6 +231,17 @@ describe("stored value parsers", () => {
     expect(parseChatMessageFailureCode(null)).toBeNull();
   });
 
+  it("keeps an answer's links after persistence", () => {
+    const answer = {
+      text: "Answer",
+      blocks: [{ type: "plaintext", text: "Answer" }],
+      sources: [],
+      limitations: [],
+      links: [{ type: "page", page: "pyroxene_planner" }],
+    };
+    expect(parseChatAnswer(JSON.parse(JSON.stringify(answer)))).toEqual(answer);
+  });
+
   it("keeps valid source subjects after persistence and drops malformed ones", () => {
     expect(
       parseChatAnswer({
