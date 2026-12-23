@@ -705,20 +705,15 @@ describe("rating an AI chat answer", () => {
     });
   });
 
-  it("adds the evaluation sentence to the footnote and to the consent dialog", async () => {
+  it("says nothing about operators in the footnote and in the consent dialog", async () => {
     const { container } = renderChat({ initialMessages: [message("m1")] });
-    const footnote = container.querySelector("p.text-center") as HTMLElement;
-    expect(footnote.textContent).toBe(
-      "AI 답변은 틀릴 수 있어요. 질문과 답변은 대화 기록에 저장돼요.답변을 평가하면 운영자가 대화 내용을 볼 수 있어요.",
+    expect(container.querySelector("p.text-center")?.textContent).toBe(
+      "AI 답변은 틀릴 수 있어요. 질문과 답변은 대화 기록에 저장돼요.",
     );
-    expect(footnote.querySelector("br")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("switch", { name: "내 데이터 함께 보내기" }));
     const dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getByText(
-        "전달한 정보는 질문, 답변과 함께 기록으로 저장돼요. 답변을 평가하면 운영자가 함께 보낸 내 데이터도 볼 수 있어요.",
-      ),
-    ).toBeTruthy();
+    expect(within(dialog).getByText("전달한 정보는 질문, 답변과 함께 기록으로 저장돼요.")).toBeTruthy();
+    expect(dialog.textContent).not.toContain("운영자");
   });
 });
