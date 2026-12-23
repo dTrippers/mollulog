@@ -57,7 +57,9 @@ mise exec -- pnpm test:slow
 Run `test:slow` locally when changing treasure-hunt simulation, arrangement
 counting, percentile calculations, their dependencies or fixtures, or test
 configuration that affects the slow suite. Unrelated local work does not require
-it. CI runs both `test` and `test:slow` on every applicable workflow run.
+it. CI runs `test` on every `web/` change, and `test:slow` (the `web slow tests`
+workflow) only when a file listed in `.github/workflows/web-slow-tests.yml`
+changes. When a slow test starts to load another file, add the file there.
 
 Use `mise exec -- pnpm lint` for its package-scoped migration and app/test checks.
 When a full-tree check is specifically relevant, run
