@@ -804,7 +804,8 @@ export function QuestionChat({
 
     stopAnswerScroll.current?.();
     setComposerError(null);
-    setDraft("");
+    // A retry asks the stored question again and keeps what is typed for the next one.
+    if (!existingTurn) setDraft("");
     setPending(true);
     setWaitingLonger(false);
     setAnnouncement("답변을 준비하고 있어요");

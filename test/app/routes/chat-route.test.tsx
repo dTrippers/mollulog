@@ -275,26 +275,54 @@ describe("AI chat page", () => {
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
   });
 
-  it("opens the composer again when the week of a used-up limit resets while the page is open", async () => {
-    let current = quota(30, new Date(Date.now() + 300).toISOString());
+  it.each(["the page is shown again", "the page stays open"])(
+    "opens the composer again after a used-up limit has questions again and %s",
+    async (how) => {
+      jest.useFakeTimers({ doNotFake: ["setTimeout", "clearTimeout", "Date", "performance", "nextTick", "queueMicrotask", "setImmediate", "clearImmediate", "requestAnimationFrame", "cancelAnimationFrame"] });
+      try {
+        // The last question lost its connection, so the server counts it until it gives the place back.
+        let used = 30;
+        const { router } = setUp(() => quota(used));
+        render(<RouterProvider router={router} />);
+        await screen.findByText("0 / 30");
+        expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
+
+        used = 29;
+        await act(async () => {
+          if (how === "the page is shown again") document.dispatchEvent(new Event("visibilitychange"));
+          else jest.advanceTimersByTime(60 * 1000);
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        });
+        expect(screen.queryByText("1 / 30")).not.toBeNull();
+        expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    },
+  );
+
+  it("shows the new week when a page from the last week is shown again", async () => {
+    let current = quota(12, new Date(Date.now() - 1000).toISOString());
     const { router } = setUp(() => current);
     render(<RouterProvider router={router} />);
-    await screen.findByText("0 / 30");
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
-
+    await screen.findByText("18 / 30");
     current = quota(0);
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"));
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
-    expect(screen.queryByText("0 / 30")).not.toBeNull();
-
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 350));
-      document.dispatchEvent(new Event("visibilitychange"));
     });
     await screen.findByText("30 / 30");
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false);
+  });
+
+  it("keeps the typed draft when a failed question is retried", async () => {
+    const { router, asks } = setUp();
+    render(<RouterProvider router={router} />);
+    await ask("첫 질문");
+    await asks[0].write({ type: "result", intent: "question", ok: false, code: "service_unavailable" });
+    const retry = await screen.findByRole("button", { name: "다시 시도" });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "다음 질문" } });
+    fireEvent.click(retry);
+    await waitFor(() => expect(asks).toHaveLength(2));
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("다음 질문");
   });
 
   it("keeps the screen of the current question when an earlier question starts late", async () => {

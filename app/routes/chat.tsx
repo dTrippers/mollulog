@@ -142,6 +142,8 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   );
 };
 
+const USED_UP_QUOTA_REFRESH_MS = 60 * 1000;
+
 export default function ChatRoute() {
   const pageData = useLoaderData<typeof loader>();
   const navigate = useNavigate();
@@ -176,23 +178,25 @@ export default function ChatRoute() {
       return next.length === current.length ? current : next;
     });
   }, [pageData.conversations, pageData.loadedAt, selectedConversation]);
-  // A page that stays open over the reset of a used-up week reads the new week, which opens the composer again.
+  // Questions can come back while the page is open: the week resets, or a question whose connection was lost gives its
+  // place back. A used-up limit locks the composer, so it is read again until it is not used up.
   const { limit, used, resetsAt } = pageData.quota;
-  const isUsedUp = limit !== null && used >= limit;
+  const hasLimit = limit !== null;
+  const isUsedUp = hasLimit && used >= limit;
   const { revalidate } = revalidator;
   useEffect(() => {
-    if (!isUsedUp) return;
-    const check = () => {
-      if (Date.now() >= new Date(resetsAt).getTime()) revalidate();
+    if (!hasLimit) return;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      if (isUsedUp || Date.now() >= new Date(resetsAt).getTime()) revalidate();
     };
-    const timer = window.setTimeout(check, new Date(resetsAt).getTime() - Date.now() + 1000);
-    // A timer may not run on time while the device sleeps.
-    document.addEventListener("visibilitychange", check);
+    const interval = isUsedUp ? window.setInterval(refresh, USED_UP_QUOTA_REFRESH_MS) : undefined;
+    document.addEventListener("visibilitychange", refresh);
     return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", check);
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [isUsedUp, resetsAt, revalidate]);
+  }, [hasLimit, isUsedUp, resetsAt, revalidate]);
   const onConsent = async (consented: boolean) => {
     try {
       const result = await postChatAction<{ ok: boolean }>({ intent: consented ? "consent" : "revoke" });
