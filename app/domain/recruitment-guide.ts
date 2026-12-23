@@ -2,7 +2,6 @@
 // guide can never disagree with it: the rates of one pull, the odds of a pickup student within n pulls from stack 0, and
 // what those pulls cost. The guide reads no saved user value; everyone sees the same example.
 
-import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { CALL_CHARGE_CEILING, CALL_CHARGE_MIDPOINT } from "~/domain/recruitment-call-charge-simulation";
 import { RECRUITMENT_PERK_TEN_PULL_THRESHOLDS } from "~/domain/recruitment-cost";
 import {
@@ -18,6 +17,11 @@ import {
   type RecruitmentPoolSnapshot,
   type SimulationStudent,
 } from "~/domain/recruitment-simulator";
+import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
+
+// The day the text of the guide (/guide and /guide/recruitment) last changed, which the sitemap gives as `lastmod`. Set
+// it to the release day when that text changes: a date that moves on its own makes search engines ignore it.
+export const GUIDE_CONTENT_UPDATED_ON = "2026-12-24";
 
 /** The stack at which a ★3 student is guaranteed, and the one at which the pickup student is. */
 export const GUIDE_STACK_STAR3_GUARANTEE = CALL_CHARGE_MIDPOINT;

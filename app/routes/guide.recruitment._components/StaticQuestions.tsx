@@ -101,7 +101,8 @@ export function StackMileageQuestion({ id, title, footer }: { id: string; title:
           <h3 className="text-[0.9375rem] leading-snug font-semibold text-v2-fg">스택</h3>
           <p className={proseClassName}>
             픽업 학생을 확정으로 얻기 위한 값입니다. {GUIDE_STACK_STAR3_GUARANTEE}이 되면 ★3 학생이 확정되고, 그 학생이
-            픽업 학생일 확률은 50%입니다. {GUIDE_STACK_PICKUP_GUARANTEE}이 되면 픽업 학생이 확정됩니다.
+            픽업 학생일 확률은 50%입니다. {GUIDE_STACK_PICKUP_GUARANTEE}이 되면 픽업 학생이 확정됩니다. 흔히{" "}
+            {GUIDE_STACK_PICKUP_GUARANTEE} 스택을 천장이라고 부릅니다.
           </p>
           <p className={proseClassName}>
             픽업 학생이 나오면 0으로 돌아갑니다. 모집 기간이 끝나도 사라지지 않고 같은 종류의 다음 모집으로 이어집니다.

@@ -2,6 +2,7 @@ import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import type { LoaderFunctionArgs } from "react-router";
 import { raidSeasonPagePath } from "~/domain/raid";
+import { GUIDE_CONTENT_UPDATED_ON } from "~/domain/recruitment-guide";
 import { getRaidRowSeasonPages } from "~/models/raid-season.server";
 import { getAllStudents } from "~/models/student";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
@@ -40,8 +41,13 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
   const items: SitemapItem[] = [
     { link: `${HOST}/futures`, lastmod: dayjs(), changefreq: "daily", priority: 1.0 },
     { link: `${HOST}/more`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
-    { link: `${HOST}/guide`, lastmod: dayjs(), changefreq: "monthly", priority: 0.8 },
-    { link: `${HOST}/guide/recruitment`, lastmod: dayjs(), changefreq: "monthly", priority: 0.8 },
+    { link: `${HOST}/guide`, lastmod: dayjs(GUIDE_CONTENT_UPDATED_ON), changefreq: "monthly", priority: 0.8 },
+    {
+      link: `${HOST}/guide/recruitment`,
+      lastmod: dayjs(GUIDE_CONTENT_UPDATED_ON),
+      changefreq: "monthly",
+      priority: 0.8,
+    },
     { link: `${HOST}/events`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { link: `${HOST}/utils/relationship`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { link: `${HOST}/utils/pyroxene`, lastmod: dayjs(), changefreq: "daily", priority: 0.9 },

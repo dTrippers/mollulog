@@ -11,12 +11,16 @@ import { getGuideStages } from "./guide._components/guide-content";
 import { useGuideContext } from "./guide._components/guide-context";
 import { useHashFocus } from "./guide._components/use-hash-focus";
 
+// Search results and share cards show these away from the site, so they name the game; the page's own heading is short.
+const META_TITLE = "블루 아카이브 가이드";
+const META_DESCRIPTION =
+  "블루 아카이브의 모집 시스템을 이해하고, 미래시와 플래너 등 필요한 몰루로그 기능을 바로 이용해 보세요";
+
 export const meta: MetaFunction = ({ location }) => {
-  const title = `${GUIDE_TITLE} | 몰루로그`;
   return [
-    { title },
-    { name: "description", content: GUIDE_DESCRIPTION },
-    ...socialMeta({ title, description: GUIDE_DESCRIPTION, pathname: location.pathname }),
+    { title: `${META_TITLE} | 몰루로그` },
+    { name: "description", content: META_DESCRIPTION },
+    ...socialMeta({ title: META_TITLE, description: META_DESCRIPTION, pathname: location.pathname }),
     canonicalLink(location.pathname),
   ];
 };

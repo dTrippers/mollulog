@@ -18,7 +18,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { MemoryRouter, Route, Routes, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import GuideLayout, { loader } from "~/routes/guide";
-import GuidePage from "~/routes/guide._index";
+import GuidePage, { meta } from "~/routes/guide._index";
 import { GUIDE_STAGES, getGuideStages } from "~/routes/guide._components/guide-content";
 import { RECRUITMENT_GUIDE_QUESTIONS } from "~/routes/guide._components/recruitment-guide-content";
 
@@ -130,6 +130,13 @@ describe("guide loader", () => {
 });
 
 describe("GuidePage", () => {
+  it("names the game in the search title and description", () => {
+    const tags = meta({ location: { pathname: "/guide" } } as Parameters<typeof meta>[0]);
+
+    expect(tags).toContainEqual({ title: "블루 아카이브 가이드 | 몰루로그" });
+    expect(tags).toContainEqual({ name: "description", content: expect.stringContaining("블루 아카이브") });
+  });
+
   it("is titled 가이드 and starts with the recruitment topic, whose title and five questions lead into its screen", () => {
     renderGuide(null);
 

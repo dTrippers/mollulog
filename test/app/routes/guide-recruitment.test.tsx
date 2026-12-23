@@ -25,7 +25,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { MemoryRouter, Route, Routes, useLoaderData } from "react-router";
 import { saveContentScrollPosition, setRestoredContentScrollEntry } from "~/lib/content-scroll-restoration";
 import GuideLayout from "~/routes/guide";
-import RecruitmentGuidePage, { loader } from "~/routes/guide.recruitment";
+import RecruitmentGuidePage, { loader, meta } from "~/routes/guide.recruitment";
 import { getFutureContents } from "~/views/futures";
 
 const mockUseLoaderData = useLoaderData as unknown as jest.Mock;
@@ -79,6 +79,16 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+describe("recruitment guide search result", () => {
+  it("names the game in the title and the description", () => {
+    const tags = meta({ location: { pathname: "/guide/recruitment" } } as Parameters<typeof meta>[0]);
+
+    expect(tags).toContainEqual({ title: "블루 아카이브 모집 가이드: 확률, 스택, 마일리지 | 몰루로그" });
+    expect(tags).toContainEqual({ name: "description", content: expect.stringContaining("블루 아카이브 한국 서버") });
+    expect(tags).toContainEqual({ property: "og:title", content: "블루 아카이브 모집 가이드: 확률, 스택, 마일리지" });
+  });
 });
 
 describe("recruitment guide structure", () => {
@@ -158,7 +168,7 @@ describe("recruitment guide stack and mileage question", () => {
 
     expect(text).toContain("스택은 픽업 학생이 나오지 않을 때마다, 마일리지는 모집할 때마다 1씩 쌓입니다.");
     expect(text).toContain("100이 되면 ★3 학생이 확정되고, 그 학생이 픽업 학생일 확률은 50%입니다.");
-    expect(text).toContain("200이 되면 픽업 학생이 확정됩니다.");
+    expect(text).toContain("200이 되면 픽업 학생이 확정됩니다. 흔히 200 스택을 천장이라고 부릅니다.");
     expect(text).toContain("픽업 학생이 나오면 0으로 돌아갑니다. 모집 기간이 끝나도 사라지지 않고 같은 종류의 다음 모집으로 이어집니다.");
     expect(text).toContain("10이 되면 첫 보상을 받고, 그 뒤로 20이 쌓일 때마다");
     expect(text).toContain("70, 130, 150, 170, 270, 330, 350, 370이 될 때 1장씩 받습니다.");

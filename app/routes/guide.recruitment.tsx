@@ -32,15 +32,17 @@ import {
 } from "./guide.recruitment._components/StaticQuestions";
 
 const TITLE = "모집";
-const SUBTITLE = "한국 서버 기준";
-const DESCRIPTION = "모집 종류와 스택·마일리지 규칙을 이해하고, 픽업 확률과 필요한 청휘석을 직접 계산해 보세요";
+const SUBTITLE = "블루 아카이브 한국 서버 기준";
+// Search results and share cards show these away from the site, so they name the game; the page's own heading is short.
+const META_TITLE = "블루 아카이브 모집 가이드: 확률, 스택, 마일리지";
+const META_DESCRIPTION =
+  "블루 아카이브 한국 서버의 모집 종류와 스택·마일리지 규칙을 이해하고, 픽업 확률과 필요한 청휘석을 직접 계산해 보세요";
 
 export const meta: MetaFunction = ({ location }) => {
-  const title = `${TITLE} | ${GUIDE_TITLE} | 몰루로그`;
   return [
-    { title },
-    { name: "description", content: DESCRIPTION },
-    ...socialMeta({ title, description: DESCRIPTION, pathname: location.pathname }),
+    { title: `${META_TITLE} | 몰루로그` },
+    { name: "description", content: META_DESCRIPTION },
+    ...socialMeta({ title: META_TITLE, description: META_DESCRIPTION, pathname: location.pathname }),
     canonicalLink(location.pathname),
   ];
 };
