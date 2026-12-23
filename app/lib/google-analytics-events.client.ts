@@ -71,7 +71,7 @@ const eventRules = {
     filter: filterKeys,
   },
   share: {
-    content_type: ["timeline", "post", "student_growth", "security_campaign", "page"],
+    content_type: ["timeline", "post", "student_growth", "page"],
     method: ["native", "copy"],
   },
   error_shown: { kind: ["not_found", "server", "other"] },

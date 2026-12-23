@@ -116,14 +116,11 @@ describe("event detail Open Graph image metadata", () => {
     expect(images[0]).toMatch(/content="[^"]+"/);
   });
 
-  it("keeps the default image on general pages and omits it on excluded paths", () => {
+  it("keeps the default image on general pages", () => {
     const generalPageHead = renderDocumentHead("/futures");
     expect(openGraphImageTags(generalPageHead)).toEqual([
       `<meta property="og:image" content="${DEFAULT_OPEN_GRAPH_IMAGE_URL}"/>`,
     ]);
-
-    expect(openGraphImageTags(renderDocumentHead("/security-campaign"))).toEqual([]);
-    expect(openGraphImageTags(renderDocumentHead("/letter/shared"))).toEqual([]);
   });
 
   it("keeps the default image on event subpages", () => {

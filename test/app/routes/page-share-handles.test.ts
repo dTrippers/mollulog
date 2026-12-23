@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { isPageShareHidden, resolvePageShareUrl } from "~/lib/page-share";
+import { isPageShareHidden } from "~/lib/page-share";
 import { handle as userHandle } from "~/routes/$username";
 import { handle as userStudentsHandle } from "~/routes/$username.students";
 import { handle as pickupEditHandle } from "~/routes/$username_.pickups.edit.$id";
@@ -8,7 +8,6 @@ import { handle as raidNewHandle } from "~/routes/$username_.raids.new";
 import { handle as raidTableHandle } from "~/routes/$username_.raids.table";
 import { handle as chatHandle } from "~/routes/chat";
 import { handle as scannerHandle } from "~/routes/scanner";
-import { handle as securityCampaignHandle } from "~/routes/security-campaign";
 import { handle as studentGradeHandle } from "~/routes/students.$id.grade";
 import { handle as timelineHandle } from "~/routes/timelines.$uid";
 import { handle as timelineViewerHandle } from "~/routes/timelines.$uid_.viewer";
@@ -67,14 +66,5 @@ describe("routes that declare a page share rule", () => {
       expect(isPageShareHidden(at("private", "public"), search())).toBe(true);
       expect(isPageShareHidden(at("unlisted", "private"), search())).toBe(true);
     }
-  });
-
-  it("drop the referral parameters from a security campaign link", () => {
-    expect(
-      resolvePageShareUrl(
-        [{ handle: securityCampaignHandle, data: {} }],
-        "https://mollulog.test/security-campaign?ref=token&from=site-banner",
-      ),
-    ).toBe("https://mollulog.test/security-campaign");
   });
 });

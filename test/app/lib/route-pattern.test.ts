@@ -10,7 +10,7 @@ describe("route patterns", () => {
     ["routes/raids.$raidType.$seasonIndex.ranks", "/raids/:raidType/:seasonIndex/ranks"],
     ["routes/timelines.$uid_", "/timelines/:uid"],
     ["routes/$username._index", "/:username"],
-    ["routes/security-campaign[.]share", "/security-campaign.share"],
+    ["routes/[sitemap.xml]", "/sitemap.xml"],
   ])("maps %s to %s", (routeId, expected) => {
     expect(routeIdToPattern(routeId)).toBe(expected);
   });

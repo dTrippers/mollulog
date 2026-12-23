@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useMatches } from "react-router";
 import { TooltipBubble } from "~/components/v2/primitives/Tooltip";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { isPageShareHidden, resolvePageShareUrl } from "~/lib/page-share";
+import { isPageShareHidden } from "~/lib/page-share";
 import { sharePage } from "~/lib/page-share.client";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../styles";
@@ -42,8 +42,7 @@ export function MobilePageShareButton() {
   };
 
   const share = async () => {
-    const url = resolvePageShareUrl(matches, window.location.href);
-    const result = await sharePage({ title: document.title, url });
+    const result = await sharePage({ title: document.title, url: window.location.href });
     if (result === "shared") {
       trackGoogleAnalyticsEvent("share", { content_type: "page", method: "native" });
     } else if (result === "copied") {

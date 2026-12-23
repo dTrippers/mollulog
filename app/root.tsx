@@ -61,7 +61,7 @@ import { captureClientError } from "./lib/observability.client";
 import { createRequestDiagnostics } from "./lib/request-diagnostics";
 import { isServerRouteError, normalizeRouteError } from "./lib/route-error";
 import { getRoutePageMetadata, rememberRoutePattern } from "./lib/route-pattern";
-import { DEFAULT_OPEN_GRAPH_IMAGE_URL, shouldRenderDefaultOpenGraphImage } from "./lib/seo";
+import { DEFAULT_OPEN_GRAPH_IMAGE_URL } from "./lib/seo";
 import { isGoogleSearchCrawler, isSenseiProfilePath } from "./lib/seo-crawler";
 import { initializeWebVitals } from "./lib/web-vitals.client";
 import {
@@ -207,10 +207,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
       routeHandle.ownsOpenGraphImage === true
     );
   });
-  const renderDefaultOpenGraphImage = shouldRenderDefaultOpenGraphImage(
-    location.pathname,
-    hasRouteSpecificOpenGraphImage,
-  );
   return (
     <html
       lang="ko"
@@ -238,7 +234,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="mollulog:front-sentry-dsn" content={loaderData?.publicEnv?.FRONT_SENTRY_DSN ?? ""} />
         <Meta />
         {/* Routes with a custom image or summary card supply their own metadata. */}
-        {renderDefaultOpenGraphImage ? (
+        {!hasRouteSpecificOpenGraphImage ? (
           <>
             <meta name="twitter:card" content="summary_large_image" />
             <meta property="og:image" content={DEFAULT_OPEN_GRAPH_IMAGE_URL} />
