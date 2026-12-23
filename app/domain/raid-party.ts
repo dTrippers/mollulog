@@ -2,7 +2,7 @@ import type { Attack, Defense } from "~/graphql/graphql";
 import type { UtcIsoString } from "~/lib/date-time";
 import type { Role } from "~/models/content.d";
 
-// Student lookups and level limits for raid party slots, shared by the 1.x raid cards and the 2.0 season screens.
+// Student lookups, level limits and party slot views for the 2.0 season screens.
 
 export type RaidPartyStudentInfo = {
   name: string;

@@ -27,7 +27,7 @@ export type FeedbackRequestInput = {
   userAgent: string;
 };
 
-// The same fields as the 1.x FeatureFeedbackButton: title, content, and the `additional` diagnostic payload with feedbackType.
+// The feedback fields: title, content, and the `additional` diagnostic payload with feedbackType.
 export function buildFeedbackFormData(input: FeedbackRequestInput): FormData {
   const additional: PathFeedbackAdditional = {
     type: input.feedbackType,

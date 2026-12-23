@@ -41,14 +41,14 @@ explicit `text-xs` structural exception in [design](./design.md); do not
 generalize them to body copy or primary actions.
 Use the purpose-specific compositions rather than rebuilding this anatomy or
 adding a large style variant: `PanelActionRow`, `PanelIconToggleRow`,
-`PanelSwitchRow`, `PanelFilterButtonRow`, `PanelFilterButtonsSection`, and
-`PanelSearchField`. Add a composition only for a genuinely new control type.
+`PanelSwitchRow`, `PanelFilterButtonsSection`, and `PanelSearchField`. Add a
+composition only for a genuinely new control type.
 
 Verified references:
 
 - [`PagePanel`](../../app/components/features/layout/PagePanel.tsx#L40-L63)
 - [`PanelBody`](../../app/components/primitives/PanelBody.tsx#L18-L38)
-- [`PanelBodyControls`](../../app/components/primitives/PanelBodyControls.tsx#L54-L164)
+- [`PanelBodyControls`](../../app/components/primitives/PanelBodyControls.tsx#L54-L157)
 - [`PanelOptionGroup`](../../app/components/primitives/PanelOptionGroup.tsx#L26-L81)
 
 The following is an adapted code excerpt from the current event filter and is a
@@ -80,9 +80,8 @@ before adapting it.
 `FilterButtons` defaults to the nested Panel treatment (`surface="panel"`),
 where inactive buttons use `bg-muted` without a shadow. Direct page placement
 may opt into `surface="page"`, which uses a white card control and a small
-light-mode shadow. Use `PanelFilterButtonRow` for a dense row and
-`PanelFilterButtonsSection` when the group needs a section heading or
-description.
+light-mode shadow. Use `PanelFilterButtonsSection` when the group needs a
+section heading or description.
 
 Dense filter rows keep the standard `FilterButtons` padding and gap. Short
 groups may stay on one line; long labels wrap naturally. Do not compress the
@@ -100,10 +99,9 @@ Keep hover feedback on the actual option button instead of painting a second
 hover surface across its non-interactive row.
 
 The [current `FilterButtons` implementation](../../app/components/primitives/FilterButtons.tsx#L17-L145)
-and [student filter](../../app/components/features/students/StudentFilter.tsx#L194-L284)
-show these combinations in use. The student filter and
+shows this treatment.
 [`StudentCards`](../../app/components/features/students/StudentCards.tsx#L44-L136)
-are reuse references for a many-student comparison screen; [`StudentInfo`](../../app/components/features/students/StudentInfo.tsx#L43-L169)
+is a reuse reference for a many-student comparison screen; [`StudentInfo`](../../app/components/features/students/StudentInfo.tsx#L43-L169)
 is a reuse reference for inspecting one student. Choose only the parts that
 serve the current task, content, and state.
 
