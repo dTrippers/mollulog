@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { V2Page } from "~/components/v2/layout";
+import { TimeZoneProvider } from "~/contexts/TimeZoneProvider";
 import type { ChatMessage } from "~/domain/chat-conversation";
 import { ChatHeader } from "~/routes/chat._components/ChatHistoryPanel";
 import { QuestionChat } from "~/routes/chat._components/QuestionChat";
@@ -48,13 +49,19 @@ function renderChat(props: Props = {}) {
             initialMessages={[]}
             loadedAt={loadedAt}
             onConversationUid={() => {}}
+            quota={{ limit: null, used: 12, resetsAt: "2026-11-01T19:00:00.000Z" }}
             {...props}
           />
         </V2Page>
       ),
     },
   ]);
-  return { ...render(<RouterProvider router={router} />), onAsk, onConsent };
+  const page = (
+    <TimeZoneProvider timeZone="Asia/Seoul">
+      <RouterProvider router={router} />
+    </TimeZoneProvider>
+  );
+  return { ...render(page), onAsk, onConsent };
 }
 
 describe("AI chat composer", () => {
@@ -114,6 +121,30 @@ describe("AI chat composer", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /내가 모집한 학생으로 신비 편성 추천해 줘/ }));
     expect(await screen.findByText("질문과 함께 내 데이터를 보낼까요?")).toBeTruthy();
+  });
+});
+
+describe("AI chat weekly limit", () => {
+  beforeEach(() => installLayoutTestEnv());
+  const resetsAt = "2026-11-01T19:00:00.000Z";
+
+  it("shows the remaining questions of the week, and nothing for an account without a limit", () => {
+    const { unmount } = renderChat({ quota: { limit: 30, used: 12, resetsAt } });
+    expect(screen.getByRole("progressbar", { name: "이번 주 남은 질문, 18 / 30" }).getAttribute("value")).toBe("18");
+    unmount();
+
+    renderChat();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("locks the composer and the suggestions when the limit is used up, and says when it resets", () => {
+    const { onAsk } = renderChat({ quota: { limit: 30, used: 30, resetsAt } });
+    const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+    expect(input.disabled).toBe(true);
+    expect(input.placeholder).toContain("11/02(월) 04:00");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onAsk).not.toHaveBeenCalled();
+    expect((screen.getByText("미카 EX 스킬 효과 정리해 줘").closest("button") as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

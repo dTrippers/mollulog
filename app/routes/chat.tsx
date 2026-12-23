@@ -176,6 +176,23 @@ export default function ChatRoute() {
       return next.length === current.length ? current : next;
     });
   }, [pageData.conversations, pageData.loadedAt, selectedConversation]);
+  // A page that stays open over the reset of a used-up week reads the new week, which opens the composer again.
+  const { limit, used, resetsAt } = pageData.quota;
+  const isUsedUp = limit !== null && used >= limit;
+  const { revalidate } = revalidator;
+  useEffect(() => {
+    if (!isUsedUp) return;
+    const check = () => {
+      if (Date.now() >= new Date(resetsAt).getTime()) revalidate();
+    };
+    const timer = window.setTimeout(check, new Date(resetsAt).getTime() - Date.now() + 1000);
+    // A timer may not run on time while the device sleeps.
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [isUsedUp, resetsAt, revalidate]);
   const onConsent = async (consented: boolean) => {
     try {
       const result = await postChatAction<{ ok: boolean }>({ intent: consented ? "consent" : "revoke" });
@@ -277,6 +294,8 @@ export default function ChatRoute() {
       revalidator.revalidate();
     } else {
       setActiveSends((current) => current.filter((send) => send.requestId !== requestId));
+      // Questions asked in another tab used the week up, so the page still shows an older count.
+      if (!response.ok && response.code === "weekly_quota_exceeded") revalidator.revalidate();
     }
     return response;
   };
@@ -315,6 +334,7 @@ export default function ChatRoute() {
               loadedAt={pageData.loadedAt}
               onConversationUid={onConversationUid}
               onPhaseChange={setPhase}
+              quota={pageData.quota}
             />
           )}
         </div>

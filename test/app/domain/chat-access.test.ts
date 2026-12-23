@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { displayAccountLabels } from "~/domain/account-label";
 import { getChatAccess } from "~/domain/chat-access";
-import { getChatQuotaWeek } from "~/domain/chat-quota";
+import { chatQuotaState, getChatQuotaWeek } from "~/domain/chat-quota";
 
 describe("AI chat access", () => {
   it("opens the chat to admins without a limit and to selected accounts with the weekly limit", () => {
@@ -21,6 +21,18 @@ describe("AI chat access", () => {
     expect(displayAccountLabels(["chat_early_access"])).toEqual([]);
     expect(displayAccountLabels(["chat_early_access", "official"])).toEqual(["official"]);
     expect(displayAccountLabels(null)).toEqual([]);
+  });
+});
+
+describe("AI chat quota state", () => {
+  it.each([
+    [0, "normal", 30],
+    [24, "normal", 6],
+    [25, "low", 5],
+    [30, "exhausted", 0],
+    [31, "exhausted", 0],
+  ])("is right with %d of 30 questions used", (used, kind, remaining) => {
+    expect(chatQuotaState(30, used)).toEqual({ kind, remaining });
   });
 });
 

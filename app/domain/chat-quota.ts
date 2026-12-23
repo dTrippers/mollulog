@@ -22,3 +22,13 @@ export function getChatQuotaWeek(now: Date): { startsAt: UtcIsoString; resetsAt:
   const startsAt = monday.add(GAME_RESET_HOUR, "hour");
   return { startsAt: startsAt.toISOString(), resetsAt: startsAt.add(7, "day").toISOString() };
 }
+
+/** What is left of a weekly limit. Low is at most a sixth of the limit, as for the scanner's quotas. */
+export function chatQuotaState(
+  limit: number,
+  used: number,
+): { kind: "normal" | "low" | "exhausted"; remaining: number } {
+  const remaining = Math.max(0, limit - used);
+  if (remaining === 0) return { kind: "exhausted", remaining };
+  return { kind: remaining <= Math.max(1, Math.floor(limit / 6)) ? "low" : "normal", remaining };
+}

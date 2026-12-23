@@ -28,6 +28,7 @@ import { Button } from "~/components/v2/primitives/Button";
 import { Dialog } from "~/components/v2/primitives/Dialog";
 import { IconButton } from "~/components/v2/primitives/IconButton";
 import { Switch } from "~/components/v2/primitives/Switch";
+import { useDisplayTimeZone, useIsDisplayTimeZoneResolved } from "~/contexts/TimeZoneProvider";
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import {
   type ChatErrorCode,
@@ -36,11 +37,14 @@ import {
   chatAnswerCopyText,
   isChatMessageInterrupted,
 } from "~/domain/chat-conversation";
+import { type ChatQuota, chatQuotaState } from "~/domain/chat-quota";
 import { getContentScrollContainer } from "~/lib/content-scroll-restoration";
+import { formatInstant } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
 import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question-contract";
 import { bossImageUrl } from "~/models/assets";
 import { AnswerBlocks, revealProps } from "./AnswerBlocks";
+import { ChatQuotaLine } from "./ChatQuotaLine";
 import {
   applyChatProgressEvent,
   canApplyChatResponse,
@@ -106,6 +110,7 @@ type QuestionChatProps = {
   onConversationUid: (uid: string) => void;
   // Reports the screen's phase to the page, whose background light follows it.
   onPhaseChange?: (phase: ChatScreenPhase) => void;
+  quota: ChatQuota;
 };
 
 const PERSONAL_MODE_ID = "question-personal-mode";
@@ -414,6 +419,7 @@ function AssistantTurn({ turn, onRetry }: { turn: QuestionTurn; onRetry: () => v
   }[result.status];
   const StatusIcon = status.Icon;
   const reveal = turn.reveal === true;
+  const hasSources = turn.progress?.some((step) => PROGRESS_TOOL_LABELS[step.toolName]) ?? false;
   return (
     <AnswerRow>
       {StatusIcon ? (
@@ -424,12 +430,14 @@ function AssistantTurn({ turn, onRetry }: { turn: QuestionTurn; onRetry: () => v
       ) : (
         <span className="sr-only">{status.label}</span>
       )}
-      {turn.progress?.length ? (
+      {turn.progress && hasSources ? (
         <SourcesDisclosure
           steps={turn.progress}
           className={StatusIcon ? undefined : indentClassName}
         />
       ) : null}
+      {/* Under 35rem the mark lies over the first row, so an answer without a first row leaves one free for it. */}
+      {StatusIcon || hasSources ? null : <div className="h-8 @min-[35rem]/page-available:hidden" />}
       <div className="mt-3">
         <AnswerBlocks blocks={result.answer.blocks} reveal={reveal} />
       </div>
@@ -498,8 +506,11 @@ export function QuestionChat({
   loadedAt,
   onConversationUid,
   onPhaseChange,
+  quota,
 }: QuestionChatProps) {
   const { stacked } = useV2Page();
+  const timeZone = useDisplayTimeZone();
+  const timeZoneResolved = useIsDisplayTimeZoneResolved();
   const navigation = useNavigation();
   const navigationRef = useRef(navigation);
   navigationRef.current = navigation;
@@ -935,8 +946,11 @@ export function QuestionChat({
     }
   };
 
+  const exhausted = quota.limit !== null && chatQuotaState(quota.limit, quota.used).kind === "exhausted";
+  const resetsAt = formatInstant(quota.resetsAt, { timeZone, format: "MM/DD(dd) HH:mm" });
+
   const submitDraft = () => {
-    if (pending || !draft.trim()) return;
+    if (pending || exhausted || !draft.trim()) return;
     void submitQuestion(draft);
   };
 
@@ -962,10 +976,11 @@ export function QuestionChat({
         <button
           key={suggestion.label}
           type="button"
+          disabled={exhausted}
           onClick={() => chooseSuggestion(suggestion)}
           style={{ "--h": `var(--v2-ai-hue-${suggestion.hue})` } as CSSProperties}
           className={cn(
-            "v2-chat-suggestion flex cursor-pointer items-center gap-3 px-3.5 py-3 text-left text-sm leading-5 break-keep text-v2-fg",
+            "v2-chat-suggestion flex cursor-pointer items-center gap-3 px-3.5 py-3 text-left text-sm leading-5 break-keep text-v2-fg disabled:cursor-not-allowed disabled:opacity-60",
             "@max-[35rem]/page-available:flex-col @max-[35rem]/page-available:items-start @max-[35rem]/page-available:gap-2 @max-[35rem]/page-available:p-3 @max-[35rem]/page-available:text-[0.8125rem] @max-[35rem]/page-available:leading-[1.125rem]",
             v2FocusRing,
           )}
@@ -1082,11 +1097,17 @@ export function QuestionChat({
                 onCompositionEnd={() => {
                   isComposing.current = false;
                 }}
-                placeholder="궁금한 점을 입력해 주세요"
+                placeholder={exhausted && !pending && timeZoneResolved ? `${resetsAt}부터 가능` : "궁금한 점을 입력해 주세요"}
                 rows={2}
-                disabled={pending}
+                disabled={pending || exhausted}
                 aria-describedby="question-shortcut-help"
-                className="block max-h-[120px] min-h-12 w-full resize-none bg-transparent py-1 text-base leading-6 text-v2-fg outline-none placeholder:text-v2-fg-tertiary disabled:opacity-60 max-lg:min-h-16 max-lg:py-3"
+                className={cn(
+                  "block max-h-[120px] min-h-12 w-full resize-none bg-transparent py-1 text-base leading-6 text-v2-fg outline-none max-lg:min-h-16 max-lg:py-3",
+                  // The locked composer's placeholder is the time it opens again, so it does not fade.
+                  exhausted && !pending
+                    ? "cursor-not-allowed placeholder:text-v2-fg-secondary"
+                    : "placeholder:text-v2-fg-tertiary disabled:opacity-60",
+                )}
               />
               <span id="question-shortcut-help" className="sr-only">
                 Enter로 질문 보내기, Shift+Enter로 줄바꿈
@@ -1114,7 +1135,7 @@ export function QuestionChat({
                   aria-label="질문 보내기"
                   title="질문 보내기"
                   onClick={submitDraft}
-                  disabled={pending || !draft.trim()}
+                  disabled={pending || exhausted || !draft.trim()}
                   className={cn(
                     "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-v2-ai-user text-v2-on-media v2-interaction-transition hover:opacity-90",
                     "disabled:cursor-not-allowed disabled:bg-v2-inset disabled:bg-none disabled:text-v2-fg-disabled disabled:hover:opacity-100",
@@ -1132,6 +1153,7 @@ export function QuestionChat({
             </div>
           </div>
         </div>
+        <ChatQuotaLine quota={quota} />
         {isStart ? null : footnote}
       </div>
 

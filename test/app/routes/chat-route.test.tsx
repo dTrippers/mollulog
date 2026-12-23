@@ -12,8 +12,11 @@ jest.mock("~/models/chat-conversation", () => ({ listChatConversations: jest.fn(
 jest.mock("~/models/sensei", () => ({ getQuestionMemberDataConsentAt: jest.fn(), getSenseiChatAccess: jest.fn() }));
 
 import type { ChatConversation, ChatMessage } from "~/domain/chat-conversation";
+import type { ChatQuota } from "~/domain/chat-quota";
 import ChatRoute from "~/routes/chat";
 import { installLayoutTestEnv } from "../components/v2/layout/layout-test-env";
+
+const quota = (used: number, resetsAt = "2100-01-03T19:00:00.000Z"): ChatQuota => ({ limit: 30, used, resetsAt });
 
 const answer = {
   text: "라이브 답변",
@@ -45,7 +48,7 @@ type Ask = {
   disconnect: () => Promise<void>;
 };
 
-function setUp() {
+function setUp(readQuota: () => ChatQuota = () => quota(0)) {
   const conversations = new Map<string, ChatConversation>();
   const asks: Ask[] = [];
   let gate: Promise<void> = Promise.resolve();
@@ -104,7 +107,7 @@ function setUp() {
             })),
             selectedUid: uid,
             selectedConversation: uid ? (conversations.get(uid) ?? null) : null,
-            quota: { limit: 30, used: 0, resetsAt: "2026-12-27T19:00:00.000Z" },
+            quota: readQuota(),
             loadedAt: new Date(),
           };
         },
@@ -253,9 +256,12 @@ describe("AI chat page", () => {
   });
 
   it("says when questions are available again over the weekly limit and offers no retry", async () => {
-    const { router, asks } = setUp();
+    // The page data is from before the other questions of the week were asked in another tab.
+    let used = 29;
+    const { router, asks } = setUp(() => quota(used));
     render(<RouterProvider router={router} />);
     await ask("한도를 넘긴 질문");
+    used = 30;
     await asks[0].write({
       type: "result",
       intent: "question",
@@ -265,6 +271,30 @@ describe("AI chat page", () => {
     });
     await screen.findAllByText(/월요일 오전 4시\(한국 시간\)부터/);
     expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
+    await screen.findByText("0 / 30");
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
+  });
+
+  it("opens the composer again when the week of a used-up limit resets while the page is open", async () => {
+    let current = quota(30, new Date(Date.now() + 300).toISOString());
+    const { router } = setUp(() => current);
+    render(<RouterProvider router={router} />);
+    await screen.findByText("0 / 30");
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
+
+    current = quota(0);
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.queryByText("0 / 30")).not.toBeNull();
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await screen.findByText("30 / 30");
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false);
   });
 
   it("keeps the screen of the current question when an earlier question starts late", async () => {
