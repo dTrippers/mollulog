@@ -6,7 +6,7 @@ import { chatQuotaState, getChatQuotaWeek } from "~/domain/chat-quota";
 describe("AI chat access", () => {
   it("opens the chat to admins without a limit and to selected accounts with the weekly limit", () => {
     expect(getChatAccess({ active: true, role: "admin", labels: [] })).toEqual({ weeklyQuestionLimit: null });
-    expect(getChatAccess({ active: true, role: "guest", labels: ["official", "chat_early_access"] })).toEqual({
+    expect(getChatAccess({ active: true, role: "guest", labels: ["official", "chat_access"] })).toEqual({
       weeklyQuestionLimit: 30,
     });
   });
@@ -14,12 +14,12 @@ describe("AI chat access", () => {
   it("keeps it closed to other accounts and to deactivated ones", () => {
     expect(getChatAccess({ active: true, role: "guest", labels: ["official"] })).toBeNull();
     expect(getChatAccess({ active: true, role: "app_developer", labels: [] })).toBeNull();
-    expect(getChatAccess({ active: false, role: "admin", labels: ["chat_early_access"] })).toBeNull();
+    expect(getChatAccess({ active: false, role: "admin", labels: ["chat_access"] })).toBeNull();
   });
 
   it("never lists the access label among the labels shown to others", () => {
-    expect(displayAccountLabels(["chat_early_access"])).toEqual([]);
-    expect(displayAccountLabels(["chat_early_access", "official"])).toEqual(["official"]);
+    expect(displayAccountLabels(["chat_access"])).toEqual([]);
+    expect(displayAccountLabels(["chat_access", "official"])).toEqual(["official"]);
     expect(displayAccountLabels(null)).toEqual([]);
   });
 });

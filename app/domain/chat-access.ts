@@ -12,6 +12,6 @@ export function getChatAccess(account: {
 }): ChatAccess | null {
   if (!account.active) return null;
   if (account.role === "admin") return { weeklyQuestionLimit: null };
-  if (account.labels.includes("chat_early_access")) return { weeklyQuestionLimit: CHAT_WEEKLY_QUESTION_LIMIT };
+  if (account.labels.includes("chat_access")) return { weeklyQuestionLimit: CHAT_WEEKLY_QUESTION_LIMIT };
   return null;
 }

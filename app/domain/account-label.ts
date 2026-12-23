@@ -4,7 +4,7 @@ export const ACCOUNT_LABELS = ["official"] as const;
 export type AccountLabel = (typeof ACCOUNT_LABELS)[number];
 
 // The labels that open a feature to an account. Nobody else may see which accounts have one.
-export const ACCOUNT_ACCESS_LABELS = ["chat_early_access"] as const;
+export const ACCOUNT_ACCESS_LABELS = ["chat_access"] as const;
 
 export type AccountAccessLabel = (typeof ACCOUNT_ACCESS_LABELS)[number];
 
