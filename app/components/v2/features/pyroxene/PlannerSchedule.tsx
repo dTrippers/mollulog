@@ -174,6 +174,8 @@ export type PlannerScheduleProps = {
   recruitedStudentUids: ReadonlySet<string>;
   ownedSnapshot: RecruitmentOwnedSnapshot | undefined;
   canRecordCompletion: boolean;
+  // A 관심 학생 change is still being saved; a completion records the saved 관심 학생, so it waits.
+  favoritesSaving: boolean;
   // The 모집 기록 editor link of each completed event, by event uid.
   recordEditLinks: ReadonlyMap<string, string>;
   eventHandlers: EventCardHandlers;
@@ -193,6 +195,7 @@ export function PlannerSchedule({
   recruitedStudentUids,
   ownedSnapshot,
   canRecordCompletion,
+  favoritesSaving,
   recordEditLinks,
   eventHandlers,
   incomeHandlers,
@@ -279,6 +282,7 @@ export function PlannerSchedule({
               recruitedStudentUids={recruitedStudentUids}
               ownedSnapshot={ownedSnapshot}
               canRecordCompletion={canRecordCompletion}
+              favoritesSaving={favoritesSaving}
               recordEditLink={recordEditLinks.get(uid)}
               selected={selected}
               handlers={eventHandlers}

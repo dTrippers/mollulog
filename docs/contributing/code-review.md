@@ -77,7 +77,10 @@ single owner for commands and claim-to-evidence mapping.
   adding a planner target, does the loader data its calculation joins with that
   selection cover the new item too? A loader that reads only what the saved
   selection names, such as account data for current favorites only, makes the
-  screen calculate the new item from missing data until revalidation.
+  screen calculate the new item from missing data until revalidation. An action
+  that reads the saved selection, such as a completion that records the
+  favorited pickups, stays unavailable until the selection's save has finished;
+  it is not held and sent later, which loses it when the Sensei leaves first.
 - Does data the site sends to another service about a screen's state, such as
   the chat member snapshot, come from the same merged sources as the screen, and
   keep "not entered" apart from a calculation's default? A planner plan read

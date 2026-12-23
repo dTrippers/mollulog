@@ -275,6 +275,7 @@ async function upsertResultAndComment(
   input: UpsertRecruitmentResultInput,
   options: PostgresRecruitmentResultOptions,
   projectionOverride?: RecruitmentResultStudent[],
+  appendRecruitedStudents?: RecruitmentResultStudent[],
 ): Promise<{ result: RecruitmentResult; projection: RecruitmentResultStudent[] }> {
   const now = nowUtcIso();
   return withPostgresClient(
@@ -304,8 +305,23 @@ async function upsertResultAndComment(
         const existingRow = byUid ?? byGroup;
         const existing = existingRow ? toModel(existingRow) : null;
         const state = chooseState(existing, input, now);
+        // Appended students join the stored ones inside this transaction; a student the result already lists
+        // keeps its entry and tier, and only the newly listed students are projected.
+        let appended: RecruitmentResultStudent[] | undefined;
+        if (appendRecruitedStudents) {
+          const listed = new Set(
+            [...state.recruitedStudents, ...state.exchangedStudents].map((student) => student.studentUid),
+          );
+          appended = sanitizeRecruitmentResultStudents(appendRecruitedStudents).filter((student) => {
+            if (listed.has(student.studentUid)) return false;
+            listed.add(student.studentUid);
+            return true;
+          });
+          state.recruitedStudents = [...state.recruitedStudents, ...appended];
+        }
         projection =
           projectionOverride ??
+          appended ??
           normalizeRecruitmentResultStudents([...state.recruitedStudents, ...state.exchangedStudents]);
         await tx
           .insert(pgRecruitmentResultsTable)
@@ -440,6 +456,28 @@ export async function upsertPostgresRecruitmentResult(
   options: PostgresRecruitmentResultOptions = {},
 ): Promise<RecruitmentResult> {
   return (await upsertResultAndComment(env, userId, input, options)).result;
+}
+
+/**
+ * Marks a recruitment result completed and adds the given students to its recruited students. Students the result
+ * already lists, and its exchanged students, stay as they are.
+ */
+export async function completePostgresRecruitmentResultWithStudents(
+  env: Env,
+  userId: number,
+  input: { recruitmentGroupUid: string; contentUid: string | null; recruitedStudents: RecruitmentResultStudent[] },
+  options: PostgresRecruitmentResultOptions = {},
+): Promise<RecruitmentResult> {
+  return (
+    await upsertResultAndComment(
+      env,
+      userId,
+      { recruitmentGroupUid: input.recruitmentGroupUid, contentUid: input.contentUid, completedAt: nowUtcIso() },
+      options,
+      undefined,
+      input.recruitedStudents,
+    )
+  ).result;
 }
 
 export async function addPostgresRecruitedStudentToResult(

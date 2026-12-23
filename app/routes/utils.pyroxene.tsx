@@ -70,7 +70,7 @@ import {
 } from "~/domain/pyroxene-planner-view";
 import { EMPTY_RECRUITMENT_STACKS, type RecruitmentStacks } from "~/domain/pyroxene-recruitment-goal";
 import { buildPlannerEventDataMap } from "~/domain/pyroxene-recruitment-plan-check";
-import { buildPyroxeneDisplayTimeline } from "~/domain/pyroxene-schedule";
+import { buildPyroxeneDisplayTimeline, getFavoritedPickupRecruitments } from "~/domain/pyroxene-schedule";
 import {
   collectedSourceKeyForEventReward,
   createOptimisticApPackageTimelineItems,
@@ -87,6 +87,7 @@ import dayjs from "~/lib/dayjs";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { getLogger } from "~/lib/observability.server";
 import { canonicalLink, socialMeta } from "~/lib/seo";
+import { getUserFavoritedStudents } from "~/models/favorite-students";
 import { isPlannerStateRevisionConflictError, PLANNER_STATE_REVISION_CONFLICT_MESSAGE } from "~/models/planner-state";
 import type { PyroxeneTimelineItem, PyroxeneTimelineRepeatType } from "~/models/pyroxene-planner";
 import {
@@ -104,9 +105,9 @@ import {
   upsertPyroxeneEventData,
 } from "~/models/pyroxene-planner";
 import {
+  completeRecruitmentResultWithStudents,
   deleteRecruitmentResult,
   getRecruitmentResultsByRecruitmentGroupUids,
-  setRecruitmentResultCompletion,
 } from "~/models/recruitment-result.server";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
 import { loadPyroxenePlannerAccount } from "~/views/pyroxene-planner-account";
@@ -167,6 +168,31 @@ function preserveApChargeExceptions(
   };
 }
 
+/**
+ * The recruitment result a pickup completion writes: only the entry's pickups the account has as 관심 학생 count as
+ * recruited, and with none the completion is saved without students.
+ */
+async function resolvePickupCompletion(env: Env, userId: number, eventUid: string, ctx: ExecutionContext) {
+  const [contents, favoritedStudents] = await Promise.all([
+    getPyroxenePlannerContents(env, false, ctx),
+    getUserFavoritedStudents(env, userId, undefined, { ctx }),
+  ]);
+  const content = contents.find((content) => content.kind === "event" && content.uid === eventUid);
+  if (content?.kind !== "event" || !content.recruitmentGroupUid) {
+    throw new Error(`Cannot resolve recruitment group for pyroxene completion: eventUid=${eventUid}`);
+  }
+
+  const recruitedStudents = getFavoritedPickupRecruitments(
+    content,
+    favoritedStudents.map(({ contentId, studentId }) => ({ contentUid: contentId, studentUid: studentId })),
+  ).flatMap((recruitment) =>
+    recruitment.student
+      ? [{ studentUid: recruitment.student.uid, tier: recruitment.student.initialTier || 3, pickup: true }]
+      : [],
+  );
+  return { recruitmentGroupUid: content.recruitmentGroupUid, contentUid: eventUid, recruitedStudents };
+}
+
 export const action = async ({ request, context }: ActionFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const logger = getLogger(env, ctx, { route: "utils.pyroxene.action" });
@@ -199,6 +225,8 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
           actionData.payload;
         const savedAt = new Date().toISOString();
         try {
+          // Resolve the completion before writing, so a failed lookup does not leave the new resources saved alone.
+          const completion = eventUid ? await resolvePickupCompletion(env, currentUser.id, eventUid, ctx) : null;
           const collectedSources =
             collectedSourceKeys?.length || uncollectedSourceKeys?.length
               ? { add: collectedSourceKeys ?? [], remove: uncollectedSourceKeys ?? [] }
@@ -209,32 +237,8 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
             recruitmentStacks ? { ...resources, recruitmentStacks } : resources,
             collectedSources ? { inputAt: savedAt, collectedSources } : { inputAt: savedAt },
           );
-          if (eventUid) {
-            const content = (await getPyroxenePlannerContents(env, false, ctx)).find(
-              (content) => content.kind === "event" && content.uid === eventUid,
-            );
-            if (content?.kind !== "event" || !content.recruitmentGroupUid) {
-              throw new Error(`Cannot resolve recruitment group for pyroxene completion: eventUid=${eventUid}`);
-            }
-
-            const recruitedStudents = content.recruitments.flatMap((recruitment) => {
-              if (!recruitment.pickup || !recruitment.student) return [];
-              return [
-                {
-                  studentUid: recruitment.student.uid,
-                  tier: recruitment.student.initialTier || 3,
-                  pickup: true,
-                },
-              ];
-            });
-            if (recruitedStudents.length === 0) {
-              throw new Error(`Cannot resolve pickup students for pyroxene completion: eventUid=${eventUid}`);
-            }
-
-            await setRecruitmentResultCompletion(env, currentUser.id, content.recruitmentGroupUid, true, {
-              contentUid: eventUid,
-              recruitedStudents,
-            });
+          if (completion) {
+            await completeRecruitmentResultWithStudents(env, currentUser.id, completion);
           }
         } catch (error) {
           logger.error("Failed to save pyroxene owned resources", error, {
@@ -1365,6 +1369,7 @@ export default function PyroxenePlanner() {
             recruitedStudentUids={recruitedStudentUids}
             ownedSnapshot={loaderData.recruitmentOwnedSnapshot}
             canRecordCompletion={Boolean(signedIn)}
+            favoritesSaving={favoriteFetcher.state !== "idle"}
             recordEditLinks={recordEditLinks}
             eventHandlers={{
               onFavoriteChange: handleFavoriteChange,

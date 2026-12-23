@@ -150,6 +150,24 @@ describe("integrated planner view", () => {
     expect(mockGetUserResourceInventory).toHaveBeenCalledWith(env, 7, ["26016"]);
   });
 
+  it("attaches a shared recruitment group's completion to its merged entry, not a reward-only sibling", async () => {
+    const schedule = (uid: string) => ({ kind: "event", uid, recruitmentGroupUid: "shared-group", recruitments: [] });
+    mockGetPyroxenePlannerContents.mockResolvedValue([
+      schedule("rerun"),
+      schedule("group:shared-group"),
+      schedule("permanent"),
+    ]);
+    mockGetRecruitmentResults.mockResolvedValue([
+      { uid: "result-1", recruitmentGroupUid: "shared-group", completedAt: "2026-11-01T00:00:00.000Z" },
+    ]);
+
+    const result = await getIntegratedPlannerData(env, 7, ctx);
+
+    expect(result.accountState?.recruitmentCompletions).toEqual([
+      { eventUid: "group:shared-group", recruitmentGroupUid: "shared-group" },
+    ]);
+  });
+
   it("preserves an endless event's actual end_at separately from pyroxene schedules", async () => {
     const sourceEvent = {
       uid: "event-endless-ended",
