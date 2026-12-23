@@ -10,7 +10,10 @@ import {
   difficultyScoreRange,
   formationMatchesFilter,
   mergeFilteredStudents,
+  parseRaidRankStudentLinkParams,
+  RANKS_PER_PAGE,
   type RaidRankFilterState,
+  raidRankStudentParam,
 } from "~/domain/raid-rank-filter";
 import { Attack, Defense } from "~/graphql/graphql";
 
@@ -303,5 +306,50 @@ describe("popular formations under the rank filter", () => {
     expect(
       formationMatchesFilter({ parties: formation, filterState: notOwned, signedIn: false, partyCount: null }),
     ).toBe(true);
+  });
+});
+
+describe("students of a link to the ranks screen", () => {
+  const parse = (query: string) => parseRaidRankStudentLinkParams(new URLSearchParams(query));
+
+  it("reads the single uid of an existing link as any tier", () => {
+    expect(parse("exclude=10059")).toEqual({ includeStudents: [], excludeStudents: [{ uid: "10059", tiers: [] }] });
+    expect(parse("include=10059")).toEqual({ includeStudents: [{ uid: "10059", tiers: [] }], excludeStudents: [] });
+  });
+
+  it("reads repeated parameters and total tiers", () => {
+    expect(parse("include=10000&include=10001:4&include=10002:7&exclude=10059&exclude=10060:5")).toEqual({
+      includeStudents: [
+        { uid: "10000", tiers: [] },
+        { uid: "10001", tiers: [4] },
+        { uid: "10002", tiers: [7] },
+      ],
+      excludeStudents: [
+        { uid: "10059", tiers: [] },
+        { uid: "10060", tiers: [5] },
+      ],
+    });
+  });
+
+  it("merges the tiers of one student, and any tier wins over a tier", () => {
+    expect(parse("include=10001:4&include=10001:6&include=10001:4").includeStudents).toEqual([
+      { uid: "10001", tiers: [4, 6] },
+    ]);
+    expect(parse("include=10001:4&include=10001").includeStudents).toEqual([{ uid: "10001", tiers: [] }]);
+    expect(parse("include=10001&include=10001:4").includeStudents).toEqual([{ uid: "10001", tiers: [] }]);
+  });
+
+  it("skips a parameter that is neither a uid nor a uid with a total tier", () => {
+    expect(
+      parse("include=&include=10001:0&include=10001:10&include=10001:x&include=a:1:2&include=10002:3").includeStudents,
+    ).toEqual([{ uid: "10002", tiers: [3] }]);
+    expect(parse("")).toEqual({ includeStudents: [], excludeStudents: [] });
+  });
+
+  it("round-trips the parameter a link writes", () => {
+    expect(
+      parse(`include=${encodeURIComponent(raidRankStudentParam({ uid: "10001", tier: 7 }))}`).includeStudents,
+    ).toEqual([{ uid: "10001", tiers: [7] }]);
+    expect(RANKS_PER_PAGE).toBe(10);
   });
 });

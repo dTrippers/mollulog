@@ -7,6 +7,7 @@ import {
   ExclamationTriangleIcon,
   LockClosedIcon,
   QuestionMarkCircleIcon,
+  TicketIcon,
   UserCircleIcon,
   XCircleIcon,
   XMarkIcon,
@@ -129,7 +130,7 @@ type QuestionChatProps = {
 const PERSONAL_MODE_ID = "question-personal-mode";
 const CONSENT_UNAVAILABLE_COPY = "설정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
 
-type SuggestionPicture = "calendar" | "user" | { student: string } | { boss: string };
+type SuggestionPicture = "ticket" | "calendar" | "user" | { boss: string };
 
 // Each suggestion has its own tint (--h) and picture.
 const SUGGESTIONS: Array<{
@@ -139,10 +140,10 @@ const SUGGESTIONS: Array<{
   picture: SuggestionPicture;
   personal?: boolean;
 }> = [
-  { label: "일정", question: "다음 픽업 학생과 기간 알려 줘", hue: "sky", picture: "calendar" },
-  { label: "학생", question: "미카 EX 스킬 효과 정리해 줘", hue: "pink", picture: { student: "10059" } },
-  { label: "총력전", question: "이번 총력전 상위권은 누구를 많이 써?", hue: "amber", picture: { boss: "binah" } },
-  { label: "내 데이터", question: "내가 모집한 학생으로 신비 편성 추천해 줘", hue: "violet", picture: "user", personal: true },
+  { label: "모집", question: "다음 픽업 학생, 뽑는 게 좋을까?", hue: "pink", picture: "ticket" },
+  { label: "이벤트", question: "지금 하는 이벤트에서 어떤 보상부터 챙겨야 해?", hue: "sky", picture: "calendar" },
+  { label: "총력전", question: "총력전 호드에서 미카 없이 가장 높은 순위 편성은 뭐야?", hue: "amber", picture: { boss: "hod" } },
+  { label: "내 데이터", question: "내가 모집한 학생 중에 다음 총력전에 누구를 쓰면 좋을까?", hue: "violet", picture: "user", personal: true },
 ];
 
 export const SESSION_EXPIRED_COPY = "로그인이 만료됐어요. 다시 로그인한 뒤 질문해 주세요.";
@@ -524,21 +525,16 @@ function toQuestionTurn(message: ChatMessage, loadedAt: Date, replaced?: Questio
   return turn;
 }
 
+const SUGGESTION_ICONS = { ticket: TicketIcon, calendar: CalendarDaysIcon, user: UserCircleIcon };
+
 function SuggestionPictureView({ picture }: { picture: SuggestionPicture }) {
   const frame =
     "v2-chat-suggestion-pic grid size-10 shrink-0 place-items-center overflow-hidden rounded-[0.75rem] text-v2-fg @max-[35rem]/page-available:size-[2.125rem]";
-  if (picture === "calendar" || picture === "user") {
-    const Icon = picture === "calendar" ? CalendarDaysIcon : UserCircleIcon;
+  if (typeof picture === "string") {
+    const Icon = SUGGESTION_ICONS[picture];
     return (
       <span className={frame}>
         <Icon className="size-5" aria-hidden="true" />
-      </span>
-    );
-  }
-  if ("student" in picture) {
-    return (
-      <span className={frame}>
-        <StudentPortrait uid={picture.student} className="size-full object-cover" />
       </span>
     );
   }
