@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { getSenseiChatAccess } from "~/models/sensei";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
 import { loader } from "../../../app/routes/api.search";
 
@@ -11,14 +12,17 @@ jest.mock("~/components/v2/layout/navigation/navigation-menu", () => ({
   getSearchableMenuItems: ({
     currentUsername,
     isSignedIn,
-    isAdmin,
+    canUseChat,
   }: {
     currentUsername?: string | null;
     isSignedIn?: boolean;
-    isAdmin?: boolean;
+    canUseChat?: boolean;
   } = {}) => {
-    const publicItems = [{ id: "events", name: "이벤트", to: "/events" }];
-    const adminItems = isAdmin ? [{ id: "ai-question", name: "AI 챗봇", to: "/chat", requiresAdmin: true }] : [];
+    const publicItems = [
+      { id: "events", name: "이벤트", to: "/events" },
+      { id: "ap-planner", name: "AP 플래너", to: "/planner/ap" },
+    ];
+    const chatItems = canUseChat ? [{ id: "ai-question", name: "AI 챗봇", to: "/chat" }] : [];
     const personalItems =
       currentUsername && isSignedIn
         ? [
@@ -26,9 +30,11 @@ jest.mock("~/components/v2/layout/navigation/navigation-menu", () => ({
             { id: "my-students", name: "내 학생", to: `/@${currentUsername}/students`, requiresSignIn: true },
           ]
         : [];
-    return [...publicItems, ...personalItems, ...adminItems];
+    return [...publicItems, ...personalItems, ...chatItems];
   },
 }));
+
+jest.mock("~/models/sensei", () => ({ getSenseiChatAccess: jest.fn() }));
 
 jest.mock("~/models/student", () => ({
   getAllStudents: jest.fn(() =>
@@ -52,8 +58,10 @@ const mockedGetAllTimelineContentsMeta = getAllTimelineContentsMeta as jest.Mock
   typeof getAllTimelineContentsMeta
 >;
 const mockedGetActiveSensei = getActiveSensei as jest.MockedFunction<typeof getActiveSensei>;
+const mockedGetSenseiChatAccess = getSenseiChatAccess as jest.MockedFunction<typeof getSenseiChatAccess>;
 
 beforeEach(() => {
+  mockedGetSenseiChatAccess.mockReset();
   mockedGetActiveSensei.mockReset();
   mockedGetActiveSensei.mockResolvedValue(null);
 });
@@ -112,13 +120,27 @@ describe("api.search", () => {
     expect(response.results).toEqual([]);
   });
 
-  it("includes the AI question destination only for an admin search session", async () => {
-    mockedGetActiveSensei.mockResolvedValue({ username: "guest", role: "guest" } as never);
-    const guestResponse = await callLoader("AI 챗봇");
-    expect(guestResponse.results).toEqual([]);
+  it("includes the chatbot only for a signed-in account with access and reads the access only when it is found", async () => {
+    expect((await callLoader("AI 챗봇")).results).toEqual([]);
+    expect(mockedGetSenseiChatAccess).not.toHaveBeenCalled();
 
-    mockedGetActiveSensei.mockResolvedValue({ username: "admin", role: "admin" } as never);
-    const adminResponse = await callLoader("AI 챗봇");
-    expect(adminResponse.results).toEqual([{ type: "menu", name: "AI 챗봇", to: "/chat" }]);
+    mockedGetActiveSensei.mockResolvedValue({ id: 18, username: "sensei", role: "guest" } as never);
+    await callLoader("이벤트");
+    expect(mockedGetSenseiChatAccess).not.toHaveBeenCalled();
+
+    mockedGetSenseiChatAccess.mockResolvedValueOnce({ weeklyQuestionLimit: 50 });
+    expect((await callLoader("AI 챗봇")).results).toEqual([{ type: "menu", name: "AI 챗봇", to: "/chat" }]);
+    expect(mockedGetSenseiChatAccess).toHaveBeenCalledWith(expect.anything(), 18, { ctx: undefined });
+
+    mockedGetSenseiChatAccess.mockResolvedValueOnce(null);
+    expect((await callLoader("AI 챗봇")).results).toEqual([]);
+  });
+
+  it("keeps the other results when the chatbot access cannot be read", async () => {
+    mockedGetActiveSensei.mockResolvedValue({ id: 18, username: "sensei", role: "guest" } as never);
+    mockedGetSenseiChatAccess.mockRejectedValueOnce(new Error("connection refused"));
+
+    expect((await callLoader("A")).results).toEqual([{ type: "menu", name: "AP 플래너", to: "/planner/ap" }]);
+    expect(mockedGetSenseiChatAccess).toHaveBeenCalledTimes(1);
   });
 });

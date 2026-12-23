@@ -7,7 +7,8 @@ import {
   type ChatMessageOutcome,
   type ChatProgressStep,
 } from "~/domain/chat-conversation";
-import { isAdminSensei } from "~/domain/sensei-role";
+import type { ChatAccess } from "~/domain/chat-access";
+import type { ChatQuota } from "~/domain/chat-quota";
 import { getLogger } from "~/lib/observability.server";
 import { type QuestionServiceCall, renderQuestionAnswer, runQuestion } from "~/models/al1s-question.server";
 import {
@@ -25,11 +26,12 @@ import {
 import {
   consentToQuestionMemberData,
   getQuestionMemberDataConsentAt,
+  getSenseiChatAccess,
   revokeQuestionMemberDataConsent,
 } from "~/models/sensei";
 import { getQuestionMemberSnapshot } from "~/views/question-member-snapshot";
 
-type ChatSensei = { id: number; username: string };
+type ChatSensei = { id: number; username: string } & ChatAccess;
 
 export type ChatActionDependencies = {
   getSensei: () => Promise<ChatSensei | null>;
@@ -41,6 +43,7 @@ export type ChatActionDependencies = {
   renderAnswer: (answer: Answer) => Answer;
   startMessage: (input: {
     senseiId: number;
+    weeklyQuestionLimit: number | null;
     conversationUid: string | null;
     question: string;
     personalMode: boolean;
@@ -48,6 +51,7 @@ export type ChatActionDependencies = {
   }) => Promise<StartChatMessageResult>;
   retryMessage: (input: {
     senseiId: number;
+    weeklyQuestionLimit: number | null;
     conversationUid: string;
     messageUid: string;
     personalMode: boolean;
@@ -64,7 +68,7 @@ type ChatMessageIds = { conversationUid: string; messageUid: string };
 type ChatActionReply =
   | { intent: "consent" | "revoke"; ok: boolean }
   | ({ intent: "question"; ok: true; result: Extract<QuestionServiceCall, { ok: true }>["result"] } & ChatMessageIds)
-  | ({ intent: "question"; ok: false; code: ChatErrorCode } & Partial<ChatMessageIds>);
+  | ({ intent: "question"; ok: false; code: ChatErrorCode; resetsAt?: ChatQuota["resetsAt"] } & Partial<ChatMessageIds>);
 
 const UID_MAX_LENGTH = 64;
 
@@ -94,6 +98,7 @@ const startFailureCodes = {
   not_found: "conversation_not_found",
   busy: "conversation_busy",
   not_retryable: "invalid_request",
+  quota_exceeded: "weekly_quota_exceeded",
 } as const satisfies Record<Extract<StartChatMessageResult, { ok: false }>["reason"], ChatErrorCode>;
 
 export async function handleChatAction(request: Request, deps: ChatActionDependencies): Promise<Response> {
@@ -163,17 +168,32 @@ export async function handleChatAction(request: Request, deps: ChatActionDepende
       retryMessageUid !== null && conversationUid !== null
         ? await deps.retryMessage({
             senseiId: sensei.id,
+            weeklyQuestionLimit: sensei.weeklyQuestionLimit,
             conversationUid,
             messageUid: retryMessageUid,
             personalMode,
             now: requestTime,
           })
-        : await deps.startMessage({ senseiId: sensei.id, conversationUid, question, personalMode, now: requestTime });
+        : await deps.startMessage({
+            senseiId: sensei.id,
+            weeklyQuestionLimit: sensei.weeklyQuestionLimit,
+            conversationUid,
+            question,
+            personalMode,
+            now: requestTime,
+          });
   } catch (error) {
     deps.reportError?.("Failed to start an AI chat message", error);
     return reply({ intent: "question", ok: false, code: "service_unavailable" });
   }
-  if (!start.ok) return reply({ intent: "question", ok: false, code: startFailureCodes[start.reason] });
+  if (!start.ok) {
+    return reply({
+      intent: "question",
+      ok: false,
+      code: startFailureCodes[start.reason],
+      ...(start.reason === "quota_exceeded" ? { resetsAt: start.resetsAt } : {}),
+    });
+  }
   const { started } = start;
   const ids: ChatMessageIds = { conversationUid: started.conversationUid, messageUid: started.messageUid };
 
@@ -304,11 +324,20 @@ export async function handleChatAction(request: Request, deps: ChatActionDepende
 export const action = async ({ context, request }: ActionFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const sensei = await getActiveSensei(env, request, ctx);
-  if (!isAdminSensei(sensei)) return new Response("Not Found", { status: 404 });
+  if (!sensei) return new Response("Not Found", { status: 404 });
   const logger = getLogger(env, ctx, { route: "api.chat.action" });
+  let access: ChatAccess | null;
+  try {
+    access = await getSenseiChatAccess(env, sensei.id, { ctx });
+  } catch (error) {
+    logger.error("Failed to read AI chat access", error);
+    return reply({ intent: "question", ok: false, code: "service_unavailable" });
+  }
+  if (!access) return new Response("Not Found", { status: 404 });
+  const chatSensei: ChatSensei = { id: sensei.id, username: sensei.username, ...access };
 
   return handleChatAction(request, {
-    getSensei: async () => sensei,
+    getSensei: async () => chatSensei,
     readConsent: (senseiId) => getQuestionMemberDataConsentAt(env, senseiId, { ctx }),
     consent: (senseiId) => consentToQuestionMemberData(env, senseiId, { ctx }),
     revokeConsent: (senseiId) => revokeQuestionMemberDataConsent(env, senseiId, { ctx }),

@@ -21,6 +21,7 @@ function renderNavigation(
           <NavigationBar
             currentUsername={username}
             isAdmin={false}
+            canUseChat={false}
             currentProfileStudentId={null}
             favoriteNavigationIds={favoriteNavigationIds}
             mobileNavigationIds={["feed", "students"]}
@@ -87,6 +88,7 @@ function renderWithCard(nowCard: NavigationNowCard, collapsed = false): string {
           <NavigationBar
             currentUsername={null}
             isAdmin={false}
+            canUseChat={false}
             currentProfileStudentId={null}
             favoriteNavigationIds={[]}
             mobileNavigationIds={["feed", "students"]}
@@ -192,6 +194,7 @@ function renderProfileRootNavigation(pathname: string): string {
         <NavigationBar
           currentUsername="hellodhlyn"
           isAdmin={false}
+          canUseChat={false}
           currentProfileStudentId={null}
           favoriteNavigationIds={[]}
           mobileNavigationIds={["feed", "students"]}

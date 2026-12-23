@@ -40,6 +40,7 @@ export type NavigationBarContents = {
   hasUnconsumedCoupons: boolean;
   hasUnreadFeedbackReplies: boolean;
   unreadNotificationCount: number;
+  canUseChat: boolean;
   menuBadgeOverrides: Partial<Record<NavigationMenuId, ResolvedMenuBadgeOverride>>;
   nowCard: NavigationNowCard;
 };
@@ -189,7 +190,7 @@ export async function getNavigationBarContents(
     getNavigationBarContentsRaw(publicReadEnv, forceRefresh, ctx),
     userId
       ? getPersonalNavigationState(env, userId, { ctx })
-      : Promise.resolve({ hasUnconsumedCoupons: false, hasUnreadFeedbackReplies: false, unreadNotificationCount: 0 }),
+      : Promise.resolve({ hasUnconsumedCoupons: false, hasUnreadFeedbackReplies: false, unreadNotificationCount: 0, canUseChat: false }),
     getCachedNavigationMenuBadgeOverrides(publicReadEnv, nowDate, ctx),
     loadNowCardPart(
       publicReadEnv,
@@ -247,6 +248,7 @@ export async function getNavigationBarContents(
     hasUnconsumedCoupons: personalNavigation.hasUnconsumedCoupons,
     hasUnreadFeedbackReplies: personalNavigation.hasUnreadFeedbackReplies,
     unreadNotificationCount: personalNavigation.unreadNotificationCount,
+    canUseChat: personalNavigation.canUseChat,
     menuBadgeOverrides,
     nowCard: { now, event: nowEvent, raid: nowRaid },
   };

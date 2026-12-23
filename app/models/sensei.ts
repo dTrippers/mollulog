@@ -2,7 +2,8 @@ import { and, eq, inArray, or, type SQL, type SQLWrapper, sql } from "drizzle-or
 import { nanoid } from "nanoid/non-secure";
 import { type IdentityRepositoryOptions, withIdentityDatabase } from "~/db/postgres/identity";
 import { pgSenseisTable } from "~/db/postgres/schema";
-import type { AccountLabel } from "~/domain/account-label";
+import { type AccountLabel, displayAccountLabels } from "~/domain/account-label";
+import { type ChatAccess, getChatAccess } from "~/domain/chat-access";
 import { postgresUniqueConstraintName } from "~/lib/db";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 
@@ -53,6 +54,30 @@ export async function getSenseiById(
     async (db) => {
       const [row] = await db.select().from(pgSenseisTable).where(eq(pgSenseisTable.id, id)).limit(1);
       return row ? toSenseiModel(row) : null;
+    },
+    options,
+  );
+}
+
+/**
+ * Whether an account may use the AI chatbot, and with what weekly limit. It is read from PostgreSQL, not the session:
+ * a session keeps the account as it was at sign-in, so a change would not apply until the next one.
+ */
+export async function getSenseiChatAccess(
+  env: Env,
+  id: number,
+  options: IdentityRepositoryOptions = {},
+): Promise<ChatAccess | null> {
+  return withIdentityDatabase(
+    env,
+    "chat_access_by_sensei",
+    async (db) => {
+      const [row] = await db
+        .select({ active: pgSenseisTable.active, role: pgSenseisTable.role, labels: pgSenseisTable.labels })
+        .from(pgSenseisTable)
+        .where(eq(pgSenseisTable.id, id))
+        .limit(1);
+      return row ? getChatAccess(row) : null;
     },
     options,
   );
@@ -325,6 +350,6 @@ export function toSenseiModel(row: SenseiRow): Sensei {
     profileVisibility: row.profileVisibility ?? "public",
     growthVisibility: row.growthVisibility ?? false,
     hideRecruitmentOpinions: row.hideRecruitmentOpinions ?? true,
-    labels: row.labels ?? [],
+    labels: displayAccountLabels(row.labels),
   };
 }

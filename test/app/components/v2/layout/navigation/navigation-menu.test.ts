@@ -106,8 +106,8 @@ describe("global navigation catalog", () => {
     expect(getDesktopNavigation(guestOptions).groups.find(({ id }) => id === "ai")?.name).toBe("Arona Intelligence");
   });
 
-  it("shows the chatbot as coming soon to non-admins and opens it only for admins", () => {
-    for (const options of [guestOptions, signedInOptions]) {
+  it("shows the chatbot as coming soon and opens it only for accounts with access", () => {
+    for (const options of [guestOptions, signedInOptions, adminOptions]) {
       const desktopChat = getDesktopNavigation(options)
         .groups.flatMap(({ items }) => items)
         .find(({ to }) => to === "/chat");
@@ -124,14 +124,14 @@ describe("global navigation catalog", () => {
       ).toBe(false);
     }
 
-    const adminChat = getDesktopNavigation(adminOptions)
+    const openChat = getDesktopNavigation({ ...signedInOptions, canUseChat: true })
       .groups.flatMap(({ items }) => items)
       .find(({ to }) => to === "/chat");
-    expect(adminChat).toMatchObject({ name: "AI 챗봇", disabled: false, badgeLabel: undefined });
-    expect(adminChat?.OutlineIcon).not.toBe(
+    expect(openChat).toMatchObject({ name: "AI 챗봇", disabled: false, badgeLabel: undefined });
+    expect(openChat?.OutlineIcon).not.toBe(
       getNavigationCatalog(guestOptions).find(({ menuId }) => menuId === "recruit-recommendation")?.OutlineIcon,
     );
-    expect(getSearchableMenuItems({ currentUsername: "sensei", isAdmin: true })).toContainEqual(
+    expect(getSearchableMenuItems({ currentUsername: "sensei", canUseChat: true })).toContainEqual(
       expect.objectContaining({ id: "ai-question", to: "/chat" }),
     );
     expect(getMobileNavigationItems(guestOptions)).not.toContainEqual(
@@ -356,10 +356,10 @@ describe("global navigation catalog", () => {
     ]);
   });
 
-  it("projects the More groups with the chatbot as coming soon to non-admins", () => {
+  it("projects the More groups with the chatbot as coming soon to accounts without access", () => {
     const guestSections = getMoreNavigationSections(guestOptions);
     const signedInSections = getMoreNavigationSections(signedInOptions);
-    const adminSections = getMoreNavigationSections(adminOptions);
+    const chatSections = getMoreNavigationSections({ ...signedInOptions, canUseChat: true });
 
     expect(guestSections.map(({ name }) => name)).toEqual([
       "게임 정보",
@@ -384,7 +384,7 @@ describe("global navigation catalog", () => {
       ["/chat", true],
     ]);
     expect(signedInSections.find(({ id }) => id === "ai")?.items.at(-1)).toMatchObject({ to: "/chat", disabled: true });
-    expect(adminSections.find(({ id }) => id === "ai")?.items.at(-1)).toMatchObject({ to: "/chat", disabled: false });
+    expect(chatSections.find(({ id }) => id === "ai")?.items.at(-1)).toMatchObject({ to: "/chat", disabled: false });
     expect(signedInSections.map(({ name }) => name)).toEqual([
       "게임 정보",
       "플래너·계산기",
@@ -476,12 +476,12 @@ describe("global navigation catalog", () => {
   it("respects sign-in requirements in shared search and adds personal routes only for a signed-in user", () => {
     const guestItems = getSearchableMenuItems();
     const signedInItems = getSearchableMenuItems({ currentUsername: "sensei" });
-    const adminItems = getSearchableMenuItems({ currentUsername: "sensei", isAdmin: true });
+    const chatItems = getSearchableMenuItems({ currentUsername: "sensei", canUseChat: true });
 
     expect(guestItems.some(({ requiresSignIn }) => requiresSignIn)).toBe(false);
     expect(guestItems.some(({ to }) => to === "/chat")).toBe(false);
     expect(signedInItems.some(({ to }) => to === "/chat")).toBe(false);
-    expect(adminItems).toContainEqual(expect.objectContaining({ id: "ai-question", to: "/chat" }));
+    expect(chatItems).toContainEqual(expect.objectContaining({ id: "ai-question", to: "/chat" }));
     expect(guestItems).toContainEqual(expect.objectContaining({ id: "recruit-recommendation", to: "/ai/recruit" }));
     expect(guestItems.some(({ to }) => to === "/unauthorized")).toBe(false);
     expect(guestItems).toEqual(expect.arrayContaining([expect.objectContaining({ name: "이벤트", to: "/events" })]));

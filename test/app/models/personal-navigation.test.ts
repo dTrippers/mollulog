@@ -5,7 +5,14 @@ import { getPersonalNavigationState } from "~/models/personal-navigation";
 describe("personal navigation query shape", () => {
   it("loads both personal red dots in one PostgreSQL query", async () => {
     const query = jest.fn(async () => ({
-      rows: [{ has_unconsumed_coupons: true, has_unread_feedback_replies: true, unread_notification_count: "3" }],
+      rows: [
+        {
+          has_unconsumed_coupons: true,
+          has_unread_feedback_replies: true,
+          unread_notification_count: "3",
+          account: { active: true, role: "guest", labels: ["chat_early_access"] },
+        },
+      ],
       rowCount: 1,
     }));
     const client = {
@@ -22,6 +29,7 @@ describe("personal navigation query shape", () => {
       hasUnconsumedCoupons: true,
       hasUnreadFeedbackReplies: true,
       unreadNotificationCount: 3,
+      canUseChat: true,
     });
     expect(query).toHaveBeenCalledTimes(1);
     const [statement, values] = query.mock.calls[0] as unknown as [string, unknown[]];

@@ -17,10 +17,11 @@ export const CHAT_TITLE_CODE_POINTS = 100;
 // lost its request and is interrupted.
 export const CHAT_PENDING_STALE_MS = 3 * 60 * 1000;
 
-// Error codes the chat action can return. Every code from `rate_limited` down to `consent_required` can also be
+// Error codes the chat action can return. `ChatMessageFailureCode` lists the ones that can also be
 // stored on a message; `network` exists only on the client.
 export type ChatErrorCode =
   | "rate_limited"
+  | "weekly_quota_exceeded"
   | "service_unavailable"
   | FailureCode
   | "member_data_unavailable"
@@ -33,7 +34,7 @@ export type ChatErrorCode =
 
 export type ChatMessageFailureCode = Exclude<
   ChatErrorCode,
-  "rate_limited" | "session_expired" | "conversation_not_found" | "conversation_busy" | "network"
+  "rate_limited" | "weekly_quota_exceeded" | "session_expired" | "conversation_not_found" | "conversation_busy" | "network"
 >;
 
 export type ChatMessageStatus = "pending" | AnswerStatus | "failed";

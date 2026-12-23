@@ -55,6 +55,7 @@ function renderMore(setMobileNavigationIds: jest.Mock) {
       hasUnconsumedCoupons: false,
       hasUnreadFeedbackReplies: false,
       unreadNotificationCount: 0,
+      canUseChat: false,
       menuBadgeOverrides: {},
     },
   });

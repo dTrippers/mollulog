@@ -1,7 +1,9 @@
+import { countChatQuestions, lockChatUsage, type SqlQuery } from "@dtrippers/mollulog-sdk";
 import { and, asc, desc, eq, gte } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { pgChatConversationsTable, pgChatMessagesTable } from "~/db/postgres/schema";
 import {
+  CHAT_PENDING_STALE_MS,
   type ChatConversation,
   type ChatConversationSummary,
   type ChatMessage,
@@ -14,6 +16,7 @@ import {
   parseChatMessageFailureCode,
   parseChatMessageStatus,
 } from "~/domain/chat-conversation";
+import { type ChatQuota, getChatQuotaWeek } from "~/domain/chat-quota";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
 
 export type PostgresChatOptions = {
@@ -31,7 +34,8 @@ export type StartedChatMessage = {
 
 export type StartChatMessageResult =
   | { ok: true; started: StartedChatMessage }
-  | { ok: false; reason: "not_found" | "busy" | "not_retryable" };
+  | { ok: false; reason: "not_found" | "busy" | "not_retryable" }
+  | { ok: false; reason: "quota_exceeded"; resetsAt: ChatQuota["resetsAt"] };
 
 type ChatDatabase = NodePgDatabase;
 type ChatTransaction = Parameters<Parameters<ChatDatabase["transaction"]>[0]>[0];
@@ -40,14 +44,15 @@ type ChatMessageReader = Pick<ChatDatabase, "select">;
 async function withChatDatabase<T>(
   env: Pick<Env, "HYPERDRIVE">,
   operationName: string,
-  operation: (db: ChatDatabase) => Promise<T>,
+  operation: (db: ChatDatabase, query: SqlQuery) => Promise<T>,
   options: PostgresChatOptions = {},
 ): Promise<T> {
   const { createClient = createPostgresClient, ctx } = options;
   return withPostgresClient(
     env,
     async (client) => {
-      const run = () => operation(drizzle(client));
+      const query: SqlQuery = async (text, params) => (await client.query(text, [...params])).rows;
+      const run = () => operation(drizzle(client), query);
       return ctx ? ctx.tracing.enterSpan(`postgres.chat.${operationName}`, run) : run();
     },
     createClient,
@@ -203,6 +208,40 @@ async function lockConversation(tx: ChatTransaction, senseiId: number, conversat
   return conversation ?? null;
 }
 
+function countWeeklyQuestions(query: SqlQuery, senseiId: number, now: Date): Promise<number> {
+  return countChatQuestions(query, senseiId, {
+    answeredSince: getChatQuotaWeek(now).startsAt,
+    pendingSince: new Date(now.getTime() - CHAT_PENDING_STALE_MS).toISOString(),
+  });
+}
+
+// Refuses a question over the weekly limit. The lock lasts until the question is stored or refused, so questions sent
+// at once in several conversations cannot all take the last one. `query` must run in the caller's transaction.
+async function refuseOverWeeklyLimit(
+  query: SqlQuery,
+  input: { senseiId: number; weeklyQuestionLimit: number | null; now: Date },
+): Promise<Extract<StartChatMessageResult, { reason: "quota_exceeded" }> | null> {
+  if (input.weeklyQuestionLimit === null) return null;
+  await lockChatUsage(query, input.senseiId);
+  const used = await countWeeklyQuestions(query, input.senseiId, input.now);
+  if (used < input.weeklyQuestionLimit) return null;
+  return { ok: false, reason: "quota_exceeded", resetsAt: getChatQuotaWeek(input.now).resetsAt };
+}
+
+export async function readPostgresChatQuota(
+  env: Pick<Env, "HYPERDRIVE">,
+  input: { senseiId: number; weeklyQuestionLimit: number | null; now: Date },
+  options: PostgresChatOptions = {},
+): Promise<ChatQuota> {
+  const used = await withChatDatabase(
+    env,
+    "read_quota",
+    (_db, query) => countWeeklyQuestions(query, input.senseiId, input.now),
+    options,
+  );
+  return { limit: input.weeklyQuestionLimit, used, resetsAt: getChatQuotaWeek(input.now).resetsAt };
+}
+
 async function touchConversation(tx: ChatTransaction, conversationId: number, now: Date) {
   await tx
     .update(pgChatConversationsTable)
@@ -213,18 +252,27 @@ async function touchConversation(tx: ChatTransaction, conversationId: number, no
 // Appends a pending message to the sensei's conversation, or creates a conversation titled by the question.
 export async function startPostgresChatMessage(
   env: Pick<Env, "HYPERDRIVE">,
-  input: { senseiId: number; conversationUid: string | null; question: string; personalMode: boolean; now: Date },
+  input: {
+    senseiId: number;
+    weeklyQuestionLimit: number | null;
+    conversationUid: string | null;
+    question: string;
+    personalMode: boolean;
+    now: Date;
+  },
   options: PostgresChatOptions = {},
 ): Promise<StartChatMessageResult> {
   return withChatDatabase(
     env,
     "start_message",
-    (db) =>
+    (db, query) =>
       db.transaction(async (tx): Promise<StartChatMessageResult> => {
         const { senseiId, question, personalMode, now } = input;
         let conversation: { id: number; uid: string } | null;
         let previousMessages: ChatMessage[] = [];
         if (input.conversationUid === null) {
+          const refused = await refuseOverWeeklyLimit(query, input);
+          if (refused) return refused;
           [conversation] = await tx
             .insert(pgChatConversationsTable)
             .values({
@@ -243,6 +291,8 @@ export async function startPostgresChatMessage(
           if (previousMessages.some((message) => isChatMessageInProgress(message, now))) {
             return { ok: false, reason: "busy" };
           }
+          const refused = await refuseOverWeeklyLimit(query, input);
+          if (refused) return refused;
           await touchConversation(tx, conversation.id, now);
         }
         const messageUid = crypto.randomUUID();
@@ -268,13 +318,20 @@ export async function startPostgresChatMessage(
 // Returns a failed or interrupted message to pending so that its stored question is asked again in place.
 export async function retryPostgresChatMessage(
   env: Pick<Env, "HYPERDRIVE">,
-  input: { senseiId: number; conversationUid: string; messageUid: string; personalMode: boolean; now: Date },
+  input: {
+    senseiId: number;
+    weeklyQuestionLimit: number | null;
+    conversationUid: string;
+    messageUid: string;
+    personalMode: boolean;
+    now: Date;
+  },
   options: PostgresChatOptions = {},
 ): Promise<StartChatMessageResult> {
   return withChatDatabase(
     env,
     "retry_message",
-    (db) =>
+    (db, query) =>
       db.transaction(async (tx): Promise<StartChatMessageResult> => {
         const { senseiId, conversationUid, messageUid, personalMode, now } = input;
         const conversation = await lockConversation(tx, senseiId, conversationUid);
@@ -288,6 +345,8 @@ export async function retryPostgresChatMessage(
         if (!isChatMessageRetryable(target, now)) {
           return { ok: false, reason: isChatMessageInProgress(target, now) ? "busy" : "not_retryable" };
         }
+        const refused = await refuseOverWeeklyLimit(query, input);
+        if (refused) return refused;
         await tx
           .update(pgChatMessagesTable)
           .set({

@@ -13,11 +13,12 @@ import {
   type ChatProgressStep,
   chatConversationTitle,
 } from "~/domain/chat-conversation";
-import { isAdminSensei } from "~/domain/sensei-role";
+import type { ChatAccess } from "~/domain/chat-access";
+import type { ChatQuota } from "~/domain/chat-quota";
 import { getLogger } from "~/lib/observability.server";
 import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question-contract";
-import { listChatConversations, readChatConversation } from "~/models/chat-conversation";
-import { getQuestionMemberDataConsentAt } from "~/models/sensei";
+import { listChatConversations, readChatConversation, readChatQuota } from "~/models/chat-conversation";
+import { getQuestionMemberDataConsentAt, getSenseiChatAccess } from "~/models/sensei";
 import { renderQuestionAnswer } from "~/models/al1s-question.server";
 import { ChatAurora } from "./chat._components/ChatAurora";
 import { ChatHeader, ChatHistoryPanel } from "./chat._components/ChatHistoryPanel";
@@ -41,7 +42,7 @@ import {
 } from "./chat._components/QuestionChat";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
-type ChatSensei = { id: number; username: string; role: "guest" | "app_developer" | "admin" };
+type ChatSensei = { id: number } & ChatAccess;
 type ChatPageData = {
   isSignedIn: boolean;
   initialConsent: boolean;
@@ -49,6 +50,7 @@ type ChatPageData = {
   conversations: ChatConversationSummary[];
   selectedUid: string | null;
   selectedConversation: ChatConversation | null;
+  quota: ChatQuota;
   loadedAt: Date;
 };
 
@@ -71,15 +73,15 @@ export async function loadChatPageData(
   resolveSensei: () => Promise<ChatSensei | null>,
   readConsent: (senseiId: number) => Promise<Date | null>,
   readChatData: (
-    senseiId: number,
+    sensei: ChatSensei,
     conversationUid: string | null,
     loadedAt: Date,
-  ) => Promise<{ conversations: ChatConversationSummary[]; selectedConversation: ChatConversation | null }>,
+  ) => Promise<Pick<ChatPageData, "conversations" | "selectedConversation" | "quota">>,
   conversationUid: string | null,
   reportConsentReadError: (error: unknown) => void = () => undefined,
 ): Promise<ChatPageData> {
   const sensei = await resolveSensei();
-  if (!isAdminSensei(sensei)) throw new Response("Not Found", { status: 404 });
+  if (!sensei) throw new Response("Not Found", { status: 404 });
   let initialConsent = false;
   let consentUnavailable = false;
   try {
@@ -90,7 +92,7 @@ export async function loadChatPageData(
     reportConsentReadError(error);
   }
   const loadedAt = new Date();
-  const { conversations, selectedConversation } = await readChatData(sensei.id, conversationUid, loadedAt);
+  const { conversations, selectedConversation, quota } = await readChatData(sensei, conversationUid, loadedAt);
   return {
     isSignedIn: true,
     initialConsent,
@@ -98,6 +100,7 @@ export async function loadChatPageData(
     conversations,
     selectedUid: conversationUid,
     selectedConversation,
+    quota,
     loadedAt,
   };
 }
@@ -116,16 +119,22 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const logger = getLogger(env, ctx, { route: "chat.loader" });
   const conversationUid = new URL(request.url).searchParams.get("c");
   return loadChatPageData(
-    () => getActiveSensei(env, request, ctx),
+    async () => {
+      const sensei = await getActiveSensei(env, request, ctx);
+      const access = sensei && (await getSenseiChatAccess(env, sensei.id, { ctx }));
+      return access && { id: sensei.id, ...access };
+    },
     (senseiId) => getQuestionMemberDataConsentAt(env, senseiId, { ctx }),
-    async (senseiId, uid, now) => {
-      const [conversations, selectedConversation] = await Promise.all([
+    async ({ id: senseiId, weeklyQuestionLimit }, uid, now) => {
+      const [conversations, selectedConversation, quota] = await Promise.all([
         listChatConversations(env, { senseiId, now, listDays: CHAT_CONVERSATION_LIST_DAYS }, { ctx }),
         uid !== null ? readChatConversation(env, { senseiId, conversationUid: uid }, { ctx }) : Promise.resolve(null),
+        readChatQuota(env, { senseiId, weeklyQuestionLimit, now }, { ctx }),
       ]);
       return {
         conversations,
         selectedConversation: selectedConversation && renderConversationAnswers(selectedConversation),
+        quota,
       };
     },
     conversationUid,

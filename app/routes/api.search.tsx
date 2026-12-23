@@ -8,6 +8,8 @@ import {
   searchGlobalIndex,
   studentSearchTerms,
 } from "~/domain/global-search";
+import { getLogger } from "~/lib/observability.server";
+import { getSenseiChatAccess } from "~/models/sensei";
 import { getAllStudents } from "~/models/student";
 import { formatStudentFullName } from "~/models/student-name";
 import type { TimelineContent } from "~/models/timeline-content";
@@ -63,11 +65,16 @@ function isSearchableTimelineContent(
   return SEARCHABLE_TIMELINE_CONTENT_TYPES.includes(content.contentType as SearchableTimelineContentType);
 }
 
-function getMenuSearchIndexEntries(username?: string | null, isAdmin = false): GlobalSearchEntry<SearchResult>[] {
+function getMenuSearchIndexEntries(
+  username: string | null,
+  isAdmin: boolean,
+  canUseChat: boolean,
+): GlobalSearchEntry<SearchResult>[] {
   return getSearchableMenuItems({
-    currentUsername: username ?? null,
+    currentUsername: username,
     isSignedIn: Boolean(username),
     isAdmin,
+    canUseChat,
   }).map((item) => ({
     terms: { names: [item.name], longNames: [] },
     result: { type: "menu", name: item.name, to: item.to },
@@ -179,6 +186,20 @@ export const loader = async ({ request, context }: LoaderFunctionArgs): Promise<
   const { env, ctx } = context.cloudflare;
   const [index, sensei] = await Promise.all([getSearchIndex(env, ctx), getActiveSensei(env, request)]);
   // Within a match tier, menus come first, then students, then contents.
-  const menuEntries = prepareGlobalSearchEntries(getMenuSearchIndexEntries(sensei?.username, sensei?.role === "admin"));
-  return { results: searchGlobalIndex([...menuEntries, ...index], q, SEARCH_RESULT_LIMIT) };
+  const search = (canUseChat: boolean) => {
+    const menuEntries = getMenuSearchIndexEntries(sensei?.username ?? null, sensei?.role === "admin", canUseChat);
+    return searchGlobalIndex([...prepareGlobalSearchEntries(menuEntries), ...index], q, SEARCH_RESULT_LIMIT);
+  };
+  // The chatbot access is read from the database, so only a search that finds the chatbot reads it.
+  const results = search(sensei !== null);
+  const findsChat = results.some((result) => result.type === "menu" && result.to === "/chat");
+  if (!sensei || !findsChat) return { results };
+  let canUseChat = false;
+  try {
+    canUseChat = (await getSenseiChatAccess(env, sensei.id, { ctx })) !== null;
+  } catch (error) {
+    // Many searches find the chatbot next to other results, which must not be lost with this read.
+    getLogger(env, ctx, { route: "api.search.loader" }).error("Failed to read AI chat access", error);
+  }
+  return { results: canUseChat ? results : search(false) };
 };

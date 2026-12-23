@@ -125,6 +125,7 @@ export type NavigationCatalogOptions = {
   hasUnconsumedCoupons: boolean;
   isSignedIn: boolean;
   isAdmin?: boolean;
+  canUseChat?: boolean;
   currentUsername?: string | null;
   hasRecentNews?: boolean;
   hasUnreadFeedbackReplies?: boolean;
@@ -305,7 +306,7 @@ export function getNavigationCatalog({
   upcomingEvent,
   hasOngoingRaid,
   hasUnconsumedCoupons,
-  isAdmin = false,
+  canUseChat = false,
   currentUsername = null,
   hasRecentNews = false,
   hasUnreadFeedbackReplies = false,
@@ -350,12 +351,12 @@ export function getNavigationCatalog({
     {
       menuId: "ai-question",
       group: "ai",
-      // Only admins can open the chatbot yet. Everyone else sees the entry as coming soon, and search leaves it out.
-      surfaces: isAdmin ? ["desktop", "more", "search"] : ["desktop", "more"],
+      // Only admins and selected accounts can open the chatbot yet. Everyone else sees the entry as coming soon, and search leaves it out.
+      surfaces: canUseChat ? ["desktop", "more", "search"] : ["desktop", "more"],
       to: "/chat",
       name: "AI 챗봇",
-      disabled: !isAdmin,
-      badgeLabel: isAdmin ? undefined : "준비중",
+      disabled: !canUseChat,
+      badgeLabel: canUseChat ? undefined : "준비중",
       OutlineIcon: ChatBubbleLeftRightIconOutline,
       SolidIcon: ChatBubbleLeftRightIconSolid,
       isActive: itemIsActive("ai-question", pathname, currentUsername),
@@ -968,11 +969,13 @@ export function getSearchableMenuItems({
   currentUsername = null,
   isSignedIn = currentUsername !== null,
   isAdmin = false,
+  canUseChat = false,
   menuBadgeOverrides,
 }: {
   currentUsername?: string | null;
   isSignedIn?: boolean;
   isAdmin?: boolean;
+  canUseChat?: boolean;
   menuBadgeOverrides?: Partial<Record<NavigationMenuId, ResolvedMenuBadgeOverride>>;
 } = {}): SearchableMenuItem[] {
   return getNavigationCatalog({
@@ -982,6 +985,7 @@ export function getSearchableMenuItems({
     hasUnconsumedCoupons: false,
     isSignedIn,
     isAdmin,
+    canUseChat,
     currentUsername,
     menuBadgeOverrides,
   })

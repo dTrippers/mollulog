@@ -494,6 +494,7 @@ export default function App() {
             <NavigationBar
               currentUsername={currentUsername}
               isAdmin={isAdmin}
+              canUseChat={navigationBarContents.canUseChat}
               currentProfileStudentId={currentProfileStudentId}
               favoriteNavigationIds={favoriteNavigationIds}
               mobileNavigationIds={mobileNavigationIds}

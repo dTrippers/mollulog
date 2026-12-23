@@ -66,6 +66,7 @@ import { SiteBanner, shouldRenderGlobalSiteBanner } from "./SiteBanner";
 type NavigationBarProps = {
   currentUsername: string | null;
   isAdmin: boolean;
+  canUseChat: boolean;
   currentProfileStudentId: string | null;
   favoriteNavigationIds: string[];
   mobileNavigationIds: MobileNavigationPair;
@@ -357,6 +358,7 @@ function useNavigationFavorites(initialFavoriteIds: string[]) {
 export default function NavigationBar({
   currentUsername,
   isAdmin,
+  canUseChat,
   currentProfileStudentId,
   favoriteNavigationIds,
   mobileNavigationIds,
@@ -388,6 +390,7 @@ export default function NavigationBar({
     hasUnconsumedCoupons,
     isSignedIn: currentUsername !== null,
     isAdmin,
+    canUseChat,
     currentUsername,
     hasRecentNews,
     hasUnreadFeedbackReplies,

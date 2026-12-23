@@ -89,6 +89,7 @@ export default function MoreIndexPage() {
       menuBadgeOverrides: navigationBarContents.menuBadgeOverrides,
       isSignedIn: account !== null,
       isAdmin,
+      canUseChat: navigationBarContents.canUseChat,
       currentUsername: account?.username ?? null,
     }),
   );

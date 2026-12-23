@@ -9,7 +9,7 @@ import {
   pgCommunityPostTagsTable,
   pgSenseisTable,
 } from "~/db/postgres/schema";
-import type { AccountLabel } from "~/domain/account-label";
+import { type AccountLabel, displayAccountLabels } from "~/domain/account-label";
 import type { WalkthroughTimelineRecord } from "~/domain/walkthrough-timeline";
 import { normalizeInstant, type UtcIsoString } from "~/lib/date-time";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
@@ -245,7 +245,7 @@ async function loadAuthors(
         username: author.username,
         profileStudentId: author.profileStudentId ?? null,
         profileVisibility: author.profileVisibility ?? "public",
-        labels: author.labels ?? [],
+        labels: displayAccountLabels(author.labels),
       },
     ]),
   );
@@ -291,7 +291,7 @@ async function loadAllowedAuthorIds(
         username: row.username,
         profileStudentId: row.profileStudentId ?? null,
         profileVisibility: row.profileVisibility ?? "public",
-        labels: row.labels ?? [],
+        labels: displayAccountLabels(row.labels),
       },
     ]),
   );
@@ -442,7 +442,7 @@ export async function getPostgresCommunityFeedPage(
             username: row.senseis.username,
             profileStudentId: row.senseis.profileStudentId ?? null,
             profileVisibility: row.senseis.profileVisibility ?? "public",
-            labels: row.senseis.labels ?? [],
+            labels: displayAccountLabels(row.senseis.labels),
           }
         : undefined;
       const post = mapPost(row.community_posts, author, options.currentUserId);

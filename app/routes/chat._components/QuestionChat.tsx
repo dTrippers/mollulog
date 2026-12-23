@@ -129,6 +129,7 @@ const SUGGESTIONS: Array<{
 
 const ERROR_COPY: Record<ChatErrorCode | "question_too_long", string> = {
   rate_limited: "짧은 시간에 요청이 너무 많았어요.",
+  weekly_quota_exceeded: "이번 주 질문 횟수를 모두 사용했어요. 월요일 오전 4시(한국 시간)부터 다시 질문할 수 있어요.",
   service_unavailable: "지금은 AI 챗봇을 사용할 수 없어요.",
   provider_failure: "지금은 AI 챗봇을 사용할 수 없어요.",
   timeout: "답변하는 데 시간이 너무 오래 걸렸어요. 질문을 더 구체적으로 바꿔서 다시 시도해 주세요.",
@@ -390,6 +391,7 @@ function AssistantTurn({ turn, onRetry }: { turn: QuestionTurn; onRetry: () => v
         {turn.progress?.length ? <SourcesDisclosure steps={turn.progress} /> : null}
         <p className="mt-3 whitespace-pre-wrap break-keep text-sm leading-6 text-v2-fg">{ERROR_COPY[turn.failure]}</p>
         {turn.failure !== "budget_exhausted" &&
+        turn.failure !== "weekly_quota_exceeded" &&
         turn.failure !== "invalid_request" &&
         turn.failure !== "snapshot_too_large" &&
         turn.failure !== "session_expired" &&

@@ -10,9 +10,11 @@ jest.mock("~/models/chat-conversation", () => ({
   completeChatMessage: jest.fn(),
   listChatConversations: jest.fn(),
   readChatConversation: jest.fn(),
+  readChatQuota: jest.fn(),
 }));
 jest.mock("~/models/sensei", () => ({
   getQuestionMemberDataConsentAt: jest.fn(),
+  getSenseiChatAccess: jest.fn(),
   consentToQuestionMemberData: jest.fn(),
   revokeQuestionMemberDataConsent: jest.fn(),
 }));
@@ -23,11 +25,13 @@ import {
   completeChatMessage,
   listChatConversations,
   readChatConversation,
+  readChatQuota,
   startChatMessage,
 } from "~/models/chat-conversation";
 import {
   consentToQuestionMemberData,
   getQuestionMemberDataConsentAt,
+  getSenseiChatAccess,
   revokeQuestionMemberDataConsent,
 } from "~/models/sensei";
 import * as chatResourceRoute from "~/routes/api.chat";
@@ -37,6 +41,9 @@ import { loadChatPageData } from "~/routes/chat";
 
 const now = new Date("2026-10-19T03:04:05.000Z");
 const mockedGetActiveSensei = getActiveSensei as jest.MockedFunction<typeof getActiveSensei>;
+const mockedGetSenseiChatAccess = getSenseiChatAccess as jest.MockedFunction<typeof getSenseiChatAccess>;
+const mockedReadChatQuota = readChatQuota as jest.MockedFunction<typeof readChatQuota>;
+const quota = { limit: 50, used: 3, resetsAt: "2026-10-25T19:00:00.000Z" };
 const mockedGetQuestionMemberDataConsentAt = getQuestionMemberDataConsentAt as jest.MockedFunction<
   typeof getQuestionMemberDataConsentAt
 >;
@@ -102,7 +109,7 @@ function started(previousMessages: ChatMessage[] = [], question = "Question") {
 
 function makeDependencies(overrides: Partial<ChatActionDependencies> = {}): ChatActionDependencies {
   return {
-    getSensei: async () => ({ id: 7, username: "sensei" }),
+    getSensei: async () => ({ id: 7, username: "sensei", weeklyQuestionLimit: 50 }),
     readConsent: async () => new Date("2026-10-01T00:00:00.000Z"),
     consent: async () => new Date(),
     revokeConsent: async () => undefined,
@@ -173,17 +180,14 @@ describe("AI chatbot page and resource action", () => {
 
   it("reads consent fresh for the session account and starts enabled only for a saved timestamp", async () => {
     const readConsent = jest.fn(async (_senseiId: number) => new Date("2026-10-18T00:00:00.000Z"));
-    const readChatData = jest.fn(async () => ({ conversations: [], selectedConversation: null }));
+    const readChatData = jest.fn(async () => ({ conversations: [], selectedConversation: null, quota }));
     await expect(
-      loadChatPageData(async () => ({ id: 18, username: "sensei", role: "admin" }), readConsent, readChatData, null),
+      loadChatPageData(async () => ({ id: 18, weeklyQuestionLimit: 50 }), readConsent, readChatData, null),
     ).resolves.toMatchObject({ isSignedIn: true, initialConsent: true, consentUnavailable: false, conversations: [] });
     expect(readConsent).toHaveBeenCalledWith(18);
     await expect(loadChatPageData(async () => null, readConsent, readChatData, null)).rejects.toMatchObject({
       status: 404,
     });
-    await expect(
-      loadChatPageData(async () => ({ id: 19, username: "guest", role: "guest" }), readConsent, readChatData, null),
-    ).rejects.toMatchObject({ status: 404 });
     expect(readConsent).toHaveBeenCalledTimes(1);
   });
 
@@ -191,11 +195,11 @@ describe("AI chatbot page and resource action", () => {
     const report = jest.fn((_error: unknown) => undefined);
     await expect(
       loadChatPageData(
-        async () => ({ id: 18, username: "sensei", role: "admin" }),
+        async () => ({ id: 18, weeklyQuestionLimit: 50 }),
         async () => {
           throw new Error("database details stay server-side");
         },
-        async () => ({ conversations: [], selectedConversation: null }),
+        async () => ({ conversations: [], selectedConversation: null, quota }),
         null,
         report,
       ),
@@ -203,7 +207,7 @@ describe("AI chatbot page and resource action", () => {
     expect(report).toHaveBeenCalledTimes(1);
   });
 
-  it("returns 404 from the /chat loader for signed-out and guest sessions, but loads admin data", async () => {
+  it("returns 404 from the /chat loader without a session or access, but loads the chat and its quota with access", async () => {
     const env = {} as Env;
     const args = {
       request: new Request("https://mollulog.test/chat"),
@@ -216,11 +220,15 @@ describe("AI chatbot page and resource action", () => {
 
     mockedGetActiveSensei.mockResolvedValue(null);
     await expect(chatPageRoute.loader(args)).rejects.toMatchObject({ status: 404 });
-    mockedGetActiveSensei.mockResolvedValue({ id: 19, username: "guest", role: "guest" } as never);
+    // The session still says admin, but the database no longer gives access.
+    mockedGetActiveSensei.mockResolvedValue({ id: 19, username: "former", role: "admin" } as never);
+    mockedGetSenseiChatAccess.mockResolvedValue(null);
     await expect(chatPageRoute.loader(args)).rejects.toMatchObject({ status: 404 });
     expect(mockedGetQuestionMemberDataConsentAt).not.toHaveBeenCalled();
 
-    mockedGetActiveSensei.mockResolvedValue({ id: 18, username: "admin", role: "admin" } as never);
+    mockedGetActiveSensei.mockResolvedValue({ id: 18, username: "sensei", role: "guest" } as never);
+    mockedGetSenseiChatAccess.mockResolvedValue({ weeklyQuestionLimit: 50 });
+    mockedReadChatQuota.mockResolvedValue(quota);
     await expect(chatPageRoute.loader(args)).resolves.toMatchObject({
       isSignedIn: true,
       initialConsent: true,
@@ -228,7 +236,14 @@ describe("AI chatbot page and resource action", () => {
       conversations: [],
       selectedUid: null,
       selectedConversation: null,
+      quota,
     });
+    expect(mockedGetSenseiChatAccess).toHaveBeenLastCalledWith(env, 18, { ctx: undefined });
+    expect(mockedReadChatQuota).toHaveBeenCalledWith(
+      env,
+      { senseiId: 18, weeklyQuestionLimit: 50, now: expect.any(Date) },
+      { ctx: undefined },
+    );
     expect(mockedGetQuestionMemberDataConsentAt).toHaveBeenCalledWith(env, 18, { ctx: undefined });
     expect(mockedListChatConversations).toHaveBeenCalledWith(
       env,
@@ -237,14 +252,16 @@ describe("AI chatbot page and resource action", () => {
     );
   });
 
-  it("scopes selected conversation reads to the admin session and keeps missing IDs as not found", async () => {
+  it("scopes selected conversation reads to the session and keeps missing IDs as not found", async () => {
     const env = {} as Env;
     const args = {
       request: new Request("https://mollulog.test/chat?c=private-id"),
       context: routeContext(env),
       params: {},
     } as never;
-    mockedGetActiveSensei.mockResolvedValue({ id: 18, username: "admin", role: "admin" } as never);
+    mockedGetActiveSensei.mockResolvedValue({ id: 18, username: "sensei", role: "guest" } as never);
+    mockedGetSenseiChatAccess.mockResolvedValue({ weeklyQuestionLimit: 50 });
+    mockedReadChatQuota.mockResolvedValue(quota);
     mockedGetQuestionMemberDataConsentAt.mockResolvedValue(null);
     mockedListChatConversations.mockResolvedValue([]);
     mockedReadChatConversation.mockResolvedValue(null);
@@ -264,7 +281,7 @@ describe("AI chatbot page and resource action", () => {
     ["question", { intent: "question", question: "Question" }],
     ["consent", { intent: "consent" }],
     ["revoke", { intent: "revoke" }],
-  ])("hides the %s action from signed-out and guest sessions", async (_intent, body) => {
+  ])("hides the %s action from sessions without access", async (_intent, body) => {
     const limiter = { limit: jest.fn(async () => ({ success: true })) };
     const bindingRunQuestion = jest.fn(async (_question: QuestionRequest) => answer);
     const env = { QUESTION_RATE_LIMITER: limiter, AL1S: { runQuestion: bindingRunQuestion } } as unknown as Env;
@@ -277,7 +294,8 @@ describe("AI chatbot page and resource action", () => {
       } as never);
     };
 
-    for (const sensei of [null, { id: 19, username: "guest", role: "guest" }]) {
+    mockedGetSenseiChatAccess.mockResolvedValue(null);
+    for (const sensei of [null, { id: 19, username: "former", role: "admin" }]) {
       limiter.limit.mockClear();
       bindingRunQuestion.mockClear();
       mockedConsentToQuestionMemberData.mockClear();
@@ -304,12 +322,50 @@ describe("AI chatbot page and resource action", () => {
     expect(await response.text()).toBe("Not Found");
   });
 
-  it("runs question, consent, and revoke normally for an admin session", async () => {
+  it("reports the service as unavailable when the access cannot be read", async () => {
+    mockedGetActiveSensei.mockResolvedValue({ id: 18, username: "sensei", role: "guest" } as never);
+    mockedGetSenseiChatAccess.mockRejectedValueOnce(new Error("database details stay server-side"));
+    mockedStartChatMessage.mockClear();
+    const response = await chatResourceRoute.action({
+      request: actionRequest({ intent: "question", question: "Question" }),
+      context: routeContext({} as Env),
+      params: {},
+    } as never);
+
+    expect(await responseBody(response)).toEqual({ intent: "question", ok: false, code: "service_unavailable" });
+    expect(mockedStartChatMessage).not.toHaveBeenCalled();
+  });
+
+  it("refuses a question over the weekly limit without calling AL1S and says when it resets", async () => {
+    const runQuestion = jest.fn(makeDependencies().runQuestion);
+    const refused = { ok: false as const, reason: "quota_exceeded" as const, resetsAt: quota.resetsAt };
+    const dependencies = makeDependencies({
+      runQuestion,
+      startMessage: async () => refused,
+      retryMessage: async () => refused,
+    });
+    for (const body of [
+      { intent: "question", question: "Question" },
+      { intent: "question", conversationUid: "conversation-1", retryMessageUid: "message-1" },
+    ]) {
+      const response = await handleChatAction(actionRequest(body), dependencies);
+      expect(await responseBody(response)).toEqual({
+        intent: "question",
+        ok: false,
+        code: "weekly_quota_exceeded",
+        resetsAt: quota.resetsAt,
+      });
+    }
+    expect(runQuestion).not.toHaveBeenCalled();
+  });
+
+  it("runs question, consent, and revoke normally for an account with access", async () => {
     const limiter = { limit: jest.fn(async (_options: { key: string }) => ({ success: true })) };
     const bindingRunQuestion = jest.fn(async (_question: QuestionRequest) => answer);
     const env = { QUESTION_RATE_LIMITER: limiter, AL1S: { runQuestion: bindingRunQuestion } } as unknown as Env;
     const context = routeContext(env);
     mockedGetActiveSensei.mockResolvedValue({ id: 18, username: "admin", role: "admin" } as never);
+    mockedGetSenseiChatAccess.mockResolvedValue({ weeklyQuestionLimit: 50 });
     mockedConsentToQuestionMemberData.mockResolvedValue(now);
     mockedRevokeQuestionMemberDataConsent.mockResolvedValue(undefined);
     mockedStartChatMessage.mockResolvedValue(started());
@@ -370,7 +426,7 @@ describe("AI chatbot page and resource action", () => {
   it("stores and revokes consent using only the session account", async () => {
     const consent = jest.fn(async (_senseiId: number) => now);
     const revokeConsent = jest.fn(async (_senseiId: number) => undefined);
-    const getSensei = jest.fn(async () => ({ id: 42, username: "session-user" }));
+    const getSensei = jest.fn(async () => ({ id: 42, username: "session-user", weeklyQuestionLimit: 50 }));
     const deps = makeDependencies({ getSensei, consent, revokeConsent });
 
     expect(
@@ -415,7 +471,7 @@ describe("AI chatbot page and resource action", () => {
       ),
     );
     const deps = makeDependencies({
-      getSensei: async () => ({ id: 14, username: "signed-in" }),
+      getSensei: async () => ({ id: 14, username: "signed-in", weeklyQuestionLimit: 50 }),
       runQuestion,
       buildSnapshot,
       startMessage,
@@ -442,6 +498,7 @@ describe("AI chatbot page and resource action", () => {
     expect(limit).toHaveBeenCalledTimes(1);
     expect(startMessage).toHaveBeenCalledWith({
       senseiId: 14,
+      weeklyQuestionLimit: 50,
       conversationUid: "conversation-1",
       question: "Public question",
       personalMode: false,
@@ -489,6 +546,7 @@ describe("AI chatbot page and resource action", () => {
     ).toMatchObject({ intent: "question", ok: true, messageUid: "message-1" });
     expect(retryMessage).toHaveBeenCalledWith({
       senseiId: 7,
+      weeklyQuestionLimit: 50,
       conversationUid: "conversation-1",
       messageUid: "message-1",
       personalMode: false,
@@ -637,7 +695,7 @@ describe("AI chatbot page and resource action", () => {
     };
     const bindingRunQuestion = jest.fn(async (_question: QuestionRequest) => answer);
     const deps = makeDependencies({
-      getSensei: async () => ({ id: 21, username: "member" }),
+      getSensei: async () => ({ id: 21, username: "member", weeklyQuestionLimit: 50 }),
       readConsent: async () => new Date("2026-10-01T00:00:00.000Z"),
       buildSnapshot: async () => snapshot,
       runQuestion: (question) =>
@@ -692,7 +750,7 @@ describe("AI chatbot page and resource action", () => {
 
     const limit = jest.fn(async (_options: { key: string }) => ({ success: true }));
     const noConsent = makeDependencies({
-      getSensei: async () => ({ id: 5, username: "sensei" }),
+      getSensei: async () => ({ id: 5, username: "sensei", weeklyQuestionLimit: 50 }),
       readConsent: async () => null,
       buildSnapshot,
       runQuestion,
@@ -719,7 +777,7 @@ describe("AI chatbot page and resource action", () => {
   it("maps snapshot loading failure to the explicit member-data error", async () => {
     const runQuestion = jest.fn(async () => ({ ok: true as const, result: answer }));
     const deps = makeDependencies({
-      getSensei: async () => ({ id: 5, username: "sensei" }),
+      getSensei: async () => ({ id: 5, username: "sensei", weeklyQuestionLimit: 50 }),
       buildSnapshot: async () => {
         throw new Error("do not expose this");
       },
@@ -763,7 +821,7 @@ describe("AI chatbot page and resource action", () => {
     };
     const runQuestion = jest.fn(async () => ({ ok: true as const, result: answer }));
     const deps = makeDependencies({
-      getSensei: async () => ({ id: 5, username: "sensei" }),
+      getSensei: async () => ({ id: 5, username: "sensei", weeklyQuestionLimit: 50 }),
       buildSnapshot: async (_senseiId: number) => oversized,
       runQuestion,
     });

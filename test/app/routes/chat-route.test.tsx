@@ -8,8 +8,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createMemoryRouter, RouterProvider } from "react-router";
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
-jest.mock("~/models/chat-conversation", () => ({ listChatConversations: jest.fn(), readChatConversation: jest.fn() }));
-jest.mock("~/models/sensei", () => ({ getQuestionMemberDataConsentAt: jest.fn() }));
+jest.mock("~/models/chat-conversation", () => ({ listChatConversations: jest.fn(), readChatConversation: jest.fn(), readChatQuota: jest.fn() }));
+jest.mock("~/models/sensei", () => ({ getQuestionMemberDataConsentAt: jest.fn(), getSenseiChatAccess: jest.fn() }));
 
 import type { ChatConversation, ChatMessage } from "~/domain/chat-conversation";
 import ChatRoute from "~/routes/chat";
@@ -104,6 +104,7 @@ function setUp() {
             })),
             selectedUid: uid,
             selectedConversation: uid ? (conversations.get(uid) ?? null) : null,
+            quota: { limit: 50, used: 0, resetsAt: "2026-12-27T19:00:00.000Z" },
             loadedAt: new Date(),
           };
         },
@@ -249,6 +250,21 @@ describe("AI chat page", () => {
     await waitFor(() => expect(asks).toHaveLength(2));
     expect(asks[1].body).toMatchObject({ conversationUid: "a", retryMessageUid: "a-m1" });
     expect(document.querySelectorAll("article")).toHaveLength(1);
+  });
+
+  it("says when questions are available again over the weekly limit and offers no retry", async () => {
+    const { router, asks } = setUp();
+    render(<RouterProvider router={router} />);
+    await ask("한도를 넘긴 질문");
+    await asks[0].write({
+      type: "result",
+      intent: "question",
+      ok: false,
+      code: "weekly_quota_exceeded",
+      resetsAt: "2026-12-27T19:00:00.000Z",
+    });
+    await screen.findAllByText(/월요일 오전 4시\(한국 시간\)부터/);
+    expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
   });
 
   it("keeps the screen of the current question when an earlier question starts late", async () => {

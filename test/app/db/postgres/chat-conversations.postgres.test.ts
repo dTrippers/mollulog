@@ -7,6 +7,7 @@ import {
   completePostgresChatMessage,
   listPostgresChatConversations,
   readPostgresChatConversation,
+  readPostgresChatQuota,
   retryPostgresChatMessage,
   startPostgresChatMessage,
 } from "~/db/postgres/chat-conversations";
@@ -46,8 +47,18 @@ function at(seconds: number) {
   return new Date(Date.UTC(2026, 9, 29, 3, 0, seconds));
 }
 
-async function start(conversationUid: string | null, question: string, now: Date, senseiId = 1) {
-  return startPostgresChatMessage(env, { senseiId, conversationUid, question, personalMode: false, now }, options);
+async function start(
+  conversationUid: string | null,
+  question: string,
+  now: Date,
+  senseiId = 1,
+  weeklyQuestionLimit: number | null = null,
+) {
+  return startPostgresChatMessage(
+    env,
+    { senseiId, weeklyQuestionLimit, conversationUid, question, personalMode: false, now },
+    options,
+  );
 }
 
 describeDatabase("chat conversations on PostgreSQL", () => {
@@ -58,6 +69,9 @@ describeDatabase("chat conversations on PostgreSQL", () => {
     await admin.query(`SET search_path TO ${schema}`);
     await admin.query(migration);
     await admin.query(progressMigration);
+    // The weekly limit locks the account row; nothing else of the table is read here.
+    await admin.query("CREATE TABLE senseis (id integer PRIMARY KEY)");
+    await admin.query("INSERT INTO senseis (id) VALUES (71), (72), (73)");
   });
 
   afterAll(async () => {
@@ -171,6 +185,7 @@ describeDatabase("chat conversations on PostgreSQL", () => {
         env,
         {
           senseiId: 3,
+          weeklyQuestionLimit: null,
           conversationUid: own.started.conversationUid,
           messageUid: own.started.messageUid,
           personalMode: false,
@@ -273,7 +288,7 @@ describeDatabase("chat conversations on PostgreSQL", () => {
     const retry = (now: Date, uid = messageUid) =>
       retryPostgresChatMessage(
         env,
-        { senseiId: 4, conversationUid, messageUid: uid, personalMode: true, now },
+        { senseiId: 4, weeklyQuestionLimit: null, conversationUid, messageUid: uid, personalMode: true, now },
         options,
       );
 
@@ -330,5 +345,71 @@ describeDatabase("chat conversations on PostgreSQL", () => {
     );
     const { rows } = await admin.query("SELECT status, run_id FROM chat_messages WHERE uid = $1", [messageUid]);
     expect(rows).toEqual([{ status: "answered", run_id: "run-a" }]);
+  });
+
+  async function finish(messageUid: string, now: Date, status: "answered" | "insufficient_evidence" | "failed") {
+    await completePostgresChatMessage(
+      env,
+      {
+        messageUid,
+        outcome:
+          status === "failed"
+            ? { status, failureCode: "timeout", runId: null }
+            : { status, answer, runId: "run-quota" },
+        now,
+      },
+      options,
+    );
+  }
+
+  it("counts answers and waiting questions of the week, but not failures, other weeks, or other accounts", async () => {
+    // 2026-10-29 is a Thursday, so its week starts on Monday 2026-10-26 04:00 KST.
+    const lastWeek = await start(null, "Last week", new Date("2026-10-25T18:00:00.000Z"), 71);
+    const answered = await start(null, "Answered", at(0), 71);
+    const lacking = await start(null, "Lacking", at(0), 71);
+    const failed = await start(null, "Failed", at(0), 71);
+    const other = await start(null, "Other account", at(0), 72);
+    if (!lastWeek.ok || !answered.ok || !lacking.ok || !failed.ok || !other.ok) throw new Error("should start");
+    await finish(lastWeek.started.messageUid, new Date("2026-10-25T18:59:59.000Z"), "answered");
+    await finish(answered.started.messageUid, at(1), "answered");
+    await finish(lacking.started.messageUid, at(1), "insufficient_evidence");
+    await finish(failed.started.messageUid, at(1), "failed");
+    await start(null, "Waiting", at(2), 71);
+
+    const quota = (now: Date) => readPostgresChatQuota(env, { senseiId: 71, weeklyQuestionLimit: 50, now }, options);
+    await expect(quota(at(3))).resolves.toEqual({ limit: 50, used: 3, resetsAt: "2026-11-01T19:00:00.000Z" });
+    // The waiting question is lost after the window and stops counting.
+    await expect(quota(new Date(at(2).getTime() + CHAT_PENDING_STALE_MS + 1))).resolves.toMatchObject({ used: 2 });
+    await expect(quota(new Date("2026-11-01T19:00:00.000Z"))).resolves.toMatchObject({ used: 0 });
+
+    // At the limit a new question and a retry are both refused and nothing is stored.
+    const refused = { ok: false, reason: "quota_exceeded", resetsAt: "2026-11-01T19:00:00.000Z" };
+    await expect(start(null, "Over", at(3), 71, 3)).resolves.toEqual(refused);
+    await expect(start(answered.started.conversationUid, "Over", at(3), 71, 3)).resolves.toEqual(refused);
+    const retry = (weeklyQuestionLimit: number | null) =>
+      retryPostgresChatMessage(
+        env,
+        {
+          senseiId: 71,
+          weeklyQuestionLimit,
+          conversationUid: failed.started.conversationUid,
+          messageUid: failed.started.messageUid,
+          personalMode: false,
+          now: at(3),
+        },
+        options,
+      );
+    await expect(retry(3)).resolves.toEqual(refused);
+    await expect(quota(at(3))).resolves.toMatchObject({ used: 3 });
+    await expect(retry(4)).resolves.toMatchObject({ ok: true });
+    await expect(quota(at(4))).resolves.toMatchObject({ used: 4 });
+  });
+
+  it("lets only one of several questions sent at once take the last one", async () => {
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, index) => start(null, `At once ${index}`, at(0), 73, 1)),
+    );
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok && result.reason === "quota_exceeded")).toHaveLength(5);
   });
 });

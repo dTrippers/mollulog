@@ -1,6 +1,19 @@
+// The labels shown to everyone next to an account, such as the check badge of the official account.
 export const ACCOUNT_LABELS = ["official"] as const;
 
 export type AccountLabel = (typeof ACCOUNT_LABELS)[number];
+
+// The labels that open a feature to an account. Nobody else may see which accounts have one.
+export const ACCOUNT_ACCESS_LABELS = ["chat_early_access"] as const;
+
+export type AccountAccessLabel = (typeof ACCOUNT_ACCESS_LABELS)[number];
+
+/** What `senseis.labels` holds. Read it as `displayAccountLabels` wherever the labels can reach a browser. */
+export type StoredAccountLabel = AccountLabel | AccountAccessLabel;
+
+export function displayAccountLabels(stored: readonly StoredAccountLabel[] | null | undefined): AccountLabel[] {
+  return ACCOUNT_LABELS.filter((label) => stored?.includes(label));
+}
 
 export type AccountLabelPresentation = {
   label: AccountLabel;
