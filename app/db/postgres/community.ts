@@ -1146,7 +1146,10 @@ export async function createPostgresContentSubcomment(
   return createPostgresCommunityComment(env, userId, parentCommentUid, body, visibility, parentCommentUid, options);
 }
 
-/** Updates a root event opinion and resets its classifier state atomically. */
+/**
+ * Updates a root event opinion. A changed text resets its classifier state atomically and returns a job; an edit that
+ * leaves the text as it is keeps the state and returns none.
+ */
 export async function updatePostgresContentOpinion(
   env: Env,
   userId: number,
@@ -1161,30 +1164,41 @@ export async function updatePostgresContentOpinion(
     startAt != null
       ? sql`${pgCommunityPostsTable.createdAt} >= ${new Date(startAt).toISOString()}::timestamptz`
       : sql`FALSE`;
-  const [updated] = await withCommunityDatabase(
+  const blocks: CommunityPostBlock[] = [{ type: "plaintext", text: body }];
+  const opinion = and(
+    eq(pgCommunityPostsTable.uid, postUid),
+    eq(pgCommunityPostsTable.userId, userId),
+    eq(pgCommunityPostsTable.subjectContentUid, contentId),
+    eq(pgCommunityPostsTable.postType, "event_opinion"),
+  );
+  return withCommunityDatabase(
     env,
     "update_content_opinion",
     (db) =>
-      db
-        .update(pgCommunityPostsTable)
-        .set({
-          visibility: visibility === "private" ? "private" : "public",
-          blocks: [{ type: "plaintext", text: body }],
-          recruitmentClassification: sql`CASE WHEN ${eligible} THEN 'pending' ELSE NULL END`,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(pgCommunityPostsTable.uid, postUid),
-            eq(pgCommunityPostsTable.userId, userId),
-            eq(pgCommunityPostsTable.subjectContentUid, contentId),
-            eq(pgCommunityPostsTable.postType, "event_opinion"),
-          ),
-        )
-        .returning({ classification: pgCommunityPostsTable.recruitmentClassification }),
+      db.transaction(async (tx) => {
+        // The row lock keeps another edit from changing the text between this comparison and the update.
+        const [current] = await tx
+          .select({ textUnchanged: sql<boolean>`${eq(pgCommunityPostsTable.blocks, blocks)}` })
+          .from(pgCommunityPostsTable)
+          .where(opinion)
+          .for("update");
+        if (!current) return null;
+        const [updated] = await tx
+          .update(pgCommunityPostsTable)
+          .set({
+            visibility: visibility === "private" ? "private" : "public",
+            blocks,
+            ...(current.textUnchanged
+              ? {}
+              : { recruitmentClassification: sql`CASE WHEN ${eligible} THEN 'pending' ELSE NULL END` }),
+            updatedAt: new Date(),
+          })
+          .where(opinion)
+          .returning({ classification: pgCommunityPostsTable.recruitmentClassification });
+        return !current.textUnchanged && updated?.classification === "pending" ? { postUid, body } : null;
+      }),
     options,
   );
-  return updated?.classification === "pending" ? { postUid, body } : null;
 }
 
 export async function completePostgresContentOpinionClassification(

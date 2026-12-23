@@ -51,6 +51,7 @@ import {
   trackGoogleAnalyticsEvent,
   trackGoogleAnalyticsEventOncePerPage,
 } from "~/lib/google-analytics-events.client";
+import { sendAfter, sendOnLeave, useFlushOnLeave } from "~/lib/leave-save";
 import { cn } from "~/lib/utils";
 import type { FurnitureInventoryActionResult, FurnitureInventorySaveJob } from "./action-data";
 import { FurnitureQuantityField } from "./FurnitureQuantityField";
@@ -133,6 +134,9 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
   const queueRef = useRef<FurnitureInventorySaveJob[]>([]);
   const activeJobRef = useRef<FurnitureInventorySaveJob | null>(null);
   const activeJobSubmittedRef = useRef(false);
+  // Settles when the running save and the reload after it are done, also after the screen is gone.
+  const activeSaveRef = useRef<Promise<unknown>>(Promise.resolve());
+  const sentOnLeaveRef = useRef(new Map<string, number>());
   const timerRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const savedToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Set when a save lands; the saved toast shows once nothing is left to save.
@@ -219,14 +223,16 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
     activeJobRef.current = job;
     activeJobSubmittedRef.current = false;
     setSaveStates((current) => ({ ...current, [job.furnitureUid]: { kind: "saving" } }));
-    fetcher.submit(
-      {
-        operation: "set",
-        requestId: job.requestId,
-        furnitureUid: job.furnitureUid,
-        quantity: job.quantity,
-      },
-      { action: "/furniture", method: "post", encType: "application/json" },
+    activeSaveRef.current = Promise.resolve(
+      fetcher.submit(
+        {
+          operation: "set",
+          requestId: job.requestId,
+          furnitureUid: job.furnitureUid,
+          quantity: job.quantity,
+        },
+        { action: "/furniture", method: "post", encType: "application/json" },
+      ),
     );
   }, [clearSavedToastTimer, fetcher]);
 
@@ -331,6 +337,37 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
     });
   }, [view]);
 
+  // Sends every value the server has not confirmed when the screen is left. This stays above the effect below, whose
+  // cleanup forgets the debounce timers.
+  useFlushOnLeave((reason) => {
+    if (!signedIn) return;
+    const active = activeJobRef.current;
+    const unsent = new Map<string, number>();
+    // A running save survives a screen change, but the browser may drop it with the page.
+    if (reason === "pagehide" && active) unsent.set(active.furnitureUid, active.quantity);
+    for (const job of queueRef.current) unsent.set(job.furnitureUid, job.quantity);
+    const failedUids = Object.entries(saveStatesRef.current)
+      .filter(([, state]) => state.kind === "error")
+      .map(([uid]) => uid);
+    for (const uid of [...failedUids, ...timerRef.current.keys()]) {
+      const draftValue = draftValuesRef.current[uid] ?? "";
+      if (isValidFurnitureInventoryQuantityInput(draftValue)) unsent.set(uid, Number(draftValue.trim()));
+    }
+
+    for (const [furnitureUid, quantity] of unsent) {
+      const overlaps = active?.furnitureUid === furnitureUid;
+      if (sentOnLeaveRef.current.get(furnitureUid) === quantity) continue;
+      if (!overlaps && ownedQuantitiesRef.current[furnitureUid] === quantity) continue;
+      if (reason === "unmount" && overlaps && active.quantity === quantity) continue;
+      sentOnLeaveRef.current.set(furnitureUid, quantity);
+      const body = { operation: "set", requestId: makeRequestId(), furnitureUid, quantity };
+      // The fetcher posts to the route's data URL, which runs the action without rendering the page.
+      const send = () => sendOnLeave("/furniture.data", body);
+      if (reason === "unmount" && overlaps) sendAfter(activeSaveRef.current, send);
+      else send();
+    }
+  });
+
   useEffect(
     () => () => {
       for (const timer of timerRef.current.values()) clearTimeout(timer);
@@ -400,6 +437,7 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
     (furnitureUid: string, value: string) => {
       // Whitespace alone is an empty field, the same as the validation and the save queue read it.
       const empty = value.trim() === "";
+      sentOnLeaveRef.current.delete(furnitureUid);
       if (!empty) pendingUnregisteredClearUidsRef.current.delete(furnitureUid);
       draftValuesRef.current = { ...draftValuesRef.current, [furnitureUid]: value };
       setDraftValues((current) => ({ ...current, [furnitureUid]: value }));

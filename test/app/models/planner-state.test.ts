@@ -71,6 +71,47 @@ describe("planner state model", () => {
     expect(document.pyroxene).toBeDefined();
   });
 
+  it("lets a save made while leaving pass the running one in either order, never writing back the older entry", async () => {
+    const entry = (heldEleph: number) => ({
+      progress: {
+        currentTier: 3,
+        heldEleph,
+        cumulativeScore: 0,
+        equipmentTier: 1,
+        heldEquipmentCurrency: 0,
+        clearedStageUids: [],
+      },
+      goals: {
+        targetTier: null,
+        shopCurrencyMode: "linked" as const,
+        manualShopCurrency: 0,
+        targetScore: null,
+        averageScore: null,
+        targetEquipmentTier: null,
+      },
+    });
+    const [base, running, newer] = [entry(1), entry(2), entry(3)];
+    const stored = async (order: "running-first" | "leaving-first") => {
+      const client = createClient();
+      const options = { createClient: () => client as unknown as Client };
+      await saveJankenPlannerEntry(env, 7, "shop-1", base, null, options);
+      const saveRunning = () => saveJankenPlannerEntry(env, 7, "shop-1", running, base, options);
+      const saveLeaving = () =>
+        saveJankenPlannerEntry(env, 7, "shop-1", newer, base, { ...options, unconfirmed: running });
+      if (order === "running-first") {
+        await saveRunning();
+        await saveLeaving();
+      } else {
+        await saveLeaving();
+        await expect(saveRunning()).rejects.toBeInstanceOf(PlannerStateRevisionConflictError);
+      }
+      return (await getPlannerState(env, 7, options)).jankenProgress["shop-1"];
+    };
+
+    await expect(stored("running-first")).resolves.toEqual(newer);
+    await expect(stored("leaving-first")).resolves.toEqual(newer);
+  });
+
   describe("saving the card game plan", () => {
     const plan = (sweeps: number, editedAt?: number) => ({
       games: [{ progress: 21, done: false }],

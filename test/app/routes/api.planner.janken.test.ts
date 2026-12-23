@@ -26,6 +26,15 @@ beforeEach(() => {
 });
 
 describe("janken planner API", () => {
+  it("rejects an unconfirmed entry that is not an object before saving", async () => {
+    const request = new Request("https://mollulog.test/api/planner/janken", {
+      method: "POST",
+      body: JSON.stringify({ shopStateUid: "shop-1", base: null, entry: {}, unconfirmed: "entry" }),
+    });
+    const result = await action({ context: { cloudflare: { env, ctx } }, request } as never);
+    expect(result).toMatchObject({ init: { status: 400 } });
+  });
+
   it("returns invalid normalized entries as HTTP 400 with the public validation copy", async () => {
     const result = await action(actionArgs({ progress: { currentTier: 0 }, goals: {} }));
 
