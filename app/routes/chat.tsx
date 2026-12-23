@@ -14,6 +14,7 @@ import {
   chatConversationTitle,
 } from "~/domain/chat-conversation";
 import type { ChatAccess } from "~/domain/chat-access";
+import type { ChatAnswerFeedback } from "~/domain/chat-feedback";
 import type { ChatQuota } from "~/domain/chat-quota";
 import { getLogger } from "~/lib/observability.server";
 import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question-contract";
@@ -22,6 +23,7 @@ import { getQuestionMemberDataConsentAt, getSenseiChatAccess } from "~/models/se
 import { renderQuestionAnswer } from "~/models/al1s-question.server";
 import { ChatAurora } from "./chat._components/ChatAurora";
 import { ChatHeader, ChatHistoryPanel } from "./chat._components/ChatHistoryPanel";
+import { type ChatFeedbackOutcome, useChatAnswerFeedback } from "./chat._components/AnswerFeedback";
 import { mapChatActionErrorCode, postChatAction } from "./chat._components/chat-client";
 import {
   addInFlightChatSends,
@@ -39,6 +41,7 @@ import {
   type ChatInput,
   QuestionChat,
   type QuestionChatActionResult,
+  SESSION_EXPIRED_COPY,
 } from "./chat._components/QuestionChat";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
@@ -205,6 +208,20 @@ export default function ChatRoute() {
       return false;
     }
   };
+  // A rating changes nothing the page data shows, so it does not read the page again.
+  const onFeedback = async (messageUid: string, feedback: ChatAnswerFeedback | null): Promise<ChatFeedbackOutcome> => {
+    try {
+      const result = await postChatAction<{ intent: "feedback"; ok: boolean; code?: string }>({
+        intent: "feedback",
+        messageUid,
+        feedback,
+      });
+      return result.ok ? { ok: true } : { ok: false, sessionExpired: result.code === "session_expired" };
+    } catch (error) {
+      return { ok: false, sessionExpired: mapChatActionErrorCode(error) === "session_expired" };
+    }
+  };
+  const answerFeedback = useChatAnswerFeedback({ send: onFeedback, sessionExpiredCopy: SESSION_EXPIRED_COPY });
   const onAsk = async (input: ChatInput, handlers: ChatAskHandlers): Promise<QuestionChatActionResult> => {
     const requestId = crypto.randomUUID();
     const savedConversation = pageData.conversations.find((conversation) => conversation.uid === input.conversationUid);
@@ -332,6 +349,7 @@ export default function ChatRoute() {
               consentUnavailable={pageData.consentUnavailable}
               onConsent={onConsent}
               onAsk={onAsk}
+              answerFeedback={answerFeedback}
               initialConversationUid={pageData.selectedUid}
               initialMessages={pageData.selectedConversation?.messages ?? []}
               liveProgress={liveProgress}

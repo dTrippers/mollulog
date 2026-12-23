@@ -39,6 +39,7 @@ import {
   chatAnswerCopyText,
   isChatMessageInterrupted,
 } from "~/domain/chat-conversation";
+import type { ChatAnswerFeedback } from "~/domain/chat-feedback";
 import { type ChatQuota, chatQuotaState } from "~/domain/chat-quota";
 import { getContentScrollContainer } from "~/lib/content-scroll-restoration";
 import { formatInstant } from "~/lib/date-time";
@@ -46,6 +47,13 @@ import { cn } from "~/lib/utils";
 import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question-contract";
 import { bossImageUrl } from "~/models/assets";
 import { AnswerBlocks, revealProps } from "./AnswerBlocks";
+import {
+  AnswerFeedbackButtons,
+  AnswerFeedbackDetail,
+  type AnswerFeedbackBinding,
+  answerActionClassName,
+  type ChatAnswerFeedbackState,
+} from "./AnswerFeedback";
 import { AnswerLinks } from "./AnswerLinks";
 import { ChatQuotaLine } from "./ChatQuotaLine";
 import {
@@ -80,6 +88,8 @@ export type QuestionTurn = {
     Extract<QuestionRunResult, { status: "answered" | "needs_clarification" | "insufficient_evidence" }>,
     "status" | "answer"
   >;
+  // What the stored message says about the answer's rating. The screen keeps the rating itself apart from the turn.
+  feedback?: ChatAnswerFeedback;
   failure?: ChatErrorCode;
   pending?: boolean;
   waitingLonger?: boolean;
@@ -106,6 +116,7 @@ type QuestionChatProps = {
   consentUnavailable: boolean;
   onConsent: (consented: boolean) => Promise<boolean>;
   onAsk: (input: ChatInput, handlers: ChatAskHandlers) => Promise<QuestionChatActionResult>;
+  answerFeedback: ChatAnswerFeedbackState;
   initialConversationUid: string | null;
   initialMessages: ChatMessage[];
   liveProgress?: LiveChatProgress & { messageUid: string; outcome?: QuestionChatActionResult };
@@ -135,6 +146,7 @@ const SUGGESTIONS: Array<{
   { label: "내 데이터", question: "내가 모집한 학생 중에 다음 총력전에 누구를 쓰면 좋을까?", hue: "violet", picture: "user", personal: true },
 ];
 
+export const SESSION_EXPIRED_COPY = "로그인이 만료됐어요. 다시 로그인한 뒤 질문해 주세요.";
 const ERROR_COPY: Record<ChatErrorCode | "question_too_long", string> = {
   rate_limited: "짧은 시간에 요청이 너무 많았어요.",
   weekly_quota_exceeded: "이번 주 질문 횟수를 모두 사용했어요. 월요일 오전 4시(한국 시간)부터 다시 질문할 수 있어요.",
@@ -149,7 +161,7 @@ const ERROR_COPY: Record<ChatErrorCode | "question_too_long", string> = {
     "내 데이터를 불러오지 못해 답하지 못했어요. 잠시 후 다시 시도하거나, ‘내 데이터 함께 보내기’를 끄고 질문해 주세요. 끄면 동의도 취소돼요.",
   snapshot_too_large:
     "내 데이터가 너무 많아 함께 보낼 수 없어요. ‘내 데이터 함께 보내기’를 끄고 질문해 주세요. 끄면 동의도 취소돼요.",
-  session_expired: "로그인이 만료됐어요. 다시 로그인한 뒤 질문해 주세요.",
+  session_expired: SESSION_EXPIRED_COPY,
   consent_required: "‘내 데이터 함께 보내기’에 대한 동의가 취소된 상태예요. 다시 켜서 동의한 뒤 질문해 주세요.",
   conversation_not_found: "대화를 찾을 수 없어요. 새 대화에서 다시 질문해 주세요.",
   conversation_busy: "이전 질문에 대한 답변을 기다리고 있어요. 답변이 끝난 뒤 다시 보내 주세요.",
@@ -302,6 +314,9 @@ function AnswerDetails({
   result,
   reveal,
   n,
+  feedback,
+  onFeedbackFocusChange,
+  onFeedbackOpen,
 }: {
   result: Pick<
     Extract<QuestionRunResult, { status: "answered" | "needs_clarification" | "insufficient_evidence" }>,
@@ -309,6 +324,10 @@ function AnswerDetails({
   >;
   reveal: boolean;
   n: number;
+  // Absent where the answer cannot be rated.
+  feedback?: AnswerFeedbackBinding;
+  onFeedbackFocusChange: (focused: boolean) => void;
+  onFeedbackOpen: (panel: HTMLElement) => void;
 }) {
   const limitations = revealProps(reveal, n);
   const copy = revealProps(reveal, n + 1);
@@ -325,14 +344,20 @@ function AnswerDetails({
         </div>
       ) : null}
       <div style={copy.style} className={copy.className}>
-        <IconButton
-          icon={ClipboardDocumentIcon}
-          label="답변 복사"
-          onClick={() => {
-            void navigator.clipboard?.writeText(chatAnswerCopyText(result.answer)).catch(() => undefined);
-          }}
-          className="size-8 text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg"
-        />
+        <div className="flex items-center gap-0.5">
+          <IconButton
+            icon={ClipboardDocumentIcon}
+            label="답변 복사"
+            onClick={() => {
+              void navigator.clipboard?.writeText(chatAnswerCopyText(result.answer)).catch(() => undefined);
+            }}
+            className={answerActionClassName}
+          />
+          {feedback ? <AnswerFeedbackButtons feedback={feedback} /> : null}
+        </div>
+        {feedback ? (
+          <AnswerFeedbackDetail feedback={feedback} onFocusChange={onFeedbackFocusChange} onOpen={onFeedbackOpen} />
+        ) : null}
       </div>
     </div>
   );
@@ -355,7 +380,19 @@ function AnswerRow({ working = false, children }: { working?: boolean; children:
   );
 }
 
-function AssistantTurn({ turn, onRetry }: { turn: QuestionTurn; onRetry: () => void }) {
+function AssistantTurn({
+  turn,
+  onRetry,
+  feedback,
+  onFeedbackFocusChange,
+  onFeedbackOpen,
+}: {
+  turn: QuestionTurn;
+  onRetry: () => void;
+  feedback?: AnswerFeedbackBinding;
+  onFeedbackFocusChange: (focused: boolean) => void;
+  onFeedbackOpen: (panel: HTMLElement) => void;
+}) {
   if (turn.pending) {
     return (
       <AnswerRow working>
@@ -451,6 +488,9 @@ function AssistantTurn({ turn, onRetry }: { turn: QuestionTurn; onRetry: () => v
         result={result}
         reveal={reveal}
         n={result.answer.blocks.length + (result.answer.links ? 1 : 0)}
+        feedback={feedback}
+        onFeedbackFocusChange={onFeedbackFocusChange}
+        onFeedbackOpen={onFeedbackOpen}
       />
     </AnswerRow>
   );
@@ -475,7 +515,13 @@ function toQuestionTurn(message: ChatMessage, loadedAt: Date, replaced?: Questio
     if (message.failureCode === null) throw new Error("Stored failed chat message is missing its failure code.");
     return { ...turn, failure: message.failureCode };
   }
-  if (message.answer) return { ...turn, result: { status: message.status, answer: message.answer } };
+  if (message.answer) {
+    return {
+      ...turn,
+      result: { status: message.status, answer: message.answer },
+      ...(message.feedback ? { feedback: message.feedback } : {}),
+    };
+  }
   return turn;
 }
 
@@ -505,6 +551,7 @@ export function QuestionChat({
   consentUnavailable,
   onConsent,
   onAsk,
+  answerFeedback,
   initialConversationUid,
   initialMessages,
   liveProgress,
@@ -533,6 +580,8 @@ export function QuestionChat({
   const [composerError, setComposerError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [pending, setPending] = useState(false);
+  // The answer whose rating panel has the focus. On a phone the composer steps aside while it does.
+  const [feedbackFocusUid, setFeedbackFocusUid] = useState<string | null>(null);
   const [waitingLonger, setWaitingLonger] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -642,6 +691,9 @@ export function QuestionChat({
       observer?.disconnect();
     };
   }, [latestTurnKey, composerHeight, keyboardBottomInset]);
+
+  const { attach: attachFeedback } = answerFeedback;
+  useEffect(() => attachFeedback(setAnnouncement), [attachFeedback]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -1015,6 +1067,8 @@ export function QuestionChat({
   const footnote = (
     <p className="py-2 text-center text-xs leading-4 text-v2-fg-tertiary">
       AI 답변은 틀릴 수 있어요. 질문과 답변은 대화 기록에 저장돼요.
+      <br />
+      답변을 평가하면 운영자가 대화 내용을 볼 수 있어요.
     </p>
   );
 
@@ -1060,6 +1114,20 @@ export function QuestionChat({
                 <AssistantTurn
                   turn={{ ...turn, waitingLonger }}
                   onRetry={() => void submitQuestion(turn.question, turn)}
+                  feedback={
+                    turn.result && turn.messageUid
+                      ? answerFeedback.bind(turn.messageUid, turn.feedback ?? null)
+                      : undefined
+                  }
+                  onFeedbackFocusChange={(focused) => {
+                    const uid = turn.messageUid ?? turn.id;
+                    setFeedbackFocusUid((current) => (focused ? uid : current === uid ? null : current));
+                  }}
+                  onFeedbackOpen={(panel) => {
+                    if (!composerRef.current) return;
+                    stopAnswerScroll.current?.();
+                    stopAnswerScroll.current = scrollAnswerEndAboveComposer(panel, composerRef.current);
+                  }}
                 />
               </article>
             );
@@ -1072,6 +1140,7 @@ export function QuestionChat({
         style={keyboardBottomInset === null ? undefined : { bottom: `${keyboardBottomInset}px` }}
         className="v2-chat-composer z-10"
         data-covers={composerCovers}
+        data-feedback-focus={feedbackFocusUid !== null}
       >
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the handlers only watch the focus of the controls inside. */}
         <div
@@ -1201,7 +1270,9 @@ export function QuestionChat({
             <li>· 청휘석 플래너의 모집 계획</li>
             <li>· 계정 레벨</li>
           </ul>
-          <p>전달한 정보는 질문, 답변과 함께 기록으로 저장돼요.</p>
+          <p>
+            전달한 정보는 질문, 답변과 함께 기록으로 저장돼요. 답변을 평가하면 운영자가 함께 보낸 내 데이터도 볼 수 있어요.
+          </p>
           <p>동의는 계정에 저장되어 스위치를 끌 때까지 유지돼요. 스위치를 끄면 동의가 취소돼요.</p>
           <div className="flex justify-end gap-2 pt-1">
             <Button

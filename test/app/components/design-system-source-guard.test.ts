@@ -103,6 +103,7 @@ const migratedRouteFiles: string[] = [
   "routes/students.$id._components/raidTierVisual.ts",
   "routes/students.$id._components/formatUsagePercent.ts",
   "routes/chat._components/AnswerBlocks.tsx",
+  "routes/chat._components/AnswerFeedback.tsx",
   "routes/chat._components/AnswerLinks.tsx",
   "routes/chat._components/ChatAurora.tsx",
   "routes/chat._components/ChatHistoryPanel.tsx",

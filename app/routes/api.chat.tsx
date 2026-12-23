@@ -8,6 +8,7 @@ import {
   type ChatProgressStep,
 } from "~/domain/chat-conversation";
 import type { ChatAccess } from "~/domain/chat-access";
+import { type ChatAnswerFeedback, parseChatAnswerFeedback } from "~/domain/chat-feedback";
 import type { ChatQuota } from "~/domain/chat-quota";
 import { getLogger } from "~/lib/observability.server";
 import { type QuestionServiceCall, renderQuestionAnswer, runQuestion } from "~/models/al1s-question.server";
@@ -19,7 +20,9 @@ import {
 } from "~/models/al1s-question-contract";
 import {
   completeChatMessage,
+  removeChatAnswerFeedback,
   retryChatMessage,
+  saveChatAnswerFeedback,
   type StartChatMessageResult,
   startChatMessage,
 } from "~/models/chat-conversation";
@@ -58,6 +61,9 @@ export type ChatActionDependencies = {
     now: Date;
   }) => Promise<StartChatMessageResult>;
   completeMessage: (input: { messageUid: string; outcome: ChatMessageOutcome; now: Date }) => Promise<void>;
+  // False: the account has no such answer.
+  saveFeedback: (input: { senseiId: number; messageUid: string; feedback: ChatAnswerFeedback }) => Promise<boolean>;
+  removeFeedback: (input: { senseiId: number; messageUid: string }) => Promise<void>;
   waitUntil?: (promise: Promise<void>) => void;
   reportError?: (message: string, error: unknown) => void;
   limiter?: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
@@ -65,8 +71,11 @@ export type ChatActionDependencies = {
 };
 
 type ChatMessageIds = { conversationUid: string; messageUid: string };
+export type ChatFeedbackFailureCode = "invalid_request" | "session_expired" | "not_found" | "service_unavailable";
 type ChatActionReply =
   | { intent: "consent" | "revoke"; ok: boolean }
+  | { intent: "feedback"; ok: true }
+  | { intent: "feedback"; ok: false; code: ChatFeedbackFailureCode }
   | ({ intent: "question"; ok: true; result: Extract<QuestionServiceCall, { ok: true }>["result"] } & ChatMessageIds)
   | ({ intent: "question"; ok: false; code: ChatErrorCode; resetsAt?: ChatQuota["resetsAt"] } & Partial<ChatMessageIds>);
 
@@ -101,6 +110,33 @@ const startFailureCodes = {
   quota_exceeded: "weekly_quota_exceeded",
 } as const satisfies Record<Extract<StartChatMessageResult, { ok: false }>["reason"], ChatErrorCode>;
 
+// Rates one answer of the account, or takes the rating back (`feedback` null). A rating is not a question: it uses
+// neither the weekly quota nor the question rate limit.
+async function handleFeedback(body: Record<string, unknown>, deps: ChatActionDependencies): Promise<Response> {
+  const failure = (code: ChatFeedbackFailureCode) => reply({ intent: "feedback", ok: false, code });
+  const messageUid = optionalUid(body.messageUid);
+  const feedback = body.feedback === null ? null : parseChatAnswerFeedback(body.feedback);
+  if (typeof body.messageUid !== "string" || !messageUid || feedback === undefined) return failure("invalid_request");
+  let sensei: ChatSensei | null;
+  try {
+    sensei = await deps.getSensei();
+  } catch {
+    return failure("service_unavailable");
+  }
+  if (!sensei) return failure("session_expired");
+  try {
+    if (feedback === null) {
+      await deps.removeFeedback({ senseiId: sensei.id, messageUid });
+    } else if (!(await deps.saveFeedback({ senseiId: sensei.id, messageUid, feedback }))) {
+      return failure("not_found");
+    }
+  } catch (error) {
+    deps.reportError?.("Failed to save AI chat answer feedback", error);
+    return failure("service_unavailable");
+  }
+  return reply({ intent: "feedback", ok: true });
+}
+
 export async function handleChatAction(request: Request, deps: ChatActionDependencies): Promise<Response> {
   const requestTime = deps.now();
   let submitted: unknown;
@@ -123,6 +159,8 @@ export async function handleChatAction(request: Request, deps: ChatActionDepende
       return reply({ intent: body.intent, ok: false });
     }
   }
+
+  if (body.intent === "feedback") return handleFeedback(body, deps);
 
   const conversationUid = optionalUid(body.conversationUid);
   const retryMessageUid = optionalUid(body.retryMessageUid);
@@ -347,6 +385,8 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     startMessage: (input) => startChatMessage(env, input, { ctx }),
     retryMessage: (input) => retryChatMessage(env, input, { ctx }),
     completeMessage: (input) => completeChatMessage(env, input, { ctx }),
+    saveFeedback: (input) => saveChatAnswerFeedback(env, input, { ctx }),
+    removeFeedback: (input) => removeChatAnswerFeedback(env, input, { ctx }),
     waitUntil: ctx ? (promise) => ctx.waitUntil(promise) : undefined,
     reportError: (message, error) => logger.error(message, error),
     limiter: env.QUESTION_RATE_LIMITER,

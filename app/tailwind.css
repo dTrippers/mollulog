@@ -1283,14 +1283,15 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   padding-bottom: 0;
 }
 
-/* Room under the last answer for the composer. An answer that arrives under the composer is scrolled up by the same room,
-   so its last line stops above it. */
+/* Room under the last answer for the composer. An answer that arrives under the composer, or a rating panel that opens
+   there, is scrolled up by the same room, so its end stops above it. */
 .v2-chat-turn-list {
   --v2-chat-end-room: calc(var(--question-composer-height) + 1rem);
   padding-bottom: var(--v2-chat-end-room);
 }
 
-.v2-chat-answer {
+.v2-chat-answer,
+.v2-chat-feedback-panel {
   scroll-margin-bottom: var(--v2-chat-end-room);
 }
 
@@ -1300,20 +1301,25 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
 
 /* Below lg the bottom navigation overlays the page in the side-by-side layout too. */
 @media (max-width: 1023px) {
+  /* The tab bar, and the tip above it while that shows: it would cover the note under the composer. */
+  .v2-chat-root {
+    --v2-chat-nav-room: calc(var(--mobile-nav-height) + var(--mobile-nav-tip-space, 0px));
+  }
+
   .v2-chat-composer {
-    bottom: var(--mobile-nav-height);
+    bottom: var(--v2-chat-nav-room);
   }
 
   .v2-chat-turn-list {
-    --v2-chat-end-room: calc(var(--question-composer-height) + var(--mobile-nav-height) + 1rem);
+    --v2-chat-end-room: calc(var(--question-composer-height) + var(--v2-chat-nav-room) + 1rem);
   }
 
   .v2-chat-latest-turn {
-    min-height: calc(100dvh - var(--question-composer-height) - var(--mobile-nav-height) - 1rem);
+    min-height: calc(100dvh - var(--question-composer-height) - var(--v2-chat-nav-room) - 1rem);
   }
 
   .v2-chat-root[data-start="true"] {
-    padding-bottom: calc(var(--mobile-nav-height) + 2rem);
+    padding-bottom: calc(var(--v2-chat-nav-room) + 2rem);
   }
 }
 
@@ -1477,19 +1483,26 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
 
     .v2-chat-composer {
       position: fixed;
-      bottom: var(--mobile-nav-height);
+      bottom: var(--v2-chat-nav-room);
       left: var(--v2-gutter);
       width: min(48rem, calc(100vw - var(--v2-gutter) - var(--v2-gutter)));
       padding-bottom: 0.5rem;
     }
 
+    /* While the focus is in an answer's rating panel the fixed composer would cover it. It keeps its place and size, so
+       the page does not shift, and the panel's button still lies where the finger is. */
+    .v2-chat-composer[data-feedback-focus="true"] {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
     .v2-chat-turn-list {
-      --v2-chat-end-room: calc(var(--question-composer-height) + var(--mobile-nav-height) + 1rem);
+      --v2-chat-end-room: calc(var(--question-composer-height) + var(--v2-chat-nav-room) + 1rem);
     }
 
     .v2-chat-latest-turn {
       min-height: calc(
-        100dvh - var(--question-composer-height) - var(--mobile-nav-height) - var(--spacing-v2-row-min) - 1rem
+        100dvh - var(--question-composer-height) - var(--v2-chat-nav-room) - var(--spacing-v2-row-min) - 1rem
       );
     }
   }
