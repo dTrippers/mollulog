@@ -54,6 +54,9 @@ function setUp(readQuota: () => ChatQuota = () => quota(0)) {
   // Ratings go to the same address as questions, as JSON.
   const ratings: Array<{ intent: string; messageUid: string; feedback: unknown }> = [];
   const ratingResponse = { current: { ok: true, status: 200, json: async () => ({ intent: "feedback", ok: true }) } as unknown };
+  // What the store says of a question whose stream was lost; a function throws or answers each read.
+  const storedAnswer = { current: (): unknown => ({ intent: "answer", state: "pending" }) };
+  const storedReads: Array<{ conversationUid: string; messageUid: string }> = [];
   let gate: Promise<void> = Promise.resolve();
   const encoder = new TextEncoder();
 
@@ -63,6 +66,10 @@ function setUp(readQuota: () => ChatQuota = () => quota(0)) {
     if (submitted.intent === "feedback") {
       ratings.push(submitted);
       return ratingResponse.current;
+    }
+    if (submitted.intent === "answer") {
+      storedReads.push({ conversationUid: submitted.conversationUid, messageUid: submitted.messageUid });
+      return { ok: true, status: 200, json: async () => storedAnswer.current() };
     }
     const chunks: Uint8Array[] = [];
     let closed = false;
@@ -128,6 +135,8 @@ function setUp(readQuota: () => ChatQuota = () => quota(0)) {
     asks,
     ratings,
     ratingResponse,
+    storedAnswer,
+    storedReads,
     store: (uid: string, question: string, status: "pending" | "answered") =>
       conversations.set(uid, { uid, title: question, messages: [message(`${uid}-m1`, question, status)] } as ChatConversation),
     // Page data requested from now on waits until the returned function is called.
@@ -342,24 +351,90 @@ describe("AI chat page", () => {
     expect(asks[1].body).toMatchObject({ question: "이어서 질문", conversationUid: "a" });
   });
 
-  it("retries the stored message when the connection drops after the question started", async () => {
-    const { router, asks, store } = setUp();
+  const settled = { intent: "answer", state: "settled", outcome: { ok: true, result: { status: "answered", answer } } };
+
+  it("keeps waiting when the connection drops after the question started, and shows the answer the server stored", async () => {
+    const { router, asks, store, storedAnswer, storedReads } = setUp();
     render(<RouterProvider router={router} />);
     await ask("첫 질문");
     store("a", "첫 질문", "pending");
     await asks[0].write(started("a"));
     await waitFor(() => expect(router.state.location.search).toBe("?c=a"));
+    const element = bubble("첫 질문");
+    let offline = true;
+    storedAnswer.current = () => {
+      if (offline) throw new TypeError("network error");
+      return { intent: "answer", state: "pending" };
+    };
     await asks[0].disconnect();
 
     // The server still works on the question, so the reloaded page data has it as pending.
     await act(async () => {
       await router.revalidate();
     });
-    expect(document.querySelectorAll("article")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+    expect(screen.getByText("답변을 준비하고 있어요", { selector: ".v2-chat-pulse" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
+
+    offline = false;
+    store("a", "첫 질문", "answered");
+    storedAnswer.current = () => settled;
+    expect((await screen.findByText("라이브 답변", undefined, { timeout: 4000 })).classList).toContain("v2-chat-enter");
+    expect(storedReads.every((read) => read.conversationUid === "a" && read.messageUid === "a-m1")).toBe(true);
+    expect(asks).toHaveLength(1);
+    expect(bubble("첫 질문")).toBe(element);
+    await waitFor(() => expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false));
+  });
+
+  it("offers a retry of the stored message when the server lost the question too", async () => {
+    const { router, asks, store, storedAnswer } = setUp();
+    render(<RouterProvider router={router} />);
+    await ask("첫 질문");
+    store("a", "첫 질문", "pending");
+    await asks[0].write(started("a"));
+    await waitFor(() => expect(router.state.location.search).toBe("?c=a"));
+    storedAnswer.current = () => ({ intent: "answer", state: "interrupted" });
+    await asks[0].disconnect();
+
+    fireEvent.click(await screen.findByRole("button", { name: "다시 시도" }));
     await waitFor(() => expect(asks).toHaveLength(2));
     expect(asks[1].body).toMatchObject({ conversationUid: "a", retryMessageUid: "a-m1" });
     expect(document.querySelectorAll("article")).toHaveLength(1);
+  });
+
+  it("shows the stored answer when a retry is refused because the question has one by now", async () => {
+    const { router, asks, store, storedAnswer } = setUp();
+    render(<RouterProvider router={router} />);
+    await ask("첫 질문");
+    store("a", "첫 질문", "pending");
+    await asks[0].write(started("a"));
+    await waitFor(() => expect(router.state.location.search).toBe("?c=a"));
+    storedAnswer.current = () => ({ intent: "answer", state: "interrupted" });
+    await asks[0].disconnect();
+    fireEvent.click(await screen.findByRole("button", { name: "다시 시도" }));
+    await waitFor(() => expect(asks).toHaveLength(2));
+
+    store("a", "첫 질문", "answered");
+    storedAnswer.current = () => settled;
+    await asks[1].write({ type: "result", intent: "question", ok: false, code: "invalid_request" });
+    expect(await screen.findByText("라이브 답변")).toBeTruthy();
+    expect(screen.queryByText("답변하지 못했어요")).toBeNull();
+  });
+
+  it("waits for the stored answer on a page opened while the answer is on its way", async () => {
+    const { router, asks, store, storedAnswer, storedReads } = setUp();
+    store("a", "첫 질문", "pending");
+    await router.navigate("/chat?c=a");
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByText("답변을 준비하고 있어요", { selector: ".v2-chat-pulse" })).toBeTruthy();
+    await waitFor(() => expect(storedReads).toEqual([{ conversationUid: "a", messageUid: "a-m1" }]));
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
+
+    store("a", "첫 질문", "answered");
+    storedAnswer.current = () => settled;
+    expect(await screen.findByText("라이브 답변", undefined, { timeout: 4000 })).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false));
+    expect(asks).toHaveLength(0);
   });
 
   it("says when questions are available again over the weekly limit and offers no retry", async () => {

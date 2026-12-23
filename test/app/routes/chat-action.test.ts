@@ -133,6 +133,7 @@ function makeDependencies(overrides: Partial<ChatActionDependencies> = {}): Chat
     startMessage: async (input) => started([], input.question),
     retryMessage: async () => started(),
     completeMessage: async () => undefined,
+    readConversation: async () => null,
     saveFeedback: async () => true,
     removeFeedback: async () => undefined,
     limiter: { limit: async () => ({ success: true }) },
@@ -1144,5 +1145,71 @@ describe("AI chatbot answer feedback action", () => {
       { senseiId: 18, messageUid: "message-1" },
       { ctx: undefined },
     );
+  });
+});
+
+describe("a stored AI chat answer", () => {
+  const read = async (overrides: Partial<ChatActionDependencies>, body: Record<string, unknown> = {}) => {
+    const response = await handleChatAction(
+      new Request("https://example.com/api/chat", {
+        method: "POST",
+        body: JSON.stringify({ intent: "answer", conversationUid: "conversation-1", messageUid: "message-1", ...body }),
+      }),
+      makeDependencies(overrides),
+    );
+    return response.json();
+  };
+  const conversation = (message: ChatMessage) => ({ readConversation: async () => ({ messages: [message] }) });
+
+  it("tells whether the question is still being answered, was lost, or has its rendered answer or failure", async () => {
+    const pending = { status: "pending" as const, answer: null };
+    expect(await read(conversation(storedMessage("message-1", pending)))).toEqual({
+      intent: "answer",
+      state: "pending",
+    });
+    const old = new Date(now.getTime() - 4 * 60 * 1000);
+    expect(await read(conversation(storedMessage("message-1", { ...pending, updatedAt: old })))).toEqual({
+      intent: "answer",
+      state: "interrupted",
+    });
+    const stored = storedMessage("message-1");
+    expect(
+      await read({ ...conversation(stored), renderAnswer: (value) => ({ ...value, text: `rendered ${value.text}` }) }),
+    ).toEqual({
+      intent: "answer",
+      state: "settled",
+      outcome: {
+        ok: true,
+        result: { status: "answered", answer: { ...stored.answer, text: "rendered answer message-1" } },
+      },
+    });
+    expect(
+      await read(conversation(storedMessage("message-1", { status: "failed", answer: null, failureCode: "timeout" }))),
+    ).toEqual({ intent: "answer", state: "settled", outcome: { ok: false, code: "timeout" } });
+  });
+
+  it("reads only the session account's conversation, and uses no quota, rate limit, or model run", async () => {
+    const readConversation = jest.fn<ChatActionDependencies["readConversation"]>(async () => null);
+    const limit = jest.fn(async () => ({ success: true }));
+    const runQuestion = jest.fn(async () => ({ ok: true as const, result: answer }));
+    const startMessage = jest.fn(async () => started());
+    expect(await read({ readConversation, limiter: { limit }, runQuestion, startMessage }, { senseiId: 99 })).toEqual({
+      intent: "answer",
+      state: "error",
+      code: "conversation_not_found",
+    });
+    expect(readConversation).toHaveBeenCalledWith({ senseiId: 7, conversationUid: "conversation-1" });
+    for (const unused of [limit, runQuestion, startMessage]) expect(unused).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing id, an expired session, and an unavailable store", async () => {
+    expect(await read({}, { messageUid: null })).toMatchObject({ state: "error", code: "invalid_request" });
+    expect(await read({ getSensei: async () => null })).toMatchObject({ state: "error", code: "session_expired" });
+    const reportError = jest.fn();
+    expect(await read({ reportError, readConversation: async () => Promise.reject(new Error("down")) })).toMatchObject({
+      state: "error",
+      code: "service_unavailable",
+    });
+    expect(reportError).toHaveBeenCalled();
   });
 });

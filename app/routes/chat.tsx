@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
@@ -12,6 +12,7 @@ import {
   type ChatErrorCode,
   type ChatProgressStep,
   chatConversationTitle,
+  isChatMessageInProgress,
 } from "~/domain/chat-conversation";
 import type { ChatAccess } from "~/domain/chat-access";
 import type { ChatAnswerFeedback } from "~/domain/chat-feedback";
@@ -24,7 +25,7 @@ import { renderQuestionAnswer } from "~/models/al1s-question.server";
 import { ChatAurora } from "./chat._components/ChatAurora";
 import { ChatHeader, ChatHistoryPanel } from "./chat._components/ChatHistoryPanel";
 import { type ChatFeedbackOutcome, useChatAnswerFeedback } from "./chat._components/AnswerFeedback";
-import { mapChatActionErrorCode, postChatAction } from "./chat._components/chat-client";
+import { mapChatActionErrorCode, postChatAction, waitForStoredChatAnswer } from "./chat._components/chat-client";
 import {
   addInFlightChatSends,
   applyChatProgressEvent,
@@ -181,6 +182,50 @@ export default function ChatRoute() {
       return next.length === current.length ? current : next;
     });
   }, [pageData.conversations, pageData.loadedAt, selectedConversation]);
+  // Ends the waits for stored answers when the page is left.
+  const leaveRef = useRef(new AbortController());
+  useEffect(() => {
+    if (leaveRef.current.signal.aborted) leaveRef.current = new AbortController();
+    return () => leaveRef.current.abort();
+  }, []);
+  // A page opened while an answer is on its way (a phone reloads a page it put away) has no stream for it, so it waits
+  // for the stored answer.
+  const unattendedMessage = selectedConversation?.messages.find(
+    (message) =>
+      isChatMessageInProgress(message, pageData.loadedAt) && !activeSends.some((send) => send.messageUid === message.uid),
+  );
+  const unattendedMessageUid = unattendedMessage?.uid;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one wait per message; the rest is what the page had when the wait began.
+  useEffect(() => {
+    if (!unattendedMessage || !selectedConversation) return;
+    const { uid: conversationUid, title, messages } = selectedConversation;
+    const messageUid = unattendedMessage.uid;
+    const requestId = crypto.randomUUID();
+    setActiveSends((current) => [
+      ...current,
+      {
+        requestId,
+        conversationUid,
+        messageUid,
+        title,
+        startedAt: unattendedMessage.createdAt,
+        questionCount: messages.length,
+        baseLoadedAt: pageData.loadedAt.getTime(),
+        awaitingRefresh: true,
+        progress: unattendedMessage.progress ?? [],
+        activeProgressIds: [],
+      },
+    ]);
+    void waitForStoredChatAnswer({ conversationUid, messageUid }, leaveRef.current.signal).then((outcome) => {
+      if (!outcome) return;
+      setActiveSends((current) =>
+        current.map((send) =>
+          send.requestId === requestId ? { ...send, outcome: { ...outcome, conversationUid, messageUid } } : send,
+        ),
+      );
+      revalidator.revalidate();
+    });
+  }, [unattendedMessageUid]);
   // Questions can come back while the page is open: the week resets, or a question whose connection was lost gives its
   // place back. A used-up limit locks the composer, so it is read again until it is not used up.
   const { limit, used, resetsAt } = pageData.quota;
@@ -287,6 +332,18 @@ export default function ChatRoute() {
       response = result.ok
         ? { ok: true, result: result.result, conversationUid: result.conversationUid, messageUid: result.messageUid }
         : { ok: false, code: result.code, conversationUid: result.conversationUid, messageUid: result.messageUid };
+      // A retry is refused when the question is still being answered or has its answer by now: that answer is what the
+      // retry is for.
+      if (
+        !response.ok &&
+        (response.code === "conversation_busy" || response.code === "invalid_request") &&
+        input.retryMessageUid &&
+        input.conversationUid
+      ) {
+        const ids = { conversationUid: input.conversationUid, messageUid: input.retryMessageUid };
+        const stored = await waitForStoredChatAnswer(ids, leaveRef.current.signal);
+        if (stored?.ok) response = { ...stored, ...ids };
+      }
     } catch (error) {
       // The question is stored once it has started, so a retry must ask that message again.
       response = {
@@ -295,6 +352,12 @@ export default function ChatRoute() {
         conversationUid: startedConversationUid,
         messageUid: startedMessageUid,
       };
+      // Only the connection is lost: the server goes on with the question, so the page keeps waiting for its answer.
+      if (response.code === "network" && startedConversationUid && startedMessageUid) {
+        const ids = { conversationUid: startedConversationUid, messageUid: startedMessageUid };
+        const stored = await waitForStoredChatAnswer(ids, leaveRef.current.signal);
+        if (stored) response = { ...stored, ...ids };
+      }
     }
     const messageUid = response.messageUid ?? startedMessageUid;
     const conversationUid = response.conversationUid ?? startedConversationUid;

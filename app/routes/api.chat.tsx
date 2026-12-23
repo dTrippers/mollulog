@@ -3,9 +3,12 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import {
   buildChatHistory,
   type ChatErrorCode,
+  type ChatMessage,
   type ChatMessageFailureCode,
   type ChatMessageOutcome,
   type ChatProgressStep,
+  isChatMessageInterrupted,
+  type StoredChatOutcome,
 } from "~/domain/chat-conversation";
 import type { ChatAccess } from "~/domain/chat-access";
 import { type ChatAnswerFeedback, parseChatAnswerFeedback } from "~/domain/chat-feedback";
@@ -20,6 +23,7 @@ import {
 } from "~/models/al1s-question-contract";
 import {
   completeChatMessage,
+  readChatConversation,
   removeChatAnswerFeedback,
   retryChatMessage,
   saveChatAnswerFeedback,
@@ -61,6 +65,10 @@ export type ChatActionDependencies = {
     now: Date;
   }) => Promise<StartChatMessageResult>;
   completeMessage: (input: { messageUid: string; outcome: ChatMessageOutcome; now: Date }) => Promise<void>;
+  readConversation: (input: {
+    senseiId: number;
+    conversationUid: string;
+  }) => Promise<{ messages: Array<Pick<ChatMessage, "uid" | "status" | "answer" | "failureCode" | "updatedAt">> } | null>;
   // False: the account has no such answer.
   saveFeedback: (input: { senseiId: number; messageUid: string; feedback: ChatAnswerFeedback }) => Promise<boolean>;
   removeFeedback: (input: { senseiId: number; messageUid: string }) => Promise<void>;
@@ -72,7 +80,17 @@ export type ChatActionDependencies = {
 
 type ChatMessageIds = { conversationUid: string; messageUid: string };
 export type ChatFeedbackFailureCode = "invalid_request" | "session_expired" | "not_found" | "service_unavailable";
+// What the store has of a question whose answer stream a page lost.
+export type ChatStoredAnswerReply =
+  | { intent: "answer"; state: "pending" | "interrupted" }
+  | { intent: "answer"; state: "settled"; outcome: StoredChatOutcome }
+  | {
+      intent: "answer";
+      state: "error";
+      code: "invalid_request" | "session_expired" | "conversation_not_found" | "service_unavailable";
+    };
 type ChatActionReply =
+  | ChatStoredAnswerReply
   | { intent: "consent" | "revoke"; ok: boolean }
   | { intent: "feedback"; ok: true }
   | { intent: "feedback"; ok: false; code: ChatFeedbackFailureCode }
@@ -137,6 +155,39 @@ async function handleFeedback(body: Record<string, unknown>, deps: ChatActionDep
   return reply({ intent: "feedback", ok: true });
 }
 
+// Tells a page that lost its answer stream what became of the question. It asks nothing, so it uses neither the weekly
+// quota nor the question rate limit.
+async function handleStoredAnswer(body: Record<string, unknown>, deps: ChatActionDependencies): Promise<Response> {
+  const error = (code: Extract<ChatStoredAnswerReply, { state: "error" }>["code"]) =>
+    reply({ intent: "answer", state: "error", code });
+  const conversationUid = optionalUid(body.conversationUid);
+  const messageUid = optionalUid(body.messageUid);
+  if (!conversationUid || !messageUid) return error("invalid_request");
+  try {
+    const sensei = await deps.getSensei();
+    if (!sensei) return error("session_expired");
+    const conversation = await deps.readConversation({ senseiId: sensei.id, conversationUid });
+    const message = conversation?.messages.find(({ uid }) => uid === messageUid);
+    if (!message) return error("conversation_not_found");
+    if (message.status === "pending") {
+      return reply({ intent: "answer", state: isChatMessageInterrupted(message, deps.now()) ? "interrupted" : "pending" });
+    }
+    if (message.status === "failed") {
+      if (message.failureCode === null) throw new Error("Stored failed chat message is missing its failure code.");
+      return reply({ intent: "answer", state: "settled", outcome: { ok: false, code: message.failureCode } });
+    }
+    if (message.answer === null) throw new Error("Stored answered chat message is missing its answer.");
+    return reply({
+      intent: "answer",
+      state: "settled",
+      outcome: { ok: true, result: { status: message.status, answer: deps.renderAnswer(message.answer) } },
+    });
+  } catch (cause) {
+    deps.reportError?.("Failed to read a stored AI chat answer", cause);
+    return error("service_unavailable");
+  }
+}
+
 export async function handleChatAction(request: Request, deps: ChatActionDependencies): Promise<Response> {
   const requestTime = deps.now();
   let submitted: unknown;
@@ -161,6 +212,7 @@ export async function handleChatAction(request: Request, deps: ChatActionDepende
   }
 
   if (body.intent === "feedback") return handleFeedback(body, deps);
+  if (body.intent === "answer") return handleStoredAnswer(body, deps);
 
   const conversationUid = optionalUid(body.conversationUid);
   const retryMessageUid = optionalUid(body.retryMessageUid);
@@ -385,6 +437,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     startMessage: (input) => startChatMessage(env, input, { ctx }),
     retryMessage: (input) => retryChatMessage(env, input, { ctx }),
     completeMessage: (input) => completeChatMessage(env, input, { ctx }),
+    readConversation: (input) => readChatConversation(env, input, { ctx }),
     saveFeedback: (input) => saveChatAnswerFeedback(env, input, { ctx }),
     removeFeedback: (input) => removeChatAnswerFeedback(env, input, { ctx }),
     waitUntil: ctx ? (promise) => ctx.waitUntil(promise) : undefined,

@@ -96,6 +96,11 @@ export type ChatMessageOutcome =
   | { status: AnswerStatus; answer: Answer; runId: string; progress?: ChatProgressStep[] }
   | { status: "failed"; failureCode: ChatMessageFailureCode; runId: string | null; progress?: ChatProgressStep[] };
 
+// A finished message as the page needs it, live from the stream or read from the store.
+export type StoredChatOutcome =
+  | { ok: true; result: { status: AnswerStatus; answer: Answer } }
+  | { ok: false; code: ChatErrorCode };
+
 const answerStatuses = new Set<string>(["answered", "needs_clarification", "insufficient_evidence"]);
 const messageStatuses = new Set<string>(["pending", "failed", ...answerStatuses]);
 const sourceKinds = new Set<string>(["knowledge", "student", "schedule", "raid_stats", "member", "content"]);

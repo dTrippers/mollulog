@@ -64,6 +64,7 @@ import {
   type LiveChatProgress,
   reconcileChatTurns,
   settledChatTurnState,
+  type ChatRunResult,
 } from "./chat-ui-state";
 import { scrollAnswerEndAboveComposer } from "./scroll-answer-end";
 
@@ -73,7 +74,7 @@ export type ChatAskHandlers = {
 };
 
 export type QuestionChatActionResult =
-  | { ok: true; result: QuestionRunResult; conversationUid: string; messageUid: string }
+  | { ok: true; result: ChatRunResult; conversationUid: string; messageUid: string }
   | { ok: false; code: ChatErrorCode; conversationUid?: string; messageUid?: string };
 
 export type QuestionTurn = {
@@ -92,7 +93,6 @@ export type QuestionTurn = {
   feedback?: ChatAnswerFeedback;
   failure?: ChatErrorCode;
   pending?: boolean;
-  waitingLonger?: boolean;
   interrupted?: boolean;
   localInFlight?: boolean;
   // The question was sent in this session: it rises in once.
@@ -173,6 +173,7 @@ const PROGRESS_TOOL_LABELS: Record<string, { working: string; complete: string }
   get_schedule: { working: "일정 확인 중", complete: "일정 확인" },
   find_students: { working: "학생 찾는 중", complete: "학생 찾기" },
   get_student: { working: "학생 정보 확인 중", complete: "학생 정보 확인" },
+  list_pickup_counts: { working: "학생 정보 확인 중", complete: "학생 정보 확인" },
   get_raid_stats: { working: "통계 확인 중", complete: "통계 확인" },
   search_knowledge: { working: "자료 찾는 중", complete: "자료 찾기" },
   get_knowledge: { working: "자료 확인 중", complete: "자료 확인" },
@@ -399,11 +400,6 @@ function AssistantTurn({
         <div className={cn(statusRowClassName, "text-base")}>
           <span className="v2-chat-pulse bg-v2-ai-text bg-clip-text text-transparent">답변을 준비하고 있어요</span>
         </div>
-        {turn.waitingLonger ? (
-          <p className={cn("text-xs text-v2-fg-tertiary", indentClassName)}>
-            자료를 확인하고 있어요. 1분 가까이 걸릴 수 있어요.
-          </p>
-        ) : null}
         <ProgressStepList steps={turn.progress ?? []} activeProgressIds={turn.activeProgressIds} className="mt-1.5" />
       </AnswerRow>
     );
@@ -582,7 +578,6 @@ export function QuestionChat({
   const [pending, setPending] = useState(false);
   // The answer whose rating panel has the focus. On a phone the composer steps aside while it does.
   const [feedbackFocusUid, setFeedbackFocusUid] = useState<string | null>(null);
-  const [waitingLonger, setWaitingLonger] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -773,15 +768,6 @@ export function QuestionChat({
   }, [stacked]);
 
   useEffect(() => {
-    if (!pending) return;
-    const timer = window.setTimeout(() => {
-      setWaitingLonger(true);
-      setAnnouncement("자료를 확인하고 있어요. 1분 가까이 걸릴 수 있어요.");
-    }, 10_000);
-    return () => window.clearTimeout(timer);
-  }, [pending]);
-
-  useEffect(() => {
     const id = scrollQuestionId.current;
     if (id) {
       document.getElementById(`question-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -863,7 +849,6 @@ export function QuestionChat({
     // A retry asks the stored question again and keeps what is typed for the next one.
     if (!existingTurn) setDraft("");
     setPending(true);
-    setWaitingLonger(false);
     setAnnouncement("답변을 준비하고 있어요");
     const activePersonalMode = personalMode;
     const id = existingTurn?.id ?? crypto.randomUUID();
@@ -999,7 +984,6 @@ export function QuestionChat({
     } finally {
       if (isResponseActive()) {
         setPending(false);
-        setWaitingLonger(false);
       }
     }
   };
@@ -1110,7 +1094,7 @@ export function QuestionChat({
                   </p>
                 ) : null}
                 <AssistantTurn
-                  turn={{ ...turn, waitingLonger }}
+                  turn={turn}
                   onRetry={() => void submitQuestion(turn.question, turn)}
                   feedback={
                     turn.result && turn.messageUid
