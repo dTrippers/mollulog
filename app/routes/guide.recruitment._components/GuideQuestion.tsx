@@ -6,14 +6,15 @@ import { cn } from "~/lib/utils";
 import type { GuideCardAction } from "../guide._components/guide-content";
 
 // A question of the topic: its heading (which takes focus when something jumps to it) and its answer. The scroll margin
-// keeps the heading below the mobile header, as the stages on /guide do.
+// keeps the heading below the mobile header, as the stages on /guide do, and below 60rem also under the pinned question
+// row.
 export function GuideQuestion({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   const headingId = `${id}-title`;
   return (
     <section
       id={id}
       aria-labelledby={headingId}
-      className="scroll-mt-[calc(var(--mobile-header-height)_+_1rem)] lg:scroll-mt-6"
+      className="scroll-mt-[calc(var(--mobile-header-height)_+_4rem)] lg:scroll-mt-16 @min-[60rem]/page-available:scroll-mt-[calc(var(--mobile-header-height)_+_1rem)] lg:@min-[60rem]/page-available:scroll-mt-6"
     >
       <h2
         id={headingId}

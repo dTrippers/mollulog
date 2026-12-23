@@ -6,7 +6,8 @@ import { jumpToGuideQuestion } from "./GuideQuestion";
 const linkClassName = cn("rounded-md text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition", v2FocusRing);
 
 // The topic's questions as a list to jump along. From 60rem the list stands on the right of the answers, inside their
-// container, and sticks while they scroll; below that it is a row of chips above the first question.
+// container, and sticks while they scroll; below that it is a row of chips above the first question, which pins under the
+// mobile header as a PageToolbar does. GuideQuestion leaves room for the row, 3rem tall, when a jump lands.
 // It is not a PageAside, whose place is left of Main: the answers start right under the page title.
 export function QuestionSideNav() {
   return (
@@ -33,8 +34,11 @@ export function QuestionSideNav() {
 
 export function QuestionChipNav() {
   return (
-    <nav aria-label="질문 목록" className="relative -mx-4 mb-8 overflow-x-auto px-4 @min-[60rem]/page-available:hidden">
-      <ul className="flex w-max gap-1.5 pb-1">
+    <nav
+      aria-label="질문 목록"
+      className="sticky top-0 z-20 -mx-4 -mt-2 mb-7 overflow-x-auto bg-v2-canvas/94 px-4 py-2 backdrop-blur-md @min-[40rem]/page-available:bg-v2-surface/94 @min-[60rem]/page-available:hidden"
+    >
+      <ul className="flex w-max gap-1.5">
         {RECRUITMENT_GUIDE_QUESTIONS.map((question) => (
           <li key={question.id}>
             <a

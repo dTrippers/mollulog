@@ -36,7 +36,7 @@ export function GuideTopicSection() {
             />
           </h3>
           <p className="mt-1 text-[0.8125rem] leading-normal text-v2-fg-secondary">
-            모집 종류·확률부터 스택·마일리지·청휘석까지
+            학생을 모집하는 방법과 스택, 필요한 청휘석
           </p>
         </Link>
         <ul className="mt-1.5 grid gap-x-8 @min-[48rem]/page-available:grid-cols-2">
