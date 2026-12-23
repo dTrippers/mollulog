@@ -101,11 +101,11 @@ export function AnswerLinks({ links, reveal = false, n = 0 }: { links: AnswerLin
             <Link
               to={card.to}
               className={cn(
-                "flex h-full min-h-[3.25rem] items-center gap-2.5 rounded-2xl bg-v2-surface px-2.5 py-2 text-[0.8125rem] leading-[1.125rem] text-v2-fg hover:bg-v2-inset v2-interaction-transition",
+                "flex h-full min-h-[3.25rem] items-center gap-2.5 rounded-lg bg-v2-surface px-2.5 py-2 text-[0.8125rem] leading-[1.125rem] text-v2-fg hover:bg-v2-inset v2-interaction-transition",
                 v2FocusRing,
               )}
             >
-              <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-[0.625rem] bg-v2-inset">
+              <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-v2-inset">
                 {card.picture}
               </span>
               <span className="min-w-0 flex-1">
