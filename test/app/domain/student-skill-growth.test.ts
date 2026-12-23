@@ -150,12 +150,14 @@ describe("selectSkillMaterials", () => {
     expect(amounts(selectSkillMaterials(materials, slot, 10, false))).toEqual([["9999", 1]]);
   });
 
-  it("takes nothing at level 1, even when the materials failed to load", () => {
-    expect(selectSkillMaterials(materials, StudentSkillTypeEnum.Ex, 1, true)).toEqual({ kind: "none", toLevel: 1 });
-    expect(selectSkillMaterials({ status: "failed" }, StudentSkillTypeEnum.Passive, 1, false)).toEqual({
-      kind: "none",
-      toLevel: 1,
-    });
+  it.each([false, true])("shows the first level-up at level 1 (cumulative: %s)", (cumulative) => {
+    const view = selectSkillMaterials(materials, StudentSkillTypeEnum.Ex, 1, cumulative);
+
+    expect(view).toMatchObject({ kind: "items", fromLevel: 1, toLevel: 2 });
+    expect(amounts(view)).toEqual([
+      ["3040", 12],
+      ["100", 19],
+    ]);
   });
 
   it("reports a failed read when the materials failed to load", () => {

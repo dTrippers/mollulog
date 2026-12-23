@@ -44,7 +44,6 @@ export type StudentSkillStepMaterials =
 
 /** What a skill row's 재료 panel shows for its selected level. */
 export type SkillMaterialsView =
-  | { kind: "none"; toLevel: number }
   | { kind: "items"; fromLevel: number; toLevel: number; items: SkillStepMaterial[] }
   | { kind: "failed"; fromLevel: number; toLevel: number };
 
@@ -60,7 +59,8 @@ export function getSkillStepKey(slot: StudentSkillTypeEnum, level: number): Skil
 
 /**
  * The materials to raise a skill of `slot` to `level`: the single level-up into it, or with `cumulative` every level-up
- * from level 1. Level 1 takes none. A range with a level-up that could not be read is failed, never a partial sum.
+ * from level 1. No level-up leads into level 1, where every skill starts, so it shows the first one (1 → 2). A range
+ * with a level-up that could not be read is failed, never a partial sum.
  */
 export function selectSkillMaterials(
   materials: StudentSkillStepMaterials,
@@ -68,13 +68,13 @@ export function selectSkillMaterials(
   level: number,
   cumulative: boolean,
 ): SkillMaterialsView {
-  if (level <= 1) return { kind: "none", toLevel: level };
-  const fromLevel = cumulative ? 1 : level - 1;
-  const failed = { kind: "failed", fromLevel, toLevel: level } as const;
+  const toLevel = Math.max(level, 2);
+  const fromLevel = cumulative ? 1 : toLevel - 1;
+  const failed = { kind: "failed", fromLevel, toLevel } as const;
   if (materials.status === "failed") return failed;
 
   const items = new Map<string, SkillStepMaterial>();
-  for (let step = fromLevel + 1; step <= level; step += 1) {
+  for (let step = fromLevel + 1; step <= toLevel; step += 1) {
     const stepItems = materials.steps[getSkillStepKey(slot, step)];
     if (!stepItems || stepItems.length === 0) return failed;
     for (const item of stepItems) {
@@ -82,7 +82,7 @@ export function selectSkillMaterials(
       items.set(key, { ...item, amount: item.amount + (items.get(key)?.amount ?? 0) });
     }
   }
-  return { kind: "items", fromLevel, toLevel: level, items: [...items.values()].sort(compareSkillMaterials) };
+  return { kind: "items", fromLevel, toLevel, items: [...items.values()].sort(compareSkillMaterials) };
 }
 
 /** Skill books first, then the other materials, each from the highest rarity. */

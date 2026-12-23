@@ -228,7 +228,7 @@ describe("the skill rows' 재료 on the student page", () => {
     expect(materialNames(publicRow)).toEqual(["기초 노트"]);
   });
 
-  it("follows the slider, and says level 1 takes nothing", async () => {
+  it("follows the slider, and shows the first level-up at level 1", async () => {
     renderPage();
     const ex = await skillRow("EX 테스트 스킬");
     fireEvent.click(materialsButton(ex));
@@ -239,8 +239,8 @@ describe("the skill rows' 재료 on the student page", () => {
     expect(materialNames(ex)).toEqual(["파손된 디스크"]);
 
     setLevel("EX 테스트 스킬", 1);
-    expect(within(ex).getByText("Lv.1")).toBeTruthy();
-    expect(within(ex).getByText("필요한 재료가 없어요")).toBeTruthy();
+    expect(within(ex).getByText("Lv.1 → 2")).toBeTruthy();
+    expect(materialNames(ex)).toEqual(["기초 BD", "디스크 조각"]);
   });
 
   it("adds the level-ups from level 1 with 누적, for every row at once", async () => {
@@ -269,7 +269,7 @@ describe("the skill rows' 재료 on the student page", () => {
     expect(materialNames(ex)).toEqual([]);
   });
 
-  it("says the materials could not be read when the loader's read failed, except at level 1", async () => {
+  it("says the materials could not be read when the loader's read failed, at level 1 too", async () => {
     mockGetStudentSkillStepMaterials.mockRejectedValue(new TypeError("fetch failed"));
     renderPage();
     const ex = await skillRow("EX 테스트 스킬");
@@ -278,7 +278,7 @@ describe("the skill rows' 재료 on the student page", () => {
     fireEvent.click(materialsButton(passive));
 
     expect(within(ex).getByText("재료를 불러오지 못했어요")).toBeTruthy();
-    expect(within(passive).getByText("필요한 재료가 없어요")).toBeTruthy();
+    expect(within(passive).getByText("재료를 불러오지 못했어요")).toBeTruthy();
   });
 
   it("starts closed again on another student", async () => {

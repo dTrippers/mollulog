@@ -682,7 +682,7 @@ function WeaponEnhancementChip({ enhancement, onToggle }: { enhancement: SkillRo
   );
 }
 
-/** A skill row's 재료: the level-up into the selected level, or with 누적 every level-up from level 1. */
+/** A skill row's 재료: the level-up into the selected level (at level 1, the first one), or with 누적 all from level 1. */
 function SkillMaterialsPanel({ id, skillName, view, cumulative, onCumulativeChange }: {
   id: string;
   skillName: string;
@@ -690,8 +690,7 @@ function SkillMaterialsPanel({ id, skillName, view, cumulative, onCumulativeChan
   cumulative: boolean;
   onCumulativeChange: (cumulative: boolean) => void;
 }) {
-  const caption = view.kind === "none" ? `Lv.${view.toLevel}` : `Lv.${view.fromLevel} → ${view.toLevel}`;
-  const message = "min-w-0 flex-1 text-xs leading-8 max-md:order-last max-md:basis-full";
+  const caption = `Lv.${view.fromLevel} → ${view.toLevel}`;
   return (
     <div id={id} className="col-span-2 mt-0.5 flex flex-wrap items-start gap-x-3 gap-y-1.5 md:col-start-2 md:mt-1.5 md:flex-nowrap">
       <span className="text-xs leading-8 whitespace-nowrap text-v2-fg-tertiary tabular-nums">{caption}</span>
@@ -712,10 +711,8 @@ function SkillMaterialsPanel({ id, skillName, view, cumulative, onCumulativeChan
             </li>
           ))}
         </ul>
-      ) : view.kind === "none" ? (
-        <p className={`text-v2-fg-tertiary ${message}`}>필요한 재료가 없어요</p>
       ) : (
-        <p className={`text-v2-danger ${message}`}>재료를 불러오지 못했어요</p>
+        <p className="min-w-0 flex-1 text-xs leading-8 text-v2-danger max-md:order-last max-md:basis-full">재료를 불러오지 못했어요</p>
       )}
       <div className="ml-auto flex shrink-0">
         <Switch id={`${id}-cumulative`} label="누적" size="sm" layout="inline" checked={cumulative} onCheckedChange={onCumulativeChange} />
