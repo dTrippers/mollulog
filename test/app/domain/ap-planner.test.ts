@@ -58,6 +58,41 @@ describe("AP planner domain", () => {
     expect(formatCafeApPerHour(8, 4_500)).toBe("25.2");
   });
 
+  it("keeps every cafe rank's storage, base output and comfort bonus in step", () => {
+    const ranks = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    for (const rank of ranks) {
+      const empty = cafeProduction(rank, 0);
+      const full = cafeProduction(rank);
+      // With no comfort, filling the storage takes 96 hours; the hourly output is rounded up to four decimals.
+      expect(Math.round(empty.apPerHour * 10_000)).toBe(Math.ceil((empty.storageMax * 10_000) / 96));
+      // Each comfort point adds 0.0029 AP an hour at rank 1, 0.0003 more per rank, up to 0.0042.
+      expect(Math.round(((full.apPerHour - empty.apPerHour) * 10_000) / full.comfortMax)).toBe(
+        Math.min(26 + 3 * rank, 42),
+      );
+    }
+    const storage = ranks.map((rank) => cafeProduction(rank).storageMax);
+    expect(storage).toEqual([...new Set(storage)].sort((left, right) => left - right));
+  });
+
+  it("counts only the refills above the usual count in an applied event period", () => {
+    const options = {
+      ...defaultPyroxenePlannerOptions,
+      consumption: {
+        ...defaultPyroxenePlannerOptions.consumption,
+        apChargeCount: 3,
+        apChargeExceptions: [{ uid: "applied", startDate: "2026-10-01", endDate: "2026-10-13", count: 5 }],
+      },
+    };
+
+    const calculation = calculate(eventA, options);
+
+    expect(calculation.refillSuggestions.find(({ kind }) => kind === "event-period")).toMatchObject({
+      fromCount: 3,
+      toCount: 5,
+      additionalAp: 13 * 2 * AP_PER_REFILL,
+    });
+  });
+
   it("shows a shortage, a surplus and the overlapping prior event for planned events", () => {
     const shortage = calculate();
     expect(shortage.status).toBe("ready");
@@ -584,6 +619,9 @@ describe("AP planner domain", () => {
       const lastDay = [{ eventAt: "2026-11-01T04:00:00+09:00", autoRepurchase: false }];
       expect(apPackagePanelSummary(lastDay, "2026-11-14T04:01:00+09:00")).toBe("11/14까지");
       expect(apPackagePanelSummary(lastDay, "2026-11-15T04:01:00+09:00")).toBe("진행 중인 패키지 없음");
+      // Bought again on the run's last day, the run is extended instead of restarting on that day.
+      const boughtOnLastDay = [...lastDay, { eventAt: "2026-11-14T04:00:00+09:00", autoRepurchase: false }];
+      expect(apPackagePanelSummary(boughtOnLastDay, "2026-11-20T04:01:00+09:00")).toBe("11/28까지");
     });
 
     it("buys the access day's tactical items after access and each later day's items in the event period", () => {

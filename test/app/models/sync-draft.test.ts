@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import {
   applySyncDraft,
   createAndApplySyncDraft,
+  listSyncDraftsBySourceRefs,
   normalizeSyncDraftEntryValue,
   toSyncDraftSource,
   toSyncDraftStatus,
@@ -211,6 +212,29 @@ describe("sync-draft", () => {
     ["status", () => toSyncDraftStatus("unknown")],
   ])("rejects unknown draft %s values", (_field, decode) => {
     expect(decode).toThrow("알 수 없는 변경안");
+  });
+
+  it("lists draft summaries of only the owner, the source and the asked source refs", async () => {
+    const { db, env } = createEnv(
+      new FakePostgresClient({
+        sync_drafts: [
+          createDraftRow({ id: 1, uid: "mine", source: "first_party_ocr", sourceRef: "job-a" }),
+          createDraftRow({ id: 2, uid: "other-user", userId: 2, source: "first_party_ocr", sourceRef: "job-b" }),
+          createDraftRow({ id: 3, uid: "other-source", source: "web", sourceRef: "job-b" }),
+          createDraftRow({ id: 4, uid: "not-asked", source: "first_party_ocr", sourceRef: "job-c" }),
+        ],
+      }),
+    );
+
+    const drafts = await listSyncDraftsBySourceRefs(env, 1, "first_party_ocr", ["job-a", "job-b", "job-a"]);
+
+    expect(Object.keys(drafts)).toEqual(["job-a"]);
+    expect(drafts["job-a"].uid).toBe("mine");
+    expect(db.statements).toHaveLength(1);
+    expect(db.statements[0]).toContain(
+      'where ("sync_drafts"."user_id" = $1 and "sync_drafts"."source" = $2 and "sync_drafts"."source_ref" in ($3, $4))',
+    );
+    expect(db.parameters).toEqual([[1, "first_party_ocr", "job-a", "job-b"]]);
   });
 
   it("normalizes item inventory quantities", () => {

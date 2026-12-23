@@ -21,6 +21,8 @@ describe("coupon list tab", () => {
   it("moves a recorded or expired coupon to 사용완료/만료", () => {
     expect(getCouponListTab({ expiresAt: "2026-11-24T14:59:00.000Z" }, true, now)).toBe("history");
     expect(getCouponListTab({ expiresAt: "2026-11-21T02:59:59.999Z" }, false, now)).toBe("history");
+    // Still usable at the deadline itself.
+    expect(getCouponListTab({ expiresAt: now }, false, now)).toBe("available");
   });
 
   it("never expires a coupon without a deadline", () => {
