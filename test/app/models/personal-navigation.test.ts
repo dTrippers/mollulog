@@ -10,7 +10,7 @@ describe("personal navigation query shape", () => {
           has_unconsumed_coupons: true,
           has_unread_feedback_replies: true,
           unread_notification_count: "3",
-          account: { active: true, role: "guest", labels: ["chat_early_access"] },
+          account: { active: true, role: "guest", labels: ["chat_access"] },
         },
       ],
       rowCount: 1,
