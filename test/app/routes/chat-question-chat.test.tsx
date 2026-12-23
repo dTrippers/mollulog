@@ -141,7 +141,7 @@ describe("AI chat weekly limit", () => {
     const { onAsk } = renderChat({ quota: { limit: 30, used: 30, resetsAt } });
     const input = screen.getByRole("textbox") as HTMLTextAreaElement;
     expect(input.disabled).toBe(true);
-    expect(input.placeholder).toContain("11/02(월) 04:00");
+    expect(screen.getByText("11/02(월) 04:00부터 가능")).toBeTruthy();
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onAsk).not.toHaveBeenCalled();
     expect((screen.getByText("미카 EX 스킬 효과 정리해 줘").closest("button") as HTMLButtonElement).disabled).toBe(true);

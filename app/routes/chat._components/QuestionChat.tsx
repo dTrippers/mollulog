@@ -5,6 +5,7 @@ import {
   ChevronDownIcon,
   ClipboardDocumentIcon,
   ExclamationTriangleIcon,
+  LockClosedIcon,
   QuestionMarkCircleIcon,
   UserCircleIcon,
   XCircleIcon,
@@ -947,6 +948,8 @@ export function QuestionChat({
   };
 
   const exhausted = quota.limit !== null && chatQuotaState(quota.limit, quota.used).kind === "exhausted";
+  // While the last question is answered the composer waits as usual, and locks after it.
+  const locked = exhausted && !pending;
   const resetsAt = formatInstant(quota.resetsAt, { timeZone, format: "MM/DD(dd) HH:mm" });
 
   const submitDraft = () => {
@@ -1097,18 +1100,22 @@ export function QuestionChat({
                 onCompositionEnd={() => {
                   isComposing.current = false;
                 }}
-                placeholder={exhausted && !pending && timeZoneResolved ? `${resetsAt}부터 가능` : "궁금한 점을 입력해 주세요"}
+                placeholder="궁금한 점을 입력해 주세요"
                 rows={2}
                 disabled={pending || exhausted}
                 aria-describedby="question-shortcut-help"
                 className={cn(
-                  "block max-h-[120px] min-h-12 w-full resize-none bg-transparent py-1 text-base leading-6 text-v2-fg outline-none max-lg:min-h-16 max-lg:py-3",
-                  // The locked composer's placeholder is the time it opens again, so it does not fade.
-                  exhausted && !pending
-                    ? "cursor-not-allowed placeholder:text-v2-fg-secondary"
-                    : "placeholder:text-v2-fg-tertiary disabled:opacity-60",
+                  "max-h-[120px] min-h-12 w-full resize-none bg-transparent py-1 text-base leading-6 text-v2-fg outline-none placeholder:text-v2-fg-tertiary disabled:opacity-60 max-lg:min-h-16 max-lg:py-3",
+                  locked ? "hidden" : "block",
                 )}
               />
+              {/* In place of the input, so that the time does not read as typed text. */}
+              {locked ? (
+                <div className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 text-sm tabular-nums text-v2-fg-tertiary">
+                  <LockClosedIcon className="size-4 shrink-0" aria-hidden="true" />
+                  {timeZoneResolved ? `${resetsAt}부터 가능` : null}
+                </div>
+              ) : null}
               <span id="question-shortcut-help" className="sr-only">
                 Enter로 질문 보내기, Shift+Enter로 줄바꿈
               </span>
