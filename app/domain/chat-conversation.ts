@@ -1,3 +1,4 @@
+import { raidPartyCopyText } from "~/domain/chat-raid-party";
 import {
   type Answer,
   type AnswerSource,
@@ -116,6 +117,7 @@ export function chatAnswerCopyText(answer: Answer): string {
   return answer.blocks.map((block) => {
     if (block.type === "plaintext") return block.text;
     if (block.type === "markdown") return block.text.replace(/\*\*(\S(?:[^\n]*?\S)?)\*\*/g, "$1").replace(/__(.*?)__/gs, "$1");
+    if (block.type === "raid_party") return raidPartyCopyText(block);
     const all = block.series.flatMap((series) => series.values).filter((value): value is number => value !== null);
     const pcts = all.map((value) => block.unit === "fraction" ? value * 100 : value);
     const decimal = pcts.some((value) => Math.round(value * 10) % 10 !== 0);

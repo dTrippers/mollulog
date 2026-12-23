@@ -128,6 +128,32 @@ describe("chatAnswerCopyText", () => {
     ).toBe("결론입니다.\n\n사용률\n- 루나틱: 미카 99.8%, 아리스 44.1%\n- 토먼트: 미카 –, 아리스 0.0%");
   });
 
+  it("copies a raid party card as its formation in words, in block order", () => {
+    expect(
+      chatAnswerCopyText({
+        text: "",
+        blocks: [
+          { type: "markdown", text: "기록입니다." },
+          {
+            type: "raid_party",
+            sourceId: "s1",
+            rank: 38_392,
+            score: 70_000_000,
+            parties: [
+              [
+                { uid: "10059", name: "미카", studentTier: 5, weaponTier: 2, isAssist: false },
+                null,
+                { uid: "10000", name: "아로나", studentTier: 3, weaponTier: 0, isAssist: true },
+              ],
+            ],
+          },
+        ],
+        sources: [],
+        limitations: [],
+      }),
+    ).toBe("기록입니다.\n\n38,392위 기록 (점수 70,000,000점)\n- 1파티: 미카 5성·전용무기 2성, 아로나 3성(조력)");
+  });
+
   it("copies an unnamed points series as bare values", () => {
     expect(
       chatAnswerCopyText({

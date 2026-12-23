@@ -100,6 +100,114 @@ describe("AL1S question result parser", () => {
     expect(parseQuestionRunResult({ status: "answered", answer: {}, run })).toBeNull();
   });
 
+  describe("raid party cards", () => {
+    const student = { uid: "10059", name: "미카", studentTier: 5, weaponTier: 2, isAssist: false };
+    const validCard = {
+      type: "raid_party",
+      sourceId: "s1",
+      rank: 38_392,
+      score: 70_000_000,
+      boss: "hod",
+      parties: [[student, null]],
+      page: {
+        raidType: "total_assault",
+        seasonIndex: 92,
+        defenseType: "light",
+        lookup: {
+          type: "student_filter",
+          include: [],
+          exclude: [{ uid: "10059", studentTier: null, weaponTier: null }],
+        },
+      },
+    };
+
+    function blocksOf(...blocks: unknown[]) {
+      const result = parseQuestionRunResult({
+        status: "answered",
+        run,
+        answer: {
+          text: "Answer",
+          sources: [],
+          limitations: [],
+          blocks: [{ type: "markdown", text: "본문" }, ...blocks],
+        },
+      });
+      return result?.status === "answered" ? result.answer.blocks : null;
+    }
+
+    it("keeps a valid card with its boss and page", () => {
+      expect(blocksOf(validCard)).toEqual([{ type: "markdown", text: "본문" }, validCard]);
+    });
+
+    it("keeps each kind of lookup", () => {
+      for (const lookup of [
+        { type: "rank" },
+        { type: "score_range", scoreGte: 1, scoreLt: 2 },
+        { type: "student_filter", include: [{ uid: "1", studentTier: 5, weaponTier: 3 }], exclude: [] },
+      ]) {
+        expect(blocksOf({ ...validCard, page: { ...validCard.page, lookup } })?.[1]).toMatchObject({
+          page: { lookup },
+        });
+      }
+    });
+
+    it("drops only the page when the page is malformed", () => {
+      for (const page of [
+        { ...validCard.page, seasonIndex: 0 },
+        { ...validCard.page, defenseType: "" },
+        { ...validCard.page, lookup: { type: "unknown" } },
+        { ...validCard.page, lookup: { type: "score_range", scoreGte: 5, scoreLt: 5 } },
+        { ...validCard.page, lookup: { type: "student_filter", include: [], exclude: [] } },
+        {
+          ...validCard.page,
+          lookup: { type: "student_filter", include: [{ uid: "1", studentTier: 3, weaponTier: 2 }], exclude: [] },
+        },
+        "page",
+      ]) {
+        const [, card] = blocksOf({ ...validCard, page }) ?? [];
+        expect(card).toMatchObject({ type: "raid_party", rank: 38_392 });
+        expect(card).not.toHaveProperty("page");
+      }
+    });
+
+    it("omits an invalid boss and keeps the card", () => {
+      const [, card] = blocksOf({ ...validCard, boss: 3 }) ?? [];
+      expect(card).toMatchObject({ type: "raid_party", rank: 38_392 });
+      expect(card).not.toHaveProperty("boss");
+    });
+
+    it("keeps empty slots", () => {
+      expect(blocksOf({ ...validCard, parties: [[null, student, null]] })?.[1]).toMatchObject({
+        parties: [[null, student, null]],
+      });
+    });
+
+    it("drops a malformed card and keeps the blocks around it", () => {
+      const malformed = [
+        { ...validCard, sourceId: "" },
+        { ...validCard, rank: 0 },
+        { ...validCard, rank: 1.5 },
+        { ...validCard, score: -1 },
+        { ...validCard, parties: [] },
+        { ...validCard, parties: "none" },
+        { ...validCard, parties: [[null, null]] },
+        { ...validCard, parties: [student] },
+        { ...validCard, parties: [[{ ...student, name: "" }]] },
+        { ...validCard, parties: [[{ ...student, studentTier: 6 }]] },
+        { ...validCard, parties: [[{ ...student, weaponTier: 5 }]] },
+        { ...validCard, parties: [[{ ...student, studentTier: 3, weaponTier: 1 }]] },
+        { ...validCard, parties: [[{ ...student, isAssist: "no" }]] },
+        { ...validCard, parties: [[student, 3]] },
+      ];
+      for (const card of malformed) {
+        expect(blocksOf(card, { type: "markdown", text: "뒤" })).toEqual([
+          { type: "markdown", text: "본문" },
+          { type: "markdown", text: "뒤" },
+        ]);
+      }
+    });
+  });
+
   it("keeps valid blocks, skips malformed blocks, and keeps text if every block is malformed", () => {
     const result = parseQuestionRunResult({
       status: "answered",

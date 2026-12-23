@@ -26,6 +26,8 @@ import {
   buildRaidRankApiFilter,
   difficultyScoreRange,
   mergeFilteredStudents,
+  parseRaidRankStudentLinkParams,
+  RANKS_PER_PAGE,
   type RaidRankFilterState,
 } from "~/domain/raid-rank-filter";
 import { getRaidDifficultyScoreRange, parseDifficulty } from "~/domain/raid-score";
@@ -66,7 +68,7 @@ import {
   normalizeRaidRankFilterSettings,
   useRaidRankFilterSettings,
 } from "./raids.$raidType.$seasonIndex._components/rank-filter-settings";
-import { RANKS_PER_PAGE, useRaidRanks } from "./raids.$raidType.$seasonIndex._components/use-raid-ranks";
+import { useRaidRanks } from "./raids.$raidType.$seasonIndex._components/use-raid-ranks";
 import { useRanksData } from "./raids.$raidType.$seasonIndex._components/use-ranks-data";
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
@@ -152,22 +154,19 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
     defenseType,
   });
 
-  // A link from 학생 메타 or 인기 조합 names a student to include or exclude; it joins the saved filter once and leaves the URL.
-  const includeParam = searchParams.get("include");
-  const excludeParam = searchParams.get("exclude");
+  // A link from 학생 메타, 인기 조합 or an AL-1S answer names the students to include or exclude (`include=uid` or
+  // `include=uid:tier`, repeated); they join the saved filter once and leave the URL.
+  const linkedStudents = useMemo(() => parseRaidRankStudentLinkParams(searchParams), [searchParams]);
   useEffect(() => {
-    if (!includeParam && !excludeParam) return;
+    const { includeStudents, excludeStudents } = linkedStudents;
+    if (includeStudents.length === 0 && excludeStudents.length === 0) return;
     setSettings((previous) => ({
       ...previous,
-      includeStudents: includeParam
-        ? mergeFilteredStudents(previous.includeStudents, { uid: includeParam, tiers: [] })
-        : previous.includeStudents,
-      excludeStudents: excludeParam
-        ? mergeFilteredStudents(previous.excludeStudents, { uid: excludeParam, tiers: [] })
-        : previous.excludeStudents,
+      includeStudents: includeStudents.reduce(mergeFilteredStudents, previous.includeStudents),
+      excludeStudents: excludeStudents.reduce(mergeFilteredStudents, previous.excludeStudents),
     }));
     updateParams({ include: null, exclude: null });
-  }, [includeParam, excludeParam, setSettings, updateParams]);
+  }, [linkedStudents, setSettings, updateParams]);
 
   const filterState: RaidRankFilterState = useMemo(() => ({ ...settings, exactParties }), [settings, exactParties]);
   const appliedFilterState = useMemo(

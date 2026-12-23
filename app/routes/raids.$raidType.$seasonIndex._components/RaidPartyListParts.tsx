@@ -17,11 +17,12 @@ export function RaidPartyCardGrid({ children }: { children: ReactNode }) {
   );
 }
 
-export function ScoreWithTime({ score, time }: { score: number; time: string }) {
+// A score with its clear time under it; a score the clear time cannot be told for shows alone.
+export function ScoreWithTime({ score, time }: { score: number; time?: string }) {
   return (
     <span className="flex flex-col">
       <span>{score.toLocaleString()}</span>
-      <span className="text-xs font-normal text-v2-fg-secondary">{time}</span>
+      {time === undefined ? null : <span className="text-xs font-normal text-v2-fg-secondary">{time}</span>}
     </span>
   );
 }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { V2Page } from "~/components/v2/layout";
+import type { AnswerBlock } from "~/models/al1s-question-contract";
 import { AnswerBlocks } from "~/routes/chat._components/AnswerBlocks";
 import { renderChatMarkdownToSafeHtml, renderMarkdownToSafeHtml } from "~/lib/markdown.server";
 
@@ -101,5 +104,89 @@ describe("chat answer blocks", () => {
     expect(several).not.toContain("bg-v2-ai-bar");
     expect(several).toContain("bg-v2-ai-hue-sky");
     expect(several).toContain("bg-v2-ai-hue-violet");
+  });
+
+  describe("raid party card", () => {
+    type CardBlock = Extract<AnswerBlock, { type: "raid_party" }>;
+    const card = (overrides: Partial<CardBlock> = {}): CardBlock => ({
+      type: "raid_party",
+      sourceId: "s1",
+      rank: 38_392,
+      score: 39_352_561,
+      boss: "hod",
+      parties: [
+        [
+          { uid: "10059", name: "미카", studentTier: 5, weaponTier: 2, isAssist: false },
+          null,
+          { uid: "10000", name: "아로나", studentTier: 3, weaponTier: 0, isAssist: true },
+        ],
+      ],
+      page: {
+        raidType: "total_assault",
+        seasonIndex: 92,
+        defenseType: "light",
+        lookup: { type: "student_filter", include: [], exclude: [{ uid: "10059", studentTier: null, weaponTier: null }] },
+      },
+      ...overrides,
+    });
+    const render = (blocks: AnswerBlock[], reveal = false) =>
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <V2Page width="wide">
+            <AnswerBlocks blocks={blocks} reveal={reveal} />
+          </V2Page>
+        </MemoryRouter>,
+      );
+    const hrefs = (html: string) => [...html.matchAll(/href="(\/raids\/[^"]+)"/g)].map((match) => match[1]);
+
+    it("shows the rank, the score with its time, the parties, and the button to the ranks screen", () => {
+      const html = render([card()]);
+      expect(html).toContain("38,392위");
+      expect(html).toContain("점수/시간");
+      expect(html).toContain("39,352,561");
+      expect(html).toMatch(/\d{2}:\d{2}\.\d{3}/);
+      expect(html).toContain("상위권 편성 탐색 →");
+      expect(hrefs(html)).toContain("/raids/total-assault/92/ranks?defenseType=light&amp;exclude=10059");
+      expect(html).toContain("max-w-[30rem]");
+    });
+
+    it("shows the score alone when the card has no boss to place it", () => {
+      const { boss: _boss, ...withoutBoss } = card();
+      const html = render([withoutBoss as CardBlock]);
+      expect(html).toContain("38,392위");
+      expect(html).toContain("39,352,561");
+      expect(html).not.toMatch(/\d{2}:\d{2}\.\d{3}/);
+    });
+
+    it("has no button when the card has no page", () => {
+      const { page: _page, ...withoutPage } = card();
+      const html = render([withoutPage as CardBlock]);
+      expect(html).toContain("38,392위");
+      expect(html).not.toContain("상위권 편성 탐색");
+      expect(hrefs(html)).toEqual([]);
+    });
+
+    it("gives only the last of the cards that lead to the same address the button", () => {
+      const html = render([card({ rank: 38_392 }), { type: "markdown", text: "중간" }, card({ rank: 38_395 })]);
+      expect(html.match(/상위권 편성 탐색 →/g)).toHaveLength(1);
+      expect(html.lastIndexOf("상위권 편성 탐색")).toBeGreaterThan(html.indexOf("38,395위"));
+      expect(html.indexOf("상위권 편성 탐색")).toBeGreaterThan(html.indexOf("38,395위"));
+    });
+
+    it("keeps the button of each card that leads to a different address", () => {
+      const other = card({
+        rank: 20_000,
+        page: { raidType: "total_assault", seasonIndex: 89, defenseType: "light", lookup: { type: "rank" } },
+      });
+      expect(hrefs(render([card(), other]))).toEqual([
+        "/raids/total-assault/92/ranks?defenseType=light&amp;exclude=10059",
+        "/raids/total-assault/89/ranks?defenseType=light&amp;page=2000",
+      ]);
+    });
+
+    it("plays the entrance only for an answer that arrived live", () => {
+      expect(render([card()], true)).toContain("v2-chat-enter");
+      expect(render([card()], false)).not.toContain("v2-chat-enter");
+    });
   });
 });

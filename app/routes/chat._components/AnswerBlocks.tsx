@@ -1,7 +1,18 @@
-import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
-import type { AnswerBlock, AnswerChartSeries } from "~/models/al1s-question-contract";
 import { type CSSProperties, Fragment } from "react";
+import { Link } from "react-router";
+import { DifficultyName } from "~/components/v2/features/raids/DifficultyDot";
+import { RaidPartyCard } from "~/components/v2/features/raids/RaidPartyCard";
+import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
+import { v2ButtonClassName } from "~/components/v2/primitives/Button";
+import {
+  raidPartyButtonPaths,
+  raidPartyDifficultyAndTime,
+  raidPartySlots,
+  type RaidPartyBlock,
+} from "~/domain/chat-raid-party";
 import { cn } from "~/lib/utils";
+import type { AnswerBlock, AnswerChartSeries } from "~/models/al1s-question-contract";
+import { ScoreWithTime } from "../raids.$raidType.$seasonIndex._components/RaidPartyListParts";
 
 // One series fills with the AI gradient. Two or three get distinct solid AI colors, which the legend repeats.
 const seriesColors = ["bg-v2-ai-hue-sky", "bg-v2-ai-hue-violet", "bg-v2-ai-hue-amber"];
@@ -104,6 +115,45 @@ function AnswerBarChart({
   );
 }
 
+// One ranked record as the ranks screen draws it, with a button to that screen opened with the answer's season and conditions.
+function AnswerRaidPartyCard({
+  block,
+  buttonPath,
+  reveal,
+  n,
+}: {
+  block: RaidPartyBlock;
+  buttonPath: string | null;
+  reveal: boolean;
+  n: number;
+}) {
+  const entrance = revealProps(reveal, n);
+  const placed = raidPartyDifficultyAndTime(block);
+  return (
+    <div style={entrance.style} className={cn("my-5 max-w-[30rem]", entrance.className)}>
+      <RaidPartyCard
+        heading={
+          <span className="flex items-center gap-2">
+            <span>{`${block.rank.toLocaleString()}위`}</span>
+            {placed ? (
+              <DifficultyName difficulty={placed.difficulty} className="text-xs font-medium text-v2-fg-secondary" />
+            ) : null}
+          </span>
+        }
+        parties={raidPartySlots(block)}
+        stats={[{ label: "점수/시간", value: <ScoreWithTime score={block.score} time={placed?.time} /> }]}
+        actions={
+          buttonPath === null ? undefined : (
+            <Link to={buttonPath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
+              상위권 편성 탐색 →
+            </Link>
+          )
+        }
+      />
+    </div>
+  );
+}
+
 export function AnswerBlocks({ blocks, reveal = false }: { blocks: AnswerBlock[]; reveal?: boolean }) {
   if (blocks.length === 1 && blocks[0]?.type === "plaintext") {
     const entrance = revealProps(reveal, 0);
@@ -116,8 +166,18 @@ export function AnswerBlocks({ blocks, reveal = false }: { blocks: AnswerBlock[]
       </p>
     );
   }
+  const buttonPaths = raidPartyButtonPaths(blocks);
   return <div className="[&>:first-child]:mt-0 [&>:last-child]:mb-0">
-    {blocks.map((block, index) => block.type === "bar_chart" ? (
+    {blocks.map((block, index) => block.type === "raid_party" ? (
+      <AnswerRaidPartyCard
+        // biome-ignore lint/suspicious/noArrayIndexKey: answer blocks must retain source order and may repeat identical content.
+        key={index}
+        block={block}
+        buttonPath={buttonPaths[index] ?? null}
+        reveal={reveal}
+        n={index}
+      />
+    ) : block.type === "bar_chart" ? (
       <AnswerBarChart
         // biome-ignore lint/suspicious/noArrayIndexKey: answer blocks must retain source order and may repeat identical content.
         key={index}

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import type { buildRaidRankApiFilter } from "~/domain/raid-rank-filter";
+import { RANKS_PER_PAGE, type buildRaidRankApiFilter } from "~/domain/raid-rank-filter";
 import type { Defense } from "~/graphql/graphql";
 import { fetchRanks, type ParsedRaidRankDocument } from "~/lib/ranks/ranks";
 import type { RaidType } from "~/models/content.d";
 
-export const RANKS_PER_PAGE = 10;
+export { RANKS_PER_PAGE };
 
 type RanksState =
   | { status: "loading"; data: { totalCount: number; ranks: ParsedRaidRankDocument[] } | null }
