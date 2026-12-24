@@ -50,7 +50,7 @@ export type FutureContent = TimelineContent & {
    * return from futures against it. Null for a raid row without a season page.
    */
   raidSeasonUid?: string | null;
-  /** Whether the recruitment simulator accepts the content (`readPageSimulationAvailabilities`), for 미래시's link to it. */
+  /** Whether the recruitment simulator accepts the content (`readPageSimulationAvailabilities`), for the recruitment guide. */
   simulatorAvailable: boolean;
 };
 

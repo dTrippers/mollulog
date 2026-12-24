@@ -7,7 +7,6 @@ import {
   MapIcon,
   PencilSquareIcon,
   RectangleStackIcon,
-  SparklesIcon,
   Squares2X2Icon,
   StarIcon,
 } from "@heroicons/react/16/solid";
@@ -327,37 +326,19 @@ function TimelineItem({
                 ) : null}
               </div>
             ) : null}
-            {content.resultEditLink || content.simulatorLink ? (
-              <div className="flex flex-wrap items-center gap-x-1">
-                {content.resultEditLink ? (
-                  <Link
-                    to={content.resultEditLink}
-                    prefetch="intent"
-                    className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
-                      v2FocusRing,
-                    )}
-                    {...getV2LinkTransitionProps("forward")}
-                  >
-                    <PencilSquareIcon className="size-4" aria-hidden="true" />
-                    모집 결과 데이터 상세 입력
-                  </Link>
-                ) : null}
-                {content.simulatorLink ? (
-                  <Link
-                    to={content.simulatorLink}
-                    prefetch="intent"
-                    className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
-                      v2FocusRing,
-                    )}
-                    {...getV2LinkTransitionProps("forward")}
-                  >
-                    <SparklesIcon className="size-4" aria-hidden="true" />
-                    모집 시뮬레이션
-                  </Link>
-                ) : null}
-              </div>
+            {content.resultEditLink ? (
+              <Link
+                to={content.resultEditLink}
+                prefetch="intent"
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
+                  v2FocusRing,
+                )}
+                {...getV2LinkTransitionProps("forward")}
+              >
+                <PencilSquareIcon className="size-4" aria-hidden="true" />
+                모집 결과 데이터 상세 입력
+              </Link>
             ) : null}
           </>
         )}
