@@ -36,6 +36,7 @@ import { raidTypeLocale } from "~/locales/ko";
 import type { RaidType } from "~/models/content.d";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
+import { loadCrawlerRaidStatistics } from "~/views/crawler-statistics";
 import { loadRaidChartRecordContext } from "~/views/raid-records";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import RaidScoreHistogram from "./raids.$raidType.$seasonIndex._components/RaidScoreHistogram";
@@ -52,13 +53,16 @@ import { useRanksData } from "./raids.$raidType.$seasonIndex._components/use-ran
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   assertRaidSeasonPageType(params.raidType);
   const { env, ctx } = context.cloudflare;
-  const [rawAllStudents, studentForms, sensei] = await Promise.all([
+  const seasonIndex = Number.parseInt(params.seasonIndex ?? "", 10);
+  const [rawAllStudents, studentForms, sensei, crawlerStatistics] = await Promise.all([
     getAllStudentsMap(env, true),
     getStudentForms(env),
     getActiveSensei(env, request),
+    params.raidType && Number.isInteger(seasonIndex)
+      ? loadCrawlerRaidStatistics({ env, ctx, request }, params.raidType, seasonIndex)
+      : null,
   ]);
   const allStudents = buildRaidPartyStudentMap(rawAllStudents, studentForms);
-  const seasonIndex = Number.parseInt(params.seasonIndex ?? "", 10);
   const [recruitedStudentTiers, myRecordContext] = sensei
     ? await Promise.all([
         getRecruitedStudentTiers(env, sensei.id),
@@ -73,6 +77,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     recruitedStudentTiers,
     hasRecruitedStudentData: sensei !== null,
     myRecordContext,
+    crawlerStatistics,
   };
 };
 
@@ -110,8 +115,11 @@ export default function RaidSummary() {
 
 function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: number }) {
   const { currentRaid, allRaids, defenseType, raidPath, defenseQuery, onChartAddressChange } = page;
-  const { allStudents, recruitedStudentTiers, hasRecruitedStudentData, myRecordContext } =
+  const { allStudents, recruitedStudentTiers, hasRecruitedStudentData, myRecordContext, crawlerStatistics } =
     useLoaderData<typeof loader>();
+  // The loader does not rerun for another defense type, so the statistics it read apply to their own only.
+  const initialStatistics =
+    crawlerStatistics?.season === season && crawlerStatistics.defenseType === defenseType ? crawlerStatistics : null;
   const raidType = currentRaid.raidType as RaidType;
 
   const myScore = useRaidChartMyScore({
@@ -120,14 +128,20 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
     defenseType,
   });
 
-  const [distribution, setDistribution] = useState<ClearTimeDistribution | null>(null);
+  const [distribution, setDistribution] = useState<ClearTimeDistribution | null>(
+    initialStatistics?.distribution ?? null,
+  );
   const handleDistributionChange = useCallback((value: ClearTimeDistribution | null) => setDistribution(value), []);
 
-  const overview = useRanksData(`${raidType}:${season}:${defenseType}`, () =>
-    fetchRaidOverview({ raidType, season, defenseType }),
+  const overview = useRanksData(
+    `${raidType}:${season}:${defenseType}`,
+    () => fetchRaidOverview({ raidType, season, defenseType }),
+    initialStatistics?.overview,
   );
-  const seasonStats = useRanksData(`${raidType}:${season}:${defenseType}`, () =>
-    fetchRangeStats({ raidType, season, defenseType, topParties: 1 }),
+  const seasonStats = useRanksData(
+    `${raidType}:${season}:${defenseType}`,
+    () => fetchRangeStats({ raidType, season, defenseType, topParties: 1 }),
+    initialStatistics?.seasonStats,
   );
 
   const previousRaid = useMemo(
@@ -149,6 +163,7 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
         defenseType,
         topParties: 1,
       }),
+    initialStatistics?.previousStats,
   );
 
   const clearLevels = useMemo(() => {

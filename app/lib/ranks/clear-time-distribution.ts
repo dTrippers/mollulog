@@ -2,7 +2,7 @@ import type { Defense } from "~/graphql/graphql";
 import type { RaidType } from "~/models/content.d";
 import { createProtobufRootCache, fetchProtobuf, RANK_API_BASE_URL } from "./base";
 
-const CLEAR_TIME_DISTRIBUTION_PROTO_SCHEMA = `
+export const CLEAR_TIME_DISTRIBUTION_PROTO_SCHEMA = `
 syntax = "proto3";
 
 package clear_time_distribution;

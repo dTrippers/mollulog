@@ -17,7 +17,7 @@ import { calendarDayDifference } from "~/domain/home-portal";
 import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
 import { getAvailableFreeRecruitmentPulls, RECRUITMENT_STACK_GUIDE_EVENT_UID } from "~/domain/recruitment-notice";
 import { getRecruitmentPeriodNoticeKind } from "~/domain/recruitment-period-notice";
-import { formatInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { formatInstant, isInstantAfter, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { conjunctionParticle } from "~/lib/korean";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL, socialMeta } from "~/lib/seo";
@@ -189,6 +189,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       imageBlurhash: content.imageBlurhash,
       type: content.contentType,
       runType: content.runType,
+      confirmed: content.confirmed,
       recruitmentPeriod,
       recruitments: recruitmentsWithFavorites,
       videos: content.videos,
@@ -232,9 +233,24 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
   return {};
 };
 
+const RUN_TYPE_TITLES: Record<string, string> = { rerun: " 복각", permanent: " 상설화" };
+
+// A name repeats across runs (첫 개최, 복각, 상설화) and across recruitments ("픽업 모집"), so the run and the month
+// it starts in on the Korean server tell the pages apart in search results. A date still ahead and not announced is 예상,
+// so it does not read as an official schedule. A page of a recruitment alone is not an event.
+function eventPageTitle(
+  event: Pick<EventLoaderData["eventContent"], "name" | "type" | "runType" | "since" | "confirmed">,
+  now: string,
+): string {
+  const month = formatInstant(event.since, { timeZone: "Asia/Seoul", format: "YYYY년 M월" });
+  const forecast = !event.confirmed && isInstantAfter(event.since, now) ? " 예상" : "";
+  const subject = event.type === "pickup" ? "모집" : "이벤트";
+  return `${event.name.replace(/\s+/g, " ")}${RUN_TYPE_TITLES[event.runType ?? ""] ?? ""}(${month}${forecast}) - 블루 아카이브 ${subject} 정보`;
+}
+
 export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
   if (!data) return [{ title: "이벤트 정보 | 몰루로그" }];
-  const title = `${data.eventContent.name} - 이벤트 정보`;
+  const title = eventPageTitle(data.eventContent, nowUtcIso());
   const description = `블루 아카이브 "${data.eventContent.name}" 이벤트의 픽업, 보상 정보를 확인해보세요.`;
   return [
     { title: `${title} | 몰루로그` },

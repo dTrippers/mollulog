@@ -33,6 +33,7 @@ import { getTagCountsByStudent } from "~/models/student-grading-tag.server";
 import { readStudentRecruitmentPages } from "~/models/recruitment-pages.server";
 import { getTimelineContentsByRecruitmentGroupUids, getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { applyTimelineDateRule } from "~/models/timeline-dates.server";
+import { loadCrawlerStudentStatistics } from "~/views/crawler-statistics";
 import { getStudentDetailContent } from "~/views/student-detail-content.server";
 import { getStudentRelevantTimelineContents } from "./students.$id";
 import StudentAiSummaryCard from "./students.$id._components/StudentAiSummaryCard";
@@ -166,6 +167,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     });
 
   const studentDetailContentPromise = getStudentDetailContent(publicReadEnv, uid, { ctx });
+  const crawlerStatisticsPromise = loadCrawlerStudentStatistics({ env, ctx, request }, uid);
 
   const currentUser = await currentUserPromise;
   const writeModePromise = currentUser ? getStudentStateWriteMode(env) : Promise.resolve("legacy" as const);
@@ -221,6 +223,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     studentDetailContent,
     writeMode,
     { relationshipStories, relationshipStoriesStatus },
+    crawlerStatistics,
   ] = await Promise.all([
     nonPickupRowsPromise,
     extraPagesPromise,
@@ -233,6 +236,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     studentDetailContentPromise,
     writeModePromise,
     relationshipStoriesResultPromise,
+    crawlerStatisticsPromise,
   ]);
 
   if (studentDetailContent.publishedSummaryError) {
@@ -297,6 +301,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     currentUser,
     initialWriteMode: writeMode,
     allRaids,
+    crawlerStatistics,
   };
 };
 
@@ -451,10 +456,11 @@ export default function StudentDetail() {
     publishedSummary,
     knowledgeEntries,
     knowledgeLookupStatus,
+    crawlerStatistics,
   } = useLoaderData<typeof loader>();
   const [writeMode] = useState(initialWriteMode);
-  const [statisticsLoading, setStatisticsLoading] = useState(true);
-  const [rawStatistics, setRawStatistics] = useState<RaidStatistics[]>([]);
+  const [statisticsLoading, setStatisticsLoading] = useState(crawlerStatistics === null);
+  const [rawStatistics, setRawStatistics] = useState<RaidStatistics[]>(crawlerStatistics ?? []);
   const [statisticsFailed, setStatisticsFailed] = useState(false);
   const [statisticsAttempt, setStatisticsAttempt] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the attempt counter is the explicit retry trigger for this request.

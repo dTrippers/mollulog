@@ -405,7 +405,7 @@ export default function RaidPage() {
   return (
     <V2Page width="wide">
       <PageHeader
-        title={`${raidTypeLabel} 정보`}
+        title={[currentRaid.raidBoss.name, raidTypeLabel, "정보"].filter(Boolean).join(" ")}
         description="총력전·대결전의 편성, 통계, 공략 영상 정보를 확인할 수 있어요"
         back={pageBack}
       />

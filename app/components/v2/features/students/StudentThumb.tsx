@@ -53,6 +53,8 @@ export type StudentThumbProps = {
   showRecruitmentLabel?: boolean;
   // The student detail header portrait keeps the 60px width of its approved layout.
   headerPortrait?: boolean;
+  // Names the portrait image itself, for a page about the student. Elsewhere the name beside it says it already.
+  portraitAlt?: string;
   // Internal route link for a directory card. Links prefetch on intent and use the forward transition.
   linkTo?: string;
   // A directory's sort or display value replaces the recruitment label in the scrim, or in the top-right label with an
@@ -107,6 +109,7 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
     showCaption = true,
     showRecruitmentLabel = true,
     headerPortrait = false,
+    portraitAlt,
     linkTo,
     scrimLabel,
     scrimAriaLabel,
@@ -144,6 +147,7 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
     <>
       <StudentPortrait
         uid={studentUid ?? "unlisted"}
+        alt={portraitAlt}
         className={cn(
           // The placeholder icon fills the width of the area above the label band (18px tall), centered vertically.
           // The portrait is pinned to the frame's edges rather than sized by percentage alone: inside a table cell,

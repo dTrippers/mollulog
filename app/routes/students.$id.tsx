@@ -131,7 +131,7 @@ export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
 
   const { student } = data;
   const studentFullName = formatStudentFullName(student);
-  const title = `${studentFullName} - 학생 정보`;
+  const title = `${studentFullName} - 블루 아카이브 학생 스킬·평가·통계`;
   const description = `블루 아카이브 ${student.name}의 프로필, 스킬, 성장도별 능력치와 총력전·대결전 통계 및 평가를 확인해보세요.`;
   return [
     { title: `${title} | 몰루로그` },
@@ -173,7 +173,7 @@ export default function StudentDetailPage() {
   const header = {
     title,
     back: { title: "학생 목록", to: "/students" },
-    media: <StudentThumb studentUid={student.uid} name={fullName} variant={null} showCaption={false} headerPortrait />,
+    media: <StudentThumb studentUid={student.uid} name={fullName} variant={null} showCaption={false} headerPortrait portraitAlt={fullName} />,
     meta: headerMeta,
   };
   const schaleDbLink = student.schaleDbId

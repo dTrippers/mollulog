@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createRoutesStub, type MetaFunction, Outlet } from "react-router";
@@ -45,6 +45,9 @@ function renderDocumentHead(
         eventContent: {
           name: "이벤트",
           type: "event",
+          runType: "first",
+          since: "2026-01-01T02:00:00.000Z",
+          confirmed: true,
           imageUrl,
         },
       }
@@ -132,5 +135,59 @@ describe("event detail Open Graph image metadata", () => {
     const head = renderDocumentHead("/events/missing-event", null, false);
 
     expect(openGraphImageTags(head)).toEqual([`<meta property="og:image" content="${DEFAULT_OPEN_GRAPH_IMAGE_URL}"/>`]);
+  });
+});
+
+describe("event detail title", () => {
+  type MetaArgs = Parameters<typeof eventMeta>[0];
+
+  function titleOf(event: { name: string; type?: string; runType: string | null; since: string; confirmed: boolean }) {
+    const tags = eventMeta({
+      data: { eventContent: { type: "event", ...event, imageUrl: null } },
+      location: { pathname: "/events/event-1" },
+    } as unknown as MetaArgs);
+    return (tags ?? []).flatMap((tag) => ("title" in tag ? [tag.title] : []))[0];
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-24T00:00:00.000Z"));
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it.each([
+    ["first", "여름 하늘의 프로미스(2025년 12월) - 블루 아카이브 이벤트 정보 | 몰루로그", "2025-12-16T02:00:00.000Z"],
+    [
+      "rerun",
+      "여름 하늘의 프로미스 복각(2026년 12월) - 블루 아카이브 이벤트 정보 | 몰루로그",
+      "2026-12-22T02:00:00.000Z",
+    ],
+    [
+      "permanent",
+      "여름 하늘의 프로미스 상설화(2026년 12월) - 블루 아카이브 이벤트 정보 | 몰루로그",
+      "2026-12-01T02:00:00.000Z",
+    ],
+  ])("tells a %s run apart by its run and month", (runType, title, since) => {
+    expect(titleOf({ name: "여름 하늘의 프로미스", runType, since, confirmed: true })).toBe(title);
+  });
+
+  it("reads the month on the Korean server and joins a name's lines", () => {
+    expect(
+      titleOf({ name: "Pray-Ball!\n~노려라!~", runType: "first", since: "2026-01-31T19:00:00.000Z", confirmed: true }),
+    ).toBe("Pray-Ball! ~노려라!~(2026년 2월) - 블루 아카이브 이벤트 정보 | 몰루로그");
+  });
+
+  it("marks an unannounced date ahead as 예상, but not a past row that was never marked announced", () => {
+    const event = { name: "월화몽소", runType: "permanent", confirmed: false };
+    expect(titleOf({ ...event, since: "2027-02-02T02:00:00.000Z" })).toContain("월화몽소 상설화(2027년 2월 예상)");
+    expect(titleOf({ ...event, since: "2022-02-02T02:00:00.000Z" })).toContain("월화몽소 상설화(2022년 2월)");
+  });
+
+  it("calls a page of a recruitment alone 모집 정보", () => {
+    const event = { name: "픽업 모집", type: "pickup", runType: "first", confirmed: true };
+    expect(titleOf({ ...event, since: "2026-12-08T02:00:00.000Z" })).toBe(
+      "픽업 모집(2026년 12월) - 블루 아카이브 모집 정보 | 몰루로그",
+    );
   });
 });
