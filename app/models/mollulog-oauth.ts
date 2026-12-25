@@ -56,10 +56,20 @@ export type AuthenticatedOAuthToken = {
   applicationName: string;
 };
 
+/** Why an application's input is refused, for a screen that words it itself. */
+export type OAuthApplicationInputReason =
+  | "name_length"
+  | "redirect_uri_count"
+  | "redirect_uri_invalid"
+  | "redirect_uri_duplicate"
+  | "scope_unknown"
+  | "scope_required";
+
 export class OAuthApplicationInputError extends Error {
   constructor(
     message: string,
     readonly field: "name" | "redirectUris" | "scopes",
+    readonly reason: OAuthApplicationInputReason,
     readonly index?: number,
   ) {
     super(message);
@@ -115,7 +125,7 @@ function toApplication(row: typeof pgOAuthApplicationsTable.$inferSelect): OAuth
 function validateName(value: string): string {
   const name = value.trim();
   if (name.length === 0 || name.length > 80) {
-    throw new OAuthApplicationInputError("이름은 1자부터 80자까지 입력해주세요.", "name");
+    throw new OAuthApplicationInputError("이름은 1자부터 80자까지 입력해주세요.", "name", "name_length");
   }
   return name;
 }
@@ -134,13 +144,18 @@ export function validateOAuthRedirectUri(value: string): boolean {
 
 function validateRedirectUris(values: readonly string[]): string[] {
   if (values.length < 1 || values.length > 5) {
-    throw new OAuthApplicationInputError("Redirect URI를 1개부터 5개까지 등록해주세요.", "redirectUris");
+    throw new OAuthApplicationInputError(
+      "Redirect URI를 1개부터 5개까지 등록해주세요.",
+      "redirectUris",
+      "redirect_uri_count",
+    );
   }
   const invalidIndex = values.findIndex((value) => !validateOAuthRedirectUri(value));
   if (invalidIndex !== -1) {
     throw new OAuthApplicationInputError(
       "HTTPS 주소 또는 localhost HTTP 주소를 입력해주세요. fragment는 사용할 수 없어요.",
       "redirectUris",
+      "redirect_uri_invalid",
       invalidIndex,
     );
   }
@@ -149,6 +164,7 @@ function validateRedirectUris(values: readonly string[]): string[] {
     throw new OAuthApplicationInputError(
       "같은 Redirect URI를 여러 번 등록할 수 없어요.",
       "redirectUris",
+      "redirect_uri_duplicate",
       duplicateIndex,
     );
   }
@@ -157,11 +173,11 @@ function validateRedirectUris(values: readonly string[]): string[] {
 
 function validateScopes(values: readonly string[]): ApiScope[] {
   if (values.some((scope) => !API_SELECTABLE_SCOPES.includes(scope as ApiScope))) {
-    throw new OAuthApplicationInputError("권한을 확인해주세요.", "scopes");
+    throw new OAuthApplicationInputError("권한을 확인해주세요.", "scopes", "scope_unknown");
   }
   const scopes = normalizeApiScopes(values as ApiScope[]);
   if (scopes.length === 0) {
-    throw new OAuthApplicationInputError("권한을 하나 이상 선택해주세요", "scopes");
+    throw new OAuthApplicationInputError("권한을 하나 이상 선택해주세요", "scopes", "scope_required");
   }
   return scopes;
 }

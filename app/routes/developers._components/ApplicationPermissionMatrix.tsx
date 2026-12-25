@@ -1,5 +1,7 @@
 import { Checkbox } from "~/components/v2/primitives/Checkbox";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { API_SELECTABLE_SCOPE_RESOURCES, type ApiScope, normalizeApiScopes } from "~/domain/mollulog-api-spec";
+import { getDeveloperScopeText, permissionTableMessages } from "./developer-messages";
 
 /**
  * The permission table of an API key or an app: one row per kind of data, a read and a write column. Each checked
@@ -16,6 +18,9 @@ export function ApplicationPermissionMatrix({
   error?: string;
   idPrefix?: string;
 }) {
+  const language = useSiteLanguage();
+  const t = permissionTableMessages[language];
+  const scopeText = getDeveloperScopeText(language);
   const errorId = `${idPrefix}-scopes-error`;
   const checkboxProps = {
     "aria-invalid": Boolean(error),
@@ -26,18 +31,18 @@ export function ApplicationPermissionMatrix({
 
   return (
     <fieldset className="space-y-2" aria-describedby={error ? errorId : undefined} aria-invalid={Boolean(error)}>
-      <legend className="text-sm font-semibold">권한</legend>
+      <legend className="text-sm font-semibold">{t.legend}</legend>
       <table className="w-full max-w-md border-separate border-spacing-y-1 text-sm">
         <thead>
           <tr className="text-left text-xs font-semibold text-v2-fg-tertiary">
             <th className="pb-2" scope="col">
-              데이터
+              {t.data}
             </th>
             <th className="w-[4.5rem] pb-2 text-center" scope="col">
-              읽기
+              {t.read}
             </th>
             <th className="w-[4.5rem] pb-2 text-center" scope="col">
-              쓰기
+              {t.write}
             </th>
           </tr>
         </thead>
@@ -46,11 +51,12 @@ export function ApplicationPermissionMatrix({
             const writeScope: ApiScope | null = resource.write;
             const read = scopes.includes(resource.read);
             const write = writeScope !== null && scopes.includes(writeScope);
+            const { label, description } = scopeText.resource(resource);
             return (
               <tr key={resource.resource}>
                 <th className="rounded-l-md bg-v2-inset py-2.5 pl-3 text-left font-medium" scope="row">
-                  {resource.label}
-                  <span className="block text-xs font-normal text-v2-fg-secondary">{resource.description}</span>
+                  {label}
+                  <span className="block text-xs font-normal text-v2-fg-secondary">{description}</span>
                 </th>
                 <td className="bg-v2-inset py-2.5 text-center">
                   {write ? <input type="hidden" name="scope" value={resource.read} /> : null}
@@ -64,14 +70,14 @@ export function ApplicationPermissionMatrix({
                       onCheckedChange={(checked) => set(resource.read, checked)}
                       {...checkboxProps}
                     >
-                      <span className="sr-only">{`${resource.label} 읽기`}</span>
+                      <span className="sr-only">{t.readLabel(label)}</span>
                     </Checkbox>
                   </div>
                 </td>
                 {writeScope === null ? (
                   <td
                     className="rounded-r-md bg-v2-inset py-2.5 text-center text-v2-fg-tertiary"
-                    aria-label="쓰기 권한 없음"
+                    aria-label={t.noWrite}
                   >
                     –
                   </td>
@@ -86,7 +92,7 @@ export function ApplicationPermissionMatrix({
                         onCheckedChange={(checked) => set(writeScope, checked)}
                         {...checkboxProps}
                       >
-                        <span className="sr-only">{`${resource.label} 쓰기`}</span>
+                        <span className="sr-only">{t.writeLabel(label)}</span>
                       </Checkbox>
                     </div>
                   </td>

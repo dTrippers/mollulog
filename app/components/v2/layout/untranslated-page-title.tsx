@@ -19,7 +19,6 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/coupons": { ko: "쿠폰", en: menus.coupons.name },
   "/scanner/resource": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
   "/scanner/student": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
-  "/developers": { ko: "몰루로그 개발자 센터", en: "MolluLog Developer Center" },
   "/data-history": { ko: "데이터 변경 이력", en: "Data Change History" },
   "/connect/import": { ko: "데이터 가져오기", en: "Import Data" },
   "/connect/import/:draftUid": { ko: "가져온 데이터 검토", en: "Review Imported Data" },
@@ -45,16 +44,12 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
 
 /** The key of a screen above: its site path with the parts that vary replaced. */
 function screenKey(sitePath: string): string {
-  return (
-    withoutTrailingSlash(sitePath)
-      .replace(/^\/(?:@|%40)[^/]+/i, "/@username")
-      .replace(/^(\/@username\/pickups\/edit)\/[^/]+$/, "$1/:id")
-      .replace(/^(\/@username\/raids)\/[^/]+\/edit$/, "$1/:id/edit")
-      .replace(/^(\/connect\/import)\/[^/]+$/, "$1/:draftUid")
-      .replace(/^(\/edit\/passkey)\/[^/]+$/, "$1")
-      // Every screen of the developer center has the center's name as its heading.
-      .replace(/^(\/developers)\/.+$/, "$1")
-  );
+  return withoutTrailingSlash(sitePath)
+    .replace(/^\/(?:@|%40)[^/]+/i, "/@username")
+    .replace(/^(\/@username\/pickups\/edit)\/[^/]+$/, "$1/:id")
+    .replace(/^(\/@username\/raids)\/[^/]+\/edit$/, "$1/:id/edit")
+    .replace(/^(\/connect\/import)\/[^/]+$/, "$1/:draftUid")
+    .replace(/^(\/edit\/passkey)\/[^/]+$/, "$1");
 }
 
 /** The title to show for a page: its English one while only the title exists in English, and `title` otherwise. */
@@ -85,5 +80,5 @@ export function pageDocumentTitle(
   const known = ENGLISH_TITLES[screenKey(location.pathname)];
   if (!known) return koreanTitle;
   const title = subject ? `${subject} - ${known.en}` : known.en;
-  return title.startsWith(SITE_NAMES.en) ? title : `${title} | ${SITE_NAMES.en}`;
+  return `${title} | ${SITE_NAMES.en}`;
 }

@@ -6,14 +6,17 @@ import { CopyTextButton } from "~/components/v2/features/developers/CopyTextButt
 import { PageHeader } from "~/components/v2/layout/PageHeader";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
-import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { IconButton } from "~/components/v2/primitives/IconButton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { normalizeApiScopes, type ApiScope } from "~/domain/mollulog-api-spec";
 import { formatInstant } from "~/lib/date-time";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import {
   deleteOwnedOAuthApplication,
   getOwnedOAuthApplication,
@@ -23,11 +26,19 @@ import {
   type OAuthApplication,
 } from "~/models/mollulog-oauth";
 import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
+import {
+  applicationActionMessages,
+  applicationInputErrorsInEnglish,
+  applicationMessages,
+} from "./developers._components/developer-messages";
 import { OAUTH_GUIDE_ANCHOR } from "./developers._components/OAuthGuide";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
-export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("애플리케이션 | 몰루로그", args) }];
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${applicationMessages[language].detailTitle} | ${SITE_NAMES[language]}` }];
+};
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 export const headers: HeadersFunction = ({ parentHeaders }) => {
@@ -72,6 +83,8 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
   const uid = params.uid;
   if (!uid) return redirect("/developers/applications", { headers: privateHeaders });
 
+  const language = parseSiteAddress(new URL(request.url).pathname).language;
+  const m = applicationActionMessages[language];
   const form = await request.formData();
   const intent = form.get("intent");
   if (intent === "update") {
@@ -84,7 +97,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
       scopes.some((value) => typeof value !== "string")
     ) {
       return data<ApplicationActionData>(
-        { ok: false, intent, message: "요청 내용을 확인해주세요." },
+        { ok: false, intent, message: m.checkRequest },
         { status: 400, headers: privateHeaders },
       );
     }
@@ -101,13 +114,19 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
     } catch (error) {
       if (error instanceof OAuthApplicationInputError) {
         return data<ApplicationActionData>(
-          { ok: false, intent, field: error.field, index: error.index, message: error.message },
+          {
+            ok: false,
+            intent,
+            field: error.field,
+            index: error.index,
+            message: language === "ko" ? error.message : applicationInputErrorsInEnglish[error.reason],
+          },
           { status: 400, headers: privateHeaders },
         );
       }
       console.error("[developers/applications/detail] failed to update OAuth application", sanitizeErrorForLogging(error));
       return data<ApplicationActionData>(
-        { ok: false, intent, message: "변경사항을 저장하지 못했어요. 잠시 후 다시 시도해주세요." },
+        { ok: false, intent, message: m.saveFailed },
         { status: 500, headers: privateHeaders },
       );
     }
@@ -124,7 +143,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
     } catch (error) {
       console.error("[developers/applications/detail] failed to regenerate OAuth client secret", sanitizeErrorForLogging(error));
       return data<ApplicationActionData>(
-        { ok: false, intent, message: "Client Secret을 재발급하지 못했어요. 잠시 후 다시 시도해주세요." },
+        { ok: false, intent, message: m.regenerateFailed },
         { status: 500, headers: privateHeaders },
       );
     }
@@ -137,14 +156,14 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
     } catch (error) {
       console.error("[developers/applications/detail] failed to delete OAuth application", sanitizeErrorForLogging(error));
       return data<ApplicationActionData>(
-        { ok: false, intent, message: "애플리케이션을 삭제하지 못했어요. 잠시 후 다시 시도해주세요." },
+        { ok: false, intent, message: m.deleteFailed },
         { status: 500, headers: privateHeaders },
       );
     }
   }
 
   return data<ApplicationActionData>(
-    { ok: false, intent: "update", message: "요청을 확인할 수 없어요." },
+    { ok: false, intent: "update", message: m.unknownRequest },
     { status: 400, headers: privateHeaders },
   );
 }
@@ -170,6 +189,7 @@ export default function DeveloperApplicationDetail() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
+  const t = applicationMessages[useSiteLanguage()];
   const [name, setName] = useState(application.name);
   const [redirectUris, setRedirectUris] = useState(() => createRedirectUriRows(application.redirectUris));
   const [scopes, setScopes] = useState<ApiScope[]>(application.scopes);
@@ -221,21 +241,25 @@ export default function DeveloperApplicationDetail() {
   return (
     <PageMain>
       <PageHeader
-        title={<span className="text-lg font-semibold leading-6 md:text-lg">{application.name}</span>}
-        back={{ title: "애플리케이션", to: "/developers/applications" }}
+        title={
+          <span className="text-lg font-semibold leading-6 md:text-lg">
+            <ForeignText>{application.name}</ForeignText>
+          </span>
+        }
+        back={{ title: t.heading, to: "/developers/applications" }}
       />
       <div className="space-y-v2-block-gap">
         <section className="space-y-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p" aria-labelledby="application-credentials-title">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="application-credentials-title" className="text-base font-semibold">
-              인증 정보
+              {t.credentials}
             </h2>
             <Link
               to={`/developers/applications#${OAUTH_GUIDE_ANCHOR}`}
               className="text-sm font-medium text-v2-link underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
               {...getV2LinkTransitionProps("crossfade")}
             >
-              OAuth 문서
+              {t.oauthGuide}
             </Link>
           </div>
           <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
@@ -249,7 +273,7 @@ export default function DeveloperApplicationDetail() {
               {rotatedSecret ? (
                 <div className="space-y-2">
                   <StatusNotice tone="warning" className="items-center">
-                    <span className="font-semibold">지금만 확인할 수 있어요.</span>
+                    <span className="font-semibold">{t.onlyNow}</span>
                   </StatusNotice>
                   <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start">
                     <input
@@ -272,36 +296,36 @@ export default function DeveloperApplicationDetail() {
                   </div>
                   <div className="flex justify-end">
                     <Button type="button" variant="secondary" onClick={() => setShowRotatedSecret(false)}>
-                      확인했어요
+                      {t.done}
                     </Button>
                   </div>
                 </div>
               ) : (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-sm text-v2-fg-secondary tabular-nums">{formatInstant(application.clientSecretIssuedAt, { timeZone: displayTimeZone })} 발급</span>
+                    <span className="text-sm text-v2-fg-secondary tabular-nums">{t.secretIssued(formatInstant(application.clientSecretIssuedAt, { timeZone: displayTimeZone }))}</span>
                     <Button
                       id="application-rotate-trigger"
                       type="button"
                       disabled={isSubmitting || confirmRotate || confirmDelete}
                       onClick={() => setConfirmRotate(true)}
                     >
-                      재발급
+                      {t.regenerate}
                     </Button>
                   </div>
                   {confirmRotate ? (
                     <fieldset ref={rotateConfirmRef} tabIndex={-1} className="mt-v2-group-gap space-y-4 rounded-md bg-v2-inset p-4">
-                      <legend className="sr-only">Client Secret 재발급 확인</legend>
-                      <p className="break-keep text-sm">새 Client Secret을 발급하면 이전 secret은 바로 사용할 수 없어요.</p>
+                      <legend className="sr-only">{t.confirmRegenerate}</legend>
+                      <p className="break-keep text-sm">{t.regenerateDescription}</p>
                       {rotateError ? <StatusNotice tone="danger">{rotateError}</StatusNotice> : null}
                       <div className="flex flex-wrap justify-end gap-2">
                         <Button type="button" variant="text" disabled={isSubmitting} onClick={cancelRotate}>
-                          취소
+                          {t.cancel}
                         </Button>
                         <Form method="post">
                           <input type="hidden" name="intent" value="rotate" />
                           <Button type="submit" variant="primary" disabled={isSubmitting}>
-                            {isSubmitting ? "재발급 중..." : "재발급"}
+                            {isSubmitting ? t.regenerating : t.regenerate}
                           </Button>
                         </Form>
                       </div>
@@ -314,11 +338,11 @@ export default function DeveloperApplicationDetail() {
         </section>
 
         <section className="space-y-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p" aria-labelledby="application-settings-title">
-          <h2 id="application-settings-title" className="text-base font-semibold">설정</h2>
+          <h2 id="application-settings-title" className="text-base font-semibold">{t.settings}</h2>
           <Form method="post" className="space-y-v2-block-gap">
             <input type="hidden" name="intent" value="update" />
             <div>
-              <label htmlFor="application-name" className="block text-sm font-medium">이름</label>
+              <label htmlFor="application-name" className="block text-sm font-medium">{t.name}</label>
               <input
                 id="application-name"
                 name="name"
@@ -343,7 +367,7 @@ export default function DeveloperApplicationDetail() {
                   return (
                     <li key={id} className="flex min-w-0 items-start gap-2">
                       <div className="min-w-0 flex-1">
-                        <label htmlFor={`application-redirect-uri-${index}`} className="sr-only">Redirect URI {index + 1}</label>
+                        <label htmlFor={`application-redirect-uri-${index}`} className="sr-only">{t.redirectUriLabel(index + 1)}</label>
                         <input
                           id={`application-redirect-uri-${index}`}
                           name="redirectUris"
@@ -362,7 +386,7 @@ export default function DeveloperApplicationDetail() {
                       </div>
                       <IconButton
                         icon={XMarkIcon}
-                        label={`Redirect URI ${index + 1} 삭제`}
+                        label={t.removeRedirectUri(index + 1)}
                         disabled={redirectUris.length <= 1 || isSubmitting}
                         onClick={() => setRedirectUris((currentUris) => currentUris.filter((row) => row.id !== id))}
                       />
@@ -379,22 +403,22 @@ export default function DeveloperApplicationDetail() {
                   onClick={() => setRedirectUris((currentUris) => [...currentUris, { id: crypto.randomUUID(), value: "" }])}
                 >
                   <PlusIcon className="size-4" aria-hidden="true" />
-                  주소 추가
+                  {t.addUri}
                 </Button>
               </div>
             </fieldset>
             <ApplicationPermissionMatrix scopes={scopes} onChange={setScopes} error={updateError?.field === "scopes" ? updateError.message : undefined} />
             {updateError && !updateError.field ? <StatusNotice tone="danger">{updateError.message}</StatusNotice> : null}
-            {actionData?.ok && actionData.intent === "update" ? <StatusNotice tone="success">변경사항을 저장했어요.</StatusNotice> : null}
+            {actionData?.ok && actionData.intent === "update" ? <StatusNotice tone="success">{t.saved}</StatusNotice> : null}
             <div className="flex justify-end">
               <Button type="submit" variant="primary" disabled={!isDirty || isSubmitting}>
-                저장
+                {t.save}
               </Button>
             </div>
           </Form>
         </section>
 
-        <section className="space-y-v2-group-gap" aria-label="애플리케이션 삭제">
+        <section className="space-y-v2-group-gap" aria-label={t.deleteApplication}>
           <Button
             id="application-delete-trigger"
             type="button"
@@ -402,21 +426,21 @@ export default function DeveloperApplicationDetail() {
             disabled={isSubmitting || confirmDelete || confirmRotate}
             onClick={() => setConfirmDelete(true)}
           >
-            애플리케이션 삭제
+            {t.deleteApplication}
           </Button>
           {confirmDelete ? (
             <fieldset ref={deleteConfirmRef} tabIndex={-1} className="space-y-4 rounded-md bg-v2-inset p-4">
-              <legend className="sr-only">애플리케이션 삭제 확인</legend>
-              <p className="break-keep text-sm">삭제하면 연결된 모든 사용자의 연결이 해제돼요.</p>
+              <legend className="sr-only">{t.confirmDelete}</legend>
+              <p className="break-keep text-sm">{t.deleteDescription}</p>
               {deleteError ? <StatusNotice tone="danger">{deleteError}</StatusNotice> : null}
               <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="text" disabled={isSubmitting} onClick={cancelDelete}>
-                  취소
+                  {t.cancel}
                 </Button>
                 <Form method="post">
                   <input type="hidden" name="intent" value="delete" />
                   <Button type="submit" variant="danger" disabled={isSubmitting}>
-                    {isSubmitting ? "삭제 중..." : "삭제"}
+                    {isSubmitting ? t.deleting : t.remove}
                   </Button>
                 </Form>
               </div>

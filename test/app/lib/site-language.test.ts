@@ -92,6 +92,12 @@ describe("screens that exist in English", () => {
       "/planner/import",
       "/utils/pyroxene",
       "/utils/ap",
+      "/developers",
+      "/developers/docs",
+      "/developers/keys",
+      "/developers/applications",
+      "/developers/applications/new",
+      "/developers/applications/:uid",
     ]);
   });
 

@@ -410,11 +410,61 @@ export function isApiStudentStateField(name: string): name is ApiStudentStateFie
   return STATE_FIELD_NAMES.has(name);
 }
 
-function weaponLevelMaxText(): string {
+/** The words of the field notes in one language. The rules they describe are in `getApiStudentStateFieldNotes`. */
+export type ApiStudentStateNoteWords = {
+  noWeapon: (weaponTier: number) => string;
+  tierNeedsMax: (weaponTier: number, tier: number) => string;
+  weaponTierNeedsMax: (weaponTier: number, tier: number) => string;
+  /** The weapon level maximum of each weapon tier. */
+  weaponLevels: (weaponTiers: readonly number[], maximums: readonly number[]) => string;
+  weaponLevelMax: (weaponLevels: string) => string;
+  abilityNeedsWeapon: (level: number, weaponTier: number) => string;
+  bondExpOnRegistration: string;
+  bondExpOnPatch: string;
+  goalTierPair: (pair: string) => string;
+  goalWeaponTierNeedsMax: (weaponTier: number, tier: number) => string;
+  goalBasis: string;
+  goalWeaponLevelMax: (weaponLevels: string, basis: string) => string;
+  goalAbilityNeedsWeapon: (level: number, weaponTier: number, basis: string) => string;
+  goalTiersTogether: (pair: string) => string;
+  goalDelete: string;
+  nullOnRegistration: string;
+  nullOnPatch: string;
+  goalUnset: () => string;
+  unset: string;
+};
+
+const KOREAN_STATE_NOTE_WORDS: ApiStudentStateNoteWords = {
+  noWeapon: (weaponTier) => `${weaponTier}은 고유무기 없음`,
+  tierNeedsMax: (weaponTier, tier) => `결과 \`weaponTier\`가 ${weaponTier} 이상이면 ${tier}만 허용`,
+  weaponTierNeedsMax: (weaponTier, tier) => `${weaponTier} 이상은 결과 \`tier\`가 ${tier}인 경우에만 허용`,
+  weaponLevels: (weaponTiers, maximums) => `고유무기 성급 ${weaponTiers.join("·")}에서 각각 ${maximums.join("·")}`,
+  weaponLevelMax: (weaponLevels) => `최댓값은 결과 ${weaponLevels}`,
+  abilityNeedsWeapon: (level, weaponTier) => `${level} 이상은 결과 고유무기 성급이 ${weaponTier} 이상인 경우에만 허용`,
+  bondExpOnRegistration: "결과 인연 랭크와 맞지 않으면 null로 저장",
+  bondExpOnPatch: "결과 인연 랭크와 맞지 않으면 null로 저장 · 생략해도 `bond` 변경으로 맞지 않게 되면 null로 저장",
+  goalTierPair: (pair) => `\`${pair}\`와 함께 전송 · 하나만 null이면 거부 · 둘 다 null이면 성급 목표 삭제`,
+  goalWeaponTierNeedsMax: (weaponTier, tier) => `${weaponTier} 이상은 \`tier\`가 ${tier}인 경우에만 허용`,
+  goalBasis: "성급 목표가 없으면 현재 고유무기 성급 기준, 현재 상태가 없으면 0 기준",
+  goalWeaponLevelMax: (weaponLevels, basis) => `최댓값은 목표 ${weaponLevels} (저장된 목표 포함) · ${basis}`,
+  goalAbilityNeedsWeapon: (level, weaponTier, basis) =>
+    `${level} 이상은 목표 고유무기 성급이 ${weaponTier} 이상인 경우에만 허용 (저장된 목표 포함) · ${basis}`,
+  goalTiersTogether: (pair) => `\`${pair}\`와 둘 다 null이거나 둘 다 정수`,
+  goalDelete: "null 전송 시 해당 목표 삭제",
+  nullOnRegistration: "생략 시 이미 저장된 값 유지, 저장된 값이 없으면 null · null 전송 시 null로 저장",
+  nullOnPatch: "null 전송 시 값 비움",
+  goalUnset: () => getApiSchemaDescription("StudentGoal") ?? "",
+  unset: "입력하지 않은 값은 null",
+};
+
+function weaponLevelMaxText(words: ApiStudentStateNoteWords): string {
   const { min, max } = API_STUDENT_STATE_FIELD_SPECS.weaponTier;
   const studentTier = API_STUDENT_STATE_FIELD_SPECS.tier.max;
   const tiers = Array.from({ length: max - min + 1 }, (_, index) => min + index);
-  return `고유무기 성급 ${tiers.join("·")}에서 각각 ${tiers.map((tier) => getWeaponLevelMaxByTier(studentTier + tier)).join("·")}`;
+  return words.weaponLevels(
+    tiers,
+    tiers.map((tier) => getWeaponLevelMaxByTier(studentTier + tier)),
+  );
 }
 
 /**
@@ -427,6 +477,7 @@ export function getApiStudentStateFieldNotes(
   route: Pick<ApiRouteSpec, "id" | "method" | "responseSchema">,
   field: ApiStudentStateField,
   kind: "body" | "response",
+  words: ApiStudentStateNoteWords = KOREAN_STATE_NOTE_WORDS,
 ): string[] {
   const spec = API_STUDENT_STATE_FIELD_SPECS[field];
   const isGoal = GOAL_ROUTE_IDS.has(route.id);
@@ -434,57 +485,40 @@ export function getApiStudentStateFieldNotes(
   const weaponTierFirst = API_STUDENT_STATE_FIELD_SPECS.weaponTier.min;
   const tierMax = API_STUDENT_STATE_FIELD_SPECS.tier.max;
   const notes: string[] = [];
-  if (field === "weaponTier") notes.push(`${weaponTierFirst}은 고유무기 없음`);
+  if (field === "weaponTier") notes.push(words.noWeapon(weaponTierFirst));
 
   if (kind === "body" && !isGoal) {
-    if (field === "tier") notes.push(`결과 \`weaponTier\`가 ${weaponTierFirst + 1} 이상이면 ${tierMax}만 허용`);
-    if (field === "weaponTier") notes.push(`${weaponTierFirst + 1} 이상은 결과 \`tier\`가 ${tierMax}인 경우에만 허용`);
-    if (field === "weaponLevel") notes.push(`최댓값은 결과 ${weaponLevelMaxText()}`);
-    if (ABILITY_FIELDS.has(field)) {
-      notes.push(`${spec.min + 1} 이상은 결과 고유무기 성급이 ${weaponTierFirst + 1} 이상인 경우에만 허용`);
-    }
-    if (field === "bondExp") {
-      notes.push(
-        isRegistration
-          ? "결과 인연 랭크와 맞지 않으면 null로 저장"
-          : "결과 인연 랭크와 맞지 않으면 null로 저장 · 생략해도 `bond` 변경으로 맞지 않게 되면 null로 저장",
-      );
-    }
+    if (field === "tier") notes.push(words.tierNeedsMax(weaponTierFirst + 1, tierMax));
+    if (field === "weaponTier") notes.push(words.weaponTierNeedsMax(weaponTierFirst + 1, tierMax));
+    if (field === "weaponLevel") notes.push(words.weaponLevelMax(weaponLevelMaxText(words)));
+    if (ABILITY_FIELDS.has(field)) notes.push(words.abilityNeedsWeapon(spec.min + 1, weaponTierFirst + 1));
+    if (field === "bondExp") notes.push(isRegistration ? words.bondExpOnRegistration : words.bondExpOnPatch);
   }
 
   if (kind === "body" && isGoal) {
     if (field === "tier" || field === "weaponTier") {
-      const pair = field === "tier" ? "weaponTier" : "tier";
-      notes.push(`\`${pair}\`와 함께 전송 · 하나만 null이면 거부 · 둘 다 null이면 성급 목표 삭제`);
-      if (field === "weaponTier") notes.push(`${weaponTierFirst + 1} 이상은 \`tier\`가 ${tierMax}인 경우에만 허용`);
+      notes.push(words.goalTierPair(field === "tier" ? "weaponTier" : "tier"));
+      if (field === "weaponTier") notes.push(words.goalWeaponTierNeedsMax(weaponTierFirst + 1, tierMax));
       return notes;
     }
-    const basis = "성급 목표가 없으면 현재 고유무기 성급 기준, 현재 상태가 없으면 0 기준";
-    if (field === "weaponLevel") notes.push(`최댓값은 목표 ${weaponLevelMaxText()} (저장된 목표 포함) · ${basis}`);
+    const basis = words.goalBasis;
+    if (field === "weaponLevel") notes.push(words.goalWeaponLevelMax(weaponLevelMaxText(words), basis));
     if (ABILITY_FIELDS.has(field)) {
-      notes.push(
-        `${spec.min + 1} 이상은 목표 고유무기 성급이 ${weaponTierFirst + 1} 이상인 경우에만 허용 (저장된 목표 포함) · ${basis}`,
-      );
+      notes.push(words.goalAbilityNeedsWeapon(spec.min + 1, weaponTierFirst + 1, basis));
     }
   }
 
   // A goal answers both tiers from one stored target tier (`toApiGoalTiers`), so they are null or set together.
   if (kind === "response" && isGoal && (field === "tier" || field === "weaponTier")) {
-    notes.push(`\`${field === "tier" ? "weaponTier" : "tier"}\`와 둘 다 null이거나 둘 다 정수`);
+    notes.push(words.goalTiersTogether(field === "tier" ? "weaponTier" : "tier"));
   }
 
   const nullable = isGoal || spec.nullable;
   if (nullable) {
     if (kind === "body") {
-      notes.push(
-        isGoal
-          ? "null 전송 시 해당 목표 삭제"
-          : isRegistration
-            ? "생략 시 이미 저장된 값 유지, 저장된 값이 없으면 null · null 전송 시 null로 저장"
-            : "null 전송 시 값 비움",
-      );
+      notes.push(isGoal ? words.goalDelete : isRegistration ? words.nullOnRegistration : words.nullOnPatch);
     } else {
-      notes.push(isGoal ? (getApiSchemaDescription("StudentGoal") ?? "") : "입력하지 않은 값은 null");
+      notes.push(isGoal ? words.goalUnset() : words.unset);
     }
   }
   return notes.filter(Boolean);

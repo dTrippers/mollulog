@@ -204,13 +204,25 @@ export function documentedRouteScopes(routeScopes: readonly ApiScope[]): ApiScop
   return routeScopes.filter((scope) => !isLegacyScope(scope));
 }
 
-export function getDeveloperScopeLabels(scopes: readonly ApiScope[]): string[] {
+/** The names a language gives the permissions that a key or an app holds. */
+export type ApiDeveloperScopeNames = {
+  read: (scope: ApiScope) => string;
+  /** The one name for reading and writing a kind of data, or null for a kind the API cannot change. */
+  readWrite: (resource: ApiScopeResource["resource"]) => string | null;
+};
+
+export const KOREAN_SCOPE_NAMES: ApiDeveloperScopeNames = {
+  read: (scope) => API_SCOPE_REGISTRY[scope].developerLabel,
+  readWrite: (resource) =>
+    API_SCOPE_RESOURCES.find((candidate) => candidate.resource === resource)?.readWriteDeveloperLabel ?? null,
+};
+
+export function getDeveloperScopeLabels(scopes: readonly ApiScope[], names = KOREAN_SCOPE_NAMES): string[] {
   const normalized = normalizeApiScopes(scopes);
   return API_SCOPE_RESOURCES.flatMap((resource) => {
-    if (resource.write && resource.readWriteDeveloperLabel && normalized.includes(resource.write)) {
-      return [resource.readWriteDeveloperLabel];
-    }
-    return normalized.includes(resource.read) ? [API_SCOPE_REGISTRY[resource.read].developerLabel] : [];
+    const readWriteName = names.readWrite(resource.resource);
+    if (resource.write && readWriteName && normalized.includes(resource.write)) return [readWriteName];
+    return normalized.includes(resource.read) ? [names.read(resource.read)] : [];
   });
 }
 
@@ -222,8 +234,8 @@ export function formatApiRequiredScopes(routeScopes: readonly ApiScope[]): strin
     : scopes.map((scope) => API_SCOPE_REGISTRY[scope].developerLabel).join(" 또는 ");
 }
 
-export function getDeveloperScopeSummary(scopes: readonly ApiScope[]): string {
-  return getDeveloperScopeLabels(scopes).join(" · ");
+export function getDeveloperScopeSummary(scopes: readonly ApiScope[], names = KOREAN_SCOPE_NAMES): string {
+  return getDeveloperScopeLabels(scopes, names).join(" · ");
 }
 
 export function getUserScopeSummary(scopes: readonly ApiScope[]): string {

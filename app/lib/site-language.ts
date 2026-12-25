@@ -58,6 +58,12 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/planner/import",
   "/utils/pyroxene",
   "/utils/ap",
+  "/developers",
+  "/developers/docs",
+  "/developers/keys",
+  "/developers/applications",
+  "/developers/applications/new",
+  "/developers/applications/:uid",
 ];
 
 /** Screens of their own whose address a parameter of the list above would also match. */
