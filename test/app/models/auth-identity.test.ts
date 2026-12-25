@@ -129,6 +129,22 @@ describe("OAuth identity contracts", () => {
     expect(rolledBack).toBe(true);
   });
 
+  it("reports a nickname taken between the check and the insert with the same text as the registration screen", async () => {
+    const duplicate = Object.assign(new Error("duplicate"), { code: "23505", constraint: "senseis_username_uidx" });
+    mockWithIdentityTransaction.mockImplementationOnce(async () => {
+      throw duplicate;
+    });
+
+    await expect(
+      createSenseiWithAuthIdentity(
+        env,
+        { username: "teacher", friendCode: null, profileStudentId: null, bio: null },
+        "google",
+        "google-1",
+      ),
+    ).resolves.toEqual({ error: { username: "이미 사용 중인 닉네임이에요." } });
+  });
+
   it.each(["google", "github"] as const)("keeps %s linking duplicate-safe", async (provider) => {
     const existing = { senseiId: 12 };
     let selectCount = 0;

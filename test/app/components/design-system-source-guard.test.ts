@@ -358,6 +358,7 @@ const migratedRouteFiles: string[] = [
   "routes/utils.raidscore._components/CalculatorParts.tsx",
   "routes/utils.raidscore._components/ScoreToTimeCalculator.tsx",
   "routes/utils.raidscore._components/TimeToScoreCalculator.tsx",
+  "routes/register.tsx",
 ];
 // Allowed exceptions: the file, the line pattern, and the reason.
 const v2GuardExceptions: { file: string; pattern: RegExp; reason: string }[] = [
