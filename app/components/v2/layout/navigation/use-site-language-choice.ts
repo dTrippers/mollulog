@@ -1,6 +1,7 @@
 import { type MouseEvent, useCallback, useEffect, useState } from "react";
 import type { PreferenceSubmission } from "~/auth/preference.server";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { isEnglishSiteOpen } from "~/lib/english-site";
 import { submitPreference } from "~/lib/preference-submission.client";
 
 // A slow or failed save must not hold the visitor on the page they want to leave.
@@ -59,7 +60,7 @@ export function useSiteLanguageChoice(
   );
 
   return {
-    showHint: language === "ko" && prefersOtherLanguage && !settled,
+    showHint: isEnglishSiteOpen() && language === "ko" && prefersOtherLanguage && !settled,
     closeHint,
     handleLanguageLinkClick,
   };
