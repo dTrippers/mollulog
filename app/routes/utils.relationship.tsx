@@ -22,6 +22,7 @@ import {
   StudentRelationshipLevel,
 } from "~/components/features/relationship";
 import { Button, ProfileImage } from "~/components/primitives";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { useSignIn } from "~/contexts/SignInProvider";
 import {
   getRelationshipGiftPlanValidationError,
@@ -52,11 +53,11 @@ import RelationshipGiftCalculationMode, {
   type RelationshipGiftCalculationModeValue,
 } from "./utils.relationship._components/RelationshipGiftCalculationMode";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "인연 랭크 계산기 | 몰루로그";
   const description = "블루 아카이브 학생들의 인연 랭크를 계산하고 관리해보세요";
   return [
-    { title },
+    { title: pageDocumentTitle(title, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),

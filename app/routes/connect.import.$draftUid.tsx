@@ -4,6 +4,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 import { data, Link, redirect, useActionData, useLoaderData, useRevalidator, useRouteError } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import {
   parseStudentStateDraftValue,
@@ -60,7 +61,7 @@ import SyncDraftReview from "./connect.import._components/SyncDraftReview";
 
 type ActionData = SyncDraftReviewActionData;
 
-export const meta: MetaFunction = () => [{ title: "가져온 데이터 검토 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("가져온 데이터 검토 | 몰루로그", args) }];
 
 const DRAFT_NOT_FOUND_MESSAGE = "가져온 데이터를 찾을 수 없어요";
 

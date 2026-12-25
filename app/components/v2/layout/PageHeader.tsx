@@ -1,9 +1,12 @@
 import { ArrowLeftIcon } from "@heroicons/react/16/solid";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { useUntranslatedPage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
 import { getV2LinkTransitionProps, runV2BackNavigation } from "./screen-transition";
 import { v2FocusRing } from "./styles";
+import { UntranslatedPageNotice } from "./UntranslatedPageNotice";
+import { usePageTitle } from "./untranslated-page-title";
 
 // `onClick` runs a router navigation such as `navigate(-1)`. It must not start a view transition itself.
 export type PageHeaderBack = { title: string } & ({ to: string } | { onClick: () => void | Promise<void> });
@@ -60,10 +63,11 @@ function HeaderText({
   titleHidden = false,
   compactMeta = false,
 }: Omit<PageHeaderProps, "trailing" | "media"> & { compactMeta?: boolean }) {
+  const shownTitle = usePageTitle(title);
   return (
     <>
       {back ? <HeaderBack back={back} titleHidden={titleHidden} /> : null}
-      <h1 className={cn("text-xl font-bold text-v2-fg md:text-2xl", titleHidden && "sr-only")}>{title}</h1>
+      <h1 className={cn("text-xl font-bold text-v2-fg md:text-2xl", titleHidden && "sr-only")}>{shownTitle}</h1>
       {description ? <p className="mt-2 max-w-prose text-sm text-v2-fg-secondary">{description}</p> : null}
       {meta ? (
         <div className={cn(compactMeta ? "mt-1" : "mt-2", "text-sm text-v2-fg-tertiary", titleHidden && "sr-only")}>
@@ -88,6 +92,7 @@ export function PageHeader({
   details,
   readingWidth = false,
 }: PageHeaderProps) {
+  const untranslated = useUntranslatedPage() !== null;
   // A title alone beside the media, with its lines moved to `details`, sits in the middle of the row.
   const centered = Boolean(media && details && !meta && !description && !back);
   const heading = media ? (
@@ -136,7 +141,7 @@ export function PageHeader({
     </>
   );
 
-  if (!details) {
+  if (!details && !untranslated) {
     return (
       <div data-stacked-only={stackedOnlyAttribute} className={cn(headerClassName, trailing && rowClassName)}>
         {rowContent}
@@ -146,7 +151,8 @@ export function PageHeader({
   return (
     <div data-stacked-only={stackedOnlyAttribute} className={headerClassName}>
       <div className={rowClassName}>{rowContent}</div>
-      <div className="mt-3 min-w-0">{details}</div>
+      {details ? <div className="mt-3 min-w-0">{details}</div> : null}
+      <UntranslatedPageNotice placement="title" className="mt-3" />
     </div>
   );
 }
@@ -159,17 +165,19 @@ export function PageAsideHeader({
   meta,
   media,
 }: Pick<PageHeaderProps, "title" | "description" | "back" | "meta" | "media">) {
+  const shownTitle = usePageTitle(title);
   return (
     <div className="min-w-0">
       {back ? <HeaderBack back={back} /> : null}
       <div className="flex min-w-0 items-start gap-v2-media-gap">
         {media ? <div className="w-[3.75rem] shrink-0">{media}</div> : null}
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl leading-[1.4] font-bold text-v2-fg">{title}</h1>
+          <h1 className="text-xl leading-[1.4] font-bold text-v2-fg">{shownTitle}</h1>
           {description ? <p className="mt-2 text-sm text-v2-fg-secondary">{description}</p> : null}
           {meta ? <div className="mt-1 text-sm text-v2-fg-tertiary">{meta}</div> : null}
         </div>
       </div>
+      <UntranslatedPageNotice placement="title" className="mt-3" />
     </div>
   );
 }

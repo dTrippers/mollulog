@@ -79,8 +79,19 @@ describe("students directory loader", () => {
     const result = await loader(createLoaderArgs());
     expect(result.listStatus).toBe("loaded");
     expect(result.filterState).toEqual(defaultStudentDirectoryFilterState);
-    expect(mockedGetStudentDirectoryStudents).toHaveBeenCalledWith(env, true);
+    expect(mockedGetStudentDirectoryStudents).toHaveBeenCalledWith(env, true, "ko");
     expect(result.personalState.status).toBe("signed-out");
+  });
+
+  it("asks for the English directory on the English address", async () => {
+    await loader(createLoaderArgs("/en/students"));
+    expect(mockedGetStudentDirectoryStudents).toHaveBeenCalledWith(env, true, "en");
+  });
+
+  it("loads the directory at an address that ends with a slash", async () => {
+    for (const path of ["/students/", "/en/students/"]) {
+      expect((await loader(createLoaderArgs(path))).students).not.toHaveLength(0);
+    }
   });
 
   it("seeds the directory filter from its SSR cookie and never restores search", async () => {

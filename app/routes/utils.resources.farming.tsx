@@ -5,6 +5,7 @@ import { redirect, useLoaderData, useOutletContext } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { Page } from "~/components/features/layout";
 import { PanelActionRow, PanelBody, PanelOptionChip } from "~/components/primitives";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { buildEquipmentFarmingNeeded, buildEquipmentFarmingRequirements } from "~/domain/farming-recommendation";
 import { aggregateGrowthResourceRequirements } from "~/domain/growth-resource";
 import { getCampaignFarmingStages } from "~/models/stage";
@@ -13,7 +14,7 @@ import FarmingRecommendationPanel from "./utils.growth.farming._components/Farmi
 import type { ResourcePlannerOutletContext } from "./utils.resources";
 import { getFarmingCalculatorPageLinks } from "./utils.resources._components/resource-page-links";
 
-export const meta: MetaFunction = () => [{ title: "파밍 계산기 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("파밍 계산기 | 몰루로그", args) }];
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const env = context.cloudflare.env;

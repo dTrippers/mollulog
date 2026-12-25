@@ -439,7 +439,7 @@ export function PlannerRecruitmentEditor({
           <p className="text-sm text-muted-foreground" role="status">
             선택한 날짜에 진행 중인 모집이 없어요.
           </p>
-          <div className="sticky bottom-0 z-layer-navigation flex justify-end border-t border-border bg-background/95 py-3 backdrop-blur-sm">
+          <div data-page-bottom-bar="" className="sticky bottom-0 z-layer-navigation flex justify-end border-t border-border bg-background/95 py-3 backdrop-blur-sm">
             <Button
               type="button"
               text="취소"
@@ -585,7 +585,7 @@ export function PlannerRecruitmentEditor({
             </p>
           ) : null}
 
-          <div className="sticky bottom-0 z-layer-navigation -mx-4 grid grid-cols-2 gap-2 border-t border-border bg-popover px-4 py-3 sm:flex sm:justify-end lg:-mx-6 lg:px-6">
+          <div data-page-bottom-bar="" className="sticky bottom-0 z-layer-navigation -mx-4 grid grid-cols-2 gap-2 border-t border-border bg-popover px-4 py-3 sm:flex sm:justify-end lg:-mx-6 lg:px-6">
             <Button
               type="button"
               text="취소"

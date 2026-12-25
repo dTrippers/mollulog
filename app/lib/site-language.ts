@@ -1,0 +1,98 @@
+export const SITE_LANGUAGES = ["ko", "en"] as const;
+export type SiteLanguage = (typeof SITE_LANGUAGES)[number];
+
+export const DEFAULT_SITE_LANGUAGE: SiteLanguage = "ko";
+
+export function isSiteLanguage(value: string): value is SiteLanguage {
+  return SITE_LANGUAGES.includes(value as SiteLanguage);
+}
+
+/** The address prefix of each language, which is also the router's basename for it. */
+const LANGUAGE_BASENAMES: Record<SiteLanguage, string> = { ko: "/", en: "/en" };
+
+/**
+ * The screens that exist in English, as site paths. This is the only list: the notice on a page that is still
+ * in Korean, indexing, language alternates and the sitemap all follow it. Add a path here once every text on its screen
+ * has both languages.
+ */
+export const ENGLISH_SITE_PATHS: readonly string[] = ["/students"];
+
+const englishSitePaths = new Set(ENGLISH_SITE_PATHS);
+
+/**
+ * Pages that are not menus and only work under their Korean address, so their English address leads there:
+ * - `/oauth/authorize` is the consent page an application opens at one registered address, and it has no navigation.
+ * - `/register` ends a sign-in by sending the visitor back to a stored address that already carries its language prefix.
+ */
+const KOREAN_ONLY_FLOW_PATHS: ReadonlySet<string> = new Set(["/oauth/authorize", "/register"]);
+
+export type SiteAddress = {
+  language: SiteLanguage;
+  /** The path without the language prefix, as the router and the route modules know it. */
+  sitePath: string;
+};
+
+export function siteBasename(language: SiteLanguage): string {
+  return LANGUAGE_BASENAMES[language];
+}
+
+/** Reads the path of a request or of `window.location`. Only `/en` and paths under `/en/` are English. */
+export function parseSiteAddress(pathname: string): SiteAddress {
+  const basename = LANGUAGE_BASENAMES.en;
+  if (pathname === basename) return { language: "en", sitePath: "/" };
+  if (pathname.startsWith(`${basename}/`)) return { language: "en", sitePath: pathname.slice(basename.length) };
+  return { language: "ko", sitePath: pathname };
+}
+
+/** The address of a site path in a language. The path may carry a search string or a hash. */
+export function localizedPath(sitePath: string, language: SiteLanguage): string {
+  const basename = LANGUAGE_BASENAMES[language];
+  if (basename === "/") return sitePath;
+  // The home page has no slash after the prefix, whatever follows it.
+  return /^\/(?:[?#]|$)/.test(sitePath) ? `${basename}${sitePath.slice(1)}` : `${basename}${sitePath}`;
+}
+
+/** Whether the screen at a site path exists in the language. Every screen exists in Korean. */
+export function isSitePathReady(sitePath: string, language: SiteLanguage): boolean {
+  return language === DEFAULT_SITE_LANGUAGE || englishSitePaths.has(withoutTrailingSlash(sitePath));
+}
+
+/** Whether an address of another language leads to the Korean address of the same flow. */
+export function isKoreanOnlyFlow(sitePath: string, language: SiteLanguage): boolean {
+  return language !== DEFAULT_SITE_LANGUAGE && KOREAN_ONLY_FLOW_PATHS.has(withoutTrailingSlash(sitePath));
+}
+
+/**
+ * The address to share for the page at an address of the site. A page that only exists in Korean is shared at its Korean
+ * address, because search engines do not index the other one.
+ */
+export function shareableAddress(href: string): string {
+  const url = new URL(href);
+  const { language, sitePath } = parseSiteAddress(url.pathname);
+  if (isSitePathReady(sitePath, language)) return href;
+  url.pathname = sitePath;
+  return url.toString();
+}
+
+const SITE_LINK = /(<a\b[^>]*?\shref=")(https:\/\/mollulog\.net(?=[/"?#]))?([^"]*)"/g;
+
+/** Puts the links of stored, sanitized HTML that lead to pages of the site under the language of the page they are on. */
+export function localizeSiteLinks(html: string, language: SiteLanguage): string {
+  if (language === DEFAULT_SITE_LANGUAGE) return html;
+  return html.replace(SITE_LINK, (link, start: string, origin: string | undefined, path: string) => {
+    if (!origin && !/^\/(?!\/)/.test(path)) return link;
+    const [, pathname, rest] = /^([^?#]*)(.*)$/s.exec(path) ?? [link, path, ""];
+    // A file and an address that names its language stay as they are.
+    if (/\.[a-z0-9]+$/i.test(pathname) || parseSiteAddress(pathname).language !== DEFAULT_SITE_LANGUAGE) return link;
+    return `${start}${origin ?? ""}${localizedPath(pathname || "/", language)}${rest}"`;
+  });
+}
+
+/** The languages a screen exists in, in the order its alternates are listed. */
+export function siteLanguagesOf(sitePath: string): SiteLanguage[] {
+  return SITE_LANGUAGES.filter((language) => isSitePathReady(sitePath, language));
+}
+
+export function withoutTrailingSlash(pathname: string): string {
+  return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}

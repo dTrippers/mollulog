@@ -2,6 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 import { useLoaderData } from "react-router";
 import { RaidRecordForm } from "~/components/v2/features/raid-records/RaidRecordForm";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { loadRaidRecordFormData } from "~/views/raid-records";
 import { parseRaidRecordListQuery, raidRecordListTo } from "./$username.raids._components/raid-record-list-query";
@@ -10,7 +11,7 @@ import { requireRaidRecordOwner } from "./$username.raids._components/raid-recor
 import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
-export const meta: MetaFunction = () => [{ title: "총력전·대결전 기록 추가 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("총력전·대결전 기록 추가 | 몰루로그", args) }];
 
 // An editor of the signed-in person's own records; anyone else is sent elsewhere.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;

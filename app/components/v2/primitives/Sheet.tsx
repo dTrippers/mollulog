@@ -1,7 +1,14 @@
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle, Transition, TransitionChild } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { type ElementType, type ReactNode, type Ref, useRef } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { v2FocusRing } from "../layout/styles";
+
+const messages = defineMessages({
+  ko: { close: "닫기" },
+  en: { close: "Close" },
+});
 
 export type SheetProps = {
   open: boolean;
@@ -32,6 +39,7 @@ export function Sheet({
   panelId,
   children,
 }: SheetProps) {
+  const t = messages[useSiteLanguage()];
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   return (
@@ -79,7 +87,7 @@ export function Sheet({
                   <button
                     type="button"
                     onClick={onClose}
-                    aria-label="닫기"
+                    aria-label={t.close}
                     className={`flex size-8 cursor-pointer items-center justify-center rounded-md text-v2-fg-secondary hover:bg-v2-hover ${v2FocusRing} v2-interaction-transition`}
                   >
                     <XMarkIcon className="size-4" aria-hidden="true" />

@@ -4,6 +4,7 @@ import type { LoaderFunctionArgs, MetaFunction, ShouldRevalidateFunction } from 
 import { Await, Outlet, redirect, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { AsideLinks, LinkTarget, MobileActionBar, PageAside, PageHeader, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { getLogger } from "~/lib/observability.server";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
@@ -17,11 +18,11 @@ import type {
 } from "./utils.growth._components/types";
 import { getGrowthPlannerPageLinks } from "./utils.resources._components/resource-page-links";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "학생 성장 플래너 | 몰루로그";
   const description = "<블루 아카이브> 학생들의 현재 성장 상태와 목표를 입력하고 필요한 재화량을 계산해보세요.";
   return [
-    { title },
+    { title: pageDocumentTitle(title, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
   ];

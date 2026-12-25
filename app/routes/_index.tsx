@@ -4,6 +4,7 @@ import { Await, useLoaderData, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getPreference } from "~/auth/preference.server";
 import { V2Page } from "~/components/v2/layout/V2Page";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { DEFAULT_TIME_ZONE, normalizeTimeZone, nowUtcIso } from "~/lib/date-time";
 import { getLogger } from "~/lib/observability.server";
@@ -28,9 +29,9 @@ import { HomeMain } from "./_index._components/HomeMain";
 import { HomeAsideSkeleton, HomeMainSkeleton } from "./_index._components/HomeSkeleton";
 import { type HomeViewerData, useHomeViewerState } from "./_index._components/home-viewer-state";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   return [
-    { title: HOME_TITLE },
+    { title: pageDocumentTitle(HOME_TITLE, { location, matches }) },
     { name: "description", content: HOME_DESCRIPTION },
     ...socialMeta({ title: HOME_TITLE, description: HOME_DESCRIPTION, pathname: location.pathname }),
     { name: "twitter:image", content: DEFAULT_OPEN_GRAPH_IMAGE_URL },

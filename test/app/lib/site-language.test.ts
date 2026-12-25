@@ -1,0 +1,124 @@
+import { describe, expect, it } from "@jest/globals";
+import {
+  ENGLISH_SITE_PATHS,
+  isKoreanOnlyFlow,
+  isSitePathReady,
+  localizedPath,
+  localizeSiteLinks,
+  parseSiteAddress,
+  shareableAddress,
+  siteBasename,
+  siteLanguagesOf,
+} from "~/lib/site-language";
+
+describe("site language of an address", () => {
+  it.each([
+    ["/", "ko", "/"],
+    ["/students", "ko", "/students"],
+    ["/en", "en", "/"],
+    ["/en/", "en", "/"],
+    ["/en/students", "en", "/students"],
+    ["/en/students/10000", "en", "/students/10000"],
+    ["/en/students.data", "en", "/students.data"],
+    // Only the whole first segment is the language.
+    ["/english", "ko", "/english"],
+    ["/en.data", "ko", "/en.data"],
+    ["/EN/students", "ko", "/EN/students"],
+    ["/students/en", "ko", "/students/en"],
+    ["/@en", "ko", "/@en"],
+  ] as const)("reads %s as %s %s", (pathname, language, sitePath) => {
+    expect(parseSiteAddress(pathname)).toEqual({ language, sitePath });
+  });
+
+  it("writes the address of a site path in each language", () => {
+    expect(localizedPath("/students", "ko")).toBe("/students");
+    expect(localizedPath("/students", "en")).toBe("/en/students");
+    expect(localizedPath("/", "ko")).toBe("/");
+    expect(localizedPath("/", "en")).toBe("/en");
+    expect(localizedPath("/students?sort=name#list", "en")).toBe("/en/students?sort=name#list");
+    expect(localizedPath("/?account=left", "en")).toBe("/en?account=left");
+    expect(siteBasename("ko")).toBe("/");
+    expect(siteBasename("en")).toBe("/en");
+  });
+
+  it("reads back every address it writes", () => {
+    for (const sitePath of ["/", "/students", "/raids/total-assault/80"]) {
+      for (const language of ["ko", "en"] as const) {
+        expect(parseSiteAddress(localizedPath(sitePath, language))).toEqual({ language, sitePath });
+      }
+    }
+  });
+});
+
+describe("screens that exist in English", () => {
+  it("starts with the student directory only", () => {
+    expect(ENGLISH_SITE_PATHS).toEqual(["/students"]);
+  });
+
+  it("matches the exact screen, with or without a trailing slash", () => {
+    expect(isSitePathReady("/students", "en")).toBe(true);
+    expect(isSitePathReady("/students/", "en")).toBe(true);
+    expect(isSitePathReady("/students/10000", "en")).toBe(false);
+    expect(isSitePathReady("/", "en")).toBe(false);
+    expect(siteLanguagesOf("/students")).toEqual(["ko", "en"]);
+    expect(siteLanguagesOf("/students/10000")).toEqual(["ko"]);
+  });
+
+  it("has every screen in Korean", () => {
+    expect(isSitePathReady("/raids", "ko")).toBe(true);
+    expect(isSitePathReady("/", "ko")).toBe(true);
+  });
+});
+
+describe("flows that only run in Korean", () => {
+  it("names them exactly", () => {
+    expect(isKoreanOnlyFlow("/register", "en")).toBe(true);
+    expect(isKoreanOnlyFlow("/oauth/authorize", "en")).toBe(true);
+    expect(isKoreanOnlyFlow("/register", "ko")).toBe(false);
+    for (const path of ["/", "/raids", "/edit", "/unauthorized"]) expect(isKoreanOnlyFlow(path, "en")).toBe(false);
+  });
+});
+
+describe("the address to share", () => {
+  it.each([
+    ["https://mollulog.net/en/raids?type=elimination#list", "https://mollulog.net/raids?type=elimination#list"],
+    ["https://mollulog.net/en", "https://mollulog.net/"],
+    ["https://mollulog.net/en/students?q=a", "https://mollulog.net/en/students?q=a"],
+    ["https://mollulog.net/raids", "https://mollulog.net/raids"],
+  ])("shares %s as %s", (href, shared) => {
+    expect(shareableAddress(href)).toBe(shared);
+  });
+});
+
+describe("links of stored content", () => {
+  const link = (href: string) => `<a href="${href}">글</a>`;
+
+  it.each([
+    ["/raids", "/en/raids"],
+    ["/", "/en"],
+    ["/events/e1?tab=shop#top", "/en/events/e1?tab=shop#top"],
+    ["https://mollulog.net/news", "https://mollulog.net/en/news"],
+    ["https://mollulog.net", "https://mollulog.net/en"],
+  ])("moves %s to %s", (href, localized) => {
+    expect(localizeSiteLinks(link(href), "en")).toBe(link(localized));
+    expect(localizeSiteLinks(link(href), "ko")).toBe(link(href));
+  });
+
+  it.each([
+    "/en/students",
+    "/llms.txt",
+    "#top",
+    "raids",
+    "//evil.example/raids",
+    "https://mollulog.net.evil.example/raids",
+    "https://example.com/raids",
+    "mailto:a@example.com",
+  ])("leaves %s alone", (href) => {
+    expect(localizeSiteLinks(link(href), "en")).toBe(link(href));
+  });
+
+  it("changes links only", () => {
+    const html = '<p>/raids <img src="/a"> <a title="x" href="/raids">글</a></p>';
+    expect(localizeSiteLinks(html, "en")).toBe('<p>/raids <img src="/a"> <a title="x" href="/en/raids">글</a></p>');
+  });
+});

@@ -6,6 +6,7 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { type CopyStatus, CopyStatusMessage, CopyTextButton } from "~/components/v2/features/developers/CopyTextButton";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import { Checkbox } from "~/components/v2/primitives/Checkbox";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
@@ -28,7 +29,7 @@ import {
 import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
 import { formatKeyExpiryRemaining } from "./developers._components/api-key-expiry";
 
-export const meta: MetaFunction = () => [{ title: "API 키 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("API 키 | 몰루로그", args) }];
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 export const headers: HeadersFunction = ({ parentHeaders }) => {

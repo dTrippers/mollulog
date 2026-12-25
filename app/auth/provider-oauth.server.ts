@@ -13,6 +13,7 @@ import {
   type OAuthRequestChecks,
 } from "~/auth/oauth-client.server";
 import { getLogger } from "~/lib/observability.server";
+import { DEFAULT_SITE_LANGUAGE, localizedPath, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { linkAuthIdentity } from "~/models/auth-identity";
 import type { Sensei } from "~/models/sensei";
 import { getSenseiById } from "~/models/sensei";
@@ -34,6 +35,8 @@ export type ProviderOAuthRequest = OAuthRequestChecks & {
   provider: ProviderOAuthProvider;
   intent: ProviderOAuthIntent;
   userId?: number;
+  /** The language of the page that started it. The provider answers at a Korean address, so the way back needs it. */
+  language?: SiteLanguage;
   createdAt: number;
 };
 
@@ -131,11 +134,13 @@ export async function startProviderOAuth(
     provider,
     providerOAuthCallbackUrl(env.HOST, provider, intent),
   );
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
   const pending: ProviderOAuthRequest = {
     provider,
     intent,
     ...checks,
     ...(userId !== undefined ? { userId } : {}),
+    ...(language !== DEFAULT_SITE_LANGUAGE ? { language } : {}),
     createdAt: Date.now(),
   };
   for (const key of LEGACY_OAUTH_SESSION_KEYS) session.unset(key);
@@ -223,11 +228,12 @@ export async function handleProviderOAuthCallback(
     return redirect(failureLocation(intent));
   }
   session.unset(PROVIDER_OAUTH_REQUEST_SESSION_KEY);
+  const inLanguage = (sitePath: string) => localizedPath(sitePath, stored.language ?? DEFAULT_SITE_LANGUAGE);
   if (!isProviderOAuthRequestValid(stored, provider, intent, returnedState)) {
     logger.warn("OAuth callback for an expired or malformed request", {
       hasError: requestUrl.searchParams.has("error"),
     });
-    return respond(failureLocation(intent));
+    return respond(inLanguage(failureLocation(intent)));
   }
 
   try {
@@ -237,11 +243,11 @@ export async function handleProviderOAuthCallback(
       // Check the session before redeeming the code: the identity goes only to the user who started the link.
       const sessionSensei = session.get(authenticatorSessionKey) as Sensei | undefined;
       if (!sessionSensei?.active || sessionSensei.id !== stored.userId) {
-        return respond(linkLocation("signin_required"));
+        return respond(inLanguage(linkLocation("signin_required")));
       }
       const sensei = await getSenseiById(env, sessionSensei.id, { ctx });
       if (!sensei?.active) {
-        return respond(linkLocation("signin_required"));
+        return respond(inLanguage(linkLocation("signin_required")));
       }
       linkingSenseiId = sensei.id;
     }
@@ -255,7 +261,7 @@ export async function handleProviderOAuthCallback(
     step = "account";
     if (linkingSenseiId !== undefined) {
       const result = await linkAuthIdentity(env, linkingSenseiId, provider, providerUserId, { ctx });
-      return respond(result.ok ? "/edit?auth=linked" : linkLocation("identity_in_use"));
+      return respond(inLanguage(result.ok ? "/edit?auth=linked" : linkLocation("identity_in_use")));
     }
 
     const resolution = await resolveProviderAuthentication(env, provider, providerUserId, ctx);
@@ -270,6 +276,6 @@ export async function handleProviderOAuthCallback(
     // No Set-Cookie: a callback sent twice with the pre-callback cookie fails here (the provider refuses the
     // redeemed code), and re-sending that cookie would replace the session the first callback just created.
     // The request left in the old cookie expires on its own and is refused by the provider if sent again.
-    return redirect(failureLocation(intent));
+    return redirect(inLanguage(failureLocation(intent)));
   }
 }

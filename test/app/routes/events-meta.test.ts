@@ -19,7 +19,11 @@ jest.mock("~/domain/recruitment-period-notice", () => ({}));
 jest.mock("~/lib/google-analytics.client", () => ({}));
 jest.mock("~/lib/observability.client", () => ({}));
 jest.mock("~/lib/observability.server", () => ({}));
-jest.mock("~/lib/seo-crawler", () => ({ isGoogleSearchCrawler: () => false, isSenseiProfilePath: () => false }));
+jest.mock("~/lib/seo-crawler", () => ({
+  isGoogleSearchCrawler: () => false,
+  isNoindexPage: () => false,
+  isSenseiProfilePath: () => false,
+}));
 jest.mock("~/models/content.server", () => ({}));
 jest.mock("~/models/favorite-students", () => ({}));
 jest.mock("~/models/post", () => ({}));

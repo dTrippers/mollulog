@@ -4,6 +4,7 @@ import { useLoaderData } from "react-router";
 import { type CopyStatus, CopyStatusMessage, CopyTextButton } from "~/components/v2/features/developers/CopyTextButton";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import {
   API_DOCS_ANCHORS,
   API_GUIDE_COPY,
@@ -37,9 +38,12 @@ import {
 } from "./developers._components/ApiDocsComponents";
 import { ApiDocsStackedToc, useApiDocsScrollSpy } from "./developers._components/ApiDocsToc";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = API_GUIDE_COPY.pageTitle;
-  return [{ title: `${title} | 몰루로그` }, ...socialMeta({ title, pathname: location.pathname })];
+  return [
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
+    ...socialMeta({ title, pathname: location.pathname }),
+  ];
 };
 
 export function loader({ context, request }: LoaderFunctionArgs) {

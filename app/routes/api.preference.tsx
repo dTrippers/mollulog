@@ -51,6 +51,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
             currentPreference.dismissedSiteBannerUids ?? [],
             submittedPreference.dismissedSiteBannerUid,
           ),
+    siteLanguageSettled: submittedPreference.siteLanguageSettled === true || currentPreference.siteLanguageSettled,
     timeZone:
       submittedPreference.timeZone === undefined
         ? currentPreference.timeZone

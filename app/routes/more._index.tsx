@@ -1,10 +1,9 @@
 import { ArrowPathIcon, ChevronRightIcon, HeartIcon, PlusIcon } from "@heroicons/react/16/solid";
-import { LightBulbIcon, MoonIcon, StarIcon } from "@heroicons/react/24/outline";
-import { type ComponentProps, type ReactNode, useEffect, useId, useState } from "react";
+import { LightBulbIcon, StarIcon } from "@heroicons/react/24/outline";
+import { type ReactNode, useEffect, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData, useOutletContext, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { HaloModeIcon } from "~/components/media/HaloModeIcon";
 import { SenseiAvatar } from "~/components/v2/features/comments/SenseiAvatar";
 import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
 import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
@@ -24,13 +23,11 @@ import { PageHeader } from "~/components/v2/layout/PageHeader";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { V2Page } from "~/components/v2/layout/V2Page";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
-import { IconButton } from "~/components/v2/primitives/IconButton";
 import { LiveDot } from "~/components/v2/primitives/LiveDot";
 import { Sheet } from "~/components/v2/primitives/Sheet";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
-import { TooltipBubble, useHoldTooltip } from "~/components/v2/primitives/Tooltip";
-import { useHaloMode } from "~/contexts/HaloModeContext";
 import { useSignIn } from "~/contexts/SignInProvider";
 import {
   MOBILE_NAVIGATION_IDS,
@@ -39,7 +36,7 @@ import {
   normalizeMobileNavigationIds,
 } from "~/domain/mobile-navigation";
 import { applyMenuBadgeOverride, type NavigationDot } from "~/domain/navigation-menu-badges";
-import { trackGoogleAnalyticsEvent, trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
+import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
 import { submitPreference } from "~/lib/preference-submission.client";
 import { canonicalLink, socialMeta } from "~/lib/seo";
 import { cn } from "~/lib/utils";
@@ -51,14 +48,13 @@ type MoreMenuItem = NavigationItem;
 type PinnableItem = NavigationItem & { mobileNavigationId: MobileNavigationId };
 
 const PYROXENE_IMAGE_URL = resourceImageUrl("currency", "2");
-const HALO_MODE_DESCRIPTION = "학생·이벤트 썸네일을 가려요";
 const PIN_SHEET_ID = "more-bottom-tab-pins";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "더보기 | 몰루로그";
   const description = "몰루로그의 메뉴, 프로필, 설정을 한곳에서 확인하세요.";
   return [
-    { title },
+    { title: pageDocumentTitle(title, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),
@@ -73,9 +69,8 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
 
 export default function MoreIndexPage() {
   const { account, summary } = useLoaderData<typeof loader>();
-  const { darkMode, setDarkMode, mobileNavigationIds, setMobileNavigationIds, navigationBarContents, isAdmin } =
+  const { mobileNavigationIds, setMobileNavigationIds, navigationBarContents, isAdmin } =
     useOutletContext<RootOutletContext>();
-  const { haloMode, setHaloMode } = useHaloMode();
 
   const sections = orderMoreSections(
     getMoreNavigationSections({
@@ -98,18 +93,6 @@ export default function MoreIndexPage() {
   // When the summary fails, the coupon tile keeps the dot from the navigation's own coupon state.
   const hasUnconsumedCoupons = summary ? summary.availableCouponCount > 0 : navigationBarContents.hasUnconsumedCoupons;
 
-  const toggleDarkMode = () => {
-    const nextDarkMode = !darkMode;
-    void submitPreference({ darkMode: nextDarkMode }).catch(() => undefined);
-    setDarkMode(() => nextDarkMode);
-  };
-  const toggleHaloMode = () => {
-    const nextHaloMode = !haloMode;
-    void submitPreference({ haloMode: nextHaloMode }).catch(() => undefined);
-    setHaloMode(nextHaloMode);
-    trackGoogleAnalyticsEvent("halo_mode_toggled", { state: nextHaloMode ? "on" : "off", source: "more" });
-  };
-
   const guideBadge = applyMenuBadgeOverride("guide", {}, navigationBarContents.menuBadgeOverrides?.guide);
 
   return (
@@ -117,15 +100,6 @@ export default function MoreIndexPage() {
       <PageHeader
         title="더보기"
         readingWidth
-        trailingInline
-        trailing={
-          <DisplayModeButtons
-            darkMode={darkMode}
-            onToggleDarkMode={toggleDarkMode}
-            haloMode={haloMode}
-            onToggleHaloMode={toggleHaloMode}
-          />
-        }
       />
       <PageMain>
         {/* From a 34rem body width the menus take three columns and show their labels, and the plan cards sit side by
@@ -147,7 +121,7 @@ export default function MoreIndexPage() {
             mobileNavigationIds={mobileNavigationIds}
             onApply={setMobileNavigationIds}
           />
-          <Settings items={settingsItems} signedIn={account !== null} />
+          {account ? <AccountMenus items={settingsItems} /> : null}
         </div>
       </PageMain>
     </V2Page>
@@ -184,59 +158,6 @@ function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
 }
 
 const groupHeadingClassName = "mx-0.5 mb-1.5 text-[0.8125rem] font-semibold text-v2-fg-tertiary";
-
-function BoldMoonIcon(props: ComponentProps<"svg">) {
-  return <MoonIcon strokeWidth={2} {...props} />;
-}
-
-function BoldHaloModeIcon({ className }: { className?: string }) {
-  return <HaloModeIcon strokeWidth={2} className={className} />;
-}
-
-function DisplayModeButtons({
-  darkMode,
-  onToggleDarkMode,
-  haloMode,
-  onToggleHaloMode,
-}: {
-  darkMode: boolean;
-  onToggleDarkMode: () => void;
-  haloMode: boolean;
-  onToggleHaloMode: () => void;
-}) {
-  const haloTooltip = useHoldTooltip<HTMLButtonElement>();
-  const haloDescriptionId = useId();
-  return (
-    <div className="flex items-center gap-0.5">
-      <IconButton
-        icon={BoldMoonIcon}
-        iconSize="md"
-        label="다크 모드"
-        pressed={darkMode}
-        className={darkMode ? undefined : "text-v2-fg-secondary"}
-        onClick={onToggleDarkMode}
-      />
-      <IconButton
-        {...haloTooltip.triggerProps}
-        icon={BoldHaloModeIcon}
-        iconSize="md"
-        label="헤일로 모드"
-        showTitle={false}
-        pressed={haloMode}
-        aria-describedby={haloDescriptionId}
-        className={cn(haloTooltip.triggerClassName, !haloMode && "text-v2-fg-secondary")}
-        onClick={onToggleHaloMode}
-      />
-      <span id={haloDescriptionId} className="sr-only">
-        {HALO_MODE_DESCRIPTION}
-      </span>
-      <TooltipBubble open={haloTooltip.open} anchorRef={haloTooltip.triggerRef} prefer="below" hiddenFromAssistiveTech>
-        <span className="block font-medium">헤일로 모드</span>
-        <span className="block">{HALO_MODE_DESCRIPTION}</span>
-      </TooltipBubble>
-    </div>
-  );
-}
 
 function SignInPrompt() {
   const { showSignIn } = useSignIn();
@@ -855,22 +776,20 @@ function BottomTabPins({
   );
 }
 
-function Settings({ items, signedIn }: { items: MoreMenuItem[]; signedIn: boolean }) {
+function AccountMenus({ items }: { items: MoreMenuItem[] }) {
   return (
-    <section aria-labelledby="more-settings">
-      <h2 id="more-settings" className={groupHeadingClassName}>
-        설정
+    <section aria-labelledby="more-account">
+      <h2 id="more-account" className={groupHeadingClassName}>
+        계정
       </h2>
       <div className="grid gap-0.5 rounded-lg bg-v2-surface p-1 @min-[34rem]/more:grid-cols-3">
         {items.map((item) => (
           <MenuCell key={item.menuId ?? item.to} item={item} />
         ))}
       </div>
-      {signedIn ? (
-        <Link to="/signout" className={v2ButtonClassName({ variant: "danger-text", size: "sm", className: "mt-1.5" })}>
-          로그아웃
-        </Link>
-      ) : null}
+      <Link to="/signout" className={v2ButtonClassName({ variant: "danger-text", size: "sm", className: "mt-1.5" })}>
+        로그아웃
+      </Link>
     </section>
   );
 }

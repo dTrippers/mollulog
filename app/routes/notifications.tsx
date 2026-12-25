@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, redirect, useActionData, useLoaderData, useNavigation, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { Title } from "~/components/primitives";
@@ -16,7 +17,7 @@ import NotificationChannelCard from "./notifications._components/NotificationCha
 import NotificationPreferencesCard from "./notifications._components/NotificationPreferencesCard";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
-export const meta: MetaFunction = () => [{ title: "알림 설정 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("알림 설정 | 몰루로그", args) }];
 
 // The signed-in person's notification settings.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;

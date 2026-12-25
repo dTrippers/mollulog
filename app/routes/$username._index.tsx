@@ -3,6 +3,7 @@ import type { LoaderFunctionArgs, MetaFunction, ShouldRevalidateFunction } from 
 import { useLoaderData, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { type FeedPageData, InfiniteFeed } from "~/components/v2/features/feed/InfiniteFeed";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { hasAccountLabel } from "~/domain/account-label";
 import { getLogger } from "~/lib/observability.server";
 import { socialMeta } from "~/lib/seo";
@@ -112,11 +113,11 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({ actionResult, defau
   return defaultShouldRevalidate;
 };
 
-export const meta: MetaFunction = ({ params, location }) => {
+export const meta: MetaFunction = ({ params, location, matches }) => {
   const title = `${params.username || ""} - 프로필 | 몰루로그`.trim();
   const description = `${params.username} 선생님의 프로필과 최근 활동을 확인해보세요.`;
   return [
-    { title },
+    { title: pageDocumentTitle(title, { location, matches }, params.username) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
   ];

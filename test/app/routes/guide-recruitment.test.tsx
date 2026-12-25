@@ -83,7 +83,7 @@ afterEach(() => {
 
 describe("recruitment guide search result", () => {
   it("names the game in the title and the description", () => {
-    const tags = meta({ location: { pathname: "/guide/recruitment" } } as Parameters<typeof meta>[0]);
+    const tags = meta({ location: { pathname: "/guide/recruitment" }, matches: [] } as unknown as Parameters<typeof meta>[0]);
 
     expect(tags).toContainEqual({ title: "블루 아카이브 모집 가이드: 확률, 스택, 마일리지 | 몰루로그" });
     expect(tags).toContainEqual({ name: "description", content: expect.stringContaining("블루 아카이브 한국 서버") });

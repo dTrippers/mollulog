@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, redirect, useFetcher, useLoaderData, useNavigate, useNavigation, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
@@ -11,13 +12,14 @@ import { API_AUDIT_HISTORY_FILTERS, type ApiAuditHistoryFilter } from "~/domain/
 import type { ApiScope } from "~/domain/mollulog-api-spec";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
+import { parseSiteAddress } from "~/lib/site-language";
 import type { ApiAuditEvent } from "~/models/mollulog-api";
 import { getDataHistoryView } from "~/views/data-history.server";
 import { ConnectStateMessage } from "./connect._components/ConnectStateMessage";
 import { ConnectScreenLayout } from "./connect._components/connect-navigation";
 import HistoryList from "./data-history._components/HistoryList";
 
-export const meta: MetaFunction = () => [{ title: "데이터 변경 이력 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("데이터 변경 이력 | 몰루로그", args) }];
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 export const headers: HeadersFunction = ({ parentHeaders }) => {
@@ -104,7 +106,9 @@ function HistoryContent() {
   const nextCursor = lastPage.nextCursor;
   const filter = first.filter;
   const switchingFilter =
-    navigation.state === "loading" && navigation.location?.pathname === "/data-history" && !navigation.formData;
+    navigation.state === "loading" &&
+    parseSiteAddress(navigation.location.pathname).sitePath === "/data-history" &&
+    !navigation.formData;
 
   // The fetcher returns the page that follows the last one shown. It is added once, and a failed page is not added.
   useEffect(() => {

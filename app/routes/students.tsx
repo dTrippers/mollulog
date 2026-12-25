@@ -12,29 +12,73 @@ import { DirectoryFilterPanel } from "~/components/v2/features/students/Director
 import { Select } from "~/components/v2/primitives/Select";
 import { AsideLinks, MobileActionBar, PageAside, PageHeader, PanelSheet, V2Page } from "~/components/v2/layout";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   filterAndSortStudentDirectory,
+  getStudentDirectoryDisplayOptions,
+  getStudentDirectoryGroupOptions,
   getStudentDirectoryVisibleState,
-  studentDirectoryDisplayOptions,
-  studentDirectoryGroupOptions,
   type StudentDirectoryFilterState,
   type StudentDirectoryPersonalState,
 } from "~/domain/student-directory";
 import { getLogger, captureServerError } from "~/lib/observability.server";
 import { useTrackGoogleAnalyticsSearch } from "~/lib/google-analytics-hooks";
-import { canonicalLink, socialMeta } from "~/lib/seo";
+import { defineMessages } from "~/lib/messages";
+import { localizedPageLinks, metaSiteLanguage, socialMeta } from "~/lib/seo";
+import { parseSiteAddress, withoutTrailingSlash } from "~/lib/site-language";
 import { getStudentDirectoryStudents } from "~/models/student-directory";
 import { loadStudentDirectoryPersonalState } from "~/views/student-directory";
 import type { RootOutletContext } from "~/root";
 import { readStudentDirectoryFilterStateFromCookie } from "./students._components/student-directory-cookie";
 import { useStudentDirectoryFilterState } from "./students._components/use-student-directory-filter-state";
 
+const messages = defineMessages({
+  ko: {
+    title: "학생부",
+    documentTitle: "학생부 | 몰루로그",
+    description: "블루 아카이브 학생들의 프로필, 스킬, 스탯, 성장도별 능력치와 총력전·대결전 통계를 확인해보세요.",
+    recruitedStudents: "모집한 학생",
+    filter: "필터",
+    resultCount: (count: number) => `${count}명`,
+    display: "표시 설정",
+    displayShort: "표시",
+    displayField: "표시할 정보",
+    displayFieldLabel: "학생 카드에 표시할 정보",
+    group: "묶어보기",
+    groupLabel: "학생 묶어보기",
+    reviews: "학생 평가 목록",
+    reviewsShort: "평가",
+  },
+  en: {
+    title: "Students",
+    documentTitle: "Students | MolluLog",
+    description:
+      "Browse Blue Archive students: profiles, skills, stats at every growth stage, and Total Assault and Grand Assault statistics.",
+    recruitedStudents: "Recruited Students",
+    filter: "Filter",
+    resultCount: (count: number) => (count === 1 ? "1 student" : `${count} students`),
+    display: "Display settings",
+    displayShort: "Display",
+    displayField: "Show on cards",
+    displayFieldLabel: "What to show on student cards",
+    group: "Group by",
+    groupLabel: "Group students by",
+    reviews: "Student reviews",
+    reviewsShort: "Reviews",
+  },
+});
+
 export const STUDENT_FILTER_COOKIE_NAME = "mollulog_students_filter";
 export const STUDENT_FILTER_COOKIE_PATH = "/";
 
 // Only the directory page itself renders the student list, so the loader skips it on the other student pages.
 function needsStudentDirectory(url: URL) {
-  return url.pathname === "/students";
+  return isStudentDirectoryPath(parseSiteAddress(url.pathname).sitePath);
+}
+
+// A link inside the app can still lead to the address with a slash, which only a document request redirects.
+function isStudentDirectoryPath(sitePath: string) {
+  return withoutTrailingSlash(sitePath) === "/students";
 }
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
@@ -47,12 +91,14 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
         request.headers.get("Cookie"),
         STUDENT_FILTER_COOKIE_NAME,
         [],
+        parseSiteAddress(url.pathname).language,
       ),
       personalState: { status: "signed-out" } as StudentDirectoryPersonalState,
     };
   }
 
   const { env, ctx } = context.cloudflare;
+  const { language } = parseSiteAddress(url.pathname);
   const logger = getLogger(env, ctx, { route: "students.loader" });
   const reportFailure = (operation: string, error: unknown) => {
     const errorContext = { route: "students.loader", operation };
@@ -60,7 +106,7 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     captureServerError(error, errorContext);
   };
   const [studentResult, userResult] = await Promise.all([
-    getStudentDirectoryStudents(env, true).then(
+    getStudentDirectoryStudents(env, true, language).then(
       (students) => ({ status: "loaded" as const, students }),
       (error: unknown) => {
         reportFailure("student_list", error);
@@ -80,6 +126,7 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     request.headers.get("Cookie"),
     STUDENT_FILTER_COOKIE_NAME,
     students,
+    language,
   );
   let personalState: StudentDirectoryPersonalState;
   if (userResult.status === "failed") {
@@ -107,19 +154,21 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
 export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl, defaultShouldRevalidate }) =>
   needsStudentDirectory(currentUrl) !== needsStudentDirectory(nextUrl) || defaultShouldRevalidate;
 
-export const meta: MetaFunction = ({ location }) => {
-  const title = "학생부 | 몰루로그";
-  const description = "블루 아카이브 학생들의 프로필, 스킬, 스탯, 성장도별 능력치와 총력전·대결전 통계를 확인해보세요.";
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const { documentTitle: title, description } = messages[language];
   return [
     { title },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
-    canonicalLink(location.pathname),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
 export default function StudentsLayout() {
   const { students, listStatus, filterState: initialState, personalState } = useLoaderData<typeof loader>();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const { pathname } = useLocation();
   const { currentUsername } = useOutletContext<RootOutletContext>();
   const { showSignIn } = useSignIn();
@@ -128,27 +177,28 @@ export default function StudentsLayout() {
     initialState,
     students,
     listStatus === "loaded",
+    language,
   );
   const visibleState = useMemo(
     () => getStudentDirectoryVisibleState(filterState, personalState.status),
     [filterState, personalState.status],
   );
   const results = useMemo(
-    () => filterAndSortStudentDirectory(students, visibleState, personalState),
-    [students, visibleState, personalState],
+    () => filterAndSortStudentDirectory(students, visibleState, personalState, language),
+    [students, visibleState, personalState, language],
   );
   useTrackGoogleAnalyticsSearch(visibleState.search, "students", results.length);
 
-  if (pathname !== "/students") return <Outlet />;
+  if (!isStudentDirectoryPath(pathname)) return <Outlet />;
 
   const listFailed = listStatus === "failed";
   const recruitedLink = currentUsername
-    ? { key: "recruited", title: "모집한 학생", Icon: UserGroupIcon, to: `/@${currentUsername}/students` }
-    : { key: "recruited", title: "모집한 학생", Icon: UserGroupIcon, onClick: showSignIn };
+    ? { key: "recruited", title: t.recruitedStudents, Icon: UserGroupIcon, to: `/@${currentUsername}/students` }
+    : { key: "recruited", title: t.recruitedStudents, Icon: UserGroupIcon, onClick: showSignIn };
 
   return (
     <V2Page width="wide">
-      <PageHeader title="학생부" />
+      <PageHeader title={t.title} />
       <Outlet
         context={
           {
@@ -166,8 +216,8 @@ export default function StudentsLayout() {
         <PanelSheet
           key={`student-directory-filter-${listFailed ? "list-failed" : "list-loaded"}`}
           panelId="student-directory-filter"
-          title="필터"
-          sheetDescription={listFailed ? undefined : `${results.length}명`}
+          title={t.filter}
+          sheetDescription={listFailed ? undefined : t.resultCount(results.length)}
           Icon={FunnelIcon}
           disabled={listFailed}
         >
@@ -182,27 +232,27 @@ export default function StudentsLayout() {
         <PanelSheet
           key={`student-directory-display-${listFailed ? "list-failed" : "list-loaded"}`}
           panelId="student-directory-display"
-          title="표시 설정"
+          title={t.display}
           Icon={AdjustmentsHorizontalIcon}
           collapsible
           disabled={listFailed}
         >
           <div className="space-y-2">
             <div className="flex min-h-v2-row-min items-center justify-between gap-3">
-              <span className="text-sm text-v2-fg-secondary">표시할 정보</span>
+              <span className="text-sm text-v2-fg-secondary">{t.displayField}</span>
               <Select
-                label="학생 카드에 표시할 정보"
+                label={t.displayFieldLabel}
                 value={visibleState.displayBy}
-                options={studentDirectoryDisplayOptions}
+                options={getStudentDirectoryDisplayOptions(language)}
                 onChange={(displayBy) => setFilterState((current) => ({ ...current, displayBy }))}
               />
             </div>
             <div className="flex min-h-v2-row-min items-center justify-between gap-3">
-              <span className="text-sm text-v2-fg-secondary">묶어보기</span>
+              <span className="text-sm text-v2-fg-secondary">{t.group}</span>
               <Select
-                label="학생 묶어보기"
+                label={t.groupLabel}
                 value={visibleState.groupBy}
-                options={studentDirectoryGroupOptions}
+                options={getStudentDirectoryGroupOptions(language)}
                 onChange={(groupBy) => setFilterState((current) => ({ ...current, groupBy }))}
               />
             </div>
@@ -213,7 +263,7 @@ export default function StudentsLayout() {
             recruitedLink,
             {
               key: "student-reviews",
-              title: "학생 평가 목록",
+              title: t.reviews,
               Icon: ChatBubbleLeftRightIcon,
               to: "/community?type=student_review",
             },
@@ -225,32 +275,32 @@ export default function StudentsLayout() {
           currentUsername
             ? {
                 key: "recruited",
-                title: "모집한 학생",
-                shortTitle: "모집한 학생",
+                title: t.recruitedStudents,
+                shortTitle: t.recruitedStudents,
                 Icon: UserGroupIcon,
                 to: `/@${currentUsername}/students`,
               }
             : {
                 key: "recruited",
-                title: "모집한 학생",
-                shortTitle: "모집한 학생",
+                title: t.recruitedStudents,
+                shortTitle: t.recruitedStudents,
                 Icon: UserGroupIcon,
                 onClick: showSignIn,
               },
           {
             key: "student-reviews",
-            title: "학생 평가 목록",
-            shortTitle: "평가",
+            title: t.reviews,
+            shortTitle: t.reviewsShort,
             Icon: ChatBubbleLeftRightIcon,
             to: "/community?type=student_review",
           },
         ]}
         panels={[
-          { panelId: "student-directory-filter", title: "필터", Icon: FunnelIcon, disabled: listFailed },
+          { panelId: "student-directory-filter", title: t.filter, Icon: FunnelIcon, disabled: listFailed },
           {
             panelId: "student-directory-display",
-            title: "표시",
-            shortTitle: "표시",
+            title: t.displayShort,
+            shortTitle: t.displayShort,
             Icon: AdjustmentsHorizontalIcon,
             disabled: listFailed,
           },

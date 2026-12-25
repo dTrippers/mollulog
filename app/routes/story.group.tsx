@@ -13,7 +13,7 @@ import { GroupStoryBlock, GroupStorySkeleton } from "./story._components/GroupSt
 import { StoryEmptyState, StoryListReveal, StoryLoadFailure } from "./story._components/StoryParts";
 import { storyScreenMeta } from "./story._components/story-screens";
 
-export const meta: MetaFunction = () => storyScreenMeta("group");
+export const meta: MetaFunction = (args) => storyScreenMeta("group", args);
 
 export type GroupStoryLoaderData =
   | { status: "loaded"; stories: GroupStoryListItem[]; personalStatus: GroupStoryPersonalStatus; now: UtcIsoString }

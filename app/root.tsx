@@ -6,6 +6,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useHref,
   useLoaderData,
   useLocation,
   useMatches,
@@ -23,6 +24,7 @@ import {
   Footer,
   ServerErrorPage,
 } from "./components/features/layout";
+import { UntranslatedPageNotice } from "./components/v2/layout";
 import {
   NavigationBar,
   getPageSiteBannerSlot,
@@ -32,11 +34,17 @@ import {
 } from "./components/v2/layout/navigation";
 import { SignInProvider, useSignIn } from "./contexts/SignInProvider";
 import { HaloModeProvider } from "./contexts/HaloModeContext";
+import {
+  SiteLanguageProvider,
+  type UntranslatedPage,
+  UntranslatedPageProvider,
+  useSiteLanguage,
+} from "./contexts/SiteLanguageContext";
 import { StudentCardPopupProvider } from "./contexts/StudentCardPopupProvider";
 import { TimeZoneProvider } from "./contexts/TimeZoneProvider";
 import { type MobileNavigationPair, normalizeMobileNavigationIds } from "./domain/mobile-navigation";
 import { DEFAULT_TIME_ZONE, getBrowserTimeZone, normalizeTimeZone } from "./lib/date-time";
-import { isCommunityFeedLoad, isRootIndependentSubmission } from "./lib/revalidation";
+import { isCommunityFeedLoad, isRootIndependentSubmission, isKoreanOnlyFlowNavigation } from "./lib/revalidation";
 import {
   initializeGoogleAnalytics,
   setGoogleAnalyticsEnabled,
@@ -63,7 +71,8 @@ import { createRequestDiagnostics } from "./lib/request-diagnostics";
 import { isServerRouteError, normalizeRouteError } from "./lib/route-error";
 import { getRoutePageMetadata, rememberRoutePattern } from "./lib/route-pattern";
 import { DEFAULT_OPEN_GRAPH_IMAGE_URL } from "./lib/seo";
-import { isGoogleSearchCrawler, isSenseiProfilePath } from "./lib/seo-crawler";
+import { isGoogleSearchCrawler, isNoindexPage, isSenseiProfilePath } from "./lib/seo-crawler";
+import { DEFAULT_SITE_LANGUAGE, isSitePathReady, parseSiteAddress } from "./lib/site-language";
 import { initializeWebVitals } from "./lib/web-vitals.client";
 import {
   clearNavigationDirection,
@@ -95,8 +104,6 @@ const reportedServerRouteErrorKeys = new Set<string>();
 export type RootOutletContext = {
   currentUsername: string | null;
   isAdmin: boolean;
-  darkMode: boolean;
-  setDarkMode: (fn: (prev: boolean) => boolean) => void;
   mobileNavigationIds: MobileNavigationPair;
   setMobileNavigationIds: (ids: MobileNavigationPair) => void;
   navigationBarContents: NavigationBarContents;
@@ -109,6 +116,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const ctx: ExecutionContext = context.cloudflare.ctx;
   const colo = context.cloudflare.colo;
   const requestDiagnostics = context.cloudflare.requestDiagnostics ?? createRequestDiagnostics(request, "untracked");
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
 
   return ctx.tracing.enterSpan("root.loader", async (span) => {
     const sensei = await ctx.tracing.enterSpan("root_auth", () => getActiveSensei(env, request));
@@ -116,7 +124,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
     const publicReadEnv = env;
     const [navigationBarContents, siteBanner] = await Promise.all([
       ctx.tracing.enterSpan("root_nav", () => getNavigationBarContents(env, false, sensei?.id, ctx, publicReadEnv)),
-      ctx.tracing.enterSpan("root_site_banner", () => getSiteBanner(publicReadEnv, new Date(), ctx)),
+      ctx.tracing.enterSpan("root_site_banner", () => getSiteBanner(publicReadEnv, language, new Date(), ctx)),
     ]);
 
     span.setAttribute("signedIn", sensei !== null);
@@ -125,6 +133,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
     }
 
     return {
+      language,
       currentUsername: sensei?.username ?? null,
       isLoggedIn: sensei !== null,
       isAdmin: sensei?.role === "admin",
@@ -139,6 +148,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
       desktopNavigationExpandedGroups: preference.desktopNavigationExpandedGroups,
       navigationBarContents,
       siteBanner: excludeDismissedSiteBanner(siteBanner, preference.dismissedSiteBannerUids),
+      siteLanguageSettled: preference.siteLanguageSettled ?? false,
       publicEnv: {
         STAGE: env.STAGE ?? "local",
         FRONT_SENTRY_DSN: env.FRONT_SENTRY_DSN ?? "",
@@ -156,7 +166,8 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
 // The root loader reads the session, preferences, and navigation badges on every page. Background submissions that
 // cannot change any of them, such as likes or the event shop autosave, skip it.
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
-  !isRootIndependentSubmission(args) && !isCommunityFeedLoad(args) && args.defaultShouldRevalidate;
+  isKoreanOnlyFlowNavigation(args) ||
+  (!isRootIndependentSubmission(args) && !isCommunityFeedLoad(args) && args.defaultShouldRevalidate);
 
 export const links: LinksFunction = () => [
   {
@@ -192,6 +203,8 @@ export const links: LinksFunction = () => [
 export function Layout({ children }: { children: React.ReactNode }) {
   const loaderData = useLoaderData<typeof loader>();
   const location = useLocation();
+  // The router's own prefix, which is known even when the root loader failed and the error page renders.
+  const { language } = parseSiteAddress(useHref("/"));
   const darkMode = loaderData?.darkMode ?? true;
   const theme = darkMode ? themeConfig.dark : themeConfig.light;
   const reserveMobileSiteBanner = Boolean(
@@ -210,7 +223,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   });
   return (
     <html
-      lang="ko"
+      lang={language}
       className={darkMode ? "dark" : undefined}
       style={
         {
@@ -231,7 +244,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="mollulog:request-path" content={loaderData?.requestDiagnostics?.requestPath ?? ""} />
         <meta name="mollulog:render-path" content={location.pathname} />
         <meta name="mollulog:build-id" content={loaderData?.requestDiagnostics?.buildId ?? ""} />
-        {isSenseiProfilePath(location.pathname) ? <meta name="robots" content="noindex" /> : null}
+        {isNoindexPage(location.pathname, language) ? <meta name="robots" content="noindex" /> : null}
         <meta name="mollulog:front-sentry-dsn" content={loaderData?.publicEnv?.FRONT_SENTRY_DSN ?? ""} />
         <Meta />
         {/* Routes with a custom image or summary card supply their own metadata. */}
@@ -244,7 +257,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        {children}
+        <SiteLanguageProvider value={language}>{children}</SiteLanguageProvider>
         {!loaderData?.staticCrawlerResponse && (
           <>
             <ScrollRestoration />
@@ -322,6 +335,7 @@ export default function App() {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
+  const language = useSiteLanguage();
   const location = useLocation();
   const matches = useMatches();
   const navigationType = useNavigationType();
@@ -329,19 +343,28 @@ export default function App() {
   // Pages are remounted when the URL params change (another student, event, user, ...) so their local state starts
   // fresh, but not when only a static segment changes, so a layout keeps its state and images across its tabs.
   const routeParamsKey = JSON.stringify(useParams());
+  // An address that no page has reaches the profile route, whose 404 page exists in every language.
+  const isUnknownAddress =
+    (matches.at(-1)?.id.startsWith("routes/$username") ?? false) && !isSenseiProfilePath(pathname);
+  const isUntranslated = !isSitePathReady(pathname, language) && !isUnknownAddress;
+  const untranslatedPage = useMemo<UntranslatedPage | null>(
+    () => (isUntranslated ? { addressLanguage: language, sitePath: pathname } : null),
+    [isUntranslated, language, pathname],
+  );
   const isOAuthAuthorizeRoute = matches.some((match) => match.id === "routes/oauth.authorize");
   const routePage = getRoutePageMetadata(matches);
   const previousRoutePatternRef = useRef<string | undefined>(undefined);
   const pageViewLocationKeyRef = useRef<string | undefined>(undefined);
   const analyticsPageContext = useMemo(
     () => ({
+      language,
       routePattern: routePage.routePattern,
       contentGroup: routePage.contentGroup,
       ...(routePage.contentId ? { contentId: routePage.contentId } : {}),
       referrer: typeof document === "undefined" ? undefined : document.referrer,
       previousRoutePattern: previousRoutePatternRef.current,
     }),
-    [routePage.contentGroup, routePage.contentId, routePage.routePattern],
+    [language, routePage.contentGroup, routePage.contentId, routePage.routePattern],
   );
   const analyticsEnabled = loaderData.publicEnv.STAGE === "prod";
   // `.client` exports are empty during SSR; set the analytics state before child effects read it.
@@ -482,6 +505,20 @@ export default function App() {
     return () => window.clearTimeout(timeoutId);
   }, [routeKey]);
 
+  const page = (
+    <Outlet
+      context={
+        {
+          mobileNavigationIds,
+          setMobileNavigationIds,
+          currentUsername,
+          isAdmin,
+          navigationBarContents,
+        } satisfies RootOutletContext
+      }
+    />
+  );
+
   return (
     <div className="min-h-dvh bg-background text-foreground transition-colors">
       <LoadingBar ref={loadingBarRef} color="#3b82f6" height={3} waitingTime={300} />
@@ -511,6 +548,7 @@ export default function App() {
               displayTimeZone={displayTimeZone}
               siteBanner={siteBanner}
               onDismissSiteBanner={dismissSiteBanner}
+              siteLanguageSettled={loaderData.siteLanguageSettled}
             />
           )}
           <div
@@ -533,19 +571,12 @@ export default function App() {
                     {pageBannerSlot && siteBanner ? (
                       <SiteBanner banner={siteBanner} slot={pageBannerSlot} onDismiss={dismissSiteBanner} />
                     ) : null}
-                    <Outlet
-                      context={
-                        {
-                          darkMode,
-                          setDarkMode,
-                          mobileNavigationIds,
-                          setMobileNavigationIds,
-                          currentUsername,
-                          isAdmin,
-                          navigationBarContents,
-                        } satisfies RootOutletContext
-                      }
-                    />
+                    <UntranslatedPageProvider value={untranslatedPage}>
+                      <UntranslatedPageNotice placement="content" className="mb-v2-block-gap" />
+                      <SiteLanguageProvider value={untranslatedPage ? DEFAULT_SITE_LANGUAGE : language}>
+                        {untranslatedPage ? <div lang={DEFAULT_SITE_LANGUAGE}>{page}</div> : page}
+                      </SiteLanguageProvider>
+                    </UntranslatedPageProvider>
                   </StudentCardPopupProvider>
                 </TimeZoneProvider>
               </div>
@@ -562,9 +593,10 @@ export default function App() {
 
 function SignInBottomSheetHost() {
   const { isSignInVisible, showSignIn } = useSignIn();
+  const language = useSiteLanguage();
   const location = useLocation();
   const discordSignInFeedback =
-    location.pathname === "/" ? getDiscordSignInFeedback(new URLSearchParams(location.search)) : null;
+    location.pathname === "/" ? getDiscordSignInFeedback(new URLSearchParams(location.search), language) : null;
   const discordSignInError = discordSignInFeedback?.text ?? null;
 
   useEffect(() => {
@@ -585,7 +617,7 @@ function SignInBottomSheetHost() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const normalized = normalizeRouteError(error);
+  const normalized = normalizeRouteError(error, useSiteLanguage());
   const isServerError = isServerRouteError(normalized);
   const location = useLocation();
 

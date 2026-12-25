@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getSenseiChatAccess } from "~/models/sensei";
+import { getStudentDirectoryStudents } from "~/models/student-directory";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
 import { loader } from "../../../app/routes/api.search";
 
@@ -13,13 +14,15 @@ jest.mock("~/components/v2/layout/navigation/navigation-menu", () => ({
     currentUsername,
     isSignedIn,
     canUseChat,
+    language,
   }: {
     currentUsername?: string | null;
     isSignedIn?: boolean;
     canUseChat?: boolean;
+    language?: string;
   } = {}) => {
     const publicItems = [
-      { id: "events", name: "이벤트", to: "/events" },
+      { id: "events", name: language === "en" ? "Events" : "이벤트", to: "/events" },
       { id: "ap-planner", name: "AP 플래너", to: "/planner/ap" },
     ];
     const chatItems = canUseChat ? [{ id: "ai-question", name: "AI 챗봇", to: "/chat" }] : [];
@@ -49,8 +52,22 @@ jest.mock("~/models/student", () => ({
   ),
 }));
 
+const mockEnglishStudents = [
+  { uid: "10004", name: "Hina", familyName: "Sorasaki", altNames: ["ヒナ", "空崎"], order: 4 },
+  { uid: "20099", name: "Hina (Swimsuit)", familyName: "空崎", altNames: ["ヒナ（水着）"], order: 3 },
+  { uid: "10041", name: { value: "ミサキ", language: "ja" }, familyName: "戒野", altNames: [], order: 40 },
+  { uid: "10002", name: null, familyName: null, altNames: [], order: 2 },
+];
+jest.mock("~/models/student-directory", () => ({
+  getStudentDirectoryStudents: jest.fn(() => Promise.resolve(mockEnglishStudents)),
+}));
+
 jest.mock("~/models/timeline-content.server", () => ({
   getAllTimelineContentsMeta: jest.fn(() => Promise.resolve([])),
+}));
+
+jest.mock("~/models/timeline-dates.server", () => ({
+  applyTimelineDateRule: jest.fn((_env: unknown, contents: unknown) => Promise.resolve(contents)),
 }));
 
 const env = { KV_CACHE: {} } as Env;
@@ -66,9 +83,11 @@ beforeEach(() => {
   mockedGetActiveSensei.mockResolvedValue(null);
 });
 
-async function callLoader(q: string) {
+async function callLoader(q: string, language?: string) {
   return loader({
-    request: new Request(`https://mollulog.net/api/search?q=${encodeURIComponent(q)}`),
+    request: new Request(
+      `https://mollulog.net/api/search?q=${encodeURIComponent(q)}${language ? `&language=${language}` : ""}`,
+    ),
     context: { cloudflare: { env } },
     params: {},
   } as never);
@@ -96,6 +115,13 @@ describe("api.search", () => {
       "이마시노 미사키",
       "소라사키 히나",
     ]);
+  });
+
+  it("names the menus in the language of the page that searches", async () => {
+    const english = { type: "menu", name: "Events", to: "/events" };
+    expect((await callLoader("Events", "en")).results).toContainEqual(english);
+    expect((await callLoader("Events")).results).not.toContainEqual(english);
+    expect((await callLoader("이벤트", "fr")).results).toContainEqual({ type: "menu", name: "이벤트", to: "/events" });
   });
 
   it("finds a student by an alternative name", async () => {
@@ -142,5 +168,52 @@ describe("api.search", () => {
 
     expect((await callLoader("A")).results).toEqual([{ type: "menu", name: "AP 플래너", to: "/planner/ap" }]);
     expect(mockedGetSenseiChatAccess).toHaveBeenCalledTimes(1);
+  });
+
+  describe("on an English page", () => {
+    const names = async (q: string) => (await callLoader(q, "en")).results.map((result) => result.name);
+
+    it.each(["Hina", "hina", "ヒナ", "空崎ヒナ"])("finds a student by %s", async (q) => {
+      expect(await names(q)).toEqual(["Hina", "Hina (Swimsuit)"]);
+    });
+
+    it("finds a student by the English full name", async () => {
+      expect(await names("sorasaki hina")).toEqual(["Hina"]);
+    });
+
+    it.each(["히나", "소라사키 히나", "히ㄴ"])("still finds a student by the Korean name %s", async (q) => {
+      expect(await names(q)).toContain("Hina");
+    });
+
+    it("shows a name without English in Japanese, and none when both are missing", async () => {
+      expect(await names("미사키")).toEqual([{ value: "ミサキ", language: "ja" }]);
+      expect(await names("戒野ミサキ")).toEqual([{ value: "ミサキ", language: "ja" }]);
+      expect(await names("미출시학생")).toEqual([null]);
+      expect(await names("zzz")).toEqual([]);
+    });
+
+    it("finds a menu in any letter case", async () => {
+      expect(await names("events")).toEqual(["Events"]);
+    });
+
+    it("keeps the Korean name of a content and marks its language", async () => {
+      const content = { uid: "event-a", contentUid: "a", contentType: "event", startAt: "2026-01-01T00:00:00.000Z" };
+      mockedGetAllTimelineContentsMeta.mockResolvedValueOnce([{ ...content, name: "여름 하늘의 Promise" }] as never);
+      const context = { cloudflare: { env: { KV_CACHE: {} } } };
+      const search = async (language: string) => {
+        const request = new Request(`https://mollulog.net/api/search?q=${encodeURIComponent("여름")}${language}`);
+        return (await loader({ request, context, params: {} } as never)).results.map((result) => result.name);
+      };
+
+      expect(await search("&language=en")).toEqual([{ value: "여름 하늘의 Promise", language: "ko" }]);
+      expect(await search("")).toEqual(["여름 하늘의 Promise"]);
+    });
+
+    it("does not read the English directory for a Korean search", async () => {
+      jest.mocked(getStudentDirectoryStudents).mockClear();
+      const context = { cloudflare: { env: { KV_CACHE: {} } } };
+      await loader({ request: new Request("https://mollulog.net/api/search?q=a"), context, params: {} } as never);
+      expect(getStudentDirectoryStudents).not.toHaveBeenCalled();
+    });
   });
 });

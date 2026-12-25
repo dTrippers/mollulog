@@ -3,6 +3,7 @@ import { GUIDE_DESCRIPTION, GUIDE_TITLE } from "~/components/v2/layout/navigatio
 import { PageHeader } from "~/components/v2/layout/PageHeader";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { V2Page } from "~/components/v2/layout/V2Page";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { canonicalLink, socialMeta } from "~/lib/seo";
 import { GuideStageSection } from "./guide._components/GuideStageSection";
@@ -16,9 +17,9 @@ const META_TITLE = "블루 아카이브 가이드";
 const META_DESCRIPTION =
   "블루 아카이브의 모집 시스템을 이해하고, 미래시와 플래너 등 필요한 몰루로그 기능을 바로 이용해 보세요";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   return [
-    { title: `${META_TITLE} | 몰루로그` },
+    { title: pageDocumentTitle(`${META_TITLE} | 몰루로그`, { location, matches }) },
     { name: "description", content: META_DESCRIPTION },
     ...socialMeta({ title: META_TITLE, description: META_DESCRIPTION, pathname: location.pathname }),
     canonicalLink(location.pathname),

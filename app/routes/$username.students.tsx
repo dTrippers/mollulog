@@ -23,6 +23,7 @@ import {
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
 import { AsideLinks, PageActionBar, PanelAction, PanelSheet, useV2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import { Dialog } from "~/components/v2/primitives/Dialog";
 import { Popover } from "~/components/v2/primitives/Popover";
@@ -49,6 +50,7 @@ import { captureServerError, getLogger } from "~/lib/observability.server";
 import { hideOnGrowthViewOthersCannotOpen, type PageShareHandle } from "~/lib/page-share";
 import { normalizeRouteError } from "~/lib/route-error";
 import { socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import {
   addRecruitedStudents,
@@ -147,11 +149,11 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   };
 };
 
-export const meta: MetaFunction = ({ params, location }) => {
+export const meta: MetaFunction = ({ params, location, matches }) => {
   const title = `${params.username || ""} - 학생부 | 몰루로그`.trim();
   const description = `${params.username} 선생님이 모집한 학생 목록을 확인해보세요`;
   return [
-    { title },
+    { title: pageDocumentTitle(title, { location, matches }, params.username) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
   ];
@@ -865,7 +867,7 @@ export default function UserPage() {
   }, [username]);
   const loadingView =
     navigation.state === "loading" &&
-    navigation.location.pathname === `/@${username}/students` &&
+    parseSiteAddress(navigation.location.pathname).sitePath === `/@${username}/students` &&
     navigation.location.search !== (searchParams.size > 0 ? `?${searchParams.toString()}` : "");
 
   const quickActions = {

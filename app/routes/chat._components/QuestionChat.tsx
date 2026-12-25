@@ -1119,6 +1119,7 @@ export function QuestionChat({
 
       <div
         ref={composerRef}
+        data-page-bottom-bar=""
         style={keyboardBottomInset === null ? undefined : { bottom: `${keyboardBottomInset}px` }}
         className="v2-chat-composer z-10"
         data-covers={composerCovers}

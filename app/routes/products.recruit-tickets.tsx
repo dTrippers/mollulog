@@ -5,6 +5,7 @@ import { useLoaderData, useLocation, useRevalidator, useRouteError } from "react
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
 import { PageHeader, PageMain, PageToolbar, ScreenTabs, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Checkbox } from "~/components/v2/primitives/Checkbox";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { nowUtcIso } from "~/lib/date-time";
@@ -17,11 +18,11 @@ import { RecruitTicketCard } from "./products.recruit-tickets._components/Recrui
 const PAGE_TITLE = "상품 / 패키지";
 const RECRUIT_TICKETS_PATH = "/products/recruit-tickets";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = `모집권 - ${PAGE_TITLE}`;
   const description = "블루 아카이브 모집권으로 모집할 수 있는 학생 목록";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),

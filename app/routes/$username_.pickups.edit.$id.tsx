@@ -1,4 +1,5 @@
 import { DocumentArrowDownIcon } from "@heroicons/react/16/solid";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { timelineContentEventImage } from "~/domain/event-image";
 import { useState } from "react";
 import {
@@ -57,8 +58,13 @@ import {
 } from "./$username.pickups._components/pickup-record-validation";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [
-  { title: `${data?.currentPickupHistory ? "모집 기록 편집" : "모집 기록 추가"} | 몰루로그` },
+export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) => [
+  {
+    title: pageDocumentTitle(`${data?.currentPickupHistory ? "모집 기록 편집" : "모집 기록 추가"} | 몰루로그`, {
+      location,
+      matches,
+    }),
+  },
 ];
 
 function isPickupRecruitmentStudent<

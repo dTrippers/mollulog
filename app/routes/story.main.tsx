@@ -19,7 +19,7 @@ import { MainStoryStoryOrder, MainStoryStoryOrderSkeleton } from "./story._compo
 import { StoryEmptyState, StoryListReveal, StoryLoadFailure } from "./story._components/StoryParts";
 import { storyScreenMeta } from "./story._components/story-screens";
 
-export const meta: MetaFunction = () => storyScreenMeta("main");
+export const meta: MetaFunction = (args) => storyScreenMeta("main", args);
 
 export type MainStoryLoaderData =
   | { status: "loaded"; mainStories: MainStoryVolume[]; now: UtcIsoString }

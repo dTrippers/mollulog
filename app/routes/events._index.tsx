@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
 import { MobileActionBar, PageAside, PageHeader, PageMain, PanelSheet, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { nowUtcIso } from "~/lib/date-time";
 import { getGoogleAnalyticsResultBucket, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { canonicalLink, socialMeta } from "~/lib/seo";
@@ -19,11 +20,11 @@ const defaultFilter: EventFilterState = {
   search: "",
 };
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "블루 아카이브 이벤트";
   const description = "블루 아카이브의 이벤트 개최 일정을 확인해보세요";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),

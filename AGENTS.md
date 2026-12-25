@@ -14,7 +14,8 @@ activities, and plan events.
 - User-visible UI: read only the relevant [design](docs/frontend/design.md),
   [components](docs/frontend/components.md), [patterns](docs/frontend/patterns.md),
   and [UI quality](docs/frontend/ui-quality.md) guidance. For route restructuring,
-  also read [routing](docs/frontend/routing.md).
+  also read [routing](docs/frontend/routing.md). English pages and text in two languages follow its
+  [site languages](docs/frontend/routing.md#site-languages) section.
 - Screens migrated to 2.0 also read [design system 2.0](docs/frontend/design-system-v2.md)
   and the matching file in [design criteria](docs/frontend/design-criteria/README.md).
 - Review and scope-proportional checks: [code review](docs/contributing/code-review.md)

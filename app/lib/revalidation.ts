@@ -1,4 +1,5 @@
 import type { ShouldRevalidateFunctionArgs } from "react-router";
+import { isKoreanOnlyFlow, parseSiteAddress } from "./site-language";
 
 // React Router reruns every loader on the page after any action, including background fetcher submissions such as the
 // event shop autosave that posts every 1.5 seconds. These helpers name the submissions whose results some loaders never
@@ -8,7 +9,8 @@ function getSubmissionPathname(formAction: string | undefined): string | null {
   if (!formAction) {
     return null;
   }
-  return new URL(formAction, "http://localhost").pathname;
+  // A form on an English page submits under the English basename.
+  return parseSiteAddress(new URL(formAction, "http://localhost").pathname).sitePath;
 }
 
 type SubmissionArgs = Pick<ShouldRevalidateFunctionArgs, "formAction" | "currentUrl" | "nextUrl">;
@@ -82,5 +84,16 @@ export function isCommunityFeedLoad({
   nextUrl,
   formMethod,
 }: Pick<ShouldRevalidateFunctionArgs, "currentUrl" | "nextUrl" | "formMethod">): boolean {
-  return currentUrl.pathname === "/community" && nextUrl.pathname === "/community" && formMethod === undefined;
+  return (
+    parseSiteAddress(currentUrl.pathname).sitePath === "/community" &&
+    parseSiteAddress(nextUrl.pathname).sitePath === "/community" &&
+    formMethod === undefined
+  );
+}
+
+// The server redirects the English address of a Korean-only flow. The router skips the request when no loader of the next
+// page needs to run, so a navigation there always runs the root loader.
+export function isKoreanOnlyFlowNavigation({ nextUrl }: Pick<ShouldRevalidateFunctionArgs, "nextUrl">): boolean {
+  const { language, sitePath } = parseSiteAddress(nextUrl.pathname);
+  return isKoreanOnlyFlow(sitePath, language);
 }

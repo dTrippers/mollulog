@@ -1,11 +1,28 @@
 import { StarIcon as StarOutlineIcon } from "@heroicons/react/24/outline";
 import { StarIcon as StarSolidIcon } from "@heroicons/react/24/solid";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type NavMenuClickSurface, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../styles";
-import { NAVIGATION_DOT_LABELS, NavigationDotMark } from "./NavigationDotMark";
+import { NavigationDotMark, navigationDotMessages } from "./NavigationDotMark";
 import type { NavigationItem } from "./navigation-menu";
+
+const messages = defineMessages({
+  ko: {
+    addFavorite: "즐겨찾기에 추가",
+    removeFavorite: "즐겨찾기에서 제거",
+    addMenuFavorite: (menu: string) => `${menu} 즐겨찾기에 추가`,
+    removeMenuFavorite: (menu: string) => `${menu} 즐겨찾기에서 제거`,
+  },
+  en: {
+    addFavorite: "Add to favorites",
+    removeFavorite: "Remove from favorites",
+    addMenuFavorite: (menu: string) => `Add ${menu} to favorites`,
+    removeMenuFavorite: (menu: string) => `Remove ${menu} from favorites`,
+  },
+});
 
 type NavigationMenuRowProps = NavigationItem & {
   isFavorite?: boolean;
@@ -34,11 +51,13 @@ export function NavigationMenuRow({
   twoColumn = false,
   surface = "menu",
 }: NavigationMenuRowProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const Icon = isActive ? SolidIcon : OutlineIcon;
   const favoriteAction = favoriteId && onFavoriteToggle && !disabled ? { favoriteId, onFavoriteToggle } : null;
   const hasFavoriteStar = favoriteAction !== null;
   // The label is not shown beside the name; it stays in the accessible name and in the hover title.
-  const accessibleName = [name, badgeLabel, dot ? NAVIGATION_DOT_LABELS[dot] : null].filter(Boolean).join(", ");
+  const accessibleName = [name, badgeLabel, dot ? navigationDotMessages[language][dot] : null].filter(Boolean).join(", ");
   const rowClassName = cn(
     "group relative flex min-h-6.5 min-w-0 items-center rounded-md text-xs v2-interaction-transition",
     twoColumn ? "pr-0.5 pl-2" : "px-2",
@@ -102,9 +121,9 @@ export function NavigationMenuRow({
             event.stopPropagation();
             favoriteAction?.onFavoriteToggle(favoriteAction.favoriteId);
           }}
-          aria-label={isFavorite ? `${name} 즐겨찾기에서 제거` : `${name} 즐겨찾기에 추가`}
+          aria-label={isFavorite ? t.removeMenuFavorite(name) : t.addMenuFavorite(name)}
           aria-pressed={isFavorite}
-          title={isFavorite ? "즐겨찾기에서 제거" : "즐겨찾기에 추가"}
+          title={isFavorite ? t.removeFavorite : t.addFavorite}
         >
           {isFavorite ? (
             <StarSolidIcon className="size-4" aria-hidden="true" />

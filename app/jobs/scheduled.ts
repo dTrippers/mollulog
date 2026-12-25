@@ -123,6 +123,7 @@ async function refreshForcedSourceCaches(env: Env, ctx?: ExecutionContext): Prom
   const tasks: Array<() => Promise<unknown>> = [
     () => syncRawStudents(env, true),
     () => syncStudentDirectory(env, true),
+    () => syncStudentDirectory(env, true, "en"),
     () => warmRecruitmentPagesCache(env, true),
     () => warmKoreanRaidCache(env, true, ctx),
     () => getMainStories(env, true),

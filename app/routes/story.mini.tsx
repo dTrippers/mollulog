@@ -18,7 +18,7 @@ import {
 } from "./story._components/StoryParts";
 import { storyScreenMeta } from "./story._components/story-screens";
 
-export const meta: MetaFunction = () => storyScreenMeta("mini");
+export const meta: MetaFunction = (args) => storyScreenMeta("mini", args);
 
 export type MiniStoryLoaderData =
   | { status: "loaded"; stories: MiniStoryListItem[]; now: UtcIsoString }

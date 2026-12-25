@@ -4,6 +4,7 @@ import { data, Form, redirect, useActionData, useLoaderData, useNavigation } fro
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useV2Page } from "~/components/v2/layout/V2Page";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { serializeStudentStateDraftValue } from "~/domain/student-state";
@@ -33,7 +34,7 @@ const GENERIC_IMPORT_ERROR = "데이터를 가져오지 못했어요. 잠시 후
 const PLACEHOLDER_STACKED = "SchaleDB 또는 Justin163 플래너에서 내보낸 데이터를 이곳에 입력해주세요";
 const PLACEHOLDER_WIDE = '{"characters":[{"id":10145,"star":3,"level":1,...}],"owned":{...}}';
 
-export const meta: MetaFunction = () => [{ title: "데이터 가져오기 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("데이터 가져오기 | 몰루로그", args) }];
 
 // Imports into the signed-in person's own data.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;

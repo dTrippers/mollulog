@@ -4,6 +4,7 @@ import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "react-ro
 import { data, Link, useLoaderData } from "react-router";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { getOAuthAccessTokenLifetimeSeconds } from "~/domain/mollulog-api-guide";
 import { getDeveloperScopeSummary, resolveApiDocumentUrls } from "~/domain/mollulog-api-spec";
@@ -13,7 +14,7 @@ import { getOAuthApplications } from "~/models/mollulog-oauth";
 import { OAuthGuide } from "./developers._components/OAuthGuide";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
 
-export const meta: MetaFunction = () => [{ title: "애플리케이션 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("애플리케이션 | 몰루로그", args) }];
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 export const headers: HeadersFunction = ({ parentHeaders }) => {

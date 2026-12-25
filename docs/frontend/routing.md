@@ -85,7 +85,8 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 
 - Navigable screens have `meta` by default.
 - Title and description are computed from route data.
-- Title strings prioritize the Korean user experience.
+- Title strings prioritize the Korean user experience. A screen that also exists in English passes the language to
+  `socialMeta` and `localizedPageLinks`; see [Site languages](#site-languages).
 - A page anyone can open also spreads `socialMeta` from `~/lib/seo` with its title, its description (when it has
   one), and its pathname. Link previews such as X read the card title from these tags, not from `<title>`, and ignore
   Open Graph tags written with `name`. Do not write `og:*` or `twitter:*` text tags by hand; a route writes only its
@@ -96,6 +97,59 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => [
   { title: data?.title ? `${data.title} | 몰루로그` : "몰루로그" },
 ];
 ```
+
+## Site languages
+
+Korean pages keep their plain addresses and English pages have the same paths under `/en`. The language is part of the
+address, never of a cookie or a header, so each language is indexed on its own.
+
+- `~/lib/site-language` is the only place that knows the prefix. The Worker runs the same routes under one router
+  basename per language, so links, `navigate`, and `useLocation` use the site path without the prefix.
+- `request.url`, `formAction`, `nextUrl` in `shouldRevalidate`, `window.location`, and the pending `useNavigation().location`
+  keep the prefix. Never compare them with a site path directly. Read them with
+  `parseSiteAddress`, and write an address that leaves the router (a cookie, a canonical link) with `localizedPath`.
+- A loader that builds a redirect from `url.pathname` must use the site path, because the router adds the basename again.
+- The Worker redirects a page address that ends with a slash to the one without it, so a screen has one address. API,
+  sign-in, OAuth, and internal addresses are left alone.
+- `ENGLISH_SITE_PATHS` lists the screens that exist in English. The notice below, indexing, the canonical alternates, and
+  the sitemap follow it.
+- Any other `/en` page renders its Korean content in the English shell. `root.tsx` decides it once: it wraps the content
+  in `lang="ko"`, makes `useSiteLanguage()` read `ko` inside it, and provides `useUntranslatedPage()`. The shared page
+  headers then show the notice under the title, and the root shows it above the content of a page without one. Do not
+  add the notice in a route. The page is `noindex` and its canonical is the Korean address.
+- The English title of a menu or signed-in screen that is still in Korean is in `untranslated-page-title.tsx`, for both
+  the heading and the browser tab. A title built from several elements wraps its text in `PageTitleText`, and the route's
+  `meta` wraps its `title` in `pageDocumentTitle`. The `socialMeta` values and the canonical link stay Korean.
+- `KOREAN_ONLY_FLOW_PATHS` lists the few pages whose `/en` address redirects to the Korean one, with the reason for each.
+- Inside a page, `useAddressLanguage()` gives the language for a link the router does not build. Share a page with
+  `shareableAddress`, which gives the Korean address of a page without English. `MarkdownContent` puts links of stored
+  content that lead to the site under the language of the page.
+- Moving between languages needs a document load (`reloadDocument`, `redirectDocument`), because the router in the browser
+  has one basename.
+- The settings popover holds the language links. Choosing a language, or closing the English hint, saves
+  `siteLanguageSettled` in the preference cookie, which ends the hint. The hint never redirects.
+- A bar that a screen keeps at the bottom of the page carries `data-page-bottom-bar`, so the hint gives way to it on
+  desktop.
+- A site banner belongs to one language. Its internal link has no prefix; the router adds the one of the page.
+
+Text of a screen that exists in both languages:
+
+- Define it with `defineMessages` beside the component or route. A missing key or a different parameter list does not
+  compile. Write text with a value or a plural in it as a function.
+- Components read the language with `useSiteLanguage()`. Loaders, `meta` (`metaSiteLanguage(matches)`), and pure functions
+  take it as an argument. Never keep it in module state, because one Worker serves both languages at once.
+- Game terms come from `gameTerms` in `~/locales`. English terms are the ones the Global client uses.
+- A game value without English is shown in Japanese. Read it with a `localized*` field of BAQL and the languages
+  `[en, ja]`, never with a field that fills a gap in another language by itself, and convert it with `toGameText`. A
+  `GameText` that is not in the language of the page carries its language, and `GameTextSpan` marks it with `lang`. A
+  value with neither language is null, and the screen says that it is missing.
+- Data that only exists in Korean, such as an event name in the navigation, stays Korean and is marked `lang="ko"`.
+- A stored choice that is known by a translated name, such as the outfit filter of the student directory, is kept for each
+  language, so one language's page never drops the other's.
+- A cached value that depends on the language carries the language in its key. The Korean key stays as it is.
+
+Before adding a path to `ENGLISH_SITE_PATHS`, check every text on the screen, including error and empty states, and every
+use of a raw request path in its loaders and actions.
 
 ## API routes
 

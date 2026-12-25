@@ -5,6 +5,7 @@ import type { RaidRecordFormActionData } from "~/components/v2/features/raid-rec
 import { RaidRecordForm } from "~/components/v2/features/raid-records/RaidRecordForm";
 import { formatRaidScore } from "~/components/v2/features/raid-records/raid-record-format";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import { Dialog } from "~/components/v2/primitives/Dialog";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
@@ -18,7 +19,7 @@ import { requireRaidRecordOwner } from "./$username.raids._components/raid-recor
 import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
-export const meta: MetaFunction = () => [{ title: "총력전·대결전 기록 수정 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("총력전·대결전 기록 수정 | 몰루로그", args) }];
 
 async function loadOwnRecord(env: Env, userId: number, uid: string | undefined, ctx: ExecutionContext) {
   const record = uid ? await getRaidRecord(env, userId, uid, { ctx }) : null;

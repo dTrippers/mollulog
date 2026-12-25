@@ -60,6 +60,6 @@ describe("split resource planner page shells", () => {
       ["학생 성장 플래너", "/utils/growth/students"],
     ]);
     expect(page.screens).toBeUndefined();
-    expect(farmingMeta({} as never)).toContainEqual({ title: "파밍 계산기 | 몰루로그" });
+    expect(farmingMeta({ location: { pathname: "/utils/resources/farming" }, matches: [] } as never)).toContainEqual({ title: "파밍 계산기 | 몰루로그" });
   });
 });

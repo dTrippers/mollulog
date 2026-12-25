@@ -8,6 +8,7 @@ import {
   sessionValidationStorage,
 } from "~/auth/authenticator.server";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { getLogger } from "~/lib/observability.server";
@@ -16,7 +17,7 @@ import { leaveAccount } from "~/models/account-security";
 import { getSenseiById } from "~/models/sensei";
 import AccountLeaveNotice from "./edit.leave._components/AccountLeaveNotice";
 
-export const meta: MetaFunction = () => [{ title: "회원 탈퇴 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("회원 탈퇴 | 몰루로그", args) }];
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

@@ -21,6 +21,7 @@ import { getDiscordProfileFeedback } from "~/components/features/auth/discord-pr
 import { ProfileEditor } from "~/components/features/profile";
 import { Button, Input, SectionCard, Title, Toggle } from "~/components/primitives";
 import RecruitmentOpinionSetting from "~/components/features/account/RecruitmentOpinionSetting";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { nowUtcIso } from "~/lib/date-time";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { cn } from "~/lib/utils";
@@ -32,7 +33,7 @@ import { getSenseiPrivacyByUserId, upsertSenseiPrivacy } from "~/models/sensei-p
 import { getAllStudents } from "~/models/student";
 import DiscordNotificationConnection from "./edit._components/DiscordNotificationConnection";
 
-export const meta: MetaFunction = () => [{ title: "프로필 관리 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("프로필 관리 | 몰루로그", args) }];
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

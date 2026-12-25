@@ -20,6 +20,7 @@ import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { selectFutureMediaSource } from "~/domain/futures/futures-view-model";
 import { compareInstantAsc, nowUtcIso } from "~/lib/date-time";
 import { isCardGamePlanSaveSubmission, isEventShopStateSubmission } from "~/lib/revalidation";
+import { parseSiteAddress } from "~/lib/site-language";
 import { timelineContentTypeLocale } from "~/locales/ko";
 import { getEventMetadata, getEventMinigameType, getShopAvailableEvents } from "~/models/event-content";
 import { readPageSimulationAvailability } from "~/models/recruitment-pages.server";
@@ -76,8 +77,9 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
   } catch {
     simulatorAvailability = "unavailable";
   }
-  const shopEventsRequested = hasEventSelector(url.pathname, uid);
-  const overviewRequested = url.pathname === `/events/${uid}`;
+  const { sitePath } = parseSiteAddress(url.pathname);
+  const shopEventsRequested = hasEventSelector(sitePath, uid);
+  const overviewRequested = sitePath === `/events/${uid}`;
   let shopAvailableEvents: Awaited<ReturnType<typeof getShopAvailableEvents>> = [];
   let shopEventsUnavailable = false;
   if (shopEventsRequested) {
@@ -121,8 +123,8 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
   !isEventShopStateSubmission(args) &&
   !isCardGamePlanSaveSubmission(args) &&
-  (hasEventSelector(args.currentUrl.pathname, args.currentParams.uid ?? "") !==
-    hasEventSelector(args.nextUrl.pathname, args.nextParams.uid ?? "") ||
+  (hasEventSelector(parseSiteAddress(args.currentUrl.pathname).sitePath, args.currentParams.uid ?? "") !==
+    hasEventSelector(parseSiteAddress(args.nextUrl.pathname).sitePath, args.nextParams.uid ?? "") ||
     args.defaultShouldRevalidate);
 
 type DetailHandle = { v2HeaderTitleHidden?: boolean };

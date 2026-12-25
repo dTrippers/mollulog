@@ -22,6 +22,8 @@ export type Preference = {
   desktopNavigationCollapsed?: boolean;
   desktopNavigationExpandedGroups?: DesktopNavigationExpandedGroups;
   dismissedSiteBannerUids?: string[];
+  // The visitor chose a site language or closed the English hint, so the hint is not shown again.
+  siteLanguageSettled?: boolean;
 };
 
 // A submission names one newly dismissed banner; the server appends it to the stored history, so a stale list in
@@ -62,6 +64,7 @@ function normalizePreference(value: unknown): Preference {
       typeof parsed.desktopNavigationCollapsed === "boolean" ? parsed.desktopNavigationCollapsed : undefined,
     desktopNavigationExpandedGroups: normalizeDesktopNavigationExpandedGroups(parsed.desktopNavigationExpandedGroups),
     dismissedSiteBannerUids: normalizeDismissedSiteBannerUids(parsed.dismissedSiteBannerUids),
+    siteLanguageSettled: parsed.siteLanguageSettled === true ? true : undefined,
   };
 }
 

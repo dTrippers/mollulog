@@ -3,6 +3,7 @@ import { useLoaderData } from "react-router";
 import { RaidRecordTable } from "~/components/v2/features/raid-records/RaidRecordTable";
 import { RaidRecordTrophyHelp } from "~/components/v2/features/raid-records/RaidRecordTrophyHelp";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { loadRaidRecordTable } from "~/views/raid-records";
 import { parseRaidRecordListQuery, raidRecordListTo } from "./$username.raids._components/raid-record-list-query";
 import { requireRaidRecordOwner } from "./$username.raids._components/raid-record-owner.server";
@@ -10,7 +11,7 @@ import { handleRaidRecordTableAction } from "./$username.raids._components/raid-
 import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
-export const meta: MetaFunction = () => [{ title: "총력전·대결전 기록 표로 입력 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("총력전·대결전 기록 표로 입력 | 몰루로그", args) }];
 
 // An editor of the signed-in person's own records; anyone else is sent elsewhere.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;

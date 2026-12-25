@@ -3,6 +3,7 @@ import {
   isCommunityFeedLoad,
   isEventShopPlanSaveSubmission,
   isEventShopStateSubmission,
+  isKoreanOnlyFlowNavigation,
   isRootIndependentSubmission,
 } from "~/lib/revalidation";
 
@@ -40,6 +41,20 @@ describe("revalidation submissions", () => {
     expect(isRootIndependentSubmission({ ...samePage, formAction: "/api/notifications" })).toBe(false);
     expect(isRootIndependentSubmission({ ...samePage, formAction: "/coupons" })).toBe(false);
     expect(isRootIndependentSubmission({ ...samePage, formAction: undefined })).toBe(false);
+  });
+
+  it("recognizes the same endpoints submitted from an English page", () => {
+    expect(isRootIndependentSubmission({ ...samePage, formAction: "/en/api/events/event-1/shop-state" })).toBe(true);
+    expect(isRootIndependentSubmission({ ...samePage, formAction: "/en/api/preference" })).toBe(false);
+  });
+
+  it("asks the server about the English address of a Korean-only flow", () => {
+    const to = (path: string) => isKoreanOnlyFlowNavigation({ nextUrl: new URL(path, "https://mollulog.test") });
+    expect(to("/en/register")).toBe(true);
+    expect(to("/en/raids")).toBe(false);
+    expect(to("/register")).toBe(false);
+    expect(to("/en/students")).toBe(false);
+    expect(to("/raids")).toBe(false);
   });
 
   it("does not skip a submission that completes while the page is navigating elsewhere", () => {

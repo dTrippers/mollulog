@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { timelineContentEventImage } from "~/domain/event-image";
 import { data, redirect, useLoaderData, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
@@ -28,11 +29,11 @@ import PickupHistoryList from "./$username.pickups._components/PickupHistoryList
 import PickupStats from "./$username.pickups._components/PickupStats";
 import { DELETE_FAILED } from "./$username.pickups._components/pickup-record";
 
-export const meta: MetaFunction = ({ params, location }) => {
+export const meta: MetaFunction = ({ params, location, matches }) => {
   const title = `${params.username || ""} - 모집 기록 | 몰루로그`.trim();
   const description = `${params.username} 선생님이 모집한 학생 목록을 확인해보세요`;
   return [
-    { title },
+    { title: pageDocumentTitle(title, { location, matches }, params.username) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
   ];

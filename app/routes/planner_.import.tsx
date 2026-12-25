@@ -14,6 +14,7 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { GuestPlannerLegacyConflictCallout, useGuestPlanner } from "~/components/features/futures";
 import Page from "~/components/features/layout/Page";
 import { Button, Callout, Checkbox, ResourceCard, SectionCard } from "~/components/primitives";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import type { ApPlannerState } from "~/domain/ap-planner";
 import { apPlannerStateHasData, formatApShortDate } from "~/domain/ap-planner";
 import { type EventShopState, eventShopStatesEqual } from "~/domain/event-shop-state";
@@ -198,7 +199,7 @@ const emptySelection = (): GuestPlannerSelection => ({
   favorites: [],
 });
 
-export const meta: MetaFunction = () => [{ title: "데이터 가져오기 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("데이터 가져오기 | 몰루로그", args) }];
 
 // Imports guest data into the signed-in person's account.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;

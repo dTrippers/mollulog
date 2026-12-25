@@ -50,6 +50,25 @@ describe("sitemap loader", () => {
     );
   });
 
+  it("lists each language of a screen that has several, with all of them as alternates", async () => {
+    const xml = await sitemapXml();
+    const entries = xml.match(/<url>[\s\S]*?<\/url>/g) ?? [];
+    const alternates = [
+      '<xhtml:link rel="alternate" hreflang="ko" href="https://mollulog.net/students"/>',
+      '<xhtml:link rel="alternate" hreflang="en" href="https://mollulog.net/en/students"/>',
+      '<xhtml:link rel="alternate" hreflang="x-default" href="https://mollulog.net/en/students"/>',
+    ];
+
+    expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+    for (const address of ["https://mollulog.net/students", "https://mollulog.net/en/students"]) {
+      const entry = entries.find((candidate) => candidate.includes(`<loc>${address}</loc>`));
+      for (const alternate of alternates) expect(entry).toContain(alternate);
+    }
+    // Every other screen exists in Korean only.
+    expect(entries.filter((entry) => entry.includes("xhtml:link"))).toHaveLength(2);
+    expect(entries.filter((entry) => entry.includes("<loc>https://mollulog.net/en"))).toHaveLength(1);
+  });
+
   it("lists the guide and its recruitment topic", async () => {
     const locations = await sitemapLocations();
     expect(locations).toEqual(

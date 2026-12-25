@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { print } from "graphql";
 import { runQuery } from "~/lib/baql";
 import { getStudentDirectoryStudents, syncStudentDirectory } from "~/models/student-directory";
 
@@ -171,5 +172,108 @@ describe("student directory release state", () => {
 
     const cached = JSON.parse(store.get("source::student-directory::v3::all") as string).data;
     expect(cached[0]).not.toHaveProperty("released");
+  });
+});
+
+describe("English student directory source", () => {
+  const text = (language: string, value: string) => ({ language, value });
+
+  function rawEnglishStudent(overrides: Record<string, unknown> = {}) {
+    const { name: _name, familyName: _familyName, altNames: _altNames, ...rest } = rawStudent();
+    return {
+      ...rest,
+      localizedName: text("en", "Kisaki (Swimsuit)"),
+      localizedFamilyName: text("ja", "竜華"),
+      japaneseName: text("ja", "キサキ（水着）"),
+      japaneseFamilyName: text("ja", "竜華"),
+      club: { uid: "club-a", localizedName: text("ja", "玄龍門") },
+      catalog: {
+        localizedProfile: { age: text("ja", "17歳"), schoolYear: null, height: text("en", "149cm") },
+        terrainAdaptations: { street: "SS", outdoor: "A", indoor: "B" },
+      },
+      ...overrides,
+    };
+  }
+
+  function respond(...students: Record<string, unknown>[]) {
+    mockedRunQuery.mockReset();
+    mockedRunQuery.mockResolvedValue({ data: { students }, error: undefined } as never);
+  }
+
+  it("asks BAQL for English, then Japanese, and never for a name that fills a gap by itself", async () => {
+    respond();
+    await getStudentDirectoryStudents(env, true, "en");
+    expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), { english: true });
+
+    const document = print(mockedRunQuery.mock.calls[0][0] as never).replace(/\s+/g, " ");
+    expect(document).toContain("localizedName(languages: [en, ja]) @include(if: $english)");
+    expect(document).not.toContain("lang: en");
+    // The Korean read gets none of the English fields, and the English read none of the Korean ones.
+    for (const field of ["name", "familyName", "altNames", "profile"]) {
+      expect(document).toContain(` ${field} @skip(if: $english)`);
+    }
+
+    await getStudentDirectoryStudents(env, true);
+    expect(mockedRunQuery).toHaveBeenLastCalledWith(expect.anything(), { english: false });
+  });
+
+  it("gives an English text as it is and a Japanese one with its language", async () => {
+    respond(rawEnglishStudent(), rawEnglishStudent({ uid: "student-b", localizedName: text("ja", "サツキ（水着）") }));
+
+    await expect(getStudentDirectoryStudents(env, true, "en")).resolves.toEqual([
+      expect.objectContaining({
+        name: "Kisaki (Swimsuit)",
+        familyName: "竜華",
+        altNames: ["キサキ（水着）"],
+        club: { uid: "club-a", name: { value: "玄龍門", language: "ja" } },
+        catalog: expect.objectContaining({
+          profile: { age: { value: "17歳", language: "ja" }, schoolYear: null, height: "149cm" },
+        }),
+      }),
+      expect.objectContaining({ name: { value: "サツキ（水着）", language: "ja" } }),
+    ]);
+  });
+
+  it("gives null, not the uid or a Korean text, for a value with neither language", async () => {
+    respond(
+      rawEnglishStudent({
+        name: "키사키",
+        localizedName: null,
+        japaneseName: null,
+        club: { uid: "club-a", name: "현룡문", localizedName: null },
+      }),
+    );
+
+    await expect(getStudentDirectoryStudents(env, true, "en")).resolves.toEqual([
+      expect.objectContaining({ name: null, club: { uid: "club-a", name: null } }),
+    ]);
+  });
+
+  it("keeps the two languages in separate cache entries, and the Korean key as it was", async () => {
+    const store = new Map<string, string>();
+    const kvEnv = {
+      KV_CACHE: {
+        get: jest.fn(async (key: string) => store.get(key) ?? null),
+        put: jest.fn(async (key: string, value: string) => {
+          store.set(key, value);
+        }),
+        delete: jest.fn(async () => undefined),
+        list: jest.fn(async () => ({ keys: [], list_complete: true })),
+      },
+    } as unknown as Env;
+    respond(rawStudent());
+    await syncStudentDirectory(kvEnv);
+    respond(rawEnglishStudent());
+    await syncStudentDirectory(kvEnv, true, "en");
+    mockedRunQuery.mockClear();
+
+    const names = async (language: "ko" | "en") =>
+      (await getStudentDirectoryStudents(kvEnv, true, language)).map(({ name }) => name);
+    await expect(names("ko")).resolves.toEqual(["학생"]);
+    await expect(names("en")).resolves.toEqual(["Kisaki (Swimsuit)"]);
+    expect(mockedRunQuery).not.toHaveBeenCalled();
+    const cached = (key: string) => JSON.parse(store.get(key) as string).data[0].name;
+    expect(cached("source::student-directory::v3::all")).toBe("학생");
+    expect(cached("source::student-directory::v3::all:en")).toBe("Kisaki (Swimsuit)");
   });
 });

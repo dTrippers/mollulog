@@ -1,12 +1,12 @@
 import {
   ArrowsRightLeftIcon as ArrowsRightLeftIconOutline,
+  BellIcon as BellIconOutline,
   BookOpenIcon as BookOpenIconOutline,
   CalculatorIcon as CalculatorIconOutline,
   CameraIcon as CameraIconOutline,
   ChatBubbleLeftRightIcon as ChatBubbleLeftRightIconOutline,
   CircleStackIcon as CircleStackIconOutline,
   CodeBracketIcon as CodeBracketIconOutline,
-  Cog6ToothIcon as Cog6ToothIconOutline,
   EllipsisHorizontalCircleIcon as EllipsisHorizontalCircleIconOutline,
   EnvelopeIcon as EnvelopeIconOutline,
   FireIcon as FireIconOutline,
@@ -26,13 +26,13 @@ import {
 } from "@heroicons/react/24/outline";
 import {
   ArrowsRightLeftIcon as ArrowsRightLeftIconSolid,
+  BellIcon as BellIconSolid,
   BookOpenIcon as BookOpenIconSolid,
   CalculatorIcon as CalculatorIconSolid,
   CameraIcon as CameraIconSolid,
   ChatBubbleLeftRightIcon as ChatBubbleLeftRightIconSolid,
   CircleStackIcon as CircleStackIconSolid,
   CodeBracketIcon as CodeBracketIconSolid,
-  Cog6ToothIcon as Cog6ToothIconSolid,
   EllipsisHorizontalCircleIcon as EllipsisHorizontalCircleIconSolid,
   EnvelopeIcon as EnvelopeIconSolid,
   FireIcon as FireIconSolid,
@@ -65,7 +65,9 @@ import {
   summarizeNavigationDots,
 } from "~/domain/navigation-menu-badges";
 import type { UtcIsoString } from "~/lib/date-time";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
 import { NAVIGATION_ICONS } from "./navigation-icons";
+import { navigationMenuMessages } from "./navigation-menu-messages";
 
 type IconComponent = ComponentType<ComponentProps<"svg">>;
 
@@ -130,6 +132,8 @@ export type NavigationCatalogOptions = {
   hasRecentNews?: boolean;
   hasUnreadFeedbackReplies?: boolean;
   menuBadgeOverrides?: Partial<Record<NavigationMenuId, ResolvedMenuBadgeOverride>>;
+  /** The language of the menu names. Leave it out on a screen that only exists in Korean. */
+  language?: SiteLanguage;
 };
 
 export type NavigationGroup = {
@@ -143,51 +147,43 @@ export type NavigationGroup = {
   TitleMark?: IconComponent;
 };
 
-export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
+export const NAVIGATION_GROUPS: readonly Omit<NavigationGroup, "name" | "shortName">[] = [
   {
     id: "game",
-    name: "게임 정보",
-    shortName: "게임 정보",
     OutlineIcon: RectangleGroupIconOutline,
     SolidIcon: RectangleGroupIconSolid,
   },
   {
     id: "planner",
-    name: "플래너·계산기",
-    shortName: "플래너",
     OutlineIcon: CalculatorIconOutline,
     SolidIcon: CalculatorIconSolid,
   },
   {
     id: "ai",
-    name: "Arona Intelligence",
-    shortName: "Arona",
     OutlineIcon: SparklesIconOutline,
     SolidIcon: SparklesIconSolid,
     TitleMark: AronaMark,
   },
   {
     id: "community",
-    name: "커뮤니티",
-    shortName: "커뮤니티",
     OutlineIcon: ChatBubbleLeftRightIconOutline,
     SolidIcon: ChatBubbleLeftRightIconSolid,
   },
   {
     id: "personal",
-    name: "나의 데이터",
-    shortName: "나의 데이터",
     OutlineIcon: CircleStackIconOutline,
     SolidIcon: CircleStackIconSolid,
   },
   {
     id: "news",
-    name: "소식·도움말",
-    shortName: "소식·도움말",
     OutlineIcon: MegaphoneIconOutline,
     SolidIcon: MegaphoneIconSolid,
   },
 ];
+
+export function getNavigationGroups(language: SiteLanguage = DEFAULT_SITE_LANGUAGE): NavigationGroup[] {
+  return NAVIGATION_GROUPS.map((group) => ({ ...group, ...navigationMenuMessages[language].groups[group.id] }));
+}
 
 export const GUIDE_TITLE = "가이드";
 export const GUIDE_DESCRIPTION = "게임 시스템을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요";
@@ -205,10 +201,7 @@ const NAVIGATION_SEARCH_GROUP_ORDER: readonly NavigationGroupId[] = [
 ];
 const navigationSearchGroupRank = new Map(NAVIGATION_SEARCH_GROUP_ORDER.map((id, index) => [id, index]));
 
-const MORE_GROUPS: readonly { id: NavigationGroupId; name: string }[] = [
-  ...NAVIGATION_GROUPS.map(({ id, name }) => ({ id, name })),
-  { id: "settings", name: "설정" },
-];
+const MORE_GROUP_IDS = [...NAVIGATION_GROUPS.map(({ id }) => id), "settings"] as const;
 
 export function isEventShopNavigationPath(pathname: string): boolean {
   return pathname === "/utils/event-shop" || /^\/events\/[^/]+\/shop(?:\/|$)/.test(pathname);
@@ -301,6 +294,15 @@ function accountIsActive(pathname: string, currentUsername: string | null): bool
   );
 }
 
+// Operators write a badge label in Korean, so another language keeps the menu's own label.
+function localizedBadgeOverride(
+  override: ResolvedMenuBadgeOverride | undefined,
+  language: SiteLanguage,
+): ResolvedMenuBadgeOverride | undefined {
+  if (language === DEFAULT_SITE_LANGUAGE || override?.labelMode !== "custom") return override;
+  return { ...override, labelMode: "auto", label: null };
+}
+
 export function getNavigationCatalog({
   pathname,
   upcomingEvent,
@@ -311,15 +313,17 @@ export function getNavigationCatalog({
   hasRecentNews = false,
   hasUnreadFeedbackReplies = false,
   menuBadgeOverrides,
+  language = DEFAULT_SITE_LANGUAGE,
 }: NavigationCatalogOptions): NavigationCatalogItem[] {
   void upcomingEvent;
+  const t = navigationMenuMessages[language];
   const items: NavigationCatalogItem[] = [
     {
       menuId: "home",
       group: "home",
       surfaces: ["desktop", "mobileBottom", "search"],
       to: "/",
-      name: "홈",
+      name: t.menus.home.name,
       OutlineIcon: HomeIconOutline,
       SolidIcon: HomeIconSolid,
       isActive: itemIsActive("home", pathname, currentUsername),
@@ -330,7 +334,7 @@ export function getNavigationCatalog({
       group: "home",
       surfaces: ["desktop", "search"],
       to: "/guide",
-      name: "가이드",
+      name: t.menus.guide.name,
       OutlineIcon: LightBulbIconOutline,
       SolidIcon: LightBulbIconSolid,
       isActive: itemIsActive("guide", pathname, currentUsername),
@@ -340,7 +344,7 @@ export function getNavigationCatalog({
       group: "home",
       surfaces: ["search"],
       to: "/guide/recruitment",
-      name: "모집 가이드",
+      name: t.menus.recruitmentGuide.name,
       OutlineIcon: LightBulbIconOutline,
       SolidIcon: LightBulbIconSolid,
       isActive: false,
@@ -350,8 +354,9 @@ export function getNavigationCatalog({
       group: "ai",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/ai/recruit",
-      name: "모집 추천 (β)",
+      name: t.menus.recruitRecommendation.name,
       mobileNavigationId: "recruit-recommendation",
+      mobileLabel: t.menus.recruitRecommendation.mobileName,
       favoriteId: "recruit-recommendation",
       OutlineIcon: SparklesIconOutline,
       SolidIcon: SparklesIconSolid,
@@ -363,9 +368,9 @@ export function getNavigationCatalog({
       // Only admins and selected accounts can open the chatbot yet. Everyone else sees the entry as coming soon, and search leaves it out.
       surfaces: canUseChat ? ["desktop", "more", "search"] : ["desktop", "more"],
       to: "/chat",
-      name: "AI 챗봇",
+      name: t.menus.aiQuestion.name,
       disabled: !canUseChat,
-      badgeLabel: canUseChat ? undefined : "준비중",
+      badgeLabel: canUseChat ? undefined : t.badges.comingSoon,
       OutlineIcon: ChatBubbleLeftRightIconOutline,
       SolidIcon: ChatBubbleLeftRightIconSolid,
       isActive: itemIsActive("ai-question", pathname, currentUsername),
@@ -375,8 +380,9 @@ export function getNavigationCatalog({
       group: "community",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/community",
-      name: "피드",
+      name: t.menus.communityFeed.name,
       mobileNavigationId: "feed",
+      mobileLabel: t.menus.communityFeed.mobileName,
       OutlineIcon: ChatBubbleLeftRightIconOutline,
       SolidIcon: ChatBubbleLeftRightIconSolid,
       isActive: itemIsActive("community-feed", pathname, currentUsername),
@@ -386,7 +392,7 @@ export function getNavigationCatalog({
       group: "game",
       surfaces: ["desktop", "mobileBottom", "search"],
       to: "/futures",
-      name: "미래시",
+      name: t.menus.futures.name,
       favoriteId: "futures",
       mobileNavigationId: undefined,
       OutlineIcon: NAVIGATION_ICONS.futures.OutlineIcon,
@@ -398,8 +404,9 @@ export function getNavigationCatalog({
       group: "game",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/events",
-      name: "이벤트",
+      name: t.menus.events.name,
       mobileNavigationId: "events",
+      mobileLabel: t.menus.events.mobileName,
       favoriteId: "events",
       OutlineIcon: ListBulletIconOutline,
       SolidIcon: ListBulletIconSolid,
@@ -410,11 +417,11 @@ export function getNavigationCatalog({
       group: "game",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/raids",
-      name: "총력전 / 대결전",
+      name: t.menus.raids.name,
       mobileNavigationId: "raids",
-      mobileLabel: "총력전",
+      mobileLabel: t.menus.raids.mobileName,
       favoriteId: "raids",
-      badgeLabel: hasOngoingRaid ? "진행중" : undefined,
+      badgeLabel: hasOngoingRaid ? t.badges.ongoing : undefined,
       OutlineIcon: FireIconOutline,
       SolidIcon: FireIconSolid,
       isActive: itemIsActive("raids", pathname, currentUsername),
@@ -424,8 +431,9 @@ export function getNavigationCatalog({
       group: "game",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/students",
-      name: "학생부",
+      name: t.menus.students.name,
       mobileNavigationId: "students",
+      mobileLabel: t.menus.students.mobileName,
       favoriteId: "students",
       OutlineIcon: NAVIGATION_ICONS.students.OutlineIcon,
       SolidIcon: NAVIGATION_ICONS.students.SolidIcon,
@@ -436,8 +444,9 @@ export function getNavigationCatalog({
       group: "game",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/story/main",
-      name: "스토리",
+      name: t.menus.mainStory.name,
       mobileNavigationId: "main-story",
+      mobileLabel: t.menus.mainStory.mobileName,
       favoriteId: "main-story",
       OutlineIcon: BookOpenIconOutline,
       SolidIcon: BookOpenIconSolid,
@@ -448,8 +457,9 @@ export function getNavigationCatalog({
       group: "game",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/furniture",
-      name: "가구 도감",
+      name: t.menus.furnitureCatalog.name,
       mobileNavigationId: "furniture-catalog",
+      mobileLabel: t.menus.furnitureCatalog.mobileName,
       favoriteId: "furniture-catalog",
       OutlineIcon: NAVIGATION_ICONS["furniture-catalog"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["furniture-catalog"].SolidIcon,
@@ -460,7 +470,7 @@ export function getNavigationCatalog({
       group: "game",
       surfaces: ["desktop", "more", "search"],
       to: "/products/recruit-tickets",
-      name: "상품 / 패키지",
+      name: t.menus.products.name,
       favoriteId: "products",
       OutlineIcon: ShoppingBagIconOutline,
       SolidIcon: ShoppingBagIconSolid,
@@ -471,7 +481,7 @@ export function getNavigationCatalog({
       group: "game",
       surfaces: ["desktop", "more", "search"],
       to: "/coupons",
-      name: "쿠폰",
+      name: t.menus.coupons.name,
       favoriteId: "coupons",
       OutlineIcon: TicketIconOutline,
       SolidIcon: TicketIconSolid,
@@ -483,9 +493,9 @@ export function getNavigationCatalog({
       group: "planner",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/planner",
-      name: "통합 플래너",
+      name: t.menus.integratedPlanner.name,
       mobileNavigationId: "integrated-planner",
-      mobileLabel: "통합 플래너",
+      mobileLabel: t.menus.integratedPlanner.mobileName,
       favoriteId: "integrated-planner",
       OutlineIcon: NAVIGATION_ICONS["integrated-planner"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["integrated-planner"].SolidIcon,
@@ -496,8 +506,9 @@ export function getNavigationCatalog({
       group: "planner",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/utils/pyroxene",
-      name: "청휘석 플래너",
+      name: t.menus.pyroxenePlanner.name,
       mobileNavigationId: "pyroxene-planner",
+      mobileLabel: t.menus.pyroxenePlanner.mobileName,
       favoriteId: "pyroxene-planner",
       OutlineIcon: NAVIGATION_ICONS["pyroxene-planner"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["pyroxene-planner"].SolidIcon,
@@ -508,7 +519,7 @@ export function getNavigationCatalog({
       group: "planner",
       surfaces: ["desktop", "more", "search"],
       to: "/utils/ap",
-      name: "AP 플래너",
+      name: t.menus.apPlanner.name,
       favoriteId: "ap-planner",
       OutlineIcon: NAVIGATION_ICONS["ap-planner"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["ap-planner"].SolidIcon,
@@ -519,9 +530,9 @@ export function getNavigationCatalog({
       group: "planner",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/utils/growth/students",
-      name: "학생 성장 플래너",
+      name: t.menus.studentGrowthPlanner.name,
       mobileNavigationId: "student-growth-planner",
-      mobileLabel: "성장 플래너",
+      mobileLabel: t.menus.studentGrowthPlanner.mobileName,
       favoriteId: "student-growth-planner",
       OutlineIcon: NAVIGATION_ICONS["student-growth-planner"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["student-growth-planner"].SolidIcon,
@@ -532,9 +543,9 @@ export function getNavigationCatalog({
       group: "planner",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/utils/resources/inventory",
-      name: "재화 플래너",
+      name: t.menus.resourcePlanner.name,
       mobileNavigationId: "resource-planner",
-      mobileLabel: "재화 플래너",
+      mobileLabel: t.menus.resourcePlanner.mobileName,
       favoriteId: "resource-planner",
       OutlineIcon: NAVIGATION_ICONS["resource-planner"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["resource-planner"].SolidIcon,
@@ -545,9 +556,9 @@ export function getNavigationCatalog({
       group: "planner",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/utils/resources/farming",
-      name: "파밍 계산기",
+      name: t.menus.farmingCalculator.name,
       mobileNavigationId: "farming-calculator",
-      mobileLabel: "파밍 계산기",
+      mobileLabel: t.menus.farmingCalculator.mobileName,
       favoriteId: "farming-calculator",
       OutlineIcon: MapIconOutline,
       SolidIcon: MapIconSolid,
@@ -558,9 +569,9 @@ export function getNavigationCatalog({
       group: "planner",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/utils/event-shop",
-      name: "이벤트 상점 계산기",
+      name: t.menus.eventShopCalculator.name,
       mobileNavigationId: "event-shop-calculator",
-      mobileLabel: "상점 계산기",
+      mobileLabel: t.menus.eventShopCalculator.mobileName,
       favoriteId: "event-shop-calculator",
       OutlineIcon: NAVIGATION_ICONS["event-shop-calculator"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["event-shop-calculator"].SolidIcon,
@@ -571,9 +582,9 @@ export function getNavigationCatalog({
       group: "planner",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/utils/relationship",
-      name: "인연 랭크 계산기",
+      name: t.menus.relationshipCalculator.name,
       mobileNavigationId: "relationship-calculator",
-      mobileLabel: "인연 계산기",
+      mobileLabel: t.menus.relationshipCalculator.mobileName,
       favoriteId: "relationship-calculator",
       OutlineIcon: NAVIGATION_ICONS["relationship-calculator"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["relationship-calculator"].SolidIcon,
@@ -584,9 +595,9 @@ export function getNavigationCatalog({
       group: "planner",
       surfaces: ["desktop", "mobileBottom", "more", "search"],
       to: "/utils/raidscore",
-      name: "총력전 점수 계산기",
+      name: t.menus.raidScoreCalculator.name,
       mobileNavigationId: "raid-score-calculator",
-      mobileLabel: "점수 계산기",
+      mobileLabel: t.menus.raidScoreCalculator.mobileName,
       favoriteId: "raid-score-calculator",
       OutlineIcon: NAVIGATION_ICONS["raid-score-calculator"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["raid-score-calculator"].SolidIcon,
@@ -597,7 +608,7 @@ export function getNavigationCatalog({
       group: "personal",
       surfaces: ["desktop", "more", "search"],
       to: currentUsername ? `/@${currentUsername}` : "/unauthorized",
-      name: "프로필",
+      name: t.menus.profile.name,
       favoriteId: "profile",
       requiresSignIn: true,
       OutlineIcon: UserCircleIconOutline,
@@ -609,7 +620,7 @@ export function getNavigationCatalog({
       group: "personal",
       surfaces: ["desktop", "more", "search"],
       to: currentUsername ? `/@${currentUsername}/students` : "/unauthorized",
-      name: "모집한 학생",
+      name: t.menus.myStudents.name,
       requiresSignIn: true,
       OutlineIcon: UserIconOutline,
       SolidIcon: UserIconSolid,
@@ -620,7 +631,7 @@ export function getNavigationCatalog({
       group: "personal",
       surfaces: ["desktop", "more", "search"],
       to: currentUsername ? `/@${currentUsername}/pickups` : "/unauthorized",
-      name: "모집 기록",
+      name: t.menus.pickupHistory.name,
       requiresSignIn: true,
       OutlineIcon: NAVIGATION_ICONS["pickup-history"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["pickup-history"].SolidIcon,
@@ -631,7 +642,7 @@ export function getNavigationCatalog({
       group: "personal",
       surfaces: ["desktop", "more", "search"],
       to: currentUsername ? `/@${currentUsername}/raids` : "/unauthorized",
-      name: "총력전·대결전 기록",
+      name: t.menus.raidRecords.name,
       requiresSignIn: true,
       OutlineIcon: NAVIGATION_ICONS["raid-records"].OutlineIcon,
       SolidIcon: NAVIGATION_ICONS["raid-records"].SolidIcon,
@@ -642,7 +653,7 @@ export function getNavigationCatalog({
       group: "personal",
       surfaces: ["desktop", "more", "search"],
       to: "/scanner",
-      name: "화면 인식·데이터 연동",
+      name: t.menus.screenScanner.name,
       // Saved favorites of the former scanner and data import entries keep resolving to this one entry.
       favoriteId: "scanner-resource",
       legacyFavoriteIds: ["connect-import"],
@@ -658,7 +669,7 @@ export function getNavigationCatalog({
       group: "personal",
       surfaces: ["desktop", "more", "search"],
       to: "/developers",
-      name: "개발자 센터",
+      name: t.menus.mollulogApi.name,
       OutlineIcon: CodeBracketIconOutline,
       SolidIcon: CodeBracketIconSolid,
       isActive: itemIsActive("mollulog-api", pathname, currentUsername),
@@ -668,9 +679,9 @@ export function getNavigationCatalog({
       group: "community",
       surfaces: ["desktop", "more", "search"],
       to: "/timelines",
-      name: "공략/택틱 영상",
+      name: t.menus.communityTimelines.name,
       mobileNavigationId: "strategy-timeline",
-      mobileLabel: "공략",
+      mobileLabel: t.menus.communityTimelines.mobileName,
       favoriteId: "strategy-timeline",
       OutlineIcon: QueueListIconOutline,
       SolidIcon: QueueListIconSolid,
@@ -681,7 +692,7 @@ export function getNavigationCatalog({
       group: "news",
       surfaces: ["desktop", "more", "search"],
       to: "/news",
-      name: "업데이트 소식",
+      name: t.menus.news.name,
       favoriteId: "news",
       OutlineIcon: MegaphoneIconOutline,
       SolidIcon: MegaphoneIconSolid,
@@ -693,7 +704,7 @@ export function getNavigationCatalog({
       group: "news",
       surfaces: ["desktop", "more", "search"],
       to: "/contact",
-      name: "제안/문의",
+      name: t.menus.contact.name,
       favoriteId: "contact",
       OutlineIcon: EnvelopeIconOutline,
       SolidIcon: EnvelopeIconSolid,
@@ -704,7 +715,7 @@ export function getNavigationCatalog({
       group: "account",
       surfaces: ["account"],
       to: currentUsername ? `/@${currentUsername}` : "/",
-      name: "내 프로필 보기",
+      name: t.menus.viewProfile.name,
       OutlineIcon: IdentificationIconOutline,
       SolidIcon: IdentificationIconOutline,
       isActive: accountIsActive(pathname, currentUsername),
@@ -714,7 +725,7 @@ export function getNavigationCatalog({
       group: "settings",
       surfaces: ["account", "more"],
       to: "/edit",
-      name: "프로필 편집",
+      name: t.menus.editProfile.name,
       OutlineIcon: UserCircleIconOutline,
       SolidIcon: UserCircleIconSolid,
       isActive: pathname.startsWith("/edit"),
@@ -724,10 +735,10 @@ export function getNavigationCatalog({
       group: "settings",
       surfaces: ["account", "more", "search"],
       to: "/notifications",
-      name: "알림 설정",
+      name: t.menus.notifications.name,
       favoriteId: "notifications",
-      OutlineIcon: Cog6ToothIconOutline,
-      SolidIcon: Cog6ToothIconSolid,
+      OutlineIcon: BellIconOutline,
+      SolidIcon: BellIconSolid,
       isActive: pathname.startsWith("/notifications"),
       requiresSignIn: true,
     },
@@ -735,7 +746,7 @@ export function getNavigationCatalog({
       group: "account",
       surfaces: ["account"],
       to: "/signout",
-      name: "로그아웃",
+      name: t.menus.signOut.name,
       OutlineIcon: ArrowsRightLeftIconOutline,
       SolidIcon: ArrowsRightLeftIconSolid,
       requiresSignIn: true,
@@ -744,7 +755,7 @@ export function getNavigationCatalog({
       group: "account",
       surfaces: ["mobileBottom"],
       to: "/more",
-      name: "더보기",
+      name: t.menus.more.name,
       OutlineIcon: EllipsisHorizontalCircleIconOutline,
       SolidIcon: EllipsisHorizontalCircleIconSolid,
       isActive: pathname === "/more" || pathname.startsWith("/more/"),
@@ -756,7 +767,7 @@ export function getNavigationCatalog({
     const badge = applyMenuBadgeOverride(
       item.menuId,
       { label: item.badgeLabel, dot: item.dot },
-      menuBadgeOverrides?.[item.menuId],
+      localizedBadgeOverride(menuBadgeOverrides?.[item.menuId], language),
     );
     return { ...item, badgeLabel: badge.label, dot: badge.dot };
   });
@@ -857,7 +868,7 @@ export function getDesktopNavigation(options: NavigationCatalogOptions): Desktop
   if (!guideItem) throw new Error("Navigation catalog is missing the guide item");
 
   const desktopRank = new Map(DESKTOP_NAVIGATION_GROUP_ORDER.map((id, index) => [id, index]));
-  const orderedGroups = [...NAVIGATION_GROUPS].sort(
+  const orderedGroups = getNavigationGroups(options.language).sort(
     (left, right) =>
       (desktopRank.get(left.id) ?? Number.POSITIVE_INFINITY) - (desktopRank.get(right.id) ?? Number.POSITIVE_INFINITY),
   );
@@ -899,12 +910,14 @@ export function getMobileNavigationItems({
   currentUsername = null,
   mobileNavigationIds = DEFAULT_MOBILE_NAVIGATION_IDS,
   menuBadgeOverrides,
+  language,
 }: {
   pathname: string;
   upcomingEvent: UpcomingNavigationEvent;
   currentUsername?: string | null;
   mobileNavigationIds?: unknown;
   menuBadgeOverrides?: Partial<Record<NavigationMenuId, ResolvedMenuBadgeOverride>>;
+  language?: SiteLanguage;
 }): NavigationItem[] {
   const catalog = getNavigationCatalog({
     pathname,
@@ -914,6 +927,7 @@ export function getMobileNavigationItems({
     isSignedIn: currentUsername !== null,
     currentUsername,
     menuBadgeOverrides,
+    language,
   });
   const normalizedIds = normalizeMobileNavigationIds(mobileNavigationIds);
   const candidatesById = new Map(
@@ -967,11 +981,12 @@ export type MoreNavigationSection = {
 
 export function getMoreNavigationSections(options: NavigationCatalogOptions): MoreNavigationSection[] {
   const items = getMoreNavigationItems(options);
-  return MORE_GROUPS.map((group) => ({
-    id: group.id,
-    name: group.name,
-    items: items.filter((item) => item.group === group.id),
-  })).filter((section) => section.items.length > 0 || section.id === "settings");
+  const { groups } = navigationMenuMessages[options.language ?? DEFAULT_SITE_LANGUAGE];
+  return MORE_GROUP_IDS.map((id) => ({
+    id,
+    name: groups[id].name,
+    items: items.filter((item) => item.group === id),
+  })).filter((section) => section.items.length > 0);
 }
 
 export function getSearchableMenuItems({
@@ -980,12 +995,14 @@ export function getSearchableMenuItems({
   isAdmin = false,
   canUseChat = false,
   menuBadgeOverrides,
+  language,
 }: {
   currentUsername?: string | null;
   isSignedIn?: boolean;
   isAdmin?: boolean;
   canUseChat?: boolean;
   menuBadgeOverrides?: Partial<Record<NavigationMenuId, ResolvedMenuBadgeOverride>>;
+  language?: SiteLanguage;
 } = {}): SearchableMenuItem[] {
   return getNavigationCatalog({
     pathname: "",
@@ -997,6 +1014,7 @@ export function getSearchableMenuItems({
     canUseChat,
     currentUsername,
     menuBadgeOverrides,
+    language,
   })
     .filter(
       (item) =>

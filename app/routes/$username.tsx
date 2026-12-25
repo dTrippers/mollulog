@@ -28,6 +28,8 @@ import {
 } from "~/components/v2/layout";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { isRecordedRecruitmentResult } from "~/domain/recruitment-result";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { isServerRouteError, normalizeRouteError } from "~/lib/route-error";
 import { isCommunityEngagementActionResult } from "~/models/community-engagement";
@@ -42,6 +44,21 @@ import { UserHeaderDetails } from "./$username._components/UserHeaderDetails";
 import { UserStateMessage } from "./$username._components/UserStateMessage";
 import { buildUserScreenItems, type UserLayoutContext } from "./$username._components/user-layout";
 import { hideOnPrivateProfile, type PageShareHandle } from "~/lib/page-share";
+
+// This route also answers every unknown one-segment address, so its "not found" text exists in each language while the
+// profile itself is Korean only.
+const notFoundMessages = defineMessages({
+  ko: {
+    pageTitle: "프로필",
+    title: "선생님을 찾을 수 없어요",
+    description: "주소의 @아이디를 다시 확인해주세요.",
+  },
+  en: {
+    pageTitle: "Profile",
+    title: "Sensei not found",
+    description: "Please check the @username in the address.",
+  },
+});
 
 const SCANNER_LINK = {
   title: "화면 인식·데이터 연동",
@@ -250,7 +267,9 @@ export default function User() {
 export function ErrorBoundary() {
   const error = useRouteError();
   const revalidator = useRevalidator();
-  const normalized = normalizeRouteError(error);
+  const language = useSiteLanguage();
+  const t = notFoundMessages[language];
+  const normalized = normalizeRouteError(error, language);
   const details = normalized.details;
   const username =
     typeof details === "object" && details !== null && "username" in details && typeof details.username === "string"
@@ -289,12 +308,12 @@ export function ErrorBoundary() {
   const notFound = normalized.code === "sensei.not_found";
   return (
     <V2Page width="wide">
-      <PageHeader title="프로필" titleHidden />
+      <PageHeader title={t.pageTitle} titleHidden />
       <PageMain>
         <UserStateMessage
           Icon={UserIcon}
-          title={notFound ? "선생님을 찾을 수 없어요" : normalized.title}
-          description={notFound ? "주소의 @아이디를 다시 확인해주세요." : normalized.message}
+          title={notFound ? t.title : normalized.title}
+          description={notFound ? t.description : normalized.message}
         />
       </PageMain>
     </V2Page>

@@ -1,6 +1,7 @@
 import { BookOpenIcon, DocumentTextIcon, UserGroupIcon } from "@heroicons/react/16/solid";
-import type { MetaDescriptor } from "react-router";
+import type { MetaArgs, MetaDescriptor } from "react-router";
 import type { ScreenTabItem } from "~/components/v2/layout/ScreenTabs";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { STORY_SCREEN_PATHS, type StoryScreen } from "~/domain/story";
 import { canonicalLink, socialMeta } from "~/lib/seo";
 
@@ -29,11 +30,14 @@ export function getStoryScreenItems(current: StoryScreen): ScreenTabItem[] {
 }
 
 /** A story screen's page meta, with its own canonical path. */
-export function storyScreenMeta(screen: StoryScreen): MetaDescriptor[] {
+export function storyScreenMeta(
+  screen: StoryScreen,
+  args: Pick<MetaArgs, "location" | "matches">,
+): MetaDescriptor[] {
   const { title: name, description } = STORY_SCREEN_HEADERS[screen];
   const pathname = STORY_SCREEN_PATHS[screen];
   return [
-    { title: `${name} | 몰루로그` },
+    { title: pageDocumentTitle(`${name} | 몰루로그`, args) },
     { name: "description", content: description },
     ...socialMeta({ title: name, description, pathname }),
     canonicalLink(pathname),

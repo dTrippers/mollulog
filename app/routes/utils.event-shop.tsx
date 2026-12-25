@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { redirect } from "react-router";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { getEventShopDestinationPath, selectEventShopDestination } from "~/domain/event-shop-destination";
 import { nowUtcIso } from "~/lib/date-time";
 import { socialMeta } from "~/lib/seo";
@@ -19,9 +20,12 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
 };
 
 // Reached only when no event shop is open or upcoming; otherwise the loader redirects to that event's shop.
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "이벤트 상점 계산기";
-  return [{ title: `${title} | 몰루로그` }, ...socialMeta({ title, pathname: location.pathname })];
+  return [
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
+    ...socialMeta({ title, pathname: location.pathname }),
+  ];
 };
 
 export default function EventShopUtility() {

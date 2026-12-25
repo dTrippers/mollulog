@@ -7,6 +7,7 @@ import { ContactHistoryPanel } from "~/components/v2/features/feedback/ContactHi
 import { ContactNotificationLink } from "~/components/v2/features/feedback/ContactNotificationLink";
 import { ContactRouteError } from "~/components/v2/features/feedback/ContactRouteError";
 import { MobileActionBar, PageAside, PageHeader, PageMain, PanelSheet, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { parseFeedbackAdditional } from "~/domain/feedback";
 import { routeError } from "~/lib/http-errors";
@@ -86,11 +87,11 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
   }
 };
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "제안/문의";
   const description = "컨텐츠 및 기능 제안, 오류 신고, 기타 문의 사항과 답변 내역을 확인해보세요.";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
   ];

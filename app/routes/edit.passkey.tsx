@@ -1,7 +1,8 @@
 import { type MetaFunction, Outlet, useLocation } from "react-router";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 
-export const meta: MetaFunction = () => [{ title: "Passkey 관리 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("Passkey 관리 | 몰루로그", args) }];
 
 export default function EditPasskey() {
   const location = useLocation();

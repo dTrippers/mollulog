@@ -4,6 +4,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 import { data, redirect, useActionData, useLoaderData, useOutletContext } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { AsideLinks, PageAside, PageHeader, PageMain, PanelSheet, useV2Page, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import {
   aggregateGrowthResourceRequirements,
@@ -46,7 +47,7 @@ const FILTER_PANEL_ID = "resource-inventory-filter";
 const PAGE_TITLE = "재화 플래너";
 const PAGE_DESCRIPTION = "각 재화의 보유·필요 수량을 관리해요";
 
-export const meta: MetaFunction = () => [{ title: "재화 플래너 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("재화 플래너 | 몰루로그", args) }];
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

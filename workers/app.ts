@@ -13,6 +13,8 @@ import { configureBaqlApiKey } from "~/lib/baql";
 import { createRequestDiagnostics, type RequestDiagnostics } from "~/lib/request-diagnostics";
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
 import { createApiHostNotice } from "~/lib/api-host-notice.server";
+import { parseSiteAddress, siteBasename } from "~/lib/site-language";
+import { createKoreanOnlyFlowResponse, createTrailingSlashResponse } from "~/lib/site-language-routing.server";
 import { markOcrTaskDeadLetter } from "~/models/ocr-job";
 
 export { CacheRefreshService } from "./cache-refresh-service";
@@ -35,13 +37,24 @@ declare module "react-router" {
 
 configureBaqlApiKey((workerEnv as unknown as Partial<Pick<Env, "BAQL_API_KEY">>).BAQL_API_KEY);
 
-const requestHandler = createRequestHandler(serverBuild, import.meta.env.MODE);
+// Each language is the same app under its own basename, so route modules and links never name the language.
+const requestHandlers = {
+  ko: createRequestHandler(serverBuild, import.meta.env.MODE),
+  en: createRequestHandler({ ...serverBuild, basename: siteBasename("en") }, import.meta.env.MODE),
+};
 
 const handler: ExportedHandler<ObservabilityEnv> = {
   async fetch(request, env, ctx) {
     const apiHostNotice = createApiHostNotice(request, env);
     if (apiHostNotice) return apiHostNotice;
 
+    const koreanOnlyFlowResponse = createKoreanOnlyFlowResponse(request);
+    if (koreanOnlyFlowResponse) return koreanOnlyFlowResponse;
+
+    const trailingSlashResponse = createTrailingSlashResponse(request);
+    if (trailingSlashResponse) return trailingSlashResponse;
+
+    const { pathname } = new URL(request.url);
     const requestDiagnostics = createRequestDiagnostics(request, serverBuild.assets.version);
     const sessionValidation = await validateSessionRequest(env, request, ctx);
     if (sessionValidation.kind === "response") {
@@ -50,10 +63,10 @@ const handler: ExportedHandler<ObservabilityEnv> = {
 
     const response = await watchIo(
       "request",
-      requestHandler(request, {
+      requestHandlers[parseSiteAddress(pathname).language](request, {
         cloudflare: { env, ctx, colo: request.cf?.colo, requestDiagnostics },
       }),
-      { method: request.method, path: new URL(request.url).pathname },
+      { method: request.method, path: pathname },
       RUNTIME_TIMEOUTS.watchdogWarnMs.request,
     );
     return applySessionValidationResponse(response, sessionValidation);

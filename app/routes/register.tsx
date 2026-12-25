@@ -1,7 +1,7 @@
 import { ArrowPathIcon } from "@heroicons/react/20/solid";
 import { useEffect } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
-import { Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+import { Form, redirect, redirectDocument, useActionData, useLoaderData, useNavigation } from "react-router";
 import {
   getActiveSensei,
   getAuthenticator,
@@ -18,6 +18,7 @@ import { getSenseiById, getSenseiByUsername } from "~/models/sensei";
 import { getAllStudents } from "~/models/student";
 import { rememberPendingAuthEvent } from "~/lib/google-analytics-events.client";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { DEFAULT_SITE_LANGUAGE, parseSiteAddress } from "~/lib/site-language";
 
 export const meta: MetaFunction = () => [{ title: "선생님 등록 | 몰루로그" }];
 
@@ -39,12 +40,19 @@ type ActionData = {
 // Registration of the signed-in account.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
+// Registration runs under the Korean basename. A sign-in that started on another language's page returns there with a
+// document load, because the router in the browser only knows its own basename.
+function redirectAfterSignIn(address: string, init?: ResponseInit) {
+  const { language } = parseSiteAddress(address);
+  return language === DEFAULT_SITE_LANGUAGE ? redirect(address, init) : redirectDocument(address, init);
+}
+
 export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const sensei = await getActiveSensei(env, request, ctx);
   if (sensei) {
     const latestSensei = await getSenseiById(env, sensei.id, { ctx });
-    return redirect(redirectTo(request) ?? `/@${latestSensei?.username ?? sensei.username}`);
+    return redirectAfterSignIn(redirectTo(request) ?? `/@${latestSensei?.username ?? sensei.username}`);
   }
 
   const pendingUid = await getPendingSenseiRegistrationUid(env, request);
@@ -77,7 +85,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
   const sensei = await getActiveSensei(env, request, ctx);
   if (sensei) {
     const latestSensei = await getSenseiById(env, sensei.id, { ctx });
-    return redirect(redirectTo(request) ?? `/@${latestSensei?.username ?? sensei.username}`);
+    return redirectAfterSignIn(redirectTo(request) ?? `/@${latestSensei?.username ?? sensei.username}`);
   }
 
   const pendingUid = await getPendingSenseiRegistrationUid(env, request);
@@ -134,7 +142,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       const session = await getSession(request.headers.get("cookie"));
       session.set(authenticator.sessionKey, linkedSensei);
       session.unset(pendingSenseiRegistrationSessionKey);
-      return redirect(redirectTo(request) ?? `/@${linkedSensei.username}`, {
+      return redirectAfterSignIn(redirectTo(request) ?? `/@${linkedSensei.username}`, {
         headers: {
           "Set-Cookie": await commitSession(session),
         },
@@ -159,7 +167,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
   const session = await getSession(request.headers.get("cookie"));
   session.set(authenticator.sessionKey, createResult.sensei);
   session.unset(pendingSenseiRegistrationSessionKey);
-  return redirect(redirectTo(request) ?? `/@${createResult.sensei.username}`, {
+  return redirectAfterSignIn(redirectTo(request) ?? `/@${createResult.sensei.username}`, {
     headers: {
       "Set-Cookie": await commitSession(session),
     },

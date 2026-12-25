@@ -5,6 +5,7 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { redirect, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
@@ -16,7 +17,7 @@ import { getConnectExportData } from "~/views/connect-export.server";
 import { ConnectStateMessage } from "./connect._components/ConnectStateMessage";
 import { ConnectScreenLayout } from "./connect._components/connect-navigation";
 
-export const meta: MetaFunction = () => [{ title: "데이터 내보내기 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("데이터 내보내기 | 몰루로그", args) }];
 
 // Exports the signed-in person's own data.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;

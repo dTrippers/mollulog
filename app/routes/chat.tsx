@@ -4,6 +4,7 @@ import { useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { RouteErrorBoundary } from "~/components/features/layout";
 import { PageAside, PageMain, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import {
   CHAT_CONVERSATION_LIST_DAYS,
@@ -70,7 +71,7 @@ type RouteInFlightChatSend = InFlightChatSend & {
 // The chat answers 404 signed out and lists only the signed-in person's own conversations.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
-export const meta: MetaFunction = () => [{ title: "AI 챗봇 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("AI 챗봇 | 몰루로그", args) }];
 export const ErrorBoundary = RouteErrorBoundary;
 
 export async function loadChatPageData(

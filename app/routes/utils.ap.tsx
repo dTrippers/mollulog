@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import { calculateShopApRequirement } from "~/domain/event-shop/calculations/calculate-shop-ap";
 import { calculateResourceLedger } from "~/domain/event-shop/calculations/ledger";
@@ -102,11 +103,11 @@ type CalculatedApEvent = {
   actionError: string | null;
 };
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "AP 플래너";
   const description = "이벤트 상점 목표에 필요한 AP와 AP 모으기 순서를 확인해보세요";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
   ];

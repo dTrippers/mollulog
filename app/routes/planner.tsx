@@ -6,6 +6,7 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { useGuestPlanner, usePyroxeneScheduleItems } from "~/components/features/futures";
 import { usePyroxeneTimeline } from "~/components/features/futures/usePyroxeneTimeline";
 import Page from "~/components/features/layout/Page";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { timelineContentEventImage } from "~/domain/event-image";
 import { createDefaultEventShopState, type EventShopState } from "~/domain/event-shop-state";
@@ -74,11 +75,11 @@ import { socialMeta } from "~/lib/seo";
 export const PLANNER_GUEST_PYROXENE_IMPORT_HREF = "/planner/import?from=planner";
 export const PLANNER_GUEST_EVENT_SHOP_IMPORT_HREF = "/planner/import?from=planner";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "통합 플래너";
   const description = "모집·청휘석·이벤트 상점 계획을 날짜별로 확인하고 관리해보세요.";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
   ];

@@ -131,7 +131,7 @@ describe("guide loader", () => {
 
 describe("GuidePage", () => {
   it("names the game in the search title and description", () => {
-    const tags = meta({ location: { pathname: "/guide" } } as Parameters<typeof meta>[0]);
+    const tags = meta({ location: { pathname: "/guide" }, matches: [] } as unknown as Parameters<typeof meta>[0]);
 
     expect(tags).toContainEqual({ title: "블루 아카이브 가이드 | 몰루로그" });
     expect(tags).toContainEqual({ name: "description", content: expect.stringContaining("블루 아카이브") });

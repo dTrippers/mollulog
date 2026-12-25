@@ -1,12 +1,15 @@
 import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { CalendarDaysIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
 import { Link } from "react-router";
+import { PageTitleText } from "~/components/v2/layout";
 
 // The page title and the link to the full schedule sit above both the main column and the aside.
 export function HomeHeader() {
   return (
     <header className="flex items-start justify-between gap-4">
-      <h1 className="min-w-0 text-xl font-bold text-v2-fg md:text-2xl">진행 중인 컨텐츠</h1>
+      <h1 className="min-w-0 text-xl font-bold text-v2-fg md:text-2xl">
+        <PageTitleText>진행 중인 컨텐츠</PageTitleText>
+      </h1>
       <Link
         to="/futures"
         className="inline-flex min-h-v2-row-min shrink-0 items-center gap-1.5 text-sm font-medium text-v2-fg-secondary hover:text-v2-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"

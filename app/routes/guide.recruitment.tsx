@@ -6,6 +6,7 @@ import { PageHeader } from "~/components/v2/layout/PageHeader";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { V2Page } from "~/components/v2/layout/V2Page";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { guideSimulatorPath, selectGuideSimulatorEventUid } from "~/domain/recruitment-guide";
 import { nowUtcIso } from "~/lib/date-time";
@@ -38,9 +39,9 @@ const META_TITLE = "블루 아카이브 모집 가이드: 확률, 스택, 마일
 const META_DESCRIPTION =
   "블루 아카이브 한국 서버의 모집 종류와 스택·마일리지 규칙을 이해하고, 픽업 확률과 필요한 청휘석을 직접 계산해 보세요";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   return [
-    { title: `${META_TITLE} | 몰루로그` },
+    { title: pageDocumentTitle(`${META_TITLE} | 몰루로그`, { location, matches }) },
     { name: "description", content: META_DESCRIPTION },
     ...socialMeta({ title: META_TITLE, description: META_DESCRIPTION, pathname: location.pathname }),
     canonicalLink(location.pathname),

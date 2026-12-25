@@ -4,6 +4,7 @@ import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs, MetaFunct
 import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
@@ -12,7 +13,7 @@ import { formatInstant } from "~/lib/date-time";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { disconnectOAuthGrant, getOAuthConnections, type OAuthConnection } from "~/models/mollulog-oauth";
 
-export const meta: MetaFunction = () => [{ title: "연결된 애플리케이션 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("연결된 애플리케이션 | 몰루로그", args) }];
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 export const headers: HeadersFunction = ({ parentHeaders }) => {

@@ -13,6 +13,7 @@ import {
   type LoaderFunctionArgs,
   type MetaFunction,
   useFetcher,
+  useHref,
   useLoaderData,
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
@@ -43,6 +44,7 @@ import { PageMain } from "~/components/v2/layout/PageMain";
 import { PanelSheet } from "~/components/v2/layout/PanelSheet";
 import { PLAN_SHEET_PANEL_ID, PlanSheet } from "~/components/v2/layout/PlanSheet";
 import { V2Page } from "~/components/v2/layout/V2Page";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSignIn } from "~/contexts/SignInProvider";
@@ -439,11 +441,11 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
   return { success: true, analyticsSection: sectionByIntent[actionData.intent] };
 };
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "청휘석 플래너";
   const description = "현재 보유 재화, 각종 수급 계획을 바탕으로 관심 학생 모집 시점의 재화 수량을 예상해보세요";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),
@@ -1466,7 +1468,7 @@ export default function PyroxenePlanner() {
 function ImportLink() {
   return (
     <a
-      href={PYROXENE_GUEST_IMPORT_HREF}
+      href={useHref(PYROXENE_GUEST_IMPORT_HREF)}
       className="text-sm font-medium text-v2-link underline-offset-2 hover:underline"
     >
       내용 확인

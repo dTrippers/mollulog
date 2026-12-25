@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
 import { PageHeader, PageMain, PageToolbar, ScreenTabs, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { ALL_TOTAL_ASSUALT_BOSS } from "~/domain/raid-score";
 import { canonicalLink, socialMeta } from "~/lib/seo";
 import { getKoreanRaidSchedules } from "~/models/raid-season.server";
@@ -22,11 +23,11 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
   };
 };
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "총력전/대결전 점수 계산기";
   const description = "블루 아카이브 총력전/대결전 시간과 점수를 변환할 수 있어요";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),

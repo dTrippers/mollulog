@@ -1,3 +1,5 @@
+import { isSitePathReady, parseSiteAddress, type SiteLanguage, withoutTrailingSlash } from "./site-language";
+
 const GOOGLE_SEARCH_CRAWLER_PATTERN = /\b(?:Googlebot|Google-InspectionTool)\b/i;
 const EXECUTABLE_SCRIPT_PATTERN =
   /<script\b(?![^>]*\btype\s*=\s*(?:["']application\/ld\+json["']|application\/ld\+json(?:\s|>)))[^>]*>[\s\S]*?<\/script\s*>/gi;
@@ -24,8 +26,11 @@ const SELF_CANONICAL_PATHS = new Set([
 export type SeoDocumentInvariantInput = {
   html: string;
   statusCode: number;
+  /** The raw path of the request, with its language prefix. */
   requestPath: string;
+  /** The path the server router matched, which keeps the language prefix. */
   routerPath: string;
+  language: SiteLanguage;
   renderId: string;
   buildId: string;
   expectedCanonical: string | null;
@@ -46,6 +51,11 @@ export function isSenseiProfilePath(pathname: string): boolean {
   } catch {
     return /^@.+$/.test(usernameSegment) || /^%40.+$/i.test(usernameSegment);
   }
+}
+
+/** Whether search engines must leave a page out: a user's profile, and a page that is not in its address's language. */
+export function isNoindexPage(sitePath: string, language: SiteLanguage): boolean {
+  return isSenseiProfilePath(sitePath) || !isSitePathReady(sitePath, language);
 }
 
 /**
@@ -87,8 +97,10 @@ export function materializeReactSuspenseBoundaries(html: string): string {
   return result;
 }
 
-export function requiresSelfCanonical(pathname: string): boolean {
-  const normalized = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+export function requiresSelfCanonical(pathname: string, language: SiteLanguage): boolean {
+  // A page that is not in its address's language names its Korean address and is not indexed itself.
+  if (!isSitePathReady(pathname, language)) return false;
+  const normalized = withoutTrailingSlash(pathname);
   return (
     SELF_CANONICAL_PATHS.has(normalized) ||
     /^\/events\/[^/]+$/.test(normalized) ||
@@ -110,8 +122,14 @@ export function validateSeoDocumentInvariant(input: SeoDocumentInvariantInput): 
   if (input.statusCode >= 200 && input.statusCode < 300) {
     validateMeta(input.html, "mollulog:render-id", input.renderId, failures);
     validateMeta(input.html, "mollulog:request-path", input.requestPath, failures);
-    validateMeta(input.html, "mollulog:render-path", input.routerPath, failures);
+    // The page reads its path from the router's location, which leaves the language prefix out.
+    validateMeta(input.html, "mollulog:render-path", parseSiteAddress(input.routerPath).sitePath, failures);
     validateMeta(input.html, "mollulog:build-id", input.buildId, failures);
+
+    const documentLanguage = findDocumentLanguage(input.html);
+    if (documentLanguage !== input.language) {
+      failures.push(`language:${documentLanguage ?? "missing"}`);
+    }
 
     if (input.expectedCanonical) {
       const canonical = findCanonical(input.html);
@@ -146,6 +164,11 @@ function findMetaContent(html: string, expectedName: string): string | null {
     }
   }
   return null;
+}
+
+function findDocumentLanguage(html: string): string | null {
+  const tag = html.match(/<html\b[^>]*>/i)?.[0];
+  return tag ? readAttribute(tag, "lang") : null;
 }
 
 function findCanonical(html: string): string | null {

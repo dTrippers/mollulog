@@ -789,7 +789,7 @@ function FavoriteLevelCardEditMode({
         )}
       </div>
 
-      <div className="sticky bottom-0 z-10 mt-4 py-3">
+      <div data-page-bottom-bar="" className="sticky bottom-0 z-10 mt-4 py-3">
         <FloatingActionBar className="flex items-center justify-between gap-2 p-3">
           <div className="min-w-0 flex-1">
             <GiftPlanSaveError

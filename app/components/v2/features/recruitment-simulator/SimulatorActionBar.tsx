@@ -238,6 +238,7 @@ export const SimulatorActionBar = forwardRef<
     <div
       ref={ref}
       data-v2-fixed-bar="bottom"
+      data-page-bottom-bar=""
       className={cn(
         "v2-floating-inverse sticky mt-auto bottom-[calc(var(--mobile-nav-height)+var(--mobile-nav-tip-space,0px)+0.5rem)] z-20 mx-auto flex w-full flex-col gap-2 rounded-[14px] p-2 shadow-lg backdrop-blur-md sm:w-fit sm:max-w-full sm:min-w-[min(100%,35rem)] lg:bottom-4",
         className,

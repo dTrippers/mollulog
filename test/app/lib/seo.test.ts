@@ -1,7 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "@jest/globals";
-import { DEFAULT_OPEN_GRAPH_IMAGE_URL, socialMeta } from "~/lib/seo";
+import {
+  canonicalLink,
+  DEFAULT_OPEN_GRAPH_IMAGE_URL,
+  languageAlternates,
+  localizedPageLinks,
+  metaSiteLanguage,
+  socialMeta,
+} from "~/lib/seo";
 
 describe("SEO defaults", () => {
   it("uses the MolluLog OpenGraph image as the site-wide fallback", () => {
@@ -28,6 +35,44 @@ describe("socialMeta", () => {
 
     expect(tags).toContainEqual({ property: "og:type", content: "article" });
     expect(JSON.stringify(tags)).not.toContain(":description");
+  });
+});
+
+describe("page addresses by language", () => {
+  it("points the canonical link and Open Graph at the page's own language", () => {
+    expect(canonicalLink("/students/")).toMatchObject({ rel: "canonical", href: "https://mollulog.net/students" });
+    expect(canonicalLink("/students/", "en")).toMatchObject({ href: "https://mollulog.net/en/students" });
+    expect(socialMeta({ title: "Students", pathname: "/students", language: "en" })).toEqual(
+      expect.arrayContaining([
+        { property: "og:site_name", content: "MolluLog" },
+        { property: "og:locale", content: "en_US" },
+        { property: "og:url", content: "https://mollulog.net/en/students" },
+      ]),
+    );
+  });
+
+  it("lists every language of a page that has several, itself included", () => {
+    const alternates = [
+      { hrefLang: "ko", href: "https://mollulog.net/students" },
+      { hrefLang: "en", href: "https://mollulog.net/en/students" },
+      { hrefLang: "x-default", href: "https://mollulog.net/en/students" },
+    ];
+    expect(languageAlternates("/students")).toEqual(alternates);
+    for (const language of ["ko", "en"] as const) {
+      expect(localizedPageLinks("/students", language).slice(1)).toEqual(
+        alternates.map((alternate) => ({ tagName: "link", rel: "alternate", ...alternate })),
+      );
+    }
+  });
+
+  it("lists no alternates for a page without English", () => {
+    expect(languageAlternates("/students/10000")).toEqual([]);
+    expect(localizedPageLinks("/students/10000", "ko")).toEqual([canonicalLink("/students/10000")]);
+  });
+
+  it("reads the language from the root data and stands on Korean without it", () => {
+    expect(metaSiteLanguage([{ id: "root", loaderData: { language: "en" } }])).toBe("en");
+    expect(metaSiteLanguage([{ id: "root" }, undefined])).toBe("ko");
   });
 });
 

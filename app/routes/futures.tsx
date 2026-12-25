@@ -1,4 +1,5 @@
 import { Bars3BottomLeftIcon, CalendarDaysIcon, TableCellsIcon } from "@heroicons/react/24/outline";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import { FunnelIcon } from "@heroicons/react/24/solid";
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -118,11 +119,11 @@ import {
   type ViewerStatus,
 } from "./futures._components/viewer-state";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "블루 아카이브 이벤트, 픽업 미래시";
   const description = "블루 아카이브 한국 서버의 이벤트 및 총력전, 픽업 미래시 정보 모음";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),

@@ -268,6 +268,25 @@ describe("Discord OAuth callback", () => {
     expect(response.headers.get("Set-Cookie")).toBeTruthy();
   });
 
+  it.each([
+    ["signin", undefined, "/en?auth_error=cancelled"],
+    ["link", 7, "/en/edit?discord_error=cancelled#connected-services"],
+  ] as const)("returns a %s that started on an English page to English", async (intent, userId, location) => {
+    const start = await startDiscordOAuth(env, new Request("https://mollulog.example/en/auth/discord"), intent, userId);
+    const stateCookie = cookieValue(start.headers.get("Set-Cookie") as string);
+    const session = await sessionFromCookie(stateCookie);
+    const state = (session.get(DISCORD_OAUTH_STATE_SESSION_KEY) as { state: string }).state;
+
+    const response = await handleDiscordOAuthCallback(
+      env,
+      new Request(`https://mollulog.example/auth/discord/callback?state=${state}&error=access_denied`, {
+        headers: { Cookie: stateCookie },
+      }),
+    );
+
+    expect(response.headers.get("Location")).toBe(location);
+  });
+
   it("maps a link cancellation to profile feedback", async () => {
     const start = await startDiscordOAuth(env, new Request("https://mollulog.example/edit#discord"), "link", 7);
     const stateCookie = cookieValue(start.headers.get("Set-Cookie") as string);

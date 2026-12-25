@@ -1,6 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction, ShouldRevalidateFunction } from "react-router";
 import { useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { getLogger } from "~/lib/observability.server";
 import { socialMeta } from "~/lib/seo";
 import { getFurnitureCatalogSource } from "~/models/furniture-catalog";
@@ -13,11 +14,11 @@ import { getFurnitureCatalogView } from "~/views/furniture-catalog";
 import type { FurnitureInventoryActionResult } from "./furniture._components/action-data";
 import FurnitureCatalogScreen from "./furniture._components/FurnitureCatalogScreen";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "가구 도감 | 몰루로그";
   const description = "테마별 가구 구성과 보유 현황을 확인해보세요.";
   return [
-    { title },
+    { title: pageDocumentTitle(title, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
   ];

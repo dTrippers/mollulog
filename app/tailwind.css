@@ -1033,6 +1033,24 @@ html[data-mllg-view-transition-direction="reverse"]::view-transition-new(root) {
   }
 }
 
+/* A page that is still in Korean says so under its title, and only a page without the shared header says it above its
+   content. */
+[data-untranslated-notice="content"]:has(~ [lang] [data-untranslated-notice="title"]) {
+  display: none;
+}
+
+/* The English hint gives way to whatever is open over the page, and on desktop to a screen's own bottom bar,
+   which carries `data-page-bottom-bar`. */
+body:has([role="dialog"], [role="menu"], [role="listbox"]) .v2-site-language-hint {
+  visibility: hidden;
+}
+
+@media (min-width: 64rem) {
+  body:has([data-page-bottom-bar]) .v2-site-language-hint {
+    visibility: hidden;
+  }
+}
+
 .mllg-navigation-shell {
   width: 15rem;
 }

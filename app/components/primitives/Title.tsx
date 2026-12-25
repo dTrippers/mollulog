@@ -1,5 +1,7 @@
 import { ChevronLeftIcon } from "@heroicons/react/24/solid";
 import { Link } from "react-router";
+import { UntranslatedPageNotice } from "~/components/v2/layout/UntranslatedPageNotice";
+import { PageTitleText } from "~/components/v2/layout/untranslated-page-title";
 import { cn } from "~/lib/utils";
 
 type TitleProps = {
@@ -22,9 +24,12 @@ export default function Title({ text, description, className, parentPath }: Titl
             <ChevronLeftIcon className="size-7" strokeWidth={2} />
           </Link>
         )}
-        <h1 className="text-2xl font-bold text-foreground md:text-3xl">{text}</h1>
+        <h1 className="text-2xl font-bold text-foreground md:text-3xl">
+          <PageTitleText>{text}</PageTitleText>
+        </h1>
       </div>
       {description ? <p className="mt-2 text-sm text-muted-foreground">{description}</p> : null}
+      <UntranslatedPageNotice placement="title" className="mt-3" />
     </header>
   );
 }

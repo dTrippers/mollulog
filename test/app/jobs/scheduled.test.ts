@@ -234,6 +234,7 @@ describe("runScheduledJobs", () => {
 
     expect(mockedSyncRawStudents).toHaveBeenCalledWith(env, true);
     expect(mockedSyncStudentDirectory).toHaveBeenCalledWith(env, true);
+    expect(mockedSyncStudentDirectory).toHaveBeenCalledWith(env, true, "en");
     expect(mockedWarmRecruitmentPagesCache).toHaveBeenCalledWith(env, true);
     expect(mockedWarmRaidCache).toHaveBeenCalledWith(env, true, ctx);
     expect(mockedGetMainStories).toHaveBeenCalledWith(env, true);

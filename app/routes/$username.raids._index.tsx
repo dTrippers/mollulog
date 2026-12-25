@@ -34,6 +34,7 @@ import {
   type RaidRecordTrendPoint,
 } from "~/components/v2/features/raid-records/RaidRecordTrendChart";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { Select } from "~/components/v2/primitives/Select";
@@ -55,11 +56,11 @@ import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { parseRaidRecordListScope } from "./$username.raids._components/raid-record-list-query";
 import { useUserLayout } from "./$username._components/user-layout";
 
-export const meta: MetaFunction = ({ params, location }) => {
+export const meta: MetaFunction = ({ params, location, matches }) => {
   const title = `${params.username || ""} - 총력전·대결전 기록 | 몰루로그`.trim();
   const description = `${params.username} 선생님의 총력전·대결전 시즌별 점수와 순위를 확인해 보세요`;
   return [
-    { title },
+    { title: pageDocumentTitle(title, { location, matches }, params.username) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
   ];
