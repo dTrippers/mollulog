@@ -5,8 +5,9 @@ import { cn } from "~/lib/utils";
 import { type ResourceImageType, resourceImageUrl } from "~/models/assets";
 
 // drop (32px) and tile (48px) are the shop calculator's stage drop and item tile sizes. card is a card's leading icon:
-// 40px on a phone and 48px from sm.
-export type ResourceThumbSize = "sm" | "drop" | "md" | "tile" | "card" | "lg";
+// 40px on a phone and 48px from sm. xl (60px) is a tile that carries its own corner mark, such as the relationship
+// calculator's gifts.
+export type ResourceThumbSize = "sm" | "drop" | "md" | "tile" | "card" | "lg" | "xl";
 
 export type ResourceThumbProps = {
   itemUid: string;
@@ -34,6 +35,7 @@ const sizeClassName = {
   tile: "size-12",
   card: "size-10 sm:size-12",
   lg: "size-12 md:size-14",
+  xl: "size-15",
 } as const;
 
 // Item image thumbnail. Without a known image type or image, a labeled neutral placeholder is shown instead of a guess.
