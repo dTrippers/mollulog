@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "shopBonusSection" in messages/*/event-shop.json. Do not edit.
-import { number } from "~/lib/message-format";
+import { formatNumber } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -7,7 +7,7 @@ export const messages = defineMessages({
     favorite: "관심 학생",
     title: "학생 보너스",
     description: "재화마다 보너스가 높은 학생부터 스트라이커 4명, 스페셜 2명까지 적용돼요.",
-    selectStudents: ({ selected, total }: { selected: number; total: number }) => `학생 선택 · ${number(selected)} / ${number(total)}`,
+    selectStudents: ({ selected, total }: { selected: number; total: number }) => `학생 선택 · ${formatNumber(selected)} / ${formatNumber(total)}`,
     applyRecruited: "모집한 학생 반영",
     selectAll: "모두 선택",
     reset: "초기화",
@@ -27,7 +27,7 @@ export const messages = defineMessages({
     favorite: "Favorite",
     title: "Student Bonuses",
     description: "For each currency, up to 4 Strikers and 2 Specials apply, highest bonus first.",
-    selectStudents: ({ selected, total }: { selected: number; total: number }) => `Select students · ${number(selected)} / ${number(total)}`,
+    selectStudents: ({ selected, total }: { selected: number; total: number }) => `Select students · ${formatNumber(selected)} / ${formatNumber(total)}`,
     applyRecruited: "Use recruited students",
     selectAll: "Select all",
     reset: "Reset",

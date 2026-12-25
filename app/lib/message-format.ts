@@ -9,6 +9,6 @@ export function pluralForm(language: SiteLanguage, value: number): Intl.LDMLPlur
 }
 
 /** A number with thousands separators, which Korean and English write the same way. */
-export function number(value: number): string {
+export function formatNumber(value: number): string {
   return value.toLocaleString("en-US");
 }

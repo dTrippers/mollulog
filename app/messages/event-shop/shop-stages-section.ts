@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "shopStagesSection" in messages/*/event-shop.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -11,15 +11,15 @@ export const messages = defineMessages({
     requiredSweeps: "필요 소탕",
     requiredSweepsShort: "필요 소탕",
     extraSweeps: "추가 소탕",
-    runs: ({ count }: { count: number }) => `${number(count)}회`,
+    runs: ({ count }: { count: number }) => `${formatNumber(count)}회`,
     total: ({ runs }: { runs: string | number }) => `합계 ${runs}`,
-    totalRuns: ({ count }: { count: number }) => `${number(count)}회`,
-    disabledStages: ({ count }: { count: number }) => `대상이 아닌 스테이지 ${number(count)}개`,
+    totalRuns: ({ count }: { count: number }) => `${formatNumber(count)}회`,
+    disabledStages: ({ count }: { count: number }) => `대상이 아닌 스테이지 ${formatNumber(count)}개`,
     useColumn: "대상",
     stageColumn: "스테이지",
     dropColumn: "드롭",
     totalLabel: "합계",
-    enabledStages: ({ count }: { count: number }) => `대상 스테이지 ${number(count)}개`,
+    enabledStages: ({ count }: { count: number }) => `대상 스테이지 ${formatNumber(count)}개`,
     extraLabel: ({ index }: { index: string | number }) => `스테이지 ${index} 추가 소탕`,
     bonusName: ({ name }: { name: string | number }) => `${name} 보너스`,
   },
@@ -31,15 +31,15 @@ export const messages = defineMessages({
     requiredSweeps: "Required Sweeps",
     requiredSweepsShort: "Required",
     extraSweeps: "Extra Sweeps",
-    runs: ({ count }: { count: number }) => `${number(count)}`,
+    runs: ({ count }: { count: number }) => `${formatNumber(count)}`,
     total: ({ runs }: { runs: string | number }) => `Total ${runs}`,
-    totalRuns: ({ count }: { count: number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `Sweep` : `Sweeps`}`,
-    disabledStages: ({ count }: { count: number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `stage` : `stages`} not included`,
+    totalRuns: ({ count }: { count: number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `Sweep` : `Sweeps`}`,
+    disabledStages: ({ count }: { count: number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `stage` : `stages`} not included`,
     useColumn: "Use",
     stageColumn: "Stage",
     dropColumn: "Drops",
     totalLabel: "Total",
-    enabledStages: ({ count }: { count: number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `stage` : `stages`} included`,
+    enabledStages: ({ count }: { count: number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `stage` : `stages`} included`,
     extraLabel: ({ index }: { index: string | number }) => `Stage ${index}: extra sweeps`,
     bonusName: ({ name }: { name: string | number }) => `${name} (bonus)`,
   },

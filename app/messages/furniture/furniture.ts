@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "furniture" in messages/*/furniture.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -20,7 +20,7 @@ export const messages = defineMessages({
     categoryFilter: "분류",
     rarityFilter: "희귀도",
     interactionFilter: "상호작용 학생 있음",
-    resultSummary: ({ shown, total }: { shown: number; total: number }) => `전체 ${number(total)}종 중 ${number(shown)}종 표시 중`,
+    resultSummary: ({ shown, total }: { shown: number; total: number }) => `전체 ${formatNumber(total)}종 중 ${formatNumber(shown)}종 표시 중`,
     loading: "불러오는 중...",
     retry: "다시 시도",
     dataUnavailable: "가구 도감 데이터를 확인할 수 없어요.",
@@ -33,8 +33,8 @@ export const messages = defineMessages({
     viewTheme: ({ name }: { name: string | number }) => `${name} 테마 상세 보기`,
     themeImage: ({ name }: { name: string | number }) => `${name} 대표 이미지`,
     noThemeImage: "대표 이미지 없음",
-    furnitureCount: ({ value }: { value: number }) => `가구 ${number(value)}종`,
-    categoryCount: ({ value }: { value: number }) => `${number(value)}종`,
+    furnitureCount: ({ value }: { value: number }) => `가구 ${formatNumber(value)}종`,
+    categoryCount: ({ value }: { value: number }) => `${formatNumber(value)}종`,
     ownedCount: ({ owned, total }: { owned: string | number; total: string | number }) => `보유 ${owned}/${total}종`,
     collectionProgress: "테마 수집 진행도",
     enlargeImage: ({ title }: { title: string | number }) => `${title} 이미지 크게 보기`,
@@ -70,7 +70,7 @@ export const messages = defineMessages({
     categoryFilter: "Category",
     rarityFilter: "Rarity",
     interactionFilter: "With Interacting Students",
-    resultSummary: ({ shown, total }: { shown: number; total: number }) => `Showing ${number(shown)} of ${number(total)} ${pluralForm("en", total) === "one" ? `item` : `items`}`,
+    resultSummary: ({ shown, total }: { shown: number; total: number }) => `Showing ${formatNumber(shown)} of ${formatNumber(total)} ${pluralForm("en", total) === "one" ? `item` : `items`}`,
     loading: "Loading...",
     retry: "Try again",
     dataUnavailable: "The furniture catalog data is unavailable.",
@@ -83,8 +83,8 @@ export const messages = defineMessages({
     viewTheme: ({ name }: { name: string | number }) => `View the ${name} theme`,
     themeImage: ({ name }: { name: string | number }) => `${name} preview image`,
     noThemeImage: "No preview image",
-    furnitureCount: ({ value }: { value: number }) => `${number(value)} ${pluralForm("en", value) === "one" ? `item` : `items`}`,
-    categoryCount: ({ value }: { value: number }) => `${number(value)} ${pluralForm("en", value) === "one" ? `item` : `items`}`,
+    furnitureCount: ({ value }: { value: number }) => `${formatNumber(value)} ${pluralForm("en", value) === "one" ? `item` : `items`}`,
+    categoryCount: ({ value }: { value: number }) => `${formatNumber(value)} ${pluralForm("en", value) === "one" ? `item` : `items`}`,
     ownedCount: ({ owned, total }: { owned: string | number; total: string | number }) => `Owned ${owned}/${total}`,
     collectionProgress: "Theme collection progress",
     enlargeImage: ({ title }: { title: string | number }) => `Enlarge the image of ${title}`,

@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "cardFlip" in messages/*/event-minigames.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -80,8 +80,8 @@ export const messages = defineMessages({
       },
     },
     rarityName: ({ rarity }: { rarity: string | number }) => `${rarity} 등급`,
-    rewardAmount: ({ name, quantity }: { name: string | number; quantity: number }) => `${name} ${number(quantity)}개`,
-    rewardQuantity: ({ quantity }: { quantity: number }) => `${number(quantity)}개`,
+    rewardAmount: ({ name, quantity }: { name: string | number; quantity: number }) => `${name} ${formatNumber(quantity)}개`,
+    rewardQuantity: ({ quantity }: { quantity: number }) => `${formatNumber(quantity)}개`,
     planTableLabel: "현재 계획 재화 표",
     currencyColumn: "재화",
     neededColumn: "필요",
@@ -132,9 +132,9 @@ export const messages = defineMessages({
     averageBadge: "Expected",
     averageDisclosure: "These are expected values, so what you get may differ",
     listLinkTitle: "Compare strategies and card rewards",
-    listLinkDescription: ({ count }: { count: number }) => `See what the three strategies spend and earn, and the rewards for all ${number(count)} ${pluralForm("en", count) === "one" ? `card` : `cards`}`,
+    listLinkDescription: ({ count }: { count: number }) => `See what the three strategies spend and earn, and the rewards for all ${formatNumber(count)} ${pluralForm("en", count) === "one" ? `card` : `cards`}`,
     listLinkDescriptionWithoutCount: "See what the three strategies spend and earn, and what each card rewards",
-    cardListTitle: ({ count }: { count: number }) => `Card Rewards (${number(count)} ${pluralForm("en", count) === "one" ? `Card` : `Cards`})`,
+    cardListTitle: ({ count }: { count: number }) => `Card Rewards (${formatNumber(count)} ${pluralForm("en", count) === "one" ? `Card` : `Cards`})`,
     cardListDescription: "What you can get from flipping 1 card. The flip order doesn't matter",
     currentPlan: "Current Plan",
     currentPlanDescription: "Uses the same inputs as the shop calculator",
@@ -167,8 +167,8 @@ export const messages = defineMessages({
       },
     },
     rarityName: ({ rarity }: { rarity: string | number }) => `${rarity} rarity`,
-    rewardAmount: ({ name, quantity }: { name: string | number; quantity: number }) => `${name} ×${number(quantity)}`,
-    rewardQuantity: ({ quantity }: { quantity: number }) => `×${number(quantity)}`,
+    rewardAmount: ({ name, quantity }: { name: string | number; quantity: number }) => `${name} ×${formatNumber(quantity)}`,
+    rewardQuantity: ({ quantity }: { quantity: number }) => `×${formatNumber(quantity)}`,
     planTableLabel: "Currencies in the current plan",
     currencyColumn: "Currency",
     neededColumn: "Needed",

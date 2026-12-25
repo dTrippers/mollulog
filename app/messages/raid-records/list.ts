@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "list" in messages/*/raid-records.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -21,7 +21,7 @@ export const messages = defineMessages({
     raidRecords: ({ raidType }: { raidType: string | number }) => `${raidType} 기록`,
     provisionalRank: ({ rank }: { rank: string | number }) => `잠정 ${rank}`,
     seasonUnavailable: "이 기록의 시즌 정보를 확인하지 못했어요.",
-    unrecorded: ({ count }: { count: number }) => `아직 기록하지 않은 지난 시즌 ${number(count)}개`,
+    unrecorded: ({ count }: { count: number }) => `아직 기록하지 않은 지난 시즌 ${formatNumber(count)}개`,
     enterRank: "순위 입력",
     noRank: "순위 없음",
     confirmRank: "순위 확정하기",
@@ -45,7 +45,7 @@ export const messages = defineMessages({
     raidRecords: ({ raidType }: { raidType: string | number }) => `${raidType} records`,
     provisionalRank: ({ rank }: { rank: string | number }) => `Provisional ${rank}`,
     seasonUnavailable: "Couldn't check this record's season.",
-    unrecorded: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? `1 past season without a record` : `${number(count)} past seasons without a record`}`,
+    unrecorded: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? `1 past season without a record` : `${formatNumber(count)} past seasons without a record`}`,
     enterRank: "Enter rank",
     noRank: "No rank",
     confirmRank: "Confirm rank",

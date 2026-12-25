@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "reviewShared" in messages/*/data-connection.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -9,7 +9,7 @@ export const messages = defineMessages({
     changed: "바뀌는 값",
     toCheck: "확인할 값",
     needsReview: "확인 필요",
-    invalidInputs: ({ count }: { count: number }) => `확인할 입력값이 ${number(count)}개 있어요.`,
+    invalidInputs: ({ count }: { count: number }) => `확인할 입력값이 ${formatNumber(count)}개 있어요.`,
     retry: "다시 시도",
     applyFailed: "프로필에 반영하지 못했어요.",
     discardFailed: "데이터를 삭제하지 못했어요. 잠시 후 다시 시도해주세요.",
@@ -24,7 +24,7 @@ export const messages = defineMessages({
     changed: "Changed value",
     toCheck: "Value to check",
     needsReview: "Needs review",
-    invalidInputs: ({ count }: { count: number }) => `Check ${number(count)} ${pluralForm("en", count) === "one" ? `value you entered` : `values you entered`}.`,
+    invalidInputs: ({ count }: { count: number }) => `Check ${formatNumber(count)} ${pluralForm("en", count) === "one" ? `value you entered` : `values you entered`}.`,
     retry: "Try again",
     applyFailed: "Couldn't apply the data to your profile.",
     discardFailed: "Couldn't discard the data. Please try again in a moment.",

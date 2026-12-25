@@ -1,12 +1,12 @@
 // Written by scripts/build-messages.mjs from "eventCard" in messages/*/pyroxene-planner.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
   ko: {
     marker: ({ marker }: { marker: string | number }) => `${marker}번 목표`,
-    used: ({ count }: { count: number }) => `${number(count)}개 사용`,
-    gained: ({ count }: { count: number }) => `${number(count)}개 획득`,
+    used: ({ count }: { count: number }) => `${formatNumber(count)}개 사용`,
+    gained: ({ count }: { count: number }) => `${formatNumber(count)}개 획득`,
     remaining: "남은 재화",
     range: "예상 범위 (80%)",
     completed: "모집 완료",
@@ -29,7 +29,7 @@ export const messages = defineMessages({
     showRecruited: ({ count }: { count: number }) => `모집한 학생 ${count}명 보기`,
     collapse: "접기",
     estimated: "예상 모집",
-    pulls: ({ count }: { count: number }) => `${number(count)}회`,
+    pulls: ({ count }: { count: number }) => `${formatNumber(count)}회`,
     manual: "직접 입력",
     basisOf: ({ basis }: { basis: string | number }) => `${basis} 기준`,
     reset: "기본으로",
@@ -44,13 +44,13 @@ export const messages = defineMessages({
     save: "저장",
     eventBasis: "이 이벤트의 계산 기준",
     expectedPulls: "예상 모집 횟수",
-    defaultPulls: ({ count }: { count: number }) => `기본 기준이면 ${number(count)}회예요.`,
+    defaultPulls: ({ count }: { count: number }) => `기본 기준이면 ${formatNumber(count)}회예요.`,
     freeExcluded: "무료 모집과 모집 특전은 이 횟수에서 빼고 계산해요.",
   },
   en: {
     marker: ({ marker }: { marker: string | number }) => `Goal ${marker}`,
-    used: ({ count }: { count: number }) => `Uses ${number(count)}`,
-    gained: ({ count }: { count: number }) => `Gains ${number(count)}`,
+    used: ({ count }: { count: number }) => `Uses ${formatNumber(count)}`,
+    gained: ({ count }: { count: number }) => `Gains ${formatNumber(count)}`,
     remaining: "Remaining",
     range: "Likely Range (80%)",
     completed: "Recruited",
@@ -73,7 +73,7 @@ export const messages = defineMessages({
     showRecruited: ({ count }: { count: number }) => `Show ${count} recruited ${pluralForm("en", count) === "one" ? `student` : `students`}`,
     collapse: "Hide",
     estimated: "Estimated",
-    pulls: ({ count }: { count: number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `pull` : `pulls`}`,
+    pulls: ({ count }: { count: number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `pull` : `pulls`}`,
     manual: "Custom",
     basisOf: ({ basis }: { basis: string | number }) => `${basis} basis`,
     reset: "Use default",
@@ -88,7 +88,7 @@ export const messages = defineMessages({
     save: "Save",
     eventBasis: "Calculation basis for this event",
     expectedPulls: "Expected pulls",
-    defaultPulls: ({ count }: { count: number }) => `The default basis estimates ${number(count)} ${pluralForm("en", count) === "one" ? `pull` : `pulls`}.`,
+    defaultPulls: ({ count }: { count: number }) => `The default basis estimates ${formatNumber(count)} ${pluralForm("en", count) === "one" ? `pull` : `pulls`}.`,
     freeExcluded: "Free pulls and recruitment perks are subtracted from this number.",
   },
 });

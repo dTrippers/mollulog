@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "combos" in messages/*/raid-season.json. Do not edit.
-import { number } from "~/lib/message-format";
+import { formatNumber } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -24,7 +24,7 @@ export const messages = defineMessages({
     usageShare: ({ share }: { share: string | number }) => `사용 비율 ${share}`,
     bestScoreTime: "최고 점수/시간",
     bestRank: "최고 순위",
-    rank: ({ rank }: { rank: number }) => `${number(rank)}위`,
+    rank: ({ rank }: { rank: number }) => `${formatNumber(rank)}위`,
     watch: "영상 보기",
     viewRanks: "이 편성 순위 보기 →",
     more: "더 보기",
@@ -50,7 +50,7 @@ export const messages = defineMessages({
     usageShare: ({ share }: { share: string | number }) => `Usage ${share}`,
     bestScoreTime: "Best Score / Time",
     bestRank: "Best Rank",
-    rank: ({ rank }: { rank: number }) => `#${number(rank)}`,
+    rank: ({ rank }: { rank: number }) => `#${formatNumber(rank)}`,
     watch: "Watch video",
     viewRanks: "See ranks with this comp →",
     more: "Show more",

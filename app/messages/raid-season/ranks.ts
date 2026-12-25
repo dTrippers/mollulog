@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "ranks" in messages/*/raid-season.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -9,7 +9,7 @@ export const messages = defineMessages({
     filterShort: "필터",
     clearFilters: "필터 해제",
     exactTeams: "정확한 편성",
-    exactMatch: ({ count }: { count: number }) => `${number(count)}개 파티가 모두 일치`,
+    exactMatch: ({ count }: { count: number }) => `${formatNumber(count)}개 파티가 모두 일치`,
     clearExact: "정확한 편성 해제",
     difficulty: "난이도",
     all: "전체",
@@ -27,7 +27,7 @@ export const messages = defineMessages({
     clearRange: "선택 구간 해제",
     loadFailed: ({ message }: { message: string | number }) => `순위를 불러오지 못했어요: ${message}`,
     empty: "조건에 맞는 순위 정보가 없어요",
-    rank: ({ rank }: { rank: number }) => `${number(rank)}위`,
+    rank: ({ rank }: { rank: number }) => `${formatNumber(rank)}위`,
     scoreTime: "점수/시간",
     watch: "영상 보기",
   },
@@ -55,7 +55,7 @@ export const messages = defineMessages({
     clearRange: "Clear selected range",
     loadFailed: ({ message }: { message: string | number }) => `Couldn't load the ranks: ${message}`,
     empty: "No ranks match these filters.",
-    rank: ({ rank }: { rank: number }) => `#${number(rank)}`,
+    rank: ({ rank }: { rank: number }) => `#${formatNumber(rank)}`,
     scoreTime: "Score / Time",
     watch: "Watch video",
   },

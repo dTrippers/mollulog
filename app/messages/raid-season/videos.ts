@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "videos" in messages/*/raid-season.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -10,7 +10,7 @@ export const messages = defineMessages({
     guides: "공략/택틱 영상 →",
     youtube: "YouTube 검색",
     classifiedNote: "편성 정보는 자동 분류되어 정확하지 않을 수 있어요.",
-    exactMatch: ({ count }: { count: number }) => `${number(count)}개 파티가 모두 일치하는 영상`,
+    exactMatch: ({ count }: { count: number }) => `${formatNumber(count)}개 파티가 모두 일치하는 영상`,
     clearExact: "정확한 편성 해제",
     noExactVideos: "이 편성의 공략 영상이 없어요",
     noTeamVideos: "편성 정보가 있는 공략 영상이 없어요",

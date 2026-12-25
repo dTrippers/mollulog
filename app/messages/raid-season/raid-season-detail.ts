@@ -1,18 +1,18 @@
 // Written by scripts/build-messages.mjs from "raidSeasonDetail" in messages/*/raid-season.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
   ko: {
     platinumCutline: "플래티넘 컷",
     difficultyCutline: ({ difficulty }: { difficulty: string | number }) => `${difficulty} 컷`,
-    rank: ({ rank }: { rank: number }) => `${number(rank)}위`,
+    rank: ({ rank }: { rank: number }) => `${formatNumber(rank)}위`,
     parties: ({ count }: { count: number }) => `${count}파티`,
     partiesFrom: ({ count }: { count: string | number }) => `${count}파티+`,
     allParties: "전체",
-    scoreBetween: ({ from, to }: { from: number; to: number }) => `${number(from)}점 ~ ${number(to)}점`,
-    scoreFrom: ({ from }: { from: number }) => `${number(from)}점 이상`,
-    scoreUnder: ({ to }: { to: number }) => `${number(to)}점 미만`,
+    scoreBetween: ({ from, to }: { from: number; to: number }) => `${formatNumber(from)}점 ~ ${formatNumber(to)}점`,
+    scoreFrom: ({ from }: { from: number }) => `${formatNumber(from)}점 이상`,
+    scoreUnder: ({ to }: { to: number }) => `${formatNumber(to)}점 미만`,
     seconds: ({ seconds }: { seconds: string | number }) => `${seconds}초`,
     minutes: ({ minutes }: { minutes: string | number }) => `${minutes}분`,
     minutesSeconds: ({ minutes, seconds }: { minutes: string | number; seconds: string | number }) => `${minutes}분 ${seconds}초`,
@@ -26,13 +26,13 @@ export const messages = defineMessages({
   en: {
     platinumCutline: "Platinum Cutoff",
     difficultyCutline: ({ difficulty }: { difficulty: string | number }) => `${difficulty} Cutoff`,
-    rank: ({ rank }: { rank: number }) => `#${number(rank)}`,
+    rank: ({ rank }: { rank: number }) => `#${formatNumber(rank)}`,
     parties: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? `1 team` : `${count} teams`}`,
     partiesFrom: ({ count }: { count: string | number }) => `${count}+ teams`,
     allParties: "All",
-    scoreBetween: ({ from, to }: { from: number; to: number }) => `${number(from)}–${number(to)} pts`,
-    scoreFrom: ({ from }: { from: number }) => `${number(from)}+ pts`,
-    scoreUnder: ({ to }: { to: number }) => `Under ${number(to)} pts`,
+    scoreBetween: ({ from, to }: { from: number; to: number }) => `${formatNumber(from)}–${formatNumber(to)} pts`,
+    scoreFrom: ({ from }: { from: number }) => `${formatNumber(from)}+ pts`,
+    scoreUnder: ({ to }: { to: number }) => `Under ${formatNumber(to)} pts`,
     seconds: ({ seconds }: { seconds: string | number }) => `${seconds}s`,
     minutes: ({ minutes }: { minutes: string | number }) => `${minutes}m`,
     minutesSeconds: ({ minutes, seconds }: { minutes: string | number; seconds: string | number }) => `${minutes}m ${seconds}s`,

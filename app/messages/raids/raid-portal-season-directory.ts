@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "raidPortalSeasonDirectory" in messages/*/raids.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -12,12 +12,12 @@ export const messages = defineMessages({
     allTerrains: "지형 전체",
     defenseType: "방어 타입",
     allDefenses: "방어 전체",
-    seasonCount: ({ count }: { count: number }) => `${number(count)}개 시즌`,
+    seasonCount: ({ count }: { count: number }) => `${formatNumber(count)}개 시즌`,
     reset: "필터 초기화",
     empty: "조건에 맞는 시즌이 없어요",
     current: "진행 중·예정",
     year: ({ year }: { year: string | number }) => `${year}년`,
-    morePast: ({ rest }: { rest: number }) => `이전 시즌 더 보기 (${number(rest)})`,
+    morePast: ({ rest }: { rest: number }) => `이전 시즌 더 보기 (${formatNumber(rest)})`,
     allSeasons: "전체 시즌",
   },
   en: {
@@ -29,12 +29,12 @@ export const messages = defineMessages({
     allTerrains: "All Terrains",
     defenseType: "Defense Type",
     allDefenses: "All Defenses",
-    seasonCount: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? `1 season` : `${number(count)} seasons`}`,
+    seasonCount: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? `1 season` : `${formatNumber(count)} seasons`}`,
     reset: "Reset filters",
     empty: "No seasons match these filters.",
     current: "Ongoing and Upcoming",
     year: ({ year }: { year: string | number }) => `${year}`,
-    morePast: ({ rest }: { rest: number }) => `Show more past seasons (${number(rest)})`,
+    morePast: ({ rest }: { rest: number }) => `Show more past seasons (${formatNumber(rest)})`,
     allSeasons: "All Seasons",
   },
 });

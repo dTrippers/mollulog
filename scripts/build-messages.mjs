@@ -13,7 +13,7 @@ const [SOURCE] = LANGUAGES;
 const PARTICLES = { "을(를)": "withObjectParticle", "은(는)": "withTopicParticle", "(으)로": "withDirectionParticle" };
 const HELPERS = {
   "~/lib/korean": Object.values(PARTICLES),
-  "~/lib/message-format": ["number", "pluralForm"],
+  "~/lib/message-format": ["formatNumber", "pluralForm"],
 };
 
 const parse = (text) => {
@@ -26,22 +26,35 @@ const parse = (text) => {
 /** "@key" holds a note for the people who write or translate "key". */
 const isNote = (key) => key.startsWith("@");
 const kebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+const escapes = { "\n": "\\n", "\r": "\\r", "\u2028": "\\u2028", "\u2029": "\\u2029" };
 const indent = (text) => text.replace(/^(?=.)/gm, "  ");
 const identifier = /^[A-Za-z_$][\w$]*$/;
 const property = (key) => (identifier.test(key) ? key : JSON.stringify(key));
 
+/** A parameter becomes a variable of the written function, beside the helpers the function calls. */
+function checkName(name) {
+  try {
+    if (!identifier.test(name) || Object.values(HELPERS).flat().includes(name)) throw new Error();
+    new Function(`"use strict"; const ${name} = 0;`);
+  } catch {
+    throw new Error(`"${name}" cannot be the name of a parameter.`);
+  }
+}
+
 /** The parameters of a message with their TypeScript types. */
 function parameters(elements, found = new Map()) {
   const add = (name, type) => {
+    checkName(name);
     const known = found.get(name);
     found.set(name, !known || known === "string | number" ? type : known);
   };
   for (const element of elements) {
     if (element.type === TYPE.argument) add(element.value, "string | number");
-    else if (element.type === TYPE.number) add(element.value, "number");
+    else if (element.type === TYPE.number && !element.style) add(element.value, "number");
     else if (element.type === TYPE.plural || element.type === TYPE.select) {
       const keys = Object.keys(element.options);
-      add(element.value, element.type === TYPE.plural ? "number" : keys.includes("true") ? "boolean" : "string");
+      const isBoolean = keys.includes("true") || keys.includes("false");
+      add(element.value, element.type === TYPE.plural ? "number" : isBoolean ? "boolean" : "string");
       for (const option of Object.values(element.options)) parameters(option.value, found);
       if (element.offset || (element.pluralType ?? "cardinal") !== "cardinal") {
         throw new Error(`"${element.value}" uses a format this script does not support.`);
@@ -67,7 +80,8 @@ function readParameters(elements, found = new Set()) {
 
 /** The body of a template literal that writes the message. `pound` is the number that `#` stands for. */
 function template(elements, language, pound) {
-  const literal = (text) => text.replace(/[`\\]|\$\{/g, "\\$&").replace(/\n/g, "\\n");
+  const literal = (text) =>
+    text.replace(/[`\\]|\$\{/g, "\\$&").replace(/[\n\r\u2028\u2029]/g, (character) => escapes[character]);
   return elements
     .map((element, index) => {
       const particleOf = (value) => Object.keys(PARTICLES).find((particle) => value?.startsWith(particle));
@@ -78,19 +92,20 @@ function template(elements, language, pound) {
       }
       const particle = after?.type === TYPE.literal && particleOf(after.value);
       if (element.type === TYPE.argument && particle) return `\${${PARTICLES[particle]}(String(${element.value}))}`;
-      if (element.type === TYPE.pound) return `\${number(${pound})}`;
+      if (element.type === TYPE.pound) return `\${formatNumber(${pound})}`;
       if (element.type === TYPE.argument) return `\${${element.value}}`;
-      if (element.type === TYPE.number) return `\${number(${element.value})}`;
+      if (element.type === TYPE.number) return `\${formatNumber(${element.value})}`;
       const { value: name, options } = element;
       const branch = (key) => `\`${template(options[key].value, language, name)}\``;
       const { other: _, ...cases } = options;
       if (Object.keys(cases).length === 0) return template(options.other.value, language, name);
-      const chosen = Object.keys(cases).reduceRight((rest, key) => {
+      // "=1" goes before "one", as ICU does.
+      const keys = Object.keys(cases).sort((a, b) => Number(b.startsWith("=")) - Number(a.startsWith("=")));
+      const booleans = { true: name, false: `!${name}` };
+      const chosen = keys.reduceRight((rest, key) => {
         const test =
           element.type === TYPE.select
-            ? key === "true"
-              ? name
-              : `${name} === ${JSON.stringify(key)}`
+            ? (booleans[key] ?? `${name} === ${JSON.stringify(key)}`)
             : key.startsWith("=")
               ? `${name} === ${key.slice(1)}`
               : `pluralForm("${language}", ${name}) === "${key}"`;
@@ -156,7 +171,13 @@ function buildSection(tables, origin) {
 
 function main(root, check) {
   const output = join(root, "app/messages");
-  const read = (language, file) => JSON.parse(readFileSync(join(root, "messages", language, file), "utf8"));
+  const read = (language, file) => {
+    try {
+      return JSON.parse(readFileSync(join(root, "messages", language, file), "utf8"));
+    } catch (error) {
+      throw new Error(`messages/${language}/${file}: ${error.message}`);
+    }
+  };
   const modules = new Map();
   const files = LANGUAGES.map((language) => readdirSync(join(root, "messages", language)).sort());
   if (new Set(files.map(String)).size > 1) throw new Error(`Each of ${LANGUAGES.join(", ")} needs the same files.`);

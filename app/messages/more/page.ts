@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "page" in messages/*/more.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -31,12 +31,12 @@ export const messages = defineMessages({
     pyroxeneUnit: "개",
     ticketPrefix: "티켓 ",
     ticketUnit: (_: { count: number }) => `회`,
-    heldPyroxene: ({ count }: { count: number }) => `현재 보유 ${number(count)}개`,
-    favoritedRecruitments: ({ count }: { count: number }) => `관심 모집 ${number(count)}건`,
-    heldTickets: ({ count }: { count: number }) => `티켓 ${number(count)}회`,
+    heldPyroxene: ({ count }: { count: number }) => `현재 보유 ${formatNumber(count)}개`,
+    favoritedRecruitments: ({ count }: { count: number }) => `관심 모집 ${formatNumber(count)}건`,
+    heldTickets: ({ count }: { count: number }) => `티켓 ${formatNumber(count)}회`,
     openRelationship: "인연 랭크 계산기 열기",
     relationshipCalculator: "인연 랭크 계산기",
-    trackedStudents: ({ count }: { count: number }) => `${number(count)}명의 학생 관리 중`,
+    trackedStudents: ({ count }: { count: number }) => `${formatNumber(count)}명의 학생 관리 중`,
     currentRelationship: ({ level }: { level: string | number }) => `현재 인연 랭크 ${level}`,
     noGoals: "목표 없음",
     add: "추가",
@@ -82,12 +82,12 @@ export const messages = defineMessages({
     pyroxeneUnit: "",
     ticketPrefix: "",
     ticketUnit: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? ` ticket pull` : ` ticket pulls`}`,
-    heldPyroxene: ({ count }: { count: number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `Pyroxene` : `Pyroxenes`} now`,
-    favoritedRecruitments: ({ count }: { count: number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `favorite recruitment` : `favorite recruitments`}`,
-    heldTickets: ({ count }: { count: number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `ticket pull` : `ticket pulls`}`,
+    heldPyroxene: ({ count }: { count: number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `Pyroxene` : `Pyroxenes`} now`,
+    favoritedRecruitments: ({ count }: { count: number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `favorite recruitment` : `favorite recruitments`}`,
+    heldTickets: ({ count }: { count: number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `ticket pull` : `ticket pulls`}`,
     openRelationship: "Open the Relationship Rank Calculator",
     relationshipCalculator: "Relationship Rank Calculator",
-    trackedStudents: ({ count }: { count: number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `student` : `students`}`,
+    trackedStudents: ({ count }: { count: number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `student` : `students`}`,
     currentRelationship: ({ level }: { level: string | number }) => `Current Relationship Rank ${level}`,
     noGoals: "No goals",
     add: "Add",

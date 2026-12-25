@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "compare" in messages/*/raid-season.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -36,7 +36,7 @@ export const messages = defineMessages({
     rank: "순위",
     difficulty: "난이도",
     parties: ({ count }: { count: string | number }) => `${count}파티`,
-    students: ({ count }: { count: number }) => `${number(count)}명`,
+    students: ({ count }: { count: number }) => `${formatNumber(count)}명`,
     none: "없어요",
     unknownStudent: "알 수 없는 학생",
     added: "신규",
@@ -75,7 +75,7 @@ export const messages = defineMessages({
     rank: "Rank",
     difficulty: "Difficulty",
     parties: ({ count }: { count: string | number }) => `${count} teams`,
-    students: ({ count }: { count: number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `student` : `students`}`,
+    students: ({ count }: { count: number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `student` : `students`}`,
     none: "None.",
     unknownStudent: "Unknown student",
     added: "New",

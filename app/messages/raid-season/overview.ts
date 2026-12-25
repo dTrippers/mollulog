@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "overview" in messages/*/raid-season.json. Do not edit.
-import { number } from "~/lib/message-format";
+import { formatNumber } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -15,7 +15,7 @@ export const messages = defineMessages({
     score: "점수",
     clearTime: "클리어 시간",
     difficulty: "난이도",
-    rankValue: ({ rank }: { rank: number }) => `${number(rank)}위`,
+    rankValue: ({ rank }: { rank: number }) => `${formatNumber(rank)}위`,
     metaChanges: "메타 변화",
     usageChangeFrom: ({ season }: { season: string | number }) => `${season} 대비 출전율 변화`,
     noPreviousSeason: "비교할 이전 시즌이 없어요",
@@ -43,7 +43,7 @@ export const messages = defineMessages({
     score: "Score",
     clearTime: "Clear Time",
     difficulty: "Difficulty",
-    rankValue: ({ rank }: { rank: number }) => `#${number(rank)}`,
+    rankValue: ({ rank }: { rank: number }) => `#${formatNumber(rank)}`,
     metaChanges: "Meta Changes",
     usageChangeFrom: ({ season }: { season: string | number }) => `Usage rate vs. ${season}`,
     noPreviousSeason: "There's no earlier season to compare.",

@@ -405,7 +405,10 @@ describe("English screens", () => {
     const files = readdirSync(directory);
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
-      const groups = JSON.parse(readFileSync(join(directory, file), "utf8"));
+      const groups = JSON.parse(readFileSync(join(directory, file), "utf8"), (key, value) =>
+        // "@key" is a note for translators.
+        key.startsWith("@") ? undefined : value,
+      );
       for (const text of texts(groups)) expect(text).not.toMatch(HANGUL);
     }
     // The guide of the card game takes the facts of the event, so its text stays in code.

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "@jest/globals";
 import ts from "typescript";
 import { withDirectionParticle, withObjectParticle, withTopicParticle } from "~/lib/korean";
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 
 const directories: string[] = [];
 
@@ -30,7 +30,7 @@ function build(directory: string, ...options: string[]) {
 function read(directory: string, section = "page") {
   const source = readFileSync(join(directory, "app/messages/screen", `${section}.ts`), "utf8");
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
-  const helpers = { withDirectionParticle, withObjectParticle, withTopicParticle, number, pluralForm };
+  const helpers = { withDirectionParticle, withObjectParticle, withTopicParticle, formatNumber, pluralForm };
   const module = { exports: {} as { messages: Record<"ko" | "en", Record<string, (values: object) => string>> } };
   new Function("exports", "require", outputText)(module.exports, () => ({
     ...helpers,
@@ -92,11 +92,28 @@ describe("build-messages", () => {
     ["a missing text", { title: "제목" }, {}, 'en: "title" is missing'],
     ["an extra text", {}, { title: "Title" }, 'en: "title" is not in ko'],
     ["other parameters", { count: "{count}개" }, { count: "{total} items" }, "takes {total}, and ko takes {count}"],
+    ["a number style", { rate: "{rate, number, percent}" }, { rate: "{rate, number, percent}" }, "does not support"],
+    ["a reserved name", { count: "{class}" }, { count: "{class}" }, '"class" cannot be the name of a parameter'],
+    ["the name of a helper", { count: "{pluralForm}" }, { count: "{pluralForm}" }, '"pluralForm" cannot be the name'],
     ["a broken text", { count: "{count}개" }, { count: "{count items" }, "not valid ICU MessageFormat"],
   ])("refuses %s", (_, ko, en, message) => {
     const result = build(project({ page: ko }, { page: en }));
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(message);
+  });
+
+  it("reads exact numbers before plural forms, and both sides of a choice", () => {
+    const text = {
+      count: "{count, plural, one {category} =1 {exact} other {other}}",
+      state: "{isOpen, select, true {Open} false {Closed} other {Unknown}}",
+      lines: "A\r\nB\n  `C` {count}",
+    };
+    const directory = project({ page: text }, { page: text });
+    build(directory);
+    const { en } = read(directory);
+    expect([en.count({ count: 1 }), en.count({ count: 2 })]).toEqual(["exact", "other"]);
+    expect([en.state({ isOpen: true }), en.state({ isOpen: false })]).toEqual(["Open", "Closed"]);
+    expect(en.lines({ count: 1 })).toBe("A\r\nB\n  `C` 1");
   });
 
   it("ignores notes, reports modules that are out of date, and removes the ones without a section", () => {

@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "shopResultPanel" in messages/*/event-shop.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -7,12 +7,12 @@ export const messages = defineMessages({
     requiredAp: "필요 AP",
     chooseItems: "살 아이템을 고르면 계산해요",
     calculating: "계산 중...",
-    requiredSweeps: ({ count }: { count: number }) => `필요 소탕 ${number(count)}회`,
-    extraSweeps: ({ count }: { count: number }) => `추가 소탕 ${number(count)}회`,
+    requiredSweeps: ({ count }: { count: number }) => `필요 소탕 ${formatNumber(count)}회`,
+    extraSweeps: ({ count }: { count: number }) => `추가 소탕 ${formatNumber(count)}회`,
     firstClear: "초회 보상",
     notIncluded: "포함 안 함",
     currencies: "재화",
-    short: ({ amount }: { amount: number }) => `${number(amount)} 부족`,
+    short: ({ amount }: { amount: number }) => `${formatNumber(amount)} 부족`,
     enough: "충분",
     signInNote: "로그인하면 계정 저장·모집한 학생 반영",
     signIn: "로그인",
@@ -34,12 +34,12 @@ export const messages = defineMessages({
     requiredAp: "Required AP",
     chooseItems: "Choose items to buy to calculate.",
     calculating: "Calculating...",
-    requiredSweeps: ({ count }: { count: number }) => `Required: ${number(count)} ${pluralForm("en", count) === "one" ? `Sweep` : `Sweeps`}`,
-    extraSweeps: ({ count }: { count: number }) => `Extra: ${number(count)} ${pluralForm("en", count) === "one" ? `Sweep` : `Sweeps`}`,
+    requiredSweeps: ({ count }: { count: number }) => `Required: ${formatNumber(count)} ${pluralForm("en", count) === "one" ? `Sweep` : `Sweeps`}`,
+    extraSweeps: ({ count }: { count: number }) => `Extra: ${formatNumber(count)} ${pluralForm("en", count) === "one" ? `Sweep` : `Sweeps`}`,
     firstClear: "First-Clear Rewards",
     notIncluded: "Not included",
     currencies: "Currencies",
-    short: ({ amount }: { amount: number }) => `${number(amount)} short`,
+    short: ({ amount }: { amount: number }) => `${formatNumber(amount)} short`,
     enough: "Enough",
     signInNote: "Sign in to save to your account and use your recruited students",
     signIn: "Sign in",

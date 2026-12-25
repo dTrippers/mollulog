@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "students" in messages/*/raid-season.json. Do not edit.
-import { number } from "~/lib/message-format";
+import { formatNumber } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -31,7 +31,7 @@ export const messages = defineMessages({
     studentName: "학생 이름",
     loadFailed: ({ message }: { message: string | number }) => `학생 통계를 불러오지 못했어요: ${message}`,
     empty: "조건에 맞는 학생이 없어요",
-    showMore: ({ count }: { count: number }) => `더 보기 (${number(count)}명)`,
+    showMore: ({ count }: { count: number }) => `더 보기 (${formatNumber(count)}명)`,
     showLess: "접기",
     platinumBasis: "플래티넘 기준",
     defenseTypeBasis: "방어 타입별 상위권 기준",
@@ -91,7 +91,7 @@ export const messages = defineMessages({
     studentName: "Student name",
     loadFailed: ({ message }: { message: string | number }) => `Couldn't load the student stats: ${message}`,
     empty: "No students match these filters.",
-    showMore: ({ count }: { count: number }) => `Show ${number(count)} more`,
+    showMore: ({ count }: { count: number }) => `Show ${formatNumber(count)} more`,
     showLess: "Show less",
     platinumBasis: "JP Platinum clears",
     defenseTypeBasis: "JP top ranks for this defense type",

@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "roadPuzzle" in messages/*/event-minigames.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -44,8 +44,8 @@ export const messages = defineMessages({
     rowUnit: "행",
     columnUnit: "열",
     routePassesCell: "경로가 지나는 칸",
-    shortestDelta: ({ expected, value }: { expected: boolean; value: number }) => `최단 경로보다 ${expected ? `약 ` : ``}${number(value)}개 더 필요해요`,
-    progressExpectationLive: ({ value }: { value: number }) => `추가 필요 재화 기대값 약 ${number(value)}개`,
+    shortestDelta: ({ expected, value }: { expected: boolean; value: number }) => `최단 경로보다 ${expected ? `약 ` : ``}${formatNumber(value)}개 더 필요해요`,
+    progressExpectationLive: ({ value }: { value: number }) => `추가 필요 재화 기대값 약 ${formatNumber(value)}개`,
     progressCostHelp: "배치한 레일은 빼고 계산해요. 기대값은 남은 레일이 무작위 순서로 등장하고, 경로가 완성되면 멈출 때 평균적으로 필요한 재화예요.",
     railTypes: {
       straight: "직선",
@@ -111,13 +111,13 @@ export const messages = defineMessages({
     noRouteThroughMarks: "No route passes all the marked cells. Check that the round and map are right.",
     reward: "Reward",
     rewardHelp: "Tap the reward cells the route has to pass",
-    rewardTileCount: ({ count }: { count: number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `reward cell` : `reward cells`}`,
-    noRouteMapTitle: ({ count, title }: { count: number; title: string | number }) => `${title}, ${number(count)} ${pluralForm("en", count) === "one" ? `reward cell` : `reward cells`}: no route`,
+    rewardTileCount: ({ count }: { count: number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `reward cell` : `reward cells`}`,
+    noRouteMapTitle: ({ count, title }: { count: number; title: string | number }) => `${title}, ${formatNumber(count)} ${pluralForm("en", count) === "one" ? `reward cell` : `reward cells`}: no route`,
     rowUnit: "row",
     columnUnit: "column",
     routePassesCell: "on the route",
-    shortestDelta: ({ expected, value }: { expected: boolean; value: number }) => `${expected ? `About ` : ``}${number(value)} more than the shortest route`,
-    progressExpectationLive: ({ value }: { value: number }) => `About ${number(value)} more resources expected`,
+    shortestDelta: ({ expected, value }: { expected: boolean; value: number }) => `${expected ? `About ` : ``}${formatNumber(value)} more than the shortest route`,
+    progressExpectationLive: ({ value }: { value: number }) => `About ${formatNumber(value)} more resources expected`,
     progressCostHelp: "Rails you have placed are left out. The expected value is what you need on average if the remaining rails appear in random order and you stop once the route is complete.",
     railTypes: {
       straight: "Straight",
@@ -133,7 +133,7 @@ export const messages = defineMessages({
     viewerCostHelp: "The expected value is what you need on average if the remaining rails appear in random order and you stop once the route is complete.",
     plannerPending: "Calculating the Railroad Puzzle cost...",
     plannerFailed: "The Railroad Puzzle cost couldn't be calculated, so Sweeps and AP can't be shown",
-    resultTitle: ({ longCurve, shortCurve, straight, title, total }: { longCurve: string | number; shortCurve: string | number; straight: string | number; title: string | number; total: number }) => `${title}, ${number(total)} ${pluralForm("en", total) === "one" ? `rail` : `rails`}: ${straight} straight, ${longCurve} wide curve, ${shortCurve} tight curve`,
+    resultTitle: ({ longCurve, shortCurve, straight, title, total }: { longCurve: string | number; shortCurve: string | number; straight: string | number; title: string | number; total: number }) => `${title}, ${formatNumber(total)} ${pluralForm("en", total) === "one" ? `rail` : `rails`}: ${straight} straight, ${longCurve} wide curve, ${shortCurve} tight curve`,
     mapTitle: ({ round }: { round: string | number }) => `Round ${round} map`,
     loopMapTitle: ({ map }: { map: string | number }) => `Round 7+ map ${map}`,
     loopRound: "Round 7+",

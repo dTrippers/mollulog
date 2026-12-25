@@ -149,8 +149,9 @@ Text of a screen that exists in both languages:
   `pnpm run lint` fails when they differ, and a key or parameter that one language lacks stops the script.
 - A text with a value uses ICU MessageFormat: `{name}`, `{count, number}` for thousands separators,
   `{count, plural, one {# day} other {# days}}`, `{isOpen, select, true {Open} other {Closed}}`. It becomes a function
-  that takes one object: `t.daysLeft({ days })`. A language that has no use for a value writes
-  `{count, plural, other {…}}` around the text. In Korean, `{name}을(를)`, `{name}은(는)` and `{name}(으)로` get the
+  that takes one object: `t.daysLeft({ days })`. A language that has no use for a value wraps
+  the text in `{count, plural, other {…}}` for a number or `{name, select, other {…}}` for a string, so both languages
+  take the same parameters. In Korean, `{name}을(를)`, `{name}은(는)` and `{name}(으)로` get the
   particle that fits the value.
 - `"@key"` beside a key holds a note for translators.
 - Components read the language with `useSiteLanguage()`. Loaders, `meta` (`metaSiteLanguage(matches)`), and pure functions

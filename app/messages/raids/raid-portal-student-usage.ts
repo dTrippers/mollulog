@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "raidPortalStudentUsage" in messages/*/raids.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -34,7 +34,7 @@ export const messages = defineMessages({
     upcomingBasis: ({ count }: { count: number }) => `다가오는 ${count}개 시즌 · 플래티넘 기준`,
     empty: "조건에 맞는 시즌이 없어요",
     usedSeasons: ({ count, used }: { count: number; used: string | number }) => `${used}/${count}개 시즌 출전`,
-    more: ({ rest }: { rest: number }) => `더 보기 (${number(rest)})`,
+    more: ({ rest }: { rest: number }) => `더 보기 (${formatNumber(rest)})`,
   },
   en: {
     title: "Student Usage Rate",
@@ -67,6 +67,6 @@ export const messages = defineMessages({
     upcomingBasis: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? `1 upcoming season` : `${count} upcoming seasons`} · JP Platinum clears`,
     empty: "No seasons match these filters.",
     usedSeasons: ({ count, used }: { count: number; used: string | number }) => `Used in ${used}/${count} ${pluralForm("en", count) === "one" ? `season` : `seasons`}`,
-    more: ({ rest }: { rest: number }) => `Show more (${number(rest)})`,
+    more: ({ rest }: { rest: number }) => `Show more (${formatNumber(rest)})`,
   },
 });

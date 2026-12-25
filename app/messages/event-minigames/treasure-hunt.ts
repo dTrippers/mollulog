@@ -1,5 +1,5 @@
 // Written by scripts/build-messages.mjs from "treasureHunt" in messages/*/event-minigames.json. Do not edit.
-import { number, pluralForm } from "~/lib/message-format";
+import { formatNumber, pluralForm } from "~/lib/message-format";
 import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
@@ -72,8 +72,8 @@ export const messages = defineMessages({
     placementNotice: ({ height, width }: { height: string | number; width: string | number }) => `${width}×${height} 보물을 놓을 칸을 선택해주세요.`,
     idleNotice: "칸을 선택해 빈 칸 또는 보물 위치를 기록하세요.",
     foundCount: ({ count }: { count: number }) => `${count}개 보물 기록`,
-    theoreticalRange: ({ maximum, minimum }: { maximum: number; minimum: number }) => `이론상 ${number(minimum)}~${number(maximum)}`,
-    shapeCount: ({ count, height, width }: { count: number; height: string | number; width: string | number }) => `${width}×${height} · ${number(count)}개`,
+    theoreticalRange: ({ maximum, minimum }: { maximum: number; minimum: number }) => `이론상 ${formatNumber(minimum)}~${formatNumber(maximum)}`,
+    shapeCount: ({ count, height, width }: { count: number; height: string | number; width: string | number }) => `${width}×${height} · ${formatNumber(count)}개`,
   },
   en: {
     title: "Treasure Hunt",
@@ -85,7 +85,7 @@ export const messages = defineMessages({
     boardCalculating: "Calculating",
     boardFailed: "Couldn't calculate the treasure odds.",
     boardInconsistent: "No treasure layout matches your record. Undo your last entry or check the round.",
-    recommendation: ({ count, probability }: { count: number; probability: string | number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `suggested cell` : `suggested cells`} · ${probability}% treasure chance`,
+    recommendation: ({ count, probability }: { count: number; probability: string | number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `suggested cell` : `suggested cells`} · ${probability}% treasure chance`,
     noRemainingTreasure: "No treasures left",
     allTreasuresFound: "All treasures found",
     emptyBoardHelp: "Tap empty cells to record them, and pick a treasure shape from the list below",
@@ -143,8 +143,8 @@ export const messages = defineMessages({
     selectedNotice: ({ height, width }: { height: string | number; width: string | number }) => `Selected a ${width}×${height} treasure.`,
     placementNotice: ({ height, width }: { height: string | number; width: string | number }) => `Select a cell for the ${width}×${height} treasure.`,
     idleNotice: "Select a cell to record an empty cell or a treasure position.",
-    foundCount: ({ count }: { count: number }) => `${number(count)} ${pluralForm("en", count) === "one" ? `treasure` : `treasures`} recorded`,
-    theoreticalRange: ({ maximum, minimum }: { maximum: number; minimum: number }) => `Theoretical: ${number(minimum)}–${number(maximum)}`,
-    shapeCount: ({ count, height, width }: { count: number; height: string | number; width: string | number }) => `${width}×${height} · ${number(count)} ${pluralForm("en", count) === "one" ? `pc` : `pcs`}`,
+    foundCount: ({ count }: { count: number }) => `${formatNumber(count)} ${pluralForm("en", count) === "one" ? `treasure` : `treasures`} recorded`,
+    theoreticalRange: ({ maximum, minimum }: { maximum: number; minimum: number }) => `Theoretical: ${formatNumber(minimum)}–${formatNumber(maximum)}`,
+    shapeCount: ({ count, height, width }: { count: number; height: string | number; width: string | number }) => `${width}×${height} · ${formatNumber(count)} ${pluralForm("en", count) === "one" ? `pc` : `pcs`}`,
   },
 });
