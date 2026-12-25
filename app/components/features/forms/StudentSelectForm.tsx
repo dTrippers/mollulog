@@ -2,8 +2,8 @@ import { ChevronDownIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import hangul from "hangul-js";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Field } from "~/components/primitives";
-import StudentPortrait from "~/components/primitives/StudentPortrait";
 import { cn } from "~/lib/utils";
+import StudentPortrait from "~/components/primitives/StudentPortrait";
 import { useFormGroup } from "./FormGroup";
 
 type Student = {
@@ -13,7 +13,11 @@ type Student = {
 
 function StudentImage({ student, size }: { student: Student; size: string }) {
   return (
-    <StudentPortrait uid={student.uid} alt={student.name} className={cn(size, "rounded-full bg-muted object-cover")} />
+    <StudentPortrait
+      uid={student.uid}
+      alt={student.name}
+      className={cn(size, "rounded-full bg-muted object-cover")}
+    />
   );
 }
 

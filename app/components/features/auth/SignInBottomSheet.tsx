@@ -206,7 +206,9 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
             </span>
           </Button>
         </div>
-        <p className="my-4 text-center text-sm text-muted-foreground">{t.description}</p>
+        <p className="my-4 text-center text-sm text-muted-foreground">
+          {t.description}
+        </p>
       </DialogPanel>
     </Dialog>
   );
