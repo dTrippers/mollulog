@@ -1,3 +1,4 @@
+import type { StudentNameTranslations } from "@dtrippers/mollulog-sdk";
 import { isStudentReleased } from "~/domain/student-release";
 import { graphql } from "~/graphql";
 import type { StudentDirectoryQuery, StudentTerrainAdaptationRank } from "~/graphql/graphql";
@@ -7,6 +8,7 @@ import { toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { type GameText, gameTextValue, toGameText } from "~/lib/game-text";
 import type { SiteLanguage } from "~/lib/site-language";
 import { getForecastReleaseDates, koreanReleaseAt } from "~/models/forecast-release-dates.server";
+import { getEnglishStudentNames } from "~/models/student-name-translations.server";
 import type { Student } from "./student";
 
 /**
@@ -48,8 +50,8 @@ export type StudentDirectoryStudent = DirectoryStudent<GameText, GameText | null
 export type KoreanDirectoryStudent = DirectoryStudent<string, string>;
 
 /**
- * What each language's directory holds. The English one has English texts, a Japanese text where English is missing, and
- * null where both are.
+ * What each language's directory holds. The English one has BAQL's official English texts. Where one is missing, a name
+ * is MolluLog's own English name; any other text, and a name MolluLog has none of, is Japanese, and null without that.
  */
 type DirectoryStudents = { ko: KoreanDirectoryStudent; en: StudentDirectoryStudent };
 
@@ -232,6 +234,29 @@ async function fetchStudentDirectoryFromBaql<Language extends SiteLanguage>(
   return result.data.students.map(DIRECTORY_SOURCES[language].normalize);
 }
 
+/** Whether a name still needs an English one: it is missing or shown in Japanese. */
+function lacksEnglish(name: GameText | null): boolean {
+  return typeof name !== "string";
+}
+
+/** Gives a student and its club MolluLog's English names where BAQL has no official ones. */
+function withEnglishNames(
+  student: CachedDirectoryStudent<StudentDirectoryStudent>,
+  names: StudentNameTranslations,
+): CachedDirectoryStudent<StudentDirectoryStudent> {
+  const { club } = student;
+  const name = lacksEnglish(student.name) ? names.students.get(student.uid) : undefined;
+  const clubName = club && lacksEnglish(club.name) ? names.clubs.get(club.uid) : undefined;
+  const replacedName = name === undefined ? null : gameTextValue(student.name);
+  return {
+    ...student,
+    ...(name === undefined ? {} : { name }),
+    // Search still finds the student by the Japanese name, which comes first as for a student with an official name.
+    ...(replacedName === null ? {} : { altNames: [replacedName, ...student.altNames] }),
+    ...(club && clubName !== undefined ? { club: { ...club, name: clubName } } : {}),
+  };
+}
+
 function readStudentDirectorySource<Language extends SiteLanguage>(
   env: Env,
   language: Language,
@@ -245,6 +270,22 @@ function readStudentDirectorySource<Language extends SiteLanguage>(
     forceRefresh,
     options,
   );
+}
+
+/** The students of a language's directory with their names completed, before the release state is decided. */
+async function readNamedStudents<Language extends SiteLanguage>(
+  env: Env,
+  language: Language,
+  forceRefresh: boolean,
+  options?: Parameters<typeof fetchSourceCached>[4],
+): Promise<CachedDirectoryStudent<DirectoryStudents[Language]>[]> {
+  const [students, names] = await Promise.all([
+    readStudentDirectorySource(env, language, forceRefresh, options),
+    language === "en" ? getEnglishStudentNames(env) : null,
+  ]);
+  if (names === null) return students;
+  // Names are only read for the English directory, whose students these are; TypeScript cannot narrow `Language`.
+  return students.map((student) => withEnglishNames(student, names)) as typeof students;
 }
 
 function toStudentDirectoryStudents<Directory extends StudentDirectoryStudent>(
@@ -266,7 +307,7 @@ export async function syncStudentDirectory<Language extends SiteLanguage = "ko">
   language = "ko" as Language,
 ): Promise<DirectoryStudents[Language][]> {
   const [students, forecastDates] = await Promise.all([
-    readStudentDirectorySource(env, language, forceRefresh, { rejectOnForcedRefresh: true }),
+    readNamedStudents(env, language, forceRefresh, { rejectOnForcedRefresh: true }),
     getForecastReleaseDates(env),
   ]);
   return toStudentDirectoryStudents(students, forecastDates);
@@ -278,7 +319,7 @@ export async function getStudentDirectoryStudents<Language extends SiteLanguage 
   language = "ko" as Language,
 ): Promise<DirectoryStudents[Language][]> {
   const [cachedStudents, forecastDates] = await Promise.all([
-    readStudentDirectorySource(env, language, false),
+    readNamedStudents(env, language, false),
     getForecastReleaseDates(env),
   ]);
   const students = toStudentDirectoryStudents(cachedStudents, forecastDates);

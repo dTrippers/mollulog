@@ -17,6 +17,14 @@ jest.mock("~/models/forecast-release-dates.server", () => ({
   getForecastReleaseDates: () => mockForecastReleaseDates(),
 }));
 
+const mockEnglishNames = jest.fn(async () => ({
+  students: new Map<string, string>(),
+  clubs: new Map<string, string>(),
+}));
+jest.mock("~/models/student-name-translations.server", () => ({
+  getEnglishStudentNames: () => mockEnglishNames(),
+}));
+
 const env = { DISABLE_CACHE: "true" } as unknown as Env;
 
 function rawStudent(overrides: Record<string, unknown> = {}) {
@@ -232,6 +240,52 @@ describe("English student directory source", () => {
       }),
       expect.objectContaining({ name: { value: "サツキ（水着）", language: "ja" } }),
     ]);
+  });
+
+  it("shows MolluLog's English names only where BAQL has none, and keeps the Japanese name for search", async () => {
+    respond(
+      rawEnglishStudent(),
+      rawEnglishStudent({
+        uid: "student-b",
+        localizedName: text("ja", "ヒフミ（レーシング）"),
+        japaneseName: text("ja", "ヒフミ（レーシング）"),
+        club: { uid: "club-b", localizedName: text("en", "Make-Up Work Club") },
+      }),
+    );
+    mockEnglishNames.mockResolvedValueOnce({
+      students: new Map([
+        ["student-a", "Not the official name"],
+        ["student-b", "Hifumi (Racing)"],
+      ]),
+      clubs: new Map([
+        ["club-a", "Genryumon"],
+        ["club-b", "Not the official club"],
+      ]),
+    });
+
+    await expect(getStudentDirectoryStudents(env, true, "en")).resolves.toEqual([
+      expect.objectContaining({
+        name: "Kisaki (Swimsuit)",
+        altNames: ["キサキ（水着）"],
+        club: { uid: "club-a", name: "Genryumon" },
+      }),
+      expect.objectContaining({
+        name: "Hifumi (Racing)",
+        altNames: ["ヒフミ（レーシング）"],
+        club: { uid: "club-b", name: "Make-Up Work Club" },
+      }),
+    ]);
+  });
+
+  it("does not read the English names for the Korean directory, and throws when they cannot be read", async () => {
+    mockEnglishNames.mockClear();
+    respond(rawStudent());
+    await getStudentDirectoryStudents(env, true);
+    expect(mockEnglishNames).not.toHaveBeenCalled();
+
+    respond(rawEnglishStudent());
+    mockEnglishNames.mockRejectedValueOnce(new Error("database unavailable"));
+    await expect(getStudentDirectoryStudents(env, true, "en")).rejects.toThrow("database unavailable");
   });
 
   it("gives null, not the uid or a Korean text, for a value with neither language", async () => {
