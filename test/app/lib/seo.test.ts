@@ -66,8 +66,8 @@ describe("page addresses by language", () => {
   });
 
   it("lists no alternates for a page without English", () => {
-    expect(languageAlternates("/students/10000")).toEqual([]);
-    expect(localizedPageLinks("/students/10000", "ko")).toEqual([canonicalLink("/students/10000")]);
+    expect(languageAlternates("/students/10000/gradings")).toEqual([]);
+    expect(localizedPageLinks("/students/10000/gradings", "ko")).toEqual([canonicalLink("/students/10000/gradings")]);
   });
 
   it("reads the language from the root data and stands on Korean without it", () => {

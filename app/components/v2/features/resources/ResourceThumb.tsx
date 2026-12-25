@@ -1,6 +1,8 @@
 import { type ReactNode, useId, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { resourceCountLabel } from "~/domain/event-shop/utils";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { type ResourceImageType, resourceImageUrl } from "~/models/assets";
 
@@ -38,6 +40,21 @@ const sizeClassName = {
   xl: "size-15",
 } as const;
 
+const messages = defineMessages({
+  ko: {
+    item: "아이템",
+    noImage: "이미지 없음",
+    noImageOf: (name: string) => `${name} 이미지 없음`,
+    showName: (name: string) => `${name} 이름 표시`,
+  },
+  en: {
+    item: "Item",
+    noImage: "No image",
+    noImageOf: (name: string) => `${name}: no image`,
+    showName: (name: string) => `Show the name of ${name}`,
+  },
+});
+
 // Item image thumbnail. Without a known image type or image, a labeled neutral placeholder is shown instead of a guess.
 export function ResourceThumb({
   itemUid,
@@ -54,6 +71,7 @@ export function ResourceThumb({
   labelPlacement = "corner",
   tag,
 }: ResourceThumbProps) {
+  const t = messages[useSiteLanguage()];
   const [nameTooltipOpen, setNameTooltipOpen] = useState(false);
   const lastPointerType = useRef<string | null>(null);
   const nameTooltipId = useId();
@@ -68,10 +86,10 @@ export function ResourceThumb({
   ) : (
     <span
       role="img"
-      aria-label={`${name ?? "아이템"} 이미지 없음`}
+      aria-label={t.noImageOf(name ?? t.item)}
       className="px-1 text-center text-[8px] leading-tight text-v2-fg-tertiary"
     >
-      이미지 없음
+      {t.noImage}
     </span>
   );
   const inset = labelPlacement === "inset";
@@ -117,7 +135,7 @@ export function ResourceThumb({
       {nameTooltip && name ? (
         <button
           type="button"
-          aria-label={`${name} 이름 표시`}
+          aria-label={t.showName(name)}
           aria-expanded={nameTooltipOpen}
           aria-describedby={nameTooltipOpen ? nameTooltipId : undefined}
           title={tooltip ? tooltipText : undefined}

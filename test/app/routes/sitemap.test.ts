@@ -18,7 +18,7 @@ jest.mock("~/models/timeline-content.server", () => ({ getAllTimelineContentsMet
 jest.mock("~/models/timeline-dates.server", () => ({
   applyTimelineDateRule: async (_env: unknown, rows: unknown) => rows,
 }));
-jest.mock("~/models/student", () => ({ getAllStudents: async () => [] }));
+jest.mock("~/models/student", () => ({ getAllStudents: async () => [{ uid: "10000" }] }));
 jest.mock("~/models/raid-season.server", () => ({ getRaidRowSeasonPages: async () => seasonPages }));
 
 import { GUIDE_CONTENT_UPDATED_ON } from "~/domain/recruitment-guide";
@@ -71,6 +71,7 @@ describe("sitemap loader", () => {
       "/guide/recruitment",
       "/utils/raidscore",
       "/students",
+      "/students/10000",
       "/furniture",
       "/story/main",
       "/story/mini",

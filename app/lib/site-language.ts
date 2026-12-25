@@ -36,7 +36,12 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/raids/:raidType/:seasonIndex/combos",
   "/raids/:raidType/:seasonIndex/compare",
   "/raids/:raidType/:seasonIndex/videos",
+  "/students/:id",
+  "/students/:id/statistics",
 ];
+
+/** Screens of their own whose address a parameter of the list above would also match. */
+const UNTRANSLATED_SITE_PATHS: ReadonlySet<string> = new Set(["/students/gradings"]);
 
 // The list holds path segments and parameter names only, so nothing in it needs escaping.
 const englishSitePath = new RegExp(`^(?:${ENGLISH_SITE_PATHS.join("|").replace(/:[^/|]+/g, "[^/]+")})$`);
@@ -76,7 +81,9 @@ export function localizedPath(sitePath: string, language: SiteLanguage): string 
 
 /** Whether the screen at a site path exists in the language. Every screen exists in Korean. */
 export function isSitePathReady(sitePath: string, language: SiteLanguage): boolean {
-  return language === DEFAULT_SITE_LANGUAGE || englishSitePath.test(withoutTrailingSlash(sitePath));
+  if (language === DEFAULT_SITE_LANGUAGE) return true;
+  const path = withoutTrailingSlash(sitePath);
+  return englishSitePath.test(path) && !UNTRANSLATED_SITE_PATHS.has(path);
 }
 
 /** Whether an address of another language leads to the Korean address of the same flow. */

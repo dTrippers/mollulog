@@ -158,7 +158,8 @@ describe("Google search crawler SEO containment", () => {
     expect(requiresSelfCanonical("/raids", "en")).toBe(true);
     expect(requiresSelfCanonical("/raids/grand-assault/31", "en")).toBe(true);
     expect(requiresSelfCanonical("/timelines", "en")).toBe(false);
-    expect(requiresSelfCanonical("/students/10000", "en")).toBe(false);
+    expect(requiresSelfCanonical("/students/10000", "en")).toBe(true);
+    expect(requiresSelfCanonical("/students/10000/gradings", "en")).toBe(false);
   });
 
   it("keeps profiles and pages without English out of the index", () => {

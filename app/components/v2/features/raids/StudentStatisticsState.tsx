@@ -1,9 +1,26 @@
 import { ArrowPathIcon, XCircleIcon } from "@heroicons/react/24/outline";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { Button } from "../../primitives/Button";
 import { Skeleton } from "../../primitives/Skeleton";
 import { StatusNotice } from "../../primitives/StatusNotice";
 
 export type StudentStatisticsStateKind = "loading" | "empty" | "failed";
+
+const messages = defineMessages({
+  ko: {
+    loading: "불러오는 중",
+    empty: "편성된 총력전/대결전 정보가 없어요",
+    failed: "통계를 불러오지 못했어요",
+    retry: "다시 시도",
+  },
+  en: {
+    loading: "Loading",
+    empty: "No Total Assault or Grand Assault entries yet.",
+    failed: "Couldn't load the statistics.",
+    retry: "Try again",
+  },
+});
 
 const legendSkeletonKeys = ["legend-1", "legend-2", "legend-3", "legend-4", "legend-5", "legend-6", "legend-7"];
 const rowSkeletonKeys = {
@@ -39,10 +56,11 @@ export function StudentStatisticsState({
   onRetry: () => void;
   variant?: "screen" | "chart";
 }) {
+  const t = messages[useSiteLanguage()];
   if (state === "loading" && variant === "chart") {
     return (
       <div aria-busy="true">
-        <span role="status" className="sr-only">불러오는 중</span>
+        <span role="status" className="sr-only">{t.loading}</span>
         <ChartCardSkeleton legendWrap />
       </div>
     );
@@ -50,7 +68,7 @@ export function StudentStatisticsState({
   if (state === "loading") {
     return (
       <div aria-busy="true">
-        <span role="status" className="sr-only">불러오는 중</span>
+        <span role="status" className="sr-only">{t.loading}</span>
         <section>
           <div className="mb-2 flex min-h-7 items-center"><Skeleton className="h-4 w-28" /></div>
           <ChartCardSkeleton legendWrap={false} />
@@ -75,14 +93,14 @@ export function StudentStatisticsState({
     );
   }
   if (state === "empty") {
-    return <p className="rounded-lg bg-v2-surface p-v2-block-p text-sm leading-[1.43] text-v2-fg-secondary">편성된 총력전/대결전 정보가 없어요</p>;
+    return <p className="rounded-lg bg-v2-surface p-v2-block-p text-sm leading-[1.43] text-v2-fg-secondary">{t.empty}</p>;
   }
   return (
     <div className="rounded-lg bg-v2-surface p-v2-block-p">
-      <StatusNotice className="[&>svg]:hidden" tone="danger" action={<Button className="-my-1" variant="text" size="sm" onClick={onRetry}><ArrowPathIcon className="size-3.5" aria-hidden="true" />다시 시도</Button>}>
+      <StatusNotice className="[&>svg]:hidden" tone="danger" action={<Button className="-my-1" variant="text" size="sm" onClick={onRetry}><ArrowPathIcon className="size-3.5" aria-hidden="true" />{t.retry}</Button>}>
         <span className="relative block pl-6 leading-[1.43]">
           <XCircleIcon className="absolute top-0.5 left-0 size-4 text-v2-danger" aria-hidden="true" />
-          통계를 불러오지 못했어요
+          {t.failed}
         </span>
       </StatusNotice>
     </div>

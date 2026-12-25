@@ -19,6 +19,8 @@ import { storyMessages } from "~/routes/story._components/story-messages";
 import { meta as storyGroupMeta } from "~/routes/story.group";
 import { meta as storyMainMeta } from "~/routes/story.main";
 import { meta as storyMiniMeta } from "~/routes/story.mini";
+import { meta as studentMeta } from "~/routes/students.$id";
+import { meta as studentStatisticsMeta } from "~/routes/students.$id.statistics";
 import { meta as unauthorizedMeta } from "~/routes/unauthorized";
 import { meta as raidScoreMeta } from "~/routes/utils.raidscore";
 
@@ -52,6 +54,8 @@ const SCREEN_META: Record<string, (args: never) => unknown> = {
 
 // The season screens of the list are patterns, and all of them take the description of their layout.
 const RAID_SEASON_PATTERN = "/raids/:raidType/:seasonIndex";
+// The student screens too: the layout describes the overview, and the statistics screen describes itself.
+const STUDENT_PATTERN = "/students/:id";
 
 // The home is the one screen whose English address has no path after the language.
 const englishAddress = (pathname: string) => `https://mollulog.net/en${pathname === "/" ? "" : pathname}`;
@@ -63,7 +67,9 @@ function metaOf(pathname: string, language: "ko" | "en"): MetaDescriptor[] {
 
 describe("English screens", () => {
   it("covers every screen of the English list but the student directory", () => {
-    const covered = ENGLISH_SITE_PATHS.filter((path) => path !== "/students" && !path.startsWith(RAID_SEASON_PATTERN));
+    const covered = ENGLISH_SITE_PATHS.filter(
+      (path) => path !== "/students" && !path.startsWith(RAID_SEASON_PATTERN) && !path.startsWith(STUDENT_PATTERN),
+    );
     expect(Object.keys(SCREEN_META).sort()).toEqual(covered.sort());
   });
 
@@ -86,6 +92,34 @@ describe("English screens", () => {
         matches: [{ id: "root", loaderData: { language } }],
       } as never) as MetaDescriptor[];
     expect(JSON.stringify(meta("en"))).not.toMatch(HANGUL);
+    for (const [language, address] of [
+      ["en", `https://mollulog.net/en${pathname}`],
+      ["ko", `https://mollulog.net${pathname}`],
+    ] as const) {
+      expect(meta(language)).toContainEqual(expect.objectContaining({ rel: "canonical", href: address }));
+      expect(meta(language)).toContainEqual(expect.objectContaining({ rel: "alternate", hrefLang: "en" }));
+    }
+  });
+
+  it.each(
+    ENGLISH_SITE_PATHS.filter((path) => path.startsWith(STUDENT_PATTERN)),
+  )("describes %s in each language, with its own canonical address", (pattern) => {
+    const pathname = pattern.replace(":id", "10131");
+    const student = { uid: "10131", name: "미카(수영복)", familyName: "미소노" };
+    const meta = (language: "ko" | "en") => {
+      const matches = [{ id: "root", loaderData: { language } }];
+      const data =
+        pattern === STUDENT_PATTERN
+          ? { student, english: language === "en" ? { name: "Mika (Swimsuit)" } : null }
+          : {
+              primaryStudentUid: "10131",
+              studentMeta: language === "en" ? { name: "Mika (Swimsuit)", familyName: null } : student,
+            };
+      const describe = pattern === STUDENT_PATTERN ? studentMeta : studentStatisticsMeta;
+      return describe({ data, location: { pathname }, matches } as never) as MetaDescriptor[];
+    };
+    expect(JSON.stringify(meta("en"))).not.toMatch(HANGUL);
+    expect(JSON.stringify(meta("en"))).toContain("Mika (Swimsuit)");
     for (const [language, address] of [
       ["en", `https://mollulog.net/en${pathname}`],
       ["ko", `https://mollulog.net${pathname}`],

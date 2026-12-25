@@ -1,5 +1,6 @@
 // The English names of the bosses and students on the raid screens. A Korean page reads its names with the data itself,
 // so it reads nothing here.
+import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import type { RaidPartyStudentMap } from "~/domain/raid-party";
 import { gameTextLang, gameTextValue } from "~/lib/game-text";
 import type { GameTextLanguage } from "~/lib/game-text";
@@ -28,6 +29,22 @@ export async function loadRaidBossNaming(
       raidBoss: { ...raid.raidBoss, name: gameTextValue(name), nameLanguage: gameTextLang(name) },
     };
   };
+}
+
+/**
+ * `loadRaidBossNaming` for a screen that shows more than boss names: a failed read leaves only the names out.
+ */
+export async function loadRaidBossNamingOrUnavailable(
+  env: Env,
+  language: SiteLanguage,
+  onError: (error: unknown) => void,
+): Promise<<Raid extends NamedRaid>(raid: Raid) => NamedRaidBoss<Raid>> {
+  try {
+    return await loadRaidBossNaming(env, language);
+  } catch (error) {
+    onError(error);
+    return (raid) => ({ ...raid, raidBoss: { ...raid.raidBoss, name: NAME_UNAVAILABLE } });
+  }
 }
 
 /**

@@ -24,17 +24,50 @@ import {
   ScreenTabs,
   V2Page,
 } from "~/components/v2/layout";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { type EnglishStudentHeader, englishName, localizeStudentHeader } from "~/domain/student-english-texts";
 import { isStudentNotFoundError } from "~/lib/baql/errors";
 import { toUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
-import { canonicalLink, socialMeta } from "~/lib/seo";
-import { positionLocale, schoolNameLocale, tacticRoleLocale } from "~/locales/ko";
+import { defineMessages } from "~/lib/messages";
+import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { isSitePathReady, parseSiteAddress } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
+import { schoolNameLocale } from "~/locales/ko";
 import { getStudentHeader } from "~/models/student";
+import { getEnglishStudentHeader } from "~/models/student-english.server";
 import { formatStudentFullName } from "~/models/student-name";
 import type { TimelineContent } from "~/models/timeline-content";
 import { findEventsForRecruitmentStudent, groupTimelineContentsByRecruitmentGroupUid } from "~/models/timeline-content";
 import { StudentDetailErrorBoundary } from "./students.$id._components/StudentDetailErrorBoundary";
+
+const messages = defineMessages({
+  ko: {
+    list: "학생 목록",
+    scanner: "영상 인식기",
+    scannerShort: "인식기",
+    info: "학생 정보",
+    statistics: "편성/통계",
+    gradings: "평가",
+    fallbackTitle: "학생 정보",
+    title: (fullName: string) => `${fullName} - 블루 아카이브 학생 스킬·평가·통계`,
+    description: (name: string) =>
+      `블루 아카이브 ${name}의 프로필, 스킬, 성장도별 능력치와 총력전·대결전 통계 및 평가를 확인해보세요.`,
+  },
+  en: {
+    list: "Students",
+    scanner: "Game Screen Scanner",
+    scannerShort: "Scanner",
+    info: "Info",
+    statistics: "Usage Stats",
+    gradings: "Reviews",
+    fallbackTitle: "Student Info",
+    title: (fullName: string) => `${fullName} - Blue Archive Student Skills, Reviews & Stats`,
+    description: (name: string) =>
+      `Check ${name}'s Blue Archive profile, skills, stats by growth level, reviews, and Total Assault and Grand Assault usage on the Japanese server.`,
+  },
+});
 
 /**
  * Restricts the events shown on a student's page to the ones actually listing that student,
@@ -86,7 +119,7 @@ export function getStudentRelevantTimelineContents(
   return [...byUid.values()];
 }
 
-export const loader = async ({ params, context }: LoaderFunctionArgs) => {
+export const loader = async ({ params, context, request }: LoaderFunctionArgs) => {
   const uid = params.id;
   if (!uid) {
     throw routeError(404, "student.not_found", "해당하는 학생 정보가 없어요");
@@ -96,6 +129,13 @@ export const loader = async ({ params, context }: LoaderFunctionArgs) => {
     route: "students.$id.loader",
     studentUid: uid,
   });
+  // The English texts follow the language of the address: the reviews under `/en` show the Korean header, and moving
+  // from there to another tab keeps what this loader returned.
+  const address = parseSiteAddress(new URL(request.url).pathname);
+  const englishPromise =
+    address.language === "en"
+      ? getEnglishStudentHeader(env, uid).catch((error: unknown) => ({ error }))
+      : Promise.resolve(null);
 
   let student: Awaited<ReturnType<typeof getStudentHeader>>;
   try {
@@ -116,28 +156,47 @@ export const loader = async ({ params, context }: LoaderFunctionArgs) => {
     throw routeError(404, "student.not_found", "해당하는 학생 정보가 없어요");
   }
 
+  let english: EnglishStudentHeader | null = null;
+  const englishResult = await englishPromise;
+  if (englishResult && "error" in englishResult) {
+    logger.error("Failed to load English student header", englishResult.error);
+    // A screen that is still in Korean shows none of these texts, so it stays.
+    if (isSitePathReady(address.sitePath.replace(/\.data$/, ""), "en")) {
+      throw routeError(500, "student.load_failed", "학생 정보를 불러오지 못했어요");
+    }
+  } else {
+    english = englishResult;
+  }
+
   return {
     student: {
       ...student,
       releaseAt: student.releaseAt ? toUtcIso(student.releaseAt) : null,
     },
+    english,
   };
 };
 
-export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
+export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) => {
+  const addressLanguage = metaSiteLanguage(matches);
+  const language = isSitePathReady(location.pathname, addressLanguage) ? addressLanguage : "ko";
+  const t = messages[language];
   if (!data) {
-    return [{ title: "학생 정보 | 몰루로그" }];
+    return [{ title: `${t.fallbackTitle} | ${SITE_NAMES[language]}` }];
   }
 
-  const { student } = data;
-  const studentFullName = formatStudentFullName(student);
-  const title = `${studentFullName} - 블루 아카이브 학생 스킬·평가·통계`;
-  const description = `블루 아카이브 ${student.name}의 프로필, 스킬, 성장도별 능력치와 총력전·대결전 통계 및 평가를 확인해보세요.`;
+  const { student, english } = data;
+  const names =
+    language === "en"
+      ? { fullName: englishName(english?.name).name, name: englishName(english?.name).name }
+      : { fullName: formatStudentFullName(student), name: student.name };
+  const title = t.title(names.fullName);
+  const description = t.description(names.name);
   return [
-    { title: `${title} | 몰루로그` },
+    { title: `${title} | ${SITE_NAMES[language]}` },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
-    canonicalLink(location.pathname),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
@@ -148,21 +207,39 @@ export type StudentDetailPageContext = Awaited<ReturnType<typeof loader>>;
 export default function StudentDetailPage() {
   const loaderData = useLoaderData<typeof loader>();
   const { pathname } = useLocation();
-  const { student } = loaderData;
+  const language = useSiteLanguage();
+  const t = messages[language];
+  if (language === "en" && !loaderData.english) return <StudentDetailErrorBoundary />;
+
+  const localized =
+    language === "en" && loaderData.english
+      ? localizeStudentHeader(loaderData.student, loaderData.english)
+      : null;
+  const student = localized?.student ?? loaderData.student;
+  const languages = localized?.languages;
+  // The English site shows the given name alone, as the student list does.
+  const fullName = language === "en" ? student.name : formatStudentFullName(student);
   const title = (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-[10px] gap-y-1">
-      <span className="break-words">{student.name}</span>
+      <span className="break-words" lang={languages?.name}>{student.name}</span>
       <StudentFormSwitch student={student} />
     </span>
   );
-  const fullName = formatStudentFullName(student);
+  const school = language === "en" ? gameTerms.en.schoolShort[student.school] : schoolNameLocale[student.school];
+  const schoolYear = student.catalog?.profile.schoolYear;
   const headerMeta = (
     <div className="flex min-w-0 flex-col gap-1">
-      <p>{[schoolNameLocale[student.school], student.catalog?.profile.schoolYear].filter(Boolean).join(" · ")}</p>
+      {languages?.schoolYear ? (
+        <p>
+          {school} · <span lang={languages.schoolYear}>{schoolYear}</span>
+        </p>
+      ) : (
+        <p>{[school, schoolYear].filter(Boolean).join(" · ")}</p>
+      )}
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
         <AttributeStripes attackType={student.attackType} defenseType={student.defenseType} role={student.role} />
         <span className="text-xs text-v2-fg-secondary">
-          {positionLocale[student.position]} · {tacticRoleLocale[student.tacticRole]}
+          {gameTerms[language].position[student.position]} · {gameTerms[language].tacticRole[student.tacticRole]}
         </span>
       </div>
       {student.catalog?.terrainAdaptations ? (
@@ -172,7 +249,7 @@ export default function StudentDetailPage() {
   );
   const header = {
     title,
-    back: { title: "학생 목록", to: "/students" },
+    back: { title: t.list, to: "/students" },
     media: <StudentThumb studentUid={student.uid} name={fullName} variant={null} showCaption={false} headerPortrait portraitAlt={fullName} />,
     meta: headerMeta,
   };
@@ -184,11 +261,12 @@ export default function StudentDetailPage() {
         to: `https://schaledb.com/student/${student.schaleDbId}`,
       }
     : null;
-  const videoLink = { key: "scanner", title: "영상 인식기", Icon: VideoCameraIcon, to: "/scanner/student" };
+  const videoLink = { key: "scanner", title: t.scanner, Icon: VideoCameraIcon, to: "/scanner/student" };
   const mobileLinks = [
     ...(schaleDbLink ? [{ ...schaleDbLink, shortTitle: "SchaleDB" }] : []),
-    { ...videoLink, shortTitle: "인식기" },
+    { ...videoLink, shortTitle: t.scannerShort },
   ];
+  const standing = { uid: student.uid, name: fullName };
 
   return (
     <V2Page width="reading-columns">
@@ -196,28 +274,28 @@ export default function StudentDetailPage() {
         <PageHeader {...header} stackedOnly />
       </div>
       <PageStackedSummary>
-        <StudentProfileFacts student={student} compact standing={{ uid: student.uid, name: fullName }} />
+        <StudentProfileFacts student={student} languages={languages} compact standing={standing} />
       </PageStackedSummary>
       <PageToolbar>
         <ScreenTabs
           items={[
             {
               key: "info",
-              text: "학생 정보",
+              text: t.info,
               Icon: InformationCircleIcon,
               link: `/students/${student.uid}`,
               active: pathname === `/students/${student.uid}`,
             },
             {
               key: "stats",
-              text: "편성/통계",
+              text: t.statistics,
               Icon: ChartBarIcon,
               link: `/students/${student.uid}/statistics`,
               active: pathname === `/students/${student.uid}/statistics`,
             },
             {
               key: "gradings",
-              text: "평가",
+              text: t.gradings,
               Icon: ChatBubbleOvalLeftIcon,
               link: `/students/${student.uid}/gradings`,
               active: pathname === `/students/${student.uid}/gradings` || pathname === `/students/${student.uid}/grade`,
@@ -227,7 +305,7 @@ export default function StudentDetailPage() {
       </PageToolbar>
       <PageAside>
         <PageAsideHeader {...header} />
-        <StudentProfileFacts student={student} standing={{ uid: student.uid, name: fullName }} />
+        <StudentProfileFacts student={student} languages={languages} standing={standing} />
         <AsideLinks items={[...(schaleDbLink ? [schaleDbLink] : []), videoLink]} />
       </PageAside>
       <MobileActionBar links={pathname.endsWith("/grade") ? [] : mobileLinks} />

@@ -2,6 +2,7 @@ import { QuestionMarkCircleIcon } from "@heroicons/react/24/outline";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { annotateKnowledgeDescriptionParts, annotateKnowledgeText } from "~/domain/knowledge-annotation";
 import type { KnowledgeAnnotationSegment, PublicKnowledgeEntry } from "~/models/knowledge-entry";
 
@@ -138,6 +139,8 @@ function KnowledgeTermTrigger({ termText, entry }: { termText: string; entry: Pu
   const closeTimerRef = useRef<number | null>(null);
   const suppressReturnFocusOpenRef = useRef(false);
   const popoverId = useId();
+  // Term explanations are written in Korean on both sites.
+  const entryLang = useSiteLanguage() === "ko" ? undefined : "ko";
   const [open, setOpen] = useState(false);
 
   useEffect(() => () => {
@@ -210,6 +213,7 @@ function KnowledgeTermTrigger({ termText, entry }: { termText: string; entry: Pu
       >
         <div
           id={popoverId}
+          lang={entryLang}
           onPointerEnter={cancelClose}
           onPointerLeave={(event) => {
             if (event.pointerType === "mouse" || event.pointerType === "pen") scheduleClose();

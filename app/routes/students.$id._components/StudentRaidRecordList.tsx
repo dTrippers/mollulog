@@ -1,11 +1,15 @@
 import { PhotoIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { raidSeasonPagePath } from "~/domain/raid";
 import type { Defense } from "~/graphql/graphql";
 import { formatInstantPeriod, type UtcIsoString } from "~/lib/date-time";
-import { defenseTypeLocale, difficultyLocale, raidTypeLocale, tacticRoleLocale, terrainLocale } from "~/locales/ko";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
 import { bossImageUrl } from "~/models/assets";
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import type { RaidType, TacticRole, Terrain } from "~/models/content.d";
@@ -27,6 +31,8 @@ export type StudentRaidRecord = {
     raidType: RaidType;
     seasonIndex: number;
     name: string | null;
+    /** Set when the boss name is not in the language of the page. */
+    nameLang?: GameTextLanguage;
     boss: string;
     startAt: UtcIsoString;
     endAt: UtcIsoString;
@@ -39,14 +45,47 @@ export type StudentRaidRecord = {
 type RecordMode = "all" | "own" | "assist";
 export type StudentFormLabel = { uid: string; name: string; tacticRole: TacticRole };
 
+const messages = defineMessages({
+  ko: {
+    title: "총력전/대결전 상세 기록",
+    empty: "100회를 초과해 편성된 총력전/대결전 정보가 없어요",
+    collapse: "접기",
+    showMore: "더 보기",
+    form: "폼",
+    currentForm: " 현재 폼",
+    mode: "집계 대상",
+    all: "전체",
+    own: "모집",
+    assist: "조력",
+    weapon: (level: number) => `고유 ${level}`,
+    people: (count: string) => `${count}명`,
+  },
+  en: {
+    title: "Total Assault and Grand Assault Records",
+    empty: "No Total Assault or Grand Assault season with more than 100 entries.",
+    collapse: "Show less",
+    showMore: "Show more",
+    form: "Form",
+    currentForm: ", current form",
+    mode: "Entries counted",
+    all: "All",
+    own: "Own",
+    assist: "Assist",
+    weapon: (level: number) => `Exclusive Weapon ${level}`,
+    people: (count: string) => count,
+  },
+});
+
 export function buildFormUsageItems({
   forms,
   usage,
   currentStudentUid,
+  language = "ko",
 }: {
   forms: StudentFormLabel[];
   usage: StudentRaidRecord["formUsage"];
   currentStudentUid: string;
+  language?: SiteLanguage;
 }) {
   if (forms.length < 2) return [];
 
@@ -57,7 +96,7 @@ export function buildFormUsageItems({
     return formUsage && formUsage.partyCount > 0
       ? [{
           studentUid: form.uid,
-          label: sameName ? tacticRoleLocale[form.tacticRole] : form.name,
+          label: sameName ? gameTerms[language].tacticRole[form.tacticRole] : form.name,
           ratio: formUsage.ratio,
           current: form.uid === currentStudentUid,
         }]
@@ -69,7 +108,7 @@ export function buildFormUsageItems({
       usedForms.some((otherForm) => otherForm.studentUid !== form.studentUid && otherForm.ratio > 0) &&
       Math.round(form.ratio * 1000) >= 1000
         ? ">99.9%"
-        : formatUsagePercent(form.ratio),
+        : formatUsagePercent(form.ratio, language),
   }));
 }
 
@@ -94,6 +133,7 @@ export function StudentRaidRecordList({
   forms: StudentFormLabel[];
   currentStudentUid: string;
 }) {
+  const t = messages[useSiteLanguage()];
   const timeZone = useDisplayTimeZone();
   const visible = showMore ? records : records.slice(0, 5);
   // A raid type without season pages, such as allied, shows its name without a link.
@@ -106,11 +146,11 @@ export function StudentRaidRecordList({
   return (
     <section className="mt-6" aria-labelledby="student-raid-records-title">
       <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
-        <h2 id="student-raid-records-title" className="text-base leading-[1.4] font-semibold text-v2-fg">총력전/대결전 상세 기록</h2>
+        <h2 id="student-raid-records-title" className="text-base leading-[1.4] font-semibold text-v2-fg">{t.title}</h2>
         <SortControl mode="direction" direction={sortDirection} onDirectionChange={onSortDirectionChange} />
       </div>
       {records.length === 0 ? (
-        <p className="rounded-lg bg-v2-surface p-v2-block-p text-sm leading-[1.43] text-v2-fg-secondary">100회를 초과해 편성된 총력전/대결전 정보가 없어요</p>
+        <p className="rounded-lg bg-v2-surface p-v2-block-p text-sm leading-[1.43] text-v2-fg-secondary">{t.empty}</p>
       ) : (
         <div className="grid gap-2 md:grid-cols-2 md:gap-3">
           {visible.map((record) => (
@@ -120,7 +160,7 @@ export function StudentRaidRecordList({
       )}
       {records.length > 5 ? (
         <button type="button" className="mt-2 inline-flex min-h-7 items-center rounded-md px-2 text-xs leading-[1.43] text-v2-fg-secondary hover:bg-v2-hover v2-interaction-transition" onClick={() => onShowMoreChange(!showMore)}>
-          {showMore ? "접기" : "더 보기"}
+          {showMore ? t.collapse : t.showMore}
         </button>
       ) : null}
     </section>
@@ -128,13 +168,16 @@ export function StudentRaidRecordList({
 }
 
 function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid }: { record: StudentRaidRecord; timeZone: string; detailHref: string | null; forms: StudentFormLabel[]; currentStudentUid: string }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const terms = gameTerms[language];
   const [mode, setMode] = useState<RecordMode>("all");
   const { raid } = record;
-  const recordEyebrow = [raidTypeLocale[raid.raidType], raid.difficulty ? difficultyLocale[raid.difficulty] : null].filter(Boolean).join(" · ");
+  const recordEyebrow = [terms.raidType[raid.raidType], raid.difficulty ? terms.difficulty[raid.difficulty] : null].filter(Boolean).join(" · ");
   const recordMetadata = [
     formatRaidRecordDateRange(raid.startAt, raid.endAt, timeZone),
-    terrainLocale[raid.terrain],
-    defenseTypeLocale[raid.defenseType],
+    terms.terrain[raid.terrain],
+    terms.defenseType[raid.defenseType],
   ].join(" · ");
   const totalCount = record.slotsCount + record.assistsCount;
   const tierCounts = new Map<number, number>();
@@ -148,7 +191,7 @@ function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid
   };
   const href = detailHref && detailHref + (raid.raidType === "elimination" && !detailHref.includes("?") ? `?${new URLSearchParams({ defenseType: raid.defenseType })}` : "");
   const maxCount = Math.max(...tierCounts.values(), 1);
-  const formUsageItems = buildFormUsageItems({ forms, usage: record.formUsage, currentStudentUid });
+  const formUsageItems = buildFormUsageItems({ forms, usage: record.formUsage, currentStudentUid, language });
 
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-lg bg-v2-surface p-v2-block-p">
@@ -157,32 +200,32 @@ function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid
         <div className="min-w-0 flex-1">
           <p className="text-xs leading-[1.43] text-v2-fg-secondary">{recordEyebrow}</p>
           {href ? (
-            <Link to={href} {...getV2LinkTransitionProps("crossfade")} className="block truncate text-base leading-[1.4] font-semibold text-v2-fg underline decoration-transparent hover:decoration-current v2-interaction-transition">
+            <Link to={href} lang={raid.nameLang} {...getV2LinkTransitionProps("crossfade")} className="block truncate text-base leading-[1.4] font-semibold text-v2-fg underline decoration-transparent hover:decoration-current v2-interaction-transition">
               {raid.name}
             </Link>
           ) : (
-            <p className="truncate text-base leading-[1.4] font-semibold text-v2-fg">{raid.name}</p>
+            <p lang={raid.nameLang} className="truncate text-base leading-[1.4] font-semibold text-v2-fg">{raid.name}</p>
           )}
           <p className="text-xs leading-[1.43] text-v2-fg-tertiary tabular-nums">{recordMetadata}</p>
         </div>
       </div>
       {formUsageItems.length > 0 ? (
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs leading-[1.43] tabular-nums">
-          <span className="text-v2-fg-tertiary">폼</span>
+          <span className="text-v2-fg-tertiary">{t.form}</span>
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
             {formUsageItems.map((item, index) => (
               <span key={item.studentUid} className={cn("whitespace-nowrap text-v2-fg-secondary", item.current && "font-medium text-v2-fg")}>
-                {item.label} {item.percent}{item.current ? <span className="sr-only"> 현재 폼</span> : null}{index < formUsageItems.length - 1 ? <span className="text-v2-fg-tertiary"> · </span> : null}
+                {item.label} {item.percent}{item.current ? <span className="sr-only">{t.currentForm}</span> : null}{index < formUsageItems.length - 1 ? <span className="text-v2-fg-tertiary"> · </span> : null}
               </span>
             ))}
           </span>
         </p>
       ) : null}
       <fieldset className="min-w-0 border-0 p-0">
-        <legend className="sr-only">집계 대상</legend>
+        <legend className="sr-only">{t.mode}</legend>
         <div className="inline-flex max-w-full gap-0.5 rounded-md bg-v2-inset p-0.5">
           {(["all", "own", "assist"] as const).map((item) => {
-            const label = item === "all" ? "전체" : item === "own" ? "모집" : "조력";
+            const label = t[item];
             return (
               <button
                 key={item}
@@ -206,12 +249,12 @@ function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid
         {Array.from({ length: maxTier - 2 }, (_, index) => maxTier - index).map((tier) => (
           <div key={tier} className="grid grid-cols-[2.25rem_minmax(0,1fr)_3.75rem] items-center gap-x-2">
             <dt className="inline-flex items-center gap-1 text-v2-fg">
-              {tier > 5 ? <span role="img" aria-label={`고유 ${tier - 5}`} className="inline-flex items-center gap-1"><img src="/icons/exclusive_weapon.png" alt="" className="size-3.5" /><span aria-hidden="true">{tier - 5}</span></span> : <span>★{tier}</span>}
+              {tier > 5 ? <span role="img" aria-label={t.weapon(tier - 5)} className="inline-flex items-center gap-1"><img src="/icons/exclusive_weapon.png" alt="" className="size-3.5" /><span aria-hidden="true">{tier - 5}</span></span> : <span>★{tier}</span>}
             </dt>
             <dd className="h-1.5 overflow-hidden rounded-full bg-v2-inset">
               <span className="block h-full rounded-full" style={{ width: `${((tierCounts.get(tier) ?? 0) / maxCount) * 100}%`, backgroundColor: TIER_COLORS[formatTierKey(tier)] }} />
             </dd>
-            <dd className="whitespace-nowrap text-right text-v2-fg-secondary tabular-nums">{(tierCounts.get(tier) ?? 0).toLocaleString()}명</dd>
+            <dd className="whitespace-nowrap text-right text-v2-fg-secondary tabular-nums">{t.people((tierCounts.get(tier) ?? 0).toLocaleString())}</dd>
           </div>
         ))}
       </dl>

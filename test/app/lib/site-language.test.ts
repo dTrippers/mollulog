@@ -73,6 +73,8 @@ describe("screens that exist in English", () => {
       "/raids/:raidType/:seasonIndex/combos",
       "/raids/:raidType/:seasonIndex/compare",
       "/raids/:raidType/:seasonIndex/videos",
+      "/students/:id",
+      "/students/:id/statistics",
     ]);
   });
 
@@ -100,11 +102,17 @@ describe("screens that exist in English", () => {
   it("matches the exact screen, with or without a trailing slash", () => {
     expect(isSitePathReady("/students", "en")).toBe(true);
     expect(isSitePathReady("/students/", "en")).toBe(true);
-    expect(isSitePathReady("/students/10000", "en")).toBe(false);
+    expect(isSitePathReady("/students/10000", "en")).toBe(true);
+    expect(isSitePathReady("/students/10000/statistics", "en")).toBe(true);
+    expect(isSitePathReady("/students/10000/gradings", "en")).toBe(false);
+    expect(isSitePathReady("/students/10000/grade", "en")).toBe(false);
+    // The list of all reviews has the shape of a student's page and is not one.
+    expect(isSitePathReady("/students/gradings", "en")).toBe(false);
     expect(isSitePathReady("/", "en")).toBe(true);
     expect(isSitePathReady("/community", "en")).toBe(false);
     expect(siteLanguagesOf("/students")).toEqual(["ko", "en"]);
-    expect(siteLanguagesOf("/students/10000")).toEqual(["ko"]);
+    expect(siteLanguagesOf("/students/10000")).toEqual(["ko", "en"]);
+    expect(siteLanguagesOf("/students/gradings")).toEqual(["ko"]);
   });
 
   it("has every screen in Korean", () => {
