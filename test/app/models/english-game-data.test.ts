@@ -131,4 +131,18 @@ describe("English game data", () => {
     expect(sentQuery()).toContain("localizedName(languages: [en, ja])");
     expect(mockCacheKeys).toEqual([expect.stringContaining("all:en")]);
   });
+
+  it("names a boss also under the uid other schedules give it", async () => {
+    answer({
+      raidBosses: {
+        nodes: [{ uid: "nightmare_train", localizedName: { value: "悪夢急行", language: "ja" } }],
+      },
+    });
+    const name = { value: "悪夢急行", language: "ja" };
+
+    await expect(getEnglishRaidBossNames(env)).resolves.toEqual([
+      { uid: "nightmare_train", name },
+      { uid: "nightmare", name },
+    ]);
+  });
 });

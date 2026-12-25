@@ -48,15 +48,15 @@ const messages = defineMessages({
     clear: "구간 해제",
   },
   en: {
-    failed: "Couldn't load the stats for this range",
+    failed: "Couldn't load the stats for this range.",
     retry: "Try again",
     noWholeStats: "There are no detailed stats for this season.",
     noRangeStats: "There are no detailed stats for the selected range.",
     share: (share: string) => `${share} of all records`,
     partyCount: "Team Count",
     topStudents: "Most Used Students",
-    topCombos: "Most Used Combos",
-    partyLabel: (combo: number, party: number) => `Combo ${combo}, team ${party}`,
+    topCombos: "Most Used Comps",
+    partyLabel: (combo: number, party: number) => `Comp ${combo}, team ${party}`,
     students: "Student Meta →",
     rangeStudents: "Student Meta for this range →",
     ranks: "Top Teams →",
@@ -183,7 +183,7 @@ export function RaidRangeSnapshot({
                     "grid items-center gap-2",
                     language === "ko"
                       ? "grid-cols-[3.5rem_minmax(0,1fr)_3.5rem]"
-                      : "grid-cols-[4rem_minmax(0,1fr)_3.5rem]",
+                      : "grid-cols-[4.25rem_minmax(0,1fr)_3.5rem]",
                   )}
                 >
                   <span className="text-sm text-v2-fg-secondary">{bucket.label}</span>

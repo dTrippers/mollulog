@@ -53,10 +53,10 @@ const messages = defineMessages({
     teams: "Teams",
     videos: "Videos",
     guides: "Strategies",
-    strategyVideos: "Strategy Videos",
+    strategyVideos: "Raid Videos",
     viewAll: "View all",
-    videosFailed: "Couldn't load strategy videos.",
-    noVideos: "No strategy videos with team details yet.",
+    videosFailed: "Couldn't load raid videos.",
+    noVideos: "No raid videos with team details yet.",
   },
 });
 

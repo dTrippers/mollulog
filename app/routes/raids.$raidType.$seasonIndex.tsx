@@ -86,16 +86,16 @@ const messages = defineMessages({
     metaTitle: (raid: { type: string; season: number; boss: string | null | undefined; year: number; month: number }) =>
       `${[raid.type, `#${raid.season}`, raid.boss].filter(Boolean).join(" ")} (${englishMonth(raid.year, raid.month)})`,
     metaDescription: (raid: { name: string; year: number; month: number; held: boolean }) =>
-      `Top ranks, student stats and strategy videos for the ${raid.name} held ${raid.held ? "" : "from "}in ${englishMonth(raid.year, raid.month)} on the Korean server.`,
+      `Top ranks and student stats from the Japanese server, plus raid videos, for ${raid.name}, ${raid.held ? "held on" : "coming to"} the Korean server in ${englishMonth(raid.year, raid.month)}.`,
     raids: "Total / Grand Assault",
     reload: "Reload",
     futures: "Content Forecast",
     pageTitle: (boss: string | null | undefined, type: string) => [boss, type].filter(Boolean).join(" "),
-    pageDescription: "Teams, stats and strategy videos for Total Assault and Grand Assault.",
+    pageDescription: "Teams and stats from the Japanese server, plus raid videos. Dates follow the Korean server.",
     screens: {
       overview: "Season Overview",
       students: "Student Meta",
-      combos: "Popular Combos",
+      combos: "Popular Comps",
       ranks: "Top Teams",
       compare: "Season Comparison",
     },
@@ -103,10 +103,10 @@ const messages = defineMessages({
     currentRaid: (type: string) => `Go to the current ${type} →`,
     videos: "Collected Videos",
     videosShort: "Videos",
-    guides: "Strategy Videos",
+    guides: "Strategies & Videos",
     guidesShort: "Strategies",
     youtube: "Search YouTube",
-    guideLinks: "Strategies & Videos",
+    guideLinks: "Guides & Videos",
   },
 });
 

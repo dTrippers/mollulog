@@ -37,7 +37,7 @@ import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import type { RaidType } from "~/models/content.d";
 import { getAllStudentsMap } from "~/models/student";
-import { localizeRaidStudents } from "~/views/raid-names";
+import { loadRaidStudentNaming } from "~/views/raid-names";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/RaidUnavailableState";
@@ -100,7 +100,7 @@ const messages = defineMessages({
     averagePartyCount: "Average Team Count",
     cutlineChange: "Cutoff Changes",
     usageChange: "Student Usage Changes",
-    basis: "Comparison Basis",
+    basis: "Comparison basis",
     allRecords: "All Records",
     basisOnly: (difficulty: string) => `${difficulty} Only`,
     sort: "Sort",
@@ -113,9 +113,9 @@ const messages = defineMessages({
     moverNote:
       "New and dropped are based on each season's list of most used students. Students outside the list count as 0%.",
     fromHint: (season: string, difficulties: string, basis: string) =>
-      `${season} only has ${difficulties} clears, so “${basis}” compares without the difference in difficulty.`,
+      `${season} only has ${difficulties} clears, so “${basis}” compares within the same difficulty.`,
     currentHint: (difficulties: string, basis: string) =>
-      `The current season only has ${difficulties} clears, so “${basis}” compares without the difference in difficulty.`,
+      `The current season only has ${difficulties} clears, so “${basis}” compares within the same difficulty.`,
     noClears: "No clear data.",
     noCutlines: "No cutoff data.",
     noPartyCounts: "No team count data.",
@@ -133,12 +133,11 @@ const messages = defineMessages({
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   assertRaidSeasonPageType(params.raidType);
   const { env } = context.cloudflare;
-  const rawAllStudents = await getAllStudentsMap(env, true);
-  const students = await localizeRaidStudents(
-    env,
-    buildRaidPartyStudentMap(rawAllStudents, {}),
-    parseSiteAddress(new URL(request.url).pathname).language,
-  );
+  const [rawAllStudents, nameStudents] = await Promise.all([
+    getAllStudentsMap(env, true),
+    loadRaidStudentNaming(env, parseSiteAddress(new URL(request.url).pathname).language),
+  ]);
+  const students = nameStudents(buildRaidPartyStudentMap(rawAllStudents, {}));
   const studentNames: Record<string, string> = {};
   // Only the names that are not in the language of the page.
   const studentNameLanguages: Record<string, GameTextLanguage> = {};
@@ -514,6 +513,8 @@ function SeasonComparison({
               <SegmentedControl
                 label={text.basis}
                 size="sm"
+                // The English choices do not fit on one line of a narrow phone.
+                wrap={language !== "ko"}
                 options={[
                   { value: "all", label: text.allRecords },
                   ...basisOptions.map((difficulty) => ({
@@ -660,7 +661,9 @@ function CutlineChangeRows({
   fromLabel: string;
   currentLabel: string;
 }) {
-  const text = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const text = messages[language];
+  const numberLocale = language === "en" ? "en-US" : undefined;
   if (current.length === 0) {
     return <p className="text-xs text-v2-fg-tertiary">{text.noCutlines}</p>;
   }
@@ -705,10 +708,14 @@ function CutlineChangeRows({
                   </span>
                 </th>
                 <td className="py-1.5 pr-2 text-right whitespace-nowrap text-v2-fg-secondary tabular-nums sm:pr-3">
-                  {matched ? matched.score.toLocaleString() : <span className="text-v2-fg-tertiary">—</span>}
+                  {matched ? (
+                    matched.score.toLocaleString(numberLocale)
+                  ) : (
+                    <span className="text-v2-fg-tertiary">—</span>
+                  )}
                 </td>
                 <td className="py-1.5 pr-2 text-right font-semibold whitespace-nowrap text-v2-fg tabular-nums sm:pr-3">
-                  {cutline.score.toLocaleString()}
+                  {cutline.score.toLocaleString(numberLocale)}
                 </td>
                 <td className="py-1.5 pl-0.5 whitespace-nowrap sm:pl-1">
                   <DifficultyName difficulty={cutline.difficulty} className="text-xs text-v2-fg-secondary" />

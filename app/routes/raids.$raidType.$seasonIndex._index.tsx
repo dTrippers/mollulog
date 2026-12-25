@@ -40,7 +40,7 @@ import type { RaidType } from "~/models/content.d";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
 import { loadCrawlerRaidStatistics } from "~/views/crawler-statistics";
-import { localizeRaidStudents } from "~/views/raid-names";
+import { loadRaidStudentNaming } from "~/views/raid-names";
 import { loadRaidChartRecordContext } from "~/views/raid-records";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import RaidScoreHistogram from "./raids.$raidType.$seasonIndex._components/RaidScoreHistogram";
@@ -117,19 +117,16 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   assertRaidSeasonPageType(params.raidType);
   const { env, ctx } = context.cloudflare;
   const seasonIndex = Number.parseInt(params.seasonIndex ?? "", 10);
-  const [rawAllStudents, studentForms, sensei, crawlerStatistics] = await Promise.all([
+  const [rawAllStudents, studentForms, nameStudents, sensei, crawlerStatistics] = await Promise.all([
     getAllStudentsMap(env, true),
     getStudentForms(env),
+    loadRaidStudentNaming(env, parseSiteAddress(new URL(request.url).pathname).language),
     getActiveSensei(env, request),
     params.raidType && Number.isInteger(seasonIndex)
       ? loadCrawlerRaidStatistics({ env, ctx, request }, params.raidType, seasonIndex)
       : null,
   ]);
-  const allStudents = await localizeRaidStudents(
-    env,
-    buildRaidPartyStudentMap(rawAllStudents, studentForms),
-    parseSiteAddress(new URL(request.url).pathname).language,
-  );
+  const allStudents = nameStudents(buildRaidPartyStudentMap(rawAllStudents, studentForms));
   const [recruitedStudentTiers, myRecordContext] = sensei
     ? await Promise.all([
         getRecruitedStudentTiers(env, sensei.id),
@@ -350,12 +347,14 @@ function SectionCard({
   children: React.ReactNode;
   className?: string;
 }) {
+  const language = useSiteLanguage();
   return (
     <section
       aria-labelledby={id}
       className={cn("flex min-w-0 flex-col gap-2.5 rounded-lg bg-v2-surface p-v2-block-p", className)}
     >
-      <div className="flex items-baseline justify-between gap-3">
+      {/* The English headings and subtitles are longer, so they wrap on a narrow phone. */}
+      <div className={cn("flex items-baseline justify-between gap-3", language === "en" && "flex-wrap gap-y-1")}>
         <h2 id={id} className="text-base font-semibold text-v2-fg">
           {title}
         </h2>
@@ -539,7 +538,13 @@ function CutlineTable({
                   )}
                 >
                   <th scope="row" className="py-1.5 pr-3 text-left font-semibold text-v2-fg">
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    {/* The English cutoff names wrap, so the table stays inside its card on a narrow phone. */}
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-x-1.5",
+                        language === "ko" ? "whitespace-nowrap" : boundary && "flex-wrap",
+                      )}
+                    >
                       {row.kind === "platinum_cut" ? (
                         <img
                           src="/icons/raid-tier-platinum.png"
@@ -555,7 +560,9 @@ function CutlineTable({
                       ) : null}
                     </span>
                   </th>
-                  <td className="py-1.5 pr-3 text-right text-v2-fg tabular-nums">{row.score.toLocaleString()}</td>
+                  <td className="py-1.5 pr-3 text-right text-v2-fg tabular-nums">
+                    {row.score.toLocaleString(language === "en" ? "en-US" : undefined)}
+                  </td>
                   <td className="py-1.5 pr-2 text-right text-v2-fg-secondary tabular-nums">
                     {time ? formatClearTimeMillisec(time.clearTimeMillisec) : "—"}
                   </td>

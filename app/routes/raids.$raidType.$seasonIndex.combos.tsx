@@ -51,7 +51,7 @@ import { getRaidVideoParties } from "~/models/raid-videos";
 import { getRaidVideos } from "~/models/raid-videos.server";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
-import { localizeRaidStudents } from "~/views/raid-names";
+import { loadRaidStudentNaming } from "~/views/raid-names";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import { ChoiceStripe, FilterChoiceRow } from "./raids.$raidType.$seasonIndex._components/FilterChoiceRow";
 import {
@@ -93,7 +93,7 @@ const messages = defineMessages({
     more: "더 보기",
   },
   en: {
-    title: "Popular Combos",
+    title: "Popular Comps",
     filter: "Filters",
     clearFilters: "Clear filters",
     difficulty: "Difficulty",
@@ -105,17 +105,17 @@ const messages = defineMessages({
     allowAssist: "Allow 1 assist",
     withStudent: "Find teams with this student",
     withoutStudent: "Find teams without this student",
-    selectedRange: (range: string) => `Selected range · ${range}`,
+    selectedRange: (range: string) => `Range: ${range}`,
     clearRange: "Clear selected range",
-    loadFailed: (message: string) => `Couldn't load the popular combos: ${message}`,
-    empty: (limit: number) => `No popular combos match these filters. Only the top ${limit} combos are listed.`,
+    loadFailed: (message: string) => `Couldn't load popular comps: ${message}`,
+    empty: (limit: number) => `No popular comps match these filters. Only the top ${limit} comps are listed.`,
     findInRanks: "Search in Top Teams →",
     usageShare: (share: string) => `Usage ${share}`,
     bestScoreTime: "Best Score / Time",
     bestRank: "Best Rank",
     rank: (rank: number) => `#${rank.toLocaleString("en-US")}`,
     watch: "Watch video",
-    viewRanks: "See ranks with this combo →",
+    viewRanks: "See ranks with this comp →",
     more: "Show more",
   },
 });
@@ -124,9 +124,10 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   assertRaidSeasonPageType(params.raidType);
   const { env, ctx } = context.cloudflare;
   const parsedSeasonIndex = Number.parseInt(params.seasonIndex ?? "", 10);
-  const [rawAllStudents, studentForms, sensei, currentRaid] = await Promise.all([
+  const [rawAllStudents, studentForms, nameStudents, sensei, currentRaid] = await Promise.all([
     getAllStudentsMap(env, true),
     getStudentForms(env),
+    loadRaidStudentNaming(env, parseSiteAddress(new URL(request.url).pathname).language),
     getActiveSensei(env, request),
     params.raidType && Number.isInteger(parsedSeasonIndex)
       ? getKoreanRaidScheduleByTypeAndSeason(env, raidTypeFromParam(params.raidType), parsedSeasonIndex)
@@ -167,11 +168,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   }
 
   return {
-    allStudents: await localizeRaidStudents(
-      env,
-      buildRaidPartyStudentMap(rawAllStudents, studentForms),
-      parseSiteAddress(new URL(request.url).pathname).language,
-    ),
+    allStudents: nameStudents(buildRaidPartyStudentMap(rawAllStudents, studentForms)),
     recruitedStudentTiers: sensei ? await getRecruitedStudentTiers(env, sensei.id) : {},
     hasRecruitedStudentData: sensei !== null,
     videoPartyLists,

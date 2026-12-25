@@ -79,7 +79,7 @@ const messages = defineMessages({
   },
   en: {
     title: "Student Usage Rate",
-    periods: { next: "Upcoming", "6m": "6 Months", "1y": "1 Year", "2y": "2 Years" },
+    periods: { next: "Upcoming", "6m": "6M", "1y": "1Y", "2y": "2Y" },
     all: "All",
     period: "Period",
     type: "Type",
@@ -100,9 +100,9 @@ const messages = defineMessages({
     bySeason: (date: string, boss: string, type: string) => `${date} ${boss} · ${type} Usage Rate`,
     year: (year: string) => year,
     basis: (count: number, range: string) =>
-      `${count === 1 ? "1 season" : `${count} seasons`}${range} · Platinum clears`,
+      `${count === 1 ? "1 season" : `${count} seasons`}${range} · JP Platinum clears`,
     upcomingBasis: (count: number) =>
-      `${count === 1 ? "1 upcoming season" : `${count} upcoming seasons`} · Platinum clears`,
+      `${count === 1 ? "1 upcoming season" : `${count} upcoming seasons`} · JP Platinum clears`,
     empty: "No seasons match these filters.",
     usedSeasons: (used: number, count: number) => `Used in ${used}/${count} ${count === 1 ? "season" : "seasons"}`,
     more: (rest: number) => `Show more (${rest.toLocaleString("en-US")})`,

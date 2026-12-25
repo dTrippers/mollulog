@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 
 export function parseScoreParam(value: string | null): number | undefined {
   if (value === null || value === "") return undefined;
@@ -19,9 +20,10 @@ export function RaidPartyCardGrid({ children }: { children: ReactNode }) {
 
 // A score with its clear time under it; a score the clear time cannot be told for shows alone.
 export function ScoreWithTime({ score, time }: { score: number; time?: string }) {
+  const locale = useSiteLanguage() === "en" ? "en-US" : undefined;
   return (
     <span className="flex flex-col">
-      <span>{score.toLocaleString()}</span>
+      <span>{score.toLocaleString(locale)}</span>
       {time === undefined ? null : <span className="text-xs font-normal text-v2-fg-secondary">{time}</span>}
     </span>
   );

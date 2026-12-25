@@ -10,6 +10,7 @@ import {
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { RAID_RECORD_SERVERS, type RaidRecordServer } from "~/domain/raid-record";
+import { getHttpStatusMessage } from "~/lib/http-status";
 import { defineMessages } from "~/lib/messages";
 import { gameTerms } from "~/locales";
 import type { RaidChartRecordView } from "~/views/raid-records";
@@ -21,7 +22,7 @@ const messages = defineMessages({
     serverShort: RAID_RECORD_SERVER_SHORT_LABEL,
     server: RAID_RECORD_SERVER_LABEL,
     // The API names what is wrong with the score, in Korean.
-    saveFailed: (message: string, _retryable: boolean) => message,
+    saveFailed: (message: string, _retryable: boolean, _signedOut?: boolean) => message,
     retry: "다시 시도",
     myRecord: "내 기록",
     total: (score: string) => `합산 ${score}`,
@@ -33,14 +34,17 @@ const messages = defineMessages({
     recordServer: "Record server",
     serverShort: { kr: "Korea", jp: "Japan" },
     server: { kr: "Korean server", jp: "Japanese server" },
-    saveFailed: (_message: string, retryable: boolean) =>
-      retryable ? "Couldn't save." : "Couldn't save this score. Check the number.",
+    saveFailed: (_message: string, retryable: boolean, signedOut?: boolean) => {
+      // A session that ended is not a wrong number.
+      if (signedOut) return getHttpStatusMessage(401, "en").message;
+      return retryable ? "Couldn't save." : "Couldn't save this score. Check the number.";
+    },
     retry: "Try again",
     myRecord: "My record",
     total: (score: string) => `Total ${score}`,
     viewRecord: "View record",
     addRank: "Add rank and teams",
-    saved: "Score saved to your records",
+    saved: "Score saved to your records.",
   },
 });
 
@@ -106,7 +110,7 @@ export function RaidChartRecordLine({
   if (status.kind === "failed") {
     return (
       <p role="alert" className={`${lineClassName} font-medium text-v2-danger`}>
-        <span>{text.saveFailed(status.message, status.retryable)}</span>
+        <span>{text.saveFailed(status.message, status.retryable, status.signedOut)}</span>
         {status.retryable ? (
           <button type="button" onClick={onRetry} className={`cursor-pointer ${linkClassName}`}>
             {text.retry}

@@ -54,7 +54,7 @@ const messages = defineMessages({
     partiesFrom: (count: number) => `${count}+ teams`,
     allParties: "All",
     scoreBetween: (from: number, to: number) => `${from.toLocaleString("en-US")}–${to.toLocaleString("en-US")} pts`,
-    scoreFrom: (from: number) => `${from.toLocaleString("en-US")} pts or more`,
+    scoreFrom: (from: number) => `${from.toLocaleString("en-US")}+ pts`,
     scoreUnder: (to: number) => `Under ${to.toLocaleString("en-US")} pts`,
     seconds: (seconds: string) => `${seconds}s`,
     minutes: (minutes: number) => `${minutes}m`,

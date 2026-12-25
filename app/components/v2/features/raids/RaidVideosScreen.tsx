@@ -26,13 +26,13 @@ const messages = defineMessages({
     noTeams: "편성 정보가 없어요",
   },
   en: {
-    preparing: "Strategy videos are on the way.",
+    preparing: "Raid videos aren't ready yet.",
     finalRank: (rank: number) => `Final #${rank.toLocaleString("en-US")}`,
     noRank: "No rank data",
     bestRank: (rank: number) => `Best #${rank.toLocaleString("en-US")}`,
     watch: (title: string) => `Watch video: ${title}`,
     party: (number: number) => `Team ${number}`,
-    viewRanks: "See ranks with this combo →",
+    viewRanks: "See ranks with this comp →",
     noTeams: "No team details.",
   },
 });
