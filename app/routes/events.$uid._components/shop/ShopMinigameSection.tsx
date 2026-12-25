@@ -65,7 +65,7 @@ const messages = defineMessages({
     perPlay: "회당",
     needed: "필요",
     roadModes: "맵 중 최소 · 평균 · 최대",
-    roadRewardNote: "완성 보상 3회분만 “최종 획득 재화”에 더해요. 경로 보상은 빠져요.",
+    roadRewardNote: "선택한 회차의 완성 보상만 “최종 획득 재화”에 더해요. 경로 보상은 빠져요.",
     playCount: "플레이 횟수",
     diceCount: "주사위 횟수",
     startRound: "시작 회차",
