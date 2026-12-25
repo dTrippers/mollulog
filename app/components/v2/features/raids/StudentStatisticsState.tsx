@@ -17,7 +17,7 @@ const messages = defineMessages({
   en: {
     loading: "Loading",
     empty: "No Total Assault or Grand Assault entries yet.",
-    failed: "Couldn't load the statistics.",
+    failed: "Couldn't load the stats.",
     retry: "Try again",
   },
 });

@@ -7,6 +7,9 @@ export function isSiteLanguage(value: string): value is SiteLanguage {
   return SITE_LANGUAGES.includes(value as SiteLanguage);
 }
 
+/** The locale each language writes its numbers in. */
+export const NUMBER_LOCALES: Record<SiteLanguage, string> = { ko: "ko-KR", en: "en-US" };
+
 /** The address prefix of each language, which is also the router's basename for it. */
 const LANGUAGE_BASENAMES: Record<SiteLanguage, string> = { ko: "/", en: "/en" };
 

@@ -9,7 +9,7 @@ import {
 } from "~/domain/student-relationship-stories";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { defineMessages } from "~/lib/messages";
-import type { SiteLanguage } from "~/lib/site-language";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 
 /** BAQL Currency 3, the free pyroxene a relationship story gives. */
 const PYROXENE_CURRENCY_UID = "3";
@@ -48,7 +48,6 @@ const messages = defineMessages({
   },
 });
 
-const NUMBER_LOCALES: Record<SiteLanguage, string> = { ko: "ko-KR", en: "en-US" };
 
 /**
  * The accessible name of an episode's requirement. The visible face is the relationship heart and the rank, followed by

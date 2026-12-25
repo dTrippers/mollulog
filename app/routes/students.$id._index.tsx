@@ -76,9 +76,9 @@ const ENGLISH_SAVE_ERRORS = {
   signIn: "Sign in to save to your profile.",
   missingStudent: "This student doesn't exist.",
   unreleased: "This student isn't released on the Korean server yet.",
-  loadFailed: "Couldn't check the student info. Try again shortly.",
-  input: "Couldn't save these values. Reload the page and check your growth.",
-  saveFailed: "Couldn't save the growth to your profile.",
+  loadFailed: "Couldn't check the student info. Try again in a moment.",
+  input: "Couldn't save these values. Reload the page and check your growth values.",
+  saveFailed: "Couldn't save your growth to your profile.",
 };
 
 const currentStateFieldKeys = [

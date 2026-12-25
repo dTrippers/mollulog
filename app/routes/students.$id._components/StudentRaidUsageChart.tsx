@@ -6,6 +6,7 @@ import { Defense } from "~/graphql/graphql";
 import type { UtcIsoString } from "~/lib/date-time";
 import type { RaidStatistics } from "~/lib/ranks/stats";
 import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import type { RaidScheduleListItem } from "~/models/raid";
 import { formatTierLabel, TIER_COLORS } from "./raidTierVisual";
@@ -41,7 +42,7 @@ const messages = defineMessages({
     label: "Usage History",
     defenseType: "Defense Type",
     chartLabel: "Chart of entries in each Total Assault and Grand Assault season",
-    legend: "Star rank legend",
+    legend: "Star level legend",
     caption: "Entries in each Total Assault and Grand Assault season",
     season: "Season",
     own: "Own",
@@ -116,10 +117,10 @@ export default function StudentRaidUsageChart({ releaseAt, raids, statistics, ti
                 <th scope="row" className="min-w-64 border-b border-v2-divider px-3 py-2 text-left font-medium whitespace-nowrap">
                   <Link to={getRaidDetailPath(row)}>{terms.raidType[row.raidType]} #{row.seasonIndex} · {row.bossName === null ? null : <>{row.bossNameLang ? <span lang={row.bossNameLang}>{row.bossName}</span> : row.bossName} · </>}{terms.defenseType[row.defenseType]}</Link>
                 </th>
-                <td className="border-b border-v2-divider px-3 py-2 text-right tabular-nums whitespace-nowrap">{row.totalCount.toLocaleString()}</td>
-                <td className="border-b border-v2-divider px-3 py-2 text-right tabular-nums whitespace-nowrap">{row.slotCount.toLocaleString()}</td>
-                <td className="border-b border-v2-divider px-3 py-2 text-right tabular-nums whitespace-nowrap">{row.assistCount.toLocaleString()}</td>
-                {chartData.tierKeys.map((key) => <td key={key} className="border-b border-v2-divider px-3 py-2 text-right tabular-nums whitespace-nowrap">{(row[key as `tier${number}`] ?? 0).toLocaleString()}</td>)}
+                <td className="border-b border-v2-divider px-3 py-2 text-right tabular-nums whitespace-nowrap">{row.totalCount.toLocaleString(NUMBER_LOCALES[language])}</td>
+                <td className="border-b border-v2-divider px-3 py-2 text-right tabular-nums whitespace-nowrap">{row.slotCount.toLocaleString(NUMBER_LOCALES[language])}</td>
+                <td className="border-b border-v2-divider px-3 py-2 text-right tabular-nums whitespace-nowrap">{row.assistCount.toLocaleString(NUMBER_LOCALES[language])}</td>
+                {chartData.tierKeys.map((key) => <td key={key} className="border-b border-v2-divider px-3 py-2 text-right tabular-nums whitespace-nowrap">{(row[key as `tier${number}`] ?? 0).toLocaleString(NUMBER_LOCALES[language])}</td>)}
               </tr>
             ))}</tbody>
           </table>

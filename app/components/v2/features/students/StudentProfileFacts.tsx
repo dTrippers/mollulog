@@ -23,6 +23,7 @@ const messages = defineMessages({
     unknown: "알 수 없음",
     outfits: "다른 의상",
     furniture: "상호작용 가구",
+    furnitureCompact: "상호작용 가구",
     showName: (name: string) => `${name} 이름 표시`,
   },
   en: {
@@ -33,7 +34,9 @@ const messages = defineMessages({
     hobby: "Hobby",
     unknown: "Unknown",
     outfits: "Variants",
-    furniture: "Interactive furniture",
+    furniture: "Interactive Furniture",
+    // Beside the illustration of the compact panel, the full name would run over the picture.
+    furnitureCompact: "Furniture",
     showName: (name: string) => `Show the name of ${name}`,
   },
 });
@@ -111,7 +114,7 @@ export function StudentProfileFacts({
 
       {student.interactionFurnitures.length > 0 ? (
         <div>
-          <h2 className={cn("text-xs leading-[1.43] font-semibold text-v2-fg-tertiary", compact ? "mb-1.5" : "mb-2")}>{t.furniture}</h2>
+          <h2 className={cn("text-xs leading-[1.43] font-semibold text-v2-fg-tertiary", compact ? "mb-1.5" : "mb-2")}>{compact ? t.furnitureCompact : t.furniture}</h2>
           <ul className="flex flex-wrap gap-2">
             {student.interactionFurnitures.map((furniture) => (
               <li key={furniture.uid} lang={languages?.furniture[furniture.uid]}>

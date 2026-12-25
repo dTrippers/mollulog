@@ -8,6 +8,7 @@ import { ProgressBar } from "~/components/v2/primitives/ProgressBar";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { STUDENT_GRADING_TAG_DISPLAY, type StudentGradingTagValue } from "~/models/student-grading-tag";
 
@@ -62,7 +63,8 @@ export default function StudentGradingChart({
   showRecentReview = true,
   variant = "default",
 }: StudentGradingChartProps) {
-  const t = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const t = messages[language];
   const maxCount = Math.max(...tagCounts.map(({ count }) => count), 1);
   // Embedded, the tag rows share one grid: the name and count columns take their widest content and the bar takes the
   // rest.
@@ -75,7 +77,7 @@ export default function StudentGradingChart({
             <span>{t.tags[tag]}</span>
           </span>
           <ProgressBar value={count} max={maxCount} label={`${t.tags[tag]} ${count}`} className="[&::-webkit-progress-value]:bg-v2-fg-secondary [&::-moz-progress-bar]:bg-v2-fg-secondary" />
-          <span className="text-right tabular-nums text-v2-fg">{count.toLocaleString()}</span>
+          <span className="text-right tabular-nums text-v2-fg">{count.toLocaleString(NUMBER_LOCALES[language])}</span>
         </div>
       ))}
     </div>

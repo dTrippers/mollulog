@@ -9,10 +9,10 @@ const messages = defineMessages({
     own: { value: "모집 학생 위주", description: "직접 모집한 학생의 출전 비율이 높아요" },
   },
   en: {
-    insufficient: { value: "Not Enough Data", description: "There isn't enough data to judge." },
+    insufficient: { value: "Not Enough Data", description: "There isn't enough data to tell." },
     assist: { value: "Mostly Assist", description: "A high share of entries used an Assist copy." },
-    even: { value: "Own and Assist Alike", description: "Own and Assist copies were used about equally." },
-    own: { value: "Mostly Own", description: "A high share of entries used an Own copy." },
+    even: { value: "Balanced Own and Assist", description: "Owned and Assist copies were used about equally." },
+    own: { value: "Mostly Own", description: "A high share of entries used an owned copy." },
   },
 });
 

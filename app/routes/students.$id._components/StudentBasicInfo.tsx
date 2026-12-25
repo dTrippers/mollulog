@@ -11,7 +11,7 @@ import { isStaleStudentStateActionResult, STUDENT_STATE_STALE_MESSAGE } from "~/
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { defineMessages } from "~/lib/messages";
-import type { SiteLanguage } from "~/lib/site-language";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { StudentSkillSelectionCondition, type Attack, type StudentCatalogStat, type StudentSkillTypeEnum } from "~/graphql/graphql";
 import { equipmentImageUrl } from "~/models/assets";
@@ -91,44 +91,43 @@ const messages = defineMessages({
     abilityHp: "체력",
   },
   en: {
-    skillSlots: { ex: "EX Skill", public: "Normal Skill", passive: "Passive Skill", extra_passive: "Sub Skill" },
+    skillSlots: { ex: "EX Skill", public: "Basic Skill", passive: "Enhanced Skill", extra_passive: "Sub Skill" },
     conditions: { enemy: "When used on an enemy", self: "When used on self" },
-    stats: { maxHp: "Max HP", attack: "ATK", defense: "DEF", heal: "Healing Power" },
-    abilityNeedsWeapon: "Ability Release unlocks with Exclusive Weapon 1★.",
-    abilityNeedsLevel: "Ability Release unlocks at student level 90.",
+    stats: { maxHp: "Max HP", attack: "ATK", defense: "DEF", heal: "Healing" },
+    abilityNeedsWeapon: "Talent Unlock requires Exclusive Weapon 1★.",
+    abilityNeedsLevel: "Talent Unlock requires student level 90.",
     save: "Save to my profile",
     saving: "Saving",
     saved: "Saved",
-    signInToUse: "Sign in to use",
+    signInToUse: "Sign in to save",
     stale: "This page is out of date. Reload it and try again.",
     statsTitle: "Stats",
     skillEffects: "Apply skill effects",
     editGrowth: "Edit growth",
     reload: "Reload",
     retry: "Try again",
-    knowledgeFailed: "Couldn't load the term explanations.",
+    knowledgeFailed: "Couldn't load term explanations.",
     skills: "Skills",
-    skillsUnavailable: "Couldn't load the skills for this growth.",
+    skillsUnavailable: "Couldn't load the skills for this growth level.",
     weapon: "Exclusive Weapon",
     weaponStars: (stars: number) => `${stars}-star`,
     weaponLocked: "Locked",
     level: "Level",
     equipment: "Equipment",
-    equipmentLocked: (level: number) => `Needs student Lv. ${level}`,
+    equipmentLocked: (level: number) => `Requires Lv. ${level}`,
     tier: "Tier",
     equipmentTier: (name: string) => `${name} tier`,
     equipmentLevel: (name: string) => `${name} level`,
-    gearApplies: (rank: number) => `Applies from Relationship Rank ${rank}`,
+    gearApplies: (rank: number) => `Active from Relationship Rank ${rank}`,
     reviewSummary: "Review Summary",
     allReviews: "View all reviews",
     additionalSkill: "Additional",
     bond: "Relationship",
-    abilityRelease: "Ability Release",
+    abilityRelease: "Talent Unlock",
     abilityHp: "HP",
   },
 });
 
-const NUMBER_LOCALES: Record<SiteLanguage, string> = { ko: "ko-KR", en: "en-US" };
 
 const primaryStats = [
   { stat: "MAX_HP" as StudentCatalogStat, label: "maxHp" },
@@ -463,7 +462,7 @@ export default function StudentBasicInfo({
             <div className="grid w-full grid-cols-[9.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 max-[767px]:grid-cols-[8.5rem_minmax(0,1fr)]">
               <div className="relative flex h-[4.75rem] min-h-0 min-w-0 items-center justify-center rounded-md bg-v2-inset max-[767px]:h-[4.25rem]">
                 {student.catalog?.weapon.imageUrl ? <img src={student.catalog.weapon.imageUrl} alt={student.catalog.weapon.name} lang={student.catalog.weapon.nameLang} className="h-full w-full object-contain" /> : null}
-                <span className="absolute right-2 bottom-1.5 inline-flex items-center gap-px" role="img" aria-label={t.weaponStars(resolved.weaponStar)}>
+                <span className="absolute right-2 bottom-1.5 inline-flex items-center gap-px" {...(resolved.weaponStar > 0 ? { role: "img", "aria-label": t.weaponStars(resolved.weaponStar) } : {})}>
                   {/* biome-ignore lint/suspicious/noArrayIndexKey: decorative stars have no state and are added or removed as the weapon tier changes. */}
                   {Array.from({ length: Math.max(0, resolved.weaponStar) }, (_, index) => <StarIcon key={index} className="size-3.5 text-v2-perk" aria-hidden="true" />)}
                   {resolved.weaponStar === 0 ? <span className="text-xs leading-[1.43] text-v2-fg-secondary">{t.weaponLocked}</span> : null}

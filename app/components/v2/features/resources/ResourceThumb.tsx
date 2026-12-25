@@ -3,6 +3,7 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { resourceCountLabel } from "~/domain/event-shop/utils";
 import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { type ResourceImageType, resourceImageUrl } from "~/models/assets";
 
@@ -71,14 +72,15 @@ export function ResourceThumb({
   labelPlacement = "corner",
   tag,
 }: ResourceThumbProps) {
-  const t = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [nameTooltipOpen, setNameTooltipOpen] = useState(false);
   const lastPointerType = useRef<string | null>(null);
   const nameTooltipId = useId();
   const src = resourceThumbImageSrc(itemUid, resourceType, imageUrl);
   const rarityClassName = rarityClass(rarity);
   const label = labelProp ?? (quantity == null ? undefined : resourceCountLabel(quantity));
-  const exactQuantity = quantity == null ? null : quantity.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const exactQuantity = quantity == null ? null : quantity.toLocaleString(NUMBER_LOCALES[language], { maximumFractionDigits: 2 });
   const tooltipText =
     name && exactQuantity && labelProp == null && exactQuantity !== label ? `${name} ×${exactQuantity}` : name;
   const image = src ? (

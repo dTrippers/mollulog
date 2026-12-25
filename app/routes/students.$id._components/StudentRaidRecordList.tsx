@@ -8,7 +8,7 @@ import type { Defense } from "~/graphql/graphql";
 import { formatInstantPeriod, type UtcIsoString } from "~/lib/date-time";
 import type { GameTextLanguage } from "~/lib/game-text";
 import { defineMessages } from "~/lib/messages";
-import type { SiteLanguage } from "~/lib/site-language";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { bossImageUrl } from "~/models/assets";
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
@@ -63,7 +63,7 @@ const messages = defineMessages({
   },
   en: {
     title: "Total Assault and Grand Assault Records",
-    empty: "No Total Assault or Grand Assault season with more than 100 entries.",
+    empty: "No Total Assault or Grand Assault seasons with more than 100 entries.",
     collapse: "Show less",
     showMore: "Show more",
     form: "Form",
@@ -247,7 +247,7 @@ function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid
                 )}
               >
                 {label}
-                <span className={cn("tabular-nums", mode !== item && "text-v2-fg-tertiary")}>{counts[item].toLocaleString()}</span>
+                <span className={cn("tabular-nums", mode !== item && "text-v2-fg-tertiary")}>{counts[item].toLocaleString(NUMBER_LOCALES[language])}</span>
               </button>
             );
           })}
@@ -262,7 +262,7 @@ function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid
             <dd className="h-1.5 overflow-hidden rounded-full bg-v2-inset">
               <span className="block h-full rounded-full" style={{ width: `${((tierCounts.get(tier) ?? 0) / maxCount) * 100}%`, backgroundColor: TIER_COLORS[formatTierKey(tier)] }} />
             </dd>
-            <dd className="whitespace-nowrap text-right text-v2-fg-secondary tabular-nums">{t.people((tierCounts.get(tier) ?? 0).toLocaleString())}</dd>
+            <dd className="whitespace-nowrap text-right text-v2-fg-secondary tabular-nums">{t.people((tierCounts.get(tier) ?? 0).toLocaleString(NUMBER_LOCALES[language]))}</dd>
           </div>
         ))}
       </dl>

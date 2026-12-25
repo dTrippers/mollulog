@@ -18,7 +18,7 @@ const messages = defineMessages({
   en: {
     list: "Students",
     heading: "Student",
-    notFound: "There's no such student.",
+    notFound: "This student doesn't exist.",
     failed: "Couldn't load the student info.",
   },
 });

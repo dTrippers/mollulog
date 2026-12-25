@@ -1,6 +1,6 @@
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { defineMessages } from "~/lib/messages";
-import type { SiteLanguage } from "~/lib/site-language";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { formatTierKey, formatTierLabel, TIER_COLORS } from "./raidTierVisual";
 import type { StudentRaidInvestment } from "./StudentRaidSummaryModel";
 import { UsageBarLegendHighlight, UsageBarList, UsageChartCard } from "./UsageBarChart";
@@ -26,7 +26,7 @@ const messages = defineMessages({
   },
   en: {
     title: "Usage by Growth",
-    empty: "No entries with an Own copy.",
+    empty: "No entries with an owned copy.",
     includesFive: "incl. 5★",
     orLower: "or lower",
     myStudent: "My student",
@@ -34,7 +34,7 @@ const messages = defineMessages({
     times: (count: string) => count,
     weapon: "Exclusive Weapon",
     mostCommon: (label: string) => `Most used at ${label}`,
-    fiveOrWeapon: "Exclusive Weapon 1★",
+    fiveOrWeapon: "Exclusive Weapon 1",
     threeOrLower: "★3 or lower",
     needsHigh: "Needs high growth",
     needsSome: "Needs moderate growth",
@@ -60,7 +60,7 @@ export default function StudentRaidInvestmentChart({ investment, signedIn }: { i
         renderDescription={(row) => row.id === "tier-5-and-unique-1" ? t.includesFive : row.id === "tier-3-or-lower" ? t.orLower : null}
         isHighlighted={isMyTierRow}
         highlightLabel={t.myStudent}
-        renderValue={(row) => <><strong className="font-medium text-v2-fg">{formatPercent(row.ratio)}</strong> · {t.times(row.count.toLocaleString())}</>}
+        renderValue={(row) => <><strong className="font-medium text-v2-fg">{formatPercent(row.ratio)}</strong> · {t.times(row.count.toLocaleString(NUMBER_LOCALES[language]))}</>}
         getBarStyle={(row) => ({ backgroundColor: TIER_COLORS[formatTierKey(row.tier)] })}
       />
       {rows.some(isMyTierRow) ? <UsageBarLegendHighlight>{t.myGrowth}</UsageBarLegendHighlight> : null}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { Defense } from "~/graphql/graphql";
 import { defineMessages } from "~/lib/messages";
-import type { SiteLanguage } from "~/lib/site-language";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { formatUsagePercent } from "./formatUsagePercent";
 import type { StudentBossUsageSummary } from "./StudentDifficultyUsageModel";
@@ -76,7 +76,7 @@ export default function StudentBossUsageChart({
           </>
         )}
         getBarStyle={(row) => (row.defenseTypes[0] ? { backgroundColor: `var(--v2-attr-${defenseTypeColor[row.defenseTypes[0]]})` } : {})}
-        renderValue={(row) => `${formatUsagePercent(row.usageRate, language)} · ${t.times(row.usageCount.toLocaleString())}`}
+        renderValue={(row) => `${formatUsagePercent(row.usageRate, language)} · ${t.times(row.usageCount.toLocaleString(NUMBER_LOCALES[language]))}`}
       />
       {hiddenCount > 0 || expanded ? (
         <button type="button" className="mt-1.5 inline-flex min-h-7 items-center rounded-md px-2 text-xs leading-[1.43] font-medium text-v2-fg-secondary hover:bg-v2-hover v2-interaction-transition" onClick={() => setExpanded((current) => !current)}>

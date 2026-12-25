@@ -1,5 +1,6 @@
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { formatUsagePercent } from "./formatUsagePercent";
 import type { StudentDifficultyUsage } from "./StudentDifficultyUsageModel";
@@ -34,7 +35,7 @@ export default function StudentDifficultyUsageChart({
         getBarStyle={() => ({ backgroundColor: "var(--v2-accent)" })}
         renderValue={(row) => {
           const share = <strong className="font-medium text-v2-fg">{formatUsagePercent(row.usageRate, language)}</strong>;
-          return language === "en" ? <>{share} of {row.sampleSize.toLocaleString()}</> : <>{row.sampleSize.toLocaleString()}회 중 {share} 사용</>;
+          return language === "en" ? <>{share} of {row.sampleSize.toLocaleString(NUMBER_LOCALES[language])}</> : <>{row.sampleSize.toLocaleString(NUMBER_LOCALES[language])}회 중 {share} 사용</>;
         }}
       />
     </UsageChartCard>
