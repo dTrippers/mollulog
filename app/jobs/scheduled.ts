@@ -23,6 +23,7 @@ import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/mo
 import { syncStudentDirectory } from "~/models/student-directory";
 import { syncTimelineContentsFromSources } from "~/models/timeline-auto-sync.server";
 import { syncAllTimelineContentsMeta } from "~/models/timeline-content.server";
+import { getEnglishTimelineContentNames } from "~/models/timeline-content-names";
 import { syncYoutubeCommunityPosts } from "~/models/youtube";
 import { warmActiveUpcomingEventContent } from "~/views/events";
 
@@ -165,6 +166,7 @@ async function refreshEnglishSourceCaches(env: Env): Promise<void> {
       () => getEnglishMainStories(env, true),
       () => getEnglishFurnitureCatalogSource(env, true),
       () => getEnglishRaidBossNames(env, true),
+      () => getEnglishTimelineContentNames(env, true),
     ],
     "One or more hourly English source refresh tasks failed",
   );

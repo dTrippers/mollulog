@@ -4,11 +4,20 @@ import { Await, useLoaderData, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getPreference } from "~/auth/preference.server";
 import { V2Page } from "~/components/v2/layout/V2Page";
-import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { DEFAULT_TIME_ZONE, normalizeTimeZone, nowUtcIso } from "~/lib/date-time";
+import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
-import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL, HOME_DESCRIPTION, HOME_TITLE, socialMeta } from "~/lib/seo";
+import {
+  DEFAULT_OPEN_GRAPH_IMAGE_URL,
+  HOME_DESCRIPTION,
+  HOME_TITLE,
+  localizedPageLinks,
+  metaSiteLanguage,
+  socialMeta,
+} from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { getCommunityFeedPage } from "~/models/community.server";
 import { getUserFavoritedStudents } from "~/models/favorite-students";
 import { getRecruitmentResultsByRecruitmentGroupUids } from "~/models/recruitment-result.server";
@@ -17,6 +26,7 @@ import { getHomeYoutubeChannelLinks, getHomeYoutubeSections } from "~/models/you
 import { settleViewerPair, settleViewerState } from "~/routes/futures._components/viewer-state";
 import { enrichCommunityFeedPosts } from "~/views/community.server";
 import { getHomeBirthdaySource, getHomeFavoritedCounts, getIndexContents, type HomeIndexContents } from "~/views/home";
+import { toEnglishHomeBirthdays, toEnglishHomeContents, toEnglishHomeFeedPosts } from "~/views/home-english";
 import {
   HomeChannelLinks,
   HomeFeedBlock,
@@ -29,13 +39,30 @@ import { HomeMain } from "./_index._components/HomeMain";
 import { HomeAsideSkeleton, HomeMainSkeleton } from "./_index._components/HomeSkeleton";
 import { type HomeViewerData, useHomeViewerState } from "./_index._components/home-viewer-state";
 
+const messages = defineMessages({
+  ko: {
+    metaTitle: HOME_TITLE,
+    metaDescription: HOME_DESCRIPTION,
+    feedTitle: "최근 피드",
+    youtubeTitle: "공식 유튜브 최근 영상",
+  },
+  en: {
+    metaTitle: "MolluLog - Blue Archive Content Forecast and Tools",
+    metaDescription: "Check Blue Archive content and plan ahead with a range of tools.",
+    feedTitle: "Recent Feed",
+    youtubeTitle: "Latest Official YouTube Videos",
+  },
+});
+
 export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const { metaTitle: title, metaDescription: description } = messages[language];
   return [
-    { title: pageDocumentTitle(HOME_TITLE, { location, matches }) },
-    { name: "description", content: HOME_DESCRIPTION },
-    ...socialMeta({ title: HOME_TITLE, description: HOME_DESCRIPTION, pathname: location.pathname }),
+    { title },
+    { name: "description", content: description },
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
     { name: "twitter:image", content: DEFAULT_OPEN_GRAPH_IMAGE_URL },
-    canonicalLink(location.pathname),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
@@ -56,7 +83,9 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const { env } = context.cloudflare;
   const ctx: ExecutionContext = context.cloudflare.ctx;
   const logger = getLogger(env, ctx, { route: "_index.loader" });
-  const accountLeft = new URL(request.url).searchParams.get("account") === "left";
+  const url = new URL(request.url);
+  const accountLeft = url.searchParams.get("account") === "left";
+  const { language } = parseSiteAddress(url.pathname);
 
   return ctx.tracing.enterSpan("_index.loader", async (span) => {
     const currentUser = await ctx.tracing.enterSpan("auth", () => getActiveSensei(env, request));
@@ -67,7 +96,10 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     const now = nowUtcIso();
 
     // Public sources stream in. A rejected load becomes the explicit failure state of every section.
-    const contents = getIndexContents(env, false, ctx).catch((error: unknown) => {
+    const koreanContents = getIndexContents(env, false, ctx);
+    const contents = (
+      language === "en" ? koreanContents.then((loaded) => toEnglishHomeContents(env, loaded, ctx)) : koreanContents
+    ).catch((error: unknown) => {
       logger.error("Failed to load home contents", error);
       return unavailableHomeContents();
     });
@@ -117,7 +149,12 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
         }),
       )
       .then((page) => enrichCommunityFeedPosts(env, page.items, { ctx, includeEngagement: false }))
-      .then((enriched): HomeFeedState => ({ status: "success", posts: enriched.posts }))
+      .then(
+        async (enriched): Promise<HomeFeedState> => ({
+          status: "success",
+          posts: language === "en" ? await toEnglishHomeFeedPosts(env, enriched.posts, ctx) : enriched.posts,
+        }),
+      )
       .catch((error: unknown): HomeFeedState => {
         logger.error("Failed to load home feed", error);
         return { status: "error" };
@@ -131,7 +168,16 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
         return { status: "error" };
       });
 
-    const birthdays = getHomeBirthdaySource(env, { now, timeZone, ctx });
+    const koreanBirthdays = getHomeBirthdaySource(env, { now, timeZone, ctx });
+    const birthdays =
+      language === "en"
+        ? koreanBirthdays
+            .then((source) => toEnglishHomeBirthdays(env, source))
+            .catch((error: unknown) => {
+              logger.error("Failed to load English birthday names", error);
+              return { status: "error" as const };
+            })
+        : koreanBirthdays;
     const youtubeChannels = getHomeYoutubeChannelLinks();
 
     span.setAttribute("signedIn", signedIn);
@@ -158,6 +204,7 @@ export default function Index() {
   const timeZone = useDisplayTimeZone();
   const revalidator = useRevalidator();
   const viewerState = useHomeViewerState({ signedIn, viewer, favoritedCounts });
+  const t = messages[useSiteLanguage()];
   const retry = () => revalidator.revalidate();
 
   return (
@@ -197,7 +244,7 @@ export default function Index() {
             </Suspense>
           </div>
           <aside className="flex w-full min-w-0 flex-col gap-v2-section-gap lg:sticky lg:top-24 lg:w-72 lg:flex-none">
-            <Suspense fallback={<HomeAsideSkeleton title="최근 피드" variant="feed" />}>
+            <Suspense fallback={<HomeAsideSkeleton title={t.feedTitle} variant="feed" />}>
               <Await
                 resolve={feed}
                 errorElement={<HomeFeedBlock feed={{ status: "error" }} timeZone={timeZone} onRetry={retry} />}
@@ -206,7 +253,7 @@ export default function Index() {
               </Await>
             </Suspense>
             <div className="flex flex-col gap-2">
-              <Suspense fallback={<HomeAsideSkeleton title="공식 유튜브 최근 영상" variant="video" />}>
+              <Suspense fallback={<HomeAsideSkeleton title={t.youtubeTitle} variant="video" />}>
                 <Await
                   resolve={youtube}
                   errorElement={<HomeYoutubeBlock youtube={{ status: "error" }} timeZone={timeZone} onRetry={retry} />}

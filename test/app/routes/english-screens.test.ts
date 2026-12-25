@@ -3,8 +3,11 @@ import type { MetaDescriptor } from "react-router";
 import { getGuideCarryOverRows, getGuideRateGroups } from "~/domain/recruitment-guide";
 import { formatEpisodeRange, formatMainStoryChapterTitle, formatStoryVolumeTitle } from "~/domain/story";
 import { ENGLISH_SITE_PATHS } from "~/lib/site-language";
+import { meta as homeMeta } from "~/routes/_index";
+import { meta as eventsMeta } from "~/routes/events._index";
 import { meta as furnitureMeta } from "~/routes/furniture";
 import { furnitureMessages } from "~/routes/furniture._components/furniture-messages";
+import { meta as futuresMeta } from "~/routes/futures";
 import { getGuideStages } from "~/routes/guide._components/guide-content";
 import { getRecruitmentGuideQuestions } from "~/routes/guide._components/recruitment-guide-content";
 import { meta as guideMeta } from "~/routes/guide._index";
@@ -39,7 +42,13 @@ const SCREEN_META: Record<string, (args: never) => unknown> = {
   "/story/main": storyMainMeta,
   "/story/mini": storyMiniMeta,
   "/story/group": storyGroupMeta,
+  "/futures": futuresMeta,
+  "/events": eventsMeta,
+  "/": homeMeta,
 };
+
+// The home is the one screen whose English address has no path after the language.
+const englishAddress = (pathname: string) => `https://mollulog.net/en${pathname === "/" ? "" : pathname}`;
 
 function metaOf(pathname: string, language: "ko" | "en"): MetaDescriptor[] {
   const args = { location: { pathname }, matches: [{ id: "root", loaderData: { language } }] };
@@ -63,9 +72,7 @@ describe("English screens", () => {
   it.each(indexed)("describes %s in each language, with its own canonical address", (pathname) => {
     const english = metaOf(pathname, "en");
     expect(JSON.stringify(english)).not.toMatch(HANGUL);
-    expect(english).toContainEqual(
-      expect.objectContaining({ rel: "canonical", href: `https://mollulog.net/en${pathname}` }),
-    );
+    expect(english).toContainEqual(expect.objectContaining({ rel: "canonical", href: englishAddress(pathname) }));
     const korean = metaOf(pathname, "ko");
     expect(korean).toContainEqual(
       expect.objectContaining({ rel: "canonical", href: `https://mollulog.net${pathname}` }),

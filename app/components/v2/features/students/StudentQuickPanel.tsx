@@ -9,8 +9,10 @@ import {
 import { HeartIcon as SolidHeartIcon } from "@heroicons/react/24/solid";
 import type { ReactNode, RefObject } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatThousands } from "~/domain/futures/futures-view-model";
 import type { Attack, Defense } from "~/graphql/graphql";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
 import type { Role } from "~/models/content.d";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
@@ -20,6 +22,7 @@ import { Popover } from "../../primitives/Popover";
 import { Sheet } from "../../primitives/Sheet";
 import { AronaGradientMark } from "../ai/AronaMark";
 import { AttributeStripes } from "./AttributeStripes";
+import { quickPanelMessages } from "./student-quick-panel-messages";
 import type { FutureStudentEntry } from "./types";
 
 export const studentQuickPanelRowClassName = cn(
@@ -30,6 +33,7 @@ export const studentQuickPanelRowClassName = cn(
 type StudentQuickPanelFrameProps = {
   name: string;
   variant?: string | null;
+  nameLanguage?: GameTextLanguage;
   attackType?: Attack | null;
   defenseType?: Defense | null;
   role?: Role | null;
@@ -48,6 +52,7 @@ type StudentQuickPanelFrameProps = {
 function StudentQuickPanelFrame({
   name,
   variant = null,
+  nameLanguage,
   attackType,
   defenseType,
   role,
@@ -59,13 +64,18 @@ function StudentQuickPanelFrame({
   onNavigate,
   children,
 }: StudentQuickPanelFrameProps) {
+  const t = quickPanelMessages[useSiteLanguage()];
   const fullName = variant ? `${name}(${variant})` : name;
   const hasHeader = showHeader || Boolean(statusNote);
   return (
     <div className="space-y-2">
       {hasHeader ? (
         <div>
-          {showHeader ? <p className="text-sm font-semibold text-v2-fg">{fullName}</p> : null}
+          {showHeader ? (
+            <p className="text-sm font-semibold text-v2-fg" lang={nameLanguage}>
+              {fullName}
+            </p>
+          ) : null}
           {statusNote ? <p className="text-xs text-v2-fg-tertiary">{statusNote}</p> : null}
           {showHeader ? (
             <AttributeStripes className="mt-1" attackType={attackType} defenseType={defenseType} role={role} />
@@ -82,7 +92,7 @@ function StudentQuickPanelFrame({
             {...getV2LinkTransitionProps("forward", onNavigate)}
           >
             <IdentificationIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-            <span className="min-w-0 flex-1">학생부 보기 (평가·통계)</span>
+            <span className="min-w-0 flex-1">{t.profile}</span>
             <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
           </Link>
         ) : null}
@@ -121,6 +131,7 @@ export function StudentQuickPanel({
   anchorRef?: RefObject<HTMLElement | null>;
   onSheetExited?: () => void;
 }) {
+  const t = quickPanelMessages[useSiteLanguage()];
   const { stacked } = useV2Page();
   const fullName = variant ? `${name}(${variant})` : name;
   const hasAttributes = Boolean(attackType || defenseType || role);
@@ -131,7 +142,7 @@ export function StudentQuickPanel({
     <>
       <Popover
         open={panelOpen}
-        label={`${name} 빠른 보기`}
+        label={t.panelLabel(name)}
         onClose={onClose}
         returnFocusRef={returnFocusRef}
         anchorRef={anchorRef}
@@ -202,20 +213,23 @@ export function StudentQuickPanelBody({
   detailHref: string | null;
   showHeader: boolean;
 }) {
+  const language = useSiteLanguage();
+  const t = quickPanelMessages[language];
   // Own-state actions wait for the viewer's own state, and stay off when it failed to load.
   const pending = entry.viewerPending || entry.viewerUnavailable;
-  const favoriteLabel = entry.favorited ? "관심 학생에서 해제" : "관심 학생에 등록";
+  const favoriteLabel = entry.favorited ? t.removeFavorite : t.addFavorite;
   const FavoriteIcon = entry.favorited ? SolidHeartIcon : OutlineHeartIcon;
-  const completeLabel = entry.completed ? "모집 기록 삭제" : "모집 완료로 표시";
+  const completeLabel = entry.completed ? t.deleteRecord : t.markRecruited;
   return (
     <StudentQuickPanelFrame
       name={name}
       variant={variant}
+      nameLanguage={entry.studentNameLanguage}
       attackType={entry.attackType}
       defenseType={entry.defenseType}
       role={entry.role}
       detailHref={detailHref}
-      statusNote={entry.studentUid === null ? "정보 준비 중" : null}
+      statusNote={entry.studentUid === null ? t.preparing : null}
       showHeader={showHeader}
       leadingRows={
         entry.aiRecommended ? (
@@ -227,9 +241,9 @@ export function StudentQuickPanelBody({
           >
             <AronaGradientMark className="mt-0.5 size-4" />
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold">AI 모집 추천</span>
+              <span className="block font-semibold">{t.aiTitle}</span>
               <span className="mt-0.5 block text-xs break-keep text-v2-fg-tertiary">
-                "모집 추천" 메뉴에서 상세 정보를 확인해보세요
+                {t.aiDescription}
               </span>
             </span>
             <ChevronRightIcon className="mt-0.5 size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
@@ -238,7 +252,7 @@ export function StudentQuickPanelBody({
       }
       footer={
         !signedIn ? (
-          <p className="px-2 pt-1 text-xs text-v2-fg-tertiary">로그인 후 더 많은 정보를 확인해보세요</p>
+          <p className="px-2 pt-1 text-xs text-v2-fg-tertiary">{t.signInNote}</p>
         ) : null
       }
     >
@@ -255,7 +269,7 @@ export function StudentQuickPanelBody({
         <span className="min-w-0 flex-1">{favoriteLabel}</span>
         {entry.favoritedCount === null ? null : (
           <span className="shrink-0 text-xs text-v2-fg-secondary tabular-nums">
-            {formatThousands(entry.favoritedCount)}명 등록
+            {t.favoritedCount(formatThousands(entry.favoritedCount), entry.favoritedCount)}
           </span>
         )}
       </button>
@@ -282,7 +296,7 @@ export function StudentQuickPanelBody({
           {...getV2LinkTransitionProps("forward")}
         >
           <PencilSquareIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-          <span className="min-w-0 flex-1">모집 결과 상세 입력</span>
+          <span className="min-w-0 flex-1">{t.enterResult}</span>
           <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
         </Link>
       ) : null}

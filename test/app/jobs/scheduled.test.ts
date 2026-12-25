@@ -76,6 +76,10 @@ jest.mock("~/models/raid", () => ({
   getEnglishRaidBossNames: jest.fn(),
 }));
 
+jest.mock("~/models/timeline-content-names", () => ({
+  getEnglishTimelineContentNames: jest.fn(),
+}));
+
 jest.mock("~/models/stage", () => ({
   getCampaignFarmingStages: jest.fn(),
 }));

@@ -1,6 +1,8 @@
 import { EyeSlashIcon } from "@heroicons/react/16/solid";
 import type { RefObject } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { FeatureHint } from "../feature-hint";
+import { commentMessages } from "./comments-messages";
 
 // Explains the opinion-hiding setting once per visit. 설정 보기 opens the filter panel, and the close control dismisses it.
 // The notice is the feature hint at full sheet width.
@@ -13,13 +15,14 @@ export function OpinionTutorial({
   onDismiss: () => void;
   dismissRef?: RefObject<HTMLButtonElement | null>;
 }) {
+  const t = commentMessages[useSiteLanguage()];
   return (
     <FeatureHint
       Icon={EyeSlashIcon}
-      message="모집 결과글을 숨길 수 있어요"
-      actionLabel="설정 보기"
+      message={t.tutorialMessage}
+      actionLabel={t.tutorialAction}
       onAction={onOpenSettings}
-      closeLabel="모집 결과글 숨김 기능 안내 닫기"
+      closeLabel={t.tutorialClose}
       onClose={onDismiss}
       closeRef={dismissRef}
       fullWidth

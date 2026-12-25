@@ -18,6 +18,11 @@ type GameTerms = {
   tacticRole: SameKeys<typeof ko.tacticRoleLocale>;
   position: SameKeys<typeof ko.positionLocale>;
   equipmentType: SameKeys<typeof ko.equipmentTypeLocale>;
+  campaignCategory: SameKeys<typeof ko.campaignCategoryLocale>;
+  drillType: SameKeys<typeof ko.drillTypeLocale>;
+  pickupGroupType: SameKeys<typeof ko.pickupGroupTypeLocale>;
+  minigameType: Record<string, string | null>;
+  recruitmentLabel: typeof ko.recruitmentLabelLocale;
 };
 
 /** Game terms in every site language, for screens that exist in more than one. */
@@ -36,6 +41,11 @@ export const gameTerms: Record<SiteLanguage, GameTerms> = {
     tacticRole: ko.tacticRoleLocale,
     position: ko.positionLocale,
     equipmentType: ko.equipmentTypeLocale,
+    campaignCategory: ko.campaignCategoryLocale,
+    drillType: ko.drillTypeLocale,
+    pickupGroupType: ko.pickupGroupTypeLocale,
+    minigameType: ko.minigameTypeLabels,
+    recruitmentLabel: ko.recruitmentLabelLocale,
   },
   en: {
     attackType: en.attackTypeLocale,
@@ -51,5 +61,10 @@ export const gameTerms: Record<SiteLanguage, GameTerms> = {
     tacticRole: en.tacticRoleLocale,
     position: en.positionLocale,
     equipmentType: en.equipmentTypeLocale,
+    campaignCategory: en.campaignCategoryLocale,
+    drillType: en.drillTypeLocale,
+    pickupGroupType: en.pickupGroupTypeLocale,
+    minigameType: en.minigameTypeLabels,
+    recruitmentLabel: en.recruitmentLabelLocale,
   },
 };

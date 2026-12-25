@@ -166,7 +166,7 @@ describe("Google search crawler SEO containment", () => {
     expect(isNoindexPage("/unauthorized", "ko")).toBe(true);
     expect(isNoindexPage("/unauthorized", "en")).toBe(true);
     expect(isNoindexPage("/raids", "en")).toBe(true);
-    expect(isNoindexPage("/", "en")).toBe(true);
+    expect(isNoindexPage("/", "en")).toBe(false);
   });
 
   it("accepts an English page whose content and canonical are Korean", () => {

@@ -26,6 +26,9 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/story/main",
   "/story/mini",
   "/story/group",
+  "/futures",
+  "/events",
+  "/",
 ];
 
 const englishSitePaths = new Set(ENGLISH_SITE_PATHS);

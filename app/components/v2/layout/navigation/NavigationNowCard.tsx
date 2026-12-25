@@ -10,6 +10,7 @@ import { getHomeOngoingChip, getHomeUpcomingChip, type HomeTimeChip } from "~/do
 import type { NavigationNowCard, NavigationNowEvent, NavigationNowRaid } from "~/domain/navigation-now-card";
 import { raidTypeToParam } from "~/domain/raid";
 import type { UtcIsoString } from "~/lib/date-time";
+import { gameTextLang, gameTextValue } from "~/lib/game-text";
 import { type NavNowCardClickTarget, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
@@ -46,7 +47,7 @@ function splitEventName(name: string): { title: string; subtitle: string | null 
   return { title, subtitle: rest.join(" ") || null };
 }
 
-/** The names of events and bosses are Korean on every site for now, so an English page marks them as Korean. */
+/** A name without an English or Japanese one is Korean, so an English page marks it as Korean. */
 function nameLang(name: string, language: SiteLanguage): "ko" | undefined {
   return language !== "ko" && /[가-힣]/.test(name) ? "ko" : undefined;
 }
@@ -107,7 +108,9 @@ function ExpandedEvent({ event, now, timeZone }: { event: NavigationNowEvent; no
   const language = useSiteLanguage();
   const { haloMode } = useHaloMode();
   const hasImage = Boolean(event.imageUrl);
-  const { title, subtitle } = splitEventName(event.name);
+  const english = language === "en" ? event.englishName : undefined;
+  const { title, subtitle } = splitEventName(english ? gameTextValue(english) : event.name);
+  const lineLang = (line: string) => (english ? gameTextLang(english) : nameLang(line, language));
   return (
     <article aria-label={messages[language].event} className="flex flex-col">
       <Link
@@ -136,7 +139,7 @@ function ExpandedEvent({ event, now, timeZone }: { event: NavigationNowEvent; no
             {getFutureMediaTypeLabel(event, language)}
           </span>
           <span
-            lang={nameLang(title, language)}
+            lang={lineLang(title)}
             className={cn(
               "text-[13.5px] leading-[18px] font-bold",
               // A subtitle takes the second line; without one, a long title wraps onto it.
@@ -148,7 +151,7 @@ function ExpandedEvent({ event, now, timeZone }: { event: NavigationNowEvent; no
           </span>
           {subtitle ? (
             <span
-              lang={nameLang(subtitle, language)}
+              lang={lineLang(subtitle)}
               className={cn(
                 "truncate text-[11px] leading-[15px]",
                 hasImage ? "text-v2-on-media/90" : "text-v2-fg-secondary",
@@ -175,7 +178,9 @@ function ExpandedRaid({ raid, now, timeZone }: { raid: NavigationNowRaid; now: U
         <RaidBossBackdrop bossUid={raid.bossUid} className="opacity-35" />
         <Chip chip={raidChip(raid, now, timeZone)} className="absolute top-1.5 right-1.5" />
         <span className="relative flex min-w-0 flex-col px-2.5 pt-1 pb-1">
-          <span className="truncate text-[11px] leading-[15px] text-v2-fg-secondary">{raidSeasonLabel(raid, language)}</span>
+          <span className="truncate text-[11px] leading-[15px] text-v2-fg-secondary">
+            {raidSeasonLabel(raid, language)}
+          </span>
           {raid.bossName === null ? null : (
             <span
               lang={nameLang(raid.bossName, language)}

@@ -9,7 +9,12 @@ describe("English game terms", () => {
     const english = gameTerms.en[table] as Record<string, string>;
 
     expect(Object.keys(english).sort()).toEqual(Object.keys(korean).sort());
-    for (const text of Object.values(english)) {
+    for (const [key, text] of Object.entries(english)) {
+      // A minigame without a label in Korean has none in English either.
+      if (korean[key] === null) {
+        expect(text).toBeNull();
+        continue;
+      }
       expect(text).toMatch(/\S/);
       expect(text).not.toMatch(/[가-힣]/);
     }

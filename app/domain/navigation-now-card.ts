@@ -2,6 +2,7 @@ import { selectScheduleSlot } from "@dtrippers/mollulog-sdk";
 import { selectHomeEventSlot } from "~/domain/home-portal";
 import type { TimelineContent } from "~/domain/timeline-content";
 import type { UtcIsoString } from "~/lib/date-time";
+import type { GameText } from "~/lib/game-text";
 
 // The "what is on now" card of the desktop navigation: the home's main event, and the current or next total / grand assault.
 // The card's sources are cached as candidates; the choice by time runs on every request with the request's time.
@@ -11,6 +12,8 @@ export type NavigationNowPart<T> = { status: "success"; data: T | null } | { sta
 export type NavigationNowEvent = {
   uid: string;
   name: string;
+  // The name on the English site; only a card read for an English page has it.
+  englishName?: GameText;
   imageUrl: string | null;
   imageBlurhash: string | null;
   contentType: TimelineContent["contentType"];
@@ -39,6 +42,8 @@ export type NavigationNowCard = {
   raid: NavigationNowPart<NavigationNowRaid>;
 };
 
+export type NavigationNowEventCandidate = TimelineContent & { englishName?: GameText };
+
 export type NavigationNowRaidCandidate = {
   uid: string;
   raidType: string;
@@ -49,7 +54,10 @@ export type NavigationNowRaidCandidate = {
   endAt: UtcIsoString | null;
 };
 
-export function selectNavigationNowEvent(candidates: TimelineContent[], now: UtcIsoString): NavigationNowEvent | null {
+export function selectNavigationNowEvent(
+  candidates: NavigationNowEventCandidate[],
+  now: UtcIsoString,
+): NavigationNowEvent | null {
   const slot = selectHomeEventSlot(candidates, now);
   const hero = slot.main ?? slot.upcoming;
   if (!hero || hero.endAt === null) {
@@ -58,6 +66,9 @@ export function selectNavigationNowEvent(candidates: TimelineContent[], now: Utc
   return {
     uid: hero.uid,
     name: hero.name,
+    ...((hero as NavigationNowEventCandidate).englishName
+      ? { englishName: (hero as NavigationNowEventCandidate).englishName }
+      : {}),
     imageUrl: hero.imageUrl,
     imageBlurhash: hero.imageBlurhash,
     contentType: hero.contentType,

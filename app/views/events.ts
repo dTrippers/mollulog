@@ -1,4 +1,5 @@
 import { type KoreanEventSchedule, toKoreanEventSchedules } from "@dtrippers/mollulog-sdk";
+import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import { eventImage } from "~/domain/event-image";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
@@ -10,10 +11,13 @@ import {
   toUtcIso,
   type UtcIsoString,
 } from "~/lib/date-time";
+import { type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
+import type { SiteLanguage } from "~/lib/site-language";
 import { eventLogoImageUrls } from "~/models/assets";
 import { getEventContentGlSchedules, getEventContentsList, getEventShopContent } from "~/models/event-content";
 import type { RunType } from "~/models/timeline-content";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
+import { getEnglishTimelineContentNames } from "~/models/timeline-content-names";
 import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 
 const EVENT_CONTENT_WARM_CONCURRENCY = 6;
@@ -28,12 +32,17 @@ export type EventListSchedule = {
   status: EventListScheduleStatus;
 };
 export type CachedEventListSchedule = Omit<EventListSchedule, "status">;
-export type CachedEventListItem = Omit<EventListItem, "schedules" | "imageUrl" | "fallbackImageUrl"> & {
+export type CachedEventListItem = Omit<
+  EventListItem,
+  "nameLanguage" | "schedules" | "imageUrl" | "fallbackImageUrl"
+> & {
   schedules: Partial<Record<RunType, CachedEventListSchedule>>;
 };
 export type EventListItem = {
   uid: string;
   name: string;
+  // Set on the English site for a name that is not in English.
+  nameLanguage?: GameTextLanguage;
   imageUrl: string | null;
   fallbackImageUrl: string | null;
   timelineImageUrl: string | null;
@@ -99,7 +108,11 @@ function compareEventContentUidAsc(a: string, b: string): number {
   return a.localeCompare(b);
 }
 
-function addEventListScheduleStatuses(event: CachedEventListItem, now: UtcIsoString): EventListItem {
+function addEventListScheduleStatuses(
+  event: CachedEventListItem,
+  now: UtcIsoString,
+  language: SiteLanguage,
+): EventListItem {
   const schedules = Object.fromEntries(
     Object.entries(event.schedules).map(([runType, schedule]) => [
       runType,
@@ -110,12 +123,12 @@ function addEventListScheduleStatuses(event: CachedEventListItem, now: UtcIsoStr
     ]),
   ) as EventListItem["schedules"];
   // The Korean logo is published once a Korean run has started; an event whose every run is still upcoming has the
-  // Japanese one only.
+  // Japanese one only. The logo is the title as an image, so the English site, with no English logo, takes the Japanese one.
   const koreanRunStarted = Object.values(schedules).some((schedule) => schedule.status !== "upcoming");
 
   return {
     ...event,
-    ...eventLogoImageUrls(eventImage(event.uid, koreanRunStarted)),
+    ...eventLogoImageUrls(eventImage(event.uid, language === "ko" && koreanRunStarted)),
     schedules,
   };
 }
@@ -217,9 +230,22 @@ export async function getEventList(
   now: UtcIsoString = nowUtcIso(),
   forceRefresh = false,
   ctx?: ExecutionContext,
+  language: SiteLanguage = "ko",
 ): Promise<EventListItem[]> {
   const cachedEvents = await getEventListCachedItems(env, forceRefresh, ctx);
-  return cachedEvents.map((event) => addEventListScheduleStatuses(event, now));
+  const events = cachedEvents.map((event) => addEventListScheduleStatuses(event, now, language));
+  return language === "en" ? withEnglishNames(env, events) : events;
+}
+
+// The game data's English name of each event, else its Japanese one.
+async function withEnglishNames(env: Env, events: EventListItem[]): Promise<EventListItem[]> {
+  const names = await getEnglishTimelineContentNames(env);
+  const byUid = new Map(names.events.map(({ uid, name }) => [uid, name]));
+  return events.map((event) => {
+    const name = byUid.get(event.uid) ?? NAME_UNAVAILABLE;
+    const nameLanguage = gameTextLang(name);
+    return { ...event, name: gameTextValue(name), ...(nameLanguage ? { nameLanguage } : {}) };
+  });
 }
 
 export async function warmActiveUpcomingEventContent(

@@ -1,5 +1,7 @@
 import { InformationCircleIcon } from "@heroicons/react/16/solid";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { FeatureHint } from "../feature-hint";
+import { futuresMessages } from "./futures-messages";
 
 // Timeline feature hint. Dismissal is saved by the route.
 export function FeatureBanner({
@@ -13,13 +15,14 @@ export function FeatureBanner({
   onAction: () => void;
   onDismiss: () => void;
 }) {
+  const t = futuresMessages[useSiteLanguage()];
   return (
     <FeatureHint
       Icon={InformationCircleIcon}
       message={message}
       actionLabel={actionLabel}
       onAction={onAction}
-      closeLabel="닫기"
+      closeLabel={t.close}
       onClose={onDismiss}
     />
   );

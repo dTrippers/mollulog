@@ -1,5 +1,16 @@
+import {
+  type NavigationMenuId,
+  type ResolvedMenuBadgeOverride,
+  resolveMenuBadgeOverrides,
+} from "~/domain/navigation-menu-badges";
+import {
+  type NavigationNowCard,
+  type NavigationNowEventCandidate,
+  type NavigationNowPart,
+  selectNavigationNowEvent,
+  selectNavigationNowRaid,
+} from "~/domain/navigation-now-card";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
-import { captureServerError, getLogger } from "~/lib/observability.server";
 import {
   compareInstantAsc,
   isInstantAfter,
@@ -8,24 +19,16 @@ import {
   toUtcIso,
   type UtcIsoString,
 } from "~/lib/date-time";
+import { captureServerError, getLogger } from "~/lib/observability.server";
+import type { SiteLanguage } from "~/lib/site-language";
 import { getAllCoupons } from "~/models/coupon";
+import { getNavigationMenuBadges } from "~/models/navigation-menu-badges";
 import { getPersonalNavigationState } from "~/models/personal-navigation";
 import { getLatestPostTime } from "~/models/post";
 import { getKoreanRaidSchedules } from "~/models/raid-season.server";
-import { getNavigationMenuBadges } from "~/models/navigation-menu-badges";
 import type { TimelineContent } from "~/models/timeline-content";
+import { getEnglishEventNamer } from "~/models/timeline-content-names";
 import { getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
-import {
-  type NavigationNowCard,
-  type NavigationNowPart,
-  selectNavigationNowEvent,
-  selectNavigationNowRaid,
-} from "~/domain/navigation-now-card";
-import {
-  resolveMenuBadgeOverrides,
-  type NavigationMenuId,
-  type ResolvedMenuBadgeOverride,
-} from "~/domain/navigation-menu-badges";
 import { getNavigationNowEventCandidates, getNavigationNowRaidCandidates } from "./navigation-now";
 
 export type NavigationBarContents = {
@@ -127,6 +130,22 @@ export async function refreshNavigationNowCardSources(env: Env, ctx?: ExecutionC
   await Promise.all([getNavigationNowEventCandidates(env, true, ctx), getNavigationNowRaidCandidates(env, true, ctx)]);
 }
 
+// An English page's card names the event in English. A failed read keeps the card as it is, with the Korean name.
+async function withEnglishEventNames(
+  env: Env,
+  ctx: ExecutionContext | undefined,
+  candidates: NavigationNowEventCandidate[],
+): Promise<NavigationNowEventCandidate[]> {
+  try {
+    const nameContent = await getEnglishEventNamer(env);
+    return candidates.map((candidate) => ({ ...candidate, englishName: nameContent(candidate)[0] }));
+  } catch (error) {
+    getLogger(env, ctx, { view: "navigation_now_card" }).error("Failed to load English event names", error);
+    captureServerError(error, { view: "navigation_now_card", part: "event_name" });
+    return candidates;
+  }
+}
+
 export async function getNavigationBarContentsRaw(
   env: Env,
   forceRefresh = false,
@@ -183,6 +202,7 @@ export async function getNavigationBarContents(
   userId?: number,
   ctx?: ExecutionContext,
   publicReadEnv: Env = env,
+  language: SiteLanguage = "ko",
 ): Promise<NavigationBarContents> {
   const now = nowUtcIso();
   const nowDate = new Date(now);
@@ -190,13 +210,21 @@ export async function getNavigationBarContents(
     getNavigationBarContentsRaw(publicReadEnv, forceRefresh, ctx),
     userId
       ? getPersonalNavigationState(env, userId, { ctx })
-      : Promise.resolve({ hasUnconsumedCoupons: false, hasUnreadFeedbackReplies: false, unreadNotificationCount: 0, canUseChat: false }),
+      : Promise.resolve({
+          hasUnconsumedCoupons: false,
+          hasUnreadFeedbackReplies: false,
+          unreadNotificationCount: 0,
+          canUseChat: false,
+        }),
     getCachedNavigationMenuBadgeOverrides(publicReadEnv, nowDate, ctx),
     loadNowCardPart(
       publicReadEnv,
       ctx,
       "event",
-      () => getNavigationNowEventCandidates(publicReadEnv, forceRefresh, ctx),
+      async () => {
+        const candidates = await getNavigationNowEventCandidates(publicReadEnv, forceRefresh, ctx);
+        return language === "en" ? withEnglishEventNames(publicReadEnv, ctx, candidates) : candidates;
+      },
       (candidates) => selectNavigationNowEvent(candidates, now),
     ),
     loadNowCardPart(

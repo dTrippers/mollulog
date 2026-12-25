@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getFavoriteLabelState, isNewRecruitment } from "~/domain/futures/futures-view-model";
 import { useV2Page } from "../../layout/V2Page";
 import { Popover } from "../../primitives/Popover";
@@ -7,6 +8,7 @@ import { AttributeStripes } from "./AttributeStripes";
 import { StudentQuickPanelBody } from "./StudentQuickPanel";
 import { StudentThumb } from "./StudentThumb";
 import { splitVisibleStudentName } from "./split-student-name";
+import { quickPanelMessages } from "./student-quick-panel-messages";
 import type { FutureStudentEntry } from "./types";
 
 // Whether any student in one list shows a variant, so the students without one keep the variant line and their AI marks
@@ -35,6 +37,7 @@ export function StudentSlot({
   reserveVariantLine?: boolean;
 }) {
   const { stacked } = useV2Page();
+  const language = useSiteLanguage();
   const triggerRef = useRef<HTMLButtonElement>(null);
   // The whole slot, thumbnail and name, is the popover's anchor. The trigger alone is kept for focus return.
   const slotRef = useRef<HTMLDivElement>(null);
@@ -48,6 +51,7 @@ export function StudentSlot({
     favorited: entry.favorited && ownStateKnown,
     completed: entry.completed && ownStateKnown,
     signedIn: ownStateKnown,
+    language,
   });
   const panelOpen = open && !stacked;
   const sheetOpen = open && stacked;
@@ -83,6 +87,7 @@ export function StudentSlot({
         studentUid={entry.studentUid}
         name={name}
         variant={variant}
+        nameLanguage={entry.studentNameLanguage}
         recruitmentLabel={entry.recruitmentLabel}
         isNew={isNewRecruitment({ recruitmentType: entry.recruitmentType, rerun: entry.rerun })}
         favorite={favorite}
@@ -95,7 +100,7 @@ export function StudentSlot({
       />
       <Popover
         open={panelOpen}
-        label={`${name} 빠른 보기`}
+        label={quickPanelMessages[language].panelLabel(name)}
         onClose={() => onOpenChange(false)}
         returnFocusRef={triggerRef}
         anchorRef={slotRef}
@@ -112,7 +117,15 @@ export function StudentSlot({
       </Popover>
       <Sheet
         open={sheetOpen}
-        title={variant ? `${name}(${variant})` : name}
+        title={
+          entry.studentNameLanguage ? (
+            <span lang={entry.studentNameLanguage}>{variant ? `${name}(${variant})` : name}</span>
+          ) : variant ? (
+            `${name}(${variant})`
+          ) : (
+            name
+          )
+        }
         description={
           hasAttributes ? (
             <AttributeStripes

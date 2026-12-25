@@ -12,12 +12,9 @@ const menus = navigationMenuMessages.en.menus;
 // written here, so a name from the data, such as a furniture theme on the same path, stays as it is. The heading of a
 // user's screens is the username, so those entries only name the tab. `screenKey` gives the key of a path.
 const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
-  "/": { ko: "진행 중인 컨텐츠", en: "Ongoing Content" },
   "/ai/recruit": { ko: "모집 추천 (β)", en: menus.recruitRecommendation.name },
   "/chat": { ko: "AI 챗봇", en: menus.aiQuestion.name },
   "/community": { ko: "피드", en: menus.communityFeed.name },
-  "/futures": { ko: "미래시", en: menus.futures.name },
-  "/events": { ko: "이벤트", en: menus.events.name },
   "/raids": { ko: "총력전·대결전", en: menus.raids.name },
   "/products/recruit-tickets": { ko: "상품 / 패키지", en: menus.products.name },
   "/coupons": { ko: "쿠폰", en: menus.coupons.name },

@@ -75,6 +75,8 @@ describe("sitemap loader", () => {
       "/story/main",
       "/story/mini",
       "/story/group",
+      "/futures",
+      "/events",
     ];
     expect(entries.filter((entry) => entry.includes("xhtml:link"))).toHaveLength(english.length * 2);
     const englishLocations = (await sitemapLocations()).filter((location) =>

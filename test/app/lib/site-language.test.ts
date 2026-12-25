@@ -63,6 +63,9 @@ describe("screens that exist in English", () => {
       "/story/main",
       "/story/mini",
       "/story/group",
+      "/futures",
+      "/events",
+      "/",
     ]);
   });
 
@@ -70,7 +73,8 @@ describe("screens that exist in English", () => {
     expect(isSitePathReady("/students", "en")).toBe(true);
     expect(isSitePathReady("/students/", "en")).toBe(true);
     expect(isSitePathReady("/students/10000", "en")).toBe(false);
-    expect(isSitePathReady("/", "en")).toBe(false);
+    expect(isSitePathReady("/", "en")).toBe(true);
+    expect(isSitePathReady("/raids", "en")).toBe(false);
     expect(siteLanguagesOf("/students")).toEqual(["ko", "en"]);
     expect(siteLanguagesOf("/students/10000")).toEqual(["ko"]);
   });
@@ -93,7 +97,8 @@ describe("flows that only run in Korean", () => {
 describe("the address to share", () => {
   it.each([
     ["https://mollulog.net/en/raids?type=elimination#list", "https://mollulog.net/raids?type=elimination#list"],
-    ["https://mollulog.net/en", "https://mollulog.net/"],
+    ["https://mollulog.net/en", "https://mollulog.net/en"],
+    ["https://mollulog.net/en/community", "https://mollulog.net/community"],
     ["https://mollulog.net/en/students?q=a", "https://mollulog.net/en/students?q=a"],
     ["https://mollulog.net/raids", "https://mollulog.net/raids"],
   ])("shares %s as %s", (href, shared) => {

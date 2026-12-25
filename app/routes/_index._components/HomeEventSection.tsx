@@ -10,17 +10,18 @@ import {
 import { Link } from "react-router";
 import BlurhashPlaceholder from "~/components/media/BlurhashPlaceholder";
 import HaloModeNotice from "~/components/media/HaloModeNotice";
+import { ContentNameWithIcon } from "~/components/v2/features/futures/ContentName";
 import { getFutureMediaTypeLabel } from "~/components/v2/features/futures/labels";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
-import { TrailingIconText } from "~/components/v2/primitives/TrailingIconText";
 import { useHaloMode } from "~/contexts/HaloModeContext";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getHomeEntryPoints, getHomeOngoingChip, getHomeUpcomingChip, type HomeEntryPoint } from "~/domain/home-portal";
 import type { UtcIsoString } from "~/lib/date-time";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-import { minigameTypeLabel } from "~/locales/ko";
+import { gameTerms } from "~/locales";
 import { uploadedImageProps } from "~/models/assets";
-import type { TimelineContent } from "~/models/timeline-content";
-import type { HomeEventsSource, HomeSourceResult } from "~/views/home";
+import type { HomeEventsSource, HomeSourceResult, HomeTimelineContent } from "~/views/home";
 import {
   HomeEmpty,
   HomeFailureBlock,
@@ -29,6 +30,11 @@ import {
   HomeTimeChip,
   homeCompactTileName,
 } from "./HomePrimitives";
+
+const messages = defineMessages({
+  ko: { events: "이벤트", failed: "일정을 불러오지 못했어요", none: "현재 진행 중인 이벤트가 없어요" },
+  en: { events: "Events", failed: "Couldn't load the schedule", none: "No events are running right now" },
+});
 
 const entryIcon = {
   shop: ShoppingCartIcon,
@@ -41,7 +47,7 @@ const entryIcon = {
 } as const;
 
 // The time chip of one event: ongoing shows the remaining time, upcoming the wait.
-function eventChip(content: TimelineContent, now: UtcIsoString, timeZone: string, ongoing: boolean) {
+function eventChip(content: HomeTimelineContent, now: UtcIsoString, timeZone: string, ongoing: boolean) {
   if (ongoing && content.endAt) {
     return getHomeOngoingChip(content.endAt, now, timeZone);
   }
@@ -49,9 +55,10 @@ function eventChip(content: TimelineContent, now: UtcIsoString, timeZone: string
 }
 
 // The kind line: the event type, then the minigame with its icon, as in the reference.
-function EventKindLine({ content, minigameType }: { content: TimelineContent; minigameType: string | null }) {
-  const kind = getFutureMediaTypeLabel(content);
-  const minigame = minigameType ? minigameTypeLabel(minigameType) : null;
+function EventKindLine({ content, minigameType }: { content: HomeTimelineContent; minigameType: string | null }) {
+  const language = useSiteLanguage();
+  const kind = getFutureMediaTypeLabel(content, language);
+  const minigame = minigameType ? gameTerms[language].minigameType[minigameType] : null;
   const MinigameIcon =
     minigameType === "treasure_hunt" ? Squares2X2Icon : minigameType === "road_puzzle" ? MapIcon : RectangleStackIcon;
   return (
@@ -122,7 +129,7 @@ function EventHero({
   now,
   timeZone,
 }: {
-  content: TimelineContent;
+  content: HomeTimelineContent;
   ongoing: boolean;
   minigameType: string | null;
   simulatorAvailable: boolean;
@@ -131,7 +138,7 @@ function EventHero({
 }) {
   const { haloMode } = useHaloMode();
   const chip = eventChip(content, now, timeZone, ongoing);
-  const points = getHomeEntryPoints(content, minigameType, simulatorAvailable);
+  const points = getHomeEntryPoints(content, minigameType, simulatorAvailable, useSiteLanguage());
   const hasImage = Boolean(content.imageUrl);
   const text = (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -149,12 +156,12 @@ function EventHero({
           to={`/events/${content.uid}`}
           className="rounded-sm whitespace-pre-line underline decoration-transparent underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
         >
-          <TrailingIconText text={content.name}>
+          <ContentNameWithIcon name={content.name} segments={content.nameSegments}>
             <ChevronRightIcon
               aria-hidden="true"
               className={cn("ml-0.5 inline-block size-4 align-middle", !hasImage && "text-v2-fg-tertiary")}
             />
-          </TrailingIconText>
+          </ContentNameWithIcon>
         </Link>
       </h3>
     </div>
@@ -207,7 +214,15 @@ function EventHero({
   );
 }
 
-function TogetherTile({ content, now, timeZone }: { content: TimelineContent; now: UtcIsoString; timeZone: string }) {
+function TogetherTile({
+  content,
+  now,
+  timeZone,
+}: {
+  content: HomeTimelineContent;
+  now: UtcIsoString;
+  timeZone: string;
+}) {
   const { haloMode } = useHaloMode();
   const chip = eventChip(content, now, timeZone, true);
   return (
@@ -235,19 +250,19 @@ function TogetherTile({ content, now, timeZone }: { content: TimelineContent; no
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <HomeTileLabelRow label={getFutureMediaTypeLabel(content)} chip={chip} />
+        <HomeTileLabelRow label={getFutureMediaTypeLabel(content, useSiteLanguage())} chip={chip} />
         <p
           className={cn(
             "text-base leading-6 font-semibold break-keep whitespace-pre-line text-v2-fg",
             homeCompactTileName,
           )}
         >
-          <TrailingIconText text={content.name}>
+          <ContentNameWithIcon name={content.name} segments={content.nameSegments}>
             <ChevronRightIcon
               aria-hidden="true"
               className="ml-0.5 inline-block size-4 align-middle text-v2-fg-tertiary"
             />
-          </TrailingIconText>
+          </ContentNameWithIcon>
         </p>
       </div>
     </Link>
@@ -265,10 +280,11 @@ export function HomeEventSection({
   timeZone: string;
   onRetry: () => void;
 }) {
+  const t = messages[useSiteLanguage()];
   return (
-    <HomeSection id="home-events" title="이벤트">
+    <HomeSection id="home-events" title={t.events}>
       {events.status === "error" ? (
-        <HomeFailureBlock message="일정을 불러오지 못했어요" onRetry={onRetry} />
+        <HomeFailureBlock message={t.failed} onRetry={onRetry} />
       ) : events.data.main ? (
         <>
           <EventHero
@@ -297,7 +313,7 @@ export function HomeEventSection({
           timeZone={timeZone}
         />
       ) : (
-        <HomeEmpty>현재 진행 중인 이벤트가 없어요</HomeEmpty>
+        <HomeEmpty>{t.none}</HomeEmpty>
       )}
     </HomeSection>
   );

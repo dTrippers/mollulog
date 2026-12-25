@@ -36,7 +36,8 @@ export type EventFilterState = {
 };
 
 function normalizeEventSearchText(value: string): string {
-  return value.trim().toLocaleLowerCase().replace(/\s+/g, "");
+  // English names are written with typographic apostrophes, which a keyboard does not type.
+  return value.trim().toLocaleLowerCase().replace(/\s+/g, "").replace(/[‘’]/g, "'");
 }
 
 function isConsonantOnlySearchText(value: string): boolean {

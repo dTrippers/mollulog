@@ -1,6 +1,7 @@
 import type { Attack, Defense } from "~/graphql/graphql";
 import type { EventType, RaidType, Role, TacticRole, Terrain } from "~/models/content.d";
 import type { TimelineContentType } from "~/models/timeline-content";
+import type { minigameTypeLabels as koreanMinigameTypeLabels } from "./ko";
 
 // English game terms follow the text of the Global client. The Korean counterparts are in `ko.ts`; colors and orders,
 // which no language changes, stay there too. `index.ts` pairs the two for screens that exist in both languages.
@@ -135,4 +136,61 @@ export const equipmentTypeLocale: Record<string, string> = {
   charm: "Amulet",
   watch: "Wristwatch",
   necklace: "Necklace",
+};
+
+// The short label under a student thumbnail: the recruitment's kind, and whether the student returns.
+export function recruitmentLabelLocale({ recruitmentType, rerun }: { recruitmentType: string; rerun: boolean }) {
+  const labels: Record<string, string> = {
+    archive: "Archive",
+    recollect: "Recollection",
+    encore: "Encore",
+    usual: rerun ? "Std Rerun" : "Standard",
+    limited: rerun ? "Ltd Rerun" : "Limited",
+    fes: rerun ? "Fest Rerun" : "Fest",
+    premium_dash: "Premium",
+    given: "Free",
+  };
+  return labels[recruitmentType] ?? "-";
+}
+
+export const minigameTypeLabels: Record<keyof typeof koreanMinigameTypeLabels, string | null> = {
+  roguelike: null,
+  prize_exchange: null,
+  dice: null,
+  defense: null,
+  card_flip: "Card Flip",
+  fortune_gacha: null,
+  box_gacha: null,
+  clue_search: null,
+  treasure_hunt: "Treasure Hunt",
+  road_puzzle: "Rail Puzzle",
+  janken: "Janken Tournament",
+  card_game: "Card Game",
+};
+
+export const campaignCategoryLocale: Record<string, string> = {
+  bounty_hunt: "Bounty",
+  commision: "Commissions",
+  exp: "Account EXP",
+  mission_hard: "Hard Missions",
+  mission_normal: "Normal Missions",
+  schedule: "Lessons",
+  scrimmage: "Scrimmage",
+};
+
+export const drillTypeLocale: Record<string, string> = {
+  shooting: "Shooting",
+  defense: "Defense",
+  assault: "Breakthrough",
+  escort: "Escort",
+};
+
+export const pickupGroupTypeLocale: Record<string, string> = {
+  limited: "Limited Recruitment",
+  usual: "Pick-Up Recruitment",
+  fes: "Fest Recruitment",
+  encore: "Encore Recruitment",
+  archive: "Archive Recruitment",
+  recollect: "Recollection Recruitment",
+  given: "Free",
 };

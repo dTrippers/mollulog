@@ -1,6 +1,4 @@
 import { Bars3BottomLeftIcon, CalendarDaysIcon, TableCellsIcon } from "@heroicons/react/24/outline";
-import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
-import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import { FunnelIcon } from "@heroicons/react/24/solid";
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -18,6 +16,7 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { AronaMark } from "~/components/v2/features/ai/AronaMark";
 import type { CommentVisibility } from "~/components/v2/features/comments/CommentComposer";
 import { OpinionSheet } from "~/components/v2/features/comments/OpinionSheet";
+import { ContentName } from "~/components/v2/features/futures/ContentName";
 import {
   FeaturedContentAsideBlock,
   FeaturedContentFloatingBanner,
@@ -33,6 +32,7 @@ import {
 } from "~/components/v2/features/futures/FutureStates";
 import { FutureTimeline } from "~/components/v2/features/futures/FutureTimeline";
 import { eventFilterOptions, raidFilterOptions } from "~/components/v2/features/futures/filter-options";
+import { futuresMessages } from "~/components/v2/features/futures/futures-messages";
 import { RecruitRecommendationBanner } from "~/components/v2/features/futures/RecruitRecommendationBanner";
 import type { FutureBannerId, FutureOpinionState, FutureViewContent } from "~/components/v2/features/futures/types";
 import type { FutureStudentEntry } from "~/components/v2/features/students/types";
@@ -50,7 +50,10 @@ import {
 } from "~/components/v2/layout";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { type ContentNameSegments, contentNameText } from "~/domain/english-content-name";
+import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import { type ContentFilterState, defaultContentFilterState } from "~/domain/futures/content-filter-state";
 import { groupFutureContents } from "~/domain/futures/content-timeline-grouping";
 import { selectFeaturedContent } from "~/domain/futures/featured-content";
@@ -73,19 +76,25 @@ import {
 } from "~/domain/recruitment-result";
 import { compareInstantAsc, isInstantAfter, nowUtcIso } from "~/lib/date-time";
 import { futuresRevealedSpoilerKey, parseRevealedSpoilerContentUids } from "~/lib/future-spoilers";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { defineMessages } from "~/lib/messages";
 import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
-import { canonicalLink, socialMeta } from "~/lib/seo";
-import { recruitmentLabelLocale } from "~/locales/ko";
+import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
 import type { ContentCommentSummary, NestedComment } from "~/models/content";
 import type { EventType, RaidType } from "~/models/content.d";
 import { getContentsCommentSummaries } from "~/models/content.server";
 import { COMMENT_ENABLED_WITHOUT_RECRUITMENT_CONTENT_TYPES } from "~/models/content-rules";
+import { englishStudentName } from "~/models/english-recruitment-name";
 import { getFavoritedCounts, getUserFavoritedStudents } from "~/models/favorite-students";
 import type { RecruitmentCompletionMeta } from "~/models/recruitment-result";
 import { getRecruitmentResultsByRecruitmentGroupUids } from "~/models/recruitment-result.server";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
+import { getEnglishStudentNamesByUid } from "~/models/student-directory";
+import { getEnglishContentNamer } from "~/models/english-content-namer";
 import { type FutureContent, getFutureContents } from "~/views/futures";
 import type { ActionData as ContentsActionData } from "./api.contents";
 import type { ActionData as CommentActionData, CommentResponse } from "./api.contents.$uid.comments";
@@ -119,16 +128,70 @@ import {
   type ViewerStatus,
 } from "./futures._components/viewer-state";
 
+const messages = defineMessages({
+  ko: {
+    metaTitle: "블루 아카이브 이벤트, 픽업 미래시",
+    metaDescription: "블루 아카이브 한국 서버의 이벤트 및 총력전, 픽업 미래시 정보 모음",
+    title: "미래시",
+    headerDescription: "일본 서버를 기준으로 추정한 일정이라 추후 변경될 수 있어요",
+    filterTitle: "컨텐츠 필터",
+    filter: "필터",
+    reset: "초기화",
+    timeline: "타임라인",
+    list: "목록",
+    schedule: "일정표",
+    totalCount: (total: string, _value: number) => `전체 ${total}건`,
+    shownCount: (total: string, shown: string) => `${total}건 중 ${shown}건 표시`,
+  },
+  en: {
+    metaTitle: "Content Forecast",
+    metaDescription: "Forecast of Blue Archive events, Total Assaults and Pick-Ups on the Korean server.",
+    title: "Content Forecast",
+    headerDescription: "Korean server dates estimated from the Japanese server, so they may change",
+    filterTitle: "Content Filters",
+    filter: "Filters",
+    reset: "Reset",
+    timeline: "Timeline",
+    list: "List",
+    schedule: "Schedule",
+    totalCount: (total: string, value: number) => `${total} ${value === 1 ? "item" : "items"}`,
+    shownCount: (total: string, shown: string) => `Showing ${shown} of ${total}`,
+  },
+});
+
 export const meta: MetaFunction = ({ location, matches }) => {
-  const title = "블루 아카이브 이벤트, 픽업 미래시";
-  const description = "블루 아카이브 한국 서버의 이벤트 및 총력전, 픽업 미래시 정보 모음";
+  const language = metaSiteLanguage(matches);
+  const { metaTitle: title, metaDescription: description } = messages[language];
   return [
-    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
+    { title: `${title} | ${SITE_NAMES[language]}` },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
-    canonicalLink(location.pathname),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
+
+/** The names the English page writes over the Korean schedule: its content titles and recruited students. */
+async function readEnglishNames(env: Env) {
+  const [nameContent, students] = await Promise.all([getEnglishContentNamer(env), getEnglishStudentNamesByUid(env)]);
+  return { nameContent, students };
+}
+
+function toEnglishContent(
+  content: FutureContent,
+  { nameContent, students }: Awaited<ReturnType<typeof readEnglishNames>>,
+): Pick<FutureContentsLoaderContent, "name" | "nameSegments" | "recruitments" | "raidInfo"> {
+  const nameSegments = nameContent({ ...content, raidBossUid: content.raidInfo?.boss });
+  const name = contentNameText(nameSegments);
+  return {
+    name,
+    nameSegments,
+    recruitments: content.recruitments.map((recruitment) => ({
+      ...recruitment,
+      ...englishStudentName(recruitment.student?.uid, recruitment.studentName, students),
+    })),
+    raidInfo: content.raidInfo ? { ...content.raidInfo, name } : undefined,
+  };
+}
 
 const featureBannerDismissalStorageKey = "futures::dismissed-feature-banners";
 const featuredContentDismissalStorageKey = "futures::dismissed-featured-content";
@@ -143,17 +206,22 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const ctx: ExecutionContext = context.cloudflare.ctx;
   const logger = getLogger(env, ctx, { route: "futures.loader" });
 
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+
   return ctx.tracing.enterSpan("futures.loader", async (span) => {
     // A contents failure is an explicit state. The page keeps its header and shows a failure message, never an empty list.
     const rawContentsPromise = ctx.tracing
-      .enterSpan("future_contents", () => getFutureContents(env, false, ctx))
+      .enterSpan("future_contents", () =>
+        // The English page is not shown with Korean names, so a failed read of its names fails the contents.
+        Promise.all([getFutureContents(env, false, ctx), language === "en" ? readEnglishNames(env) : null]),
+      )
       .then(
-        (rawContents) => ({ status: "available" as const, rawContents }),
+        ([rawContents, englishNames]) => ({ status: "available" as const, rawContents, englishNames }),
         (error: unknown) => {
           const errorContext = { route: "futures.loader", operation: "future_contents" };
           logger.error("Failed to load futures contents", error, errorContext);
           captureServerError(error, errorContext);
-          return { status: "unavailable" as const, rawContents: [] as FutureContent[] };
+          return { status: "unavailable" as const, rawContents: [] as FutureContent[], englishNames: null };
         },
       );
     // The page's own reads (auth, favorite counts) fail as the contents do: an explicit failed page state, with the header
@@ -172,7 +240,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
           return { status: "unavailable" as const, user: null };
         },
       );
-    const [{ status: contentsReadStatus, rawContents }, currentUserResult] = await Promise.all([
+    const [{ status: contentsReadStatus, rawContents, englishNames }, currentUserResult] = await Promise.all([
       rawContentsPromise,
       currentUserPromise,
     ]);
@@ -210,7 +278,8 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
       recruitments: content.recruitments,
       raidInfo: content.raidInfo,
       raidSeasonUid: content.raidSeasonUid ?? null,
-      eventImage: content.contentType !== "raid" ? timelineContentEventImage(content, now) : null,
+      eventImage: content.contentType !== "raid" ? timelineContentEventImage(content, now, language) : null,
+      ...(englishNames ? toEnglishContent(content, englishNames) : {}),
     }));
 
     const allStudentUids = contents
@@ -375,9 +444,12 @@ type FutureContentForView = Pick<
   | "recruitmentPeriod"
   | "raidInfo"
 >;
-type FutureContentsLoaderContent = FutureContentForView &
+type FutureContentsLoaderContent = Omit<FutureContentForView, "recruitments"> &
   Pick<FutureContent, "contentUid" | "shopContentUid" | "recruitmentGroupUid" | "raidSeasonUid"> & {
     eventImage: EventImage | null;
+    /** Set on the English site, where `name` and the student names are English or Japanese. */
+    nameSegments?: ContentNameSegments;
+    recruitments: (FutureContent["recruitments"][number] & { studentNameLanguage?: GameTextLanguage })[];
   };
 type RecruitmentResultState = {
   uid: string;
@@ -509,15 +581,15 @@ function getFeaturedContentScrollMargin(container: HTMLElement, target: HTMLElem
   return Math.max(currentMargin, overlayBottom - containerRect.top + gap);
 }
 
-function describeSelectedFilters(filter: ContentFilterState): string[] {
+function describeSelectedFilters(filter: ContentFilterState, language: SiteLanguage): string[] {
   const labels: string[] = [];
-  for (const option of [...eventFilterOptions, ...raidFilterOptions]) {
+  for (const option of [...eventFilterOptions(language), ...raidFilterOptions(language)]) {
     if (option.types.some((type) => filter.types.includes(type))) {
       labels.push(option.label);
     }
   }
   if (filter.onlyPickups) {
-    labels.push("학생 모집 컨텐츠만 보기");
+    labels.push(futuresMessages[language].onlyRecruitments);
   }
   return labels;
 }
@@ -528,25 +600,27 @@ type FutureTabView = "timeline" | "compact" | "table";
 function buildFutureTabs(
   view: FutureTabView,
   onViewChange: (next: FutureTabView) => void,
+  language: SiteLanguage,
 ): Parameters<typeof ScreenTabs>[0]["items"] {
+  const t = messages[language];
   return [
     {
       key: "timeline",
-      text: "타임라인",
+      text: t.timeline,
       Icon: CalendarDaysIcon,
       active: view === "timeline",
       onClick: () => onViewChange("timeline"),
     },
     {
       key: "compact",
-      text: "목록",
+      text: t.list,
       Icon: Bars3BottomLeftIcon,
       active: view === "compact",
       onClick: () => onViewChange("compact"),
     },
     {
       key: "table",
-      text: "일정표",
+      text: t.schedule,
       Icon: TableCellsIcon,
       active: view === "table",
       onClick: () => onViewChange("table"),
@@ -554,7 +628,7 @@ function buildFutureTabs(
     },
     {
       key: "recruit-recommendation",
-      text: "모집 추천 (β)",
+      text: futuresMessages[language].recommendation,
       Icon: AronaMark,
       link: "/ai/recruit",
       stackedOnly: true,
@@ -580,6 +654,7 @@ type FutureViewState = ReturnType<typeof useFuturesViewState>;
 // Route error boundary. A failed render keeps the header and shows the page's failure state, rather than the root
 // boundary. The retry navigates to the same URL, which resets the boundary and runs the loaders again.
 export function ErrorBoundary() {
+  const t = messages[useSiteLanguage()];
   const error = useRouteError();
   const location = useLocation();
   const navigate = useNavigate();
@@ -591,7 +666,7 @@ export function ErrorBoundary() {
 
   return (
     <V2Page width="wide">
-      <PageHeader title="미래시" description="일본 서버를 기준으로 추정한 일정이라 추후 변경될 수 있어요" />
+      <PageHeader title={t.title} description={t.headerDescription} />
       <LoadFailureState onRetry={() => navigate(pathWithSearch, { replace: true })} />
     </V2Page>
   );
@@ -625,16 +700,18 @@ function FutureContentsResolved({
 // Full skeleton for client navigation. The header and tabs are real. The meta, the main feed, and the aside's count and
 // switch show skeletons, because their values arrive with the data.
 function FutureSkeletonPage({ viewState }: { viewState: FutureViewState }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
     <V2Page width="wide" onStackedChange={viewState.onStackedChange}>
-      <PageHeader title="미래시" description="일본 서버를 기준으로 추정한 일정이라 추후 변경될 수 있어요" />
+      <PageHeader title={t.title} description={t.headerDescription} />
       <PageToolbar>
-        <ScreenTabs items={buildFutureTabs(viewState.view, viewState.setView)} />
+        <ScreenTabs items={buildFutureTabs(viewState.view, viewState.setView, language)} />
       </PageToolbar>
       <PageAside>
         <PanelSheet
           panelId={FILTER_PANEL_ID}
-          title="컨텐츠 필터"
+          title={t.filterTitle}
           description={<Skeleton className="h-3 w-24" />}
           Icon={FunnelIcon}
         >
@@ -648,7 +725,7 @@ function FutureSkeletonPage({ viewState }: { viewState: FutureViewState }) {
         </PanelSheet>
         <RecruitRecommendationBanner />
       </PageAside>
-      <MobileActionBar panels={[{ panelId: FILTER_PANEL_ID, title: "필터", Icon: FunnelIcon }]} />
+      <MobileActionBar panels={[{ panelId: FILTER_PANEL_ID, title: t.filter, Icon: FunnelIcon }]} />
       <PageMain>
         <FutureSkeleton />
       </PageMain>
@@ -664,6 +741,8 @@ function FutureContentsScreen({
   viewState: FutureViewState;
 }) {
   const location = useLocation();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const { filter, setFilter, view, setView, isMobile, visitState } = viewState;
   const [revealedSpoilerContentUids, setRevealedSpoilerContentUids] = useState<string[]>([]);
   const [isSpoilerHydrated, setIsSpoilerHydrated] = useState(false);
@@ -1278,10 +1357,11 @@ function FutureContentsScreen({
         entryKey: recruitment.entryKey,
         studentUid,
         studentName: recruitment.studentName,
+        studentNameLanguage: recruitment.studentNameLanguage,
         attackType: recruitment.student?.attackType,
         defenseType: recruitment.student?.defenseType,
         role: recruitment.student?.role,
-        recruitmentLabel: recruitmentLabelLocale(recruitment),
+        recruitmentLabel: gameTerms[language].recruitmentLabel(recruitment),
         recruitmentType: recruitment.recruitmentType,
         pickup: recruitment.pickup,
         rerun: recruitment.rerun,
@@ -1301,8 +1381,7 @@ function FutureContentsScreen({
         }),
         completionMeta,
         // A student named only by name takes no record.
-        resultEditLink:
-          recruitmentGroupUid && studentUid ? (resultLinkByGroup.get(recruitmentGroupUid) ?? null) : null,
+        resultEditLink: recruitmentGroupUid && studentUid ? (resultLinkByGroup.get(recruitmentGroupUid) ?? null) : null,
         onToggleFavorite: (next) => toggleFavorite(content.uid, recruitment.favoriteKey, next),
         onToggleComplete: (next) => {
           if (recruitmentGroupUid && studentUid) {
@@ -1334,6 +1413,7 @@ function FutureContentsScreen({
       uid: content.uid,
       // A boss BAQL has no name for leaves the MolluLog row's own name.
       name: content.raidInfo?.name ?? content.name,
+      nameSegments: content.nameSegments,
       contentType: effectiveType,
       runType: content.runType,
       since: content.startAt,
@@ -1413,8 +1493,8 @@ function FutureContentsScreen({
     summary === null
       ? undefined
       : summary.kind === "all"
-        ? `전체 ${formatThousands(summary.total)}건`
-        : `${formatThousands(summary.total)}건 중 ${formatThousands(summary.shown)}건 표시`;
+        ? t.totalCount(formatThousands(summary.total), summary.total)
+        : t.shownCount(formatThousands(summary.total), formatThousands(summary.shown));
 
   const openCommentContent = sheetCommentContentUid
     ? viewContents.find((content) => content.uid === sheetCommentContentUid)
@@ -1439,7 +1519,7 @@ function FutureContentsScreen({
     resolvedCommentSummaries?.status === "unavailable" ||
     (sheetCommentContentUid ? commentUnavailable[sheetCommentContentUid] === true : false);
 
-  const tabs = buildFutureTabs(view, handleViewChange);
+  const tabs = buildFutureTabs(view, handleViewChange, language);
 
   const emptyFiltered = contentsStatus === "available" && filteredContents.length === 0;
   const revealedSpoilerSet = new Set(revealedSpoilerContentUids);
@@ -1522,20 +1602,20 @@ function FutureContentsScreen({
       onPanelCloseRequestHandled={showSignIn}
       onStackedChange={viewState.onStackedChange}
     >
-      <PageHeader title="미래시" description="일본 서버를 기준으로 추정한 일정이라 추후 변경될 수 있어요" />
+      <PageHeader title={t.title} description={t.headerDescription} />
       <PageToolbar>
         <ScreenTabs items={tabs} />
       </PageToolbar>
       <PageAside>
         <PanelSheet
           panelId={FILTER_PANEL_ID}
-          title="컨텐츠 필터"
+          title={t.filterTitle}
           description={summaryText}
           Icon={FunnelIcon}
           headerAction={
             filterActive ? (
               <PanelAction variant="danger" onClick={resetFilter}>
-                초기화
+                {t.reset}
               </PanelAction>
             ) : undefined
           }
@@ -1556,7 +1636,7 @@ function FutureContentsScreen({
         ) : null}
       </PageAside>
       <MobileActionBar
-        panels={[{ panelId: FILTER_PANEL_ID, title: "필터", Icon: FunnelIcon }]}
+        panels={[{ panelId: FILTER_PANEL_ID, title: t.filter, Icon: FunnelIcon }]}
         leading={
           showFeaturedContent &&
           featuredViewContent &&
@@ -1576,7 +1656,7 @@ function FutureContentsScreen({
           <LoadFailureState onRetry={() => revalidator.revalidate()} />
         ) : emptyFiltered ? (
           <FilterEmptyState
-            selectedLabels={describeSelectedFilters(filter)}
+            selectedLabels={describeSelectedFilters(filter, language)}
             filterActive={filterActive}
             onReset={resetFilter}
           />
@@ -1627,6 +1707,11 @@ function FutureContentsScreen({
         contentUid={sheetCommentContentUid}
         isLive={openCommentContent?.contentType === "live"}
         contentName={openCommentContent?.name.replaceAll("\n", " ") ?? ""}
+        contentNameLabel={
+          openCommentContent?.nameSegments ? (
+            <ContentName name={openCommentContent.name} segments={openCommentContent.nameSegments} singleLine />
+          ) : undefined
+        }
         commentCount={openCommentContent?.opinion?.summary?.count ?? 0}
         comments={openCommentThread}
         loading={commentLoadRequest?.uid === sheetCommentContentUid}
