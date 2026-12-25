@@ -1,6 +1,15 @@
+import type { SiteLanguage } from "~/lib/site-language";
+
 export const STUDENT_STATE_STALE_CODE = "STUDENT_STATE_STALE" as const;
 export const STUDENT_STATE_STALE_MESSAGE =
   "페이지가 최신 상태가 아니라 저장하지 못했어요. 새로고침 후 다시 입력해주세요.";
+
+/** What a screen says about a stale save in its language. */
+export function staleStudentStateMessage(language: SiteLanguage): string {
+  return language === "en"
+    ? "This page is out of date, so nothing was saved. Reload and enter your changes again."
+    : STUDENT_STATE_STALE_MESSAGE;
+}
 
 export class StaleStudentStateRequestError extends Error {
   readonly code = STUDENT_STATE_STALE_CODE;

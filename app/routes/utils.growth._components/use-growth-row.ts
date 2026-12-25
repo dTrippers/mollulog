@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { useFetcher } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getRelationshipLevelValidationError } from "~/domain/relationship-level";
 import { getCurrentExSkillMaxLevel } from "~/domain/student-skill-configuration";
 import { isStaleStudentStateActionResult } from "~/domain/student-state-errors";
@@ -269,6 +270,7 @@ export function useGrowthRow({
   writeMode: "legacy" | "nullable";
   onStudentUpdate: (s: GrowthStudent) => void;
 }) {
+  const language = useSiteLanguage();
   const fetcher = useFetcher<GrowthActionResult>();
   // Keyed by content, not by the student object: a move or a resource update hands the row a new object with the same
   // values, and that must not resync the drafts or drop a pending tier save.
@@ -655,7 +657,13 @@ export function useGrowthRow({
     saveTimerRef.current = setTimeout(() => {
       saveTimerRef.current = null;
       if (staleWriteBlockedRef.current) return;
-      const validationError = getClientValidationError(values, tierDraft, targetTier, student.exSkillMaxLevel);
+      const validationError = getClientValidationError(
+        values,
+        tierDraft,
+        targetTier,
+        student.exSkillMaxLevel,
+        language,
+      );
       if (validationError) {
         dispatchRow({ type: "setGrowthError", error: validationError });
         dispatchRow({ type: "setPendingSave", pending: false });
@@ -679,6 +687,7 @@ export function useGrowthRow({
           targetLevel: values.relationshipTargetLevel,
         },
         writeMode === "nullable",
+        language,
       );
       if (validationError) {
         dispatchRow({ type: "setRelationshipError", error: validationError });
@@ -744,7 +753,13 @@ export function useGrowthRow({
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    const validationError = getClientValidationError(newValues, tierDraft, targetTierDraft, student.exSkillMaxLevel);
+    const validationError = getClientValidationError(
+      newValues,
+      tierDraft,
+      targetTierDraft,
+      student.exSkillMaxLevel,
+      language,
+    );
     if (!validationError) {
       dispatchRow({ type: "setGrowthError", error: null });
       dispatchRow({ type: "setPendingSave", pending: true });

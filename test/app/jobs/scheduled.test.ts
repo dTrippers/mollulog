@@ -66,6 +66,7 @@ jest.mock("~/views/events", () => ({
 
 jest.mock("~/models/item-catalog", () => ({
   getItemCatalogResources: jest.fn(),
+  getEnglishItemCatalogNames: jest.fn(),
 }));
 
 jest.mock("~/models/furniture-catalog", () => ({
@@ -83,6 +84,7 @@ jest.mock("~/models/timeline-content-names", () => ({
 
 jest.mock("~/models/stage", () => ({
   getCampaignFarmingStages: jest.fn(),
+  getEnglishCampaignStageNames: jest.fn(),
 }));
 
 jest.mock("~/models/recruit-ticket", () => ({

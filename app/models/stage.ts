@@ -2,8 +2,42 @@ import type { FarmingStage, FarmingStageReward } from "~/domain/farming-recommen
 import { graphql } from "~/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, cacheQuery, fetchSourceCached } from "~/lib/cache";
+import { type GameText, toGameText } from "~/lib/game-text";
 
 const CAMPAIGN_FARMING_STAGES_CACHE_KEY = cacheKey("source", "farming-stage", 1, cacheQuery({ category: "campaign" }));
+
+const ENGLISH_CAMPAIGN_STAGE_NAMES_CACHE_KEY = cacheKey(
+  "source",
+  "farming-stage-name",
+  1,
+  cacheQuery({ category: "campaign", language: "en" }),
+);
+
+const englishFarmingStageNamesQuery = graphql(`
+  query EnglishFarmingStageNames($category: String) {
+    stages(category: $category) { uid localizedName(languages: [en, ja]) { language value } }
+  }
+`);
+
+/** The English names of the campaign stages, by uid. */
+export async function getEnglishCampaignStageNames(
+  env: Env,
+  forceRefresh = false,
+): Promise<Record<string, GameText | null>> {
+  return fetchSourceCached(
+    env,
+    ENGLISH_CAMPAIGN_STAGE_NAMES_CACHE_KEY,
+    async () => {
+      const { data, error } = await runQuery(englishFarmingStageNamesQuery, { category: "campaign" });
+      if (error || !data) {
+        throw error ?? new Error("BAQL returned no stage names");
+      }
+      return Object.fromEntries(data.stages.map((stage) => [stage.uid, toGameText(stage.localizedName, "en")]));
+    },
+    forceRefresh,
+    { rejectOnForcedRefresh: true },
+  );
+}
 
 const farmingStagesQuery = graphql(`
   query FarmingStages($category: String) {

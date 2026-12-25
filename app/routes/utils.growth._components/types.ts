@@ -1,5 +1,6 @@
 import type { GrowthSortOrder } from "~/domain/growth-planner";
 import type { StudentGrowthResourceRequirements } from "~/domain/growth-resource";
+import type { GameTextLanguage } from "~/lib/game-text";
 
 export type GrowthActionResult =
   | { kind: "studentUpdate"; student: GrowthStudent; submissionId?: string }
@@ -11,6 +12,10 @@ export type GrowthActionResult =
 export type GrowthStudent = {
   uid: string;
   name: string;
+  /** Set on the English site when the name is not in English. */
+  nameLanguage?: GameTextLanguage;
+  /** English site only: this row's names could not be read, so they are not to be taken for missing names. */
+  namesUnavailable?: boolean;
   order: number;
   plannerCreatedAt: string | null;
   // The manual order, ascending from the top. Null sits above every positioned student.
@@ -57,6 +62,8 @@ export type GrowthStudent = {
 export type GrowthAvailableStudent = {
   uid: string;
   name: string;
+  /** Set on the English site when the name is not in English. */
+  nameLanguage?: GameTextLanguage;
   // Other names the add search also matches, as in every student search.
   altNames: string[];
 };
@@ -64,6 +71,8 @@ export type GrowthAvailableStudent = {
 export type GrowthLayoutLoaderData = {
   managedStudents: GrowthStudent[];
   availableStudents: GrowthAvailableStudent[];
+  /** English site only: the student or resource names could not be read. */
+  namesUnavailable?: boolean;
 };
 
 export type GrowthResourceRequirementsByStudent = Record<string, StudentGrowthResourceRequirements>;

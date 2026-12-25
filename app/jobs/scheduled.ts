@@ -8,7 +8,7 @@ import { isTimeoutError, withTimeout } from "~/lib/with-timeout";
 import { syncEventContentsList } from "~/models/event-content";
 import { getEnglishFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resource";
-import { getItemCatalogResources } from "~/models/item-catalog";
+import { getEnglishItemCatalogNames, getItemCatalogResources } from "~/models/item-catalog";
 import { getEnglishMainStories, getMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
 import { migrateProvisionalFavorites } from "~/models/provisional-favorite-migration.server";
@@ -18,7 +18,7 @@ import { collectRaidVideos } from "~/models/raid-video-collection.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
 import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { getAllStudentsFavoriteItems } from "~/models/resource";
-import { getCampaignFarmingStages } from "~/models/stage";
+import { getCampaignFarmingStages, getEnglishCampaignStageNames } from "~/models/stage";
 import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/models/student";
 import { syncStudentDirectory } from "~/models/student-directory";
 import { syncTimelineContentsFromSources } from "~/models/timeline-auto-sync.server";
@@ -169,6 +169,8 @@ async function refreshEnglishSourceCaches(env: Env, ctx?: ExecutionContext): Pro
       () => getEnglishRaidBossNames(env, true),
       () => getEnglishTimelineContentNames(env, true),
       () => refreshEnglishEventShopContent(env, ctx),
+      () => getEnglishItemCatalogNames(env, true),
+      () => getEnglishCampaignStageNames(env, true),
     ],
     "One or more hourly English source refresh tasks failed",
   );

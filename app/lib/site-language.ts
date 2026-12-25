@@ -50,6 +50,10 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/raids/:raidType/:seasonIndex/videos",
   "/students/:id",
   "/students/:id/statistics",
+  "/utils/growth/students",
+  "/utils/resources/inventory",
+  "/utils/resources/farming",
+  "/utils/relationship",
 ];
 
 /** Screens of their own whose address a parameter of the list above would also match. */

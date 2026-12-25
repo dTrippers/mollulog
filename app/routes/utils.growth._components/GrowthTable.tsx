@@ -13,6 +13,7 @@ import { PageToolbar } from "~/components/v2/layout/PageToolbar";
 import { SaveToast } from "~/components/v2/primitives/SaveToast";
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { useNumberInputFlowNavigation } from "~/components/v2/primitives/use-number-input-flow-navigation";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   type GrowthSortOrder,
   moveGrowthStudent,
@@ -20,6 +21,7 @@ import {
   sortGrowthStudents,
 } from "~/domain/growth-planner";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { GrowthAddStudent } from "./GrowthAddStudent";
 import {
@@ -32,12 +34,40 @@ import {
   TABLE_STUDENT_COLUMN_REM,
 } from "./GrowthStudentRow";
 import GrowthViewSettingsPopover from "./GrowthViewSettingsPopover";
-import { cellKey, cellLabel, GROWTH_GROUPS, GROWTH_TABS, type GrowthTab, getGrowthGroup } from "./growth-fields";
+import {
+  cellKey,
+  cellLabel,
+  GROWTH_GROUPS,
+  GROWTH_TABS,
+  type GrowthTab,
+  getGrowthGroup,
+  groupLabel,
+  tabLabel,
+} from "./growth-fields";
 import { useGrowthViewSettings } from "./growth-view-settings";
 import type { GrowthActionResult, GrowthAvailableStudent, GrowthStudent } from "./types";
 import { GROWTH_ACTION_SUBMIT_OPTIONS } from "./use-growth-row";
 
-const EMPTY_MESSAGE = "상단의 학생 추가 버튼으로 성장 목표를 관리할 학생을 등록해주세요.";
+const messages = defineMessages({
+  ko: {
+    empty: "상단의 학생 추가 버튼으로 성장 목표를 관리할 학생을 등록해주세요.",
+    addFailed: "학생을 추가하지 못했어요",
+    groupTabs: "성장 상태 묶음",
+    reorderHint: "위아래 방향키로 순서를 옮길 수 있어요.",
+    table: "학생 성장 목표",
+    student: "학생",
+    setAll: "일괄 적용",
+  },
+  en: {
+    empty: "Use the Add student button above to choose the students whose growth goals you want to manage.",
+    addFailed: "Couldn't add the student",
+    groupTabs: "Growth fields",
+    reorderHint: "Use the up and down arrow keys to reorder.",
+    table: "Student growth goals",
+    student: "Student",
+    setAll: "Set all",
+  },
+});
 
 type GrowthTableProps = {
   students: GrowthStudent[];
@@ -72,6 +102,8 @@ export default function GrowthTable({
   sortOrderStored,
   onPositionsChange,
 }: GrowthTableProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [viewSettings, setViewSettings, legacySortOrder, dropLegacySortOrder] = useGrowthViewSettings();
   const showSteps = viewSettings.showNumberInputShortcuts;
   const [sortOrder, setSortOrder] = useState(initialSortOrder);
@@ -369,12 +401,12 @@ export default function GrowthTable({
                 setViewSettings((current) => ({ ...current, showNumberInputShortcuts: show }))
               }
             />
-            {addFailed ? <span className="text-xs text-v2-danger">학생을 추가하지 못했어요</span> : null}
+            {addFailed ? <span className="text-xs text-v2-danger">{t.addFailed}</span> : null}
           </div>
           {stacked ? (
             <SegmentedControl
-              label="성장 상태 묶음"
-              options={GROWTH_TABS.map((tab) => ({ value: tab.key, label: tab.label }))}
+              label={t.groupTabs}
+              options={GROWTH_TABS.map((tab) => ({ value: tab.key, label: tabLabel(tab, language) }))}
               value={activeTab.key}
               onChange={setActiveTabKey}
               className="flex w-full [&>label]:flex-1"
@@ -384,7 +416,7 @@ export default function GrowthTable({
       </PageToolbar>
       <PageMain>
         <p id="growth-reorder-hint" className="sr-only">
-          위아래 방향키로 순서를 옮길 수 있어요.
+          {t.reorderHint}
         </p>
         <div ref={containerRef}>
           {stacked ? (
@@ -397,14 +429,14 @@ export default function GrowthTable({
               ref={frameRef}
               className="relative max-h-[calc(100dvh-9rem)] w-fit max-w-full overflow-auto rounded-lg bg-v2-surface"
             >
-              <table aria-label="학생 성장 목표" className="w-max border-separate border-spacing-0 text-sm">
+              <table aria-label={t.table} className="w-max border-separate border-spacing-0 text-sm">
                 <TableHead showSteps={showSteps} manual={manual} />
                 <tbody>
                   {displayStudents.length === 0 ? (
                     <tr>
                       <td colSpan={3 + GROWTH_GROUPS.length} className="px-4 py-12 text-sm text-v2-fg-secondary">
                         <span className="sticky left-4 block max-w-[calc(var(--growth-frame-width,100vw)-2rem)] text-center">
-                          {EMPTY_MESSAGE}
+                          {t.empty}
                         </span>
                       </td>
                     </tr>
@@ -428,6 +460,8 @@ export default function GrowthTable({
 }
 
 function TableHead({ showSteps, manual }: { showSteps: boolean; manual: boolean }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const studentColumnRem = manual ? TABLE_STUDENT_COLUMN_REM.manual : TABLE_STUDENT_COLUMN_REM.default;
   const headerCell = "sticky z-20 bg-v2-surface text-xs font-semibold text-v2-fg-secondary";
   return (
@@ -440,13 +474,17 @@ function TableHead({ showSteps, manual }: { showSteps: boolean; manual: boolean 
           style={{ width: `${studentColumnRem + TABLE_LABEL_COLUMN_REM}rem` }}
           className={cn(headerCell, "top-0 left-0 z-30 border-b border-v2-divider pb-1.5 pl-3 text-left align-bottom")}
         >
-          학생
+          {t.student}
         </th>
         <td className={cn(headerCell, "top-0 h-9")} />
         {GROWTH_GROUPS.map((group) => (
           <th key={group.key} scope="colgroup" className={cn(headerCell, "top-0 h-9 px-1.5 text-left align-bottom")}>
             <span className={cn("block pb-1 leading-4", !group.labelHidden && "border-b border-v2-divider")}>
-              {group.labelHidden ? <span className="sr-only">{group.label}</span> : group.label}
+              {group.labelHidden ? (
+                <span className="sr-only">{groupLabel(group, language)}</span>
+              ) : (
+                groupLabel(group, language)
+              )}
               {group.labelHidden ? <span aria-hidden="true">&nbsp;</span> : null}
             </span>
           </th>
@@ -457,7 +495,7 @@ function TableHead({ showSteps, manual }: { showSteps: boolean; manual: boolean 
           scope="col"
           className={cn(headerCell, "top-9 h-7 border-b border-v2-divider px-1.5 font-medium text-v2-fg-tertiary")}
         >
-          일괄 적용
+          {t.setAll}
         </th>
         {GROWTH_GROUPS.map((group) => (
           <th
@@ -467,8 +505,9 @@ function TableHead({ showSteps, manual }: { showSteps: boolean; manual: boolean 
           >
             <span className="grid text-center" style={columnsStyle(group.cells, showSteps)}>
               {group.cells.map((cell) => (
-                <span key={cellKey(cell)} className="truncate">
-                  {cellLabel(cell)}
+                // An English name such as "Unique Item" takes two lines in the column of one box.
+                <span key={cellKey(cell)} className={language === "en" ? "leading-3" : "truncate"}>
+                  {cellLabel(cell, language)}
                 </span>
               ))}
             </span>
@@ -490,6 +529,7 @@ function StackedList({
   empty: boolean;
   children: React.ReactNode;
 }) {
+  const language = useSiteLanguage();
   const groups = tab.groups.map(getGrowthGroup);
   return (
     <div className="rounded-lg bg-v2-surface px-v2-block-p">
@@ -509,10 +549,10 @@ function StackedList({
                 {group.cells.map((cell) => (
                   <span
                     key={cellKey(cell)}
-                    className="truncate"
+                    className={language === "en" ? "leading-3" : "truncate"}
                     style={{ width: `${getCellWidthRem(cell, false)}rem` }}
                   >
-                    {cellLabel(cell)}
+                    {cellLabel(cell, language)}
                   </span>
                 ))}
               </span>
@@ -520,7 +560,7 @@ function StackedList({
           </span>
         </div>
       ) : null}
-      {empty ? <p className="py-12 text-center text-sm text-v2-fg-secondary">{EMPTY_MESSAGE}</p> : children}
+      {empty ? <p className="py-12 text-center text-sm text-v2-fg-secondary">{messages[language].empty}</p> : children}
     </div>
   );
 }

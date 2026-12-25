@@ -1,3 +1,4 @@
+import type { GameTextLanguage } from "~/lib/game-text";
 import { graphql } from "~/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
@@ -31,13 +32,15 @@ const studentFavoriteItemsQuery = graphql(`
 export type AllStudentsFavoriteItems = {
   itemUid: string;
   itemName: string;
+  /** Set on an English page when the name is not in English. */
+  itemNameLanguage?: GameTextLanguage;
   itemRarity: number;
 
   favoriteLevels: Record<
     number,
     {
       exp: number;
-      students: { uid: string; name: string }[];
+      students: { uid: string; name: string; nameLanguage?: GameTextLanguage; searchNames?: string[] }[];
     }
   >;
 };

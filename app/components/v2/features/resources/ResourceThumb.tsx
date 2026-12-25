@@ -3,6 +3,7 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { gameNameLang } from "~/domain/event-shop/game-name";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { resourceCountLabel } from "~/domain/event-shop/utils";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
@@ -17,6 +18,8 @@ export type ResourceThumbProps = {
   itemUid: string;
   resourceType?: ResourceTypeEnum;
   name?: string;
+  /** Set when the name is not in the language of the page. */
+  nameLanguage?: GameTextLanguage;
   size?: ResourceThumbSize;
   imageUrl?: string;
   label?: ReactNode;
@@ -62,6 +65,7 @@ export function ResourceThumb({
   itemUid,
   resourceType = ResourceTypeEnum.Item,
   name,
+  nameLanguage,
   size = "md",
   imageUrl,
   label: labelProp,
@@ -75,14 +79,15 @@ export function ResourceThumb({
 }: ResourceThumbProps) {
   const language = useSiteLanguage();
   const t = messages[language];
-  const nameLang = gameNameLang(name, language);
+  const nameLang = nameLanguage ?? gameNameLang(name, language);
   const [nameTooltipOpen, setNameTooltipOpen] = useState(false);
   const lastPointerType = useRef<string | null>(null);
   const nameTooltipId = useId();
   const src = resourceThumbImageSrc(itemUid, resourceType, imageUrl);
   const rarityClassName = rarityClass(rarity);
   const label = labelProp ?? (quantity == null ? undefined : resourceCountLabel(quantity));
-  const exactQuantity = quantity == null ? null : quantity.toLocaleString(NUMBER_LOCALES[language], { maximumFractionDigits: 2 });
+  const exactQuantity =
+    quantity == null ? null : quantity.toLocaleString(NUMBER_LOCALES[language], { maximumFractionDigits: 2 });
   const tooltipText =
     name && exactQuantity && labelProp == null && exactQuantity !== label ? `${name} ×${exactQuantity}` : name;
   const image = src ? (

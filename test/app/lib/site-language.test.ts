@@ -84,6 +84,10 @@ describe("screens that exist in English", () => {
       "/raids/:raidType/:seasonIndex/videos",
       "/students/:id",
       "/students/:id/statistics",
+      "/utils/growth/students",
+      "/utils/resources/inventory",
+      "/utils/resources/farming",
+      "/utils/relationship",
     ]);
   });
 
