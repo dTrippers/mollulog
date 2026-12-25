@@ -64,7 +64,7 @@ const messages = defineMessages({
     nextHeading: "Now plan your own recruitment",
     sourcesBefore: "Sources: the official Blue Archive game guide in Korean, ",
     sourcesAfter: ", the November 10, 2026 update notice and Korean server game data · Checked December 22, 2026",
-    simulatorPrompt: "Try a practice run with a real Pick-Up student",
+    simulatorPrompt: "Practice with a real Pick-Up",
     simulatorName: "Recruitment Simulator",
     carryOverPrompt: "See what kind of recruitment comes next",
     costPrompt: "Calculate the Pyroxenes you'll have by then",
