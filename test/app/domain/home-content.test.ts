@@ -77,6 +77,18 @@ describe("selectHomeCampaigns", () => {
     });
   });
 
+  it("labels a virtual aptitude test campaign", () => {
+    const result = selectHomeCampaigns(
+      [campaign({ uid: "aptitude", category: ["mission_normal", "virtual_aptitude_test"] })],
+      now,
+    );
+
+    expect(result).toMatchObject({
+      status: "success",
+      campaigns: [{ categoryLabel: "임무(Normal) · 가상적성시험" }],
+    });
+  });
+
   it("returns an error for an ongoing campaign with an unmapped category", () => {
     expect(selectHomeCampaigns([campaign({ uid: "unknown", category: ["future_category"] })], now)).toEqual({
       status: "error",

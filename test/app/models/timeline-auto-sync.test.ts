@@ -114,6 +114,16 @@ describe("syncTimelineContentsFromSources", () => {
     ]);
   });
 
+  it("names a virtual aptitude test campaign row", async () => {
+    mockBaql({ data: { campaigns: [campaign("20991103", ["mission_normal", "virtual_aptitude_test"])] } });
+
+    await syncTimelineContentsFromSources(env);
+
+    expect(planFor("campaign")?.creates.map((row) => row.nameI18n)).toEqual([
+      { ko: "임무(Normal)/가상적성시험 보상량 2배" },
+    ]);
+  });
+
   it("reads and writes campaign rows only", async () => {
     await syncTimelineContentsFromSources(env);
 

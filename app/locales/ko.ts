@@ -127,6 +127,7 @@ export const campaignCategoryLocale: Record<string, string> = {
   mission_normal: "임무(Normal)",
   schedule: "스케줄",
   scrimmage: "학원교류회",
+  virtual_aptitude_test: "가상적성시험",
 };
 
 export const pickupGroupTypeLocale: Record<string, string> = {
