@@ -176,7 +176,7 @@ const messages = defineMessages({
     growthState: "Growth",
     recruitmentEvent: "Event",
     recruitmentResult: "Results",
-    totalRecruits: "Total Recruits",
+    totalRecruits: "Total Pulls",
     recruitCount: (count: number) => `${count}`,
     tier3Students: "★3 Students",
     grandAssault: "Grand Assault",

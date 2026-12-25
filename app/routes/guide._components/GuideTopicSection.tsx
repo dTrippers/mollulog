@@ -25,7 +25,7 @@ const messages = defineMessages({
   en: {
     heading: "Learn the Game Systems",
     recruitment: "Recruitment",
-    recruitmentSummary: "How recruiting works, recruitment stacks and the Pyroxenes you need",
+    recruitmentSummary: "How recruiting works, Recruitment Charge and the Pyroxenes you need",
   },
 });
 

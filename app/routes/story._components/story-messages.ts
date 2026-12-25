@@ -73,7 +73,7 @@ export const storyMessages = defineMessages({
     recruitAtLeast: (count: number) => `Recruit ${count} or more students`,
     conditionMet: "Met",
     missing: (count: number) => `${count} more needed`,
-    unrecruited: (name: string) => `${name} (Not Recruited)`,
+    unrecruited: (name: string) => `${name} (not recruited)`,
     nameUnavailable: "Name unavailable",
   },
 });

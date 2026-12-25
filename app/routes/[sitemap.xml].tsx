@@ -56,6 +56,7 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
     { path: "/timelines", lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { path: "/coupons", lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { path: "/students", lastmod: dayjs(), changefreq: "monthly", priority: 0.5 },
+    { path: "/furniture", lastmod: dayjs(), changefreq: "weekly", priority: 0.5 },
     { path: "/story/main", lastmod: dayjs(), changefreq: "weekly", priority: 0.5 },
     { path: "/story/mini", lastmod: dayjs(), changefreq: "weekly", priority: 0.5 },
     { path: "/story/group", lastmod: dayjs(), changefreq: "weekly", priority: 0.5 },
@@ -110,7 +111,9 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
 
   // A screen that exists in several languages has an entry per language, and each entry names all of them.
   const xmlUrls = items
-    .flatMap((item) => siteLanguagesOf(item.path).map((language) => ({ ...item, link: canonicalUrl(item.path, language) })))
+    .flatMap((item) =>
+      siteLanguagesOf(item.path).map((language) => ({ ...item, link: canonicalUrl(item.path, language) })),
+    )
     .map((item) => {
       const alternates = languageAlternates(item.path)
         .map(({ hrefLang, href }) => `\n  <xhtml:link rel="alternate" hreflang="${hrefLang}" href="${href}"/>`)

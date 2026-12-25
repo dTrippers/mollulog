@@ -30,6 +30,7 @@ type ScheduledJobName =
   | "maintainOcrJobs"
   | "syncYoutubeCommunityPosts"
   | "refreshSourceCaches"
+  | "refreshEnglishSourceCaches"
   | "syncTimelineContents"
   | "migrateProvisionalFavorites"
   | "collectRaidVideos";
@@ -57,6 +58,12 @@ const SOURCE_FORCED_REFRESH_MARKER_KEY = cacheKey(
   "cron-source-refresh",
   1,
   cacheQuery({ name: "baql-sources" }),
+);
+const ENGLISH_SOURCE_REFRESH_MARKER_KEY = cacheKey(
+  "source",
+  "cron-source-refresh",
+  1,
+  cacheQuery({ name: "baql-sources", language: "en" }),
 );
 const TIMELINE_AUTO_SYNC_WINDOW_SECONDS = 60 * 60;
 const TIMELINE_AUTO_SYNC_MARKER_KEY = cacheKey(
@@ -129,24 +136,39 @@ async function refreshForcedSourceCaches(env: Env, ctx?: ExecutionContext): Prom
   const tasks: Array<() => Promise<unknown>> = [
     () => syncRawStudents(env, true),
     () => syncStudentDirectory(env, true),
-    () => syncStudentDirectory(env, true, "en"),
     () => warmRecruitmentPagesCache(env, true),
     () => warmKoreanRaidCache(env, true, ctx),
     () => getMainStories(env, true),
-    () => getEnglishMainStories(env, true),
     () => getAllStudentsFavoriteItems(env, true),
     () => syncAllTimelineContentsMeta(env, true, { ctx }),
     () => syncEventContentsList(env, true),
     () => getItemCatalogResources(env, true),
     () => getFurnitureCatalogSource(env, true),
-    () => getEnglishFurnitureCatalogSource(env, true),
-    () => getEnglishRaidBossNames(env, true),
     () => getCampaignFarmingStages(env, true),
     () => getRecruitTicketSource(env, true),
   ];
 
   await runSourceRefreshTasks(tasks, "One or more hourly forced source refresh tasks failed");
   await markKvCacheWindow(env, SOURCE_FORCED_REFRESH_MARKER_KEY);
+}
+
+// The sources of the English site have their own hourly window, so that a failed or slow one neither delays the Korean
+// sources nor makes them refresh again.
+async function refreshEnglishSourceCaches(env: Env): Promise<void> {
+  if (await isKvCacheWindowFresh(env, ENGLISH_SOURCE_REFRESH_MARKER_KEY, SOURCE_FORCED_REFRESH_WINDOW_SECONDS)) {
+    return;
+  }
+
+  await runSourceRefreshTasks(
+    [
+      () => syncStudentDirectory(env, true, "en"),
+      () => getEnglishMainStories(env, true),
+      () => getEnglishFurnitureCatalogSource(env, true),
+      () => getEnglishRaidBossNames(env, true),
+    ],
+    "One or more hourly English source refresh tasks failed",
+  );
+  await markKvCacheWindow(env, ENGLISH_SOURCE_REFRESH_MARKER_KEY);
 }
 
 async function refreshSourceCaches(env: Env, ctx?: ExecutionContext): Promise<void> {
@@ -204,6 +226,7 @@ export async function runScheduledJobs(
             softFailure: true,
           },
           { name: "refreshSourceCaches", run: () => refreshSourceCaches(env, ctx) },
+          { name: "refreshEnglishSourceCaches", run: () => refreshEnglishSourceCaches(env) },
           { name: "syncTimelineContents", run: () => syncTimelineContentsHourly(env, ctx) },
           // Every 10 minutes, as fresh as the forecast banners a page reads: a name BAQL links to a student keeps its
           // favorites. Favorites no single student takes over fail the job, so the cron failure alert fires.

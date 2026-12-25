@@ -35,20 +35,20 @@ const messages = defineMessages({
   },
   en: {
     intro:
-      "The chance of getting one Pick-Up student, starting from a stack of 0, and the resources you need by that point.",
+      "The chance of getting one Pick-Up student, starting from 0 Recruitment Charges, and the resources you need by that point.",
     certain: "Guaranteed",
     outcomeCertain: "Pick-Up student guaranteed",
     outcomeChance: (probability: string) => `${probability} chance of getting the Pick-Up student`,
-    recruits: (pulls: number) => (pulls === 1 ? "1 recruit" : `${pulls} recruits`),
+    recruits: (pulls: number) => (pulls === 1 ? "1 pull" : `${pulls} pulls`),
     chart: (pulls: number, outcome: string) =>
-      `Chance of getting the Pick-Up student by number of recruits. ${pulls} ${pulls === 1 ? "recruit" : "recruits"}: ${outcome}`,
-    slider: "Number of recruits",
-    sliderSuffix: " recruits",
+      `Chance of getting the Pick-Up student by number of pulls. ${pulls} ${pulls === 1 ? "pull" : "pulls"}: ${outcome}`,
+    slider: "Number of pulls",
+    sliderSuffix: " pulls",
     valueText: (recruits: string, outcome: string) => `${recruits}: ${outcome}`,
     pyroxene: "Pyroxenes",
-    ticket: "10-recruit ticket",
+    ticket: "10-Recruitment Ticket",
     ticketCount: (count: number) => (count === 1 ? "1 ticket" : `${count} tickets`),
-    assumption: "Assumes you use the 10-recruit tickets from mileage rewards right away.",
+    assumption: "Assumes you use the 10-Recruitment Tickets from Mileage rewards right away.",
   },
 });
 

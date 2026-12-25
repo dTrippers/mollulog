@@ -37,7 +37,7 @@ const serverMessages = defineMessages({
     invalidRequest: "Couldn't read the request.",
     signInToSave: "Sign in to save your quantities.",
     invalidSaveRequest: "Couldn't read the save request.",
-    furnitureNotFound: "That furniture isn't in the catalog.",
+    furnitureNotFound: "That furniture item isn't in the catalog.",
     saveFailed: "Couldn't save the quantity. Try again in a moment.",
   },
 });

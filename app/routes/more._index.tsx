@@ -128,7 +128,9 @@ const messages = defineMessages({
     scheduleLabel: (label: string) => {
       const days = Number(/^D-(\d+)$/.exec(label)?.[1]);
       if (Number.isNaN(days)) return label;
-      return days === 0 ? "Today" : `In ${englishCount(days, "day", "days")}`;
+      if (days === 0) return "Today";
+      // The count is rounded up, so 1 is any time in the next 24 hours.
+      return days === 1 ? "Within 24 hours" : `In ${days} days`;
     },
     enterResources: "Enter the resources you have",
     enterResourcesDescription: "See how many Pyroxenes you can expect when your favorite students arrive.",
@@ -137,10 +139,10 @@ const messages = defineMessages({
     cannotCalculate: "Can't calculate",
     pyroxeneUnit: "",
     ticketPrefix: "",
-    ticketUnit: (count: number) => (count === 1 ? " ticket recruit" : " ticket recruits"),
+    ticketUnit: (count: number) => (count === 1 ? " ticket pull" : " ticket pulls"),
     heldPyroxene: (count: number) => `${englishCount(count, "Pyroxene", "Pyroxenes")} now`,
     favoritedRecruitments: (count: number) => englishCount(count, "favorite recruitment", "favorite recruitments"),
-    heldTickets: (count: number) => englishCount(count, "ticket recruit", "ticket recruits"),
+    heldTickets: (count: number) => englishCount(count, "ticket pull", "ticket pulls"),
     openRelationship: "Open the Relationship Rank Calculator",
     relationshipCalculator: "Relationship Rank Calculator",
     trackedStudents: (count: number) => englishCount(count, "student", "students"),

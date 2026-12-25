@@ -12,7 +12,7 @@ export type RaidScoreBossOption = {
 
 const messages = defineMessages({
   ko: { conditions: "변환 조건", conditionsDescription: "계산에 사용할 값을 입력해주세요" },
-  en: { conditions: "Conversion Inputs", conditionsDescription: "Enter the values to calculate with." },
+  en: { conditions: "Conversion Inputs", conditionsDescription: "Enter the values to convert." },
 });
 
 // The inputs of one conversion, on one surface under their section title.
