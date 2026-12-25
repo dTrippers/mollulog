@@ -37,7 +37,8 @@ async function executeCacheRefreshTask(env: Env, ctx: ExecutionContext, name: Ca
       await warmKoreanRaidCache(env, true, ctx);
       return;
     case "getMainStories":
-      await Promise.all([getMainStories(env, true), getEnglishMainStories(env, true)]);
+      await getMainStories(env, true);
+      await getEnglishMainStories(env, true);
       return;
     case "getAllStudentsFavoriteItems":
       await getAllStudentsFavoriteItems(env, true);
@@ -65,7 +66,8 @@ async function executeCacheRefreshTask(env: Env, ctx: ExecutionContext, name: Ca
       await getItemCatalogResources(env, true);
       return;
     case "getFurnitureCatalogSource":
-      await Promise.all([getFurnitureCatalogSource(env, true), getEnglishFurnitureCatalogSource(env, true)]);
+      await getFurnitureCatalogSource(env, true);
+      await getEnglishFurnitureCatalogSource(env, true);
       return;
     case "getCampaignFarmingStages":
       await getCampaignFarmingStages(env, true);

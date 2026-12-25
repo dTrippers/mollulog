@@ -71,6 +71,7 @@ describe("sitemap loader", () => {
       "/guide/recruitment",
       "/utils/raidscore",
       "/students",
+      "/furniture",
       "/story/main",
       "/story/mini",
       "/story/group",

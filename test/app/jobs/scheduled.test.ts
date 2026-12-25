@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { syncEventContentsList } from "~/models/event-content";
-import { getFurnitureCatalogSource } from "~/models/furniture-catalog";
+import { getEnglishFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resource";
 import { getItemCatalogResources } from "~/models/item-catalog";
 import { getMainStories } from "~/models/main-story";
@@ -119,6 +119,7 @@ import { runScheduledJobs } from "~/jobs/scheduled";
 
 const SOURCE_WARM_MARKER_KEY = "source::cron-source-warm::v1::name=students-events";
 const SOURCE_FORCED_REFRESH_MARKER_KEY = "source::cron-source-refresh::v1::name=baql-sources";
+const ENGLISH_SOURCE_REFRESH_MARKER_KEY = "source::cron-source-refresh::v1::language=en::name=baql-sources";
 
 const TIMELINE_AUTO_SYNC_MARKER_KEY = "source::cron-timeline-auto-sync::v1::name=timeline-contents";
 const YOUTUBE_SYNC_MARKER_KEY = "source::cron-youtube-sync::v1::name=youtube-community-posts";
@@ -268,6 +269,25 @@ describe("runScheduledJobs", () => {
       JSON.stringify({ _ver: 2, data: true, cachedAt: now }),
       { expirationTtl: 30 * 24 * 60 * 60 },
     );
+    expect(kv.put).toHaveBeenCalledWith(
+      ENGLISH_SOURCE_REFRESH_MARKER_KEY,
+      JSON.stringify({ _ver: 2, data: true, cachedAt: now }),
+      { expirationTtl: 30 * 24 * 60 * 60 },
+    );
+  });
+
+  it("keeps the Korean source refresh complete when an English source fails, and retries only the English ones", async () => {
+    const now = 1_800_000_000_000;
+    jest.spyOn(Date, "now").mockReturnValue(now);
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.mocked(getEnglishFurnitureCatalogSource).mockRejectedValueOnce(new Error("BAQL failed"));
+    const { env, kv } = createEnv();
+
+    await expect(runScheduledJobs(env, {} as ExecutionContext)).rejects.toThrow();
+
+    const markers = kv.put.mock.calls.map(([key]) => key);
+    expect(markers).toContain(SOURCE_FORCED_REFRESH_MARKER_KEY);
+    expect(markers).not.toContain(ENGLISH_SOURCE_REFRESH_MARKER_KEY);
   });
 
   it("skips per-uid source warming when its marker is fresh but still forces the hourly BAQL refresh", async () => {
@@ -300,7 +320,7 @@ describe("runScheduledJobs", () => {
     await runScheduledJobs(env, {} as ExecutionContext);
 
     expect(mockedSyncRawStudents).not.toHaveBeenCalled();
-    expect(mockedSyncStudentDirectory).not.toHaveBeenCalled();
+    expect(mockedSyncStudentDirectory).not.toHaveBeenCalledWith(env, true);
     expect(mockedWarmRecruitmentPagesCache).not.toHaveBeenCalled();
     expect(mockedWarmRaidCache).not.toHaveBeenCalled();
     expect(mockedGetMainStories).not.toHaveBeenCalled();

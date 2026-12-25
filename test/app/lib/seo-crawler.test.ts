@@ -163,6 +163,8 @@ describe("Google search crawler SEO containment", () => {
     expect(isNoindexPage("/@someone", "ko")).toBe(true);
     expect(isNoindexPage("/raids", "ko")).toBe(false);
     expect(isNoindexPage("/students", "en")).toBe(false);
+    expect(isNoindexPage("/unauthorized", "ko")).toBe(true);
+    expect(isNoindexPage("/unauthorized", "en")).toBe(true);
     expect(isNoindexPage("/raids", "en")).toBe(true);
     expect(isNoindexPage("/", "en")).toBe(true);
   });

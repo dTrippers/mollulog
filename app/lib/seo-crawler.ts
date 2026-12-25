@@ -53,9 +53,16 @@ export function isSenseiProfilePath(pathname: string): boolean {
   }
 }
 
-/** Whether search engines must leave a page out: a user's profile, and a page that is not in its address's language. */
+/**
+ * Whether search engines must leave a page out: a user's profile, the notice to sign in, and a page that is not in its
+ * address's language.
+ */
 export function isNoindexPage(sitePath: string, language: SiteLanguage): boolean {
-  return isSenseiProfilePath(sitePath) || !isSitePathReady(sitePath, language);
+  return (
+    isSenseiProfilePath(sitePath) ||
+    withoutTrailingSlash(sitePath) === "/unauthorized" ||
+    !isSitePathReady(sitePath, language)
+  );
 }
 
 /**
