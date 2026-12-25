@@ -358,6 +358,7 @@ const migratedRouteFiles: string[] = [
   "routes/utils.raidscore._components/CalculatorParts.tsx",
   "routes/utils.raidscore._components/ScoreToTimeCalculator.tsx",
   "routes/utils.raidscore._components/TimeToScoreCalculator.tsx",
+  "routes/register.tsx",
   "routes/notifications.tsx",
   "routes/notifications._components/NotificationConnectionPanel.tsx",
   "routes/notifications._components/NotificationGroups.tsx",

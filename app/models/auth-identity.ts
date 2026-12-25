@@ -287,7 +287,7 @@ export async function createSenseiWithAuthIdentity(
   } catch (error) {
     const constraint = postgresUniqueConstraintName(error);
     if (constraint === "senseis_username_uidx") {
-      return { error: { username: "이미 사용중인 닉네임입니다." } };
+      return { error: { username: "이미 사용 중인 닉네임이에요." } };
     }
     if (
       constraint === "senseis_google_id_uidx" ||
