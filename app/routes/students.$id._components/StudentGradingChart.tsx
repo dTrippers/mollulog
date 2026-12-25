@@ -10,11 +10,11 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { STUDENT_GRADING_TAG_DISPLAY, type StudentGradingTagValue } from "~/models/student-grading-tag";
+import { STUDENT_GRADING_TAG_LABELS, type StudentGradingTagValue } from "~/models/student-grading-tag";
 
 const messages = defineMessages({
   ko: {
-    tags: STUDENT_GRADING_TAG_DISPLAY,
+    tags: STUDENT_GRADING_TAG_LABELS.ko,
     recent: "최근 평가",
     mine: "나의 평가",
     edit: "내 평가 수정",
@@ -25,12 +25,7 @@ const messages = defineMessages({
     write: "평가 작성",
   },
   en: {
-    tags: {
-      performance: "Strong Performance",
-      universal: "Versatile",
-      growth: "Fine at Low Stars",
-      love: "Favorite",
-    },
+    tags: STUDENT_GRADING_TAG_LABELS.en,
     recent: "Latest review",
     mine: "My review",
     edit: "Edit my review",

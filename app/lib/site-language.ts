@@ -58,6 +58,11 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/planner/import",
   "/utils/pyroxene",
   "/utils/ap",
+  // A user's pages. The username follows the at sign in the same segment.
+  "/@:username",
+  "/@:username/friends",
+  "/@:username/futures",
+  "/@:username/students",
 ];
 
 /** Screens of their own whose address a parameter of the list above would also match. */
@@ -102,7 +107,8 @@ export function localizedPath(sitePath: string, language: SiteLanguage): string 
 /** Whether the screen at a site path exists in the language. Every screen exists in Korean. */
 export function isSitePathReady(sitePath: string, language: SiteLanguage): boolean {
   if (language === DEFAULT_SITE_LANGUAGE) return true;
-  const path = withoutTrailingSlash(sitePath);
+  // A browser may send the at sign of a user's address encoded.
+  const path = withoutTrailingSlash(sitePath).replace(/^\/%40/i, "/@");
   return englishSitePath.test(path) && !UNTRANSLATED_SITE_PATHS.has(path);
 }
 

@@ -23,7 +23,9 @@ import {
 } from "~/domain/student-growth-edit";
 import { assertAbilityReleaseAvailable, assertWeaponLevelRange } from "~/domain/student-growth-state";
 import { ActionValidationError } from "~/lib/action-errors";
+import { defineMessages } from "~/lib/messages";
 import { type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
+import type { SiteLanguage } from "~/lib/site-language";
 import {
   MAX_RECRUITED_STUDENT_BATCH_SIZE,
   type RecruitedStudentCurrentStateInput,
@@ -267,8 +269,24 @@ export type StudentBasicInfoBatchEntry = {
   expected: Partial<StudentGrowthEditValues>;
 };
 
+// What the recruited students table shows on the row of a student that was not saved.
+const batchRowMessages = defineMessages({
+  ko: {
+    notRecruited: "모집한 학생이 아니라서 저장하지 못했어요.",
+    invalidValue: "저장할 값이 올바르지 않아요.",
+    bondRequired: "인연 랭크는 비울 수 없어요.",
+  },
+  en: {
+    notRecruited: "Couldn't save because this student isn't recruited.",
+    invalidValue: "The value to save isn't valid.",
+    bondRequired: "Relationship Rank can't be empty.",
+  },
+});
+
 export type StudentBasicInfoBatchOptions = {
   createClient?: PostgresClientFactory;
+  // The language of the page that asked, for the messages shown on a row.
+  language?: SiteLanguage;
   requestMode?: StudentStateRequestMode;
   students: ReadonlyMap<string, StudentGrowthEditStudent>;
   equipmentLimits: readonly StudentGrowthEquipmentLimit[];
@@ -387,6 +405,8 @@ export async function saveStudentBasicInfoBatch(
   }
   const studentUids = [...uniqueEntries.keys()];
   if (studentUids.length === 0) return;
+  const language = options.language ?? "ko";
+  const rowMessages = batchRowMessages[language];
 
   await withPostgresClient(
     env,
@@ -407,12 +427,12 @@ export async function saveStudentBasicInfoBatch(
               const current = stored.get(entry.studentUid);
               const student = options.students.get(entry.studentUid);
               if (!current || !student) {
-                errors.push({ studentUid: entry.studentUid, message: "모집한 학생이 아니라서 저장하지 못했어요." });
+                errors.push({ studentUid: entry.studentUid, message: rowMessages.notRecruited });
                 continue;
               }
               for (const field of Object.keys(entry.changes) as StudentGrowthEditField[]) {
                 if (!STUDENT_GROWTH_EDIT_FIELDS.includes(field)) {
-                  errors.push({ studentUid: entry.studentUid, message: "저장할 값이 올바르지 않아요." });
+                  errors.push({ studentUid: entry.studentUid, message: rowMessages.invalidValue });
                   continue;
                 }
                 if (current[field] !== (entry.expected[field] ?? null)) {
@@ -427,12 +447,13 @@ export async function saveStudentBasicInfoBatch(
                 entry.changes.bond == null &&
                 current.bond != null
               ) {
-                errors.push({ studentUid: entry.studentUid, field: "bond", message: "인연 랭크는 비울 수 없어요." });
+                errors.push({ studentUid: entry.studentUid, field: "bond", message: rowMessages.bondRequired });
               }
               const next = { ...current, ...entry.changes } as StudentGrowthEditValues;
               merged.set(entry.studentUid, next);
               const validationValues = { ...next, skillEx: entry.changes.skillEx ?? null };
-              for (const error of validateStudentGrowthEdit(validationValues, student, options.equipmentLimits)) {
+              const rowErrors = validateStudentGrowthEdit(validationValues, student, options.equipmentLimits, language);
+              for (const error of rowErrors) {
                 errors.push({ studentUid: entry.studentUid, ...error });
               }
             }

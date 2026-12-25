@@ -92,6 +92,10 @@ describe("screens that exist in English", () => {
       "/planner/import",
       "/utils/pyroxene",
       "/utils/ap",
+      "/@:username",
+      "/@:username/friends",
+      "/@:username/futures",
+      "/@:username/students",
     ]);
   });
 
@@ -130,6 +134,29 @@ describe("screens that exist in English", () => {
     expect(siteLanguagesOf("/students")).toEqual(["ko", "en"]);
     expect(siteLanguagesOf("/students/10000")).toEqual(["ko", "en"]);
     expect(siteLanguagesOf("/students/gradings")).toEqual(["ko"]);
+  });
+
+  it("matches a user's pages by the segment that starts with an at sign", () => {
+    for (const path of [
+      "/@teacher",
+      "/@teacher/",
+      "/%40teacher",
+      "/@teacher/friends",
+      "/@teacher/futures",
+      "/@teacher/students",
+    ]) {
+      expect(isSitePathReady(path, "en")).toBe(true);
+    }
+    for (const path of [
+      "/@",
+      "/teacher",
+      "/@teacher/timelines",
+      "/@teacher/students/10000",
+      "/x/@teacher",
+      "/%40/friends",
+    ]) {
+      expect(isSitePathReady(path, "en")).toBe(false);
+    }
   });
 
   it("has every screen in Korean", () => {

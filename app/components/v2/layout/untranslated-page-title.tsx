@@ -33,8 +33,6 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/edit/passkey": { ko: "Passkey 관리", en: "Manage Passkeys" },
   "/edit/leave": { ko: "회원 탈퇴", en: "Delete Account" },
   "/notifications": { ko: "알림 설정", en: menus.notifications.name },
-  "/@username": { ko: "프로필", en: menus.profile.name },
-  "/@username/students": { ko: "학생부", en: menus.myStudents.name },
   "/@username/pickups": { ko: "모집 기록", en: menus.pickupHistory.name },
   "/@username/pickups/edit/:id": { ko: "모집 기록", en: menus.pickupHistory.name },
   "/@username/raids": { ko: "총력전·대결전 기록", en: menus.raidRecords.name },

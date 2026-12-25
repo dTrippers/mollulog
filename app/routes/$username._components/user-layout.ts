@@ -1,7 +1,9 @@
 import type { ElementType, ReactNode } from "react";
 import { useOutletContext } from "react-router";
 import type { MobileActionBarProps, ScreenTabItem } from "~/components/v2/layout";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import type { ProfileVisibility } from "~/models/sensei";
+import { userLayoutMessages } from "./user-layout-messages";
 
 export type UserScreen = "profile" | "students" | "pickups" | "futures" | "raids";
 
@@ -50,8 +52,8 @@ export function getUserScreen(pathname: string, username: string): UserScreen | 
   return null;
 }
 
-export function formatUserCount(count: number | null): string | undefined {
-  return count === null ? undefined : count.toLocaleString("en-US");
+export function formatUserCount(count: number | null, language: SiteLanguage = "ko"): string | undefined {
+  return count === null ? undefined : count.toLocaleString(NUMBER_LOCALES[language]);
 }
 
 export type UserScreenIcons = {
@@ -70,6 +72,7 @@ export function buildUserScreenItems({
   pickupCount,
   raidRecordCount,
   icons,
+  language = "ko",
 }: {
   username: string;
   pathname: string;
@@ -77,43 +80,42 @@ export function buildUserScreenItems({
   pickupCount: number | null;
   raidRecordCount: number | null;
   icons: UserScreenIcons;
+  language?: SiteLanguage;
 }): ScreenTabItem[] {
+  const { tabs } = userLayoutMessages[language];
   const screen = getUserScreen(pathname, username);
   return [
-    { key: "profile", text: "프로필", Icon: icons.profile, link: `/@${username}`, active: screen === "profile" },
+    { key: "profile", text: tabs.profile, Icon: icons.profile, link: `/@${username}`, active: screen === "profile" },
     {
       key: "students",
-      text: "모집한 학생",
-      label: formatUserCount(recruitedStudentCount),
+      text: tabs.students,
+      label: formatUserCount(recruitedStudentCount, language),
       Icon: icons.students,
       link: `/@${username}/students`,
       active: screen === "students",
     },
     {
       key: "pickups",
-      text: "모집 기록",
-      label: formatUserCount(pickupCount),
+      text: tabs.pickups,
+      label: formatUserCount(pickupCount, language),
       Icon: icons.pickups,
       link: `/@${username}/pickups`,
       active: screen === "pickups",
     },
     {
       key: "futures",
-      text: "관심 학생",
+      text: tabs.futures,
       Icon: icons.futures,
       link: `/@${username}/futures`,
       active: screen === "futures",
     },
     {
       key: "raids",
-      text: "총력전·대결전 기록",
-      label: formatUserCount(raidRecordCount),
+      text: tabs.raids,
+      label: formatUserCount(raidRecordCount, language),
       Icon: icons.raids,
       link: `/@${username}/raids`,
       active: screen === "raids",
     },
   ];
 }
-
-export const FOLLOW_FAILURE_MESSAGE = "팔로우하지 못했어요.";
-export const UNFOLLOW_FAILURE_MESSAGE = "팔로우를 해제하지 못했어요.";

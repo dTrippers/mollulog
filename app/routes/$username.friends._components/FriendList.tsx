@@ -2,8 +2,11 @@ import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { Link } from "react-router";
 import { SenseiAvatar } from "~/components/v2/features/comments/SenseiAvatar";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { AccountLabel } from "~/domain/account-label";
 import { cn } from "~/lib/utils";
+import { friendMessages } from "./friend-messages";
 
 export type FriendListItem = {
   username: string;
@@ -14,11 +17,6 @@ export type FriendListItem = {
 };
 
 export type FriendTab = "following" | "followers";
-
-const emptyText: Record<FriendTab, string> = {
-  following: "아직 팔로우한 선생님이 없어요",
-  followers: "아직 팔로워가 없어요",
-};
 
 // The first line of the bio only: the row is a pointer to the profile, which shows the whole text.
 export function getBioFirstLine(bio: string | null): string | null {
@@ -31,10 +29,14 @@ export function getBioFirstLine(bio: string | null): string | null {
 
 // The people of one tab. Each row is one link to the profile: avatar, @id, the first bio line and the friend code.
 export function FriendList({ tab, senseis }: { tab: FriendTab; senseis: FriendListItem[] }) {
+  const language = useSiteLanguage();
+  const t = friendMessages[language];
+  // The English friend code is too wide to sit beside the name on a narrow phone, so there it takes a line of its own.
+  const codeBelowName = language === "en";
   if (senseis.length === 0) {
     return (
       <div className="rounded-lg bg-v2-surface px-v2-block-p py-8 text-center text-sm text-v2-fg-secondary">
-        {emptyText[tab]}
+        {tab === "followers" ? t.noFollowers : t.noFollowing}
       </div>
     );
   }
@@ -55,10 +57,23 @@ export function FriendList({ tab, senseis }: { tab: FriendTab; senseis: FriendLi
               <SenseiAvatar profileStudentId={sensei.profileStudentId} labels={sensei.labels} size="post" />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate text-sm font-semibold text-v2-fg">@{sensei.username}</span>
-                {bioLine ? <span className="truncate text-[0.8125rem] text-v2-fg-secondary">{bioLine}</span> : null}
+                {bioLine ? (
+                  <span className="truncate text-[0.8125rem] text-v2-fg-secondary">
+                    <ForeignText>{bioLine}</ForeignText>
+                  </span>
+                ) : null}
+                {codeBelowName && sensei.friendCode ? (
+                  <span className="text-xs text-v2-fg-tertiary tabular-nums sm:hidden">
+                    {t.friendCode(sensei.friendCode)}
+                  </span>
+                ) : null}
               </span>
               {sensei.friendCode ? (
-                <span className="shrink-0 text-xs text-v2-fg-tertiary tabular-nums">친구 코드 {sensei.friendCode}</span>
+                <span
+                  className={cn("shrink-0 text-xs text-v2-fg-tertiary tabular-nums", codeBelowName && "max-sm:hidden")}
+                >
+                  {t.friendCode(sensei.friendCode)}
+                </span>
               ) : null}
               <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
             </Link>

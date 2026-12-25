@@ -5,17 +5,19 @@ import {
   StaticGroup,
 } from "~/components/v2/features/students/DirectoryFilterPanel";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
+import { gameTerms } from "~/locales";
 import {
   ATTACK_OPTIONS,
   DEFENSE_OPTIONS,
   POSITION_OPTIONS,
   ROLE_OPTIONS,
-  SORT_LABELS,
   STUDENTS_FILTER_SORTS,
   type StudentsFilterState,
   TACTIC_ROLE_OPTIONS,
 } from "./students-filter";
+import { studentsMessages } from "./students-messages";
 
 type ListKey = "attackTypes" | "defenseTypes" | "roles" | "tacticRoles" | "positions";
 
@@ -32,6 +34,9 @@ export function StudentsFilterBody({
   state: StudentsFilterState;
   onChange: (updater: (current: StudentsFilterState) => StudentsFilterState) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = studentsMessages[language];
+  const terms = gameTerms[language];
   const toggle = <K extends ListKey>(key: K, value: StudentsFilterState[K][number], pressed: boolean) => {
     if (state[key].includes(value as never) !== pressed) trackFilter(key);
     onChange((current) => ({
@@ -46,82 +51,82 @@ export function StudentsFilterBody({
 
   return (
     <div className="space-y-2">
-      <StaticGroup title="이름으로 찾기">
+      <StaticGroup title={t.findByName}>
         <SearchInput
           value={state.search}
           onChange={(search) => onChange((current) => ({ ...current, search }))}
-          aria-label="이름으로 찾기"
-          placeholder="학생 이름"
+          aria-label={t.findByName}
+          placeholder={t.studentName}
         />
       </StaticGroup>
-      <StaticGroup title="공격 유형">
+      <StaticGroup title={t.attackType}>
         <ChipRow>
-          {ATTACK_OPTIONS.map(({ value, label, color }) => (
+          {ATTACK_OPTIONS.map(({ value, color }) => (
             <DirectoryToggleChip
               key={value}
               pressed={state.attackTypes.includes(value)}
               onPressedChange={(pressed) => toggle("attackTypes", value, pressed)}
             >
               <AttributeMark color={color} />
-              {label}
+              {terms.attackType[value]}
             </DirectoryToggleChip>
           ))}
         </ChipRow>
       </StaticGroup>
-      <StaticGroup title="방어 유형">
+      <StaticGroup title={t.defenseType}>
         <ChipRow>
-          {DEFENSE_OPTIONS.map(({ value, label, color }) => (
+          {DEFENSE_OPTIONS.map(({ value, color }) => (
             <DirectoryToggleChip
               key={value}
               pressed={state.defenseTypes.includes(value)}
               onPressedChange={(pressed) => toggle("defenseTypes", value, pressed)}
             >
               <AttributeMark color={color} />
-              {label}
+              {terms.defenseTypeShort[value]}
             </DirectoryToggleChip>
           ))}
         </ChipRow>
       </StaticGroup>
-      <StaticGroup title="역할">
+      <StaticGroup title={t.role}>
         <ChipRow>
-          {ROLE_OPTIONS.map(({ value, label }) => (
+          {ROLE_OPTIONS.map(({ value }) => (
             <DirectoryToggleChip
               key={value}
               pressed={state.roles.includes(value)}
               onPressedChange={(pressed) => toggle("roles", value, pressed)}
             >
-              {label}
+              {terms.role[value]}
             </DirectoryToggleChip>
           ))}
         </ChipRow>
       </StaticGroup>
-      <StaticGroup title="포지션">
+      <StaticGroup title={t.position}>
         <ChipRow>
-          {POSITION_OPTIONS.map(({ value, label }) => (
+          {POSITION_OPTIONS.map(({ value }) => (
             <DirectoryToggleChip
               key={value}
               pressed={state.positions.includes(value)}
               onPressedChange={(pressed) => toggle("positions", value, pressed)}
             >
-              {label}
+              {terms.position[value]}
             </DirectoryToggleChip>
           ))}
         </ChipRow>
       </StaticGroup>
-      <StaticGroup title="전술 역할">
+      <StaticGroup title={t.tacticRole}>
         <ChipRow>
-          {TACTIC_ROLE_OPTIONS.map(({ value, label }) => (
+          {TACTIC_ROLE_OPTIONS.map(({ value }) => (
             <DirectoryToggleChip
               key={value}
               pressed={state.tacticRoles.includes(value)}
               onPressedChange={(pressed) => toggle("tacticRoles", value, pressed)}
             >
-              {label}
+              {terms.tacticRole[value]}
             </DirectoryToggleChip>
           ))}
         </ChipRow>
       </StaticGroup>
-      <StaticGroup title="정렬">
+      <StaticGroup title={t.sort}>
         <ChipRow>
           {STUDENTS_FILTER_SORTS.map((sort) => (
             <DirectoryToggleChip
@@ -133,7 +138,7 @@ export function StudentsFilterBody({
                 onChange((current) => ({ ...current, sort }));
               }}
             >
-              {SORT_LABELS[sort]}
+              {t.sorts[sort]}
             </DirectoryToggleChip>
           ))}
         </ChipRow>

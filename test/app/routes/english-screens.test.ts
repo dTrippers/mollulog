@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import type { MetaDescriptor } from "react-router";
+import { feedMessages } from "~/components/v2/features/feed/feed-messages";
 import { simulatorMessages } from "~/components/v2/features/recruitment-simulator/simulator-messages";
 import { getGuideCarryOverRows, getGuideRateGroups } from "~/domain/recruitment-guide";
 import { formatEpisodeRange, formatMainStoryChapterTitle, formatStoryVolumeTitle } from "~/domain/story";
@@ -13,6 +14,15 @@ import {
   treasureHuntMessages,
 } from "~/locales/event-shop-messages";
 import { meta as homeMeta } from "~/routes/_index";
+import { userLayoutMessages } from "~/routes/$username._components/user-layout-messages";
+import { meta as profileMeta } from "~/routes/$username._index";
+import { profileMessages } from "~/routes/$username._index._components/profile-messages";
+import { meta as friendsMeta } from "~/routes/$username.friends";
+import { friendMessages } from "~/routes/$username.friends._components/friend-messages";
+import { meta as favoritesMeta } from "~/routes/$username.futures";
+import { favoriteMessages } from "~/routes/$username.futures._components/favorite-messages";
+import { meta as recruitedStudentsMeta } from "~/routes/$username.students";
+import { studentsMessages } from "~/routes/$username.students._components/students-messages";
 import { meta as eventsMeta } from "~/routes/events._index";
 import { eventScreenMeta } from "~/routes/events.$uid._components/event-screen-meta";
 import { meta as simulatorMeta } from "~/routes/events.$uid.recruitment-simulator";
@@ -114,6 +124,14 @@ const SCREEN_META: Record<string, (args: never) => unknown> = {
   "/utils/ap": apPlannerMeta,
 };
 
+// A user's pages are not indexed, so they describe themselves for sharing only.
+const USER_SCREEN_META: Record<string, (args: never) => unknown> = {
+  "/@:username": profileMeta,
+  "/@:username/friends": friendsMeta,
+  "/@:username/futures": favoritesMeta,
+  "/@:username/students": recruitedStudentsMeta,
+};
+
 // The season screens of the list are patterns, and all of them take the description of their layout.
 const RAID_SEASON_PATTERN = "/raids/:raidType/:seasonIndex";
 // The student screens too: the layout describes the overview, and the statistics screen describes itself.
@@ -135,9 +153,31 @@ describe("English screens", () => {
         path !== "/students" &&
         !path.startsWith(RAID_SEASON_PATTERN) &&
         !path.startsWith("/events/:uid") &&
+        !path.startsWith("/@:username") &&
         !path.startsWith(STUDENT_PATTERN),
     );
     expect(Object.keys(SCREEN_META).sort()).toEqual(covered.sort());
+    expect(Object.keys(USER_SCREEN_META).sort()).toEqual(
+      ENGLISH_SITE_PATHS.filter((path) => path.startsWith("/@:username")).sort(),
+    );
+  });
+
+  it.each(Object.keys(USER_SCREEN_META))("describes %s for sharing only, in each language", (pattern) => {
+    const pathname = pattern.replace(":username", "teacher");
+    const meta = (language: "ko" | "en") =>
+      USER_SCREEN_META[pattern]({
+        params: { username: "@teacher" },
+        location: { pathname },
+        matches: [{ id: "root", loaderData: { language } }],
+      } as never) as MetaDescriptor[];
+
+    expect(JSON.stringify(meta("en"))).not.toMatch(HANGUL);
+    expect(meta("en")).toContainEqual(expect.objectContaining({ title: expect.stringContaining("@teacher - ") }));
+    expect(meta("ko")).toContainEqual(expect.objectContaining({ title: expect.stringContaining("| 몰루로그") }));
+    for (const language of ["ko", "en"] as const) {
+      expect(meta(language)).not.toContainEqual(expect.objectContaining({ rel: "canonical" }));
+      expect(meta(language)).not.toContainEqual(expect.objectContaining({ rel: "alternate" }));
+    }
   });
 
   it.each(
@@ -283,6 +323,12 @@ describe("English screens", () => {
       jankenMessages.en,
       roadPuzzleMessages.en,
       treasureHuntMessages.en,
+      userLayoutMessages.en,
+      profileMessages.en,
+      friendMessages.en,
+      favoriteMessages.en,
+      studentsMessages.en,
+      feedMessages.en,
     ]) {
       for (const text of texts(messages)) expect(text).not.toMatch(HANGUL);
     }

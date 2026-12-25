@@ -71,6 +71,14 @@ describe("validateStudentGrowthEdit", () => {
     expect(error?.message).toContain("★3");
   });
 
+  it("reports the same errors on the English page, in English", () => {
+    const invalid = values({ tier: 2, level: 91, bond: 1.5, skillEx: 6, equip1: 1, equip1Level: 11, abilityHp: 1 });
+    const korean = validateStudentGrowthEdit(invalid, student, limits);
+    const english = validateStudentGrowthEdit(invalid, student, limits, "en");
+    expect(english.map(({ field, max }) => ({ field, max }))).toEqual(korean.map(({ field, max }) => ({ field, max })));
+    expect(english.map(({ message }) => message)).not.toContainEqual(expect.stringMatching(/[가-힣]/));
+  });
+
   it("rejects values that are not whole numbers", () => {
     expect(fieldsOf({ level: 80.5 })).toEqual(["level"]);
   });

@@ -104,8 +104,8 @@ describe("the browser tab title of a page", () => {
   });
 
   it("names the screens of a user after the username", () => {
-    expect(titleAt("/@sensei", "en", "@sensei")).toBe("@sensei - Profile | MolluLog");
-    expect(titleAt("/%40sensei/students", "en", "@sensei")).toBe("@sensei - Recruited Students | MolluLog");
+    expect(titleAt("/@sensei/pickups", "en", "@sensei")).toBe("@sensei - Recruitment History | MolluLog");
+    expect(titleAt("/%40sensei/raids", "en", "@sensei")).toBe("@sensei - Total / Grand Assault Records | MolluLog");
   });
 
   it("does not repeat the site name", () => {
