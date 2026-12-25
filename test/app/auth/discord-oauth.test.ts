@@ -327,7 +327,7 @@ describe("Discord OAuth callback", () => {
       ctx,
     );
 
-    expect(response.headers.get("Location")).toBe("/edit?discord_notice=pending#discord-notifications");
+    expect(response.headers.get("Location")).toBe("/notifications?discord_notice=pending");
     expect(mockGetActiveSensei).toHaveBeenCalled();
     expect(mockUpsertPendingDiscordConnection).toHaveBeenCalledWith(env, 7, "1234567890", { ctx });
     expect(mockDiscordNotificationQueueSend).toHaveBeenCalledWith({
@@ -367,7 +367,7 @@ describe("Discord OAuth callback", () => {
     );
     await Promise.all(waitUntilPromises);
 
-    expect(response.headers.get("Location")).toBe("/edit?discord_notice=pending#discord-notifications");
+    expect(response.headers.get("Location")).toBe("/notifications?discord_notice=pending");
     expect(consoleSpy).toHaveBeenCalledWith(
       "[discord-oauth] failed to queue immediate connection verification",
       expect.any(Error),
@@ -389,7 +389,7 @@ describe("Discord OAuth callback", () => {
       }),
     );
 
-    expect(response.headers.get("Location")).toBe("/edit?discord_notice=cancelled#discord-notifications");
+    expect(response.headers.get("Location")).toBe("/notifications?discord_notice=cancelled");
     expect(mockUpsertPendingDiscordConnection).not.toHaveBeenCalled();
   });
 
@@ -407,7 +407,7 @@ describe("Discord OAuth callback", () => {
       }),
     );
 
-    expect(response.headers.get("Location")).toBe("/edit?discord_notice=signin_required#discord-notifications");
+    expect(response.headers.get("Location")).toBe("/notifications?discord_notice=signin_required");
     expect(mockUpsertPendingDiscordConnection).not.toHaveBeenCalled();
   });
 
@@ -429,7 +429,7 @@ describe("Discord OAuth callback", () => {
       }),
     );
 
-    expect(response.headers.get("Location")).toBe("/edit?discord_notice=identity_in_use#discord-notifications");
+    expect(response.headers.get("Location")).toBe("/notifications?discord_notice=identity_in_use");
     fetchSpy.mockRestore();
   });
 
@@ -454,5 +454,72 @@ describe("Discord OAuth callback", () => {
         DISCORD_OAUTH_STATE_SESSION_KEY,
       ),
     ).toBeUndefined();
+  });
+});
+
+describe("where each Discord OAuth intent returns", () => {
+  async function stateFor(intent: "signin" | "link" | "notification-connect") {
+    const start = await startDiscordOAuth(
+      env,
+      new Request("https://mollulog.example/"),
+      intent,
+      intent === "signin" ? undefined : 7,
+    );
+    const stateCookie = cookieValue(start.headers.get("Set-Cookie") as string);
+    const session = await sessionFromCookie(stateCookie);
+    const state = (session.get(DISCORD_OAUTH_STATE_SESSION_KEY) as { state: string }).state;
+    return { stateCookie, state };
+  }
+
+  function callback(query: string, stateCookie: string) {
+    return handleDiscordOAuthCallback(
+      env,
+      new Request(`https://mollulog.example/auth/discord/callback?${query}`, { headers: { Cookie: stateCookie } }),
+    );
+  }
+
+  it("sends a notification connection that cannot start because nobody is signed in to the notification settings", async () => {
+    const response = await startDiscordOAuth(env, new Request("https://mollulog.example/"), "notification-connect");
+
+    expect(response.headers.get("Location")).toBe("/notifications?discord_notice=signin_required");
+  });
+
+  it("returns every failed notification connection to the notification settings", async () => {
+    const missingCode = await stateFor("notification-connect");
+    expect((await callback(`state=${missingCode.state}`, missingCode.stateCookie)).headers.get("Location")).toBe(
+      "/notifications?discord_notice=failed",
+    );
+
+    const providerError = await stateFor("notification-connect");
+    expect(
+      (await callback(`state=${providerError.state}&error=server_error`, providerError.stateCookie)).headers.get(
+        "Location",
+      ),
+    ).toBe("/notifications?discord_notice=failed");
+
+    const wrongState = await stateFor("notification-connect");
+    expect(
+      (await callback("state=another-state&code=one-time-code", wrongState.stateCookie)).headers.get("Location"),
+    ).toBe("/notifications?discord_notice=failed");
+
+    const exchangeFails = await stateFor("notification-connect");
+    const fetchSpy = jest.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("Discord is down"));
+    expect(
+      (await callback(`state=${exchangeFails.state}&code=one-time-code`, exchangeFails.stateCookie)).headers.get(
+        "Location",
+      ),
+    ).toBe("/notifications?discord_notice=failed");
+    fetchSpy.mockRestore();
+  });
+
+  it("keeps the login and link intents where they were", async () => {
+    const link = await stateFor("link");
+    expect((await callback(`state=${link.state}&error=access_denied`, link.stateCookie)).headers.get("Location")).toBe(
+      "/edit?discord_error=cancelled#connected-services",
+    );
+    const signin = await stateFor("signin");
+    expect(
+      (await callback(`state=${signin.state}&error=access_denied`, signin.stateCookie)).headers.get("Location"),
+    ).toBe("/?auth_error=cancelled");
   });
 });

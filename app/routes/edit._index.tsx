@@ -5,17 +5,7 @@ import { type ElementType, useEffect, useState } from "react";
 import { FaDiscord, FaGithub } from "react-icons/fa6";
 import { FcGoogle } from "react-icons/fc";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
-import {
-  data,
-  Form,
-  Link,
-  redirect,
-  useActionData,
-  useLoaderData,
-  useLocation,
-  useNavigation,
-  useRevalidator,
-} from "react-router";
+import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { getActiveSensei, getAuthenticator, sessionStorage } from "~/auth/authenticator.server";
 import { getDiscordProfileFeedback } from "~/components/features/auth/discord-profile-feedback";
 import { ProfileEditor } from "~/components/features/profile";
@@ -31,7 +21,7 @@ import { getPasskeysBySensei } from "~/models/passkey";
 import { getSenseiById, updateSensei } from "~/models/sensei";
 import { getSenseiPrivacyByUserId, upsertSenseiPrivacy } from "~/models/sensei-privacy";
 import { getAllStudents } from "~/models/student";
-import DiscordNotificationConnection from "./edit._components/DiscordNotificationConnection";
+import NotificationSettingsLink from "./edit._components/NotificationSettingsLink";
 
 export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("프로필 관리 | 몰루로그", args) }];
 
@@ -132,10 +122,9 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
   };
 
   const intent = formData.get("intent");
-  if (intent !== "profile" && intent !== "account" && intent !== "discord-unlink") {
-    return data<ActionData>({ error: { form: "잘못된 요청이에요. 다시 시도해주세요." } }, { status: 400 });
-  }
-
+  // Only for a page opened before the notification connection moved to /notifications: its 연결 해제 form still posts
+  // here, and without this the click would end in a 400 the old page does not show. The answers are the ones that page
+  // reads, so it shows the result as before. Nothing in this page sends it any more.
   if (intent === "discord-unlink") {
     try {
       await unlinkDiscordConnection(env, sensei.id, { ctx });
@@ -144,6 +133,9 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       console.error("[edit] failed to unlink Discord notification connection", sanitizeErrorForLogging(error));
       return data<ActionData>({ intent, error: { form: "Discord 알림 연결을 해제하지 못했어요." } }, { status: 500 });
     }
+  }
+  if (intent !== "profile" && intent !== "account") {
+    return data<ActionData>({ error: { form: "잘못된 요청이에요. 다시 시도해주세요." } }, { status: 400 });
   }
 
   if (intent === "profile") {
@@ -339,30 +331,16 @@ export default function EditProfile() {
   const { sensei, allStudents, passkeyCount, authIdentities, discordState, authMessage, discordMessage } =
     useLoaderData<typeof loader>();
   const actionData = useActionData<ActionData>();
-  const location = useLocation();
   const navigation = useNavigation();
-  const revalidator = useRevalidator();
   const submittingIntent = navigation.formData?.get("intent");
   const isProfileSubmitting = navigation.state === "submitting" && submittingIntent === "profile";
   const isAccountSubmitting = navigation.state === "submitting" && submittingIntent === "account";
-  const isDiscordSubmitting =
-    navigation.state === "submitting" &&
-    (submittingIntent === "notification-connect" || submittingIntent === "discord-unlink");
   const profileActionData = actionData?.intent === "profile" ? actionData : undefined;
   const accountActionData = actionData?.intent === "account" ? actionData : undefined;
-  const discordActionData = actionData?.intent === "discord-unlink" ? actionData : undefined;
   const [isProfileDirty, setIsProfileDirty] = useState(false);
   const [isAccountDirty, setIsAccountDirty] = useState(false);
   const [isProfileSaved, setIsProfileSaved] = useState(false);
   const [isAccountSaved, setIsAccountSaved] = useState(false);
-
-  useEffect(() => {
-    if (location.hash !== "#discord-notifications") return;
-    const frameId = window.requestAnimationFrame(() => {
-      document.getElementById("discord-notifications")?.scrollIntoView({ block: "start" });
-    });
-    return () => window.cancelAnimationFrame(frameId);
-  }, [location.hash]);
 
   useEffect(() => {
     if (!profileActionData?.success) {
@@ -385,14 +363,6 @@ export default function EditProfile() {
     const timeoutId = window.setTimeout(() => setIsAccountSaved(false), 1800);
     return () => window.clearTimeout(timeoutId);
   }, [accountActionData]);
-
-  useEffect(() => {
-    if (discordState.connection?.status !== "pending") return;
-    const intervalId = window.setInterval(() => {
-      if (revalidator.state === "idle") revalidator.revalidate();
-    }, 3000);
-    return () => window.clearInterval(intervalId);
-  }, [discordState.connection?.status, revalidator]);
 
   return (
     <div className="space-y-8">
@@ -482,7 +452,7 @@ export default function EditProfile() {
                 {authMessage.text}
               </p>
             ) : null}
-            {discordMessage?.area === "identity" ? (
+            {discordMessage ? (
               <p
                 className={cn(
                   "rounded-md px-3 py-2 text-sm",
@@ -501,12 +471,7 @@ export default function EditProfile() {
         </SectionCard>
       </div>
 
-      <DiscordNotificationConnection
-        connection={discordState.connection}
-        notice={discordMessage}
-        error={discordActionData?.error?.form}
-        isSubmitting={isDiscordSubmitting}
-      />
+      <NotificationSettingsLink status={discordState.connection?.status ?? null} />
 
       <SectionCard title="인증 및 보안">
         <div className="space-y-3">

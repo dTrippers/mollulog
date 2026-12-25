@@ -420,3 +420,70 @@ describe("Discord notification settings boundary", () => {
     expect(state).not.toHaveProperty("recipientKey");
   });
 });
+
+describe("notification preferences of a first Discord connection", () => {
+  const connectedAt = new Date("2026-09-01T00:00:00.000Z");
+
+  async function connect({ channel, storedPreferences }: { channel: boolean; storedPreferences: boolean }) {
+    const statements: string[] = [];
+    const inserts: { text: string; values: readonly unknown[] }[] = [];
+    const client = {
+      async query(text: string, values: readonly unknown[] = []) {
+        const normalized = text.replace(/\s+/g, " ").trim();
+        statements.push(normalized);
+        if (normalized.startsWith("select uid from notification_channels")) {
+          return channel ? { rows: [{ uid: "channel-1" }], rowCount: 1 } : { rows: [], rowCount: 0 };
+        }
+        if (normalized.startsWith("select 1 from notification_preferences")) {
+          return storedPreferences ? { rows: [{ "?column?": 1 }], rowCount: 1 } : { rows: [], rowCount: 0 };
+        }
+        if (normalized.startsWith("insert into notification_preferences")) inserts.push({ text: normalized, values });
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    await upsertPendingDiscordConnection({ __pgClient: client } as unknown as Env, 7, "1234567890", {
+      now: () => connectedAt,
+    });
+    return { statements, inserts };
+  }
+
+  it("turns on all eight types with the default lead time, effective now, before the channel row", async () => {
+    const { statements, inserts } = await connect({ channel: false, storedPreferences: false });
+
+    expect(inserts).toHaveLength(1);
+    const [{ text, values }] = inserts;
+    expect(values[0]).toBe(7);
+    // $2 is the lead time; the rest are the type and its time, pair by pair.
+    expect(values[1]).toBe(24);
+    expect(values.slice(2).filter((_, index) => index % 2 === 0)).toEqual([...PREFERENCE_KEYS_FOR_TEST]);
+    expect(values.slice(2).filter((_, index) => index % 2 === 1)).toEqual(Array(8).fill(connectedAt));
+    expect(text).toContain("true, $2");
+    expect(text).toContain("on conflict (user_id, notification_type) do nothing");
+    const seedIndex = statements.findIndex((statement) => statement.startsWith("insert into notification_preferences"));
+    const channelIndex = statements.findIndex((statement) => statement.startsWith("insert into notification_channels"));
+    expect(seedIndex).toBeGreaterThan(-1);
+    expect(channelIndex).toBeGreaterThan(seedIndex);
+    expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it.each([
+    ["a channel row exists (pending, active or failed)", { channel: true, storedPreferences: false }],
+    [
+      "preferences are stored, enabled or not, and no channel row exists (after an unlink)",
+      { channel: false, storedPreferences: true },
+    ],
+    ["a channel row and preferences both exist", { channel: true, storedPreferences: true }],
+  ])("keeps what is stored when %s", async (_name, state) => {
+    const { statements, inserts } = await connect(state);
+
+    expect(inserts).toHaveLength(0);
+    expect(statements.some((statement) => statement.startsWith("update notification_preferences"))).toBe(false);
+    expect(statements.some((statement) => statement.startsWith("delete from notification_preferences"))).toBe(false);
+  });
+
+  it("asks for the stored preferences of the user whatever their type", async () => {
+    const { statements } = await connect({ channel: false, storedPreferences: false });
+
+    expect(statements).toContain("select 1 from notification_preferences where user_id = $1 limit 1");
+  });
+});

@@ -106,7 +106,7 @@ function errorLocation(
   code: "cancelled" | "failed" | "identity_in_use" | "signin_required",
 ) {
   if (intent === "link") return `/edit?discord_error=${code}#connected-services`;
-  if (intent === "notification-connect") return `/edit?discord_notice=${code}#discord-notifications`;
+  if (intent === "notification-connect") return `/notifications?discord_notice=${code}`;
   return `/?auth_error=${code}`;
 }
 
@@ -230,7 +230,7 @@ export async function handleDiscordOAuthCallback(
     if (value.intent === "notification-connect") {
       const connection = await upsertPendingDiscordConnection(env, value.userId as number, discordUserId, { ctx });
       queueDiscordConnectionVerification(env, connection, ctx);
-      return redirectWithCookies(inLanguage("/edit?discord_notice=pending#discord-notifications"), [
+      return redirectWithCookies(inLanguage("/notifications?discord_notice=pending"), [
         await storage.commitSession(session),
       ]);
     }

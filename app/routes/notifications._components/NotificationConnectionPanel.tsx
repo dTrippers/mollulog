@@ -1,0 +1,102 @@
+import { ArrowPathIcon, CheckCircleIcon, ExclamationTriangleIcon, XCircleIcon } from "@heroicons/react/16/solid";
+import { useId } from "react";
+import { FaDiscord } from "react-icons/fa6";
+import { Form } from "react-router";
+import { Button } from "~/components/v2/primitives/Button";
+import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { type DiscordNotificationNotice, discordConnectionStatusLabel } from "~/domain/discord-notification-view";
+import type { DiscordConnectionStatus } from "~/db/postgres/schema";
+import { cn } from "~/lib/utils";
+
+export const DISCORD_UNLINK_CONFIRMATION = "연결을 끊으면 모든 알림을 받을 수 없어요. 정말 연결을 끊을까요?";
+
+type NotificationConnectionPanelProps = {
+  status: DiscordConnectionStatus | null;
+  notice: DiscordNotificationNotice | null;
+  error?: string;
+  busy: boolean;
+};
+
+function StatusLine({ status }: { status: DiscordConnectionStatus | null }) {
+  const label = discordConnectionStatusLabel(status);
+  const toneClassName =
+    status === "active" ? "text-v2-success" : status === "failed" ? "text-v2-danger" : status === "pending" ? "text-v2-fg-secondary" : "text-v2-warning";
+  // The icon and the words carry the status together; the color only supports them.
+  return (
+    <p className={cn("flex items-center gap-1.5 text-xs font-medium", toneClassName)}>
+      {status === "pending" ? (
+        <ArrowPathIcon className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+      ) : status === "active" ? (
+        <CheckCircleIcon className="size-4 shrink-0" aria-hidden="true" />
+      ) : status === "failed" ? (
+        <XCircleIcon className="size-4 shrink-0" aria-hidden="true" />
+      ) : (
+        <ExclamationTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
+      )}
+      {label}
+    </p>
+  );
+}
+
+function ConnectionAction({ status, busy }: Pick<NotificationConnectionPanelProps, "status" | "busy">) {
+  if (status === "pending" || status === "active") {
+    return (
+      <Form
+        method="post"
+        onSubmit={(event) => {
+          if (status === "active" && !window.confirm(DISCORD_UNLINK_CONFIRMATION)) event.preventDefault();
+        }}
+      >
+        <input type="hidden" name="intent" value="discord-unlink" />
+        <Button type="submit" variant={status === "active" ? "danger-subtle" : "secondary"} disabled={busy}>
+          {status === "pending" ? "연결 취소" : "연결 해제"}
+        </Button>
+      </Form>
+    );
+  }
+  return (
+    <Form method="post" action="/auth/discord/notifications/connect">
+      <input type="hidden" name="intent" value="notification-connect" />
+      <Button type="submit" variant="primary" disabled={busy}>
+        {status === "failed" ? "다시 시도" : "연결"}
+      </Button>
+    </Form>
+  );
+}
+
+// The panel is rendered twice, in the Aside and in the stacked summary; CSS hides one of them, so its ids come from
+// useId and nothing in the hidden copy is read out.
+export function NotificationConnectionPanel({ status, notice, error, busy }: NotificationConnectionPanelProps) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="min-w-0 rounded-lg bg-v2-surface p-5">
+      <h2 id={headingId} className="text-base font-semibold text-v2-fg">
+        알림 수단
+      </h2>
+      <div className="mt-5 space-y-v2-block-gap">
+        {notice ? (
+          <StatusNotice tone={notice.tone === "success" ? "success" : "danger"} boxed>
+            {notice.text}
+          </StatusNotice>
+        ) : null}
+        {error ? (
+          <StatusNotice tone="danger" boxed>
+            {error}
+          </StatusNotice>
+        ) : null}
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-v2-inset">
+            <FaDiscord className="size-5" color="#5865F2" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-v2-fg">Discord</p>
+            <StatusLine status={status} />
+          </div>
+          <div className="shrink-0">
+            <ConnectionAction status={status} busy={busy} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
