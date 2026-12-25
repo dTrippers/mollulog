@@ -10,6 +10,7 @@ import {
   API_SCOPES,
   type ApiPublicErrorCode,
   type ApiRouteSpec,
+  formatApiCurlCommand,
   getDeveloperScopeSummary,
 } from "~/domain/mollulog-api-spec";
 import { getApiScopeText } from "~/locales/api-scope-messages";
@@ -65,11 +66,16 @@ describe("the API documentation in English", () => {
     for (const text of texts) if (text !== null) expect(text).not.toMatch(HANGUL);
   });
 
-  // The request header and the error response are samples of what the API takes and answers, which is Korean.
-  it("leaves Korean only in the code samples", () => {
-    const { connection, ...copy } = english;
-    expect(JSON.stringify([copy, { ...connection, authorizationValue: "" }])).not.toMatch(HANGUL);
-    expect(connection.authorizationValue).toBe(getApiDocsText("ko").connection.authorizationValue);
+  it("leaves no Korean in the guide or in what the caller fills in", () => {
+    expect(JSON.stringify(english)).not.toMatch(HANGUL);
+    const [route] = routes;
+    expect(formatApiCurlCommand("https://api.example/v1", route, english.credential)).toContain(
+      `'${english.connection.authorizationValue}'`,
+    );
+    const korean = getApiDocsText("ko");
+    expect(formatApiCurlCommand("https://api.example/v1", route, korean.credential)).toContain(
+      `'${korean.connection.authorizationValue}'`,
+    );
   });
 
   it("names the permissions of a key in the reader's language", () => {

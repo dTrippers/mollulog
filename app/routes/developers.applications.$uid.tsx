@@ -7,7 +7,7 @@ import { PageHeader } from "~/components/v2/layout/PageHeader";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { Button } from "~/components/v2/primitives/Button";
-import { ForeignText } from "~/components/v2/primitives/ForeignText";
+import { ForeignText, foreignTextLang } from "~/components/v2/primitives/ForeignText";
 import { IconButton } from "~/components/v2/primitives/IconButton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
@@ -189,7 +189,8 @@ export default function DeveloperApplicationDetail() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
-  const t = applicationMessages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const t = applicationMessages[language];
   const [name, setName] = useState(application.name);
   const [redirectUris, setRedirectUris] = useState(() => createRedirectUriRows(application.redirectUris));
   const [scopes, setScopes] = useState<ApiScope[]>(application.scopes);
@@ -349,6 +350,7 @@ export default function DeveloperApplicationDetail() {
                 required
                 maxLength={80}
                 value={name}
+                lang={foreignTextLang(name, language)}
                 onChange={(event) => setName(event.currentTarget.value)}
                 aria-invalid={updateError?.field === "name" ? true : undefined}
                 aria-describedby={updateError?.field === "name" ? "application-name-error" : undefined}

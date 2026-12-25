@@ -197,7 +197,7 @@ export const API_ERRORS_ENGLISH = {
   invalid_request: {
     title: "Invalid request",
     description:
-      "A wrong request format or value, or an HTTP method the path does not support · the fields at fault are in `fields`",
+      "A wrong request format or value, or an HTTP method the path does not support · when single fields are at fault, `fields` names them",
   },
   unauthorized: {
     title: "Authentication failed",
@@ -247,7 +247,7 @@ export const API_PARAMETER_DESCRIPTIONS_ENGLISH = {
   limit: `Default ${API_STUDENT_PAGE_SIZE} · at most ${API_STUDENT_PAGE_SIZE_MAX}`,
   cursor: "The nextCursor of the previous response",
   // A search matches only the Korean names of students, besides their UIDs.
-  query: `Student UID or Korean name to search for (${API_STUDENT_QUERY_MIN_LENGTH}–${API_STUDENT_QUERY_MAX_LENGTH} characters) · leave out to list all`,
+  query: `Student UID or Korean name to search for (${API_STUDENT_QUERY_MIN_LENGTH}–${API_STUDENT_QUERY_MAX_LENGTH} characters) · finds only students released in Korea · leave out to list all`,
   studentUid: "Student UID from the student search",
   uids: (resource: "item" | "equipment" | "furniture") =>
     `Comma-separated ${resource} UIDs (at most ${API_GAME_DATA_UIDS_MAX}) · can't be sent with \`limit\` or \`cursor\``,

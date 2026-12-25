@@ -1075,11 +1075,18 @@ export function resolveApiDocumentUrls(apiHost: string | undefined, requestUrl: 
   };
 }
 
-export function formatApiCurlCommand(baseUrl: string, route: ApiRouteSpec): string {
+/** Stands in the request examples for what the caller fills in. */
+export const API_CREDENTIAL_PLACEHOLDER = "<API 키 또는 액세스 토큰>";
+
+export function formatApiCurlCommand(
+  baseUrl: string,
+  route: ApiRouteSpec,
+  credential: string = API_CREDENTIAL_PLACEHOLDER,
+): string {
   const argumentsList = [
     `--request ${route.method}`,
     `--url '${baseUrl}${route.requestExample.path}'`,
-    "--header 'Authorization: Bearer <API 키 또는 액세스 토큰>'",
+    `--header 'Authorization: Bearer ${credential}'`,
     ...route.requestExample.headers.map(({ name, value }) => `--header '${name}: ${value}'`),
     ...(route.requestExample.body === undefined ? [] : [`--data '${JSON.stringify(route.requestExample.body)}'`]),
   ];

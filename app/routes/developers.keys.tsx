@@ -8,7 +8,7 @@ import { PageMain } from "~/components/v2/layout/PageMain";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { Button } from "~/components/v2/primitives/Button";
 import { Checkbox } from "~/components/v2/primitives/Checkbox";
-import { ForeignText } from "~/components/v2/primitives/ForeignText";
+import { ForeignText, foreignTextLang } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type ApiFieldError, ApiInputError } from "~/domain/mollulog-api";
@@ -778,7 +778,8 @@ function KeyEditForm({
   onCancel: () => void;
   onSubmit: () => void;
 }) {
-  const t = apiKeyMessages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const t = apiKeyMessages[language];
   const idPrefix = `api-key-edit-${keyRecord.uid}`;
   const titleId = `${idPrefix}-title`;
   const nameInputId = `${idPrefix}-name`;
@@ -830,6 +831,7 @@ function KeyEditForm({
             maxLength={80}
             required
             value={name}
+            lang={foreignTextLang(name, language)}
             placeholder={t.namePlaceholder}
             autoComplete="off"
             aria-invalid={nameError ? true : undefined}

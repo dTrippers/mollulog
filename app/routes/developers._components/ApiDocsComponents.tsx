@@ -582,7 +582,7 @@ export function RouteCard({ route, baseUrl, siteHost }: { route: ApiRouteSpec; b
             style={{ gridRowEnd: `span ${leftBlockCount}` }}
           >
             <CodeBlock label={copy.requestExample} copyContext={copy.requestExampleContext(route.method, route.path)}>
-              {formatApiCurlCommand(baseUrl, route)}
+              {formatApiCurlCommand(baseUrl, route, text.credential)}
             </CodeBlock>
             <CodeBlock
               label={copy.response}

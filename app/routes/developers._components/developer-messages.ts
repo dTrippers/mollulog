@@ -369,7 +369,8 @@ export const applicationActionMessages = defineMessages({
 export const applicationInputErrorsInEnglish = {
   name_length: "Enter a name of 1 to 80 characters.",
   redirect_uri_count: "Register 1 to 5 redirect URIs.",
-  redirect_uri_invalid: "Enter an HTTPS URL or a localhost HTTP URL. Fragments are not allowed.",
+  redirect_uri_invalid: 
+    "Enter an HTTPS URL, or an HTTP URL on localhost or 127.0.0.1, without a fragment, username or password.",
   redirect_uri_duplicate: "The same redirect URI can't be registered more than once.",
   scope_unknown: "Check the permissions.",
   scope_required: "Select at least one permission.",

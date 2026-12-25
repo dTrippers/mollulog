@@ -11,6 +11,7 @@ import {
   routeTakesStudentState,
 } from "~/domain/mollulog-api-guide";
 import {
+  API_CREDENTIAL_PLACEHOLDER,
   API_PUBLIC_ERRORS,
   API_ROUTE_GROUPS,
   type ApiPublicErrorCode,
@@ -60,6 +61,8 @@ export type ApiDocsText = {
   [Section in CopySection]: Widened<(typeof API_GUIDE_COPY)[Section]>;
 } & {
   pageTitle: string;
+  /** Stands in the request examples for the key or token the caller fills in. */
+  credential: string;
   documentLinks: readonly {
     key: (typeof API_GUIDE_COPY.documentLinks)[number]["key"];
     label: string;
@@ -88,6 +91,7 @@ export type ApiDocsText = {
 };
 
 const koreanText: ApiDocsText = {
+  credential: API_CREDENTIAL_PLACEHOLDER,
   pageTitle: API_GUIDE_COPY.pageTitle,
   groups: API_GUIDE_COPY.groups,
   sections: API_GUIDE_COPY.sections,
@@ -137,13 +141,15 @@ const englishGameValueMeanings: Readonly<Record<string, string>> = Object.fromEn
   ),
 );
 
+const ENGLISH_CREDENTIAL = "<API key or access token>";
+
 // A description without English keeps its Korean text, which the screen marks as Korean; a test lists none.
 const englishText: ApiDocsText = {
+  credential: ENGLISH_CREDENTIAL,
   ...API_GUIDE_ENGLISH,
   connection: {
     ...API_GUIDE_ENGLISH.connection,
-    // The header is code to copy, so it is the same in every language.
-    authorizationValue: API_GUIDE_COPY.connection.authorizationValue,
+    authorizationValue: `Authorization: Bearer ${ENGLISH_CREDENTIAL}`,
   },
   oauthGuide: API_OAUTH_GUIDE_ENGLISH,
   groupTitle: (group) => API_ROUTE_GROUP_TITLES_ENGLISH[group],
