@@ -366,8 +366,8 @@ describe("the language of the consent page", () => {
     });
     expect(location(await open(koreanUrl, { ...(await chose("en")), "Accept-Language": "ko-KR" }))).toBe(englishPath);
     expect(location(await open(koreanUrl, { ...(await chose("ko")), "Accept-Language": "en-US" }))).toBeNull();
-    // The visitor closed the hint that offers English.
-    expect(location(await open(koreanUrl, { ...(await chose()), "Accept-Language": "en-US" }))).toBeNull();
+    // A cookie from before the choice was saved names no language.
+    expect(location(await open(koreanUrl, { ...(await chose()), "Accept-Language": "en-US" }))).toBe(englishPath);
   });
 
   it("stays at the English address once there", async () => {

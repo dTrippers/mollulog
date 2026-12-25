@@ -331,8 +331,8 @@ function invalidRequest(reason: InvalidReason) {
  */
 async function prefersEnglish(env: Env, request: Request): Promise<boolean> {
   if (!isEnglishSiteOpen()) return false;
-  const { siteLanguageSettled, siteLanguage } = await getPreference(env, request);
-  if (siteLanguageSettled) return siteLanguage === "en";
+  const { siteLanguage } = await getPreference(env, request);
+  if (siteLanguage) return siteLanguage === "en";
   const [browserLanguage] = (request.headers.get("Accept-Language") ?? "").split(",");
   return /^[a-z]/i.test(browserLanguage) && !isKoreanLanguageTag(browserLanguage);
 }
