@@ -224,7 +224,16 @@ export function RecruitControls({
         disabled={!running && !canRunUntilTargets}
         onClick={running ? onStop : onRunUntilTargets}
       >
-        {running ? t.stop : t.untilTargets}
+        {running ? (
+          t.stop
+        ) : t.untilTargetsShort === t.untilTargets ? (
+          t.untilTargets
+        ) : (
+          <>
+            <span className="sm:hidden">{t.untilTargetsShort}</span>
+            <span className="max-sm:hidden">{t.untilTargets}</span>
+          </>
+        )}
       </Button>
     </div>
   );

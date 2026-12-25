@@ -475,7 +475,7 @@ describe("event recruitment simulator screen in English", () => {
     expectEnglish();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Other students" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add student" }));
     expectEnglish();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 

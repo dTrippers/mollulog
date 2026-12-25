@@ -115,7 +115,7 @@ const messages = defineMessages({
     nonPickupStudents: "Non-Pick-Up Students",
     noPickupLabel: "No Pick-Up",
     noPickupNotice:
-      "You can only get the students below as off-Pick-Up pulls, and you can't claim them with Recruitment Points (pity).",
+      "You can only get the students below as off-banner pulls, and you can't claim them with Recruitment Points (pity).",
     selectEvent: "Select Event",
     eventMenu: "Event menu",
     period: "Period",
@@ -147,7 +147,7 @@ const messages = defineMessages({
     daysAfter: " days",
     premiumDashBefore: "From the event start (",
     premiumDashAfter: ") or your first Blue Archive sign-up, whichever is later",
-    noCarryOverLabel: "No Carryover",
+    noCarryOverLabel: "No Carry-Over",
     noCarryOverNotice: "Unused free pulls don't carry over to the next recruitment.",
     metaFallbackTitle: "Event Info",
   },
@@ -387,7 +387,7 @@ function eventPageDescription(event: TitledEvent, now: string, language: SiteLan
       ? `coming to the Korean server in ${month}`
       : `expected on the Korean server in ${month}`;
   const subject = event.type === "pickup" ? "recruitment" : "event";
-  return `Pick-Ups and rewards of the Blue Archive ${subject} "${event.name.replace(/\s+/g, " ")}", ${schedule}.`;
+  return `Pick-Ups and rewards for the Blue Archive ${subject} "${event.name.replace(/\s+/g, " ")}", ${schedule}.`;
 }
 
 export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) => {

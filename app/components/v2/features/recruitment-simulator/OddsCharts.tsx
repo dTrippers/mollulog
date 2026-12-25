@@ -210,7 +210,8 @@ export function PositionHistogram({
   /** The pull at which the run obtained its last target; null while it has not. */
   completedAt: number | null;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const t = simulatorMessages[language];
   const { ref, width } = useChartWidth();
   const height = 120;
   const plotWidth = width - MARGIN.left - MARGIN.right;
@@ -262,7 +263,13 @@ export function PositionHistogram({
       aria-label={t.distributionLabel}
       className="mt-2.5 block w-full overflow-visible"
     >
-      <text className={axisTextClassName} x={MARGIN.left - 6} y={MARGIN.top - 2} textAnchor="end">
+      {/* The English word is wider than the margin of the tick labels, so it starts at the left edge instead. */}
+      <text
+        className={axisTextClassName}
+        x={language === "ko" ? MARGIN.left - 6 : 0}
+        y={MARGIN.top - 2}
+        textAnchor={language === "ko" ? "end" : "start"}
+      >
         {t.probability}
       </text>
       {getProbabilityTicks(tallest).map((probability) => (

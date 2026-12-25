@@ -40,7 +40,7 @@ const messages = defineMessages({
     noResults: "No results.",
     loadFailed: "Couldn't load the event.",
     selectEvent: "Select Event",
-    otherShops: "Other Event Shops",
+    otherShops: "Other event shops",
   },
 });
 const STATUS_TONE = { upcoming: "accent", ongoing: "success", ended: "neutral" } as const;

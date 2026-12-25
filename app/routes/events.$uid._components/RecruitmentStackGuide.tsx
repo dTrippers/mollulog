@@ -67,7 +67,7 @@ const messages = defineMessages({
     fes: "Fest Recruitment",
     fesFrom: "From 11/17 11:00",
     freeLeft: "Free Pulls Left",
-    disappears: "Gone",
+    disappears: "Expired",
     uniqueStack: "Unique Recruitment Charges",
     carriesOver: "Carried over",
     resetAtPickup: "You got the Pick-Up student at 200 Charges, so the count returned to 0.",
@@ -81,7 +81,7 @@ const messages = defineMessages({
     faqTitle: "FAQ",
     carryQuestion: "Do the Charges from free pulls also carry over to Fest Recruitment?",
     carryAnswer:
-      "Yes. Free pulls and Pyroxene pulls add Unique Recruitment Charges the same way, and they carry over to the Fest Recruitment on 11/17. Only the unused free pulls disappear at 11/17 11:00.",
+      "Yes. Free pulls and Pyroxene pulls add Unique Recruitment Charges the same way, and they carry over to Fest Recruitment on 11/17. Only the unused free pulls disappear at 11/17 11:00.",
     endQuestion: "What if the free pull period ends while I have 190 Unique Recruitment Charges?",
     endAnswer:
       "All 190 carry over to Fest Recruitment. Make 10 more pulls there to reach 200, and the Pick-Up student is guaranteed.",
