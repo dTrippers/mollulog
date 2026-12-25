@@ -1207,7 +1207,7 @@ function MobileBrandHeader({
         <SiteLanguageHint
           onSwitch={settingsProps.onLanguageLinkClick}
           onClose={onCloseLanguageHint}
-          className="top-[calc(var(--mobile-header-row-height)+0.25rem)] right-3"
+          className="top-full right-3 mt-1"
         />
       ) : null}
     </header>
