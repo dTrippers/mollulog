@@ -287,6 +287,7 @@ export default function UserRaidRecords() {
         />
         <SegmentedControl
           label={text.raid}
+          wrap
           value={filter}
           onChange={(value) => changeScope({ filter: value })}
           options={RAID_FILTER_OPTIONS.map((option) => ({

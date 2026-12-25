@@ -99,7 +99,7 @@ export function RaidSeasonTitle({
   const language = useSiteLanguage();
   return (
     <span className={cn("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5", className)}>
-      <span className="min-w-0 truncate">
+      <span className="min-w-0">
         {raidType ? `${raidRecordTypeLabel(raidType, language)} ` : null}
         <span className="tabular-nums">#{seasonIndex}</span>{" "}
         {bossNameLang ? <span lang={bossNameLang}>{bossName}</span> : bossName}
