@@ -356,7 +356,7 @@ describe("registration on the English site", () => {
     [{ username: "이미 사용 중인 닉네임이에요." }, { username: "That username is already taken." }],
     [
       { form: "이미 다른 계정에 연결된 로그인 계정이에요." },
-      { form: "This sign-in account is already linked to another account." },
+      { form: "This sign-in account is already connected to another account." },
     ],
     [{ form: "처음 보는 오류" }, { form: "Couldn't complete your registration." }],
   ])("says the failure %j of the creation in English", async (failure, error) => {

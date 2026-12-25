@@ -8,11 +8,11 @@ import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { API_AUDIT_HISTORY_DIRECT_SOURCES, type InventoryAuditChange } from "~/domain/api-audit-history";
 import { type Change, getChangedValues } from "~/domain/data-history";
 import { type ApiScope, getDeveloperScopeSummary, getUserScopeSummary } from "~/domain/mollulog-api-spec";
-import { getApiScopeText } from "~/locales/api-scope-messages";
 import { type GameText, type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { getApiScopeText } from "~/locales/api-scope-messages";
 import type { ApiAuditEvent } from "~/models/mollulog-api";
 import { TierFace } from "../connect._components/TierFace";
 
@@ -361,7 +361,8 @@ function KeySummary({ event, metadata, timeZone }: { event: ApiAuditEvent; metad
   const language = useSiteLanguage();
   const t = messages[language];
   const eventScopes = event.scopes ?? metadata?.scopes;
-  const scopes = isKnownAction && eventScopes ? getDeveloperScopeSummary(eventScopes, getApiScopeText(language).names) : null;
+  const scopes =
+    isKnownAction && eventScopes ? getDeveloperScopeSummary(eventScopes, getApiScopeText(language).names) : null;
   const date = !metadata
     ? null
     : event.action === "revoked"

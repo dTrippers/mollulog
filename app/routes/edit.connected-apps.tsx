@@ -10,12 +10,12 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { getUserScopeSummary } from "~/domain/mollulog-api-spec";
-import { getApiScopeText } from "~/locales/api-scope-messages";
 import { formatInstant } from "~/lib/date-time";
 import { defineMessages } from "~/lib/messages";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { getApiScopeText } from "~/locales/api-scope-messages";
 import { disconnectOAuthGrant, getOAuthConnections, type OAuthConnection } from "~/models/mollulog-oauth";
 
 const messages = defineMessages({

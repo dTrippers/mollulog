@@ -7,12 +7,12 @@ import { TierInput } from "~/components/v2/features/students/TierInput";
 import { useV2Page } from "~/components/v2/layout/V2Page";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { SectionTabs } from "~/components/v2/primitives/SectionTabs";
-import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import {
   type NumberInputFlowNavigationInputProps,
   useNumberInputFlowNavigation,
 } from "~/components/v2/primitives/use-number-input-flow-navigation";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type {
   StudentStateDraftCurrentValue,
   StudentStateDraftTargetValue,

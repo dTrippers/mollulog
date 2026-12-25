@@ -327,8 +327,7 @@ export const API_FIELD_DESCRIPTIONS_ENGLISH: Readonly<Record<string, string>> = 
   "/items의 UID": "UID in /items",
   "/equipment의 UID": "UID in /equipment",
   "/furniture의 UID": "UID in /furniture",
-  "해당 학생의 선물 계획 전체 · 빈 배열이면 모두 삭제":
-    "The student's whole gift plan · an empty array clears it",
+  "해당 학생의 선물 계획 전체 · 빈 배열이면 모두 삭제": "The student's whole gift plan · an empty array clears it",
   "해당 학생의 선물 계획 전체": "The student's whole gift plan",
   "/items의 UID · /items에 없으면 /items?uids= 조회 시 unknownUids에 포함":
     "UID in /items · if it is not there, /items?uids= returns it in unknownUids",

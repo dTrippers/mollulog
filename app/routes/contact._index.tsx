@@ -2,11 +2,11 @@ import { BellIcon, ChatBubbleLeftRightIcon, EnvelopeIcon } from "@heroicons/reac
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { contactMessages } from "~/components/v2/features/feedback/contact-messages";
 import { ContactForm } from "~/components/v2/features/feedback/ContactForm";
 import { ContactHistoryPanel } from "~/components/v2/features/feedback/ContactHistoryPanel";
 import { ContactNotificationLink } from "~/components/v2/features/feedback/ContactNotificationLink";
 import { ContactRouteError } from "~/components/v2/features/feedback/ContactRouteError";
+import { contactMessages } from "~/components/v2/features/feedback/contact-messages";
 import { MobileActionBar, PageAside, PageHeader, PageMain, PanelSheet, V2Page } from "~/components/v2/layout";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
