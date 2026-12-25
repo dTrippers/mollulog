@@ -1,7 +1,7 @@
 import { defineMessages } from "../lib/messages";
 import type { SiteLanguage } from "../lib/site-language";
-import { EX_SKILL_MAX_LEVEL, getExSkillLevelError } from "./student-skill-configuration";
 import { ABILITY_RELEASE_MAX_LEVEL, EQUIPMENT_LEVEL_MAX_LEVEL, getWeaponLevelMaxByTier } from "./student-growth-state";
+import { EX_SKILL_MAX_LEVEL, getExSkillLevelError } from "./student-skill-configuration";
 
 // Both the batch registration and the bulk growth save take at most this many students at once.
 export const MAX_RECRUITED_STUDENT_BATCH_SIZE = 500;
@@ -65,19 +65,19 @@ export const STUDENT_GROWTH_EQUIPMENT_SLOTS = [
 // The same names for the English site. The Korean label stays on the range, which other screens read directly.
 const ENGLISH_FIELD_LABELS: Record<StudentGrowthEditField, string> = {
   tier: "Star Level",
-  level: "Student Lv",
-  weaponLevel: "Exclusive Weapon Lv",
+  level: "Student Level",
+  weaponLevel: "Exclusive Weapon Level",
   bond: "Relationship Rank",
   skillEx: "EX Skill",
   skillNormal: "Basic Skill",
   skillEnhanced: "Enhanced Skill",
   skillSub: "Sub Skill",
-  equip1: "Equipment 1 Tier",
-  equip2: "Equipment 2 Tier",
-  equip3: "Equipment 3 Tier",
-  equip1Level: "Equipment 1 Lv",
-  equip2Level: "Equipment 2 Lv",
-  equip3Level: "Equipment 3 Lv",
+  equip1: "Equipment Slot 1 Tier",
+  equip2: "Equipment Slot 2 Tier",
+  equip3: "Equipment Slot 3 Tier",
+  equip1Level: "Equipment Slot 1 Level",
+  equip2Level: "Equipment Slot 2 Level",
+  equip3Level: "Equipment Slot 3 Level",
   equipSpecial: "Unique Item",
   abilityHp: "Max HP Talent Unlock",
   abilityAtk: "ATK Talent Unlock",
@@ -108,13 +108,14 @@ const validationMessages = defineMessages({
     integer: (label: string) => `${label} must be a whole number.`,
     tierRange: (initialTier: number, maxWeaponTier: number) =>
       `Choose a Star Level from ★${initialTier} to Exclusive Weapon ${maxWeaponTier}.`,
-    weaponBeforeEquip: "You can enter Exclusive Weapon Lv after the Exclusive Weapon is equipped.",
+    weaponBeforeEquip: "You can enter Exclusive Weapon Level after the Exclusive Weapon is equipped.",
     weaponMax: (weaponTier: number, max: number) =>
-      `At Exclusive Weapon ${weaponTier}, Exclusive Weapon Lv can be up to ${max}.`,
+      `At Exclusive Weapon ${weaponTier}, Exclusive Weapon Level can be up to ${max}.`,
     abilityBeforeEquip: "You can enter Talent Unlock after the Exclusive Weapon is equipped.",
     notApplicable: (label: string) => `${label} can't be entered for this student.`,
-    equipmentUnknown: (slot: number) => `Couldn't check Equipment ${slot}.`,
-    equipmentRange: (slot: number, min: number, max: number) => `Enter Equipment ${slot} Lv from ${min} to ${max}.`,
+    equipmentUnknown: (slot: number) => `Couldn't check Equipment Slot ${slot}.`,
+    equipmentRange: (slot: number, min: number, max: number) =>
+      `Enter Equipment Slot ${slot} Level from ${min} to ${max}.`,
     range: (label: string, min: number, max: number) => `Enter ${label} from ${min} to ${max}.`,
   },
 });

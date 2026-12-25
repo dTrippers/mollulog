@@ -164,7 +164,7 @@ const messages = defineMessages({
     savingButton: "Saving…",
     save: "Save result",
     deleteTitle: "Delete this recruitment record?",
-    deleteDescription: "Your comment is deleted with it. Students added to Recruited Students stay there.",
+    deleteDescription: "Your comment will be deleted with it. Students added to Recruited Students will stay there.",
     cancel: "Cancel",
     // The field labels already say that these count pulls.
     countUnit: "",

@@ -51,7 +51,7 @@ const messages = defineMessages({
     edit: "Edit",
     delete: "Delete",
     deleteTitle: "Delete this recruitment record?",
-    deleteDescription: "Your comment is deleted with it. Students added to Recruited Students stay there.",
+    deleteDescription: "Your comment will be deleted with it. Students added to Recruited Students will stay there.",
     cancel: "Cancel",
   },
 });

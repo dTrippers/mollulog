@@ -42,7 +42,7 @@ const messages = defineMessages({
   },
   en: {
     pageTitle: "Recruitment History",
-    description: (username: string) => `See the students ${username} Sensei has recruited.`,
+    description: (username: string) => `See the students Sensei ${username} has recruited.`,
     uidMissing: "Couldn't find the recruitment record to delete.",
     loadFailed: "Couldn't load the recruitment history.",
   },

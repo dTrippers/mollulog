@@ -65,7 +65,7 @@ export const userLayoutMessages = defineMessages({
     followingButtonLabel: "Following, press to unfollow",
     followFailed: "Couldn't follow.",
     unfollowFailed: "Couldn't unfollow.",
-    signInRequired: "Sign in to use",
+    signInRequired: "Sign in to follow",
     signIn: "Sign in",
     closeNotice: "Close notice",
     movedMenus: "Strategies, timelines and formations are now in Community.",

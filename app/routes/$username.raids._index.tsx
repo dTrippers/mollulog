@@ -88,7 +88,7 @@ const messages = defineMessages({
   en: {
     pageTitle: "Total / Grand Assault Records",
     description: (username: string) =>
-      `See ${username} Sensei's Total Assault and Grand Assault scores and ranks by season.`,
+      `See Sensei ${username}'s Total Assault and Grand Assault scores and ranks by season.`,
     invalidRequest: "Couldn't read the request.",
     rankRequired: "Enter a rank.",
     notFound: "Record not found.",

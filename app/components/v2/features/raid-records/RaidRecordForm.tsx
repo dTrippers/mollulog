@@ -168,7 +168,7 @@ const messages = defineMessages({
     totalScoreRequired: "Enter the total score.",
     unknownDifficulty: "Difficulty unknown.",
     savedAsProvisional: "This rank will be saved as provisional.",
-    beforeConfirmation: "This rank will be saved as provisional. Ranks are confirmed on ",
+    beforeConfirmation: "This rank will be saved as provisional. Ranks are confirmed starting ",
     afterConfirmation: ".",
     beforeEnteredEarly: "You entered this rank before ",
     afterEnteredEarly: ". Check it and save now to confirm it.",

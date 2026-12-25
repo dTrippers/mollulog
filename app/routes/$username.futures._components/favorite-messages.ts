@@ -19,7 +19,7 @@ export const favoriteMessages = defineMessages({
     metaTitle: (username: string) => `${username} - Favorite Students | MolluLog`.trim(),
     metaDescription: (username: string) => `See Sensei ${username}'s favorite students.`,
     title: "Favorite Students",
-    loadFailed: "Couldn't load the favorite students",
+    loadFailed: "Couldn't load favorite students",
     empty: "No favorite students yet",
     addFromForecast: "Add them from Content Forecast",
     materials: (name: string) => `Growth materials for ${name}`,

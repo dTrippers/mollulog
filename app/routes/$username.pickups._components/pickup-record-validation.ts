@@ -17,8 +17,10 @@ const messages = defineMessages({
     totalCount: "Enter the total number of pulls.",
     tier3Count: "Enter the number of ★3 pulls.",
     tier3OverTotal: "★3 pulls can't be more than the total pulls.",
-    tier3Students: (needed: number, selected: number) => `Choose ${needed} ★3 students. Selected now: ${selected}.`,
-    exchangedStudents: (limit: number) => `You can choose up to ${limit} students for the Recruitment Point exchange.`,
+    tier3Students: (needed: number, selected: number) =>
+      `Choose ${needed} ★3 ${needed === 1 ? "student" : "students"} (${selected} selected).`,
+    exchangedStudents: (limit: number) =>
+      `You can choose up to ${limit} ${limit === 1 ? "student" : "students"} for the Recruitment Point exchange.`,
   },
 });
 export type PickupRecordField = "event" | "totalCount" | "tier3Count" | "tier3Students" | "exchangedStudents";

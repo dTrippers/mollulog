@@ -25,7 +25,7 @@ const messages = defineMessages({
     title: "Finding past records in the game",
     intro: "Your past Total Assault and Grand Assault records are in the Trophy Display Cabinet in your Cafe.",
     step1:
-      "In Crafting › Material Synthesis, set the filter to furniture and craft the Trophy Display Cabinet near the bottom of the list. Any cabinet grade works.",
+      "In Crafting › Material Fusion, set the filter to Furniture and craft a Trophy Display Cabinet near the bottom of the list. Any cabinet grade works.",
     step2: "Place the Trophy Display Cabinet in your Cafe.",
     step3: "Select the placed cabinet, then tap the magnifying glass icon to open the trophy list.",
     step4:

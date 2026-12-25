@@ -18,7 +18,7 @@ export const friendMessages = defineMessages({
     tabsLabel: "Friend lists",
     following: (count: string) => `Following ${count}`,
     followers: (count: string) => `Followers ${count}`,
-    noFollowing: "Not following any Sensei yet",
+    noFollowing: "Not following any Senseis yet",
     noFollowers: "No followers yet",
     friendCode: (code: string) => `Friend Code ${code}`,
   },

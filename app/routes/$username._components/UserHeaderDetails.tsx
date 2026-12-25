@@ -50,7 +50,11 @@ export function UserHeaderDetails({
             {counts ? (
               <span className="inline-flex items-center gap-3 whitespace-nowrap">
                 <CountLink to={`/@${username}/friends?tab=following`} label={t.following} value={counts.following} />
-                <CountLink to={`/@${username}/friends?tab=followers`} label={t.followers(counts.followers)} value={counts.followers} />
+                <CountLink
+                  to={`/@${username}/friends?tab=followers`}
+                  label={t.followers(counts.followers)}
+                  value={counts.followers}
+                />
               </span>
             ) : null}
           </div>
@@ -62,9 +66,15 @@ export function UserHeaderDetails({
 }
 
 function CountLink({ to, label, value }: { to: string; label: string; value: number }) {
-  const text = value.toLocaleString(NUMBER_LOCALES[useSiteLanguage()]);
+  const language = useSiteLanguage();
+  const text = value.toLocaleString(NUMBER_LOCALES[language]);
+  const accessibleName = language === "en" ? `${text} ${label}` : `${label} ${text}`;
   return (
-    <Link to={to} aria-label={`${label} ${text}`} className="rounded-md underline decoration-transparent hover:decoration-current v2-interaction-transition">
+    <Link
+      to={to}
+      aria-label={accessibleName}
+      className="rounded-md underline decoration-transparent hover:decoration-current v2-interaction-transition"
+    >
       <span className="font-semibold text-v2-fg tabular-nums">{text}</span> {label}
     </Link>
   );

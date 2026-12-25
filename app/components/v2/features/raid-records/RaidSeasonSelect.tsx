@@ -25,7 +25,7 @@ const messages = defineMessages({
   },
   en: {
     change: (season: number, boss: string | null) => `${[`Season #${season}`, boss].filter(Boolean).join(" ")}, change`,
-    choose: "Choose Season",
+    choose: "Choose a season",
     find: "Find a season",
     findPlaceholder: "Season number or boss name",
     recorded: "Recorded",

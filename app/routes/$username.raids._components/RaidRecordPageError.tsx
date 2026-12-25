@@ -20,9 +20,9 @@ const messages = defineMessages({
   en: {
     list: "Total / Grand Assault Records",
     privateTitle: "This profile is private",
-    privateDescription: "Only its owner can see this profile and what they wrote.",
+    privateDescription: "Only its owner can see this profile's information and posts.",
     senseiTitle: "Sensei not found",
-    senseiDescription: "Check the @ID in the address.",
+    senseiDescription: "Please check the @username in the address.",
     recordTitle: "Record not found",
     recordDescription: "It may have been deleted, or the address may be wrong.",
   },

@@ -55,8 +55,8 @@ export const profileMessages = defineMessages({
     totalPulls: "Total Pulls",
     pullUnit: "",
     notEntered: "Not entered",
-    tier3Count: "★3 Obtained",
-    pickupCount: "★3 Pick-Ups Obtained",
+    tier3Count: "★3 Pulls",
+    pickupCount: "★3 Pick-Up",
     obtained: (count: string) => count,
   },
 });

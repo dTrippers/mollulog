@@ -69,7 +69,7 @@ const messages = defineMessages({
   en: {
     expand: (title: string) => `Expand ${title}`,
     studentCount: (count: number) => (count === 1 ? "1 student" : `${count} students`),
-    refill: "Refill from Recruited Students",
+    refill: "Reload from Recruited Students",
     remove: (title: string) => `Delete ${title}`,
     assist: "Assist",
     empty: "Empty",

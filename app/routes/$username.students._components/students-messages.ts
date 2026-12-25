@@ -139,7 +139,7 @@ export const studentsMessages = defineMessages({
     noRecruitedYet: "No recruited students yet",
     legend: "Not entered · None: no equipment · Blank: not applicable · MAX: maximum level",
     recruited: "Recruited",
-    batchHint: 'Turn on "Add in bulk" under Not Recruited below to add several students at once.',
+    batchHint: 'Turn on "Add in bulk" under Not Recruited below to add multiple students at once.',
     notRecruited: "Not Recruited",
     batchSwitch: "Add in bulk",
     allRecruited: "You've recruited every student",
@@ -162,7 +162,7 @@ export const studentsMessages = defineMessages({
     save: "Save",
     leaveTitle: "Leave without saving?",
     leaveMessage: (values: number) =>
-      `${plural(values, "change")} not saved yet. If you leave, what you entered is lost.`,
+      `You have ${plural(values, "unsaved change")}. If you leave, what you entered will be lost.`,
     keepEditing: "Keep editing",
     leave: "Leave without saving",
     viewMode: "View mode",
