@@ -19,11 +19,10 @@ function isShareCancelled(error: unknown): boolean {
   );
 }
 
-export async function shareStudentGrowthUrl(url: string): Promise<ShareStudentGrowthResult> {
-  // What is shared is the same on both sites, so the title does not follow the language of the page.
+export async function shareStudentGrowthUrl(url: string, title: string): Promise<ShareStudentGrowthResult> {
   if (typeof navigator.share === "function") {
     try {
-      await navigator.share({ title: "학생 성장 상태", url });
+      await navigator.share({ title, url });
       return "shared";
     } catch (error) {
       if (isShareCancelled(error)) {
@@ -71,7 +70,7 @@ export default function ShareStudentGrowthButton({
     }
     setSharing(true);
     try {
-      const result = await shareStudentGrowthUrl(url);
+      const result = await shareStudentGrowthUrl(url, t.shareTitle);
       onResult(result);
       if (result === "shared") trackGoogleAnalyticsEvent("share", { content_type: "student_growth", method: "native" });
       if (result === "copied") trackGoogleAnalyticsEvent("share", { content_type: "student_growth", method: "copy" });

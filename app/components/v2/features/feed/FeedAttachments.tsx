@@ -104,7 +104,7 @@ export function EventAttachment({
     >
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       <span className="min-w-0 truncate">
-        <ContentName name={shownName} segments={name ? nameSegments : undefined} singleLine />
+        {name && nameSegments ? <ContentName name={name} segments={nameSegments} singleLine /> : shownName}
       </span>
     </Link>
   );

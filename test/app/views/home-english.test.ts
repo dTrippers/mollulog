@@ -122,4 +122,18 @@ describe("English home names", () => {
 
     expect(mockedStudents).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps the posts and the names of a feed that could be read when the student names fail", async () => {
+    mockedStudents.mockRejectedValue(new Error("failed"));
+    const posts = [
+      { body: "글", subjectContentUid: null, pickupStudents: [{ uid: "10000", name: "아루" }] },
+    ] as unknown as EnrichedCommunityFeedPost[];
+    const onNameError = jest.fn();
+
+    const [post] = await toEnglishHomeFeedPosts(env, posts, createEnglishNameReader(env), undefined, onNameError);
+
+    expect(post).toMatchObject({ body: "글", pickupStudents: [{ uid: "10000", name: "Name unavailable" }] });
+    expect(onNameError).toHaveBeenCalledTimes(1);
+    await expect(toEnglishHomeFeedPosts(env, posts, createEnglishNameReader(env))).rejects.toThrow("failed");
+  });
 });

@@ -1,6 +1,7 @@
 import { CheckIcon, ExclamationCircleIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { useEffect } from "react";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
 import { studentsMessages } from "./students-messages";
@@ -40,12 +41,17 @@ export function ResultToast({
       )}
     >
       <Icon className="size-4 shrink-0" aria-hidden="true" />
-      <span className="min-w-0">{toast.message}</span>
+      <span className="min-w-0">
+        <ForeignText>{toast.message}</ForeignText>
+      </span>
       <button
         type="button"
         aria-label={t.close}
         onClick={onClose}
-        className={cn("inline-flex shrink-0 cursor-pointer rounded-sm opacity-60 hover:opacity-100 v2-interaction-transition", v2FocusRing)}
+        className={cn(
+          "inline-flex shrink-0 cursor-pointer rounded-sm opacity-60 hover:opacity-100 v2-interaction-transition",
+          v2FocusRing,
+        )}
       >
         <XMarkIcon className="size-4" aria-hidden="true" />
       </button>

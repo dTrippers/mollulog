@@ -13,6 +13,7 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
 import type { NestedComment } from "~/models/content";
 import { ActionMenu, type ActionMenuItem } from "../../primitives/ActionMenu";
+import { ForeignText } from "../../primitives/ForeignText";
 import { IconButton } from "../../primitives/IconButton";
 import { type CommentNoun, commentMessages } from "./comments-messages";
 import { SenseiAvatar } from "./SenseiAvatar";
@@ -183,12 +184,9 @@ export function CommentItem({
         {editor ? (
           <div className="mt-3">{editor}</div>
         ) : (
-          // What a user wrote is shown as written, in Korean.
-          <p
-            lang={language === "ko" ? undefined : "ko"}
-            className="mt-1 text-sm leading-[1.375rem] wrap-break-word whitespace-pre-line text-v2-fg"
-          >
-            {comment.body}
+          // What a user wrote is shown as written, in whatever language it is.
+          <p className="mt-1 text-sm leading-[1.375rem] wrap-break-word whitespace-pre-line text-v2-fg">
+            <ForeignText>{comment.body}</ForeignText>
           </p>
         )}
         {children}

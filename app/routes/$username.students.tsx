@@ -49,7 +49,7 @@ import { captureServerError, getLogger } from "~/lib/observability.server";
 import { hideOnGrowthViewOthersCannotOpen, type PageShareHandle } from "~/lib/page-share";
 import { normalizeRouteError } from "~/lib/route-error";
 import { metaSiteLanguage, socialMeta } from "~/lib/seo";
-import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { localizedPath, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import {
   addRecruitedStudents,
@@ -895,10 +895,10 @@ export default function UserPage() {
   const shareUrl = useMemo(() => {
     if (typeof window === "undefined") return "";
     const url = new URL(window.location.origin);
-    url.pathname = `/@${username}/students`;
+    url.pathname = localizedPath(`/@${username}/students`, language);
     url.searchParams.set("view", "growth");
     return url.toString();
-  }, [username]);
+  }, [language, username]);
   const loadingView =
     navigation.state === "loading" &&
     parseSiteAddress(navigation.location.pathname).sitePath === `/@${username}/students` &&

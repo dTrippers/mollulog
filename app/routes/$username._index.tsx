@@ -25,6 +25,7 @@ import {
   type ProfileRecordSummaryData,
 } from "./$username._index._components/ProfileRecordSummary";
 import { profileMessages } from "./$username._index._components/profile-messages";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
 function parsePage(request: Request) {
   const url = new URL(request.url);
@@ -52,9 +53,13 @@ async function loadFeed(
     });
     const enriched = await enrichCommunityFeedPosts(env, feedPage.items, { ctx, currentUserId: options.currentUserId });
     // An English page shows the names of the game in English. The posts themselves stay as written.
+    let namesUnavailable = false;
     const english =
       options.language === "en"
-        ? await toEnglishHomeFeedPosts(env, enriched.posts, createEnglishNameReader(env), ctx)
+        ? await toEnglishHomeFeedPosts(env, enriched.posts, createEnglishNameReader(env), ctx, (error) => {
+            namesUnavailable = true;
+            logger.error("Profile feed names failed to load", error);
+          })
         : null;
     return {
       page: feedPage.page,
@@ -63,6 +68,7 @@ async function loadFeed(
       studentsByUid: english ? {} : enriched.studentsByUid,
       posts: english ?? enriched.posts,
       failed: false,
+      ...(namesUnavailable ? { namesUnavailable } : {}),
     };
   } catch (error) {
     logger.error("Profile feed failed to load", error);
@@ -166,7 +172,13 @@ export default function UserIndex() {
         <h2 id="profile-feed" className="text-base font-bold text-v2-fg">
           {t.posts}
         </h2>
-        <InfiniteFeed {...feed} emptyText={t.noPosts} resetKey={username} getPageUrl={getPageUrl} />
+        <InfiniteFeed
+          {...feed}
+          emptyText={t.noPosts}
+          resetKey={username}
+          getPageUrl={getPageUrl}
+          namesNotice={<NamesUnavailableNotice />}
+        />
       </section>
     </div>
   );

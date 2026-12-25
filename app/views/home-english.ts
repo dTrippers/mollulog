@@ -184,12 +184,21 @@ export async function toEnglishHomeFeedPosts(
   posts: EnrichedCommunityFeedPost[],
   names: EnglishNameReader,
   ctx?: ExecutionContext,
+  // With it, names that cannot be read are left out of the posts. Without it, the failure is the caller's.
+  onNameError?: (error: unknown) => void,
 ): Promise<EnglishHomeFeedPost[]> {
+  const read = <T>(names: Promise<T>, missing: T): Promise<T> =>
+    onNameError
+      ? names.catch((error) => {
+          onNameError(error);
+          return missing;
+        })
+      : names;
   const contentUids = posts.flatMap(({ subjectContentUid }) => (subjectContentUid ? [subjectContentUid] : []));
   const namesStudents = posts.some((post) => post.subjectStudentName || post.pickupStudents.length > 0);
   const [{ rowsByUid, nameContent }, students] = await Promise.all([
-    readNamedRows(env, contentUids, names, ctx),
-    namesStudents ? names.students() : new Map<string, GameText | null>(),
+    read(readNamedRows(env, contentUids, names, ctx), { rowsByUid: new Map(), nameContent: () => [NAME_UNAVAILABLE] }),
+    namesStudents ? read(names.students(), new Map()) : new Map<string, GameText | null>(),
   ]);
   return posts.map((post) => {
     const row = post.subjectContentUid ? rowsByUid.get(post.subjectContentUid) : undefined;
