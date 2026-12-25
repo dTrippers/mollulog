@@ -1,5 +1,8 @@
 import type { TimelineContent } from "~/domain/timeline-content";
 import { compareInstantAsc, formatInstantDateKey, isInstantAfter, type UtcIsoString } from "~/lib/date-time";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
@@ -51,14 +54,28 @@ export function isHomeShopAvailable(
   );
 }
 
-export type HomeEntryPoint =
-  | { key: "shop"; label: "상점 계산기"; href: string }
-  | { key: "simulator"; label: "모집 시뮬레이션"; href: string }
-  | { key: "card-flip"; label: "카드 뒤집기"; href: string }
-  | { key: "card-game"; label: "카드 게임"; href: string }
-  | { key: "janken"; label: "천하게일 무술대회"; href: string }
-  | { key: "treasure-hunt"; label: "보물찾기"; href: string }
-  | { key: "road-puzzle"; label: "철도 연결"; href: string };
+const entryPointLabels = defineMessages({
+  ko: {
+    shop: "상점 계산기",
+    simulator: "모집 시뮬레이션",
+    "card-flip": "카드 뒤집기",
+    "card-game": "카드 게임",
+    janken: "천하게일 무술대회",
+    "treasure-hunt": "보물찾기",
+    "road-puzzle": "철도 연결",
+  },
+  en: {
+    shop: "Shop Calculator",
+    simulator: "Recruitment Simulator",
+    "card-flip": "Card Shop",
+    "card-game": "Card Game",
+    janken: "World Crab Martial Arts Tournament",
+    "treasure-hunt": "Treasure Hunt",
+    "road-puzzle": "Railroad Puzzle",
+  },
+});
+
+export type HomeEntryPoint = { key: keyof typeof entryPointLabels.ko; label: string; href: string };
 
 // Only the entry points the event can use. Card flip, card game and janken need the shop; the simulator needs a recruitment period it runs on
 // (`simulatorAvailable`, the rule of the simulator's loader).
@@ -66,29 +83,31 @@ export function getHomeEntryPoints(
   content: Pick<TimelineContent, "uid" | "contentType" | "contentUid" | "shopContentUid" | "runType">,
   minigameType: string | null,
   simulatorAvailable: boolean,
+  language: SiteLanguage = "ko",
 ): HomeEntryPoint[] {
+  const labels = entryPointLabels[language];
   const shopAvailable = isHomeShopAvailable(content);
   const points: HomeEntryPoint[] = [];
   if (shopAvailable) {
-    points.push({ key: "shop", label: "상점 계산기", href: `/events/${content.uid}/shop` });
+    points.push({ key: "shop", label: labels.shop, href: `/events/${content.uid}/shop` });
   }
   if (simulatorAvailable) {
-    points.push({ key: "simulator", label: "모집 시뮬레이션", href: `/events/${content.uid}/recruitment-simulator` });
+    points.push({ key: "simulator", label: labels.simulator, href: `/events/${content.uid}/recruitment-simulator` });
   }
   if (minigameType === "card_flip" && shopAvailable) {
-    points.push({ key: "card-flip", label: "카드 뒤집기", href: `/events/${content.uid}/shop/card-flip` });
+    points.push({ key: "card-flip", label: labels["card-flip"], href: `/events/${content.uid}/shop/card-flip` });
   }
   if (minigameType === "card_game" && shopAvailable) {
-    points.push({ key: "card-game", label: "카드 게임", href: `/events/${content.uid}/shop/card-game` });
+    points.push({ key: "card-game", label: labels["card-game"], href: `/events/${content.uid}/shop/card-game` });
   }
   if (minigameType === "janken" && shopAvailable) {
-    points.push({ key: "janken", label: "천하게일 무술대회", href: `/events/${content.uid}/shop/janken` });
+    points.push({ key: "janken", label: labels.janken, href: `/events/${content.uid}/shop/janken` });
   }
   if (minigameType === "treasure_hunt") {
-    points.push({ key: "treasure-hunt", label: "보물찾기", href: `/events/${content.uid}/treasure-hunt` });
+    points.push({ key: "treasure-hunt", label: labels["treasure-hunt"], href: `/events/${content.uid}/treasure-hunt` });
   }
   if (minigameType === "road_puzzle") {
-    points.push({ key: "road-puzzle", label: "철도 연결", href: `/events/${content.uid}/road-puzzle` });
+    points.push({ key: "road-puzzle", label: labels["road-puzzle"], href: `/events/${content.uid}/road-puzzle` });
   }
   return points;
 }
@@ -144,6 +163,8 @@ export type HomeBirthday = {
   name: string;
   monthDay: string;
   daysUntil: number;
+  // Set on the English site for a name that is not in English.
+  nameLanguage?: GameTextLanguage;
 };
 
 // The "MM-DD" of a student birthday. BAQL can return a Date, or a "YYYY-MM-DD" string with any year (such as "0000-10-20").
@@ -205,19 +226,38 @@ function addDaysToDateKey(dateKey: string, days: number): string {
   return new Date(time).toISOString().slice(0, 10);
 }
 
+const recruitmentKindLabels = defineMessages({
+  ko: {
+    recollect: "리콜렉트 모집",
+    encore: "앙코르 모집",
+    pickupRerun: "복각 픽업 모집",
+    pickup: "픽업 모집",
+    other: "모집",
+  },
+  en: {
+    recollect: "Recollection Recruitment",
+    encore: "Encore Recruitment",
+    pickupRerun: "Pick-Up Recruitment Rerun",
+    pickup: "Pick-Up Recruitment",
+    other: "Recruitment",
+  },
+});
+
 // The recruitment group kind label for a group row, such as "복각 픽업 모집". A group without a known kind reads 모집.
 export function getHomeRecruitmentKindLabel(
   recruitments: { recruitmentType: string; pickup: boolean; rerun: boolean }[],
+  language: SiteLanguage = "ko",
 ): string {
+  const labels = recruitmentKindLabels[language];
   if (recruitments.some((recruitment) => recruitment.recruitmentType === "recollect")) {
-    return "리콜렉트 모집";
+    return labels.recollect;
   }
   if (recruitments.some((recruitment) => recruitment.recruitmentType === "encore")) {
-    return "앙코르 모집";
+    return labels.encore;
   }
   const pickup = recruitments.find((recruitment) => recruitment.pickup);
   if (pickup) {
-    return pickup.rerun ? "복각 픽업 모집" : "픽업 모집";
+    return pickup.rerun ? labels.pickupRerun : labels.pickup;
   }
-  return "모집";
+  return labels.other;
 }

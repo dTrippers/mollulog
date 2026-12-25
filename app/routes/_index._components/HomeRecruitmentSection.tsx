@@ -2,15 +2,18 @@ import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { Link } from "react-router";
 import BlurhashPlaceholder from "~/components/media/BlurhashPlaceholder";
 import HaloModeNotice from "~/components/media/HaloModeNotice";
+import { ContentName, ContentNameWithIcon } from "~/components/v2/features/futures/ContentName";
 import { RecruitmentStudentCard } from "~/components/v2/features/students/RecruitmentStudentCard";
 import { RecruitmentStudentCardRail } from "~/components/v2/features/students/RecruitmentStudentCardRail";
 import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
-import { TrailingIconText } from "~/components/v2/primitives/TrailingIconText";
 import { useHaloMode } from "~/contexts/HaloModeContext";
-import { getHomeOngoingChip, getHomeUpcomingChip } from "~/domain/home-portal";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { getHomeOngoingChip, getHomeRecruitmentKindLabel, getHomeUpcomingChip } from "~/domain/home-portal";
 import { formatInstant, formatInstantDateKey, type UtcIsoString } from "~/lib/date-time";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { recruitmentLabelLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
 import { uploadedImageProps } from "~/models/assets";
 import type { HomeRecruitmentGroup, HomeSourceResult } from "~/views/home";
 import {
@@ -22,6 +25,28 @@ import {
   homeCompactTileName,
 } from "./HomePrimitives";
 import type { HomeViewerState } from "./home-viewer-state";
+
+const messages = defineMessages({
+  ko: {
+    recruitment: "학생 모집",
+    failed: "일정을 불러오지 못했어요",
+    viewerFailed: "관심 학생과 모집 기록을 불러오지 못했어요",
+    none: "모집 중인 학생이 없어요",
+    next: (date: string) => `다음 모집 · ${date} 시작`,
+  },
+  en: {
+    recruitment: "Student Recruitment",
+    failed: "Couldn't load the schedule",
+    viewerFailed: "Couldn't load your favorite students and recruitment records",
+    none: "No students are being recruited right now",
+    next: (date: string) => `Next recruitment · Starts ${date}`,
+  },
+});
+
+// The kind label of a group. The group carries it in Korean; English is worked out from the same recruitments.
+function groupKindLabel(group: HomeRecruitmentGroup, language: SiteLanguage): string {
+  return language === "ko" ? group.kindLabel : getHomeRecruitmentKindLabel(group.recruitments, language);
+}
 
 function groupChip(group: HomeRecruitmentGroup, now: UtcIsoString, timeZone: string) {
   return new Date(group.since) > new Date(now)
@@ -55,6 +80,8 @@ function GroupBanner({ group }: { group: HomeRecruitmentGroup }) {
 }
 
 function NextRecruitmentPreview({ groups, timeZone }: { groups: HomeRecruitmentGroup[]; timeZone: string }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const firstGroup = groups[0];
   if (!firstGroup) return null;
   const nextDate = formatInstantDateKey(firstGroup.since, timeZone);
@@ -66,7 +93,7 @@ function NextRecruitmentPreview({ groups, timeZone }: { groups: HomeRecruitmentG
     >
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <p className="text-xs leading-4 text-v2-fg-tertiary tabular-nums">
-          다음 모집 · {formatInstant(firstGroup.since, { timeZone, format: "MM/DD" })} 시작
+          {t.next(formatInstant(firstGroup.since, { timeZone, format: "MM/DD" }))}
         </p>
         <ul className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-2">
           {nextGroups.map((group) => {
@@ -81,6 +108,7 @@ function NextRecruitmentPreview({ groups, timeZone }: { groups: HomeRecruitmentG
                         key={recruitment.entryKey}
                         uid={recruitment.student?.uid ?? "unlisted"}
                         alt={recruitment.studentName}
+                        lang={recruitment.studentNameLanguage}
                         className="size-8 rounded-full object-cover"
                       />
                     ))}
@@ -89,7 +117,11 @@ function NextRecruitmentPreview({ groups, timeZone }: { groups: HomeRecruitmentG
                   <span aria-hidden="true" />
                 )}
                 <span className="min-w-0 flex-1 text-sm break-keep whitespace-pre-line text-v2-fg-secondary">
-                  {group.eventName ?? group.kindLabel}
+                  {group.eventName ? (
+                    <ContentName name={group.eventName} segments={group.eventNameSegments} />
+                  ) : (
+                    groupKindLabel(group, language)
+                  )}
                 </span>
               </li>
             );
@@ -116,26 +148,28 @@ export function HomeRecruitmentSection({
   timeZone: string;
   onRetry: () => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   // The counts are not part of this block's failure: the students show without their counts.
   if (groups.status === "error") {
     return (
-      <HomeSection id="home-recruitment" title="학생 모집">
-        <HomeFailureBlock message="일정을 불러오지 못했어요" onRetry={onRetry} />
+      <HomeSection id="home-recruitment" title={t.recruitment}>
+        <HomeFailureBlock message={t.failed} onRetry={onRetry} />
       </HomeSection>
     );
   }
 
   return (
-    <HomeSection id="home-recruitment" title="학생 모집">
+    <HomeSection id="home-recruitment" title={t.recruitment}>
       {viewer.status === "failed" ? (
         <HomeFailure
-          message="관심 학생과 모집 기록을 불러오지 못했어요"
+          message={t.viewerFailed}
           onRetry={onRetry}
           className="rounded-lg bg-v2-danger-subtle py-2 pr-2 pl-3"
         />
       ) : null}
       {groups.data.length === 0 ? (
-        <HomeEmpty>모집 중인 학생이 없어요</HomeEmpty>
+        <HomeEmpty>{t.none}</HomeEmpty>
       ) : (
         // Each group is its own surface, and spacing separates the groups.
         groups.data.map((group) => {
@@ -145,7 +179,7 @@ export function HomeRecruitmentSection({
             <div key={group.groupUid} className="flex flex-col gap-2.5 rounded-lg bg-v2-surface p-v2-block-p md:gap-3">
               {/* The kind label shares the first row with the chip, and the event name takes the full width below. */}
               <div className="flex min-w-0 flex-col gap-0.5">
-                <HomeTileLabelRow label={group.kindLabel} chip={groupChip(group, now, timeZone)} />
+                <HomeTileLabelRow label={groupKindLabel(group, language)} chip={groupChip(group, now, timeZone)} />
                 {group.eventName ? (
                   <p
                     className={cn(
@@ -158,15 +192,15 @@ export function HomeRecruitmentSection({
                         to={`/events/${group.eventUid}`}
                         className="-mx-1 rounded-md px-1 hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
                       >
-                        <TrailingIconText text={group.eventName}>
+                        <ContentNameWithIcon name={group.eventName} segments={group.eventNameSegments}>
                           <ChevronRightIcon
                             aria-hidden="true"
                             className="ml-0.5 inline-block size-4 align-middle text-v2-fg-tertiary"
                           />
-                        </TrailingIconText>
+                        </ContentNameWithIcon>
                       </Link>
                     ) : (
-                      group.eventName
+                      <ContentName name={group.eventName} segments={group.eventNameSegments} />
                     )}
                   </p>
                 ) : null}
@@ -183,7 +217,8 @@ export function HomeRecruitmentSection({
                           studentUid={recruitment.student?.uid ?? null}
                           favoriteKey={recruitment.favoriteKey}
                           studentName={recruitment.studentName}
-                          label={recruitmentLabelLocale({
+                          nameLanguage={recruitment.studentNameLanguage}
+                          label={gameTerms[language].recruitmentLabel({
                             recruitmentType: recruitment.recruitmentType,
                             rerun: recruitment.rerun,
                           })}

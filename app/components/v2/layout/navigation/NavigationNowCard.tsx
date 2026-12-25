@@ -108,7 +108,9 @@ function ExpandedEvent({ event, now, timeZone }: { event: NavigationNowEvent; no
   const language = useSiteLanguage();
   const { haloMode } = useHaloMode();
   const hasImage = Boolean(event.imageUrl);
-  const { title, subtitle } = splitEventName(event.name);
+  const english = language === "en" ? event.englishName : undefined;
+  const { title, subtitle } = splitEventName(english ? gameTextValue(english) : event.name);
+  const lineLang = (line: string) => (english ? gameTextLang(english) : nameLang(line, language));
   return (
     <article aria-label={messages[language].event} className="flex flex-col">
       <Link
@@ -137,7 +139,7 @@ function ExpandedEvent({ event, now, timeZone }: { event: NavigationNowEvent; no
             {getFutureMediaTypeLabel(event, language)}
           </span>
           <span
-            lang={nameLang(title, language)}
+            lang={lineLang(title)}
             className={cn(
               "text-[13.5px] leading-[18px] font-bold",
               // A subtitle takes the second line; without one, a long title wraps onto it.
@@ -149,7 +151,7 @@ function ExpandedEvent({ event, now, timeZone }: { event: NavigationNowEvent; no
           </span>
           {subtitle ? (
             <span
-              lang={nameLang(subtitle, language)}
+              lang={lineLang(subtitle)}
               className={cn(
                 "truncate text-[11px] leading-[15px]",
                 hasImage ? "text-v2-on-media/90" : "text-v2-fg-secondary",

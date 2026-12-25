@@ -12,7 +12,7 @@ const messages = defineMessages({
 
 export type SheetProps = {
   open: boolean;
-  title: string;
+  title: ReactNode;
   Icon?: ElementType;
   description?: ReactNode;
   headerAction?: ReactNode;
@@ -94,7 +94,10 @@ export function Sheet({
                   </button>
                 </div>
               </div>
-              <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-v2-block-p pt-1 pb-[max(env(safe-area-inset-bottom),1rem)]">
+              <div
+                ref={bodyRef}
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-v2-block-p pt-1 pb-[max(env(safe-area-inset-bottom),1rem)]"
+              >
                 {children}
               </div>
               {footer ? (

@@ -1,8 +1,10 @@
 import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { ChatBubbleOvalLeftEllipsisIcon } from "@heroicons/react/24/outline";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { Skeleton } from "../../primitives/Skeleton";
+import { futuresMessages } from "./futures-messages";
 import type { FutureOpinionState } from "./types";
 
 const PREVIEW_LENGTH = 50;
@@ -11,6 +13,8 @@ const PREVIEW_LENGTH = 50;
 // and the pinned opinion's preview or a prompt to write one. Pressing it opens the opinion sheet. A failed summary is disabled, so the row cannot
 // open an empty thread. While the summary loads, the row is a skeleton of the same size.
 export function OpinionRow({ opinion, onOpen }: { opinion: FutureOpinionState; onOpen: () => void }) {
+  const language = useSiteLanguage();
+  const t = futuresMessages[language];
   const summary = opinion.summary;
   if (summary === undefined) {
     return (
@@ -34,7 +38,7 @@ export function OpinionRow({ opinion, onOpen }: { opinion: FutureOpinionState; o
         )}
       >
         <ChatBubbleOvalLeftEllipsisIcon className="size-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1">의견을 불러오지 못했습니다</span>
+        <span className="min-w-0 flex-1">{t.opinionsFailed}</span>
       </button>
     );
   }
@@ -60,18 +64,21 @@ export function OpinionRow({ opinion, onOpen }: { opinion: FutureOpinionState; o
         <span className="text-v2-fg-tertiary tabular-nums" aria-hidden="true">
           {summary.count}
         </span>
-        <span className="sr-only">의견 {summary.count}개</span>
+        <span className="sr-only">{t.opinionCount(summary.count)}</span>
         {summary.hasRecentComment ? (
           <>
-            <span
-              aria-hidden="true"
-              className="size-1.5 shrink-0 rounded-full bg-v2-live motion-safe:animate-pulse"
-            />
-            <span className="sr-only">최근 3일 내 새 의견 있음</span>
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-v2-live motion-safe:animate-pulse" />
+            <span className="sr-only">{t.newOpinion}</span>
           </>
         ) : null}
       </span>
-      <span className="min-w-0 flex-1 truncate text-v2-fg-secondary">{preview ?? "의견을 남겨보세요"}</span>
+      {/* A pinned opinion is what a user wrote, in Korean. */}
+      <span
+        className="min-w-0 flex-1 truncate text-v2-fg-secondary"
+        lang={preview && language !== "ko" ? "ko" : undefined}
+      >
+        {preview ?? t.writeOpinion}
+      </span>
       <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
     </button>
   );

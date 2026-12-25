@@ -176,7 +176,7 @@ export function getRaidSchedule(env: Env, uid: string, forceRefresh = false) {
 }
 
 const allRaidSchedulesQuery = graphql(`
-  query AllRaidSchedules($region: String!, $endAfter: ISO8601DateTime, $raidType: String, $english: Boolean = false) {
+  query AllRaidSchedules($region: String!, $endAfter: ISO8601DateTime, $raidType: String) {
     raidSchedules(region: $region, endAfter: $endAfter, raidType: $raidType) {
       nodes {
         uid raidType seasonIndex region terrain startAt endAt attackType
@@ -184,7 +184,6 @@ const allRaidSchedulesQuery = graphql(`
           uid
           name
           nameJa: name(lang: "ja")
-          localizedName(languages: [en, ja]) @include(if: $english) { language value }
         }
         defenseTypeSets { difficulty defenseTypes }
         jpSchedule { uid seasonIndex startAt }
@@ -223,34 +222,31 @@ export function getAllRaidSchedules(
   );
 }
 
+const englishRaidBossNamesQuery = graphql(`
+  query EnglishRaidBossNames {
+    raidBosses {
+      nodes {
+        uid
+        localizedName(languages: [en, ja]) { language value }
+      }
+    }
+  }
+`);
+
 /**
  * The boss names of the English site, keyed by boss uid: BAQL's official English name, else the Japanese one, and null
- * with neither. Both regions are read, because a boss can be listed under another uid in each.
+ * with neither. Every boss BAQL has, so a boss listed under another uid on each server is named under both.
  */
 export function getEnglishRaidBossNames(
   env: Env,
   forceRefresh = false,
 ): Promise<{ uid: string; name: GameText | null }[]> {
   const fetchNames = async () => {
-    const regions: RaidScheduleRegion[] = ["jp", "gl"];
-    const schedules = await Promise.all(
-      regions.map(async (region) => {
-        const { data, error } = await runQuery(allRaidSchedulesQuery, {
-          region,
-          endAfter: null,
-          raidType: null,
-          english: true,
-        });
-        if (error || !data) {
-          throw error ?? "failed to fetch raid boss names";
-        }
-        return data.raidSchedules.nodes;
-      }),
-    );
-    const names = new Map(
-      schedules.flat().map(({ raidBoss }) => [raidBoss.uid, toGameText(raidBoss.localizedName, "en")] as const),
-    );
-    return [...names].map(([uid, name]) => ({ uid, name }));
+    const { data, error } = await runQuery(englishRaidBossNamesQuery, {});
+    if (error || !data) {
+      throw error ?? "failed to fetch raid boss names";
+    }
+    return data.raidBosses.nodes.map(({ uid, localizedName }) => ({ uid, name: toGameText(localizedName, "en") }));
   };
   return fetchSourceCached(env, cacheKey("source", "raid-boss-name", 1, "all:en"), fetchNames, forceRefresh, {
     rejectOnForcedRefresh: true,

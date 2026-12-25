@@ -124,13 +124,11 @@ describe("English game data", () => {
   });
 
   it("names every raid boss of both servers once", async () => {
-    answer({ raidSchedules: { nodes: [{ raidBoss: { uid: "binah", localizedName: english("Binah") } }] } });
+    answer({ raidBosses: { nodes: [{ uid: "binah", localizedName: english("Binah") }] } });
 
     await expect(getEnglishRaidBossNames(env)).resolves.toEqual([{ uid: "binah", name: "Binah" }]);
-    expect(mockedRunQuery.mock.calls.map((call) => call[1])).toEqual([
-      expect.objectContaining({ region: "jp", english: true }),
-      expect.objectContaining({ region: "gl", english: true }),
-    ]);
+    expect(mockedRunQuery).toHaveBeenCalledTimes(1);
+    expect(sentQuery()).toContain("localizedName(languages: [en, ja])");
     expect(mockCacheKeys).toEqual([expect.stringContaining("all:en")]);
   });
 });

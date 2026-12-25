@@ -9,9 +9,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { IconButton } from "../../primitives/IconButton";
+import { commentMessages } from "./comments-messages";
 
 export type CommentVisibility = "private" | "public";
 export type CommentDraft = { body: string; visibility: CommentVisibility };
@@ -72,6 +74,7 @@ export function CommentComposer({
   textareaRef,
   onDraftChange,
 }: CommentComposerProps) {
+  const t = commentMessages[useSiteLanguage()];
   const localTextareaRef = useRef<HTMLTextAreaElement>(null);
   const editorRef = textareaRef ?? localTextareaRef;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -125,7 +128,7 @@ export function CommentComposer({
   };
 
   const isPrivate = visibility === "private";
-  const nextVisibilityText = isPrivate ? "전체 공개로 바꾸기" : "나만 보기로 바꾸기";
+  const nextVisibilityText = isPrivate ? t.makePublic : t.makePrivate;
 
   return (
     <div
@@ -158,7 +161,7 @@ export function CommentComposer({
             setVisibility(next);
             onDraftChange?.({ body, visibility: next });
           }}
-          aria-label={`공개 범위: ${isPrivate ? "나만 보기" : "전체 공개"}`}
+          aria-label={t.visibility(isPrivate ? t.onlyMe : t.everyone)}
           title={nextVisibilityText}
           className={cn(
             "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg disabled:cursor-not-allowed disabled:text-v2-fg-disabled v2-interaction-transition",
@@ -170,7 +173,7 @@ export function CommentComposer({
           ) : (
             <LockOpenIcon className="size-4" aria-hidden="true" />
           )}
-          <span>{isPrivate ? "나만 보기" : "전체 공개"}</span>
+          <span>{isPrivate ? t.onlyMe : t.everyone}</span>
         </button>
       ) : null}
       <IconButton

@@ -452,7 +452,7 @@ export default function RecruitRecommendationPage() {
         now,
         timeZone,
       })
-        .map(getCautionText)
+        .map((specialCase) => getCautionText(specialCase))
         .find((text): text is string => text !== null) ?? null;
     return {
       uid: content.uid,

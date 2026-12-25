@@ -1,6 +1,7 @@
 import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import { ChatBubbleOvalLeftEllipsisIcon } from "@heroicons/react/24/solid";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { UtcIsoString } from "~/lib/date-time";
 import type { NestedComment } from "~/models/content";
 import { Button } from "../../primitives/Button";
@@ -8,6 +9,7 @@ import { Sheet } from "../../primitives/Sheet";
 import { Skeleton } from "../../primitives/Skeleton";
 import { CommentComposer, type CommentDraft, type CommentVisibility } from "./CommentComposer";
 import { CommentThread, type CommentThreadActions } from "./CommentThread";
+import { commentMessages } from "./comments-messages";
 import { OpinionTutorial } from "./OpinionTutorial";
 
 export type OpinionSheetProps = {
@@ -16,6 +18,8 @@ export type OpinionSheetProps = {
   contentUid: string | null;
   isLive: boolean;
   contentName: string;
+  // The title with its language marks, shown in place of `contentName` where a part of it is in another language.
+  contentNameLabel?: ReactNode;
   commentCount: number | null;
   comments: NestedComment[] | undefined;
   loading: boolean;
@@ -48,6 +52,7 @@ export function OpinionSheet({
   contentUid,
   isLive,
   contentName,
+  contentNameLabel,
   commentCount,
   comments,
   loading,
@@ -65,6 +70,7 @@ export function OpinionSheet({
   headerAction,
   composerRef,
 }: OpinionSheetProps) {
+  const t = commentMessages[useSiteLanguage()];
   const [inlineComposerOpen, setInlineComposerOpen] = useState(false);
   const [scrollBody, setScrollBody] = useState<HTMLDivElement | null>(null);
   const autoScrolledContentUid = useRef<string | null>(null);
@@ -89,16 +95,29 @@ export function OpinionSheet({
   });
   const footerDraft = footerDraftState.contentUid === contentUid ? footerDraftState.draft : EMPTY_DRAFT;
   const setFooterDraft = (draft: CommentDraft) => setFooterDraftState({ contentUid, draft });
-  const title = isLive ? "공식 방송 의견" : "이벤트 의견";
+  const title = isLive ? t.livestreamTitle : t.eventTitle;
+  const description =
+    contentNameLabel === undefined ? (
+      commentCount === null ? (
+        contentName
+      ) : (
+        `${contentName} · ${t.opinionSuffix(commentCount)}`
+      )
+    ) : (
+      <>
+        {contentNameLabel}
+        {commentCount === null ? null : ` · ${t.opinionSuffix(commentCount)}`}
+      </>
+    );
 
   let footer: ReactNode;
   if (!signedIn) {
     footer = (
       <div className="flex min-h-v2-row-min items-center gap-2 rounded-md bg-v2-inset py-1.5 pr-1.5 pl-3">
         <InformationCircleIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-        <p className="min-w-0 flex-1 text-sm text-v2-fg-secondary">로그인하면 의견을 남길 수 있어요</p>
+        <p className="min-w-0 flex-1 text-sm text-v2-fg-secondary">{t.signInToWrite}</p>
         <Button variant="primary" onClick={onRequestSignIn}>
-          로그인
+          {t.signIn}
         </Button>
       </div>
     );
@@ -107,11 +126,11 @@ export function OpinionSheet({
       <CommentComposer
         // A new content gets a new composer, so the text typed for the previous content is not shown.
         key={contentUid ?? ""}
-        label="의견 작성"
+        label={t.writeOpinion}
         textareaRef={composerRef}
-        placeholder="의견을 남겨보세요"
-        shortcutHint="Enter로 등록, Shift+Enter 줄바꿈"
-        submitLabel="등록"
+        placeholder={t.opinionPlaceholder}
+        shortcutHint={t.shortcutHint}
+        submitLabel={t.post}
         disabled={submitting}
         onSubmit={actions.onCreate}
         initialBody={footerDraft.body}
@@ -126,7 +145,7 @@ export function OpinionSheet({
       open={open}
       title={title}
       Icon={ChatBubbleOvalLeftEllipsisIcon}
-      description={commentCount === null ? contentName : `${contentName} · 의견 ${commentCount}`}
+      description={description}
       headerAction={headerAction}
       onClose={onClose}
       onExited={onExited}
@@ -138,7 +157,7 @@ export function OpinionSheet({
 
         {loading ? (
           <div role="status" aria-busy="true" className="flex flex-col gap-v2-group-gap">
-            <span className="sr-only">의견을 불러오는 중</span>
+            <span className="sr-only">{t.loading}</span>
             {[0, 1, 2].map((index) => (
               <div key={index} className="flex gap-3">
                 <Skeleton className="size-8 shrink-0 rounded-full" />
@@ -151,14 +170,14 @@ export function OpinionSheet({
           </div>
         ) : unavailable ? (
           <div className="rounded-md bg-v2-inset p-3">
-            <p className="text-sm text-v2-fg">의견을 불러오지 못했어요.</p>
+            <p className="text-sm text-v2-fg">{t.loadFailed}</p>
             <Button className="mt-2" onClick={onRetry}>
-              다시 시도
+              {t.retry}
             </Button>
           </div>
         ) : comments === undefined ? null : comments.length === 0 ? (
           <p className="py-6 text-sm text-v2-fg-tertiary">
-            {hideRecruitmentOpinions ? "표시할 의견이 없어요." : "작성된 의견이 없어요."}
+            {hideRecruitmentOpinions ? t.nothingToShow : t.nothingWritten}
           </p>
         ) : (
           <CommentThread

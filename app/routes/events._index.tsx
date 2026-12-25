@@ -3,17 +3,41 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
 import { MobileActionBar, PageAside, PageHeader, PageMain, PanelSheet, V2Page } from "~/components/v2/layout";
-import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { nowUtcIso } from "~/lib/date-time";
 import { getGoogleAnalyticsResultBucket, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { canonicalLink, socialMeta } from "~/lib/seo";
+import { defineMessages } from "~/lib/messages";
+import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { type EventFilterState, filterEventList } from "~/views/event-list-filter";
 import { getEventList } from "~/views/events";
 import { EventCard } from "./events._index._components/EventCard";
 import { EventFilterPanel } from "./events._index._components/EventFilterPanel";
 
 const FILTER_PANEL_ID = "event-filter";
-const FILTER_PANEL_TITLE = "이벤트 필터";
+
+const messages = defineMessages({
+  ko: {
+    metaTitle: "블루 아카이브 이벤트",
+    title: "이벤트",
+    description: "블루 아카이브의 이벤트 개최 일정을 확인해보세요",
+    filterTitle: "이벤트 필터",
+    total: (total: string) => `총 ${total}개`,
+    filtered: (total: string, shown: string) => `총 ${total}개 중 ${shown}개 표시`,
+    noMatch: "필터 조건에 맞는 이벤트가 없어요.",
+    empty: "표시할 이벤트가 없어요.",
+  },
+  en: {
+    metaTitle: "Blue Archive Events",
+    title: "Events",
+    description: "Browse the schedule of Blue Archive events",
+    filterTitle: "Event Filters",
+    total: (total: string) => (total === "1" ? "1 event" : `${total} events`),
+    filtered: (total: string, shown: string) => `Showing ${shown} of ${total}`,
+    noMatch: "No events match these filters.",
+    empty: "There are no events to show.",
+  },
+});
 
 const defaultFilter: EventFilterState = {
   onlyUpcoming: false,
@@ -21,25 +45,28 @@ const defaultFilter: EventFilterState = {
 };
 
 export const meta: MetaFunction = ({ location, matches }) => {
-  const title = "블루 아카이브 이벤트";
-  const description = "블루 아카이브의 이벤트 개최 일정을 확인해보세요";
+  const language = metaSiteLanguage(matches);
+  const { metaTitle: title, description } = messages[language];
   return [
-    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
+    { title: `${title} | ${SITE_NAMES[language]}` },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
-    canonicalLink(location.pathname),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
-export const loader = async ({ context }: LoaderFunctionArgs) => {
+export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
   const now = nowUtcIso();
   const publicReadEnv = env;
-  return { events: await getEventList(publicReadEnv, now, false, ctx), now };
+  return { events: await getEventList(publicReadEnv, now, false, ctx, language), now };
 };
 
 export default function EventsIndex() {
   const { events, now } = useLoaderData<typeof loader>();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [filter, setFilter] = useState<EventFilterState>(defaultFilter);
   const filteredEvents = useMemo(() => filterEventList(events, filter, now), [events, filter, now]);
   const searchResultCountRef = useRef(filteredEvents.length);
@@ -63,12 +90,12 @@ export default function EventsIndex() {
   }, [filter.search]);
   const countText =
     events.length === filteredEvents.length
-      ? `총 ${events.length.toLocaleString()}개`
-      : `총 ${events.length.toLocaleString()}개 중 ${filteredEvents.length.toLocaleString()}개 표시`;
+      ? t.total(events.length.toLocaleString())
+      : t.filtered(events.length.toLocaleString(), filteredEvents.length.toLocaleString());
 
   return (
     <V2Page width="wide">
-      <PageHeader title="이벤트" description="블루 아카이브의 이벤트 개최 일정을 확인해보세요" />
+      <PageHeader title={t.title} description={t.description} />
       <PageMain>
         {filteredEvents.length > 0 ? (
           // Auto-fill keeps the track width when a filter leaves one or two results, so a card never stretches across the row.
@@ -81,16 +108,16 @@ export default function EventsIndex() {
           </ul>
         ) : (
           <p className="rounded-lg bg-v2-surface p-v2-block-p text-sm text-v2-fg-secondary">
-            {events.length > 0 ? "필터 조건에 맞는 이벤트가 없어요." : "표시할 이벤트가 없어요."}
+            {events.length > 0 ? t.noMatch : t.empty}
           </p>
         )}
       </PageMain>
       <PageAside>
-        <PanelSheet panelId={FILTER_PANEL_ID} title={FILTER_PANEL_TITLE} description={countText} Icon={FunnelIcon}>
+        <PanelSheet panelId={FILTER_PANEL_ID} title={t.filterTitle} description={countText} Icon={FunnelIcon}>
           <EventFilterPanel filter={filter} onFilterChange={updateFilter} />
         </PanelSheet>
       </PageAside>
-      <MobileActionBar panels={[{ panelId: FILTER_PANEL_ID, title: FILTER_PANEL_TITLE, Icon: FunnelIcon }]} />
+      <MobileActionBar panels={[{ panelId: FILTER_PANEL_ID, title: t.filterTitle, Icon: FunnelIcon }]} />
     </V2Page>
   );
 }

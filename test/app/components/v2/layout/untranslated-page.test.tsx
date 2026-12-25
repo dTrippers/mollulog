@@ -32,18 +32,18 @@ function renderAt(sitePath: string | null, children: ReactNode) {
 }
 
 const headings: [string, ReactNode][] = [
-  ["PageHeader", <V2Page key="a" width="wide"><PageHeader title="미래시" description="설명" /></V2Page>],
-  ["PageAsideHeader", <PageAsideHeader key="b" title="미래시" />],
-  ["Page", <Page key="c" title="미래시">본문</Page>],
-  ["Title", <Title key="d" text="미래시" />],
+  ["PageHeader", <V2Page key="a" width="wide"><PageHeader title="피드" description="설명" /></V2Page>],
+  ["PageAsideHeader", <PageAsideHeader key="b" title="피드" />],
+  ["Page", <Page key="c" title="피드">본문</Page>],
+  ["Title", <Title key="d" text="피드" />],
 ];
 
 describe("a page without English", () => {
   it.each(headings)("shows the English title and the notice in %s", (_name, heading) => {
-    renderAt("/futures", heading);
+    renderAt("/community", heading);
 
     const title = screen.getByRole("heading", { level: 1 });
-    expect(title.textContent).toBe("Content Forecast");
+    expect(title.textContent).toBe("Feed");
     expect(title.querySelector("[lang=en]")).not.toBeNull();
     const notice = screen.getByText(NOTICE);
     expect(notice.closest("[lang=en]")?.getAttribute("data-untranslated-notice")).toBe("title");
@@ -52,7 +52,7 @@ describe("a page without English", () => {
   it.each(headings)("leaves %s alone on every other page", (_name, heading) => {
     renderAt(null, heading);
 
-    expect(screen.getByRole("heading", { level: 1 }).innerHTML).toBe("미래시");
+    expect(screen.getByRole("heading", { level: 1 }).innerHTML).toBe("피드");
     expect(screen.queryByText(NOTICE)).toBeNull();
   });
 
@@ -90,7 +90,7 @@ describe("the browser tab title of a page", () => {
     );
 
   it.each([
-    ["/futures", "미래시"],
+    ["/community", "피드"],
     ["/data-history", "데이터 변경 이력"],
     ["/connect/import/some-draft", "가져온 데이터 검토"],
     ["/edit/passkey/some-key", "Passkey 관리"],

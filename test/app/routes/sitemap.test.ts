@@ -75,6 +75,8 @@ describe("sitemap loader", () => {
       "/story/main",
       "/story/mini",
       "/story/group",
+      "/futures",
+      "/events",
       "/raids/total-assault/80",
       "/raids/grand-assault/36",
       "/raids/unlimit/29",

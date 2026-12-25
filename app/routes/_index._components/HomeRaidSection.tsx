@@ -4,13 +4,14 @@ import { Link } from "react-router";
 import { RaidSummary } from "~/components/v2/features/futures/FutureTimeline";
 import { RaidBossBackdrop } from "~/components/v2/features/raid-records/RaidRecordBits";
 import { TrailingIconText } from "~/components/v2/primitives/TrailingIconText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getHomeOngoingChip, getHomeUpcomingChip, type HomeTimeChip as HomeTimeChipValue } from "~/domain/home-portal";
 import { raidTypeToParam } from "~/domain/raid";
 import type { UtcIsoString } from "~/lib/date-time";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-import { raidTypeLocale } from "~/locales/ko";
-import type { HomeRaidSlot, HomeRaidSlots, HomeSourceResult } from "~/views/home";
-import type { TimelineRaidContent } from "~/views/raid-content";
+import { gameTerms } from "~/locales";
+import type { HomeRaidContent, HomeRaidSlot, HomeRaidSlots, HomeSourceResult } from "~/views/home";
 import {
   HomeFailure,
   HomeSection,
@@ -20,7 +21,26 @@ import {
   homeCompactTileName,
 } from "./HomePrimitives";
 
-function raidChip(content: TimelineRaidContent, now: UtcIsoString, timeZone: string): HomeTimeChipValue {
+const messages = defineMessages({
+  ko: {
+    noSeason: "예정된 시즌이 없어요",
+    seeForecast: "미래시에서 보기",
+    failed: "일정을 불러오지 못했어요",
+    raids: "레이드",
+    total: "총력전·대결전",
+    unlimit: "제약해제결전",
+  },
+  en: {
+    noSeason: "No season is scheduled",
+    seeForecast: "View in Content Forecast",
+    failed: "Couldn't load the schedule",
+    raids: "Raids",
+    total: "Total Assault / Grand Assault",
+    unlimit: "Final Restriction Release",
+  },
+});
+
+function raidChip(content: HomeRaidContent, now: UtcIsoString, timeZone: string): HomeTimeChipValue {
   if (content.endAt && new Date(content.startAt) <= new Date(now)) {
     return getHomeOngoingChip(content.endAt, now, timeZone);
   }
@@ -29,12 +49,13 @@ function raidChip(content: TimelineRaidContent, now: UtcIsoString, timeZone: str
 
 // The boss image is the tile's background, as on the raid record pages: it fills the right side and fades toward the text.
 // A boss without an image yet goes without a background.
-function RaidTile({ content, now, timeZone }: { content: TimelineRaidContent; now: UtcIsoString; timeZone: string }) {
+function RaidTile({ content, now, timeZone }: { content: HomeRaidContent; now: UtcIsoString; timeZone: string }) {
   const schedule = content.raidSchedule;
+  const { raidType } = gameTerms[useSiteLanguage()];
   if (!schedule) {
     return null;
   }
-  const seasonLabel = `${raidTypeLocale[schedule.raidType as keyof typeof raidTypeLocale]} #${schedule.seasonIndex}`;
+  const seasonLabel = `${raidType[schedule.raidType as keyof typeof raidType]} #${schedule.seasonIndex}`;
   return (
     <Link
       to={`/raids/${raidTypeToParam(schedule.raidType)}/${schedule.seasonIndex}`}
@@ -45,7 +66,10 @@ function RaidTile({ content, now, timeZone }: { content: TimelineRaidContent; no
         <HomeTileLabelRow label={seasonLabel} chip={raidChip(content, now, timeZone)} />
         {/* A boss BAQL has no name for in any language shows no name line. */}
         {schedule.raidBoss.name === null ? null : (
-          <p className={cn("text-base leading-6 font-semibold break-keep text-v2-fg", homeCompactTileName)}>
+          <p
+            lang={content.bossNameLanguage}
+            className={cn("text-base leading-6 font-semibold break-keep text-v2-fg", homeCompactTileName)}
+          >
             <TrailingIconText text={schedule.raidBoss.name}>
               <ChevronRightIcon
                 aria-hidden="true"
@@ -75,13 +99,14 @@ function RaidSlotColumn({
   timeZone: string;
   onRetry: () => void;
 }) {
+  const t = messages[useSiteLanguage()];
   if (slot === null) {
     return (
       <HomeTile
         className="flex-1"
         label={label}
         icon={slotIcon}
-        status={<HomeFailure className="mt-1" message="일정을 불러오지 못했어요" onRetry={onRetry} />}
+        status={<HomeFailure className="mt-1" message={t.failed} onRetry={onRetry} />}
       />
     );
   }
@@ -104,12 +129,12 @@ function RaidSlotColumn({
       icon={slotIcon}
       status={
         <>
-          <HomeTileEmpty>예정된 시즌이 없어요</HomeTileEmpty>
+          <HomeTileEmpty>{t.noSeason}</HomeTileEmpty>
           <Link
             to="/futures"
             className="mt-0.5 inline-flex w-fit items-center gap-0.5 text-xs text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition"
           >
-            미래시에서 보기
+            {t.seeForecast}
             <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
           </Link>
         </>
@@ -129,16 +154,17 @@ export function HomeRaidSection({
   timeZone: string;
   onRetry: () => void;
 }) {
+  const t = messages[useSiteLanguage()];
   const total = raids.status === "success" ? raids.data.total : null;
   const unlimit = raids.status === "success" ? raids.data.unlimit : null;
   return (
-    <HomeSection id="home-raids" title="레이드">
+    <HomeSection id="home-raids" title={t.raids}>
       <div className="grid gap-2 md:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
-          <RaidSlotColumn label="총력전·대결전" slot={total} now={now} timeZone={timeZone} onRetry={onRetry} />
+          <RaidSlotColumn label={t.total} slot={total} now={now} timeZone={timeZone} onRetry={onRetry} />
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <RaidSlotColumn label="제약해제결전" slot={unlimit} now={now} timeZone={timeZone} onRetry={onRetry} />
+          <RaidSlotColumn label={t.unlimit} slot={unlimit} now={now} timeZone={timeZone} onRetry={onRetry} />
         </div>
       </div>
     </HomeSection>
