@@ -103,6 +103,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => [
 Korean pages keep their plain addresses and English pages have the same paths under `/en`. The language is part of the
 address, never of a cookie or a header, so each language is indexed on its own.
 
+The English site is closed in production for now. `isEnglishSiteOpen()` in `~/lib/english-site` decides it from the build
+mode: while it is closed, every `/en` address redirects to the Korean one, and the language links, the English hint, the
+language alternates and the English sitemap entries are gone.
+
 - `~/lib/site-language` is the only place that knows the prefix. The Worker runs the same routes under one router
   basename per language, so links, `navigate`, and `useLocation` use the site path without the prefix.
 - `request.url`, `formAction`, `nextUrl` in `shouldRevalidate`, `window.location`, and the pending `useNavigation().location`
