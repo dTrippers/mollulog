@@ -24,15 +24,15 @@ const messages = defineMessages({
     assumptions: "★3 픽업 학생 기준이며, 스택과 10회 모집의 ★2 이상 보장은 제외한 수치입니다.",
   },
   en: {
-    kinds: { pickup: "Pick-Up · Special Pick-Up", fes: "Fest" },
+    kinds: { pickup: "Pick-Up · Unique Pick-Up", fes: "Fest" },
     kindLabel: "Recruitment type",
-    distribution: (pulls: number, counts: string) => `Results of ${pulls.toLocaleString("en-US")} recruits: ${counts}`,
+    distribution: (pulls: number, counts: string) => `Results of ${pulls.toLocaleString("en-US")} pulls: ${counts}`,
     groupCount: (label: string, count: number) => `${label}: ${count.toLocaleString("en-US")}`,
     studentCount: (count: number) => count.toLocaleString("en-US"),
     intro:
-      "The average number of students from 1,000 recruits. Fest Recruitment doubles the ★3 rate, but the rate for the single Pick-Up student is the same.",
+      "The average number of students from 1,000 pulls. Fest Recruitment doubles the ★3 rate, but the rate for a single Pick-Up student is the same.",
     assumptions:
-      "Based on a ★3 Pick-Up student. Recruitment stacks and the ★2-or-higher guarantee of a 10-recruit are not included.",
+      "Based on a ★3 Pick-Up student. Recruitment Charge and the ★2-or-higher guarantee of a 10-pull are not included.",
   },
 });
 

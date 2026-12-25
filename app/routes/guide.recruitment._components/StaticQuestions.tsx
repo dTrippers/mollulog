@@ -82,7 +82,7 @@ const messages = defineMessages({
   },
   en: {
     typesIntro:
-      "Recruitment mainly splits into Standard, Limited and Fest, depending on where you can get the Pick-Up student after the Pick-Up ends. Standard and Limited are community names; the game calls them Pick-Up Recruitment and Special Pick-Up Recruitment.",
+      "Recruitment mainly splits into Standard, Limited and Fest, depending on where you can get the Pick-Up student after the Pick-Up ends. Standard and Limited are community names; the game calls them Pick-Up Recruitment and Unique Pick-Up Recruitment.",
     types: {
       standard: {
         term: "Standard",
@@ -91,7 +91,7 @@ const messages = defineMessages({
       },
       limited: {
         term: "Limited",
-        gameTerm: "Special Pick-Up Recruitment",
+        gameTerm: "Unique Pick-Up Recruitment",
         description: "The student appears only during their own Pick-Up. Once it ends, you have to wait for a rerun.",
       },
       fest: { term: "Fest", gameTerm: "Fest Recruitment", description: "Appears only in Fest Recruitment." },
@@ -102,45 +102,45 @@ const messages = defineMessages({
       archive: {
         term: "Archive",
         description:
-          "The chosen student does not appear in other recruitments afterward. You earn Archive Points instead of a stack, and the points never expire.",
+          "Eligible students no longer appear in other recruitments. You earn Archive Points instead of Recruitment Charges, and the points never expire.",
       },
       recollect: {
-        term: "Recollect",
+        term: "Recollection",
         description:
-          "For past Fest students, who no longer appear in later Fest Recruitments. You build a Special Stack.",
+          "For past Fest students, who no longer appear in later Fest Recruitments. You earn Unique Recruitment Charges.",
       },
       encore: {
         term: "Encore",
         description:
-          "For past Limited students, who get no separate Limited Pick-Up afterward. You build a Special Stack.",
+          "For past Limited students, who get no separate Limited Pick-Up afterward. You earn Unique Recruitment Charges.",
       },
     },
     specialStackNote:
-      "The Special Stack for Recollect and Encore is an expectation based on the Japanese server. The Korean server has no official notice yet.",
+      "That Recollection and Encore give Unique Recruitment Charges is an expectation based on the Japanese server. The Korean server has no official notice yet.",
     stackMileageIntro:
-      "Your stack goes up by 1 each time you miss the Pick-Up student, and your mileage goes up by 1 with every recruit. They also differ in what they give and when they expire.",
-    stack: "Stack",
+      "Your Recruitment Charge goes up by 1 each time you miss the Pick-Up student, and your Recruitment Mileage goes up by 1 with every pull. They also differ in what they give and when they expire.",
+    stack: "Recruitment Charge",
     stackRules: (star3: number, pickup: number) =>
-      `A stack leads to a guaranteed Pick-Up student. At ${star3}, you are guaranteed a ★3 student, with a 50% chance that it is the Pick-Up student. At ${pickup}, the Pick-Up student is guaranteed. A stack of ${pickup} is often called the pity.`,
+      `Recruitment Charge leads to a guaranteed Pick-Up student. At ${star3}, you are guaranteed a ★3 student, with a 50% chance that it is the Pick-Up student. At ${pickup}, the Pick-Up student is guaranteed. Players often call ${pickup} Charges "pity".`,
     stackReset:
       "It returns to 0 when you get the Pick-Up student. It does not expire when a recruitment period ends; it carries over to the next recruitment of the same kind.",
-    mileage: "Mileage",
+    mileage: "Recruitment Mileage",
     mileageRewards:
-      "Mileage gives rewards for the number of recruits. You get the first reward at 10 and another every 20 after that, including Eligma, Gift Boxes, Advanced Tech Notes Choice Boxes and 10-recruit tickets.",
+      "Mileage gives rewards for the number of pulls. You get the first reward at 10 and another every 20 after that, including Eligma, Gift Boxes, Advanced Tech Notes Choice Boxes and 10-Recruitment Tickets.",
     mileageTickets: (thresholds: readonly number[]) =>
-      `You get one 10-recruit ticket each time your mileage reaches ${thresholds.join(", ")}.`,
+      `You get one 10-Recruitment Ticket each time your Mileage reaches ${thresholds.join(", ")}.`,
     mileageReset: "It keeps growing after you get the Pick-Up student, and expires when the recruitment period ends.",
     stackMileageExample:
-      "For example, if you first get the Pick-Up student on your 60th recruit, your stack drops to 0, but your mileage stays at 60.",
+      "For example, if you first get the Pick-Up student on your 60th pull, your Recruitment Charge drops to 0, but your Mileage stays at 60.",
     carryOverIntroBefore:
-      "Standard recruitments share one stack and Limited recruitments share another, and each carries over to the next recruitment that uses it. Here is an example with the recruitments that started on ",
+      "Standard recruitments share one Charge count and Limited recruitments share another, and each carries over to the next recruitment that uses it. Here is an example with the recruitments that started on ",
     carryOverIntroAfter: ".",
     currentColumn: "This Recruitment",
-    stackColumn: "Saved Stack",
+    stackColumn: "Saved Charges",
     nextColumn: "Carries Over To",
     pulls: (pulls: number) => `×${pulls}`,
     carryOverNote:
-      "The counts are example recruits without getting the Pick-Up student. The two stacks are never combined. Students in the next recruitment come from the Content Forecast, and the Special Stack for Recollect and Encore Recruitment is an expectation based on the Japanese server.",
+      "The counts are example pulls without getting the Pick-Up student. The two Charge counts are never combined. Students in the next recruitment come from the Content Forecast, and the Unique Recruitment Charges from Recollection and Encore Recruitment are an expectation based on the Japanese server.",
     nameUnavailable: "Name unavailable",
   },
 });

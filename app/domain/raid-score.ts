@@ -9,7 +9,7 @@ const messages = defineMessages({
   },
   en: {
     clearTimeOutOfRange: "The clear time must be between 0 and 60 minutes.",
-    difficultyNotHeld: "This boss hasn't been held at this difficulty yet.",
+    difficultyNotHeld: "This difficulty hasn't been released for this boss yet.",
     invalidScore: "That isn't a valid score.",
   },
 });

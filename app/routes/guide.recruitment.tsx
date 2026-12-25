@@ -56,10 +56,10 @@ const messages = defineMessages({
   en: {
     title: "Recruitment",
     subtitle: "Based on the Korean server",
-    metaTitle: "Blue Archive Recruitment Guide: Rates, Stacks and Mileage",
-    documentTitle: "Blue Archive Recruitment Guide: Rates, Stacks and Mileage | MolluLog",
+    metaTitle: "Blue Archive Recruitment Guide: Rates, Charge and Mileage",
+    documentTitle: "Blue Archive Recruitment Guide: Rates, Charge and Mileage | MolluLog",
     metaDescription:
-      "Learn the recruitment types and the stack and mileage rules of the Blue Archive Korean server, and calculate Pick-Up rates and the Pyroxenes you need.",
+      "Learn the recruitment types and the Recruitment Charge and Mileage rules of the Blue Archive Korean server, and calculate Pick-Up rates and the Pyroxenes you need.",
     signInRequired: "Sign-in required",
     nextHeading: "Now plan your own recruitment",
     sourcesBefore: "Sources: the official Blue Archive game guide in Korean, ",

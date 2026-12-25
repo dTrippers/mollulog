@@ -17,8 +17,8 @@ const questionMessages = defineMessages({
   en: {
     types: { title: "What kinds of recruitment are there?", shortTitle: "Recruitment Types" },
     rate: { title: "How often does the Pick-Up student appear?", shortTitle: "Pick-Up Rate" },
-    "stack-mileage": { title: "How are stacks and mileage different?", shortTitle: "Stacks and Mileage" },
-    "carry-over": { title: "Which recruitments can use a saved stack later?", shortTitle: "Stack Carry-Over" },
+    "stack-mileage": { title: "How are Recruitment Charge and Mileage different?", shortTitle: "Charge and Mileage" },
+    "carry-over": { title: "Which recruitments can use saved Charges later?", shortTitle: "Charge Carry-Over" },
     cost: { title: "How many Pyroxenes do I need to get the Pick-Up student?", shortTitle: "Pyroxenes Needed" },
   },
 });

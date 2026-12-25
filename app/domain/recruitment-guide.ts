@@ -255,14 +255,14 @@ const carryOverMessages = defineMessages({
     },
   },
   en: {
-    regular: { label: "Standard", stackLabel: "Recruitment Stack", next: { standard: "Next Standard Recruitment" } },
+    regular: { label: "Standard", stackLabel: "Recruitment Charge", next: { standard: "Next Standard Recruitment" } },
     limited: {
       label: "Limited",
-      stackLabel: "Special Stack",
+      stackLabel: "Unique Recruitment Charge",
       next: {
         limited: "Next Limited Recruitment",
         fest: "Next Fest Recruitment",
-        recollect: "Next Recollect or Encore Recruitment",
+        recollect: "Next Recollection or Encore Recruitment",
       },
     },
   },

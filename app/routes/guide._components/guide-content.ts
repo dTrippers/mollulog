@@ -170,7 +170,7 @@ const cardMessages = defineMessages({
     "community-timelines": "Teams and strategy videos by boss, terrain and defense type",
     "raid-score-calculator": "Convert between clear time and score",
     "screen-scanner": "Add your items and student growth to your account from screenshots or recordings",
-    "pickup-history": "Recruit counts and the ★3 students you got in each Pick-Up",
+    "pickup-history": "Pull counts and the ★3 students you got in each Pick-Up",
     "raid-records": "Your rank, score and teams for each season",
   },
 });

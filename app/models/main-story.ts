@@ -16,7 +16,7 @@ type MainStoryVolumeTitleInput = {
 };
 
 export function formatMainStorySeasonTitle(season: number, language: SiteLanguage = DEFAULT_SITE_LANGUAGE) {
-  return language === "en" ? `Part ${season}` : `${season}부`;
+  return language === "en" ? `Act ${season}` : `${season}부`;
 }
 
 export function formatMainStoryVolumeTitle(volume: MainStoryVolumeTitleInput) {
