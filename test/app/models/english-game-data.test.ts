@@ -124,9 +124,13 @@ describe("English game data", () => {
   });
 
   it("names every raid boss of both servers once", async () => {
-    answer({ raidBosses: { nodes: [{ uid: "binah", localizedName: english("Binah") }] } });
+    answer({
+      raidBosses: { nodes: [{ uid: "binah", localizedName: english("Binah"), japaneseName: japanese("ビナー") }] },
+    });
 
-    await expect(getEnglishRaidBossNames(env)).resolves.toEqual([{ uid: "binah", name: "Binah" }]);
+    await expect(getEnglishRaidBossNames(env)).resolves.toEqual([
+      { uid: "binah", name: "Binah", japaneseName: "ビナー" },
+    ]);
     expect(mockedRunQuery).toHaveBeenCalledTimes(1);
     expect(sentQuery()).toContain("localizedName(languages: [en, ja])");
     expect(mockCacheKeys).toEqual([expect.stringContaining("all:en")]);
@@ -135,14 +139,14 @@ describe("English game data", () => {
   it("names a boss also under the uid other schedules give it", async () => {
     answer({
       raidBosses: {
-        nodes: [{ uid: "nightmare_train", localizedName: { value: "悪夢急行", language: "ja" } }],
+        nodes: [{ uid: "nightmare_train", localizedName: japanese("悪夢急行"), japaneseName: null }],
       },
     });
     const name = { value: "悪夢急行", language: "ja" };
 
     await expect(getEnglishRaidBossNames(env)).resolves.toEqual([
-      { uid: "nightmare_train", name },
-      { uid: "nightmare", name },
+      { uid: "nightmare_train", name, japaneseName: null },
+      { uid: "nightmare", name, japaneseName: null },
     ]);
   });
 });

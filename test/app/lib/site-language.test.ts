@@ -109,6 +109,13 @@ describe("screens that exist in English", () => {
       "/connect/import/:draftUid",
       "/connect/export",
       "/data-history",
+      "/@:username/pickups",
+      "/@:username/pickups/edit/:id",
+      "/@:username/raids",
+      "/@:username/raids/new",
+      "/@:username/raids/table",
+      "/@:username/raids/:id",
+      "/@:username/raids/:id/edit",
     ]);
   });
 
@@ -128,6 +135,34 @@ describe("screens that exist in English", () => {
       "/raids/total-assault/80/ranks/1",
       "/raids-next",
       "/x/raids",
+    ]) {
+      expect(isSitePathReady(path, "en")).toBe(false);
+    }
+  });
+
+  it("matches the record screens of a user and no other page of theirs", () => {
+    for (const path of [
+      "/@sensei/pickups",
+      "/@sensei/pickups/",
+      "/%40sensei/pickups",
+      "/@sensei/pickups/edit/new",
+      "/@sensei/pickups/edit/some-record",
+      "/@sensei/raids",
+      "/@sensei/raids/new",
+      "/@sensei/raids/table",
+      "/@sensei/raids/some-record",
+      "/@sensei/raids/some-record/edit",
+    ]) {
+      expect(isSitePathReady(path, "en")).toBe(true);
+    }
+    for (const path of [
+      "/@/pickups",
+      "/pickups",
+      "/x/@sensei/raids",
+      "/@sensei/pickups/edit",
+      "/@sensei/pickups/some-record",
+      "/@sensei/raids/some-record/edit/more",
+      "/@sensei/raids-next",
     ]) {
       expect(isSitePathReady(path, "en")).toBe(false);
     }

@@ -60,7 +60,7 @@ beforeEach(() => {
   (getLogger as jest.MockedFunction<typeof getLogger>).mockReturnValue(logger);
   (getTimelineContentsByUids as jest.MockedFunction<typeof getTimelineContentsByUids>).mockResolvedValue([]);
   mockedStudents.mockResolvedValue(new Map([["10000", "Aru"]]));
-  mockedBosses.mockResolvedValue([{ uid: "binah", name: "Binah" }]);
+  mockedBosses.mockResolvedValue([{ uid: "binah", name: "Binah", japaneseName: "ビナー" }]);
   mockedTimelineNames.mockResolvedValue({
     events: [{ uid: "700", name: "Summer Sky's Promise", japaneseName: null }],
     miniEvents: [],

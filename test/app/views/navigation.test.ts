@@ -132,7 +132,7 @@ describe("navigation now card", () => {
           endAt: "2026-12-27T03:00:00.000Z",
         },
       ]);
-      mockedGetEnglishRaidBossNames.mockResolvedValue([{ uid: "boss", name: "Boss" }]);
+      mockedGetEnglishRaidBossNames.mockResolvedValue([{ uid: "boss", name: "Boss", japaneseName: null }]);
 
       const korean = await getNavigationBarContents(env, false, undefined, ctx);
       expect(korean.nowCard.raid).toMatchObject({ data: { bossName: "보스" } });

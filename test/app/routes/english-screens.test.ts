@@ -21,8 +21,15 @@ import { meta as friendsMeta } from "~/routes/$username.friends";
 import { friendMessages } from "~/routes/$username.friends._components/friend-messages";
 import { meta as favoritesMeta } from "~/routes/$username.futures";
 import { favoriteMessages } from "~/routes/$username.futures._components/favorite-messages";
+import { meta as pickupsMeta } from "~/routes/$username.pickups._index";
+import { meta as raidRecordsMeta } from "~/routes/$username.raids._index";
 import { meta as recruitedStudentsMeta } from "~/routes/$username.students";
 import { studentsMessages } from "~/routes/$username.students._components/students-messages";
+import { meta as pickupEditorMeta } from "~/routes/$username_.pickups.edit.$id";
+import { meta as raidRecordMeta } from "~/routes/$username_.raids.$id";
+import { meta as raidRecordEditMeta } from "~/routes/$username_.raids.$id_.edit";
+import { meta as raidRecordNewMeta } from "~/routes/$username_.raids.new";
+import { meta as raidRecordTableMeta } from "~/routes/$username_.raids.table";
 import { meta as eventsMeta } from "~/routes/events._index";
 import { eventScreenMeta } from "~/routes/events.$uid._components/event-screen-meta";
 import { meta as simulatorMeta } from "~/routes/events.$uid.recruitment-simulator";
@@ -154,6 +161,18 @@ const RAID_SEASON_PATTERN = "/raids/:raidType/:seasonIndex";
 // The student screens too: the layout describes the overview, and the statistics screen describes itself.
 const STUDENT_PATTERN = "/students/:id";
 
+// A user's record screens are left out of search engines in both languages, so they have no canonical address.
+const RECORD_SCREEN = /^\/@:username\/(pickups|raids)(\/|$)/;
+const RECORD_SCREEN_META: Record<string, (args: never) => unknown> = {
+  "/@:username/pickups": pickupsMeta,
+  "/@:username/pickups/edit/:id": pickupEditorMeta,
+  "/@:username/raids": raidRecordsMeta,
+  "/@:username/raids/new": raidRecordNewMeta,
+  "/@:username/raids/table": raidRecordTableMeta,
+  "/@:username/raids/:id": raidRecordMeta,
+  "/@:username/raids/:id/edit": raidRecordEditMeta,
+};
+
 // The home is the one screen whose English address has no path after the language.
 const englishAddress = (pathname: string) => `https://mollulog.net/en${pathname === "/" ? "" : pathname}`;
 
@@ -176,7 +195,7 @@ describe("English screens", () => {
     );
     expect(Object.keys(SCREEN_META).sort()).toEqual(covered.sort());
     expect(Object.keys(USER_SCREEN_META).sort()).toEqual(
-      ENGLISH_SITE_PATHS.filter((path) => path.startsWith("/@:username")).sort(),
+      ENGLISH_SITE_PATHS.filter((path) => path.startsWith("/@:username") && !RECORD_SCREEN.test(path)).sort(),
     );
   });
 
@@ -327,6 +346,27 @@ describe("English screens", () => {
     for (const meta of [english, korean]) {
       expect(meta).toContainEqual(expect.objectContaining({ rel: "alternate", hrefLang: "en" }));
       expect(meta).toContainEqual(expect.objectContaining({ rel: "alternate", hrefLang: "ko" }));
+    }
+  });
+
+  it("covers every record screen of a user", () => {
+    expect(Object.keys(RECORD_SCREEN_META).sort()).toEqual(
+      ENGLISH_SITE_PATHS.filter((path) => RECORD_SCREEN.test(path)).sort(),
+    );
+  });
+
+  it.each(Object.keys(RECORD_SCREEN_META))("titles %s in each language, with no canonical address", (pattern) => {
+    const meta = (language: "ko" | "en") =>
+      RECORD_SCREEN_META[pattern]({
+        params: { username: "@sensei" },
+        location: { pathname: pattern.replace(":username", "sensei").replace(":id", "some-record") },
+        matches: [{ id: "root", loaderData: { language } }],
+      } as never) as MetaDescriptor[];
+    expect(JSON.stringify(meta("en"))).not.toMatch(HANGUL);
+    expect(JSON.stringify(meta("en"))).toContain("| MolluLog");
+    expect(JSON.stringify(meta("ko"))).toContain("| 몰루로그");
+    for (const language of ["ko", "en"] as const) {
+      expect(meta(language)).not.toContainEqual(expect.objectContaining({ rel: "canonical" }));
     }
   });
 

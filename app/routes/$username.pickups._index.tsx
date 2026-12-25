@@ -1,9 +1,9 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
-import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
-import { timelineContentEventImage } from "~/domain/event-image";
 import { data, redirect, useLoaderData, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { timelineContentEventImage } from "~/domain/event-image";
 import {
   getRecruitmentResultCountStats,
   isRecordedRecruitmentResult,
@@ -11,11 +11,13 @@ import {
 } from "~/domain/recruitment-result";
 import { compareInstantAsc, compareInstantDesc, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
+import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
-import { socialMeta } from "~/lib/seo";
+import { metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import { getRecruitmentGroupsByUids } from "~/models/recruitment";
-import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import {
   deleteRecruitmentResult,
   getRecruitmentResultComments,
@@ -23,19 +25,38 @@ import {
 } from "~/models/recruitment-result.server";
 import { getAllStudentsMap } from "~/models/student";
 import { getDatedRecruitmentGroupTimelineContents } from "~/models/timeline-dates.server";
+import { loadPickupRecordNaming } from "~/views/pickup-record-names";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { useUserLayout } from "./$username._components/user-layout";
 import PickupHistoryList from "./$username.pickups._components/PickupHistoryList";
 import PickupStats from "./$username.pickups._components/PickupStats";
 import { DELETE_FAILED } from "./$username.pickups._components/pickup-record";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
+
+const messages = defineMessages({
+  ko: {
+    pageTitle: "모집 기록",
+    description: (username: string) => `${username} 선생님이 모집한 학생 목록을 확인해보세요`,
+    uidMissing: "삭제할 모집 기록을 확인할 수 없어요",
+    loadFailed: "모집 기록을 불러오지 못했어요",
+  },
+  en: {
+    pageTitle: "Recruitment History",
+    description: (username: string) => `See the students ${username} Sensei has recruited.`,
+    uidMissing: "Couldn't find the recruitment record to delete.",
+    loadFailed: "Couldn't load the recruitment history.",
+  },
+});
 
 export const meta: MetaFunction = ({ params, location, matches }) => {
-  const title = `${params.username || ""} - 모집 기록 | 몰루로그`.trim();
-  const description = `${params.username} 선생님이 모집한 학생 목록을 확인해보세요`;
+  const language = metaSiteLanguage(matches);
+  const text = messages[language];
+  const title = `${params.username || ""} - ${text.pageTitle} | ${SITE_NAMES[language]}`.trim();
+  const description = text.description(params.username ?? "");
   return [
-    { title: pageDocumentTitle(title, { location, matches }, params.username) },
+    { title },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
   ];
 };
 
@@ -54,7 +75,8 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   const formData = await request.formData();
   const uid = formData.get("uid");
   if (typeof uid !== "string" || uid.length === 0) {
-    throw routeError(400, "pickup_history.uid_missing", "삭제할 모집 기록을 확인할 수 없어요");
+    const { language } = parseSiteAddress(new URL(request.url).pathname);
+    throw routeError(400, "pickup_history.uid_missing", messages[language].uidMissing);
   }
 
   try {
@@ -70,6 +92,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const publicReadEnv = env;
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
   const currentUser = await getActiveSensei(env, request, ctx);
   const sensei = await getRouteSensei(env, params, currentUser?.id, { ctx });
 
@@ -97,6 +120,14 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const poolStudentsMap = new Map(poolStudents.map((student) => [student.uid, student] as const));
 
   const logger = getLogger(env, ctx, { route: "$username.pickups" });
+  const naming = await loadPickupRecordNaming(env, language, [...timelineContentsByGroupUid.values()].flat(), (error) =>
+    logger.error("Failed to load English recruitment record names", error),
+  );
+  const named = <Student extends { uid: string; name: string }>(students: Student[]) =>
+    students.map((student) => {
+      const { name, nameLanguage } = naming.student(student.uid, student.name);
+      return { ...student, name, ...(nameLanguage ? { nameLanguage } : {}) };
+    });
   let tier3Count = 0;
   let tier3DrawCount = 0;
   let tier3RateCount = 0;
@@ -159,14 +190,14 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
         {
           uid: result.uid,
           event: {
-            events: timelineContents.map((content) => ({ uid: content.uid, name: content.name })),
-            eventImage: timelineContentEventImage(firstTimelineContent, now),
+            events: timelineContents.map((content) => ({ uid: content.uid, ...naming.content(content) })),
+            eventImage: timelineContentEventImage(firstTimelineContent, now, language),
             type: group?.recruitmentType ?? "pickup",
             since: firstTimelineContent.startAt,
           },
           trial: result.trial,
-          recruitedStudents: students,
-          exchangedStudents,
+          recruitedStudents: named(students),
+          exchangedStudents: named(exchangedStudents),
           stats: {
             totalTrial: currentStats.totalTrial,
             tier3Count: currentStats.tier3Count,
@@ -199,6 +230,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
   return {
     me: sensei.username === currentUser?.username,
+    namesUnavailable: naming.unavailable,
     recruitmentHistories: aggregatedHistories,
     unavailableRecords,
     recruitmentStats: {
@@ -217,16 +249,19 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 
 export function ErrorBoundary() {
   const revalidator = useRevalidator();
-  return <LoadFailureState title="모집 기록을 불러오지 못했어요" onRetry={() => revalidator.revalidate()} />;
+  const text = messages[useSiteLanguage()];
+  return <LoadFailureState title={text.loadFailed} onRetry={() => revalidator.revalidate()} />;
 }
 
 export default function UserPickups() {
-  const { recruitmentHistories, unavailableRecords, recruitmentStats, me } = useLoaderData<typeof loader>();
+  const { recruitmentHistories, unavailableRecords, recruitmentStats, me, namesUnavailable } =
+    useLoaderData<typeof loader>();
   const { username } = useUserLayout();
   const recordCount = recruitmentHistories.length + unavailableRecords.length;
 
   return (
     <div className="flex flex-col gap-v2-section-gap">
+      {namesUnavailable ? <NamesUnavailableNotice /> : null}
       <PickupStats stats={recruitmentStats} recordCount={recordCount} unavailableCount={unavailableRecords.length} />
       <PickupHistoryList
         username={username}

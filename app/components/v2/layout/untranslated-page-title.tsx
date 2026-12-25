@@ -9,8 +9,8 @@ const menus = navigationMenuMessages.en.menus;
 
 // The English titles of the menu screens and the signed-in screens, for as long as their content is Korean. The heading of
 // the page and the title of the browser tab both come from here. A heading is replaced only when it is the Korean one
-// written here, so a name from the data, such as a furniture theme on the same path, stays as it is. The heading of a
-// user's screens is the username, so those entries only name the tab. `screenKey` gives the key of a path.
+// written here, so a name from the data, such as a furniture theme on the same path, stays as it is. `screenKey` gives
+// the key of a path.
 const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/ai/recruit": { ko: "모집 추천 (β)", en: menus.recruitRecommendation.name },
   "/chat": { ko: "AI 챗봇", en: menus.aiQuestion.name },
@@ -23,21 +23,12 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/timelines/new": { ko: "공략/타임라인 작성", en: "New Strategy / Timeline" },
   "/timelines": { ko: "공략/택틱 영상", en: menus.communityTimelines.name },
   "/news": { ko: "업데이트 소식", en: menus.news.name },
-  "/@username/pickups": { ko: "모집 기록", en: menus.pickupHistory.name },
-  "/@username/pickups/edit/:id": { ko: "모집 기록", en: menus.pickupHistory.name },
-  "/@username/raids": { ko: "총력전·대결전 기록", en: menus.raidRecords.name },
-  "/@username/raids/new": { ko: "기록 추가", en: "Add Record" },
-  "/@username/raids/table": { ko: "표로 입력", en: "Table Entry" },
-  "/@username/raids/:id/edit": { ko: "기록 수정", en: "Edit Record" },
 };
 
 /** The key of a screen above: its site path with the parts that vary replaced. */
 function screenKey(sitePath: string): string {
   return (
     withoutTrailingSlash(sitePath)
-      .replace(/^\/(?:@|%40)[^/]+/i, "/@username")
-      .replace(/^(\/@username\/pickups\/edit)\/[^/]+$/, "$1/:id")
-      .replace(/^(\/@username\/raids)\/[^/]+\/edit$/, "$1/:id/edit")
       // Every screen of the developer center has the center's name as its heading.
       .replace(/^(\/developers)\/.+$/, "$1")
   );
@@ -58,18 +49,15 @@ export function PageTitleText({ children }: { children: string }) {
 
 /**
  * The browser tab's title of a page, for its `meta`: `koreanTitle`, or the English title of the page's heading while only
- * the title exists in English. `subject` is what the title is about when the heading does not say it, such as a username.
- * Give `socialMeta` and the canonical link the Korean values, because they describe the Korean page.
+ * the title exists in English. Give `socialMeta` and the canonical link the Korean values, because they describe the Korean page.
  */
 export function pageDocumentTitle(
   koreanTitle: string,
   { location, matches }: Pick<MetaArgs, "location" | "matches">,
-  subject?: string,
 ): string {
   const language = metaSiteLanguage(matches);
   if (isSitePathReady(location.pathname, language)) return koreanTitle;
   const known = ENGLISH_TITLES[screenKey(location.pathname)];
   if (!known) return koreanTitle;
-  const title = subject ? `${subject} - ${known.en}` : known.en;
-  return title.startsWith(SITE_NAMES.en) ? title : `${title} | ${SITE_NAMES.en}`;
+  return known.en.startsWith(SITE_NAMES.en) ? known.en : `${known.en} | ${SITE_NAMES.en}`;
 }

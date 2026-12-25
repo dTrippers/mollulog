@@ -1,25 +1,60 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
+import { RaidBossName } from "~/components/v2/features/raid-records/RaidRecordBits";
 import type { RaidRecordFormActionData } from "~/components/v2/features/raid-records/RaidRecordForm";
 import { RaidRecordForm } from "~/components/v2/features/raid-records/RaidRecordForm";
 import { formatRaidScore } from "~/components/v2/features/raid-records/raid-record-format";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
-import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import { Dialog } from "~/components/v2/primitives/Dialog";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { getRaidRecordRankStatus, getRaidRecordShownTotalScore } from "~/domain/raid-record";
 import { routeError } from "~/lib/http-errors";
+import { defineMessages } from "~/lib/messages";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { getRaidRecord } from "~/models/raid-record";
 import { loadRaidRecordFormData } from "~/views/raid-records";
+import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
 import { handleRaidRecordFormAction, raidRecordListPath } from "./$username.raids._components/raid-record-form.server";
 import { requireRaidRecordOwner } from "./$username.raids._components/raid-record-owner.server";
-import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
-import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
-export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("총력전·대결전 기록 수정 | 몰루로그", args) }];
+const messages = defineMessages({
+  ko: {
+    documentTitle: "총력전·대결전 기록 수정",
+    list: "총력전·대결전 기록",
+    title: "기록 수정",
+    deleteRecord: "기록 삭제",
+    score: (score: string) => `${score}점`,
+    confirmation: " 기록을 삭제할까요? 점수·순위·메모·편성이 모두 사라지고 되돌릴 수 없어요.",
+    confirmationStart: "",
+    cancel: "취소",
+    deleting: "삭제 중…",
+    delete: "삭제",
+  },
+  en: {
+    documentTitle: "Edit Record",
+    list: "Total / Grand Assault Records",
+    title: "Edit Record",
+    deleteRecord: "Delete record",
+    score: (score: string) => `${score} points`,
+    confirmationStart: "Delete the record ",
+    confirmation: "? Its score, rank, memo and teams will be removed for good.",
+    cancel: "Cancel",
+    deleting: "Deleting…",
+    delete: "Delete",
+  },
+});
+
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${messages[language].documentTitle} | ${SITE_NAMES[language]}` }];
+};
 
 async function loadOwnRecord(env: Env, userId: number, uid: string | undefined, ctx: ExecutionContext) {
   const record = uid ? await getRaidRecord(env, userId, uid, { ctx }) : null;
@@ -34,7 +69,8 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const { env, ctx } = context.cloudflare;
   const sensei = await requireRaidRecordOwner(env, ctx, request, params, `raids/${params.id ?? ""}/edit`);
   const record = await loadOwnRecord(env, sensei.id, params.id, ctx);
-  const form = await loadRaidRecordFormData(env, sensei.id, [record.server], ctx);
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const form = await loadRaidRecordFormData(env, sensei.id, [record.server], ctx, language);
   const season = form.seasonsByServer[record.server].find(
     (option) => option.raidType === record.raidType && option.seasonIndex === record.seasonIndex,
   );
@@ -60,6 +96,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     students: form.students,
     recruited: form.recruited,
     now: form.now,
+    namesUnavailable: form.namesUnavailable,
   };
 };
 
@@ -67,30 +104,40 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   const { env, ctx } = context.cloudflare;
   const sensei = await requireRaidRecordOwner(env, ctx, request, params, `raids/${params.id ?? ""}/edit`);
   const record = await loadOwnRecord(env, sensei.id, params.id, ctx);
-  return handleRaidRecordFormAction({ env, ctx, request, userId: sensei.id, username: sensei.username, existing: record });
+  return handleRaidRecordFormAction({
+    env,
+    ctx,
+    request,
+    userId: sensei.id,
+    username: sensei.username,
+    existing: record,
+  });
 };
 
 export function ErrorBoundary() {
-  return <RaidRecordPageError title="기록 수정" />;
+  return <RaidRecordPageError title={messages[useSiteLanguage()].title} />;
 }
 
 export default function EditRaidRecord() {
-  const { season, record, listTo, students, recruited, now } = useLoaderData<typeof loader>();
+  const { season, record, listTo, students, recruited, now, namesUnavailable } = useLoaderData<typeof loader>();
+  const language = useSiteLanguage();
+  const text = messages[language];
   const timeZone = useDisplayTimeZone();
   const [deleteOpen, setDeleteOpen] = useState(false);
   return (
     <V2Page width="wide">
       <PageHeader
-        back={{ title: "총력전·대결전 기록", to: listTo }}
-        title="기록 수정"
+        back={{ title: text.list, to: listTo }}
+        title={text.title}
         trailing={
           <Button variant="danger-subtle" onClick={() => setDeleteOpen(true)}>
-            기록 삭제
+            {text.deleteRecord}
           </Button>
         }
         trailingInline
       />
       <PageMain>
+        {namesUnavailable ? <NamesUnavailableNotice className="mb-3" /> : null}
         <RaidRecordForm
           mode={{ kind: "edit", season, record }}
           students={students}
@@ -103,33 +150,41 @@ export default function EditRaidRecord() {
       <DeleteRecordDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        summary={`${[`#${season.seasonIndex}`, season.boss.name].filter(Boolean).join(" ")} · ${formatRaidScore(getRaidRecordShownTotalScore(record))}점`}
+        summary={
+          <>
+            #{season.seasonIndex} <RaidBossName boss={season.boss} /> ·{" "}
+            {text.score(formatRaidScore(getRaidRecordShownTotalScore(record), language))}
+          </>
+        }
       />
     </V2Page>
   );
 }
 
-function DeleteRecordDialog({ open, onClose, summary }: { open: boolean; onClose: () => void; summary: string }) {
+function DeleteRecordDialog({ open, onClose, summary }: { open: boolean; onClose: () => void; summary: ReactNode }) {
+  const text = messages[useSiteLanguage()];
   const fetcher = useFetcher<RaidRecordFormActionData>();
   const deleting = fetcher.state !== "idle";
   const error = fetcher.state === "idle" && fetcher.data && !fetcher.data.ok ? fetcher.data.error.message : null;
   return (
-    <Dialog open={open} onClose={deleting ? () => {} : onClose} title="기록 삭제" size="sm">
+    <Dialog open={open} onClose={deleting ? () => {} : onClose} title={text.deleteRecord} size="sm">
       <div className="flex flex-col gap-v2-block-gap">
         <p className="text-sm text-v2-fg">
-          {summary} 기록을 삭제할까요? 점수·순위·메모·편성이 모두 사라지고 되돌릴 수 없어요.
+          {text.confirmationStart}
+          {summary}
+          {text.confirmation}
         </p>
         {error ? <StatusNotice tone="danger">{error}</StatusNotice> : null}
         <div className="flex justify-end gap-2">
           <Button variant="text" onClick={onClose} disabled={deleting}>
-            취소
+            {text.cancel}
           </Button>
           <Button
             variant="danger"
             disabled={deleting}
             onClick={() => fetcher.submit({ intent: "delete" }, { method: "post", encType: "application/json" })}
           >
-            {deleting ? "삭제 중…" : "삭제"}
+            {deleting ? text.deleting : text.delete}
           </Button>
         </div>
       </div>

@@ -82,30 +82,23 @@ describe("a page without English", () => {
 });
 
 describe("the browser tab title of a page", () => {
-  const titleAt = (pathname: string, language: "ko" | "en", subject?: string) =>
+  const titleAt = (pathname: string, language: "ko" | "en") =>
     pageDocumentTitle(
       "한국어 제목 | 몰루로그",
       { location: { pathname }, matches: [{ id: "root", loaderData: { language } }] } as never,
-      subject,
     );
 
   it.each([
     ["/community", "피드"],
     ["/scanner/resource", "게임 화면 인식기"],
-    ["/@sensei/pickups/edit/some-id", "모집 기록"],
     ["/timelines/new", "공략/타임라인 작성"],
-    ["/@sensei/raids/new", "기록 추가"],
+    ["/coupons", "쿠폰"],
   ])("is the English heading of %s", (pathname, heading) => {
     renderAt(pathname, <PageAsideHeader title={heading} />);
     const shown = screen.getByRole("heading").textContent;
 
     expect(shown).not.toBe(heading);
     expect(titleAt(pathname, "en")).toBe(`${shown} | MolluLog`);
-  });
-
-  it("names the screens of a user after the username", () => {
-    expect(titleAt("/@sensei/pickups", "en", "@sensei")).toBe("@sensei - Recruitment History | MolluLog");
-    expect(titleAt("/%40sensei/raids", "en", "@sensei")).toBe("@sensei - Total / Grand Assault Records | MolluLog");
   });
 
   it("does not repeat the site name", () => {
