@@ -41,7 +41,7 @@ const messages = defineMessages({
     normal: "Normal",
     hard: "Hard",
     highTierFirst: "Prioritize Higher Tiers",
-    highTierFirstDescription: "Weighs each blueprint by its cost.",
+    highTierFirstDescription: "Weights each blueprint by its cost.",
     apply: "Apply",
   },
 });

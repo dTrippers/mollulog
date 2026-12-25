@@ -121,7 +121,7 @@ const messages = defineMessages({
     weaponExpNote: "Materials that match the weapon type and Firing Pins give 1.5× EXP; other materials give base EXP.",
     keyboardHint: (key: string) => `${key}+↓ Show who needs this`,
     requirementGap:
-      "Some students' amounts couldn't be calculated, so the amounts needed may be lower than the real ones.",
+      "Some students' amounts couldn't be calculated, so the amounts needed may be lower than the actual amounts.",
     expBreakdown: (title: string) => `${title}: EXP needed by student`,
     itemBreakdown: (title: string) => `${title}: amount needed by student`,
     unsavedSummary: "You have unsaved changes",
@@ -132,7 +132,7 @@ const messages = defineMessages({
     save: "Save",
     leaveConfirm: "You have unsaved changes. Leave this page?",
     credit: "Credits",
-    creditNeeded: "Credits needed",
+    creditNeeded: "Credits Needed",
     shortageCount: (count: number) => `${count} short`,
     sectionGap: "Amounts may be incomplete",
     relationshipCalculator: "Relationship Rank Calculator",

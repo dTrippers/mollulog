@@ -13,7 +13,7 @@ import {
 // The minigame screens' text in both site languages. The Korean text stays in `~/locales/ko`.
 
 const number = (value: number) => value.toLocaleString("en-US");
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 const plural = (count: number, one: string, other = `${one}s`) => `${number(count)} ${count === 1 ? one : other}`;
 
 export const cardFlipMessages = defineMessages({
@@ -79,7 +79,7 @@ export const cardFlipMessages = defineMessages({
     averageDisclosure: "These are expected values, so what you get may differ",
     listLinkTitle: "Compare strategies and card rewards",
     listLinkDescription: (count: number) =>
-      `See what the three strategies spend and earn, and what each of the ${plural(count, "card")} rewards`,
+      `See what the three strategies spend and earn, and the rewards for all ${plural(count, "card")}`,
     listLinkDescriptionWithoutCount: "See what the three strategies spend and earn, and what each card rewards",
     cardListTitle: (count: number) => `Card Rewards (${plural(count, "Card")})`,
     cardListDescription: "What you can get from flipping 1 card. The flip order doesn't matter",
@@ -119,7 +119,7 @@ export const boxGachaMessages: Record<SiteLanguage, typeof boxGachaLocale> = {
     rewardLabel: "Rewards",
     compositionTitle: "Box Contents",
     roundTabsLabel: "Round",
-    roundsLabel: (rounds: number[]) => `${rounds.length === 1 ? "Round" : "Rounds"} ${rounds.join("·")}`,
+    roundsLabel: (rounds: number[]) => `${rounds.length === 1 ? "Round" : "Rounds"} ${rounds.join(", ")}`,
     repeatsFromLabel: (round: number) => `From round ${round}`,
     drawCostLabel: "Cost per Draw",
     drawCountLabel: "Draws per Box",
@@ -176,7 +176,7 @@ export const treasureHuntMessages = defineMessages({
     placementNotice: (width: number, height: number) => `Select a cell for the ${width}×${height} treasure.`,
     idleNotice: "Select a cell to record an empty cell or a treasure position.",
     foundCount: (count: number) => `${plural(count, "treasure")} recorded`,
-    theoreticalRange: (minimum: number, maximum: number) => `In theory ${number(minimum)}–${number(maximum)}`,
+    theoreticalRange: (minimum: number, maximum: number) => `Theoretical: ${number(minimum)}–${number(maximum)}`,
     shapeCount: (width: number, height: number, count: number) => `${width}×${height} · ${plural(count, "pc", "pcs")}`,
     title: "Treasure Hunt",
     simulatorTitle: "Treasure Hunt Simulator",
@@ -221,7 +221,7 @@ export const treasureHuntMessages = defineMessages({
     calculating: "Calculating the Treasure Hunt cost...",
     calculationComplete: "Treasure Hunt cost calculated",
     progress: (percentage: number) => `Calculating ${percentage}%`,
-    simulationAssumption: "Simulation results that assume you open every treasure",
+    simulationAssumption: "Results assume you open every treasure",
     totalRewards: "Total Rewards",
     treasureRewards: "Treasure Rewards",
     openRewards: "Open Rewards",
@@ -269,7 +269,7 @@ export const roadPuzzleMessages = defineMessages({
     roundLabel: (round: number) => `Round ${round}`,
     pathRewards: "Route Rewards",
     roundDetails: "Rewards by Round",
-    viewerGuide: "Click a panel to add a spot the route has to pass",
+    viewerGuide: "Tap a cell to add a spot the route has to pass",
     noData: "No Railroad Puzzle data was found",
     rewardDataMissing: "No Railroad Puzzle reward data was found",
     calculating: "Calculating",
@@ -383,8 +383,8 @@ export const jankenMessages = defineMessages({
     enough: "Enough",
     reached: "Already reached",
     averageInputPlaceholder: "Enter",
-    noGoalsLead: "No goals are set. Only the ",
-    noGoalsTail: " the shop needs is calculated.",
+    noGoalsLead: "No goals are set. Calculating only the ",
+    noGoalsTail: " needed for the shop.",
     noSteps: "No more stages to play",
     firstClearSummary: (count: number) => plural(count, "first clear"),
     stagePlaysSummary: (stage: string, plays: number) => `${stage} · ${jankenTime(plays)}`,
@@ -401,7 +401,7 @@ export const jankenMessages = defineMessages({
     recruitedSourceLabel: "recruited students",
     recruitedSourceSuffix: "",
     inventoryPlanner: "Resource Planner",
-    inventorySourceSuffix: (date: string) => ` · as of ${date}`,
+    inventorySourceSuffix: (date: string) => `, as of ${date}`,
     currentEquipmentTier: "Current Equipment Tier",
     heldEquipmentCurrency: "Owned Equipment Upgrade Currency",
     clearedStages: "Cleared Stages",
@@ -417,7 +417,7 @@ export const jankenMessages = defineMessages({
     scoreAverageNeeded: "Average needed",
     scoreInMan: jankenScoreInMan,
     prerequisiteStep: "First Clear",
-    prerequisiteNote: "Once each · ☆3 clear · includes first-clear rewards",
+    prerequisiteNote: "Once each · 3★ clear · includes first-clear rewards",
     equipmentStep: (tier: number) => `Up to equipment T${tier}`,
     scoreStep: (score: number) => `${jankenScoreInMan(score)} total score`,
     remainingStep: "Remaining Goals",
@@ -427,7 +427,7 @@ export const jankenMessages = defineMessages({
     playCountBadge: (count: number) => `×${count}`,
     stagePlaysPill: (stage: string, plays: number) => `${stage} × ${number(plays)}`,
     multiplierBadge: (multiplier: number, count: number) => `${multiplier}× · ${jankenTime(count)}`,
-    multiplierNote: "Multiplier after a ☆3 clear",
+    multiplierNote: "Multiplier after a 3★ clear",
     scoreResult: (score: number) => `+${number(score)} points expected`,
     equipmentStepResult: (name: string, have: number, need: number, tier: number) =>
       `${name} ${number(Math.floor(have))} / ${number(need)} → equipment T${tier}`,
@@ -538,7 +538,7 @@ const cardGameEn: CardGameMessages = {
             {
               kind: "p",
               text: [
-                "In battle, you play cards from your hand within the ",
+                "In battle, you play cards from your hand using the ",
                 { b: "Cost" },
                 " refilled each turn. You can attack or protect your team. Cost you don't use is lost at the end of the turn.",
               ],
@@ -547,10 +547,10 @@ const cardGameEn: CardGameMessages = {
               kind: "p",
               text: [
                 "Students stand in the ",
-                { b: "front line" },
+                { b: "front row" },
                 " or the ",
-                { b: "back line" },
-                ", and you can swap them for 1 Cost. When a front-line student uses an EX Skill, the turn ends.",
+                { b: "back row" },
+                ", and you can swap them for 1 Cost. When a front-row student uses an EX Skill, the turn ends.",
               ],
             },
             { kind: "p", text: ["HP doesn't recover after a battle. It only recovers at a rest stage."] },
@@ -626,7 +626,7 @@ const cardGameEn: CardGameMessages = {
     pointer: [
       "In ",
       { b: "Play Plan" },
-      " below, enter how far each game gets to see how many games reach your goal and what rewards to expect.",
+      " below, enter how far each game gets to see how many games it takes to reach your goal and what rewards to expect.",
     ],
   },
   plan: {
@@ -660,7 +660,7 @@ const cardGameEn: CardGameMessages = {
     sweepCount: "Sweeps",
     sweepsDone: "Sweeps already done",
     sweepLocked: "Set one game to a full clear to enter Sweeps",
-    runs: (n) => `${number(n)} ${n === 1 ? "game or Sweep" : "games and Sweeps"}`,
+    runs: (n) => `${number(n)} ${n === 1 ? "game or Sweep" : "games or Sweeps"}`,
   },
   result: {
     title: "Results",
@@ -683,8 +683,8 @@ const cardGameEn: CardGameMessages = {
     axisEnd: (n) => number(n),
     axisLabel: "One block is one game or Sweep",
     markerMission: (run, quantity) =>
-      `Run ${run} · mission reward for ${run === 1 ? "1 game" : `${run} games and Sweeps`}: ${number(quantity)}`,
-    markerFirstClear: (run, quantity) => `Run ${run} · first clear reward of the last stage: ${number(quantity)}`,
+      `Run ${run} · mission reward for ${run === 1 ? "1 game or Sweep" : `${run} games or Sweeps`}: ${number(quantity)}`,
+    markerFirstClear: (run, quantity) => `Run ${run} · first-clear reward of the last stage: ${number(quantity)}`,
     markerPerks: (run, count, total) => `Run ${run} · enough to unlock all ${plural(count, "perk")} (${number(total)})`,
     markerShop: (run, required) =>
       `Run ${run} · enough shop currency for the items picked in the shop calculator (${number(required)})`,

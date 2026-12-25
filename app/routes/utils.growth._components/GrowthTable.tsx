@@ -65,7 +65,7 @@ const messages = defineMessages({
     reorderHint: "Use the up and down arrow keys to reorder.",
     table: "Student growth goals",
     student: "Student",
-    setAll: "Set all",
+    setAll: "Set All",
   },
 });
 

@@ -8,7 +8,7 @@ export type NeedCompositionSegment = { kind: NeedCompositionSegmentKind; amount:
 
 const messages = defineMessages({
   ko: { own: "보유", choiceBox: "선택 상자 사용", universal: "만능 설계도로 대체", shortage: "부족" },
-  en: { own: "Owned", choiceBox: "Choice boxes", universal: "Universal blueprints", shortage: "Short" },
+  en: { own: "Owned", choiceBox: "Choice Boxes", universal: "General Blueprints", shortage: "Short" },
 });
 
 /** What each segment of a requirement stands for, in the bar's order. The detail lists the same names with the counts. */

@@ -52,7 +52,7 @@ const messages = defineMessages({
     required: "Needed",
     enteredTarget: "Target you entered",
     acquired: "Obtained",
-    unobtainable: "Some of this currency can't be obtained",
+    unobtainable: "Can't obtain enough of this currency",
     addStage: (stage: string) => `Add Stage ${stage}`,
     remaining: "Left Over",
     short: "Short",

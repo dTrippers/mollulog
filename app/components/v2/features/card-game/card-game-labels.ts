@@ -58,7 +58,7 @@ export type PerkMissionGroup = { countText: string; resource: CardGameResource; 
 // "1~22회 [크레딧] 200만~600만, 26회 티파티 앨범 수납장 교환 티켓": the perk activation missions, grouped by the
 // resource they pay, each group from its first to its last count and from its smallest to its largest quantity. The
 // screen draws the resource of a group that has an amount as its game image, as the approved prototype does.
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 
 /** How the perk missions write their quantities and counts in each language. */
 const missionText = {

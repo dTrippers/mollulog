@@ -86,7 +86,7 @@ const messages = defineMessages({
     calculator: "Relationship Rank Calculator",
     remove: "Delete",
     menuName: (name: string) => `${name} menu`,
-    removeTitle: "Delete these growth targets?",
+    removeTitle: "Delete this student's growth goals?",
     removeText: "Deleted records can't be recovered.",
     cancel: "Cancel",
   },

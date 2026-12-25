@@ -12,11 +12,11 @@ const messages = defineMessages({
     shortageOnly: "부족 재화만",
   },
   en: {
-    findByName: "Find by name",
+    findByName: "Find by Name",
     namePlaceholder: "Item name",
     rarity: "Rarity",
     ownership: "Stock",
-    shortageOnly: "Short items only",
+    shortageOnly: "Short Items Only",
   },
 });
 

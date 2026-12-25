@@ -67,11 +67,11 @@ const messages = defineMessages({
     toTarget: (target: number | null) => `To Target Rank ${target ?? "-"}`,
     reached: "Reached",
     excess: (exp: string) => `${exp} EXP over`,
-    expLeft: "EXP left",
+    expLeft: "EXP Left",
     coveredLabel: "EXP covered by gifts",
     requiredGifts: "Gifts Needed",
     onHold: "Calculation on hold",
-    preferenceLevel: (level: number) => ` preference level ${level}`,
+    preferenceLevel: (level: number) => `, gift reaction level ${level}`,
     giftCount: (count: string) => `×${count}`,
     visitCount: (count: string) => `×${count}`,
   },
@@ -82,7 +82,7 @@ function requiredGiftName(gift: RelationshipRequiredGift, language: SiteLanguage
   if (language === "ko") return gift.name;
   if (gift.type === "cafe") return "Cafe";
   if (gift.type === "schedule") return "Lessons";
-  return gift.rarity === 4 ? "Advanced Gift" : "Normal Gift";
+  return gift.rarity === 4 ? "3★ Gift" : "2★ Gift";
 }
 
 export type RelationshipResultState = "loading" | "error" | "ready";

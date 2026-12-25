@@ -43,9 +43,9 @@ const messages = defineMessages({
     owned: "Owned",
     count: (count: string) => count,
     universalRate: (tier: number, cost: string, total: number) =>
-      `Replacing 1 T${tier} blueprint takes ${cost} universal ${total === 1 ? "blueprint" : "blueprints"}.`,
+      `Replacing 1 T${tier} blueprint takes ${cost} General ${total === 1 ? "Blueprint" : "Blueprints"}.`,
     universalUsed: (count: string, total: number) =>
-      `${count} universal ${total === 1 ? "blueprint" : "blueprints"} used`,
+      `${count} General ${total === 1 ? "Blueprint" : "Blueprints"} used`,
   },
 });
 

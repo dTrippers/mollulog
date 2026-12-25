@@ -34,12 +34,12 @@ const messages = defineMessages({
     calculating: "Calculating",
     minigame: "Minigame",
     titles: {
-      clue_search: "Clue Search",
-      dice: "Dice",
+      clue_search: "Clue Hunt",
+      dice: "Dice Race",
       card_flip: "Card Shop",
       treasure_hunt: "Treasure Hunt",
-      box_gacha: "Box Gacha",
-      fortune_gacha: "Fortune Gacha",
+      box_gacha: "Prize Exchange",
+      fortune_gacha: "Omikuji",
     },
   },
 });

@@ -35,7 +35,7 @@ const messages = defineMessages({
       `${total} needed · ${students} ${students === 1 ? "student" : "students"}`,
     count: (count: string) => count,
     gap: "(part of the amount couldn't be calculated)",
-    gapNote: "Part of the marked students' amounts couldn't be calculated, so they may be lower than the real ones.",
+    gapNote: "Some amounts for the marked students couldn't be calculated, so they may be lower than the actual amounts.",
   },
 });
 

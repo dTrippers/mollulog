@@ -23,7 +23,7 @@ const messages = defineMessages({
   en: {
     add: "Add student",
     search: "Search by student name",
-    noResults: "No results",
+    noResults: "No results.",
   },
 });
 

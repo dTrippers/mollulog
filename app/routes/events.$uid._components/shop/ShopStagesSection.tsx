@@ -26,6 +26,7 @@ const messages = defineMessages({
     includeFirstClear: "초회 보상 포함",
     stage: (index: string) => `스테이지 ${index}`,
     requiredSweeps: "필요 소탕",
+    requiredSweepsShort: "필요 소탕",
     extraSweeps: "추가 소탕",
     runs: (count: number) => `${formatCount(count)}회`,
     total: (runs: string) => `합계 ${runs}`,
@@ -45,6 +46,8 @@ const messages = defineMessages({
     includeFirstClear: "Include First-Clear Rewards",
     stage: (index: string) => `Stage ${index}`,
     requiredSweeps: "Required Sweeps",
+    // The card on a phone has no room for the full label beside its AP.
+    requiredSweepsShort: "Required",
     extraSweeps: "Extra Sweeps",
     // The label beside each number already says Sweeps.
     runs: (count: number) => formatCount(count),
@@ -56,7 +59,7 @@ const messages = defineMessages({
     dropColumn: "Drops",
     totalLabel: "Total",
     enabledStages: (count: number) => `${formatCount(count)} ${count === 1 ? "stage" : "stages"} included`,
-    extraLabel: (index: string) => `Stage ${index} extra Sweeps`,
+    extraLabel: (index: string) => `Stage ${index}: extra sweeps`,
     bonusName: (name: string) => `${name} (bonus)`,
   },
 });
@@ -110,7 +113,7 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
               <StageDrops plan={plan} stage={stage} />
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[0.8125rem] text-v2-fg-secondary tabular-nums">
-                  {t.requiredSweeps} <b className="font-bold text-v2-fg">{runsKnown ? t.runs(runsOf(stage)) : "—"}</b>
+                  {t.requiredSweepsShort} <b className="font-bold text-v2-fg">{runsKnown ? t.runs(runsOf(stage)) : "—"}</b>
                   {runsKnown ? ` · ${formatCount((runsOf(stage) + extraOf(stage)) * stage.entryAp)} AP` : null}
                 </p>
                 <ExtraRunsInput plan={plan} stage={stage} />

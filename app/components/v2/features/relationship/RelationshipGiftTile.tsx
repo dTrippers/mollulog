@@ -26,8 +26,8 @@ const messages = defineMessages({
     short: " 부족",
   },
   en: {
-    preferenceLevel: (level: number) => `Preference level ${level}`,
-    target: "Goal",
+    preferenceLevel: (level: number) => `Gift reaction level ${level}`,
+    target: "Plan",
     quantityLabel: (name: string) => `Quantity of ${name}`,
     used: "Used",
     owned: "Own",

@@ -72,7 +72,7 @@ const messages = defineMessages({
     noPrice: "No price data",
     nextTier: "Next price tier",
     upTo: (count: number) => `up to ${formatCount(count)}`,
-    from: (count: number) => `from ${formatCount(count)}`,
+    from: (count: number) => `${formatCount(count)}+`,
     between: (start: number, end: number) => `${formatCount(start)}–${formatCount(end)}`,
     total: (count: number) => `Total ${formatCount(count)}`,
     showStudents: (name: string) => `Show students who interact with ${name}`,

@@ -47,7 +47,7 @@ const messages = defineMessages({
     required: (count: string) => `Need ${count}`,
     owned: (count: string) => `Own ${count}`,
     short: "Short",
-    preferenceLevel: (level: number) => `Preference level ${level}`,
+    preferenceLevel: (level: number) => `Gift reaction level ${level}`,
     count: (count: string) => `×${count}`,
     everyStudentLikes: "Every student likes this.",
     findStudent: "Find a student by name",

@@ -72,7 +72,7 @@ const messages = defineMessages({
   en: {
     title: "Resource Planner",
     description: "Manage how many of each item you own and need.",
-    filter: "Search and filters",
+    filter: "Search & Filters",
     filterApplied: "(applied)",
     signInRequired: "Sign in to save.",
     unsupportedMethod: "This request isn't supported.",
@@ -81,7 +81,7 @@ const messages = defineMessages({
     invalidItems: "Check the quantities. Each must be a whole number, 0 or more.",
     nothingChanged: "No owned quantities changed.",
     saveFailed: "Couldn't save your items. Please try again in a moment.",
-    catalogFailed: "Couldn't load the universal blueprint data.",
+    catalogFailed: "Couldn't load the General Blueprint data.",
   },
 });
 

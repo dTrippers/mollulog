@@ -93,7 +93,7 @@ const messages = defineMessages({
     perPlay: "Each",
     needed: "Need",
     roadModes: "Lowest · average · highest of the maps",
-    roadRewardNote: "Only three sets of completion rewards count in Final Rewards. Route rewards are left out.",
+    roadRewardNote: "Only completion rewards for the selected rounds count in Final Rewards. Route rewards are left out.",
     playCount: "Plays",
     diceCount: "Dice Rolls",
     startRound: "Start Round",
