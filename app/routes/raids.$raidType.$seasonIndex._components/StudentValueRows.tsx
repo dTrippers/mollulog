@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { RoundStudentImage } from "~/components/v2/features/students/RoundStudentImage";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import type { RaidPartyStudentMap } from "~/domain/raid-party";
 import { cn } from "~/lib/utils";
 
@@ -14,6 +16,11 @@ export type StudentValueRow = {
   badge?: ReactNode;
 };
 
+const messages = defineMessages({
+  ko: { unknownStudent: "알 수 없는 학생" },
+  en: { unknownStudent: "Unknown student" },
+});
+
 // A student per row: a small round portrait, the name, and a value (share or change) on the right, so no label covers the
 // portrait. A long name wraps instead of being cut. Each row links to the student page.
 export function StudentValueRows({
@@ -25,10 +32,11 @@ export function StudentValueRows({
   allStudents: RaidPartyStudentMap;
   className?: string;
 }) {
+  const t = messages[useSiteLanguage()];
   return (
     <ul className={cn("grid gap-x-4 gap-y-1", className)}>
       {rows.map((row) => {
-        const name = allStudents[row.studentUid]?.name ?? "알 수 없는 학생";
+        const name = allStudents[row.studentUid]?.name || t.unknownStudent;
         return (
           <li key={row.studentUid} className="min-w-0">
             <Link
@@ -40,7 +48,9 @@ export function StudentValueRows({
             >
               <RoundStudentImage studentUid={row.studentUid} size={6} />
               <span className="flex min-w-0 flex-wrap items-center gap-x-1">
-                <span className="break-keep text-v2-fg">{name}</span>
+                <span lang={allStudents[row.studentUid]?.nameLanguage} className="break-keep text-v2-fg">
+                  {name}
+                </span>
                 {row.badge}
               </span>
               <span

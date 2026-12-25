@@ -112,7 +112,11 @@ address, never of a cookie or a header, so each language is indexed on its own.
 - The Worker redirects a page address that ends with a slash to the one without it, so a screen has one address. API,
   sign-in, OAuth, and internal addresses are left alone.
 - `ENGLISH_SITE_PATHS` lists the screens that exist in English. The notice below, indexing, the canonical alternates, and
-  the sitemap follow it.
+  the sitemap follow it. List a page with parameters once, with a `:name` segment for each one, such as
+  `/raids/:raidType/:seasonIndex`. A tab under it has its own entry.
+- A `:name` segment matches any value, so the route's loader is what says whether an address exists: it answers 404 for
+  one that does not, and a 404 is never indexed. A loader that reads a number leniently, such as with `parseInt`,
+  requires a plain number on the English address.
 - Any other `/en` page renders its Korean content in the English shell. `root.tsx` decides it once: it wraps the content
   in `lang="ko"`, makes `useSiteLanguage()` read `ko` inside it, and provides `useUntranslatedPage()`. The shared page
   headers then show the notice under the title, and the root shows it above the content of a page without one. Do not

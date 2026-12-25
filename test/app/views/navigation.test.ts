@@ -5,7 +5,7 @@ import { getAllCoupons } from "~/models/coupon";
 import { getNavigationMenuBadges } from "~/models/navigation-menu-badges";
 import { getPersonalNavigationState } from "~/models/personal-navigation";
 import { getLatestPostTime } from "~/models/post";
-import { getAllRaidSchedules } from "~/models/raid";
+import { getAllRaidSchedules, getEnglishRaidBossNames } from "~/models/raid";
 import { getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 import { getNavigationBarContents } from "~/views/navigation";
 import { getNavigationNowEventCandidates, getNavigationNowRaidCandidates } from "~/views/navigation-now";
@@ -25,7 +25,7 @@ jest.mock("~/views/navigation-now", () => ({
 jest.mock("~/models/coupon", () => ({ getAllCoupons: jest.fn() }));
 jest.mock("~/models/personal-navigation", () => ({ getPersonalNavigationState: jest.fn() }));
 jest.mock("~/models/post", () => ({ getLatestPostTime: jest.fn() }));
-jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn() }));
+jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn(), getEnglishRaidBossNames: jest.fn() }));
 jest.mock("~/models/navigation-menu-badges", () => ({ getNavigationMenuBadges: jest.fn() }));
 jest.mock("~/models/timeline-dates.server", () => ({
   getTimelineContentsByContentTypes: jest.fn(),
@@ -47,6 +47,7 @@ const mockedGetPersonalNavigationState = getPersonalNavigationState as jest.Mock
 const mockedGetNavigationMenuBadges = getNavigationMenuBadges as jest.MockedFunction<typeof getNavigationMenuBadges>;
 const mockedGetLatestPostTime = getLatestPostTime as jest.MockedFunction<typeof getLatestPostTime>;
 const mockedGetAllRaidSchedules = getAllRaidSchedules as jest.MockedFunction<typeof getAllRaidSchedules>;
+const mockedGetEnglishRaidBossNames = getEnglishRaidBossNames as jest.MockedFunction<typeof getEnglishRaidBossNames>;
 const mockedGetAllCoupons = getAllCoupons as jest.MockedFunction<typeof getAllCoupons>;
 const mockedGetTimelineContents = getTimelineContentsByContentTypes as jest.MockedFunction<
   typeof getTimelineContentsByContentTypes
@@ -107,6 +108,45 @@ describe("navigation now card", () => {
       jest.setSystemTime(new Date("2026-12-28T03:00:00.000Z"));
       const later = await getNavigationBarContents(env, false, undefined, ctx);
       expect(later.nowCard.raid).toEqual({ status: "success", data: null });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("names the raid boss in English for an English page only, and fails the raid part when the names fail", async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date("2026-12-22T03:00:00.000Z"));
+      mockedNowRaids.mockResolvedValue([
+        {
+          uid: "r1",
+          raidType: "total_assault",
+          seasonIndex: 89,
+          bossUid: "boss",
+          bossName: "보스",
+          startAt: "2026-12-20T03:00:00.000Z",
+          endAt: "2026-12-27T03:00:00.000Z",
+        },
+      ]);
+      mockedGetEnglishRaidBossNames.mockResolvedValue([{ uid: "boss", name: "Boss" }]);
+
+      const korean = await getNavigationBarContents(env, false, undefined, ctx);
+      expect(korean.nowCard.raid).toMatchObject({ data: { bossName: "보스" } });
+      expect(korean.nowCard.raid).not.toHaveProperty("data.englishBossName");
+      expect(mockedGetEnglishRaidBossNames).not.toHaveBeenCalled();
+
+      const english = await getNavigationBarContents(env, false, undefined, ctx, env, "en");
+      expect(english.nowCard.raid).toMatchObject({ data: { bossName: "보스", englishBossName: "Boss" } });
+
+      const error = new Error("names unavailable");
+      mockedGetEnglishRaidBossNames.mockRejectedValue(error);
+      const failed = await getNavigationBarContents(env, false, undefined, ctx, env, "en");
+      expect(failed.nowCard.raid).toEqual({ status: "error" });
+      expect(failed.nowCard.event).toEqual({ status: "success", data: null });
+      expect(mockedCaptureServerError).toHaveBeenCalledWith(error, {
+        view: "navigation_now_card",
+        part: "raid",
+      });
     } finally {
       jest.useRealTimers();
     }

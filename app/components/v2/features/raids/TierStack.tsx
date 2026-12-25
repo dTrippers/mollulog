@@ -1,12 +1,20 @@
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatShare, TIER_BUCKETS, type TierBucketKey, type TierBucketShare } from "~/domain/raid-season-detail";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+
+const messages = defineMessages({
+  ko: { weapon: "고유무기", myGrowth: "내 학생 성장도" },
+  en: { weapon: "Exclusive Weapon", myGrowth: "Your growth" },
+});
 
 // A growth bucket's name: the exclusive weapon icon and its level, or the star tier.
 export function TierBucketLabel({ bucket }: { bucket: (typeof TIER_BUCKETS)[number] }) {
+  const text = messages[useSiteLanguage()];
   return bucket.weapon !== null ? (
     <span className="inline-flex items-center gap-0.5">
       <img src="/icons/exclusive_weapon.png" alt="" className="size-3 shrink-0" />
-      <span className="sr-only">고유무기 </span>
+      <span className="sr-only">{`${text.weapon} `}</span>
       {bucket.label}
     </span>
   ) : (
@@ -25,6 +33,7 @@ export function TierStack({
   myBucket?: TierBucketKey | null;
   thirdNameClassName?: string;
 }) {
+  const text = messages[useSiteLanguage()];
   // Name the buckets with at least 10% of the appearances, up to three; a spread-out student keeps its largest one.
   const ranked = [...shares].filter((item) => item.share > 0).sort((left, right) => right.share - left.share);
   const major = ranked.filter((item) => item.share >= 0.1).slice(0, 3);
@@ -61,7 +70,7 @@ export function TierStack({
             <span className={cn("size-1.5 rounded-sm", item.bucket.colorClassName)} aria-hidden="true" />
             <TierBucketLabel bucket={item.bucket} />
             <span className="ml-0.5 text-v2-fg-secondary">{formatShare(item.share)}</span>
-            {item.bucket.key === myBucket ? <span className="sr-only">내 학생 성장도</span> : null}
+            {item.bucket.key === myBucket ? <span className="sr-only">{text.myGrowth}</span> : null}
           </span>
         ))}
       </span>
@@ -72,6 +81,7 @@ export function TierStack({
 // The colors of the growth buckets, shown once above the bars that use them. `showOwn` adds the outline that marks the
 // Sensei's own bucket.
 export function TierLegend({ showOwn = true, className }: { showOwn?: boolean; className?: string }) {
+  const text = messages[useSiteLanguage()];
   return (
     <p className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-v2-fg-tertiary", className)}>
       {TIER_BUCKETS.map((bucket) => (
@@ -82,8 +92,8 @@ export function TierLegend({ showOwn = true, className }: { showOwn?: boolean; c
       ))}
       {showOwn ? (
         <span className="inline-flex items-center gap-1">
-          <span className="inline-block size-2.5 rounded-sm ring-[1.5px] ring-v2-fg ring-inset" aria-hidden="true" />내
-          학생 성장도
+          <span className="inline-block size-2.5 rounded-sm ring-[1.5px] ring-v2-fg ring-inset" aria-hidden="true" />
+          {text.myGrowth}
         </span>
       ) : null}
     </p>

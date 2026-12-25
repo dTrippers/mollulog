@@ -8,18 +8,22 @@ import { RaidVideosScreen } from "~/components/v2/features/raids/RaidVideosScree
 import { PanelSheet } from "~/components/v2/layout";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { RemovableChip } from "~/components/v2/primitives/RemovableChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { raidTypeFromParam, raidTypeToParam } from "~/domain/raid";
 import { EXACT_PARTY_SEARCH_PARAM, parseExactParties, partiesContainExactParties } from "~/domain/raid-exact-parties";
 import { canClearWithRecruitedTiers } from "~/domain/raid-formation";
 import { buildRaidPartyStudentMap, type PartySlotView } from "~/domain/raid-party";
 import { getFilterableRaidDifficulties, getRaidDifficultyScoreRange, parseDifficulty } from "~/domain/raid-score";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { defineMessages } from "~/lib/messages";
+import { parseSiteAddress } from "~/lib/site-language";
 import { getRaidDefenseTypeSetByQuery } from "~/models/raid";
 import { getKoreanRaidScheduleByTypeAndSeason } from "~/models/raid-season.server";
 import { getRaidVideoParties, parseVideoSort, RAID_VIDEOS_PAGE_SIZE } from "~/models/raid-videos";
 import { getRaidVideos } from "~/models/raid-videos.server";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
+import { localizeRaidStudents } from "~/views/raid-names";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidVideosPanel from "./raids.$raidType.$seasonIndex._components/RaidVideosPanel";
@@ -29,6 +33,33 @@ import { useRaidVideosFeed } from "./raids.$raidType.$seasonIndex._components/us
 const FILTER_PANEL_ID = "raid-videos-filter";
 // The guide links beside the title, as buttons like every other cross-screen action on the season pages.
 const headerLinkClassName = v2ButtonClassName({ variant: "secondary", size: "sm" });
+
+const messages = defineMessages({
+  ko: {
+    filterAndSort: "필터 및 정렬",
+    filter: "필터",
+    title: "수집 영상",
+    guides: "공략/택틱 영상 →",
+    youtube: "YouTube 검색",
+    classifiedNote: "편성 정보는 자동 분류되어 정확하지 않을 수 있어요.",
+    exactMatch: (count: number) => `${count.toLocaleString()}개 파티가 모두 일치하는 영상`,
+    clearExact: "정확한 편성 해제",
+    noExactVideos: "이 편성의 공략 영상이 없어요",
+    noTeamVideos: "편성 정보가 있는 공략 영상이 없어요",
+  },
+  en: {
+    filterAndSort: "Filters and Sort",
+    filter: "Filters",
+    title: "Collected Videos",
+    guides: "Strategy Videos →",
+    youtube: "Search YouTube",
+    classifiedNote: "Team details are sorted automatically and may be inaccurate.",
+    exactMatch: (count: number) => (count === 1 ? "Videos matching this team" : `Videos matching all ${count} teams`),
+    clearExact: "Clear exact teams",
+    noExactVideos: "There are no strategy videos for this combo.",
+    noTeamVideos: "There are no strategy videos with team details.",
+  },
+});
 
 function createErrorResponse(message: string, status: number) {
   return new Response(JSON.stringify({ error: { message } }), {
@@ -73,7 +104,11 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
     getActiveSensei(env, request),
   ]);
   const recruitedStudentTiers = sensei ? await getRecruitedStudentTiers(env, sensei.id) : {};
-  const allStudents = buildRaidPartyStudentMap(rawAllStudents, studentForms);
+  const allStudents = await localizeRaidStudents(
+    env,
+    buildRaidPartyStudentMap(rawAllStudents, studentForms),
+    parseSiteAddress(url.pathname).language,
+  );
 
   // A season without defense type sets (a JP season created from a notice, before the client import gives its battles)
   // renders the parent's unavailable state instead of this tab, so its videos are not fetched.
@@ -119,6 +154,7 @@ export default function RaidVideos() {
     youtubeSearchUrl,
   } = useOutletContext<RaidPageContext>();
   const { initialData, allStudents, recruitedStudentTiers, hasRecruitedStudentData } = useLoaderData<typeof loader>();
+  const text = messages[useSiteLanguage()];
   const [searchParams, setSearchParams] = useSearchParams();
   const { allVideos, hasMore, isLoading, loadingRef, difficulty, setDifficulty, sort, setSort } = useRaidVideosFeed({
     initialData,
@@ -168,7 +204,7 @@ export default function RaidVideos() {
   };
 
   const filterPanel = (
-    <PanelSheet panelId={FILTER_PANEL_ID} title="필터 및 정렬" Icon={FunnelIcon}>
+    <PanelSheet panelId={FILTER_PANEL_ID} title={text.filterAndSort} Icon={FunnelIcon}>
       <RaidVideosPanel
         difficulty={difficulty}
         filterableDifficulties={filterableDifficulties}
@@ -192,33 +228,35 @@ export default function RaidVideos() {
   return (
     <RaidSeasonFrame
       filterPanel={filterPanel}
-      mobilePanels={[{ panelId: FILTER_PANEL_ID, title: "필터 및 정렬", shortTitle: "필터", Icon: FunnelIcon }]}
+      mobilePanels={[
+        { panelId: FILTER_PANEL_ID, title: text.filterAndSort, shortTitle: text.filter, Icon: FunnelIcon },
+      ]}
     >
       <section aria-labelledby="raid-videos-title" className="flex flex-col gap-v2-block-gap">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <h2 id="raid-videos-title" className="text-lg font-bold text-v2-fg">
-              수집 영상
+              {text.title}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <Link to={timelinesUrl} className={headerLinkClassName}>
-                공략/택틱 영상 →
+                {text.guides}
               </Link>
               {youtubeSearchUrl ? (
                 <a href={youtubeSearchUrl} target="_blank" rel="noopener noreferrer" className={headerLinkClassName}>
-                  YouTube 검색
+                  {text.youtube}
                   <ArrowTopRightOnSquareIcon className="size-3.5" aria-hidden="true" />
                 </a>
               ) : null}
             </div>
           </div>
-          <p className="text-sm text-v2-fg-secondary">편성 정보는 자동 분류되어 정확하지 않을 수 있어요.</p>
+          <p className="text-sm text-v2-fg-secondary">{text.classifiedNote}</p>
         </div>
         {exactParties.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             <RemovableChip
-              label={`${exactParties.length.toLocaleString()}개 파티가 모두 일치하는 영상`}
-              ariaLabel="정확한 편성 해제"
+              label={text.exactMatch(exactParties.length)}
+              ariaLabel={text.clearExact}
               onRemove={() =>
                 setSearchParams(
                   (previous) => {
@@ -242,13 +280,7 @@ export default function RaidVideos() {
           ranksPath={ranksPath}
           raidType={currentRaid.raidType}
           tierBadgeFor={hasRecruitedStudentData ? tierBadgeFor : undefined}
-          emptyText={
-            exactParties.length > 0
-              ? "이 편성의 공략 영상이 없어요"
-              : onlyWithParty
-                ? "편성 정보가 있는 공략 영상이 없어요"
-                : undefined
-          }
+          emptyText={exactParties.length > 0 ? text.noExactVideos : onlyWithParty ? text.noTeamVideos : undefined}
         />
       </section>
     </RaidSeasonFrame>

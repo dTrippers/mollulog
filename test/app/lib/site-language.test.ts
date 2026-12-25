@@ -63,7 +63,35 @@ describe("screens that exist in English", () => {
       "/story/main",
       "/story/mini",
       "/story/group",
+      "/raids",
+      "/raids/:raidType/:seasonIndex",
+      "/raids/:raidType/:seasonIndex/ranks",
+      "/raids/:raidType/:seasonIndex/students",
+      "/raids/:raidType/:seasonIndex/combos",
+      "/raids/:raidType/:seasonIndex/compare",
+      "/raids/:raidType/:seasonIndex/videos",
     ]);
+  });
+
+  it("matches a parameter with exactly one path segment", () => {
+    for (const path of [
+      "/raids/total-assault/80",
+      "/raids/grand-assault/37/",
+      "/raids/total-assault/80/ranks",
+      "/raids/total-assault/80/videos",
+    ]) {
+      expect(isSitePathReady(path, "en")).toBe(true);
+    }
+    for (const path of [
+      "/raids/total-assault",
+      "/raids/total-assault//ranks",
+      "/raids/total-assault/80/nothing",
+      "/raids/total-assault/80/ranks/1",
+      "/raids-next",
+      "/x/raids",
+    ]) {
+      expect(isSitePathReady(path, "en")).toBe(false);
+    }
   });
 
   it("matches the exact screen, with or without a trailing slash", () => {
@@ -76,7 +104,7 @@ describe("screens that exist in English", () => {
   });
 
   it("has every screen in Korean", () => {
-    expect(isSitePathReady("/raids", "ko")).toBe(true);
+    expect(isSitePathReady("/timelines", "ko")).toBe(true);
     expect(isSitePathReady("/", "ko")).toBe(true);
   });
 });
@@ -92,7 +120,7 @@ describe("flows that only run in Korean", () => {
 
 describe("the address to share", () => {
   it.each([
-    ["https://mollulog.net/en/raids?type=elimination#list", "https://mollulog.net/raids?type=elimination#list"],
+    ["https://mollulog.net/en/timelines?type=elimination#list", "https://mollulog.net/timelines?type=elimination#list"],
     ["https://mollulog.net/en", "https://mollulog.net/"],
     ["https://mollulog.net/en/students?q=a", "https://mollulog.net/en/students?q=a"],
     ["https://mollulog.net/raids", "https://mollulog.net/raids"],

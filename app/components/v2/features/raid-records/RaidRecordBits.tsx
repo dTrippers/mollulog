@@ -1,4 +1,5 @@
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   RAID_RANK_TIERS,
   type RaidRankTier,
@@ -10,7 +11,8 @@ import {
   raidRankTier,
 } from "~/domain/raid-record";
 import { cn } from "~/lib/utils";
-import { defenseTypeLocale, terrainLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
+import { terrainLocale } from "~/locales/ko";
 import { bossImageUrl } from "~/models/assets";
 import type { Terrain } from "~/models/content.d";
 import { LiveDot } from "../../primitives/LiveDot";
@@ -50,7 +52,7 @@ export function DefenseTypeLabel({
   return (
     <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", className)}>
       <DefenseStripe defenseType={defenseType} />
-      {defenseTypeLocale[defenseType]}
+      {gameTerms[useSiteLanguage()].defenseType[defenseType]}
     </span>
   );
 }
@@ -132,7 +134,14 @@ export const RANK_STATUS_LABEL: Record<RaidRecordRankStatus, string> = {
   missing: "순위 미입력",
 };
 
+const ENGLISH_RANK_STATUS_LABEL: Record<RaidRecordRankStatus, string> = {
+  provisional: "Provisional",
+  confirmed: "Confirmed",
+  missing: "No rank",
+};
+
 export function RankStatusPill({ status, className }: { status: RaidRecordRankStatus; className?: string }) {
+  const language = useSiteLanguage();
   return (
     <span
       className={cn(
@@ -143,7 +152,7 @@ export function RankStatusPill({ status, className }: { status: RaidRecordRankSt
         className,
       )}
     >
-      {RANK_STATUS_LABEL[status]}
+      {language === "ko" ? RANK_STATUS_LABEL[status] : ENGLISH_RANK_STATUS_LABEL[status]}
     </span>
   );
 }

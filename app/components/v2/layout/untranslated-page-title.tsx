@@ -18,7 +18,6 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/community": { ko: "피드", en: menus.communityFeed.name },
   "/futures": { ko: "미래시", en: menus.futures.name },
   "/events": { ko: "이벤트", en: menus.events.name },
-  "/raids": { ko: "총력전·대결전", en: menus.raids.name },
   "/products/recruit-tickets": { ko: "상품 / 패키지", en: menus.products.name },
   "/coupons": { ko: "쿠폰", en: menus.coupons.name },
   "/planner": { ko: "통합 플래너", en: menus.integratedPlanner.name },

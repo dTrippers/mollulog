@@ -8,6 +8,7 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import {
   aggregateStudentUsage,
@@ -25,7 +26,10 @@ import {
   usageHeatLevel,
 } from "~/domain/raid-portal";
 import { formatInstant } from "~/lib/date-time";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { gameTerms } from "~/locales";
 import type { RaidPortalStudent } from "~/views/raid-portal";
 import {
   BossThumb,
@@ -34,29 +38,76 @@ import {
   defenseName,
   formatMonthDay,
   isKnownDefense,
-  RAID_TYPE_LABEL,
   seasonName,
 } from "./raid-portal-parts";
 
 const PAGE_SIZE = 10;
 const DETAIL_SEASON_CAP = 15;
 
-const PERIOD_OPTIONS: { value: RaidPortalUsagePeriod; label: string }[] = [
-  { value: "next", label: "다가오는 시즌" },
-  { value: "6m", label: "최근 6개월" },
-  { value: "1y", label: "최근 1년" },
-  { value: "2y", label: "최근 2년" },
-];
-const TYPE_OPTIONS: { value: "all" | RaidPortalRaidType; label: string }[] = [
-  { value: "all", label: "전체" },
-  { value: "total_assault", label: "총력전" },
-  { value: "elimination", label: "대결전" },
-];
-const ROLE_OPTIONS: { value: "all" | RaidPortalStudentRole; label: string }[] = [
-  { value: "all", label: "전체" },
-  { value: "striker", label: "스트라이커" },
-  { value: "special", label: "스페셜" },
-];
+const PERIODS: RaidPortalUsagePeriod[] = ["next", "6m", "1y", "2y"];
+const TYPES: RaidPortalRaidType[] = ["total_assault", "elimination"];
+const ROLES: RaidPortalStudentRole[] = ["striker", "special"];
+
+const messages = defineMessages({
+  ko: {
+    title: "학생 출전율",
+    periods: { next: "다가오는 시즌", "6m": "최근 6개월", "1y": "최근 1년", "2y": "최근 2년" },
+    all: "전체",
+    period: "기간",
+    type: "종류",
+    role: "역할",
+    defenseType: "방어 타입",
+    allDefenses: "방어 전체",
+    unknownStudent: "학생 정보 확인 불가",
+    fullName: (name: string, variant: string) => `${name}(${variant})`,
+    forecast: "일정 예상",
+    student: "학생",
+    average: "평균",
+    averageOf: (rate: string) => `평균 ${rate}`,
+    notUsed: "출전 없음",
+    moreSeasons: (count: number) => `나머지 ${count}개 시즌 보기`,
+    studentDetails: "학생 정보",
+    sort: "정렬",
+    byAverage: "평균 출전율순",
+    bySeason: (date: string, boss: string, type: string) => `${date} ${boss} · ${type} 출전율순`,
+    year: (year: string) => `${year}년`,
+    basis: (count: number, range: string) => `${count}개 시즌${range} · 플래티넘 기준`,
+    upcomingBasis: (count: number) => `다가오는 ${count}개 시즌 · 플래티넘 기준`,
+    empty: "조건에 맞는 시즌이 없어요",
+    usedSeasons: (used: number, count: number) => `${used}/${count}개 시즌 출전`,
+    more: (rest: number) => `더 보기 (${rest.toLocaleString("ko-KR")})`,
+  },
+  en: {
+    title: "Student Usage Rate",
+    periods: { next: "Upcoming", "6m": "6 Months", "1y": "1 Year", "2y": "2 Years" },
+    all: "All",
+    period: "Period",
+    type: "Type",
+    role: "Role",
+    defenseType: "Defense Type",
+    allDefenses: "All Defenses",
+    unknownStudent: "Unknown student",
+    fullName: (name: string, variant: string) => `${name} (${variant})`,
+    forecast: "estimated dates",
+    student: "Student",
+    average: "Average",
+    averageOf: (rate: string) => `Avg. ${rate}`,
+    notUsed: "Not used",
+    moreSeasons: (count: number) => (count === 1 ? "Show 1 more season" : `Show ${count} more seasons`),
+    studentDetails: "Student details",
+    sort: "Sort",
+    byAverage: "Average Usage Rate",
+    bySeason: (date: string, boss: string, type: string) => `${date} ${boss} · ${type} Usage Rate`,
+    year: (year: string) => year,
+    basis: (count: number, range: string) =>
+      `${count === 1 ? "1 season" : `${count} seasons`}${range} · Platinum clears`,
+    upcomingBasis: (count: number) =>
+      `${count === 1 ? "1 upcoming season" : `${count} upcoming seasons`} · Platinum clears`,
+    empty: "No seasons match these filters.",
+    usedSeasons: (used: number, count: number) => `Used in ${used}/${count} ${count === 1 ? "season" : "seasons"}`,
+    more: (rest: number) => `Show more (${rest.toLocaleString("en-US")})`,
+  },
+});
 
 // Spelled out so Tailwind sees every class.
 const HEAT_CLASS = [
@@ -102,23 +153,23 @@ function useBoardMode(ref: RefObject<HTMLElement | null>, columnCount: number): 
   return size ? boardModeFor(size.board, size.viewport, columnCount) : "list";
 }
 
-function studentLabel(student: RaidPortalStudent | undefined) {
-  if (!student) return "학생 정보 확인 불가";
+function studentLabel(student: RaidPortalStudent | undefined, language: SiteLanguage) {
+  if (!student) return messages[language].unknownStudent;
   const { name, variant } = splitVisibleStudentName(student.name);
-  return variant ? `${name}(${variant})` : name;
+  return variant ? messages[language].fullName(name, variant) : name;
 }
 
 function yearOf(instant: string, timeZone: string) {
   return formatInstant(instant, { timeZone, format: "YYYY" });
 }
 
-function columnTitle(column: RaidPortalUsageColumn, timeZone: string) {
+function columnTitle(column: RaidPortalUsageColumn, timeZone: string, language: SiteLanguage) {
   const { season } = column;
   const parts = [
-    `${formatMonthDay(season.startAt, timeZone)} ${seasonName(season)} ${bossLabel(season)}`,
-    column.battles.map((battle) => defenseName(battle.defenseType)).join("·"),
+    `${formatMonthDay(season.startAt, timeZone)} ${seasonName(season, language)} ${bossLabel(season, language)}`,
+    column.battles.map((battle) => defenseName(battle.defenseType, language)).join("·"),
   ];
-  if (season.isForecast) parts.push("일정 예상");
+  if (season.isForecast) parts.push(messages[language].forecast);
   return parts.join(" · ");
 }
 
@@ -186,6 +237,8 @@ function BoardHeader({
   onFocus: (key: string | null) => void;
 }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const gap = mode === "dense" ? 2 : 3;
   const yearRow = (
     <AxisRow
@@ -208,7 +261,7 @@ function BoardHeader({
   return (
     <div className="mb-1 grid grid-cols-[1.375rem_minmax(0,13.75rem)_7rem_minmax(0,1fr)] items-end gap-x-2.5 border-b border-v2-divider px-3 pt-1.25 pb-1.5">
       <span />
-      <span className="text-xs text-v2-fg-tertiary">학생</span>
+      <span className="text-xs text-v2-fg-tertiary">{t.student}</span>
       <button
         type="button"
         aria-pressed={focus === null}
@@ -219,7 +272,8 @@ function BoardHeader({
           v2FocusRing,
         )}
       >
-        평균{focus === null ? " ↓" : ""}
+        {t.average}
+        {focus === null ? " ↓" : ""}
       </button>
       <div className="grid min-w-0 gap-0.5">
         {mode === "mid" ? yearRow : null}
@@ -238,7 +292,8 @@ function BoardHeader({
                 key={column.season.key}
                 type="button"
                 aria-pressed={pressed}
-                title={columnTitle(column, timeZone)}
+                lang={column.season.bossNameLanguage}
+                title={columnTitle(column, timeZone, language)}
                 onClick={() => onFocus(pressed ? null : column.season.key)}
                 className={cn(
                   "flex min-w-0 cursor-pointer flex-col items-center gap-0.75 rounded-sm py-0.75 text-[0.625rem] leading-tight text-v2-fg-tertiary tabular-nums hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
@@ -246,7 +301,7 @@ function BoardHeader({
                   v2FocusRing,
                 )}
               >
-                <span className="sr-only">{columnTitle(column, timeZone)}</span>
+                <span className="sr-only">{columnTitle(column, timeZone, language)}</span>
                 {mode === "full" ? (
                   <>
                     <BossThumb bossUid={column.season.bossUid} className="h-8.5 w-[calc(100%-0.375rem)]" />
@@ -256,12 +311,13 @@ function BoardHeader({
                     </span>
                     <span
                       aria-hidden="true"
+                      lang={column.season.bossNameLanguage}
                       className={cn(
                         "max-w-[calc(100%-0.25rem)] truncate text-[0.6875rem]",
                         pressed ? "text-v2-fg" : "text-v2-fg-secondary",
                       )}
                     >
-                      {bossLabel(column.season)}
+                      {bossLabel(column.season, language)}
                     </span>
                     <DefenseMarks defenseTypes={defenseTypes} />
                   </>
@@ -297,6 +353,7 @@ function UsageCells({
   focus: string | null;
 }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
   const gap = mode === "list" ? 1 : mode === "dense" ? 2 : 3;
   return (
     <span
@@ -324,7 +381,8 @@ function UsageCells({
         return (
           <span
             key={column.season.key}
-            title={`${formatMonthDay(column.season.startAt, timeZone)} ${bossLabel(column.season)} ${usage ? formatUsageRate(usage.rate) : "출전 없음"}`}
+            lang={column.season.bossNameLanguage}
+            title={`${formatMonthDay(column.season.startAt, timeZone)} ${bossLabel(column.season, language)} ${usage ? formatUsageRate(usage.rate) : messages[language].notUsed}`}
             className={cn(
               "flex items-center justify-center overflow-hidden text-[0.6875rem] font-semibold text-v2-fg tabular-nums",
               mode === "list" ? "h-2 rounded-[1px]" : mode === "dense" ? "h-6 rounded-[3px]" : "h-6.5 rounded-sm",
@@ -361,6 +419,8 @@ function RowDetail({
   mode: BoardMode;
 }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const cap = showAll ? nearestFirst.length : Math.min(nearestFirst.length, DETAIL_SEASON_CAP);
   const rest = nearestFirst.length - cap;
   return (
@@ -384,7 +444,8 @@ function RowDetail({
                   : formatInstant(column.season.startAt, { timeZone, format: "YY.M.D" })}
               </span>
               <span className="truncate">
-                {seasonName(column.season)} {bossLabel(column.season)}
+                {seasonName(column.season, language)}{" "}
+                <span lang={column.season.bossNameLanguage}>{bossLabel(column.season, language)}</span>
               </span>
               <span className="col-start-2 flex flex-wrap gap-x-3 tabular-nums">
                 {column.battles.map((battle) => {
@@ -416,14 +477,14 @@ function RowDetail({
             onClick={onShowAll}
             className={v2ButtonClassName({ variant: "link", size: "sm", className: "min-h-0 tabular-nums" })}
           >
-            나머지 {rest}개 시즌 보기
+            {t.moreSeasons(rest)}
           </button>
         ) : null}
         <Link
           to={`/students/${row.studentUid}`}
           className={v2ButtonClassName({ variant: "link", size: "sm", className: "min-h-0 gap-0.5" })}
         >
-          학생 정보
+          {t.studentDetails}
           <ChevronRightIcon className="size-3.5" aria-hidden="true" />
         </Link>
       </div>
@@ -441,6 +502,8 @@ function SortSelect({
   onFocus: (key: string | null) => void;
 }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const byYear = new Map<string, RaidPortalUsageColumn[]>();
   for (const column of columns) {
     const year = yearOf(column.season.startAt, timeZone);
@@ -448,7 +511,7 @@ function SortSelect({
   }
   return (
     <label className="flex min-w-0 items-center gap-1.5 text-xs text-v2-fg-tertiary max-[639px]:w-full">
-      <span className="shrink-0">정렬</span>
+      <span className="shrink-0">{t.sort}</span>
       <span className="relative inline-flex min-w-0 max-[639px]:flex-1">
         <select
           value={focus ?? ""}
@@ -458,13 +521,16 @@ function SortSelect({
             v2FocusRing,
           )}
         >
-          <option value="">평균 출전율순</option>
+          <option value="">{t.byAverage}</option>
           {[...byYear].map(([year, items]) => (
-            <optgroup key={year} label={`${year}년`}>
+            <optgroup key={year} label={t.year(year)}>
               {items.map((column) => (
-                <option key={column.season.key} value={column.season.key}>
-                  {formatMonthDay(column.season.startAt, timeZone)} {bossLabel(column.season)} ·{" "}
-                  {RAID_TYPE_LABEL[column.season.raidType]} 출전율순
+                <option key={column.season.key} value={column.season.key} lang={column.season.bossNameLanguage}>
+                  {t.bySeason(
+                    formatMonthDay(column.season.startAt, timeZone),
+                    bossLabel(column.season, language),
+                    gameTerms[language].raidType[column.season.raidType],
+                  )}
                 </option>
               ))}
             </optgroup>
@@ -480,6 +546,7 @@ function SortSelect({
 }
 
 function HeatLegend() {
+  const t = messages[useSiteLanguage()];
   return (
     <span
       aria-hidden="true"
@@ -491,7 +558,7 @@ function HeatLegend() {
       ))}
       <span>100%</span>
       <span className="ml-2 h-2 w-3 rounded-xs bg-v2-canvas inset-ring inset-ring-v2-fg-tertiary/50" />
-      <span>출전 없음</span>
+      <span>{t.notUsed}</span>
     </span>
   );
 }
@@ -517,6 +584,9 @@ export default function RaidPortalStudentUsage({
   now: string;
 }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const terms = gameTerms[language];
   const [filter, setFilter] = useState<UsageState>({ period: "1y", raidType: null, role: null, defenseType: null });
   const [focus, setFocus] = useState<string | null>(null);
   const [openUid, setOpenUid] = useState<string | null>(null);
@@ -566,7 +636,16 @@ export default function RaidPortalStudentUsage({
     count > 0 && !isNext
       ? ` · ${formatInstant(columns[0].season.startAt, { timeZone, format: "YYYY.MM" })} ~ ${formatInstant(columns[count - 1].season.startAt, { timeZone, format: "YYYY.MM" })}`
       : "";
-  const basis = `${isNext ? "다가오는 " : ""}${count}개 시즌${range} · 플래티넘 기준`;
+  const basis = isNext ? t.upcomingBasis(count) : t.basis(count, range);
+  const periodOptions = PERIODS.map((value) => ({ value, label: t.periods[value] }));
+  const typeOptions: { value: "all" | RaidPortalRaidType; label: string }[] = [
+    { value: "all", label: t.all },
+    ...TYPES.map((value) => ({ value, label: terms.raidType[value] })),
+  ];
+  const roleOptions: { value: "all" | RaidPortalStudentRole; label: string }[] = [
+    { value: "all", label: t.all },
+    ...ROLES.map((value) => ({ value, label: terms.role[value] })),
+  ];
   const listEdge = (column: RaidPortalUsageColumn) =>
     isNext
       ? formatMonthDay(column.season.startAt, timeZone)
@@ -575,30 +654,30 @@ export default function RaidPortalStudentUsage({
   return (
     <section aria-labelledby="raid-portal-usage-title">
       <h2 id="raid-portal-usage-title" className="mb-2.5 text-base font-semibold text-v2-fg">
-        학생 출전율
+        {t.title}
       </h2>
       <div className="mb-3 flex flex-wrap items-center gap-x-3.5 gap-y-2">
         <SegmentedControl
-          label="기간"
-          options={PERIOD_OPTIONS}
+          label={t.period}
+          options={periodOptions}
           value={filter.period}
           onChange={(period) => updateFilter({ period })}
         />
         <SegmentedControl
-          label="종류"
-          options={TYPE_OPTIONS}
+          label={t.type}
+          options={typeOptions}
           value={filter.raidType ?? "all"}
           onChange={(value) => updateFilter({ raidType: value === "all" ? null : value })}
         />
         <SegmentedControl
-          label="역할"
-          options={ROLE_OPTIONS}
+          label={t.role}
+          options={roleOptions}
           value={filter.role ?? "all"}
           onChange={(value) => updateFilter({ role: value === "all" ? null : value })}
         />
-        <fieldset aria-label="방어 타입" className="m-0 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0">
+        <fieldset aria-label={t.defenseType} className="m-0 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0">
           <ToggleChip pressed={filter.defenseType === null} onPressedChange={() => updateFilter({ defenseType: null })}>
-            방어 전체
+            {t.allDefenses}
           </ToggleChip>
           {RAID_PORTAL_DEFENSE_TYPES.map((defenseType) => (
             <ToggleChip
@@ -615,7 +694,7 @@ export default function RaidPortalStudentUsage({
       <div ref={boardRef}>
         {count === 0 ? (
           <p className="rounded-lg bg-v2-surface px-3 py-6 text-center text-[0.8125rem] text-v2-fg-tertiary">
-            조건에 맞는 시즌이 없어요
+            {t.empty}
           </p>
         ) : (
           <>
@@ -677,11 +756,14 @@ export default function RaidPortalStudentUsage({
                         <span className="flex min-w-0 items-center gap-2">
                           <RoundStudentImage studentUid={row.studentUid} size="md" />
                           <span className="block min-w-0">
-                            <span className="block truncate text-[0.8125rem] font-semibold text-v2-fg">
-                              {studentLabel(student)}
+                            <span
+                              lang={student?.nameLanguage}
+                              className="block truncate text-[0.8125rem] font-semibold text-v2-fg"
+                            >
+                              {studentLabel(student, language)}
                             </span>
                             <span className="block text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums">
-                              {row.usedSeasonCount}/{count}개 시즌 출전
+                              {t.usedSeasons(row.usedSeasonCount, count)}
                             </span>
                           </span>
                         </span>
@@ -707,7 +789,7 @@ export default function RaidPortalStudentUsage({
                               : formatUsageRate(row.average)}
                             {listFocus ? (
                               <span className="block text-[0.6875rem] font-normal text-v2-fg-tertiary">
-                                평균 {formatUsageRate(row.average)}
+                                {t.averageOf(formatUsageRate(row.average))}
                               </span>
                             ) : null}
                           </span>
@@ -740,7 +822,7 @@ export default function RaidPortalStudentUsage({
                   className: "mt-2 w-full text-v2-fg-secondary tabular-nums",
                 })}
               >
-                더 보기 ({(rows.length - shown.length).toLocaleString("ko-KR")})
+                {t.more(rows.length - shown.length)}
               </button>
             ) : null}
           </>

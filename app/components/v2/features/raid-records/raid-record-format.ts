@@ -1,5 +1,6 @@
 import { formatRaidClearTime, type RaidRecordRaidType, type RaidRecordServer } from "~/domain/raid-record";
 import { formatInstant, formatInstantPeriod } from "~/lib/date-time";
+import type { SiteLanguage } from "~/lib/site-language";
 import { difficultyLocale } from "~/locales/ko";
 
 export const RAID_RECORD_SERVER_LABEL: Record<RaidRecordServer, string> = { kr: "한국 서버", jp: "일본 서버" };
@@ -9,12 +10,12 @@ export const RAID_RECORD_RAID_TYPE_LABEL: Record<RaidRecordRaidType, string> = {
   elimination: "대결전",
 };
 
-export function formatRaidScore(score: number): string {
-  return score.toLocaleString("ko-KR");
+export function formatRaidScore(score: number, language: SiteLanguage = "ko"): string {
+  return score.toLocaleString(language === "ko" ? "ko-KR" : "en-US");
 }
 
-export function formatRaidRank(rank: number): string {
-  return `${rank.toLocaleString("ko-KR")}위`;
+export function formatRaidRank(rank: number, language: SiteLanguage = "ko"): string {
+  return language === "ko" ? `${rank.toLocaleString("ko-KR")}위` : `#${rank.toLocaleString("en-US")}`;
 }
 
 export function formatRaidDifficulty(difficulty: string): string {

@@ -7,6 +7,7 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import {
   averagePartyCount,
@@ -23,27 +24,129 @@ import {
   type StudentUsageChange,
   seasonScreenPath,
 } from "~/domain/raid-season-detail";
+import { buildRaidPartyStudentMap } from "~/domain/raid-party";
 import type { Defense } from "~/graphql/graphql";
 import { formatInstant } from "~/lib/date-time";
 import { fetchClearTimeDistribution } from "~/lib/ranks/clear-time-distribution";
 import { fetchRaidOverview, type RaidOverview } from "~/lib/ranks/overview";
 import { fetchRangeStats, type RangeStats } from "~/lib/ranks/range-stats";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
+import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { raidTypeLocale, terrainLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
 import type { RaidType } from "~/models/content.d";
 import { getAllStudentsMap } from "~/models/student";
+import { localizeRaidStudents } from "~/views/raid-names";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/RaidUnavailableState";
 import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 import { useRanksData } from "./raids.$raidType.$seasonIndex._components/use-ranks-data";
 
-export const loader = async ({ context, params }: LoaderFunctionArgs) => {
+const messages = defineMessages({
+  ko: {
+    title: "시즌 비교",
+    seasons: "비교할 시즌",
+    loadFailed: (message: string) => `통계를 불러오지 못했어요: ${message}`,
+    distributionFailed: (message: string) => `분포를 불러오지 못했어요: ${message}`,
+    seasonNotFound: "비교할 시즌을 찾을 수 없어요",
+    noEarlierSeason: "같은 보스의 이전 시즌이 없어요",
+    noStats: (season: string) => `${season}의 통계 정보가 없어요`,
+    current: "현재",
+    difficultyShare: "난이도 비율",
+    toCurrent: (season: string) => `${season} → 현재`,
+    averagePartyCount: "평균 파티 수",
+    cutlineChange: "컷라인 변화",
+    usageChange: "학생 출전율 변화",
+    basis: "비교 기준",
+    allRecords: "전체 기록",
+    basisOnly: (difficulty: string) => `${difficulty}끼리`,
+    sort: "정렬",
+    sortByChange: "변화폭순",
+    sortByUsage: "현재 출전율순",
+    rising: "상승",
+    falling: "하락",
+    showLess: "접기",
+    showAll: "모두 보기",
+    moverNote: "신규·이탈은 양쪽 시즌의 출전율 상위 목록 기준이에요. 목록 밖 학생은 0%로 계산해요.",
+    fromHint: (season: string, difficulties: string, basis: string) =>
+      `${season} 시즌은 ${difficulties}만 있어서 '${basis}'가 난이도 차이를 뺀 비교예요.`,
+    currentHint: (difficulties: string, basis: string) =>
+      `현재 시즌은 ${difficulties}만 있어서 '${basis}'가 난이도 차이를 뺀 비교예요.`,
+    noClears: "클리어 정보가 없어요",
+    noCutlines: "컷라인 정보가 없어요",
+    noPartyCounts: "파티 수 정보가 없어요",
+    rank: "순위",
+    difficulty: "난이도",
+    parties: (count: string) => `${count}파티`,
+    students: (count: number) => `${count.toLocaleString()}명`,
+    none: "없어요",
+    unknownStudent: "알 수 없는 학생",
+    added: "신규",
+    dropped: "이탈",
+  },
+  en: {
+    title: "Season Comparison",
+    seasons: "Seasons to compare",
+    loadFailed: (message: string) => `Couldn't load the stats: ${message}`,
+    distributionFailed: (message: string) => `Couldn't load the distribution: ${message}`,
+    seasonNotFound: "We couldn't find that season to compare.",
+    noEarlierSeason: "There's no earlier season with this boss.",
+    noStats: (season: string) => `There are no stats for ${season}.`,
+    current: "Current",
+    difficultyShare: "Difficulty Share",
+    toCurrent: (season: string) => `${season} → Current`,
+    averagePartyCount: "Average Team Count",
+    cutlineChange: "Cutoff Changes",
+    usageChange: "Student Usage Changes",
+    basis: "Comparison Basis",
+    allRecords: "All Records",
+    basisOnly: (difficulty: string) => `${difficulty} Only`,
+    sort: "Sort",
+    sortByChange: "Change",
+    sortByUsage: "Current Usage",
+    rising: "Rising",
+    falling: "Falling",
+    showLess: "Show less",
+    showAll: "Show all",
+    moverNote:
+      "New and dropped are based on each season's list of most used students. Students outside the list count as 0%.",
+    fromHint: (season: string, difficulties: string, basis: string) =>
+      `${season} only has ${difficulties} clears, so “${basis}” compares without the difference in difficulty.`,
+    currentHint: (difficulties: string, basis: string) =>
+      `The current season only has ${difficulties} clears, so “${basis}” compares without the difference in difficulty.`,
+    noClears: "No clear data.",
+    noCutlines: "No cutoff data.",
+    noPartyCounts: "No team count data.",
+    rank: "Rank",
+    difficulty: "Difficulty",
+    parties: (count: string) => `${count} teams`,
+    students: (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "student" : "students"}`,
+    none: "None.",
+    unknownStudent: "Unknown student",
+    added: "New",
+    dropped: "Dropped",
+  },
+});
+
+export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   assertRaidSeasonPageType(params.raidType);
-  const rawAllStudents = await getAllStudentsMap(context.cloudflare.env, true);
-  return {
-    studentNames: Object.fromEntries(Object.entries(rawAllStudents).map(([uid, student]) => [uid, student.name])),
-  };
+  const { env } = context.cloudflare;
+  const rawAllStudents = await getAllStudentsMap(env, true);
+  const students = await localizeRaidStudents(
+    env,
+    buildRaidPartyStudentMap(rawAllStudents, {}),
+    parseSiteAddress(new URL(request.url).pathname).language,
+  );
+  const studentNames: Record<string, string> = {};
+  // Only the names that are not in the language of the page.
+  const studentNameLanguages: Record<string, GameTextLanguage> = {};
+  for (const [uid, student] of Object.entries(students)) {
+    studentNames[uid] = student.name;
+    if (student.nameLanguage) studentNameLanguages[uid] = student.nameLanguage;
+  }
+  return { studentNames, studentNameLanguages };
 };
 
 // Each mover list shows this many students until 모두 보기.
@@ -55,8 +158,9 @@ type SeasonRaid = RaidPageContext["allRaids"][number];
 type MoverSort = "delta" | "current";
 
 // "총력전 #89" or "대결전 #32".
-function seasonShortLabel(raid: { raidType: string; seasonIndex: number }): string {
-  return `${raidTypeLocale[raid.raidType as keyof typeof raidTypeLocale] ?? raid.raidType} #${raid.seasonIndex}`;
+function seasonShortLabel(raid: { raidType: string; seasonIndex: number }, language: SiteLanguage): string {
+  const { raidType } = gameTerms[language];
+  return `${raidType[raid.raidType as keyof typeof raidType] ?? raid.raidType} #${raid.seasonIndex}`;
 }
 
 export default function RaidCompare() {
@@ -64,6 +168,8 @@ export default function RaidCompare() {
   const { currentRaid, allRaids, defenseType, raidPath, defenseQuery } = page;
   const [searchParams] = useSearchParams();
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
+  const text = messages[language];
 
   // Every other hosting of the boss with the same defense type, 총력전 and 대결전 alike, newest first.
   const history = useMemo(
@@ -111,7 +217,7 @@ export default function RaidCompare() {
         ))}
       </div>
     ) : recordedHistory.length > 0 ? (
-      <ul aria-label="비교할 시즌" className="relative flex gap-2 overflow-x-auto pb-1">
+      <ul aria-label={text.seasons} className="relative flex gap-2 overflow-x-auto pb-1">
         {/* The season on screen comes first, marked, so the strip reads as "this one against which". */}
         <li className="shrink-0">
           <div aria-current="true" className="flex min-w-[8.25rem] flex-col gap-1 rounded-lg bg-v2-inset px-2.5 py-2">
@@ -148,19 +254,19 @@ export default function RaidCompare() {
   if (currentSeason === null) {
     body = <RaidUnavailableState />;
   } else if (seasonOverviews.status === "error") {
-    body = <StatusNotice tone="danger">{`통계를 불러오지 못했어요: ${seasonOverviews.message}`}</StatusNotice>;
+    body = <StatusNotice tone="danger">{text.loadFailed(seasonOverviews.message)}</StatusNotice>;
   } else if (!seasonOverviews.data) {
     body = <SeasonComparisonSkeleton />;
   } else if (!fromRaid) {
     body = (
       <p className="rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
-        {fromUid ? "비교할 시즌을 찾을 수 없어요" : "같은 보스의 이전 시즌이 없어요"}
+        {fromUid ? text.seasonNotFound : text.noEarlierSeason}
       </p>
     );
   } else if (!fromRaid.jpSchedule || !currentOverview || !fromOverview) {
     body = (
       <p className="rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
-        {`${seasonShortLabel(fromRaid)}의 통계 정보가 없어요`}
+        {text.noStats(seasonShortLabel(fromRaid, language))}
       </p>
     );
   } else {
@@ -183,7 +289,7 @@ export default function RaidCompare() {
       <div className="flex flex-col gap-v2-group-gap">
         <section aria-labelledby="raid-compare-title" className="flex flex-col gap-v2-block-gap">
           <h2 id="raid-compare-title" className="text-lg font-bold text-v2-fg">
-            시즌 비교
+            {text.title}
           </h2>
           {historyStrip}
         </section>
@@ -217,24 +323,26 @@ function SeasonCardBody({
   timeZone: string;
   current?: boolean;
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   return (
     <>
       <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold whitespace-nowrap text-v2-fg">
-        {seasonShortLabel(raid)}
+        {seasonShortLabel(raid, language)}
         {current ? (
           <span className="inline-flex h-4 items-center rounded-xs bg-v2-accent-subtle px-1 text-[0.625rem] font-bold text-v2-accent">
-            현재
+            {text.current}
           </span>
         ) : null}
       </span>
       <span className="text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums">
-        {`${raid.startAt ? formatInstant(raid.startAt, { timeZone, format: "YYYY/MM/DD" }) : "-"} · ${terrainLocale[raid.terrain]}`}
+        {`${raid.startAt ? formatInstant(raid.startAt, { timeZone, format: "YYYY/MM/DD" }) : "-"} · ${gameTerms[language].terrain[raid.terrain]}`}
       </span>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.6875rem] whitespace-nowrap text-v2-fg-secondary">
         {raid.defenseTypeSets.map((set) => (
           <span key={`${set.primaryDefenseType}:${set.difficulty ?? ""}`} className="inline-flex items-center gap-1">
             <DefenseStripe defenseType={set.primaryDefenseType} className="h-2.5" />
-            {set.difficulty ? difficultyLabel(set.difficulty) : null}
+            {set.difficulty ? difficultyLabel(set.difficulty, language) : null}
           </span>
         ))}
       </span>
@@ -289,7 +397,9 @@ function SeasonComparison({
   fromOverview: RaidOverview;
   defenseType: RaidPageContext["defenseType"];
 }) {
-  const { studentNames } = useLoaderData<typeof loader>();
+  const { studentNames, studentNameLanguages } = useLoaderData<typeof loader>();
+  const language = useSiteLanguage();
+  const text = messages[language];
   const raidType = currentRaid.raidType as RaidType;
   const fromRaidType = fromRaid.raidType as RaidType;
   const seasonsKey = `${raidType}:${currentSeason}:${fromRaidType}:${fromSeason}:${defenseType}`;
@@ -314,8 +424,8 @@ function SeasonComparison({
     ]),
   );
 
-  const fromShort = seasonShortLabel(fromRaid);
-  const currentShort = seasonShortLabel(currentRaid);
+  const fromShort = seasonShortLabel(fromRaid, language);
+  const currentShort = seasonShortLabel(currentRaid, language);
 
   // Comparing within one difficulty takes the difficulty mix out of the student comparison. Offered when both seasons
   // cleared a difficulty and the seasons are not both that one difficulty alone.
@@ -339,11 +449,13 @@ function SeasonComparison({
   // A season with fewer cleared difficulties explains why the 끼리 basis differs from 전체 기록.
   let basisHint: string | null = null;
   if (activeBasis === "all" && basisOptions.length > 0) {
-    const basisName = `'${difficultyLabel(basisOptions[0])}끼리'`;
+    const basisName = text.basisOnly(difficultyLabel(basisOptions[0], language));
+    const listOf = (difficulties: string[]) =>
+      difficulties.map((difficulty) => difficultyLabel(difficulty, language)).join(language === "ko" ? "·" : " and ");
     if (fromDifficulties.length < currentDifficulties.length) {
-      basisHint = `${fromShort} 시즌은 ${fromDifficulties.map(difficultyLabel).join("·")}만 있어서 ${basisName}가 난이도 차이를 뺀 비교예요.`;
+      basisHint = text.fromHint(fromShort, listOf(fromDifficulties), basisName);
     } else if (currentDifficulties.length < fromDifficulties.length) {
-      basisHint = `현재 시즌은 ${currentDifficulties.map(difficultyLabel).join("·")}만 있어서 ${basisName}가 난이도 차이를 뺀 비교예요.`;
+      basisHint = text.currentHint(listOf(currentDifficulties), basisName);
     }
   }
 
@@ -353,12 +465,12 @@ function SeasonComparison({
           line. */}
       <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex min-w-0 flex-col gap-v2-block-gap">
-          <CompareCard title="난이도 비율" subtitle={`${fromShort} → 현재`}>
+          <CompareCard title={text.difficultyShare} subtitle={text.toCurrent(fromShort)}>
             <DifficultyShareRows currentLevels={currentLevels} fromLevels={fromLevels} />
           </CompareCard>
-          <CompareCard title="평균 파티 수">
+          <CompareCard title={text.averagePartyCount}>
             {stats.status === "error" ? (
-              <p className="text-xs text-v2-fg-tertiary">{`통계를 불러오지 못했어요: ${stats.message}`}</p>
+              <p className="text-xs text-v2-fg-tertiary">{text.loadFailed(stats.message)}</p>
             ) : !stats.data ? (
               <Skeleton className="h-28 w-full rounded-md" />
             ) : (
@@ -366,9 +478,9 @@ function SeasonComparison({
             )}
           </CompareCard>
         </div>
-        <CompareCard title="컷라인 변화">
+        <CompareCard title={text.cutlineChange}>
           {distributions.status === "error" ? (
-            <p className="text-xs text-v2-fg-tertiary">{`분포를 불러오지 못했어요: ${distributions.message}`}</p>
+            <p className="text-xs text-v2-fg-tertiary">{text.distributionFailed(distributions.message)}</p>
           ) : !distributions.data ? (
             <Skeleton className="h-28 w-full rounded-md" />
           ) : (
@@ -379,11 +491,13 @@ function SeasonComparison({
                 cutlines: currentOverview.cutlines,
                 bands: distributions.data[0].bands,
                 includePlatinumCut: raidType === "total_assault",
+                language,
               })}
               previous={buildDisplayCutlines({
                 cutlines: fromOverview.cutlines,
                 bands: distributions.data[1].bands,
                 includePlatinumCut: fromRaidType === "total_assault",
+                language,
               })}
             />
           )}
@@ -393,18 +507,18 @@ function SeasonComparison({
       <section aria-labelledby="raid-compare-students" className="flex flex-col gap-v2-block-gap">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h2 id="raid-compare-students" className="text-base font-semibold text-v2-fg">
-            학생 출전율 변화
+            {text.usageChange}
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             {basisOptions.length > 0 ? (
               <SegmentedControl
-                label="비교 기준"
+                label={text.basis}
                 size="sm"
                 options={[
-                  { value: "all", label: "전체 기록" },
+                  { value: "all", label: text.allRecords },
                   ...basisOptions.map((difficulty) => ({
                     value: difficulty,
-                    label: `${difficultyLabel(difficulty)}끼리`,
+                    label: text.basisOnly(difficultyLabel(difficulty, language)),
                   })),
                 ]}
                 value={activeBasis}
@@ -412,11 +526,11 @@ function SeasonComparison({
               />
             ) : null}
             <SegmentedControl
-              label="정렬"
+              label={text.sort}
               size="sm"
               options={[
-                { value: "delta", label: "변화폭순" },
-                { value: "current", label: "현재 출전율순" },
+                { value: "delta", label: text.sortByChange },
+                { value: "current", label: text.sortByUsage },
               ]}
               value={sort}
               onChange={setSort}
@@ -424,7 +538,7 @@ function SeasonComparison({
           </div>
         </div>
         {stats.status === "error" ? (
-          <StatusNotice tone="danger">{`통계를 불러오지 못했어요: ${stats.message}`}</StatusNotice>
+          <StatusNotice tone="danger">{text.loadFailed(stats.message)}</StatusNotice>
         ) : !stats.data ? (
           <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-2">
             <Skeleton className="h-72 w-full rounded-lg" />
@@ -439,20 +553,22 @@ function SeasonComparison({
               )}
             >
               <MoverCard
-                title="상승"
+                title={text.rising}
                 tone="up"
                 changes={risers}
                 limit={limit}
                 maxAbsDelta={maxAbsDelta}
                 studentNames={studentNames}
+                studentNameLanguages={studentNameLanguages}
               />
               <MoverCard
-                title="하락"
+                title={text.falling}
                 tone="down"
                 changes={fallers}
                 limit={limit}
                 maxAbsDelta={maxAbsDelta}
                 studentNames={studentNames}
+                studentNameLanguages={studentNameLanguages}
               />
             </div>
             {Math.max(risers.length, fallers.length) > MOVER_COUNT ? (
@@ -464,13 +580,13 @@ function SeasonComparison({
                   v2FocusRing,
                 )}
               >
-                {showAll ? "접기" : "모두 보기"}
+                {showAll ? text.showLess : text.showAll}
               </button>
             ) : null}
           </>
         )}
         <div className="flex flex-col gap-0.5 text-[0.6875rem] text-v2-fg-tertiary">
-          <p>신규·이탈은 양쪽 시즌의 출전율 상위 목록 기준이에요. 목록 밖 학생은 0%로 계산해요.</p>
+          <p>{text.moverNote}</p>
           {basisHint ? <p>{basisHint}</p> : null}
         </div>
       </section>
@@ -511,9 +627,10 @@ function DifficultyShareRows({
   currentLevels: Record<string, number>;
   fromLevels: Record<string, number>;
 }) {
+  const language = useSiteLanguage();
   const changes = compareDifficultyShares(currentLevels, fromLevels);
   if (changes.length === 0) {
-    return <p className="text-xs text-v2-fg-tertiary">클리어 정보가 없어요</p>;
+    return <p className="text-xs text-v2-fg-tertiary">{messages[language].noClears}</p>;
   }
   return (
     <ul className="flex flex-col gap-1.5">
@@ -523,7 +640,7 @@ function DifficultyShareRows({
           <span className="flex items-baseline gap-2 tabular-nums">
             <span className="text-v2-fg-secondary">{`${formatShare(change.previous)} → ${formatShare(change.current)}`}</span>
             <b className={cn("w-14 text-right font-bold", deltaTone(change.delta))}>
-              {formatPercentPointDelta(change.delta)}
+              {formatPercentPointDelta(change.delta, language)}
             </b>
           </span>
         </li>
@@ -543,8 +660,9 @@ function CutlineChangeRows({
   fromLabel: string;
   currentLabel: string;
 }) {
+  const text = messages[useSiteLanguage()];
   if (current.length === 0) {
-    return <p className="text-xs text-v2-fg-tertiary">컷라인 정보가 없어요</p>;
+    return <p className="text-xs text-v2-fg-tertiary">{text.noCutlines}</p>;
   }
   const previousByKey = new Map(previous.map((cutline) => [cutlineMatchKey(cutline), cutline]));
   return (
@@ -553,7 +671,7 @@ function CutlineChangeRows({
         <thead>
           <tr className="text-left text-[0.6875rem] text-v2-fg-tertiary">
             <th scope="col" className="pr-2 pb-1 font-medium whitespace-nowrap sm:pr-3">
-              순위
+              {text.rank}
             </th>
             <th scope="col" className="pr-2 pb-1 text-right font-medium whitespace-nowrap sm:pr-3">
               {fromLabel}
@@ -562,7 +680,7 @@ function CutlineChangeRows({
               {currentLabel}
             </th>
             <th scope="col" className="pb-1 pl-0.5 font-medium whitespace-nowrap sm:pl-1">
-              난이도
+              {text.difficulty}
             </th>
           </tr>
         </thead>
@@ -613,6 +731,7 @@ function PartyCountRows({
   current: SeasonStats;
   previous: SeasonStats;
 }) {
+  const text = messages[useSiteLanguage()];
   const rows = difficulties.flatMap((difficulty) => {
     const currentAverage = averagePartyCount(current.byDifficulty[difficulty]?.partyCounts ?? []);
     if (currentAverage === null) return [];
@@ -620,7 +739,7 @@ function PartyCountRows({
     return [{ difficulty, currentAverage, previousAverage }];
   });
   if (rows.length === 0) {
-    return <p className="text-xs text-v2-fg-tertiary">파티 수 정보가 없어요</p>;
+    return <p className="text-xs text-v2-fg-tertiary">{text.noPartyCounts}</p>;
   }
   return (
     <ul className="flex flex-col gap-1.5">
@@ -634,7 +753,7 @@ function PartyCountRows({
               <span className="text-v2-fg-tertiary">—</span>
             )}
             {" → "}
-            <span className="text-v2-fg">{`${row.currentAverage.toFixed(1)}파티`}</span>
+            <span className="text-v2-fg">{text.parties(row.currentAverage.toFixed(1))}</span>
           </span>
         </li>
       ))}
@@ -649,6 +768,7 @@ function MoverCard({
   limit,
   maxAbsDelta,
   studentNames,
+  studentNameLanguages,
 }: {
   title: string;
   tone: "up" | "down";
@@ -656,14 +776,16 @@ function MoverCard({
   limit: number;
   maxAbsDelta: number;
   studentNames: Record<string, string>;
+  studentNameLanguages: Record<string, GameTextLanguage>;
 }) {
+  const text = messages[useSiteLanguage()];
   return (
     <CompareCard
       title={<span className={tone === "up" ? "text-v2-success" : "text-v2-danger"}>{title}</span>}
-      subtitle={`${changes.length.toLocaleString()}명`}
+      subtitle={text.students(changes.length)}
     >
       {changes.length === 0 ? (
-        <p className="text-xs text-v2-fg-tertiary">없어요</p>
+        <p className="text-xs text-v2-fg-tertiary">{text.none}</p>
       ) : (
         <ul className="-mt-1 flex flex-col">
           {changes.slice(0, limit).map((change) => (
@@ -672,7 +794,8 @@ function MoverCard({
               change={change}
               tone={tone}
               maxAbsDelta={maxAbsDelta}
-              name={studentNames[change.studentUid] ?? "알 수 없는 학생"}
+              name={studentNames[change.studentUid] || text.unknownStudent}
+              nameLanguage={studentNameLanguages[change.studentUid]}
             />
           ))}
         </ul>
@@ -686,12 +809,16 @@ function MoverRow({
   tone,
   maxAbsDelta,
   name,
+  nameLanguage,
 }: {
   change: StudentUsageChange;
   tone: "up" | "down";
   maxAbsDelta: number;
   name: string;
+  nameLanguage?: GameTextLanguage;
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const isNew = change.previous === 0 && change.current > 0;
   const isOut = change.previous > 0 && change.current === 0;
   return (
@@ -701,15 +828,17 @@ function MoverRow({
       </Link>
       <span className="flex min-w-0 flex-col">
         <span className="flex min-w-0 flex-wrap items-center gap-x-1">
-          <span className="break-keep text-[0.8125rem] font-semibold text-v2-fg">{name}</span>
+          <span lang={nameLanguage} className="break-keep text-[0.8125rem] font-semibold text-v2-fg">
+            {name}
+          </span>
           {isNew ? (
             <span className="shrink-0 rounded-xs bg-v2-success-subtle px-1 text-[0.625rem] font-bold text-v2-success">
-              신규
+              {text.added}
             </span>
           ) : null}
           {isOut ? (
             <span className="shrink-0 rounded-xs bg-v2-danger-subtle px-1 text-[0.625rem] font-bold text-v2-danger">
-              이탈
+              {text.dropped}
             </span>
           ) : null}
         </span>
@@ -727,7 +856,7 @@ function MoverRow({
         />
       </span>
       <span className={cn("text-right text-[0.8125rem] font-bold tabular-nums", deltaTone(change.delta))}>
-        {formatPercentPointDelta(change.delta)}
+        {formatPercentPointDelta(change.delta, language)}
       </span>
     </li>
   );

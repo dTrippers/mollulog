@@ -2,6 +2,7 @@ import { selectScheduleSlot } from "@dtrippers/mollulog-sdk";
 import { selectHomeEventSlot } from "~/domain/home-portal";
 import type { TimelineContent } from "~/domain/timeline-content";
 import type { UtcIsoString } from "~/lib/date-time";
+import type { GameText } from "~/lib/game-text";
 
 // The "what is on now" card of the desktop navigation: the home's main event, and the current or next total / grand assault.
 // The card's sources are cached as candidates; the choice by time runs on every request with the request's time.
@@ -27,6 +28,8 @@ export type NavigationNowRaid = {
   bossUid: string;
   // Null when BAQL has no name for the boss in any language.
   bossName: string | null;
+  // The boss name on the English site; only a card read for an English page has it.
+  englishBossName?: GameText;
   startAt: UtcIsoString;
   endAt: UtcIsoString;
   ongoing: boolean;
@@ -45,6 +48,7 @@ export type NavigationNowRaidCandidate = {
   seasonIndex: number;
   bossUid: string;
   bossName: string | null;
+  englishBossName?: GameText;
   startAt: UtcIsoString;
   endAt: UtcIsoString | null;
 };
@@ -82,6 +86,7 @@ export function selectNavigationNowRaid(
     seasonIndex: season.seasonIndex,
     bossUid: season.bossUid,
     bossName: season.bossName,
+    ...(season.englishBossName ? { englishBossName: season.englishBossName } : {}),
     startAt: season.startAt,
     endAt: season.endAt,
     ongoing: slot.ongoing.length > 0,

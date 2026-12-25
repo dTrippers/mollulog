@@ -13,7 +13,7 @@ const LANGUAGE_BASENAMES: Record<SiteLanguage, string> = { ko: "/", en: "/en" };
 /**
  * The screens that exist in English, as site paths. This is the only list: the notice on a page that is still
  * in Korean, indexing, language alternates and the sitemap all follow it. Add a path here once every text on its screen
- * has both languages.
+ * has both languages. A `:name` segment stands for any one segment, so a page with parameters is listed once.
  */
 export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/students",
@@ -26,9 +26,17 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/story/main",
   "/story/mini",
   "/story/group",
+  "/raids",
+  "/raids/:raidType/:seasonIndex",
+  "/raids/:raidType/:seasonIndex/ranks",
+  "/raids/:raidType/:seasonIndex/students",
+  "/raids/:raidType/:seasonIndex/combos",
+  "/raids/:raidType/:seasonIndex/compare",
+  "/raids/:raidType/:seasonIndex/videos",
 ];
 
-const englishSitePaths = new Set(ENGLISH_SITE_PATHS);
+// The list holds path segments and parameter names only, so nothing in it needs escaping.
+const englishSitePath = new RegExp(`^(?:${ENGLISH_SITE_PATHS.join("|").replace(/:[^/|]+/g, "[^/]+")})$`);
 
 /**
  * Pages that are not menus and only work under their Korean address, so their English address leads there:
@@ -65,7 +73,7 @@ export function localizedPath(sitePath: string, language: SiteLanguage): string 
 
 /** Whether the screen at a site path exists in the language. Every screen exists in Korean. */
 export function isSitePathReady(sitePath: string, language: SiteLanguage): boolean {
-  return language === DEFAULT_SITE_LANGUAGE || englishSitePaths.has(withoutTrailingSlash(sitePath));
+  return language === DEFAULT_SITE_LANGUAGE || englishSitePath.test(withoutTrailingSlash(sitePath));
 }
 
 /** Whether an address of another language leads to the Korean address of the same flow. */

@@ -74,6 +74,9 @@ describe("sitemap loader", () => {
       "/story/main",
       "/story/mini",
       "/story/group",
+      "/raids/total-assault/80",
+      "/raids/grand-assault/36",
+      "/raids/unlimit/29",
     ];
     expect(entries.filter((entry) => entry.includes("xhtml:link"))).toHaveLength(english.length * 2);
     const englishLocations = (await sitemapLocations()).filter((location) =>

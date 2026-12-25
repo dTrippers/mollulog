@@ -123,7 +123,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
     const preference = await ctx.tracing.enterSpan("root_preference", () => getPreference(env, request));
     const publicReadEnv = env;
     const [navigationBarContents, siteBanner] = await Promise.all([
-      ctx.tracing.enterSpan("root_nav", () => getNavigationBarContents(env, false, sensei?.id, ctx, publicReadEnv)),
+      ctx.tracing.enterSpan("root_nav", () => getNavigationBarContents(env, false, sensei?.id, ctx, publicReadEnv, language)),
       ctx.tracing.enterSpan("root_site_banner", () => getSiteBanner(publicReadEnv, language, new Date(), ctx)),
     ]);
 

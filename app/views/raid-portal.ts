@@ -12,11 +12,15 @@ import { cacheKey, cacheQuery, fetchLazySourceCached, fetchRouteCached } from "~
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { nowUtcIso } from "~/lib/date-time";
 import { fetchRaidBattleUsage } from "~/lib/ranks/raid-battle-usage";
+import type { GameTextLanguage } from "~/lib/game-text";
+import type { SiteLanguage } from "~/lib/site-language";
 import type { RaidScheduleListItem } from "~/models/raid";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getRaidVideoParties, getVideoDateRange, type RaidVideoItem } from "~/models/raid-videos";
 import { getRaidVideos } from "~/models/raid-videos.server";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
+import { buildRaidPartyStudentMap } from "~/domain/raid-party";
+import { loadRaidBossNaming, localizeRaidStudents, type NamedRaidBoss } from "~/views/raid-names";
 
 const SUPPORTED_RAID_TYPES = new Set<string>(["total_assault", "elimination"]);
 const RECENT_VIDEO_LIMIT = 4;
@@ -39,6 +43,7 @@ export type RaidPortalVideos = {
 
 export type RaidPortalStudent = {
   name: string;
+  nameLanguage?: GameTextLanguage;
   role: string;
   // Whether statistics keyed by this uid belong to a listed student rather than to one of its other forms.
   representative: boolean;
@@ -57,7 +62,7 @@ export type RaidPortalData = {
   students: Record<string, RaidPortalStudent>;
 };
 
-function toPortalSeason(raid: RaidScheduleListItem): RaidPortalSeason | null {
+function toPortalSeason(raid: NamedRaidBoss<RaidScheduleListItem>): RaidPortalSeason | null {
   if (!SUPPORTED_RAID_TYPES.has(raid.raidType) || raid.seasonIndex == null || !raid.startAt) {
     return null;
   }
@@ -70,6 +75,7 @@ function toPortalSeason(raid: RaidScheduleListItem): RaidPortalSeason | null {
     terrain: raid.terrain ?? null,
     bossUid: raid.raidBoss.uid,
     bossName: raid.raidBoss.name ?? null,
+    bossNameLanguage: raid.raidBoss.nameLanguage,
     defenses: raid.defenseTypeSets.flatMap(({ defenseTypes, difficulty }) =>
       defenseTypes.map((defenseType, index) => ({
         defenseType,
@@ -235,15 +241,17 @@ export async function getRaidPortalData(
   env: Env,
   ctx?: ExecutionContext,
   forceRefresh = false,
+  language: SiteLanguage = "ko",
 ): Promise<RaidPortalData> {
   const now = nowUtcIso();
-  const [allSchedules, allStudents, studentForms] = await Promise.all([
+  const [allSchedules, allStudents, studentForms, nameBoss] = await Promise.all([
     // Every season here links to its season page, so a forecast season without a season number is left out.
     getNumberedKoreanRaidSchedules(env, { forceRefresh, ctx }),
     getAllStudentsMap(env, forceRefresh),
     getStudentForms(env),
+    loadRaidBossNaming(env, language),
   ]);
-  const raids = allSchedules.filter((raid) => SUPPORTED_RAID_TYPES.has(raid.raidType));
+  const raids = allSchedules.filter((raid) => SUPPORTED_RAID_TYPES.has(raid.raidType)).map(nameBoss);
   const seasons = raids
     .map(toPortalSeason)
     .filter((season): season is RaidPortalSeason => season !== null)
@@ -267,6 +275,7 @@ export async function getRaidPortalData(
       for (const slot of party.slots) if (slot.studentUid) studentUids.add(slot.studentUid);
     }
   }
+  const namedStudents = await localizeRaidStudents(env, buildRaidPartyStudentMap(allStudents, studentForms), language);
   const students: Record<string, RaidPortalStudent> = {};
   for (const studentUid of studentUids) {
     // Party records and statistics can name a student's other form, which the student catalog leaves out.
@@ -274,7 +283,8 @@ export async function getRaidPortalData(
     const student = form ?? allStudents[studentUid];
     if (student) {
       students[studentUid] = {
-        name: student.name,
+        name: namedStudents[studentUid].name,
+        nameLanguage: namedStudents[studentUid].nameLanguage,
         role: student.role,
         // Usage of other forms stays out until statistics are aggregated by representative student (MLLG-159).
         representative: form === undefined || form.primaryUid === studentUid,

@@ -10,6 +10,8 @@ import { getRecruitmentGuideQuestions } from "~/routes/guide._components/recruit
 import { meta as guideMeta } from "~/routes/guide._index";
 import { meta as recruitmentGuideMeta } from "~/routes/guide.recruitment";
 import { meta as moreMeta } from "~/routes/more._index";
+import { meta as raidPortalMeta } from "~/routes/raids._index";
+import { meta as raidSeasonMeta } from "~/routes/raids.$raidType.$seasonIndex";
 import { storyMessages } from "~/routes/story._components/story-messages";
 import { meta as storyGroupMeta } from "~/routes/story.group";
 import { meta as storyMainMeta } from "~/routes/story.main";
@@ -39,7 +41,11 @@ const SCREEN_META: Record<string, (args: never) => unknown> = {
   "/story/main": storyMainMeta,
   "/story/mini": storyMiniMeta,
   "/story/group": storyGroupMeta,
+  "/raids": raidPortalMeta,
 };
+
+// The season screens of the list are patterns, and all of them take the description of their layout.
+const RAID_SEASON_PATTERN = "/raids/:raidType/:seasonIndex";
 
 function metaOf(pathname: string, language: "ko" | "en"): MetaDescriptor[] {
   const args = { location: { pathname }, matches: [{ id: "root", loaderData: { language } }] };
@@ -48,7 +54,36 @@ function metaOf(pathname: string, language: "ko" | "en"): MetaDescriptor[] {
 
 describe("English screens", () => {
   it("covers every screen of the English list but the student directory", () => {
-    expect(Object.keys(SCREEN_META).sort()).toEqual(ENGLISH_SITE_PATHS.filter((path) => path !== "/students").sort());
+    const covered = ENGLISH_SITE_PATHS.filter((path) => path !== "/students" && !path.startsWith(RAID_SEASON_PATTERN));
+    expect(Object.keys(SCREEN_META).sort()).toEqual(covered.sort());
+  });
+
+  it.each(
+    ENGLISH_SITE_PATHS.filter((path) => path.startsWith(RAID_SEASON_PATTERN)),
+  )("describes %s in each language, with its own canonical address", (pattern) => {
+    const pathname = pattern.replace(":raidType", "total-assault").replace(":seasonIndex", "80");
+    const meta = (language: "ko" | "en") =>
+      raidSeasonMeta({
+        data: {
+          currentRaid: {
+            raidType: "total_assault",
+            seasonIndex: 80,
+            startAt: "2026-05-13T02:00:00.000Z",
+            endAt: "2026-05-19T18:59:59.000Z",
+            raidBoss: { uid: "binah", name: language === "en" ? "Binah" : "비나" },
+          },
+        },
+        location: { pathname },
+        matches: [{ id: "root", loaderData: { language } }],
+      } as never) as MetaDescriptor[];
+    expect(JSON.stringify(meta("en"))).not.toMatch(HANGUL);
+    for (const [language, address] of [
+      ["en", `https://mollulog.net/en${pathname}`],
+      ["ko", `https://mollulog.net${pathname}`],
+    ] as const) {
+      expect(meta(language)).toContainEqual(expect.objectContaining({ rel: "canonical", href: address }));
+      expect(meta(language)).toContainEqual(expect.objectContaining({ rel: "alternate", hrefLang: "en" }));
+    }
   });
 
   // The sign-in notice is an error page with a title only, so it has no address to describe.

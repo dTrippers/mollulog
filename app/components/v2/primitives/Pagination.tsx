@@ -1,6 +1,8 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 import { type FormEvent, type MouseEvent, useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { getV2LinkTransitionProps } from "../layout/screen-transition";
 import { v2FocusRing } from "../layout/styles";
 import { Button } from "./Button";
@@ -60,6 +62,25 @@ const currentClassName =
 const disabledClassName =
   "inline-flex min-h-v2-row-min min-w-v2-row-min items-center justify-center rounded-md px-2 text-v2-fg-disabled disabled:cursor-not-allowed";
 
+const messages = defineMessages({
+  ko: {
+    nav: "페이지",
+    previous: "이전 페이지",
+    next: "다음 페이지",
+    page: (page: number) => `${page}페이지`,
+    jumpLabel: (total: number) => `이동할 페이지 (1–${total})`,
+    jump: "이동",
+  },
+  en: {
+    nav: "Pages",
+    previous: "Previous page",
+    next: "Next page",
+    page: (page: number) => `Page ${page}`,
+    jumpLabel: (total: number) => `Page to go to (1–${total})`,
+    jump: "Go",
+  },
+});
+
 export type PaginationProps = {
   currentPage: number;
   totalPages: number;
@@ -69,6 +90,7 @@ export type PaginationProps = {
 
 export function Pagination({ currentPage, totalPages, getHref }: PaginationProps) {
   const navigate = useNavigate();
+  const text = messages[useSiteLanguage()];
   if (totalPages <= 1) {
     return null;
   }
@@ -77,16 +99,16 @@ export function Pagination({ currentPage, totalPages, getHref }: PaginationProps
   const isLast = currentPage >= totalPages;
 
   return (
-    <nav aria-label="페이지" className="mt-8 flex flex-col items-center gap-3 md:flex-row md:justify-center md:gap-6">
+    <nav aria-label={text.nav} className="mt-8 flex flex-col items-center gap-3 md:flex-row md:justify-center md:gap-6">
       <div className="flex items-center gap-1">
         {isFirst ? (
-          <button type="button" disabled aria-label="이전 페이지" className={disabledClassName}>
+          <button type="button" disabled aria-label={text.previous} className={disabledClassName}>
             <ChevronLeftIcon className="size-5" aria-hidden="true" />
           </button>
         ) : (
           <Link
             to={getHref(currentPage - 1)}
-            aria-label="이전 페이지"
+            aria-label={text.previous}
             className={`${itemClassName} ${v2FocusRing}`}
             {...getV2LinkTransitionProps("crossfade")}
           >
@@ -106,7 +128,7 @@ export function Pagination({ currentPage, totalPages, getHref }: PaginationProps
             <Link
               key={item.page}
               to={getHref(item.page)}
-              aria-label={`${item.page}페이지`}
+              aria-label={text.page(item.page)}
               aria-current={isCurrent ? "page" : undefined}
               className={`${itemClassName} ${isCurrent ? currentClassName : ""} ${item.neighbor ? "max-md:hidden" : ""} ${v2FocusRing}`}
               {...getV2LinkTransitionProps("crossfade")}
@@ -116,13 +138,13 @@ export function Pagination({ currentPage, totalPages, getHref }: PaginationProps
           );
         })}
         {isLast ? (
-          <button type="button" disabled aria-label="다음 페이지" className={disabledClassName}>
+          <button type="button" disabled aria-label={text.next} className={disabledClassName}>
             <ChevronRightIcon className="size-5" aria-hidden="true" />
           </button>
         ) : (
           <Link
             to={getHref(currentPage + 1)}
-            aria-label="다음 페이지"
+            aria-label={text.next}
             className={`${itemClassName} ${v2FocusRing}`}
             {...getV2LinkTransitionProps("crossfade")}
           >
@@ -136,6 +158,7 @@ export function Pagination({ currentPage, totalPages, getHref }: PaginationProps
 }
 
 function PageJumpForm({ totalPages, onJump }: { totalPages: number; onJump: (page: number) => void }) {
+  const text = messages[useSiteLanguage()];
   const inputId = useId();
   const [value, setValue] = useState("");
   const targetPage = parseJumpPage(value, totalPages);
@@ -155,7 +178,7 @@ function PageJumpForm({ totalPages, onJump }: { totalPages: number; onJump: (pag
   return (
     <form className="flex items-center gap-2 text-sm text-v2-fg-tertiary" onSubmit={handleSubmit}>
       <label htmlFor={inputId} className="sr-only">
-        이동할 페이지 (1–{totalPages})
+        {text.jumpLabel(totalPages)}
       </label>
       <input
         id={inputId}
@@ -170,7 +193,7 @@ function PageJumpForm({ totalPages, onJump }: { totalPages: number; onJump: (pag
         / {totalPages}
       </span>
       <Button type="submit" variant="secondary" disabled={targetPage === null}>
-        이동
+        {text.jump}
       </Button>
     </form>
   );

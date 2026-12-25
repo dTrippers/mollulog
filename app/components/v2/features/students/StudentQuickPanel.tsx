@@ -9,8 +9,11 @@ import {
 import { HeartIcon as SolidHeartIcon } from "@heroicons/react/24/solid";
 import type { ReactNode, RefObject } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatThousands } from "~/domain/futures/futures-view-model";
 import type { Attack, Defense } from "~/graphql/graphql";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import type { Role } from "~/models/content.d";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
@@ -27,9 +30,24 @@ export const studentQuickPanelRowClassName = cn(
   v2FocusRing,
 );
 
+const messages = defineMessages({
+  ko: {
+    fullName: (name: string, variant: string) => `${name}(${variant})`,
+    studentPage: "학생부 보기 (평가·통계)",
+    quickView: (name: string) => `${name} 빠른 보기`,
+  },
+  en: {
+    fullName: (name: string, variant: string) => `${name} (${variant})`,
+    studentPage: "Student page (ratings and stats)",
+    quickView: (name: string) => `${name} quick view`,
+  },
+});
+
 type StudentQuickPanelFrameProps = {
   name: string;
   variant?: string | null;
+  // The language of the name and variant, when it is not the language of the page.
+  nameLanguage?: GameTextLanguage;
   attackType?: Attack | null;
   defenseType?: Defense | null;
   role?: Role | null;
@@ -48,6 +66,7 @@ type StudentQuickPanelFrameProps = {
 function StudentQuickPanelFrame({
   name,
   variant = null,
+  nameLanguage,
   attackType,
   defenseType,
   role,
@@ -59,13 +78,18 @@ function StudentQuickPanelFrame({
   onNavigate,
   children,
 }: StudentQuickPanelFrameProps) {
-  const fullName = variant ? `${name}(${variant})` : name;
+  const text = messages[useSiteLanguage()];
+  const fullName = variant ? text.fullName(name, variant) : name;
   const hasHeader = showHeader || Boolean(statusNote);
   return (
     <div className="space-y-2">
       {hasHeader ? (
         <div>
-          {showHeader ? <p className="text-sm font-semibold text-v2-fg">{fullName}</p> : null}
+          {showHeader ? (
+            <p lang={nameLanguage} className="text-sm font-semibold text-v2-fg">
+              {fullName}
+            </p>
+          ) : null}
           {statusNote ? <p className="text-xs text-v2-fg-tertiary">{statusNote}</p> : null}
           {showHeader ? (
             <AttributeStripes className="mt-1" attackType={attackType} defenseType={defenseType} role={role} />
@@ -82,7 +106,7 @@ function StudentQuickPanelFrame({
             {...getV2LinkTransitionProps("forward", onNavigate)}
           >
             <IdentificationIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-            <span className="min-w-0 flex-1">학생부 보기 (평가·통계)</span>
+            <span className="min-w-0 flex-1">{text.studentPage}</span>
             <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
           </Link>
         ) : null}
@@ -105,6 +129,7 @@ export function StudentQuickPanel({
   anchorRef,
   name,
   variant = null,
+  nameLanguage,
   attackType,
   defenseType,
   role,
@@ -122,7 +147,8 @@ export function StudentQuickPanel({
   onSheetExited?: () => void;
 }) {
   const { stacked } = useV2Page();
-  const fullName = variant ? `${name}(${variant})` : name;
+  const text = messages[useSiteLanguage()];
+  const fullName = variant ? text.fullName(name, variant) : name;
   const hasAttributes = Boolean(attackType || defenseType || role);
   const panelOpen = open && !stacked;
   const sheetOpen = open && stacked;
@@ -131,7 +157,7 @@ export function StudentQuickPanel({
     <>
       <Popover
         open={panelOpen}
-        label={`${name} 빠른 보기`}
+        label={text.quickView(name)}
         onClose={onClose}
         returnFocusRef={returnFocusRef}
         anchorRef={anchorRef}
@@ -140,6 +166,7 @@ export function StudentQuickPanel({
         <StudentQuickPanelFrame
           name={name}
           variant={variant}
+          nameLanguage={nameLanguage}
           attackType={attackType}
           defenseType={defenseType}
           role={role}

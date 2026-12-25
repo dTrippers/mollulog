@@ -155,7 +155,9 @@ describe("Google search crawler SEO containment", () => {
 
   it("asks an English address for its own canonical only when the page exists in English", () => {
     expect(requiresSelfCanonical("/students", "en")).toBe(true);
-    expect(requiresSelfCanonical("/raids", "en")).toBe(false);
+    expect(requiresSelfCanonical("/raids", "en")).toBe(true);
+    expect(requiresSelfCanonical("/raids/grand-assault/31", "en")).toBe(true);
+    expect(requiresSelfCanonical("/timelines", "en")).toBe(false);
     expect(requiresSelfCanonical("/students/10000", "en")).toBe(false);
   });
 
@@ -163,7 +165,9 @@ describe("Google search crawler SEO containment", () => {
     expect(isNoindexPage("/@someone", "ko")).toBe(true);
     expect(isNoindexPage("/raids", "ko")).toBe(false);
     expect(isNoindexPage("/students", "en")).toBe(false);
-    expect(isNoindexPage("/raids", "en")).toBe(true);
+    expect(isNoindexPage("/raids", "en")).toBe(false);
+    expect(isNoindexPage("/raids/total-assault/80/students", "en")).toBe(false);
+    expect(isNoindexPage("/timelines", "en")).toBe(true);
     expect(isNoindexPage("/", "en")).toBe(true);
   });
 
