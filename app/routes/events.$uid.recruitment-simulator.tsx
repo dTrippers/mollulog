@@ -21,7 +21,7 @@ import {
   useMediaQuery,
   useStickyTop,
 } from "~/components/v2/features/recruitment-simulator/simulator-hooks";
-import { simulatorMessages } from "~/components/v2/features/recruitment-simulator/simulator-messages";
+import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
 import { useRecruitmentSimulator } from "~/components/v2/features/recruitment-simulator/use-recruitment-simulator";
 import { PageMain } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
@@ -40,7 +40,6 @@ import { getTaggedFreeRecruitmentPulls } from "~/domain/recruitment-notice";
 import { calculateRecruitmentSpending, getPickupStackScope } from "~/domain/recruitment-simulation";
 import { canRunUntilTargets } from "~/domain/recruitment-simulation-session";
 import { buildRecruitmentPoolSnapshotFromBaql, type RecruitmentPoolSnapshot } from "~/domain/recruitment-simulator";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
@@ -51,19 +50,6 @@ import { getAllHistoricalRecruitmentGroupsOrThrow } from "~/models/recruitment";
 import { pageSimulationGroup, pageSimulationPeriod, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { getTimelineContent } from "~/models/timeline-dates.server";
 import { readEnglishSimulator } from "~/views/event-detail-english";
-
-const metaMessages = defineMessages({
-  ko: {
-    title: "모집 시뮬레이션",
-    eventTitle: (name: string) => `${name} - 모집 시뮬레이션`,
-    description: "블루 아카이브 모집 결과를 저장 없이 시뮬레이션해보세요.",
-  },
-  en: {
-    title: "Recruitment Simulator",
-    eventTitle: (name: string) => `${name} - Recruitment Simulator`,
-    description: "Simulate Blue Archive recruitment results without saving anything.",
-  },
-});
 
 // The planner's stacks are what the signed-in user last entered there. A signed-out user has none, and a read that
 // failed is its own state, so the screen never shows it as stacks of 0.
@@ -154,9 +140,9 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData, location, matches }) => {
   const language = metaSiteLanguage(matches);
-  const text = metaMessages[language];
+  const text = recruitmentSimulatorMessages[language].page;
   const name = loaderData?.eventName;
-  const title = name ? text.eventTitle(name) : text.title;
+  const title = name ? text.eventTitle({ name }) : text.title;
   const { description } = text;
   return [
     { title: `${title} | ${SITE_NAMES[language]}` },
@@ -198,7 +184,7 @@ function Section({ order, wide, children }: { order: string; wide?: boolean; chi
 }
 
 export default function EventRecruitmentSimulator() {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const { snapshot, ruleSet, freePulls, plannerStacks } = useLoaderData<typeof loader>();
   if (snapshot.pickupStudents.length === 0) {
     return (
@@ -232,7 +218,7 @@ function RecruitmentSimulatorScreen({
   freePulls: number;
   plannerStacks: PlannerStacksState;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const callCharge = ruleSet === "call_charge_v1";
   const simulator = useRecruitmentSimulator({
     snapshot,
@@ -452,7 +438,7 @@ function RecruitmentSimulatorScreen({
       </div>
 
       <Dialog open={simulator.resetDialogOpen} onClose={simulator.cancelReset} title={t.resetTitle} size="sm">
-        <p className="text-sm text-v2-fg-secondary tabular-nums">{t.resetBody(formatCount(run.total))}</p>
+        <p className="text-sm text-v2-fg-secondary tabular-nums">{t.resetBody({ pulls: formatCount(run.total) })}</p>
         <div className="flex justify-end gap-2">
           <Button onClick={simulator.cancelReset}>{t.cancel}</Button>
           <Button variant="danger" onClick={simulator.confirmReset}>

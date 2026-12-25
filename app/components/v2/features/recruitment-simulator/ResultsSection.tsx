@@ -14,7 +14,7 @@ import { cn } from "~/lib/utils";
 import { SimulatorStudentThumb } from "./SimulatorStudentThumb";
 import { formatCount } from "./simulator-format";
 import { useMediaQuery } from "./simulator-hooks";
-import { simulatorMessages } from "./simulator-messages";
+import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
 
 // How many pull rows stay open under "이전 결과 보기": the latest results, which are the ones being watched.
 const OPEN_ROWS = 5;
@@ -46,12 +46,12 @@ function ResultCard({
   /** The pull that gave the student, who is one of the targets. */
   isTarget: boolean;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const selectedPickup = result.pickup && result.student.uid === pickupUid;
   const label = [
     `★${result.rarity} ${result.student.name}`,
     selectedPickup ? t.pickup : null,
-    result.adjustment ? t.adjustedLabel(result.adjustment) : null,
+    result.adjustment ? t.adjustedLabel({ charge: result.adjustment }) : null,
     result.resetCharge ? t.resetLabel : null,
     isTarget ? t.targetStudent : null,
   ]
@@ -60,7 +60,7 @@ function ResultCard({
   const stackBadge = result.adjustment
     ? result.resetCharge
       ? `${result.adjustment}→0`
-      : t.adjustedBadge(result.adjustment)
+      : t.adjustedBadge({ charge: result.adjustment })
     : result.resetCharge
       ? t.resetBadge
       : null;
@@ -126,7 +126,7 @@ function PullRowView({
   hidden: boolean;
   targetHits: ReadonlyMap<string, number>;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const end = row.start + row.results.length - 1;
   const pickup = snapshot.pickupStudents.find((student) => student.uid === row.pickupUid);
   return (
@@ -171,7 +171,7 @@ function ExchangeRowView({
   pickups: readonly SimulationStudent[];
   onChoose: (rowId: string, uid: string) => void;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   return (
     <div className="rounded-lg bg-v2-accent-subtle p-v2-block-p">
       <h3 className="mb-2.5 text-[0.8125rem] font-bold text-v2-fg tabular-nums">
@@ -225,7 +225,7 @@ export function ResultsSection({
   /** The buttons that begin a run, shown in the empty card on a screen that keeps no floating bar before the first pull. */
   start: ReactNode;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const phone = useMediaQuery("(max-width: 639px)", false);
   const openRows = phone ? OPEN_ROWS_ON_PHONE : OPEN_ROWS;
   const pullRows = useMemo(() => run.rows.filter((row): row is SimulatedPullRow => row.type === "pull"), [run.rows]);

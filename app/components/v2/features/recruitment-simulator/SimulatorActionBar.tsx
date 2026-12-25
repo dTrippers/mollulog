@@ -13,7 +13,7 @@ import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { SimulatorStudentThumb } from "./SimulatorStudentThumb";
 import { formatCount, formatTier3Rate } from "./simulator-format";
-import { simulatorMessages } from "./simulator-messages";
+import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
 
 export type PickupChoice = {
   uid: string;
@@ -36,7 +36,7 @@ function PickupMenu({
   disabled: boolean;
   onChoose: (uid: string) => void;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const active = choices.find((choice) => choice.uid === activeUid);
@@ -51,10 +51,14 @@ function PickupMenu({
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={t.pickupStudentChip(
-          active.name,
-          active.stack ? `${active.stack.label} ${active.stack.value}` : null,
-        )}
+        aria-label={
+          active.stack
+            ? t.pickupStudentChipWithStack({
+                name: active.name,
+                stack: `${active.stack.label} ${active.stack.value}`,
+              })
+            : t.pickupStudentChip({ name: active.name })
+        }
         onClick={() => setOpen((current) => !current)}
         className={cn(
           "flex h-8 max-w-48 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-v2-inset py-0 pr-0.5 pl-1 hover:bg-v2-filled-hover disabled:cursor-not-allowed disabled:opacity-60 sm:gap-1.5 sm:pr-2 v2-interaction-transition",
@@ -106,7 +110,7 @@ function PickupMenu({
           }}
         >
           {choices.map((choice) => {
-            const note = [choice.stack?.label, choice.targetOrder ? t.targetRank(choice.targetOrder) : null]
+            const note = [choice.stack?.label, choice.targetOrder ? t.targetRank({ rank: choice.targetOrder }) : null]
               .filter(Boolean)
               .join(" · ");
             const checked = choice.uid === activeUid;
@@ -155,7 +159,7 @@ function PickupMenu({
 }
 
 function StatusMark({ status, completed }: { status: SessionStatus; completed: boolean }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   if (status === "running") {
     return <ArrowPathIcon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />;
   }
@@ -200,7 +204,7 @@ export function RecruitControls({
   onStop,
   onChoosePickup,
 }: RecruitControlsProps) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const running = status === "running";
   return (
     <div data-recruit-buttons className="flex items-center gap-1 sm:gap-1.5">
@@ -254,7 +258,7 @@ export const SimulatorActionBar = forwardRef<
     className?: string;
   }
 >(function SimulatorActionBar({ total, tier3, spending, status, completed, onReset, className, ...controls }, ref) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const rate = formatTier3Rate(tier3, total);
   return (
     <div
@@ -291,7 +295,7 @@ export const SimulatorActionBar = forwardRef<
                 {formatCount(spending.tickets)}
               </span>
             ) : null}
-            <TooltipButton label={t.tier3Label(rate)} tooltip={t.tier3Tooltip} className="rounded-sm">
+            <TooltipButton label={t.tier3Label({ rate })} tooltip={t.tier3Tooltip} className="rounded-sm">
               ★3 {rate}
             </TooltipButton>
           </div>

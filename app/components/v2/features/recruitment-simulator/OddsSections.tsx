@@ -12,7 +12,7 @@ import {
 import { cn } from "~/lib/utils";
 import { OddsCurve, PositionHistogram } from "./OddsCharts";
 import { formatCount, formatProbability } from "./simulator-format";
-import { simulatorMessages } from "./simulator-messages";
+import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
 
 const PULLS_PER_BIN = 10;
 // The slider starts at the average, a neutral point that is never the trivial 100% at the ceiling; without an average
@@ -23,7 +23,7 @@ const sectionClassName = "rounded-lg bg-v2-surface p-v2-block-p";
 const headingClassName = "text-base font-semibold text-v2-fg";
 
 function EmptyTargets() {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   return (
     <p className="rounded-md bg-v2-inset px-3 py-4 text-center text-sm text-v2-fg-secondary">
       {t.selectTargetsSentence}
@@ -55,7 +55,7 @@ export function OddsSection({
   onCursorChange: (pulls: number) => void;
 }) {
   const language = useSiteLanguage();
-  const t = simulatorMessages[language];
+  const t = recruitmentSimulatorMessages[language];
   if (!odds) {
     return (
       <section className={cn(sectionClassName, "space-y-v2-block-gap")}>
@@ -147,7 +147,7 @@ export function PositionSection({
   completionPulls: number | null;
 }) {
   const language = useSiteLanguage();
-  const t = simulatorMessages[language];
+  const t = recruitmentSimulatorMessages[language];
   if (!odds) {
     return (
       <section className={cn(sectionClassName, "space-y-v2-block-gap")}>

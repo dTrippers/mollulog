@@ -23,7 +23,7 @@ import type { RecruitmentPoolSnapshot, SimulationStudent } from "~/domain/recrui
 import { cn } from "~/lib/utils";
 import { SimulatorStudentThumb } from "./SimulatorStudentThumb";
 import { formatCount } from "./simulator-format";
-import { simulatorMessages } from "./simulator-messages";
+import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
 
 const blockHeadingClassName = "text-[0.8125rem] font-bold text-v2-fg-secondary";
 // Before the first pull the targets are the first thing to do on the screen, so their heading is as large as a section's.
@@ -54,9 +54,9 @@ function TargetCell({
   selectable?: boolean;
   onToggle: () => void;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const selected = index >= 0;
-  const detail = [label, selected ? t.targetRank(index + 1) : null, obtainedAt ? t.obtainedOn(obtainedAt) : null]
+  const detail = [label, selected ? t.targetRank({ rank: index + 1 }) : null, obtainedAt ? t.obtainedOn({ pull: obtainedAt }) : null]
     .filter(Boolean)
     .join(", ");
   return (
@@ -112,7 +112,7 @@ function TargetSearchDialog({
   targets: readonly string[];
   onToggle: (uid: string) => void;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const [query, setQuery] = useState("");
   const normalized = normalizeSearchText(query);
   const found = normalized
@@ -166,7 +166,7 @@ export function TargetsBlock({
   mixedScopes: boolean;
   onToggle: (uid: string) => void;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const [searching, setSearching] = useState(false);
   const candidates = listRecruitmentTargetCandidates(snapshot);
   const pool = candidates.filter((student) => !isPickupTarget(snapshot, student.uid));
@@ -262,7 +262,7 @@ function StackRow({
   pulled: boolean;
   onStartChange: (scope: RecruitmentChargeScope, value: number) => void;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const label = t.stacks[scope];
   const showStart = pulled && startValue !== value;
   return (
@@ -274,7 +274,7 @@ function StackRow({
             {formatCount(value)}
           </span>
         ) : (
-          <StackInput value={value} label={t.startingStackOf(label)} onChange={(next) => onStartChange(scope, next)} />
+          <StackInput value={value} label={t.startingStackOf({ label })} onChange={(next) => onStartChange(scope, next)} />
         )}
       </div>
       <div
@@ -289,7 +289,7 @@ function StackRow({
         <span className="absolute -top-[3px] -bottom-[3px] left-1/2 -ml-px w-0.5 rounded-[1px] bg-v2-fg-tertiary" />
         {showStart ? (
           <span
-            title={t.startingStackValue(startValue)}
+            title={t.startingStackValue({ value: startValue })}
             className="absolute -top-1 -ml-1 size-0 border-4 border-transparent border-t-v2-fg-secondary"
             style={{ left: `${(startValue / CALL_CHARGE_CEILING) * 100}%` }}
           />
@@ -317,7 +317,7 @@ function StackHelpBody({
   pulled: boolean;
   fromPlanner: boolean;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   if (legacy) {
     return <p className="text-sm text-v2-fg-secondary">{t.legacyHelp}</p>;
   }
@@ -336,7 +336,7 @@ function StackHelpBody({
           return (
             <li key={scope} className="flex justify-between gap-4 font-semibold text-v2-fg tabular-nums">
               <span>{t.stacks[scope]}</span>
-              <span>{t.pullsToNext(next, next - stacks[scope])}</span>
+              <span>{t.pullsToNext({ next, pulls: next - stacks[scope] })}</span>
             </li>
           );
         })}
@@ -352,7 +352,7 @@ function StackHelp(
 ) {
   const { open, onOpenChange, ...body } = props;
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const helpLabel = simulatorMessages[useSiteLanguage()].stackHelp;
+  const helpLabel = recruitmentSimulatorMessages[useSiteLanguage()].stackHelp;
   // The panel has nothing to tab to, and it sits at the end of the page, so Tab would carry focus off to the top. It closes
   // the panel and puts focus back on the trigger instead. The panel is a portal, so this is read from the document.
   useEffect(() => {
@@ -414,7 +414,7 @@ export function StacksBlock({
   onHelpOpenChange: (open: boolean) => void;
   onStartChange: (scope: RecruitmentChargeScope, value: number) => void;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const fromPlanner =
     planner.kind === "stacks" && scopes.every((scope) => startStacks[scope] === planner.stacks[scope]);
   return (

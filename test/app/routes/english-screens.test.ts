@@ -1,7 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import type { MetaDescriptor } from "react-router";
 import { feedMessages } from "~/components/v2/features/feed/feed-messages";
-import { simulatorMessages } from "~/components/v2/features/recruitment-simulator/simulator-messages";
 import { getGuideCarryOverRows, getGuideRateGroups } from "~/domain/recruitment-guide";
 import { formatEpisodeRange, formatMainStoryChapterTitle, formatStoryVolumeTitle } from "~/domain/story";
 import { ENGLISH_SITE_PATHS } from "~/lib/site-language";
@@ -13,6 +12,7 @@ import {
   roadPuzzleMessages,
   treasureHuntMessages,
 } from "~/locales/event-shop-messages";
+import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
 import { meta as homeMeta } from "~/routes/_index";
 import { userLayoutMessages } from "~/routes/$username._components/user-layout-messages";
 import { meta as profileMeta } from "~/routes/$username._index";
@@ -427,7 +427,7 @@ describe("English screens", () => {
     for (const messages of [
       storyMessages.en,
       furnitureMessages.en,
-      simulatorMessages.en,
+      recruitmentSimulatorMessages.en,
       boxGachaMessages.en,
       cardFlipMessages.en,
       cardGameMessages.en,

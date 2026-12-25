@@ -1,0 +1,51 @@
+// Written by scripts/build-messages.mjs from messages/*/oauth-consent.json. Do not edit.
+import { defineMessages } from "~/lib/messages";
+
+export const oauthConsentMessages = defineMessages({
+ko: {
+title: "몰루로그 계정으로 로그인",
+beforeLogo: "",
+afterLogo: "계정으로 로그인",
+developer: "개발자",
+redirectHost: "이동할 사이트",
+requestedPermissions: "요청 권한",
+alreadyAllowed: "이미 허용됨",
+cancel: "취소",
+allow: "허용하고 연결",
+signIn: "로그인하고 계속",
+invalidTitle: "연결할 수 없는 요청이에요",
+invalidReasons: {
+unknown_application: "애플리케이션 정보를 확인할 수 없어요.",
+unregistered_redirect: "앱에 등록되지 않은 이동 주소예요.",
+unverified_request: "요청을 확인할 수 없어요.",
+changed_scopes: "요청한 권한이 변경됐어요. 다시 확인해주세요.",
+changed_application: "앱 정보를 확인할 수 없어요.",
+},
+home: "몰루로그 홈",
+inactiveTitle: "이 계정으로는 연결할 수 없어요",
+back: "돌아가기",
+},
+en: {
+title: "Sign in with MolluLog",
+beforeLogo: "Sign in with",
+afterLogo: "",
+developer: "Developer",
+redirectHost: "Redirects to",
+requestedPermissions: "Requested permissions",
+alreadyAllowed: "Already allowed",
+cancel: "Cancel",
+allow: "Allow and connect",
+signIn: "Sign in and continue",
+invalidTitle: "Can't complete this connection",
+invalidReasons: {
+unknown_application: "Couldn't verify the application.",
+unregistered_redirect: "The redirect address isn't registered for this app.",
+unverified_request: "Couldn't verify the request.",
+changed_scopes: "The requested permissions have changed. Please review them again.",
+changed_application: "Couldn't verify the app.",
+},
+home: "MolluLog home",
+inactiveTitle: "This account can't be connected",
+back: "Go back",
+},
+});

@@ -9,7 +9,7 @@ import {
 import { cn } from "~/lib/utils";
 import { formatCount, getAxisTicks, getProbabilityTicks } from "./simulator-format";
 import { useElementWidth } from "./simulator-hooks";
-import { simulatorMessages } from "./simulator-messages";
+import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
 
 const PULLS_PER_BIN = 10;
 const MARGIN = { left: 34, right: 10, top: 14, bottom: 20 };
@@ -56,7 +56,7 @@ export function OddsCurve({
    */
   coloredToCursor?: boolean;
 }) {
-  const t = simulatorMessages[useSiteLanguage()];
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const { ref, width } = useChartWidth();
   const dragging = useRef(false);
   const plotWidth = width - MARGIN.left - MARGIN.right;
@@ -211,7 +211,7 @@ export function PositionHistogram({
   completedAt: number | null;
 }) {
   const language = useSiteLanguage();
-  const t = simulatorMessages[language];
+  const t = recruitmentSimulatorMessages[language];
   const { ref, width } = useChartWidth();
   const height = 120;
   const plotWidth = width - MARGIN.left - MARGIN.right;
@@ -350,9 +350,9 @@ export function PositionHistogram({
         />
       ) : null}
       {completedAt !== null
-        ? marker(Math.min(completedAt, axisMax), t.pulls(formatCount(completedAt)), "hit")
+        ? marker(Math.min(completedAt, axisMax), t.pulls({ count: formatCount(completedAt) }), "hit")
         : pullsMade > 0
-          ? marker(Math.min(pullsMade, axisMax), t.pulls(formatCount(pullsMade)), "now")
+          ? marker(Math.min(pullsMade, axisMax), t.pulls({ count: formatCount(pullsMade) }), "now")
           : null}
     </svg>
   );
