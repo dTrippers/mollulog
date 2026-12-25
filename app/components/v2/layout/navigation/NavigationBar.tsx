@@ -127,7 +127,6 @@ const messages = defineMessages({
     collapseMenu: "메뉴 접기",
     goHome: "몰루로그 홈으로 이동",
     logo: "몰루로그 로고",
-    siteName: "몰루로그",
     desktopMenu: "데스크톱 주요 메뉴",
     mainMenu: "주요 메뉴",
     tabTip: { message: "하단 탭을 자주 쓰는 메뉴로 변경할 수 있어요", action: "바꾸기", close: "탭 설정 안내 닫기" },
@@ -149,7 +148,6 @@ const messages = defineMessages({
     collapseMenu: "Collapse menu",
     goHome: "Go to MolluLog home",
     logo: "MolluLog logo",
-    siteName: "MolluLog",
     desktopMenu: "Desktop main menu",
     mainMenu: "Main menu",
     tabTip: {
@@ -681,7 +679,10 @@ export default function NavigationBar({
               alt={t.logo}
               className="h-9 object-cover"
             />
-            <span className="pt-1 font-ingame text-sm font-light text-v2-fg">{t.siteName}</span>
+            {/* The logo image already reads "MolluLog", so only the Korean site shows its name beside it. */}
+            {language === "ko" ? (
+              <span className="pt-1 font-ingame text-sm font-light text-v2-fg">몰루로그</span>
+            ) : null}
           </Link>
 
           <div className="flex shrink-0 items-center gap-2 px-3 pt-3 pb-2">
