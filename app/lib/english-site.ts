@@ -4,5 +4,5 @@
  * previews and local development have it open. To open it, remove this function and its uses.
  */
 export function isEnglishSiteOpen(): boolean {
-  return import.meta.env.MODE !== "production";
+  return import.meta.env?.MODE !== "production";
 }
