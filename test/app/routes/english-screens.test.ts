@@ -106,7 +106,7 @@ describe("English screens", () => {
     const pathname = "/events/summer-event/recruitment-simulator";
     const meta = (language: "ko" | "en") =>
       simulatorMeta({
-        loaderData: { eventName: language === "en" ? "Summer\nEvent" : "여름 이벤트" },
+        loaderData: { eventName: language === "en" ? "Summer Event" : "여름 이벤트" },
         location: { pathname },
         matches: [{ id: "root", loaderData: { language } }],
       } as never) as MetaDescriptor[];

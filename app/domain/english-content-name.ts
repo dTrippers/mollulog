@@ -1,4 +1,4 @@
-import { type GameText, gameTextValue } from "~/lib/game-text";
+import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { gameTerms } from "~/locales";
 import { pickupGroupTypeLocale } from "~/locales/ko";
 
@@ -29,6 +29,16 @@ export const NAME_UNAVAILABLE = "Name unavailable";
 
 export function contentNameText(segments: ContentNameSegments): string {
   return segments.map((segment) => gameTextValue(segment)).join("");
+}
+
+/**
+ * The name for a page's title and description, which cannot mark a language: null for a name that is Korean or could
+ * not be read, so the page is titled without it.
+ */
+export function contentNameForMeta(segments: ContentNameSegments): string | null {
+  const text = contentNameText(segments);
+  const korean = segments.some((segment) => gameTextLang(segment) === "ko");
+  return korean || text === NAME_UNAVAILABLE ? null : text.replace(/\s+/g, " ");
 }
 
 /** The pickup rows without a recruitment group carry one of these fixed Korean labels. */

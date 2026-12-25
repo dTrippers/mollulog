@@ -48,7 +48,7 @@ jest.mock("~/lib/observability.server", () => ({ getLogger: jest.fn() }));
 jest.mock("~/models/forecast-release-dates.server", () => ({
   getKoreanRecruitmentPoolStudents: jest.fn(),
 }));
-jest.mock("~/models/recruitment", () => ({ getRecruitmentGroupByUid: jest.fn() }));
+jest.mock("~/models/recruitment", () => ({ getAllHistoricalRecruitmentGroupsOrThrow: jest.fn() }));
 jest.mock("~/models/timeline-dates.server", () => ({ getTimelineContent: jest.fn() }));
 jest.mock("~/models/recruitment-pages.server", () => ({
   pageSimulationGroup: jest.fn(),

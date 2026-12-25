@@ -47,7 +47,7 @@ import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import { getLatestPyroxeneOwnedResource } from "~/models/pyroxene-planner";
-import { getRecruitmentGroupByUid } from "~/models/recruitment";
+import { getAllHistoricalRecruitmentGroupsOrThrow } from "~/models/recruitment";
 import { pageSimulationGroup, pageSimulationPeriod, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { getTimelineContent } from "~/models/timeline-dates.server";
 import { readEnglishSimulator } from "~/views/event-detail-english";
@@ -100,7 +100,12 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const plannerStacksRead = readPlannerStacks(env, request, ctx);
 
   const [confirmedGroup, students, callChargeAnchor] = await Promise.all([
-    content.recruitmentGroupUid ? getRecruitmentGroupByUid(env, content.recruitmentGroupUid) : null,
+    // A failed read rejects, so it is an error and not a page that does not exist.
+    content.recruitmentGroupUid
+      ? getAllHistoricalRecruitmentGroupsOrThrow(env).then(
+          (groups) => groups.find(({ uid }) => uid === content.recruitmentGroupUid) ?? null,
+        )
+      : null,
     getKoreanRecruitmentPoolStudents(env),
     getTimelineContent(env, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx }),
   ]);
@@ -138,7 +143,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       : null;
 
   return {
-    eventName: english?.eventName ?? content.name,
+    eventName: english ? english.eventName : content.name,
     snapshot: english?.snapshot ?? snapshot,
     ruleSet,
     // The free recruits the event grants, which the cost of a run does not count.
@@ -150,7 +155,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 export const meta: MetaFunction<typeof loader> = ({ loaderData, location, matches }) => {
   const language = metaSiteLanguage(matches);
   const text = metaMessages[language];
-  const name = language === "en" ? loaderData?.eventName.replace(/\s+/g, " ") : loaderData?.eventName;
+  const name = loaderData?.eventName;
   const title = name ? text.eventTitle(name) : text.title;
   const { description } = text;
   return [

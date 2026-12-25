@@ -14,7 +14,7 @@ import { HintChip } from "~/components/v2/primitives/HintChip";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import type { ContentNameSegments } from "~/domain/english-content-name";
+import { type ContentNameSegments, contentNameForMeta } from "~/domain/english-content-name";
 import { groupEventRecruitments } from "~/domain/event-recruitment-groups";
 import { calendarDayDifference } from "~/domain/home-portal";
 import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
@@ -354,7 +354,14 @@ const RUN_TYPE_TITLES: Record<SiteLanguage, Record<string, string>> = {
   en: { rerun: " Rerun", permanent: " Recap" },
 };
 
-type TitledEvent = Pick<EventLoaderData["eventContent"], "name" | "type" | "runType" | "since" | "confirmed">;
+type TitledEvent = Pick<
+  EventLoaderData["eventContent"],
+  "name" | "nameSegments" | "type" | "runType" | "since" | "confirmed"
+>;
+
+function englishTitleName({ name, nameSegments }: TitledEvent): string | null {
+  return nameSegments ? contentNameForMeta(nameSegments) : name.replace(/\s+/g, " ");
+}
 
 function englishMonth(instant: string): string {
   return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "Asia/Seoul" }).format(
@@ -366,15 +373,17 @@ function englishMonth(instant: string): string {
 // it starts in on the Korean server tell the pages apart in search results. A date still ahead and not announced is 예상,
 // so it does not read as an official schedule. A page of a recruitment alone is not an event.
 function eventPageTitle(event: TitledEvent, now: string, language: SiteLanguage): string {
-  const name = `${event.name.replace(/\s+/g, " ")}${RUN_TYPE_TITLES[language][event.runType ?? ""] ?? ""}`;
+  const runType = RUN_TYPE_TITLES[language][event.runType ?? ""] ?? "";
   const forecast = !event.confirmed && isInstantAfter(event.since, now);
   const recruitmentOnly = event.type === "pickup";
   if (language === "en") {
     const month = `${forecast ? "Expected " : ""}${englishMonth(event.since)}`;
-    return `${name} (${month}) - Blue Archive ${recruitmentOnly ? "Recruitment" : "Event"} Info`;
+    const page = `Blue Archive ${recruitmentOnly ? "Recruitment" : "Event"} Info`;
+    const name = englishTitleName(event);
+    return name ? `${name}${runType} (${month}) - ${page}` : `${page} (${month})`;
   }
   const month = formatInstant(event.since, { timeZone: "Asia/Seoul", format: "YYYY년 M월" });
-  return `${name}(${month}${forecast ? " 예상" : ""}) - 블루 아카이브 ${recruitmentOnly ? "모집" : "이벤트"} 정보`;
+  return `${event.name.replace(/\s+/g, " ")}${runType}(${month}${forecast ? " 예상" : ""}) - 블루 아카이브 ${recruitmentOnly ? "모집" : "이벤트"} 정보`;
 }
 
 // The schedule is the Korean server's, and the description says so.
@@ -387,7 +396,8 @@ function eventPageDescription(event: TitledEvent, now: string, language: SiteLan
       ? `coming to the Korean server in ${month}`
       : `expected on the Korean server in ${month}`;
   const subject = event.type === "pickup" ? "recruitment" : "event";
-  return `Pick-Ups and rewards for the Blue Archive ${subject} "${event.name.replace(/\s+/g, " ")}", ${schedule}.`;
+  const name = englishTitleName(event);
+  return `Pick-Ups and rewards for ${name ? `the Blue Archive ${subject} "${name}"` : `a Blue Archive ${subject}`}, ${schedule}.`;
 }
 
 export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) => {

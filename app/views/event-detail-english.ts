@@ -1,4 +1,4 @@
-import { type ContentNameSegments, contentNameText, NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { type ContentNameSegments, contentNameForMeta, contentNameText, NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import type { RecruitmentPoolSnapshot, SimulationStudent } from "~/domain/recruitment-simulator";
 import { gameTextValue } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
@@ -70,9 +70,10 @@ export async function readEnglishEventLayout(
       unavailable = true;
       return null;
     }),
-    // Only the selector's search reads these, and the Korean names it already has still find a student without them.
+    // Only the selector's search reads these. Without them a search by an English name finds nothing, so the page says so.
     (pickupStudents ? readStudentNames(env) : Promise.resolve(null)).catch((error) => {
       logFailure(env, ctx, error, "students");
+      unavailable = true;
       return null;
     }),
   ]);
@@ -151,42 +152,40 @@ export async function readEnglishEventOverview<Recruitment extends OverviewRecru
 
 /**
  * The names of the recruitment simulator: the event's, and every student of the pool in English, else in Japanese. A
- * student is also found by the Korean name. A failed read leaves the names unavailable.
+ * student is also found by the Korean name. A failed read of the students rejects, as the read of the pool does: a
+ * simulator of unnamed students is of no use. The event's name is for the title only, and is null without one.
  */
 export async function readEnglishSimulator(
   env: Env,
   content: OverviewRow,
   snapshot: RecruitmentPoolSnapshot,
   ctx?: ExecutionContext,
-): Promise<{ eventName: string; snapshot: RecruitmentPoolSnapshot }> {
+): Promise<{ eventName: string | null; snapshot: RecruitmentPoolSnapshot }> {
   const names = createEnglishNameReader(env);
   const [nameRow, students] = await Promise.all([
     names.namer([content]).catch((error) => {
       logFailure(env, ctx, error, "events");
       return null;
     }),
-    readStudentNames(env).catch((error) => {
-      logFailure(env, ctx, error, "students");
-      return null;
-    }),
+    readStudentNames(env),
   ]);
   const named = <Student extends SimulationStudent>(student: Student): Student => {
     const { studentName, studentNameLanguage } = englishStudentName(
       student.uid,
       student.name,
-      students?.names ?? new Map(),
+      students.names,
     );
     return {
       ...student,
       name: studentName,
       nameLanguage: studentNameLanguage,
-      searchNames: [student.name, ...(students?.searchNames.get(student.uid) ?? [])],
+      searchNames: [student.name, ...(students.searchNames.get(student.uid) ?? [])],
     };
   };
   const { tier1, tier2, tier3 } = snapshot.nonPickupStudentsByTier;
 
   return {
-    eventName: contentNameText(nameRow?.(content) ?? [NAME_UNAVAILABLE]),
+    eventName: nameRow ? contentNameForMeta(nameRow(content)) : null,
     snapshot: {
       ...snapshot,
       pickupStudents: snapshot.pickupStudents.map(named),

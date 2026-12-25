@@ -225,6 +225,34 @@ describe("event detail title", () => {
     expect(JSON.stringify(tags)).not.toMatch(/[가-힣]/);
   });
 
+  it.each([
+    [[{ value: "데카그라마톤", language: "ko" }]],
+    [["Name unavailable"]],
+  ])("titles the English page without a name that is Korean only or could not be read", (nameSegments) => {
+    const tags = eventMeta({
+      data: {
+        eventContent: {
+          name: "데카그라마톤",
+          nameSegments,
+          type: "event",
+          runType: "rerun",
+          since: "2026-04-22T02:00:00.000Z",
+          confirmed: true,
+          imageUrl: null,
+        },
+      },
+      location: { pathname: "/events/event-1" },
+      matches: [{ id: "root", loaderData: { language: "en" } }],
+    } as unknown as MetaArgs) as MetaDescriptor[];
+
+    expect(tags).toContainEqual({ title: "Blue Archive Event Info (April 2026) | MolluLog" });
+    expect(tags).toContainEqual({
+      name: "description",
+      content: "Pick-Ups and rewards for a Blue Archive event, on the Korean server in April 2026.",
+    });
+    expect(JSON.stringify(tags)).not.toMatch(/[가-힣]|unavailable/);
+  });
+
   it("says in the English description that the month is the Korean server's, and whether it is expected", () => {
     const describedAs = (since: string, confirmed: boolean) =>
       (
