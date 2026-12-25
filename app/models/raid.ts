@@ -3,6 +3,7 @@ import type { Defense, Difficulty as GraphqlDifficulty } from "~/graphql/graphql
 import { runQuery } from "~/lib/baql";
 import { cacheKey, cacheQuery, fetchSourceCached } from "~/lib/cache";
 import { compareInstantAsc, isInstantAfter, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { type GameText, toGameText } from "~/lib/game-text";
 
 const ALL_RAID_SCHEDULES_CACHE_KEY = cacheKey("source", "raid-schedule", 1, cacheQuery({ region: "gl" }));
 
@@ -175,11 +176,16 @@ export function getRaidSchedule(env: Env, uid: string, forceRefresh = false) {
 }
 
 const allRaidSchedulesQuery = graphql(`
-  query AllRaidSchedules($region: String!, $endAfter: ISO8601DateTime, $raidType: String) {
+  query AllRaidSchedules($region: String!, $endAfter: ISO8601DateTime, $raidType: String, $english: Boolean = false) {
     raidSchedules(region: $region, endAfter: $endAfter, raidType: $raidType) {
       nodes {
         uid raidType seasonIndex region terrain startAt endAt attackType
-        raidBoss { uid name nameJa: name(lang: "ja") }
+        raidBoss {
+          uid
+          name
+          nameJa: name(lang: "ja")
+          localizedName(languages: [en, ja]) @include(if: $english) { language value }
+        }
         defenseTypeSets { difficulty defenseTypes }
         jpSchedule { uid seasonIndex startAt }
       }
@@ -215,6 +221,40 @@ export function getAllRaidSchedules(
     },
     forceRefresh,
   );
+}
+
+/**
+ * The boss names of the English site, keyed by boss uid: BAQL's official English name, else the Japanese one, and null
+ * with neither. Both regions are read, because a boss can be listed under another uid in each.
+ */
+export function getEnglishRaidBossNames(
+  env: Env,
+  forceRefresh = false,
+): Promise<{ uid: string; name: GameText | null }[]> {
+  const fetchNames = async () => {
+    const regions: RaidScheduleRegion[] = ["jp", "gl"];
+    const schedules = await Promise.all(
+      regions.map(async (region) => {
+        const { data, error } = await runQuery(allRaidSchedulesQuery, {
+          region,
+          endAfter: null,
+          raidType: null,
+          english: true,
+        });
+        if (error || !data) {
+          throw error ?? "failed to fetch raid boss names";
+        }
+        return data.raidSchedules.nodes;
+      }),
+    );
+    const names = new Map(
+      schedules.flat().map(({ raidBoss }) => [raidBoss.uid, toGameText(raidBoss.localizedName, "en")] as const),
+    );
+    return [...names].map(([uid, name]) => ({ uid, name }));
+  };
+  return fetchSourceCached(env, cacheKey("source", "raid-boss-name", 1, "all:en"), fetchNames, forceRefresh, {
+    rejectOnForcedRefresh: true,
+  });
 }
 
 export type RaidSchedule = NonNullable<Awaited<ReturnType<typeof getRaidSchedule>>>;

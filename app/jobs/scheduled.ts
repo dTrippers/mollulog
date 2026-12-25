@@ -1,4 +1,3 @@
-import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { getIoWatchdogContext, watchIo } from "~/lib/io-watchdog";
@@ -7,15 +6,17 @@ import { serializeErrorForLogging } from "~/lib/privacy-scrub";
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
 import { isTimeoutError, withTimeout } from "~/lib/with-timeout";
 import { syncEventContentsList } from "~/models/event-content";
-import { getFurnitureCatalogSource } from "~/models/furniture-catalog";
+import { getEnglishFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resource";
 import { getItemCatalogResources } from "~/models/item-catalog";
-import { getMainStories } from "~/models/main-story";
+import { getEnglishMainStories, getMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
-import { collectRaidVideos } from "~/models/raid-video-collection.server";
 import { migrateProvisionalFavorites } from "~/models/provisional-favorite-migration.server";
+import { getEnglishRaidBossNames } from "~/models/raid";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
+import { collectRaidVideos } from "~/models/raid-video-collection.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
+import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { getAllStudentsFavoriteItems } from "~/models/resource";
 import { getCampaignFarmingStages } from "~/models/stage";
 import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/models/student";
@@ -66,7 +67,12 @@ const TIMELINE_AUTO_SYNC_MARKER_KEY = cacheKey(
 );
 
 const YOUTUBE_SYNC_WINDOW_SECONDS = 60 * 60;
-const YOUTUBE_SYNC_MARKER_KEY = cacheKey("source", "cron-youtube-sync", 1, cacheQuery({ name: "youtube-community-posts" }));
+const YOUTUBE_SYNC_MARKER_KEY = cacheKey(
+  "source",
+  "cron-youtube-sync",
+  1,
+  cacheQuery({ name: "youtube-community-posts" }),
+);
 
 async function runSourceRefreshTasks(tasks: Array<() => Promise<unknown>>, errorMessage: string): Promise<void> {
   const errors: unknown[] = [];
@@ -127,11 +133,14 @@ async function refreshForcedSourceCaches(env: Env, ctx?: ExecutionContext): Prom
     () => warmRecruitmentPagesCache(env, true),
     () => warmKoreanRaidCache(env, true, ctx),
     () => getMainStories(env, true),
+    () => getEnglishMainStories(env, true),
     () => getAllStudentsFavoriteItems(env, true),
     () => syncAllTimelineContentsMeta(env, true, { ctx }),
     () => syncEventContentsList(env, true),
     () => getItemCatalogResources(env, true),
     () => getFurnitureCatalogSource(env, true),
+    () => getEnglishFurnitureCatalogSource(env, true),
+    () => getEnglishRaidBossNames(env, true),
     () => getCampaignFarmingStages(env, true),
     () => getRecruitTicketSource(env, true),
   ];

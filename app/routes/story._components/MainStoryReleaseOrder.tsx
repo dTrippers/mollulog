@@ -1,10 +1,13 @@
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { buildReleaseOrder, isUpcomingRelease } from "~/domain/story";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
+import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
 import type { MainStoryVolume } from "~/models/main-story";
-import { StoryListBlock, UpcomingLabel } from "./StoryParts";
+import { StoryListBlock, StoryTitleText, UpcomingLabel } from "./StoryParts";
+import { storyMessages } from "./story-messages";
 
 // The release order view: every part by its date under its year, the date in the left column and 예정 at the row end.
 // The parts without a date come last under 예정, with an empty date cell.
@@ -14,13 +17,21 @@ const yearHeadingClassName =
 
 const releaseRowClassName = "grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-md p-2 text-sm";
 
-export function MainStoryReleaseOrder({ volumes, now }: { volumes: MainStoryVolume[]; now: UtcIsoString }) {
+export function MainStoryReleaseOrder({
+  volumes,
+  now,
+}: {
+  volumes: MainStoryVolume<GameText | null>[];
+  now: UtcIsoString;
+}) {
+  const language = useSiteLanguage();
+  const t = storyMessages[language];
   const timeZone = useDisplayTimeZone();
-  const years = buildReleaseOrder(volumes, timeZone);
+  const years = buildReleaseOrder(volumes, timeZone, language);
   return (
     <div>
       {years.map((group, index) => {
-        const label = group.year === null ? "예정" : `${group.year}년`;
+        const label = group.year === null ? t.upcoming : t.year(group.year);
         return (
           <section key={group.year ?? "upcoming"} aria-label={label}>
             <h2 className={cn(yearHeadingClassName, "mb-2", index > 0 && "mt-5")}>{label}</h2>
@@ -35,11 +46,16 @@ export function MainStoryReleaseOrder({ volumes, now }: { volumes: MainStoryVolu
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs leading-normal text-v2-fg-tertiary">{row.volumeTitle}</div>
+                    <div className="text-xs leading-normal text-v2-fg-tertiary">
+                      <StoryTitleText title={row.volumeTitle} />
+                    </div>
                     <div className="font-medium text-v2-fg">
-                      {row.chapterTitle}
+                      <StoryTitleText title={row.chapterTitle} />
                       {row.partName ? (
-                        <span className="font-normal text-v2-fg-secondary"> ({row.partName})</span>
+                        <span lang={gameTextLang(row.partName)} className="font-normal text-v2-fg-secondary">
+                          {" "}
+                          ({gameTextValue(row.partName)})
+                        </span>
                       ) : null}
                     </div>
                   </div>

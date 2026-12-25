@@ -1,10 +1,17 @@
 import type { ElementType } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { withObjectParticle } from "~/lib/korean";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { HintChip } from "../primitives/HintChip";
 import { getV2LinkTransitionProps, runV2StateTransition } from "./screen-transition";
 import { v2FocusRing } from "./styles";
+
+const messages = defineMessages({
+  ko: { unavailable: (title: string) => `${withObjectParticle(title)} 쓸 수 없어요` },
+  en: { unavailable: (title: string) => `${title} is unavailable` },
+});
 
 export type ScreenTabItem = {
   key: string;
@@ -39,6 +46,7 @@ export function ScreenNavigationItemRenderer({
   responsiveNavigation = false,
   compact = false,
 }: ScreenNavigationItemRendererProps) {
+  const t = messages[useSiteLanguage()];
   const { Icon } = item;
   const className =
     orientation === "horizontal"
@@ -88,11 +96,7 @@ export function ScreenNavigationItemRenderer({
         data-v2-screen-navigation-item={responsiveNavigation ? item.key : undefined}
       >
         {content}
-        <HintChip
-          variant="info"
-          label={`${withObjectParticle(item.text)} 쓸 수 없어요`}
-          description={item.disabledReason}
-        />
+        <HintChip variant="info" label={t.unavailable(item.text)} description={item.disabledReason} />
       </span>
     );
   }

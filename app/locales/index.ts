@@ -11,6 +11,7 @@ type GameTerms = {
   role: SameKeys<typeof ko.roleLocale>;
   terrain: SameKeys<typeof ko.terrainLocale>;
   contentType: SameKeys<typeof ko.contentTypeLocale>;
+  difficulty: SameKeys<typeof ko.difficultyLocale>;
   raidType: SameKeys<typeof ko.raidTypeLocale>;
   timelineContentType: SameKeys<typeof ko.timelineContentTypeLocale>;
   schoolShort: SameKeys<typeof ko.schoolShortLocale>;
@@ -28,6 +29,7 @@ export const gameTerms: Record<SiteLanguage, GameTerms> = {
     role: ko.roleLocale,
     terrain: ko.terrainLocale,
     contentType: ko.contentTypeLocale,
+    difficulty: ko.difficultyLocale,
     raidType: ko.raidTypeLocale,
     timelineContentType: ko.timelineContentTypeLocale,
     schoolShort: ko.schoolShortLocale,
@@ -42,6 +44,7 @@ export const gameTerms: Record<SiteLanguage, GameTerms> = {
     role: en.roleLocale,
     terrain: en.terrainLocale,
     contentType: { ...en.eventTypeLocale, ...en.raidTypeLocale },
+    difficulty: en.difficultyLocale,
     raidType: en.raidTypeLocale,
     timelineContentType: en.timelineContentTypeLocale,
     schoolShort: en.schoolShortLocale,

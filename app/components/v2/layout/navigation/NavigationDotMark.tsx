@@ -7,9 +7,6 @@ export const navigationDotMessages = defineMessages({
   en: { attention: "something new", account: "something to check in your account" },
 });
 
-/** The Korean labels, for screens that only exist in Korean. */
-export const NAVIGATION_DOT_LABELS: Record<NavigationDot, string> = navigationDotMessages.ko;
-
 const DOT_COLOR_CLASS: Record<NavigationDot, string> = {
   attention: "bg-v2-unread",
   account: "bg-v2-account-dot",

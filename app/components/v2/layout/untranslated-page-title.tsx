@@ -13,18 +13,12 @@ const menus = navigationMenuMessages.en.menus;
 // user's screens is the username, so those entries only name the tab. `screenKey` gives the key of a path.
 const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/": { ko: "진행 중인 컨텐츠", en: "Ongoing Content" },
-  "/guide": { ko: "가이드", en: menus.guide.name },
-  "/guide/recruitment": { ko: "모집", en: menus.recruitmentGuide.name },
   "/ai/recruit": { ko: "모집 추천 (β)", en: menus.recruitRecommendation.name },
   "/chat": { ko: "AI 챗봇", en: menus.aiQuestion.name },
   "/community": { ko: "피드", en: menus.communityFeed.name },
   "/futures": { ko: "미래시", en: menus.futures.name },
   "/events": { ko: "이벤트", en: menus.events.name },
   "/raids": { ko: "총력전·대결전", en: menus.raids.name },
-  "/story/main": { ko: "메인 스토리", en: "Main Story" },
-  "/story/mini": { ko: "미니 스토리", en: "Mini Story" },
-  "/story/group": { ko: "그룹 스토리", en: "Group Story" },
-  "/furniture": { ko: "가구 도감", en: menus.furnitureCatalog.name },
   "/products/recruit-tickets": { ko: "상품 / 패키지", en: menus.products.name },
   "/coupons": { ko: "쿠폰", en: menus.coupons.name },
   "/planner": { ko: "통합 플래너", en: menus.integratedPlanner.name },
@@ -35,7 +29,6 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/utils/resources/farming": { ko: "파밍 계산기", en: "Farming Calculator" },
   "/utils/event-shop": { ko: "이벤트 상점 계산기", en: menus.eventShopCalculator.name },
   "/utils/relationship": { ko: "인연 랭크 계산기", en: menus.relationshipCalculator.name },
-  "/utils/raidscore": { ko: "총력전 점수 계산기", en: "Raid Score Calculator" },
   "/scanner/resource": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
   "/scanner/student": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
   "/developers": { ko: "몰루로그 개발자 센터", en: "MolluLog Developer Center" },
@@ -52,9 +45,7 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/edit/connected-apps": { ko: "연결된 애플리케이션", en: "Connected Applications" },
   "/edit/passkey": { ko: "Passkey 관리", en: "Manage Passkeys" },
   "/edit/leave": { ko: "회원 탈퇴", en: "Delete Account" },
-  "/unauthorized": { ko: "로그인 후 이용해주세요.", en: "Please sign in to continue" },
   "/notifications": { ko: "알림 설정", en: menus.notifications.name },
-  "/more": { ko: "더보기", en: menus.more.name },
   "/@username": { ko: "프로필", en: menus.profile.name },
   "/@username/students": { ko: "학생부", en: menus.myStudents.name },
   "/@username/pickups": { ko: "모집 기록", en: menus.pickupHistory.name },
@@ -67,14 +58,16 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
 
 /** The key of a screen above: its site path with the parts that vary replaced. */
 function screenKey(sitePath: string): string {
-  return withoutTrailingSlash(sitePath)
-    .replace(/^\/(?:@|%40)[^/]+/i, "/@username")
-    .replace(/^(\/@username\/pickups\/edit)\/[^/]+$/, "$1/:id")
-    .replace(/^(\/@username\/raids)\/[^/]+\/edit$/, "$1/:id/edit")
-    .replace(/^(\/connect\/import)\/[^/]+$/, "$1/:draftUid")
-    .replace(/^(\/edit\/passkey)\/[^/]+$/, "$1")
-    // Every screen of the developer center has the center's name as its heading.
-    .replace(/^(\/developers)\/.+$/, "$1");
+  return (
+    withoutTrailingSlash(sitePath)
+      .replace(/^\/(?:@|%40)[^/]+/i, "/@username")
+      .replace(/^(\/@username\/pickups\/edit)\/[^/]+$/, "$1/:id")
+      .replace(/^(\/@username\/raids)\/[^/]+\/edit$/, "$1/:id/edit")
+      .replace(/^(\/connect\/import)\/[^/]+$/, "$1/:draftUid")
+      .replace(/^(\/edit\/passkey)\/[^/]+$/, "$1")
+      // Every screen of the developer center has the center's name as its heading.
+      .replace(/^(\/developers)\/.+$/, "$1")
+  );
 }
 
 /** The title to show for a page: its English one while only the title exists in English, and `title` otherwise. */

@@ -51,8 +51,19 @@ describe("site language of an address", () => {
 });
 
 describe("screens that exist in English", () => {
-  it("starts with the student directory only", () => {
-    expect(ENGLISH_SITE_PATHS).toEqual(["/students"]);
+  it("lists the screens translated so far", () => {
+    expect(ENGLISH_SITE_PATHS).toEqual([
+      "/students",
+      "/utils/raidscore",
+      "/more",
+      "/unauthorized",
+      "/guide",
+      "/guide/recruitment",
+      "/furniture",
+      "/story/main",
+      "/story/mini",
+      "/story/group",
+    ]);
   });
 
   it("matches the exact screen, with or without a trailing slash", () => {

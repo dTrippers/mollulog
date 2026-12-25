@@ -37,6 +37,17 @@ export const terrainLocale: Record<Terrain, string> = {
   street: "Urban",
 };
 
+export const difficultyLocale: Record<string, string> = {
+  normal: "Normal",
+  hard: "Hard",
+  very_hard: "Very Hard",
+  hardcore: "Hardcore",
+  extreme: "Extreme",
+  insane: "Insane",
+  torment: "Torment",
+  lunatic: "Lunatic",
+};
+
 export const eventTypeLocale: Record<EventType, string> = {
   live: "Official Livestream",
   event: "Event",

@@ -148,6 +148,10 @@ Text of a screen that exists in both languages:
   language, so one language's page never drops the other's.
 - A cached value that depends on the language carries the language in its key. The Korean key stays as it is.
 
+Capitalization of English text: menu names, page titles, game terms, and the labels of filters, sort orders, and display
+options use Title Case. Buttons that perform an action, sentences, notices, errors, and screen-reader text use sentence
+case.
+
 Before adding a path to `ENGLISH_SITE_PATHS`, check every text on the screen, including error and empty states, and every
 use of a raw request path in its loaders and actions.
 

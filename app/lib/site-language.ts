@@ -15,7 +15,18 @@ const LANGUAGE_BASENAMES: Record<SiteLanguage, string> = { ko: "/", en: "/en" };
  * in Korean, indexing, language alternates and the sitemap all follow it. Add a path here once every text on its screen
  * has both languages.
  */
-export const ENGLISH_SITE_PATHS: readonly string[] = ["/students"];
+export const ENGLISH_SITE_PATHS: readonly string[] = [
+  "/students",
+  "/utils/raidscore",
+  "/more",
+  "/unauthorized",
+  "/guide",
+  "/guide/recruitment",
+  "/furniture",
+  "/story/main",
+  "/story/mini",
+  "/story/group",
+];
 
 const englishSitePaths = new Set(ENGLISH_SITE_PATHS);
 

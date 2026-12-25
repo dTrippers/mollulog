@@ -313,6 +313,15 @@ export async function syncStudentDirectory<Language extends SiteLanguage = "ko">
   return toStudentDirectoryStudents(students, forecastDates);
 }
 
+/**
+ * The name of every student on the English site, by uid, for screens that name students without showing the directory:
+ * BAQL's official English name, else MolluLog's own, else the Japanese one.
+ */
+export async function getEnglishStudentNamesByUid(env: Env): Promise<Map<string, GameText | null>> {
+  const students = await getStudentDirectoryStudents(env, true, "en");
+  return new Map(students.map(({ uid, name }) => [uid, name]));
+}
+
 export async function getStudentDirectoryStudents<Language extends SiteLanguage = "ko">(
   env: Env,
   includeUnreleased = false,

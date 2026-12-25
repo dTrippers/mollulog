@@ -3,7 +3,10 @@ import { ArrowRightIcon, FlagIcon, PlayIcon } from "@heroicons/react/24/outline"
 import type { ReactNode } from "react";
 import { AronaMark } from "~/components/v2/features/ai/AronaMark";
 import { NAVIGATION_ICONS } from "~/components/v2/layout/navigation/navigation-icons";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { gameTerms } from "~/locales";
 import { equipmentCategoryImageUrl, itemImageUrl, resourceImageUrl } from "~/models/assets";
 import { getStudentPortraitPresentation } from "~/models/student-image-policy";
 import type { GuideDiagramId } from "./guide-content";
@@ -33,6 +36,162 @@ const IMAGES = {
   raidTierPlatinum: "/icons/raid-tier-platinum.png",
   raidTierGold: "/icons/raid-tier-gold.png",
 } as const;
+
+// The words inside the figures. English ones are kept short, because a panel does not wrap or shrink them.
+const messages = defineMessages({
+  ko: {
+    upcomingSchedule: "다가오는 일정",
+    pickup: "픽업 모집",
+    event: "이벤트",
+    totalAssault: "총력전",
+    today: "오늘",
+    eventSchedule: "이벤트 일정",
+    firstRun: "개최",
+    rerun: "복각",
+    permanent: "상설",
+    ongoing: "진행중",
+    upcoming: "예정",
+    seasonStats: "시즌 통계",
+    clearTimeDistribution: "클리어 시간 분포",
+    topTeams: "상위권 편성",
+    firstPlace: "1위",
+    goalTopRank: "최상위권",
+    goalPlatinum: "플래티넘",
+    goalNewcomer: "뉴비",
+    priority: "우선",
+    ifSpare: "여유 시",
+    goal: "목표",
+    upcomingPickups: "다가오는 픽업",
+    heldPyroxene: "보유 청휘석",
+    recruitmentTime: "모집 시점",
+    enough: "충분",
+    tuesday: "화",
+    thursday: "목",
+    saturday: "토",
+    recruitment: "모집",
+    buyPyroxene: "청휘석 구매",
+    eventShop: "이벤트 상점",
+    planByDate: "날짜별 계획",
+    students: "학생부",
+    profile: "프로필",
+    review: "평가",
+    strongPerformance: "성능이 강해요",
+    growthGoal: "성장 목표",
+    neededResources: "필요 재화",
+    amountByResource: "재화별 수량",
+    held: "보유",
+    needed: "필요",
+    short: (count: number) => `${count}개 부족`,
+    relationshipRank: "인연 랭크",
+    neededGifts: "필요 선물",
+    sweeps: (count: number) => `${count}회`,
+    purchaseGoal: "구매 목표",
+    neededSweeps: "필요 소탕",
+    shopGoal: "상점 목표",
+    dailyAp: "날마다 모이는 AP",
+    neededAp: "필요 AP",
+    day: (day: number) => `${day}일`,
+    normalStage: (stage: string) => `노말 ${stage}`,
+    hardStage: (stage: string) => `하드 ${stage}`,
+    suggestedStages: "추천 파밍 임무",
+    availableCoupons: "사용 가능한 쿠폰",
+    code: "코드",
+    screenshot: "스크린샷",
+    recording: "녹화 영상",
+    heldAmounts: "보유 수량",
+    growthState: "성장 상태",
+    recruitmentEvent: "모집 이벤트",
+    recruitmentResult: "모집 결과",
+    totalRecruits: "총 모집 횟수",
+    recruitCount: (count: number) => `${count}회`,
+    tier3Students: "★3 학생",
+    grandAssault: "대결전",
+    rank: (rank: string) => `${rank}위`,
+    recordsBySeason: "시즌별 기록",
+    boss: "보스",
+    videosByTeam: "편성별 택틱 영상",
+    clearTime: "소요 시간",
+    score: "점수",
+  },
+  en: {
+    upcomingSchedule: "Upcoming Schedule",
+    pickup: "Pick-Up",
+    event: "Event",
+    totalAssault: "Total Assault",
+    today: "Today",
+    eventSchedule: "Event Schedule",
+    firstRun: "New",
+    rerun: "Rerun",
+    permanent: "Recap",
+    ongoing: "Ongoing",
+    upcoming: "Upcoming",
+    seasonStats: "Season Stats",
+    clearTimeDistribution: "Clear Times",
+    topTeams: "Top Teams",
+    firstPlace: "1st",
+    goalTopRank: "Top Rank",
+    goalPlatinum: "Platinum",
+    goalNewcomer: "Newcomer",
+    priority: "Priority",
+    ifSpare: "If Spare",
+    goal: "Goal",
+    upcomingPickups: "Pick-Ups",
+    heldPyroxene: "Your Pyroxenes",
+    recruitmentTime: "Recruit",
+    enough: "Enough",
+    tuesday: "Tu",
+    thursday: "Th",
+    saturday: "Sa",
+    recruitment: "Recruit",
+    buyPyroxene: "Buy Pyroxenes",
+    eventShop: "Event Shop",
+    planByDate: "Plan by Date",
+    students: "Students",
+    profile: "Profile",
+    review: "Review",
+    strongPerformance: "Strong",
+    growthGoal: "Growth Goal",
+    neededResources: "Needed",
+    amountByResource: "Resources",
+    held: "Have",
+    needed: "Need",
+    short: (count: number) => `${count} short`,
+    relationshipRank: "Relationship Rank",
+    neededGifts: "Gifts",
+    sweeps: (count: number) => `×${count}`,
+    purchaseGoal: "Goal",
+    neededSweeps: "Sweeps",
+    shopGoal: "Goal",
+    dailyAp: "AP per Day",
+    neededAp: "Need",
+    day: (day: number) => `D${day}`,
+    normalStage: (stage: string) => `Normal ${stage}`,
+    hardStage: (stage: string) => `Hard ${stage}`,
+    suggestedStages: "Suggested Stages",
+    availableCoupons: "Available Coupons",
+    code: "Code",
+    screenshot: "Screenshot",
+    recording: "Recording",
+    heldAmounts: "Inventory",
+    growthState: "Growth",
+    recruitmentEvent: "Event",
+    recruitmentResult: "Results",
+    totalRecruits: "Total Recruits",
+    recruitCount: (count: number) => `${count}`,
+    tier3Students: "★3 Students",
+    grandAssault: "Grand Assault",
+    rank: (rank: string) => `#${rank}`,
+    recordsBySeason: "Season Records",
+    boss: "Boss",
+    videosByTeam: "Videos by Team",
+    clearTime: "Clear Time",
+    score: "Score",
+  },
+});
+
+function useDiagramMessages() {
+  return messages[useSiteLanguage()];
+}
 
 // ---- shared parts ----
 
@@ -186,27 +345,28 @@ function Party({ size }: { size: "sm" | "xs" }) {
 // ---- diagrams, one per menu ----
 
 function FuturesDiagram() {
+  const t = useDiagramMessages();
   const barClassName =
     "absolute flex h-4.5 items-center gap-1 overflow-hidden rounded bg-v2-divider px-1.5 text-[11px] whitespace-nowrap text-v2-fg";
   return (
     <Figure>
-      <Panel label="다가오는 일정" className="w-full max-w-60">
+      <Panel label={t.upcomingSchedule} className="w-full max-w-60">
         <span className="relative block h-18.5 w-full">
           <span className={barClassName} style={{ left: "0%", width: "56%", top: 16 }}>
             <Portrait className="h-3.75 w-3.25" />
-            픽업 모집
+            {t.pickup}
           </span>
           <span className={barClassName} style={{ left: "14%", width: "62%", top: 36 }}>
-            이벤트
+            {t.event}
           </span>
           <span className={barClassName} style={{ left: "56%", width: "44%", top: 56 }}>
             <Resource src={IMAGES.raidTierPlatinum} className="size-3.5" />
-            총력전
+            {t.totalAssault}
           </span>
           {/* 오늘 falls after the bar labels that start before it, so the line never crosses a label. */}
           <span className="absolute inset-y-0 w-0.5 rounded-full bg-v2-accent" style={{ left: "40%" }}>
             <span className="absolute top-0 left-1.25 text-[11px] leading-3.5 font-semibold whitespace-nowrap text-v2-accent">
-              오늘
+              {t.today}
             </span>
           </span>
         </span>
@@ -216,22 +376,23 @@ function FuturesDiagram() {
 }
 
 function EventsDiagram() {
+  const t = useDiagramMessages();
   const rows: { type: string; status: ReactNode }[] = [
     {
-      type: "개최",
+      type: t.firstRun,
       status: (
         <span className="inline-flex items-center gap-0.75 text-[11px] leading-4 font-semibold whitespace-nowrap text-v2-live">
           <span className="size-1.25 rounded-full bg-v2-live" />
-          진행중
+          {t.ongoing}
         </span>
       ),
     },
-    { type: "복각", status: <Small>예정</Small> },
-    { type: "상설", status: null },
+    { type: t.rerun, status: <Small>{t.upcoming}</Small> },
+    { type: t.permanent, status: null },
   ];
   return (
     <Figure>
-      <Panel label="이벤트 일정" className="w-full max-w-60">
+      <Panel label={t.eventSchedule} className="w-full max-w-60">
         <span className="grid grid-cols-[1.875rem_auto_minmax(0,1fr)_auto] items-center gap-x-1.5 gap-y-1.5">
           {rows.map(({ type, status }) => (
             <span key={type} className="contents">
@@ -248,12 +409,13 @@ function EventsDiagram() {
 }
 
 function RaidsDiagram() {
+  const t = useDiagramMessages();
   // The season page opens on its statistics: the platinum clear-time histogram, then the top formations.
   const bars = ["30%", "55%", "90%", "70%", "40%", "20%"];
   return (
     <Figure>
       <PanelFlow>
-        <Panel label="시즌 통계">
+        <Panel label={t.seasonStats}>
           <span className="flex h-8.5 items-end gap-0.75">
             {bars.map((height, index) => (
               <span
@@ -264,12 +426,12 @@ function RaidsDiagram() {
               />
             ))}
           </span>
-          <Small>클리어 시간 분포</Small>
+          <Small>{t.clearTimeDistribution}</Small>
         </Panel>
-        <Panel label="상위권 편성">
+        <Panel label={t.topTeams}>
           <span className="flex h-5 items-center gap-1.5">
             <Resource src={IMAGES.raidTierPlatinum} className="size-4.5" />
-            <Small>1위</Small>
+            <Small>{t.firstPlace}</Small>
           </span>
           <Party size="sm" />
         </Panel>
@@ -279,21 +441,22 @@ function RaidsDiagram() {
 }
 
 function RecruitRecommendationDiagram() {
+  const t = useDiagramMessages();
   // The Sensei picks a goal; each upcoming pickup student gets a verdict for that goal.
   const goals = [
-    { label: "최상위권", selected: false },
-    { label: "플래티넘", selected: true },
-    { label: "뉴비", selected: false },
+    { label: t.goalTopRank, selected: false },
+    { label: t.goalPlatinum, selected: true },
+    { label: t.goalNewcomer, selected: false },
   ];
   const rows = [
-    { verdict: "우선", strong: true },
-    { verdict: "우선", strong: true },
-    { verdict: "여유 시", strong: false },
+    { verdict: t.priority, strong: true },
+    { verdict: t.priority, strong: true },
+    { verdict: t.ifSpare, strong: false },
   ];
   return (
     <Figure>
       <PanelFlow>
-        <Panel label="목표" bodyClassName="gap-1">
+        <Panel label={t.goal} bodyClassName="gap-1">
           {goals.map(({ label, selected }) => (
             <span
               key={label}
@@ -308,7 +471,7 @@ function RecruitRecommendationDiagram() {
           ))}
         </Panel>
         <FlowArrow />
-        <Panel label="다가오는 픽업" leading={<AronaMark className="size-3 text-v2-accent" />}>
+        <Panel label={t.upcomingPickups} leading={<AronaMark className="size-3 text-v2-accent" />}>
           <span className="grid grid-cols-[1.125rem_auto] items-center gap-x-1.5 gap-y-1">
             {rows.map(({ verdict, strong }, index) => (
               <span
@@ -335,10 +498,11 @@ function RecruitRecommendationDiagram() {
 }
 
 function PyroxenePlannerDiagram() {
+  const t = useDiagramMessages();
   return (
     <Figure>
       <Panel
-        label="보유 청휘석"
+        label={t.heldPyroxene}
         leading={<Resource src={IMAGES.pyroxene} className="size-3.5" />}
         className="w-full max-w-60"
       >
@@ -364,9 +528,9 @@ function PyroxenePlannerDiagram() {
             <circle cx="140" cy="26" r="3.5" className="text-v2-accent" fill="currentColor" />
           </svg>
           <Portrait className="absolute top-0 left-30 h-4.5 w-4" />
-          <Small className="absolute top-0.5 left-36.5 leading-3.5">모집 시점</Small>
+          <Small className="absolute top-0.5 left-36.5 leading-3.5">{t.recruitmentTime}</Small>
           <span className="absolute top-8 left-36.5 rounded bg-v2-success-subtle px-1.25 text-[11px] leading-4 font-semibold whitespace-nowrap text-v2-success">
-            충분
+            {t.enough}
           </span>
         </span>
       </Panel>
@@ -375,15 +539,16 @@ function PyroxenePlannerDiagram() {
 }
 
 function IntegratedPlannerDiagram() {
+  const t = useDiagramMessages();
   const EventShopIcon = NAVIGATION_ICONS["event-shop-calculator"].OutlineIcon;
   const rows: { day: string; icon: ReactNode; label: string }[] = [
-    { day: "화", icon: <Resource src={IMAGES.recruitTicket} className="size-4.5" />, label: "모집" },
-    { day: "목", icon: <Resource src={IMAGES.pyroxene} className="size-4.5" />, label: "청휘석 구매" },
-    { day: "토", icon: <EventShopIcon className="size-4.5 text-v2-fg-tertiary" />, label: "이벤트 상점" },
+    { day: t.tuesday, icon: <Resource src={IMAGES.recruitTicket} className="size-4.5" />, label: t.recruitment },
+    { day: t.thursday, icon: <Resource src={IMAGES.pyroxene} className="size-4.5" />, label: t.buyPyroxene },
+    { day: t.saturday, icon: <EventShopIcon className="size-4.5 text-v2-fg-tertiary" />, label: t.eventShop },
   ];
   return (
     <Figure>
-      <Panel label="날짜별 계획" className="w-full max-w-60">
+      <Panel label={t.planByDate} className="w-full max-w-60">
         <span className="grid grid-cols-[1.125rem_1.125rem_auto_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1.5">
           {rows.map(({ day, icon, label }) => (
             <span key={day} className="contents">
@@ -402,18 +567,19 @@ function IntegratedPlannerDiagram() {
 }
 
 function StudentsDiagram() {
+  const t = useDiagramMessages();
   // 평가 is the Senseis' reviews: a comment and tags such as 성능이 강해요.
   return (
     <Figure>
-      <Panel label="학생부" className="w-full max-w-60" bodyClassName="flex-row items-center gap-2.5">
+      <Panel label={t.students} className="w-full max-w-60" bodyClassName="flex-row items-center gap-2.5">
         <Portrait className="h-11.25 w-10" />
         <span className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1.75">
           <Line strong className="col-span-2 w-[70%]" />
-          <Tag>프로필</Tag>
+          <Tag>{t.profile}</Tag>
           <Line />
-          <Tag>평가</Tag>
+          <Tag>{t.review}</Tag>
           <span className="justify-self-start rounded-full border border-v2-divider px-1.5 text-[10px] leading-3.5 whitespace-nowrap text-v2-fg-secondary">
-            성능이 강해요
+            {t.strongPerformance}
           </span>
         </span>
       </Panel>
@@ -422,10 +588,11 @@ function StudentsDiagram() {
 }
 
 function StudentGrowthPlannerDiagram() {
+  const t = useDiagramMessages();
   return (
     <Figure>
       <PanelFlow>
-        <Panel label="성장 목표">
+        <Panel label={t.growthGoal}>
           <Portrait className="h-7.25 w-6.5" />
           <Value>
             <Star />3 → <Star />5
@@ -433,7 +600,7 @@ function StudentGrowthPlannerDiagram() {
           <Value>Lv.70 → 80</Value>
         </Panel>
         <FlowArrow />
-        <Panel label="필요 재화">
+        <Panel label={t.neededResources}>
           <span className="grid grid-cols-[repeat(2,1.875rem)] gap-1.5">
             <Quantity src={IMAGES.report} quantity="120" className="size-7.5" />
             <Quantity src={IMAGES.credit} quantity="1.2M" className="size-7.5" />
@@ -447,23 +614,24 @@ function StudentGrowthPlannerDiagram() {
 }
 
 function ResourcePlannerDiagram() {
+  const t = useDiagramMessages();
   const statusClassName = "justify-self-start rounded px-1.25 text-[11px] leading-4 font-semibold whitespace-nowrap";
   return (
     <Figure>
-      <Panel label="재화별 수량" className="w-full max-w-60">
+      <Panel label={t.amountByResource} className="w-full max-w-60">
         <span className="grid grid-cols-[1.375rem_2.125rem_2.125rem_auto] items-center gap-x-2 gap-y-1.25 tabular-nums">
           <span />
-          <span className="text-right text-[11px] leading-3.5 text-v2-fg-tertiary">보유</span>
-          <span className="text-right text-[11px] leading-3.5 text-v2-fg-tertiary">필요</span>
+          <span className="text-right text-[11px] leading-3.5 text-v2-fg-tertiary">{t.held}</span>
+          <span className="text-right text-[11px] leading-3.5 text-v2-fg-tertiary">{t.needed}</span>
           <span />
           <Resource src={IMAGES.eligma} className="size-5.5" />
           <span className="text-right text-xs text-v2-fg">340</span>
           <span className="text-right text-xs text-v2-fg">500</span>
-          <span className={cn(statusClassName, "bg-v2-danger-subtle text-v2-danger")}>160개 부족</span>
+          <span className={cn(statusClassName, "bg-v2-danger-subtle text-v2-danger")}>{t.short(160)}</span>
           <Resource src={IMAGES.hat} className="size-5.5" />
           <span className="text-right text-xs text-v2-fg">52</span>
           <span className="text-right text-xs text-v2-fg">30</span>
-          <span className={cn(statusClassName, "bg-v2-success-subtle text-v2-success")}>충분</span>
+          <span className={cn(statusClassName, "bg-v2-success-subtle text-v2-success")}>{t.enough}</span>
         </span>
       </Panel>
     </Figure>
@@ -471,16 +639,17 @@ function ResourcePlannerDiagram() {
 }
 
 function RelationshipCalculatorDiagram() {
+  const t = useDiagramMessages();
   return (
     <Figure>
       <PanelFlow>
-        <Panel label="인연 랭크">
+        <Panel label={t.relationshipRank}>
           <Value>
             <RelationshipHeart /> 12 → <RelationshipHeart /> 20
           </Value>
         </Panel>
         <FlowArrow />
-        <Panel label="필요 선물">
+        <Panel label={t.neededGifts}>
           <Quantity src={IMAGES.gift} quantity="18" className="size-7.5" />
         </Panel>
       </PanelFlow>
@@ -489,6 +658,7 @@ function RelationshipCalculatorDiagram() {
 }
 
 function EventShopCalculatorDiagram() {
+  const t = useDiagramMessages();
   const tiles: { src: string; selected: boolean }[] = [
     { src: IMAGES.eligma, selected: true },
     { src: IMAGES.report, selected: false },
@@ -497,13 +667,13 @@ function EventShopCalculatorDiagram() {
   ];
   // The calculator splits the sweeps between the event's stages; the screen numbers stages by their index.
   const stages = [
-    { stage: "9", runs: "14회" },
-    { stage: "12", runs: "10회" },
+    { stage: "9", runs: t.sweeps(14) },
+    { stage: "12", runs: t.sweeps(10) },
   ];
   return (
     <Figure>
       <PanelFlow>
-        <Panel label="구매 목표">
+        <Panel label={t.purchaseGoal}>
           <span className="grid grid-cols-[repeat(2,1.75rem)] gap-1">
             {tiles.map(({ src, selected }) => (
               <span key={src} className="relative flex size-7 items-center justify-center rounded bg-v2-inset">
@@ -514,7 +684,7 @@ function EventShopCalculatorDiagram() {
           </span>
         </Panel>
         <FlowArrow />
-        <Panel label="필요 소탕">
+        <Panel label={t.neededSweeps}>
           <span className="grid grid-cols-[auto_auto] items-center gap-x-2 gap-y-1.5">
             {stages.map(({ stage, runs }) => (
               <span key={stage} className="contents">
@@ -530,13 +700,14 @@ function EventShopCalculatorDiagram() {
 }
 
 function ApPlannerDiagram() {
+  const t = useDiagramMessages();
   // The shop targets come from the event shop calculator; the chart is the AP gathered day by day against them.
   const heights = ["22%", "46%", "70%", "94%"];
   const tiles = [IMAGES.eligma, IMAGES.hat];
   return (
     <Figure>
       <PanelFlow>
-        <Panel label="상점 목표" bodyClassName="items-center gap-1">
+        <Panel label={t.shopGoal} bodyClassName="items-center gap-1">
           {tiles.map((src) => (
             <span key={src} className="relative flex size-7 items-center justify-center rounded bg-v2-inset">
               <Resource src={src} className="size-6" />
@@ -545,7 +716,7 @@ function ApPlannerDiagram() {
           ))}
         </Panel>
         <FlowArrow />
-        <Panel label="날마다 모이는 AP" leading={<Resource src={IMAGES.ap} className="size-3.5" />}>
+        <Panel label={t.dailyAp} leading={<Resource src={IMAGES.ap} className="size-3.5" />}>
           <span className="relative flex h-12 items-end gap-1.5 pr-11.5">
             {heights.map((height, index) => (
               <span
@@ -559,16 +730,18 @@ function ApPlannerDiagram() {
             ))}
             <span className="absolute right-10.5 bottom-10 left-0 border-t-2 border-dashed border-v2-accent">
               <span className="absolute top-1/2 left-full ml-1 -translate-y-1/2 text-[11px] leading-3.5 font-semibold whitespace-nowrap text-v2-accent">
-                필요 AP
+                {t.neededAp}
               </span>
             </span>
           </span>
           <span className="flex gap-1.5 pr-11.5">
-            {["1일", "2일", "3일", "4일"].map((day) => (
-              <span key={day} className="w-4.5 text-center text-[11px] leading-3.5 text-v2-fg-tertiary tabular-nums">
-                {day}
-              </span>
-            ))}
+            {[1, 2, 3, 4]
+              .map((day) => t.day(day))
+              .map((day) => (
+                <span key={day} className="w-4.5 text-center text-[11px] leading-3.5 text-v2-fg-tertiary tabular-nums">
+                  {day}
+                </span>
+              ))}
           </span>
         </Panel>
       </PanelFlow>
@@ -577,14 +750,15 @@ function ApPlannerDiagram() {
 }
 
 function FarmingCalculatorDiagram() {
+  const t = useDiagramMessages();
   // Stages in sweep priority, each with the equipment blueprints it drops; the screen shows no sweep counts.
   const rows = [
-    { rank: "1", stage: "노말 12-3", drops: [IMAGES.hat, IMAGES.gloves] },
-    { rank: "2", stage: "하드 9-2", drops: [IMAGES.gloves] },
+    { rank: "1", stage: t.normalStage("12-3"), drops: [IMAGES.hat, IMAGES.gloves] },
+    { rank: "2", stage: t.hardStage("9-2"), drops: [IMAGES.gloves] },
   ];
   return (
     <Figure>
-      <Panel label="추천 파밍 임무" className="w-full max-w-60">
+      <Panel label={t.suggestedStages} className="w-full max-w-60">
         <span className="grid grid-cols-[0.625rem_auto_auto] items-center justify-start gap-x-1.5 gap-y-1.75">
           {rows.map(({ rank, stage, drops }) => (
             <span key={rank} className="contents">
@@ -604,6 +778,7 @@ function FarmingCalculatorDiagram() {
 }
 
 function CouponsDiagram() {
+  const t = useDiagramMessages();
   const rows = [
     [
       { src: IMAGES.pyroxene, quantity: "300" },
@@ -616,11 +791,11 @@ function CouponsDiagram() {
   ];
   return (
     <Figure>
-      <Panel label="사용 가능한 쿠폰" className="w-full max-w-60">
+      <Panel label={t.availableCoupons} className="w-full max-w-60">
         <span className="grid grid-cols-[auto_minmax(0,1fr)_1.625rem_1.625rem] items-center gap-x-1.5 gap-y-2">
           {rows.map((rewards) => (
             <span key={rewards[0].quantity} className="contents">
-              <Tag>코드</Tag>
+              <Tag>{t.code}</Tag>
               <Line />
               {rewards.map(({ src, quantity }) => (
                 <Quantity key={quantity} src={src} quantity={quantity} className="size-6.5" />
@@ -634,6 +809,7 @@ function CouponsDiagram() {
 }
 
 function ScannerSource({ kind }: { kind: "screenshot" | "video" }) {
+  const t = useDiagramMessages();
   return (
     <span className="flex w-13.5 shrink-0 flex-col items-center gap-0.75">
       {kind === "screenshot" ? (
@@ -651,12 +827,13 @@ function ScannerSource({ kind }: { kind: "screenshot" | "video" }) {
           <PlayIcon className="size-3" />
         </span>
       )}
-      <Small className="leading-3.5">{kind === "screenshot" ? "스크린샷" : "녹화 영상"}</Small>
+      <Small className="leading-3.5">{kind === "screenshot" ? t.screenshot : t.recording}</Small>
     </span>
   );
 }
 
 function ScreenScannerDiagram() {
+  const t = useDiagramMessages();
   const panelClassName = "w-34 pt-1.5 pb-2";
   return (
     <Figure>
@@ -664,7 +841,7 @@ function ScreenScannerDiagram() {
         <span className="flex items-center gap-2">
           <ScannerSource kind="screenshot" />
           <FlowArrow />
-          <Panel label="보유 수량" className={panelClassName} bodyClassName="flex-row items-center justify-start">
+          <Panel label={t.heldAmounts} className={panelClassName} bodyClassName="flex-row items-center justify-start">
             <Resource src={IMAGES.eligma} className="size-4.5" />
             <Value>340</Value>
             <Resource src={IMAGES.hat} className="size-4.5" />
@@ -674,7 +851,7 @@ function ScreenScannerDiagram() {
         <span className="flex items-center gap-2">
           <ScannerSource kind="video" />
           <FlowArrow />
-          <Panel label="성장 상태" className={panelClassName} bodyClassName="flex-row items-center justify-start">
+          <Panel label={t.growthState} className={panelClassName} bodyClassName="flex-row items-center justify-start">
             <Portrait className="h-4.5 w-4" />
             <Value>
               <Star />5 · Lv.80
@@ -687,20 +864,21 @@ function ScreenScannerDiagram() {
 }
 
 function PickupHistoryDiagram() {
+  const t = useDiagramMessages();
   // A record is one pickup with its totals: the number of pulls, the ★3 count and the ★3 students.
   return (
     <Figure>
       <PanelFlow>
-        <Panel label="모집 이벤트" bodyClassName="items-center">
+        <Panel label={t.recruitmentEvent} bodyClassName="items-center">
           <Portrait className="h-8.5 w-7.5" />
           <Line className="w-10" />
         </Panel>
         <FlowArrow />
-        <Panel label="모집 결과">
+        <Panel label={t.recruitmentResult}>
           <span className="grid grid-cols-[auto_auto] items-center gap-x-2 gap-y-1.5">
-            <Small>총 모집 횟수</Small>
-            <Value>120회</Value>
-            <Small>★3 학생</Small>
+            <Small>{t.totalRecruits}</Small>
+            <Value>{t.recruitCount(120)}</Value>
+            <Small>{t.tier3Students}</Small>
             <span className="flex items-center gap-0.5">
               <Portrait className="h-5 w-4.5" />
               <Portrait className="h-5 w-4.5" />
@@ -713,14 +891,15 @@ function PickupHistoryDiagram() {
 }
 
 function RaidRecordsDiagram() {
+  const t = useDiagramMessages();
   // Each row is one season: its raid, the reward tier the final rank falls in, and the rank.
   const rows = [
-    { raid: "총력전", src: IMAGES.raidTierPlatinum, rank: "2,345위" },
-    { raid: "대결전", src: IMAGES.raidTierGold, rank: "18,910위" },
+    { raid: t.totalAssault, src: IMAGES.raidTierPlatinum, rank: t.rank("2,345") },
+    { raid: t.grandAssault, src: IMAGES.raidTierGold, rank: t.rank("18,910") },
   ];
   return (
     <Figure>
-      <Panel label="시즌별 기록" className="w-full max-w-60">
+      <Panel label={t.recordsBySeason} className="w-full max-w-60">
         <span className="grid grid-cols-[auto_minmax(0,1fr)_1.125rem_auto] items-center gap-x-1.5 gap-y-1.75">
           {rows.map(({ raid, src, rank }) => (
             <span key={raid} className="contents">
@@ -737,19 +916,21 @@ function RaidRecordsDiagram() {
 }
 
 function CommunityTimelinesDiagram() {
+  const t = useDiagramMessages();
+  const language = useSiteLanguage();
   // The list narrows by the boss and its terrain and armor type, then groups the tactic videos under each formation.
   return (
     <Figure>
       <PanelFlow>
-        <Panel label="보스" bodyClassName="gap-1.25">
+        <Panel label={t.boss} bodyClassName="gap-1.25">
           <Line strong className="w-14" />
           <span className="flex items-center gap-1">
-            <Tag>실내</Tag>
-            <Tag>중장갑</Tag>
+            <Tag>{gameTerms[language].terrain.indoor}</Tag>
+            <Tag>{gameTerms[language].defenseType.heavy}</Tag>
           </span>
         </Panel>
         <FlowArrow />
-        <Panel label="편성별 택틱 영상">
+        <Panel label={t.videosByTeam}>
           <Party size="xs" />
           <span className="flex items-center gap-1">
             {[0, 1].map((index) => (
@@ -765,12 +946,14 @@ function CommunityTimelinesDiagram() {
 }
 
 function RaidScoreCalculatorDiagram() {
+  const t = useDiagramMessages();
+  const language = useSiteLanguage();
   return (
     <Figure>
       <PanelFlow>
-        <Panel label="소요 시간">
+        <Panel label={t.clearTime}>
           <span className="flex">
-            <Tag>인세인</Tag>
+            <Tag>{gameTerms[language].difficulty.insane}</Tag>
           </span>
           <Value>2:31.400</Value>
         </Panel>
@@ -778,7 +961,7 @@ function RaidScoreCalculatorDiagram() {
           <FlowArrow />
           <FlowArrow className="rotate-180" />
         </span>
-        <Panel label="점수">
+        <Panel label={t.score}>
           <span className="text-[0.9375rem] leading-5 font-bold whitespace-nowrap text-v2-fg tabular-nums">
             27,651,520
           </span>

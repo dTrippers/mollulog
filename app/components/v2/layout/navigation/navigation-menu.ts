@@ -65,6 +65,7 @@ import {
   summarizeNavigationDots,
 } from "~/domain/navigation-menu-badges";
 import type { UtcIsoString } from "~/lib/date-time";
+import { defineMessages } from "~/lib/messages";
 import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
 import { NAVIGATION_ICONS } from "./navigation-icons";
 import { navigationMenuMessages } from "./navigation-menu-messages";
@@ -185,8 +186,17 @@ export function getNavigationGroups(language: SiteLanguage = DEFAULT_SITE_LANGUA
   return NAVIGATION_GROUPS.map((group) => ({ ...group, ...navigationMenuMessages[language].groups[group.id] }));
 }
 
-export const GUIDE_TITLE = "가이드";
-export const GUIDE_DESCRIPTION = "게임 시스템을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요";
+/** The name of 가이드 and the line that says what it is for, on the guide and on the card that leads to it. */
+export const guideMessages = defineMessages({
+  ko: {
+    title: navigationMenuMessages.ko.menus.guide.name,
+    description: "게임 시스템을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요",
+  },
+  en: {
+    title: navigationMenuMessages.en.menus.guide.name,
+    description: "Learn how the game works and go straight to the MolluLog tools you need.",
+  },
+});
 
 const NAVIGATION_SEARCH_GROUP_ORDER: readonly NavigationGroupId[] = [
   "home",
@@ -295,7 +305,7 @@ function accountIsActive(pathname: string, currentUsername: string | null): bool
 }
 
 // Operators write a badge label in Korean, so another language keeps the menu's own label.
-function localizedBadgeOverride(
+export function localizedBadgeOverride(
   override: ResolvedMenuBadgeOverride | undefined,
   language: SiteLanguage,
 ): ResolvedMenuBadgeOverride | undefined {

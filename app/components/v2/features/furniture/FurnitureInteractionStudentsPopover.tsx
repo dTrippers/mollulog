@@ -11,16 +11,33 @@ import {
   useRef,
   useState,
 } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { Popover } from "../../primitives/Popover";
-import { splitVisibleStudentName } from "../students/split-student-name";
 import { StudentThumb } from "../students/StudentThumb";
+import { splitVisibleStudentName } from "../students/split-student-name";
 
 export type FurnitureInteractionStudent = {
   uid: string;
-  name: string;
+  name: GameText | null;
 };
+
+const messages = defineMessages({
+  ko: {
+    heading: "상호작용 학생",
+    show: (furnitureName: string, count: number) => `${furnitureName} 상호작용 학생 ${count}명 보기`,
+    nameUnavailable: "이름 확인 불가",
+  },
+  en: {
+    heading: "Interacting Students",
+    show: (furnitureName: string, count: number) =>
+      `View the ${count === 1 ? "student" : `${count} students`} who can interact with ${furnitureName}`,
+    nameUnavailable: "Name unavailable",
+  },
+});
 
 type OpenReason = "hover" | "focus" | "click" | null;
 
@@ -62,6 +79,7 @@ export default function FurnitureInteractionStudentsPopover({
   students,
   children,
 }: FurnitureInteractionStudentsPopoverProps) {
+  const t = messages[useSiteLanguage()];
   const id = useId();
   const group = useContext(PopoverGroupContext);
   const [localOpen, setLocalOpen] = useState(false);
@@ -187,7 +205,7 @@ export default function FurnitureInteractionStudentsPopover({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`${furnitureName} 상호작용 학생 ${students.length}명 보기`}
+        aria-label={t.show(furnitureName, students.length)}
         className={cn(
           "block cursor-pointer rounded-md [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 v2-interaction-transition",
           v2FocusRing,
@@ -229,7 +247,7 @@ export default function FurnitureInteractionStudentsPopover({
       </button>
       <Popover
         open={open}
-        label="상호작용 학생"
+        label={t.heading}
         onClose={handleClose}
         returnFocusRef={buttonRef}
         autoFocus={reason === "click"}
@@ -241,16 +259,19 @@ export default function FurnitureInteractionStudentsPopover({
         }}
         className="w-max max-w-[calc(100vw-1rem)] px-3 pt-2.5 pb-3"
       >
-        <p className="mb-2 text-xs font-medium text-v2-fg-secondary">상호작용 학생</p>
+        <p className="mb-2 text-xs font-medium text-v2-fg-secondary">{t.heading}</p>
         <div className="flex flex-wrap gap-2">
           {students.map((student) => {
-            const { name, variant } = splitVisibleStudentName(student.name);
+            const { name, variant } = splitVisibleStudentName(
+              student.name === null ? t.nameUnavailable : gameTextValue(student.name),
+            );
             return (
               <StudentThumb
                 key={student.uid}
                 studentUid={student.uid}
                 name={name}
                 variant={variant}
+                nameLanguage={gameTextLang(student.name)}
                 headerPortrait
                 captionPlacement="overlay"
                 showRecruitmentLabel={false}

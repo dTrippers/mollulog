@@ -5,12 +5,15 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { DirectoryViewerFailureNotice } from "~/components/v2/features/students/DirectoryViewerFailureNotice";
 import { Button } from "~/components/v2/primitives/Button";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
+import { parseSiteAddress } from "~/lib/site-language";
 import { type GroupStoryListItem, type GroupStoryPersonalStatus, getGroupStoryList } from "~/views/stories.server";
 import { GroupStoryBlock, GroupStorySkeleton } from "./story._components/GroupStoryBlock";
 import { StoryEmptyState, StoryListReveal, StoryLoadFailure } from "./story._components/StoryParts";
+import { storyMessages } from "./story._components/story-messages";
 import { storyScreenMeta } from "./story._components/story-screens";
 
 export const meta: MetaFunction = (args) => storyScreenMeta("group", args);
@@ -38,7 +41,8 @@ export const loader = async ({ context, request }: LoaderFunctionArgs): Promise<
     },
   );
   try {
-    const list = await getGroupStoryList(env, sensei);
+    const { language } = parseSiteAddress(new URL(request.url).pathname);
+    const list = await getGroupStoryList(env, sensei, undefined, language);
     if (list.personalError !== undefined) reportFailure("personal_records", list.personalError);
     return { status: "loaded", stories: list.stories, personalStatus: list.personalStatus, now };
   } catch (error) {
@@ -74,20 +78,21 @@ export default function GroupStoryScreen() {
 function GroupStoryResolved({ data }: { data: GroupStoryRouteData }) {
   const resolved = "pending" in data ? use(data.pending) : data;
   const revalidator = useRevalidator();
+  const t = storyMessages[useSiteLanguage()];
   const { showSignIn } = useSignIn();
   if (resolved.status === "failed") {
-    return <StoryLoadFailure title="그룹 스토리를 불러오지 못했어요" onRetry={() => revalidator.revalidate()} />;
+    return <StoryLoadFailure title={t.group.failed} onRetry={() => revalidator.revalidate()} />;
   }
   if (resolved.stories.length === 0) {
-    return <StoryEmptyState>등록된 그룹 스토리가 없어요</StoryEmptyState>;
+    return <StoryEmptyState>{t.group.empty}</StoryEmptyState>;
   }
   return (
     <>
       {resolved.personalStatus === "signed-out" ? (
         <div className="mb-3 flex min-h-10 items-center gap-2 rounded-md bg-v2-inset py-1.5 pr-1.5 pl-3">
-          <p className="min-w-0 flex-1 text-sm text-v2-fg-secondary">로그인하면 학생 모집 여부를 볼 수 있어요</p>
+          <p className="min-w-0 flex-1 text-sm text-v2-fg-secondary">{t.signInPrompt}</p>
           <Button variant="primary" size="sm" onClick={showSignIn}>
-            로그인
+            {t.signIn}
           </Button>
         </div>
       ) : null}

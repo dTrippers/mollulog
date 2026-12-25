@@ -1,18 +1,27 @@
 import type { ElementType, ReactNode } from "react";
-import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { GameText } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
 
 export type RaidScoreBossOption = {
   uid: string;
-  name: string;
+  name: GameText;
 };
+
+const messages = defineMessages({
+  ko: { conditions: "변환 조건", conditionsDescription: "계산에 사용할 값을 입력해주세요" },
+  en: { conditions: "Conversion Inputs", conditionsDescription: "Enter the values to calculate with." },
+});
 
 // The inputs of one conversion, on one surface under their section title.
 export function CalculatorForm({ children }: { children: ReactNode }) {
+  const t = messages[useSiteLanguage()];
   return (
     <section className="rounded-lg bg-v2-surface p-v2-block-p">
-      <h2 className="text-sm font-semibold text-v2-fg">변환 조건</h2>
-      <p className="mt-1 text-sm text-v2-fg-secondary">계산에 사용할 값을 입력해주세요</p>
+      <h2 className="text-sm font-semibold text-v2-fg">{t.conditions}</h2>
+      <p className="mt-1 text-sm text-v2-fg-secondary">{t.conditionsDescription}</p>
       <div className="mt-v2-block-gap grid min-w-0 grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">{children}</div>
     </section>
   );

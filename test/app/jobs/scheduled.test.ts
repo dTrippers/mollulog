@@ -21,6 +21,7 @@ import { warmActiveUpcomingEventContent } from "~/views/events";
 
 jest.mock("~/models/main-story", () => ({
   getMainStories: jest.fn(),
+  getEnglishMainStories: jest.fn(),
 }));
 
 jest.mock("~/models/ocr-job", () => ({
@@ -68,6 +69,11 @@ jest.mock("~/models/item-catalog", () => ({
 
 jest.mock("~/models/furniture-catalog", () => ({
   getFurnitureCatalogSource: jest.fn(),
+  getEnglishFurnitureCatalogSource: jest.fn(),
+}));
+
+jest.mock("~/models/raid", () => ({
+  getEnglishRaidBossNames: jest.fn(),
 }));
 
 jest.mock("~/models/stage", () => ({

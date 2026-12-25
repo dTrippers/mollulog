@@ -64,9 +64,22 @@ describe("sitemap loader", () => {
       const entry = entries.find((candidate) => candidate.includes(`<loc>${address}</loc>`));
       for (const alternate of alternates) expect(entry).toContain(alternate);
     }
-    // Every other screen exists in Korean only.
-    expect(entries.filter((entry) => entry.includes("xhtml:link"))).toHaveLength(2);
-    expect(entries.filter((entry) => entry.includes("<loc>https://mollulog.net/en"))).toHaveLength(1);
+    // The screens of the sitemap that exist in English; every other one is Korean only.
+    const english = [
+      "/more",
+      "/guide",
+      "/guide/recruitment",
+      "/utils/raidscore",
+      "/students",
+      "/story/main",
+      "/story/mini",
+      "/story/group",
+    ];
+    expect(entries.filter((entry) => entry.includes("xhtml:link"))).toHaveLength(english.length * 2);
+    const englishLocations = (await sitemapLocations()).filter((location) =>
+      location.startsWith("https://mollulog.net/en"),
+    );
+    expect(englishLocations.sort()).toEqual(english.map((path) => `https://mollulog.net/en${path}`).sort());
   });
 
   it("lists the guide and its recruitment topic", async () => {
@@ -77,9 +90,10 @@ describe("sitemap loader", () => {
   });
 
   it("dates the guide pages by their last change, not by the day of the request", async () => {
-    const xml = await sitemapXml();
-    for (const path of ["/guide", "/guide/recruitment"]) {
-      expect(xml).toContain(`<loc>https://mollulog.net${path}</loc>\n  <lastmod>${GUIDE_CONTENT_UPDATED_ON}</lastmod>`);
+    const entries = (await sitemapXml()).match(/<url>[\s\S]*?<\/url>/g) ?? [];
+    for (const path of ["/guide", "/guide/recruitment", "/en/guide", "/en/guide/recruitment"]) {
+      const entry = entries.find((candidate) => candidate.includes(`<loc>https://mollulog.net${path}</loc>`));
+      expect(entry).toContain(`<lastmod>${GUIDE_CONTENT_UPDATED_ON}</lastmod>`);
     }
   });
 

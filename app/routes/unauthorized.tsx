@@ -1,18 +1,19 @@
 import type { MetaFunction } from "react-router";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
-import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
-import { UnauthorizedState } from "./unauthorized._components/UnauthorizedState";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { UnauthorizedState, unauthorizedMessages } from "./unauthorized._components/UnauthorizedState";
 
 // The Korean page has no title of its own.
-export const meta: MetaFunction = (args) => {
-  const title = pageDocumentTitle("", args);
-  return title ? [{ title }] : [];
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return language === "en" ? [{ title: `${unauthorizedMessages.en.title} | ${SITE_NAMES.en}` }] : [];
 };
 
 export default function Unauthorized() {
   return (
     <V2Page width="reading">
-      <PageHeader title="로그인 후 이용해주세요." titleHidden />
+      <PageHeader title={unauthorizedMessages[useSiteLanguage()].title} titleHidden />
       <PageMain>
         <UnauthorizedState />
       </PageMain>

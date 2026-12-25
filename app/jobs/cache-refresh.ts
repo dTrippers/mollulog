@@ -1,15 +1,15 @@
-import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import type { CacheRefreshTaskName, CacheRefreshTaskResult } from "~/domain/cache-refresh";
 import type { CacheRefreshScope } from "~/lib/cache/refresh-scope";
 import { runInCacheRefreshScope } from "~/lib/cache/refresh-scope.server";
 import { getLogger } from "~/lib/observability.server";
 import { syncEventContentsList } from "~/models/event-content";
-import { getFurnitureCatalogSource } from "~/models/furniture-catalog";
+import { getEnglishFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getStudentGearData } from "~/models/growth-resource";
 import { getItemCatalogResources } from "~/models/item-catalog";
-import { getMainStories } from "~/models/main-story";
+import { getEnglishMainStories, getMainStories } from "~/models/main-story";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
+import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { getAllStudentsFavoriteItems } from "~/models/resource";
 import { getCampaignFarmingStages } from "~/models/stage";
 import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/models/student";
@@ -37,7 +37,7 @@ async function executeCacheRefreshTask(env: Env, ctx: ExecutionContext, name: Ca
       await warmKoreanRaidCache(env, true, ctx);
       return;
     case "getMainStories":
-      await getMainStories(env, true);
+      await Promise.all([getMainStories(env, true), getEnglishMainStories(env, true)]);
       return;
     case "getAllStudentsFavoriteItems":
       await getAllStudentsFavoriteItems(env, true);
@@ -65,7 +65,7 @@ async function executeCacheRefreshTask(env: Env, ctx: ExecutionContext, name: Ca
       await getItemCatalogResources(env, true);
       return;
     case "getFurnitureCatalogSource":
-      await getFurnitureCatalogSource(env, true);
+      await Promise.all([getFurnitureCatalogSource(env, true), getEnglishFurnitureCatalogSource(env, true)]);
       return;
     case "getCampaignFarmingStages":
       await getCampaignFarmingStages(env, true);
