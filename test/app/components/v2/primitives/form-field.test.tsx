@@ -8,29 +8,28 @@ import { TextArea } from "~/components/v2/primitives/TextArea";
 import { TextInput } from "~/components/v2/primitives/TextInput";
 
 describe("FormField", () => {
-  it("labels the control and shows the optional tag and the hint beside the label", () => {
+  it("labels the control and marks a required field with the tag and shows the hint", () => {
     render(
-      <FormField label="친구 코드" optional hint="8자리 영문자">
+      <FormField label="친구 코드" required hint="8자리 영문자">
         {(control) => <TextInput {...control} name="friendCode" />}
       </FormField>,
     );
 
-    const input = screen.getByLabelText("친구 코드");
+    const input = screen.getByLabelText("친구 코드") as HTMLInputElement;
     expect(input.tagName).toBe("INPUT");
-    expect(screen.getByText("선택")).toBeTruthy();
+    expect(input.required).toBe(true);
+    expect(screen.getByText("필수")).toBeTruthy();
     expect(screen.getByText("8자리 영문자")).toBeTruthy();
-    // The tag and the hint describe the control, so a screen reader hears them after its name.
-    expect(input.getAttribute("aria-describedby")?.split(" ")).toEqual([
-      screen.getByText("선택").id,
-      screen.getByText("8자리 영문자").id,
-    ]);
+    // The hint describes the control, so a screen reader hears it after its name.
+    expect(input.getAttribute("aria-describedby")).toBe(screen.getByText("8자리 영문자").id);
     expect(input.getAttribute("aria-invalid")).toBeNull();
   });
 
-  it("marks no tag and no description on a plain required field", () => {
+  it("marks no tag and no description on a plain field that may stay empty", () => {
     render(<FormField label="닉네임">{(control) => <TextInput {...control} name="username" />}</FormField>);
 
-    expect(screen.queryByText("선택")).toBeNull();
+    expect(screen.queryByText("필수")).toBeNull();
+    expect((screen.getByLabelText("닉네임") as HTMLInputElement).required).toBe(false);
     expect(screen.getByLabelText("닉네임").getAttribute("aria-describedby")).toBeNull();
   });
 

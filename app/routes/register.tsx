@@ -213,7 +213,7 @@ export default function Register() {
       <PageHeader title="선생님 등록" description="프로필 정보는 다른 사람에게 표시돼요" />
       <PageMain>
         <Form ref={formRef} method="post" className="flex flex-col gap-v2-group-gap">
-          <FormField label="닉네임" hint="4~20글자의 영숫자 및 _ 기호" error={error?.username}>
+          <FormField label="닉네임" required hint="4~20글자의 영숫자 및 _ 기호" error={error?.username}>
             {(control) => (
               <TextInput
                 {...control}
@@ -222,11 +222,10 @@ export default function Register() {
                 placeholder="닉네임 입력"
                 autoComplete="off"
                 spellCheck={false}
-                required
               />
             )}
           </FormField>
-          <FormField label="프로필 학생" optional>
+          <FormField label="프로필 학생">
             {(control) => (
               <StudentSelect
                 {...control}
@@ -237,7 +236,7 @@ export default function Register() {
               />
             )}
           </FormField>
-          <FormField label="친구 코드" optional hint="8자리 영문자" error={error?.friendCode}>
+          <FormField label="친구 코드" hint="8자리 영문자" error={error?.friendCode}>
             {(control) => (
               <TextInput
                 {...control}
@@ -249,7 +248,7 @@ export default function Register() {
               />
             )}
           </FormField>
-          <FormField label="자기소개" optional hint="100글자까지" error={error?.bio}>
+          <FormField label="자기소개" hint="100글자까지" error={error?.bio}>
             {(control) => (
               <TextArea {...control} name="bio" defaultValue={values?.bio ?? undefined} placeholder="자기소개 입력" />
             )}

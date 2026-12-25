@@ -165,7 +165,7 @@ Read each source file for props and behavior before building a new part.
 - `primitives/HintChip`: short label whose detail opens in a popover.
 - `primitives/TooltipButton`: image button that names itself in a tooltip.
 - `primitives/StatusNotice`: one status line with an icon and text.
-- `primitives/FormField`: label with an optional "선택" tag, a hint and error text, wired to its control with `aria-describedby`.
+- `primitives/FormField`: label with a "필수" tag on required fields only, a hint under the label and error text, wired to its control with `required` and `aria-describedby`.
 - `primitives/TextInput`: single-line text field that takes the props `FormField` passes.
 - `primitives/TextArea`: multi-line text field with the same look and props.
 - `primitives/Dialog`: modal for a full-size image or a confirmation.

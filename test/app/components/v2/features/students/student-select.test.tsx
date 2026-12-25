@@ -16,7 +16,7 @@ const students = [
 function renderSelect(props: Partial<React.ComponentProps<typeof StudentSelect>> = {}) {
   return render(
     <form>
-      <FormField label="프로필 학생" optional hint="하나만 고를 수 있어요" error={props["aria-invalid"] ? "오류" : undefined}>
+      <FormField label="프로필 학생" hint="하나만 고를 수 있어요" error={props["aria-invalid"] ? "오류" : undefined}>
         {(control) => (
           <StudentSelect
             {...control}

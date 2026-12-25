@@ -82,7 +82,9 @@ describe("register screen", () => {
     expect(screen.getByText("100글자까지")).toBeTruthy();
     expect(screen.getByRole("button", { name: /프로필 학생/ }).textContent).toContain("프로필 학생 선택");
     // 닉네임 is required, the other three are optional.
-    expect(screen.getAllByText("선택")).toHaveLength(3);
+    expect(screen.getAllByText("필수")).toHaveLength(1);
+    expect((screen.getByLabelText("닉네임") as HTMLInputElement).required).toBe(true);
+    expect(screen.queryByText("선택")).toBeNull();
     expect(submitButton().disabled).toBe(false);
     expect(screen.queryByRole("alert")).toBeNull();
   });
