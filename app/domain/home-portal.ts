@@ -67,11 +67,11 @@ const entryPointLabels = defineMessages({
   en: {
     shop: "Shop Calculator",
     simulator: "Recruitment Simulator",
-    "card-flip": "Card Flip",
+    "card-flip": "Card Shop",
     "card-game": "Card Game",
-    janken: "Janken Tournament",
+    janken: "World Crab Martial Arts Tournament",
     "treasure-hunt": "Treasure Hunt",
-    "road-puzzle": "Rail Puzzle",
+    "road-puzzle": "Railroad Puzzle",
   },
 });
 

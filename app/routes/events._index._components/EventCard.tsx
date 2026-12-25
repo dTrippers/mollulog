@@ -11,7 +11,7 @@ import { formatSchedulePeriod, getScheduleBadge, runTypeLabels, scheduleOrder } 
 
 const messages = defineMessages({
   ko: { current: "진행 중", upcoming: "예정", noSchedule: "GL 서버 일정 정보가 없어요" },
-  en: { current: "Ongoing", upcoming: "Upcoming", noSchedule: "No Global server schedule yet" },
+  en: { current: "Ongoing", upcoming: "Upcoming", noSchedule: "No Korean server schedule yet" },
 });
 
 // One line high, so a run the event does not have keeps the same height as a row. The English run names are wider.

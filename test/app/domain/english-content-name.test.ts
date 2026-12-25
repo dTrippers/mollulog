@@ -92,7 +92,7 @@ describe("the home's labels in English", () => {
     expect(getHomeEntryPoints(content, "card_flip", true, "en").map(({ label }) => label)).toEqual([
       "Shop Calculator",
       "Recruitment Simulator",
-      "Card Flip",
+      "Card Shop",
     ]);
   });
 });

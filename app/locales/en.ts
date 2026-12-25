@@ -158,13 +158,13 @@ export const minigameTypeLabels: Record<keyof typeof koreanMinigameTypeLabels, s
   prize_exchange: null,
   dice: null,
   defense: null,
-  card_flip: "Card Flip",
+  card_flip: "Card Shop",
   fortune_gacha: null,
   box_gacha: null,
   clue_search: null,
   treasure_hunt: "Treasure Hunt",
-  road_puzzle: "Rail Puzzle",
-  janken: "Janken Tournament",
+  road_puzzle: "Railroad Puzzle",
+  janken: "Crab Tournament",
   card_game: "Card Game",
 };
 

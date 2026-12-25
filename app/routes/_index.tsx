@@ -18,6 +18,7 @@ import {
   socialMeta,
 } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { createEnglishNameReader } from "~/models/english-content-namer";
 import { getCommunityFeedPage } from "~/models/community.server";
 import { getUserFavoritedStudents } from "~/models/favorite-students";
 import { getRecruitmentResultsByRecruitmentGroupUids } from "~/models/recruitment-result.server";
@@ -95,10 +96,15 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     const timeZone = normalizeTimeZone(preference.timeZone ?? DEFAULT_TIME_ZONE);
     const now = nowUtcIso();
 
+    // The English page reads each name source once, however many sections, birthdays and posts use it.
+    const englishNames = language === "en" ? createEnglishNameReader(env) : null;
+
     // Public sources stream in. A rejected load becomes the explicit failure state of every section.
     const koreanContents = getIndexContents(env, false, ctx);
     const contents = (
-      language === "en" ? koreanContents.then((loaded) => toEnglishHomeContents(env, loaded, ctx)) : koreanContents
+      englishNames
+        ? koreanContents.then((loaded) => toEnglishHomeContents(env, loaded, englishNames, ctx))
+        : koreanContents
     ).catch((error: unknown) => {
       logger.error("Failed to load home contents", error);
       return unavailableHomeContents();
@@ -152,7 +158,7 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
       .then(
         async (enriched): Promise<HomeFeedState> => ({
           status: "success",
-          posts: language === "en" ? await toEnglishHomeFeedPosts(env, enriched.posts, ctx) : enriched.posts,
+          posts: englishNames ? await toEnglishHomeFeedPosts(env, enriched.posts, englishNames, ctx) : enriched.posts,
         }),
       )
       .catch((error: unknown): HomeFeedState => {
@@ -169,15 +175,14 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
       });
 
     const koreanBirthdays = getHomeBirthdaySource(env, { now, timeZone, ctx });
-    const birthdays =
-      language === "en"
-        ? koreanBirthdays
-            .then((source) => toEnglishHomeBirthdays(env, source))
-            .catch((error: unknown) => {
-              logger.error("Failed to load English birthday names", error);
-              return { status: "error" as const };
-            })
-        : koreanBirthdays;
+    const birthdays = englishNames
+      ? koreanBirthdays
+          .then((source) => toEnglishHomeBirthdays(source, englishNames))
+          .catch((error: unknown) => {
+            logger.error("Failed to load English birthday names", error);
+            return { status: "error" as const };
+          })
+      : koreanBirthdays;
     const youtubeChannels = getHomeYoutubeChannelLinks();
 
     span.setAttribute("signedIn", signedIn);

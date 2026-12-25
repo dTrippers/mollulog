@@ -63,7 +63,8 @@ const SOURCE_FORCED_REFRESH_MARKER_KEY = cacheKey(
 const ENGLISH_SOURCE_REFRESH_MARKER_KEY = cacheKey(
   "source",
   "cron-source-refresh",
-  1,
+  // Version 2: the English sources have new keys, which the first run after a deploy fills.
+  2,
   cacheQuery({ name: "baql-sources", language: "en" }),
 );
 const TIMELINE_AUTO_SYNC_WINDOW_SECONDS = 60 * 60;

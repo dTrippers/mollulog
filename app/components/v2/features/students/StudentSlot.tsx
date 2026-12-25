@@ -44,6 +44,7 @@ export function StudentSlot({
   // Set when a sheet closes for the sign-in prompt, so its exit leaves focus with the prompt.
   const skipSheetFocusReturnRef = useRef(false);
   const { name, variant } = splitVisibleStudentName(entry.studentName);
+  const fullName = variant ? quickPanelMessages[language].fullName(name, variant) : name;
   // Own state is not read while it is pending, so the label shows the public count alone.
   const ownStateKnown = signedIn && !entry.viewerPending && !entry.viewerUnavailable;
   const favorite = getFavoriteLabelState({
@@ -117,15 +118,7 @@ export function StudentSlot({
       </Popover>
       <Sheet
         open={sheetOpen}
-        title={
-          entry.studentNameLanguage ? (
-            <span lang={entry.studentNameLanguage}>{variant ? `${name}(${variant})` : name}</span>
-          ) : variant ? (
-            `${name}(${variant})`
-          ) : (
-            name
-          )
-        }
+        title={entry.studentNameLanguage ? <span lang={entry.studentNameLanguage}>{fullName}</span> : fullName}
         description={
           hasAttributes ? (
             <AttributeStripes

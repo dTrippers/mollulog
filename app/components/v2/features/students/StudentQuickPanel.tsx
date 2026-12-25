@@ -65,7 +65,7 @@ function StudentQuickPanelFrame({
   children,
 }: StudentQuickPanelFrameProps) {
   const t = quickPanelMessages[useSiteLanguage()];
-  const fullName = variant ? `${name}(${variant})` : name;
+  const fullName = variant ? t.fullName(name, variant) : name;
   const hasHeader = showHeader || Boolean(statusNote);
   return (
     <div className="space-y-2">
@@ -133,7 +133,7 @@ export function StudentQuickPanel({
 }) {
   const t = quickPanelMessages[useSiteLanguage()];
   const { stacked } = useV2Page();
-  const fullName = variant ? `${name}(${variant})` : name;
+  const fullName = variant ? t.fullName(name, variant) : name;
   const hasAttributes = Boolean(attackType || defenseType || role);
   const panelOpen = open && !stacked;
   const sheetOpen = open && stacked;

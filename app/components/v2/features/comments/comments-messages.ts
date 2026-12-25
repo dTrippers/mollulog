@@ -109,7 +109,7 @@ export const commentMessages = defineMessages({
     retry: "Try again",
     nothingToShow: "There are no opinions to show.",
     nothingWritten: "No opinions yet.",
-    tutorialMessage: "You can hide posts about recruitment results",
+    tutorialMessage: "You can hide opinions about recruitment results",
     tutorialAction: "View setting",
     tutorialClose: "Close the tip about hiding recruitment results",
     hideResults: "Hide Recruitment Results",

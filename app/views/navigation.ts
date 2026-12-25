@@ -130,20 +130,15 @@ export async function refreshNavigationNowCardSources(env: Env, ctx?: ExecutionC
   await Promise.all([getNavigationNowEventCandidates(env, true, ctx), getNavigationNowRaidCandidates(env, true, ctx)]);
 }
 
-// An English page's card names the event in English. A failed read keeps the card as it is, with the Korean name.
-async function withEnglishEventNames(
+// An English page's card names the event in English. A failed name read fails the event part of the card, as a failed
+// candidate read does.
+async function getEnglishNowEventCandidates(
   env: Env,
-  ctx: ExecutionContext | undefined,
-  candidates: NavigationNowEventCandidate[],
+  candidates: Promise<NavigationNowEventCandidate[]>,
 ): Promise<NavigationNowEventCandidate[]> {
-  try {
-    const nameContent = await getEnglishEventNamer(env);
-    return candidates.map((candidate) => ({ ...candidate, englishName: nameContent(candidate)[0] }));
-  } catch (error) {
-    getLogger(env, ctx, { view: "navigation_now_card" }).error("Failed to load English event names", error);
-    captureServerError(error, { view: "navigation_now_card", part: "event_name" });
-    return candidates;
-  }
+  // Read beside the candidates, so a cold cache does not wait for one after the other.
+  const [events, nameContent] = await Promise.all([candidates, getEnglishEventNamer(env)]);
+  return events.map((event) => ({ ...event, englishName: nameContent(event)[0] }));
 }
 
 export async function getNavigationBarContentsRaw(
@@ -221,9 +216,9 @@ export async function getNavigationBarContents(
       publicReadEnv,
       ctx,
       "event",
-      async () => {
-        const candidates = await getNavigationNowEventCandidates(publicReadEnv, forceRefresh, ctx);
-        return language === "en" ? withEnglishEventNames(publicReadEnv, ctx, candidates) : candidates;
+      () => {
+        const candidates = getNavigationNowEventCandidates(publicReadEnv, forceRefresh, ctx);
+        return language === "en" ? getEnglishNowEventCandidates(publicReadEnv, candidates) : candidates;
       },
       (candidates) => selectNavigationNowEvent(candidates, now),
     ),

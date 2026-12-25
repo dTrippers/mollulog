@@ -53,6 +53,17 @@ function drillName(drill: { season: number | null; drillType: string }, koreanNa
   return Number.isNaN(season) ? `${type} Drill` : `#${season}: ${type} Drill`;
 }
 
+/** A source of game data names, read and cached on its own. */
+export type EnglishContentNameSource = "timeline" | "mainStories" | "raids";
+
+/** The source a row's English title comes from, or null for a row named without game data (`gameDataName`). */
+export function englishContentNameSource(row: EnglishContentNameRow): EnglishContentNameSource | null {
+  if (row.nameI18n.en?.trim()) return null;
+  if (row.contentType === "raid") return "raids";
+  if (!row.contentUid) return null;
+  return row.contentType === "main_story" ? "mainStories" : "timeline";
+}
+
 function gameDataName(row: EnglishContentNameRow, sources: EnglishContentNameSources): ContentNameSegments | null {
   const { contentType, contentUid } = row;
   if (contentType === "raid") {

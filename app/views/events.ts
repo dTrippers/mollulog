@@ -34,7 +34,7 @@ export type EventListSchedule = {
 export type CachedEventListSchedule = Omit<EventListSchedule, "status">;
 export type CachedEventListItem = Omit<
   EventListItem,
-  "nameLanguage" | "schedules" | "imageUrl" | "fallbackImageUrl"
+  "nameLanguage" | "searchNames" | "schedules" | "imageUrl" | "fallbackImageUrl"
 > & {
   schedules: Partial<Record<RunType, CachedEventListSchedule>>;
 };
@@ -43,6 +43,8 @@ export type EventListItem = {
   name: string;
   // Set on the English site for a name that is not in English.
   nameLanguage?: GameTextLanguage;
+  // Set on the English site: the titles a search matches, the English and the Japanese one, whichever is shown.
+  searchNames?: string[];
   imageUrl: string | null;
   fallbackImageUrl: string | null;
   timelineImageUrl: string | null;
@@ -232,19 +234,27 @@ export async function getEventList(
   ctx?: ExecutionContext,
   language: SiteLanguage = "ko",
 ): Promise<EventListItem[]> {
-  const cachedEvents = await getEventListCachedItems(env, forceRefresh, ctx);
+  // The names are read beside the list, so a cold cache does not wait for one after the other.
+  const [cachedEvents, names] = await Promise.all([
+    getEventListCachedItems(env, forceRefresh, ctx),
+    language === "en" ? getEnglishTimelineContentNames(env) : null,
+  ]);
   const events = cachedEvents.map((event) => addEventListScheduleStatuses(event, now, language));
-  return language === "en" ? withEnglishNames(env, events) : events;
+  return names ? withEnglishNames(events, names.events) : events;
 }
 
 // The game data's English name of each event, else its Japanese one.
-async function withEnglishNames(env: Env, events: EventListItem[]): Promise<EventListItem[]> {
-  const names = await getEnglishTimelineContentNames(env);
-  const byUid = new Map(names.events.map(({ uid, name }) => [uid, name]));
+function withEnglishNames(
+  events: EventListItem[],
+  names: Awaited<ReturnType<typeof getEnglishTimelineContentNames>>["events"],
+): EventListItem[] {
+  const byUid = new Map(names.map((event) => [event.uid, event]));
   return events.map((event) => {
-    const name = byUid.get(event.uid) ?? NAME_UNAVAILABLE;
+    const { name: gameName, japaneseName } = byUid.get(event.uid) ?? { name: null, japaneseName: null };
+    const name = gameName ?? NAME_UNAVAILABLE;
     const nameLanguage = gameTextLang(name);
-    return { ...event, name: gameTextValue(name), ...(nameLanguage ? { nameLanguage } : {}) };
+    const searchNames = [...new Set([gameTextValue(gameName), japaneseName].filter((value) => value !== null))];
+    return { ...event, name: gameTextValue(name), ...(nameLanguage ? { nameLanguage } : {}), searchNames };
   });
 }
 

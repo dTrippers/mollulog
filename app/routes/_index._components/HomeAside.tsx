@@ -57,7 +57,7 @@ const messages = defineMessages({
       walkthrough_timeline: "Strategy / Timeline",
     },
     otherPostType: "Strategy",
-    tags: { performance: "Strong performer", universal: "Versatile", growth: "Fine at low stars", love: "Love them" },
+    tags: { performance: "Strong performer", universal: "Versatile", growth: "Good at low stars", love: "Love them" },
     studentInfo: (name: string) => `About ${name}`,
     pickupTargets: "Pick-Up",
     others: (count: number) => `+${count} more`,
@@ -73,7 +73,7 @@ const messages = defineMessages({
     noVideos: "There are no recent videos",
     jpServer: "Japanese server",
     krServer: "Korean server",
-    newWindow: "(opens in a new window)",
+    newWindow: " (opens in a new window)",
   },
 });
 

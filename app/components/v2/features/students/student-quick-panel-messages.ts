@@ -2,6 +2,7 @@ import { defineMessages } from "~/lib/messages";
 
 export const quickPanelMessages = defineMessages({
   ko: {
+    fullName: (name: string, variant: string) => `${name}(${variant})`,
     panelLabel: (name: string) => `${name} 빠른 보기`,
     profile: "학생부 보기 (평가·통계)",
     removeFavorite: "관심 학생에서 해제",
@@ -16,6 +17,7 @@ export const quickPanelMessages = defineMessages({
     enterResult: "모집 결과 상세 입력",
   },
   en: {
+    fullName: (name: string, variant: string) => `${name} (${variant})`,
     panelLabel: (name: string) => `Quick view of ${name}`,
     profile: "Student profile (ratings, statistics)",
     removeFavorite: "Remove from favorite students",

@@ -57,12 +57,8 @@ function toInitialConsonantText(value: string): string {
     .join("");
 }
 
-function matchesEventSearchText(event: EventListItem, searchText: string): boolean {
-  if (!searchText) {
-    return true;
-  }
-
-  const eventName = normalizeEventSearchText(event.name);
+function matchesEventName(name: string, searchText: string): boolean {
+  const eventName = normalizeEventSearchText(name);
   if (hangul.search(eventName, searchText) >= 0) {
     return true;
   }
@@ -74,6 +70,15 @@ function matchesEventSearchText(event: EventListItem, searchText: string): boole
   }
 
   return isConsonantOnlySearchText(searchText) && toInitialConsonantText(eventName).includes(searchText);
+}
+
+// On the English site an event is found by its English and its Japanese title, apart from the one it is shown by.
+function matchesEventSearchText(event: EventListItem, searchText: string): boolean {
+  if (!searchText) {
+    return true;
+  }
+
+  return (event.searchNames ?? [event.name]).some((name) => matchesEventName(name, searchText));
 }
 
 function isPermanentizedBeforeGracePeriod(event: EventListItem, now: string): boolean {
