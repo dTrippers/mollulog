@@ -47,6 +47,7 @@ import {
 import StudentRaidUsageChart from "./students.$id._components/StudentRaidUsageChart";
 import StudentSynergyPartners from "./students.$id._components/StudentSynergyPartners";
 import { loadRaidBossNamingOrUnavailable } from "~/views/raid-names";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
 const messages = defineMessages({
   ko: {
@@ -98,17 +99,20 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const env = context.cloudflare.env;
   const { language } = parseSiteAddress(new URL(request.url).pathname);
   const logger = getLogger(env, context.cloudflare.ctx, { route: "students.$id.statistics.loader", studentUid: uid });
-  // A failed English read leaves only its names out.
+  // A failed English read leaves only its names out, and the page says so.
+  let namesUnavailable = false;
   const englishNamesPromise =
     language === "en"
       ? getEnglishStudentNamesByUid(env).catch((error: unknown) => {
           logger.error("Failed to load English student names", error);
+          namesUnavailable = true;
           return new Map<string, GameText | null>();
         })
       : Promise.resolve(null);
-  const raidBossNamingPromise = loadRaidBossNamingOrUnavailable(env, language, (error) =>
-    logger.error("Failed to load English raid boss names", error),
-  );
+  const raidBossNamingPromise = loadRaidBossNamingOrUnavailable(env, language, (error) => {
+    logger.error("Failed to load English raid boss names", error);
+    namesUnavailable = true;
+  });
   const currentUserPromise = getActiveSensei(env, request);
   const allStudentsPromise = getAllStudentsMap(env, true);
   const allRaidsPromise = getNumberedKoreanRaidSchedules(env);
@@ -147,6 +151,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       Object.entries(rawAllStudents).map(([studentUid, student]) => [studentUid, nameOf(studentUid, student.name)]),
     ),
     allRaids: allRaids.map(nameRaidBoss),
+    namesUnavailable,
   };
 };
 
@@ -200,7 +205,7 @@ export function shouldShowMergedStatisticsNote({
 
 export default function StudentStatisticsPage() {
   const { student } = useOutletContext<StudentDetailPageContext>();
-  const { signedIn, recruitedStudentTiers, allStudents, allRaids } = useLoaderData<typeof loader>();
+  const { signedIn, recruitedStudentTiers, allStudents, allRaids, namesUnavailable } = useLoaderData<typeof loader>();
   const language = useSiteLanguage();
   const t = messages[language];
   const [raidShowMore, setRaidShowMore] = useState(false);
@@ -383,6 +388,7 @@ export default function StudentStatisticsPage() {
       {showMergedStatisticsNote ? (
         <p className="-mt-1 mb-3 text-[13px] leading-[1.43] text-v2-fg-secondary">{t.mergedForms}</p>
       ) : null}
+      {namesUnavailable ? <NamesUnavailableNotice className="mb-3" /> : null}
       {statsState ? (
         <StudentStatisticsState state={statsState} onRetry={() => setStatisticsAttempt((value) => value + 1)} />
       ) : (

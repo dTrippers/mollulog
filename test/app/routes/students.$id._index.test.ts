@@ -114,6 +114,25 @@ jest.mock("~/models/event-content", () => ({
   getEventContentsList: mockGetEventContentsList,
 }));
 
+const mockGetEnglishStudentDetailTexts = jest.fn<() => Promise<unknown>>();
+jest.mock("~/models/student-english.server", () => ({
+  getEnglishStudentDetailTexts: mockGetEnglishStudentDetailTexts,
+  getEnglishStudentRelationshipStoryRows: jest.fn(async () => []),
+}));
+
+const mockContentNamer = jest.fn<() => Promise<(row: unknown) => string[]>>();
+jest.mock("~/models/english-content-namer", () => ({
+  createEnglishNameReader: () => ({ namer: mockContentNamer }),
+}));
+
+const mockLoadRaidBossNaming = jest.fn<(onError: (error: unknown) => void) => void>();
+jest.mock("~/views/raid-names", () => ({
+  loadRaidBossNamingOrUnavailable: async (_env: Env, _language: string, onError: (error: unknown) => void) => {
+    mockLoadRaidBossNaming(onError);
+    return (raid: unknown) => raid;
+  },
+}));
+
 jest.mock("~/lib/observability.server", () => ({
   getLogger: () => logger,
 }));
@@ -575,5 +594,65 @@ describe("student detail loader 인연 스토리", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+});
+
+describe("student detail loader on the English site", () => {
+  const englishArgs = {
+    params: { id: "student-a" },
+    context: { cloudflare: { env, ctx: undefined } },
+    request: new Request("https://mollulog.test/en/students/student-a"),
+  } as never;
+
+  beforeEach(() => {
+    mockGetStudentDetailData.mockResolvedValue({
+      studentCatalog: null,
+      student: {
+        uid: "student-a",
+        name: "학생",
+        released: true,
+        skills: [],
+        studentVariant: { primaryStudent: { uid: "student-a" } },
+        character: { studentVariants: [{ primaryStudent: { uid: "student-a" } }] },
+      },
+    });
+    mockGetEnglishStudentDetailTexts.mockResolvedValue({
+      name: "Student",
+      equipmentNames: new Map(),
+      skills: new Map(),
+    });
+    mockContentNamer.mockResolvedValue(() => ["Pick-Up Recruitment"]);
+    mockGetStudentRecruitmentGroupUids.mockResolvedValueOnce(["group-1"]);
+    mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+      {
+        uid: "pickup-1",
+        name: "픽업",
+        startAt: "2026-10-13T02:00:00.000Z",
+        endAt: "2026-10-27T02:00:00.000Z",
+        imageUrl: null,
+        recruitmentGroupUid: "group-1",
+        recruitmentGroupStudentUids: ["student-a"],
+      },
+    ]);
+  });
+
+  it("names the student and the recruitments in English", async () => {
+    const result = await loader(englishArgs);
+
+    expect(result.student.name).toBe("Student");
+    expect(result.recruitments).toMatchObject([{ uid: "pickup-1", nameSegments: ["Pick-Up Recruitment"] }]);
+    expect(result.namesUnavailable).toBe(false);
+  });
+
+  it("says that names are missing when the recruitment names cannot be read", async () => {
+    mockContentNamer.mockRejectedValue(new Error("BAQL unavailable"));
+
+    expect((await loader(englishArgs)).namesUnavailable).toBe(true);
+  });
+
+  it("says that names are missing when the boss names cannot be read", async () => {
+    mockLoadRaidBossNaming.mockImplementationOnce((onError) => onError(new Error("BAQL unavailable")));
+
+    expect((await loader(englishArgs)).namesUnavailable).toBe(true);
   });
 });

@@ -5,7 +5,7 @@ import {
   InformationCircleIcon,
   VideoCameraIcon,
 } from "@heroicons/react/24/outline";
-import type { LoaderFunctionArgs, MetaFunction } from "react-router";
+import type { LoaderFunctionArgs, MetaFunction, ShouldRevalidateFunction } from "react-router";
 import { Outlet, useLoaderData, useLocation } from "react-router";
 import { AttributeStripes } from "~/components/v2/features/students/AttributeStripes";
 import { StudentFormSwitch } from "~/components/v2/features/students/StudentFormSwitch";
@@ -119,6 +119,18 @@ export function getStudentRelevantTimelineContents(
   return [...byUid.values()];
 }
 
+// Under `/en` a Korean screen of this layout stays up without the English texts, so an English screen opened from it
+// reads them again.
+export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl, defaultShouldRevalidate }) => {
+  const next = parseSiteAddress(nextUrl.pathname);
+  return (
+    defaultShouldRevalidate ||
+    (next.language === "en" &&
+      isSitePathReady(next.sitePath, "en") &&
+      !isSitePathReady(parseSiteAddress(currentUrl.pathname).sitePath, "en"))
+  );
+};
+
 export const loader = async ({ params, context, request }: LoaderFunctionArgs) => {
   const uid = params.id;
   if (!uid) {
@@ -129,8 +141,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     route: "students.$id.loader",
     studentUid: uid,
   });
-  // The English texts follow the language of the address: the reviews under `/en` show the Korean header, and moving
-  // from there to another tab keeps what this loader returned.
+  // The English texts follow the language of the address, whichever of its screens is open.
   const address = parseSiteAddress(new URL(request.url).pathname);
   const englishPromise =
     address.language === "en"

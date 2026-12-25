@@ -52,6 +52,7 @@ const messages = defineMessages({
     collapse: "접기",
     showMore: "더 보기",
     form: "폼",
+    formNumber: (number: number) => `폼 ${number}`,
     currentForm: " 현재 폼",
     mode: "집계 대상",
     all: "전체",
@@ -66,6 +67,7 @@ const messages = defineMessages({
     collapse: "Show less",
     showMore: "Show more",
     form: "Form",
+    formNumber: (number: number) => `Form ${number}`,
     currentForm: ", current form",
     mode: "Entries counted",
     all: "All",
@@ -90,13 +92,19 @@ export function buildFormUsageItems({
   if (forms.length < 2) return [];
 
   const sameName = forms.every(({ name }) => name === forms[0]?.name);
+  const roleOf = (form: StudentFormLabel) => gameTerms[language].tacticRole[form.tacticRole];
+  // Forms with the same name and role are numbered as the form switch numbers them.
+  const labelOf = (form: StudentFormLabel, index: number) => {
+    if (!sameName) return form.name;
+    return new Set(forms.map(roleOf)).size === forms.length ? roleOf(form) : messages[language].formNumber(index + 1);
+  };
   const usageByStudentUid = new Map(usage.map((item) => [item.studentUid, item]));
-  const usedForms = forms.flatMap((form) => {
+  const usedForms = forms.flatMap((form, index) => {
     const formUsage = usageByStudentUid.get(form.uid);
     return formUsage && formUsage.partyCount > 0
       ? [{
           studentUid: form.uid,
-          label: sameName ? gameTerms[language].tacticRole[form.tacticRole] : form.name,
+          label: labelOf(form, index),
           ratio: formUsage.ratio,
           current: form.uid === currentStudentUid,
         }]

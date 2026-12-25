@@ -207,13 +207,13 @@ function KnowledgeTermTrigger({ termText, entry }: { termText: string; entry: Pu
       <Popover
         open={open}
         label={entry.title}
+        lang={entryLang}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
         className="w-[min(18rem,calc(100vw-1.5rem))]"
       >
         <div
           id={popoverId}
-          lang={entryLang}
           onPointerEnter={cancelClose}
           onPointerLeave={(event) => {
             if (event.pointerType === "mouse" || event.pointerType === "pen") scheduleClose();

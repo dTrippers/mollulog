@@ -45,6 +45,7 @@ import { getTimelineContentsByRecruitmentGroupUids, getTimelineContentsByUids } 
 import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 import { loadCrawlerStudentStatistics } from "~/views/crawler-statistics";
 import { loadRaidBossNamingOrUnavailable } from "~/views/raid-names";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 import { getStudentDetailContent } from "~/views/student-detail-content.server";
 import { getStudentRelevantTimelineContents } from "./students.$id";
 import StudentAiSummaryCard from "./students.$id._components/StudentAiSummaryCard";
@@ -166,10 +167,12 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const englishTextsPromise = language === "en" ? getEnglishStudentDetailTexts(env, uid) : Promise.resolve(null);
   const relationshipStoryRowsPromise =
     language === "en" ? getEnglishStudentRelationshipStoryRows(uid) : getStudentRelationshipStoryRows(uid);
-  // A failed boss name read leaves only the names out.
-  const raidBossNamingPromise = loadRaidBossNamingOrUnavailable(env, language, (error) =>
-    logger.error("Failed to load English raid boss names", error),
-  );
+  // A failed read of the boss or recruitment names leaves only the names out, and the page says so.
+  let namesUnavailable = false;
+  const raidBossNamingPromise = loadRaidBossNamingOrUnavailable(env, language, (error) => {
+    logger.error("Failed to load English raid boss names", error);
+    namesUnavailable = true;
+  });
   englishTextsPromise.catch(() => {});
   currentUserPromise.catch(() => {});
   allRaidsPromise.catch(() => {});
@@ -333,6 +336,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       recruitmentTitle = (content) => ({ nameSegments: nameOf(content) });
     } catch (error) {
       logger.error("Failed to load English recruitment names", error);
+      namesUnavailable = true;
       recruitmentTitle = () => ({ nameSegments: [NAME_UNAVAILABLE] });
     }
   }
@@ -376,6 +380,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     currentUser,
     initialWriteMode: writeMode,
     allRaids: allRaids.map(nameRaidBoss),
+    namesUnavailable,
     crawlerStatistics,
   };
 };
@@ -549,6 +554,7 @@ export default function StudentDetail() {
     myRelationshipLevels,
     relationshipStories,
     relationshipStoriesStatus,
+    namesUnavailable,
     initialWriteMode,
     publishedSummary,
     knowledgeEntries,
@@ -635,6 +641,7 @@ export default function StudentDetail() {
   return (
     <div className="v2-main-columns">
       <div className={studentInfoReady ? "min-w-0" : "min-w-0 space-y-6"}>
+        {namesUnavailable ? <NamesUnavailableNotice className="mb-4" /> : null}
         <StudentKnowledgePopoverProvider>
           {studentInfoReady && studentCatalog && student.catalog ? (
             <StudentBasicInfo

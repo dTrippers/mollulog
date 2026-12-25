@@ -119,6 +119,7 @@ export function StudentProfileFacts({
                 <TooltipButton
                   label={t.showName(furniture.name)}
                   tooltip={furniture.name}
+                  tooltipLang={languages?.furniture[furniture.uid]}
                   className={cn("block rounded-md [&_img]:size-[110%] [&_img]:max-w-none [&_img]:shrink-0", compact ? "[&>span]:!size-10" : "[&>span]:!size-11", v2FocusRing)}
                 >
                   <ResourceThumb itemUid={furniture.uid} resourceType={ResourceTypeEnum.Furniture} name={furniture.name} size="sm" />
