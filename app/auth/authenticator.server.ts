@@ -47,11 +47,14 @@ export function redirectTo(request: Request): string | null {
     }
     try {
       const target = new URL(decodedURIComponent, "https://mollulog.invalid");
+      const { sitePath } = parseSiteAddress(target.pathname);
       if (
         !decodedURIComponent.startsWith("/") ||
         decodedURIComponent.startsWith("//") ||
         target.origin !== "https://mollulog.invalid" ||
-        parseSiteAddress(target.pathname).sitePath.startsWith("/unauthorized")
+        // Without its language prefix this path would name another host.
+        sitePath.startsWith("//") ||
+        sitePath.startsWith("/unauthorized")
       ) {
         return null;
       }

@@ -337,3 +337,47 @@ describe("register action", () => {
     );
   });
 });
+
+describe("registration on the English site", () => {
+  function englishRequest(fields: Record<string, string>, search = "") {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(fields)) formData.set(key, value);
+    return new Request(`https://mollulog.test/en/register${search}`, { method: "POST", body: formData });
+  }
+
+  it("refuses a value in English and saves nothing", async () => {
+    await expect(action(args(englishRequest({ ...validFields, friendCode: "ABC" })))).resolves.toMatchObject({
+      error: { friendCode: "A friend code is 8 letters." },
+    });
+    expect(mockCreateSenseiWithAuthIdentity).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ username: "이미 사용 중인 닉네임이에요." }, { username: "That username is already taken." }],
+    [
+      { form: "이미 다른 계정에 연결된 로그인 계정이에요." },
+      { form: "This sign-in account is already linked to another account." },
+    ],
+    [{ form: "처음 보는 오류" }, { form: "Couldn't complete your registration." }],
+  ])("says the failure %j of the creation in English", async (failure, error) => {
+    mockCreateSenseiWithAuthIdentity.mockResolvedValue({ error: failure });
+
+    await expect(action(args(englishRequest(validFields)))).resolves.toMatchObject({ error });
+  });
+
+  it("goes to the new profile, which the router keeps under /en", async () => {
+    const response = expectRedirect(await action(args(englishRequest(validFields))), "/@teacher");
+
+    expect(response.headers.get("X-Remix-Reload-Document")).toBeNull();
+  });
+
+  it("loads the document again for a redirect target that is not on the English site", async () => {
+    const response = expectRedirect(
+      await action(args(englishRequest(validFields, "?redirectTo=/futures"))),
+      // An absolute address, because the router would put its basename before a path.
+      "https://mollulog.test/futures",
+    );
+
+    expect(response.headers.get("X-Remix-Reload-Document")).toBe("true");
+  });
+});

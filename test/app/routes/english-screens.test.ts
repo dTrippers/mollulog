@@ -60,6 +60,23 @@ jest.mock("~/views/event-detail-english", () => ({}));
 
 const HANGUL = /[가-힣]/;
 
+// The account screens are titled, not indexed; account-screens-english.test.ts covers them.
+const ACCOUNT_SCREENS = [
+  "/register",
+  "/edit",
+  "/edit/connected-apps",
+  "/edit/passkey",
+  "/edit/passkey/:uid",
+  "/edit/leave",
+  "/notifications",
+  "/contact",
+  "/contact/:uid",
+  "/connect/import",
+  "/connect/import/:draftUid",
+  "/connect/export",
+  "/data-history",
+];
+
 // The card game's guide writes its parts from the facts of the event.
 const GUIDE_FACTS = {
   entryName: "Ticket",
@@ -151,6 +168,7 @@ describe("English screens", () => {
     const covered = ENGLISH_SITE_PATHS.filter(
       (path) =>
         path !== "/students" &&
+        !ACCOUNT_SCREENS.includes(path) &&
         !path.startsWith(RAID_SEASON_PATTERN) &&
         !path.startsWith("/events/:uid") &&
         !path.startsWith("/@:username") &&

@@ -20,6 +20,8 @@ jest.mock("~/auth/authenticator.server", () => {
     getActiveSensei: (...args: unknown[]) => mockGetActiveSensei(...args),
     pendingSenseiRegistrationSessionKey: "pendingSenseiRegistrationUid",
     redirectTo: (...args: unknown[]) => mockRedirectTo(...args),
+    setPendingRegistrationSession: jest.fn(),
+    setSignedInSession: jest.fn(),
     resolveProviderAuthentication: (...args: unknown[]) => mockResolveProviderAuthentication(...args),
     sessionStorage: (env: { SESSION_SECRET: string }) =>
       createCookieSessionStorage({
@@ -188,6 +190,30 @@ describe("Discord OAuth state", () => {
 });
 
 describe("Discord OAuth callback", () => {
+  it.each([
+    ["a Sensei to their page", { kind: "authenticated", sensei }, "/en/@teacher"],
+    ["a new account to the registration", { kind: "registration", registration: { uid: "pending-1" } }, "/en/register"],
+  ] as const)("signs %s on the English site the sign-in started on", async (_name, resolution, location) => {
+    const start = await startDiscordOAuth(env, new Request("https://mollulog.example/en/auth/discord"), "signin");
+    const stateCookie = cookieValue(start.headers.get("Set-Cookie") as string);
+    const session = await sessionFromCookie(stateCookie);
+    const state = (session.get(DISCORD_OAUTH_STATE_SESSION_KEY) as { state: string }).state;
+    mockResolveProviderAuthentication.mockResolvedValueOnce(resolution);
+    jest
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(discordTokenResponse())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "1234567890" }), { status: 200 }));
+
+    const response = await handleDiscordOAuthCallback(
+      env,
+      new Request(`https://mollulog.example/auth/discord/callback?state=${state}&code=one-time-code`, {
+        headers: { Cookie: stateCookie },
+      }),
+    );
+
+    expect(response.headers.get("Location")).toBe(location);
+  });
+
   it("consumes state while linking the callback identity", async () => {
     const start = await startDiscordOAuth(env, new Request("https://mollulog.example/edit#discord"), "link", 7);
     const stateCookie = cookieValue(start.headers.get("Set-Cookie") as string);

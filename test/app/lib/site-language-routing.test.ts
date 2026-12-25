@@ -7,8 +7,8 @@ function respond(path: string, init?: RequestInit) {
 
 describe("the English address of a flow that only runs in Korean", () => {
   it.each([
-    ["/en/register", "/register"],
-    ["/en/register/", "/register/"],
+    ["/en/oauth/authorize", "/oauth/authorize"],
+    ["/en/oauth/authorize/", "/oauth/authorize/"],
     ["/en/oauth/authorize?client_id=a&state=b", "/oauth/authorize?client_id=a&state=b"],
   ])("sends the document %s to its Korean address", (path, korean) => {
     const response = respond(path);
@@ -19,8 +19,8 @@ describe("the English address of a flow that only runs in Korean", () => {
   });
 
   it.each([
-    ["/en/register.data", "/register"],
-    ["/en/register/_.data", "/register/"],
+    ["/en/oauth/authorize.data", "/oauth/authorize"],
+    ["/en/oauth/authorize/_.data", "/oauth/authorize/"],
     ["/en/oauth/authorize.data?client_id=a&_routes=root%2Croutes%2Foauth.authorize", "/oauth/authorize?client_id=a"],
   ])("makes the router load the Korean document for %s", (path, korean) => {
     const response = respond(path);
@@ -35,20 +35,21 @@ describe("the English address of a flow that only runs in Korean", () => {
 
 describe("requests that go to the app", () => {
   it.each([
-    ["the Korean flow", "/register"],
+    ["the Korean flow", "/oauth/authorize"],
     ["the English home page", "/en"],
     ["a page without English", "/en/raids"],
     ["the data of a page without English", "/en/raids.data"],
     ["a ready page", "/en/students"],
+    ["the English registration", "/en/register"],
     ["the route manifest", "/en/__manifest?paths=%2Fen%2Fstudents"],
     ["an unknown path", "/en/nope"],
-    ["a longer path", "/en/register/other"],
+    ["a longer path", "/en/oauth/authorize/other"],
   ])("leaves %s alone", (_name, path) => {
     expect(respond(path)).toBeNull();
   });
 
   it("runs a submission where it was sent", () => {
-    expect(respond("/en/register", { method: "POST" })).toBeNull();
+    expect(respond("/en/oauth/authorize", { method: "POST" })).toBeNull();
   });
 });
 

@@ -84,3 +84,16 @@ describe("data history changes", () => {
     ]);
   });
 });
+
+describe("data history changes on the English site", () => {
+  it("names the groups and fields in English and keeps the values", () => {
+    const before = { state: { relationshipCurrentLevel: null }, target: { giftPlan: { "gift-1": 1 } } };
+    const after = { state: { relationshipCurrentLevel: 10 }, target: { giftPlan: { "gift-1": 2 } } };
+
+    expect(getChangedValues(before, after, "en")).toEqual([
+      { key: "bond", group: "Current Relationship", label: "Relationship Rank", before: null, after: 10 },
+      { key: "gift:gift-1", group: "Gift Plan", label: "gift-1", before: 1, after: 2 },
+    ]);
+    expect(JSON.stringify(getChangedValues(before, after, "en"))).not.toMatch(/[가-힣]/);
+  });
+});

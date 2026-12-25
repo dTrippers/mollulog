@@ -63,6 +63,19 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/@:username/friends",
   "/@:username/futures",
   "/@:username/students",
+  "/register",
+  "/edit",
+  "/edit/connected-apps",
+  "/edit/passkey",
+  "/edit/passkey/:uid",
+  "/edit/leave",
+  "/notifications",
+  "/contact",
+  "/contact/:uid",
+  "/connect/import",
+  "/connect/import/:draftUid",
+  "/connect/export",
+  "/data-history",
 ];
 
 /** Screens of their own whose address a parameter of the list above would also match. */
@@ -74,9 +87,8 @@ const englishSitePath = new RegExp(`^(?:${ENGLISH_SITE_PATHS.join("|").replace(/
 /**
  * Pages that are not menus and only work under their Korean address, so their English address leads there:
  * - `/oauth/authorize` is the consent page an application opens at one registered address, and it has no navigation.
- * - `/register` ends a sign-in by sending the visitor back to a stored address that already carries its language prefix.
  */
-const KOREAN_ONLY_FLOW_PATHS: ReadonlySet<string> = new Set(["/oauth/authorize", "/register"]);
+const KOREAN_ONLY_FLOW_PATHS: ReadonlySet<string> = new Set(["/oauth/authorize"]);
 
 export type SiteAddress = {
   language: SiteLanguage;

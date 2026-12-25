@@ -96,6 +96,19 @@ describe("screens that exist in English", () => {
       "/@:username/friends",
       "/@:username/futures",
       "/@:username/students",
+      "/register",
+      "/edit",
+      "/edit/connected-apps",
+      "/edit/passkey",
+      "/edit/passkey/:uid",
+      "/edit/leave",
+      "/notifications",
+      "/contact",
+      "/contact/:uid",
+      "/connect/import",
+      "/connect/import/:draftUid",
+      "/connect/export",
+      "/data-history",
     ]);
   });
 
@@ -167,10 +180,11 @@ describe("screens that exist in English", () => {
 
 describe("flows that only run in Korean", () => {
   it("names them exactly", () => {
-    expect(isKoreanOnlyFlow("/register", "en")).toBe(true);
     expect(isKoreanOnlyFlow("/oauth/authorize", "en")).toBe(true);
-    expect(isKoreanOnlyFlow("/register", "ko")).toBe(false);
-    for (const path of ["/", "/raids", "/edit", "/unauthorized"]) expect(isKoreanOnlyFlow(path, "en")).toBe(false);
+    expect(isKoreanOnlyFlow("/oauth/authorize", "ko")).toBe(false);
+    for (const path of ["/", "/raids", "/edit", "/register", "/unauthorized"]) {
+      expect(isKoreanOnlyFlow(path, "en")).toBe(false);
+    }
   });
 });
 
