@@ -3,9 +3,13 @@ import { CalendarDaysIcon, ClockIcon } from "@heroicons/react/24/outline";
 import type { ReactNode } from "react";
 import { Button } from "~/components/v2/primitives/Button";
 import { LiveDot } from "~/components/v2/primitives/LiveDot";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { HomeTimeChip as HomeTimeChipValue } from "~/domain/home-portal";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { formatHomeTimeChip } from "./home-format";
+
+const messages = defineMessages({ ko: { retry: "다시 시도" }, en: { retry: "Try again" } });
 
 // From md up, a main column narrower than 720px writes the names inside banners and tiles one step smaller. The main
 // column is the `home-main` container; section titles keep their size.
@@ -13,10 +17,11 @@ export const homeCompactTileName = "md:@max-[45rem]/home-main:text-sm md:@max-[4
 
 // The retry action of a failed block. It is the block's own action, so it is a secondary button.
 export function HomeRetryButton({ onClick }: { onClick: () => void }) {
+  const t = messages[useSiteLanguage()];
   return (
     <Button size="sm" onClick={onClick}>
       <ArrowPathIcon aria-hidden="true" className="size-3.5 shrink-0" />
-      다시 시도
+      {t.retry}
     </Button>
   );
 }
@@ -90,7 +95,7 @@ export function HomeSection({
 // The time chip of a tile or banner. Its state text is read by screen readers, and the live dot is never the only signal.
 // Less than a day left shows a clock in the warning color. On a banner the chip sits on a blurred scrim.
 export function HomeTimeChip({ chip, onMedia = false }: { chip: HomeTimeChipValue; onMedia?: boolean }) {
-  const formatted = formatHomeTimeChip(chip);
+  const formatted = formatHomeTimeChip(chip, useSiteLanguage());
   const iconClassName = cn(
     "size-[0.8125rem] shrink-0",
     onMedia ? "text-v2-on-media" : formatted.urgent ? "text-v2-warning" : "text-v2-fg-tertiary",

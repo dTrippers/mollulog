@@ -2,12 +2,15 @@ import { ChevronRightIcon, ExclamationCircleIcon, StarIcon } from "@heroicons/re
 import { Link, useRevalidator } from "react-router";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   buildRecruitmentTierBars,
   formatRecruitmentRate,
   type RecruitmentRecordSummary,
 } from "~/domain/recruitment-record-summary";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { profileMessages } from "./profile-messages";
 
 // The record summary: how many students the teacher has recruited, and the totals of the recruitment records. Each card
 // links to its screen. Below 40rem of body width the two cards stack.
@@ -40,10 +43,11 @@ export function ProfileRecordSummary({
   totalCount: number;
   records: ProfileRecordSummaryData;
 }) {
+  const t = profileMessages[useSiteLanguage()];
   return (
     <section aria-labelledby="profile-record-summary" className="@container flex flex-col gap-v2-block-gap">
       <h2 id="profile-record-summary" className="text-base font-bold text-v2-fg">
-        기록 요약
+        {t.recordSummary}
       </h2>
       <div className="grid gap-v2-block-gap @min-[40rem]:grid-cols-2">
         <StudentsTile
@@ -79,24 +83,34 @@ function StudentsTile({
   totalCount: number;
 }) {
   const bars = buildRecruitmentTierBars(tierCounts, recruitedCount, totalCount);
+  const language = useSiteLanguage();
+  const t = profileMessages[language];
+  const number = (value: number) => value.toLocaleString(NUMBER_LOCALES[language]);
   return (
     <Link
       to={`/@${username}/students`}
-      aria-label={`모집한 학생 ${recruitedCount}명 보기`}
+      aria-label={t.viewRecruitedStudents(recruitedCount, String(recruitedCount))}
       className={cn(tileClassName, "hover:bg-v2-hover v2-interaction-transition")}
     >
-      <TileHeading>모집한 학생</TileHeading>
+      <TileHeading>{t.recruitedStudents}</TileHeading>
       <p className="text-2xl leading-[1.2] font-bold text-v2-fg tabular-nums">
-        {recruitedCount.toLocaleString("en-US")}
-        <span className="ml-0.5 text-sm font-semibold text-v2-fg-tertiary">
-          {" "}
-          / {totalCount.toLocaleString("en-US")}명
-        </span>
+        {number(recruitedCount)}
+        <span className="ml-0.5 text-sm font-semibold text-v2-fg-tertiary"> {t.outOf(number(totalCount))}</span>
       </p>
-      <ul aria-label="성급별 학생 수" className="grid grid-cols-10 items-end gap-1.5">
+      <ul
+        aria-label={t.studentsByTier}
+        // The English label of the last bar is two words on two lines, so its column is wider and the bars align at the
+        // top of the labels instead of their bottom.
+        className={cn(
+          "grid gap-1.5",
+          language === "ko"
+            ? "grid-cols-10 items-end"
+            : "grid-cols-[repeat(9,minmax(0,1fr))_minmax(0,2fr)] items-start",
+        )}
+      >
         {bars.map((bar) => (
           <li key={bar.key} className="flex flex-col items-center gap-1">
-            <span className="text-xs font-semibold text-v2-fg tabular-nums">{bar.count.toLocaleString("en-US")}</span>
+            <span className="text-xs font-semibold text-v2-fg tabular-nums">{number(bar.count)}</span>
             <span aria-hidden="true" className="relative block h-14 w-full rounded-[3px] bg-v2-inset">
               {bar.count > 0 ? (
                 <span
@@ -118,15 +132,26 @@ function StudentsTile({
 
 // ★1-★5, the exclusive weapon icon with its level for 고유무기 1-4, and 미모집. Screen readers hear the full meaning.
 function TierBarLabel({ tier }: { tier: number | null }) {
+  const language = useSiteLanguage();
+  const t = profileMessages[language];
   if (tier === null) {
-    return <span className="text-[0.6875rem] whitespace-nowrap text-v2-fg-secondary">미모집</span>;
+    return (
+      <span
+        className={cn(
+          "text-[0.6875rem] text-v2-fg-secondary",
+          language === "ko" ? "whitespace-nowrap" : "text-center leading-tight",
+        )}
+      >
+        {t.notRecruited}
+      </span>
+    );
   }
   if (tier <= 5) {
     return (
       <span className="inline-flex items-center gap-px text-[0.6875rem] text-v2-fg-secondary">
         <StarIcon className="size-3 text-v2-star" aria-hidden="true" />
         <span aria-hidden="true">{tier}</span>
-        <span className="sr-only">{tier}성</span>
+        <span className="sr-only">{t.star(tier)}</span>
       </span>
     );
   }
@@ -134,28 +159,31 @@ function TierBarLabel({ tier }: { tier: number | null }) {
     <span className="inline-flex items-center gap-px text-[0.6875rem] text-v2-fg-secondary">
       <img src="/icons/exclusive_weapon.png" alt="" className="size-3" />
       <span aria-hidden="true">{tier - 5}</span>
-      <span className="sr-only">고유무기 {tier - 5}</span>
+      <span className="sr-only">{t.exclusiveWeapon(tier - 5)}</span>
     </span>
   );
 }
 
 function RecordsTile({ username, records }: { username: string; records: ProfileRecordSummaryData }) {
   const revalidator = useRevalidator();
+  const language = useSiteLanguage();
+  const t = profileMessages[language];
+  const number = (value: number) => value.toLocaleString(NUMBER_LOCALES[language]);
 
   if (records.status === "failed") {
     return (
       <div className={tileClassName}>
-        <span className="text-sm font-semibold text-v2-fg">모집 기록</span>
+        <span className="text-sm font-semibold text-v2-fg">{t.records}</span>
         <StatusNotice
           tone="danger"
           Icon={ExclamationCircleIcon}
           action={
             <Button size="sm" onClick={() => revalidator.revalidate()} disabled={revalidator.state !== "idle"}>
-              다시 시도
+              {t.retry}
             </Button>
           }
         >
-          모집 기록을 불러오지 못했어요.
+          {t.recordsFailed}
         </StatusNotice>
       </div>
     );
@@ -164,32 +192,34 @@ function RecordsTile({ username, records }: { username: string; records: Profile
   const { summary } = records;
   return (
     <Link to={`/@${username}/pickups`} className={cn(tileClassName, "hover:bg-v2-hover v2-interaction-transition")}>
-      <TileHeading>모집 기록</TileHeading>
+      <TileHeading>{t.records}</TileHeading>
       {summary.recordCount === 0 ? (
-        <p className="text-sm text-v2-fg-secondary">아직 모집 기록이 없어요</p>
+        <p className="text-sm text-v2-fg-secondary">{t.noRecords}</p>
       ) : (
         <div className="flex flex-col gap-2">
           <div>
-            <p className="text-[0.6875rem] text-v2-fg-tertiary">총 모집 횟수</p>
+            <p className="text-[0.6875rem] text-v2-fg-tertiary">{t.totalPulls}</p>
             <p className="text-2xl leading-[1.2] font-bold text-v2-fg tabular-nums">
               {summary.totalTrial > 0 ? (
                 <>
-                  {summary.totalTrial.toLocaleString("en-US")}
-                  <span className="ml-0.5 text-sm font-semibold text-v2-fg-tertiary">회</span>
+                  {number(summary.totalTrial)}
+                  {t.pullUnit ? (
+                    <span className="ml-0.5 text-sm font-semibold text-v2-fg-tertiary">{t.pullUnit}</span>
+                  ) : null}
                 </>
               ) : (
-                <span className="text-base">미입력</span>
+                <span className="text-base">{t.notEntered}</span>
               )}
             </p>
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2">
             <RecordStat
-              label="★3 획득 수"
+              label={t.tier3Count}
               count={summary.tier3Count}
               rate={formatRecruitmentRate(summary.tier3RateCount, summary.totalTrial)}
             />
             <RecordStat
-              label="★3 픽업 획득 수"
+              label={t.pickupCount}
               count={summary.pickupCount}
               rate={formatRecruitmentRate(summary.pickupRateCount, summary.totalTrial)}
             />
@@ -201,11 +231,13 @@ function RecordsTile({ username, records }: { username: string; records: Profile
 }
 
 function RecordStat({ label, count, rate }: { label: string; count: number; rate: string | null }) {
+  const language = useSiteLanguage();
+  const t = profileMessages[language];
   return (
     <div>
       <p className="text-[0.6875rem] text-v2-fg-tertiary">{label}</p>
       <p className="text-base font-bold text-v2-fg tabular-nums">
-        {count.toLocaleString("en-US")}회
+        {t.obtained(count.toLocaleString(NUMBER_LOCALES[language]))}
         {rate ? <span className="ml-1 text-xs font-normal text-v2-fg-tertiary">{rate}</span> : null}
       </p>
     </div>

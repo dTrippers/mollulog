@@ -12,6 +12,7 @@ import {
   getNavigationCatalog,
   getNavigationFavoriteItems,
   getNavigationGroupBadgeSummary,
+  getNavigationGroups,
   getSearchableMenuItems,
   isAccountNavigationActive,
   NAVIGATION_GROUPS,
@@ -369,7 +370,6 @@ describe("global navigation catalog", () => {
       "커뮤니티",
       "나의 데이터",
       "소식·도움말",
-      "설정",
     ]);
     expect(guestSections.find(({ id }) => id === "game")?.items.map(({ name }) => name)).toEqual([
       "이벤트",
@@ -393,7 +393,7 @@ describe("global navigation catalog", () => {
       "커뮤니티",
       "나의 데이터",
       "소식·도움말",
-      "설정",
+      "계정",
     ]);
     expect(signedInSections.find(({ id }) => id === "personal")?.items.map(({ name }) => name)).toEqual([
       "프로필",
@@ -726,5 +726,38 @@ describe("desktop menu layout", () => {
         .map(({ id }) => id)
         .slice(0, 5),
     ).toEqual(["home", "guide", "/guide/recruitment", "futures", "events"]);
+  });
+});
+
+describe("English navigation", () => {
+  const englishOptions = { ...adminOptions, canUseChat: true, language: "en" } as const;
+
+  it("keeps every menu with the same address and names all of them in English", () => {
+    const korean = getNavigationCatalog({ ...englishOptions, language: "ko" });
+    const english = getNavigationCatalog(englishOptions);
+
+    expect(english.map(({ menuId, to, group }) => ({ menuId, to, group }))).toEqual(
+      korean.map(({ menuId, to, group }) => ({ menuId, to, group })),
+    );
+    for (const { name, mobileLabel, railLabel, badgeLabel } of english) {
+      expect(name).toMatch(/\S/);
+      expect([name, mobileLabel, railLabel, badgeLabel].join()).not.toMatch(/[가-힣]/);
+    }
+    for (const { name, shortName } of getNavigationGroups("en")) {
+      expect(name + shortName).not.toMatch(/[가-힣]/);
+    }
+  });
+
+  it("does not show a badge label an operator wrote in Korean", () => {
+    const menuBadgeOverrides = {
+      students: { menuId: "students", labelMode: "custom", label: "새 학생", redDotMode: "show" },
+    } as const;
+    const label = (language: "ko" | "en") =>
+      getNavigationCatalog({ ...englishOptions, menuBadgeOverrides, language }).find(
+        ({ menuId }) => menuId === "students",
+      )?.badgeLabel;
+
+    expect(label("ko")).toBe("새 학생");
+    expect(label("en")).toBeUndefined();
   });
 });

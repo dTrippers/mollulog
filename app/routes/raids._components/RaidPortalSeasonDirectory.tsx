@@ -7,6 +7,8 @@ import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { Select } from "~/components/v2/primitives/Select";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import {
   RAID_PORTAL_DEFENSE_TYPES,
@@ -16,14 +18,47 @@ import {
 } from "~/domain/raid-portal";
 import { formatInstant } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
-import { terrainLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
 import { bossLabel, SeasonMetaLine, SeasonTimeChip, seasonName, seasonPath } from "./raid-portal-parts";
 
-const TYPE_OPTIONS: { value: "all" | RaidPortalRaidType; label: string }[] = [
-  { value: "all", label: "전체" },
-  { value: "total_assault", label: "총력전" },
-  { value: "elimination", label: "대결전" },
-];
+const messages = defineMessages({
+  ko: {
+    all: "전체",
+    type: "종류",
+    boss: "보스",
+    allBosses: "보스 전체",
+    terrain: "지형",
+    allTerrains: "지형 전체",
+    defenseType: "방어 타입",
+    allDefenses: "방어 전체",
+    seasonCount: (count: number) => `${count.toLocaleString("ko-KR")}개 시즌`,
+    reset: "필터 초기화",
+    empty: "조건에 맞는 시즌이 없어요",
+    current: "진행 중·예정",
+    year: (year: string) => `${year}년`,
+    morePast: (rest: number) => `이전 시즌 더 보기 (${rest.toLocaleString("ko-KR")})`,
+    allSeasons: "전체 시즌",
+  },
+  en: {
+    all: "All",
+    type: "Type",
+    boss: "Boss",
+    allBosses: "All Bosses",
+    terrain: "Terrain",
+    allTerrains: "All Terrains",
+    defenseType: "Defense Type",
+    allDefenses: "All Defenses",
+    seasonCount: (count: number) => (count === 1 ? "1 season" : `${count.toLocaleString("en-US")} seasons`),
+    reset: "Reset filters",
+    empty: "No seasons match these filters.",
+    current: "Ongoing and Upcoming",
+    year: (year: string) => year,
+    morePast: (rest: number) => `Show more past seasons (${rest.toLocaleString("en-US")})`,
+    allSeasons: "All Seasons",
+  },
+});
+
+const TYPES: RaidPortalRaidType[] = ["total_assault", "elimination"];
 const TERRAINS = ["indoor", "outdoor", "street"] as const;
 
 const PHONE_PAGE_SIZE = 12;
@@ -54,6 +89,7 @@ const EMPTY_FILTER: DirectoryFilter = { raidType: null, bossUid: "", terrain: nu
 
 function SeasonTile({ season, now }: { season: RaidPortalSeason; now: string }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
   const live = raidPortalSeasonState(season, now) === "ongoing";
   return (
     <li className="min-w-0">
@@ -67,11 +103,15 @@ function SeasonTile({ season, now }: { season: RaidPortalSeason; now: string }) 
         <RaidBossBackdrop bossUid={season.bossUid} />
         {live ? <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-v2-live" /> : null}
         <span className="relative flex items-center justify-between gap-2">
-          <span className="text-xs whitespace-nowrap text-v2-fg-tertiary tabular-nums">{seasonName(season)}</span>
+          <span className="text-xs whitespace-nowrap text-v2-fg-tertiary tabular-nums">
+            {seasonName(season, language)}
+          </span>
           <SeasonTimeChip season={season} now={now} timeZone={timeZone} />
         </span>
         <span className="relative flex min-w-0 items-center gap-0.5 text-[0.9375rem] leading-snug font-semibold text-v2-fg">
-          <span className="truncate">{bossLabel(season)}</span>
+          <span lang={season.bossNameLanguage} className="truncate">
+            {bossLabel(season, language)}
+          </span>
           <ChevronRightIcon className="size-3.5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
         </span>
         <SeasonMetaLine season={season} className="relative" />
@@ -109,24 +149,31 @@ function TileGroup({
 // Every 총력전 and 대결전 season, the running and upcoming ones first, then the past ones by year.
 export default function RaidPortalSeasonDirectory({ seasons, now }: { seasons: RaidPortalSeason[]; now: string }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const terms = gameTerms[language];
   const pageSize = usePageSize();
+  const typeOptions: { value: "all" | RaidPortalRaidType; label: string }[] = [
+    { value: "all", label: t.all },
+    ...TYPES.map((value) => ({ value, label: terms.raidType[value] })),
+  ];
   const [filter, setFilter] = useState<DirectoryFilter>(EMPTY_FILTER);
   const [extraPages, setExtraPages] = useState(0);
 
   const bossOptions = useMemo(() => {
     const bosses = new Map<string, { name: string; count: number }>();
     for (const season of seasons) {
-      const entry = bosses.get(season.bossUid) ?? { name: bossLabel(season), count: 0 };
+      const entry = bosses.get(season.bossUid) ?? { name: bossLabel(season, language), count: 0 };
       entry.count += 1;
       bosses.set(season.bossUid, entry);
     }
     return [
-      { value: "", label: "보스 전체" },
+      { value: "", label: t.allBosses },
       ...[...bosses]
-        .sort(([, a], [, b]) => a.name.localeCompare(b.name, "ko"))
+        .sort(([, a], [, b]) => a.name.localeCompare(b.name, language))
         .map(([uid, { name, count }]) => ({ value: uid, label: `${name} (${count})` })),
     ];
-  }, [seasons]);
+  }, [seasons, language, t]);
 
   const update = (patch: Partial<DirectoryFilter>) => {
     setFilter((current) => ({ ...current, ...patch }));
@@ -165,19 +212,24 @@ export default function RaidPortalSeasonDirectory({ seasons, now }: { seasons: R
   return (
     <section aria-labelledby="raid-portal-directory-title" className="@container">
       <h2 id="raid-portal-directory-title" className="mb-2.5 text-base font-semibold text-v2-fg">
-        전체 시즌
+        {t.allSeasons}
       </h2>
       <div className="mb-3 flex flex-wrap items-center gap-x-3.5 gap-y-2">
         <SegmentedControl
-          label="종류"
-          options={TYPE_OPTIONS}
+          label={t.type}
+          options={typeOptions}
           value={filter.raidType ?? "all"}
           onChange={(value) => update({ raidType: value === "all" ? null : value })}
         />
-        <Select label="보스" value={filter.bossUid} options={bossOptions} onChange={(bossUid) => update({ bossUid })} />
-        <fieldset aria-label="지형" className="m-0 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0">
+        <Select
+          label={t.boss}
+          value={filter.bossUid}
+          options={bossOptions}
+          onChange={(bossUid) => update({ bossUid })}
+        />
+        <fieldset aria-label={t.terrain} className="m-0 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0">
           <ToggleChip pressed={filter.terrain === null} onPressedChange={() => update({ terrain: null })}>
-            지형 전체
+            {t.allTerrains}
           </ToggleChip>
           {TERRAINS.map((terrain) => (
             <ToggleChip
@@ -185,13 +237,13 @@ export default function RaidPortalSeasonDirectory({ seasons, now }: { seasons: R
               pressed={filter.terrain === terrain}
               onPressedChange={(pressed) => update({ terrain: pressed ? terrain : null })}
             >
-              {terrainLocale[terrain]}
+              {terms.terrain[terrain]}
             </ToggleChip>
           ))}
         </fieldset>
-        <fieldset aria-label="방어 타입" className="m-0 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0">
+        <fieldset aria-label={t.defenseType} className="m-0 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0">
           <ToggleChip pressed={filter.defenseType === null} onPressedChange={() => update({ defenseType: null })}>
-            방어 전체
+            {t.allDefenses}
           </ToggleChip>
           {RAID_PORTAL_DEFENSE_TYPES.map((defenseType) => (
             <ToggleChip
@@ -207,7 +259,7 @@ export default function RaidPortalSeasonDirectory({ seasons, now }: { seasons: R
 
       <div className="mb-2 flex items-center justify-between gap-2 text-xs text-v2-fg-tertiary">
         <span className="tabular-nums" aria-live="polite">
-          {filtered.length.toLocaleString("ko-KR")}개 시즌
+          {t.seasonCount(filtered.length)}
         </span>
         {active ? (
           <button
@@ -215,24 +267,22 @@ export default function RaidPortalSeasonDirectory({ seasons, now }: { seasons: R
             onClick={() => update(EMPTY_FILTER)}
             className={v2ButtonClassName({ variant: "link", size: "sm", className: "min-h-0" })}
           >
-            필터 초기화
+            {t.reset}
           </button>
         ) : null}
       </div>
 
       {filtered.length === 0 ? (
-        <p className="rounded-lg bg-v2-surface px-3 py-6 text-center text-[0.8125rem] text-v2-fg-tertiary">
-          조건에 맞는 시즌이 없어요
-        </p>
+        <p className="rounded-lg bg-v2-surface px-3 py-6 text-center text-[0.8125rem] text-v2-fg-tertiary">{t.empty}</p>
       ) : (
         <div className="grid gap-4">
           {current.length > 0 ? (
-            <TileGroup label="진행 중·예정" total={current.length} seasons={current} now={now} />
+            <TileGroup label={t.current} total={current.length} seasons={current} now={now} />
           ) : null}
           {[...shownByYear].map(([year, items]) => (
             <TileGroup
               key={year}
-              label={`${year}년`}
+              label={t.year(year)}
               total={totalByYear.get(year) ?? items.length}
               seasons={items}
               now={now}
@@ -250,7 +300,7 @@ export default function RaidPortalSeasonDirectory({ seasons, now }: { seasons: R
             className: "mt-2 w-full text-v2-fg-secondary tabular-nums",
           })}
         >
-          이전 시즌 더 보기 ({rest.toLocaleString("ko-KR")})
+          {t.morePast(rest)}
         </button>
       ) : null}
     </section>

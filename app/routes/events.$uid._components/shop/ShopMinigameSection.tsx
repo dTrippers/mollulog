@@ -8,6 +8,7 @@ import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { SectionTabs } from "~/components/v2/primitives/SectionTabs";
 import { Select } from "~/components/v2/primitives/Select";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   CARD_FLIP_STRATEGIES,
   type MinigameConfig,
@@ -16,53 +17,121 @@ import {
 } from "~/domain/event-shop";
 import { type BoxGachaBox, groupBoxGachaBoxes } from "~/domain/event-shop/box-gacha";
 import { cardGameRemaining, cardGameResourceKey, cardGameRunCounts } from "~/domain/event-shop/card-game";
+import { gameNameLang } from "~/domain/event-shop/game-name";
 import { getJankenResourceRoles } from "~/domain/event-shop/janken";
 import { calculateTreasureHuntRoundEstimates } from "~/domain/event-shop/treasure-hunt";
 import { calculateMinigameRewards, hasVariableMinigamePayment } from "~/domain/event-shop/utils";
 import { getRoadPuzzleRoundRows, getRoadPuzzleTotalCost } from "~/domain/road-puzzle/calculator";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import {
-  boxGachaLocale,
-  cardFlipLocale,
-  cardGameLocale,
-  jankenLocale,
-  minigameDescription,
-  roadPuzzleLocale,
-  treasureHuntLocale,
-} from "~/locales/ko";
+  boxGachaMessages,
+  cardFlipMessages,
+  cardGameMessages,
+  jankenMessages,
+  localizedMinigameDescription,
+  roadPuzzleMessages,
+  treasureHuntMessages,
+} from "~/locales/event-shop-messages";
 import { minigameTitle } from "./shop-model";
 import { CurrencyIcon, formatCount, LabeledRow, Pill, Segmented, ShopSection, ShopSectionHeader } from "./shop-ui";
 
-const COST_MODE_OPTIONS = [
-  { value: "min", label: "최소" },
-  { value: "expected", label: "기대" },
-  { value: "max", label: "최대" },
-] as const satisfies readonly { value: MinigamePaymentQuantityMode; label: string }[];
+const messages = defineMessages({
+  ko: {
+    costModes: { min: "최소", expected: "기대", max: "최대" },
+    janken: "세부 설정",
+    cardFlip: "전략 비교",
+    treasureHunt: "보물찾기 탭",
+    roadPuzzle: "철도 연결 탭",
+    costBasis: "비용 기준",
+    completedRounds: "완료한 회차",
+    targetRound: "목표 회차",
+    moreRewards: (count: number) => `외 ${formatCount(count)}종`,
+    shortfall: "부족분",
+    amount: (count: number) => `${formatCount(count)}개`,
+    jankenRewards: "기대 획득 개수 · 누적 스코어 보상 포함",
+    cards: "카드 수",
+    strategy: "전략",
+    spent: "소비",
+    expectedRewards: (count: number) => `기대 획득 개수 · ${formatCount(count)}종`,
+    treasureModes: "하위 10% · 50% · 90% 지점",
+    round: (round: number) => `${round}회차`,
+    rounds: (from: number, to: number) => `${from} ~ ${to}회차`,
+    plays: (count: number) => `${formatCount(count)}회`,
+    perPlay: "회당",
+    needed: "필요",
+    roadModes: "맵 중 최소 · 평균 · 최대",
+    roadRewardNote: "선택한 회차의 완성 보상만 “최종 획득 재화”에 더해요. 경로 보상은 빠져요.",
+    playCount: "플레이 횟수",
+    diceCount: "주사위 횟수",
+    startRound: "시작 회차",
+    paymentBasis: "지불 기준",
+  },
+  en: {
+    costModes: { min: "Min", expected: "Expected", max: "Max" },
+    janken: "Settings",
+    cardFlip: "Compare strategies",
+    treasureHunt: "Treasure Hunt tab",
+    roadPuzzle: "Railroad Puzzle tab",
+    costBasis: "Cost Basis",
+    completedRounds: "Rounds Done",
+    targetRound: "Target Round",
+    moreRewards: (count: number) => `+${formatCount(count)} more`,
+    shortfall: "Shortfall",
+    amount: (count: number) => formatCount(count),
+    jankenRewards: "Expected rewards · includes total score rewards",
+    cards: "Cards",
+    strategy: "Strategy",
+    spent: "Spend",
+    expectedRewards: (count: number) => `Expected rewards · ${formatCount(count)} ${count === 1 ? "item" : "items"}`,
+    treasureModes: "10th · 50th · 90th percentile",
+    round: (round: number) => `Round ${round}`,
+    rounds: (from: number, to: number) => `Rounds ${from}–${to}`,
+    plays: (count: number) => `×${formatCount(count)}`,
+    perPlay: "Each",
+    needed: "Need",
+    roadModes: "Lowest · average · highest of the maps",
+    roadRewardNote: "Only completion rewards for the selected rounds count in Final Rewards. Route rewards are left out.",
+    playCount: "Plays",
+    diceCount: "Dice Rolls",
+    startRound: "Start Round",
+    paymentBasis: "Payment Basis",
+  },
+});
+
+const costModeOptions = (language: SiteLanguage) =>
+  (["min", "expected", "max"] as const satisfies readonly MinigamePaymentQuantityMode[]).map((value) => ({
+    value,
+    label: messages[language].costModes[value],
+  }));
 
 // The minigame played alongside the shop: only the values the shop plan needs, with a link to the full tab.
 export function ShopMinigameSection({ plan }: { plan: EventShopPlanContext }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const config = plan.minigameConfig;
   if (!config) return null;
   const type = config.minigameType;
   const tabLink =
     type === "janken"
-      ? { label: "세부 설정", to: `/events/${plan.eventUid}/shop/janken` }
+      ? { label: t.janken, to: `/events/${plan.eventUid}/shop/janken` }
       : type === "card_game"
-        ? { label: cardGameLocale.shopCell.detailLink, to: `/events/${plan.eventUid}/shop/card-game` }
+        ? { label: cardGameMessages[language].shopCell.detailLink, to: `/events/${plan.eventUid}/shop/card-game` }
         : type === "card_flip"
-          ? { label: "전략 비교", to: `/events/${plan.eventUid}/shop/card-flip` }
+          ? { label: t.cardFlip, to: `/events/${plan.eventUid}/shop/card-flip` }
           : type === "treasure_hunt"
-            ? { label: "보물찾기 탭", to: `/events/${plan.eventUid}/treasure-hunt` }
+            ? { label: t.treasureHunt, to: `/events/${plan.eventUid}/treasure-hunt` }
             : type === "road_puzzle"
-              ? { label: "철도 연결 탭", to: roadPuzzleViewerLink(plan, plan.state.minigamePlayCount) }
+              ? { label: t.roadPuzzle, to: roadPuzzleViewerLink(plan, plan.state.minigamePlayCount) }
               : null;
 
   return (
     <ShopSection id="shop-minigame-title" region="minigame">
       <ShopSectionHeader
         id="shop-minigame-title"
-        title={minigameTitle(type)}
+        title={minigameTitle(type, language)}
         actions={
           tabLink ? (
             <Link
@@ -127,12 +196,14 @@ function Stepper({
 }
 
 function CostModeRow({ plan, caption }: { plan: EventShopPlanContext; caption: string }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
-    <LabeledRow label="비용 기준">
+    <LabeledRow label={t.costBasis}>
       <Segmented
-        label="비용 기준"
+        label={t.costBasis}
         value={plan.state.minigamePaymentQuantityMode}
-        options={COST_MODE_OPTIONS}
+        options={costModeOptions(language)}
         onChange={plan.actions.setMinigamePaymentQuantityMode}
       />
       <span className="text-xs text-v2-fg-tertiary">{caption}</span>
@@ -144,9 +215,10 @@ function CostModeRow({ plan, caption }: { plan: EventShopPlanContext; caption: s
 function RoundRows({ plan, idPrefix }: { plan: EventShopPlanContext; idPrefix: string }) {
   const target = plan.state.minigamePlayCount;
   const completed = Math.max(0, plan.state.minigameStartRound - 1);
+  const t = messages[useSiteLanguage()];
   return (
     <>
-      <LabeledRow label="완료한 회차" htmlFor={`${idPrefix}-completed`}>
+      <LabeledRow label={t.completedRounds} htmlFor={`${idPrefix}-completed`}>
         <Stepper
           id={`${idPrefix}-completed`}
           value={completed}
@@ -154,7 +226,7 @@ function RoundRows({ plan, idPrefix }: { plan: EventShopPlanContext; idPrefix: s
           onChange={(round) => plan.actions.setMinigameStartRound(round + 1)}
         />
       </LabeledRow>
-      <LabeledRow label="목표 회차" htmlFor={`${idPrefix}-target`}>
+      <LabeledRow label={t.targetRound} htmlFor={`${idPrefix}-target`}>
         <Stepper
           id={`${idPrefix}-target`}
           value={target}
@@ -220,6 +292,7 @@ function ExpectedRewards({
   // Large thumbs with corner counts, on the page color, for long reward lists.
   large?: boolean;
 }) {
+  const language = useSiteLanguage();
   if (rewards.length === 0) return null;
   const shown = limit ? rewards.slice(0, limit) : rewards;
   const hidden = rewards.length - shown.length;
@@ -232,7 +305,7 @@ function ExpectedRewards({
             key={`${reward.resourceType}:${reward.resourceUid}:${reward.rarity ?? ""}`}
             itemUid={reward.resourceUid}
             resourceType={reward.resourceType}
-            name={reward.resourceName ?? cardFlipLocale.resourceNameUnavailable}
+            name={reward.resourceName ?? cardFlipMessages[language].resourceNameUnavailable}
             imageUrl={reward.imageUrl ?? undefined}
             rarity={reward.rarity}
             size={large ? "md" : "drop"}
@@ -241,24 +314,29 @@ function ExpectedRewards({
             tooltip
           />
         ))}
-        {hidden > 0 ? <span className="ml-1 text-xs text-v2-fg-tertiary">외 {formatCount(hidden)}종</span> : null}
+        {hidden > 0 ? (
+          <span className="ml-1 text-xs text-v2-fg-tertiary">{messages[language].moreRewards(hidden)}</span>
+        ) : null}
       </div>
     </div>
   );
 }
 
 function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: MinigameConfig }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const jankenText = jankenMessages[language];
   const janken = config.janken ?? { status: "unavailable" as const };
   const goals = plan.jankenEntry.goals;
   const planned = plan.jankenPlan;
   if (planned.status === "score-input-required") {
-    return <StatusNotice tone="warning">{jankenLocale.shopAverageMissingWarning}</StatusNotice>;
+    return <StatusNotice tone="warning">{jankenText.shopAverageMissingWarning}</StatusNotice>;
   }
   if (janken.status !== "available" || planned.status !== "available") {
     const invalid = janken.status === "invalid" || planned.status === "invalid";
     return (
       <StatusNotice tone={invalid ? "danger" : "neutral"}>
-        {invalid ? jankenLocale.invalid : jankenLocale.unavailable}
+        {invalid ? jankenText.invalid : jankenText.unavailable}
       </StatusNotice>
     );
   }
@@ -283,25 +361,25 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
       <CurrencyIcon uid={uid} type={reward?.resourceType} imageUrl={reward?.imageUrl} name={name} size="lg" />
     ) : null;
   };
-  const shopName = nameOf(roles.shopUid, jankenLocale.shopCurrency);
-  const studentName = nameOf(roles.studentUid, jankenLocale.studentGrowth);
+  const shopName = nameOf(roles.shopUid, jankenText.shopCurrency);
+  const studentName = nameOf(roles.studentUid, jankenText.studentGrowth);
   const goalPills: { key: string; title: string; icon: ReactNode; label: string }[] = [
     ...(goals.shopCurrencyMode === "linked"
       ? [
           {
             key: "shop",
-            title: jankenLocale.shopCurrencyTarget(shopName),
+            title: jankenText.shopCurrencyTarget(shopName),
             icon: iconOf(roles.shopUid, shopName),
-            label: "부족분",
+            label: t.shortfall,
           },
         ]
       : goals.manualShopCurrency > 0
         ? [
             {
               key: "shop",
-              title: jankenLocale.shopCurrencyTargetAmount(shopName, goals.manualShopCurrency),
+              title: jankenText.shopCurrencyTargetAmount(shopName, goals.manualShopCurrency),
               icon: iconOf(roles.shopUid, shopName),
-              label: `${formatCount(goals.manualShopCurrency)}개`,
+              label: t.amount(goals.manualShopCurrency),
             },
           ]
         : []),
@@ -310,9 +388,9 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
       : [
           {
             key: "student",
-            title: jankenLocale.studentGoalTarget(studentName, jankenLocale.tierLabel(goals.targetTier)),
+            title: jankenText.studentGoalTarget(studentName, jankenText.tierLabel(goals.targetTier)),
             icon: iconOf(roles.studentUid, studentName),
-            label: jankenLocale.tierLabel(goals.targetTier),
+            label: jankenText.tierLabel(goals.targetTier),
           },
         ]),
     ...(goals.targetScore == null
@@ -320,9 +398,9 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
       : [
           {
             key: "score",
-            title: jankenLocale.scoreGoalTarget(goals.targetScore),
+            title: jankenText.scoreGoalTarget(goals.targetScore),
             icon: null,
-            label: jankenLocale.scoreGoalTarget(goals.targetScore),
+            label: jankenText.scoreGoalTarget(goals.targetScore),
           },
         ]),
     ...(goals.targetEquipmentTier == null
@@ -330,21 +408,21 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
       : [
           {
             key: "equipment",
-            title: jankenLocale.equipmentGoalTarget(goals.targetEquipmentTier),
-            icon: iconOf(roles.equipmentUid, jankenLocale.equipmentGoal),
+            title: jankenText.equipmentGoalTarget(goals.targetEquipmentTier),
+            icon: iconOf(roles.equipmentUid, jankenText.equipmentGoal),
             label: `T${goals.targetEquipmentTier}`,
           },
         ]),
   ];
   const stageLabel = (stage: (typeof janken.stages)[number]) =>
     stage.stageType === "story"
-      ? jankenLocale.storyStage(stage.stageNumber)
+      ? jankenText.storyStage(stage.stageNumber)
       : stage.stageType === "normal"
-        ? jankenLocale.normalStage(stage.stageNumber)
-        : jankenLocale.challengeStage;
+        ? jankenText.normalStage(stage.stageNumber)
+        : jankenText.challengeStage;
   const playedStages = janken.stages.filter((stage) => (planned.stagePlays[stage.uid] ?? 0) > 0);
   const entryName = (stage: (typeof janken.stages)[number]) =>
-    stage.entryCost.resourceName?.replace(/\s+/g, " ").trim() || jankenLocale.entryCurrency;
+    stage.entryCost.resourceName?.replace(/\s+/g, " ").trim() || jankenText.entryCurrency;
   const roleOrder = [roles.studentUid, roles.shopUid, roles.equipmentUid].filter((uid): uid is string => uid !== null);
   const rewards = Object.entries(planned.rewards)
     .filter(([, quantity]) => quantity > 0)
@@ -367,7 +445,7 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
   return (
     <MinigameCard>
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-0.5 text-xs text-v2-fg-tertiary">목표</span>
+        <span className="mr-0.5 text-xs text-v2-fg-tertiary">{jankenText.goal}</span>
         {goalPills.length > 0 ? (
           goalPills.map((goal) => (
             <span
@@ -383,7 +461,7 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
             </span>
           ))
         ) : (
-          <span className="text-xs text-v2-fg-secondary">{jankenLocale.shopCurrencyTarget(shopName)}</span>
+          <span className="text-xs text-v2-fg-secondary">{jankenText.shopCurrencyTarget(shopName)}</span>
         )}
       </div>
       <div className="flex flex-col gap-1">
@@ -395,7 +473,7 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
               label={
                 <>
                   <Pill tone="neutral">{stageLabel(stage)}</Pill>
-                  <span className="font-semibold tabular-nums text-v2-fg">{jankenLocale.playCountBadge(plays)}</span>
+                  <span className="font-semibold tabular-nums text-v2-fg">{jankenText.playCountBadge(plays)}</span>
                 </>
               }
               uid={stage.entryCost.resourceUid}
@@ -407,14 +485,14 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
         {planned.entryResourceUid ? (
           <AmountRow
             total
-            label={<span className="font-semibold text-v2-fg">{jankenLocale.entryCurrencyRequired}</span>}
+            label={<span className="font-semibold text-v2-fg">{jankenText.entryCurrencyRequired}</span>}
             uid={planned.entryResourceUid}
-            name={entryStage ? entryName(entryStage) : jankenLocale.entryCurrency}
+            name={entryStage ? entryName(entryStage) : jankenText.entryCurrency}
             amount={formatCount(planned.entryCost)}
           />
         ) : null}
       </div>
-      <ExpectedRewards caption="기대 획득 개수 · 누적 스코어 보상 포함" rewards={rewards} large />
+      <ExpectedRewards caption={t.jankenRewards} rewards={rewards} large />
     </MinigameCard>
   );
 }
@@ -422,7 +500,8 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
 // The card game's cell: how many settlements and sweeps the saved plan has, what the runs not yet marked settled cost,
 // and the shop currency they pay. The plan itself is edited on the card game tab.
 function CardGameCard({ plan, config }: { plan: EventShopPlanContext; config: MinigameConfig }) {
-  const t = cardGameLocale.shopCell;
+  const cardGameText = cardGameMessages[useSiteLanguage()];
+  const t = cardGameText.shopCell;
   const cardGame = config.cardGame ?? { status: "unavailable" as const };
   const cardGameConfig = cardGame.status === "available" ? cardGame.config : null;
   const calculationPlan = plan.cardGameCalculationPlan;
@@ -439,7 +518,7 @@ function CardGameCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
   if (cardGame.status !== "available") {
     return (
       <StatusNotice tone={cardGame.status === "invalid" ? "danger" : "neutral"}>
-        {cardGame.status === "invalid" ? cardGameLocale.invalid : cardGameLocale.unavailable}
+        {cardGame.status === "invalid" ? cardGameText.invalid : cardGameText.unavailable}
       </StatusNotice>
     );
   }
@@ -493,25 +572,28 @@ function CardGameCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
 
 function CardFlipCard({ plan, config }: { plan: EventShopPlanContext; config: MinigameConfig }) {
   const id = useId();
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const cardFlipText = cardFlipMessages[language];
   const rewards = plan.minigameRewards ?? calculateMinigameRewards(config, plan.state.minigamePlayCount);
   const cost = plan.minigamePaymentCosts?.[0];
   return (
     <MinigameCard>
       <div className="flex flex-col gap-2">
-        <LabeledRow label="카드 수" htmlFor={`${id}-count`}>
+        <LabeledRow label={t.cards} htmlFor={`${id}-count`}>
           <Stepper
             id={`${id}-count`}
             value={plan.state.minigamePlayCount}
             onChange={plan.actions.setMinigamePlayCount}
           />
         </LabeledRow>
-        <LabeledRow label="전략">
+        <LabeledRow label={t.strategy}>
           <Select
-            label={cardFlipLocale.strategyControlLabel}
+            label={cardFlipText.strategyControlLabel}
             value={plan.state.cardFlipStrategy}
             options={CARD_FLIP_STRATEGIES.map((strategy) => ({
               value: strategy,
-              label: cardFlipLocale.strategies[strategy].shortLabel,
+              label: cardFlipText.strategies[strategy].shortLabel,
             }))}
             onChange={plan.actions.setCardFlipStrategy}
           />
@@ -522,8 +604,10 @@ function CardFlipCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
           total
           label={
             <span className="min-w-0 truncate">
-              <span className="font-semibold text-v2-fg">소비</span>{" "}
-              <span className="text-v2-fg-secondary">{cost.resourceName}</span>
+              <span className="font-semibold text-v2-fg">{t.spent}</span>{" "}
+              <span className="text-v2-fg-secondary" lang={gameNameLang(cost.resourceName, language)}>
+                {cost.resourceName}
+              </span>
             </span>
           }
           uid={cost.resourceUid}
@@ -534,7 +618,7 @@ function CardFlipCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
         />
       ) : null}
       {plan.state.minigamePlayCount > 0 ? (
-        <ExpectedRewards caption={`기대 획득 개수 · ${formatCount(rewards.length)}종`} rewards={rewards} limit={8} />
+        <ExpectedRewards caption={t.expectedRewards(rewards.length)} rewards={rewards} limit={8} />
       ) : null}
     </MinigameCard>
   );
@@ -542,6 +626,9 @@ function CardFlipCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
 
 function TreasureHuntCard({ plan, config }: { plan: EventShopPlanContext; config: MinigameConfig }) {
   const id = useId();
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const treasureHunt = treasureHuntMessages[language];
   const calculation = plan.treasureHuntCalculation;
   const mode = plan.state.minigamePaymentQuantityMode;
   const estimates = calculateTreasureHuntRoundEstimates(calculation.rows, calculation.statsBySignature, mode);
@@ -573,34 +660,34 @@ function TreasureHuntCard({ plan, config }: { plan: EventShopPlanContext; config
     <MinigameCard>
       <div className="flex flex-col gap-2">
         <RoundRows plan={plan} idPrefix={id} />
-        <CostModeRow plan={plan} caption="하위 10% · 50% · 90% 지점" />
+        <CostModeRow plan={plan} caption={t.treasureModes} />
       </div>
       {status === "no-data" ? (
-        <StatusNotice tone="neutral">{treasureHuntLocale.noData}</StatusNotice>
+        <StatusNotice tone="neutral">{treasureHunt.noData}</StatusNotice>
       ) : status === "incompatible" ? (
-        <StatusNotice tone="warning">{treasureHuntLocale.incompatible}</StatusNotice>
+        <StatusNotice tone="warning">{treasureHunt.incompatible}</StatusNotice>
       ) : status === "round-limit" ? (
-        <StatusNotice tone="warning">{treasureHuntLocale.targetRoundLimit}</StatusNotice>
+        <StatusNotice tone="warning">{treasureHunt.targetRoundLimit}</StatusNotice>
       ) : status === "failed" ? (
         <StatusNotice
           tone="danger"
           action={
             <Button size="sm" onClick={calculation.retry}>
-              {treasureHuntLocale.retry}
+              {treasureHunt.retry}
             </Button>
           }
         >
-          {treasureHuntLocale.failed}
+          {treasureHunt.failed}
         </StatusNotice>
       ) : null}
       {groups.length > 0 ? (
         <div className="flex flex-col gap-1">
           {groups.map((group) => {
             const label = group.isLoop
-              ? treasureHuntLocale.roundAfter(group.from)
+              ? treasureHunt.roundAfter(group.from)
               : group.from === group.to
-                ? `${group.from}회차`
-                : `${group.from} ~ ${group.to}회차`;
+                ? t.round(group.from)
+                : t.rounds(group.from, group.to);
             const perPlay = group.estimate.payment;
             return (
               <AmountRow
@@ -608,7 +695,7 @@ function TreasureHuntCard({ plan, config }: { plan: EventShopPlanContext; config
                 label={
                   <>
                     <Pill tone="neutral">{label}</Pill>
-                    <span className="font-semibold tabular-nums text-v2-fg">{formatCount(group.plays)}회</span>
+                    <span className="font-semibold tabular-nums text-v2-fg">{t.plays(group.plays)}</span>
                   </>
                 }
                 uid={cellCost.resourceUid}
@@ -618,15 +705,15 @@ function TreasureHuntCard({ plan, config }: { plan: EventShopPlanContext; config
                 amount={
                   perPlay ? (
                     <>
-                      <span className="text-xs text-v2-fg-tertiary">회당</span> {formatCount(perPlay.quantity)}
+                      <span className="text-xs text-v2-fg-tertiary">{t.perPlay}</span> {formatCount(perPlay.quantity)}
                     </>
                   ) : group.estimate.failed ? (
                     "—"
                   ) : (
                     <span className="text-xs text-v2-fg-tertiary">
                       {calculation.progress === null
-                        ? treasureHuntLocale.calculatingShort
-                        : treasureHuntLocale.progress(calculation.progress)}
+                        ? treasureHunt.calculatingShort
+                        : treasureHunt.progress(calculation.progress)}
                     </span>
                   )
                 }
@@ -637,8 +724,10 @@ function TreasureHuntCard({ plan, config }: { plan: EventShopPlanContext; config
             total
             label={
               <span className="min-w-0 truncate">
-                <span className="font-semibold text-v2-fg">필요</span>{" "}
-                <span className="text-v2-fg-secondary">{cellCost.resourceName}</span>
+                <span className="font-semibold text-v2-fg">{t.needed}</span>{" "}
+                <span className="text-v2-fg-secondary" lang={gameNameLang(cellCost.resourceName, language)}>
+                  {cellCost.resourceName}
+                </span>
               </span>
             }
             uid={cellCost.resourceUid}
@@ -655,6 +744,9 @@ function TreasureHuntCard({ plan, config }: { plan: EventShopPlanContext; config
 
 function RoadPuzzleCard({ plan, config }: { plan: EventShopPlanContext; config: MinigameConfig }) {
   const id = useId();
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const roadText = roadPuzzleMessages[language];
   const calculation = plan.roadPuzzleCalculation;
   const roadPuzzle = config.roadPuzzle;
   const target = plan.state.minigamePlayCount;
@@ -663,7 +755,7 @@ function RoadPuzzleCard({ plan, config }: { plan: EventShopPlanContext; config: 
   if (!roadPuzzle) {
     return (
       <MinigameCard>
-        <StatusNotice tone="neutral">{roadPuzzleLocale.noData}</StatusNotice>
+        <StatusNotice tone="neutral">{roadText.noData}</StatusNotice>
       </MinigameCard>
     );
   }
@@ -680,24 +772,24 @@ function RoadPuzzleCard({ plan, config }: { plan: EventShopPlanContext; config: 
       : null;
   const failed = calculation.status === "failed" || (calculation.status === "ready" && total === null && target > 0);
   const payment = config.payment;
-  const pending = <span className="text-xs text-v2-fg-tertiary">{roadPuzzleLocale.calculating}</span>;
+  const pending = <span className="text-xs text-v2-fg-tertiary">{roadText.calculating}</span>;
 
   return (
     <MinigameCard>
       <div className="flex flex-col gap-2">
         <RoundRows plan={plan} idPrefix={id} />
-        <CostModeRow plan={plan} caption="맵 중 최소 · 평균 · 최대" />
+        <CostModeRow plan={plan} caption={t.roadModes} />
       </div>
       {failed ? (
         <StatusNotice
           tone="danger"
           action={
             <Button size="sm" onClick={calculation.retry}>
-              {roadPuzzleLocale.retry}
+              {roadText.retry}
             </Button>
           }
         >
-          {roadPuzzleLocale.calculationFailed}
+          {roadText.calculationFailed}
         </StatusNotice>
       ) : null}
       {rows.length > 0 ? (
@@ -717,10 +809,10 @@ function RoadPuzzleCard({ plan, config }: { plan: EventShopPlanContext; config: 
                 label={
                   <>
                     <Pill tone="neutral">
-                      {row.isLoop ? treasureHuntLocale.roundAfter(row.round) : `${row.round}회차`}
+                      {row.isLoop ? treasureHuntMessages[language].roundAfter(row.round) : t.round(row.round)}
                     </Pill>
                     {row.isLoop ? (
-                      <span className="font-semibold tabular-nums text-v2-fg">{formatCount(plays)}회</span>
+                      <span className="font-semibold tabular-nums text-v2-fg">{t.plays(plays)}</span>
                     ) : null}
                   </>
                 }
@@ -736,8 +828,10 @@ function RoadPuzzleCard({ plan, config }: { plan: EventShopPlanContext; config: 
             total
             label={
               <span className="min-w-0 truncate">
-                <span className="font-semibold text-v2-fg">필요</span>{" "}
-                <span className="text-v2-fg-secondary">{payment.resourceName}</span>
+                <span className="font-semibold text-v2-fg">{t.needed}</span>{" "}
+                <span className="text-v2-fg-secondary" lang={gameNameLang(payment.resourceName, language)}>
+                  {payment.resourceName}
+                </span>
               </span>
             }
             uid={payment.resourceUid}
@@ -749,9 +843,9 @@ function RoadPuzzleCard({ plan, config }: { plan: EventShopPlanContext; config: 
         </div>
       ) : null}
       {roadPuzzle.rounds.every((round) => round.rewards.length === 0) ? (
-        <StatusNotice tone="neutral">{roadPuzzleLocale.rewardDataMissing}</StatusNotice>
+        <StatusNotice tone="neutral">{roadText.rewardDataMissing}</StatusNotice>
       ) : (
-        <p className="text-xs text-v2-fg-tertiary">선택한 회차의 완성 보상만 “최종 획득 재화”에 더해요. 경로 보상은 빠져요.</p>
+        <p className="text-xs text-v2-fg-tertiary">{t.roadRewardNote}</p>
       )}
     </MinigameCard>
   );
@@ -759,6 +853,8 @@ function RoadPuzzleCard({ plan, config }: { plan: EventShopPlanContext; config: 
 
 function BoxGachaCard({ plan, config }: { plan: EventShopPlanContext; config: MinigameConfig }) {
   const id = useId();
+  const language = useSiteLanguage();
+  const boxText = boxGachaMessages[language];
   const boxGacha = config.boxGacha ?? { status: "unavailable" as const };
   const playCount = plan.state.minigamePlayCount;
   const costs = plan.minigamePaymentCosts ?? [];
@@ -768,26 +864,23 @@ function BoxGachaCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
     () => calculateMinigameRewards(config, playCount, startRound),
     [config, playCount, startRound],
   );
-  const description = minigameDescription(config.minigameType);
+  const description = localizedMinigameDescription(config.minigameType, language);
   const boxes = useMemo(() => (boxGacha.status === "available" ? groupBoxGachaBoxes(boxGacha) : null), [boxGacha]);
   return (
     <MinigameCard>
-      <LabeledRow label="플레이 횟수" htmlFor={`${id}-count`}>
+      <LabeledRow label={messages[language].playCount} htmlFor={`${id}-count`}>
         <Stepper id={`${id}-count`} value={playCount} onChange={plan.actions.setMinigamePlayCount} />
       </LabeledRow>
       {description ? <p className="text-xs text-v2-fg-tertiary">{description}</p> : null}
-      {playCount > 0 && costs.length > 0 ? (
-        <BoxGachaRewardRow title={boxGachaLocale.costLabel} rewards={costs} />
-      ) : null}
-      {playCount > 0 && rewards.length > 0 ? (
-        <BoxGachaRewardRow title={boxGachaLocale.rewardLabel} rewards={rewards} />
-      ) : null}
+      {playCount > 0 && costs.length > 0 ? <BoxGachaRewardRow title={boxText.costLabel} rewards={costs} /> : null}
+      {playCount > 0 && rewards.length > 0 ? <BoxGachaRewardRow title={boxText.rewardLabel} rewards={rewards} /> : null}
       {boxGacha.status === "unavailable" ? null : <BoxGachaComposition boxes={boxes} />}
     </MinigameCard>
   );
 }
 
 function BoxGachaRewardRow({ title, rewards }: { title: string; rewards: RewardItem[] }) {
+  const language = useSiteLanguage();
   return (
     <div>
       <h3 className="text-sm font-semibold text-v2-fg">{title}</h3>
@@ -797,7 +890,7 @@ function BoxGachaRewardRow({ title, rewards }: { title: string; rewards: RewardI
             key={`${reward.resourceType}:${reward.resourceUid}`}
             itemUid={reward.resourceUid}
             resourceType={reward.resourceType}
-            name={reward.resourceName ?? cardFlipLocale.resourceNameUnavailable}
+            name={reward.resourceName ?? cardFlipMessages[language].resourceNameUnavailable}
             imageUrl={reward.imageUrl ?? undefined}
             rarity={reward.rarity}
             size="tile"
@@ -810,20 +903,21 @@ function BoxGachaRewardRow({ title, rewards }: { title: string; rewards: RewardI
   );
 }
 
-function boxTabLabel(box: BoxGachaBox): string {
-  return box.repeatsFrom === null
-    ? boxGachaLocale.roundsLabel(box.rounds)
-    : boxGachaLocale.repeatsFromLabel(box.repeatsFrom);
+function boxTabLabel(box: BoxGachaBox, language: SiteLanguage): string {
+  const t = boxGachaMessages[language];
+  return box.repeatsFrom === null ? t.roundsLabel(box.rounds) : t.repeatsFromLabel(box.repeatsFrom);
 }
 
 // One box's composition per distinct box. Collapsed by default; `boxes` is null when the source data is invalid.
 function BoxGachaComposition({ boxes }: { boxes: BoxGachaBox[] | null }) {
   const bodyId = useId();
+  const language = useSiteLanguage();
+  const boxText = boxGachaMessages[language];
   const [expanded, setExpanded] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const tabs = useMemo(
-    () => (boxes ?? []).map((box, index) => ({ id: String(index), label: boxTabLabel(box) })),
-    [boxes],
+    () => (boxes ?? []).map((box, index) => ({ id: String(index), label: boxTabLabel(box, language) })),
+    [boxes, language],
   );
   const box = boxes?.[selectedIndex] ?? boxes?.[0] ?? null;
   const ChevronIcon = expanded ? ChevronUpIcon : ChevronDownIcon;
@@ -840,7 +934,7 @@ function BoxGachaComposition({ boxes }: { boxes: BoxGachaBox[] | null }) {
             v2FocusRing,
           )}
         >
-          <span className="text-sm font-semibold text-v2-fg">{boxGachaLocale.compositionTitle}</span>
+          <span className="text-sm font-semibold text-v2-fg">{boxText.compositionTitle}</span>
           <ChevronIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
         </button>
       </h3>
@@ -850,7 +944,7 @@ function BoxGachaComposition({ boxes }: { boxes: BoxGachaBox[] | null }) {
             <>
               {tabs.length > 1 ? (
                 <SectionTabs
-                  label={boxGachaLocale.roundTabsLabel}
+                  label={boxText.roundTabsLabel}
                   items={tabs}
                   selectedId={String(boxes?.indexOf(box) ?? 0)}
                   onChange={(tabId) => setSelectedIndex(Number(tabId))}
@@ -858,17 +952,15 @@ function BoxGachaComposition({ boxes }: { boxes: BoxGachaBox[] | null }) {
               ) : null}
               <dl className="flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem]">
                 <div className="flex gap-1.5">
-                  <dt className="text-v2-fg-secondary">{boxGachaLocale.drawCostLabel}</dt>
+                  <dt className="text-v2-fg-secondary">{boxText.drawCostLabel}</dt>
                   <dd className="font-semibold tabular-nums text-v2-fg">{formatCount(box.drawCost.quantity)}</dd>
                 </div>
                 <div className="flex gap-1.5">
-                  <dt className="text-v2-fg-secondary">{boxGachaLocale.drawCountLabel}</dt>
-                  <dd className="font-semibold tabular-nums text-v2-fg">
-                    {boxGachaLocale.drawCountValue(box.drawCount)}
-                  </dd>
+                  <dt className="text-v2-fg-secondary">{boxText.drawCountLabel}</dt>
+                  <dd className="font-semibold tabular-nums text-v2-fg">{boxText.drawCountValue(box.drawCount)}</dd>
                 </div>
                 <div className="flex gap-1.5">
-                  <dt className="text-v2-fg-secondary">{boxGachaLocale.boxCostLabel}</dt>
+                  <dt className="text-v2-fg-secondary">{boxText.boxCostLabel}</dt>
                   <dd className="font-semibold tabular-nums text-v2-fg">
                     {formatCount(box.drawCost.quantity * box.drawCount)}
                   </dd>
@@ -880,19 +972,19 @@ function BoxGachaComposition({ boxes }: { boxes: BoxGachaBox[] | null }) {
                     key={`${reward.resourceType}:${reward.resourceUid}:${reward.isPrize ? "prize" : "regular"}`}
                     itemUid={reward.resourceUid}
                     resourceType={reward.resourceType}
-                    name={reward.resourceName ?? cardFlipLocale.resourceNameUnavailable}
+                    name={reward.resourceName ?? cardFlipMessages[language].resourceNameUnavailable}
                     imageUrl={reward.imageUrl ?? undefined}
                     rarity={reward.rarity}
                     size="tile"
                     quantity={reward.quantity}
-                    tag={reward.isPrize ? boxGachaLocale.prizeTag : undefined}
+                    tag={reward.isPrize ? boxText.prizeTag : undefined}
                     tooltip
                   />
                 ))}
               </div>
             </>
           ) : (
-            <StatusNotice tone="danger">{boxGachaLocale.compositionInvalid}</StatusNotice>
+            <StatusNotice tone="danger">{boxText.compositionInvalid}</StatusNotice>
           )}
         </div>
       ) : null}
@@ -902,13 +994,15 @@ function BoxGachaComposition({ boxes }: { boxes: BoxGachaBox[] | null }) {
 
 function GenericMinigameCard({ plan, config }: { plan: EventShopPlanContext; config: MinigameConfig }) {
   const id = useId();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const variable = hasVariableMinigamePayment(config);
   const costs = plan.minigamePaymentCosts ?? [];
-  const description = minigameDescription(config.minigameType);
+  const description = localizedMinigameDescription(config.minigameType, language);
   return (
     <MinigameCard>
       <div className="flex flex-col gap-2">
-        <LabeledRow label={config.minigameType === "dice" ? "주사위 횟수" : "플레이 횟수"} htmlFor={`${id}-count`}>
+        <LabeledRow label={config.minigameType === "dice" ? t.diceCount : t.playCount} htmlFor={`${id}-count`}>
           <Stepper
             id={`${id}-count`}
             value={plan.state.minigamePlayCount}
@@ -921,7 +1015,7 @@ function GenericMinigameCard({ plan, config }: { plan: EventShopPlanContext; con
           />
         </LabeledRow>
         {config.minigameType === "clue_search" ? (
-          <LabeledRow label="시작 회차" htmlFor={`${id}-start`}>
+          <LabeledRow label={t.startRound} htmlFor={`${id}-start`}>
             <Stepper
               id={`${id}-start`}
               value={plan.state.minigameStartRound}
@@ -932,11 +1026,11 @@ function GenericMinigameCard({ plan, config }: { plan: EventShopPlanContext; con
           </LabeledRow>
         ) : null}
         {variable ? (
-          <LabeledRow label="지불 기준">
+          <LabeledRow label={t.paymentBasis}>
             <Segmented
-              label="지불 기준"
+              label={t.paymentBasis}
               value={plan.state.minigamePaymentQuantityMode}
-              options={COST_MODE_OPTIONS}
+              options={costModeOptions(language)}
               onChange={plan.actions.setMinigamePaymentQuantityMode}
             />
           </LabeledRow>
@@ -951,8 +1045,10 @@ function GenericMinigameCard({ plan, config }: { plan: EventShopPlanContext; con
               total={index === 0}
               label={
                 <span className="min-w-0 truncate">
-                  <span className="font-semibold text-v2-fg">필요</span>{" "}
-                  <span className="text-v2-fg-secondary">{cost.resourceName}</span>
+                  <span className="font-semibold text-v2-fg">{t.needed}</span>{" "}
+                  <span className="text-v2-fg-secondary" lang={gameNameLang(cost.resourceName, language)}>
+                    {cost.resourceName}
+                  </span>
                 </span>
               }
               uid={cost.resourceUid}

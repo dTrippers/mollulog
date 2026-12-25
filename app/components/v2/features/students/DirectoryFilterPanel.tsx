@@ -1,3 +1,4 @@
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   countStudentDirectoryFilterGroup,
   getStudentDirectoryFilterOptions,
@@ -10,46 +11,51 @@ import {
   STUDENT_DIRECTORY_ROLES,
   STUDENT_DIRECTORY_SKILL_EFFECTS,
   STUDENT_DIRECTORY_TERRAIN_RANKS,
+  studentDirectoryMessages,
   type StudentDirectoryFilterState,
   type StudentDirectoryPersonalState,
 } from "~/domain/student-directory";
+import { gameTextValue } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-import {
-  attackTypeColor,
-  attackTypeLocale,
-  defenseTypeColor,
-  defenseTypeShortLocale,
-  positionLocale,
-  roleColor,
-  roleLocale,
-  schoolShortLocale,
-  tacticRoleLocale,
-} from "~/locales/ko";
+import { gameTerms } from "~/locales";
+import { attackTypeColor, defenseTypeColor, roleColor } from "~/locales/ko";
 import { terrainAdaptationIconUrl } from "~/models/assets";
 import type { StudentDirectoryStudent } from "~/models/student-directory";
+import { GameTextSpan } from "../../primitives/GameTextSpan";
 import { ToggleChip } from "../../primitives/ToggleChip";
 import { FilterGroupDisclosure } from "./FilterGroupDisclosure";
 import { StarTierLabel } from "./StarTierLabel";
 
-const skillLabels: Record<string, string> = {
-  debuff: "디버프",
-  crowd_control: "군중 제어",
-  heal: "회복",
-  shield: "보호막",
-  cleanse: "정화",
-  knockback: "넉백",
-  self_reposition: "위치 이동",
-  summon: "소환",
-  obstacle: "장애물",
-};
-const acquisitionLabels: Record<string, string> = {
-  regular: "통상",
-  limited: "한정",
-  festival: "페스",
-  event_reward: "배포",
-  archive: "아카이브",
-};
-const terrainLabels = { street: "시가지", outdoor: "야외", indoor: "실내" } as const;
+const messages = defineMessages({
+  ko: {
+    recruitment: "모집 여부",
+    unaffiliated: "소속 없음",
+    costume: "이격명",
+    terrain: "지형 적성",
+    weaponType: "무기 종류",
+    cover: "엄폐",
+    skillEffect: "스킬 효과",
+    acquisition: "획득 유형",
+    equipment: "장비",
+    signIn: "로그인 후 사용 가능",
+    signInDescription: "로그인 후 사용 가능: 로그인하고 내 기록으로 정렬·필터하기",
+  },
+  en: {
+    recruitment: "Recruited",
+    unaffiliated: "No Club",
+    costume: "Variant",
+    terrain: "Terrain Adaptation",
+    weaponType: "Weapon Type",
+    cover: "Cover",
+    skillEffect: "Skill Effects",
+    acquisition: "Availability",
+    equipment: "Equipment",
+    signIn: "Sign in to use",
+    signInDescription: "Sign in to use: sort and filter by your own records",
+  },
+});
+const TERRAINS = ["street", "outdoor", "indoor"] as const;
 
 export function DirectoryFilterPanel({
   students,
@@ -64,7 +70,11 @@ export function DirectoryFilterPanel({
   onChange: React.Dispatch<React.SetStateAction<StudentDirectoryFilterState>>;
   onRequestSignIn: () => void;
 }) {
-  const options = getStudentDirectoryFilterOptions(students);
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const names = studentDirectoryMessages[language];
+  const terms = gameTerms[language];
+  const options = getStudentDirectoryFilterOptions(students, language);
   const personalDisabled = personalStatus !== "loaded";
   const toggle = <T extends string | number | boolean>(current: T[], value: T, pressed: boolean): T[] =>
     pressed ? (current.includes(value) ? current : [...current, value]) : current.filter((item) => item !== value);
@@ -93,7 +103,7 @@ export function DirectoryFilterPanel({
   return (
     <div className="space-y-1 sm:space-y-2">
       <div className="space-y-2 pb-1 sm:pb-0">
-        <StaticGroup title="공격 타입">
+        <StaticGroup title={names.group.attackType}>
           <ChipRow>
             {STUDENT_DIRECTORY_ATTACK_TYPES.map((value) => (
               <DirectoryToggleChip
@@ -102,12 +112,12 @@ export function DirectoryFilterPanel({
                 onPressedChange={(pressed) => toggleList("attackTypes", value, pressed)}
               >
                 <AttributeMark color={attackTypeColor[value]} />
-                {attackTypeLocale[value]}
+                {terms.attackType[value]}
               </DirectoryToggleChip>
             ))}
           </ChipRow>
         </StaticGroup>
-        <StaticGroup title="방어 타입">
+        <StaticGroup title={names.group.defenseType}>
           <ChipRow>
             {STUDENT_DIRECTORY_DEFENSE_TYPES.map((value) => (
               <DirectoryToggleChip
@@ -116,12 +126,12 @@ export function DirectoryFilterPanel({
                 onPressedChange={(pressed) => toggleList("defenseTypes", value, pressed)}
               >
                 <AttributeMark color={defenseTypeColor[value]} />
-                {defenseTypeShortLocale[value]}
+                {terms.defenseTypeShort[value]}
               </DirectoryToggleChip>
             ))}
           </ChipRow>
         </StaticGroup>
-        <StaticGroup title="클래스">
+        <StaticGroup title={names.group.role}>
           <ChipRow>
             {STUDENT_DIRECTORY_CLASSES.map((value) => (
               <DirectoryToggleChip
@@ -130,12 +140,12 @@ export function DirectoryFilterPanel({
                 onPressedChange={(pressed) => toggleList("classes", value, pressed)}
               >
                 <AttributeMark color={roleColor[value]} />
-                {roleLocale[value]}
+                {terms.role[value]}
               </DirectoryToggleChip>
             ))}
           </ChipRow>
         </StaticGroup>
-        <StaticGroup title="역할">
+        <StaticGroup title={names.display.tacticRole}>
           <ChipRow>
             {STUDENT_DIRECTORY_ROLES.map((value) => (
               <DirectoryToggleChip
@@ -143,13 +153,13 @@ export function DirectoryFilterPanel({
                 pressed={state.roles.includes(value)}
                 onPressedChange={(pressed) => toggleList("roles", value, pressed)}
               >
-                {tacticRoleLocale[value]}
+                {terms.tacticRole[value]}
               </DirectoryToggleChip>
             ))}
           </ChipRow>
         </StaticGroup>
         <StaticGroup
-          title="모집 여부"
+          title={t.recruitment}
           action={personalStatus === "signed-out" ? <SignInAction onClick={onRequestSignIn} /> : null}
         >
           <ChipRow>
@@ -160,7 +170,7 @@ export function DirectoryFilterPanel({
                 pressed={!personalDisabled && state.recruitment.includes(value)}
                 onPressedChange={(pressed) => toggleList("recruitment", value, pressed)}
               >
-                {value === "recruited" ? "모집함" : "미모집"}
+                {names.recruitment[value]}
               </DirectoryToggleChip>
             ))}
           </ChipRow>
@@ -168,7 +178,7 @@ export function DirectoryFilterPanel({
       </div>
 
       <div>
-        <FilterGroupDisclosure title="학교" selectedCount={groupCount("schools")}>
+        <FilterGroupDisclosure title={names.group.school} selectedCount={groupCount("schools")}>
           <ChipRow>
             {options.schools.map(({ value, label }) => (
               <DirectoryToggleChip
@@ -181,13 +191,13 @@ export function DirectoryFilterPanel({
             ))}
           </ChipRow>
         </FilterGroupDisclosure>
-        <FilterGroupDisclosure title="동아리" selectedCount={groupCount("clubUids")}>
+        <FilterGroupDisclosure title={names.sort.club} selectedCount={groupCount("clubUids")}>
           <div className="space-y-2 sm:space-y-3">
             {options.clubGroups
               .filter(({ school }) => state.schools.length === 0 || state.schools.includes(school))
               .map((group) => (
                 <div key={group.school} className="space-y-1">
-                  <h4 className="text-xs text-v2-fg-tertiary">{schoolShortLocale[group.school] ?? "알 수 없음"}</h4>
+                  <h4 className="text-xs text-v2-fg-tertiary">{terms.schoolShort[group.school] ?? names.unknown}</h4>
                   <ChipRow>
                     {group.clubs.map(({ uid, label }) => (
                       <DirectoryToggleChip
@@ -197,47 +207,50 @@ export function DirectoryFilterPanel({
                           onChange((current) => ({ ...current, clubUids: toggle(current.clubUids, uid, pressed) }))
                         }
                       >
-                        {label}
+                        <GameTextSpan text={label} />
                       </DirectoryToggleChip>
                     ))}
                   </ChipRow>
                 </div>
               ))}
             <div className="space-y-1.5">
-              <h4 className="text-xs text-v2-fg-tertiary">소속 없음</h4>
+              <h4 className="text-xs text-v2-fg-tertiary">{t.unaffiliated}</h4>
               <ChipRow>
                 <DirectoryToggleChip
                   pressed={state.unaffiliatedClub}
                   onPressedChange={(pressed) => onChange((current) => ({ ...current, unaffiliatedClub: pressed }))}
                 >
-                  없음
+                  {names.none}
                 </DirectoryToggleChip>
               </ChipRow>
             </div>
           </div>
         </FilterGroupDisclosure>
-        <FilterGroupDisclosure title="이격명" selectedCount={groupCount("costumes")}>
+        <FilterGroupDisclosure title={t.costume} selectedCount={groupCount("costumes")}>
           <ChipRow>
             <DirectoryToggleChip
               pressed={state.baseCostume}
               onPressedChange={(pressed) => onChange((current) => ({ ...current, baseCostume: pressed }))}
             >
-              기본
+              {names.baseCostume.label}
             </DirectoryToggleChip>
-            {options.costumes.map((value) => (
-              <DirectoryToggleChip
-                key={value}
-                pressed={state.costumes.includes(value)}
-                onPressedChange={(pressed) =>
-                  onChange((current) => ({ ...current, costumes: toggle(current.costumes, value, pressed) }))
-                }
-              >
-                {value}
-              </DirectoryToggleChip>
-            ))}
+            {options.costumes.map((costume) => {
+              const value = gameTextValue(costume);
+              return (
+                <DirectoryToggleChip
+                  key={value}
+                  pressed={state.costumes.includes(value)}
+                  onPressedChange={(pressed) =>
+                    onChange((current) => ({ ...current, costumes: toggle(current.costumes, value, pressed) }))
+                  }
+                >
+                  <GameTextSpan text={costume} />
+                </DirectoryToggleChip>
+              );
+            })}
           </ChipRow>
         </FilterGroupDisclosure>
-        <FilterGroupDisclosure title="포지션" selectedCount={groupCount("positions")}>
+        <FilterGroupDisclosure title={names.group.position} selectedCount={groupCount("positions")}>
           <ChipRow>
             {STUDENT_DIRECTORY_POSITIONS.map((value) => (
               <DirectoryToggleChip
@@ -245,21 +258,21 @@ export function DirectoryFilterPanel({
                 pressed={state.positions.includes(value)}
                 onPressedChange={(pressed) => toggleList("positions", value, pressed)}
               >
-                {positionLocale[value]}
+                {terms.position[value]}
               </DirectoryToggleChip>
             ))}
           </ChipRow>
         </FilterGroupDisclosure>
-        <FilterGroupDisclosure title="지형 적성" selectedCount={groupCount("terrain")}>
+        <FilterGroupDisclosure title={t.terrain} selectedCount={groupCount("terrain")}>
           <div className="space-y-2">
-            {(Object.keys(terrainLabels) as (keyof typeof terrainLabels)[]).map((field) => (
+            {TERRAINS.map((field) => (
               <div key={field} className="space-y-1">
-                <h4 className="text-xs text-v2-fg-tertiary">{terrainLabels[field]}</h4>
+                <h4 className="text-xs text-v2-fg-tertiary">{terms.terrain[field]}</h4>
                 <ChipRow>
                   {STUDENT_DIRECTORY_TERRAIN_RANKS.map((rank) => (
                     <DirectoryToggleChip
                       key={rank}
-                      ariaLabel={`${terrainLabels[field]} 적성 ${rank}`}
+                      ariaLabel={names.terrainRank(terms.terrain[field], rank)}
                       pressed={state.terrain[field].includes(rank)}
                       onPressedChange={(pressed) =>
                         onChange((current) => ({
@@ -281,7 +294,7 @@ export function DirectoryFilterPanel({
             ))}
           </div>
         </FilterGroupDisclosure>
-        <FilterGroupDisclosure title="무기 종류" selectedCount={groupCount("weaponTypes")}>
+        <FilterGroupDisclosure title={t.weaponType} selectedCount={groupCount("weaponTypes")}>
           <ChipRow>
             {options.weaponTypes.map(({ value, label }) => (
               <DirectoryToggleChip
@@ -294,7 +307,7 @@ export function DirectoryFilterPanel({
             ))}
           </ChipRow>
         </FilterGroupDisclosure>
-        <FilterGroupDisclosure title="엄폐" selectedCount={groupCount("cover")}>
+        <FilterGroupDisclosure title={t.cover} selectedCount={groupCount("cover")}>
           <ChipRow>
             {([true, false] as const).map((value) => (
               <DirectoryToggleChip
@@ -302,12 +315,12 @@ export function DirectoryFilterPanel({
                 pressed={state.cover.includes(value)}
                 onPressedChange={(pressed) => toggleList("cover", value, pressed)}
               >
-                {value ? "엄폐 가능" : "엄폐 불가"}
+                {value ? names.cover.usable : names.cover.unusable}
               </DirectoryToggleChip>
             ))}
           </ChipRow>
         </FilterGroupDisclosure>
-        <FilterGroupDisclosure title="스킬 효과" selectedCount={groupCount("skillEffects")}>
+        <FilterGroupDisclosure title={t.skillEffect} selectedCount={groupCount("skillEffects")}>
           <ChipRow>
             {STUDENT_DIRECTORY_SKILL_EFFECTS.map((value) => (
               <DirectoryToggleChip
@@ -315,12 +328,12 @@ export function DirectoryFilterPanel({
                 pressed={state.skillEffects.includes(value)}
                 onPressedChange={(pressed) => toggleList("skillEffects", value, pressed)}
               >
-                {skillLabels[value]}
+                {names.skillEffect[value]}
               </DirectoryToggleChip>
             ))}
           </ChipRow>
         </FilterGroupDisclosure>
-        <FilterGroupDisclosure title="획득 유형" selectedCount={groupCount("acquisitionTypes")}>
+        <FilterGroupDisclosure title={t.acquisition} selectedCount={groupCount("acquisitionTypes")}>
           <ChipRow>
             {STUDENT_DIRECTORY_ACQUISITION_TYPES.map((value) => (
               <DirectoryToggleChip
@@ -328,12 +341,12 @@ export function DirectoryFilterPanel({
                 pressed={state.acquisitionTypes.includes(value)}
                 onPressedChange={(pressed) => toggleList("acquisitionTypes", value, pressed)}
               >
-                {acquisitionLabels[value]}
+                {names.acquisition[value]}
               </DirectoryToggleChip>
             ))}
           </ChipRow>
         </FilterGroupDisclosure>
-        <FilterGroupDisclosure title="초기 성급" selectedCount={groupCount("initialTiers")}>
+        <FilterGroupDisclosure title={names.sort.initialTier} selectedCount={groupCount("initialTiers")}>
           <ChipRow>
             {STUDENT_DIRECTORY_INITIAL_TIERS.map((value) => (
               <DirectoryToggleChip
@@ -346,13 +359,15 @@ export function DirectoryFilterPanel({
             ))}
           </ChipRow>
         </FilterGroupDisclosure>
-        <FilterGroupDisclosure title="장비" selectedCount={groupCount("equipmentSlots")}>
+        <FilterGroupDisclosure title={t.equipment} selectedCount={groupCount("equipmentSlots")}>
           <div className="space-y-2">
             {options.equipmentSlots.map((slot, index) => {
               const slotNumber = index + 1;
               return (
                 <div key={`slot-${slotNumber}`} className="space-y-1">
-                  <h4 className="text-xs text-v2-fg-tertiary">장비 {slotNumber}</h4>
+                  <h4 className="text-xs text-v2-fg-tertiary">
+                    {t.equipment} {slotNumber}
+                  </h4>
                   <ChipRow>
                     {slot.map(({ value, label }) => (
                       <DirectoryToggleChip
@@ -451,14 +466,15 @@ export function AttributeMark({ color }: { color: string }) {
 }
 
 function SignInAction({ onClick }: { onClick: () => void }) {
+  const t = messages[useSiteLanguage()];
   return (
     <button
       type="button"
-      aria-label="로그인 후 사용 가능: 로그인하고 내 기록으로 정렬·필터하기"
+      aria-label={t.signInDescription}
       onClick={onClick}
       className="min-h-6 cursor-pointer rounded-md px-1 text-xs text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg active:bg-v2-filled-hover active:text-v2-fg v2-interaction-transition"
     >
-      로그인 후 사용 가능
+      {t.signIn}
     </button>
   );
 }

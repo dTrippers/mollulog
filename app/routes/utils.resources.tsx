@@ -5,6 +5,7 @@ import { Outlet, redirect, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getLogger } from "~/lib/observability.server";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { parseSiteAddress } from "~/lib/site-language";
 import { loadGrowthPlannerData } from "./utils.growth._components/growth-data.server";
 import type { GrowthLayoutContext } from "./utils.growth._components/types";
 import {
@@ -31,7 +32,7 @@ const DEFAULT_FARMING_SETTINGS: FarmingPlannerSettings = {
 
 export type ResourcePlannerOutletContext = Pick<
   GrowthLayoutContext,
-  "managedStudents" | "availableStudents" | "farmingStageFilter"
+  "managedStudents" | "availableStudents" | "namesUnavailable" | "farmingStageFilter"
 > & {
   resourceInventoryFilter: ResourceInventoryFilterState;
   setResourceInventoryFilter: Dispatch<SetStateAction<ResourceInventoryFilterState>>;
@@ -49,7 +50,8 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     return redirect("/unauthorized");
   }
 
-  return loadGrowthPlannerData(env, currentUser.id, { logger });
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  return loadGrowthPlannerData(env, currentUser.id, { logger, language });
 };
 
 export default function ResourcePlannerLayout() {
@@ -97,6 +99,7 @@ export default function ResourcePlannerLayout() {
     // route, updates the totals.
     managedStudents: loaderData.managedStudents,
     availableStudents: loaderData.availableStudents,
+    namesUnavailable: loaderData.namesUnavailable,
     resourceInventoryFilter,
     setResourceInventoryFilter,
     setFarmingSettings,

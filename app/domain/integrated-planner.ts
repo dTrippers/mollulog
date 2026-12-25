@@ -1,5 +1,5 @@
 import type { PyroxeneScheduleItem } from "~/domain/pyroxene-schedule";
-import { PYROXENE_SOURCE_DEFINITIONS } from "~/domain/pyroxene-sources";
+import { pyroxeneDescriptionText, pyroxeneSourceLabelText } from "~/domain/pyroxene-text";
 import type { PickupResources, Timeline } from "~/domain/pyroxene-timeline";
 import type { RunType, TimelineContentType } from "~/domain/timeline-content";
 import {
@@ -10,6 +10,7 @@ import {
   normalizeTimeZone,
 } from "~/lib/date-time";
 import dayjs from "~/lib/dayjs";
+import type { SiteLanguage } from "~/lib/site-language";
 import type { RaidType } from "~/models/content.d";
 
 export type PlannerResourceKey = keyof PickupResources;
@@ -436,9 +437,13 @@ export function getPlannerReadOnlyBuySources(
   return directSources.filter((source) => source.type === "buy" && !editableSourceKeys.has(source.key));
 }
 
-export function getPlannerUnmatchedEventRewardLabel(source: PlannerTimelineSource): string | null {
+export function getPlannerUnmatchedEventRewardLabel(
+  source: PlannerTimelineSource,
+  language: SiteLanguage = "ko",
+): string | null {
   if (!source.label) return null;
-  return source.eventUid?.startsWith("main-story-reward:") ? `메인 스토리 보상 · ${source.label}` : source.label;
+  if (!source.eventUid?.startsWith("main-story-reward:")) return source.label;
+  return `${language === "en" ? "Main Story Rewards" : "메인 스토리 보상"} · ${source.label}`;
 }
 
 function toInstantKey(value: string | Date): string {
@@ -598,7 +603,11 @@ export function plannerPeriodsShareRange(
   return getInstantTime(a.endAt) === getInstantTime(b.endAt);
 }
 
-export function summarizePyroxeneTimeline(timeline: Timeline, timeZone: string): Record<string, PlannerDayResources> {
+export function summarizePyroxeneTimeline(
+  timeline: Timeline,
+  timeZone: string,
+  language: SiteLanguage = "ko",
+): Record<string, PlannerDayResources> {
   const byDate: Record<string, PlannerDayResources> = {};
 
   for (const [index, entry] of timeline.entries()) {
@@ -619,12 +628,13 @@ export function summarizePyroxeneTimeline(timeline: Timeline, timeZone: string):
       else day.changes.push({ key, quantity });
     }
 
+    const description = entry.source.description?.trim();
     const label =
       entry.source.type === "event"
-        ? "모집 소비"
-        : entry.source.description?.trim() ||
+        ? pyroxeneSourceLabelText("event", language)
+        : (description && pyroxeneDescriptionText(entry.source.type, description, language)) ||
           entry.source.event?.name ||
-          PYROXENE_SOURCE_DEFINITIONS.find((source) => source.type === entry.source.type)?.label ||
+          pyroxeneSourceLabelText(entry.source.type, language) ||
           null;
     day.sources.push({
       key: entry.source.uid ?? `${entry.source.type}:${dateKey}:${index}`,

@@ -13,6 +13,22 @@ jest.mock("~/models/event-content", () => ({
 }));
 jest.mock("~/models/event-shop-state", () => ({ getEventShopStates: mockGetEventShopStates }));
 jest.mock("~/models/recruited-student", () => ({ getRecruitedStudents: mockGetRecruitedStudents }));
+const mockEnglishResourceNames = jest.fn<() => Promise<Map<string, string>>>();
+jest.mock("~/models/english-event-shop-names", () => ({ getEnglishEventShopResourceNames: mockEnglishResourceNames }));
+jest.mock("~/models/timeline-dates.server", () => ({
+  getTimelineContent: async () => ({ contentType: "event", contentUid: "1", name: "이벤트" }),
+}));
+jest.mock("~/views/planner-namer", () => ({
+  loadPlannerNamer: async (_env: unknown, language: string) => ({
+    namer: {
+      content: () => "English Event",
+      student: (_uid: string, koreanName: string) => (language === "ko" ? koreanName : "English Student"),
+    },
+    namesUnavailable: false,
+  }),
+}));
+const mockLogError = jest.fn();
+jest.mock("~/lib/observability.server", () => ({ getLogger: () => ({ error: mockLogError }) }));
 
 import { createDefaultEventShopState } from "~/domain/event-shop-state";
 import { action } from "~/routes/api.planner.event-shop-states";
@@ -199,5 +215,28 @@ describe("planner event shop state batch lookup", () => {
       success: true,
       states: [{ timelineUid: "timeline-1", shopStateUid: "canonical-shop-1", status: "unavailable" }],
     });
+  });
+
+  it("tells an English page that shop names could not be read from names the game does not have", async () => {
+    const read = async () => {
+      const result = (await action(
+        actionArgs({ language: "en", events: [{ timelineUid: "timeline-1", shopStateUid: "canonical-shop-1" }] }),
+      )) as { states: { displayCatalog: unknown }[] };
+      return result.states[0].displayCatalog;
+    };
+
+    mockEnglishResourceNames.mockResolvedValue(new Map([["item-1", "Shop Item"]]));
+    const named = await read();
+    expect(named).toMatchObject({
+      shopItemNamesByUid: { "shop-item-1": "Shop Item" },
+      // A currency without a name keeps its row in the comparison.
+      bonusResourceNamesByUid: {},
+      bonusResourceUids: ["bonus-currency-1"],
+    });
+    expect(named).not.toHaveProperty("namesUnavailable");
+
+    mockEnglishResourceNames.mockRejectedValue(new Error("failed"));
+    expect(await read()).toMatchObject({ namesUnavailable: true, bonusResourceUids: ["bonus-currency-1"] });
+    expect(mockLogError).toHaveBeenCalledTimes(1);
   });
 });

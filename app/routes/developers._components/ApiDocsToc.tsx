@@ -1,35 +1,44 @@
 import { ChevronDownIcon, ListBulletIcon } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "react";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   API_DOCS_ANCHORS,
-  API_GUIDE_COPY,
   API_ROUTE_GROUP_ANCHORS,
   getApiRouteAnchor,
   getApiRouteGroupRoutes,
 } from "~/domain/mollulog-api-guide";
 import { API_ROUTE_GROUPS, type ApiRouteMethod } from "~/domain/mollulog-api-spec";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { MethodLabel } from "./ApiDocsComponents";
+import { type ApiDocsText, getApiDocsText, useApiDocsText } from "./api-docs-text";
 
 type TocEntry = { id: string; text: string; level: 0 | 1 | 2; method?: ApiRouteMethod };
 
-const tocEntries: TocEntry[] = [
-  { id: API_DOCS_ANCHORS.guide, text: API_GUIDE_COPY.groups.guide, level: 0 },
-  { id: API_DOCS_ANCHORS.agent, text: API_GUIDE_COPY.sections.agent, level: 1 },
-  { id: API_DOCS_ANCHORS.connection, text: API_GUIDE_COPY.sections.connection, level: 1 },
-  { id: API_DOCS_ANCHORS.api, text: API_GUIDE_COPY.groups.api, level: 0 },
-  ...API_ROUTE_GROUPS.flatMap((group): TocEntry[] => [
-    { id: API_ROUTE_GROUP_ANCHORS[group.id], text: group.title, level: 1 },
-    ...getApiRouteGroupRoutes(group.id).map(
-      (route): TocEntry => ({ id: getApiRouteAnchor(route), text: route.path, level: 2, method: route.method }),
-    ),
-  ]),
-  { id: API_DOCS_ANCHORS.common, text: API_GUIDE_COPY.groups.common, level: 0 },
-  { id: API_DOCS_ANCHORS.errors, text: API_GUIDE_COPY.sections.errors, level: 1 },
-  { id: API_DOCS_ANCHORS.limits, text: API_GUIDE_COPY.sections.limits, level: 1 },
-  { id: API_DOCS_ANCHORS.paging, text: API_GUIDE_COPY.sections.paging, level: 1 },
-];
+function createTocEntries(text: ApiDocsText): TocEntry[] {
+  return [
+    { id: API_DOCS_ANCHORS.guide, text: text.groups.guide, level: 0 },
+    { id: API_DOCS_ANCHORS.agent, text: text.sections.agent, level: 1 },
+    { id: API_DOCS_ANCHORS.connection, text: text.sections.connection, level: 1 },
+    { id: API_DOCS_ANCHORS.api, text: text.groups.api, level: 0 },
+    ...API_ROUTE_GROUPS.flatMap((group): TocEntry[] => [
+      { id: API_ROUTE_GROUP_ANCHORS[group.id], text: text.groupTitle(group.id), level: 1 },
+      ...getApiRouteGroupRoutes(group.id).map(
+        (route): TocEntry => ({ id: getApiRouteAnchor(route), text: route.path, level: 2, method: route.method }),
+      ),
+    ]),
+    { id: API_DOCS_ANCHORS.common, text: text.groups.common, level: 0 },
+    { id: API_DOCS_ANCHORS.errors, text: text.sections.errors, level: 1 },
+    { id: API_DOCS_ANCHORS.limits, text: text.sections.limits, level: 1 },
+    { id: API_DOCS_ANCHORS.paging, text: text.sections.paging, level: 1 },
+  ];
+}
+
+const tocEntries: Record<SiteLanguage, TocEntry[]> = {
+  ko: createTocEntries(getApiDocsText("ko")),
+  en: createTocEntries(getApiDocsText("en")),
+};
 
 const TOC_CHANGE_EVENT = "mollulog:api-docs-toc";
 
@@ -193,9 +202,10 @@ function useCurrentTocId() {
 }
 
 function TocList({ currentId, onNavigate }: { currentId: string | null; onNavigate?: () => void }) {
+  const language = useSiteLanguage();
   return (
     <ul className="text-sm">
-      {tocEntries.map((entry) => {
+      {tocEntries[language].map((entry) => {
         const current = entry.id === currentId;
         return (
           <li key={entry.id} className={cn(entry.level === 0 && "mt-2 first:mt-0")}>
@@ -239,6 +249,7 @@ function TocList({ currentId, onNavigate }: { currentId: string | null; onNaviga
 /** The table of contents in the Aside, below the screen tabs. It keeps the current entry in view as the reader scrolls. */
 export function ApiDocsAsideToc() {
   const currentId = useCurrentTocId();
+  const text = useApiDocsText();
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!currentId) return;
@@ -252,8 +263,8 @@ export function ApiDocsAsideToc() {
     }
   }, [currentId]);
   return (
-    <nav ref={navRef} aria-label={API_GUIDE_COPY.toc}>
-      <p className="px-2.5 pb-1.5 text-xs font-semibold text-v2-fg-tertiary">{API_GUIDE_COPY.toc}</p>
+    <nav ref={navRef} aria-label={text.toc}>
+      <p className="px-2.5 pb-1.5 text-xs font-semibold text-v2-fg-tertiary">{text.toc}</p>
       <TocList currentId={currentId} />
     </nav>
   );
@@ -267,7 +278,9 @@ export function ApiDocsAsideToc() {
 export function ApiDocsStackedToc() {
   const currentId = useCurrentTocId();
   const detailsRef = useRef<HTMLDetailsElement>(null);
-  const current = tocEntries.find((entry) => entry.id === currentId);
+  const language = useSiteLanguage();
+  const text = useApiDocsText();
+  const current = tocEntries[language].find((entry) => entry.id === currentId);
   return (
     <details
       ref={detailsRef}
@@ -285,7 +298,7 @@ export function ApiDocsStackedToc() {
         )}
       >
         <ListBulletIcon aria-hidden="true" className="size-4 flex-none text-v2-fg-secondary" />
-        <b className="flex-none font-semibold">{API_GUIDE_COPY.toc}</b>
+        <b className="flex-none font-semibold">{text.toc}</b>
         <span className="min-w-0 flex-1 truncate text-v2-fg-secondary">
           {current ? (current.method ? `${current.method} ${current.text}` : current.text) : null}
         </span>
@@ -295,7 +308,7 @@ export function ApiDocsStackedToc() {
         />
       </summary>
       <nav
-        aria-label={API_GUIDE_COPY.toc}
+        aria-label={text.toc}
         className="absolute inset-x-0 top-full mt-1 max-h-[min(70dvh,32rem)] overflow-y-auto rounded-lg bg-v2-popover-surface p-2 shadow-v2-popover backdrop-blur-md"
       >
         <TocList

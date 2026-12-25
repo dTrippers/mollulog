@@ -1,16 +1,11 @@
 import hangul from "hangul-js";
 import { Attack, Defense } from "~/graphql/graphql";
 import { formatInstant } from "~/lib/date-time";
-import {
-  attackTypeLocale,
-  defenseTypeShortLocale,
-  equipmentTypeLocale,
-  equipmentTypeOrder,
-  positionLocale,
-  roleLocale,
-  schoolShortLocale,
-  tacticRoleLocale,
-} from "~/locales/ko";
+import { type GameText, type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
+import { equipmentTypeOrder } from "~/locales/ko";
 import type { Position, TacticRole } from "~/models/content.d";
 import type { Role } from "~/models/student";
 import type { StudentDirectoryStudent } from "~/models/student-directory";
@@ -169,36 +164,197 @@ export const defaultStudentDirectoryFilterState: StudentDirectoryFilterState = {
   search: "",
 };
 
-export const studentDirectoryDisplayOptions: { value: StudentDirectoryDisplayField; label: string }[] = [
-  { value: "none", label: "없음" },
-  { value: "sortValue", label: "정렬 값" },
-  { value: "school", label: "학교" },
-  { value: "attackType", label: "공격 타입" },
-  { value: "defenseType", label: "방어 타입" },
-  { value: "role", label: "클래스" },
-  { value: "tacticRole", label: "역할" },
-  { value: "position", label: "포지션" },
-  { value: "equipment1", label: "장비 1" },
-  { value: "equipment2", label: "장비 2" },
-  { value: "equipment3", label: "장비 3" },
-  { value: "initialTier", label: "초기 성급" },
-  { value: "age", label: "나이" },
-  { value: "schoolYear", label: "학년" },
-  { value: "height", label: "키" },
-  { value: "street", label: "시가지 적성" },
-  { value: "outdoor", label: "야외 적성" },
-  { value: "indoor", label: "실내 적성" },
-];
-export const STUDENT_DIRECTORY_DISPLAY_OPTIONS = studentDirectoryDisplayOptions.map(({ value }) => value);
-export const studentDirectoryGroupOptions: { value: StudentDirectoryGroupBy; label: string }[] = [
-  { value: "none", label: "그룹 없음" },
-  { value: "school", label: "학교" },
-  { value: "attackType", label: "공격 타입" },
-  { value: "defenseType", label: "방어 타입" },
-  { value: "role", label: "클래스" },
-  { value: "position", label: "포지션" },
-];
-export const STUDENT_DIRECTORY_GROUP_OPTIONS = studentDirectoryGroupOptions.map(({ value }) => value);
+export const studentDirectoryMessages = defineMessages({
+  ko: {
+    unknown: "알 수 없음",
+    none: "없음",
+    display: {
+      none: "없음",
+      sortValue: "정렬 값",
+      school: "학교",
+      attackType: "공격 타입",
+      defenseType: "방어 타입",
+      role: "클래스",
+      tacticRole: "역할",
+      position: "포지션",
+      equipment1: "장비 1",
+      equipment2: "장비 2",
+      equipment3: "장비 3",
+      initialTier: "초기 성급",
+      age: "나이",
+      schoolYear: "학년",
+      height: "키",
+      street: "시가지 적성",
+      outdoor: "야외 적성",
+      indoor: "실내 적성",
+    },
+    group: {
+      none: "그룹 없음",
+      school: "학교",
+      attackType: "공격 타입",
+      defenseType: "방어 타입",
+      role: "클래스",
+      position: "포지션",
+    },
+    sort: {
+      release: "출시",
+      name: "이름",
+      initialTier: "초기 성급",
+      street: "시가지 적성",
+      outdoor: "야외 적성",
+      indoor: "실내 적성",
+      school: "학교",
+      club: "동아리",
+      myTier: "내 등급",
+      myLevel: "내 레벨",
+      myBond: "내 인연 랭크",
+    },
+    direction: {
+      latest: "최신순",
+      oldest: "과거순",
+      nameAscending: "가나다순",
+      nameDescending: "역순",
+      highest: "높은 순",
+      lowest: "낮은 순",
+    },
+    skillEffect: {
+      debuff: "디버프",
+      crowd_control: "군중 제어",
+      heal: "회복",
+      shield: "보호막",
+      cleanse: "정화",
+      knockback: "넉백",
+      self_reposition: "위치 이동",
+      summon: "소환",
+      obstacle: "장애물",
+    },
+    acquisition: {
+      regular: "통상",
+      limited: "한정",
+      festival: "페스",
+      event_reward: "배포",
+      archive: "아카이브",
+    },
+    recruitment: { recruited: "모집함", unrecruited: "미모집" },
+    cover: { usable: "엄폐 가능", unusable: "엄폐 불가" },
+    baseCostume: { label: "기본", accessibleLabel: "기본 이격" },
+    upcoming: "예정",
+    upcomingRelease: (date: string) => `${date} 출시 예정`,
+    notEntered: "미입력",
+    exclusiveWeapon: (stage: number) => `고유무기 ${stage}성`,
+    myTier: (tier: number) => `내 등급 ${tier}성`,
+    initialTier: (tier: number) => `초기 성급 ${tier}성`,
+    tierChip: (tier: number) => `${tier}성`,
+    terrainRank: (terrain: string, rank: string) => `${terrain} 적성 ${rank}`,
+    terrainUnknown: (terrain: string) => `${terrain} 적성 알 수 없음`,
+    equipmentChip: (slot: number, equipment: string) => `장비${slot} ${equipment}`,
+  },
+  en: {
+    unknown: "Unknown",
+    none: "None",
+    display: {
+      none: "None",
+      sortValue: "Sort Value",
+      school: "School",
+      attackType: "Attack Type",
+      defenseType: "Defense Type",
+      role: "Class",
+      tacticRole: "Role",
+      position: "Position",
+      equipment1: "Equipment 1",
+      equipment2: "Equipment 2",
+      equipment3: "Equipment 3",
+      initialTier: "Initial Star Level",
+      age: "Age",
+      schoolYear: "School Year",
+      height: "Height",
+      street: "Urban Adaptation",
+      outdoor: "Field Adaptation",
+      indoor: "Indoor Adaptation",
+    },
+    group: {
+      none: "No Groups",
+      school: "School",
+      attackType: "Attack Type",
+      defenseType: "Defense Type",
+      role: "Class",
+      position: "Position",
+    },
+    sort: {
+      release: "Release",
+      name: "Name",
+      initialTier: "Initial Star Level",
+      street: "Urban Adaptation",
+      outdoor: "Field Adaptation",
+      indoor: "Indoor Adaptation",
+      school: "School",
+      club: "Club",
+      myTier: "My Star Level",
+      myLevel: "My Level",
+      myBond: "My Relationship Rank",
+    },
+    direction: {
+      latest: "Newest",
+      oldest: "Oldest",
+      nameAscending: "Ascending",
+      nameDescending: "Descending",
+      highest: "Highest",
+      lowest: "Lowest",
+    },
+    skillEffect: {
+      debuff: "Debuff",
+      crowd_control: "Crowd Control",
+      heal: "Heal",
+      shield: "Barrier",
+      cleanse: "Debuff Removal",
+      knockback: "Knockback",
+      self_reposition: "Reposition",
+      summon: "Summon",
+      obstacle: "Obstacle",
+    },
+    acquisition: {
+      regular: "Regular",
+      limited: "Limited",
+      festival: "Fest",
+      event_reward: "Event",
+      archive: "Archive",
+    },
+    recruitment: { recruited: "Recruited", unrecruited: "Not Recruited" },
+    cover: { usable: "Uses Cover", unusable: "Doesn't Use Cover" },
+    baseCostume: { label: "Original", accessibleLabel: "Original variant" },
+    upcoming: "Upcoming",
+    upcomingRelease: (date: string) => `Releases ${date}`,
+    notEntered: "Not entered",
+    exclusiveWeapon: (stage: number) => `Exclusive Weapon ${stage}★`,
+    myTier: (tier: number) => `My Star Level ${tier}`,
+    initialTier: (tier: number) => `Initial Star Level ${tier}`,
+    tierChip: (tier: number) => `${tier}★`,
+    terrainRank: (terrain: string, rank: string) => `${terrain} Adaptation ${rank}`,
+    terrainUnknown: (terrain: string) => `${terrain} Adaptation unknown`,
+    equipmentChip: (slot: number, equipment: string) => `Equipment ${slot}: ${equipment}`,
+  },
+});
+
+export const STUDENT_DIRECTORY_DISPLAY_OPTIONS = Object.keys(
+  studentDirectoryMessages.ko.display,
+) as StudentDirectoryDisplayField[];
+export const STUDENT_DIRECTORY_GROUP_OPTIONS = Object.keys(
+  studentDirectoryMessages.ko.group,
+) as StudentDirectoryGroupBy[];
+
+export function getStudentDirectoryDisplayOptions(
+  language: SiteLanguage,
+): { value: StudentDirectoryDisplayField; label: string }[] {
+  const labels: Record<StudentDirectoryDisplayField, string> = studentDirectoryMessages[language].display;
+  return STUDENT_DIRECTORY_DISPLAY_OPTIONS.map((value) => ({ value, label: labels[value] }));
+}
+
+export function getStudentDirectoryGroupOptions(
+  language: SiteLanguage,
+): { value: StudentDirectoryGroupBy; label: string }[] {
+  const labels: Record<StudentDirectoryGroupBy, string> = studentDirectoryMessages[language].group;
+  return STUDENT_DIRECTORY_GROUP_OPTIONS.map((value) => ({ value, label: labels[value] }));
+}
 
 export const STUDENT_DIRECTORY_ATTACK_TYPES = [
   Attack.Explosive,
@@ -219,24 +375,9 @@ export const STUDENT_DIRECTORY_ROLES: TacticRole[] = ["attacker", "tank", "heale
 export const STUDENT_DIRECTORY_POSITIONS: Position[] = ["front", "middle", "back"];
 const allAttackTypes = [...STUDENT_DIRECTORY_ATTACK_TYPES, Attack.Normal];
 const allDefenseTypes = [...STUDENT_DIRECTORY_DEFENSE_TYPES, Defense.Normal];
-const skillEffectLabels: Record<(typeof STUDENT_DIRECTORY_SKILL_EFFECTS)[number], string> = {
-  debuff: "디버프",
-  crowd_control: "군중 제어",
-  heal: "회복",
-  shield: "보호막",
-  cleanse: "정화",
-  knockback: "넉백",
-  self_reposition: "위치 이동",
-  summon: "소환",
-  obstacle: "장애물",
-};
-export const STUDENT_ACQUISITION_LABELS: Record<(typeof STUDENT_DIRECTORY_ACQUISITION_TYPES)[number], string> = {
-  regular: "통상",
-  limited: "한정",
-  festival: "페스",
-  event_reward: "배포",
-  archive: "아카이브",
-};
+/** The Korean names, for screens that only exist in Korean. */
+export const STUDENT_ACQUISITION_LABELS: Record<(typeof STUDENT_DIRECTORY_ACQUISITION_TYPES)[number], string> =
+  studentDirectoryMessages.ko.acquisition;
 const weaponLabels: Record<(typeof STUDENT_DIRECTORY_WEAPON_TYPES)[number], string> = {
   sg: "SG",
   smg: "SMG",
@@ -260,50 +401,76 @@ const rankOrder = new Map(
 );
 
 // The costume (이격) name is the parenthesized suffix of a student's name, such as 수영복 in 히나(수영복). BAQL has no
-// separate field for it. A name without the suffix is the student's base costume.
+// separate field for it. A name without the suffix is the student's base costume. Japanese names use full-width brackets.
 export function getStudentCostumeName(name: string): string | null {
-  return /\(([^()]+)\)$/.exec(name)?.[1].trim() || null;
+  return /[(（]([^()（）]+)[)）]$/.exec(name)?.[1].trim() || null;
 }
 
-export function getStudentDirectoryFilterOptions(students: StudentDirectoryStudent[]) {
+/** The costume in the language its student's name is in. */
+function studentCostume(student: StudentDirectoryStudent): GameText | null {
+  if (student.name === null) return null;
+  const value = getStudentCostumeName(gameTextValue(student.name));
+  const language = gameTextLang(student.name);
+  return value !== null && language ? { value, language } : value;
+}
+
+function compareGameTexts(a: GameText, b: GameText, language: SiteLanguage): number {
+  return gameTextValue(a).localeCompare(gameTextValue(b), language);
+}
+
+/** Whether a name contains what the visitor typed. Korean also matches by partial syllables. */
+function matchesSearch(name: string, search: string, language: SiteLanguage): boolean {
+  if (language === "ko") return hangul.search(name, search) >= 0;
+  // NFKC makes full-width brackets and half-width katakana equal to their usual forms.
+  const normalize = (text: string) => text.normalize("NFKC").toLowerCase();
+  return normalize(name).includes(normalize(search));
+}
+
+export function getStudentDirectoryFilterOptions(students: StudentDirectoryStudent[], language: SiteLanguage) {
+  const { schoolShort, equipmentType } = gameTerms[language];
   const schoolValues = new Set(students.map(({ school }) => school).filter(isKnownSchool));
   const schools = STUDENT_DIRECTORY_SCHOOLS.filter((school) => schoolValues.has(school)).map((value) => ({
     value,
-    label: schoolShortLocale[value],
+    label: schoolShort[value],
   }));
   const knownSchools = new Set(schools.map(({ value }) => value));
-  const clubs = new Map<string, { school: string; uid: string; name: string }>();
+  const clubs = new Map<string, { school: string; uid: string; name: GameText }>();
   for (const student of students) {
     if (student.club?.uid && student.club.name && isKnownSchool(student.school) && knownSchools.has(student.school)) {
       clubs.set(student.club.uid, { school: student.school, uid: student.club.uid, name: student.club.name });
     }
   }
   const clubGroups = [...clubs.values()]
-    .sort((a, b) => schoolIndex(a.school) - schoolIndex(b.school) || a.name.localeCompare(b.name, "ko"))
-    .reduce<{ school: string; label: string; clubs: { uid: string; label: string }[] }[]>((groups, club) => {
+    .sort((a, b) => schoolIndex(a.school) - schoolIndex(b.school) || compareGameTexts(a.name, b.name, language))
+    .reduce<{ school: string; label: string; clubs: { uid: string; label: GameText }[] }[]>((groups, club) => {
       const previous = groups.at(-1);
       if (previous?.school === club.school) {
         previous.clubs.push({ uid: club.uid, label: club.name });
       } else {
         groups.push({
           school: club.school,
-          label: schoolShortLocale[club.school],
+          label: schoolShort[club.school],
           clubs: [{ uid: club.uid, label: club.name }],
         });
       }
       return groups;
     }, []);
-  const costumes = [...new Set(students.flatMap(({ name }) => getStudentCostumeName(name) ?? []))].sort((a, b) =>
-    a.localeCompare(b, "ko"),
-  );
+  const costumes = [
+    ...new Map(
+      students.flatMap((student) => {
+        const costume = studentCostume(student);
+        return costume === null ? [] : [[gameTextValue(costume), costume] as const];
+      }),
+    ).values(),
+  ].sort((a, b) => compareGameTexts(a, b, language));
   const weaponValues = new Set(students.map(({ weaponType }) => weaponType).filter(isKnownWeaponType));
   const equipmentSlots = [0, 1, 2].map((slot) => {
     const values = new Set(
-      students.map(({ equipments }) => equipments[slot]).filter((value) => Boolean(equipmentTypeLocale[value])),
+      students.map(({ equipments }) => equipments[slot]).filter((value) => Boolean(equipmentType[value])),
     );
     return equipmentTypeOrder
       .filter((value) => values.has(value))
-      .map((value) => ({ value, label: equipmentTypeLocale[value] }));
+      .map((value) => ({ value, label: equipmentType[value] }));
   }) as [{ value: string; label: string }[], { value: string; label: string }[], { value: string; label: string }[]];
   return {
     schools,
@@ -395,6 +562,7 @@ export function filterAndSortStudentDirectory(
   students: StudentDirectoryStudent[],
   state: StudentDirectoryFilterState,
   personal: StudentDirectoryPersonalState,
+  language: SiteLanguage,
 ): StudentDirectoryStudent[] {
   const normalizedSearch = state.search.trim();
   const filtered = students.filter((student) => {
@@ -413,7 +581,7 @@ export function filterAndSortStudentDirectory(
       }
     }
     if (state.costumes.length || state.baseCostume) {
-      const costume = getStudentCostumeName(student.name);
+      const costume = gameTextValue(studentCostume(student));
       if (!(costume !== null && state.costumes.includes(costume)) && !(costume === null && state.baseCostume))
         return false;
     }
@@ -447,15 +615,15 @@ export function filterAndSortStudentDirectory(
     }
     if (
       normalizedSearch &&
-      ![student.name, student.familyName ?? "", ...student.altNames].some(
-        (name) => hangul.search(name, normalizedSearch) >= 0,
+      ![gameTextValue(student.name) ?? "", student.familyName ?? "", ...student.altNames].some((name) =>
+        matchesSearch(name, normalizedSearch, language),
       )
     ) {
       return false;
     }
     return true;
   });
-  return filtered.sort((a, b) => compareStudentDirectoryStudents(a, b, state.sort, state.direction, personal));
+  return filtered.sort((a, b) => compareStudentDirectoryStudents(a, b, state.sort, state.direction, personal, language));
 }
 
 export function getStudentPersonalRecord(
@@ -475,10 +643,11 @@ export function compareStudentDirectoryStudents(
   sort: StudentDirectorySort,
   direction: StudentDirectorySortDirection,
   personal: StudentDirectoryPersonalState,
+  language: SiteLanguage,
 ): number {
-  const primary = comparePrimarySortValues(a, b, sort, direction, personal);
+  const primary = comparePrimarySortValues(a, b, sort, direction, personal, language);
   if (primary !== 0) return primary;
-  return b.order - a.order || a.name.localeCompare(b.name, "ko") || a.uid.localeCompare(b.uid);
+  return b.order - a.order || compareGameTexts(a.name ?? "", b.name ?? "", language) || a.uid.localeCompare(b.uid);
 }
 
 function comparePrimarySortValues(
@@ -487,6 +656,7 @@ function comparePrimarySortValues(
   sort: StudentDirectorySort,
   direction: StudentDirectorySortDirection,
   personal: StudentDirectoryPersonalState,
+  language: SiteLanguage,
 ): number {
   const sign = direction === "desc" ? -1 : 1;
   if (sort === "myTier" || sort === "myLevel" || sort === "myBond") {
@@ -501,13 +671,13 @@ function comparePrimarySortValues(
     return sign * (leftValue - rightValue);
   }
 
-  const left = publicSortValue(a, sort);
-  const right = publicSortValue(b, sort);
+  const left = publicSortValue(a, sort, language);
+  const right = publicSortValue(b, sort, language);
   if (left === null || right === null) {
     return left === null ? (right === null ? 0 : 1) : -1;
   }
   if (typeof left === "number" && typeof right === "number") return sign * (left - right);
-  return sign * String(left).localeCompare(String(right), "ko");
+  return sign * String(left).localeCompare(String(right), language);
 }
 
 function personalSortGroup(record: StudentDirectoryPersonalRecord, sort: "myTier" | "myLevel" | "myBond"): number {
@@ -528,19 +698,22 @@ function personalSortValue(
 function publicSortValue(
   student: StudentDirectoryStudent,
   sort: Exclude<StudentDirectorySort, "myTier" | "myLevel" | "myBond">,
+  language: SiteLanguage,
 ): number | string | null {
   // 최신순 and 과거순 follow `order`, not `releaseAt`.
   if (sort === "release") return student.order;
-  if (sort === "name") return student.name.trim() || null;
+  if (sort === "name") return gameTextValue(student.name)?.trim() || null;
   if (sort === "initialTier") return student.initialTier > 0 ? student.initialTier : null;
   if (sort === "street" || sort === "outdoor" || sort === "indoor") {
     const rank = student.catalog?.terrainAdaptations[sort];
     if (rank === undefined) return null;
     return rankOrder.get(rank) ?? null;
   }
-  if (sort === "school") return isKnownSchool(student.school) ? schoolShortLocale[student.school] : null;
-  if (student.club === null) return "없음";
-  return student.club.uid && student.club.name ? student.club.name : null;
+  if (sort === "school") {
+    return isKnownSchool(student.school) ? gameTerms[language].schoolShort[student.school] : null;
+  }
+  if (student.club === null) return studentDirectoryMessages[language].none;
+  return student.club.uid && student.club.name ? gameTextValue(student.club.name) : null;
 }
 
 function dateTime(value: string | null): number | null {
@@ -552,6 +725,7 @@ function dateTime(value: string | null): number | null {
 export function groupStudentDirectoryStudents(
   students: StudentDirectoryStudent[],
   groupBy: StudentDirectoryGroupBy,
+  language: SiteLanguage,
 ): { key: string; label: string | null; students: StudentDirectoryStudent[] }[] {
   if (groupBy === "none") return students.length ? [{ key: "all", label: null, students }] : [];
   const groups = new Map<string, StudentDirectoryStudent[]>();
@@ -563,29 +737,40 @@ export function groupStudentDirectoryStudents(
   return [...groups.entries()]
     .map(([key, items]) => ({
       key,
-      label: key === "__unknown__" ? "알 수 없음" : groupLabel(key, groupBy),
+      label: key === "__unknown__" ? studentDirectoryMessages[language].unknown : groupLabel(key, groupBy, language),
       students: items,
     }))
     .sort((a, b) => compareGroupKeys(a.key, b.key, groupBy));
+}
+
+function groupTerms(
+  groupBy: Exclude<StudentDirectoryGroupBy, "none">,
+  language: SiteLanguage,
+): Partial<Record<string, string>> {
+  const terms = gameTerms[language];
+  if (groupBy === "school") return terms.schoolShort;
+  if (groupBy === "attackType") return terms.attackType;
+  if (groupBy === "defenseType") return terms.defenseTypeShort;
+  if (groupBy === "role") return terms.role;
+  return terms.position;
 }
 
 function groupValue(
   student: StudentDirectoryStudent,
   groupBy: Exclude<StudentDirectoryGroupBy, "none">,
 ): string | null {
-  if (groupBy === "school") return isKnownSchool(student.school) ? student.school : null;
-  if (groupBy === "attackType") return attackTypeLocale[student.attackType] ? student.attackType : null;
-  if (groupBy === "defenseType") return defenseTypeShortLocale[student.defenseType] ? student.defenseType : null;
-  if (groupBy === "role") return roleLocale[student.role] ? student.role : null;
-  return positionLocale[student.position] ? student.position : null;
+  const value = student[groupBy];
+  if (groupBy === "school") return isKnownSchool(value) ? value : null;
+  // Every language names the same values.
+  return groupTerms(groupBy, "ko")[value] ? value : null;
 }
 
-function groupLabel(key: string, groupBy: Exclude<StudentDirectoryGroupBy, "none">): string {
-  if (groupBy === "school") return schoolShortLocale[key] ?? "알 수 없음";
-  if (groupBy === "attackType") return attackTypeLocale[key as Attack] ?? "알 수 없음";
-  if (groupBy === "defenseType") return defenseTypeShortLocale[key as Defense] ?? "알 수 없음";
-  if (groupBy === "role") return roleLocale[key as Role] ?? "알 수 없음";
-  return positionLocale[key as Position] ?? "알 수 없음";
+function groupLabel(
+  key: string,
+  groupBy: Exclude<StudentDirectoryGroupBy, "none">,
+  language: SiteLanguage,
+): string {
+  return groupTerms(groupBy, language)[key] ?? studentDirectoryMessages[language].unknown;
 }
 
 function compareGroupKeys(a: string, b: string, groupBy: Exclude<StudentDirectoryGroupBy, "none">): number {
@@ -612,6 +797,10 @@ export type StudentDirectoryLabel = {
   value: string;
   narrowValue?: string;
   ariaLabel: string;
+  /** Set when the value is not in the language of the page. */
+  language?: GameTextLanguage;
+  /** A `personalTier` above five stars, which is the star level of the exclusive weapon. */
+  exclusiveWeapon?: boolean;
 };
 
 export function getStudentDirectoryLabel(
@@ -619,16 +808,20 @@ export function getStudentDirectoryLabel(
   displayBy: StudentDirectoryDisplayField,
   sort: StudentDirectorySort,
   personal: StudentDirectoryPersonalState,
-  timeZone?: string | null,
+  timeZone: string | null | undefined,
+  language: SiteLanguage,
 ): StudentDirectoryLabel | null {
+  const t = studentDirectoryMessages[language];
+  const terms = gameTerms[language];
+  const textLabel = (value: GameText | null) => toTextLabel(value, t.unknown);
   if (displayBy === "none") return null;
   if (displayBy === "sortValue") {
     if (sort === "name") return null;
     if (sort === "release") {
       const date = formatStudentReleaseDate(student.releaseAt, timeZone);
-      if (!date) return { kind: "text", value: "알 수 없음", ariaLabel: "알 수 없음" };
+      if (!date) return textLabel(null);
       if (!student.released) {
-        return { kind: "text", value: "예정", narrowValue: "예정", ariaLabel: `${date} 출시 예정` };
+        return { kind: "text", value: t.upcoming, narrowValue: t.upcoming, ariaLabel: t.upcomingRelease(date) };
       }
       return {
         kind: "text",
@@ -638,76 +831,91 @@ export function getStudentDirectoryLabel(
       };
     }
     if (sort === "myTier" || sort === "myLevel" || sort === "myBond") {
-      return getPersonalLabel(student, sort, personal);
+      return getPersonalLabel(student, sort, personal, language);
     }
-    if (sort === "initialTier") return initialTierLabel(student.initialTier);
-    if (sort === "street" || sort === "outdoor" || sort === "indoor") return terrainLabel(student, sort);
-    if (sort === "school") return textLabel(isKnownSchool(student.school) ? schoolShortLocale[student.school] : null);
-    return textLabel(student.club === null ? "없음" : (student.club?.name ?? null));
+    if (sort === "initialTier") return initialTierLabel(student.initialTier, language);
+    if (sort === "street" || sort === "outdoor" || sort === "indoor") return terrainLabel(student, sort, language);
+    if (sort === "school") return textLabel(isKnownSchool(student.school) ? terms.schoolShort[student.school] : null);
+    return textLabel(student.club === null ? t.none : (student.club?.name ?? null));
   }
 
   if (displayBy === "school")
-    return textLabel(isKnownSchool(student.school) ? schoolShortLocale[student.school] : null);
-  if (displayBy === "attackType") return attributeLabel(student.attackType, "attackType");
-  if (displayBy === "defenseType") return attributeLabel(student.defenseType, "defenseType");
-  if (displayBy === "role") return attributeLabel(student.role, "class");
-  if (displayBy === "tacticRole") return textLabel(tacticRoleLocale[student.tacticRole] ?? null);
-  if (displayBy === "position") return textLabel(positionLocale[student.position] ?? null);
+    return textLabel(isKnownSchool(student.school) ? terms.schoolShort[student.school] : null);
+  if (displayBy === "attackType") return attributeLabel(student.attackType, "attackType", language);
+  if (displayBy === "defenseType") return attributeLabel(student.defenseType, "defenseType", language);
+  if (displayBy === "role") return attributeLabel(student.role, "class", language);
+  if (displayBy === "tacticRole") return textLabel(terms.tacticRole[student.tacticRole] ?? null);
+  if (displayBy === "position") return textLabel(terms.position[student.position] ?? null);
   if (displayBy === "equipment1" || displayBy === "equipment2" || displayBy === "equipment3") {
     const index = Number(displayBy.slice(-1)) - 1;
-    return textLabel(equipmentTypeLocale[student.equipments[index] ?? ""] ?? null);
+    return textLabel(terms.equipmentType[student.equipments[index] ?? ""] ?? null);
   }
-  if (displayBy === "initialTier") return initialTierLabel(student.initialTier);
+  if (displayBy === "initialTier") return initialTierLabel(student.initialTier, language);
   if (displayBy === "age" || displayBy === "schoolYear" || displayBy === "height") {
     return textLabel(student.catalog?.profile[displayBy] || null);
   }
-  return terrainLabel(student, displayBy);
+  return terrainLabel(student, displayBy, language);
 }
 
 function getPersonalLabel(
   student: StudentDirectoryStudent,
   sort: "myTier" | "myLevel" | "myBond",
   personal: StudentDirectoryPersonalState,
+  language: SiteLanguage,
 ): StudentDirectoryLabel {
+  const t = studentDirectoryMessages[language];
+  const textLabel = (value: string) => toTextLabel(value, t.unknown);
   const record = getStudentPersonalRecord(student, personal);
-  if (record.status === "unknown") return textLabel("알 수 없음");
-  if (record.status === "unrecruited") return textLabel("미모집");
+  if (record.status === "unknown") return textLabel(t.unknown);
+  if (record.status === "unrecruited") return textLabel(t.recruitment.unrecruited);
   if (sort === "myTier") {
-    if (record.tier === null) return textLabel("미입력");
+    if (record.tier === null) return textLabel(t.notEntered);
     const stage = record.tier - 5;
     return record.tier > 5
-      ? { kind: "personalTier", value: String(stage), ariaLabel: `고유무기 ${stage}성` }
-      : { kind: "personalTier", value: String(record.tier), ariaLabel: `내 등급 ${record.tier}성` };
+      ? { kind: "personalTier", value: String(stage), ariaLabel: t.exclusiveWeapon(stage), exclusiveWeapon: true }
+      : { kind: "personalTier", value: String(record.tier), ariaLabel: t.myTier(record.tier) };
   }
-  if (sort === "myLevel") return record.level === null ? textLabel("미입력") : textLabel(`Lv.${record.level}`);
-  return record.bondLevel === null ? textLabel("미입력") : textLabel(String(record.bondLevel));
+  if (sort === "myLevel") return record.level === null ? textLabel(t.notEntered) : textLabel(`Lv.${record.level}`);
+  return record.bondLevel === null ? textLabel(t.notEntered) : textLabel(String(record.bondLevel));
 }
 
-function initialTierLabel(tier: number): StudentDirectoryLabel {
-  if (tier <= 0) return textLabel("알 수 없음");
-  return { kind: "initialTier", value: String(tier), ariaLabel: `초기 성급 ${tier}성` };
+function initialTierLabel(tier: number, language: SiteLanguage): StudentDirectoryLabel {
+  const t = studentDirectoryMessages[language];
+  if (tier <= 0) return toTextLabel(null, t.unknown);
+  return { kind: "initialTier", value: String(tier), ariaLabel: t.initialTier(tier) };
 }
 
-function terrainLabel(student: StudentDirectoryStudent, field: "street" | "outdoor" | "indoor"): StudentDirectoryLabel {
-  const area = field === "street" ? "시가지" : field === "outdoor" ? "야외" : "실내";
+function terrainLabel(
+  student: StudentDirectoryStudent,
+  field: "street" | "outdoor" | "indoor",
+  language: SiteLanguage,
+): StudentDirectoryLabel {
+  const t = studentDirectoryMessages[language];
+  const area = gameTerms[language].terrain[field];
   const rank = student.catalog?.terrainAdaptations[field];
-  if (rank === undefined) return { kind: "text", value: "알 수 없음", ariaLabel: `${area} 적성 알 수 없음` };
-  return { kind: "terrain", value: rank, ariaLabel: `${area} 적성 ${rank}` };
+  if (rank === undefined) return { kind: "text", value: t.unknown, ariaLabel: t.terrainUnknown(area) };
+  return { kind: "terrain", value: rank, ariaLabel: t.terrainRank(area, rank) };
 }
 
-function attributeLabel(value: string, kind: "attackType" | "defenseType" | "class"): StudentDirectoryLabel {
+function attributeLabel(
+  value: string,
+  kind: "attackType" | "defenseType" | "class",
+  language: SiteLanguage,
+): StudentDirectoryLabel {
+  const terms = gameTerms[language];
   const label =
     kind === "attackType"
-      ? attackTypeLocale[value as Attack]
+      ? terms.attackType[value as Attack]
       : kind === "defenseType"
-        ? defenseTypeShortLocale[value as Defense]
-        : roleLocale[value as Role];
-  return label ? { kind, value: label, ariaLabel: label } : textLabel("알 수 없음");
+        ? terms.defenseTypeShort[value as Defense]
+        : terms.role[value as Role];
+  return label ? { kind, value: label, ariaLabel: label } : toTextLabel(null, studentDirectoryMessages[language].unknown);
 }
 
-function textLabel(value: string | null): StudentDirectoryLabel {
-  const label = value || "알 수 없음";
-  return { kind: "text", value: label, ariaLabel: label };
+function toTextLabel(text: GameText | null, unknown: string): StudentDirectoryLabel {
+  const label = gameTextValue(text) || unknown;
+  const language = gameTextLang(text);
+  return { kind: "text", value: label, ariaLabel: label, ...(language ? { language } : {}) };
 }
 
 export function formatStudentReleaseDate(
@@ -722,27 +930,18 @@ export function formatStudentReleaseDate(
 export function getStudentDirectorySortLabel(
   sort: StudentDirectorySort,
   direction: StudentDirectorySortDirection,
+  language: SiteLanguage,
 ): string {
-  if (sort === "release") return direction === "desc" ? "최신순" : "과거순";
-  if (sort === "name" || sort === "school" || sort === "club") return direction === "desc" ? "역순" : "가나다순";
-  return direction === "desc" ? "높은 순" : "낮은 순";
+  const t = studentDirectoryMessages[language].direction;
+  if (sort === "release") return direction === "desc" ? t.latest : t.oldest;
+  if (sort === "name" || sort === "school" || sort === "club") {
+    return direction === "desc" ? t.nameDescending : t.nameAscending;
+  }
+  return direction === "desc" ? t.highest : t.lowest;
 }
 
-export function getStudentDirectorySortTitle(sort: StudentDirectorySort): string {
-  const labels: Record<StudentDirectorySort, string> = {
-    release: "출시",
-    name: "이름",
-    initialTier: "초기 성급",
-    street: "시가지 적성",
-    outdoor: "야외 적성",
-    indoor: "실내 적성",
-    school: "학교",
-    club: "동아리",
-    myTier: "내 등급",
-    myLevel: "내 레벨",
-    myBond: "내 인연 랭크",
-  };
-  return labels[sort];
+export function getStudentDirectorySortTitle(sort: StudentDirectorySort, language: SiteLanguage): string {
+  return studentDirectoryMessages[language].sort[sort];
 }
 
 export function defaultStudentDirectorySortDirection(sort: StudentDirectorySort): StudentDirectorySortDirection {
@@ -751,7 +950,7 @@ export function defaultStudentDirectorySortDirection(sort: StudentDirectorySort)
 
 type StudentDirectoryAppliedFilter = {
   key: string;
-  label: string;
+  label: GameText;
   ariaLabel?: string;
   terrainRank?: (typeof STUDENT_DIRECTORY_TERRAIN_RANKS)[number];
   // A star tier chip, shown as a star icon and the number.
@@ -762,8 +961,11 @@ type StudentDirectoryAppliedFilter = {
 export function getStudentDirectoryAppliedFilters(
   students: StudentDirectoryStudent[],
   state: StudentDirectoryFilterState,
+  language: SiteLanguage,
 ): StudentDirectoryAppliedFilter[] {
-  const options = getStudentDirectoryFilterOptions(students);
+  const t = studentDirectoryMessages[language];
+  const terms = gameTerms[language];
+  const options = getStudentDirectoryFilterOptions(students, language);
   const chips: StudentDirectoryAppliedFilter[] = [];
   const addValues = <T extends string>(
     key: string,
@@ -781,11 +983,11 @@ export function getStudentDirectoryAppliedFilters(
       });
     }
   };
-  addValues("attack", state.attackTypes, attackTypeLocale, "attackTypes");
-  addValues("defense", state.defenseTypes, defenseTypeShortLocale, "defenseTypes");
-  addValues("class", state.classes, roleLocale, "classes");
-  addValues("role", state.roles, tacticRoleLocale, "roles");
-  addValues("position", state.positions, positionLocale, "positions");
+  addValues("attack", state.attackTypes, terms.attackType, "attackTypes");
+  addValues("defense", state.defenseTypes, terms.defenseTypeShort, "defenseTypes");
+  addValues("class", state.classes, terms.role, "classes");
+  addValues("role", state.roles, terms.tacticRole, "roles");
+  addValues("position", state.positions, terms.position, "positions");
   addValues(
     "school",
     state.schools,
@@ -793,13 +995,13 @@ export function getStudentDirectoryAppliedFilters(
     "schools",
   );
   addValues("weapon", state.weaponTypes, weaponLabels, "weaponTypes");
-  addValues("skill", state.skillEffects, skillEffectLabels, "skillEffects");
-  addValues("acquisition", state.acquisitionTypes, STUDENT_ACQUISITION_LABELS, "acquisitionTypes");
+  addValues("skill", state.skillEffects, t.skillEffect, "skillEffects");
+  addValues("acquisition", state.acquisitionTypes, t.acquisition, "acquisitionTypes");
   for (const value of state.initialTiers) {
     chips.push({
       key: `tier:${value}`,
-      label: `${value}성`,
-      ariaLabel: `초기 성급 ${value}성`,
+      label: t.tierChip(value),
+      ariaLabel: t.initialTier(value),
       tier: value,
       remove: (current) => ({ ...current, initialTiers: current.initialTiers.filter((tier) => tier !== value) }),
     });
@@ -807,7 +1009,7 @@ export function getStudentDirectoryAppliedFilters(
   for (const value of state.recruitment) {
     chips.push({
       key: `recruitment:${value}`,
-      label: value === "recruited" ? "모집함" : "미모집",
+      label: t.recruitment[value],
       remove: (current) => ({ ...current, recruitment: current.recruitment.filter((item) => item !== value) }),
     });
   }
@@ -817,39 +1019,42 @@ export function getStudentDirectoryAppliedFilters(
       .find((item) => item.uid === value);
     if (!club) continue;
     const sameNameAcrossSchools = options.clubGroups.some(
-      ({ school, clubs }) => school !== club.school && clubs.some((item) => item.label === club.label),
+      ({ school, clubs }) => school !== club.school && clubs.some((item) => gameTextValue(item.label) === gameTextValue(club.label)),
     );
+    const clubLanguage = gameTextLang(club.label);
+    const label = `${sameNameAcrossSchools ? `${terms.schoolShort[club.school]} ` : ""}${gameTextValue(club.label)}`;
     chips.push({
       key: `club:${value}`,
-      label: `${sameNameAcrossSchools ? `${schoolShortLocale[club.school]} ` : ""}${club.label}`,
+      label: clubLanguage ? { value: label, language: clubLanguage } : label,
       remove: (current) => ({ ...current, clubUids: current.clubUids.filter((uid) => uid !== value) }),
     });
   }
   if (state.unaffiliatedClub)
-    chips.push({ key: "club:none", label: "없음", remove: (current) => ({ ...current, unaffiliatedClub: false }) });
+    chips.push({ key: "club:none", label: t.none, remove: (current) => ({ ...current, unaffiliatedClub: false }) });
   if (state.baseCostume)
     chips.push({
       key: "costume:base",
-      label: "기본",
-      ariaLabel: "기본 이격",
+      label: t.baseCostume.label,
+      ariaLabel: t.baseCostume.accessibleLabel,
       remove: (current) => ({ ...current, baseCostume: false }),
     });
   for (const value of state.costumes) {
-    if (!options.costumes.includes(value)) continue;
+    const costume = options.costumes.find((option) => gameTextValue(option) === value);
+    if (costume === undefined) continue;
     chips.push({
       key: `costume:${value}`,
-      label: value,
+      label: costume,
       remove: (current) => ({ ...current, costumes: current.costumes.filter((item) => item !== value) }),
     });
   }
   for (const field of ["street", "outdoor", "indoor"] as const) {
-    const title = field === "street" ? "시가지" : field === "outdoor" ? "야외" : "실내";
+    const title = terms.terrain[field];
     for (const rank of state.terrain[field]) {
       if (!isStudentDirectoryTerrainRank(rank)) continue;
       chips.push({
         key: `terrain:${field}:${rank}`,
         label: title,
-        ariaLabel: `${title} 적성 ${rank}`,
+        ariaLabel: t.terrainRank(title, rank),
         terrainRank: rank,
         remove: (current) => ({
           ...current,
@@ -861,16 +1066,16 @@ export function getStudentDirectoryAppliedFilters(
   for (const cover of state.cover) {
     chips.push({
       key: `cover:${cover}`,
-      label: cover ? "엄폐 가능" : "엄폐 불가",
+      label: cover ? t.cover.usable : t.cover.unusable,
       remove: (current) => ({ ...current, cover: current.cover.filter((value) => value !== cover) }),
     });
   }
   for (const [slotIndex, selected] of state.equipmentSlots.entries()) {
     for (const value of selected) {
-      const label = equipmentTypeLocale[value] ?? "알 수 없음";
+      const label = terms.equipmentType[value] ?? t.unknown;
       chips.push({
         key: `equipment:${slotIndex}:${value}`,
-        label: `장비${slotIndex + 1} ${label}`,
+        label: t.equipmentChip(slotIndex + 1, label),
         remove: (current) => ({
           ...current,
           equipmentSlots: current.equipmentSlots.map((slot, index) =>
@@ -884,7 +1089,7 @@ export function getStudentDirectoryAppliedFilters(
 }
 
 function isKnownSchool(value: string): value is (typeof STUDENT_DIRECTORY_SCHOOLS)[number] {
-  return schoolOrder.has(value as (typeof STUDENT_DIRECTORY_SCHOOLS)[number]) && Boolean(schoolShortLocale[value]);
+  return schoolOrder.has(value as (typeof STUDENT_DIRECTORY_SCHOOLS)[number]) && Boolean(gameTerms.ko.schoolShort[value]);
 }
 
 function isStudentDirectoryTerrainRank(value: string): value is (typeof STUDENT_DIRECTORY_TERRAIN_RANKS)[number] {

@@ -2,12 +2,53 @@ import { ArrowPathIcon, ArrowTrendingUpIcon, CheckCircleIcon, ExclamationTriangl
 import type { FocusEventHandler, KeyboardEventHandler, ReactNode } from "react";
 import { useNumberInputFlowNavigation } from "~/components/v2/primitives/use-number-input-flow-navigation";
 import type { NumberInputFlowNavigationInputProps } from "~/components/v2/primitives/use-number-input-flow-navigation";
-import { TierInput } from "~/components/v2/features/students/TierInput";
+import { TierInput, tierPickerLabel } from "~/components/v2/features/students/TierInput";
 import { Button } from "~/components/v2/primitives/Button";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { Sheet } from "~/components/v2/primitives/Sheet";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { ResolvedStudentCalculatorState } from "~/domain/student-calculator";
+import { defineMessages } from "~/lib/messages";
+
+const messages = defineMessages({
+  ko: {
+    saving: "반영 중",
+    reload: "새로고침",
+    retry: "다시 시도",
+    signInToUse: "로그인 후 사용 가능",
+    saved: "반영됨",
+    title: "성장도",
+    close: "닫기",
+    settings: "성장도 설정",
+    star: "신비 해방",
+    level: "레벨",
+    bond: "인연 랭크",
+    abilityRelease: "능력 개방",
+    maxHp: "최대 체력",
+    attack: "공격력",
+    heal: "치유력",
+    max: (value: number) => `최대 ${value}`,
+  },
+  en: {
+    saving: "Saving",
+    reload: "Reload",
+    retry: "Try again",
+    signInToUse: "Sign in to save",
+    saved: "Saved",
+    title: "Growth",
+    close: "Close",
+    settings: "Growth settings",
+    star: "Star Level",
+    level: "Level",
+    bond: "Relationship Rank",
+    abilityRelease: "Talent Unlock",
+    maxHp: "Max HP",
+    attack: "ATK",
+    heal: "Healing",
+    max: (value: number) => `Maximum ${value}`,
+  },
+});
 
 export function shouldShowStickyFooterSurface(scrollTop: number, scrollHeight: number, clientHeight: number): boolean {
   return scrollHeight > clientHeight && scrollTop < scrollHeight - clientHeight - 1;
@@ -76,10 +117,12 @@ export default function GrowthEditorSheet({
   onRefresh,
   onRetry,
 }: GrowthEditorSheetProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const { getInputProps } = useNumberInputFlowNavigation();
   const saveButton = saveAvailable ? (
     <Button className="disabled:!bg-v2-inset" variant="primary" disabled={saveDisabled} onClick={onSave}>
-      {saving ? "반영 중" : saveLabel}
+      {saving ? t.saving : saveLabel}
     </Button>
   ) : null;
   const retryButton = (label: string, onClick: () => void) => (
@@ -94,8 +137,8 @@ export default function GrowthEditorSheet({
           tone={staleWriteBlocked ? "warning" : "danger"}
           action={
             staleWriteBlocked
-              ? retryButton("새로고침", onRefresh)
-              : retryAvailable ? retryButton("다시 시도", onRetry) : undefined
+              ? retryButton(t.reload, onRefresh)
+              : retryAvailable ? retryButton(t.retry, onRetry) : undefined
           }
         >
           <span className="relative block pl-6 leading-[1.43]">
@@ -105,8 +148,8 @@ export default function GrowthEditorSheet({
         </StatusNotice>
       ) : null}
       <div className="ml-auto flex items-center gap-2.5">
-        {!signedIn ? <span className="text-xs leading-[1.43] text-v2-fg-tertiary">로그인 후 사용 가능</span> : null}
-        {saved ? <span className="inline-flex items-center gap-1 text-xs leading-[1.43] font-medium text-v2-success"><CheckCircleIcon className="size-3.5" aria-hidden="true" />반영됨</span> : null}
+        {!signedIn ? <span className="text-xs leading-[1.43] text-v2-fg-tertiary">{t.signInToUse}</span> : null}
+        {saved ? <span className="inline-flex items-center gap-1 text-xs leading-[1.43] font-medium text-v2-success"><CheckCircleIcon className="size-3.5" aria-hidden="true" />{t.saved}</span> : null}
         {saveButton}
       </div>
     </div>
@@ -116,13 +159,13 @@ export default function GrowthEditorSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="성장도"
+      title={t.title}
       Icon={ArrowTrendingUpIcon}
       headerAction={<span aria-hidden="true" data-student-growth-sheet-marker className="pointer-events-none absolute top-[22px] right-[14px] size-5 text-v2-fg-secondary"><XMarkIcon className="size-5" /></span>}
       footer={footer}
     >
       <style>{`
-        [role="dialog"]:has([data-student-growth-sheet-marker]) button[aria-label="닫기"] svg {
+        [role="dialog"]:has([data-student-growth-sheet-marker]) button[aria-label="${t.close}"] svg {
           width: 20px;
           height: 20px;
           opacity: 0;
@@ -138,21 +181,21 @@ export default function GrowthEditorSheet({
         [role="dialog"]:has([data-student-growth-sheet-marker]) h2 {
           line-height: 1.4;
         }
-        [role="dialog"][aria-label="신비 해방 성급 선택"] {
+        [role="dialog"][aria-label="${tierPickerLabel(t.star, language)}"] {
           margin-top: -2px;
           backdrop-filter: blur(4px);
           -webkit-backdrop-filter: blur(4px);
         }
-        [role="dialog"][aria-label="신비 해방 성급 선택"] button:disabled {
+        [role="dialog"][aria-label="${tierPickerLabel(t.star, language)}"] button:disabled {
           opacity: 0.3;
         }
       `}</style>
-      <form aria-label="성장도" onSubmit={(event) => event.preventDefault()}>
+      <form aria-label={t.title} onSubmit={(event) => event.preventDefault()}>
         <div className="grid gap-4 md:grid-cols-2 md:gap-8">
-          <section aria-label="성장도 설정">
-            <GrowthField label="신비 해방">
+          <section aria-label={t.settings}>
+            <GrowthField label={t.star}>
               <TierInput
-                label="신비 해방"
+                label={t.star}
                 value={growth.tier}
                 initialTier={initialTier}
                 min={1}
@@ -162,12 +205,12 @@ export default function GrowthEditorSheet({
                 className="leading-[1.43] [&>span]:!min-h-[30px]"
               />
             </GrowthField>
-            <GrowthNumberField id="growth-level" label="레벨" value={growth.level} min={1} max={90} onChange={onLevelChange} flowProps={getInputProps()} />
-            <GrowthNumberField id="growth-bond" label="인연 랭크" value={growth.bond} min={1} max={100} onChange={onBondChange} flowProps={getInputProps()} />
+            <GrowthNumberField id="growth-level" label={t.level} value={growth.level} min={1} max={90} onChange={onLevelChange} flowProps={getInputProps()} />
+            <GrowthNumberField id="growth-bond" label={t.bond} value={growth.bond} min={1} max={100} onChange={onBondChange} flowProps={getInputProps()} />
           </section>
 
-          <section aria-label="능력 개방">
-            <h3 className="mb-1 flex min-h-6 items-center text-sm leading-[1.43] font-semibold text-v2-fg">능력 개방</h3>
+          <section aria-label={t.abilityRelease}>
+            <h3 className="mb-1 flex min-h-6 items-center text-sm leading-[1.43] font-semibold text-v2-fg">{t.abilityRelease}</h3>
             {abilityReleaseDisabledReason ? (
               <div className="mt-1.5 flex items-start gap-1.5 text-[13px] leading-[1.43] text-v2-fg-tertiary">
                 <LockClosedIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
@@ -175,9 +218,9 @@ export default function GrowthEditorSheet({
               </div>
             ) : (
               <div>
-                <GrowthNumberField id="growth-ability-hp" label="최대 체력" value={growth.abilityHp} min={0} max={25} onChange={onAbilityHpChange} flowProps={getInputProps()} />
-                <GrowthNumberField id="growth-ability-atk" label="공격력" value={growth.abilityAtk} min={0} max={25} onChange={onAbilityAtkChange} flowProps={getInputProps()} />
-                <GrowthNumberField id="growth-ability-heal" label="치유력" value={growth.abilityHeal} min={0} max={25} onChange={onAbilityHealChange} flowProps={getInputProps()} />
+                <GrowthNumberField id="growth-ability-hp" label={t.maxHp} value={growth.abilityHp} min={0} max={25} onChange={onAbilityHpChange} flowProps={getInputProps()} />
+                <GrowthNumberField id="growth-ability-atk" label={t.attack} value={growth.abilityAtk} min={0} max={25} onChange={onAbilityAtkChange} flowProps={getInputProps()} />
+                <GrowthNumberField id="growth-ability-heal" label={t.heal} value={growth.abilityHeal} min={0} max={25} onChange={onAbilityHealChange} flowProps={getInputProps()} />
               </div>
             )}
           </section>
@@ -213,6 +256,7 @@ function GrowthNumberField({
   onChange: (value: number) => void;
   flowProps: NumberInputFlowNavigationInputProps;
 }) {
+  const t = messages[useSiteLanguage()];
   return (
     <div className="flex min-h-v2-row-min items-center justify-between gap-3">
       <label htmlFor={id} className="min-w-0 text-sm leading-[1.43] text-v2-fg-secondary">{label}</label>
@@ -228,7 +272,7 @@ function GrowthNumberField({
         onChange={(event) => onChange(clampGrowthInput(Number(event.currentTarget.value), min, max))}
         className="leading-[1.43]"
       /></div>
-      <span className="sr-only">최대 {max}</span>
+      <span className="sr-only">{t.max(max)}</span>
     </div>
   );
 }

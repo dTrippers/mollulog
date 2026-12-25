@@ -13,10 +13,11 @@ import {
   type JankenPlannerEntry,
   normalizeCardGamePlan,
   normalizeJankenPlannerProgress,
+  PLANNER_STATE_REVISION_CONFLICT_MESSAGE,
   type PlannerStateDocumentV1,
 } from "~/domain/planner-state";
 
-export { PLANNER_STATE_REVISION_CONFLICT_MESSAGE } from "~/db/postgres/planner-states";
+export { PLANNER_STATE_REVISION_CONFLICT_MESSAGE };
 
 export type PlannerState = PlannerStateDocumentV1;
 export type PyroxenePlannerState = PlannerStateDocumentV1["pyroxene"];

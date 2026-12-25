@@ -23,6 +23,7 @@ import { copyTextToClipboard } from "~/lib/clipboard.client";
 import { captureClientError } from "~/lib/observability.client";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL, socialMeta } from "~/lib/seo";
+import { shareableAddress } from "~/lib/site-language";
 import { getPostDetailView } from "~/views/post-detail";
 
 function notFoundResponse() {
@@ -119,7 +120,7 @@ export default function PostDetailPage() {
   const [shareStatus, setShareStatus] = useState<"idle" | "copied" | "error">("idle");
 
   const handleShare = async () => {
-    const url = window.location.href;
+    const url = shareableAddress(window.location.href);
     setShareStatus("idle");
     if (typeof navigator.share === "function") {
       try {

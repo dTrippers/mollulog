@@ -1,8 +1,29 @@
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { HomeSection } from "./HomePrimitives";
 
 // The loading state keeps the page's structure: each section title is real, and its blocks are placeholders of the same
 // shapes as the loaded blocks. The whole state is hidden from assistive technology.
+
+const messages = defineMessages({
+  ko: {
+    events: "이벤트",
+    recruitment: "학생 모집",
+    raids: "레이드",
+    content: "그 외 컨텐츠",
+    birthdays: "다가오는 생일",
+    news: "몰루로그 소식",
+  },
+  en: {
+    events: "Events",
+    recruitment: "Student Recruitment",
+    raids: "Raids",
+    content: "Other Content",
+    birthdays: "Upcoming Birthdays",
+    news: "MolluLog News",
+  },
+});
 
 // The label row of a tile: the label, then the chip at the right.
 function LabelRowSkeleton({ labelClassName, chipClassName }: { labelClassName: string; chipClassName: string }) {
@@ -83,21 +104,22 @@ function NewsSkeleton() {
 
 // The main column in section order, as the loaded column: events, recruitment, raids, other contents, then the bottom pair.
 export function HomeMainSkeleton() {
+  const t = messages[useSiteLanguage()];
   return (
     <div aria-hidden="true" className="flex min-w-0 flex-col gap-v2-section-gap">
-      <HomeSection id="home-skeleton-events" title="이벤트">
+      <HomeSection id="home-skeleton-events" title={t.events}>
         <Skeleton className="aspect-[2/1] w-full rounded-lg" />
       </HomeSection>
-      <HomeSection id="home-skeleton-recruitment" title="학생 모집">
+      <HomeSection id="home-skeleton-recruitment" title={t.recruitment}>
         <RecruitmentSkeleton />
       </HomeSection>
-      <HomeSection id="home-skeleton-raids" title="레이드">
+      <HomeSection id="home-skeleton-raids" title={t.raids}>
         <div className="grid gap-2 md:grid-cols-2">
           <RaidTileSkeleton />
           <RaidTileSkeleton />
         </div>
       </HomeSection>
-      <HomeSection id="home-skeleton-content" title="그 외 컨텐츠">
+      <HomeSection id="home-skeleton-content" title={t.content}>
         <div className="grid gap-2 md:grid-cols-3">
           <TileSkeleton />
           <TileSkeleton />
@@ -111,12 +133,13 @@ export function HomeMainSkeleton() {
 
 // The birthdays and news pair: side by side from md up, each at its own height, stacked on mobile, with the real section titles.
 export function HomeBottomSkeleton() {
+  const t = messages[useSiteLanguage()];
   return (
     <div aria-hidden="true" className="grid gap-v2-section-gap md:grid-cols-2 md:items-start md:gap-6">
-      <HomeSection id="home-skeleton-birthdays" title="다가오는 생일">
+      <HomeSection id="home-skeleton-birthdays" title={t.birthdays}>
         <BirthdaySkeleton />
       </HomeSection>
-      <HomeSection id="home-skeleton-news" title="몰루로그 소식">
+      <HomeSection id="home-skeleton-news" title={t.news}>
         <NewsSkeleton />
       </HomeSection>
     </div>

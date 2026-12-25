@@ -5,16 +5,20 @@ import { ResourceIcon } from "~/components/v2/features/pyroxene/pyroxene-ui";
 import { Button } from "~/components/v2/primitives/Button";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { TooltipButton } from "~/components/v2/primitives/TooltipButton";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { RecruitmentSpending } from "~/domain/recruitment-simulation";
 import type { SessionStatus } from "~/domain/recruitment-simulation-session";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { SimulatorStudentThumb } from "./SimulatorStudentThumb";
 import { formatCount, formatTier3Rate } from "./simulator-format";
+import { simulatorMessages } from "./simulator-messages";
 
 export type PickupChoice = {
   uid: string;
   name: string;
+  nameLanguage?: GameTextLanguage;
   /** The stack kind of the pickup and its stack now; null when the rule has no stacks. */
   stack: { label: string; value: number } | null;
   /** 1-based position among the targets; null when the pickup is not a target. */
@@ -32,6 +36,7 @@ function PickupMenu({
   disabled: boolean;
   onChoose: (uid: string) => void;
 }) {
+  const t = simulatorMessages[useSiteLanguage()];
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const active = choices.find((choice) => choice.uid === activeUid);
@@ -46,7 +51,10 @@ function PickupMenu({
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`픽업 학생: ${active.name}${active.stack ? `, ${active.stack.label} ${active.stack.value}` : ""}`}
+        aria-label={t.pickupStudentChip(
+          active.name,
+          active.stack ? `${active.stack.label} ${active.stack.value}` : null,
+        )}
         onClick={() => setOpen((current) => !current)}
         className={cn(
           "flex h-8 max-w-48 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-v2-inset py-0 pr-0.5 pl-1 hover:bg-v2-filled-hover disabled:cursor-not-allowed disabled:opacity-60 sm:gap-1.5 sm:pr-2 v2-interaction-transition",
@@ -55,7 +63,9 @@ function PickupMenu({
       >
         <SimulatorStudentThumb student={active} small fluid={false} showCaption={false} captionPlacement="below" />
         <span className="min-w-0 text-left text-xs leading-tight font-semibold text-v2-fg">
-          <span className="hidden truncate sm:block">{active.name}</span>
+          <span lang={active.nameLanguage} className="hidden truncate sm:block">
+            {active.name}
+          </span>
           {active.stack ? (
             <small className="block text-center text-[0.625rem] font-medium text-v2-fg-tertiary tabular-nums sm:text-left">
               <span className="hidden sm:inline">{active.stack.label} </span>
@@ -68,14 +78,14 @@ function PickupMenu({
       </button>
       <Popover
         open={open}
-        label="픽업 학생"
+        label={t.pickupStudent}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
         placement="above"
         autoFocus={false}
       >
         <p id="simulator-pickup-menu-title" className="mb-1.5 text-xs font-semibold text-v2-fg-tertiary">
-          픽업 학생
+          {t.pickupStudent}
         </p>
         <div
           role="menu"
@@ -96,7 +106,7 @@ function PickupMenu({
           }}
         >
           {choices.map((choice) => {
-            const note = [choice.stack?.label, choice.targetOrder ? `목표 ${choice.targetOrder}순위` : null]
+            const note = [choice.stack?.label, choice.targetOrder ? t.targetRank(choice.targetOrder) : null]
               .filter(Boolean)
               .join(" · ");
             const checked = choice.uid === activeUid;
@@ -129,7 +139,7 @@ function PickupMenu({
                   captionPlacement="below"
                 />
                 <span className="min-w-0 flex-1 text-[0.8125rem] font-semibold text-v2-fg">
-                  {choice.name}
+                  <span lang={choice.nameLanguage}>{choice.name}</span>
                   {note ? (
                     <small className="block text-[0.6875rem] font-medium text-v2-fg-tertiary">{note}</small>
                   ) : null}
@@ -145,19 +155,20 @@ function PickupMenu({
 }
 
 function StatusMark({ status, completed }: { status: SessionStatus; completed: boolean }) {
+  const t = simulatorMessages[useSiteLanguage()];
   if (status === "running") {
     return <ArrowPathIcon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />;
   }
   if (completed) {
     return (
-      <span role="img" aria-label="목표 학생을 모두 얻음" title="목표 학생을 모두 얻음" className="inline-flex">
+      <span role="img" aria-label={t.allObtained} title={t.allObtained} className="inline-flex">
         <CheckIcon className="size-3.5" aria-hidden="true" />
       </span>
     );
   }
   if (status === "stopped") {
     return (
-      <span role="img" aria-label="중지됨" title="중지됨" className="inline-flex">
+      <span role="img" aria-label={t.stopped} title={t.stopped} className="inline-flex">
         <PauseIcon className="size-3.5" aria-hidden="true" />
       </span>
     );
@@ -189,6 +200,7 @@ export function RecruitControls({
   onStop,
   onChoosePickup,
 }: RecruitControlsProps) {
+  const t = simulatorMessages[useSiteLanguage()];
   const running = status === "running";
   return (
     <div data-recruit-buttons className="flex items-center gap-1 sm:gap-1.5">
@@ -201,10 +213,10 @@ export function RecruitControls({
         disabled={running}
         onClick={onPullTen}
       >
-        10회 모집
+        {t.pullTen}
       </Button>
       <Button className="flex-auto max-sm:px-1 max-sm:text-[0.8125rem]" disabled={running} onClick={onPullHundred}>
-        100회 모집
+        {t.pullHundred}
       </Button>
       {/* One button in one place: pressing "중지" always lands on the button the run started from. */}
       <Button
@@ -212,7 +224,16 @@ export function RecruitControls({
         disabled={!running && !canRunUntilTargets}
         onClick={running ? onStop : onRunUntilTargets}
       >
-        {running ? "중지" : "모두 얻을 때까지"}
+        {running ? (
+          t.stop
+        ) : t.untilTargetsShort === t.untilTargets ? (
+          t.untilTargets
+        ) : (
+          <>
+            <span className="sm:hidden">{t.untilTargetsShort}</span>
+            <span className="max-sm:hidden">{t.untilTargets}</span>
+          </>
+        )}
       </Button>
     </div>
   );
@@ -233,11 +254,13 @@ export const SimulatorActionBar = forwardRef<
     className?: string;
   }
 >(function SimulatorActionBar({ total, tier3, spending, status, completed, onReset, className, ...controls }, ref) {
+  const t = simulatorMessages[useSiteLanguage()];
   const rate = formatTier3Rate(tier3, total);
   return (
     <div
       ref={ref}
       data-v2-fixed-bar="bottom"
+      data-page-bottom-bar=""
       className={cn(
         "v2-floating-inverse sticky mt-auto bottom-[calc(var(--mobile-nav-height)+var(--mobile-nav-tip-space,0px)+0.5rem)] z-20 mx-auto flex w-full flex-col gap-2 rounded-[14px] p-2 shadow-lg backdrop-blur-md sm:w-fit sm:max-w-full sm:min-w-[min(100%,35rem)] lg:bottom-4",
         className,
@@ -248,9 +271,16 @@ export const SimulatorActionBar = forwardRef<
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[0.8125rem] sm:gap-x-3.5 font-semibold text-v2-fg-secondary tabular-nums sm:flex-none">
             <b className="inline-flex items-center gap-1 text-[0.9375rem] text-v2-fg">
               <StatusMark status={status} completed={completed} />
-              {formatCount(total)}회
+              {formatCount(total)}
+              {t.totalAfter}
             </b>
-            {spending.freePulls > 0 ? <span>무료 {formatCount(spending.freePulls)}회</span> : null}
+            {spending.freePulls > 0 ? (
+              <span>
+                {t.barFreeBefore}
+                {formatCount(spending.freePulls)}
+                {t.barFreeAfter}
+              </span>
+            ) : null}
             <span className="inline-flex items-center gap-1">
               <ResourceIcon resource="pyroxene" className="my-0 size-4.5" />
               {formatCount(spending.pyroxene)}
@@ -261,12 +291,12 @@ export const SimulatorActionBar = forwardRef<
                 {formatCount(spending.tickets)}
               </span>
             ) : null}
-            <TooltipButton label={`3성 학생 비율 ${rate}`} tooltip="3성 학생 비율" className="rounded-sm">
+            <TooltipButton label={t.tier3Label(rate)} tooltip={t.tier3Tooltip} className="rounded-sm">
               ★3 {rate}
             </TooltipButton>
           </div>
           <Button size="sm" variant="danger-subtle" className="ml-auto" onClick={onReset}>
-            초기화
+            {t.reset}
           </Button>
         </div>
       ) : null}

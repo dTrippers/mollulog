@@ -1,10 +1,11 @@
 import type { NavigationDot } from "~/domain/navigation-menu-badges";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 
-export const NAVIGATION_DOT_LABELS: Record<NavigationDot, string> = {
-  attention: "새 항목 있음",
-  account: "확인할 내 정보 있음",
-};
+export const navigationDotMessages = defineMessages({
+  ko: { attention: "새 항목 있음", account: "확인할 내 정보 있음" },
+  en: { attention: "something new", account: "something to check in your account" },
+});
 
 const DOT_COLOR_CLASS: Record<NavigationDot, string> = {
   attention: "bg-v2-unread",

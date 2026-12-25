@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { isHoverPointer, TooltipBubble } from "~/components/v2/primitives/Tooltip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   buildPerkTree,
   type CardGamePerk,
@@ -8,13 +9,14 @@ import {
   type CardGameResource,
   cardGameResourceKey,
 } from "~/domain/event-shop/card-game";
+import { gameNameLang } from "~/domain/event-shop/game-name";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { cardGameLocale } from "~/locales/ko";
+import { cardGameMessages } from "~/locales/event-shop-messages";
 import { CardGameResourceThumb } from "./CardGameResource";
 import { CardGameSection } from "./CardGameSection";
 import type { PerkMissionGroup } from "./card-game-labels";
 
-const fmt = (n: number) => n.toLocaleString("ko-KR");
 const missionThumb = "inline-flex [&_span]:size-[1.125rem] [&_span]:rounded-[4px]";
 const smallThumb = "inline-flex [&_span]:size-3.5 [&_span]:rounded-[3px]";
 const EDGE_HEIGHT = 16;
@@ -31,7 +33,8 @@ export function CardGamePerkTree({
   // What the perk activation missions pay, read from the missions; null when there are none to state.
   missionSummary?: PerkMissionGroup[] | null;
 }) {
-  const t = cardGameLocale.perks;
+  const language = useSiteLanguage();
+  const t = cardGameMessages[language].perks;
   const tree = buildPerkTree(perks);
   return (
     <CardGameSection title={t.title} card={false}>
@@ -53,7 +56,9 @@ export function CardGamePerkTree({
                       <span>{`${amount}${separator}`}</span>
                     </>
                   ) : (
-                    <span>{`${resource.resourceName}${separator}`}</span>
+                    <span
+                      lang={gameNameLang(resource.resourceName, language)}
+                    >{`${resource.resourceName}${separator}`}</span>
                   )}
                 </span>
               );
@@ -124,7 +129,12 @@ function Edges({
 }
 
 function PerkNode({ node, perkCurrency }: { node: CardGamePerkNode; perkCurrency: CardGameResource | null }) {
-  const t = cardGameLocale.perks;
+  const language = useSiteLanguage();
+  const t = cardGameMessages[language].perks;
+  const fmt = (n: number) => n.toLocaleString(NUMBER_LOCALES[language]);
+  const nameLang = gameNameLang(node.perk.name, language);
+  // The English words beside a Japanese name keep the language of the page.
+  const textLang = nameLang ? language : undefined;
   const { perk } = node;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -158,6 +168,7 @@ function PerkNode({ node, perkCurrency }: { node: CardGamePerkNode; perkCurrency
         ref={triggerRef}
         type="button"
         aria-label={t.nodeLabel(perk.name, perk.cost)}
+        lang={nameLang}
         aria-expanded={open}
         aria-describedby={open ? bubbleId : undefined}
         onPointerDown={(event) => {
@@ -191,7 +202,7 @@ function PerkNode({ node, perkCurrency }: { node: CardGamePerkNode; perkCurrency
             {fmt(perk.cost)}
           </span>
           {node.gate ? (
-            <span className="text-[0.6875rem] text-v2-fg-tertiary tabular-nums">
+            <span lang={textLang} className="text-[0.6875rem] text-v2-fg-tertiary tabular-nums">
               {t.cumulative(node.cumulativeCost)}
             </span>
           ) : null}
@@ -199,14 +210,18 @@ function PerkNode({ node, perkCurrency }: { node: CardGamePerkNode; perkCurrency
       </button>
       <TooltipBubble open={open} anchorRef={triggerRef} id={bubbleId} prefer="below">
         <span className="flex w-max max-w-[17.5rem] flex-col gap-1 py-0.5 text-[0.78125rem] leading-normal whitespace-normal break-keep [overflow-wrap:anywhere]">
-          <b className="font-semibold">{perk.name}</b>
-          <span>{perk.description}</span>
+          <b lang={nameLang} className="font-semibold">
+            {perk.name}
+          </b>
+          <span lang={gameNameLang(perk.description, language)}>{perk.description}</span>
           <span className="inline-flex flex-wrap items-center gap-1 text-[0.71875rem] opacity-80">
             {cost}
             {fmt(perk.cost)} · {t.cumulative(node.cumulativeCost)}
           </span>
           {node.requires.length > 0 ? (
-            <span className="text-xs opacity-80">{t.required(node.requires.map(({ name }) => name).join(", "))}</span>
+            <span lang={gameNameLang(node.requires[0].name, language)} className="text-xs opacity-80">
+              {t.required(node.requires.map(({ name }) => name).join(", "))}
+            </span>
           ) : null}
         </span>
       </TooltipBubble>

@@ -8,6 +8,8 @@ import {
   type SiteBannerScreen,
   shouldRenderGlobalSiteBanner,
 } from "~/domain/site-banner";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../styles";
 
@@ -59,7 +61,13 @@ const presetClassNames: Record<SiteBannerPreset, string> = {
   black: "bg-v2-banner-black text-v2-banner-black-fg",
 };
 
+const messages = defineMessages({
+  ko: { close: "배너 닫기" },
+  en: { close: "Close banner" },
+});
+
 export function SiteBanner({ banner, slot, onDismiss, className }: SiteBannerProps) {
+  const t = messages[useSiteLanguage()];
   if (!banner.screens.includes(slot) || !isValidSiteBannerLink(banner.link)) {
     return null;
   }
@@ -84,7 +92,7 @@ export function SiteBanner({ banner, slot, onDismiss, className }: SiteBannerPro
       )}
       <button
         type="button"
-        aria-label="배너 닫기"
+        aria-label={t.close}
         onClick={() => onDismiss(banner.uid)}
         className={cn(
           "absolute inline-flex size-6 cursor-pointer items-center justify-center rounded-md opacity-70 hover:bg-current/10 hover:opacity-100 v2-interaction-transition",

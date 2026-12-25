@@ -32,10 +32,14 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useNumberInputFlowNavigation } from "~/components/v2/primitives/use-number-input-flow-navigation";
 import {
   type AggregatedGrowthResourceRequirements,
-  GROWTH_RESOURCE_KIND_LABELS,
   GROWTH_RESOURCE_KIND_ORDER,
+  getGrowthResourceKindLabel,
 } from "~/domain/growth-resource";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { isResourceInventoryFilterActive, type ResourceInventoryFilterState } from "./ResourceInventoryFilterPanel";
 import {
@@ -87,17 +91,61 @@ type ResourceInventoryEditorActionData = {
 
 type NumberInputFlowNavigation = ReturnType<typeof useNumberInputFlowNavigation>;
 
-const CATEGORY_MODE_LABELS: Record<ResourceMode, string> = {
-  all: "전체",
-  needed: "필요한 재화",
-  shortage: "부족한 재화",
-};
+const messages = defineMessages({
+  ko: {
+    modes: { all: "전체", needed: "필요한 재화", shortage: "부족한 재화" },
+    equipmentExpNote: "장비는 티어마다 최대 레벨까지 올린다고 보고 계산해요.",
+    weaponExpNote: "무기 종류에 맞는 재료와 공이는 1.5배 경험치로, 나머지 재료는 기본 경험치로 계산해요.",
+    keyboardHint: (key: string) => `${key}+↓ 필요량 내역 보기`,
+    requirementGap: "일부 학생의 필요량을 계산하지 못해, 필요 수량이 실제보다 적을 수 있어요.",
+    expBreakdown: (title: string) => `${title} 필요 경험치 내역`,
+    itemBreakdown: (title: string) => `${title} 필요량 내역`,
+    unsavedSummary: "변경 사항이 있습니다",
+    unsavedNote: (count: string, _total: number) => `변경된 재화 ${count}개를 저장합니다.`,
+    reset: "되돌리기",
+    saving: "저장 중...",
+    saveAgain: "다시 저장",
+    save: "저장",
+    leaveConfirm: "저장하지 않은 변경 사항이 있어요. 페이지를 벗어나시겠어요?",
+    credit: "크레딧",
+    creditNeeded: "필요 크레딧",
+    shortageCount: (count: number) => `${count}종 부족`,
+    sectionGap: "필요량이 빠졌을 수 있어요",
+    relationshipCalculator: "인연 랭크 계산기",
+    viewLabel: (title: string) => `${title} 보기`,
+    fromLevelOne: (equivalent: string) => `레벨 1 → 90 기준 ${equivalent}`,
+  },
+  en: {
+    modes: { all: "All", needed: "Needed", shortage: "Short" },
+    equipmentExpNote: "Assumes each piece of equipment is raised to the max level at every tier.",
+    weaponExpNote: "Materials that match the weapon type and Firing Pins give 1.5× EXP; other materials give base EXP.",
+    keyboardHint: (key: string) => `${key}+↓ Show who needs this`,
+    requirementGap:
+      "Some students' amounts couldn't be calculated, so the amounts needed may be lower than the actual amounts.",
+    expBreakdown: (title: string) => `${title}: EXP needed by student`,
+    itemBreakdown: (title: string) => `${title}: amount needed by student`,
+    unsavedSummary: "You have unsaved changes",
+    unsavedNote: (count: string, total: number) => `${count} changed ${total === 1 ? "item" : "items"} will be saved.`,
+    reset: "Discard",
+    saving: "Saving...",
+    saveAgain: "Try again",
+    save: "Save",
+    leaveConfirm: "You have unsaved changes. Leave this page?",
+    credit: "Credits",
+    creditNeeded: "Credits Needed",
+    shortageCount: (count: number) => `${count} short`,
+    sectionGap: "Amounts may be incomplete",
+    relationshipCalculator: "Relationship Rank Calculator",
+    viewLabel: (title: string) => `${title} view`,
+    fromLevelOne: (equivalent: string) => `${equivalent} from Level 1 → 90`,
+  },
+});
 
-const MATERIAL_EXP_NOTES: Partial<Record<number, string>> = {
-  [GROWTH_RESOURCE_KIND_ORDER.equipmentExp]: "장비는 티어마다 최대 레벨까지 올린다고 보고 계산해요.",
-  [GROWTH_RESOURCE_KIND_ORDER.uniqueWeaponGrowth]:
-    "무기 종류에 맞는 재료와 공이는 1.5배 경험치로, 나머지 재료는 기본 경험치로 계산해요.",
-};
+function materialExpNote(kindOrder: number, language: SiteLanguage): string | undefined {
+  if (kindOrder === GROWTH_RESOURCE_KIND_ORDER.equipmentExp) return messages[language].equipmentExpNote;
+  if (kindOrder === GROWTH_RESOURCE_KIND_ORDER.uniqueWeaponGrowth) return messages[language].weaponExpNote;
+  return undefined;
+}
 
 const TILE_DETAIL_ID = "resource-inventory-tile-detail";
 /** A touch held this long on a tile opens its detail. */
@@ -114,7 +162,7 @@ const NEED_SCROLL_STEP = 40;
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-type NeedEntry = { title: string; unit: "item" | "exp"; view: NeedBreakdownView };
+type NeedEntry = { title: string; titleLanguage?: GameTextLanguage; unit: "item" | "exp"; view: NeedBreakdownView };
 
 type TileEntry = { resource: InventoryResource; state: InventoryTileState | null; kindOrder: number };
 
@@ -130,9 +178,9 @@ function expNeedKey(kindOrder: number): string {
   return `exp:${kindOrder}`;
 }
 
-function getKeyboardHint(): string {
+function getKeyboardHint(language: SiteLanguage): string {
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
-  return `${mac ? "⌥" : "Alt"}+↓ 필요량 내역 보기`;
+  return messages[language].keyboardHint(mac ? "⌥" : "Alt");
 }
 
 export default function ResourceInventoryEditor({
@@ -145,6 +193,8 @@ export default function ResourceInventoryEditor({
   error,
 }: ResourceInventoryEditorProps) {
   const { stacked } = useV2Page();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const fetcher = useFetcher<ResourceInventoryEditorActionData>();
   const [searchParams] = useSearchParams();
   const submittedQuantitiesRef = useRef<Record<string, number> | null>(null);
@@ -186,8 +236,8 @@ export default function ResourceInventoryEditor({
   );
   const requirementGap = requiredResources.skillUnavailable;
   const { needEntries, tileEntries } = useMemo(
-    () => indexGroups(resourceGroups, breakdown, requirementGap),
-    [resourceGroups, breakdown, requirementGap],
+    () => indexGroups(resourceGroups, breakdown, requirementGap, language),
+    [resourceGroups, breakdown, requirementGap, language],
   );
 
   // ---- Saving ----
@@ -203,7 +253,7 @@ export default function ResourceInventoryEditor({
     trackedSaveResultRef.current = fetcher.data;
     trackGoogleAnalyticsEvent("resource_inventory_saved", { source: "manual" });
   }, [fetcher.data, fetcher.state]);
-  useUnsavedChangesGuard({ hasChanges });
+  useUnsavedChangesGuard({ hasChanges, message: t.leaveConfirm });
   useInventorySaveResult({ savedAt: fetcher.data?.savedAt, submittedQuantitiesRef, setBaseQuantities });
 
   const saveChanges = () => {
@@ -268,14 +318,14 @@ export default function ResourceInventoryEditor({
       >
         {requirementGap ? (
           <StatusNotice tone="warning" boxed>
-            일부 학생의 필요량을 계산하지 못해, 필요 수량이 실제보다 적을 수 있어요.
+            {t.requirementGap}
           </StatusNotice>
         ) : null}
         {hasCreditRequirement ? <CreditRequirementSummary credit={requiredResources.credit} /> : null}
 
         {resourceGroups.length === 0 && (!hasCreditRequirement || hasActiveFilter) ? (
           <p className="rounded-lg bg-v2-surface px-4 py-10 text-center text-sm text-v2-fg-tertiary">
-            {getResourceInventoryEmptyText(filter, { requirementGap })}
+            {getResourceInventoryEmptyText(filter, { requirementGap }, language)}
           </p>
         ) : (
           resourceGroups.map((group) => (
@@ -304,11 +354,12 @@ export default function ResourceInventoryEditor({
           anchor={detailAnchor}
           detail={{
             name: detailEntry.resource.name,
+            nameLanguage: detailEntry.resource.nameLanguage,
             ...buildTileDetail(detailEntry.state, draftQuantities[detail.uid] ?? 0),
           }}
           keyboardHint={
             interactions.keyboardFocusedUid === detail.uid && needEntries.has(itemNeedKey(detail.uid))
-              ? getKeyboardHint()
+              ? getKeyboardHint(language)
               : null
           }
         />
@@ -317,7 +368,7 @@ export default function ResourceInventoryEditor({
       <Popover
         key={need ? `${need.key}:${need.session}` : "closed"}
         open={need !== null && needEntry !== undefined}
-        label={needEntry ? `${needEntry.title} ${needEntry.unit === "exp" ? "필요 경험치 내역" : "필요량 내역"}` : ""}
+        label={needEntry ? (needEntry.unit === "exp" ? t.expBreakdown : t.itemBreakdown)(needEntry.title) : ""}
         onClose={interactions.closeNeed}
         returnFocusRef={interactions.needReturnRef}
         anchorRef={interactions.needAnchorRef}
@@ -333,6 +384,7 @@ export default function ResourceInventoryEditor({
         {needEntry ? (
           <NeedBreakdownContent
             title={needEntry.title}
+            titleLanguage={needEntry.titleLanguage}
             total={needEntry.view.total}
             unit={needEntry.unit}
             rows={needEntry.view.rows}
@@ -353,10 +405,10 @@ export default function ResourceInventoryEditor({
               ? undefined
               : "max-lg:bottom-[calc(var(--mobile-nav-height)+var(--mobile-nav-tip-space,0px)+0.75rem)]"
           }
-          summary="변경 사항이 있습니다"
+          summary={t.unsavedSummary}
           note={
             <>
-              변경된 재화 {changedItems.length.toLocaleString("ko-KR")}개를 저장합니다.
+              {t.unsavedNote(changedItems.length.toLocaleString(NUMBER_LOCALES[language]), changedItems.length)}
               {submitError ? (
                 <span role="alert" className="mt-0.5 block font-medium text-v2-danger">
                   {submitError}
@@ -366,13 +418,13 @@ export default function ResourceInventoryEditor({
           }
         >
           <Button onClick={resetDraft} disabled={isSubmitting}>
-            되돌리기
+            {t.reset}
           </Button>
           <Button variant="primary" onClick={saveChanges} disabled={isSubmitting || !hasChanges}>
             {isSubmitting ? (
               <ArrowPathIcon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             ) : null}
-            {isSubmitting ? "저장 중..." : submitError ? "다시 저장" : "저장"}
+            {isSubmitting ? t.saving : submitError ? t.saveAgain : t.save}
           </Button>
         </PageActionBar>
       ) : null}
@@ -384,11 +436,13 @@ export default function ResourceInventoryEditor({
 /* ---------- sections ---------- */
 
 function CreditRequirementSummary({ credit }: { credit: number }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
     <section className="rounded-lg bg-v2-surface px-4 py-3.5">
-      <h2 className="mb-2 text-[0.9375rem] font-bold">크레딧</h2>
-      <p className="text-xs text-v2-fg-tertiary">필요 크레딧</p>
-      <p className="mt-0.5 text-lg font-semibold tabular-nums">{credit.toLocaleString("ko-KR")}</p>
+      <h2 className="mb-2 text-[0.9375rem] font-bold">{t.credit}</h2>
+      <p className="text-xs text-v2-fg-tertiary">{t.creditNeeded}</p>
+      <p className="mt-0.5 text-lg font-semibold tabular-nums">{credit.toLocaleString(NUMBER_LOCALES[language])}</p>
     </section>
   );
 }
@@ -423,10 +477,12 @@ function ResourceSection({
   onQuantityChange,
 }: ResourceSectionProps) {
   const { kindOrder, policy, mode, shortageOverride, states } = group;
-  const title = GROWTH_RESOURCE_KIND_LABELS[kindOrder] ?? "기타";
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const title = getGrowthResourceKindLabel(kindOrder, language);
   const isExp = EXP_KIND_ORDERS.has(kindOrder);
   const shortageCount = countSectionShortages(kindOrder, states);
-  const layout = buildSectionLayout(group);
+  const layout = buildSectionLayout(group, language);
   // No drawn tile has a requirement or a pool to show: the tiles leave out their empty result, bar, and 필요 rows.
   const compact =
     isExp ||
@@ -450,8 +506,9 @@ function ResourceSection({
         itemUid={resource.uid}
         resourceType={resource.type}
         name={resource.name}
+        nameLanguage={resource.nameLanguage}
         rarity={resource.rarity}
-        badge={getInventoryTileBadge(resource)}
+        badge={getInventoryTileBadge(resource, language)}
         metrics={inView && state ? { required: state.required, result: state.result, segments: state.segments } : null}
         compact={compact}
         owned={draftQuantities[uid] ?? 0}
@@ -472,27 +529,27 @@ function ResourceSection({
           <h2 className="text-[1.0625rem] font-bold">{title}</h2>
           {shortageCount > 0 ? (
             <span className="text-[0.8125rem] font-semibold whitespace-nowrap text-v2-danger tabular-nums">
-              {shortageCount}종 부족
+              {t.shortageCount(shortageCount)}
             </span>
           ) : null}
           {requirementGap ? (
-            <span className="text-xs font-medium whitespace-nowrap text-v2-warning">필요량이 빠졌을 수 있어요</span>
+            <span className="text-xs font-medium whitespace-nowrap text-v2-warning">{t.sectionGap}</span>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {kindOrder === GROWTH_RESOURCE_KIND_ORDER.favor ? (
             <Link to="/utils/relationship" className={v2ButtonClassName({ size: "sm" })}>
-              인연 랭크 계산기
+              {t.relationshipCalculator}
             </Link>
           ) : null}
           {policy.modes.length > 1 ? (
             <SegmentedControl
-              label={`${title} 보기`}
+              label={t.viewLabel(title)}
               value={mode}
               onChange={(nextMode) => onModeChange(kindOrder, nextMode)}
               options={policy.modes.map((option) => ({
                 value: option,
-                label: CATEGORY_MODE_LABELS[option],
+                label: t.modes[option],
                 disabled: shortageOverride,
               }))}
             />
@@ -506,10 +563,10 @@ function ResourceSection({
           balance={states.exp.balance}
           equivalentOf={
             kindOrder === GROWTH_RESOURCE_KIND_ORDER.characterExp
-              ? (exp) => `레벨 1 → 90 기준 ${formatCharacterExpEquivalent(exp)}`
+              ? (exp) => t.fromLevelOne(formatCharacterExpEquivalent(exp, language))
               : undefined
           }
-          note={MATERIAL_EXP_NOTES[kindOrder]}
+          note={materialExpNote(kindOrder, language)}
           needTrigger={
             needEntries.has(expNeedKey(kindOrder)) ? { key: expNeedKey(kindOrder), open: expNeedOpen } : null
           }
@@ -518,7 +575,7 @@ function ResourceSection({
       <div className="flex flex-col gap-4.5 px-4 pt-1 pb-4">
         {layout.length === 0 ? (
           <p className="pt-1 pb-2 text-[0.8125rem] text-v2-fg-tertiary">
-            {getResourceGroupEmptyText(mode, { hasGrowthGoals, requirementGap })}
+            {getResourceGroupEmptyText(mode, { hasGrowthGoals, requirementGap }, language)}
           </p>
         ) : (
           layout.map((block, index) => (
@@ -582,6 +639,7 @@ function indexGroups(
   groups: ResourceGroupView[],
   breakdown: ResourceNeedBreakdown,
   requirementGap: boolean,
+  language: SiteLanguage,
 ): { needEntries: Map<string, NeedEntry>; tileEntries: Map<string, TileEntry> } {
   const needEntries = new Map<string, NeedEntry>();
   const tileEntries = new Map<string, TileEntry>();
@@ -600,17 +658,27 @@ function indexGroups(
       ) {
         continue;
       }
-      const view = buildNeedBreakdownView(breakdown.items[resourceRequirementKey(resource)], state.required, gap);
+      const view = buildNeedBreakdownView(
+        breakdown.items[resourceRequirementKey(resource)],
+        state.required,
+        gap,
+        language,
+      );
       if (view) {
-        needEntries.set(itemNeedKey(uid), { title: resource.name, unit: "item", view });
+        needEntries.set(itemNeedKey(uid), {
+          title: resource.name,
+          titleLanguage: resource.nameLanguage,
+          unit: "item",
+          view,
+        });
       }
     }
     const exp = group.states.exp;
     if (exp) {
-      const view = buildNeedBreakdownView(breakdown.exp[group.kindOrder], exp.requiredExp, null);
+      const view = buildNeedBreakdownView(breakdown.exp[group.kindOrder], exp.requiredExp, null, language);
       if (view) {
         needEntries.set(expNeedKey(group.kindOrder), {
-          title: GROWTH_RESOURCE_KIND_LABELS[group.kindOrder] ?? "기타",
+          title: getGrowthResourceKindLabel(group.kindOrder, language),
           unit: "exp",
           view,
         });
@@ -982,7 +1050,7 @@ function readStoredCategoryModes(): Record<number, ResourceMode> {
   }
 }
 
-function useUnsavedChangesGuard({ hasChanges }: { hasChanges: boolean }) {
+function useUnsavedChangesGuard({ hasChanges, message }: { hasChanges: boolean; message: string }) {
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     return hasChanges && currentLocation.pathname !== nextLocation.pathname;
   });
@@ -991,12 +1059,12 @@ function useUnsavedChangesGuard({ hasChanges }: { hasChanges: boolean }) {
     if (blocker.state !== "blocked") {
       return;
     }
-    if (window.confirm("저장하지 않은 변경 사항이 있어요. 페이지를 벗어나시겠어요?")) {
+    if (window.confirm(message)) {
       blocker.proceed();
       return;
     }
     blocker.reset();
-  }, [blocker]);
+  }, [blocker, message]);
 
   useEffect(() => {
     if (!hasChanges) {

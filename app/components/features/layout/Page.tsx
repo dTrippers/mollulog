@@ -2,6 +2,10 @@ import { ArrowLeftIcon } from "@heroicons/react/16/solid";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { BottomSheet } from "~/components/primitives";
+import { UntranslatedPageNotice } from "~/components/v2/layout/UntranslatedPageNotice";
+import { usePageTitle } from "~/components/v2/layout/untranslated-page-title";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import PageLink, { type PageLinkProps } from "./PageLink";
 import PagePanel, { type PagePanelProps } from "./PagePanel";
@@ -206,6 +210,7 @@ function PageSidebar({
   layout = "horizontal",
 }: Omit<PageProps, "children" | "contentWidth" | "maxWidth">) {
   const isVertical = layout === "vertical";
+  const shownTitle = usePageTitle(title);
   const containerClass = isVertical
     ? "relative z-20 shrink-0 w-full overflow-visible"
     : "relative z-20 shrink-0 w-full overflow-x-hidden no-scrollbar lg:z-auto lg:h-screen lg:max-w-64 xl:max-w-xs lg:mr-4 xl:mr-6 lg:sticky lg:top-6 lg:self-start lg:overflow-y-scroll";
@@ -232,8 +237,9 @@ function PageSidebar({
               <span>{backward.title}</span>
             </Link>
           ))}
-        <h1 className="text-2xl font-bold text-foreground md:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-bold text-foreground md:text-3xl">{shownTitle}</h1>
         {description ? <p className="mt-2 text-sm text-muted-foreground">{description}</p> : null}
+        <UntranslatedPageNotice placement="title" className="mt-3" />
       </header>
       {belowTitle && <div className="my-4">{belowTitle}</div>}
       {!isVertical && screens && <PageScreenSelector screens={screens} />}
@@ -262,7 +268,10 @@ function PageSidebar({
   );
 }
 
+const messages = defineMessages({ ko: { screens: "화면 탐색" }, en: { screens: "Screens" } });
+
 function MobileTabBar({ screens, isSticky }: { screens: PageScreenSelectorProps["screens"]; isSticky: boolean }) {
+  const { screens: navigationLabel } = messages[useSiteLanguage()];
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const activeScreenKey =
     screens.find((screen) => screen.active)?.link ?? screens.find((screen) => screen.active)?.text;
@@ -280,7 +289,7 @@ function MobileTabBar({ screens, isSticky }: { screens: PageScreenSelectorProps[
 
   return (
     <nav
-      aria-label="화면 탐색"
+      aria-label={navigationLabel}
       className={cn(`
       lg:hidden sticky top-0 z-10 -mx-4 md:-mx-8 mt-2 bg-background/95 px-4 py-2 backdrop-blur-sm
       ${isSticky ? "shadow-sm" : ""}

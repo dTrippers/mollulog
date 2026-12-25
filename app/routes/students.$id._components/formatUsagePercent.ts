@@ -1,11 +1,13 @@
-const percentFormatter = new Intl.NumberFormat("ko-KR", {
-  style: "percent",
-  maximumFractionDigits: 1,
-});
+import type { SiteLanguage } from "~/lib/site-language";
 
-export function formatUsagePercent(value: number) {
+const percentFormatters: Record<SiteLanguage, Intl.NumberFormat> = {
+  ko: new Intl.NumberFormat("ko-KR", { style: "percent", maximumFractionDigits: 1 }),
+  en: new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 }),
+};
+
+export function formatUsagePercent(value: number, language: SiteLanguage = "ko") {
   if (value > 0 && value < 0.001) {
     return "<0.1%";
   }
-  return percentFormatter.format(value);
+  return percentFormatters[language].format(value);
 }

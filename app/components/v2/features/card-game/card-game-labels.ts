@@ -7,15 +7,21 @@ import {
   cardGameResourceKey,
   cardGameStageOf,
 } from "~/domain/event-shop/card-game";
-import { cardGameLocale } from "~/locales/ko";
+import { cardGameMessages } from "~/locales/event-shop-messages";
 
-export function cardGameProgressLabel(floors: readonly CardGameFloor[], total: number, progress: number): string {
-  const { progress: labels } = cardGameLocale.plan;
+export function cardGameProgressLabel(
+  floors: readonly CardGameFloor[],
+  total: number,
+  progress: number,
+  language: SiteLanguage = "ko",
+): string {
+  const { progress: labels } = cardGameMessages[language].plan;
   if (progress >= total) return labels.full;
   const stage = cardGameStageOf(floors, progress);
   return stage ? labels.stage(stage.floor, stage.stage) : labels.none;
 }
 
+import type { SiteLanguage } from "~/lib/site-language";
 import type { CardGameGuideFacts } from "~/locales/ko";
 
 // The facts the game text states, read from the data so a changed rule or value changes the text. null when a name the
@@ -52,7 +58,32 @@ export type PerkMissionGroup = { countText: string; resource: CardGameResource; 
 // "1~22회 [크레딧] 200만~600만, 26회 티파티 앨범 수납장 교환 티켓": the perk activation missions, grouped by the
 // resource they pay, each group from its first to its last count and from its smallest to its largest quantity. The
 // screen draws the resource of a group that has an amount as its game image, as the approved prototype does.
-export function buildPerkMissionSummary(missions: CardGameMissions | null): PerkMissionGroup[] | null {
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
+
+/** How the perk missions write their quantities and counts in each language. */
+const missionText = {
+  ko: {
+    quantity: (quantity: number) =>
+      quantity >= 10000 && quantity % 10000 === 0
+        ? `${(quantity / 10000).toLocaleString("ko-KR")}만`
+        : quantity.toLocaleString("ko-KR"),
+    count: (count: number) => `${count}회`,
+    counts: (from: number, to: number) => `${from}~${to}회`,
+    range: (low: string, high: string) => `${low}~${high}`,
+  },
+  en: {
+    quantity: (quantity: number) => (quantity >= 10000 ? compact.format(quantity) : quantity.toLocaleString("en-US")),
+    count: (count: number) => `${count} ${count === 1 ? "perk" : "perks"}`,
+    counts: (from: number, to: number) => `${from}–${to} perks`,
+    range: (low: string, high: string) => `${low}–${high}`,
+  },
+} satisfies Record<SiteLanguage, unknown>;
+
+export function buildPerkMissionSummary(
+  missions: CardGameMissions | null,
+  language: SiteLanguage = "ko",
+): PerkMissionGroup[] | null {
+  const text = missionText[language];
   const rows = missions?.perkActivation ?? [];
   if (rows.length === 0) return null;
   const groups = new Map<string, { resource: CardGameResource; counts: number[]; quantities: number[] }>();
@@ -64,19 +95,19 @@ export function buildPerkMissionSummary(missions: CardGameMissions | null): Perk
     group.quantities.push(reward.quantity);
     groups.set(key, group);
   }
-  const quantityText = (quantity: number) =>
-    quantity >= 10000 && quantity % 10000 === 0
-      ? `${(quantity / 10000).toLocaleString("ko-KR")}만`
-      : quantity.toLocaleString("ko-KR");
   return [...groups.values()].map(({ resource, counts, quantities }) => {
     const countText =
       Math.min(...counts) === Math.max(...counts)
-        ? `${counts[0]}회`
-        : `${Math.min(...counts)}~${Math.max(...counts)}회`;
+        ? text.count(counts[0])
+        : text.counts(Math.min(...counts), Math.max(...counts));
     const low = Math.min(...quantities);
     const high = Math.max(...quantities);
     const amount =
-      high === 1 && low === 1 ? null : low === high ? quantityText(low) : `${quantityText(low)}~${quantityText(high)}`;
+      high === 1 && low === 1
+        ? null
+        : low === high
+          ? text.quantity(low)
+          : text.range(text.quantity(low), text.quantity(high));
     return { countText, resource, amount };
   });
 }

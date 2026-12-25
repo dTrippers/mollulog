@@ -2,6 +2,8 @@ import { type KeyboardEvent, type PointerEvent, type Ref, useEffect, useLayoutEf
 import { difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button } from "~/components/v2/primitives/Button";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import {
   type BarCount,
@@ -41,7 +43,31 @@ const SKELETON_BARS = Array.from({ length: 24 }, (_, index) => ({
 }));
 const MOUSE_DRAG_PX = 4;
 const TOUCH_DRAG_PX = 8;
-const numberFormat = new Intl.NumberFormat("ko-KR");
+const numberFormats = { ko: new Intl.NumberFormat("ko-KR"), en: new Intl.NumberFormat("en-US") };
+const messages = defineMessages({
+  ko: {
+    scoreRange: (from: string, to: string) => `${from}~${to}점`,
+    people: (_count: number, value: string) => `${value}명`,
+    rank: (rank: string) => `${rank}위`,
+    ranks: (from: string, to: string) => `${from}~${to}위`,
+    binStep: (step: string) => `${step} 단위`,
+    myScore: "내 점수",
+    loadFailed: "분포를 불러오지 못했어요",
+    retry: "다시 시도",
+    empty: "이 구간에는 기록이 없어요",
+  },
+  en: {
+    scoreRange: (from: string, to: string) => `${from}–${to} pts`,
+    people: (count: number, value: string) => `${value} ${count === 1 ? "player" : "players"}`,
+    rank: (rank: string) => `#${rank}`,
+    ranks: (from: string, to: string) => `#${from}–${to}`,
+    binStep: (step: string) => `${step} bins`,
+    myScore: "My Score",
+    loadFailed: "Couldn't load the distribution.",
+    retry: "Try again",
+    empty: "No records in this range.",
+  },
+});
 
 export function RaidScoreHistogramBars({
   layerKey,
@@ -70,6 +96,9 @@ export function RaidScoreHistogramBars({
   onCommitDrag: (bars: LaidOutBar[], from: [number, number]) => void;
   onRetry: () => void;
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
+  const numberFormat = numberFormats[language];
   const chartRef = useRef<HTMLDivElement>(null);
   const plotRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
@@ -374,14 +403,14 @@ export function RaidScoreHistogramBars({
   const tipLines =
     tipBar && tipSegment && tipCount
       ? [
-          `${formatDifficulty(tipBar.band.difficulty)} ${barTimeLabel(tipBar, tipSegment.binTenths)}`,
-          `${numberFormat.format(tipBar.gte)}~${numberFormat.format(tipBar.lt - 1)}점`,
-          `${numberFormat.format(tipCount.count)}명`,
+          `${formatDifficulty(tipBar.band.difficulty, language)} ${barTimeLabel(tipBar, tipSegment.binTenths)}`,
+          text.scoreRange(numberFormat.format(tipBar.gte), numberFormat.format(tipBar.lt - 1)),
+          text.people(tipCount.count, numberFormat.format(tipCount.count)),
           ...(tipCount.rank
             ? [
                 tipCount.rank[0] === tipCount.rank[1]
-                  ? `${numberFormat.format(tipCount.rank[0])}위`
-                  : `${numberFormat.format(tipCount.rank[0])}~${numberFormat.format(tipCount.rank[1])}위`,
+                  ? text.rank(numberFormat.format(tipCount.rank[0]))
+                  : text.ranks(numberFormat.format(tipCount.rank[0]), numberFormat.format(tipCount.rank[1])),
               ]
             : []),
         ]
@@ -419,11 +448,11 @@ export function RaidScoreHistogramBars({
                   style={{ left: segment.x0, maxWidth: segment.width }}
                 >
                   <span className="truncate font-semibold text-v2-fg-secondary">
-                    {formatDifficulty(segment.band.difficulty)}
+                    {formatDifficulty(segment.band.difficulty, language)}
                   </span>
                   {stacked ? null : <span className="text-v2-fg-tertiary">·</span>}
                   <span className="truncate text-v2-fg-tertiary tabular-nums">
-                    {formatBinStep(segment.binTenths)} 단위
+                    {text.binStep(formatBinStep(segment.binTenths, language))}
                   </span>
                 </div>
               );
@@ -524,7 +553,7 @@ export function RaidScoreHistogramBars({
                   fontWeight={700}
                   textAnchor={markerX > layout.width - 60 ? "end" : "start"}
                 >
-                  내 점수
+                  {text.myScore}
                 </text>
               </>
             ) : null}
@@ -603,6 +632,7 @@ function ChartLayer({
   onRetry: () => void;
 }) {
   const { layout, body } = data;
+  const text = messages[useSiteLanguage()];
   if (body.kind === "loading") {
     return (
       <div className="absolute inset-0 flex items-end gap-0.75" aria-hidden="true">
@@ -615,10 +645,10 @@ function ChartLayer({
   if (body.kind === "failed") {
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-sm font-medium text-v2-danger">
-        <span>분포를 불러오지 못했어요</span>
+        <span>{text.loadFailed}</span>
         {/* The plot is already bg-v2-inset, the secondary fill, so the button takes the surface fill to stand out. */}
         <Button ref={retryRef} size="sm" className="bg-v2-surface" aria-describedby={titleId} onClick={onRetry}>
-          다시 시도
+          {text.retry}
         </Button>
       </div>
     );
@@ -626,7 +656,7 @@ function ChartLayer({
   if (body.kind === "empty" || layout.bars.length === 0) {
     return (
       <div className="absolute inset-0 flex items-center justify-center text-center text-sm text-v2-fg-secondary">
-        이 구간에는 기록이 없어요
+        {text.empty}
       </div>
     );
   }

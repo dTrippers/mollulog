@@ -6,13 +6,42 @@ import { ContactForm } from "~/components/v2/features/feedback/ContactForm";
 import { ContactHistoryPanel } from "~/components/v2/features/feedback/ContactHistoryPanel";
 import { ContactNotificationLink } from "~/components/v2/features/feedback/ContactNotificationLink";
 import { ContactRouteError } from "~/components/v2/features/feedback/ContactRouteError";
+import { contactMessages } from "~/components/v2/features/feedback/contact-messages";
 import { MobileActionBar, PageAside, PageHeader, PageMain, PanelSheet, V2Page } from "~/components/v2/layout";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { parseFeedbackAdditional } from "~/domain/feedback";
 import { routeError } from "~/lib/http-errors";
+import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
-import { socialMeta } from "~/lib/seo";
+import { metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { createFeedbackTicket, getFeedbackTicketsByUserId } from "~/models/feedback";
+
+const messages = defineMessages({
+  ko: {
+    title: "제안/문의",
+    metaDescription: "컨텐츠 및 기능 제안, 오류 신고, 기타 문의 사항과 답변 내역을 확인해보세요.",
+    description: "서비스 개선을 위한 의견이나 새로운 기능 요청, 발견한 문제점이 있다면 알려주세요.",
+    titleRequired: "제목을 입력해주세요.",
+    contentRequired: "내용을 입력해주세요.",
+    signInRequired: "문의 등록에는 로그인이 필요해요.",
+    mailAlternative: "계정이 없으신 경우 메일로도 문의를 남기실 수 있어요.",
+    history: "내 문의 내역",
+    historyShort: "내 문의",
+  },
+  en: {
+    title: "Feedback & Contact",
+    metaDescription: "Suggest content or features, report bugs, send inquiries and check replies.",
+    description: "Share ideas to improve the service, request new features, or report problems you've found.",
+    titleRequired: "Enter a title.",
+    contentRequired: "Enter a message.",
+    signInRequired: "Please sign in to send an inquiry.",
+    mailAlternative: "If you don't have an account, you can also contact us by email.",
+    history: "My Inquiries",
+    historyShort: "Inquiries",
+  },
+});
 
 type ContactActionData = {
   error?: {
@@ -46,6 +75,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
     return redirect("/unauthorized");
   }
 
+  const text = messages[parseSiteAddress(new URL(request.url).pathname).language];
   const formData = await request.formData();
   const title = String(formData.get("title") ?? "");
   const content = String(formData.get("content") ?? "");
@@ -55,10 +85,10 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
 
   const error: NonNullable<ContactActionData["error"]> = {};
   if (!trimmedTitle) {
-    error.title = "제목을 입력해주세요.";
+    error.title = text.titleRequired;
   }
   if (!trimmedContent) {
-    error.content = "내용을 입력해주세요.";
+    error.content = text.contentRequired;
   }
 
   if (Object.keys(error).length > 0) {
@@ -86,13 +116,13 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
   }
 };
 
-export const meta: MetaFunction = ({ location }) => {
-  const title = "제안/문의";
-  const description = "컨텐츠 및 기능 제안, 오류 신고, 기타 문의 사항과 답변 내역을 확인해보세요.";
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const { title, metaDescription: description } = messages[language];
   return [
-    { title: `${title} | 몰루로그` },
+    { title: `${title} | ${SITE_NAMES[language]}` },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
   ];
 };
 
@@ -102,14 +132,14 @@ export default function Contact() {
   const loaderData = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
+  const language = useSiteLanguage();
+  const text = messages[language];
+  const notificationLabel = contactMessages[language].replyNotifications;
   const isSubmitting = navigation.state === "submitting" && navigation.formMethod?.toLowerCase() === "post";
 
   return (
     <V2Page width="reading">
-      <PageHeader
-        title="제안/문의"
-        description="서비스 개선을 위한 의견이나 새로운 기능 요청, 발견한 문제점이 있다면 알려주세요."
-      />
+      <PageHeader title={text.title} description={text.description} />
       <PageMain>
         {loaderData.authenticated ? (
           <ContactForm errors={actionData?.error} values={actionData?.values} submitting={isSubmitting} />
@@ -117,8 +147,8 @@ export default function Contact() {
           <section className="rounded-lg bg-v2-surface p-v2-block-p">
             <StatusNotice tone="neutral">
               <div className="flex flex-col gap-2">
-                <p className="font-medium">문의 등록에는 로그인이 필요해요.</p>
-                <p className="text-sm text-v2-fg-secondary">계정이 없으신 경우 메일로도 문의를 남기실 수 있어요.</p>
+                <p className="font-medium">{text.signInRequired}</p>
+                <p className="text-sm text-v2-fg-secondary">{text.mailAlternative}</p>
                 <a
                   className="inline-flex min-h-v2-control-min items-center gap-2 rounded-md underline underline-offset-4 hover:text-v2-fg v2-interaction-transition"
                   href="mailto:contact@mollulog.net"
@@ -134,7 +164,7 @@ export default function Contact() {
       {loaderData.authenticated ? (
         <>
           <PageAside>
-            <PanelSheet panelId="contact-history" title="내 문의 내역" Icon={ChatBubbleLeftRightIcon}>
+            <PanelSheet panelId="contact-history" title={text.history} Icon={ChatBubbleLeftRightIcon}>
               <ContactHistoryPanel tickets={loaderData.tickets} />
             </PanelSheet>
             <div className="flex justify-end">
@@ -145,7 +175,7 @@ export default function Contact() {
             links={[
               {
                 key: "notifications",
-                title: "답변 알림 설정",
+                title: notificationLabel,
                 Icon: BellIcon,
                 to: "/notifications",
                 transition: "forward",
@@ -154,8 +184,8 @@ export default function Contact() {
             panels={[
               {
                 panelId: "contact-history",
-                title: "내 문의 내역",
-                shortTitle: "내 문의",
+                title: text.history,
+                shortTitle: text.historyShort,
                 Icon: ChatBubbleLeftRightIcon,
               },
             ]}

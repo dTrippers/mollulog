@@ -37,6 +37,7 @@ import {
   type WalkthroughTimelineVisibility,
 } from "~/domain/walkthrough-timeline";
 import type { ImportStudent } from "~/domain/walkthrough-timeline-import";
+import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { defenseTypeLocale, difficultyLocale, terrainLocale } from "~/locales/ko";
 import { PageHeader } from "../../layout/PageHeader";
@@ -276,7 +277,7 @@ export function WalkthroughEditorForm({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the cleanup runs once, when the editor unmounts
   useEffect(
     () => () => {
-      if (!savingRef.current || window.location.pathname === editorPathname) return;
+      if (!savingRef.current || parseSiteAddress(window.location.pathname).sitePath === editorPathname) return;
       try {
         localStorage.removeItem(draftStorageKey);
       } catch {

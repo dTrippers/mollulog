@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Toggle } from "~/components/primitives";
+import { commentMessages } from "~/components/v2/features/comments/comments-messages";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useSignIn } from "~/contexts/SignInProvider";
 
 type SettingResponse = { ok: true; hideRecruitmentOpinions: boolean } | { ok: false; error?: string };
@@ -26,6 +28,7 @@ export default function RecruitmentOpinionSetting({
 }: RecruitmentOpinionSettingProps) {
   const fetcher = useFetcher<SettingResponse>();
   const { showSignIn } = useSignIn();
+  const text = commentMessages[useSiteLanguage()];
   const [value, setValue] = useState(initialState);
   const [committedValue, setCommittedValue] = useState(initialState);
   const [error, setError] = useState<string | null>(null);
@@ -56,9 +59,9 @@ export default function RecruitmentOpinionSetting({
 
     setValue(committedValue);
     onValueChange?.(committedValue);
-    setError(response?.error ?? "설정을 저장하지 못했어요.");
+    setError(response?.error ?? text.saveFailed);
     void pendingValue;
-  }, [committedValue, fetcher.data, fetcher.state, onSaved, onValueChange]);
+  }, [committedValue, fetcher.data, fetcher.state, onSaved, onValueChange, text]);
 
   useEffect(() => {
     if (!autoFocus) return;
@@ -87,7 +90,7 @@ export default function RecruitmentOpinionSetting({
   const control = (
     <Toggle
       id={controlId}
-      aria-label="모집 결과 숨기기"
+      aria-label={text.hideResults}
       aria-describedby={descriptionId}
       initialState={value}
       disabled={fetcher.state !== "idle"}
@@ -109,7 +112,7 @@ export default function RecruitmentOpinionSetting({
       >
         <div className={compact ? "min-w-0 grow" : "min-w-0"}>
           <p className={compact ? "text-sm font-normal text-foreground/85" : "text-sm font-semibold"}>
-            모집 결과 숨기기
+            {text.hideResults}
           </p>
           <p
             id={descriptionId}
@@ -117,19 +120,19 @@ export default function RecruitmentOpinionSetting({
               compact ? "mt-0.5 truncate text-xs text-muted-foreground" : "mt-0.5 text-xs text-muted-foreground"
             }
           >
-            모집 결과에 대한 의견글을 숨겨요.
+            {text.hideResultsDescription}
           </p>
         </div>
         {control}
       </div>
       {fetcher.state !== "idle" ? (
         <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
-          저장 중...
+          {text.saving}
         </p>
       ) : null}
       {fetcher.state === "idle" && fetcher.data?.ok ? (
         <p role="status" aria-live="polite" className="text-xs text-emerald-600 dark:text-emerald-400">
-          설정이 저장됐어요.
+          {text.saved}
         </p>
       ) : null}
       {error ? (

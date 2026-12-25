@@ -5,6 +5,7 @@ import { prerender } from "react-dom/static";
 import type { AppLoadContext, EntryContext, HandleErrorFunction } from "react-router";
 import { isRouteErrorResponse, ServerRouter } from "react-router";
 import { watchIo } from "./lib/io-watchdog";
+import { defineMessages } from "./lib/messages";
 import { captureServerError, getLogger } from "./lib/observability.server";
 import { sanitizeErrorForLogging } from "./lib/privacy-scrub";
 import { createRequestDiagnostics } from "./lib/request-diagnostics";
@@ -12,12 +13,13 @@ import { getRoutePageMetadata } from "./lib/route-pattern";
 import { canonicalUrl } from "./lib/seo";
 import {
   isGoogleSearchCrawler,
-  isSenseiProfilePath,
+  isNoindexPage,
   materializeReactSuspenseBoundaries,
   requiresSelfCanonical,
   stripExecutableScripts,
   validateSeoDocumentInvariant,
 } from "./lib/seo-crawler";
+import { parseSiteAddress, type SiteLanguage } from "./lib/site-language";
 
 const SEO_DEBUG_HEADERS = {
   renderId: "X-Mollulog-Render-Id",
@@ -50,7 +52,7 @@ export default async function handleRequest(
     method: request.method,
     routePattern: routePage.routePattern,
   });
-  const path = new URL(request.url).pathname;
+  const { language, sitePath } = parseSiteAddress(new URL(request.url).pathname);
   const requestDiagnostics =
     loadContext.cloudflare.requestDiagnostics ?? createRequestDiagnostics(request, reactRouterContext.manifest.version);
   const routerPath = reactRouterContext.staticHandlerContext.location.pathname;
@@ -101,7 +103,7 @@ export default async function handleRequest(
     "Cache-Control",
     isPrivateResponse ? "private, no-store, no-transform" : "no-store, no-transform",
   );
-  if (isSenseiProfilePath(path)) {
+  if (isNoindexPage(sitePath, language)) {
     responseHeaders.set("X-Robots-Tag", "noindex");
   }
   appendVary(responseHeaders, "User-Agent");
@@ -123,14 +125,13 @@ export default async function handleRequest(
 
   if (googleSearchCrawler) {
     const renderedHtml = stripExecutableScripts(materializeReactSuspenseBoundaries(await new Response(body).text()));
-    const expectedCanonical = requiresSelfCanonical(requestDiagnostics.requestPath)
-      ? canonicalUrl(requestDiagnostics.requestPath)
-      : null;
+    const expectedCanonical = requiresSelfCanonical(sitePath, language) ? canonicalUrl(sitePath, language) : null;
     invariantFailures = validateSeoDocumentInvariant({
       html: renderedHtml,
       statusCode,
       requestPath: requestDiagnostics.requestPath,
       routerPath,
+      language,
       renderId: requestDiagnostics.renderId,
       buildId: requestDiagnostics.buildId,
       expectedCanonical,
@@ -143,7 +144,7 @@ export default async function handleRequest(
       statusCode = 503;
       responseHeaders.set("Retry-After", "60");
       responseHeaders.set(SEO_DEBUG_HEADERS.invariant, "failed");
-      responseBody = createTemporaryUnavailableDocument(requestDiagnostics.renderId);
+      responseBody = createTemporaryUnavailableDocument(requestDiagnostics.renderId, language);
     } else {
       responseHeaders.set(SEO_DEBUG_HEADERS.invariant, "passed");
       responseBody = renderedHtml;
@@ -212,8 +213,14 @@ async function sha256Hex(body: string): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function createTemporaryUnavailableDocument(renderId: string): string {
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="mollulog:render-id" content="${renderId}"><title>일시적으로 페이지를 불러올 수 없습니다</title></head><body><h1>일시적으로 페이지를 불러올 수 없습니다</h1><p>잠시 후 다시 시도해 주세요.</p></body></html>`;
+const temporaryUnavailableMessages = defineMessages({
+  ko: { title: "일시적으로 페이지를 불러올 수 없습니다", description: "잠시 후 다시 시도해 주세요." },
+  en: { title: "This page is temporarily unavailable", description: "Please try again in a moment." },
+});
+
+function createTemporaryUnavailableDocument(renderId: string, language: SiteLanguage): string {
+  const { title, description } = temporaryUnavailableMessages[language];
+  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="mollulog:render-id" content="${renderId}"><title>${title}</title></head><body><h1>${title}</h1><p>${description}</p></body></html>`;
 }
 
 /**

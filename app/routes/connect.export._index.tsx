@@ -6,17 +6,59 @@ import { redirect, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button } from "~/components/v2/primitives/Button";
+import { foreignTextLang } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type StudentStateExportFormat, serializeStudentStateExport } from "~/domain/student-state-serialization";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { defineMessages } from "~/lib/messages";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { cn } from "~/lib/utils";
 import { getConnectExportData } from "~/views/connect-export.server";
 import { ConnectStateMessage } from "./connect._components/ConnectStateMessage";
 import { ConnectScreenLayout } from "./connect._components/connect-navigation";
 
-export const meta: MetaFunction = () => [{ title: "데이터 내보내기 | 몰루로그" }];
+const messages = defineMessages({
+  ko: {
+    title: "데이터 내보내기",
+    description: "현재 SchaleDB와 Justin163 플래너를 지원해요",
+    warningTitle: "외부 사이트의 데이터가 유실될 수 있어요",
+    warning:
+      "내보낸 데이터를 외부 사이트에 입력하면 해당 사이트의 기존 데이터를 덮어써요. 먼저 해당 사이트의 데이터를 몰루로그로 가져와서 합친 후 다시 내보내주세요.",
+    site: "내보낼 사이트",
+    exporting: "내보내는 중…",
+    submit: "내보내기",
+    output: "내보낸 데이터",
+    placeholder: "내보내기 버튼을 누르면 이곳에 데이터가 표시돼요",
+    copied: "복사됨",
+    copy: "복사하기",
+    emptyTitle: "내보낼 데이터가 없어요",
+    emptyDescription: "모집한 학생을 등록하면 내보낼 수 있어요.",
+  },
+  en: {
+    title: "Export Data",
+    description: "Currently supports SchaleDB and Justin163's planner.",
+    warningTitle: "Data on the other site may be lost",
+    warning:
+      "Entering the exported data into another site overwrites the data that's already there. First import that site's data into MolluLog to combine them, then export again.",
+    site: "Export To",
+    exporting: "Exporting…",
+    submit: "Export",
+    output: "Exported data",
+    placeholder: "Press Export and the data appears here",
+    copied: "Copied",
+    copy: "Copy",
+    emptyTitle: "No data to export",
+    emptyDescription: "Add your recruited students to export them.",
+  },
+});
+
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${messages[language].title} | ${SITE_NAMES[language]}` }];
+};
 
 // Exports the signed-in person's own data.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
@@ -38,6 +80,8 @@ export default function ConnectExportIndexPage() {
   const [exporting, setExporting] = useState(false);
   const [copied, setCopied] = useState(false);
   const exportTimerRef = useRef<number | null>(null);
+  const language = useSiteLanguage();
+  const text = messages[language];
   const exportInput = useMemo(
     () => ({ recruitedStudents, studentGrowths, relationshipLevels, studentCatalog }),
     [recruitedStudents, studentGrowths, relationshipLevels, studentCatalog],
@@ -98,25 +142,18 @@ export default function ConnectExportIndexPage() {
   };
 
   return (
-    <ConnectScreenLayout
-      current="export"
-      title="데이터 내보내기"
-      description="현재 SchaleDB와 Justin163 플래너를 지원해요"
-    >
+    <ConnectScreenLayout current="export" title={text.title} description={text.description}>
       <div className="flex flex-col gap-v2-block-gap">
         <StatusNotice tone="warning" boxed>
-          <p className="font-semibold">외부 사이트의 데이터가 유실될 수 있어요</p>
-          <p className="mt-0.5 text-sm text-v2-fg-secondary">
-            내보낸 데이터를 외부 사이트에 입력하면 해당 사이트의 기존 데이터를 덮어써요. 먼저 해당 사이트의 데이터를
-            몰루로그로 가져와서 합친 후 다시 내보내주세요.
-          </p>
+          <p className="font-semibold">{text.warningTitle}</p>
+          <p className="mt-0.5 text-sm text-v2-fg-secondary">{text.warning}</p>
         </StatusNotice>
 
         <section className="flex flex-col gap-3 rounded-lg bg-v2-surface p-v2-block-p">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" aria-labelledby="export-site-label">
               <p id="export-site-label" className="text-sm font-semibold text-v2-fg">
-                내보낼 사이트
+                {text.site}
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <ToggleChip
@@ -135,7 +172,7 @@ export default function ConnectExportIndexPage() {
             </fieldset>
             {hasSelectedData ? (
               <Button type="button" variant="primary" disabled={exporting} onClick={handleExport}>
-                {exporting ? "내보내는 중…" : "내보내기"}
+                {exporting ? text.exporting : text.submit}
               </Button>
             ) : null}
           </div>
@@ -144,10 +181,12 @@ export default function ConnectExportIndexPage() {
             <>
               <textarea
                 readOnly
-                aria-label="내보낸 데이터"
+                aria-label={text.output}
                 rows={6}
                 value={exportedText}
-                placeholder="내보내기 버튼을 누르면 이곳에 데이터가 표시돼요"
+                // The data names students as the other site's format does, in Korean in both languages.
+                lang={foreignTextLang(exportedText, language)}
+                placeholder={text.placeholder}
                 className={cn(
                   "min-h-32 w-full resize-y rounded-md border border-v2-control-border bg-v2-surface px-3 py-2 font-mono text-sm text-v2-fg placeholder:text-v2-fg-tertiary focus:border-v2-control-border-strong",
                   v2FocusRing,
@@ -161,18 +200,14 @@ export default function ConnectExportIndexPage() {
                     ) : (
                       <ClipboardDocumentIcon className="size-4" aria-hidden="true" />
                     )}
-                    {copied ? "복사됨" : "복사하기"}
+                    {copied ? text.copied : text.copy}
                   </Button>
                 </div>
               ) : null}
             </>
           ) : (
             <div className="rounded-md bg-v2-inset">
-              <ConnectStateMessage
-                Icon={ArchiveBoxIcon}
-                title="내보낼 데이터가 없어요"
-                description="모집한 학생을 등록하면 내보낼 수 있어요."
-              />
+              <ConnectStateMessage Icon={ArchiveBoxIcon} title={text.emptyTitle} description={text.emptyDescription} />
             </div>
           )}
         </section>

@@ -678,8 +678,10 @@ export async function fetchLazySourceCached<T>(
   fn: () => Promise<T>,
   freshTtl: number | ((data: T) => number),
   forceRefresh = false,
+  options: Pick<FetchCachedOptions<T>, "rejectOnForcedRefresh"> = {},
 ): Promise<T> {
   return fetchCached(env, dataKey, fn, freshTtl, forceRefresh, {
+    ...options,
     expirationTtl: SOURCE_CACHE_EXPIRATION_TTL,
     maxStaleTtl: SOURCE_CACHE_MAX_STALE_TTL,
     mode: "source",

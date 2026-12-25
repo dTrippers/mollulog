@@ -40,6 +40,7 @@ function renderNavigation(
             displayTimeZone="Asia/Seoul"
             siteBanner={null}
             onDismissSiteBanner={() => undefined}
+            siteLanguageSettled={false}
           />
         ),
       },
@@ -106,6 +107,7 @@ function renderWithCard(nowCard: NavigationNowCard, collapsed = false): string {
             displayTimeZone="Asia/Seoul"
             siteBanner={null}
             onDismissSiteBanner={() => undefined}
+            siteLanguageSettled={false}
           />
         ),
       },
@@ -213,6 +215,7 @@ function renderProfileRootNavigation(pathname: string): string {
           displayTimeZone="Asia/Seoul"
           siteBanner={null}
           onDismissSiteBanner={() => undefined}
+          siteLanguageSettled={false}
         />
         <Outlet />
       </>

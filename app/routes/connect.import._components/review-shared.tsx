@@ -8,6 +8,9 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useV2Page } from "~/components/v2/layout/V2Page";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { TierFace } from "../connect._components/TierFace";
 import type { SyncDraftDisplayMetadata, SyncDraftReviewActionData } from "./review-types";
@@ -17,6 +20,40 @@ export { TierFace };
 
 /** The cell and row states of a review table, shared by the student and the item/tier reviews. */
 export const reviewChangedClassName = "ring-1 ring-inset ring-v2-accent";
+
+const messages = defineMessages({
+  ko: {
+    needsReviewOf: (reasons: string) => `확인 필요: ${reasons}`,
+    currentHint: "입력칸 아래 숫자는 지금 값",
+    changed: "바뀌는 값",
+    toCheck: "확인할 값",
+    needsReview: "확인 필요",
+    invalidInputs: (count: number) => `확인할 입력값이 ${count.toLocaleString(NUMBER_LOCALES.ko)}개 있어요.`,
+    retry: "다시 시도",
+    applyFailed: "프로필에 반영하지 못했어요.",
+    discardFailed: "데이터를 삭제하지 못했어요. 잠시 후 다시 시도해주세요.",
+    discarding: "삭제 중…",
+    discard: "삭제",
+    applying: "반영 중…",
+    apply: "프로필에 반영",
+  },
+  en: {
+    needsReviewOf: (reasons: string) => `Needs review: ${reasons}`,
+    currentHint: "Numbers under the fields are current values",
+    changed: "Changed value",
+    toCheck: "Value to check",
+    needsReview: "Needs review",
+    invalidInputs: (count: number) =>
+      `Check ${count.toLocaleString(NUMBER_LOCALES.en)} ${count === 1 ? "value you entered" : "values you entered"}.`,
+    retry: "Try again",
+    applyFailed: "Couldn't apply the data to your profile.",
+    discardFailed: "Couldn't discard the data. Please try again in a moment.",
+    discarding: "Discarding…",
+    discard: "Discard",
+    applying: "Applying…",
+    apply: "Apply to profile",
+  },
+});
 
 /** A checkbox that can show a partial selection. The name comes from `label`, so a table needs no visible text. */
 export function SelectionCheckbox({
@@ -68,12 +105,13 @@ export function SelectionCheckbox({
 
 /** The mark beside a student or item name for a value to check. Its reasons are the accessible description. */
 export function ReviewWarningMark({ reasons }: { reasons: string[] }) {
+  const t = messages[useSiteLanguage()];
   if (reasons.length === 0) return null;
   const description = reasons.join(" ");
   return (
     <button
       type="button"
-      aria-label={`확인 필요: ${description}`}
+      aria-label={t.needsReviewOf(description)}
       title={description}
       className={cn("inline-flex shrink-0 cursor-help rounded-sm text-v2-warning", v2FocusRing)}
     >
@@ -85,20 +123,21 @@ export function ReviewWarningMark({ reasons }: { reasons: string[] }) {
 /** The reading guide above a review table. */
 // `showCurrentHint` is for reviews that print the current value under each input; others show it in its own column.
 export function ReviewLegend({ showCurrentHint = true }: { showCurrentHint?: boolean }) {
+  const t = messages[useSiteLanguage()];
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-v2-fg-tertiary">
-      {showCurrentHint ? <span>입력칸 아래 숫자는 지금 값</span> : null}
+      {showCurrentHint ? <span>{t.currentHint}</span> : null}
       <span className="inline-flex items-center gap-1">
         <span className={cn("inline-block h-3.5 w-4 rounded-sm", reviewChangedClassName)} aria-hidden="true" />
-        바뀌는 값
+        {t.changed}
       </span>
       <span className="inline-flex items-center gap-1">
         <span className="inline-block h-3.5 w-4 rounded-sm bg-v2-warning-subtle" aria-hidden="true" />
-        확인할 값
+        {t.toCheck}
       </span>
       <span className="inline-flex items-center gap-1">
         <ExclamationTriangleIcon className="size-3.5 text-v2-warning" aria-hidden="true" />
-        확인 필요
+        {t.needsReview}
       </span>
     </div>
   );
@@ -125,6 +164,7 @@ export function DraftApplyBar({
 }) {
   const navigation = useNavigation();
   const { stacked } = useV2Page();
+  const t = messages[useSiteLanguage()];
   const discardFormId = useId();
   const submittingIntent = navigation.state === "submitting" ? navigation.formData?.get("intent") : null;
   const isApplying = submittingIntent === "apply";
@@ -141,7 +181,7 @@ export function DraftApplyBar({
         {invalidInputCount > 0 ? (
           <div role="alert">
             <StatusNotice tone="danger" boxed>
-              확인할 입력값이 {invalidInputCount.toLocaleString("ko-KR")}개 있어요.
+              {t.invalidInputs(invalidInputCount)}
             </StatusNotice>
           </div>
         ) : null}
@@ -152,18 +192,18 @@ export function DraftApplyBar({
               boxed
               action={
                 <Button type="submit" name="intent" value="apply" form={applyFormId} size="sm" disabled={busy}>
-                  다시 시도
+                  {t.retry}
                 </Button>
               }
             >
-              프로필에 반영하지 못했어요.
+              {t.applyFailed}
             </StatusNotice>
           </div>
         ) : null}
         {actionData?.code === "discard_failed" ? (
           <div role="alert">
             <StatusNotice tone="danger" boxed>
-              데이터를 삭제하지 못했어요. 잠시 후 다시 시도해주세요.
+              {t.discardFailed}
             </StatusNotice>
           </div>
         ) : null}
@@ -174,12 +214,7 @@ export function DraftApplyBar({
             </StatusNotice>
           </div>
         ) : null}
-        <PageActionBar
-          placement={stacked ? "fixed" : "sticky"}
-          expandActions
-          summary={summary}
-          note={discardNote}
-        >
+        <PageActionBar placement={stacked ? "fixed" : "sticky"} expandActions summary={summary} note={discardNote}>
           <Button
             type="submit"
             name="intent"
@@ -188,7 +223,7 @@ export function DraftApplyBar({
             variant="danger-subtle"
             disabled={busy}
           >
-            {isDiscarding ? "삭제 중…" : "삭제"}
+            {isDiscarding ? t.discarding : t.discard}
           </Button>
           <Button
             type="submit"
@@ -199,7 +234,7 @@ export function DraftApplyBar({
             disabled={busy || !canApply}
           >
             {isApplying ? <ArrowPathIcon className="size-4 animate-spin" aria-hidden="true" /> : null}
-            {isApplying ? "반영 중…" : "프로필에 반영"}
+            {isApplying ? t.applying : t.apply}
           </Button>
         </PageActionBar>
         {/* The stacked bar is fixed above the navigation, so the screen keeps room for it at the end. */}

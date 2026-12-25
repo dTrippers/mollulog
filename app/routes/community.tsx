@@ -9,6 +9,7 @@ import { Await, isRouteErrorResponse, useLoaderData, useLocation, useSearchParam
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { FeedFailed, FeedLoading, type FeedPageData, InfiniteFeed } from "~/components/v2/features/feed/InfiniteFeed";
 import { PageHeader, PageMain, PageToolbar, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { nowUtcIso } from "~/lib/date-time";
 import { getLogger } from "~/lib/observability.server";
 import { canonicalLink, socialMeta } from "~/lib/seo";
@@ -143,11 +144,11 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
   return defaultShouldRevalidate;
 };
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "피드 | 몰루로그";
   const description = "선생님들의 학생 평가, 이벤트 의견, 모집 결과와 공략/타임라인을 확인해 보세요.";
   return [
-    { title },
+    { title: pageDocumentTitle(title, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),

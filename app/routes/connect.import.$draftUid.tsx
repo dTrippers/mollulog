@@ -5,6 +5,10 @@ import { data, Link, redirect, useActionData, useLoaderData, useRevalidator, use
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import {
   parseStudentStateDraftValue,
   type StudentStateDraftCurrentValue,
@@ -17,21 +21,27 @@ import {
 } from "~/domain/student-state";
 import {
   isStaleStudentStateRequestError,
-  STUDENT_STATE_STALE_MESSAGE,
   StudentStateMergeConflictError,
   SyncDraftStudentStateValidationError,
+  staleStudentStateMessage,
 } from "~/domain/student-state-errors";
+import { studentStateMessage } from "~/domain/student-state-messages";
 import { createAnalyticsEventsCookie } from "~/lib/analytics-redirect.server";
+import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { routeError } from "~/lib/http-errors";
+import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { isServerRouteError, normalizeRouteError } from "~/lib/route-error";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { getStudentGearData } from "~/models/growth-resource";
-import { getItemCatalogResourceMap } from "~/models/item-catalog";
+import { getEnglishItemCatalogNames, getItemCatalogResourceMap } from "~/models/item-catalog";
 import { getRecruitedStudents, getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getRelationshipLevels, getStudentStateWriteMode } from "~/models/relationship-level";
 import { getAllStudentsMap } from "~/models/student";
+import { getEnglishStudentNamesByUid } from "~/models/student-directory";
 import { getStudentGrowths } from "~/models/student-growth";
 import {
   applySyncDraft,
@@ -50,19 +60,71 @@ import {
 import { getUserResourceInventoryMapByItemUids } from "~/models/user-resource-inventory";
 import { ConnectStateMessage } from "./connect._components/ConnectStateMessage";
 import { ConnectScreenLayout } from "./connect._components/connect-navigation";
-import { draftStatusLabel, formatDraftTimestamp, syncDraftTypeLabel } from "./connect._components/sync-draft-labels";
+import {
+  draftStatusLabel,
+  formatDraftTimestamp,
+  syncDraftToolName,
+  syncDraftTypeLabel,
+} from "./connect._components/sync-draft-labels";
 import type { SyncDraftDisplayMetadata, SyncDraftReviewActionData } from "./connect.import._components/review-types";
 import StudentStateDraftReview, {
   type StudentStateCurrentValues,
   type StudentStateProposedValues,
 } from "./connect.import._components/StudentStateDraftReview";
 import SyncDraftReview from "./connect.import._components/SyncDraftReview";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
 type ActionData = SyncDraftReviewActionData;
 
-export const meta: MetaFunction = () => [{ title: "가져온 데이터 검토 | 몰루로그" }];
-
 const DRAFT_NOT_FOUND_MESSAGE = "가져온 데이터를 찾을 수 없어요";
+
+const messages = defineMessages({
+  ko: {
+    title: "가져온 데이터 검토",
+    description: "잘못된 값이 있는지 확인하고 수정하여 반영해요",
+    back: "데이터 가져오기",
+    invalidValue: "입력값을 확인해주세요",
+    invalidSelection: "반영할 항목을 확인해주세요",
+    conflict: "다른 곳에서 값이 변경되었어요. 새로고침 후 다시 확인해주세요.",
+    appliedTitle: "반영됨",
+    alreadyApplied: "이미 프로필에 반영한 데이터라 다시 반영할 수 없어요.",
+    seeRecruited: "지금 값은 모집한 학생에서 확인할 수 있어요.",
+    discardedTitle: "삭제됨",
+    alreadyDiscarded: "이미 삭제한 데이터라 반영할 수 없어요.",
+    expiredTitle: "만료됨",
+    expired: "기간이 지난 데이터라 반영할 수 없어요.",
+    importAgain: "반영하려면 데이터를 새로 가져와주세요.",
+    loadFailed: "가져온 데이터를 불러오지 못했어요",
+    notFound: DRAFT_NOT_FOUND_MESSAGE,
+    notFoundHint: "주소가 잘못되었거나 다른 계정의 데이터일 수 있어요.",
+    backToImport: "데이터 가져오기로 돌아가기",
+  },
+  en: {
+    title: "Review Imported Data",
+    description: "Check for wrong values, correct them and apply the data.",
+    back: "Import Data",
+    invalidValue: "Check the value you entered.",
+    invalidSelection: "Check the entries you selected.",
+    conflict: "A value was changed somewhere else. Reload and check again.",
+    appliedTitle: "Applied",
+    alreadyApplied: "This data is already applied to your profile, so it can't be applied again.",
+    seeRecruited: "You can see the current values in your recruited students.",
+    discardedTitle: "Discarded",
+    alreadyDiscarded: "This data was already discarded, so it can't be applied.",
+    expiredTitle: "Expired",
+    expired: "This data has expired, so it can't be applied.",
+    importAgain: "To apply it, import the data again.",
+    loadFailed: "Couldn't load the imported data",
+    notFound: "Couldn't find the imported data",
+    notFoundHint: "The address may be wrong, or the data may belong to another account.",
+    backToImport: "Back to Import Data",
+  },
+});
+
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${messages[language].title} | ${SITE_NAMES[language]}` }];
+};
 
 // An import draft of the signed-in person.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
@@ -92,24 +154,28 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
       currentValues: {} as Record<string, number> | StudentStateCurrentValues,
       proposedStudentStateValues: undefined as StudentStateProposedValues | undefined,
       writeMode: "legacy" as "legacy" | "nullable",
+      namesFailed: false,
     };
   }
 
   const entryKeys = draft.entries.map((entry) => entry.entryKey);
-  const [metadataByKey, currentValues, writeMode] = await Promise.all([
-    loadDraftMetadata(env, draft),
+  const language = parseSiteAddress(new URL(request.url).pathname).language;
+  const [{ metadataByKey, namesFailed }, currentValues, writeMode] = await Promise.all([
+    loadNamedDraftMetadata(context.cloudflare, draft, language),
     loadCurrentValues(env, currentUser.id, draft.type, entryKeys),
     draft.type === "student_state" ? getStudentStateWriteMode(env) : Promise.resolve("legacy" as const),
   ]);
   const proposedStudentStateValues =
     draft.type === "student_state" ? parseStudentStateDraftValues(draft.entries) : undefined;
 
-  return { draft, metadataByKey, currentValues, proposedStudentStateValues, writeMode };
+  return { draft, metadataByKey, currentValues, proposedStudentStateValues, writeMode, namesFailed };
 };
 
 export const action = async ({ context, request, params }: ActionFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const logger = getLogger(env, ctx, { route: "connect.import.draft" });
+  const language = parseSiteAddress(new URL(request.url).pathname).language;
+  const text = messages[language];
   const currentUser = await getActiveSensei(env, request);
   if (!currentUser) {
     return data<ActionData>({ code: "unauthorized" }, { status: 401 });
@@ -143,7 +209,10 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
           : parseDraftEntryFormData(draft, formData, selection);
       const { fieldErrors } = parsedForm;
       if (Object.keys(fieldErrors).length > 0) {
-        return data<ActionData>({ intent, code: "invalid_input", fieldErrors }, { status: 400 });
+        return data<ActionData>(
+          { intent, code: "invalid_input", fieldErrors: translateFieldErrors(fieldErrors, language) },
+          { status: 400 },
+        );
       }
 
       const metadataByKey =
@@ -180,19 +249,33 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
       return data<ActionData>({ intent, code: "already_processed" }, { status: 409 });
     }
     if (error instanceof SyncDraftSelectionError) {
-      return data<ActionData>({ intent, code: "invalid_selection", error: error.message }, { status: 400 });
+      return data<ActionData>(
+        {
+          intent,
+          code: "invalid_selection",
+          error: studentStateMessage(error.message, language, text.invalidSelection),
+        },
+        { status: 400 },
+      );
     }
     if (error instanceof SyncDraftStudentStateValidationError) {
       return data<ActionData>(
-        { intent, code: "invalid_input", fieldErrors: { [error.studentUid]: error.message } },
+        {
+          intent,
+          code: "invalid_input",
+          fieldErrors: translateFieldErrors({ [error.studentUid]: error.message }, language),
+        },
         { status: 400 },
       );
     }
     if (isStaleStudentStateRequestError(error)) {
-      return data<ActionData>({ intent, code: "conflict", error: STUDENT_STATE_STALE_MESSAGE }, { status: 409 });
+      return data<ActionData>({ intent, code: "conflict", error: staleStudentStateMessage(language) }, { status: 409 });
     }
     if (error instanceof StudentStateMergeConflictError) {
-      return data<ActionData>({ intent, code: "conflict", error: error.message }, { status: 409 });
+      return data<ActionData>(
+        { intent, code: "conflict", error: studentStateMessage(error.message, language, text.conflict) },
+        { status: 409 },
+      );
     }
     // Anything else is an unexpected failure: it is logged, and the screen words it.
     logger.error("connect import draft action failed", error);
@@ -203,12 +286,21 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   }
 };
 
+function translateFieldErrors(fieldErrors: Record<string, string>, language: SiteLanguage): Record<string, string> {
+  const { invalidValue } = messages[language];
+  return Object.fromEntries(
+    Object.entries(fieldErrors).map(([key, message]) => [key, studentStateMessage(message, language, invalidValue)]),
+  );
+}
+
 function parseSelectedEntryKeys(formData: FormData): string[] {
   return formData.getAll("selected").flatMap((value) => (typeof value === "string" ? [value] : []));
 }
 
 export default function ConnectDraftDetailPage() {
-  const { draft, metadataByKey, currentValues, proposedStudentStateValues, writeMode } = useLoaderData<typeof loader>();
+  const { draft, metadataByKey, currentValues, proposedStudentStateValues, writeMode, namesFailed } =
+    useLoaderData<typeof loader>();
+  const t = messages[useSiteLanguage()];
   const actionData = useActionData<typeof action>();
   const pinnedReviewMode = useRef<{ draftUid: string; mode: "legacy" | "nullable" } | null>(null);
   if (pinnedReviewMode.current?.draftUid !== draft.uid) {
@@ -240,22 +332,29 @@ export default function ConnectDraftDetailPage() {
   return (
     <ConnectScreenLayout
       current="import"
-      title="가져온 데이터 검토"
-      description={draft.status === "pending" ? "잘못된 값이 있는지 확인하고 수정하여 반영해요" : undefined}
-      back={{ title: "데이터 가져오기", to: "/connect/import" }}
+      title={t.title}
+      description={draft.status === "pending" ? t.description : undefined}
+      back={{ title: t.back, to: "/connect/import" }}
       meta={<DraftMeta draft={draft} />}
     >
+      {namesFailed ? <NamesUnavailableNotice className="mb-v2-block-gap" /> : null}
       {review}
     </ConnectScreenLayout>
   );
 }
 
 function DraftMeta({ draft }: { draft: SyncDraft }) {
-  const source = draft.toolName ?? syncDraftTypeLabel(draft.type);
-  const timestamp = formatDraftTimestamp(draft.createdAt);
+  const language = useSiteLanguage();
+  const timeZone = useDisplayTimeZone();
+  const source = draft.toolName
+    ? syncDraftToolName(draft.toolName, language)
+    : syncDraftTypeLabel(draft.type, language);
+  const timestamp = formatDraftTimestamp(draft.createdAt, language === "en" ? timeZone : undefined);
   return (
     <>
-      <span>{timestamp ? `${source} · ${timestamp}` : source}</span>
+      <span>
+        <ForeignText>{timestamp ? `${source} · ${timestamp}` : source}</ForeignText>
+      </span>
       <span
         className={cn(
           "rounded-md px-1.5 py-0.5 text-xs font-semibold",
@@ -266,7 +365,7 @@ function DraftMeta({ draft }: { draft: SyncDraft }) {
               : "bg-v2-inset text-v2-fg-secondary",
         )}
       >
-        {draftStatusLabel(draft.status)}
+        {draftStatusLabel(draft.status, language)}
       </span>
     </>
   );
@@ -274,27 +373,25 @@ function DraftMeta({ draft }: { draft: SyncDraft }) {
 
 // An applied, deleted or expired draft is read-only: the state replaces the review, and nothing can be applied again.
 function ProcessedDraftState({ draft }: { draft: SyncDraft }) {
+  const t = messages[useSiteLanguage()];
   const isStudentData = draft.type !== "item_inventory";
   const content =
     draft.status === "applied"
       ? {
           Icon: CheckCircleIcon,
-          title: "반영됨",
-          description: [
-            "이미 프로필에 반영한 데이터라 다시 반영할 수 없어요.",
-            isStudentData ? "지금 값은 모집한 학생에서 확인할 수 있어요." : null,
-          ],
+          title: t.appliedTitle,
+          description: [t.alreadyApplied, isStudentData ? t.seeRecruited : null],
         }
       : draft.status === "discarded"
         ? {
             Icon: TrashIcon,
-            title: "삭제됨",
-            description: ["이미 삭제한 데이터라 반영할 수 없어요.", "반영하려면 데이터를 새로 가져와주세요."],
+            title: t.discardedTitle,
+            description: [t.alreadyDiscarded, t.importAgain],
           }
         : {
             Icon: ArchiveBoxIcon,
-            title: "만료됨",
-            description: ["기간이 지난 데이터라 반영할 수 없어요.", "반영하려면 데이터를 새로 가져와주세요."],
+            title: t.expiredTitle,
+            description: [t.expired, t.importAgain],
           };
   return (
     <div className="rounded-lg bg-v2-surface">
@@ -310,25 +407,23 @@ function ProcessedDraftState({ draft }: { draft: SyncDraft }) {
 export function ErrorBoundary() {
   const error = useRouteError();
   const revalidator = useRevalidator();
-  const normalized = normalizeRouteError(error);
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const normalized = normalizeRouteError(error, language);
 
   return (
-    <ConnectScreenLayout
-      current="import"
-      title="가져온 데이터 검토"
-      back={{ title: "데이터 가져오기", to: "/connect/import" }}
-    >
+    <ConnectScreenLayout current="import" title={t.title} back={{ title: t.back, to: "/connect/import" }}>
       {isServerRouteError(normalized) ? (
-        <LoadFailureState title="가져온 데이터를 불러오지 못했어요" onRetry={() => revalidator.revalidate()} />
+        <LoadFailureState title={t.loadFailed} onRetry={() => revalidator.revalidate()} />
       ) : (
         <div className="rounded-lg bg-v2-surface">
           <ConnectStateMessage
             Icon={ArchiveBoxIcon}
-            title={DRAFT_NOT_FOUND_MESSAGE}
-            description="주소가 잘못되었거나 다른 계정의 데이터일 수 있어요."
+            title={t.notFound}
+            description={t.notFoundHint}
             action={
               <Link to="/connect/import" className={v2ButtonClassName({ variant: "secondary" })}>
-                데이터 가져오기로 돌아가기
+                {t.backToImport}
               </Link>
             }
           />
@@ -336,6 +431,47 @@ export function ErrorBoundary() {
       )}
     </ConnectScreenLayout>
   );
+}
+
+/**
+ * The review's metadata named in the language of the page. A failed read of the English names names nothing and keeps
+ * the values, which are what the screen reviews.
+ */
+async function loadNamedDraftMetadata(
+  { env, ctx }: { env: Env; ctx: ExecutionContext },
+  draft: SyncDraft,
+  language: SiteLanguage,
+): Promise<{ metadataByKey: Record<string, SyncDraftDisplayMetadata>; namesFailed: boolean }> {
+  if (language === "ko") return { metadataByKey: await loadDraftMetadata(env, draft), namesFailed: false };
+
+  type NameOf = (entryKey: string, metadata: SyncDraftDisplayMetadata) => GameText | null;
+  const readNames = async (): Promise<NameOf | null> => {
+    try {
+      if (draft.type !== "item_inventory") {
+        const names = await getEnglishStudentNamesByUid(env);
+        return (entryKey) => names.get(entryKey) ?? null;
+      }
+      const names = await getEnglishItemCatalogNames(env);
+      return (_entryKey, { item }) => (item ? (names[`${item.type}:${item.uid}`]?.name ?? null) : null);
+    } catch (error) {
+      getLogger(env, ctx, { route: "connect.import.draft" }).error("english draft names unavailable", error);
+      return null;
+    }
+  };
+
+  const [metadataByKey, nameOf] = await Promise.all([loadDraftMetadata(env, draft), readNames()]);
+  return {
+    metadataByKey: Object.fromEntries(
+      Object.entries(metadataByKey).map(([entryKey, metadata]) => {
+        const name = nameOf?.(entryKey, metadata) ?? null;
+        return [
+          entryKey,
+          { ...metadata, label: gameTextValue(name) ?? NAME_UNAVAILABLE, nameLang: gameTextLang(name) },
+        ];
+      }),
+    ),
+    namesFailed: nameOf === null,
+  };
 }
 
 async function loadDraftMetadata(env: Env, draft: SyncDraft): Promise<Record<string, SyncDraftDisplayMetadata>> {

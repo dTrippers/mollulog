@@ -4,6 +4,7 @@ import { RECRUIT_GOALS, type RecruitGoal, recruitGoalLabels } from "~/domain/rec
 import { cn } from "~/lib/utils";
 import { PageHeader } from "../../layout/PageHeader";
 import { v2FocusRing } from "../../layout/styles";
+import { PageTitleText } from "../../layout/untranslated-page-title";
 import { Button } from "../../primitives/Button";
 import { Skeleton } from "../../primitives/Skeleton";
 import { StatusNotice } from "../../primitives/StatusNotice";
@@ -92,7 +93,7 @@ export function RecruitPageHeader() {
       title={
         <>
           <span className="mb-0.5 block text-[0.8125rem] font-medium text-v2-fg-tertiary">Arona Intelligence</span>
-          모집 추천 (β)
+          <PageTitleText>모집 추천 (β)</PageTitleText>
         </>
       }
       meta={<RecruitBetaNotice />}

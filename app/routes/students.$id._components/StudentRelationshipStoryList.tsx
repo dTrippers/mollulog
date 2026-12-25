@@ -1,12 +1,15 @@
 import { CheckIcon, HeartIcon } from "@heroicons/react/16/solid";
 import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   getRelationshipStoryUnlockState,
   type RelationshipStoryUnlockState,
   type StudentRelationshipStory,
 } from "~/domain/student-relationship-stories";
 import { ResourceTypeEnum } from "~/graphql/graphql";
+import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 
 /** BAQL Currency 3, the free pyroxene a relationship story gives. */
 const PYROXENE_CURRENCY_UID = "3";
@@ -18,18 +21,44 @@ const unlockStateClassNames: Record<RelationshipStoryUnlockState, string> = {
   unmet: "text-v2-fg-tertiary",
 };
 
-const unlockStateSuffixes: Record<RelationshipStoryUnlockState, string> = {
-  neutral: "",
-  met: " 달성",
-  unmet: " 필요",
-};
+const messages = defineMessages({
+  ko: {
+    unlock: {
+      neutral: (rank: number) => `인연 랭크 ${rank}`,
+      met: (rank: number) => `인연 랭크 ${rank} 달성`,
+      unmet: (rank: number) => `인연 랭크 ${rank} 필요`,
+    },
+    title: "인연 스토리",
+    failed: "인연 스토리를 불러오지 못했어요.",
+    episode: (episode: number) => `${episode}화`,
+    memoryLobby: "메모리얼 로비",
+    pyroxene: "청휘석",
+  },
+  en: {
+    unlock: {
+      neutral: (rank: number) => `Relationship Rank ${rank}`,
+      met: (rank: number) => `Relationship Rank ${rank}, reached`,
+      unmet: (rank: number) => `Relationship Rank ${rank}, required`,
+    },
+    title: "Relationship Stories",
+    failed: "Couldn't load the relationship stories.",
+    episode: (episode: number) => `Ep. ${episode}`,
+    memoryLobby: "Recollection Lobby",
+    pyroxene: "Pyroxene",
+  },
+});
+
 
 /**
  * The accessible name of an episode's requirement. The visible face is the relationship heart and the rank, followed by
  * a check when the rank is met; the suffix is read by screen readers only.
  */
-export function getRelationshipStoryUnlockLabel(favorRank: number, state: RelationshipStoryUnlockState): string {
-  return `인연 랭크 ${favorRank}${unlockStateSuffixes[state]}`;
+export function getRelationshipStoryUnlockLabel(
+  favorRank: number,
+  state: RelationshipStoryUnlockState,
+  language: SiteLanguage = "ko",
+): string {
+  return messages[language].unlock[state](favorRank);
 }
 
 /**
@@ -45,18 +74,19 @@ export function StudentRelationshipStorySection({
   status: "available" | "failed";
   bond: number | null;
 }) {
+  const t = messages[useSiteLanguage()];
   const failed = status === "failed" || stories === null;
   if (!failed && stories.length === 0) return null;
   return (
     <section className="@container/relationship-stories" aria-labelledby="relationship-stories-title">
       <div className="mb-2 flex min-h-7 items-center">
         <h2 id="relationship-stories-title" className="text-base leading-[1.4] font-semibold text-v2-fg">
-          인연 스토리
+          {t.title}
         </h2>
       </div>
       {failed ? (
         <StatusNotice className="[&>div:first-of-type]:leading-[1.43]" tone="danger">
-          인연 스토리를 불러오지 못했어요.
+          {t.failed}
         </StatusNotice>
       ) : (
         <StudentRelationshipStoryList stories={stories} bond={bond} />
@@ -79,6 +109,8 @@ export default function StudentRelationshipStoryList({
   stories: StudentRelationshipStory[];
   bond: number | null;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
     <ul className="grid grid-cols-[max-content_max-content_minmax(0,1fr)] gap-x-3 gap-y-3 rounded-lg bg-v2-surface p-v2-block-p text-[13px] leading-[1.43] @min-[28rem]/relationship-stories:grid-cols-[max-content_minmax(0,1fr)_max-content_max-content] @min-[28rem]/relationship-stories:gap-x-4">
       {stories.map((story) => {
@@ -86,14 +118,14 @@ export default function StudentRelationshipStoryList({
         return (
           <li key={story.uid} className="col-span-full grid grid-cols-subgrid items-center gap-y-0.5">
             <div className="col-span-full flex min-w-0 items-baseline gap-2 @min-[28rem]/relationship-stories:contents">
-              <span className="shrink-0 text-xs text-v2-fg-tertiary tabular-nums @min-[28rem]/relationship-stories:text-[13px]">{story.episode}화</span>
+              <span className="shrink-0 text-xs text-v2-fg-tertiary tabular-nums @min-[28rem]/relationship-stories:text-[13px]">{t.episode(story.episode)}</span>
               <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                <span className="min-w-0 text-sm font-semibold text-v2-fg">{story.title}</span>
-                {story.memoryLobby ? <span className="whitespace-nowrap text-v2-fg-secondary">메모리얼 로비</span> : null}
+                <span lang={story.titleLang} className="min-w-0 text-sm font-semibold text-v2-fg">{story.title}</span>
+                {story.memoryLobby ? <span className="whitespace-nowrap text-v2-fg-secondary">{t.memoryLobby}</span> : null}
               </span>
             </div>
             <span className={`inline-flex items-center gap-0.5 whitespace-nowrap tabular-nums ${unlockStateClassNames[unlockState]}`}>
-              <span className="sr-only">{getRelationshipStoryUnlockLabel(story.favorRank, unlockState)}</span>
+              <span className="sr-only">{getRelationshipStoryUnlockLabel(story.favorRank, unlockState, language)}</span>
               <span aria-hidden="true" className="inline-flex items-center gap-0.5">
                 <HeartIcon className="size-3.5 shrink-0 text-v2-relationship" />
                 {story.favorRank}
@@ -106,12 +138,12 @@ export default function StudentRelationshipStoryList({
                   <ResourceThumb
                     resourceType={ResourceTypeEnum.Currency}
                     itemUid={PYROXENE_CURRENCY_UID}
-                    name="청휘석"
+                    name={t.pyroxene}
                     size="sm"
                     bare
                     tooltip
                   />
-                  {story.pyroxeneAmount.toLocaleString("ko-KR")}
+                  {story.pyroxeneAmount.toLocaleString(NUMBER_LOCALES[language])}
                 </>
               ) : null}
             </span>

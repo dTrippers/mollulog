@@ -7,17 +7,30 @@ import { type CopyStatus, CopyStatusMessage, CopyTextButton } from "~/components
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { Button } from "~/components/v2/primitives/Button";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { IconButton } from "~/components/v2/primitives/IconButton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getDeveloperScopeSummary, type ApiScope } from "~/domain/mollulog-api-spec";
+import { getApiScopeText } from "~/locales/api-scope-messages";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { createOAuthApplication, getOAuthApplications, OAuthApplicationInputError } from "~/models/mollulog-oauth";
 import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
+import {
+  applicationActionMessages,
+  applicationInputErrorsInEnglish,
+  applicationMessages,
+} from "./developers._components/developer-messages";
 import { OAUTH_GUIDE_ANCHOR } from "./developers._components/OAuthGuide";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
-export const meta: MetaFunction = () => [{ title: "새 애플리케이션 | 몰루로그" }];
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${applicationMessages[language].newTitle} | ${SITE_NAMES[language]}` }];
+};
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 export const headers: HeadersFunction = ({ parentHeaders }) => {
@@ -55,12 +68,14 @@ export async function action({ context, request }: ActionFunctionArgs) {
   const access = await requireOAuthAppManager(env, request, ctx);
   if (access instanceof Response) return access;
 
+  const language = parseSiteAddress(new URL(request.url).pathname).language;
+  const m = applicationActionMessages[language];
   const form = await request.formData();
   const name = form.get("name");
   const redirectUris = form.getAll("redirectUris");
   const scopes = form.getAll("scope");
   if (typeof name !== "string" || redirectUris.some((value) => typeof value !== "string") || scopes.some((value) => typeof value !== "string")) {
-    return data<CreateActionData>({ ok: false, message: "요청 내용을 확인해주세요." }, { status: 400, headers: privateHeaders });
+    return data<CreateActionData>({ ok: false, message: m.checkRequest }, { status: 400, headers: privateHeaders });
   }
 
   try {
@@ -84,13 +99,18 @@ export async function action({ context, request }: ActionFunctionArgs) {
   } catch (error) {
     if (error instanceof OAuthApplicationInputError) {
       return data<CreateActionData>(
-        { ok: false, field: error.field, index: error.index, message: error.message },
+        {
+          ok: false,
+          field: error.field,
+          index: error.index,
+          message: language === "ko" ? error.message : applicationInputErrorsInEnglish[error.reason],
+        },
         { status: 400, headers: privateHeaders },
       );
     }
     console.error("[developers/applications/new] failed to create OAuth application", sanitizeErrorForLogging(error));
     return data<CreateActionData>(
-      { ok: false, message: "애플리케이션을 만들지 못했어요. 잠시 후 다시 시도해주세요." },
+      { ok: false, message: m.createFailed },
       { status: 500, headers: privateHeaders },
     );
   }
@@ -102,6 +122,8 @@ export default function NewDeveloperApplication() {
   const navigate = useNavigate();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
+  const language = useSiteLanguage();
+  const t = applicationMessages[language];
   const [name, setName] = useState("");
   const [redirectUris, setRedirectUris] = useState(() => [{ id: crypto.randomUUID(), value: "" }]);
   const [scopes, setScopes] = useState<ApiScope[]>([]);
@@ -118,17 +140,17 @@ export default function NewDeveloperApplication() {
       <PageMain>
         <div className="@container space-y-v2-block-gap">
           <header className="flex items-start justify-between gap-3">
-            <h2 className="text-lg font-semibold">애플리케이션</h2>
+            <h2 className="text-lg font-semibold">{t.heading}</h2>
             <Button type="button" variant="primary" disabled className="disabled:bg-v2-inset">
-              새 애플리케이션
+              {t.newApplication}
             </Button>
           </header>
           <section className="space-y-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p" aria-labelledby="application-created-title">
             <h3 id="application-created-title" className="text-base font-semibold">
-              애플리케이션을 만들었어요
+              {t.createdTitle}
             </h3>
             <StatusNotice tone="warning">
-              <span className="font-semibold">Client Secret은 지금만 확인할 수 있어요.</span>
+              <span className="font-semibold">{t.secretOnlyNow}</span>
             </StatusNotice>
             <RevealedField label="Client ID" value={result.clientId} />
             <RevealedField label="Client Secret" value={result.clientSecret} />
@@ -138,19 +160,19 @@ export default function NewDeveloperApplication() {
                 className="text-sm font-medium text-v2-link underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
                 {...getV2LinkTransitionProps("crossfade")}
               >
-                OAuth 문서
+                {t.oauthGuide}
               </Link>
               <Button type="button" variant="secondary" onClick={() => navigate(`/developers/applications/${result.uid}`)}>
-                확인했어요
+                {t.done}
               </Button>
             </footer>
           </section>
           {loadError ? (
             <p role="alert" className="text-sm text-v2-danger">
-              애플리케이션 목록을 불러오지 못했어요.
+              {t.loadFailed}
             </p>
           ) : null}
-          <nav aria-label="내 애플리케이션">
+          <nav aria-label={t.myApplications}>
             <ul className="overflow-hidden rounded-lg bg-v2-surface">
               {displayedApplications.map((application) => (
                 <li key={application.uid}>
@@ -161,9 +183,11 @@ export default function NewDeveloperApplication() {
                   >
                     <Squares2X2Icon aria-hidden="true" className="size-4 shrink-0 text-v2-fg-tertiary" />
                     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
-                      <span className="min-w-0 flex-[1_1_auto] break-words">{application.name}</span>
+                      <span className="min-w-0 flex-[1_1_auto] break-words">
+                        <ForeignText>{application.name}</ForeignText>
+                      </span>
                       <span className="ml-auto max-w-full shrink-0 break-words text-right text-sm text-v2-fg-tertiary">
-                        {getDeveloperScopeSummary(application.scopes)}
+                        {getDeveloperScopeSummary(application.scopes, getApiScopeText(language).names)}
                       </span>
                     </span>
                     <ChevronRightIcon aria-hidden="true" className="size-5 shrink-0 text-v2-fg-tertiary" />
@@ -181,12 +205,12 @@ export default function NewDeveloperApplication() {
     <PageMain>
       <section className="space-y-v2-block-gap rounded-lg bg-v2-surface p-v2-block-p" aria-labelledby="new-application-title">
         <h2 id="new-application-title" className="text-lg font-semibold">
-          새 애플리케이션
+          {t.newTitle}
         </h2>
         <Form method="post" className="space-y-v2-block-gap">
           <div>
             <label htmlFor="application-name" className="block text-sm font-medium">
-              이름
+              {t.name}
             </label>
             <input
               id="application-name"
@@ -214,7 +238,7 @@ export default function NewDeveloperApplication() {
                   <li key={id} className="flex min-w-0 items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <label htmlFor={`application-redirect-uri-${index}`} className="sr-only">
-                        Redirect URI {index + 1}
+                        {t.redirectUriLabel(index + 1)}
                       </label>
                       <input
                         id={`application-redirect-uri-${index}`}
@@ -234,7 +258,7 @@ export default function NewDeveloperApplication() {
                     </div>
                     <IconButton
                       icon={XMarkIcon}
-                      label={`Redirect URI ${index + 1} 삭제`}
+                      label={t.removeRedirectUri(index + 1)}
                       disabled={redirectUris.length <= 1 || isSubmitting}
                       onClick={() => setRedirectUris((current) => current.filter((row) => row.id !== id))}
                     />
@@ -253,7 +277,7 @@ export default function NewDeveloperApplication() {
                 onClick={() => setRedirectUris((current) => [...current, { id: crypto.randomUUID(), value: "" }])}
               >
                 <PlusIcon className="size-4" aria-hidden="true" />
-                주소 추가
+                {t.addUri}
               </Button>
             </div>
           </fieldset>
@@ -266,10 +290,10 @@ export default function NewDeveloperApplication() {
               className="inline-flex min-h-8 items-center rounded-md px-3 text-sm font-medium text-v2-fg-secondary hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
               {...getV2LinkTransitionProps("reverse")}
             >
-              취소
+              {t.cancel}
             </Link>
             <Button type="submit" variant="primary" disabled={isSubmitting}>
-              {isSubmitting ? "만드는 중..." : "만들기"}
+              {isSubmitting ? t.creating : t.create}
             </Button>
           </footer>
         </Form>
@@ -300,7 +324,6 @@ function RevealedField({ label, value }: { label: string; value: string }) {
         </div>
         <CopyTextButton
           value={value}
-          label="복사하기"
           variant="text"
           buttonVariant="secondary"
           accessibleContext={label}

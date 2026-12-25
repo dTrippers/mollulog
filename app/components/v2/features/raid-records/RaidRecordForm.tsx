@@ -1,6 +1,7 @@
 import { ClockIcon, ExclamationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Link, useFetcher, useNavigate } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   computeRaidClearResult,
   defaultRaidRecordScoreMode,
@@ -19,19 +20,22 @@ import {
   type RaidScoreSeason,
 } from "~/domain/raid-record";
 import { isInstantBefore } from "~/lib/date-time";
+import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { defenseTypeLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
 import { PageActionBar } from "../../layout/PageActionBar";
 import { v2FocusRing } from "../../layout/styles";
 import { useV2Page } from "../../layout/V2Page";
 import { Button, v2ButtonClassName } from "../../primitives/Button";
+import { foreignTextLang } from "../../primitives/ForeignText";
 import { SegmentedControl } from "../../primitives/SegmentedControl";
 import { StatusNotice } from "../../primitives/StatusNotice";
 import { DigitsInput } from "./DigitsInput";
 import { RaidPartyCard, type RaidPartyEditorContext } from "./RaidPartyEditor";
-import type { RaidPartyStudent } from "./raid-party-student";
-import { DefenseTypeLabel, RaidBossBackdrop, RaidRankTierBadge, RankStatusPill } from "./RaidRecordBits";
+import { DefenseTypeLabel, RaidBossBackdrop, RaidBossName, RaidRankTierBadge, RankStatusPill } from "./RaidRecordBits";
 import { RaidSeasonSelect, type RaidSeasonSelectOption } from "./RaidSeasonSelect";
+import type { RaidPartyStudent } from "./raid-party-student";
 import {
   emptyRaidFormParty,
   type RaidFormParty,
@@ -43,9 +47,9 @@ import {
   formatRaidScore,
   formatRaidSeasonPeriod,
   formatRankConfirmAtWithWeekday,
-  RAID_RECORD_RAID_TYPE_LABEL,
-  RAID_RECORD_SERVER_LABEL,
-  RAID_RECORD_SERVER_SHORT_LABEL,
+  raidRecordServerLabel,
+  raidRecordServerShortLabel,
+  raidRecordTypeLabel,
 } from "./raid-record-format";
 import { raidRecordRangeError } from "./raid-record-table-state";
 
@@ -94,6 +98,90 @@ export type RaidRecordFormSubmission = {
   parties: RaidRecordParty[];
 };
 
+const messages = defineMessages({
+  ko: {
+    resultHeading: "시즌과 결과",
+    server: "서버",
+    raid: "레이드",
+    raidType: "레이드 종류",
+    season: "시즌",
+    noSeason: "이 서버에서 시작한 시즌이 아직 없어요.",
+    score: "점수",
+    scoreMode: "점수 입력 방식",
+    byDefenseType: "방어 타입별",
+    totalScore: "합산 점수",
+    rank: "순위",
+    rankSuffix: "위",
+    memo: "메모",
+    optional: "선택",
+    memoPlaceholder: "공략 메모를 남겨 보세요",
+    teams: "편성",
+    cancel: "취소",
+    saving: "저장 중…",
+    save: "저장",
+    rankRequired: "순위를 입력해 주세요.",
+    rankInvalid: "순위를 확인해 주세요.",
+    seasonRequired: "시즌을 골라 주세요.",
+    anyScoreRequired: "방어 타입 점수를 하나 이상 입력해 주세요.",
+    scoreRequired: "점수를 입력해 주세요.",
+    totalScoreRequired: "합산 점수를 입력해 주세요.",
+    unknownDifficulty: "난이도를 알 수 없어요.",
+    savedAsProvisional: "잠정 순위로 저장돼요.",
+    beforeConfirmation: "잠정 순위로 저장되며, 순위는 ",
+    afterConfirmation: "에 확정돼요.",
+    beforeEnteredEarly: "",
+    afterEnteredEarly: " 전에 입력한 순위예요. 지금 확인해 저장하면 확정 순위가 돼요.",
+    defenseType: "방어 타입",
+    difficultyAndTime: "난이도 · 클리어 시간",
+    total: "합산",
+    teamCount: "파티 ",
+    teamTitle: (number: number) => `${number}파티`,
+    addTeam: "파티 추가",
+    teamLimit: (limit: number) => `파티는 ${limit}개까지 추가할 수 있어요.`,
+  },
+  en: {
+    resultHeading: "Season and Result",
+    server: "Server",
+    raid: "Raid",
+    raidType: "Raid Type",
+    season: "Season",
+    noSeason: "No season has started on this server yet.",
+    score: "Score",
+    scoreMode: "Score Entry",
+    byDefenseType: "By Defense Type",
+    totalScore: "Total Score",
+    rank: "Rank",
+    // English writes "#" before a rank, so the field has no unit after it.
+    rankSuffix: "",
+    memo: "Memo",
+    optional: "Optional",
+    memoPlaceholder: "Leave notes on your strategy",
+    teams: "Teams",
+    cancel: "Cancel",
+    saving: "Saving…",
+    save: "Save",
+    rankRequired: "Enter a rank.",
+    rankInvalid: "Check the rank.",
+    seasonRequired: "Choose a season.",
+    anyScoreRequired: "Enter a score for at least one defense type.",
+    scoreRequired: "Enter a score.",
+    totalScoreRequired: "Enter the total score.",
+    unknownDifficulty: "Difficulty unknown.",
+    savedAsProvisional: "This rank will be saved as provisional.",
+    beforeConfirmation: "This rank will be saved as provisional. Ranks are confirmed starting ",
+    afterConfirmation: ".",
+    beforeEnteredEarly: "You entered this rank before ",
+    afterEnteredEarly: ". Check it and save now to confirm it.",
+    defenseType: "Defense Type",
+    difficultyAndTime: "Difficulty · Clear Time",
+    total: "Total",
+    teamCount: "Teams: ",
+    teamTitle: (number: number) => `Team ${number}`,
+    addTeam: "Add team",
+    teamLimit: (limit: number) => `You can add up to ${limit} teams.`,
+  },
+});
+
 type ScoreDraft = Partial<Record<RaidRecordDefenseType, number | null>>;
 
 function defaultSeason(options: readonly RaidSeasonSelectOption[], raidType: RaidRecordRaidType) {
@@ -125,14 +213,14 @@ export function RaidRecordForm({
   timeZone: string;
   cancelTo: string;
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const navigate = useNavigate();
   const fetcher = useFetcher<RaidRecordFormActionData>();
   const { stacked } = useV2Page();
   const ids = { season: useId(), score: useId(), rank: useId(), memo: useId(), parties: useId() };
 
-  const [server, setServer] = useState<RaidRecordServer>(
-    mode.kind === "new" ? mode.initialServer : mode.season.server,
-  );
+  const [server, setServer] = useState<RaidRecordServer>(mode.kind === "new" ? mode.initialServer : mode.season.server);
   const [raidType, setRaidType] = useState<RaidRecordRaidType>(
     mode.kind === "new" ? mode.initialRaidType : mode.season.raidType,
   );
@@ -140,9 +228,17 @@ export function RaidRecordForm({
     () => (mode.kind === "new" ? mode.seasonsByServer[server].filter((option) => option.raidType === raidType) : []),
     [mode, server, raidType],
   );
-  const [season, setSeason] = useState<RaidSeasonSelectOption | null>(() =>
+  const [chosenSeason, setChosenSeason] = useState<RaidSeasonSelectOption | null>(() =>
     mode.kind === "new" ? defaultSeason(mode.seasonsByServer[mode.initialServer], mode.initialRaidType) : mode.season,
   );
+  // The boss comes from the latest read, so a name that could not be read shows once it can.
+  const latestSeason =
+    mode.kind === "new"
+      ? mode.seasonsByServer[server].find(
+          (option) => option.raidType === chosenSeason?.raidType && option.seasonIndex === chosenSeason.seasonIndex,
+        )
+      : mode.season;
+  const season = chosenSeason && { ...chosenSeason, boss: latestSeason?.boss ?? chosenSeason.boss };
   const [scores, setScores] = useState<ScoreDraft>(() =>
     mode.kind === "edit" ? Object.fromEntries(mode.record.scores.map((entry) => [entry.defenseType, entry.score])) : {},
   );
@@ -171,7 +267,7 @@ export function RaidRecordForm({
     activeDefenseType && defenseTypes.includes(activeDefenseType) ? activeDefenseType : (defenseTypes[0] ?? null);
 
   const chooseSeason = (next: RaidSeasonSelectOption | null) => {
-    setSeason(next);
+    setChosenSeason(next);
     setScores({});
     setTotalScore(null);
     if (!scoreModeChosen) setScoreMode(initialScoreMode(next));
@@ -196,10 +292,10 @@ export function RaidRecordForm({
       .sort(
         (left, right) =>
           Number(Boolean(recruited[right.uid])) - Number(Boolean(recruited[left.uid])) ||
-          left.name.localeCompare(right.name, "ko"),
+          left.name.localeCompare(right.name, language),
       );
     return { studentsByUid, pickableStudents, recruited };
-  }, [students, server, recruited]);
+  }, [students, server, recruited, language]);
 
   // Validation the screen can do on its own. The action checks the same rules again.
   const enteredScores = defenseTypes.flatMap((defenseType) => {
@@ -208,31 +304,26 @@ export function RaidRecordForm({
   });
   const scoreErrors: Partial<Record<RaidRecordDefenseType, string>> = {};
   for (const { defenseType, score } of enteredScores) {
-    const rangeError = raidRecordRangeError(() => parseRaidRecordScore(score));
+    const rangeError = raidRecordRangeError(() => parseRaidRecordScore(score), language);
     if (rangeError) scoreErrors[defenseType] = rangeError;
   }
   const showsTotal = season?.raidType === "elimination" && scoreMode === "total";
   const totalScoreError =
-    totalScore === null ? null : raidRecordRangeError(() => parseRaidRecordTotalScore(totalScore));
+    totalScore === null ? null : raidRecordRangeError(() => parseRaidRecordTotalScore(totalScore), language);
   const hasScoreErrors = Object.keys(scoreErrors).length > 0;
-  const rankError =
-    rank === null ? "순위를 입력해 주세요." : rank > RAID_RECORD_LIMITS.maxRank ? "순위를 확인해 주세요." : null;
+  const rankError = rank === null ? text.rankRequired : rank > RAID_RECORD_LIMITS.maxRank ? text.rankInvalid : null;
   // Only the side on screen is checked. A value left on the other side that would not save is left out of the save.
   const localErrors = {
-    season: season === null ? "시즌을 골라 주세요." : null,
+    season: season === null ? text.seasonRequired : null,
     score:
       season === null || showsTotal
         ? null
         : enteredScores.length === 0
           ? raidType === "elimination"
-            ? "방어 타입 점수를 하나 이상 입력해 주세요."
-            : "점수를 입력해 주세요."
+            ? text.anyScoreRequired
+            : text.scoreRequired
           : null,
-    totalScore: !showsTotal
-      ? null
-      : totalScore === null
-        ? "합산 점수를 입력해 주세요."
-        : totalScoreError,
+    totalScore: !showsTotal ? null : totalScore === null ? text.totalScoreRequired : totalScoreError,
     rank: rankError,
   };
   const hasLocalError =
@@ -286,39 +377,43 @@ export function RaidRecordForm({
     clearServerError("totalScore");
   };
 
-  const partiesOf = (defenseType: RaidRecordDefenseType) => parties.filter((party) => party.defenseType === defenseType);
+  const partiesOf = (defenseType: RaidRecordDefenseType) =>
+    parties.filter((party) => party.defenseType === defenseType);
 
   return (
     <div className={cn("flex min-w-0 max-w-[62.5rem] flex-col gap-v2-group-gap", stacked && "pb-28")}>
-      <section aria-labelledby={`${ids.season}-title`} className="flex flex-col gap-3.5 rounded-lg bg-v2-surface p-v2-block-p">
+      <section
+        aria-labelledby={`${ids.season}-title`}
+        className="flex flex-col gap-3.5 rounded-lg bg-v2-surface p-v2-block-p"
+      >
         <h2 id={`${ids.season}-title`} className="text-base font-semibold text-v2-fg">
-          시즌과 결과
+          {text.resultHeading}
         </h2>
         {mode.kind === "new" ? (
           <>
-            <FormRow label="서버">
+            <FormRow label={text.server}>
               <SegmentedControl
-                label="서버"
+                label={text.server}
                 value={server}
                 onChange={chooseServer}
                 options={[
-                  { value: "kr", label: RAID_RECORD_SERVER_SHORT_LABEL.kr },
-                  { value: "jp", label: RAID_RECORD_SERVER_SHORT_LABEL.jp },
+                  { value: "kr", label: raidRecordServerShortLabel("kr", language) },
+                  { value: "jp", label: raidRecordServerShortLabel("jp", language) },
                 ]}
               />
             </FormRow>
-            <FormRow label="레이드">
+            <FormRow label={text.raid}>
               <SegmentedControl
-                label="레이드 종류"
+                label={text.raidType}
                 value={raidType}
                 onChange={chooseRaidType}
                 options={[
-                  { value: "total_assault", label: RAID_RECORD_RAID_TYPE_LABEL.total_assault },
-                  { value: "elimination", label: RAID_RECORD_RAID_TYPE_LABEL.elimination },
+                  { value: "total_assault", label: raidRecordTypeLabel("total_assault", language) },
+                  { value: "elimination", label: raidRecordTypeLabel("elimination", language) },
                 ]}
               />
             </FormRow>
-            <FormRow label="시즌" labelId={`${ids.season}-label`}>
+            <FormRow label={text.season} labelId={`${ids.season}-label`}>
               <RaidSeasonSelect
                 options={seasonOptions}
                 value={season}
@@ -331,23 +426,21 @@ export function RaidRecordForm({
                 }}
                 onOpenRecord={(recordUid) => navigate(`../${recordUid}/edit`, { relative: "path" })}
               />
-              {seasonOptions.length === 0 ? (
-                <p className="mt-1 text-xs text-v2-fg-tertiary">이 서버에서 시작한 시즌이 아직 없어요.</p>
-              ) : null}
+              {seasonOptions.length === 0 ? <p className="mt-1 text-xs text-v2-fg-tertiary">{text.noSeason}</p> : null}
               <FieldMessage id={`${ids.season}-error`} message={showError("season") ?? serverErrorFor("season")} />
             </FormRow>
           </>
         ) : season ? (
-          <FormRow label="시즌">
+          <FormRow label={text.season}>
             <span className="relative flex min-h-11 w-full max-w-[28.75rem] min-w-0 items-center overflow-hidden rounded-md bg-v2-inset px-3 py-1.5">
               <RaidBossBackdrop bossUid={season.boss.uid} />
               <span className="relative flex min-w-0 flex-col">
                 <span className="truncate text-sm font-semibold text-v2-fg">
-                  <span className="tabular-nums">#{season.seasonIndex}</span> {season.boss.name} ·{" "}
-                  {RAID_RECORD_SERVER_LABEL[season.server]}
+                  <span className="tabular-nums">#{season.seasonIndex}</span> <RaidBossName boss={season.boss} /> ·{" "}
+                  {raidRecordServerLabel(season.server, language)}
                 </span>
                 <span className="text-xs text-v2-fg-tertiary tabular-nums">
-                  {RAID_RECORD_RAID_TYPE_LABEL[season.raidType]} ·{" "}
+                  {raidRecordTypeLabel(season.raidType, language)} ·{" "}
                   {formatRaidSeasonPeriod(season.startAt, season.endAt, timeZone)}
                 </span>
               </span>
@@ -359,7 +452,7 @@ export function RaidRecordForm({
           <>
             <hr className="border-v2-divider" />
             {season.raidType === "total_assault" && defenseTypes[0] ? (
-              <FormRow label="점수" labelFor={ids.score}>
+              <FormRow label={text.score} labelFor={ids.score}>
                 <div className="group/score">
                   <DigitsInput
                     id={ids.score}
@@ -383,15 +476,15 @@ export function RaidRecordForm({
                 </div>
               </FormRow>
             ) : (
-              <FormRow label="점수">
+              <FormRow label={text.score}>
                 <div className="flex min-w-0 flex-col gap-2.5">
                   <SegmentedControl
-                    label="점수 입력 방식"
+                    label={text.scoreMode}
                     value={scoreMode}
                     onChange={changeScoreMode}
                     options={[
-                      { value: "defense_type", label: "방어 타입별" },
-                      { value: "total", label: "합산 점수" },
+                      { value: "defense_type", label: text.byDefenseType },
+                      { value: "total", label: text.totalScore },
                     ]}
                     className="self-start"
                   />
@@ -399,13 +492,15 @@ export function RaidRecordForm({
                     <div>
                       <DigitsInput
                         id={ids.score}
-                        aria-label="합산 점수"
+                        aria-label={text.totalScore}
                         value={totalScore}
                         onValueChange={(value) => {
                           setTotalScore(value);
                           clearServerError("totalScore");
                         }}
-                        invalid={Boolean(showError("totalScore") || serverErrorFor("totalScore") || serverErrorFor("score"))}
+                        invalid={Boolean(
+                          showError("totalScore") || serverErrorFor("totalScore") || serverErrorFor("score"),
+                        )}
                         aria-describedby={`${ids.score}-hint`}
                         containerClassName="w-full max-w-[13.75rem]"
                       />
@@ -431,7 +526,7 @@ export function RaidRecordForm({
                 </div>
               </FormRow>
             )}
-            <FormRow label="순위" labelFor={ids.rank}>
+            <FormRow label={text.rank} labelFor={ids.rank}>
               <div className="flex items-center gap-2">
                 <DigitsInput
                   id={ids.rank}
@@ -440,7 +535,7 @@ export function RaidRecordForm({
                     setRank(value);
                     clearServerError("rank");
                   }}
-                  suffix="위"
+                  suffix={text.rankSuffix}
                   invalid={Boolean(showError("rank") || serverErrorFor("rank"))}
                   aria-describedby={`${ids.rank}-hint`}
                   containerClassName="w-full max-w-[13.75rem]"
@@ -465,24 +560,26 @@ export function RaidRecordForm({
                 )}
               </div>
             </FormRow>
-            <FormRow label="메모" optional labelFor={ids.memo}>
+            <FormRow label={text.memo} optional labelFor={ids.memo}>
               <textarea
                 id={ids.memo}
                 value={memo}
+                lang={foreignTextLang(memo, language)}
                 maxLength={RAID_RECORD_LIMITS.memoLength}
                 rows={3}
                 onChange={(event) => {
                   setMemo(event.currentTarget.value);
                   clearServerError("memo");
                 }}
-                placeholder="공략 메모를 남겨 보세요"
+                placeholder={text.memoPlaceholder}
                 className={cn(
                   "block w-full max-w-[40rem] resize-y rounded-md border border-v2-control-border bg-v2-surface px-2.5 py-2 text-base text-v2-fg placeholder:text-v2-fg-tertiary focus:border-v2-control-border-strong sm:text-sm",
                   v2FocusRing,
                 )}
               />
               <p className="mt-1 text-right text-xs text-v2-fg-tertiary tabular-nums max-w-[40rem]">
-                {memo.length.toLocaleString("ko-KR")}/{RAID_RECORD_LIMITS.memoLength.toLocaleString("ko-KR")}
+                {memo.length.toLocaleString(NUMBER_LOCALES[language])}/
+                {RAID_RECORD_LIMITS.memoLength.toLocaleString(NUMBER_LOCALES[language])}
               </p>
               <FieldMessage message={serverErrorFor("memo")} />
             </FormRow>
@@ -497,15 +594,17 @@ export function RaidRecordForm({
         >
           <div className="flex items-baseline gap-2">
             <h2 id={`${ids.parties}-title`} className="text-base font-semibold text-v2-fg">
-              편성
+              {text.teams}
             </h2>
-            <span className="text-xs text-v2-fg-tertiary">선택</span>
+            <span className="text-xs text-v2-fg-tertiary">{text.optional}</span>
           </div>
           {season.raidType === "elimination" ? (
             <DefenseTypeTabs
               defenseTypes={defenseTypes}
               value={tabDefenseType}
-              counts={Object.fromEntries(defenseTypes.map((defenseType) => [defenseType, partiesOf(defenseType).length]))}
+              counts={Object.fromEntries(
+                defenseTypes.map((defenseType) => [defenseType, partiesOf(defenseType).length]),
+              )}
               onChange={setActiveDefenseType}
             />
           ) : null}
@@ -553,18 +652,18 @@ export function RaidRecordForm({
         summary={
           season ? (
             <span className="block truncate">
-              {season.raidType === "elimination" ? "대결전 " : ""}
-              <span className="tabular-nums">#{season.seasonIndex}</span> {season.boss.name} ·{" "}
-              {RAID_RECORD_SERVER_LABEL[season.server]}
+              {season.raidType === "elimination" ? `${raidRecordTypeLabel("elimination", language)} ` : ""}
+              <span className="tabular-nums">#{season.seasonIndex}</span> <RaidBossName boss={season.boss} /> ·{" "}
+              {raidRecordServerLabel(season.server, language)}
             </span>
           ) : null
         }
       >
         <Link to={cancelTo} className={v2ButtonClassName()}>
-          취소
+          {text.cancel}
         </Link>
         <Button variant="primary" onClick={submit} disabled={saving || !season}>
-          {saving ? "저장 중…" : "저장"}
+          {saving ? text.saving : text.save}
         </Button>
       </PageActionBar>
     </div>
@@ -588,10 +687,11 @@ function FormRow({
   labelId?: string;
   children: ReactNode;
 }) {
+  const text = messages[useSiteLanguage()];
   const labelContent = (
     <>
       {label}
-      {optional ? <span className="ml-1 text-xs font-normal text-v2-fg-tertiary">선택</span> : null}
+      {optional ? <span className="ml-1 text-xs font-normal text-v2-fg-tertiary">{text.optional}</span> : null}
     </>
   );
   return (
@@ -621,15 +721,20 @@ function FieldMessage({ id, message }: { id?: string; message: string | null | u
 }
 
 function ScorePreview({ score, season }: { score: number | null; season: RaidScoreSeason }) {
+  const language = useSiteLanguage();
   if (score === null) return null;
   const result = computeRaidClearResult(season, score);
-  const text = result ? formatRaidClearResult(result.difficulty, result.clearTimeMs) : null;
+  const clear = result ? formatRaidClearResult(result.difficulty, result.clearTimeMs, language) : null;
   // Also no result for a boss or season the score formula does not know. Hidden while the score is being typed: a
   // partly typed score is below every difficulty.
-  if (!text) {
-    return <p className="mt-1 text-xs text-v2-fg-tertiary group-focus-within/score:hidden">난이도를 알 수 없어요.</p>;
+  if (!clear) {
+    return (
+      <p className="mt-1 text-xs text-v2-fg-tertiary group-focus-within/score:hidden">
+        {messages[language].unknownDifficulty}
+      </p>
+    );
   }
-  const [difficulty, time] = text.split(" · ");
+  const [difficulty, time] = clear.split(" · ");
   return (
     <p className="mt-1 text-sm text-v2-fg-secondary tabular-nums">
       <span className="font-semibold text-v2-fg">{difficulty}</span>
@@ -649,16 +754,20 @@ function RankHint({
   timeZone: string;
   storedStatus: RaidRecordRankStatus | null;
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   if (!season.rankConfirmAt) {
-    return <p className="mt-1 text-xs text-v2-fg-tertiary">잠정 순위로 저장돼요.</p>;
+    return <p className="mt-1 text-xs text-v2-fg-tertiary">{text.savedAsProvisional}</p>;
   }
-  const confirmAt = formatRankConfirmAtWithWeekday(season.rankConfirmAt, timeZone);
+  const confirmAt = formatRankConfirmAtWithWeekday(season.rankConfirmAt, timeZone, language);
   if (isInstantBefore(now, season.rankConfirmAt)) {
     return (
       <p className="mt-1 flex items-start gap-1.5 text-xs text-v2-fg-secondary">
         <ClockIcon className="mt-px size-3.5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
         <span>
-          잠정 순위로 저장되며, 순위는 <span className="font-semibold tabular-nums">{confirmAt}</span>에 확정돼요.
+          {text.beforeConfirmation}
+          <span className="font-semibold tabular-nums">{confirmAt}</span>
+          {text.afterConfirmation}
         </span>
       </p>
     );
@@ -668,7 +777,9 @@ function RankHint({
       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-v2-fg-secondary">
         <RankStatusPill status="provisional" />
         <span>
-          <span className="tabular-nums">{confirmAt}</span> 전에 입력한 순위예요. 지금 확인해 저장하면 확정 순위가 돼요.
+          {text.beforeEnteredEarly}
+          <span className="tabular-nums">{confirmAt}</span>
+          {text.afterEnteredEarly}
         </span>
       </p>
     );
@@ -691,17 +802,28 @@ function EliminationScores({
   stacked: boolean;
   onChange: (defenseType: RaidRecordDefenseType, value: number | null) => void;
 }) {
-  const entries = season.scoreDefenseTypes.map(({ defenseType }) => ({ defenseType, score: scores[defenseType] ?? null }));
-  const entered = entries.filter((entry) => entry.score !== null) as { defenseType: RaidRecordDefenseType; score: number }[];
+  const entries = season.scoreDefenseTypes.map(({ defenseType }) => ({
+    defenseType,
+    score: scores[defenseType] ?? null,
+  }));
+  const entered = entries.filter((entry) => entry.score !== null) as {
+    defenseType: RaidRecordDefenseType;
+    score: number;
+  }[];
   const total = getRaidRecordTotalScore(entered);
+  const language = useSiteLanguage();
+  const text = messages[language];
   const gridClassName =
     "grid items-center gap-x-3 gap-y-1 grid-cols-[6.5rem_minmax(0,12.5rem)] sm:grid-cols-[7.5rem_12.5rem_minmax(0,1fr)]";
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <div aria-hidden="true" className={cn(gridClassName, "hidden text-xs font-semibold text-v2-fg-secondary sm:grid")}>
-        <span>방어 타입</span>
-        <span className="pr-2.5 text-right">점수</span>
-        <span>난이도 · 클리어 시간</span>
+      <div
+        aria-hidden="true"
+        className={cn(gridClassName, "hidden text-xs font-semibold text-v2-fg-secondary sm:grid")}
+      >
+        <span>{text.defenseType}</span>
+        <span className="pr-2.5 text-right">{text.score}</span>
+        <span>{text.difficultyAndTime}</span>
       </div>
       {entries.map(({ defenseType, score }) => {
         const error = scoreErrors[defenseType] ?? serverErrorFor(defenseType);
@@ -731,9 +853,9 @@ function EliminationScores({
         );
       })}
       <div className={cn(gridClassName, "border-t border-v2-divider pt-2")}>
-        <span className="text-sm font-semibold text-v2-fg">합산</span>
+        <span className="text-sm font-semibold text-v2-fg">{text.total}</span>
         <span className="pr-2.5 text-right text-[0.9375rem] font-semibold text-v2-fg tabular-nums">
-          {entered.length > 0 ? formatRaidScore(total) : "–"}
+          {entered.length > 0 ? formatRaidScore(total, language) : "–"}
         </span>
       </div>
     </div>
@@ -751,9 +873,10 @@ function DefenseTypeTabs({
   counts: Record<string, number>;
   onChange: (defenseType: RaidRecordDefenseType) => void;
 }) {
+  const text = messages[useSiteLanguage()];
   return (
     <fieldset className="relative flex min-w-0 gap-1 overflow-x-auto border-0 border-b border-v2-divider p-0">
-      <legend className="sr-only">방어 타입</legend>
+      <legend className="sr-only">{text.defenseType}</legend>
       {defenseTypes.map((defenseType) => {
         const selected = defenseType === value;
         return (
@@ -764,13 +887,15 @@ function DefenseTypeTabs({
             onClick={() => onChange(defenseType)}
             className={cn(
               "flex min-h-v2-row-min shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-3 text-sm whitespace-nowrap",
-              selected ? "border-v2-link font-semibold text-v2-fg" : "border-transparent text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition",
+              selected
+                ? "border-v2-link font-semibold text-v2-fg"
+                : "border-transparent text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition",
               v2FocusRing,
             )}
           >
             <DefenseTypeLabel defenseType={defenseType} />
             <span className="text-xs font-normal text-v2-fg-tertiary tabular-nums">
-              <span className="sr-only">파티 </span>
+              <span className="sr-only">{text.teamCount}</span>
               {counts[defenseType] ?? 0}
             </span>
           </button>
@@ -808,14 +933,16 @@ function PartyList({
   // One party shows its table at a time. Without a choice in this list, the first one does.
   const expandedId = parties.some((party) => party.id === expandedPartyId) ? expandedPartyId : (parties[0]?.id ?? null);
   const full = parties.length >= RAID_RECORD_LIMITS.partiesPerDefenseType;
-  const prefix = raidType === "elimination" ? `${defenseTypeLocale[defenseType]} ` : "";
+  const language = useSiteLanguage();
+  const text = messages[language];
+  const prefix = raidType === "elimination" ? `${gameTerms[language].defenseType[defenseType]} ` : "";
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
       {parties.map((party, index) => (
         <RaidPartyCard
           key={party.id}
           party={party}
-          title={`${prefix}${index + 1}파티`}
+          title={`${prefix}${text.teamTitle(index + 1)}`}
           expanded={party.id === expandedId}
           focusSearch={party.id === focusPartyId}
           onSearchFocused={onPartyFocused}
@@ -828,15 +955,14 @@ function PartyList({
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={onAdd} disabled={full}>
           <PlusIcon className="size-4" aria-hidden="true" />
-          파티 추가
+          {text.addTeam}
         </Button>
         {full ? (
           <span className="text-xs text-v2-fg-tertiary">
-            파티는 {RAID_RECORD_LIMITS.partiesPerDefenseType}개까지 추가할 수 있어요.
+            {text.teamLimit(RAID_RECORD_LIMITS.partiesPerDefenseType)}
           </span>
         ) : null}
       </div>
     </div>
   );
 }
-

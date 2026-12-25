@@ -8,9 +8,12 @@ const mockApi = {
 };
 const mockItemCatalog = { getItemCatalogResources: jest.fn<AsyncMock>() };
 const mockStudents = { getAllStudents: jest.fn<AsyncMock>() };
+const mockDirectory = { getEnglishStudentNamesByUid: jest.fn<AsyncMock>() };
+const mockEnglishItems = jest.fn<AsyncMock>();
 
 jest.mock("~/models/mollulog-api", () => mockApi);
-jest.mock("~/models/item-catalog", () => mockItemCatalog);
+jest.mock("~/models/item-catalog", () => ({ ...mockItemCatalog, getEnglishItemCatalogNames: mockEnglishItems }));
+jest.mock("~/models/student-directory", () => mockDirectory);
 jest.mock("~/models/student", () => mockStudents);
 
 import { getDataHistoryView } from "~/views/data-history.server";
@@ -49,6 +52,7 @@ describe("getDataHistoryView", () => {
       studentsByUid: { "student-1": "아루", "student-2": "무츠키" },
       itemNamesByUid: { "gift-1": "선물 1", "gift-2": "선물 2" },
       inventoryNamesByKey: { "item:gift-1": "선물 1", "item:gift-2": "선물 2" },
+      namesFailed: false,
       apiKeysByUid: {
         "key-1": {
           scopes: ["students:read"],
@@ -71,5 +75,23 @@ describe("getDataHistoryView", () => {
     expect(mockApi.getPersonalApiKeys).toHaveBeenCalledWith(env, 5, { ctx });
     expect(mockStudents.getAllStudents).toHaveBeenCalledWith(env, true);
     expect(mockItemCatalog.getItemCatalogResources).toHaveBeenCalledWith(env);
+  });
+
+  it("names rows in English, and only the rows of a failed read as unavailable", async () => {
+    mockApi.getApiAuditHistory.mockResolvedValue({ events: [], nextCursor: null });
+    mockApi.getPersonalApiKeys.mockResolvedValue([]);
+    mockStudents.getAllStudents.mockResolvedValue([{ uid: "student-1", name: "아루" }]);
+    mockItemCatalog.getItemCatalogResources.mockResolvedValue([{ uid: "gift-1", name: "선물 1", type: "item" }]);
+    mockDirectory.getEnglishStudentNamesByUid.mockResolvedValue(new Map([["student-1", "Aru"]]));
+    mockEnglishItems.mockRejectedValue(new Error("names unavailable"));
+
+    await expect(
+      getDataHistoryView({} as Env, 5, { cursor: null, filter: "all", language: "en" }),
+    ).resolves.toMatchObject({
+      studentsByUid: { "student-1": "Aru" },
+      itemNamesByUid: { "gift-1": "Name unavailable" },
+      inventoryNamesByKey: { "item:gift-1": "Name unavailable" },
+      namesFailed: true,
+    });
   });
 });

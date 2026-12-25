@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   type RaidRankTierBands,
   type RaidRecordRaidType,
@@ -6,8 +7,11 @@ import {
   type RaidRecordServer,
   raidRankTierBands,
 } from "~/domain/raid-record";
-import { formatRaidRank, formatRaidScore, RAID_RECORD_RAID_TYPE_LABEL } from "./raid-record-format";
-import { RAID_RANK_TIER_LABEL, RANK_STATUS_LABEL, RaidRankTierBadge } from "./RaidRecordBits";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
+import { RAID_RANK_TIER_LABEL, RaidRankTierBadge, rankStatusLabel } from "./RaidRecordBits";
+import { formatRaidRank, formatRaidScore, raidRecordTypeLabel } from "./raid-record-format";
 
 export type RaidRecordTrendPoint = {
   key: string;
@@ -15,12 +19,35 @@ export type RaidRecordTrendPoint = {
   raidType: RaidRecordRaidType;
   seasonIndex: number;
   bossName: string | null;
+  // Set where the boss name is not in the language of the page.
+  bossNameLang?: GameTextLanguage;
   // Orders the seasons: 총력전 and 대결전 number their seasons separately, so only the start time interleaves them.
   startAt: string;
   score: number;
   rank: number;
   rankStatus: RaidRecordRankStatus;
 };
+
+const messages = defineMessages({
+  ko: {
+    title: "순위 추이",
+    caption: "시즌별 순위",
+    season: "시즌",
+    rank: "순위",
+    score: "점수",
+    tierBounds: "트로피 기준 순위",
+    tierBound: (tier: string, rank: string) => `${tier} ${rank}까지`,
+  },
+  en: {
+    title: "Rank Trend",
+    caption: "Ranks by season",
+    season: "Season",
+    rank: "Rank",
+    score: "Score",
+    tierBounds: "Trophy Cutoffs",
+    tierBound: (tier: string, rank: string) => `${tier} down to ${rank}`,
+  },
+});
 
 // The list shows the chart once this many records have a rank.
 export const RAID_RECORD_TREND_MIN_POINTS = 3;
@@ -69,9 +96,11 @@ export function formatRankTick(value: number): string {
 }
 
 // The trophy bounds of one season, for the screen-reader table: "플래티넘 12,000위까지, 골드 55,000위까지, 실버 100,000위까지".
-export function formatTierBounds(bands: RaidRankTierBands | null): string {
+export function formatTierBounds(bands: RaidRankTierBands | null, language: SiteLanguage = "ko"): string {
   if (!bands) return "–";
-  return TIER_LINES.map((tier) => `${RAID_RANK_TIER_LABEL[tier]} ${formatRaidRank(bands[tier])}까지`).join(", ");
+  return TIER_LINES.map((tier) =>
+    messages[language].tierBound(RAID_RANK_TIER_LABEL[language][tier], formatRaidRank(bands[tier], language)),
+  ).join(", ");
 }
 
 export type TierLineSegment = { x1: number; x2: number; y1: number; y2: number };
@@ -162,6 +191,8 @@ function LegendMark({ raidType }: { raidType: RaidRecordRaidType }) {
 // A rank line across the ranked seasons, oldest on the left and rank 1 at the top. A 잠정 rank is a hollow point and
 // joins the line with a dashed segment.
 export function RaidRecordTrendChart({ points }: { points: RaidRecordTrendPoint[] }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const { ref, width } = useMeasuredWidth();
   const ordered = useMemo(
@@ -209,23 +240,31 @@ export function RaidRecordTrendChart({ points }: { points: RaidRecordTrendPoint[
   const labelEvery = Math.max(1, Math.ceil(ordered.length / Math.max(1, Math.floor(plotWidth / 44))));
   const active = ordered.find((point) => point.key === activeKey) ?? null;
   const activeIndex = active ? ordered.indexOf(active) : -1;
-  const seasonName = (point: RaidRecordTrendPoint) =>
-    [mixed ? RAID_RECORD_RAID_TYPE_LABEL[point.raidType] : null, `#${point.seasonIndex}`, point.bossName]
+  const seasonName = (point: RaidRecordTrendPoint) => {
+    const season = [mixed ? raidRecordTypeLabel(point.raidType, language) : null, `#${point.seasonIndex}`]
       .filter(Boolean)
       .join(" ");
+    if (!point.bossName) return season;
+    if (!point.bossNameLang) return `${season} ${point.bossName}`;
+    return (
+      <>
+        {season} <span lang={point.bossNameLang}>{point.bossName}</span>
+      </>
+    );
+  };
 
   return (
     <section aria-labelledby="raid-record-trend-title" className="rounded-lg bg-v2-surface p-v2-block-p">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="raid-record-trend-title" className="text-sm font-semibold text-v2-fg">
-          순위 추이
+          {text.title}
         </h3>
         {mixed ? (
           <ul aria-hidden="true" className="flex items-center gap-3 text-xs text-v2-fg-secondary">
             {raidTypes.map((raidType) => (
               <li key={raidType} className="flex items-center gap-1.5">
                 <LegendMark raidType={raidType} />
-                {RAID_RECORD_RAID_TYPE_LABEL[raidType]}
+                {raidRecordTypeLabel(raidType, language)}
               </li>
             ))}
           </ul>
@@ -362,22 +401,22 @@ export function RaidRecordTrendChart({ points }: { points: RaidRecordTrendPoint[
                 rank={active.rank}
                 className="h-4"
               />
-              {formatRaidRank(active.rank)} · {RANK_STATUS_LABEL[active.rankStatus]}
+              {formatRaidRank(active.rank, language)} · {rankStatusLabel(active.rankStatus, language)}
             </p>
-            <p className="text-v2-fg-secondary tabular-nums">{formatRaidScore(active.score)}</p>
+            <p className="text-v2-fg-secondary tabular-nums">{formatRaidScore(active.score, language)}</p>
           </div>
         ) : null}
       </div>
       {/* sr-only goes on a wrapper: Firefox clips a table's own overflow and clip-path without its caption. */}
       <div className="sr-only">
         <table>
-          <caption>시즌별 순위</caption>
+          <caption>{text.caption}</caption>
           <thead>
             <tr>
-              <th scope="col">시즌</th>
-              <th scope="col">순위</th>
-              <th scope="col">점수</th>
-              <th scope="col">트로피 기준 순위</th>
+              <th scope="col">{text.season}</th>
+              <th scope="col">{text.rank}</th>
+              <th scope="col">{text.score}</th>
+              <th scope="col">{text.tierBounds}</th>
             </tr>
           </thead>
           <tbody>
@@ -385,7 +424,7 @@ export function RaidRecordTrendChart({ points }: { points: RaidRecordTrendPoint[
               <tr key={point.key}>
                 <th scope="row">{seasonName(point)}</th>
                 <td>
-                  {formatRaidRank(point.rank)} {RANK_STATUS_LABEL[point.rankStatus]}{" "}
+                  {formatRaidRank(point.rank, language)} {rankStatusLabel(point.rankStatus, language)}{" "}
                   <RaidRankTierBadge
                     server={point.server}
                     raidType={point.raidType}
@@ -393,8 +432,8 @@ export function RaidRecordTrendChart({ points }: { points: RaidRecordTrendPoint[
                     rank={point.rank}
                   />
                 </td>
-                <td>{formatRaidScore(point.score)}</td>
-                <td>{formatTierBounds(bands[index])}</td>
+                <td>{formatRaidScore(point.score, language)}</td>
+                <td>{formatTierBounds(bands[index], language)}</td>
               </tr>
             ))}
           </tbody>

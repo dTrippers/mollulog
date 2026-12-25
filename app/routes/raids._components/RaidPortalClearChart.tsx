@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { TooltipBubble, useHoldTooltip } from "~/components/v2/primitives/Tooltip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import {
   formatClearShare,
@@ -11,8 +13,9 @@ import {
   type RaidPortalBattle,
   type RaidPortalSeason,
 } from "~/domain/raid-portal";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { difficultyLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
 import {
   BossThumb,
   bossLabel,
@@ -27,20 +30,39 @@ import {
 
 type ClearColumn = { season: RaidPortalSeason; shares: PlatinumClearShares["shares"] | null; upcoming: boolean };
 
-function defenseNames(season: RaidPortalSeason) {
-  return season.defenses.map(({ defenseType }) => defenseName(defenseType)).join("·");
+const messages = defineMessages({
+  ko: {
+    forecast: "일정 예상",
+    recent: "최근 2년",
+    upcoming: "예정",
+    title: "플래티넘 클리어 난이도",
+    seasonCount: (count: number) => `총력전 ${count}개 시즌`,
+  },
+  en: {
+    forecast: "estimated dates",
+    recent: "Last 2 Years",
+    upcoming: "Upcoming",
+    title: "Platinum Clear Difficulty",
+    seasonCount: (count: number) => (count === 1 ? "1 Total Assault season" : `${count} Total Assault seasons`),
+  },
+});
+
+function defenseNames(season: RaidPortalSeason, language: SiteLanguage) {
+  return season.defenses.map(({ defenseType }) => defenseName(defenseType, language)).join("·");
 }
 
-function columnLabel(column: ClearColumn, timeZone: string) {
+function columnLabel(column: ClearColumn, timeZone: string, language: SiteLanguage) {
   const { season, shares } = column;
   const parts = [
-    `${formatMonthDay(season.startAt, timeZone)} ${seasonName(season)} ${bossLabel(season)}`,
-    defenseNames(season),
+    `${formatMonthDay(season.startAt, timeZone)} ${seasonName(season, language)} ${bossLabel(season, language)}`,
+    defenseNames(season, language),
   ];
-  if (season.isForecast) parts.push("일정 예상");
+  if (season.isForecast) parts.push(messages[language].forecast);
   if (shares) {
     parts.push(
-      PLATINUM_CLEAR_LEVELS.map((level) => `${difficultyLocale[level]} ${formatClearShare(shares[level])}`).join(" "),
+      PLATINUM_CLEAR_LEVELS.map(
+        (level) => `${gameTerms[language].difficulty[level]} ${formatClearShare(shares[level])}`,
+      ).join(" "),
     );
   }
   return parts.join(" · ");
@@ -52,7 +74,8 @@ function uniqueDefenses(season: RaidPortalSeason) {
 
 // Each season's column is at least 1.875rem wide with a 0.25rem gap before it, so neighbouring "100%" labels keep a gap
 // between them. A section narrower than the label column plus every season at that pitch scrolls the chart sideways.
-const GRID_LABEL_WIDTH_REM = 3;
+// The label column holds the difficulty names, which are longer in English.
+const GRID_LABEL_WIDTH_REM = { ko: 3, en: 4 } as const;
 const GRID_COLUMN_PITCH_REM = 1.875 + 0.25;
 
 // A cell of the label column: it stays at the left edge while the seasons scroll under it.
@@ -78,7 +101,8 @@ function visibleColumnRange(scroller: HTMLElement): VisibleRange {
 // A group of seasons (최근 2년, 예정) over its columns. Its name sticks beside the label column while any of the group's
 // seasons are in view; `overflow-clip` keeps a long name inside the group without making a scroll container.
 const GROUP_CLASS = "overflow-clip border-l border-v2-divider text-[0.6875rem] leading-4 text-v2-fg-tertiary";
-const GROUP_TEXT_CLASS = "sticky left-12 inline-block pl-1 whitespace-nowrap";
+// Its offset is the label column's width.
+const GROUP_TEXT_CLASS = { ko: "sticky left-12", en: "sticky left-16" } as const;
 
 // A season that gets keyboard focus under the label column, or past the right edge, scrolls fully into view; the
 // browser counts a column under the sticky label column as already visible.
@@ -99,10 +123,11 @@ function revealFocusedColumn(target: HTMLElement) {
 // tooltip on hover, keyboard focus, or a touch hold; a tap opens the season.
 function ClearColumnLink({ column, clipped }: { column: ClearColumn; clipped: boolean }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
   const { season } = column;
   const { open, triggerRef, triggerProps, triggerClassName } = useHoldTooltip<HTMLAnchorElement>();
-  const details = [formatMonthDay(season.startAt, timeZone), defenseNames(season)];
-  if (season.isForecast) details.push("일정 예상");
+  const details = [formatMonthDay(season.startAt, timeZone), defenseNames(season, language)];
+  if (season.isForecast) details.push(messages[language].forecast);
   return (
     <>
       <Link
@@ -120,7 +145,9 @@ function ClearColumnLink({ column, clipped }: { column: ClearColumn; clipped: bo
           v2FocusRing,
         )}
       >
-        <span className="sr-only">{columnLabel(column, timeZone)}</span>
+        <span className="sr-only" lang={season.bossNameLanguage}>
+          {columnLabel(column, timeZone, language)}
+        </span>
         <BossThumb bossUid={season.bossUid} className="h-7.5 w-[calc(100%-0.375rem)] max-w-18" />
         <span aria-hidden="true" className={cn(clipped && "opacity-0")}>
           {formatMonthDay(season.startAt, timeZone)}
@@ -129,7 +156,7 @@ function ClearColumnLink({ column, clipped }: { column: ClearColumn; clipped: bo
       </Link>
       <TooltipBubble open={open} anchorRef={triggerRef} hiddenFromAssistiveTech>
         <span className="block font-semibold">
-          {seasonName(season)} {bossLabel(season)}
+          {seasonName(season, language)} <span lang={season.bossNameLanguage}>{bossLabel(season, language)}</span>
         </span>
         <span className="block tabular-nums">{details.join(" · ")}</span>
       </TooltipBubble>
@@ -145,9 +172,13 @@ function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: 
   // Before the first measurement every season shows, as on a section wide enough for all of them.
   const isClipped = (index: number) => visible !== null && (index < visible.from || index > visible.to);
   const upcomingCount = columns.length - pastCount;
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const labelWidth = GRID_LABEL_WIDTH_REM[language];
+  const groupTextClassName = cn(GROUP_TEXT_CLASS[language], "inline-block pl-1 whitespace-nowrap");
   const gridStyle = {
-    gridTemplateColumns: `${GRID_LABEL_WIDTH_REM}rem repeat(${columns.length}, minmax(0, 1fr))`,
-    minWidth: `${GRID_LABEL_WIDTH_REM + columns.length * GRID_COLUMN_PITCH_REM}rem`,
+    gridTemplateColumns: `${labelWidth}rem repeat(${columns.length}, minmax(0, 1fr))`,
+    minWidth: `${labelWidth + columns.length * GRID_COLUMN_PITCH_REM}rem`,
   };
   useEffect(() => {
     const element = scrollRef.current;
@@ -171,12 +202,12 @@ function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: 
         <span className={cn(STICKY_LABEL_CLASS, "self-stretch")} />
         {pastCount > 0 ? (
           <span className={GROUP_CLASS} style={{ gridColumn: `span ${pastCount}` }}>
-            <span className={GROUP_TEXT_CLASS}>최근 2년</span>
+            <span className={groupTextClassName}>{t.recent}</span>
           </span>
         ) : null}
         {upcomingCount > 0 ? (
           <span className={GROUP_CLASS} style={{ gridColumn: `span ${upcomingCount}` }}>
-            <span className={GROUP_TEXT_CLASS}>예정</span>
+            <span className={groupTextClassName}>{t.upcoming}</span>
           </span>
         ) : null}
 
@@ -217,7 +248,7 @@ function ClearGrid({ columns, pastCount }: { columns: ClearColumn[]; pastCount: 
               )}
             >
               <ClearLevelSwatch level={level} />
-              {difficultyLocale[level]}
+              {gameTerms[language].difficulty[level]}
             </span>
             {columns.map((column, index) => {
               const share = column.shares?.[level] ?? 0;
@@ -251,6 +282,7 @@ export default function RaidPortalClearChart({
   battles: RaidPortalBattle[];
   now: string;
 }) {
+  const t = messages[useSiteLanguage()];
   const nowMs = Date.parse(now);
   const fromMs = nowMs - 730 * 24 * 60 * 60 * 1000;
   const battlesBySeason = new Map<string, RaidPortalBattle[]>();
@@ -272,9 +304,9 @@ export default function RaidPortalClearChart({
     <section aria-labelledby="raid-portal-clear-title" className="min-w-0">
       <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="raid-portal-clear-title" className="text-base font-semibold text-v2-fg">
-          플래티넘 클리어 난이도
+          {t.title}
         </h2>
-        <span className="text-xs text-v2-fg-tertiary tabular-nums">총력전 {columns.length}개 시즌</span>
+        <span className="text-xs text-v2-fg-tertiary tabular-nums">{t.seasonCount(columns.length)}</span>
       </div>
       <div className="rounded-lg bg-v2-surface p-3">
         <ClearGrid columns={columns} pastCount={pastCount} />

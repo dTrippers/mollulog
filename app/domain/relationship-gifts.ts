@@ -1,3 +1,4 @@
+import type { GameTextLanguage } from "~/lib/game-text";
 import { RELATIONSHIP_ITEMS } from "~/models/constants";
 import { getAccumulatedRelationshipExpForLevel, RELATIONSHIP_EXP_TABLE } from "./relationship-level";
 
@@ -5,12 +6,15 @@ export type StudentFavoriteGift = {
   favorited: boolean;
   favoriteLevel: number;
   exp: number;
-  item: { uid: string; name: string; rarity: number };
+  item: { uid: string; name: string; nameLanguage?: GameTextLanguage; rarity: number };
 };
 
 export type RelationshipGiftQuantityBreakdown = {
   requiredQuantities: Record<string, number>;
-  breakdowns: Record<string, Array<{ studentUid: string; name: string; quantity: number }>>;
+  breakdowns: Record<
+    string,
+    Array<{ studentUid: string; name: string; nameLanguage?: GameTextLanguage; quantity: number }>
+  >;
 };
 
 // One of the eight fixed ways to fill the EXP that is still missing: a gift of one reaction level, a cafe visit, or a
@@ -75,7 +79,7 @@ export function getOwnedGiftPlanQuantities(
 }
 
 export function getRelationshipGiftQuantityBreakdown(
-  students: readonly { uid: string; name: string; items: Record<string, number> }[],
+  students: readonly { uid: string; name: string; nameLanguage?: GameTextLanguage; items: Record<string, number> }[],
 ): RelationshipGiftQuantityBreakdown {
   const requiredQuantities: Record<string, number> = {};
   const breakdowns: RelationshipGiftQuantityBreakdown["breakdowns"] = {};
@@ -83,7 +87,15 @@ export function getRelationshipGiftQuantityBreakdown(
     for (const [itemUid, quantity] of Object.entries(student.items)) {
       if (quantity <= 0) continue;
       requiredQuantities[itemUid] = (requiredQuantities[itemUid] ?? 0) + quantity;
-      breakdowns[itemUid] = [...(breakdowns[itemUid] ?? []), { studentUid: student.uid, name: student.name, quantity }];
+      breakdowns[itemUid] = [
+        ...(breakdowns[itemUid] ?? []),
+        {
+          studentUid: student.uid,
+          name: student.name,
+          ...(student.nameLanguage ? { nameLanguage: student.nameLanguage } : {}),
+          quantity,
+        },
+      ];
     }
   }
   for (const entries of Object.values(breakdowns)) {

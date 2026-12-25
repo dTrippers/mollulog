@@ -1,19 +1,23 @@
 import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { ChatBubbleOvalLeftEllipsisIcon } from "@heroicons/react/24/outline";
 import { Link } from "react-router";
+import { ContentNameWithIcon } from "~/components/v2/features/futures/ContentName";
 import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb";
 import { AttributeStripes } from "~/components/v2/features/students/AttributeStripes";
 import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { LiveDot } from "~/components/v2/primitives/LiveDot";
 import { TrailingIconText } from "~/components/v2/primitives/TrailingIconText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { formatOpenEndedStart } from "~/domain/futures/futures-view-model";
 import type { UtcIsoString } from "~/lib/date-time";
 import { formatInstant } from "~/lib/date-time";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { equipmentTypeLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
 import { equipmentCategoryImageUrl } from "~/models/assets";
 import {
   countDaysUntilStart,
@@ -21,6 +25,7 @@ import {
   type FavoriteEventOpinion,
   type FavoriteEventStudent,
 } from "./favorite-events";
+import { favoriteMessages } from "./favorite-messages";
 
 const NO_FAVORITE_LABEL = { visible: false, icon: "unfavorited", countText: null, accessibleName: "" } as const;
 const OPINION_PREVIEW_LENGTH = 50;
@@ -29,6 +34,7 @@ const OPINION_PREVIEW_LENGTH = 50;
 // equipment and artifact items they need, then the event's opinion summary.
 export function FavoriteEventCard({ event, now }: { event: FavoriteEvent; now: UtcIsoString }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
   const start = formatInstant(event.since, { timeZone, format: "YYYY/MM/DD" });
   const daysUntilStart = countDaysUntilStart(event.since, now, timeZone);
   const titleId = `favorite-event-${event.uid}`;
@@ -47,17 +53,26 @@ export function FavoriteEventCard({ event, now }: { event: FavoriteEvent; now: U
               )}
               {...getV2LinkTransitionProps("forward")}
             >
-              <TrailingIconText text={event.name}>
-                <ChevronRightIcon
-                  aria-hidden="true"
-                  className="ml-1 inline-block size-4 align-middle text-v2-fg-tertiary"
-                />
-              </TrailingIconText>
+              {event.nameSegments ? (
+                <ContentNameWithIcon name={event.name} segments={event.nameSegments}>
+                  <ChevronRightIcon
+                    aria-hidden="true"
+                    className="ml-1 inline-block size-4 align-middle text-v2-fg-tertiary"
+                  />
+                </ContentNameWithIcon>
+              ) : (
+                <TrailingIconText text={event.name}>
+                  <ChevronRightIcon
+                    aria-hidden="true"
+                    className="ml-1 inline-block size-4 align-middle text-v2-fg-tertiary"
+                  />
+                </TrailingIconText>
+              )}
             </Link>
           </h3>
           <p className="mt-1 text-xs tabular-nums text-v2-fg-secondary">
             {event.until === null
-              ? formatOpenEndedStart(start, event.contentType)
+              ? formatOpenEndedStart(start, event.contentType, language)
               : `${start} ~ ${formatInstant(event.until, { timeZone, format: "YYYY/MM/DD" })}`}
           </p>
         </div>
@@ -80,6 +95,9 @@ export function FavoriteEventCard({ event, now }: { event: FavoriteEvent; now: U
 }
 
 function FavoriteStudentRow({ student }: { student: FavoriteEventStudent }) {
+  const language = useSiteLanguage();
+  const t = favoriteMessages[language];
+  const equipmentNames: Partial<Record<string, string>> = gameTerms[language].equipmentType;
   const meta = [student.recruitmentLabel, student.school].filter((text): text is string => Boolean(text));
   const hasResources = student.equipments.length > 0 || student.artifactItems.length > 0;
 
@@ -89,6 +107,7 @@ function FavoriteStudentRow({ student }: { student: FavoriteEventStudent }) {
         <StudentThumb
           studentUid={student.uid}
           name={student.name}
+          nameLanguage={student.nameLanguage}
           variant={null}
           recruitmentLabel=""
           isNew={false}
@@ -108,21 +127,23 @@ function FavoriteStudentRow({ student }: { student: FavoriteEventStudent }) {
             )}
             {...getV2LinkTransitionProps("forward")}
           >
-            {student.name}
+            <span lang={student.nameLanguage}>{student.name}</span>
             <ChevronRightIcon aria-hidden="true" className="size-4 text-v2-fg-tertiary" />
           </Link>
         ) : (
-          <p className="text-sm font-semibold text-v2-fg">{student.name}</p>
+          <p className="text-sm font-semibold text-v2-fg" lang={student.nameLanguage}>
+            {student.name}
+          </p>
         )}
         {meta.length > 0 ? <p className="text-xs text-v2-fg-secondary">{meta.join(" · ")}</p> : null}
         <AttributeStripes attackType={student.attackType} defenseType={student.defenseType} role={student.role} />
         {hasResources ? (
-          <ul aria-label={`${student.name} 육성 재료`} className="flex flex-wrap gap-1.5 pt-0.5">
+          <ul aria-label={t.materials(student.name)} className="flex flex-wrap gap-1.5 pt-0.5">
             {student.equipments.map((equipment) => (
               <li key={`equipment-${equipment}`}>
                 <ResourceThumb
                   itemUid={equipment}
-                  name={equipmentTypeLocale[equipment] ?? equipment}
+                  name={equipmentNames[equipment] ?? equipment}
                   imageUrl={equipmentCategoryImageUrl(equipment)}
                   size="drop"
                   nameTooltip
@@ -142,11 +163,13 @@ function FavoriteStudentRow({ student }: { student: FavoriteEventStudent }) {
 }
 
 function OpinionSummary({ opinion }: { opinion: FavoriteEventOpinion }) {
+  const language = useSiteLanguage();
+  const t = favoriteMessages[language];
   if (opinion === null) {
     return (
       <p className="mt-v2-block-gap flex items-center gap-2 rounded-md bg-v2-inset px-3 py-2 text-sm text-v2-fg-disabled">
         <ChatBubbleOvalLeftEllipsisIcon className="size-4 shrink-0" aria-hidden="true" />
-        의견을 불러오지 못했어요
+        {t.opinionsFailed}
       </p>
     );
   }
@@ -162,18 +185,20 @@ function OpinionSummary({ opinion }: { opinion: FavoriteEventOpinion }) {
       <ChatBubbleOvalLeftEllipsisIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
       <span className="flex shrink-0 items-center gap-2">
         <span className="text-v2-fg-tertiary tabular-nums" aria-hidden="true">
-          {opinion.count.toLocaleString("ko-KR")}
+          {opinion.count.toLocaleString(NUMBER_LOCALES[language])}
         </span>
-        <span className="sr-only">의견 {opinion.count.toLocaleString("ko-KR")}개</span>
+        <span className="sr-only">
+          {t.opinionCount(opinion.count.toLocaleString(NUMBER_LOCALES[language]), opinion.count)}
+        </span>
         {opinion.hasRecentOpinion ? (
           <>
             <LiveDot />
-            <span className="sr-only">최근 3일 내 새 의견 있음</span>
+            <span className="sr-only">{t.recentOpinion}</span>
           </>
         ) : null}
       </span>
       <span className={cn("min-w-0 flex-1 truncate", preview ? "text-v2-fg" : "text-v2-fg-tertiary")}>
-        {preview ?? "남긴 의견이 없어요"}
+        {preview ? <ForeignText>{preview}</ForeignText> : t.noOpinion}
       </span>
     </p>
   );

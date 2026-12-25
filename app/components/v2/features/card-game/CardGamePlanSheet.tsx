@@ -4,6 +4,7 @@ import { IconButton } from "~/components/v2/primitives/IconButton";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { Sheet } from "~/components/v2/primitives/Sheet";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   type CardGameEvaluation,
   type CardGameFloor,
@@ -23,8 +24,9 @@ import {
   sweepsDoneOf,
   toggleGameDone,
 } from "~/domain/event-shop/card-game-plan";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { cardGameLocale } from "~/locales/ko";
+import { cardGameMessages } from "~/locales/event-shop-messages";
 import { CardGameProgressBar } from "./CardGameProgressBar";
 import { CardGameResourceThumb } from "./CardGameResource";
 import { CardGameShopStatus } from "./CardGameResultPanel";
@@ -52,8 +54,10 @@ export function CardGamePlanSheet({
   entryResource: CardGameResource;
   shopCurrency: CardGameResource | null;
 }) {
-  const t = cardGameLocale.sheet;
-  const planText = cardGameLocale.plan;
+  const language = useSiteLanguage();
+  const messages = cardGameMessages[language];
+  const t = messages.sheet;
+  const planText = messages.plan;
   const total = cardGameTotalProgress(floors);
   const full = hasFullClear(floors, plan);
   return (
@@ -66,12 +70,12 @@ export function CardGamePlanSheet({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-v2-divider pt-3 text-sm">
           <span className="tabular-nums">{t.runs(evaluation.runs)}</span>
           <span className="inline-flex items-center gap-1.5 tabular-nums">
-            <CardGameResourceThumb resource={entryResource} size="sm" name={cardGameLocale.result.entryName} />
-            {evaluation.entry.quantity.toLocaleString("ko-KR")}
+            <CardGameResourceThumb resource={entryResource} size="sm" name={messages.result.entryName} />
+            {evaluation.entry.quantity.toLocaleString(NUMBER_LOCALES[language])}
           </span>
           {shopCurrency ? (
             <span className="inline-flex items-center gap-1.5 tabular-nums">
-              <CardGameResourceThumb resource={shopCurrency} size="sm" name={cardGameLocale.result.shopCurrency} />
+              <CardGameResourceThumb resource={shopCurrency} size="sm" name={messages.result.shopCurrency} />
               <CardGameShopStatus short={evaluation.shopShort} required={evaluation.shopRequired} />
             </span>
           ) : null}
@@ -85,7 +89,9 @@ export function CardGamePlanSheet({
             {plan.games.map((game, index) => {
               const after = isAfterFullClear(plan.games, total, index);
               const label = planText.game(index + 1);
-              const valueText = after ? planText.afterFullClear : cardGameProgressLabel(floors, total, game.progress);
+              const valueText = after
+                ? planText.afterFullClear
+                : cardGameProgressLabel(floors, total, game.progress, language);
               const descriptionId = `card-game-settled-${index}`;
               return (
                 <div

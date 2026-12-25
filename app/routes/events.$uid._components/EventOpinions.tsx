@@ -1,23 +1,34 @@
 import { AdjustmentsHorizontalIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
-import { useSignIn } from "~/contexts/SignInProvider";
-import type { NestedComment } from "~/models/content";
-import type { ActionData as CommentActionData, CommentResponse } from "~/routes/api.contents.$uid.comments";
-import { useRecruitmentOpinionSetting } from "../futures._components/recruitment-opinion-setting";
+import type { CommentVisibility } from "~/components/v2/features/comments/CommentComposer";
+import { commentMessages } from "~/components/v2/features/comments/comments-messages";
 import { OpinionInlineList } from "~/components/v2/features/comments/OpinionInlineList";
 import { OpinionPreview } from "~/components/v2/features/comments/OpinionPreview";
 import { OpinionSheet } from "~/components/v2/features/comments/OpinionSheet";
 import { RecruitmentOpinionToggle } from "~/components/v2/features/comments/RecruitmentOpinionToggle";
+import { ContentName } from "~/components/v2/features/futures/ContentName";
 import { IconButton } from "~/components/v2/primitives/IconButton";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { Switch } from "~/components/v2/primitives/Switch";
+import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { ContentNameSegments } from "~/domain/english-content-name";
 import type { UtcIsoString } from "~/lib/date-time";
-import type { CommentVisibility } from "~/components/v2/features/comments/CommentComposer";
+import { defineMessages } from "~/lib/messages";
+import type { NestedComment } from "~/models/content";
+import type { ActionData as CommentActionData, CommentResponse } from "~/routes/api.contents.$uid.comments";
+import { useRecruitmentOpinionSetting } from "../futures._components/recruitment-opinion-setting";
+
+const messages = defineMessages({
+  ko: { settings: "모집 의견 표시 설정", opinions: "의견" },
+  en: { settings: "Recruitment opinion display settings", opinions: "Opinions" },
+});
 
 export function EventOpinions({
   eventUid,
   eventName,
+  eventNameSegments,
   isLive,
   initialComments,
   initialUnavailable,
@@ -29,6 +40,8 @@ export function EventOpinions({
 }: {
   eventUid: string;
   eventName: string;
+  // The runs of an English name, each marked with its own language.
+  eventNameSegments?: ContentNameSegments;
   isLive: boolean;
   initialComments: NestedComment[];
   initialUnavailable: boolean;
@@ -39,6 +52,9 @@ export function EventOpinions({
   // "inline" lists opinions on the page with the composer below them. "preview" shows a summary that opens the sheet.
   layout?: "preview" | "inline";
 }) {
+  const language = useSiteLanguage();
+  const t = commentMessages[language];
+  const text = messages[language];
   const { showSignIn } = useSignIn();
   const [comments, setComments] = useState(initialComments);
   const [unavailable, setUnavailable] = useState(initialUnavailable);
@@ -105,13 +121,13 @@ export function EventOpinions({
       <IconButton
         ref={settingsButtonRef}
         icon={AdjustmentsHorizontalIcon}
-        label="모집 의견 표시 설정"
+        label={text.settings}
         pressed={settingsOpen}
         onClick={() => setSettingsOpen((value) => !value)}
       />
       <Popover
         open={settingsOpen}
-        label="모집 의견 표시 설정"
+        label={text.settings}
         onClose={() => setSettingsOpen(false)}
         returnFocusRef={settingsButtonRef}
         className="w-72"
@@ -132,7 +148,7 @@ export function EventOpinions({
     onPin: (commentUid: string) => submit({ action: "pin", commentUid }),
     onUnpin: () => submit({ action: "unpin" }),
   };
-  const title = isLive ? "공식 방송 의견" : "이벤트 의견";
+  const title = isLive ? t.livestreamTitle : t.eventTitle;
   const loading = refreshFetcher.state === "loading";
 
   const sheet = (
@@ -141,6 +157,9 @@ export function EventOpinions({
       contentUid={eventUid}
       isLive={isLive}
       contentName={eventName.replaceAll("\n", " ")}
+      contentNameLabel={
+        eventNameSegments ? <ContentName name={eventName} segments={eventNameSegments} singleLine /> : undefined
+      }
       commentCount={unavailable ? null : comments.length}
       comments={comments}
       loading={loading}
@@ -162,7 +181,7 @@ export function EventOpinions({
     return (
       <>
         <OpinionInlineList
-          title="의견"
+          title={text.opinions}
           comments={comments}
           count={unavailable ? null : comments.length}
           now={now}
@@ -177,14 +196,15 @@ export function EventOpinions({
                 <Switch
                   id="event-opinion-hide-recruitment-inline"
                   layout="inline"
-                  label="모집 결과 숨기기"
+                  label={t.hideResults}
                   checked={setting.value}
                   disabled={setting.saving}
                   onCheckedChange={setting.toggle}
                 />
                 {setting.error ? (
                   <p role="alert" className="text-xs text-v2-danger">
-                    {setting.error}
+                    {/* The server writes its reason in Korean. */}
+                    {language === "ko" ? setting.error : t.saveFailed}
                   </p>
                 ) : null}
               </div>

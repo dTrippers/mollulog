@@ -1,4 +1,5 @@
 import { isInstantAfter, type UtcIsoString } from "~/lib/date-time";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
 
 // Timeline tags that grant free recruits, mapped to the number of free recruits each grants.
 // Every rule other than the count is the same for all of them.
@@ -15,7 +16,13 @@ function isFreeRecruitmentTag(tag: string): tag is FreeRecruitmentTag {
   return Object.hasOwn(FREE_RECRUITMENT_TAG_PULLS, tag);
 }
 
-export function getFreeRecruitmentNotice(freePulls: number) {
+export function getFreeRecruitmentNotice(freePulls: number, language: SiteLanguage = DEFAULT_SITE_LANGUAGE) {
+  if (language === "en") {
+    return {
+      label: "No Carry-Over",
+      description: `The ${freePulls} free pulls expire when the Pick-Up ends and do not carry over. Use them before then.`,
+    } as const;
+  }
   return {
     label: "이월 불가",
     description: `${freePulls}회 무료 모집은 픽업 기간 종료 시 소멸되며 이월되지 않아요. 기간 내 사용해주세요.`,
@@ -46,6 +53,17 @@ export const PICKUP_UNAVAILABLE_NOTICE = {
   label: "픽업 불가",
   description: "아래 학생은 픽업이 불가하며 다른 학생의 픽업에서 ‘픽뚫’로만 모집할 수 있어요.",
 } as const;
+
+export function getPickupUnavailableNotice(language: SiteLanguage = DEFAULT_SITE_LANGUAGE) {
+  if (language === "en") {
+    return {
+      label: "No Pick-Up",
+      description:
+        "These students have no Pick-Up here. You can only get them by chance while recruiting in another student's Pick-Up.",
+    } as const;
+  }
+  return PICKUP_UNAVAILABLE_NOTICE;
+}
 
 // The free recruits last only while every recruitment of the content is still open.
 // Returns the free recruit count still available, or 0 when there is none.

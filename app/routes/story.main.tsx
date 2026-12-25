@@ -8,28 +8,35 @@ import type {
 } from "react-router";
 import { useLoaderData, useRevalidator, useSearchParams } from "react-router";
 import { SectionTabs } from "~/components/v2/primitives/SectionTabs";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type MainStoryView, parseMainStoryView } from "~/domain/story";
 import { nowUtcIso, type UtcIsoString } from "~/lib/date-time";
+import type { GameText } from "~/lib/game-text";
 import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
+import { parseSiteAddress } from "~/lib/site-language";
 import type { MainStoryVolume } from "~/models/main-story";
-import { getKoreanMainStories } from "~/models/main-story.server";
+import { getEnglishNamedKoreanMainStories, getKoreanMainStories } from "~/models/main-story.server";
 import { MainStoryReleaseOrder, MainStoryReleaseOrderSkeleton } from "./story._components/MainStoryReleaseOrder";
 import { MainStoryStoryOrder, MainStoryStoryOrderSkeleton } from "./story._components/MainStoryStoryOrder";
 import { StoryEmptyState, StoryListReveal, StoryLoadFailure } from "./story._components/StoryParts";
+import { storyMessages } from "./story._components/story-messages";
 import { storyScreenMeta } from "./story._components/story-screens";
 
-export const meta: MetaFunction = () => storyScreenMeta("main");
+export const meta: MetaFunction = (args) => storyScreenMeta("main", args);
 
 export type MainStoryLoaderData =
-  | { status: "loaded"; mainStories: MainStoryVolume[]; now: UtcIsoString }
+  | { status: "loaded"; mainStories: MainStoryVolume<GameText | null>[]; now: UtcIsoString }
   | { status: "failed"; now: UtcIsoString };
 
-export const loader = async ({ context }: LoaderFunctionArgs): Promise<MainStoryLoaderData> => {
+export const loader = async ({ context, request }: LoaderFunctionArgs): Promise<MainStoryLoaderData> => {
   const { env, ctx } = context.cloudflare;
   const now = nowUtcIso();
   try {
-    const mainStories = await getKoreanMainStories(env, { ctx });
+    const english = parseSiteAddress(new URL(request.url).pathname).language === "en";
+    const mainStories = english
+      ? await getEnglishNamedKoreanMainStories(env, { ctx })
+      : await getKoreanMainStories(env, { ctx });
     return { status: "loaded", mainStories, now };
   } catch (error) {
     const errorContext = { route: "story.main.loader", operation: "main_stories" };
@@ -65,13 +72,18 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl
   return defaultShouldRevalidate;
 };
 
-const VIEW_TABS = [
-  { id: "story", label: "스토리순", icon: <BookOpenIcon className="size-4" aria-hidden="true" /> },
-  { id: "release", label: "공개순", icon: <CalendarIcon className="size-4" aria-hidden="true" /> },
-];
+const VIEW_ICONS = {
+  story: <BookOpenIcon className="size-4" aria-hidden="true" />,
+  release: <CalendarIcon className="size-4" aria-hidden="true" />,
+};
 
 export default function MainStoryScreen() {
   const data = useLoaderData() as MainStoryRouteData;
+  const t = storyMessages[useSiteLanguage()];
+  const tabs = [
+    { id: "story", label: t.storyOrder, icon: VIEW_ICONS.story },
+    { id: "release", label: t.releaseOrder, icon: VIEW_ICONS.release },
+  ];
   const [searchParams, setSearchParams] = useSearchParams();
   const view = parseMainStoryView(searchParams.get("view"));
   const setView = (next: string) => {
@@ -89,7 +101,7 @@ export default function MainStoryScreen() {
     <div className="@container min-w-0">
       {/* SectionTabs carries 0.5rem above and below; the padding makes the gap to the list 1rem. */}
       <div className="pb-2">
-        <SectionTabs label="메인 스토리 정렬 기준" items={VIEW_TABS} selectedId={view} onChange={setView} />
+        <SectionTabs label={t.sortLabel} items={tabs} selectedId={view} onChange={setView} />
       </div>
       <Suspense fallback={<MainStorySkeleton view={view} />}>
         <StoryListReveal animate={"pending" in data}>
@@ -103,11 +115,12 @@ export default function MainStoryScreen() {
 function MainStoryResolved({ data, view }: { data: MainStoryRouteData; view: MainStoryView }) {
   const resolved = "pending" in data ? use(data.pending) : data;
   const revalidator = useRevalidator();
+  const t = storyMessages[useSiteLanguage()];
   if (resolved.status === "failed") {
-    return <StoryLoadFailure title="메인 스토리를 불러오지 못했어요" onRetry={() => revalidator.revalidate()} />;
+    return <StoryLoadFailure title={t.main.failed} onRetry={() => revalidator.revalidate()} />;
   }
   if (resolved.mainStories.length === 0) {
-    return <StoryEmptyState>등록된 메인 스토리가 없어요</StoryEmptyState>;
+    return <StoryEmptyState>{t.main.empty}</StoryEmptyState>;
   }
   return view === "release" ? (
     <MainStoryReleaseOrder volumes={resolved.mainStories} now={resolved.now} />

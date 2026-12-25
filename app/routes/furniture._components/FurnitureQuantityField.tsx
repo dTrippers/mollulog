@@ -2,7 +2,9 @@ import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { furnitureMessages } from "./furniture-messages";
 import { getFurnitureQuantityAriaDescription } from "./furniture-state";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -25,6 +27,8 @@ export function FurnitureQuantityField({
   errorMessage,
   onChange,
 }: FurnitureQuantityFieldProps) {
+  const language = useSiteLanguage();
+  const t = furnitureMessages[language];
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -49,9 +53,7 @@ export function FurnitureQuantityField({
       const viewportHeight = window.innerHeight;
       const roomBelow = viewportHeight - margin - (anchor.bottom + gap);
       const fitsBelow = bubble.offsetHeight <= roomBelow;
-      const top = fitsBelow
-        ? anchor.bottom + gap
-        : Math.max(margin, anchor.top - gap - bubble.offsetHeight);
+      const top = fitsBelow ? anchor.bottom + gap : Math.max(margin, anchor.top - gap - bubble.offsetHeight);
       const maxLeft = Math.max(margin, viewportWidth - margin - bubble.offsetWidth);
       const left = Math.min(Math.max(anchor.left, margin), maxLeft);
       setPosition((prev) => (prev && prev.top === top && prev.left === left ? prev : { top, left }));
@@ -65,12 +67,12 @@ export function FurnitureQuantityField({
     };
   }, [showBubble, errorMessage]);
 
-  const ariaDescription = getFurnitureQuantityAriaDescription({ draftValue, errorMessage });
+  const ariaDescription = getFurnitureQuantityAriaDescription({ draftValue, errorMessage, language });
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-0.5 self-end">
       <label htmlFor={inputId} className="text-left text-xs leading-4 text-v2-fg-tertiary">
-        보유
+        {t.owned}
       </label>
       <div
         className="relative w-full min-w-0"
@@ -91,7 +93,7 @@ export function FurnitureQuantityField({
           onChange={(event) => onChange(event.currentTarget.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          aria-label={`${furnitureName} 보유 수량`}
+          aria-label={t.quantityLabel(furnitureName)}
           aria-description={ariaDescription}
           aria-invalid={errorMessage ? true : undefined}
           className={cn(errorMessage && "bg-v2-danger-subtle pr-6 pl-1.5")}

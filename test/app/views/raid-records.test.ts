@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { matchesRaidBossName } from "~/components/v2/features/raid-records/RaidSeasonSelect";
 import type { RaidRecord } from "~/domain/raid-record";
 import { Terrain } from "~/graphql/graphql";
+import { getEnglishRaidBossNames } from "~/models/raid";
 import { getRaidRecordSeasons, listRaidRecords, type RaidRecordSeason } from "~/models/raid-record";
 import { loadRaidRecordList, loadRaidRecordTable, toRaidRecordRowView } from "~/views/raid-records";
 
@@ -11,6 +13,7 @@ jest.mock("~/models/raid-record", () => ({
 }));
 jest.mock("~/models/raid-season.server", () => ({ findNumberedForecastRaidSeason: jest.fn() }));
 jest.mock("~/models/student", () => ({ getAllStudents: jest.fn() }));
+jest.mock("~/models/raid", () => ({ getEnglishRaidBossNames: jest.fn() }));
 
 const mockedListRaidRecords = jest.mocked(listRaidRecords);
 const mockedGetRaidRecordSeasons = jest.mocked(getRaidRecordSeasons);
@@ -120,6 +123,39 @@ describe("loadRaidRecordList", () => {
     ["elimination", 2],
   ] as const)("counts the ended seasons without a record (%s)", async (raidType, count) => {
     expect((await loadRaidRecordList(env, 1, "kr", raidType)).unrecordedPastSeasonCount).toBe(count);
+  });
+});
+
+describe("boss names on the English site", () => {
+  beforeEach(() => {
+    mockedListRaidRecords.mockResolvedValue([record()]);
+  });
+
+  it("shows the English name and keeps the Japanese and Korean ones for search", async () => {
+    jest.mocked(getEnglishRaidBossNames).mockResolvedValue([{ uid: "hod", name: "Hod", japaneseName: "ホド" }]);
+
+    const view = await loadRaidRecordList(env, 1, "kr", null, undefined, "en");
+
+    expect(view.rows[0].season.boss).toEqual({ uid: "hod", name: "Hod", searchNames: ["ホド", "호드"] });
+    expect(view.namesUnavailable).toBe(false);
+    for (const query of ["hod", "ホド", "호드"]) {
+      expect(matchesRaidBossName(view.rows[0].season.boss, query)).toBe(true);
+    }
+  });
+
+  it("says that the names could not be read and still finds the boss by its Korean one", async () => {
+    jest.mocked(getEnglishRaidBossNames).mockRejectedValue(new Error("failed"));
+
+    const view = await loadRaidRecordList(env, 1, "kr", null, undefined, "en");
+
+    expect(view.rows[0].season.boss).toEqual({ uid: "hod", name: "Name unavailable", searchNames: ["호드"] });
+    expect(view.namesUnavailable).toBe(true);
+  });
+
+  it("leaves the season as it is on a Korean page", async () => {
+    const view = await loadRaidRecordList(env, 1, "kr", null);
+
+    expect(view.rows[0].season.boss).toEqual({ uid: "hod", name: "호드" });
   });
 });
 

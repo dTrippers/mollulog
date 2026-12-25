@@ -1,0 +1,52 @@
+import type { ReactNode } from "react";
+import type { MetaArgs } from "react-router";
+import { useUntranslatedPage } from "~/contexts/SiteLanguageContext";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { isSitePathReady, withoutTrailingSlash } from "~/lib/site-language";
+import { navigationMenuMessages } from "./navigation/navigation-menu-messages";
+
+const menus = navigationMenuMessages.en.menus;
+
+// The English titles of the menu screens and the signed-in screens, for as long as their content is Korean. The heading of
+// the page and the title of the browser tab both come from here. A heading is replaced only when it is the Korean one
+// written here, so a name from the data, such as a furniture theme on the same path, stays as it is.
+const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
+  "/ai/recruit": { ko: "모집 추천 (β)", en: menus.recruitRecommendation.name },
+  "/chat": { ko: "AI 챗봇", en: menus.aiQuestion.name },
+  "/community": { ko: "피드", en: menus.communityFeed.name },
+  "/products/recruit-tickets": { ko: "상품 / 패키지", en: menus.products.name },
+  "/coupons": { ko: "쿠폰", en: menus.coupons.name },
+  "/scanner/resource": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
+  "/scanner/student": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
+  "/timelines/new": { ko: "공략/타임라인 작성", en: "New Strategy / Timeline" },
+  "/timelines": { ko: "공략/택틱 영상", en: menus.communityTimelines.name },
+  "/news": { ko: "업데이트 소식", en: menus.news.name },
+};
+
+/** The title to show for a page: its English one while only the title exists in English, and `title` otherwise. */
+export function usePageTitle(title: ReactNode): ReactNode {
+  const page = useUntranslatedPage();
+  if (!page) return title;
+  const known = ENGLISH_TITLES[withoutTrailingSlash(page.sitePath)];
+  return known && known.ko === title ? <span lang="en">{known.en}</span> : title;
+}
+
+/** A page title that is part of a larger heading. */
+export function PageTitleText({ children }: { children: string }) {
+  return usePageTitle(children);
+}
+
+/**
+ * The browser tab's title of a page, for its `meta`: `koreanTitle`, or the English title of the page's heading while only
+ * the title exists in English. Give `socialMeta` and the canonical link the Korean values, because they describe the Korean page.
+ */
+export function pageDocumentTitle(
+  koreanTitle: string,
+  { location, matches }: Pick<MetaArgs, "location" | "matches">,
+): string {
+  const language = metaSiteLanguage(matches);
+  if (isSitePathReady(location.pathname, language)) return koreanTitle;
+  const known = ENGLISH_TITLES[withoutTrailingSlash(location.pathname)];
+  if (!known) return koreanTitle;
+  return `${known.en} | ${SITE_NAMES.en}`;
+}

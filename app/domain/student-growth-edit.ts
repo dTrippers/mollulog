@@ -1,5 +1,7 @@
-import { EX_SKILL_MAX_LEVEL, getExSkillLevelError } from "./student-skill-configuration";
+import { defineMessages } from "../lib/messages";
+import type { SiteLanguage } from "../lib/site-language";
 import { ABILITY_RELEASE_MAX_LEVEL, EQUIPMENT_LEVEL_MAX_LEVEL, getWeaponLevelMaxByTier } from "./student-growth-state";
+import { EX_SKILL_MAX_LEVEL, getExSkillLevelError } from "./student-skill-configuration";
 
 // Both the batch registration and the bulk growth save take at most this many students at once.
 export const MAX_RECRUITED_STUDENT_BATCH_SIZE = 500;
@@ -59,6 +61,64 @@ export const STUDENT_GROWTH_EQUIPMENT_SLOTS = [
   tierField: StudentGrowthEditField;
   levelField: StudentGrowthEditField;
 }[];
+
+// The same names for the English site. The Korean label stays on the range, which other screens read directly.
+const ENGLISH_FIELD_LABELS: Record<StudentGrowthEditField, string> = {
+  tier: "Star Level",
+  level: "Student Level",
+  weaponLevel: "Exclusive Weapon Level",
+  bond: "Relationship Rank",
+  skillEx: "EX Skill",
+  skillNormal: "Basic Skill",
+  skillEnhanced: "Enhanced Skill",
+  skillSub: "Sub Skill",
+  equip1: "Equipment Slot 1 Tier",
+  equip2: "Equipment Slot 2 Tier",
+  equip3: "Equipment Slot 3 Tier",
+  equip1Level: "Equipment Slot 1 Level",
+  equip2Level: "Equipment Slot 2 Level",
+  equip3Level: "Equipment Slot 3 Level",
+  equipSpecial: "Unique Item",
+  abilityHp: "Max HP Talent Unlock",
+  abilityAtk: "ATK Talent Unlock",
+  abilityHeal: "Healing Talent Unlock",
+};
+
+export function studentGrowthFieldLabel(field: StudentGrowthEditField, language: SiteLanguage = "ko"): string {
+  return language === "en" ? ENGLISH_FIELD_LABELS[field] : STUDENT_GROWTH_EDIT_RANGES[field].label;
+}
+
+const validationMessages = defineMessages({
+  ko: {
+    integer: (label: string) => `${label}${topicParticle(label)} 정수로 입력해주세요.`,
+    tierRange: (initialTier: number, maxWeaponTier: number) =>
+      `성급은 ★${initialTier}부터 고유무기 ${maxWeaponTier}까지 선택해주세요.`,
+    weaponBeforeEquip: "고유무기 Lv는 고유무기를 장착한 뒤 입력할 수 있어요.",
+    weaponMax: (weaponTier: number, max: number) =>
+      `고유무기 ${weaponTier}단계에서는 고유무기 Lv를 ${max}까지 입력할 수 있어요.`,
+    abilityBeforeEquip: "능력 개방은 고유무기 장착 후 입력할 수 있어요.",
+    notApplicable: (label: string) => `${label}${topicParticle(label)} 이 학생에게 입력할 수 없어요.`,
+    equipmentUnknown: (slot: number) => `장비 ${slot} 정보를 확인하지 못했어요.`,
+    equipmentRange: (slot: number, min: number, max: number) =>
+      `장비 ${slot} Lv는 ${min}부터 ${max} 사이로 입력해주세요.`,
+    range: (label: string, min: number, max: number) =>
+      `${label}${topicParticle(label)} ${min}~${max} 사이로 입력해주세요.`,
+  },
+  en: {
+    integer: (label: string) => `${label} must be a whole number.`,
+    tierRange: (initialTier: number, maxWeaponTier: number) =>
+      `Choose a Star Level from ★${initialTier} to Exclusive Weapon ${maxWeaponTier}.`,
+    weaponBeforeEquip: "You can enter Exclusive Weapon Level after the Exclusive Weapon is equipped.",
+    weaponMax: (weaponTier: number, max: number) =>
+      `At Exclusive Weapon ${weaponTier}, Exclusive Weapon Level can be up to ${max}.`,
+    abilityBeforeEquip: "You can enter Talent Unlock after the Exclusive Weapon is equipped.",
+    notApplicable: (label: string) => `${label} can't be entered for this student.`,
+    equipmentUnknown: (slot: number) => `Couldn't check Equipment Slot ${slot}.`,
+    equipmentRange: (slot: number, min: number, max: number) =>
+      `Enter Equipment Slot ${slot} Level from ${min} to ${max}.`,
+    range: (label: string, min: number, max: number) => `Enter ${label} from ${min} to ${max}.`,
+  },
+});
 
 // What the student's catalog entry allows. The screen and the server read the same shape.
 export type StudentGrowthEditStudent = {
@@ -136,27 +196,27 @@ export function validateStudentGrowthEdit(
   values: StudentGrowthEditValues,
   student: StudentGrowthEditStudent,
   equipmentLimits: readonly StudentGrowthEquipmentLimit[],
+  language: SiteLanguage = "ko",
 ): StudentGrowthEditError[] {
+  const t = validationMessages[language];
   const errors: StudentGrowthEditError[] = [];
   for (const field of STUDENT_GROWTH_EDIT_FIELDS) {
     const value = values[field];
     if (value == null) continue;
     const range = STUDENT_GROWTH_EDIT_RANGES[field];
+    const label = studentGrowthFieldLabel(field, language);
     if (field === "skillEx") {
-      const message = getExSkillLevelError(value, student.exSkillMaxLevel);
+      const message = getExSkillLevelError(value, student.exSkillMaxLevel, language);
       if (message) errors.push({ field, message, max: student.exSkillMaxLevel ?? undefined });
       continue;
     }
     if (!Number.isInteger(value)) {
-      errors.push({ field, message: `${range.label}${topicParticle(range.label)} 정수로 입력해주세요.` });
+      errors.push({ field, message: t.integer(label) });
       continue;
     }
     if (field === "tier") {
       if (value < student.initialTier || value > range.max) {
-        errors.push({
-          field,
-          message: `성급은 ★${student.initialTier}부터 고유무기 ${range.max - 5}까지 선택해주세요.`,
-        });
+        errors.push({ field, message: t.tierRange(student.initialTier, range.max - 5) });
       }
       continue;
     }
@@ -166,43 +226,32 @@ export function validateStudentGrowthEdit(
         errors.push({
           field,
           max,
-          message:
-            max === 0
-              ? "고유무기 Lv는 고유무기를 장착한 뒤 입력할 수 있어요."
-              : `고유무기 ${(values.tier ?? 0) - 5}단계에서는 고유무기 Lv를 ${max}까지 입력할 수 있어요.`,
+          message: max === 0 ? t.weaponBeforeEquip : t.weaponMax((values.tier ?? 0) - 5, max),
         });
       }
       continue;
     }
     if (field === "abilityHp" || field === "abilityAtk" || field === "abilityHeal") {
       if (!isStudentGrowthFieldApplicable(field, student, values.tier)) {
-        if (value > 0) errors.push({ field, max: 0, message: "능력 개방은 고유무기 장착 후 입력할 수 있어요." });
+        if (value > 0) errors.push({ field, max: 0, message: t.abilityBeforeEquip });
         continue;
       }
     } else if (!isStudentGrowthFieldApplicable(field, student, values.tier)) {
-      errors.push({ field, message: `${range.label}${topicParticle(range.label)} 이 학생에게 입력할 수 없어요.` });
+      errors.push({ field, message: t.notApplicable(label) });
       continue;
     }
     const slot = STUDENT_GROWTH_EQUIPMENT_SLOTS.find((candidate) => candidate.levelField === field);
     if (slot) {
       const max = getEquipmentLevelMax(equipmentLimits, student.equipments[slot.index], values[slot.tierField]);
       if (max == null) {
-        errors.push({ field, message: `장비 ${slot.index + 1} 정보를 확인하지 못했어요.` });
+        errors.push({ field, message: t.equipmentUnknown(slot.index + 1) });
       } else if (value < range.min || value > max) {
-        errors.push({
-          field,
-          max,
-          message: `장비 ${slot.index + 1} Lv는 ${range.min}부터 ${max} 사이로 입력해주세요.`,
-        });
+        errors.push({ field, max, message: t.equipmentRange(slot.index + 1, range.min, max) });
       }
       continue;
     }
     if (value < range.min || value > range.max) {
-      errors.push({
-        field,
-        max: range.max,
-        message: `${range.label}${topicParticle(range.label)} ${range.min}~${range.max} 사이로 입력해주세요.`,
-      });
+      errors.push({ field, max: range.max, message: t.range(label, range.min, range.max) });
     }
   }
   return errors;

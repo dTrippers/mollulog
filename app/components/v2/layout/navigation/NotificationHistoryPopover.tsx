@@ -4,7 +4,9 @@ import { Link, useLocation } from "react-router";
 import { Button } from "~/components/v2/primitives/Button";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { NotificationHistoryItem, NotificationHistoryResponse } from "~/domain/notification-history";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../styles";
 
@@ -28,8 +30,36 @@ type ReadResponse = {
   unreadCount: number;
 };
 
-const LOAD_ERROR_MESSAGE = "알림을 불러오지 못했어요";
-const READ_ERROR_MESSAGE = "읽음 처리하지 못했어요";
+const messages = defineMessages({
+  ko: {
+    title: "알림",
+    settings: "알림 설정",
+    loadFailed: "알림을 불러오지 못했어요",
+    readFailed: "읽음 처리하지 못했어요",
+    openLabel: (unreadCount: number) => `알림, 읽지 않은 알림 ${unreadCount}개, 열기`,
+    closeLabel: (unreadCount: number) => `알림, 읽지 않은 알림 ${unreadCount}개, 닫기`,
+    retry: "다시 시도",
+    empty: "도착한 알림이 없어요",
+    list: "최근 알림",
+    loadedCount: (count: number) => `최근 알림 ${count}개를 불러왔어요`,
+    loading: "알림 불러오는 중",
+    unread: "읽지 않음",
+  },
+  en: {
+    title: "Notifications",
+    settings: "Notification Settings",
+    loadFailed: "Couldn't load notifications",
+    readFailed: "Couldn't mark notifications as read",
+    openLabel: (unreadCount: number) => `Open notifications (${unreadCount} unread)`,
+    closeLabel: (unreadCount: number) => `Close notifications (${unreadCount} unread)`,
+    retry: "Try again",
+    empty: "No notifications yet",
+    list: "Recent notifications",
+    loadedCount: (count: number) => (count === 1 ? "Loaded 1 notification" : `Loaded ${count} notifications`),
+    loading: "Loading notifications",
+    unread: "Unread",
+  },
+});
 
 export function shouldCloseNotificationPopoverOnFocusOut(
   root: Pick<Node, "contains">,
@@ -45,6 +75,7 @@ export default function NotificationHistoryPopover({
   isOpen: controlledIsOpen,
   onOpenChange,
 }: NotificationHistoryPopoverProps) {
+  const t = messages[useSiteLanguage()];
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const requestIdRef = useRef(0);
@@ -166,7 +197,7 @@ export default function NotificationHistoryPopover({
         });
         const body: unknown = await response.json().catch(() => null);
         if (!response.ok || !isReadResponse(body)) {
-          throw new Error(READ_ERROR_MESSAGE);
+          throw new Error(t.readFailed);
         }
 
         if (requestIdRef.current === requestId) {
@@ -174,11 +205,11 @@ export default function NotificationHistoryPopover({
         }
       } catch {
         if (requestIdRef.current === requestId) {
-          setReadError(READ_ERROR_MESSAGE);
+          setReadError(t.readFailed);
         }
       }
     },
-    [onUnreadCountChange],
+    [onUnreadCountChange, t],
   );
 
   const loadNotifications = useCallback(async () => {
@@ -193,7 +224,7 @@ export default function NotificationHistoryPopover({
       const response = await fetch("/api/notifications", { credentials: "same-origin" });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok || !isNotificationHistoryResponse(body)) {
-        throw new Error(LOAD_ERROR_MESSAGE);
+        throw new Error(t.loadFailed);
       }
 
       if (requestIdRef.current !== requestId) {
@@ -210,9 +241,9 @@ export default function NotificationHistoryPopover({
         return;
       }
       setLoadState("error");
-      setLoadError(LOAD_ERROR_MESSAGE);
+      setLoadError(t.loadFailed);
     }
-  }, [markSnapshotRead]);
+  }, [markSnapshotRead, t]);
 
   useEffect(() => {
     if (isOpen) {
@@ -227,8 +258,7 @@ export default function NotificationHistoryPopover({
     }
   }, [locationKey, setIsOpen]);
 
-  const unreadLabel = unreadCount === 1 ? "읽지 않은 알림 1개" : `읽지 않은 알림 ${unreadCount}개`;
-  const triggerLabel = `알림, ${unreadLabel}, ${isOpen ? "닫기" : "열기"}`;
+  const triggerLabel = isOpen ? t.closeLabel(unreadCount) : t.openLabel(unreadCount);
 
   return (
     <div ref={rootRef} className="relative shrink-0">
@@ -265,7 +295,7 @@ export default function NotificationHistoryPopover({
         <div
           id={popoverId}
           role="dialog"
-          aria-label="알림"
+          aria-label={t.title}
           className={cn(
             "fixed z-layer-navigation-menu flex flex-col overflow-hidden rounded-lg bg-v2-popover-surface shadow-v2-popover backdrop-blur-md",
             position ? "opacity-100" : "pointer-events-none opacity-0",
@@ -282,10 +312,10 @@ export default function NotificationHistoryPopover({
           }
         >
           <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3">
-            <h2 className="text-base font-semibold text-v2-fg">알림</h2>
+            <h2 className="text-base font-semibold text-v2-fg">{t.title}</h2>
             <Link
               to="/notifications"
-              aria-label="알림 설정"
+              aria-label={t.settings}
               className={cn(
                 "inline-flex size-9 shrink-0 items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
                 v2FocusRing,
@@ -304,18 +334,18 @@ export default function NotificationHistoryPopover({
                 className="m-3 items-center"
                 action={
                   <Button size="sm" variant="text" onClick={() => void loadNotifications()}>
-                    다시 시도
+                    {t.retry}
                   </Button>
                 }
               >
-                {loadError ?? LOAD_ERROR_MESSAGE}
+                {loadError ?? t.loadFailed}
               </StatusNotice>
             ) : null}
             {loadState === "loaded" && notifications.length === 0 ? (
-              <p className="px-2 py-8 text-center text-sm text-v2-fg-secondary">도착한 알림이 없어요</p>
+              <p className="px-2 py-8 text-center text-sm text-v2-fg-secondary">{t.empty}</p>
             ) : null}
             {loadState === "loaded" && notifications.length > 0 ? (
-              <ul className="space-y-1" aria-label="최근 알림">
+              <ul className="space-y-1" aria-label={t.list}>
                 {notifications.map((notification) => (
                   <NotificationHistoryRow
                     key={notification.uid}
@@ -334,15 +364,16 @@ export default function NotificationHistoryPopover({
         </div>
       ) : null}
       <span className="sr-only" role="status" aria-live="polite">
-        {loadState === "loaded" ? `최근 알림 ${notifications.length}개를 불러왔어요` : ""}
+        {loadState === "loaded" ? t.loadedCount(notifications.length) : ""}
       </span>
     </div>
   );
 }
 
 function NotificationHistoryLoading() {
+  const t = messages[useSiteLanguage()];
   return (
-    <div className="space-y-v2-list-gap" role="status" aria-label="알림 불러오는 중">
+    <div className="space-y-v2-list-gap" role="status" aria-label={t.loading}>
       {["first", "second", "third", "fourth"].map((key) => (
         <div key={key} className="rounded-md px-3 py-3" aria-hidden="true">
           <div className="flex items-center justify-between gap-3">
@@ -364,6 +395,7 @@ function NotificationHistoryRow({
   notification: NotificationHistoryItem;
   onAction: () => void;
 }) {
+  const t = messages[useSiteLanguage()];
   return (
     <li className="rounded-md px-3 py-3 text-sm text-v2-fg">
       <div className="flex items-start justify-between gap-3">
@@ -374,7 +406,7 @@ function NotificationHistoryRow({
           <span className={cn("truncate", notification.isUnread ? "font-semibold" : "font-medium")}>
             {notification.typeLabel}
           </span>
-          {notification.isUnread ? <span className="sr-only">읽지 않음</span> : null}
+          {notification.isUnread ? <span className="sr-only">{t.unread}</span> : null}
         </div>
         <time
           dateTime={notification.deliveredAt}

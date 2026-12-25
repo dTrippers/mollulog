@@ -1,3 +1,5 @@
+import { parseSiteAddress } from "./site-language";
+
 export type RouteMatchLike = {
   id: string;
   params: Record<string, unknown>;
@@ -109,7 +111,7 @@ export function getRememberedRoutePattern(value: string | undefined) {
   try {
     const url = new URL(value, window.location.origin);
     if (url.origin !== window.location.origin) return undefined;
-    return routePatternsByPath.get(url.pathname);
+    return routePatternsByPath.get(parseSiteAddress(url.pathname).sitePath);
   } catch {
     return undefined;
   }

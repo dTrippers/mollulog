@@ -15,6 +15,7 @@ import {
   SHOW_LINK_RAID_TYPES,
   TIMELINE_ONLY_CONTENT_TYPES,
 } from "~/models/content-rules";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
 import { formatOpenEndedStart, isReleaseDatedContentType } from "./futures-view-model";
 
 export type FutureRecruitmentTableRecruitment = {
@@ -113,7 +114,9 @@ export function formatAuxiliaryContentPeriodLabel({
   rowUntil,
   timeZone,
   contentType,
+  language = DEFAULT_SITE_LANGUAGE,
 }: {
+  language?: SiteLanguage;
   contentStartAt: UtcIsoString;
   contentEndAt: UtcIsoString | null;
   contentEndless: boolean;
@@ -133,7 +136,8 @@ export function formatAuxiliaryContentPeriodLabel({
     }
 
     if (isReleaseDatedContentType(contentType)) {
-      return formatOpenEndedStart(formatInstant(contentStartAt, { timeZone, format: "MM/DD" }), contentType);
+      const start = formatInstant(contentStartAt, { timeZone, format: "MM/DD" });
+      return formatOpenEndedStart(start, contentType, language);
     }
     return formatInstant(contentStartAt, { timeZone, format: "MM/DD HH:mm" });
   }
@@ -143,7 +147,8 @@ export function formatAuxiliaryContentPeriodLabel({
   }
 
   const since = formatInstant(contentStartAt, { timeZone, format: "MM/DD HH:mm" });
-  const until = contentEndAt ? formatInstant(contentEndAt, { timeZone, format: "MM/DD HH:mm" }) : "미정";
+  const undecided = language === "en" ? "TBD" : "미정";
+  const until = contentEndAt ? formatInstant(contentEndAt, { timeZone, format: "MM/DD HH:mm" }) : undecided;
   return `${since} ~ ${until}`;
 }
 

@@ -15,10 +15,18 @@ import {
   getStudentDirectoryFilterOptions,
   type StudentDirectoryFilterState,
 } from "~/domain/student-directory";
+import { gameTextValue } from "~/lib/game-text";
+import { SITE_LANGUAGES, type SiteLanguage } from "~/lib/site-language";
 import type { StudentDirectoryStudent } from "~/models/student-directory";
 
 export const MAX_STUDENT_DIRECTORY_COOKIE_SIZE = 2048;
 export const STUDENT_DIRECTORY_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
+
+/**
+ * Where the cookie keeps the chosen outfits of each language. An outfit is known by its name, which differs between the
+ * languages, so each language reads and writes its own choice and carries the other one along.
+ */
+const COSTUME_KEYS = { ko: "costumes", en: "costumesEn" } as const satisfies Record<SiteLanguage, string>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -78,7 +86,8 @@ export function normalizeStudentDirectoryFilterState(
 ): StudentDirectoryFilterState {
   if (!isRecord(value)) return { ...defaultStudentDirectoryFilterState };
   const migratedValue = migrateLegacyStudentDirectoryFilterState(value);
-  const options = getStudentDirectoryFilterOptions(students);
+  // Only the values are read, which are the same in every language.
+  const options = getStudentDirectoryFilterOptions(students, "ko");
   const terrain = isRecord(migratedValue.terrain) ? migratedValue.terrain : {};
   const equipmentSlots = Array.isArray(migratedValue.equipmentSlots) ? migratedValue.equipmentSlots : [];
   return {
@@ -91,7 +100,7 @@ export function normalizeStudentDirectoryFilterState(
     schools: filterValues(migratedValue.schools, options.schools.map(({ value: school }) => school)),
     clubUids: filterValues(migratedValue.clubUids, options.clubUids),
     unaffiliatedClub: migratedValue.unaffiliatedClub === true,
-    costumes: filterValues(migratedValue.costumes, options.costumes),
+    costumes: filterValues(migratedValue.costumes, options.costumes.map((costume) => gameTextValue(costume))),
     baseCostume: migratedValue.baseCostume === true,
     positions: filterValues(migratedValue.positions, STUDENT_DIRECTORY_POSITIONS),
     terrain: {
@@ -121,31 +130,55 @@ export function normalizeStudentDirectoryFilterState(
   };
 }
 
-export function readStudentDirectoryFilterStateFromCookie(
-  cookieHeader: string | null,
-  cookieName: string,
-  students: StudentDirectoryStudent[],
-): StudentDirectoryFilterState {
+function readCookieValue(cookieHeader: string | null, cookieName: string): unknown {
   const encoded = cookieHeader
     ?.split(";")
     .map((cookie) => cookie.trim())
     .find((cookie) => cookie.startsWith(`${cookieName}=`))
     ?.slice(cookieName.length + 1);
-  if (!encoded || encoded.length > MAX_STUDENT_DIRECTORY_COOKIE_SIZE) return { ...defaultStudentDirectoryFilterState };
+  if (!encoded || encoded.length > MAX_STUDENT_DIRECTORY_COOKIE_SIZE) return null;
   try {
-    return normalizeStudentDirectoryFilterState(JSON.parse(decodeURIComponent(encoded)), students);
+    return JSON.parse(decodeURIComponent(encoded));
   } catch {
-    return { ...defaultStudentDirectoryFilterState };
+    return null;
   }
+}
+
+export function readStudentDirectoryFilterStateFromCookie(
+  cookieHeader: string | null,
+  cookieName: string,
+  students: StudentDirectoryStudent[],
+  language: SiteLanguage,
+): StudentDirectoryFilterState {
+  const stored = readCookieValue(cookieHeader, cookieName);
+  if (!isRecord(stored)) return { ...defaultStudentDirectoryFilterState };
+  return normalizeStudentDirectoryFilterState({ ...stored, costumes: stored[COSTUME_KEYS[language]] }, students);
+}
+
+/** The outfits chosen in the other languages, as the cookie has them. Only their own directory can check the names. */
+function readOtherCostumes(cookieHeader: string, cookieName: string, language: SiteLanguage): Record<string, string[]> {
+  const stored = readCookieValue(cookieHeader, cookieName);
+  if (!isRecord(stored)) return {};
+  return Object.fromEntries(
+    SITE_LANGUAGES.filter((other) => other !== language).flatMap((other) => {
+      const costumes = stored[COSTUME_KEYS[other]];
+      const names = Array.isArray(costumes) ? costumes.filter((name): name is string => typeof name === "string") : [];
+      return names.length > 0 ? [[COSTUME_KEYS[other], names]] : [];
+    }),
+  );
 }
 
 export function serializeStudentDirectoryFilterStateCookie(
   state: StudentDirectoryFilterState,
   students: StudentDirectoryStudent[],
+  language: SiteLanguage = "ko",
+  otherCostumes: Record<string, string[]> = {},
 ): string | null {
   try {
-    const { search: _search, ...persisted } = normalizeStudentDirectoryFilterState(state, students);
-    const serialized = encodeURIComponent(JSON.stringify(persisted));
+    const { search: _search, costumes, ...persisted } = normalizeStudentDirectoryFilterState(state, students);
+    const serialized = encodeURIComponent(
+      JSON.stringify({ ...persisted, [COSTUME_KEYS[language]]: costumes, ...otherCostumes }),
+    );
     return serialized.length <= MAX_STUDENT_DIRECTORY_COOKIE_SIZE ? serialized : null;
   } catch {
     return null;
@@ -156,9 +189,12 @@ export function writeStudentDirectoryFilterStateCookie(
   cookieName: string,
   state: StudentDirectoryFilterState,
   students: StudentDirectoryStudent[],
+  language: SiteLanguage,
 ): void {
   if (typeof document === "undefined") return;
-  const serialized = serializeStudentDirectoryFilterStateCookie(state, students);
+  // Read at the time of writing, so a choice made in a tab of the other language since this page loaded is kept too.
+  const otherCostumes = readOtherCostumes(document.cookie, cookieName, language);
+  const serialized = serializeStudentDirectoryFilterStateCookie(state, students, language, otherCostumes);
   if (!serialized) return;
   const secure = typeof location !== "undefined" && location.protocol === "https:" ? "; Secure" : "";
   try {

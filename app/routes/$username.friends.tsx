@@ -2,10 +2,13 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { SectionTabs } from "~/components/v2/primitives/SectionTabs";
-import { socialMeta } from "~/lib/seo";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { metaSiteLanguage, socialMeta } from "~/lib/seo";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { getFollowershipLists } from "~/models/followership";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { FriendList, type FriendTab } from "./$username.friends._components/FriendList";
+import { friendMessages } from "./$username.friends._components/friend-messages";
 
 export const loader = async ({ params, context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
@@ -14,9 +17,10 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   return getFollowershipLists(env, sensei.id, currentUser?.id, { ctx });
 };
 
-export const meta: MetaFunction = ({ params, location }) => {
-  const title = `${params.username || ""} - 친구 목록 | 몰루로그`.trim();
-  return [{ title }, ...socialMeta({ title, pathname: location.pathname })];
+export const meta: MetaFunction = ({ params, location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const title = friendMessages[language].metaTitle(params.username || "");
+  return [{ title }, ...socialMeta({ title, pathname: location.pathname, language })];
 };
 
 // The tab lives in the URL (`?tab=followers`), so the profile's follower link and a reload land on the same list.
@@ -24,19 +28,21 @@ export default function UserFriends() {
   const { following, followers } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab: FriendTab = searchParams.get("tab") === "followers" ? "followers" : "following";
+  const language = useSiteLanguage();
+  const t = friendMessages[language];
 
   return (
     <section aria-labelledby="friends-title" className="@container flex flex-col gap-v2-block-gap">
       <h2 id="friends-title" className="text-base font-bold text-v2-fg">
-        친구 목록
+        {t.title}
       </h2>
       <SectionTabs
-        label="친구 목록 구분"
+        label={t.tabsLabel}
         selectedId={tab}
         onChange={(id) => setSearchParams({ tab: id })}
         items={[
-          { id: "following", label: `팔로잉 ${following.length.toLocaleString("en-US")}` },
-          { id: "followers", label: `팔로워 ${followers.length.toLocaleString("en-US")}` },
+          { id: "following", label: t.following(following.length.toLocaleString(NUMBER_LOCALES[language])) },
+          { id: "followers", label: t.followers(followers.length.toLocaleString(NUMBER_LOCALES[language])) },
         ]}
       />
       <FriendList tab={tab} senseis={tab === "followers" ? followers : following} />

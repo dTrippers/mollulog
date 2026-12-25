@@ -1,4 +1,5 @@
 import { type PointerEvent, useRef } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   getOddsBins,
   probabilityObtainedBy,
@@ -8,6 +9,7 @@ import {
 import { cn } from "~/lib/utils";
 import { formatCount, getAxisTicks, getProbabilityTicks } from "./simulator-format";
 import { useElementWidth } from "./simulator-hooks";
+import { simulatorMessages } from "./simulator-messages";
 
 const PULLS_PER_BIN = 10;
 const MARGIN = { left: 34, right: 10, top: 14, bottom: 20 };
@@ -36,7 +38,7 @@ export function OddsCurve({
   pullsMade,
   onCursorChange,
   height = 140,
-  ariaLabel = "모집 횟수별 목표 학생을 모두 얻을 확률",
+  ariaLabel,
   coloredToCursor = false,
 }: {
   odds: RecruitmentOdds;
@@ -54,6 +56,7 @@ export function OddsCurve({
    */
   coloredToCursor?: boolean;
 }) {
+  const t = simulatorMessages[useSiteLanguage()];
   const { ref, width } = useChartWidth();
   const dragging = useRef(false);
   const plotWidth = width - MARGIN.left - MARGIN.right;
@@ -91,7 +94,7 @@ export function OddsCurve({
       viewBox={`0 0 ${width} ${height}`}
       height={height}
       role="img"
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t.curveLabel}
       className={cn(
         "mt-2.5 block w-full overflow-visible select-none",
         onCursorChange && "cursor-ew-resize touch-pan-y",
@@ -172,7 +175,9 @@ export function OddsCurve({
             y={MARGIN.top + 8}
             textAnchor={madeLabelOnLeft ? "end" : "start"}
           >
-            지금 {formatCount(pullsMade)}회
+            {t.nowBefore}
+            {formatCount(pullsMade)}
+            {t.nowAfter}
           </text>
         </>
       ) : null}
@@ -205,6 +210,8 @@ export function PositionHistogram({
   /** The pull at which the run obtained its last target; null while it has not. */
   completedAt: number | null;
 }) {
+  const language = useSiteLanguage();
+  const t = simulatorMessages[language];
   const { ref, width } = useChartWidth();
   const height = 120;
   const plotWidth = width - MARGIN.left - MARGIN.right;
@@ -253,11 +260,17 @@ export function PositionHistogram({
       viewBox={`0 0 ${width} ${height}`}
       height={height}
       role="img"
-      aria-label="필요한 모집 횟수의 분포"
+      aria-label={t.distributionLabel}
       className="mt-2.5 block w-full overflow-visible"
     >
-      <text className={axisTextClassName} x={MARGIN.left - 6} y={MARGIN.top - 2} textAnchor="end">
-        확률
+      {/* The English word is wider than the margin of the tick labels, so it starts at the left edge instead. */}
+      <text
+        className={axisTextClassName}
+        x={language === "ko" ? MARGIN.left - 6 : 0}
+        y={MARGIN.top - 2}
+        textAnchor={language === "ko" ? "end" : "start"}
+      >
+        {t.probability}
       </text>
       {getProbabilityTicks(tallest).map((probability) => (
         <g key={probability}>
@@ -337,9 +350,9 @@ export function PositionHistogram({
         />
       ) : null}
       {completedAt !== null
-        ? marker(Math.min(completedAt, axisMax), `${formatCount(completedAt)}회`, "hit")
+        ? marker(Math.min(completedAt, axisMax), t.pulls(formatCount(completedAt)), "hit")
         : pullsMade > 0
-          ? marker(Math.min(pullsMade, axisMax), `${formatCount(pullsMade)}회`, "now")
+          ? marker(Math.min(pullsMade, axisMax), t.pulls(formatCount(pullsMade)), "now")
           : null}
     </svg>
   );

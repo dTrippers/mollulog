@@ -1,11 +1,14 @@
 import type { Attack, Defense } from "~/graphql/graphql";
 import type { UtcIsoString } from "~/lib/date-time";
+import type { GameTextLanguage } from "~/lib/game-text";
 import type { Role } from "~/models/content.d";
 
 // Student lookups, level limits and party slot views for the 2.0 season screens.
 
 export type RaidPartyStudentInfo = {
   name: string;
+  /** Set when the name is not in the language of the page. */
+  nameLanguage?: GameTextLanguage;
   altNames?: string[];
   attackType: Attack;
   defenseType: Defense;
@@ -94,6 +97,8 @@ export function getMaxLevelAt(date: UtcIsoString | Date): number {
 export type PartySlotView = {
   uid: string | null;
   name: string | null;
+  /** Set when the name is not in the language of the page. */
+  nameLanguage?: GameTextLanguage;
   attackType?: Attack | null;
   defenseType?: Defense | null;
   role?: Role | null;
@@ -143,6 +148,7 @@ function slotView(
   return {
     uid,
     name: student?.name ?? null,
+    ...(student?.nameLanguage ? { nameLanguage: student.nameLanguage } : {}),
     attackType: student?.attackType ?? null,
     defenseType: student?.defenseType ?? null,
     role: student?.role ?? null,

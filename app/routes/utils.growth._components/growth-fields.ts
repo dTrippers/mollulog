@@ -1,5 +1,7 @@
 import { EX_SKILL_MAX_LEVEL, getExSkillLevelError } from "~/domain/student-skill-configuration";
-import { EQUIPMENT_TYPE_LABELS } from "~/domain/growth-resource";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
 import {
   ABILITY_RELEASE_MAX_LEVEL,
   getWeaponLevelMaxByTier,
@@ -133,16 +135,61 @@ export const GROWTH_TABS: GrowthTab[] = [
   { key: "ability", label: "능력 개방", groups: ["ability"] },
 ];
 
-export function cellLabel(cell: GrowthCell): string {
-  if (cell.kind === "tier") return "성급";
-  if (cell.kind === "relationship") return "인연";
-  return cell.field.label;
+// The English texts of the fields, groups and tabs above, which hold the Korean ones. Column names are short, because
+// a column is as wide as its number; `name` is the full one.
+const ENGLISH_FIELDS: Record<CurrentFieldKey, { label: string; name: string }> = {
+  level: { label: "Lv", name: "Level" },
+  weaponLevel: { label: "Wpn", name: "Exclusive Weapon Level" },
+  skillEx: { label: "EX", name: "EX Skill" },
+  skillNormal: { label: "Basic", name: "Basic Skill" },
+  skillEnhanced: { label: "Enh.", name: "Enhanced Skill" },
+  skillSub: { label: "Sub", name: "Sub Skill" },
+  equip1: { label: "1", name: "Equipment Slot 1 Tier" },
+  equip2: { label: "2", name: "Equipment Slot 2 Tier" },
+  equip3: { label: "3", name: "Equipment Slot 3 Tier" },
+  equipSpecial: { label: "Unique Item", name: "Unique Item" },
+  abilityHp: { label: "HP", name: "Talent Unlock Max HP" },
+  abilityAtk: { label: "ATK", name: "Talent Unlock ATK" },
+  abilityHeal: { label: "Heal", name: "Talent Unlock Healing" },
+};
+
+const ENGLISH_GROUP_LABELS: Record<GrowthGroupKey, string> = {
+  basic: "Basics",
+  skill: "Skills",
+  equipment: "Equipment Tier",
+  gear: "Unique Item",
+  ability: "Talent Unlock",
+};
+
+const ENGLISH_TAB_LABELS: Record<GrowthTab["key"], string> = {
+  basic: "Basics",
+  skill: "Skills",
+  equipment: "Equipment",
+  ability: "Talents",
+};
+
+export function groupLabel(group: GrowthGroup, language: SiteLanguage = "ko"): string {
+  return language === "en" ? ENGLISH_GROUP_LABELS[group.key] : group.label;
 }
 
-export function cellName(cell: GrowthCell): string {
-  if (cell.kind === "tier") return "성급";
-  if (cell.kind === "relationship") return "인연 랭크";
-  return cell.field.name;
+export function tabLabel(tab: GrowthTab, language: SiteLanguage = "ko"): string {
+  return language === "en" ? ENGLISH_TAB_LABELS[tab.key] : tab.label;
+}
+
+export function fieldName(definition: FieldDefinition, language: SiteLanguage = "ko"): string {
+  return language === "en" ? ENGLISH_FIELDS[definition.key].name : definition.name;
+}
+
+export function cellLabel(cell: GrowthCell, language: SiteLanguage = "ko"): string {
+  if (cell.kind === "tier") return language === "en" ? "Star" : "성급";
+  if (cell.kind === "relationship") return language === "en" ? "Rank" : "인연";
+  return language === "en" ? ENGLISH_FIELDS[cell.field.key].label : cell.field.label;
+}
+
+export function cellName(cell: GrowthCell, language: SiteLanguage = "ko"): string {
+  if (cell.kind === "tier") return language === "en" ? "Star Level" : "성급";
+  if (cell.kind === "relationship") return language === "en" ? "Relationship Rank" : "인연 랭크";
+  return fieldName(cell.field, language);
 }
 
 export function cellKey(cell: GrowthCell): string {
@@ -202,17 +249,38 @@ export function getFieldMax(
   return isWeaponLevelField(key) ? getWeaponLevelMaxByTier(tier) : fallbackMax;
 }
 
+const validationMessages = defineMessages({
+  ko: {
+    abilityNeedsWeapon: "능력 개방은 고유무기 장착 후 입력할 수 있어요",
+    targetAbilityNeedsWeapon: "능력 개방 목표값은 고유무기 장착 후 입력할 수 있어요",
+    range: (name: string, min: number, max: number) => `${name}은(는) ${min}부터 ${max} 사이만 입력할 수 있어요`,
+    targetRange: (name: string, min: number, max: number) =>
+      `${name} 목표값은 ${min}부터 ${max} 사이만 입력할 수 있어요`,
+  },
+  en: {
+    abilityNeedsWeapon: "Talent Unlock needs the Exclusive Weapon.",
+    targetAbilityNeedsWeapon: "A Talent Unlock target needs the Exclusive Weapon.",
+    range: (name: string, min: number, max: number) => `${name} must be between ${min} and ${max}.`,
+    targetRange: (name: string, min: number, max: number) => `The ${name} target must be between ${min} and ${max}.`,
+  },
+});
+
 export function getClientValidationError(
   values: GrowthValues,
   currentTier: number,
   targetTier: number | null,
   exSkillMaxLevel?: number | null,
+  language: SiteLanguage = "ko",
 ): string | null {
-  for (const { key, targetKey, name, min, max } of fieldDefinitions) {
+  const t = validationMessages[language];
+  for (const definition of fieldDefinitions) {
+    const { key, targetKey, min, max } = definition;
     const current = values[key];
     const target = values[targetKey];
     if (key === "skillEx") {
-      const error = getExSkillLevelError(current, exSkillMaxLevel) ?? getExSkillLevelError(target, exSkillMaxLevel);
+      const error =
+        getExSkillLevelError(current, exSkillMaxLevel, language) ??
+        getExSkillLevelError(target, exSkillMaxLevel, language);
       if (error) return error;
       continue;
     }
@@ -220,20 +288,20 @@ export function getClientValidationError(
     const effectiveTargetTier = targetTier ?? currentTier;
     const targetMax = getFieldMax(targetKey, max, effectiveTargetTier) ?? max;
     if (isAbilityReleaseField(key) && isFieldDisabledByTier(key, currentTier) && (current ?? 0) > 0) {
-      return "능력 개방은 고유무기 장착 후 입력할 수 있어요";
+      return t.abilityNeedsWeapon;
     }
     if (
       isAbilityReleaseField(targetKey) &&
       isFieldDisabledByTier(targetKey, effectiveTargetTier) &&
       (target ?? 0) > 0
     ) {
-      return "능력 개방 목표값은 고유무기 장착 후 입력할 수 있어요";
+      return t.targetAbilityNeedsWeapon;
     }
     if (current != null && (current < min || current > currentMax)) {
-      return `${name}은(는) ${min}부터 ${currentMax} 사이만 입력할 수 있어요`;
+      return t.range(fieldName(definition, language), min, currentMax);
     }
     if (target != null && (target < min || target > targetMax)) {
-      return `${name} 목표값은 ${min}부터 ${targetMax} 사이만 입력할 수 있어요`;
+      return t.targetRange(fieldName(definition, language), min, targetMax);
     }
   }
   return null;
@@ -254,6 +322,10 @@ export function normalizeTargetValuesForTier(values: GrowthValues, tier: number)
 }
 
 // The equipment part names, such as 신발 · 헤어핀 · 시계, for the equipment tier columns.
-export function getEquipmentLabels(student: Pick<GrowthStudent, "equipments">): [string, string, string] {
-  return [0, 1, 2].map((index) => EQUIPMENT_TYPE_LABELS[student.equipments[index]] ?? "") as [string, string, string];
+export function getEquipmentLabels(
+  student: Pick<GrowthStudent, "equipments">,
+  language: SiteLanguage = "ko",
+): [string, string, string] {
+  const names = gameTerms[language].equipmentType;
+  return [0, 1, 2].map((index) => names[student.equipments[index]] ?? "") as [string, string, string];
 }

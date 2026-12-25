@@ -10,17 +10,9 @@ import {
   type ConfirmRankTarget,
 } from "~/components/v2/features/raid-records/ConfirmRankDialog";
 import {
-  formatRaidClearResult,
-  formatRaidDifficulty,
-  formatRaidRank,
-  formatRaidScore,
-  formatRankConfirmAt,
-  RAID_RECORD_RAID_TYPE_LABEL,
-  RAID_RECORD_SERVER_LABEL,
-} from "~/components/v2/features/raid-records/raid-record-format";
-import {
   DefenseTypeLabel,
   RaidBossBackdrop,
+  RaidBossName,
   RaidRankTierBadge,
   RaidRankTierSummary,
   RaidSeasonMeta,
@@ -33,10 +25,20 @@ import {
   RaidRecordTrendChart,
   type RaidRecordTrendPoint,
 } from "~/components/v2/features/raid-records/RaidRecordTrendChart";
+import {
+  formatRaidClearResult,
+  formatRaidDifficulty,
+  formatRaidRank,
+  formatRaidScore,
+  formatRankConfirmAt,
+  raidRecordServerLabel,
+  raidRecordTypeLabel,
+} from "~/components/v2/features/raid-records/raid-record-format";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { Select } from "~/components/v2/primitives/Select";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import {
   countRaidRankTiers,
@@ -46,22 +48,80 @@ import {
   type RaidRecordRaidType,
   type RaidRecordServer,
 } from "~/domain/raid-record";
+import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
-import { socialMeta } from "~/lib/seo";
+import { metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { confirmRaidRecordRank } from "~/models/raid-record";
 import { loadRaidRecordList, type RaidRecordRowView } from "~/views/raid-records";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
-import { parseRaidRecordListScope } from "./$username.raids._components/raid-record-list-query";
 import { useUserLayout } from "./$username._components/user-layout";
+import { parseRaidRecordListScope } from "./$username.raids._components/raid-record-list-query";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
-export const meta: MetaFunction = ({ params, location }) => {
-  const title = `${params.username || ""} - 총력전·대결전 기록 | 몰루로그`.trim();
-  const description = `${params.username} 선생님의 총력전·대결전 시즌별 점수와 순위를 확인해 보세요`;
+const messages = defineMessages({
+  ko: {
+    pageTitle: "총력전·대결전 기록",
+    description: (username: string) => `${username} 선생님의 총력전·대결전 시즌별 점수와 순위를 확인해 보세요`,
+    invalidRequest: "요청을 확인하지 못했어요.",
+    rankRequired: "순위를 입력해 주세요.",
+    notFound: "기록을 찾을 수 없어요.",
+    saveFailed: "저장하지 못했어요. 다시 시도해 주세요.",
+    all: "전체",
+    server: "서버",
+    raid: "레이드",
+    tableEntry: "표로 입력",
+    addRecord: "기록 추가",
+    noRecordsFor: (server: string, raidType: string | null) =>
+      `${server} ${raidType ? `${raidType} ` : ""}기록이 없어요`,
+    noRecords: "기록이 없어요",
+    raidRecords: (raidType: string) => `${raidType} 기록`,
+    provisionalRank: (rank: string) => `잠정 ${rank}`,
+    seasonUnavailable: "이 기록의 시즌 정보를 확인하지 못했어요.",
+    unrecorded: (count: number) => `아직 기록하지 않은 지난 시즌 ${count.toLocaleString("ko-KR")}개`,
+    enterRank: "순위 입력",
+    noRank: "순위 없음",
+    confirmRank: "순위 확정하기",
+    confirmsAt: (at: string) => `${at} 확정`,
+  },
+  en: {
+    pageTitle: "Total / Grand Assault Records",
+    description: (username: string) =>
+      `See Sensei ${username}'s Total Assault and Grand Assault scores and ranks by season.`,
+    invalidRequest: "Couldn't read the request.",
+    rankRequired: "Enter a rank.",
+    notFound: "Record not found.",
+    saveFailed: "Couldn't save. Please try again.",
+    all: "All",
+    server: "Server",
+    raid: "Raid",
+    tableEntry: "Table entry",
+    addRecord: "Add record",
+    noRecordsFor: (server: string, raidType: string | null) =>
+      `No ${raidType ? `${raidType} ` : ""}records for the ${server} yet.`,
+    noRecords: "No records yet.",
+    raidRecords: (raidType: string) => `${raidType} records`,
+    provisionalRank: (rank: string) => `Provisional ${rank}`,
+    seasonUnavailable: "Couldn't check this record's season.",
+    unrecorded: (count: number) =>
+      count === 1 ? "1 past season without a record" : `${count.toLocaleString("en-US")} past seasons without a record`,
+    enterRank: "Enter rank",
+    noRank: "No rank",
+    confirmRank: "Confirm rank",
+    confirmsAt: (at: string) => `Confirms ${at}`,
+  },
+});
+
+export const meta: MetaFunction = ({ params, location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const text = messages[language];
+  const title = `${params.username || ""} - ${text.pageTitle} | ${SITE_NAMES[language]}`.trim();
+  const description = text.description(params.username ?? "");
   return [
     { title },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
   ];
 };
 
@@ -70,7 +130,8 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const currentUser = await getActiveSensei(env, request, ctx);
   const sensei = await getRouteSensei(env, params, currentUser?.id, { ctx });
   const { server, raidType } = parseRaidRecordListScope(new URL(request.url).searchParams);
-  const list = await loadRaidRecordList(env, sensei.id, server, raidType, ctx);
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const list = await loadRaidRecordList(env, sensei.id, server, raidType, ctx, language);
   return { ...list, isOwner: currentUser?.id === sensei.id };
 };
 
@@ -85,10 +146,12 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
     return data({ error: "Forbidden" }, { status: 403 });
   }
 
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const text = messages[language];
   const formData = await request.formData();
   const uid = formData.get("uid");
   if (formData.get("intent") !== "confirm-rank" || typeof uid !== "string" || uid === "") {
-    return data({ ok: false, uid: "", error: "요청을 확인하지 못했어요." } satisfies ConfirmRankActionData, {
+    return data({ ok: false, uid: "", error: text.invalidRequest } satisfies ConfirmRankActionData, {
       status: 400,
     });
   }
@@ -97,21 +160,23 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
     rank = parseRaidRecordRank(formData.get("rank"));
   } catch (error) {
     if (!(error instanceof InvalidRaidRecordError)) throw error;
-    return data({ ok: false, uid, error: error.message } satisfies ConfirmRankActionData, { status: 400 });
+    return data({ ok: false, uid, error: error.messageFor(language) } satisfies ConfirmRankActionData, {
+      status: 400,
+    });
   }
   if (rank === null) {
-    return data({ ok: false, uid, error: "순위를 입력해 주세요." } satisfies ConfirmRankActionData, { status: 400 });
+    return data({ ok: false, uid, error: text.rankRequired } satisfies ConfirmRankActionData, { status: 400 });
   }
   try {
     const record = await confirmRaidRecordRank(env, currentUser.id, uid, rank, { ctx });
     if (!record) {
-      return data({ ok: false, uid, error: "기록을 찾을 수 없어요." } satisfies ConfirmRankActionData, {
+      return data({ ok: false, uid, error: text.notFound } satisfies ConfirmRankActionData, {
         status: 404,
       });
     }
   } catch (error) {
     getLogger(env, ctx, { route: "$username.raids" }).error("Raid record rank confirm failed", error, { uid });
-    return data({ ok: false, uid, error: "저장하지 못했어요. 다시 시도해 주세요." } satisfies ConfirmRankActionData, {
+    return data({ ok: false, uid, error: text.saveFailed } satisfies ConfirmRankActionData, {
       status: 500,
     });
   }
@@ -128,16 +193,11 @@ type RaidFilter = RaidRecordRaidType | "all";
 
 const RAID_FILTER_OPTIONS: readonly RaidFilter[] = ["all", "total_assault", "elimination"];
 
-const RAID_FILTER_LABEL: Record<RaidFilter, string> = { all: "전체", ...RAID_RECORD_RAID_TYPE_LABEL };
-
-const SERVER_OPTIONS = [
-  { value: "kr", label: RAID_RECORD_SERVER_LABEL.kr },
-  { value: "jp", label: RAID_RECORD_SERVER_LABEL.jp },
-] as const;
-
 export default function UserRaidRecords() {
-  const { server, raidType, counts, rows, unavailableRecords, unrecordedPastSeasonCount, isOwner } =
+  const { server, raidType, counts, rows, unavailableRecords, unrecordedPastSeasonCount, isOwner, namesUnavailable } =
     useLoaderData<typeof loader>();
+  const language = useSiteLanguage();
+  const text = messages[language];
   const { username, setMobileActions } = useUserLayout();
   const [, setSearchParams] = useSearchParams();
   const timeZone = useDisplayTimeZone();
@@ -152,12 +212,12 @@ export default function UserRaidRecords() {
     if (!isOwner) return;
     setMobileActions({
       links: [
-        { key: "table", title: "표로 입력", Icon: TableCellsIcon, to: tableLink, transition: "forward" },
-        { key: "new", title: "기록 추가", Icon: PlusIcon, to: newLink, transition: "forward" },
+        { key: "table", title: text.tableEntry, Icon: TableCellsIcon, to: tableLink, transition: "forward" },
+        { key: "new", title: text.addRecord, Icon: PlusIcon, to: newLink, transition: "forward" },
       ],
     });
     return () => setMobileActions(null);
-  }, [isOwner, setMobileActions, tableLink, newLink]);
+  }, [isOwner, setMobileActions, tableLink, newLink, text]);
 
   const filter: RaidFilter = raidType ?? "all";
   const changeScope = (next: { server?: RaidRecordServer; filter?: RaidFilter }) => {
@@ -180,6 +240,7 @@ export default function UserRaidRecords() {
                 raidType: row.season.raidType,
                 seasonIndex: row.season.seasonIndex,
                 bossName: row.season.boss.name,
+                bossNameLang: row.season.boss.nameLanguage,
                 startAt: row.season.startAt,
                 score: row.totalScore,
                 rank: row.rank,
@@ -204,30 +265,36 @@ export default function UserRaidRecords() {
   );
   const hasTier = Object.values(tierCounts).some((count) => count > 0);
 
-  const raidLabel = raidType ? RAID_RECORD_RAID_TYPE_LABEL[raidType] : null;
+  const raidLabel = raidType ? raidRecordTypeLabel(raidType, language) : null;
+  const serverOptions = (["kr", "jp"] as const).map((value) => ({
+    value,
+    label: raidRecordServerLabel(value, language),
+  }));
   const empty = rows.length === 0 && unavailableRecords.length === 0;
 
   return (
     <section aria-labelledby="raid-records-title" className="flex flex-col gap-v2-block-gap">
       <h2 id="raid-records-title" className="sr-only">
-        총력전·대결전 기록
+        {text.pageTitle}
       </h2>
+      {namesUnavailable ? <NamesUnavailableNotice /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <Select
-          label="서버"
+          label={text.server}
           value={server}
-          options={SERVER_OPTIONS}
+          options={serverOptions}
           onChange={(value) => changeScope({ server: value })}
         />
         <SegmentedControl
-          label="레이드"
+          label={text.raid}
+          wrap
           value={filter}
           onChange={(value) => changeScope({ filter: value })}
           options={RAID_FILTER_OPTIONS.map((option) => ({
             value: option,
             label: (
               <>
-                {RAID_FILTER_LABEL[option]}
+                {option === "all" ? text.all : raidRecordTypeLabel(option, language)}
                 <span className="text-xs font-medium text-v2-fg-tertiary tabular-nums">{counts[option]}</span>
               </>
             ),
@@ -237,11 +304,11 @@ export default function UserRaidRecords() {
           <div className="ml-auto hidden items-center gap-2 @min-[48rem]/page-available:flex">
             <Link to={tableLink} className={v2ButtonClassName({ variant: "secondary" })}>
               <TableCellsIcon className="size-4" aria-hidden="true" />
-              표로 입력
+              {text.tableEntry}
             </Link>
             <Link to={newLink} className={v2ButtonClassName({ variant: "primary" })}>
               <PlusIcon className="size-4" aria-hidden="true" />
-              기록 추가
+              {text.addRecord}
             </Link>
           </div>
         ) : null}
@@ -256,23 +323,26 @@ export default function UserRaidRecords() {
           {isOwner ? (
             <>
               <p className="text-sm font-semibold text-v2-fg">
-                {RAID_RECORD_SERVER_LABEL[server]} {raidLabel ? `${raidLabel} ` : ""}기록이 없어요
+                {text.noRecordsFor(raidRecordServerLabel(server, language), raidLabel)}
               </p>
               <div className="mt-3 flex justify-center gap-2">
                 <Link to={tableLink} className={v2ButtonClassName({ variant: "secondary" })}>
-                  표로 입력
+                  {text.tableEntry}
                 </Link>
                 <Link to={newLink} className={v2ButtonClassName({ variant: "primary" })}>
-                  기록 추가
+                  {text.addRecord}
                 </Link>
               </div>
             </>
           ) : (
-            <p className="text-sm font-semibold text-v2-fg">기록이 없어요</p>
+            <p className="text-sm font-semibold text-v2-fg">{text.noRecords}</p>
           )}
         </div>
       ) : (
-        <ul aria-label={raidLabel ? `${raidLabel} 기록` : "총력전·대결전 기록"} className="@container flex flex-col gap-1.5">
+        <ul
+          aria-label={raidLabel ? text.raidRecords(raidLabel) : text.pageTitle}
+          className="@container flex flex-col gap-1.5"
+        >
           {rows.map((row) => (
             <RaidRecordRow
               key={row.uid}
@@ -286,7 +356,13 @@ export default function UserRaidRecords() {
                   uid: row.uid,
                   rank: row.rank ?? 0,
                   season: row.season,
-                  summary: `${[RAID_RECORD_RAID_TYPE_LABEL[row.season.raidType], `#${row.season.seasonIndex}`, row.season.boss.name].filter(Boolean).join(" ")} · ${RAID_RECORD_SERVER_LABEL[row.season.server]} · 잠정 ${formatRaidRank(row.rank ?? 0)}`,
+                  summary: (
+                    <>
+                      {raidRecordTypeLabel(row.season.raidType, language)} #{row.season.seasonIndex}{" "}
+                      <RaidBossName boss={row.season.boss} /> · {raidRecordServerLabel(row.season.server, language)} ·{" "}
+                      {text.provisionalRank(formatRaidRank(row.rank ?? 0, language))}
+                    </>
+                  ),
                 })
               }
             />
@@ -295,7 +371,7 @@ export default function UserRaidRecords() {
             <li key={record.uid} className="rounded-lg bg-v2-surface px-4 py-3.5">
               <p className="text-sm font-semibold text-v2-fg tabular-nums">#{record.seasonIndex}</p>
               <p role="alert" className="mt-0.5 text-xs text-v2-danger">
-                이 기록의 시즌 정보를 확인하지 못했어요.
+                {text.seasonUnavailable}
               </p>
             </li>
           ))}
@@ -304,16 +380,16 @@ export default function UserRaidRecords() {
 
       {isOwner && !empty && unrecordedPastSeasonCount > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-v2-surface px-4 py-3">
-          <p className="text-sm text-v2-fg-secondary tabular-nums">
-            아직 기록하지 않은 지난 시즌 {unrecordedPastSeasonCount.toLocaleString("ko-KR")}개
-          </p>
+          <p className="text-sm text-v2-fg-secondary tabular-nums">{text.unrecorded(unrecordedPastSeasonCount)}</p>
           <Link to={tableLink} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
-            표로 입력
+            {text.tableEntry}
           </Link>
         </div>
       ) : null}
 
-      {isOwner ? <ConfirmRankDialog target={confirmTarget} action={`/@${username}/raids?index`} onClose={closeConfirm} /> : null}
+      {isOwner ? (
+        <ConfirmRankDialog target={confirmTarget} action={`/@${username}/raids?index`} onClose={closeConfirm} />
+      ) : null}
     </section>
   );
 }
@@ -340,10 +416,12 @@ function RaidRecordRow({
   timeZone: string;
   onConfirm: () => void;
 }) {
+  const language = useSiteLanguage();
   const { season } = row;
   const elimination = season.raidType === "elimination";
   const single = row.scores[0];
-  const clearResult = !elimination && single ? formatRaidClearResult(single.difficulty, single.clearTimeMs) : null;
+  const clearResult =
+    !elimination && single ? formatRaidClearResult(single.difficulty, single.clearTimeMs, language) : null;
   const titleId = `raid-record-${row.uid}`;
 
   return (
@@ -365,6 +443,7 @@ function RaidRecordRow({
                 seasonIndex={season.seasonIndex}
                 counterpartSeasonIndex={season.counterpartSeasonIndex}
                 bossName={season.boss.name}
+                bossNameLang={season.boss.nameLanguage}
                 ongoing={season.ongoing}
               />
             </span>
@@ -383,7 +462,7 @@ function RaidRecordRow({
         </div>
         <div className="min-w-0 @min-[40rem]:text-right">
           <p className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem] font-bold text-v2-fg tabular-nums @min-[40rem]:justify-end">
-            {formatRaidScore(row.totalScore)}
+            {formatRaidScore(row.totalScore, language)}
           </p>
           {clearResult ? <p className="text-xs text-v2-fg-secondary tabular-nums">{clearResult}</p> : null}
         </div>
@@ -410,8 +489,8 @@ function RaidRecordRow({
                   <span className="text-v2-fg-disabled">–</span>
                 ) : (
                   <>
-                    <span className="text-v2-fg">{formatRaidScore(entry.score)}</span>
-                    {entry.difficulty ? <span>{formatRaidDifficulty(entry.difficulty)}</span> : null}
+                    <span className="text-v2-fg">{formatRaidScore(entry.score, language)}</span>
+                    {entry.difficulty ? <span>{formatRaidDifficulty(entry.difficulty, language)}</span> : null}
                   </>
                 )}
               </span>
@@ -441,6 +520,8 @@ function RankCell({
   onConfirm: () => void;
   editTo: string;
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   if (row.rank === null) {
     return isOwner ? (
       <>
@@ -449,11 +530,11 @@ function RankCell({
           to={editTo}
           className={v2ButtonClassName({ variant: "secondary", size: "sm", className: "pointer-events-auto" })}
         >
-          순위 입력
+          {text.enterRank}
         </Link>
       </>
     ) : (
-      <span className="text-sm font-medium text-v2-fg-tertiary">순위 없음</span>
+      <span className="text-sm font-medium text-v2-fg-tertiary">{text.noRank}</span>
     );
   }
   return (
@@ -465,17 +546,17 @@ function RankCell({
           seasonIndex={row.season.seasonIndex}
           rank={row.rank}
         />
-        {formatRaidRank(row.rank)}
+        {formatRaidRank(row.rank, language)}
         <RankStatusPill status={row.rankStatus} className="hidden @min-[40rem]:inline-flex" />
       </span>
       {isOwner && row.canConfirmRank ? (
         <Button size="sm" className="pointer-events-auto" onClick={onConfirm}>
-          순위 확정하기
+          {text.confirmRank}
         </Button>
       ) : null}
       {isOwner && row.rankStatus === "provisional" && !row.canConfirmRank && row.season.rankConfirmAt ? (
         <span className="text-xs text-v2-fg-tertiary tabular-nums">
-          {formatRankConfirmAt(row.season.rankConfirmAt, timeZone)} 확정
+          {text.confirmsAt(formatRankConfirmAt(row.season.rankConfirmAt, timeZone, language))}
         </span>
       ) : null}
     </>

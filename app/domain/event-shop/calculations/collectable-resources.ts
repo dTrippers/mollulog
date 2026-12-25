@@ -1,13 +1,19 @@
 import type { CollectableResource, MinigameConfig, ShopResource, Stage } from "~/domain/event-shop";
 import { ResourceTypeEnum } from "~/graphql/graphql";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
 import type { ClueSearchExchange } from "../clue-search";
 import { getTreasureHuntCellCostResources } from "../treasure-hunt";
+
+// Named when the game data has no name for a payment resource.
+const messages = defineMessages({ ko: { currency: "재화" }, en: { currency: "Currency" } });
 
 type BuildCollectableResourcesInput = {
   shopResources: ShopResource[];
   stages: Stage[];
   minigameConfig: MinigameConfig | null;
   clueSearchExchange: ClueSearchExchange | null;
+  language?: SiteLanguage;
 };
 
 // Collectable resources are the event currencies the planner farms: shop payments, stage coin drops, minigame
@@ -19,6 +25,7 @@ export function buildCollectableResources({
   stages,
   minigameConfig,
   clueSearchExchange,
+  language = "ko",
 }: BuildCollectableResourcesInput): CollectableResource[] {
   const items: CollectableResource[] = [];
   const add = (item: CollectableResource) => {
@@ -53,7 +60,7 @@ export function buildCollectableResources({
       add({
         type: payment.resourceType,
         uid: payment.resourceUid,
-        name: payment.resourceName ?? "재화",
+        name: payment.resourceName ?? messages[language].currency,
         imageUrl: payment.imageUrl,
         forPayment: false,
       });
@@ -70,7 +77,13 @@ export function buildCollectableResources({
     if (clueSearchExchange?.supported && clueSearchExchange.clueUids.includes(resourceUid)) {
       continue;
     }
-    add({ type: resourceType, uid: resourceUid, name: resourceName ?? "재화", imageUrl, forPayment: false });
+    add({
+      type: resourceType,
+      uid: resourceUid,
+      name: resourceName ?? messages[language].currency,
+      imageUrl,
+      forPayment: false,
+    });
   }
 
   if (clueSearchExchange?.supported && clueSearchExchange.pointResource) {

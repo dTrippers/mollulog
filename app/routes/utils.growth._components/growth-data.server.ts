@@ -1,4 +1,5 @@
-import type { StudentGearData } from "~/domain/growth-resource";
+import type { StudentGearData, StudentGrowthResourceRequirements } from "~/domain/growth-resource";
+import type { SiteLanguage } from "~/lib/site-language";
 import { getStudentGearData, getStudentGrowthResourceRequirements } from "~/models/growth-resource";
 import { getGrowthPlannerSortOrder } from "~/models/planner-state";
 import { getRecruitedStudents, type RecruitedStudent } from "~/models/recruited-student";
@@ -9,6 +10,7 @@ import {
   getStudentGrowthWithMetadata,
   type StudentGrowthWithMetadata,
 } from "~/models/student-growth";
+import { loadEnglishResourceNaming, loadEnglishStudentNaming, withResourceNames } from "~/views/planner-names";
 import { listAvailableGrowthStudents } from "./growth-available-students";
 import type {
   DeferredGrowthLayoutLoaderData,
@@ -21,7 +23,56 @@ type GrowthDataLoadOptions = {
   logger?: {
     error(message: string, error?: unknown, context?: Record<string, unknown>): void;
   };
+  /** The language of the page; names are in Korean without it. */
+  language?: SiteLanguage;
 };
+
+// The English names of the planner's students and resources. A Korean page reads its names with the data itself.
+async function loadPlannerNaming(env: Env, { logger, language }: GrowthDataLoadOptions) {
+  if (language !== "en") return null;
+  let namesUnavailable = false;
+  const onError = (error: unknown) => {
+    namesUnavailable = true;
+    logger?.error("Failed to load English planner names", error);
+  };
+  const [student, resource] = await Promise.all([
+    loadEnglishStudentNaming(env, onError),
+    loadEnglishResourceNaming(env, onError),
+  ]);
+  return { student, resource, namesUnavailable };
+}
+
+type PlannerNaming = NonNullable<Awaited<ReturnType<typeof loadPlannerNaming>>>;
+
+function withStudentName<Row extends { uid: string; name: string }>(row: Row, naming: PlannerNaming | null): Row {
+  if (!naming) return row;
+  const { name, nameLanguage } = naming.student(row.uid, [row.name]);
+  return { ...row, name, ...(nameLanguage ? { nameLanguage } : {}) };
+}
+
+function withRequirementNames(
+  requirements: StudentGrowthResourceRequirements,
+  naming: PlannerNaming | null,
+): StudentGrowthResourceRequirements {
+  if (!naming) return requirements;
+  return {
+    ...requirements,
+    items: withResourceNames(
+      requirements.items.map((item) => ({ ...item, name: item.name ?? "" })),
+      naming.resource,
+    ),
+  };
+}
+
+function withRequirementsByStudentNames(
+  requirements: GrowthResourceRequirementsByStudent,
+  naming: PlannerNaming | null,
+): GrowthResourceRequirementsByStudent {
+  if (!naming) return requirements;
+  return Object.fromEntries(
+    Object.entries(requirements).map(([uid, value]) => [uid, withRequirementNames(value, naming)]),
+  );
+}
 
 type GrowthPlannerCoreData = {
   managedStudents: Array<Omit<GrowthStudent, "resourceRequirements">>;
@@ -93,12 +144,13 @@ export async function loadStudentRow(
   studentUid: string,
   options: GrowthDataLoadOptions & { includeResourceRequirements?: boolean } = {},
 ): Promise<GrowthStudent | null> {
-  const [growth, relationship, recruitedStudents, allStudentsMap, gearDataMap] = await Promise.all([
+  const [growth, relationship, recruitedStudents, allStudentsMap, gearDataMap, naming] = await Promise.all([
     getStudentGrowthWithMetadata(env, userId, studentUid),
     getRelationshipLevel(env, userId, studentUid),
     getRecruitedStudents(env, userId),
     getAllStudentsMap(env, true),
     getStudentGearData(env, [studentUid]),
+    loadPlannerNaming(env, options),
   ]);
 
   const student = allStudentsMap[studentUid];
@@ -129,8 +181,9 @@ export async function loadStudentRow(
     : null;
 
   return {
-    ...base,
-    resourceRequirements,
+    ...withStudentName(base, naming),
+    ...(naming?.namesUnavailable ? { namesUnavailable: true } : {}),
+    resourceRequirements: resourceRequirements && withRequirementNames(resourceRequirements, naming),
   };
 }
 
@@ -229,17 +282,40 @@ function withResourceRequirements(
   }));
 }
 
+// The students of both lists under the names of the page.
+function withPlannerNames(coreData: GrowthPlannerCoreData, naming: PlannerNaming | null) {
+  if (!naming) {
+    return { managedStudents: coreData.managedStudents, availableStudents: coreData.availableStudents };
+  }
+  return {
+    managedStudents: coreData.managedStudents.map((student) => withStudentName(student, naming)),
+    // The add search also finds a student by the Korean and Japanese names.
+    availableStudents: coreData.availableStudents.map((student) => {
+      const { name, nameLanguage, searchNames } = naming.student(student.uid, [student.name, ...student.altNames]);
+      return { uid: student.uid, name, ...(nameLanguage ? { nameLanguage } : {}), altNames: searchNames };
+    }),
+    ...(naming.namesUnavailable ? { namesUnavailable: true } : {}),
+  };
+}
+
 export async function loadGrowthPlannerData(
   env: Env,
   userId: number,
   options: GrowthDataLoadOptions = {},
 ): Promise<GrowthLayoutLoaderData> {
-  const coreData = await loadGrowthPlannerCoreData(env, userId);
+  const [coreData, naming] = await Promise.all([
+    loadGrowthPlannerCoreData(env, userId),
+    loadPlannerNaming(env, options),
+  ]);
   const resourceRequirements = await loadGrowthResourceRequirements(env, coreData, options);
+  const names = withPlannerNames(coreData, naming);
 
   return {
-    managedStudents: withResourceRequirements(coreData.managedStudents, resourceRequirements),
-    availableStudents: coreData.availableStudents,
+    ...names,
+    managedStudents: withResourceRequirements(
+      names.managedStudents,
+      withRequirementsByStudentNames(resourceRequirements, naming),
+    ),
   };
 }
 
@@ -249,16 +325,21 @@ export async function loadDeferredGrowthPlannerData(
   options: GrowthDataLoadOptions = {},
 ): Promise<DeferredGrowthLayoutLoaderData> {
   // Only the planner screen sorts, so the sort choice is read here and not for the resource pages.
-  const [coreData, sort] = await Promise.all([
+  const [coreData, sort, naming] = await Promise.all([
     loadGrowthPlannerCoreData(env, userId),
     getGrowthPlannerSortOrder(env, userId),
+    loadPlannerNaming(env, options),
   ]);
+  const names = withPlannerNames(coreData, naming);
+  const resourceRequirements = loadGrowthResourceRequirements(env, coreData, options);
 
   return {
-    managedStudents: withResourceRequirements(coreData.managedStudents, null),
-    availableStudents: coreData.availableStudents,
+    ...names,
+    managedStudents: withResourceRequirements(names.managedStudents, null),
     sortOrder: sort.sortOrder,
     sortOrderStored: sort.stored,
-    resourceRequirements: loadGrowthResourceRequirements(env, coreData, options),
+    resourceRequirements: naming
+      ? resourceRequirements.then((value) => withRequirementsByStudentNames(value, naming))
+      : resourceRequirements,
   };
 }

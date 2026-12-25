@@ -1,8 +1,9 @@
 import { FlagIcon, MapPinIcon, PlayIcon } from "@heroicons/react/24/solid";
 import { type KeyboardEvent, useEffect, useId, useRef } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { RoadPuzzleCoordinate, RoadPuzzleMap } from "~/domain/event-shop";
 import type { RoadPuzzlePathStep, RoadPuzzleSolution } from "~/domain/road-puzzle/solver";
-import { roadPuzzleLocale } from "~/locales/ko";
+import { roadPuzzleMessages } from "~/locales/event-shop-messages";
 
 const HEX_RADIUS = 10;
 const SQRT_3 = Math.sqrt(3);
@@ -69,11 +70,11 @@ function getRailKind(entry: number, exit: number): RailKind {
   return turn === 3 ? "straight" : turn === 2 || turn === 4 ? "longCurve" : "shortCurve";
 }
 
-function getRailLabel(step: RoadPuzzlePathStep): string {
-  if (step.tile === "start") return roadPuzzleLocale.start;
-  if (step.tile === "end") return roadPuzzleLocale.end;
-  if (step.tile === "transit") return roadPuzzleLocale.transit;
-  return step.railKind ? roadPuzzleLocale.railTypes[step.railKind] : "";
+function getRailLabel(t: (typeof roadPuzzleMessages)["ko"], step: RoadPuzzlePathStep): string {
+  if (step.tile === "start") return t.start;
+  if (step.tile === "end") return t.end;
+  if (step.tile === "transit") return t.transit;
+  return step.railKind ? t.railTypes[step.railKind] : "";
 }
 
 type RoadPuzzleMapSvgProps = {
@@ -103,6 +104,7 @@ export function RoadPuzzleMapSvg({
   noRoute = false,
   isStale = false,
 }: RoadPuzzleMapSvgProps) {
+  const t = roadPuzzleMessages[useSiteLanguage()];
   const titleId = useId();
   const cellRefs = useRef(new Map<string, SVGPolygonElement>());
   const playableTiles = map.tiles.filter(({ type }) => type !== 4);
@@ -182,8 +184,8 @@ export function RoadPuzzleMapSvg({
       >
         <title id={titleId}>
           {noRoute
-            ? roadPuzzleLocale.noRouteMapTitle(round, mapNumber, marks.length)
-            : `${solution ? roadPuzzleLocale.resultTitle(round, mapNumber, solution.minimumVector) : roadPuzzleLocale.mapTitle(round, mapNumber)}${marks.length > 0 ? `, ${roadPuzzleLocale.rewardTileCount(marks.length)}` : ""}`}
+            ? t.noRouteMapTitle(round, mapNumber, marks.length)
+            : `${solution ? t.resultTitle(round, mapNumber, solution.minimumVector) : t.mapTitle(round, mapNumber)}${marks.length > 0 ? `, ${t.rewardTileCount(marks.length)}` : ""}`}
         </title>
         <g>
           {playableTiles.map((tile) => {
@@ -203,7 +205,7 @@ export function RoadPuzzleMapSvg({
                     : "var(--v2-inset)";
             const isMarkable = tile.type === 5;
             const isMarked = markKeys.has(key(tile));
-            const routeLabel = routeStep ? `, ${roadPuzzleLocale.routePassesCell}` : "";
+            const routeLabel = routeStep ? `, ${t.routePassesCell}` : "";
             return (
               <polygon
                 key={`tile:${key(tile)}`}
@@ -222,7 +224,7 @@ export function RoadPuzzleMapSvg({
                       role: "button" as const,
                       tabIndex: focusedKey === key(tile) ? 0 : -1,
                       "aria-pressed": isMarked,
-                      "aria-label": `${rowByZ.get(tile.z)}${roadPuzzleLocale.rowUnit} ${columnByKey.get(key(tile))}${roadPuzzleLocale.columnUnit}${routeLabel}`,
+                      "aria-label": `${t.cell(rowByZ.get(tile.z), columnByKey.get(key(tile)))}${routeLabel}`,
                       onClick: () => {
                         onFocusCell(tile);
                         onToggleMark(tile);
@@ -336,7 +338,7 @@ export function RoadPuzzleMapSvg({
       </svg>
       <ol className="sr-only">
         {(solution?.witness ?? []).map((step, index) => (
-          <li key={key(step)}>{roadPuzzleLocale.witnessStep(index, getRailLabel(step))}</li>
+          <li key={key(step)}>{t.witnessStep(index, getRailLabel(t, step))}</li>
         ))}
       </ol>
     </>

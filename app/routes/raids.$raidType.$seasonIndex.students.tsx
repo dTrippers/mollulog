@@ -16,6 +16,7 @@ import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { Select } from "~/components/v2/primitives/Select";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { buildRaidPartyStudentMap, type RaidPartyStudentMap } from "~/domain/raid-party";
 import {
   bucketTierCounts,
@@ -37,11 +38,15 @@ import { filterStudentByName } from "~/filters/student";
 import { Attack } from "~/graphql/graphql";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
 import { fetchRangeStats, type RangeStats, type RangeStatsStudentUsage } from "~/lib/ranks/range-stats";
+import { defineMessages } from "~/lib/messages";
+import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { attackTypeColor, attackTypeLocale, roleColor, roleLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
+import { attackTypeColor, roleColor } from "~/locales/ko";
 import type { RaidType } from "~/models/content.d";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
+import { loadRaidStudentNaming } from "~/views/raid-names";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import { type FilterChoice, FilterChoiceRow } from "./raids.$raidType.$seasonIndex._components/FilterChoiceRow";
 import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
@@ -49,16 +54,126 @@ import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/Rai
 import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 import { useRanksData } from "./raids.$raidType.$seasonIndex._components/use-ranks-data";
 
+const messages = defineMessages({
+  ko: {
+    title: "학생 메타",
+    views: { summary: "요약", growth: "성장도", impact: "클리어 영향" },
+    sorts: { usage: "출전율순", assist: "조력 의존도순", impact: "클리어 시간 영향순" },
+    all: "전체",
+    own: "모집",
+    assist: "조력",
+    selectedRange: "선택 구간",
+    selectedRangeChip: (range: string) => `선택 구간 · ${range}`,
+    clearRange: "선택 구간 해제",
+    allDifficulties: "전체 난이도",
+    filter: "필터",
+    reset: "초기화",
+    entryType: "출전 구분",
+    role: "역할",
+    attackType: "공격 타입",
+    searchStudents: "학생 검색",
+    studentName: "학생 이름",
+    loadFailed: (message: string) => `학생 통계를 불러오지 못했어요: ${message}`,
+    empty: "조건에 맞는 학생이 없어요",
+    showMore: (count: number) => `더 보기 (${count.toLocaleString()}명)`,
+    showLess: "접기",
+    platinumBasis: "플래티넘 기준",
+    defenseTypeBasis: "방어 타입별 상위권 기준",
+    difficulty: "난이도",
+    view: "보기",
+    sort: "정렬",
+    difficultyImpact: (difficulty: string) => `${difficulty} 클리어 영향`,
+    impact: "클리어 영향",
+    student: "학생",
+    usage: "출전율",
+    usageOwn: "출전율 (모집)",
+    usageAssist: "출전율 (조력)",
+    // The column beside the difficulty names already says 출전율.
+    difficultyUsageSuffix: " 출전율",
+    growthSpread: "성장도 분포",
+    teamsWithStudent: "포함한 편성 보기",
+    teamsWithStudentLink: "포함한 편성 보기 →",
+    details: (name: string, expanded: boolean) => `${name} 상세 ${expanded ? "접기" : "펼치기"}`,
+    unknownStudent: "알 수 없는 학생",
+    usageByGrowth: "성장도별 출전",
+    clearChange: "편성 시 클리어 변화",
+    impactLabel: "영향",
+    usageByDifficulty: "난이도별 출전율",
+    studentPage: "학생부 보기 →",
+    ownShare: (share: string) => `모집 ${share}`,
+    assistShare: (share: string) => `조력 ${share}`,
+    weapon: "고유무기",
+    myGrowth: "내 학생 성장도",
+    insufficient: "비교군 부족",
+    usageNote: "출전율 : 출전 횟수 ÷ 기록 수. 조력 학생으로 두 번 편성한 경우 100%를 넘을 수 있어요.",
+    impactNote: "클리어 영향 : 해당 학생을 포함한 편성과 포함하지 않는 편성의 기록 차이.",
+  },
+  en: {
+    title: "Student Meta",
+    views: { summary: "Summary", growth: "Growth", impact: "Clear Impact" },
+    sorts: { usage: "Usage Rate", assist: "Assist Reliance", impact: "Time Impact" },
+    all: "All",
+    own: "Own",
+    assist: "Assist",
+    selectedRange: "Selected Range",
+    selectedRangeChip: (range: string) => `Range: ${range}`,
+    clearRange: "Clear selected range",
+    allDifficulties: "All difficulties",
+    filter: "Filters",
+    reset: "Reset",
+    entryType: "Entry Type",
+    role: "Role",
+    attackType: "Attack Type",
+    searchStudents: "Search Students",
+    studentName: "Student name",
+    loadFailed: (message: string) => `Couldn't load the student stats: ${message}`,
+    empty: "No students match these filters.",
+    showMore: (count: number) => `Show ${count.toLocaleString("en-US")} more`,
+    showLess: "Show less",
+    platinumBasis: "JP Platinum clears",
+    defenseTypeBasis: "JP top ranks for this defense type",
+    difficulty: "Difficulty",
+    view: "View",
+    sort: "Sort",
+    difficultyImpact: (difficulty: string) => `${difficulty} Impact`,
+    impact: "Clear Impact",
+    student: "Student",
+    usage: "Usage Rate",
+    usageOwn: "Usage (Own)",
+    usageAssist: "Usage (Assist)",
+    difficultyUsageSuffix: " Usage",
+    growthSpread: "Growth Spread",
+    teamsWithStudent: "View teams",
+    teamsWithStudentLink: "View teams →",
+    details: (name: string, expanded: boolean) => `${expanded ? "Hide" : "Show"} details for ${name}`,
+    unknownStudent: "Unknown student",
+    usageByGrowth: "Usage by Growth",
+    clearChange: "Clear Impact When Fielded",
+    impactLabel: "Impact",
+    usageByDifficulty: "Usage Rate by Difficulty",
+    studentPage: "Student page →",
+    ownShare: (share: string) => `Own ${share}`,
+    assistShare: (share: string) => `Assist ${share}`,
+    weapon: "Exclusive Weapon",
+    myGrowth: "My growth",
+    insufficient: "Too few to compare",
+    usageNote: "Usage rate: appearances ÷ records. It can exceed 100% when a student appears twice, once as an assist.",
+    impactNote:
+      "Clear impact: the difference in clear time and team count between clears with and without the student.",
+  },
+});
+
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   assertRaidSeasonPageType(params.raidType);
   const { env } = context.cloudflare;
-  const [rawAllStudents, studentForms, sensei] = await Promise.all([
+  const [rawAllStudents, studentForms, nameStudents, sensei] = await Promise.all([
     getAllStudentsMap(env, true),
     getStudentForms(env),
+    loadRaidStudentNaming(env, parseSiteAddress(new URL(request.url).pathname).language),
     getActiveSensei(env, request),
   ]);
   return {
-    allStudents: buildRaidPartyStudentMap(rawAllStudents, studentForms),
+    allStudents: nameStudents(buildRaidPartyStudentMap(rawAllStudents, studentForms)),
     recruitedStudentTiers: sensei ? await getRecruitedStudentTiers(env, sensei.id) : {},
     hasRecruitedStudentData: sensei !== null,
   };
@@ -72,35 +187,30 @@ type SortKey = "usage" | "assist" | "impact";
 type EntryKey = "all" | "own" | "assist";
 type RoleKey = "all" | "striker" | "special";
 
-const VIEW_OPTIONS: { value: ViewKey; label: string }[] = [
-  { value: "summary", label: "요약" },
-  { value: "growth", label: "성장도" },
-  { value: "impact", label: "클리어 영향" },
-];
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "usage", label: "출전율순" },
-  { value: "assist", label: "조력 의존도순" },
-  { value: "impact", label: "클리어 시간 영향순" },
-];
-const ENTRY_CHOICES: FilterChoice<EntryKey>[] = [
-  { value: "all", label: "전체" },
-  { value: "own", label: "모집" },
-  { value: "assist", label: "조력" },
-];
-const ROLE_CHOICES: FilterChoice<RoleKey>[] = [
-  { value: "all", label: "전체" },
-  { value: "striker", label: roleLocale.striker, mark: <AttributeMark color={roleColor.striker} /> },
-  { value: "special", label: roleLocale.special, mark: <AttributeMark color={roleColor.special} /> },
-];
+const VIEW_KEYS = ["summary", "growth", "impact"] as const;
+const SORT_KEYS = ["usage", "assist", "impact"] as const;
+const ENTRY_KEYS = ["all", "own", "assist"] as const;
 const ATTACK_TYPES = [Attack.Explosive, Attack.Piercing, Attack.Mystic, Attack.Sonic, Attack.Chemical] as const;
-const ATTACK_CHOICES: FilterChoice<string>[] = [
-  { value: "all", label: "전체" },
-  ...ATTACK_TYPES.map((attack) => ({
-    value: attack,
-    label: attackTypeLocale[attack],
-    mark: <AttributeMark color={attackTypeColor[attack]} />,
-  })),
-];
+
+function filterChoices(language: SiteLanguage) {
+  const text = messages[language];
+  const { role, attackType } = gameTerms[language];
+  const entries: FilterChoice<EntryKey>[] = ENTRY_KEYS.map((value) => ({ value, label: text[value] }));
+  const roles: FilterChoice<RoleKey>[] = [
+    { value: "all", label: text.all },
+    { value: "striker", label: role.striker, mark: <AttributeMark color={roleColor.striker} /> },
+    { value: "special", label: role.special, mark: <AttributeMark color={roleColor.special} /> },
+  ];
+  const attacks: FilterChoice<string>[] = [
+    { value: "all", label: text.all },
+    ...ATTACK_TYPES.map((attack) => ({
+      value: attack,
+      label: attackType[attack],
+      mark: <AttributeMark color={attackTypeColor[attack]} />,
+    })),
+  ];
+  return { entries, roles, attacks };
+}
 
 function oneOf<T extends string>(value: string | null, values: readonly T[], fallback: T): T {
   return value !== null && (values as readonly string[]).includes(value) ? (value as T) : fallback;
@@ -138,6 +248,9 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
   const { currentRaid, defenseType, raidPath, defenseQuery } = page;
   const { allStudents, recruitedStudentTiers, hasRecruitedStudentData } = useLoaderData<typeof loader>();
   const raidType = currentRaid.raidType as RaidType;
+  const language = useSiteLanguage();
+  const text = messages[language];
+  const choices = filterChoices(language);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const scoreGte = parseScore(searchParams.get("scoreGte"));
@@ -205,7 +318,10 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
 
   // Across all difficulties, each row compares its usage and its clear-time effect per difficulty.
   const compareDifficulties = !hasRange && difficulty === null && difficulties.length > 1 ? difficulties : null;
-  const sortOptions = hasRange ? SORT_OPTIONS.filter((option) => option.value !== "impact") : SORT_OPTIONS;
+  const sortOptions = SORT_KEYS.filter((key) => !hasRange || key !== "impact").map((value) => ({
+    value,
+    label: text.sorts[value],
+  }));
   const effectiveSort: SortKey = hasRange && sort === "impact" ? "usage" : sort;
 
   const rows = useMemo<StudentRow[]>(() => {
@@ -240,7 +356,8 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
         if (!student) return [];
         if (role !== "all" && student.role !== role) return [];
         if (attack !== "all" && student.attackType !== attack) return [];
-        if (normalizedQuery && filterStudentByName(normalizedQuery, [student]).length === 0) return [];
+        if (normalizedQuery && filterStudentByName(normalizedQuery, [student], undefined, language).length === 0)
+          return [];
         const count =
           entry === "own"
             ? usage.ownCount
@@ -271,22 +388,33 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
         }
         return right.count - left.count;
       });
-  }, [scopeStats.data, allStudents, role, attack, query, entry, effectiveSort, compareDifficulties, byDifficulty.data]);
+  }, [
+    scopeStats.data,
+    allStudents,
+    language,
+    role,
+    attack,
+    query,
+    entry,
+    effectiveSort,
+    compareDifficulties,
+    byDifficulty.data,
+  ]);
 
   const impactColumns: ImpactColumn[] = compareDifficulties
     ? compareDifficulties.map((item) => ({ key: item, difficulty: item }))
     : [{ key: "scope", difficulty: hasRange ? null : (difficulty ?? difficulties[0] ?? null) }];
 
   const scopeBasisLabel = hasRange
-    ? "선택 구간"
+    ? text.selectedRange
     : difficulty
-      ? difficultyLabel(difficulty)
+      ? difficultyLabel(difficulty, language)
       : difficulties.length === 1
-        ? difficultyLabel(difficulties[0])
-        : "전체 난이도";
+        ? difficultyLabel(difficulties[0], language)
+        : text.allDifficulties;
   const scopeChoices: FilterChoice<string>[] = [
-    { value: "all", label: "전체" },
-    ...difficulties.map((item) => ({ value: item, label: difficultyLabel(item) })),
+    { value: "all", label: text.all },
+    ...difficulties.map((item) => ({ value: item, label: difficultyLabel(item, language) })),
   ];
   const filtersActive = entry !== "all" || role !== "all" || attack !== "all" || query !== "";
   const resetFilters = () => {
@@ -297,45 +425,45 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
   const filterPanel = (
     <PanelSheet
       panelId={FILTER_PANEL_ID}
-      title="필터"
+      title={text.filter}
       Icon={FunnelIcon}
       headerAction={
         filtersActive ? (
           <PanelAction variant="danger" onClick={resetFilters}>
-            초기화
+            {text.reset}
           </PanelAction>
         ) : undefined
       }
     >
       <div className="flex flex-col gap-v2-block-gap">
         <FilterChoiceRow
-          title="출전 구분"
-          choices={ENTRY_CHOICES}
+          title={text.entryType}
+          choices={choices.entries}
           value={entry}
           onChange={(value) => updateParams({ entry: value === "all" ? null : value })}
         />
         <FilterChoiceRow
-          title="역할"
-          choices={ROLE_CHOICES}
+          title={text.role}
+          choices={choices.roles}
           value={role}
           onChange={(value) => updateParams({ role: value === "all" ? null : value })}
         />
         <FilterChoiceRow
-          title="공격 타입"
-          choices={ATTACK_CHOICES}
+          title={text.attackType}
+          choices={choices.attacks}
           value={attack}
           onChange={(value) => updateParams({ attack: value === "all" ? null : value })}
         />
         <div className="flex flex-col gap-1.5">
-          <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">학생 검색</h3>
+          <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">{text.searchStudents}</h3>
           <SearchInput
             value={query}
             onChange={(value) => {
               setQuery(value);
               setVisibleCount(PAGE_SIZE);
             }}
-            aria-label="학생 검색"
-            placeholder="학생 이름"
+            aria-label={text.searchStudents}
+            placeholder={text.studentName}
           />
         </div>
       </div>
@@ -345,14 +473,12 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
   const stats = scopeStats.data;
   let list: React.ReactNode;
   if (scopeStats.status === "error") {
-    list = <StatusNotice tone="danger">{`학생 통계를 불러오지 못했어요: ${scopeStats.message}`}</StatusNotice>;
+    list = <StatusNotice tone="danger">{text.loadFailed(scopeStats.message)}</StatusNotice>;
   } else if (!stats) {
     list = <Skeleton className="h-96 w-full rounded-lg" />;
   } else if (rows.length === 0) {
     list = (
-      <p className="rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
-        조건에 맞는 학생이 없어요
-      </p>
+      <p className="rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">{text.empty}</p>
     );
   } else {
     const hiddenCount = rows.length - visibleCount;
@@ -405,7 +531,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
                   v2FocusRing,
                 )}
               >
-                {hiddenCount > 0 ? `더 보기 (${hiddenCount.toLocaleString()}명)` : "접기"}
+                {hiddenCount > 0 ? text.showMore(hiddenCount) : text.showLess}
               </button>
             </div>
           ) : null}
@@ -418,22 +544,22 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
   return (
     <RaidSeasonFrame
       filterPanel={filterPanel}
-      mobilePanels={[{ panelId: FILTER_PANEL_ID, title: "필터", Icon: FunnelIcon }]}
+      mobilePanels={[{ panelId: FILTER_PANEL_ID, title: text.filter, Icon: FunnelIcon }]}
     >
       <section aria-labelledby="raid-student-meta-title" className="flex flex-col gap-v2-block-gap">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 id="raid-student-meta-title" className="text-lg font-bold text-v2-fg">
-            학생 메타
+            {text.title}
           </h2>
           <p className="text-sm text-v2-fg-secondary">
-            {`${raidType === "elimination" ? "방어 타입별 상위권 기준" : "플래티넘 기준"} · ${scopeBasisLabel}`}
+            {`${raidType === "elimination" ? text.defenseTypeBasis : text.platinumBasis} · ${scopeBasisLabel}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {difficulties.length > 1 ? (
               <SegmentedControl
-                label="난이도"
+                label={text.difficulty}
                 size="sm"
                 options={scopeChoices}
                 value={hasRange ? "" : (difficulty ?? "all")}
@@ -444,22 +570,22 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
             ) : null}
             {hasRange ? (
               <RemovableChip
-                label={`선택 구간 · ${formatScoreRangeLabel(scoreGte, scoreLt)}`}
-                ariaLabel="선택 구간 해제"
+                label={text.selectedRangeChip(formatScoreRangeLabel(scoreGte, scoreLt, language))}
+                ariaLabel={text.clearRange}
                 onRemove={() => updateParams({ scoreGte: null, scoreLt: null })}
               />
             ) : null}
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <SegmentedControl
-              label="보기"
+              label={text.view}
               size="sm"
-              options={VIEW_OPTIONS}
+              options={VIEW_KEYS.map((value) => ({ value, label: text.views[value] }))}
               value={view}
               onChange={(value) => updateParams({ view: value === "summary" ? null : value })}
             />
             <SegmentedControl
-              label="정렬"
+              label={text.sort}
               size="sm"
               options={sortOptions}
               value={effectiveSort}
@@ -467,7 +593,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
               className="hidden sm:inline-flex"
             />
             <Select
-              label="정렬"
+              label={text.sort}
               value={effectiveSort}
               options={sortOptions}
               onChange={(value) => updateParams({ sort: value === "usage" ? null : value })}
@@ -503,15 +629,21 @@ const ROW_GRID = cn(
 );
 const VIEW_CELL = "col-span-3 col-start-2 min-w-0 @min-[36rem]:col-span-1 @min-[36rem]:col-start-auto";
 
-function summaryColumnsClassName(compare: boolean): string {
+function summaryColumnsClassName(compare: boolean, language: SiteLanguage): string {
   return cn(
     "grid min-w-0 grid-cols-1 items-center gap-2.5 @min-[36rem]:gap-3.5 @min-[48rem]:gap-5",
-    compare ? "@min-[36rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)]" : "grid-cols-1",
+    compare
+      ? // The English difficulty names do not fit beside the growth bar in the narrow table, so the two stack there.
+        language === "ko"
+        ? "@min-[36rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)]"
+        : "@min-[48rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)]"
+      : "grid-cols-1",
   );
 }
 
-function impactColumnLabel(column: ImpactColumn): string {
-  return column.difficulty ? `${difficultyLabel(column.difficulty)} 클리어 영향` : "클리어 영향";
+function impactColumnLabel(column: ImpactColumn, language: SiteLanguage): string {
+  const text = messages[language];
+  return column.difficulty ? text.difficultyImpact(difficultyLabel(column.difficulty, language)) : text.impact;
 }
 
 function MetaTableHeader({
@@ -525,6 +657,8 @@ function MetaTableHeader({
   compareDifficulties: string[] | null;
   impactColumns: ImpactColumn[];
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   return (
     <div
       aria-hidden="true"
@@ -534,8 +668,8 @@ function MetaTableHeader({
       )}
     >
       <span className="text-center">#</span>
-      <span>학생</span>
-      <span>{entry === "own" ? "출전율 (모집)" : entry === "assist" ? "출전율 (조력)" : "출전율"}</span>
+      <span>{text.student}</span>
+      <span>{entry === "own" ? text.usageOwn : entry === "assist" ? text.usageAssist : text.usage}</span>
       {view === "growth" ? (
         <span className="grid grid-cols-7 gap-1">
           {TIER_BUCKETS.map((bucket) => (
@@ -548,19 +682,20 @@ function MetaTableHeader({
       ) : view === "impact" ? (
         <span className="grid gap-3" style={{ gridTemplateColumns: `repeat(${impactColumns.length}, minmax(0, 1fr))` }}>
           {impactColumns.map((column) => (
-            <span key={column.key}>{impactColumnLabel(column)}</span>
+            <span key={column.key}>{impactColumnLabel(column, language)}</span>
           ))}
         </span>
       ) : (
-        <span className={summaryColumnsClassName(compareDifficulties !== null)}>
-          {/* The usage column beside it already says 출전율, so the narrow table drops the word. */}
+        <span className={summaryColumnsClassName(compareDifficulties !== null, language)}>
+          {/* The usage column beside it already says 출전율, so the narrow table drops the word. English names are longer
+              than the column, so they wrap. */}
           {compareDifficulties ? (
-            <span className="whitespace-nowrap">
-              {compareDifficulties.map(difficultyLabel).join(" · ")}
-              <span className="hidden @min-[48rem]:inline"> 출전율</span>
+            <span className={language === "ko" ? "whitespace-nowrap" : undefined}>
+              {compareDifficulties.map((item) => difficultyLabel(item, language)).join(" · ")}
+              <span className="hidden @min-[48rem]:inline">{text.difficultyUsageSuffix}</span>
             </span>
           ) : null}
-          <span>성장도 분포</span>
+          <span>{text.growthSpread}</span>
         </span>
       )}
       <span className="hidden @min-[60rem]:block" />
@@ -609,9 +744,12 @@ function StudentMetaRow({
   includePath: string;
   linkState: unknown;
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
+  const terms = gameTerms[language];
   const detailId = useId();
   const student = allStudents[row.uid];
-  const studentName = student?.name ?? "알 수 없는 학생";
+  const studentName = student?.name || text.unknownStudent;
   const myBucket = myTier !== null ? tierBucketOf(myTier) : null;
 
   let viewCell: React.ReactNode;
@@ -630,7 +768,9 @@ function StudentMetaRow({
               : row.impact;
           return (
             <span key={column.key} className="flex min-w-0 flex-col">
-              <span className="text-xs text-v2-fg-tertiary @min-[36rem]:sr-only">{impactColumnLabel(column)}</span>
+              <span className="text-xs text-v2-fg-tertiary @min-[36rem]:sr-only">
+                {impactColumnLabel(column, language)}
+              </span>
               {compareDifficulties && !byDifficulty && !byDifficultyError ? (
                 <Skeleton className="h-4 w-16 rounded-md" />
               ) : (
@@ -643,7 +783,7 @@ function StudentMetaRow({
     );
   } else {
     viewCell = (
-      <span className={summaryColumnsClassName(compareDifficulties !== null)}>
+      <span className={summaryColumnsClassName(compareDifficulties !== null, language)}>
         {compareDifficulties ? (
           <DifficultyUsageBars
             uid={row.uid}
@@ -684,10 +824,18 @@ function StudentMetaRow({
         <span className="flex min-w-0 items-center gap-2.5">
           <RoundStudentImage studentUid={row.uid} size={8} />
           <span className="flex min-w-0 flex-col">
-            <span className="break-keep text-[0.8125rem] font-semibold text-v2-fg">{studentName}</span>
+            <span lang={student?.nameLanguage} className="break-keep text-[0.8125rem] font-semibold text-v2-fg">
+              {studentName}
+            </span>
             {student ? (
-              <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-v2-fg-tertiary">
-                {student.role ? <span>{roleLocale[student.role as keyof typeof roleLocale]}</span> : null}
+              <span
+                className={cn(
+                  "flex items-center gap-x-1.5 text-xs text-v2-fg-tertiary",
+                  // The English role and attack type wrap in the phone's narrow column.
+                  language === "ko" ? "whitespace-nowrap" : "flex-wrap",
+                )}
+              >
+                {student.role ? <span>{terms.role[student.role]}</span> : null}
                 {student.role && student.attackType ? <span aria-hidden="true">·</span> : null}
                 {student.attackType ? (
                   <span className="inline-flex items-center gap-1">
@@ -696,7 +844,7 @@ function StudentMetaRow({
                       className="size-1.5 rounded-full"
                       style={{ backgroundColor: `var(--v2-attr-${attackTypeColor[student.attackType]})` }}
                     />
-                    {attackTypeLocale[student.attackType]}
+                    {terms.attackType[student.attackType]}
                   </span>
                 ) : null}
               </span>
@@ -707,14 +855,14 @@ function StudentMetaRow({
         <span className={VIEW_CELL}>{viewCell}</span>
         <span className="hidden justify-end @min-[60rem]:flex">
           <Link to={includePath} state={linkState} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
-            포함한 편성 보기
+            {text.teamsWithStudent}
           </Link>
         </span>
         <button
           type="button"
           aria-expanded={expanded}
           aria-controls={detailId}
-          aria-label={`${studentName} 상세 ${expanded ? "접기" : "펼치기"}`}
+          aria-label={text.details(studentName, expanded)}
           onClick={onToggle}
           className={cn(
             "col-start-4 row-start-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-filled-hover hover:text-v2-fg v2-interaction-transition @min-[36rem]:col-start-5 @min-[60rem]:col-start-6",
@@ -736,16 +884,16 @@ function StudentMetaRow({
           className="mx-4 grid gap-5 border-t border-v2-divider py-4 @min-[44rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @min-[44rem]:gap-6"
         >
           <DetailBlock
-            title="성장도별 출전"
+            title={text.usageByGrowth}
             legend={
               <span className="inline-flex items-center gap-2 text-[0.6875rem] font-normal text-v2-fg-tertiary">
                 <span className="inline-flex items-center gap-1">
                   <span className="size-1.5 rounded-full bg-v2-fg-secondary" aria-hidden="true" />
-                  모집
+                  {text.own}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="size-1.5 rounded-full bg-v2-fg-secondary opacity-40" aria-hidden="true" />
-                  조력
+                  {text.assist}
                 </span>
               </span>
             }
@@ -755,7 +903,7 @@ function StudentMetaRow({
           <div className="flex flex-col justify-between gap-3 @min-[44rem]:border-l @min-[44rem]:border-v2-divider @min-[44rem]:pl-5">
             <div className="flex flex-col gap-3">
               {showDetailImpact ? (
-                <DetailBlock title="편성 시 클리어 변화">
+                <DetailBlock title={text.clearChange}>
                   <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-sm">
                     {detailImpactRows.map((item) => (
                       <Fragment key={item.key}>
@@ -764,7 +912,7 @@ function StudentMetaRow({
                             <DifficultyName difficulty={item.difficulty} />
                           </dt>
                         ) : (
-                          <dt className="sr-only">영향</dt>
+                          <dt className="sr-only">{text.impactLabel}</dt>
                         )}
                         <dd className={cn(!item.difficulty && "col-span-2")}>
                           {item.loading ? (
@@ -779,7 +927,7 @@ function StudentMetaRow({
                 </DetailBlock>
               ) : null}
               {view !== "summary" && difficulties.length > 1 ? (
-                <DetailBlock title="난이도별 출전율">
+                <DetailBlock title={text.usageByDifficulty}>
                   <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 text-xs">
                     {difficulties.map((item) => (
                       <Fragment key={item}>
@@ -801,14 +949,14 @@ function StudentMetaRow({
             </div>
             <div className="flex flex-wrap gap-1.5">
               <Link to={`/students/${row.uid}`} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
-                학생부 보기 →
+                {text.studentPage}
               </Link>
               <Link
                 to={includePath}
                 state={linkState}
                 className={v2ButtonClassName({ variant: "secondary", size: "sm" })}
               >
-                포함한 편성 보기 →
+                {text.teamsWithStudentLink}
               </Link>
             </div>
           </div>
@@ -830,6 +978,8 @@ function UsageCell({
   sampleSize: number;
   entry: EntryKey;
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const filledPercent = Math.min(1, ratio) * 100;
   const totalCount = usage.ownCount + usage.assistCount;
   const ownPortion = entry === "own" ? 1 : entry === "assist" ? 0 : totalCount > 0 ? usage.ownCount / totalCount : 0;
@@ -849,17 +999,26 @@ function UsageCell({
           ) : null}
         </span>
         <span className="text-right text-sm font-bold text-v2-fg tabular-nums">
-          <span className="sr-only">출전율 </span>
+          <span className="sr-only">{`${text.usage} `}</span>
           {formatShare(ratio)}
         </span>
       </span>
       {entry === "all" ? (
-        <span className="flex items-center justify-end gap-x-1 text-[0.6875rem] whitespace-nowrap tabular-nums @min-[36rem]:justify-start">
-          <span className="text-v2-attr-green">{`모집 ${formatShare(ownRatio)}`}</span>
-          <span className="text-v2-fg-tertiary" aria-hidden="true">
+        <span
+          className={cn(
+            "flex justify-end gap-x-1 text-[0.6875rem] whitespace-nowrap tabular-nums @min-[36rem]:justify-start",
+            // The English shares do not fit beside each other in the phone's narrow column.
+            language === "ko" ? "items-center" : "flex-col items-end @min-[36rem]:flex-row @min-[36rem]:items-center",
+          )}
+        >
+          <span className="text-v2-attr-green">{text.ownShare(formatShare(ownRatio))}</span>
+          <span
+            className={cn("text-v2-fg-tertiary", language !== "ko" && "hidden @min-[36rem]:inline")}
+            aria-hidden="true"
+          >
             ·
           </span>
-          <span className="text-v2-accent">{`조력 ${formatShare(assistRatio)}`}</span>
+          <span className="text-v2-accent">{text.assistShare(formatShare(assistRatio))}</span>
         </span>
       ) : null}
     </span>
@@ -877,6 +1036,7 @@ function DifficultyUsageBars({
   byDifficulty: Record<string, RangeStats> | null;
   error: boolean;
 }) {
+  const language = useSiteLanguage();
   if (error) {
     return <span className="text-xs text-v2-fg-tertiary">—</span>;
   }
@@ -890,9 +1050,15 @@ function DifficultyUsageBars({
       {values.map((value) => (
         <span
           key={value.difficulty}
-          className="grid grid-cols-[2.25rem_minmax(1rem,1fr)_2rem] items-center gap-1 text-[0.6875rem] whitespace-nowrap @min-[48rem]:grid-cols-[2.25rem_minmax(1.5rem,1fr)_2.5rem] @min-[48rem]:gap-1.5"
+          className={cn(
+            "grid items-center gap-1 text-[0.6875rem] whitespace-nowrap @min-[48rem]:gap-1.5",
+            // English difficulty names are wider than the Korean ones.
+            language === "ko"
+              ? "grid-cols-[2.25rem_minmax(1rem,1fr)_2rem] @min-[48rem]:grid-cols-[2.25rem_minmax(1.5rem,1fr)_2.5rem]"
+              : "grid-cols-[3.25rem_minmax(1rem,1fr)_2rem] @min-[48rem]:grid-cols-[3.25rem_minmax(1.5rem,1fr)_2.5rem]",
+          )}
         >
-          <span className="truncate text-v2-fg-tertiary">{difficultyLabel(value.difficulty)}</span>
+          <span className="truncate text-v2-fg-tertiary">{difficultyLabel(value.difficulty, language)}</span>
           <span className="h-1.5 overflow-hidden rounded-full bg-v2-divider" aria-hidden="true">
             <span
               className="block h-full rounded-full"
@@ -933,6 +1099,7 @@ function tierShares(usage: RangeStatsStudentUsage) {
 
 // The 성장도 view: a cell per growth bucket, stronger for a larger share, the Sensei's own bucket outlined.
 function TierHeatCells({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucket: TierBucketKey | null }) {
+  const text = messages[useSiteLanguage()];
   const shares = tierShares(usage);
   const max = Math.max(0.0001, ...shares.map((item) => item.share));
   return (
@@ -950,13 +1117,13 @@ function TierHeatCells({ usage, myBucket }: { usage: RangeStatsStudentUsage; myB
             className={cn("absolute inset-0", item.bucket.colorClassName)}
             style={{ opacity: item.share > 0 ? 0.15 + 0.6 * (item.share / max) : 0 }}
           />
-          <span className="sr-only">{`${item.bucket.weapon !== null ? `고유무기 ${item.bucket.label}` : item.bucket.label} `}</span>
+          <span className="sr-only">{`${item.bucket.weapon !== null ? `${text.weapon} ${item.bucket.label}` : item.bucket.label} `}</span>
           <span
             className={cn("relative", item.share > 0 ? "font-semibold text-v2-fg" : "font-normal text-v2-fg-tertiary")}
           >
             {item.share > 0 ? formatShare(item.share) : "—"}
           </span>
-          {item.bucket.key === myBucket ? <span className="sr-only">내 학생 성장도</span> : null}
+          {item.bucket.key === myBucket ? <span className="sr-only">{text.myGrowth}</span> : null}
         </span>
       ))}
     </span>
@@ -965,6 +1132,7 @@ function TierHeatCells({ usage, myBucket }: { usage: RangeStatsStudentUsage; myB
 
 // The detail's growth rows: own entries in the bucket's color and assists lighter.
 function TierRows({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucket: TierBucketKey | null }) {
+  const text = messages[useSiteLanguage()];
   const own = bucketTierCounts(usage.slotsByTier);
   const assist = bucketTierCounts(usage.assistsByTier);
   const total = TIER_BUCKETS.reduce((sum, bucket) => sum + own[bucket.key] + assist[bucket.key], 0);
@@ -993,7 +1161,7 @@ function TierRows({ usage, myBucket }: { usage: RangeStatsStudentUsage; myBucket
               <span className={cn("text-right tabular-nums", mine ? "text-v2-fg" : "text-v2-fg-secondary")}>
                 {formatShare(total > 0 ? all / total : 0)}
               </span>
-              {mine ? <span className="sr-only">내 학생 성장도</span> : null}
+              {mine ? <span className="sr-only">{text.myGrowth}</span> : null}
             </span>
             <span className="flex h-1.5 overflow-hidden rounded-full bg-v2-inset" aria-hidden="true">
               <span className={bucket.colorClassName} style={{ width: `${total > 0 ? (owned / total) * 100 : 0}%` }} />
@@ -1015,8 +1183,10 @@ function impactToneClassName(diffSec: number): string {
 }
 
 function ImpactCell({ impact }: { impact: ImpactState }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   if (impact.kind === "insufficient") {
-    return <span className="text-xs text-v2-fg-tertiary">비교군 부족</span>;
+    return <span className="text-xs text-v2-fg-tertiary">{text.insufficient}</span>;
   }
   if (impact.kind === "unavailable") {
     return <span className="text-sm text-v2-fg-tertiary">—</span>;
@@ -1024,16 +1194,20 @@ function ImpactCell({ impact }: { impact: ImpactState }) {
   return (
     <span className="flex flex-col tabular-nums">
       <span className={cn("text-sm font-bold", impactToneClassName(impact.diffSec))}>
-        {formatClearTimeImpact(impact.diffSec)}
+        {formatClearTimeImpact(impact.diffSec, language)}
       </span>
-      <span className="text-[0.6875rem] text-v2-fg-tertiary">{formatPartyCountImpact(impact.partyCountDiff)}</span>
+      <span className="text-[0.6875rem] text-v2-fg-tertiary">
+        {formatPartyCountImpact(impact.partyCountDiff, language)}
+      </span>
     </span>
   );
 }
 
 function ImpactValue({ impact }: { impact: ImpactState }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   if (impact.kind === "insufficient") {
-    return <span className="text-sm text-v2-fg-secondary">비교군 부족</span>;
+    return <span className="text-sm text-v2-fg-secondary">{text.insufficient}</span>;
   }
   if (impact.kind === "unavailable") {
     return <span className="text-sm text-v2-fg-tertiary">—</span>;
@@ -1041,18 +1215,19 @@ function ImpactValue({ impact }: { impact: ImpactState }) {
   return (
     <span className="text-sm tabular-nums">
       <span className={cn("font-semibold", impactToneClassName(impact.diffSec))}>
-        {formatClearTimeImpact(impact.diffSec)}
+        {formatClearTimeImpact(impact.diffSec, language)}
       </span>
-      <span className="text-v2-fg-secondary">{` · ${formatPartyCountImpact(impact.partyCountDiff)}`}</span>
+      <span className="text-v2-fg-secondary">{` · ${formatPartyCountImpact(impact.partyCountDiff, language)}`}</span>
     </span>
   );
 }
 
 function MetaLegend() {
+  const text = messages[useSiteLanguage()];
   return (
     <div className="flex flex-col gap-1.5 text-xs text-v2-fg-tertiary">
-      <p>출전율 : 출전 횟수 ÷ 기록 수. 조력 학생으로 두 번 편성한 경우 100%를 넘을 수 있어요.</p>
-      <p>클리어 영향 : 해당 학생을 포함한 편성과 포함하지 않는 편성의 기록 차이.</p>
+      <p>{text.usageNote}</p>
+      <p>{text.impactNote}</p>
     </div>
   );
 }

@@ -2,29 +2,57 @@ import { ChevronDownIcon, ListBulletIcon } from "@heroicons/react/16/solid";
 import hangul from "hangul-js";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { ContentName } from "~/components/v2/features/futures/ContentName";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { formatInstant, isInstantAfter, nowUtcIso } from "~/lib/date-time";
 import { futuresRevealedSpoilerKey, parseRevealedSpoilerContentUids } from "~/lib/future-spoilers";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-import type { ShopAvailableEvent } from "~/models/event-content";
+import type { EventPickerEvent } from "~/views/event-detail-english";
 import { Pill } from "./shop-ui";
 
 type EventStatus = "upcoming" | "ongoing" | "ended";
 
-const STATUS_LABEL: Record<EventStatus, string> = { upcoming: "예정", ongoing: "진행 중", ended: "종료" };
+const messages = defineMessages({
+  ko: {
+    status: { upcoming: "예정", ongoing: "진행 중", ended: "종료" },
+    search: "이벤트 검색",
+    searchPlaceholder: "이벤트 이름이나 학생 이름",
+    undecided: "미정",
+    confirmSpoiler: "스포일러가 포함된 이벤트에요. 이동할까요?",
+    noResults: "검색 결과가 없어요",
+    loadFailed: "이벤트 정보를 불러오지 못했어요.",
+    selectEvent: "이벤트 선택",
+    otherShops: "다른 이벤트 상점",
+  },
+  en: {
+    status: { upcoming: "Upcoming", ongoing: "Ongoing", ended: "Ended" },
+    search: "Search events",
+    searchPlaceholder: "Event or student name",
+    undecided: "TBD",
+    confirmSpoiler: "This event contains spoilers. Open it?",
+    noResults: "No results.",
+    loadFailed: "Couldn't load the event.",
+    selectEvent: "Select Event",
+    otherShops: "Other event shops",
+  },
+});
 const STATUS_TONE = { upcoming: "accent", ongoing: "success", ended: "neutral" } as const;
 
-function eventStatus(event: ShopAvailableEvent, now: string): EventStatus {
+function eventStatus(event: EventPickerEvent, now: string): EventStatus {
   if (isInstantAfter(event.since, now)) return "upcoming";
   return event.until && isInstantAfter(event.until, now) ? "ongoing" : "ended";
 }
 
-export function matchesShopEventSearch(event: ShopAvailableEvent, query: string, revealedSpoilers: string[]) {
+const foldCase = (value: string) => value.normalize("NFKC").toLowerCase();
+
+export function matchesShopEventSearch(event: EventPickerEvent, query: string, revealedSpoilers: string[]) {
   const hidden = event.isSpoiler && !revealedSpoilers.includes(event.uid);
   const pickupNames = hidden
     ? ""
@@ -32,7 +60,11 @@ export function matchesShopEventSearch(event: ShopAvailableEvent, query: string,
         ?.filter(({ pickup }) => pickup)
         .map(({ student }) => student?.name ?? "")
         .join(" ") ?? "");
-  return hangul.search(`${hidden ? "???" : event.name} ${pickupNames}`, query.trim()) >= 0;
+  const text = `${hidden ? "???" : event.name} ${pickupNames}`;
+  if (!event.searchNames) return hangul.search(text, query.trim()) >= 0;
+  // The English site also finds an event by its Korean and Japanese names and its students', whatever the letter case.
+  const searchable = hidden ? text : `${text} ${event.searchNames.join(" ")}`;
+  return hangul.search(foldCase(searchable), foldCase(query.trim())) >= 0;
 }
 
 // Moves to another event's shop calculator, or its overview from the overview. The shop aside keeps it in a collapsed
@@ -46,13 +78,14 @@ export function EventShopPicker({
   stacked = false,
   destination = "shop",
 }: {
-  events: ShopAvailableEvent[];
+  events: EventPickerEvent[];
   currentEventUid: string;
   variant?: "panel" | "row" | "primary" | "secondary";
   stacked?: boolean;
   destination?: "shop" | "overview";
 }) {
   const timeZone = useDisplayTimeZone();
+  const text = messages[useSiteLanguage()];
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -67,14 +100,16 @@ export function EventShopPicker({
 
   const now = nowUtcIso();
   const visibleEvents = events.filter((event) => matchesShopEventSearch(event, query, revealedSpoilers));
-  const isHidden = (event: ShopAvailableEvent) => event.isSpoiler && !revealedSpoilers.includes(event.uid);
-  const dateRange = (event: ShopAvailableEvent) =>
+  const isHidden = (event: EventPickerEvent) => event.isSpoiler && !revealedSpoilers.includes(event.uid);
+  const title = (event: EventPickerEvent) =>
+    isHidden(event) ? "???" : <ContentName name={event.name} segments={event.nameSegments} />;
+  const dateRange = (event: EventPickerEvent) =>
     `${formatInstant(event.since, { timeZone, format: "MM/DD" })} ~ ${
-      event.until ? formatInstant(event.until, { timeZone, format: "MM/DD" }) : "미정"
+      event.until ? formatInstant(event.until, { timeZone, format: "MM/DD" }) : text.undecided
     }`;
 
   const search = (
-    <SearchInput aria-label="이벤트 검색" placeholder="이벤트 이름이나 학생 이름" value={query} onChange={setQuery} />
+    <SearchInput aria-label={text.search} placeholder={text.searchPlaceholder} value={query} onChange={setQuery} />
   );
   const list =
     visibleEvents.length > 0 ? (
@@ -87,7 +122,7 @@ export function EventShopPicker({
             to={destination === "overview" ? `/events/${event.uid}` : `/events/${event.uid}/shop`}
             aria-current={current ? "page" : undefined}
             onClick={(clickEvent) => {
-              if (event.isSpoiler && !window.confirm("스포일러가 포함된 이벤트에요. 이동할까요?")) {
+              if (event.isSpoiler && !window.confirm(text.confirmSpoiler)) {
                 clickEvent.preventDefault();
               } else {
                 setOpen(false);
@@ -100,17 +135,15 @@ export function EventShopPicker({
             )}
           >
             <span className="min-w-0">
-              <span className="block truncate text-[0.8125rem] font-semibold text-v2-fg">
-                {isHidden(event) ? "???" : event.name}
-              </span>
+              <span className="block truncate text-[0.8125rem] font-semibold text-v2-fg">{title(event)}</span>
               <span className="mt-0.5 block text-xs tabular-nums text-v2-fg-tertiary">{dateRange(event)}</span>
             </span>
-            <Pill tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Pill>
+            <Pill tone={STATUS_TONE[status]}>{text.status[status]}</Pill>
           </Link>
         );
       })
     ) : (
-      <p className="px-3 py-6 text-center text-sm text-v2-fg-secondary">검색 결과가 없어요</p>
+      <p className="px-3 py-6 text-center text-sm text-v2-fg-secondary">{text.noResults}</p>
     );
 
   if (variant === "panel" && stacked) {
@@ -125,7 +158,7 @@ export function EventShopPicker({
   const current = events.find(({ uid }) => uid === currentEventUid);
   let trigger: ReactNode;
   if (variant === "panel") {
-    if (!current) return <StatusNotice tone="danger">이벤트 정보를 불러오지 못했어요.</StatusNotice>;
+    if (!current) return <StatusNotice tone="danger">{text.loadFailed}</StatusNotice>;
     trigger = (
       <button
         ref={triggerRef}
@@ -139,9 +172,9 @@ export function EventShopPicker({
         )}
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{isHidden(current) ? "???" : current.name}</span>
+          <span className="block truncate text-sm font-medium">{title(current)}</span>
           <span className="mt-0.5 block text-xs tabular-nums text-v2-fg-tertiary">
-            {dateRange(current)} · {STATUS_LABEL[eventStatus(current, now)]}
+            {dateRange(current)} · {text.status[eventStatus(current, now)]}
           </span>
         </span>
         <ChevronDownIcon
@@ -169,7 +202,7 @@ export function EventShopPicker({
         <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-v2-inset">
           <ListBulletIcon className="size-4 text-v2-fg-secondary" aria-hidden="true" />
         </span>
-        <span className="min-w-0 flex-1 text-sm font-medium">이벤트 선택</span>
+        <span className="min-w-0 flex-1 text-sm font-medium">{text.selectEvent}</span>
         <ChevronDownIcon
           className={cn(
             "size-4 shrink-0 text-v2-fg-tertiary transition-transform duration-v2-base",
@@ -189,7 +222,7 @@ export function EventShopPicker({
         onClick={() => setOpen((value) => !value)}
         className={v2ButtonClassName({ variant: variant === "primary" ? "primary" : "secondary", size: "sm" })}
       >
-        다른 이벤트 상점
+        {text.otherShops}
       </button>
     );
   }
@@ -199,7 +232,7 @@ export function EventShopPicker({
       {trigger}
       <Popover
         open={open}
-        label={variant === "panel" || variant === "row" ? "이벤트 선택" : "다른 이벤트 상점"}
+        label={variant === "panel" || variant === "row" ? text.selectEvent : text.otherShops}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
         anchorRef={triggerRef}

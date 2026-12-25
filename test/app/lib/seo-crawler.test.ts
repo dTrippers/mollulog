@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import {
   isGoogleSearchCrawler,
+  isNoindexPage,
   isSenseiProfilePath,
   materializeReactSuspenseBoundaries,
   requiresSelfCanonical,
@@ -70,6 +71,7 @@ describe("Google search crawler SEO containment", () => {
         renderId: "render-1",
         buildId: "build-1",
         expectedCanonical: "https://mollulog.net/futures",
+        language: "ko",
       }),
     ).toEqual([]);
   });
@@ -89,8 +91,34 @@ describe("Google search crawler SEO containment", () => {
         renderId: "render-1",
         buildId: "build-1",
         expectedCanonical: "https://mollulog.net/futures",
+        language: "ko",
       }),
     ).toEqual(["mollulog:request-path:/@ASDFASDF", "mollulog:build-id:missing", "application-error"]);
+  });
+
+  it("accepts an English document and rejects one in the wrong language", () => {
+    const english = {
+      statusCode: 200,
+      requestPath: "/en/students",
+      routerPath: "/en/students",
+      renderId: "render-1",
+      buildId: "build-1",
+      expectedCanonical: "https://mollulog.net/en/students",
+      language: "en",
+    } as const;
+    const html = validDocument()
+      .replace('lang="ko"', 'lang="en"')
+      .replace('name="mollulog:request-path" content="/futures"', 'name="mollulog:request-path" content="/en/students"')
+      .replace('name="mollulog:render-path" content="/futures"', 'name="mollulog:render-path" content="/students"')
+      .replace('href="https://mollulog.net/futures"', 'href="https://mollulog.net/en/students"');
+
+    expect(validateSeoDocumentInvariant({ ...english, html })).toEqual([]);
+    expect(validateSeoDocumentInvariant({ ...english, html: html.replace('lang="en"', 'lang="ko"') })).toEqual([
+      "language:ko",
+    ]);
+    expect(validateSeoDocumentInvariant({ ...english, html: html.replace(' lang="en"', "") })).toEqual([
+      "language:missing",
+    ]);
   });
 
   it("rejects unresolved React Suspense completion containers", () => {
@@ -103,31 +131,70 @@ describe("Google search crawler SEO containment", () => {
         renderId: "render-1",
         buildId: "build-1",
         expectedCanonical: "https://mollulog.net/futures",
+        language: "ko",
       }),
     ).toContain("unresolved-suspense-boundary");
   });
 
   it("requires canonical validation only for public canonicalized routes", () => {
-    expect(requiresSelfCanonical("/")).toBe(true);
-    expect(requiresSelfCanonical("/events")).toBe(true);
-    expect(requiresSelfCanonical("/raids/grand-assault/31")).toBe(true);
-    expect(requiresSelfCanonical("/students/10000")).toBe(true);
-    expect(requiresSelfCanonical("/timelines")).toBe(true);
-    expect(requiresSelfCanonical("/utils/pyroxene")).toBe(true);
-    expect(requiresSelfCanonical("/utils/raidscore")).toBe(true);
-    expect(requiresSelfCanonical("/story/main")).toBe(true);
-    expect(requiresSelfCanonical("/story/mini")).toBe(true);
-    expect(requiresSelfCanonical("/story/group")).toBe(true);
+    expect(requiresSelfCanonical("/", "ko")).toBe(true);
+    expect(requiresSelfCanonical("/events", "ko")).toBe(true);
+    expect(requiresSelfCanonical("/raids/grand-assault/31", "ko")).toBe(true);
+    expect(requiresSelfCanonical("/students/10000", "ko")).toBe(true);
+    expect(requiresSelfCanonical("/timelines", "ko")).toBe(true);
+    expect(requiresSelfCanonical("/utils/pyroxene", "ko")).toBe(true);
+    expect(requiresSelfCanonical("/utils/raidscore", "ko")).toBe(true);
+    expect(requiresSelfCanonical("/story/main", "ko")).toBe(true);
+    expect(requiresSelfCanonical("/story/mini", "ko")).toBe(true);
+    expect(requiresSelfCanonical("/story/group", "ko")).toBe(true);
     // The old path only redirects.
-    expect(requiresSelfCanonical("/mainstory")).toBe(false);
-    expect(requiresSelfCanonical("/api/preference")).toBe(false);
-    expect(requiresSelfCanonical("/@someone")).toBe(false);
+    expect(requiresSelfCanonical("/mainstory", "ko")).toBe(false);
+    expect(requiresSelfCanonical("/api/preference", "ko")).toBe(false);
+    expect(requiresSelfCanonical("/@someone", "ko")).toBe(false);
+  });
+
+  it("asks an English address for its own canonical only when the page exists in English", () => {
+    expect(requiresSelfCanonical("/students", "en")).toBe(true);
+    expect(requiresSelfCanonical("/raids", "en")).toBe(true);
+    expect(requiresSelfCanonical("/raids/grand-assault/31", "en")).toBe(true);
+    expect(requiresSelfCanonical("/timelines", "en")).toBe(false);
+    expect(requiresSelfCanonical("/students/10000", "en")).toBe(true);
+    expect(requiresSelfCanonical("/students/10000/gradings", "en")).toBe(false);
+  });
+
+  it("keeps profiles and pages without English out of the index", () => {
+    expect(isNoindexPage("/@someone", "ko")).toBe(true);
+    expect(isNoindexPage("/raids", "ko")).toBe(false);
+    expect(isNoindexPage("/students", "en")).toBe(false);
+    expect(isNoindexPage("/raids", "en")).toBe(false);
+    expect(isNoindexPage("/raids/total-assault/80/students", "en")).toBe(false);
+    expect(isNoindexPage("/timelines", "en")).toBe(true);
+    expect(isNoindexPage("/unauthorized", "ko")).toBe(true);
+    expect(isNoindexPage("/unauthorized", "en")).toBe(true);
+    expect(isNoindexPage("/", "en")).toBe(false);
+  });
+
+  it("accepts an English page whose content and canonical are Korean", () => {
+    expect(
+      validateSeoDocumentInvariant({
+        html: validDocument()
+          .replace('lang="ko"', 'lang="en"')
+          .replace('request-path" content="/futures"', 'request-path" content="/en/futures"'),
+        statusCode: 200,
+        requestPath: "/en/futures",
+        routerPath: "/en/futures",
+        renderId: "render-1",
+        buildId: "build-1",
+        expectedCanonical: null,
+        language: "en",
+      }),
+    ).toEqual([]);
   });
 });
 
 function validDocument() {
   return [
-    "<html><head>",
+    '<html lang="ko"><head>',
     '<meta name="mollulog:render-id" content="render-1">',
     '<meta name="mollulog:request-path" content="/futures">',
     '<meta name="mollulog:render-path" content="/futures">',

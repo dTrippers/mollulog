@@ -3,9 +3,11 @@ import { Link, useLoaderData, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { nowUtcIso } from "~/lib/date-time";
 import { getLogger } from "~/lib/observability.server";
-import { socialMeta } from "~/lib/seo";
+import { metaSiteLanguage, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { type ContentCommentWithSensei, getContentsComments } from "~/models/content.server";
 import { getUserFavoritedStudents } from "~/models/favorite-students";
@@ -15,15 +17,24 @@ import { getFutureContents } from "~/views/futures";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { useUserLayout } from "./$username._components/user-layout";
 import { FavoriteEventCard } from "./$username.futures._components/FavoriteEventCard";
-import { buildFavoriteEvent, selectFavoriteEventContents } from "./$username.futures._components/favorite-events";
+import {
+  buildFavoriteEvent,
+  KOREAN_FAVORITE_NAMING,
+  selectFavoriteEventContents,
+} from "./$username.futures._components/favorite-events";
+import { favoriteMessages } from "./$username.futures._components/favorite-messages";
+import { loadEnglishFavoriteNaming } from "./$username.futures._components/favorite-naming.server";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
-export const meta: MetaFunction = ({ params, location }) => {
-  const title = `${params.username || ""} - 관심 학생 목록 | 몰루로그`.trim();
-  const description = `${params.username} 선생님의 관심 학생 목록을 확인해보세요`;
+export const meta: MetaFunction = ({ params, location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const t = favoriteMessages[language];
+  const title = t.metaTitle(params.username || "");
+  const description = t.metaDescription(params.username ?? "");
   return [
     { title },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
   ];
 };
 
@@ -33,6 +44,7 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
   const sensei = await getRouteSensei(env, params, currentUser?.id, { ctx });
   const logger = getLogger(env, ctx, { route: "$username.futures" });
   const now = nowUtcIso();
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
 
   const [favorites, futureContents, studentsByUid] = await Promise.all([
     getUserFavoritedStudents(env, sensei.id, undefined, { ctx }),
@@ -54,7 +66,14 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
     const hideRecruitmentOpinions = await getHideRecruitmentOpinions(env, currentUser, { ctx });
     return getContentsComments(env, contentUids, currentUser?.id, { hideRecruitmentOpinions, ctx });
   };
-  const [skillItemsByUid, opinionsByContent] = await Promise.all([
+  const loadNaming = () =>
+    loadEnglishFavoriteNaming(
+      env,
+      selected.map(({ content }) => content),
+      (error) => logger.error("Favorite students English names failed to load", error),
+    );
+  const [naming, skillItemsByUid, opinionsByContent] = await Promise.all([
+    language === "en" ? loadNaming() : KOREAN_FAVORITE_NAMING,
     getStudentSkillItemsBatch(env, studentUids),
     contentUids.length === 0
       ? Promise.resolve<Record<string, ContentCommentWithSensei[]>>({})
@@ -66,6 +85,7 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
 
   return {
     now,
+    namesUnavailable: naming.unavailable,
     events: selected.map(({ content, favoriteKeys }) =>
       buildFavoriteEvent({
         content,
@@ -75,6 +95,8 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
         opinions: opinionsByContent === null ? null : (opinionsByContent[content.uid] ?? []),
         ownerUsername: sensei.username,
         now,
+        language,
+        naming,
       }),
     ),
   };
@@ -82,21 +104,24 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
 
 export function ErrorBoundary() {
   const revalidator = useRevalidator();
-  return <LoadFailureState title="관심 학생 목록을 불러오지 못했어요" onRetry={() => revalidator.revalidate()} />;
+  const t = favoriteMessages[useSiteLanguage()];
+  return <LoadFailureState title={t.loadFailed} onRetry={() => revalidator.revalidate()} />;
 }
 
 export default function UserFavoriteStudents() {
-  const { events, now } = useLoaderData<typeof loader>();
+  const { events, now, namesUnavailable } = useLoaderData<typeof loader>();
   const { isOwner } = useUserLayout();
+  const t = favoriteMessages[useSiteLanguage()];
 
   return (
     <section aria-labelledby="favorite-students-title" className="flex flex-col gap-v2-block-gap">
       <h2 id="favorite-students-title" className="text-base font-bold text-v2-fg">
-        관심 학생 목록
+        {t.title}
       </h2>
+      {namesUnavailable ? <NamesUnavailableNotice /> : null}
       {events.length === 0 ? (
         <div className="rounded-lg bg-v2-surface px-4 py-10 text-center">
-          <p className="text-sm font-semibold text-v2-fg">아직 관심 학생을 등록하지 않았어요</p>
+          <p className="text-sm font-semibold text-v2-fg">{t.empty}</p>
           {isOwner ? (
             <Link
               to="/futures"
@@ -105,7 +130,7 @@ export default function UserFavoriteStudents() {
                 v2FocusRing,
               )}
             >
-              미래시 보고 등록하러 가기
+              {t.addFromForecast}
             </Link>
           ) : null}
         </div>

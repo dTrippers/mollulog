@@ -281,7 +281,7 @@ export type ShopResource = {
     name: string;
     rarity: number;
     imageUrl?: string | null;
-    interactionStudents?: FurnitureInteractionStudent[];
+    interactionStudents?: FurnitureInteractionStudent<string>[];
   };
   resourceAmount: number;
   paymentResource: {

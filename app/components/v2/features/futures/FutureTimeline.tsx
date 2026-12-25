@@ -13,6 +13,7 @@ import {
 import { ClockIcon } from "@heroicons/react/24/outline";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { FutureContentGroup } from "~/domain/futures/content-timeline-grouping";
 import {
   type FutureSpecialCase,
@@ -27,30 +28,24 @@ import {
 } from "~/domain/futures/futures-view-model";
 import {
   getFreeRecruitmentNotice,
+  getPickupUnavailableNotice,
   isPickupUnavailableRecruitment,
-  PICKUP_UNAVAILABLE_NOTICE,
   RECRUITMENT_STACK_GUIDE_ANCHOR,
   RECRUITMENT_STACK_GUIDE_EVENT_UID,
 } from "~/domain/recruitment-notice";
 import { formatInstant, formatInstantDateKey, isInstantAfter, type UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
-import {
-  attackTypeColor,
-  attackTypeLocale,
-  defenseTypeColor,
-  defenseTypeLocale,
-  difficultyLocale,
-  minigameTypeLabel,
-  terrainLocale,
-} from "~/locales/ko";
+import { gameTerms } from "~/locales";
+import { attackTypeColor, defenseTypeColor } from "~/locales/ko";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
 import { HintChip } from "../../primitives/HintChip";
-import { TrailingIconText } from "../../primitives/TrailingIconText";
 import { hasVariantName, StudentSlot } from "../students/StudentSlot";
 import { StudentThumbList } from "../students/StudentThumbList";
 import { ContentMedia } from "./ContentMedia";
+import { ContentName, ContentNameWithIcon } from "./ContentName";
+import { futuresMessages } from "./futures-messages";
 import { FeatureBanner } from "./FeatureBanner";
 import { ContentHighlightOverlay } from "./FeaturedContentBanner";
 import { getFutureMediaTypeLabel } from "./labels";
@@ -78,12 +73,13 @@ export type FutureTimelineProps = {
 // Feed of contents by date. Dates are dividers, not cards: the first group is the in-progress group. The items of one
 // group join on the left media column, and the join breaks at the next divider.
 export function FutureTimeline(props: FutureTimelineProps) {
+  const t = futuresMessages[useSiteLanguage()];
   return (
     <div className="space-y-2">
       {props.groups.map((group) => {
         const dateKey = group.groupDate ? formatInstantDateKey(group.groupDate, props.timeZone) : "live";
         return (
-          <section key={dateKey} aria-label={group.groupDate ? undefined : "진행 중"}>
+          <section key={dateKey} aria-label={group.groupDate ? undefined : t.ongoing}>
             <DateDivider groupDate={group.groupDate} now={props.now} timeZone={props.timeZone} />
             <ol>
               {group.contents.map((content, index) => (
@@ -108,15 +104,16 @@ function DateDivider({
   now: UtcIsoString;
   timeZone: string;
 }) {
+  const language = useSiteLanguage();
   if (groupDate === null) {
     return (
       <div className="flex items-center gap-3 pt-2 pb-3">
-        <span className="shrink-0 text-xs font-semibold text-v2-live">● 진행 중</span>
+        <span className="shrink-0 text-xs font-semibold text-v2-live">{futuresMessages[language].ongoingMark}</span>
         <span aria-hidden="true" className="h-px flex-1 bg-v2-inset" />
       </div>
     );
   }
-  const parts = getDayDividerParts(groupDate, now, timeZone);
+  const parts = getDayDividerParts(groupDate, now, timeZone, language);
   return (
     <div className="flex items-center gap-3 pt-2 pb-3">
       <p className="flex shrink-0 items-baseline gap-2 text-xs text-v2-fg">
@@ -145,6 +142,8 @@ function TimelineItem({
   highlightAnimationKey = 0,
 }: { content: FutureViewContent; connectsNext: boolean } & FutureTimelineProps) {
   const [openStudentKey, setOpenStudentKey] = useState<string | null>(null);
+  const language = useSiteLanguage();
+  const t = futuresMessages[language];
   const revealed = revealedSpoilers.has(content.uid);
   const hidden = content.isSpoiler && !revealed;
   const isRaid = content.raid !== null;
@@ -162,9 +161,13 @@ function TimelineItem({
     endless: content.endless,
     now,
     timeZone,
+    language,
   });
-  const typeLabel = getFutureMediaTypeLabel(content);
-  const cautionText = specialCases.map(getCautionText).find((label): label is string => label !== null) ?? null;
+  const typeLabel = getFutureMediaTypeLabel(content, language);
+  const cautionText =
+    specialCases
+      .map((specialCase) => getCautionText(specialCase, language))
+      .find((label): label is string => label !== null) ?? null;
   const mediaSource = selectFutureMediaSource({
     hidden,
     isRaid,
@@ -193,12 +196,14 @@ function TimelineItem({
       )}
       {...getV2LinkTransitionProps("forward", () => onOpenContent(content.uid))}
     >
-      <TrailingIconText text={content.name}>
+      <ContentNameWithIcon name={content.name} segments={content.nameSegments}>
         <ChevronRightIcon aria-hidden="true" className="ml-1 inline-block size-4 align-middle text-v2-fg-tertiary" />
-      </TrailingIconText>
+      </ContentNameWithIcon>
     </Link>
   ) : (
-    <p className="text-base font-semibold whitespace-pre-line text-v2-fg">{content.name}</p>
+    <p className="text-base font-semibold whitespace-pre-line text-v2-fg">
+      <ContentName name={content.name} segments={content.nameSegments} />
+    </p>
   );
 
   return (
@@ -220,10 +225,10 @@ function TimelineItem({
       <div className="min-w-0 space-y-2">
         {hidden ? (
           <div className="space-y-1">
-            <p className="text-base font-semibold text-v2-fg">스포일러가 포함되어 있어요</p>
+            <p className="text-base font-semibold text-v2-fg">{t.spoilerNotice}</p>
             <Button variant="secondary" onClick={() => onRevealSpoiler(content.uid)}>
               <EyeIcon className="size-4" aria-hidden="true" />
-              내용 보기
+              {t.showContent}
             </Button>
           </div>
         ) : (
@@ -240,6 +245,7 @@ function TimelineItem({
                 endless: content.endless,
                 contentType: content.contentType,
                 timeZone,
+                language,
               })}
             </span>
           </MetaSeparatorAnd>
@@ -253,11 +259,11 @@ function TimelineItem({
             <MetaSeparatorAnd>
               <span className="inline-flex items-center gap-1 font-semibold text-v2-success">
                 <CheckCircleSolidIcon className="size-3.5" aria-hidden="true" />
-                확정
+                {t.confirmed}
               </span>
             </MetaSeparatorAnd>
           ) : null}
-          {content.tags.includes("shop") ? <MetaSeparatorAnd>이벤트 상점</MetaSeparatorAnd> : null}
+          {content.tags.includes("shop") ? <MetaSeparatorAnd>{t.eventShop}</MetaSeparatorAnd> : null}
           {specialCases.map((specialCase) => (
             <SpecialCaseChip key={specialCase.kind} specialCase={specialCase} />
           ))}
@@ -268,7 +274,7 @@ function TimelineItem({
         {revealed && content.isSpoiler ? (
           <Button variant="text" size="sm" onClick={() => onHideSpoiler(content.uid)}>
             <EyeSlashIcon className="size-4" aria-hidden="true" />
-            다시 가리기
+            {t.hideAgain}
           </Button>
         ) : null}
 
@@ -299,9 +305,9 @@ function TimelineItem({
                 {...getV2LinkTransitionProps("forward", () => onOpenContent(content.uid))}
               >
                 <InformationCircleIcon className="size-4 shrink-0 text-v2-accent" aria-hidden="true" />
-                <span className="min-w-0 font-medium break-keep">무료 모집 횟수와 특별 스택에 대해 확인해 보세요</span>
+                <span className="min-w-0 font-medium break-keep">{t.stackGuide}</span>
                 <span className="inline-flex shrink-0 items-center font-semibold whitespace-nowrap text-v2-accent underline decoration-transparent group-hover:decoration-current v2-interaction-transition">
-                  안내 보기
+                  {t.openGuide}
                   <ChevronRightIcon className="size-3.5" aria-hidden="true" />
                 </span>
               </Link>
@@ -310,16 +316,16 @@ function TimelineItem({
               <div className="space-y-2">
                 {studentAnalysisBanner ? (
                   <FeatureBanner
-                    message="학생부에서 통계 분석을 보고 모집 여부를 판단해보세요"
-                    actionLabel="확인하기"
+                    message={t.analysisHint}
+                    actionLabel={t.check}
                     onAction={() => setOpenStudentKey(studentAnalysisKey)}
                     onDismiss={() => onDismissBanner("student-analysis")}
                   />
                 ) : null}
                 {pendingBanner ? (
                   <FeatureBanner
-                    message="데이터를 준비중인 학생도 관심 학생에 등록할 수 있어요"
-                    actionLabel="확인하기"
+                    message={t.pendingHint}
+                    actionLabel={t.check}
                     onAction={() => setOpenStudentKey(pendingKey)}
                     onDismiss={() => onDismissBanner("pending-student-favorite")}
                   />
@@ -337,7 +343,7 @@ function TimelineItem({
                 {...getV2LinkTransitionProps("forward")}
               >
                 <PencilSquareIcon className="size-4" aria-hidden="true" />
-                모집 결과 데이터 상세 입력
+                {t.enterResult}
               </Link>
             ) : null}
           </>
@@ -363,7 +369,7 @@ function MetaSeparatorAnd({ children }: { children: ReactNode }) {
 }
 
 function MinigameMark({ minigameType }: { minigameType: string }) {
-  const label = minigameTypeLabel(minigameType);
+  const label = gameTerms[useSiteLanguage()].minigameType[minigameType] ?? null;
   if (label === null) {
     return null;
   }
@@ -380,14 +386,15 @@ function MinigameMark({ minigameType }: { minigameType: string }) {
 }
 
 function SpecialCaseChip({ specialCase }: { specialCase: FutureSpecialCase }) {
+  const language = useSiteLanguage();
   if (specialCase.kind === "perk-free") {
     return (
       <MetaSeparatorAnd>
         <span className="inline-flex items-center gap-1 font-semibold text-v2-perk">
           <StarIcon className="size-3.5" aria-hidden="true" />
-          {specialCase.freePulls}회 무료
+          {futuresMessages[language].freePulls(specialCase.freePulls)}
         </span>
-        <HintChip {...getFreeRecruitmentNotice(specialCase.freePulls)} />
+        <HintChip {...getFreeRecruitmentNotice(specialCase.freePulls, language)} />
       </MetaSeparatorAnd>
     );
   }
@@ -404,16 +411,17 @@ export function RaidSummary({
     terrain: NonNullable<FutureViewContent["raid"]>["terrain"] | null;
   };
 }) {
+  const terms = gameTerms[useSiteLanguage()];
   return (
     <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-v2-fg-secondary">
-      {raid.terrain ? <span>{terrainLocale[raid.terrain]}</span> : null}
+      {raid.terrain ? <span>{terms.terrain[raid.terrain]}</span> : null}
       {raid.attackType ? (
         <span className="inline-flex items-center gap-1.5">
           <span
             aria-hidden="true"
             className={`h-3 w-0.5 rounded-full bg-v2-attr-${attackTypeColor[raid.attackType]}`}
           />
-          {attackTypeLocale[raid.attackType]}
+          {terms.attackType[raid.attackType]}
         </span>
       ) : null}
       {raid.defenseTypes.map((defense) => (
@@ -422,9 +430,9 @@ export function RaidSummary({
             aria-hidden="true"
             className={`h-3 w-0.5 rounded-full bg-v2-attr-${defenseTypeColor[defense.defenseType]}`}
           />
-          {defenseTypeLocale[defense.defenseType]}
+          {terms.defenseType[defense.defenseType]}
           {defense.difficulty ? (
-            <span className="text-v2-fg-tertiary">{difficultyLocale[defense.difficulty] ?? defense.difficulty}</span>
+            <span className="text-v2-fg-tertiary">{terms.difficulty[defense.difficulty as keyof typeof terms.difficulty] ?? defense.difficulty}</span>
           ) : null}
         </span>
       ))}
@@ -445,13 +453,14 @@ function FutureStudents({
   openKey: string | null;
   onOpenKeyChange: (key: string | null) => void;
 }) {
+  const t = futuresMessages[useSiteLanguage()];
   const fesRestriction = content.contentType === "fes";
   return (
     <div className="space-y-3">
       {fesRestriction ? (
         <p className="inline-flex items-center gap-1 text-xs font-semibold text-v2-warning">
           <ClockIcon className="size-3.5" aria-hidden="true" />
-          픽업 외 학생은 모집 포인트(천장)로 교환할 수 없어요.
+          {t.fesRestriction}
         </p>
       ) : null}
       {!fesRestriction && content.students.length > 0 ? (
@@ -480,6 +489,7 @@ function RecruitmentStudents({
   openKey: string | null;
   onOpenKeyChange: (key: string | null) => void;
 }) {
+  const t = futuresMessages[useSiteLanguage()];
   const periodGroups = groupRecruitmentsByPeriod(entries, timeZone);
   const showPeriodHeaders = periodGroups.length >= 2;
   return (
@@ -493,14 +503,14 @@ function RecruitmentStudents({
             {showPeriodHeaders ? (
               <p className="text-xs font-semibold text-v2-fg-tertiary tabular-nums">
                 {`${sinceText} ~ ${
-                  periodGroup.until ? formatInstant(periodGroup.until, { timeZone, format: "MM/DD" }) : "미정"
+                  periodGroup.until ? formatInstant(periodGroup.until, { timeZone, format: "MM/DD" }) : t.undecided
                 }`}
               </p>
             ) : null}
             <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
               {pickups.length > 0 ? (
                 <StudentBlock
-                  label={others.length > 0 ? "픽업 대상" : null}
+                  label={others.length > 0 ? t.pickupTargets : null}
                   entries={pickups}
                   signedIn={signedIn}
                   openKey={openKey}
@@ -509,7 +519,7 @@ function RecruitmentStudents({
               ) : null}
               {others.length > 0 ? (
                 <StudentBlock
-                  label={pickups.length > 0 ? "픽업 외 모집 가능" : null}
+                  label={pickups.length > 0 ? t.pickupOthers : null}
                   showPickupUnavailableNotice={others.some(isPickupUnavailableRecruitment)}
                   entries={others}
                   signedIn={signedIn}
@@ -540,13 +550,14 @@ function StudentBlock({
   openKey: string | null;
   onOpenKeyChange: (key: string | null) => void;
 }) {
+  const language = useSiteLanguage();
   const reserveVariantLine = hasVariantName(entries);
   return (
     <div className="space-y-2">
       {label || showPickupUnavailableNotice ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {label ? <p className="text-xs text-v2-fg-tertiary">{label}</p> : null}
-          {showPickupUnavailableNotice ? <HintChip {...PICKUP_UNAVAILABLE_NOTICE} /> : null}
+          {showPickupUnavailableNotice ? <HintChip {...getPickupUnavailableNotice(language)} /> : null}
         </div>
       ) : null}
       <StudentThumbList>

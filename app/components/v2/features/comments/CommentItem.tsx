@@ -9,14 +9,16 @@ import {
 import { BookmarkIcon as BookmarkOutlineIcon, EllipsisHorizontalIcon } from "@heroicons/react/24/outline";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
 import type { NestedComment } from "~/models/content";
 import { ActionMenu, type ActionMenuItem } from "../../primitives/ActionMenu";
+import { ForeignText } from "../../primitives/ForeignText";
 import { IconButton } from "../../primitives/IconButton";
+import { type CommentNoun, commentMessages } from "./comments-messages";
 import { SenseiAvatar } from "./SenseiAvatar";
 
-// What an entry is called in its own labels: 댓글 in a feed post, 의견 on event and student pages.
-export type CommentNoun = "의견" | "댓글";
+export type { CommentNoun };
 
 export type CommentItemProps = {
   comment: NestedComment;
@@ -60,6 +62,8 @@ export function CommentItem({
   editor,
   children,
 }: CommentItemProps) {
+  const language = useSiteLanguage();
+  const t = commentMessages[language];
   const top = level === "top";
   const own = comment.sensei.me;
   const pinnable = top && own && onPin !== undefined && onUnpin !== undefined;
@@ -70,25 +74,25 @@ export function CommentItem({
       ? [
           {
             key: "pin",
-            label: comment.pinned ? "고정 해제" : "고정",
+            label: comment.pinned ? t.unpin : t.pin,
             icon: comment.pinned ? BookmarkIcon : BookmarkOutlineIcon,
             onSelect: () => (comment.pinned ? onUnpin : onPin)?.(),
           },
         ]
       : []),
-    { key: "edit", label: "수정", icon: PencilSquareIcon, onSelect: onEdit },
-    { key: "delete", label: "삭제", icon: TrashIcon, danger: true, onSelect: onDelete },
+    { key: "edit", label: t.edit, icon: PencilSquareIcon, onSelect: onEdit },
+    { key: "delete", label: t.delete, icon: TrashIcon, danger: true, onSelect: onDelete },
   ];
 
   const actions = editing ? (
-    <IconButton icon={XMarkIcon} label="수정 취소" onClick={onEdit} disabled={submitting} className="-my-2" />
+    <IconButton icon={XMarkIcon} label={t.cancelEdit} onClick={onEdit} disabled={submitting} className="-my-2" />
   ) : (
     // The buttons center on the name line and overflow it instead of growing it, so the name stays level with the avatar top.
     <div className="-my-2 flex shrink-0 items-center">
       {top && canReply ? (
         <IconButton
           icon={replying ? XMarkIcon : ArrowUturnLeftIcon}
-          label={replying ? "답글 취소" : "답글 달기"}
+          label={replying ? t.cancelReply : t.reply}
           onClick={onReply}
           disabled={submitting}
         />
@@ -96,7 +100,7 @@ export function CommentItem({
       {pinnable ? (
         <IconButton
           icon={comment.pinned ? BookmarkIcon : BookmarkOutlineIcon}
-          label="의견 고정"
+          label={t.pinEntry}
           pressed={comment.pinned}
           onClick={() => (comment.pinned ? onUnpin : onPin)?.()}
           disabled={submitting}
@@ -107,21 +111,21 @@ export function CommentItem({
         <>
           <IconButton
             icon={PencilSquareIcon}
-            label={`${noun} 수정`}
+            label={t.editEntry(noun)}
             onClick={onEdit}
             disabled={submitting}
             className="max-lg:hidden"
           />
           <IconButton
             icon={TrashIcon}
-            label={`${noun} 삭제`}
+            label={t.deleteEntry(noun)}
             danger
             onClick={onDelete}
             disabled={submitting}
             className="max-lg:hidden"
           />
           <ActionMenu
-            label={`${noun} 메뉴`}
+            label={t.entryMenu(noun)}
             icon={EllipsisHorizontalIcon}
             items={menuItems}
             className="lg:hidden"
@@ -140,7 +144,7 @@ export function CommentItem({
     >
       <Link
         to={`/@${username}`}
-        aria-label={`@${username} 프로필`}
+        aria-label={t.profile(username)}
         className="flex shrink-0 self-start rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
       >
         <SenseiAvatar
@@ -158,20 +162,20 @@ export function CommentItem({
             >
               {username}
             </Link>
-            {own ? <span className="text-v2-fg-tertiary">나</span> : null}
+            {own ? <span className="text-v2-fg-tertiary">{t.me}</span> : null}
             <time dateTime={comment.createdAt} className="text-v2-fg-tertiary tabular-nums">
               {timeLabel}
             </time>
             {isPrivate ? (
-              <span title="나만 보기" className="inline-flex text-v2-fg-tertiary">
+              <span title={t.onlyMe} className="inline-flex text-v2-fg-tertiary">
                 <LockClosedIcon className="size-3.5" aria-hidden="true" />
-                <span className="sr-only">나만 보기</span>
+                <span className="sr-only">{t.onlyMe}</span>
               </span>
             ) : null}
             {pinnable && comment.pinned ? (
-              <span title="고정됨" className="inline-flex text-v2-fg-tertiary lg:hidden">
+              <span title={t.pinned} className="inline-flex text-v2-fg-tertiary lg:hidden">
                 <BookmarkIcon className="size-3.5" aria-hidden="true" />
-                <span className="sr-only">고정됨</span>
+                <span className="sr-only">{t.pinned}</span>
               </span>
             ) : null}
           </div>
@@ -180,8 +184,9 @@ export function CommentItem({
         {editor ? (
           <div className="mt-3">{editor}</div>
         ) : (
+          // What a user wrote is shown as written, in whatever language it is.
           <p className="mt-1 text-sm leading-[1.375rem] wrap-break-word whitespace-pre-line text-v2-fg">
-            {comment.body}
+            <ForeignText>{comment.body}</ForeignText>
           </p>
         )}
         {children}

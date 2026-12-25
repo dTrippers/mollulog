@@ -1,15 +1,21 @@
 import { BoltIcon } from "@heroicons/react/16/solid";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { BottomSheet, Button, Callout, Input, SectionCard } from "~/components/primitives";
 import type { ApPlannerCalculation, ApPlannerEvent, ApPlannerEventPlan, ApRefillSuggestion } from "~/domain/ap-planner";
 import { formatApDate, formatApShortDate } from "~/domain/ap-planner";
 import type { PyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import type { EventImage } from "~/domain/event-image";
 import type { RunType } from "~/domain/timeline-content";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import dayjs from "~/lib/dayjs";
+import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { cn } from "~/lib/utils";
 import { eventIconImageUrls } from "~/models/assets";
 import PlannerEventThumbnail from "~/components/features/planner/PlannerEventThumbnail";
+import { AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES } from "./ap-charge-overlap";
 import ApComparisonBar from "./ApComparisonBar";
 import ApDisclosureButton from "./ApDisclosureButton";
 import ApRefillTile from "./ApRefillTile";
@@ -18,9 +24,134 @@ import ApStockpileSteps from "./ApStockpileSteps";
 
 const KST = "Asia/Seoul";
 
-function eventRunTypeLabel(runType?: RunType | null) {
-  if (runType === "first") return "최초";
-  if (runType === "rerun") return "복각";
+const messages = defineMessages({
+  ko: {
+    first: "최초",
+    rerun: "복각",
+    basis: "계산 근거",
+    firstClear: "스토리 초회",
+    questSweep: "퀘스트 소탕",
+    extraSweep: "추가 소탕",
+    stockpile: "시작 전 모은 AP",
+    natural: "자연 회복",
+    cafe: "카페",
+    dailyTasks: (days: number) => `일일 미션 (${days}일)`,
+    apPackage: "2주 AP 패키지",
+    apCharge: "AP 충전",
+    tactical: "전술 대회 AP 구매",
+    needed: "필요",
+    available: "확보 가능",
+    exchangeUntil: (date: string) => `교환 ~${date}`,
+    stockpilePlan: "AP 모으기 계산",
+    rewardPending: "보상 데이터 준비 중",
+    cannotCalculateShort: "계산할 수 없음",
+    inputNeeded: "플레이 조건 입력 필요",
+    planNeeded: "AP 모으기 계산 필요",
+    accessTimeNeeded: "접속할 시각 입력 필요",
+    short: (ap: string) => `${ap} AP 부족`,
+    spare: (ap: string) => `${ap} AP 여유`,
+    unknownAp: "확인할 수 없음",
+    requiredAp: (ap: string) => `필요 AP ${ap}`,
+    eventPrefix: "이벤트",
+    noShopTarget: "상점 목표 없음",
+    planRegistered: "AP 모으기 계산 등록됨",
+    cancelPlan: "모으기 계산 취소",
+    addShopTarget: "상점 목표 등록",
+    cannotCalculate: "계산할 수 없어요",
+    loadFailed: "불러오지 못했어요",
+    editShopTarget: "상점 목표 수정",
+    inputNeededCaption: "계정 레벨과 카페 랭크를 입력하면 확보 가능한 AP를 계산해요.",
+    notPlannedCaption: "접속할 시간을 등록하고 AP 모으기 계산을 시작해보세요.",
+    accessTimeCaption: "접속할 시각을 입력하면 확보 가능한 AP와 AP 모으기 순서를 계산해요.",
+    refillHeading: "AP 충전으로 채우기",
+    refillHelp: "적용하면 청휘석 플래너 설정에 반영돼요",
+    overlapTitle: "기간별 AP 충전 예외가 겹쳐 적용할 수 없어요.",
+    overlapLink: "청휘석 플래너에서 기존 예외를 수정해주세요.",
+    noRefill: "적용할 추가 AP 충전 제안이 없어요.",
+    untilEnd: "종료까지",
+    resultUnavailable: "결과를 계산할 수 없어요.",
+    ongoingWithToday:
+      "현재 보유 AP와 오늘 일일 미션은 빼고, 오늘 AP 충전과 전술 대회 AP 구매는 아직 하지 않은 것으로 계산했어요.",
+    ongoingWithoutToday:
+      "현재 보유 AP와 오늘 일일 미션은 빼고, 오늘 AP 충전과 전술 대회 AP 구매는 앞 이벤트 몫으로 계산했어요.",
+    shopCalculator: "상점 계산기",
+    enterSettings: "플레이 조건 입력",
+    enterAccessTime: "접속할 시각 입력",
+    accessTime: "접속할 시각",
+    add: "추가",
+    save: "저장",
+    addPlanHelp: "이벤트가 열린 뒤 처음 접속할 시간이에요. 이 시간 24시간 전부터 AP를 모아요.",
+    accessHelp: "이벤트가 열린 뒤 처음 접속할 시간이에요.",
+    date: "날짜",
+    time: "시간",
+    withinEvent: "이벤트 시작 이후 종료 전 시각을 입력해주세요.",
+  },
+  en: {
+    first: "First",
+    rerun: "Rerun",
+    basis: "Breakdown",
+    firstClear: "Story first clears",
+    questSweep: "Quest sweeps",
+    extraSweep: "Extra sweeps",
+    stockpile: "AP saved before the start",
+    natural: "Natural recovery",
+    cafe: "Cafe",
+    dailyTasks: (days: number) => `Daily Tasks (${days} ${days === 1 ? "day" : "days"})`,
+    apPackage: "2-Week AP Pack",
+    apCharge: "AP refills",
+    tactical: "Tactical Challenge AP",
+    needed: "Needed",
+    available: "Available",
+    exchangeUntil: (date: string) => `Exchange until ${date}`,
+    stockpilePlan: "AP Stockpile Plan",
+    rewardPending: "Reward data not ready",
+    cannotCalculateShort: "Can't calculate",
+    inputNeeded: "Play settings needed",
+    planNeeded: "AP stockpile plan needed",
+    accessTimeNeeded: "Login time needed",
+    short: (ap: string) => `${ap} AP short`,
+    spare: (ap: string) => `${ap} AP to spare`,
+    unknownAp: "unknown",
+    requiredAp: (ap: string) => `AP needed: ${ap}`,
+    eventPrefix: "Event",
+    noShopTarget: "No shop targets",
+    planRegistered: "AP stockpile plan added",
+    cancelPlan: "Remove stockpile plan",
+    addShopTarget: "Set shop targets",
+    cannotCalculate: "can't calculate",
+    loadFailed: "couldn't load",
+    editShopTarget: "Edit shop targets",
+    inputNeededCaption: "Enter your Account Level and Cafe Rank to calculate the AP you can get.",
+    notPlannedCaption: "Add your login time to start an AP stockpile plan.",
+    accessTimeCaption: "Enter your login time to calculate the AP you can get and the stockpile steps.",
+    refillHeading: "Make Up With AP Refills",
+    refillHelp: "Applying one updates your Pyroxene Planner settings",
+    overlapTitle: "Can't apply a refill because it overlaps an AP refill exception.",
+    overlapLink: "Edit the existing exception in the Pyroxene Planner.",
+    noRefill: "There are no further AP refills to suggest.",
+    untilEnd: "By event end:",
+    resultUnavailable: "Couldn't calculate the result.",
+    ongoingWithToday:
+      "Excludes the AP you hold now and today's Daily Tasks, and assumes you have not yet done today's AP refills or Tactical Challenge AP purchases.",
+    ongoingWithoutToday:
+      "Excludes the AP you hold now and today's Daily Tasks, and counts today's AP refills and Tactical Challenge AP purchases toward the previous event.",
+    shopCalculator: "Shop Calculator",
+    enterSettings: "Enter play settings",
+    enterAccessTime: "Enter login time",
+    accessTime: "Login Time",
+    add: "Add",
+    save: "Save",
+    addPlanHelp: "The first time you will log in after the event opens. AP is saved up from 24 hours before it.",
+    accessHelp: "The first time you will log in after the event opens.",
+    date: "Date",
+    time: "Time",
+    withinEvent: "Enter a time after the event starts and before it ends.",
+  },
+});
+
+function eventRunTypeLabel(runType: RunType | null | undefined, language: SiteLanguage) {
+  if (runType === "first") return messages[language].first;
+  if (runType === "rerun") return messages[language].rerun;
   return null;
 }
 
@@ -48,10 +179,11 @@ type Props = {
 };
 
 function BasisLine({ label, value }: { label: string; value: number }) {
+  const language = useSiteLanguage();
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-4 text-sm">
       <span className="min-w-0 text-muted-foreground break-keep">{label}</span>
-      <span className="shrink-0 text-right tabular-nums">{value.toLocaleString()}</span>
+      <span className="shrink-0 text-right tabular-nums">{value.toLocaleString(NUMBER_LOCALES[language])}</span>
     </div>
   );
 }
@@ -65,10 +197,11 @@ function ResultBasisControls({
   controls: string;
   onToggle: () => void;
 }) {
+  const t = messages[useSiteLanguage()];
   return (
     <div className="flex shrink-0 items-center gap-4">
       <ApDisclosureButton expanded={expanded} controls={controls} onClick={onToggle}>
-        계산 근거
+        {t.basis}
       </ApDisclosureButton>
     </div>
   );
@@ -85,21 +218,24 @@ function CalculationBasisRows({
   controls: string;
   showStockpile: boolean;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const numberLocale = NUMBER_LOCALES[language];
   const requiredRows = [
-    { label: "스토리 초회", value: calculation.requiredBreakdown.firstClearAp },
-    { label: "퀘스트 소탕", value: calculation.requiredBreakdown.questSweepAp },
-    { label: "추가 소탕", value: calculation.requiredBreakdown.extraSweepAp },
+    { label: t.firstClear, value: calculation.requiredBreakdown.firstClearAp },
+    { label: t.questSweep, value: calculation.requiredBreakdown.questSweepAp },
+    { label: t.extraSweep, value: calculation.requiredBreakdown.extraSweepAp },
   ].filter((row) => row.value !== 0);
   const supply = calculation.supplyBreakdown;
   const supplyRows = supply
     ? [
-        ...(showStockpile ? [{ label: "시작 전 모은 AP", value: supply.stockpile }] : []),
-        { label: "자연 회복", value: supply.natural },
-        { label: "카페", value: supply.cafe },
-        { label: `일일 미션 (${supply.dailyTaskDays}일)`, value: supply.dailyTasks },
-        ...(supply.apPackage > 0 ? [{ label: "2주 AP 패키지", value: supply.apPackage }] : []),
-        { label: "AP 충전", value: supply.apCharges },
-        ...(supply.tacticalApShopCount > 0 ? [{ label: "전술 대회 AP 구매", value: supply.tacticalApShop }] : []),
+        ...(showStockpile ? [{ label: t.stockpile, value: supply.stockpile }] : []),
+        { label: t.natural, value: supply.natural },
+        { label: t.cafe, value: supply.cafe },
+        { label: t.dailyTasks(supply.dailyTaskDays), value: supply.dailyTasks },
+        ...(supply.apPackage > 0 ? [{ label: t.apPackage, value: supply.apPackage }] : []),
+        { label: t.apCharge, value: supply.apCharges },
+        ...(supply.tacticalApShopCount > 0 ? [{ label: t.tactical, value: supply.tacticalApShop }] : []),
       ]
     : [];
   const availableAp = calculation.availableAp;
@@ -111,8 +247,10 @@ function CalculationBasisRows({
     >
       <section className="min-w-0 space-y-2">
         <div className="flex justify-between gap-3 text-sm font-semibold">
-          <h4>필요</h4>
-          <span className="shrink-0 text-right tabular-nums">{calculation.requiredAp.toLocaleString()}</span>
+          <h4>{t.needed}</h4>
+          <span className="shrink-0 text-right tabular-nums">
+            {calculation.requiredAp.toLocaleString(numberLocale)}
+          </span>
         </div>
         <div className="space-y-1">
           {requiredRows.map((row) => (
@@ -123,8 +261,8 @@ function CalculationBasisRows({
       {supply && availableAp !== null ? (
         <section className="min-w-0 space-y-2">
           <div className="flex justify-between gap-3 text-sm font-semibold">
-            <h4>확보 가능</h4>
-            <span className="shrink-0 text-right tabular-nums">{availableAp.toLocaleString()}</span>
+            <h4>{t.available}</h4>
+            <span className="shrink-0 text-right tabular-nums">{availableAp.toLocaleString(numberLocale)}</span>
           </div>
           <div className="space-y-1">
             {supplyRows.map((row) => (
@@ -139,7 +277,9 @@ function CalculationBasisRows({
 
 function EventIdentity({ event, planned }: { event: Props["event"]; planned: boolean }) {
   const { imageUrl, fallbackImageUrl } = eventIconImageUrls(event.eventImage);
-  const runTypeLabel = eventRunTypeLabel(event.runType);
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const runTypeLabel = eventRunTypeLabel(event.runType, language);
   return (
     <div className="flex min-w-0 items-start gap-3">
       <PlannerEventThumbnail
@@ -152,21 +292,24 @@ function EventIdentity({ event, planned }: { event: Props["event"]; planned: boo
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
           <span className="whitespace-nowrap">
-            {runTypeLabel ? `${runTypeLabel} · ` : ""}{formatApShortDate(event.startAt)} ~ {event.endAt ? formatApShortDate(event.endAt) : ""}
+            {runTypeLabel ? `${runTypeLabel} · ` : ""}
+            {formatApShortDate(event.startAt, language)} ~ {event.endAt ? formatApShortDate(event.endAt, language) : ""}
           </span>
           {event.exchangeUntil ? (
-            <span className="whitespace-nowrap">· 교환 ~{formatApDate(event.exchangeUntil)}</span>
+            <span className="whitespace-nowrap">· {t.exchangeUntil(formatApDate(event.exchangeUntil, language))}</span>
           ) : null}
           {planned ? (
             <span className="hidden items-center gap-1 font-medium text-green-700 dark:text-green-400 md:inline-flex">
-              <BoltIcon aria-hidden="true" className="size-3" /> AP 모으기 계산
+              <BoltIcon aria-hidden="true" className="size-3" /> {t.stockpilePlan}
             </span>
           ) : null}
         </div>
-        <h3 className="mt-1 text-base font-semibold break-keep">{event.name}</h3>
+        <h3 className="mt-1 text-base font-semibold break-keep">
+          <ForeignText>{event.name}</ForeignText>
+        </h3>
         {planned ? (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 dark:text-green-400 md:hidden">
-            <BoltIcon aria-hidden="true" className="size-3" /> AP 모으기 계산
+            <BoltIcon aria-hidden="true" className="size-3" /> {t.stockpilePlan}
           </span>
         ) : null}
       </div>
@@ -192,6 +335,9 @@ export default function ApTimelineEvent({
   onRemoveException,
   onOpenConditions,
 }: Props) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const formatNumber = (value: number) => value.toLocaleString(NUMBER_LOCALES[language]);
   const articleRef = useRef<HTMLElement>(null);
   const [accessSheetMode, setAccessSheetMode] = useState<"add-plan" | "add-access-time" | "edit-access-time" | null>(
     null,
@@ -240,27 +386,28 @@ export default function ApTimelineEvent({
   const accessibleResult =
     displayResult === null || displayResult === undefined
       ? rewardDataPending
-        ? "보상 데이터 준비 중"
+        ? t.rewardPending
         : calculationError
-          ? "계산할 수 없음"
-        : calculation?.status === "input-needed"
-          ? "플레이 조건 입력 필요"
-          : calculation?.status === "not-planned"
-            ? "AP 모으기 계산 필요"
-            : "접속할 시각 입력 필요"
-      : `${Math.abs(displayResult).toLocaleString()} AP ${displayResult < 0 ? "부족" : "여유"}`;
-  const accessibleName = `이벤트 ${event.name}, 필요 AP ${calculation?.requiredAp.toLocaleString() ?? "확인할 수 없음"}, ${accessibleResult}`;
+          ? t.cannotCalculateShort
+          : calculation?.status === "input-needed"
+            ? t.inputNeeded
+            : calculation?.status === "not-planned"
+              ? t.planNeeded
+              : t.accessTimeNeeded
+      : (displayResult < 0 ? t.short : t.spare)(formatNumber(Math.abs(displayResult)));
+  const eventName = `${t.eventPrefix} ${event.name}`;
+  const accessibleName = `${eventName}, ${t.requiredAp(calculation ? formatNumber(calculation.requiredAp) : t.unknownAp)}, ${accessibleResult}`;
 
   const removePlan = () => onRemovePlan();
   const cardHeader = <EventIdentity event={event} planned={planned} />;
-  const runTypeLabel = eventRunTypeLabel(event.runType);
+  const runTypeLabel = eventRunTypeLabel(event.runType, language);
 
   if (!shopTargetExists && !calculationError) {
     return (
       <article
         ref={articleRef}
         tabIndex={-1}
-        aria-label={`이벤트 ${event.name}, 상점 목표 없음${planned ? ", AP 모으기 계산 등록됨" : ""}`}
+        aria-label={`${eventName}, ${t.noShopTarget}${planned ? `, ${t.planRegistered}` : ""}`}
         className="scroll-m-24"
         data-ap-event-uid={event.timelineUid}
       >
@@ -272,31 +419,42 @@ export default function ApTimelineEvent({
               showSurfaceUntilLoaded
               className="md:size-12"
             />
-            <div className="flex min-w-0 flex-1 items-start justify-between gap-2 sm:items-center">
+            {/* The English button is too wide to share a phone's line with the name. */}
+            <div
+              className={cn(
+                "flex min-w-0 flex-1 items-start justify-between gap-2 sm:items-center",
+                language === "en" && "max-sm:flex-col",
+              )}
+            >
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap gap-x-1.5 text-xs text-muted-foreground">
                   <span className="whitespace-nowrap">
-                    {runTypeLabel ? `${runTypeLabel} · ` : ""}{formatApShortDate(event.startAt)} ~
+                    {runTypeLabel ? `${runTypeLabel} · ` : ""}
+                    {formatApShortDate(event.startAt, language)} ~
                   </span>
                   {event.endAt ? (
                     <span className="-ml-1.5 whitespace-nowrap">
                       {"\u00a0"}
-                      {formatApShortDate(event.endAt)}
+                      {formatApShortDate(event.endAt, language)}
                     </span>
                   ) : null}
                   {event.exchangeUntil ? (
-                    <span className="whitespace-nowrap">· 교환 ~{formatApDate(event.exchangeUntil)}</span>
+                    <span className="whitespace-nowrap">
+                      · {t.exchangeUntil(formatApDate(event.exchangeUntil, language))}
+                    </span>
                   ) : null}
                 </p>
-                <h3 className="mt-1 text-sm font-semibold break-keep">{event.name}</h3>
-                <p className="text-xs text-muted-foreground">상점 목표 없음</p>
+                <h3 className="mt-1 text-sm font-semibold break-keep">
+                  <ForeignText>{event.name}</ForeignText>
+                </h3>
+                <p className="text-xs text-muted-foreground">{t.noShopTarget}</p>
               </div>
               <div className="flex shrink-0 gap-2">
                 {planned ? (
-                  <Button text="모으기 계산 취소" size="xs" variant="default" disabled={disabled} onClick={removePlan} />
+                  <Button text={t.cancelPlan} size="xs" variant="default" disabled={disabled} onClick={removePlan} />
                 ) : null}
                 <Button
-                  text="상점 목표 등록"
+                  text={t.addShopTarget}
                   size="xs"
                   variant="default"
                   to={`/events/${encodeURIComponent(event.timelineUid)}/shop`}
@@ -312,8 +470,8 @@ export default function ApTimelineEvent({
   if (calculationError) {
     const invalidTarget = shopTargetExists;
     const errorName = rewardDataPending
-      ? `이벤트 ${event.name}, ${calculationError}`
-      : `이벤트 ${event.name}, ${invalidTarget ? "계산할 수 없어요" : "불러오지 못했어요"}, ${calculationError}`;
+      ? `${eventName}, ${calculationError}`
+      : `${eventName}, ${invalidTarget ? t.cannotCalculate : t.loadFailed}, ${calculationError}`;
     return (
       <article
         ref={articleRef}
@@ -331,11 +489,11 @@ export default function ApTimelineEvent({
           {actionError ? <Callout tone="destructive" title={actionError} /> : null}
           <div className="flex flex-wrap justify-end gap-2">
             {plan ? (
-              <Button text="모으기 계산 취소" size="sm" variant="secondary" disabled={disabled} onClick={removePlan} />
+              <Button text={t.cancelPlan} size="sm" variant="secondary" disabled={disabled} onClick={removePlan} />
             ) : null}
             {invalidTarget ? (
               <Button
-                text="상점 목표 수정"
+                text={t.editShopTarget}
                 size="sm"
                 variant="primary"
                 disabled={disabled}
@@ -354,11 +512,11 @@ export default function ApTimelineEvent({
     calculation?.status === "access-time-needed";
   const pendingCaption =
     calculation?.status === "input-needed"
-      ? "계정 레벨과 카페 랭크를 입력하면 확보 가능한 AP를 계산해요."
+      ? t.inputNeededCaption
       : calculation?.status === "not-planned"
-        ? "접속할 시간을 등록하고 AP 모으기 계산을 시작해보세요."
+        ? t.notPlannedCaption
         : calculation?.status === "access-time-needed"
-          ? "접속할 시각을 입력하면 확보 가능한 AP와 AP 모으기 순서를 계산해요."
+          ? t.accessTimeCaption
           : null;
   const resultIsOngoing = calculation?.status === "ongoing";
   const refillApplied = (suggestion: ApRefillSuggestion) =>
@@ -389,13 +547,13 @@ export default function ApTimelineEvent({
     showRefills && calculation ? (
       <section className="space-y-3">
         <div className="space-y-0.5">
-          <h4 className="text-sm font-semibold">AP 충전으로 채우기</h4>
-          <p className="text-xs text-muted-foreground">적용하면 청휘석 플래너 설정에 반영돼요</p>
+          <h4 className="text-sm font-semibold">{t.refillHeading}</h4>
+          <p className="text-xs text-muted-foreground">{t.refillHelp}</p>
         </div>
-        {calculation.refillOverlapConflict && !actionError?.includes("겹쳐") ? (
-          <Callout tone="info" title="기간별 AP 충전 예외가 겹쳐 적용할 수 없어요.">
+        {calculation.refillOverlapConflict && actionError !== AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES[language] ? (
+          <Callout tone="info" title={t.overlapTitle}>
             <Link className="underline" to="/utils/pyroxene">
-              청휘석 플래너에서 기존 예외를 수정해주세요.
+              {t.overlapLink}
             </Link>
           </Callout>
         ) : null}
@@ -418,7 +576,7 @@ export default function ApTimelineEvent({
             })}
           </div>
         ) : calculation.refillOverlapConflict ? null : (
-          <p className="text-sm text-muted-foreground">적용할 추가 AP 충전 제안이 없어요.</p>
+          <p className="text-sm text-muted-foreground">{t.noRefill}</p>
         )}
       </section>
     ) : null;
@@ -455,22 +613,22 @@ export default function ApTimelineEvent({
               <ApResultSummary
                 kind="result"
                 resultAp={calculation.resultAp}
-                message={resultIsOngoing ? "종료까지" : undefined}
+                message={resultIsOngoing ? t.untilEnd : undefined}
               />
             ) : (
-              <ApResultSummary kind="error" message="결과를 계산할 수 없어요." />
+              <ApResultSummary kind="error" message={t.resultUnavailable} />
             )}
             {calculation.availableAp !== null && calculation.resultAp !== null ? (
               <>
                 <ApComparisonBar requiredAp={calculation.requiredAp} availableAp={calculation.availableAp} />
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <p className="text-sm text-muted-foreground">
-                    확보 가능{" "}
-                    <span className="font-semibold text-foreground">{calculation.availableAp.toLocaleString()}</span>
+                    {t.available}{" "}
+                    <span className="font-semibold text-foreground">{formatNumber(calculation.availableAp)}</span>
                     <span aria-hidden="true"> · </span>
                     <span className="sr-only">, </span>
-                    필요{" "}
-                    <span className="font-semibold text-foreground">{calculation.requiredAp.toLocaleString()}</span>
+                    {t.needed}{" "}
+                    <span className="font-semibold text-foreground">{formatNumber(calculation.requiredAp)}</span>
                   </p>
                   {!requiredOnly ? (
                     <ResultBasisControls
@@ -490,9 +648,7 @@ export default function ApTimelineEvent({
                 ) : null}
                 {resultIsOngoing ? (
                   <p className="text-xs text-muted-foreground">
-                    {calculation?.todayPurchasesIncluded
-                      ? "현재 보유 AP와 오늘 일일 미션은 빼고, 오늘 AP 충전과 전술 대회 AP 구매는 아직 하지 않은 것으로 계산했어요."
-                      : "현재 보유 AP와 오늘 일일 미션은 빼고, 오늘 AP 충전과 전술 대회 AP 구매는 앞 이벤트 몫으로 계산했어요."}
+                    {calculation?.todayPurchasesIncluded ? t.ongoingWithToday : t.ongoingWithoutToday}
                   </p>
                 ) : null}
               </>
@@ -515,23 +671,17 @@ export default function ApTimelineEvent({
 
         <div className="flex flex-wrap justify-end gap-2">
           <Button
-            text="상점 계산기"
+            text={t.shopCalculator}
             size="sm"
             variant="secondary"
             to={`/events/${encodeURIComponent(event.timelineUid)}/shop`}
           />
           {calculation?.status === "input-needed" ? (
-            <Button
-              text="플레이 조건 입력"
-              size="sm"
-              variant="primary"
-              disabled={disabled}
-              onClick={onOpenConditions}
-            />
+            <Button text={t.enterSettings} size="sm" variant="primary" disabled={disabled} onClick={onOpenConditions} />
           ) : null}
           {calculation?.status === "not-planned" ? (
             <Button
-              text="AP 모으기 계산"
+              text={t.stockpilePlan}
               size="sm"
               variant="primary"
               disabled={disabled}
@@ -540,7 +690,7 @@ export default function ApTimelineEvent({
           ) : null}
           {calculation?.status === "access-time-needed" || (resultIsOngoing && planned && !plan?.accessAt) ? (
             <Button
-              text="접속할 시각 입력"
+              text={t.enterAccessTime}
               size="sm"
               variant="primary"
               disabled={disabled}
@@ -553,13 +703,13 @@ export default function ApTimelineEvent({
       {accessSheetMode ? (
         <BottomSheet
           Icon={undefined}
-          title={accessSheetMode === "add-plan" ? "AP 모으기 계산" : "접속할 시각"}
-          description={event.name}
+          title={accessSheetMode === "add-plan" ? t.stockpilePlan : t.accessTime}
+          description={<ForeignText>{event.name}</ForeignText>}
           fitContent
           onClose={() => setAccessSheetMode(null)}
           footer={
             <Button
-              text={accessSheetMode === "add-plan" ? "추가" : "저장"}
+              text={accessSheetMode === "add-plan" ? t.add : t.save}
               size="sm"
               variant="primary"
               fullWidth
@@ -584,13 +734,11 @@ export default function ApTimelineEvent({
               </p>
             ) : null}
             <p className="text-sm text-muted-foreground">
-              {accessSheetMode === "add-plan"
-                ? "이벤트가 열린 뒤 처음 접속할 시간이에요. 이 시간 24시간 전부터 AP를 모아요."
-                : "이벤트가 열린 뒤 처음 접속할 시간이에요."}
+              {accessSheetMode === "add-plan" ? t.addPlanHelp : t.accessHelp}
             </p>
             <div className="min-w-0 space-y-4">
               <Input
-                label="날짜"
+                label={t.date}
                 type="date"
                 value={accessDate}
                 containerClassName="min-w-0 w-full"
@@ -598,7 +746,7 @@ export default function ApTimelineEvent({
                 onChange={setAccessDate}
               />
               <Input
-                label="시간"
+                label={t.time}
                 type="time"
                 value={accessTime}
                 containerClassName="min-w-0 w-full"
@@ -608,7 +756,7 @@ export default function ApTimelineEvent({
             </div>
             {!canSaveAccess && accessAt ? (
               <p role="alert" className="text-sm text-destructive">
-                이벤트 시작 이후 종료 전 시각을 입력해주세요.
+                {t.withinEvent}
               </p>
             ) : null}
             {accessSheetMode !== "add-plan" ? (
@@ -621,7 +769,7 @@ export default function ApTimelineEvent({
                   setAccessSheetMode(null);
                 }}
               >
-                모으기 계산 취소
+                {t.cancelPlan}
               </button>
             ) : null}
           </div>

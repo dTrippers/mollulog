@@ -36,6 +36,7 @@ import type {
 } from "~/domain/raid-video";
 import type { RecruitGoal } from "~/domain/recruit-recommendation";
 import type { SiteBannerPreset, SiteBannerScreen } from "~/domain/site-banner";
+import type { SiteLanguage } from "~/lib/site-language";
 import type {
   MenuBadgeLabelMode,
   MenuBadgeRedDotMode,
@@ -522,6 +523,7 @@ export const pgSiteBannersTable = pgTable(
     colorPreset: text("color_preset").$type<SiteBannerPreset>().notNull(),
     link: text().notNull(),
     screens: jsonb().$type<SiteBannerScreen[]>().notNull().default([]),
+    language: text().$type<SiteLanguage>().notNull().default("ko"),
     startsAt: timestamptz("starts_at").notNull(),
     endsAt: timestamptz("ends_at").notNull(),
     createdAt: timestamptz("created_at").notNull().defaultNow(),

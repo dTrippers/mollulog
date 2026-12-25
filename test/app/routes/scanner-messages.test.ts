@@ -87,6 +87,8 @@ describe("screen-share job copy", () => {
   });
 
   it("titles the item scanner tab for both inputs", () => {
-    expect(meta({} as never)).toEqual([{ title: "아이템 인식 | 몰루로그" }]);
+    expect(meta({ location: { pathname: "/scanner/resource" }, matches: [] } as never)).toEqual([
+      { title: "아이템 인식 | 몰루로그" },
+    ]);
   });
 });

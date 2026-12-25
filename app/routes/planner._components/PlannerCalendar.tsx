@@ -2,6 +2,8 @@ import { ArrowLeftIcon, ArrowPathIcon, QuestionMarkCircleIcon } from "@heroicons
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PyroxeneCalculationMethodContent } from "~/components/features/futures";
 import { BottomSheet, Button } from "~/components/primitives";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { EventShopState } from "~/domain/event-shop-state";
 import { isDefaultEventShopState } from "~/domain/guest-event-shop-planner";
 import type {
@@ -20,6 +22,8 @@ import {
   shiftPlannerMonth,
 } from "~/domain/integrated-planner";
 import type { PyroxeneCalculationAssumptions as PyroxeneCalculationAssumptionsData } from "~/domain/pyroxene-assumptions";
+import { pyroxeneDescriptionText } from "~/domain/pyroxene-text";
+import type { SiteLanguage } from "~/lib/site-language";
 import PlannerCalendarWeek, { DailyResourceChanges, type PlannerForecastStatus } from "./PlannerCalendarWeek";
 import PlannerDateScheduleRow from "./PlannerDateScheduleRow";
 import PlannerMonthHeader from "./PlannerMonthHeader";
@@ -29,6 +33,7 @@ import PlannerRecruitmentEditor, {
   type PlannerRecruitmentSaveInput,
   type PlannerRecruitmentSaveResult,
 } from "./PlannerRecruitmentEditor";
+import { calendarViewMessages, plannerCalendarMessages } from "./planner-calendar-messages";
 
 export type PlannerCalendarShopPlan = {
   timelineUid: string;
@@ -68,7 +73,24 @@ type PlannerCalendarProps = {
 };
 
 type PlannerCalendarDialogView = "summary" | "actions" | "quick-edit" | "recruitment-edit" | "calculation-method";
-const WEEKDAYS_SUNDAY_FIRST = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
+const WEEKDAYS_SUNDAY_FIRST: Record<SiteLanguage, string[]> = {
+  ko: ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"],
+  en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+};
+const ENGLISH_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
 export function getPlannerParentFocusTargetKey(targetKey: string): string {
   return targetKey.startsWith("planner-action-") ? "planner-add-plan" : targetKey;
@@ -80,15 +102,18 @@ function parseDateKey(dateKey: string): { year: number; month: number; day: numb
   return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
 }
 
-function formatDateKey(dateKey: string): string {
-  const date = parseDateKey(dateKey);
-  return date ? `${date.year}년 ${date.month}월 ${date.day}일` : dateKey;
-}
-
-function formatDetailHeadingDateKey(dateKey: string): string {
+function formatDateKey(dateKey: string, language: SiteLanguage): string {
   const date = parseDateKey(dateKey);
   if (!date) return dateKey;
-  const weekday = WEEKDAYS_SUNDAY_FIRST[new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay()];
+  if (language === "en") return `${ENGLISH_MONTHS[date.month - 1]} ${date.day}, ${date.year}`;
+  return `${date.year}년 ${date.month}월 ${date.day}일`;
+}
+
+function formatDetailHeadingDateKey(dateKey: string, language: SiteLanguage): string {
+  const date = parseDateKey(dateKey);
+  if (!date) return dateKey;
+  const weekday = WEEKDAYS_SUNDAY_FIRST[language][new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay()];
+  if (language === "en") return `${weekday}, ${ENGLISH_MONTHS[date.month - 1]} ${date.day}`;
   return `${date.month}월 ${date.day}일 ${weekday}`;
 }
 
@@ -116,6 +141,9 @@ export default function PlannerCalendar({
   shopPlans,
   hasPreviousCalendarResources,
 }: PlannerCalendarProps) {
+  const language = useSiteLanguage();
+  const t = calendarViewMessages[language];
+  const words = plannerCalendarMessages[language];
   const [selectedDate, setSelectedDate] = useState(todayDateKey);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [selectedEventUid, setSelectedEventUid] = useState<string | null>(null);
@@ -459,25 +487,32 @@ export default function PlannerCalendar({
                 ))}
                 {dateResourceAttribution?.unmatchedRaidSources.map((source) => (
                   <li key={source.key} className="flex min-h-14 items-center justify-between gap-3">
-                    <span className="break-keep text-sm font-medium text-foreground">총력전/대결전 보상</span>
+                    <span className="break-keep text-sm font-medium text-foreground">{t.raidRewards}</span>
                     {renderForecastChanges(source.changes)}
                   </li>
                 ))}
                 {selectedOneOffEntries.map((entry) => {
                   const focusTargetKey = `planner-quick-edit-${entry.id}`;
-                  const entryName = entry.description?.trim() || (entry.kind === "buy" ? "청휘석 구매" : "직접 재화");
+                  const description = entry.description?.trim();
+                  const entryName = description
+                    ? pyroxeneDescriptionText(entry.kind === "buy" ? "buy" : "other", description, language)
+                    : entry.kind === "buy"
+                      ? t.buy
+                      : t.customResources;
                   const changes =
                     dateResourceAttribution?.directSources.find((source) => source.key === entry.id)?.changes ?? [];
                   return (
                     <li key={entry.id} className="flex min-h-14 items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <h3 className="break-keep text-sm font-medium text-foreground">{entryName}</h3>
+                        <h3 className="break-keep text-sm font-medium text-foreground">
+                          <ForeignText>{entryName}</ForeignText>
+                        </h3>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         {renderForecastChanges(changes)}
                         <span className="inline-flex shrink-0" data-planner-focus-key={focusTargetKey}>
                           <Button
-                            text="수정"
+                            text={t.edit}
                             size="xs"
                             variant="default"
                             onClick={() => beginQuickEdit(entry.kind, entry, focusTargetKey)}
@@ -490,7 +525,7 @@ export default function PlannerCalendar({
                 {readOnlyBuySources.map((source) => (
                   <li key={source.key} className="flex min-h-14 items-center justify-between gap-3">
                     <h3 className="whitespace-pre-line break-keep text-sm font-medium text-foreground">
-                      {source.label}
+                      <ForeignText>{source.label ?? ""}</ForeignText>
                     </h3>
                     {renderForecastChanges(source.changes)}
                   </li>
@@ -498,7 +533,7 @@ export default function PlannerCalendar({
                 {dateResourceAttribution?.unmatchedEventRewardSources.map((source) => (
                   <li key={source.key} className="flex min-h-14 items-center justify-between gap-3">
                     <h3 className="whitespace-pre-line break-keep text-sm font-medium text-foreground">
-                      {getPlannerUnmatchedEventRewardLabel(source)}
+                      <ForeignText>{getPlannerUnmatchedEventRewardLabel(source, language) ?? ""}</ForeignText>
                     </h3>
                     {renderForecastChanges(source.changes)}
                   </li>
@@ -506,14 +541,14 @@ export default function PlannerCalendar({
                 {dateResourceAttribution?.unmatchedEventSources.map((source) => (
                   <li key={source.key} className="flex min-h-14 items-center justify-between gap-3">
                     <h3 className="whitespace-pre-line break-keep text-sm font-medium text-foreground">
-                      {source.label}
+                      <ForeignText>{source.label ?? ""}</ForeignText>
                     </h3>
                     {renderForecastChanges(source.changes)}
                   </li>
                 ))}
                 {!scheduleAvailability.dateFacts || !scheduleAvailability.ongoing ? (
                   <li role="status" className="py-3 text-sm text-muted-foreground">
-                    일정 정보를 확인할 수 없어요.
+                    {t.scheduleUnavailable}
                   </li>
                 ) : dateSchedule.items.length === 0 &&
                   (dateResourceAttribution?.unmatchedRaidSources.length ?? 0) === 0 &&
@@ -521,7 +556,7 @@ export default function PlannerCalendar({
                   readOnlyBuySources.length === 0 &&
                   (dateResourceAttribution?.unmatchedEventRewardSources.length ?? 0) === 0 &&
                   (dateResourceAttribution?.unmatchedEventSources.length ?? 0) === 0 ? (
-                  <li className="py-3 text-sm text-muted-foreground">이 날 진행 중인 일정이 없어요.</li>
+                  <li className="py-3 text-sm text-muted-foreground">{t.nothingOnDate}</li>
                 ) : null}
               </ul>
             ) : null}
@@ -529,12 +564,12 @@ export default function PlannerCalendar({
             {dialogView === "actions" ? (
               <section aria-labelledby="planner-add-actions" className="space-y-3">
                 <h3 id="planner-add-actions" className="text-sm font-semibold">
-                  추가할 계획 선택
+                  {t.chooseKind}
                 </h3>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   <span data-planner-focus-key="planner-action-recruitment">
                     <Button
-                      text="모집"
+                      text={words.recruitment}
                       variant="default"
                       fullWidth
                       onClick={() => beginRecruitmentEdit(undefined, "planner-action-recruitment")}
@@ -542,7 +577,7 @@ export default function PlannerCalendar({
                   </span>
                   <span data-planner-focus-key="planner-action-buy">
                     <Button
-                      text="청휘석 구매"
+                      text={t.buy}
                       variant="default"
                       fullWidth
                       onClick={() => beginQuickEdit("buy", undefined, "planner-action-buy")}
@@ -550,7 +585,7 @@ export default function PlannerCalendar({
                   </span>
                   <span data-planner-focus-key="planner-action-package">
                     <Button
-                      text="패키지"
+                      text={t.package}
                       variant="default"
                       fullWidth
                       onClick={() => beginQuickEdit("package", undefined, "planner-action-package")}
@@ -558,7 +593,7 @@ export default function PlannerCalendar({
                   </span>
                   <span data-planner-focus-key="planner-action-other">
                     <Button
-                      text="직접 재화"
+                      text={t.customResources}
                       variant="default"
                       fullWidth
                       onClick={() => beginQuickEdit("other", undefined, "planner-action-other")}
@@ -578,7 +613,7 @@ export default function PlannerCalendar({
                 guestStorageStatus={guestStorageStatus}
                 initialKind={quickEditKind}
                 initialEntry={editingEntry ?? undefined}
-                onSaved={() => finishSavedEdit("계획을 저장했어요.")}
+                onSaved={() => finishSavedEdit(t.planSaved)}
                 onCancel={returnToParentView}
               />
             ) : null}
@@ -595,15 +630,13 @@ export default function PlannerCalendar({
                   isSaving={recruitmentIsSaving}
                   saveResult={recruitmentSaveResult}
                   onSave={onSaveRecruitment}
-                  onSaved={() => finishSavedEdit("모집 계획을 저장했어요.")}
+                  onSaved={() => finishSavedEdit(t.recruitmentPlanSaved)}
                   onCancel={returnToParentView}
                 />
               ) : (
                 <section role="status" className="space-y-3 rounded-md bg-muted/50 p-4">
                   <p className="text-sm text-muted-foreground">
-                    {!scheduleAvailability.ongoing
-                      ? "일정 정보를 확인할 수 없어요."
-                      : "이 날짜에 선택할 수 있는 모집 일정이 없어요. 관련 공개 일정을 확인해주세요."}
+                    {!scheduleAvailability.ongoing ? t.scheduleUnavailable : t.noRecruitmentOnDate}
                   </p>
                 </section>
               )
@@ -616,34 +649,34 @@ export default function PlannerCalendar({
 
   const detailTitle =
     dialogView === "summary"
-      ? formatDetailHeadingDateKey(selectedDate)
+      ? formatDetailHeadingDateKey(selectedDate, language)
       : dialogView === "actions"
-        ? "계획 추가"
+        ? t.addPlanTitle
         : dialogView === "quick-edit"
           ? quickEditKind === "buy"
-            ? "청휘석 구매"
+            ? t.buy
             : quickEditKind === "package"
-              ? "패키지 계획"
-              : "직접 재화 등록"
+              ? t.packagePlan
+              : t.addCustomResources
           : dialogView === "calculation-method"
-            ? "계산 방식"
-            : "관심 학생";
+            ? t.calculationMethod
+            : t.favoriteStudents;
   const detailDescription =
     dialogView === "summary"
       ? selectedDate === todayDateKey
-        ? `오늘 · 일정 ${dateSchedule.items.length}개`
+        ? t.todayItems(dateSchedule.items.length)
         : dateSchedule.items.length === 0
-          ? "일정 없음"
-          : `일정 ${dateSchedule.items.length}개`
+          ? t.noItems
+          : t.items(dateSchedule.items.length)
       : dialogView === "calculation-method"
-        ? "달력의 청휘석 예상 재화를 이렇게 계산해요"
-        : formatDateKey(selectedDate);
+        ? t.calculationDescription
+        : formatDateKey(selectedDate, language);
   const detailHeaderAction =
     dialogView === "summary" ? null : (
       <button
         type="button"
-        aria-label="뒤로"
-        title="뒤로"
+        aria-label={t.back}
+        title={t.back}
         className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
         onClick={returnToParentView}
       >
@@ -657,7 +690,7 @@ export default function PlannerCalendar({
     (calendarResources[selectedDate]?.changes.length ?? 0) > 0 ? (
       <span className="inline-flex" data-planner-focus-key="planner-calculation-method">
         <Button
-          text="계산 방식"
+          text={t.calculationMethodAction}
           icon={QuestionMarkCircleIcon}
           size="xs"
           variant="default"
@@ -672,7 +705,7 @@ export default function PlannerCalendar({
       >
         {calculationMethodAction}
         <span className="inline-flex" data-planner-focus-key="planner-add-plan">
-          <Button text="＋ 계획 추가" variant="primary" size="sm" onClick={beginActionChoice} />
+          <Button text={t.addPlan} variant="primary" size="sm" onClick={beginActionChoice} />
         </span>
       </div>
     ) : null;
@@ -716,7 +749,7 @@ export default function PlannerCalendar({
 
         <aside
           ref={sidePanelRef}
-          aria-label={`${formatDateKey(selectedDate)} 일정 상세`}
+          aria-label={t.detailLabel(formatDateKey(selectedDate, language))}
           className="hidden min-h-0 self-start rounded-lg border border-border bg-card [--planner-detail-bg:var(--color-card)] @min-[64rem]/page-available:sticky @min-[64rem]/page-available:top-4 @min-[64rem]/page-available:flex @min-[64rem]/page-available:max-h-[calc(100dvh-2rem)] @min-[64rem]/page-available:flex-col"
         >
           {!sheetOpen ? (
@@ -734,7 +767,7 @@ export default function PlannerCalendar({
                     </h2>
                     {selectedDate === todayDateKey && dialogView === "summary" ? (
                       <span className="shrink-0 rounded-full bg-primary/12 px-2 py-0.5 text-xs font-medium text-primary">
-                        오늘
+                        {words.today}
                       </span>
                     ) : null}
                   </div>

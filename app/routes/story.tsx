@@ -5,8 +5,10 @@ import { PageMain } from "~/components/v2/layout/PageMain";
 import { ScreenNavigation, ScreenNavigationToolbar } from "~/components/v2/layout/ScreenNavigation";
 import { ScreenNavigationFocusScope } from "~/components/v2/layout/screen-navigation-focus";
 import { V2Page } from "~/components/v2/layout/V2Page";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getStoryScreen } from "~/domain/story";
-import { getStoryScreenItems, STORY_SCREEN_HEADERS } from "./story._components/story-screens";
+import { storyMessages } from "./story._components/story-messages";
+import { getStoryScreenItems } from "./story._components/story-screens";
 
 /**
  * The shared shell of the story screens: the header names the chosen screen, and the screens are chosen in the Aside
@@ -15,8 +17,9 @@ import { getStoryScreenItems, STORY_SCREEN_HEADERS } from "./story._components/s
 export default function StoryLayout() {
   const { pathname } = useLocation();
   const screen = getStoryScreen(pathname) ?? "main";
-  const header = STORY_SCREEN_HEADERS[screen];
-  const items = getStoryScreenItems(screen);
+  const language = useSiteLanguage();
+  const header = storyMessages[language][screen];
+  const items = getStoryScreenItems(screen, language);
   return (
     <V2Page width="reading">
       <PageHeader title={header.title} description={header.description} />

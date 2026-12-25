@@ -1,7 +1,9 @@
 import { BoltIcon } from "@heroicons/react/16/solid";
 import { ExclamationTriangleIcon } from "@heroicons/react/20/solid";
 import { useRef, useState } from "react";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { HoverTooltip } from "~/components/primitives";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   formatPlannerPeriodPoint,
   formatPlannerPeriodRangeParts,
@@ -16,6 +18,8 @@ import {
 } from "~/domain/integrated-planner";
 import { PYROXENE_RESOURCE_UIDS } from "~/domain/pyroxene-sources";
 import { formatInstant, getInstantTime } from "~/lib/date-time";
+import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { resourceImageUrl } from "~/models/assets";
 import StudentPortrait from "~/components/primitives/StudentPortrait";
 import {
@@ -25,6 +29,7 @@ import {
   plannerPlanMarkLabels,
   plannerPlanMarkState,
 } from "./PlannerPlanMarks";
+import { calendarViewMessages, plannerCalendarMessages } from "./planner-calendar-messages";
 
 export type PlannerForecastStatus = "ready" | "pending" | "input-needed" | "unavailable";
 
@@ -34,16 +39,29 @@ export const RESOURCE_PRESENTATION = {
   tenTimeTicket: { label: "10회 모집 티켓", uid: PYROXENE_RESOURCE_UIDS.tenTimeTicket, imageType: "item" },
 } as const;
 
+const resourceLabels = defineMessages({
+  ko: {
+    pyroxene: RESOURCE_PRESENTATION.pyroxene.label,
+    oneTimeTicket: RESOURCE_PRESENTATION.oneTimeTicket.label,
+    tenTimeTicket: RESOURCE_PRESENTATION.tenTimeTicket.label,
+  },
+  en: { pyroxene: "Pyroxenes", oneTimeTicket: "1-Recruitment Ticket", tenTimeTicket: "10-Recruitment Ticket" },
+});
+
+export function resourceLabel(key: keyof typeof RESOURCE_PRESENTATION, language: SiteLanguage): string {
+  return resourceLabels[language][key];
+}
+
 export function formatSignedQuantity(quantity: number): string {
   if (quantity === 0) return "0";
   const sign = quantity > 0 ? "+" : "−";
   return `${sign}${new Intl.NumberFormat("ko-KR").format(Math.abs(quantity))}`;
 }
 
-export function formatCompactSignedQuantity(quantity: number): string {
+export function formatCompactSignedQuantity(quantity: number, language: SiteLanguage = "ko"): string {
   if (Math.abs(quantity) < 10_000) return formatSignedQuantity(quantity);
   const sign = quantity > 0 ? "+" : "−";
-  const compactValue = new Intl.NumberFormat("ko-KR", {
+  const compactValue = new Intl.NumberFormat(NUMBER_LOCALES[language], {
     notation: "compact",
     maximumFractionDigits: 1,
   }).format(Math.abs(quantity));
@@ -57,6 +75,7 @@ export function DailyResourceChanges({
   changes: PlannerDayResources["changes"];
   compact?: boolean;
 }) {
+  const language = useSiteLanguage();
   if (changes.length === 0) return null;
   return (
     <div
@@ -67,10 +86,14 @@ export function DailyResourceChanges({
       {changes.map(({ key, quantity }) => {
         const resource = RESOURCE_PRESENTATION[key];
         return (
-          <span key={key} className="inline-flex min-w-0 items-center gap-0.5 whitespace-nowrap" title={resource.label}>
+          <span
+            key={key}
+            className="inline-flex min-w-0 items-center gap-0.5 whitespace-nowrap"
+            title={resourceLabel(key, language)}
+          >
             <img
               src={resourceImageUrl(resource.imageType, resource.uid)}
-              alt={resource.label}
+              alt={resourceLabel(key, language)}
               className={compact ? "size-4 shrink-0 object-contain" : "size-5 shrink-0 object-contain"}
               loading="lazy"
             />
@@ -82,12 +105,14 @@ export function DailyResourceChanges({
   );
 }
 
+const ENGLISH_SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 /** Keeps a start marker's left rule visually separate from a strip that ends right before it. */
 const START_MARKER_GAP_PX = 3;
 
-function formatDate(dateKey: string): string {
+function formatDate(dateKey: string, language: SiteLanguage): string {
   const [year, month, day] = dateKey.split("-").map(Number);
-  return new Intl.DateTimeFormat("ko-KR", {
+  return new Intl.DateTimeFormat(language === "en" ? "en-US" : "ko-KR", {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -100,21 +125,23 @@ function formatShortDate(dateKey: string): string {
   return `${Number(month)}/${Number(day)}`;
 }
 
-function plannerRunTypeLabel(period: PlannerPeriod): string | null {
-  if (period.runType === "first") return "최초";
-  if (period.runType === "rerun") return "복각";
-  if (period.runType === "permanent") return "상설";
+function plannerRunTypeLabel(period: PlannerPeriod, language: SiteLanguage): string | null {
+  const { runTypes } = plannerCalendarMessages[language];
+  if (period.runType === "first" || period.runType === "rerun" || period.runType === "permanent") {
+    return runTypes[period.runType];
+  }
   return null;
 }
 
-function plannerRaidTypeLabel(period: PlannerPeriod): string {
-  return period.raidType === "elimination" ? "대결전" : "총력전";
+function plannerRaidTypeLabel(period: PlannerPeriod, language: SiteLanguage): string {
+  const { raidTypes } = plannerCalendarMessages[language];
+  return period.raidType === "elimination" ? raidTypes.elimination : raidTypes.totalAssault;
 }
 
-function calendarStripKindLabel(strip: PlannerCalendarStrip): string | null {
-  if (strip.kind === "recruitment") return "모집";
-  if (strip.kind === "raid") return plannerRaidTypeLabel(strip.period);
-  return plannerRunTypeLabel(strip.period);
+function calendarStripKindLabel(strip: PlannerCalendarStrip, language: SiteLanguage): string | null {
+  if (strip.kind === "recruitment") return plannerCalendarMessages[language].recruitment;
+  if (strip.kind === "raid") return plannerRaidTypeLabel(strip.period, language);
+  return plannerRunTypeLabel(strip.period, language);
 }
 
 function stripClasses(timingStatus: PlannerCalendarStrip["timingStatus"]): string {
@@ -122,6 +149,7 @@ function stripClasses(timingStatus: PlannerCalendarStrip["timingStatus"]): strin
 }
 
 function PlannerResourceSlot({ changes, stale }: { changes: PlannerDayResources["changes"]; stale: boolean }) {
+  const language = useSiteLanguage();
   if (changes.length === 0) {
     return (
       <div
@@ -144,14 +172,14 @@ function PlannerResourceSlot({ changes, stale }: { changes: PlannerDayResources[
       >
         <img
           src={resourceImageUrl(resource.imageType, resource.uid)}
-          alt={resource.label}
-          title={resource.label}
+          alt={resourceLabel(key, language)}
+          title={resourceLabel(key, language)}
           className="size-3.5 shrink-0 object-contain sm:size-4"
           loading="lazy"
         />
         <span className="tabular-nums text-[10px] leading-none sm:text-xs">
           <span className="max-[380px]:hidden">{formatSignedQuantity(quantity)}</span>
-          <span className="hidden max-[380px]:inline">{formatCompactSignedQuantity(quantity)}</span>
+          <span className="hidden max-[380px]:inline">{formatCompactSignedQuantity(quantity, language)}</span>
         </span>
       </span>
     );
@@ -183,7 +211,7 @@ function PlannerRecruitmentAvatars({ students }: { students: ReturnType<typeof u
       {visibleStudents.map((student, index) => (
         <HoverTooltip
           key={student.uid}
-          content={student.name}
+          content={<ForeignText>{student.name}</ForeignText>}
           className={`inline-flex shrink-0 ${index > 0 ? "-ml-1.5" : ""}`}
         >
           <StudentPortrait
@@ -204,12 +232,15 @@ function PlannerRecruitmentAvatars({ students }: { students: ReturnType<typeof u
   );
 }
 
-function formatStripInterval(strip: PlannerCalendarStrip, timeZone: string): string {
+function formatStripInterval(strip: PlannerCalendarStrip, timeZone: string, language: SiteLanguage): string {
   if (strip.timingStatus === "exact" && strip.period.startAt) {
     const parts = formatPlannerPeriodRangeParts(strip.period.startAt, strip.period.endAt, timeZone);
     if (parts) return plannerPeriodRangeLabel(parts);
   }
-  return `${formatDate(strip.period.startDate)}부터 ${formatDate(strip.period.endDate)} · 시간 확인 불가`;
+  return calendarViewMessages[language].fromTo(
+    formatDate(strip.period.startDate, language),
+    formatDate(strip.period.endDate, language),
+  );
 }
 
 /**
@@ -229,22 +260,32 @@ function recruitmentStudentsForStrip(strip: PlannerCalendarStrip) {
   return [];
 }
 
-function stripAccessibleName(strip: PlannerCalendarStrip, timeZone: string, planLabels: readonly string[]): string {
+function stripAccessibleName(
+  strip: PlannerCalendarStrip,
+  timeZone: string,
+  planLabels: readonly string[],
+  language: SiteLanguage,
+): string {
+  const words = plannerCalendarMessages[language];
+  const t = calendarViewMessages[language];
   const students = recruitmentStudentsForStrip(strip);
+  const runType = plannerRunTypeLabel(strip.period, language);
+  const name = `${runType ? `${runType} · ` : ""}${strip.period.name}`;
   const title =
     strip.kind === "combined"
-      ? `${plannerRunTypeLabel(strip.period) ? `${plannerRunTypeLabel(strip.period)} · ` : ""}${strip.period.name} · 모집`
+      ? `${name} · ${words.recruitment}`
       : strip.kind === "recruitment"
-        ? `모집 · ${strip.period.name}`
+        ? `${words.recruitment} · ${strip.period.name}`
         : strip.kind === "raid"
-          ? `${plannerRaidTypeLabel(strip.period)} · ${strip.period.name}`
-          : `${plannerRunTypeLabel(strip.period) ? `${plannerRunTypeLabel(strip.period)} · ` : ""}${strip.period.name}`;
-  const studentNames = students.length > 0 ? ` · 모집 학생: ${students.map(({ name }) => name).join(", ")}` : "";
-  const timing = strip.timingStatus === "invalid" ? " · 기간을 확인할 수 없어요" : "";
-  const continuation = `${strip.continuesBefore ? " · 이전 주부터 이어짐" : ""}${strip.continuesAfter ? " · 다음 주까지 이어짐" : ""}`;
+          ? `${plannerRaidTypeLabel(strip.period, language)} · ${strip.period.name}`
+          : name;
+  const studentNames =
+    students.length > 0 ? ` · ${t.recruitableStudents(students.map(({ name }) => name).join(", "))}` : "";
+  const timing = strip.timingStatus === "invalid" ? ` · ${t.unknownPeriod}` : "";
+  const continuation = `${strip.continuesBefore ? ` · ${t.continuesBefore}` : ""}${strip.continuesAfter ? ` · ${t.continuesAfter}` : ""}`;
   const plan = planLabels.map((label) => `${label} · `).join("");
-  const apPlan = strip.period.isApPlanned ? " · AP 모으기 계획" : "";
-  return `${plan}${title}${apPlan} · ${formatStripInterval(strip, timeZone)}${studentNames}${continuation}${timing}`;
+  const apPlan = strip.period.isApPlanned ? ` · ${words.apPlan}` : "";
+  return `${plan}${title}${apPlan} · ${formatStripInterval(strip, timeZone, language)}${studentNames}${continuation}${timing}`;
 }
 
 function visualStripTitle(strip: PlannerCalendarStrip): string | null {
@@ -293,6 +334,9 @@ export default function PlannerCalendarWeek({
   onTodayCellRef?: (element: HTMLButtonElement | null) => void;
   shopPlannedEventUids: ReadonlySet<string>;
 }) {
+  const language = useSiteLanguage();
+  const words = plannerCalendarMessages[language];
+  const t = calendarViewMessages[language];
   const strips: { strip: PlannerCalendarStrip; laneIndex: number }[] = [
     ...weekLayout.eventStrips.map((strip) => ({ strip, laneIndex: strip.track })),
     ...weekLayout.recruitmentStrips.map((strip) => ({ strip, laneIndex: strip.track })),
@@ -304,7 +348,7 @@ export default function PlannerCalendarWeek({
       left.strip.key.localeCompare(right.strip.key),
   );
   const eventStartMarkers = weekLayout.eventStartMarkers.map((marker) => ({ marker, laneIndex: marker.track }));
-  const weekLabel = `${formatDate(week[0].dateKey)}부터 ${formatDate(week[6].dateKey)} 주간 일정`;
+  const weekLabel = t.weekLabel(formatDate(week[0].dateKey, language), formatDate(week[6].dateKey, language));
   const gridTemplateRows =
     weekLayout.laneCount + weekLayout.raidLaneCount > 0
       ? `minmax(40px, auto) repeat(${weekLayout.laneCount + weekLayout.raidLaneCount}, 28px)`
@@ -361,16 +405,19 @@ export default function PlannerCalendarWeek({
         const scheduleGroups = getPlannerEventScheduleGroupsForDate(periods, day.dateKey, todayDateKey);
         const eventDescriptions = scheduleGroups.flatMap(({ group, isPlanned, recruitmentPeriods }) => {
           const raidPeriod = group.periods.find((period) => period.kind === "raid");
-          if (raidPeriod) return [`${plannerRaidTypeLabel(raidPeriod)} · ${group.name}`];
+          if (raidPeriod) return [`${plannerRaidTypeLabel(raidPeriod, language)} · ${group.name}`];
           const eventPeriod = group.periods.find((period) => period.kind === "event");
           const eventPlanLabels = plannerPlanMarkLabels(
             eventPeriod
               ? calendarEventPlanMarkState(eventPeriod, shopPlannedEventUids)
               : { recruitment: isPlanned, shop: false },
+            language,
           );
           return [
             [group.name, ...eventPlanLabels].join(" · "),
-            ...recruitmentPeriods.map((period) => (period.isPlanned ? "모집 · 모집 계획" : "모집")),
+            ...recruitmentPeriods.map((period) =>
+              period.isPlanned ? `${words.recruitment} · ${words.recruitmentPlan}` : words.recruitment,
+            ),
           ];
         });
         const describedRaidUids = new Set(
@@ -386,18 +433,18 @@ export default function PlannerCalendarWeek({
             if (!raid) return [];
             const factLabel =
               fact.kind === "raid-reward"
-                ? `보상 지급 ${formatPlannerPeriodPoint(fact.at, timeZone)}`
-                : `10회 모집 티켓 만료 ${formatPlannerPeriodPoint(fact.at, timeZone)}`;
-            return [`${plannerRaidTypeLabel(raid)} · ${raid.name}, ${factLabel}`];
+                ? words.rewardAt(formatPlannerPeriodPoint(fact.at, timeZone))
+                : words.ticketExpiresAt(formatPlannerPeriodPoint(fact.at, timeZone));
+            return [`${plannerRaidTypeLabel(raid, language)} · ${raid.name}, ${factLabel}`];
           });
         const accessibleSummary = [
-          formatDate(day.dateKey),
+          formatDate(day.dateKey, language),
           ...eventDescriptions,
           ...raidFactDescriptions,
           ...(daySummary?.changes.map(
-            ({ key, quantity }) => `${RESOURCE_PRESENTATION[key].label} ${formatSignedQuantity(quantity)}`,
+            ({ key, quantity }) => `${resourceLabel(key, language)} ${formatSignedQuantity(quantity)}`,
           ) ?? []),
-          ...(forecastStatus === "pending" && hasPreviousCalendarResources ? ["예상 재화 계산 중"] : []),
+          ...(forecastStatus === "pending" && hasPreviousCalendarResources ? [words.calculating] : []),
         ].join(", ");
         return (
           <button
@@ -407,7 +454,7 @@ export default function PlannerCalendarWeek({
               if (isToday) onTodayCellRef?.(element);
             }}
             type="button"
-            aria-label={`${accessibleSummary} 일정 보기`}
+            aria-label={t.viewSchedule(accessibleSummary)}
             aria-current={isToday ? "date" : undefined}
             aria-pressed={selectedDate === day.dateKey}
             className={`relative z-10 flex h-auto min-h-10 min-w-0 cursor-pointer flex-col items-stretch justify-start bg-transparent px-2 py-0 text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 max-sm:min-h-11 max-sm:px-0 ${
@@ -421,7 +468,9 @@ export default function PlannerCalendarWeek({
             <span className="flex w-full items-center justify-end gap-1 whitespace-nowrap px-1.5 pt-1.5 text-xs leading-none tabular-nums">
               {day.dateKey.endsWith("-01") ? (
                 <span className="whitespace-nowrap font-semibold max-sm:text-[11px]">
-                  {Number(day.dateKey.slice(5, 7))}월
+                  {language === "en"
+                    ? ENGLISH_SHORT_MONTHS[Number(day.dateKey.slice(5, 7)) - 1]
+                    : `${Number(day.dateKey.slice(5, 7))}월`}
                 </span>
               ) : null}
               <span
@@ -458,8 +507,13 @@ export default function PlannerCalendarWeek({
                   ? calendarEventPlanMarkState(strip.period, shopPlannedEventUids)
                   : plannerPlanMarkState(strip.period, shopPlannedEventUids);
               const isPlanned = hasPlannerPlanMark(planMarks) || strip.period.isApPlanned === true;
-              const accessibleName = stripAccessibleName(strip, timeZone, plannerPlanMarkLabels(planMarks));
-              const kindLabel = calendarStripKindLabel(strip);
+              const accessibleName = stripAccessibleName(
+                strip,
+                timeZone,
+                plannerPlanMarkLabels(planMarks, language),
+                language,
+              );
+              const kindLabel = calendarStripKindLabel(strip, language);
               const visualTitle = visualStripTitle(strip);
               const hideStripTextOnMobile = strip.widthPercent < 30;
               const hideKindLabelOnMobile = hideStripTextOnMobile && visualTitle !== null;
@@ -495,7 +549,11 @@ export default function PlannerCalendarWeek({
                       {kindLabel}
                     </span>
                   ) : null}
-                  {visualTitle ? <span className="min-w-[2.5em] flex-[0_1_auto] truncate">{visualTitle}</span> : null}
+                  {visualTitle ? (
+                    <span className="min-w-[2.5em] flex-[0_1_auto] truncate">
+                      <ForeignText>{visualTitle}</ForeignText>
+                    </span>
+                  ) : null}
                   {strip.period.isApPlanned ? (
                     <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-green-500/10 px-1 text-xs font-medium text-green-600 max-sm:bg-transparent max-sm:px-0">
                       <BoltIcon aria-hidden="true" className="size-2.5" />
@@ -526,15 +584,15 @@ export default function PlannerCalendarWeek({
           {eventStartMarkers
             .filter(({ laneIndex }) => laneIndex === gridRow - 2)
             .map(({ marker }) => {
-              const runType = plannerRunTypeLabel(marker.period);
+              const runType = plannerRunTypeLabel(marker.period, language);
               const label = `${runType ? `${runType} · ` : ""}${marker.period.name}`;
               const startsAt = marker.period.startAt ? formatPlannerPeriodPoint(marker.period.startAt, timeZone) : null;
               const planMarks = calendarEventPlanMarkState(marker.period, shopPlannedEventUids);
               const isPlanned = hasPlannerPlanMark(planMarks) || marker.period.isApPlanned === true;
-              const planPrefix = plannerPlanMarkLabels(planMarks)
+              const planPrefix = plannerPlanMarkLabels(planMarks, language)
                 .map((planLabel) => `${planLabel} · `)
                 .join("");
-              const accessibleName = `${planPrefix}${label}${startsAt ? `, ${startsAt} 시작` : ""}`;
+              const accessibleName = `${planPrefix}${label}${startsAt ? `, ${t.startsAt(startsAt)}` : ""}`;
               return (
                 <button
                   key={`${marker.key}:${week[0].dateKey}`}
@@ -564,7 +622,9 @@ export default function PlannerCalendarWeek({
                       {runType} ·
                     </span>
                   ) : null}
-                  <span className="min-w-0 truncate">{marker.period.name}</span>
+                  <span className="min-w-0 truncate">
+                    <ForeignText>{marker.period.name}</ForeignText>
+                  </span>
                   {marker.period.isApPlanned ? (
                     <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-green-500/10 px-1 text-xs font-medium text-green-600">
                       <BoltIcon aria-hidden="true" className="size-2.5" />

@@ -14,8 +14,10 @@ import {
 import type { EventType, RaidType } from "~/models/content.d";
 import { SHOW_LINK_CONTENT_TYPES, SHOW_LINK_RAID_TYPES } from "~/models/content-rules";
 import type { ContentFilterState } from "./content-filter-state";
+import { defineMessages } from "~/lib/messages";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
 
-// Favorite counts from this value on are shown in 만 units, such as 1.2만.
+// Favorite counts from this value on are shown in 만 units, such as 1.2만, and as 12K in English.
 const FAVORITE_COUNT_MAN_THRESHOLD = 10000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -23,11 +25,48 @@ export function formatThousands(value: number): string {
   return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
-export function formatFavoriteCount(count: number): string {
-  if (count >= FAVORITE_COUNT_MAN_THRESHOLD) {
-    return `${(count / FAVORITE_COUNT_MAN_THRESHOLD).toFixed(1)}만`;
-  }
-  return formatThousands(count);
+const messages = defineMessages({
+  ko: {
+    favoriteCount: (count: number) =>
+      count >= FAVORITE_COUNT_MAN_THRESHOLD
+        ? `${(count / FAVORITE_COUNT_MAN_THRESHOLD).toFixed(1)}만`
+        : formatThousands(count),
+    completedState: ", 모집 완료",
+    favoritedState: ", 내 관심 등록",
+    favorite: (state: string) => `관심 학생${state}`,
+    favoriteWithCount: (count: number, state: string) => `관심 학생 ${formatThousands(count)}명${state}`,
+    weekday: (day: number) => ["일", "월", "화", "수", "목", "금", "토"][day],
+    today: "오늘",
+    daysAfter: (days: number) => `${days}일 후`,
+    recruitmentEnded: "모집 종료",
+    recruitmentRange: (range: string) => `모집 기간 · ${range}`,
+    undecided: "미정",
+    addedFrom: (start: string) => `${start} 추가`,
+    releasedFrom: (start: string) => `${start} 공개`,
+    from: (start: string) => `${start}부터`,
+  },
+  en: {
+    favoriteCount: (count: number) =>
+      count >= FAVORITE_COUNT_MAN_THRESHOLD ? `${(count / 1000).toFixed(1)}K` : formatThousands(count),
+    completedState: ", recruited",
+    favoritedState: ", in your favorites",
+    favorite: (state: string) => `Favorite student${state}`,
+    favoriteWithCount: (count: number, state: string) =>
+      `Favorited by ${formatThousands(count)} ${count === 1 ? "Sensei" : "Senseis"}${state}`,
+    weekday: (day: number) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day],
+    today: "Today",
+    daysAfter: (days: number) => (days === 1 ? "In 1 day" : `In ${days} days`),
+    recruitmentEnded: "Recruitment ended",
+    recruitmentRange: (range: string) => `Recruitment · ${range}`,
+    undecided: "TBD",
+    addedFrom: (start: string) => `${start} update`,
+    releasedFrom: (start: string) => `${start} release`,
+    from: (start: string) => `From ${start}`,
+  },
+});
+
+export function formatFavoriteCount(count: number, language: SiteLanguage = DEFAULT_SITE_LANGUAGE): string {
+  return messages[language].favoriteCount(count);
 }
 
 export type FavoriteLabelState = {
@@ -46,29 +85,32 @@ export function getFavoriteLabelState({
   favorited,
   completed,
   signedIn,
+  language = DEFAULT_SITE_LANGUAGE,
 }: {
   count: number | null;
   favorited: boolean;
   completed: boolean;
   signedIn: boolean;
+  language?: SiteLanguage;
 }): FavoriteLabelState {
+  const t = messages[language];
   const personalCompleted = signedIn && completed;
   const personalFavorited = signedIn && favorited;
   const icon = personalCompleted ? "completed" : personalFavorited ? "favorited" : "unfavorited";
-  const stateText = personalCompleted ? ", 모집 완료" : personalFavorited ? ", 내 관심 등록" : "";
+  const stateText = personalCompleted ? t.completedState : personalFavorited ? t.favoritedState : "";
   if (count === null) {
     return {
       visible: personalCompleted || personalFavorited,
       icon,
       countText: null,
-      accessibleName: `관심 학생${stateText}`,
+      accessibleName: t.favorite(stateText),
     };
   }
   return {
     visible: personalCompleted || count > 0,
     icon,
-    countText: count > 0 ? formatFavoriteCount(count) : null,
-    accessibleName: `관심 학생 ${formatThousands(count)}명${stateText}`,
+    countText: count > 0 ? formatFavoriteCount(count, language) : null,
+    accessibleName: t.favoriteWithCount(count, stateText),
   };
 }
 
@@ -190,10 +232,12 @@ function dayDifference(from: UtcIsoString, to: UtcIsoString, timeZone: string): 
   return Math.round((Date.parse(`${toKey}T00:00:00Z`) - Date.parse(`${fromKey}T00:00:00Z`)) / MS_PER_DAY);
 }
 
-const weekdayLabels = ["일", "월", "화", "수", "목", "금", "토"] as const;
-
-export function getWeekdayLabel(value: UtcIsoString, timeZone: string): string {
-  return weekdayLabels[parseUtcTimestamp(value).tz(timeZone).day()];
+export function getWeekdayLabel(
+  value: UtcIsoString,
+  timeZone: string,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): string {
+  return messages[language].weekday(parseUtcTimestamp(value).tz(timeZone).day());
 }
 
 // Day dividers show `MM/DD (요일)` and the days until the date, and `오늘` for the current day.
@@ -201,11 +245,13 @@ export function getDayDividerParts(
   since: UtcIsoString,
   now: UtcIsoString,
   timeZone: string,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
 ): { dateText: string; relativeText: string } {
+  const t = messages[language];
   const days = dayDifference(now, since, timeZone);
   return {
-    dateText: `${formatInstant(since, { timeZone, format: "MM/DD" })} (${getWeekdayLabel(since, timeZone)})`,
-    relativeText: days <= 0 ? "오늘" : `${days}일 후`,
+    dateText: `${formatInstant(since, { timeZone, format: "MM/DD" })} (${getWeekdayLabel(since, timeZone, language)})`,
+    relativeText: days <= 0 ? t.today : t.daysAfter(days),
   };
 }
 
@@ -240,12 +286,15 @@ export type FutureSpecialCase =
   | { kind: "caution-period"; range: string };
 
 // The caution line for a special case, or null when the case has no caution line.
-export function getCautionText(specialCase: FutureSpecialCase): string | null {
+export function getCautionText(
+  specialCase: FutureSpecialCase,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): string | null {
   if (specialCase.kind === "caution-ended") {
-    return "모집 종료";
+    return messages[language].recruitmentEnded;
   }
   if (specialCase.kind === "caution-period") {
-    return `모집 기간 · ${specialCase.range}`;
+    return messages[language].recruitmentRange(specialCase.range);
   }
   return null;
 }
@@ -260,7 +309,9 @@ export function getFutureSpecialCases({
   endless,
   now,
   timeZone,
+  language = DEFAULT_SITE_LANGUAGE,
 }: {
+  language?: SiteLanguage;
   contentType: EventType | RaidType;
   tags: string[];
   recruitments: { until: UtcIsoString | null }[];
@@ -289,7 +340,7 @@ export function getFutureSpecialCases({
       const start = formatInstant(recruitmentPeriod.startAt, { timeZone, format: "MM/DD" });
       const end = recruitmentPeriod.endAt
         ? formatInstant(recruitmentPeriod.endAt, { timeZone, format: "MM/DD" })
-        : "미정";
+        : messages[language].undecided;
       cases.push({ kind: "caution-period", range: `${start} ~ ${end}` });
     }
   }
@@ -360,9 +411,14 @@ export function isReleaseDatedContentType(contentType: string): boolean {
   return isStoryContentType(contentType) || contentType === "ko_voice";
 }
 
-export function formatOpenEndedStart(startLabel: string, contentType: string): string {
-  if (contentType === "ko_voice") return `${startLabel} 추가`;
-  return isStoryContentType(contentType) ? `${startLabel} 공개` : `${startLabel}부터`;
+export function formatOpenEndedStart(
+  startLabel: string,
+  contentType: string,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): string {
+  const t = messages[language];
+  if (contentType === "ko_voice") return t.addedFrom(startLabel);
+  return isStoryContentType(contentType) ? t.releasedFrom(startLabel) : t.from(startLabel);
 }
 
 // The period of a content or a list row, as both the timeline and the list show it. Open-ended dates (no end, or
@@ -373,16 +429,18 @@ export function formatContentPeriod({
   endless,
   contentType,
   timeZone,
+  language = DEFAULT_SITE_LANGUAGE,
 }: {
   since: UtcIsoString;
   until: UtcIsoString | null;
   endless: boolean;
   contentType: string;
   timeZone: string;
+  language?: SiteLanguage;
 }): string {
   const start = formatInstant(since, { timeZone, format: "MM/DD" });
   if (endless || until === null) {
-    return formatOpenEndedStart(start, contentType);
+    return formatOpenEndedStart(start, contentType, language);
   }
   return `${start} ~ ${formatInstant(until, { timeZone, format: "MM/DD" })}`;
 }

@@ -67,6 +67,29 @@ describe("api.preference", () => {
     expect(preference.darkMode).toBe(false);
   });
 
+  it("keeps the settled site language through later updates and never reopens it", async () => {
+    const settled = await callAction(
+      { siteLanguageSettled: true, siteLanguage: "en" },
+      await serializePreference(env, { darkMode: false }),
+    );
+    const later = await callAction(
+      { haloMode: true, siteLanguageSettled: false, siteLanguage: "fr" },
+      settled.headers.get("Set-Cookie") ?? undefined,
+    );
+    const preference = await getPreference(
+      env,
+      new Request("https://mollulog.net", { headers: { Cookie: later.headers.get("Set-Cookie") ?? "" } }),
+    );
+
+    expect(preference).toMatchObject({
+      siteLanguageSettled: true,
+      siteLanguage: "en",
+      haloMode: true,
+      darkMode: false,
+    });
+    expect((await getPreference(env, new Request("https://mollulog.net"))).siteLanguageSettled).toBeUndefined();
+  });
+
   it("keeps an explicit light mode preference", async () => {
     const cookie = await serializePreference(env, { darkMode: false });
     const preference = await getPreference(

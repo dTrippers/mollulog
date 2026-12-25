@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Button } from "~/components/primitives";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   createGuestRecord,
   type GuestPyroxeneRecord,
@@ -14,10 +15,76 @@ import {
   extractPyroxeneTimelineBaseUid,
   normalizePyroxeneOneOffGainEditAt,
 } from "~/domain/pyroxene-sources";
+import { pyroxenePackageNameText } from "~/domain/pyroxene-text";
 import type { PickupResources } from "~/domain/pyroxene-timeline";
 import dayjs from "~/lib/dayjs";
 import { updateGuestPlanner } from "~/lib/guest-planner.client";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { defineMessages } from "~/lib/messages";
+import { resourceLabel } from "./PlannerCalendarWeek";
+
+const messages = defineMessages({
+  ko: {
+    saved: "저장했어요.",
+    saveFailed: "저장하지 못했어요.",
+    unreadable: "브라우저의 청휘석 계획을 읽지 못해 저장할 수 없어요.",
+    checkQuantity: "구매 수량을 확인해주세요.",
+    checkNameAndResources: "이름과 입력할 재화 수량을 확인해주세요.",
+    checkDate: "입력한 날짜를 확인해주세요.",
+    notSavedUnreadable: "브라우저의 청휘석 계획을 읽지 못해 저장하지 않았어요.",
+    changedElsewhere: "다른 탭에서 플래너가 바뀌었어요. 새로고침 후 다시 시도해주세요.",
+    storageUnavailable: "브라우저 플래너 저장소를 사용할 수 없어 저장하지 않았어요.",
+    entryMissing: "수정할 항목을 찾지 못했어요. 새로고침한 뒤 다시 확인해주세요.",
+    memoryOnly: "현재 입력은 이 화면에서만 유지돼요. 브라우저 저장소에 기록되지 않아 나가면 사라질 수 있어요.",
+    planSaveFailed: "청휘석 계획을 저장하지 못했어요. 입력을 보존했으니 다시 시도해주세요.",
+    editBuy: "청휘석 구매 수정",
+    editCustom: "직접 입력 수정",
+    buy: "청휘석 구매",
+    addCustom: "직접 재화 입력",
+    startPackage: "패키지 시작",
+    packageProduct: "패키지 상품",
+    renewalHint: "반복 갱신은 상세 플래너에서 설정할 수 있어요.",
+    startDate: "시작일",
+    date: "날짜",
+    quantity: "청휘석 수량",
+    entryName: "항목 이름",
+    loadingPlan: "브라우저 계획을 불러오는 중이에요.",
+    cancel: "취소",
+    saving: "저장 중…",
+    saveChanges: "수정 저장",
+    save: "저장",
+  },
+  en: {
+    saved: "Saved.",
+    saveFailed: "Couldn't save.",
+    unreadable: "Couldn't read the Pyroxene plan in this browser, so it can't be saved.",
+    checkQuantity: "Check the purchase quantity.",
+    checkNameAndResources: "Check the name and the resource amounts.",
+    checkDate: "Check the date you entered.",
+    notSavedUnreadable: "Couldn't read the Pyroxene plan in this browser, so it was not saved.",
+    changedElsewhere: "The planner was changed in another tab. Reload and try again.",
+    storageUnavailable: "The browser's planner storage is unavailable, so it was not saved.",
+    entryMissing: "Couldn't find the entry to edit. Reload and check again.",
+    memoryOnly: "This is kept only on this screen. It was not written to browser storage and may be lost when you leave.",
+    planSaveFailed: "Couldn't save the Pyroxene plan. What you entered is kept, so try again.",
+    editBuy: "Edit Pyroxene Purchase",
+    editCustom: "Edit Custom Entry",
+    buy: "Pyroxene Purchase",
+    addCustom: "Add Custom Resources",
+    startPackage: "Start a Package",
+    packageProduct: "Package",
+    renewalHint: "You can set up automatic renewal in the Pyroxene Planner.",
+    startDate: "Start date",
+    date: "Date",
+    quantity: "Pyroxene amount",
+    entryName: "Entry name",
+    loadingPlan: "Loading your browser plan.",
+    cancel: "Cancel",
+    saving: "Saving…",
+    saveChanges: "Save changes",
+    save: "Save",
+  },
+});
 
 export type PlannerQuickEditEntry = {
   id: string;
@@ -56,6 +123,8 @@ export default function PlannerQuickEdit({
   onSaved,
   onCancel,
 }: PlannerQuickEditProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const initialEntryId = initialEntry?.id ?? null;
   const initialEntryKind = initialEntry?.kind ?? null;
   const initialEntryDate = initialEntry?.date ?? null;
@@ -156,7 +225,7 @@ export default function PlannerQuickEdit({
       return;
     }
     submissionIdRef.current = null;
-    setMessage(response.success ? "저장했어요." : (response.error ?? "저장하지 못했어요."));
+    setMessage(response.success ? t.saved : (response.error ?? t.saveFailed));
     setMessageIsError(!response.success);
     if (response.success) {
       if (pendingAnalyticsAction.current) {
@@ -164,10 +233,10 @@ export default function PlannerQuickEdit({
       }
       pendingAnalyticsAction.current = null;
       resetForm(kind);
-      setMessage("저장했어요.");
+      setMessage(t.saved);
       onSaved?.();
     }
-  }, [fetcher.state, isSignedIn, kind, onSaved, resetForm, response]);
+  }, [fetcher.state, isSignedIn, kind, onSaved, resetForm, response, t]);
 
   function handleCancel() {
     if (fetcher.state !== "idle" || savingGuest) return;
@@ -185,7 +254,7 @@ export default function PlannerQuickEdit({
     if (isSignedIn && fetcher.state !== "idle") return;
     if (!isSignedIn && savingGuest) return;
     if (!isSignedIn && guestStorageStatus !== "ready" && guestStorageStatus !== "memory") {
-      setMessage("브라우저의 청휘석 계획을 읽지 못해 저장할 수 없어요.");
+      setMessage(t.unreadable);
       setMessageIsError(true);
       return;
     }
@@ -200,7 +269,7 @@ export default function PlannerQuickEdit({
       kind === "buy" &&
       (!Number.isSafeInteger(numericQuantity) || numericQuantity < 1 || numericQuantity > 10_000_000)
     ) {
-      setMessage("구매 수량을 확인해주세요.");
+      setMessage(t.checkQuantity);
       setMessageIsError(true);
       return;
     }
@@ -213,14 +282,14 @@ export default function PlannerQuickEdit({
         ) ||
         Object.values(numericResources).every((value) => value === 0))
     ) {
-      setMessage("이름과 입력할 재화 수량을 확인해주세요.");
+      setMessage(t.checkNameAndResources);
       setMessageIsError(true);
       return;
     }
 
     const dateAtDisplayNoon = dayjs.tz(`${date}T12:00:00`, timeZone);
     if (!dateAtDisplayNoon.isValid()) {
-      setMessage("입력한 날짜를 확인해주세요.");
+      setMessage(t.checkDate);
       setMessageIsError(true);
       return;
     }
@@ -341,40 +410,40 @@ export default function PlannerQuickEdit({
       });
 
       if (snapshot.status === "corrupt") {
-        setMessage("브라우저의 청휘석 계획을 읽지 못해 저장하지 않았어요.");
+        setMessage(t.notSavedUnreadable);
         setMessageIsError(true);
         return;
       }
       if (snapshot.status === "conflict") {
-        setMessage("다른 탭에서 플래너가 바뀌었어요. 새로고침 후 다시 시도해주세요.");
+        setMessage(t.changedElsewhere);
         setMessageIsError(true);
         return;
       }
       if (snapshot.status === "unavailable") {
-        setMessage("브라우저 플래너 저장소를 사용할 수 없어 저장하지 않았어요.");
+        setMessage(t.storageUnavailable);
         setMessageIsError(true);
         return;
       }
       if (!changed) {
-        setMessage("수정할 항목을 찾지 못했어요. 새로고침한 뒤 다시 확인해주세요.");
+        setMessage(t.entryMissing);
         setMessageIsError(true);
         return;
       }
       if (snapshot.status === "memory") {
         trackGoogleAnalyticsEvent("planner_saved", { action: analyticsAction });
         if (newRecord) setEditingId(newRecord.recordId);
-        setMessage("현재 입력은 이 화면에서만 유지돼요. 브라우저 저장소에 기록되지 않아 나가면 사라질 수 있어요.");
+        setMessage(t.memoryOnly);
         setMessageIsError(false);
         return;
       }
       trackGoogleAnalyticsEvent("planner_saved", { action: analyticsAction });
-      setMessage("저장했어요.");
+      setMessage(t.saved);
       setMessageIsError(false);
       resetForm(kind);
-      setMessage("저장했어요.");
+      setMessage(t.saved);
       onSaved?.();
     } catch {
-      setMessage("청휘석 계획을 저장하지 못했어요. 입력을 보존했으니 다시 시도해주세요.");
+      setMessage(t.planSaveFailed);
       setMessageIsError(true);
     } finally {
       setSavingGuest(false);
@@ -385,13 +454,13 @@ export default function PlannerQuickEdit({
   const guestCanSave = isSignedIn || guestStorageStatus === "ready" || guestStorageStatus === "memory";
   const formTitle = editingId
     ? kind === "buy"
-      ? "청휘석 구매 수정"
-      : "직접 입력 수정"
+      ? t.editBuy
+      : t.editCustom
     : kind === "buy"
-      ? "청휘석 구매"
+      ? t.buy
       : kind === "other"
-        ? "직접 재화 입력"
-        : "패키지 시작";
+        ? t.addCustom
+        : t.startPackage;
 
   return (
     <section aria-labelledby="planner-quick-edit-title" className="space-y-4">
@@ -404,7 +473,7 @@ export default function PlannerQuickEdit({
       <form className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
         {kind === "package" ? (
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">패키지 상품</legend>
+            <legend className="text-sm font-medium">{t.packageProduct}</legend>
             <input type="hidden" name="packageType" value={packageType} />
             <div className="grid gap-2 sm:grid-cols-3">
               {(
@@ -417,7 +486,7 @@ export default function PlannerQuickEdit({
                 <Button
                   key={value}
                   type="button"
-                  text={label}
+                  text={pyroxenePackageNameText(label, language)}
                   variant={packageType === value ? "primary" : "secondary"}
                   size="sm"
                   fullWidth
@@ -428,12 +497,12 @@ export default function PlannerQuickEdit({
                 />
               ))}
             </div>
-            <p className="text-sm text-muted-foreground">반복 갱신은 상세 플래너에서 설정할 수 있어요.</p>
+            <p className="text-sm text-muted-foreground">{t.renewalHint}</p>
           </fieldset>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1 text-sm">
-            <span>{kind === "package" ? "시작일" : "날짜"}</span>
+            <span>{kind === "package" ? t.startDate : t.date}</span>
             <input
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               type="date"
@@ -445,7 +514,7 @@ export default function PlannerQuickEdit({
           </label>
           {kind === "buy" ? (
             <label className="block space-y-1 text-sm">
-              <span>청휘석 수량</span>
+              <span>{t.quantity}</span>
               <input
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 type="number"
@@ -460,7 +529,7 @@ export default function PlannerQuickEdit({
             </label>
           ) : kind === "other" ? (
             <label className="block space-y-1 text-sm">
-              <span>항목 이름</span>
+              <span>{t.entryName}</span>
               <input
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 type="text"
@@ -477,15 +546,9 @@ export default function PlannerQuickEdit({
         </div>
         {kind === "other" ? (
           <div className="grid gap-3 sm:grid-cols-3">
-            {(
-              [
-                ["pyroxene", "청휘석"],
-                ["oneTimeTicket", "1회 모집 티켓"],
-                ["tenTimeTicket", "10회 모집 티켓"],
-              ] as const
-            ).map(([resource, label]) => (
+            {(["pyroxene", "oneTimeTicket", "tenTimeTicket"] as const).map((resource) => (
               <label key={resource} className="block space-y-1 text-sm">
-                <span>{label}</span>
+                <span>{resourceLabel(resource, language)}</span>
                 <input
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                   type="number"
@@ -506,9 +569,7 @@ export default function PlannerQuickEdit({
         ) : null}
         {!isSignedIn && !guestCanSave ? (
           <p className="text-sm text-destructive" role="alert">
-            {guestStorageStatus === "loading"
-              ? "브라우저 계획을 불러오는 중이에요."
-              : "브라우저의 청휘석 계획을 읽지 못해 저장할 수 없어요."}
+            {guestStorageStatus === "loading" ? t.loadingPlan : t.unreadable}
           </p>
         ) : null}
         {message ? (
@@ -519,10 +580,10 @@ export default function PlannerQuickEdit({
             {message}
           </p>
         ) : null}
-        <div className="sticky bottom-0 z-layer-navigation flex flex-col-reverse gap-2 border-t border-border bg-[var(--planner-detail-bg)] py-3 sm:flex-row sm:justify-end">
+        <div data-page-bottom-bar="" className="sticky bottom-0 z-layer-navigation flex flex-col-reverse gap-2 border-t border-border bg-[var(--planner-detail-bg)] py-3 sm:flex-row sm:justify-end">
           <Button
             type="button"
-            text="취소"
+            text={t.cancel}
             variant="default"
             size="sm"
             disabled={pending}
@@ -532,7 +593,7 @@ export default function PlannerQuickEdit({
           />
           <Button
             type="submit"
-            text={pending ? "저장 중…" : editingId ? "수정 저장" : "저장"}
+            text={pending ? t.saving : editingId ? t.saveChanges : t.save}
             variant="primary"
             size="sm"
             disabled={pending || !guestCanSave}

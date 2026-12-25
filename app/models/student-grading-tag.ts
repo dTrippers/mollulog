@@ -17,6 +17,17 @@ export const STUDENT_GRADING_TAG_DISPLAY: Record<StudentGradingTagValue, string>
   [STUDENT_GRADING_TAG_CONSTANTS.LOVE]: "애정해요",
 };
 
+// The tag labels of screens that exist in both languages.
+export const STUDENT_GRADING_TAG_LABELS: Record<"ko" | "en", Record<StudentGradingTagValue, string>> = {
+  ko: STUDENT_GRADING_TAG_DISPLAY,
+  en: {
+    performance: "Strong Performance",
+    universal: "Versatile",
+    growth: "Fine at Low Stars",
+    love: "Favorite",
+  },
+};
+
 export type StudentGradingTag = {
   uid: string;
   gradingUid: string;

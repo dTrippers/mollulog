@@ -10,7 +10,7 @@ jest.mock("~/db/postgres/site-banners", () => ({
 }));
 
 jest.mock("~/lib/cache", () => ({
-  cacheKey: jest.fn(() => "route::site-banner::v1::active"),
+  cacheKey: jest.fn((...parts: unknown[]) => parts.join("::")),
   fetchRouteCached: jest.fn(),
 }));
 
@@ -61,12 +61,12 @@ describe("site banner view", () => {
     const activeBanner = banner();
     mockedGetPostgresActiveSiteBanner.mockResolvedValue(activeBanner);
 
-    await expect(getSiteBanner(env, now, ctx)).resolves.toEqual(activeBanner);
+    await expect(getSiteBanner(env, "ko", now, ctx)).resolves.toEqual(activeBanner);
 
     expect(mockedFetchRouteCached).toHaveBeenCalledWith(
       env,
       ctx,
-      "route::site-banner::v1::active",
+      "route::site-banner::1::active",
       expect.any(Function),
       false,
       {
@@ -75,20 +75,33 @@ describe("site banner view", () => {
         expirationTtl: 600,
       },
     );
-    expect(mockedGetPostgresActiveSiteBanner).toHaveBeenCalledWith(env, now, { ctx });
+    expect(mockedGetPostgresActiveSiteBanner).toHaveBeenCalledWith(env, "ko", now, { ctx });
+  });
+
+  it("keeps a separate cache entry for English and does not fall back to the Korean banner", async () => {
+    mockedGetPostgresActiveSiteBanner.mockImplementation(async (_env, language) =>
+      language === "ko" ? banner() : null,
+    );
+
+    await expect(getSiteBanner(env, "en", now, ctx)).resolves.toBeNull();
+    await expect(getSiteBanner(env, "ko", now, ctx)).resolves.toEqual(banner());
+    expect(mockedFetchRouteCached.mock.calls.map(([, , key]) => key)).toEqual([
+      "route::site-banner::1::active:en",
+      "route::site-banner::1::active",
+    ]);
   });
 
   it("does not render an expired banner returned from stale cache", async () => {
     mockedFetchRouteCached.mockResolvedValue(banner({ endsAt: "2026-08-01T00:30:00.000Z" }));
 
-    await expect(getSiteBanner(env, now, ctx)).resolves.toBeNull();
+    await expect(getSiteBanner(env, "ko", now, ctx)).resolves.toBeNull();
   });
 
   it("fails open and reports the error when the banner cannot be loaded", async () => {
     const error = new Error("postgres unavailable");
     mockedFetchRouteCached.mockRejectedValue(error);
 
-    await expect(getSiteBanner(env, now, ctx)).resolves.toBeNull();
+    await expect(getSiteBanner(env, "ko", now, ctx)).resolves.toBeNull();
     expect(logger.error).toHaveBeenCalledWith("Failed to load active site banner", error, {
       operation: "get_active",
     });

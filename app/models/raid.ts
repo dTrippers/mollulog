@@ -1,8 +1,10 @@
+import { normalizeBossUid } from "~/domain/raid-score";
 import { graphql } from "~/graphql";
 import type { Defense, Difficulty as GraphqlDifficulty } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, cacheQuery, fetchSourceCached } from "~/lib/cache";
 import { compareInstantAsc, isInstantAfter, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { type GameText, toGameText } from "~/lib/game-text";
 
 const ALL_RAID_SCHEDULES_CACHE_KEY = cacheKey("source", "raid-schedule", 1, cacheQuery({ region: "gl" }));
 
@@ -179,7 +181,11 @@ const allRaidSchedulesQuery = graphql(`
     raidSchedules(region: $region, endAfter: $endAfter, raidType: $raidType) {
       nodes {
         uid raidType seasonIndex region terrain startAt endAt attackType
-        raidBoss { uid name nameJa: name(lang: "ja") }
+        raidBoss {
+          uid
+          name
+          nameJa: name(lang: "ja")
+        }
         defenseTypeSets { difficulty defenseTypes }
         jpSchedule { uid seasonIndex startAt }
       }
@@ -215,6 +221,48 @@ export function getAllRaidSchedules(
     },
     forceRefresh,
   );
+}
+
+const englishRaidBossNamesQuery = graphql(`
+  query EnglishRaidBossNames {
+    raidBosses {
+      nodes {
+        uid
+        localizedName(languages: [en, ja]) { language value }
+        japaneseName: localizedName(languages: [ja]) { language value }
+      }
+    }
+  }
+`);
+
+/**
+ * The boss names of the English site, keyed by boss uid: BAQL's official English name, else the Japanese one, and null
+ * with neither. Search also finds a boss by `japaneseName`. Every boss BAQL has, also under the uid the site normalizes it to.
+ */
+export async function getEnglishRaidBossNames(
+  env: Env,
+  forceRefresh = false,
+): Promise<{ uid: string; name: GameText | null; japaneseName: string | null }[]> {
+  const fetchNames = async () => {
+    const { data, error } = await runQuery(englishRaidBossNamesQuery, {});
+    if (error || !data) {
+      throw error ?? "failed to fetch raid boss names";
+    }
+    return data.raidBosses.nodes.map(({ uid, localizedName, japaneseName }) => ({
+      uid,
+      name: toGameText(localizedName, "en"),
+      japaneseName: japaneseName?.value.trim() || null,
+    }));
+  };
+  const key = cacheKey("source", "raid-boss-name", 2, "all:en");
+  const bosses = await fetchSourceCached(env, key, fetchNames, forceRefresh, { rejectOnForcedRefresh: true });
+  // Some schedules name a boss by another uid than this list does, so its name is found under both.
+  const uids = new Set(bosses.map(({ uid }) => uid));
+  const aliases = bosses.flatMap((boss) => {
+    const siteUid = normalizeBossUid(boss.uid);
+    return siteUid && !uids.has(siteUid) ? [{ ...boss, uid: siteUid }] : [];
+  });
+  return [...bosses, ...aliases];
 }
 
 export type RaidSchedule = NonNullable<Awaited<ReturnType<typeof getRaidSchedule>>>;

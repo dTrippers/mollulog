@@ -1,5 +1,6 @@
 import { type ComponentProps, useEffect, useRef } from "react";
 import { useRouteError } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { isServerRouteError, normalizeRouteError } from "~/lib/route-error";
 import ErrorPage from "./ErrorPage";
@@ -10,7 +11,7 @@ type PageRouteErrorBoundaryProps = Omit<ComponentProps<typeof Page>, "children">
 
 function NormalizedRouteErrorView({ page }: { page?: PageRouteErrorBoundaryProps }) {
   const error = useRouteError();
-  const normalized = normalizeRouteError(error);
+  const normalized = normalizeRouteError(error, useSiteLanguage());
   const trackedError = useRef<unknown>(null);
 
   useEffect(() => {

@@ -1,7 +1,24 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import type { NumberInputFlowNavigationInputProps } from "~/components/v2/primitives/use-number-input-flow-navigation";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+
+const messages = defineMessages({
+  ko: {
+    decrease: (label: string) => `${label} 감소`,
+    increase: (label: string) => `${label} 증가`,
+    maximize: (label: string) => `${label} 최대`,
+    max: "최대",
+  },
+  en: {
+    decrease: (label: string) => `Decrease ${label}`,
+    increase: (label: string) => `Increase ${label}`,
+    maximize: (label: string) => `Set ${label} to max`,
+    max: "Max",
+  },
+});
 
 // One value segment of a field box. It keeps the 1.x planner input's behavior: an empty field is no value, a typed value
 // is clamped to the range at once, and the step buttons stop at the range ends. "− / + / 최대 버튼 표시" adds the step
@@ -36,6 +53,7 @@ export function GrowthValueInput({
   // The id of text that says more about the value, such as a legend for a highlighted value.
   describedBy?: string;
 }) {
+  const t = messages[useSiteLanguage()];
   const [text, setText] = useState(value == null ? "" : String(value));
   const [focused, setFocused] = useState(false);
   const showsMaxText = maxText != null && !focused && value === maxShortcut;
@@ -104,7 +122,7 @@ export function GrowthValueInput({
     >
       {showSteps ? (
         <StepButton
-          label={`${label} 감소`}
+          label={t.decrease(label)}
           disabled={value != null && value <= min}
           onClick={() => commit(clamp((value ?? min) - 1))}
         >
@@ -115,19 +133,19 @@ export function GrowthValueInput({
       {showSteps ? (
         <>
           <StepButton
-            label={`${label} 증가`}
+            label={t.increase(label)}
             disabled={value != null && value >= max}
             onClick={() => commit(clamp((value ?? min) + 1))}
           >
             +
           </StepButton>
           <StepButton
-            label={`${label} 최대`}
+            label={t.maximize(label)}
             disabled={value != null && value >= maxShortcut && value <= max}
             onClick={() => commit(maxShortcut)}
             wide
           >
-            최대
+            {t.max}
           </StepButton>
         </>
       ) : null}

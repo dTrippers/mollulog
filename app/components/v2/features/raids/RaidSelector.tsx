@@ -1,12 +1,15 @@
 import { ChevronDownIcon } from "@heroicons/react/16/solid";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { raidTypeToParam } from "~/domain/raid";
 import type { Defense } from "~/graphql/graphql";
 import { compareInstantDesc, formatInstant, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
-import { difficultyLocale, raidTypeLocale, terrainLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
 import type { RaidType, Terrain } from "~/models/content.d";
 import { v2FocusRing } from "../../layout/styles";
 import { Popover } from "../../primitives/Popover";
@@ -16,7 +19,7 @@ import { DefenseTypeLabel, RaidBossBackdrop } from "../raid-records/RaidRecordBi
 export type SelectableRaid = {
   uid: string;
   raidType: string;
-  raidBoss: { uid: string; name: string | null };
+  raidBoss: { uid: string; name: string | null; nameLanguage?: GameTextLanguage };
   seasonIndex: number;
   startAt: UtcIsoString | Date | null;
   endAt: UtcIsoString | Date | null;
@@ -28,10 +31,16 @@ export type SelectableRaid = {
 
 type SelectorRaidType = "total_assault" | "elimination";
 
-const RAID_TYPE_OPTIONS = [
-  { value: "total_assault", label: "총력전" },
-  { value: "elimination", label: "대결전" },
-] as const;
+const RAID_TYPES = ["total_assault", "elimination"] as const;
+
+const messages = defineMessages({
+  ko: { changeSeason: (season: string) => `${season}, 시즌 바꾸기`, choose: "시즌 선택", contentType: "콘텐츠 종류" },
+  en: {
+    changeSeason: (season: string) => `${season}, change season`,
+    choose: "Choose a season",
+    contentType: "Content type",
+  },
+});
 
 function displayDefenseTypeSets(raid: SelectableRaid) {
   if (raid.defenseTypeSets && raid.defenseTypeSets.length > 0) {
@@ -43,14 +52,17 @@ function displayDefenseTypeSets(raid: SelectableRaid) {
 // One season as the selector and its list show it: type and number with the terrain, the boss, the period, and each
 // defense type with its difficulty.
 export function RaidListItem({ raid, timeZone }: { raid: SelectableRaid; timeZone: string }) {
+  const terms = gameTerms[useSiteLanguage()];
   const sets = displayDefenseTypeSets(raid);
   return (
     <span className="relative flex min-w-0 flex-1 items-center gap-3">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-xs text-v2-fg-tertiary">
-          {`${raidTypeLocale[raid.raidType as RaidType] ?? raid.raidType} #${raid.seasonIndex} · ${terrainLocale[raid.terrain]}`}
+          {`${terms.raidType[raid.raidType as RaidType] ?? raid.raidType} #${raid.seasonIndex} · ${terms.terrain[raid.terrain]}`}
         </span>
-        <span className="truncate text-sm font-semibold text-v2-fg">{raid.raidBoss.name}</span>
+        <span lang={raid.raidBoss.nameLanguage} className="truncate text-sm font-semibold text-v2-fg">
+          {raid.raidBoss.name}
+        </span>
         <span className="text-xs whitespace-nowrap text-v2-fg-tertiary tabular-nums">
           {raid.startAt ? formatInstant(raid.startAt, { timeZone, format: "YYYY/MM/DD" }) : "-"}
           {" ~ "}
@@ -64,7 +76,7 @@ export function RaidListItem({ raid, timeZone }: { raid: SelectableRaid; timeZon
             className="flex items-center gap-1.5 text-xs text-v2-fg-secondary"
           >
             {difficulty ? (
-              <span className="text-v2-fg-tertiary">{difficultyLocale[difficulty] ?? difficulty}</span>
+              <span className="text-v2-fg-tertiary">{terms.difficulty[difficulty] ?? difficulty}</span>
             ) : null}
             {defenseTypes.map((defenseType) => (
               <DefenseTypeLabel key={defenseType} defenseType={defenseType} />
@@ -88,6 +100,10 @@ export function RaidSelector({
   belowSelector?: ReactNode;
 }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const terms = gameTerms[language];
+  const typeOptions = RAID_TYPES.map((value) => ({ value, label: terms.raidType[value] }));
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [raidType, setRaidType] = useState<SelectorRaidType>(
@@ -114,7 +130,11 @@ export function RaidSelector({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`${[raidTypeLocale[currentRaid.raidType as RaidType], `#${currentRaid.seasonIndex}`, currentRaid.raidBoss.name].filter(Boolean).join(" ")}, 시즌 바꾸기`}
+        aria-label={t.changeSeason(
+          [terms.raidType[currentRaid.raidType as RaidType], `#${currentRaid.seasonIndex}`, currentRaid.raidBoss.name]
+            .filter(Boolean)
+            .join(" "),
+        )}
         onClick={() => setOpen((current) => !current)}
         className={cn(
           "relative flex w-full cursor-pointer items-center gap-2 overflow-hidden rounded-lg bg-v2-surface py-3 pr-3 pl-4 text-left hover:bg-v2-hover v2-interaction-transition",
@@ -134,13 +154,13 @@ export function RaidSelector({
       {belowSelector}
       <Popover
         open={open}
-        label="시즌 선택"
+        label={t.choose}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
         anchorRef={triggerRef}
         className="w-[min(24rem,calc(100vw-2rem))] p-2"
       >
-        <SegmentedControl label="콘텐츠 종류" options={RAID_TYPE_OPTIONS} value={raidType} onChange={setRaidType} />
+        <SegmentedControl label={t.contentType} options={typeOptions} value={raidType} onChange={setRaidType} />
         <div className="mt-2 flex max-h-96 flex-col gap-1 overflow-y-auto">
           {selectableRaids.map((raid) => {
             const current = raid.raidType === currentRaid.raidType && raid.seasonIndex === currentRaid.seasonIndex;

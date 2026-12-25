@@ -6,8 +6,36 @@ import type { StudentGradingTimelineItem } from "~/components/v2/features/studen
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { ProgressBar } from "~/components/v2/primitives/ProgressBar";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { STUDENT_GRADING_TAG_DISPLAY, type StudentGradingTagValue } from "~/models/student-grading-tag";
+import { STUDENT_GRADING_TAG_LABELS, type StudentGradingTagValue } from "~/models/student-grading-tag";
+
+const messages = defineMessages({
+  ko: {
+    tags: STUDENT_GRADING_TAG_LABELS.ko,
+    recent: "최근 평가",
+    mine: "나의 평가",
+    edit: "내 평가 수정",
+    nobody: "아무도 평가를 남기지 않았어요",
+    notYet: "아직 평가를 작성하지 않았어요",
+    signIn: "로그인 후 학생 평가를 공유해보세요",
+    first: "첫 번째 평가를 남겨보세요!",
+    write: "평가 작성",
+  },
+  en: {
+    tags: STUDENT_GRADING_TAG_LABELS.en,
+    recent: "Latest review",
+    mine: "My review",
+    edit: "Edit my review",
+    nobody: "No one has left a review yet.",
+    notYet: "You haven't written a review yet.",
+    signIn: "Sign in to share your review.",
+    first: "Write the first review",
+    write: "Write a review",
+  },
+});
 
 type StudentGradingChartProps = {
   student: { uid: string; name: string };
@@ -30,19 +58,21 @@ export default function StudentGradingChart({
   showRecentReview = true,
   variant = "default",
 }: StudentGradingChartProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const maxCount = Math.max(...tagCounts.map(({ count }) => count), 1);
   // Embedded, the tag rows share one grid: the name and count columns take their widest content and the bar takes the
   // rest.
   const meters = (
     <div className={variant === "embedded" ? "grid grid-cols-[max-content_minmax(3rem,1fr)_max-content] content-center items-center gap-2" : "grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-x-6"}>
-      {tagCounts.map(({ tag, displayName, count }) => (
+      {tagCounts.map(({ tag, count }) => (
         <div key={tag} className={variant === "embedded" ? "contents text-xs leading-[1.43]" : "grid min-w-0 grid-cols-[8.75rem_minmax(3rem,1fr)_1.75rem] items-center gap-2 text-xs leading-[1.43]"}>
           <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-v2-fg-secondary">
             <GradingTagIcon tag={tag} size="sm" />
-            <span>{displayName}</span>
+            <span>{t.tags[tag]}</span>
           </span>
-          <ProgressBar value={count} max={maxCount} label={`${displayName} ${count}`} className="[&::-webkit-progress-value]:bg-v2-fg-secondary [&::-moz-progress-bar]:bg-v2-fg-secondary" />
-          <span className="text-right tabular-nums text-v2-fg">{count.toLocaleString()}</span>
+          <ProgressBar value={count} max={maxCount} label={`${t.tags[tag]} ${count}`} className="[&::-webkit-progress-value]:bg-v2-fg-secondary [&::-moz-progress-bar]:bg-v2-fg-secondary" />
+          <span className="text-right tabular-nums text-v2-fg">{count.toLocaleString(NUMBER_LOCALES[language])}</span>
         </div>
       ))}
     </div>
@@ -50,11 +80,11 @@ export default function StudentGradingChart({
   const reviews = (
     <div className="flex min-w-0 flex-col gap-4">
       {showRecentReview && recentReview ? (
-        <ReviewGroup label="최근 평가">
+        <ReviewGroup label={t.recent}>
           <RecentReview review={recentReview} />
         </ReviewGroup>
       ) : null}
-      <ReviewGroup label="나의 평가">
+      <ReviewGroup label={t.mine}>
         <MyReviewRow
           studentUid={student.uid}
           signedIn={signedIn}
@@ -93,13 +123,14 @@ function ReviewGroup({ label, children }: { label: string; children: ReactNode }
 }
 
 function ReviewTags({ tags }: { tags: StudentGradingTimelineItem["tags"] }) {
+  const t = messages[useSiteLanguage()];
   if (!tags || tags.length === 0) return null;
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs leading-[1.43] text-v2-fg-secondary">
       {tags.map((tag) => (
         <span key={tag} className="inline-flex items-center gap-1">
           <GradingTagIcon tag={tag} size="xs" />
-          {STUDENT_GRADING_TAG_DISPLAY[tag]}
+          {t.tags[tag]}
         </span>
       ))}
     </span>
@@ -108,11 +139,13 @@ function ReviewTags({ tags }: { tags: StudentGradingTimelineItem["tags"] }) {
 
 /** The latest review as the 평가 tab lists one: the name line, the comment, then the tags. Not pressable. */
 function RecentReview({ review }: { review: StudentGradingTimelineItem }) {
+  // What visitors wrote stays as written.
+  const commentLang = useSiteLanguage() === "ko" ? undefined : "ko";
   const comment = review.comment?.trim();
   return (
     <div className="flex min-w-0 flex-col gap-0.5 text-sm leading-[1.43]">
       <span className="truncate font-medium text-v2-fg">{`@${review.user.username}`}</span>
-      {comment ? <span className="truncate text-v2-fg">{comment}</span> : null}
+      {comment ? <span lang={commentLang} className="truncate text-v2-fg">{comment}</span> : null}
       <ReviewTags tags={review.tags} />
     </div>
   );
@@ -135,6 +168,8 @@ function MyReviewRow({
   review?: StudentGradingTimelineItem;
 }) {
   const { showSignIn } = useSignIn();
+  const language = useSiteLanguage();
+  const t = messages[language];
   let content: ReactNode;
   if (review) {
     const comment = review.comment?.trim();
@@ -142,18 +177,18 @@ function MyReviewRow({
     content =
       comment || hasTags ? (
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          {comment ? <span className="truncate text-v2-fg">{comment}</span> : null}
+          {comment ? <span lang={language === "ko" ? undefined : "ko"} className="truncate text-v2-fg">{comment}</span> : null}
           <ReviewTags tags={review.tags} />
         </span>
       ) : (
-        <span className="min-w-0 flex-1 text-v2-fg-secondary">내 평가 수정</span>
+        <span className="min-w-0 flex-1 text-v2-fg-secondary">{t.edit}</span>
       );
   } else {
-    const title = signedIn ? (noGrading ? "아무도 평가를 남기지 않았어요" : "아직 평가를 작성하지 않았어요") : "로그인 후 학생 평가를 공유해보세요";
+    const title = signedIn ? (noGrading ? t.nobody : t.notYet) : t.signIn;
     content = (
       <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
         <span className="min-w-0 break-keep text-v2-fg-secondary">{title}</span>
-        <span className="min-w-0 break-keep font-medium text-v2-fg">{noGrading ? "첫 번째 평가를 남겨보세요!" : "평가 작성"}</span>
+        <span className="min-w-0 break-keep font-medium text-v2-fg">{noGrading ? t.first : t.write}</span>
       </span>
     );
   }

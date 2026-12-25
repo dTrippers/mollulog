@@ -134,7 +134,7 @@ describe("resource inventory page states", () => {
       .map((link) => link.getAttribute("href"))
       .filter((href) => href === "/utils/resources/farming" || href === "/scanner/resource" || href === "/utils/growth/students");
     expect([...new Set(links)]).toEqual(["/utils/resources/farming", "/scanner/resource", "/utils/growth/students"]);
-    expect(meta({} as never)).toContainEqual({ title: "재화 플래너 | 몰루로그" });
+    expect(meta({ location: { pathname: "/utils/resources/inventory" }, matches: [] } as never)).toContainEqual({ title: "재화 플래너 | 몰루로그" });
   });
 
   it("shows owned quantities without requirements and asks for goals when no student has one", async () => {

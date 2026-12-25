@@ -1,6 +1,7 @@
 import { ArrowPathIcon, ExclamationCircleIcon } from "@heroicons/react/16/solid";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFetcher, useLocation, useNavigationType, useRevalidator } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   getContentScrollContainer,
   getContentScrollEntryKey,
@@ -14,6 +15,7 @@ import { Button } from "../../primitives/Button";
 import { Skeleton } from "../../primitives/Skeleton";
 import { StatusNotice } from "../../primitives/StatusNotice";
 import { FeedPost, FeedPostGroup, type FeedPostItem, type FeedPostVariant, type FeedStudentsByUid } from "./FeedPost";
+import { feedMessages } from "./feed-messages";
 import { groupFeedPosts } from "./feed-model";
 import { getFeedRestoreStorage, saveFeedPageDepth, takeFeedPageDepth } from "./feed-restore";
 
@@ -26,6 +28,8 @@ export type FeedPageData = {
   studentsByUid: FeedStudentsByUid;
   posts: FeedPostItem[];
   failed: boolean;
+  /** English only: some names of the game could not be read, so they are missing from this page's posts. */
+  namesUnavailable?: boolean;
 };
 
 // What `getPageUrl` loads: the screen's own route loader, which returns the page under `feed`. The URL must target that
@@ -46,6 +50,8 @@ type InfiniteFeedProps = FeedPageData & {
   now?: UtcIsoString | null;
   // What a first page that could not load says.
   failedText?: string;
+  // Shown above the posts when a loaded page has `namesUnavailable`.
+  namesNotice?: ReactNode;
 };
 
 const FAILED_PAGE_PLACEHOLDER: FeedPageData = {
@@ -112,11 +118,12 @@ const FEED_SURFACE_CLASS_NAME =
 
 // The feed's place while its first page is on the way.
 export function FeedLoading({ count = 3 }: { count?: number }) {
+  const t = feedMessages[useSiteLanguage()];
   return (
     <div className={FEED_SURFACE_CLASS_NAME}>
       <FeedSkeleton count={count} />
       <p className="sr-only" role="status">
-        불러오는 중…
+        {t.loading}
       </p>
     </div>
   );
@@ -125,6 +132,7 @@ export function FeedLoading({ count = 3 }: { count?: number }) {
 // A first page that could not load: the list's place says so, with a retry that asks for the page again.
 export function FeedFailed({ text, feed = false }: { text: string; feed?: boolean }) {
   const revalidator = useRevalidator();
+  const t = feedMessages[useSiteLanguage()];
   return (
     <div
       className={cn(
@@ -138,7 +146,7 @@ export function FeedFailed({ text, feed = false }: { text: string; feed?: boolea
         action={
           <Button size="sm" onClick={() => revalidator.revalidate()} disabled={revalidator.state !== "idle"}>
             <ArrowPathIcon className="size-4" aria-hidden="true" />
-            다시 시도
+            {t.retry}
           </Button>
         }
       >
@@ -162,8 +170,12 @@ export function InfiniteFeed({
   getPageUrl,
   variant = "profile",
   now: serverNow,
-  failedText = "작성한 글을 불러오지 못했어요.",
+  failedText: ownFailedText,
+  namesUnavailable: initialNamesUnavailable = false,
+  namesNotice,
 }: InfiniteFeedProps) {
+  const t = feedMessages[useSiteLanguage()];
+  const failedText = ownFailedText ?? t.loadFailed;
   const feedVariant = variant === "feed";
   const fetcher = useFetcher<FeedPageLoaderData>();
   const location = useLocation();
@@ -178,6 +190,7 @@ export function InfiniteFeed({
   // Changes together with the page numbers above, so a restore never reads the failed page's numbers as a loaded list's.
   const [firstPageFailed, setFirstPageFailed] = useState(initialFailed);
   const [moreFailed, setMoreFailed] = useState(false);
+  const [namesUnavailable, setNamesUnavailable] = useState(initialNamesUnavailable);
   // A page was asked for and has not been applied yet. It also covers a streamed answer that is still arriving.
   const [awaitingMore, setAwaitingMore] = useState(false);
   // Getting back to where the visitor left: the page to load up to and the scroll offset to apply once that page is on
@@ -201,13 +214,22 @@ export function InfiniteFeed({
     setPage(initialPage);
     setTotalPages(initialTotalPages);
     setFirstPageFailed(initialFailed);
+    setNamesUnavailable(initialNamesUnavailable);
     setMoreFailed(false);
     setAwaitingMore(false);
     lastAppliedPageRef.current = initialPage;
     firstPageRef.current = initialPage;
     pageRef.current = initialPage;
     requestedResetKeyRef.current = null;
-  }, [initialFailed, initialPage, initialPosts, initialStudentsByUid, initialTotalPages, resetKey]);
+  }, [
+    initialFailed,
+    initialNamesUnavailable,
+    initialPage,
+    initialPosts,
+    initialStudentsByUid,
+    initialTotalPages,
+    resetKey,
+  ]);
 
   useEffect(() => {
     pageRef.current = page;
@@ -281,6 +303,7 @@ export function InfiniteFeed({
     setMoreFailed(false);
     setPage(data.page);
     setTotalPages(data.totalPages);
+    if (data.namesUnavailable) setNamesUnavailable(true);
     setStudentsByUid((previous) => ({ ...previous, ...data.studentsByUid }));
     setPosts((previous) => {
       const known = new Set(previous.map((post) => post.uid));
@@ -381,6 +404,7 @@ export function InfiniteFeed({
 
   return (
     <div className="flex flex-col gap-v2-block-gap">
+      {namesUnavailable ? namesNotice : null}
       <div className={cn(surfaceClassName, "divide-y divide-v2-divider overflow-hidden")}>
         {groups.map((group) =>
           feedVariant ? (
@@ -401,18 +425,18 @@ export function InfiniteFeed({
       </div>
       {loading ? (
         <p className="sr-only" role="status">
-          불러오는 중…
+          {t.loading}
         </p>
       ) : null}
       {hasMore && !(feedVariant && loading) ? (
         <div ref={sentinelRef} className="flex flex-wrap items-center justify-center gap-2 py-2">
           {moreFailed ? (
             <StatusNotice tone="danger" Icon={ExclamationCircleIcon}>
-              글을 더 불러오지 못했어요.
+              {t.loadMoreFailed}
             </StatusNotice>
           ) : null}
           <Button ref={retryRef} size={moreFailed ? "sm" : "md"} onClick={loadNextPage} disabled={loading}>
-            {loading ? "불러오는 중…" : moreFailed ? "다시 시도" : "더 보기"}
+            {loading ? t.loading : moreFailed ? t.retry : t.loadMore}
           </Button>
         </div>
       ) : null}

@@ -1,26 +1,52 @@
 import { ArrowPathIcon } from "@heroicons/react/16/solid";
 import { useEffect, useState } from "react";
-import { Link, Outlet, useLoaderData, useMatches, useParams, useRevalidator, useRouteLoaderData } from "react-router";
+import { Link, Outlet, useLoaderData, useParams, useRevalidator, useRouteLoaderData } from "react-router";
 import { PageMain, useV2Page } from "~/components/v2/layout";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { SaveToast } from "~/components/v2/primitives/SaveToast";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
-import { guestPlannerEventShopPlans } from "~/domain/guest-planner";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { CardGamePlan } from "~/domain/event-shop/card-game";
+import { guestPlannerEventShopPlans } from "~/domain/guest-planner";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
-import { useEventShopPlan } from "~/lib/event-shop/useEventShopPlan";
 import { nowUtcIso } from "~/lib/date-time";
+import { useEventShopPlan } from "~/lib/event-shop/useEventShopPlan";
 import { type GuestPlannerSnapshot, readGuestPlanner, subscribeGuestPlanner } from "~/lib/guest-planner.client";
-import type { ShopAvailableEvent } from "~/models/event-content";
+import { defineMessages } from "~/lib/messages";
 import type { loader } from "../events.$uid.shop";
 import { CloudSlashIcon } from "./CloudSlashIcon";
 import { EventShopPicker } from "./shop/EventShopPicker";
 import { ShopReportDialog } from "./shop/ShopResultPanel";
+import { useShopEventRoute } from "./use-shop-event-route";
 import { useCardGamePlanPersistence } from "./useCardGamePlanPersistence";
 import { useJankenPlannerPersistence } from "./useJankenPlannerPersistence";
 
+const messages = defineMessages({
+  ko: {
+    loading: "상점 계획을 불러오는 중",
+    loadFailed: "상점 정보를 불러오지 못했어요",
+    planKept: "계획은 그대로 저장돼 있어요",
+    retry: "다시 시도",
+    ended: "종료된 이벤트예요",
+    noData: "상점 정보가 아직 없어요",
+    viewOverview: "개요 보기",
+    report: "오류 제보",
+  },
+  en: {
+    loading: "Loading the shop plan",
+    loadFailed: "Couldn't load the shop",
+    planKept: "Your plan is still saved",
+    retry: "Try again",
+    ended: "This event has ended",
+    noData: "No shop information yet",
+    viewOverview: "View overview",
+    report: "Report an error",
+  },
+});
+
 export default function EventShopController() {
   const data = useLoaderData<typeof loader>();
+  const t = messages[useSiteLanguage()];
   const [guestSnapshot, setGuestSnapshot] = useState<GuestPlannerSnapshot | null>(null);
   useEffect(() => {
     if (data.status !== "ready" || data.signedIn) return;
@@ -37,7 +63,7 @@ export default function EventShopController() {
     return (
       <PageMain>
         <div role="status" aria-busy="true" className="space-y-3">
-          <span className="sr-only">상점 계획을 불러오는 중</span>
+          <span className="sr-only">{t.loading}</span>
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-48 w-full" />
         </div>
@@ -138,8 +164,6 @@ function ReadyEventShopController({
   );
 }
 
-type EventRouteData = { status: "ready"; shopAvailableEvents: ShopAvailableEvent[] } | { status: string };
-
 // The shop cannot be planned. The card replaces the whole main area; the tabs and header stay.
 function EventShopUnavailable({
   status,
@@ -150,11 +174,12 @@ function EventShopUnavailable({
 }) {
   const { uid } = useParams();
   const revalidator = useRevalidator();
-  const matches = useMatches();
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const route = useShopEventRoute();
   const signedIn = !!(useRouteLoaderData("root") as { currentUsername?: string | null } | undefined)?.currentUsername;
   const [reportOpen, setReportOpen] = useState(false);
-  const eventRouteData = matches.find((match) => match.id === "routes/events.$uid")?.data as EventRouteData | undefined;
-  const events = eventRouteData && "shopAvailableEvents" in eventRouteData ? eventRouteData.shopAvailableEvents : [];
+  const events = route.events;
   const eventUid = uid ?? "";
   const picker =
     events.length > 1 ? (
@@ -173,11 +198,11 @@ function EventShopUnavailable({
           className="flex flex-col items-center rounded-lg border border-v2-divider px-6 py-12 text-center"
         >
           <CloudSlashIcon className="size-7 text-v2-fg-tertiary" />
-          <p className="mt-3 text-base font-semibold text-v2-fg">상점 정보를 불러오지 못했어요</p>
-          <p className="mt-1.5 text-[0.8125rem] text-v2-fg-tertiary">계획은 그대로 저장돼 있어요</p>
+          <p className="mt-3 text-base font-semibold text-v2-fg">{t.loadFailed}</p>
+          <p className="mt-1.5 text-[0.8125rem] text-v2-fg-tertiary">{t.planKept}</p>
           <Button className="mt-4" onClick={() => revalidator.revalidate()}>
             <ArrowPathIcon className="size-4" aria-hidden="true" />
-            다시 시도
+            {t.retry}
           </Button>
         </div>
       </PageMain>
@@ -188,23 +213,23 @@ function EventShopUnavailable({
     <PageMain>
       <section aria-labelledby="shop-unavailable-title" className="rounded-lg bg-v2-surface p-7">
         <h2 id="shop-unavailable-title" className="text-lg font-semibold text-v2-fg">
-          {status === "ended" ? "종료된 이벤트예요" : "상점 정보가 아직 없어요"}
+          {status === "ended" ? t.ended : t.noData}
         </h2>
         <div className="mt-4 flex flex-wrap gap-2">
           {picker}
           {status === "ended" ? (
             <Link to={`/events/${eventUid}`} className={v2ButtonClassName({ size: "sm" })}>
-              개요 보기
+              {t.viewOverview}
             </Link>
           ) : signedIn ? (
             <>
               <Button size="sm" onClick={() => setReportOpen(true)}>
-                오류 제보
+                {t.report}
               </Button>
               <ShopReportDialog
                 open={reportOpen}
                 onClose={() => setReportOpen(false)}
-                eventName={eventName}
+                eventName={language === "en" ? route.eventName : eventName}
                 eventUid={eventUid}
                 buildPayload={() => ({ timestamp: nowUtcIso(), eventUid, status })}
               />

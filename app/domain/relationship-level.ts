@@ -1,3 +1,6 @@
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
+
 export const RELATIONSHIP_EXP_TABLE = [
   { level: 1, expToNext: 15, accumulatedExp: 0 },
   { level: 2, expToNext: 30, accumulatedExp: 15 },
@@ -110,34 +113,52 @@ export function getAccumulatedRelationshipExpForLevel(level: number): number {
   return RELATIONSHIP_EXP_TABLE.find((entry) => entry.level === level)?.accumulatedExp ?? 0;
 }
 
+const messages = defineMessages({
+  ko: {
+    currentRange: "현재 인연 랭크는 1부터 100 사이만 입력할 수 있어요",
+    targetRange: "목표 인연 랭크는 1부터 100 사이만 입력할 수 있어요",
+    targetBelowCurrent: "목표 인연 랭크는 현재 인연 랭크보다 낮을 수 없어요",
+    giftPlanFormat: "선물 계획 형식이 올바르지 않아요",
+  },
+  en: {
+    currentRange: "The current Relationship Rank must be between 1 and 100.",
+    targetRange: "The target Relationship Rank must be between 1 and 100.",
+    targetBelowCurrent: "The target Relationship Rank can't be lower than the current one.",
+    giftPlanFormat: "The gift plan isn't in a valid format.",
+  },
+});
+
 export function getRelationshipLevelValidationError(
   input: RelationshipLevelInput,
   allowTargetBelowCurrent = false,
+  language: SiteLanguage = "ko",
 ): string | null {
   const { currentLevel, targetLevel } = input;
+  const t = messages[language];
 
   if (currentLevel != null && (!Number.isInteger(currentLevel) || currentLevel < 1 || currentLevel > 100)) {
-    return "현재 인연 랭크는 1부터 100 사이만 입력할 수 있어요";
+    return t.currentRange;
   }
 
   if (targetLevel != null && (!Number.isInteger(targetLevel) || targetLevel < 1 || targetLevel > 100)) {
-    return "목표 인연 랭크는 1부터 100 사이만 입력할 수 있어요";
+    return t.targetRange;
   }
 
   if (!allowTargetBelowCurrent && currentLevel != null && targetLevel != null && targetLevel < currentLevel) {
-    return "목표 인연 랭크는 현재 인연 랭크보다 낮을 수 없어요";
+    return t.targetBelowCurrent;
   }
 
   return null;
 }
 
-export function getRelationshipGiftPlanValidationError(items: unknown): string | null {
+export function getRelationshipGiftPlanValidationError(items: unknown, language: SiteLanguage = "ko"): string | null {
+  const t = messages[language];
   if (items == null || typeof items !== "object" || Array.isArray(items)) {
-    return "선물 계획 형식이 올바르지 않아요";
+    return t.giftPlanFormat;
   }
   for (const quantity of Object.values(items)) {
     if (typeof quantity !== "number" || !Number.isFinite(quantity)) {
-      return "선물 계획 형식이 올바르지 않아요";
+      return t.giftPlanFormat;
     }
   }
   return null;

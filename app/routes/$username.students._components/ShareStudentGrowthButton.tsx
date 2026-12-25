@@ -3,8 +3,10 @@ import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Popover } from "~/components/v2/primitives/Popover";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { copyTextToClipboard } from "~/lib/clipboard.client";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { studentsMessages } from "./students-messages";
 
 export type ShareStudentGrowthResult = "shared" | "copied" | "cancelled";
 
@@ -17,10 +19,10 @@ function isShareCancelled(error: unknown): boolean {
   );
 }
 
-export async function shareStudentGrowthUrl(url: string): Promise<ShareStudentGrowthResult> {
+export async function shareStudentGrowthUrl(url: string, title: string): Promise<ShareStudentGrowthResult> {
   if (typeof navigator.share === "function") {
     try {
-      await navigator.share({ title: "학생 성장 상태", url });
+      await navigator.share({ title, url });
       return "shared";
     } catch (error) {
       if (isShareCancelled(error)) {
@@ -33,27 +35,9 @@ export async function shareStudentGrowthUrl(url: string): Promise<ShareStudentGr
   return "copied";
 }
 
-export const SHARE_RESULT_MESSAGES = {
-  shared: "공유했어요",
-  copied: "링크를 복사했어요",
-  cancelled: "공유를 취소했어요",
-  error: "공유 링크를 복사하지 못했어요. 다시 시도해주세요.",
-} as const;
-
 // Why a link would not show the growth: a private profile cannot be opened, and a private growth view opens as the
 // summary. Pressing the button then explains the setting instead of sharing.
 export type ShareStudentGrowthBlock = "profile_private" | "growth_private";
-
-const BLOCK_MESSAGES = {
-  profile_private: {
-    title: "프로필이 비공개라 성장 상태를 공유할 수 없어요.",
-    description: "프로필 관리에서 공개로 바꾸면 공유 링크를 만들 수 있어요.",
-  },
-  growth_private: {
-    title: "학생 성장도가 비공개라 성장 상태를 공유할 수 없어요.",
-    description: "프로필 관리에서 학생 성장도를 공개로 바꾸면 공유 링크를 만들 수 있어요.",
-  },
-} as const satisfies Record<ShareStudentGrowthBlock, { title: string; description: string }>;
 
 type ShareStudentGrowthButtonProps = {
   url: string;
@@ -68,6 +52,12 @@ export default function ShareStudentGrowthButton({
   disabled = false,
   onResult,
 }: ShareStudentGrowthButtonProps) {
+  const language = useSiteLanguage();
+  const t = studentsMessages[language];
+  const blockMessages: Record<ShareStudentGrowthBlock, { title: string; description: string }> = {
+    profile_private: { title: t.profilePrivateTitle, description: t.profilePrivateDescription },
+    growth_private: { title: t.growthPrivateTitle, description: t.growthPrivateDescription },
+  };
   const [sharing, setSharing] = useState(false);
   const [warningOpen, setWarningOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -80,7 +70,7 @@ export default function ShareStudentGrowthButton({
     }
     setSharing(true);
     try {
-      const result = await shareStudentGrowthUrl(url);
+      const result = await shareStudentGrowthUrl(url, t.shareTitle);
       onResult(result);
       if (result === "shared") trackGoogleAnalyticsEvent("share", { content_type: "student_growth", method: "native" });
       if (result === "copied") trackGoogleAnalyticsEvent("share", { content_type: "student_growth", method: "copy" });
@@ -101,11 +91,12 @@ export default function ShareStudentGrowthButton({
         onClick={handleShare}
       >
         <ShareIcon className="size-4" aria-hidden="true" />
-        {sharing ? "공유 준비 중" : "성장 상태 공유"}
+        {sharing ? t.preparingShare : t.share}
       </Button>
       <Popover
         open={warningOpen && blockedBy !== null}
-        label={blockedBy ? BLOCK_MESSAGES[blockedBy].title : ""}
+        label={blockedBy ? blockMessages[blockedBy].title : ""}
+        lang={language}
         onClose={() => setWarningOpen(false)}
         returnFocusRef={triggerRef}
         className="w-72"
@@ -114,12 +105,12 @@ export default function ShareStudentGrowthButton({
           <div className="flex items-start gap-2">
             <ExclamationTriangleIcon className="mt-0.5 size-4 shrink-0 text-v2-warning" aria-hidden="true" />
             <div className="min-w-0 text-sm">
-              <p className="font-semibold text-v2-fg">{blockedBy ? BLOCK_MESSAGES[blockedBy].title : null}</p>
-              <p className="mt-0.5 text-v2-fg-secondary">{blockedBy ? BLOCK_MESSAGES[blockedBy].description : null}</p>
+              <p className="font-semibold text-v2-fg">{blockedBy ? blockMessages[blockedBy].title : null}</p>
+              <p className="mt-0.5 text-v2-fg-secondary">{blockedBy ? blockMessages[blockedBy].description : null}</p>
             </div>
           </div>
           <Link to="/edit" className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
-            프로필 관리
+            {t.editProfile}
           </Link>
         </div>
       </Popover>

@@ -1,4 +1,6 @@
 import type { StudentGrowthEquipmentLimit } from "~/domain/student-growth-edit";
+import type { GameTextLanguage } from "~/lib/game-text";
+import type { SiteLanguage } from "~/lib/site-language";
 import { getRecruitedStudents, type RecruitedStudent } from "~/models/recruited-student";
 import { getRelationshipLevels } from "~/models/relationship-level";
 import type { Sensei } from "~/models/sensei";
@@ -9,6 +11,7 @@ import {
   getStudentWeaponAvailability,
   type StudentGrowthEquipment,
 } from "~/models/student";
+import { loadEnglishStudentNaming } from "~/views/planner-names";
 
 export type UserStudentsViewMode = "summary" | "growth";
 
@@ -46,6 +49,9 @@ export type UserStudentsGrowth = {
 export type UserStudent = {
   uid: string;
   name: string;
+  // English site: the language of a name that is not in English, and the other names search finds the student by.
+  nameLanguage?: GameTextLanguage;
+  searchNames?: string[];
   attackType: Awaited<ReturnType<typeof getAllStudents>>[number]["attackType"];
   defenseType: Awaited<ReturnType<typeof getAllStudents>>[number]["defenseType"];
   role: Awaited<ReturnType<typeof getAllStudents>>[number]["role"];
@@ -66,6 +72,8 @@ export type UserStudentsView = {
   students: UserStudent[];
   // What each equipment category and tier allows, for the edit table. Empty outside the growth view.
   equipmentLimits: StudentGrowthEquipmentLimit[];
+  // English site: the English names could not be read, so the students say that their names are unavailable.
+  namesUnavailable: boolean;
 };
 
 type GrowthApplicability = {
@@ -136,13 +144,21 @@ export async function getUserStudentsView(
   sensei: Sensei,
   viewerUserId: number | undefined,
   requestedView: UserStudentsViewMode = "summary",
+  { language = "ko", onNameError }: { language?: SiteLanguage; onNameError?: (error: unknown) => void } = {},
 ): Promise<UserStudentsView> {
   const growthVisibility = sensei.growthVisibility === true;
   const canViewGrowth = canViewUserStudentGrowth(sensei, viewerUserId);
   const view = requestedView === "growth" && canViewGrowth ? "growth" : "summary";
-  const [recruitedStudents, allStudents] = await Promise.all([
+  let namesUnavailable = false;
+  const [recruitedStudents, allStudents, englishNaming] = await Promise.all([
     getRecruitedStudents(env, sensei.id),
     getAllStudents(env),
+    language === "en"
+      ? loadEnglishStudentNaming(env, (error) => {
+          namesUnavailable = true;
+          onNameError?.(error);
+        })
+      : null,
   ]);
   const recruitedByStudentUid = new Map(recruitedStudents.map((student) => [student.studentUid, student]));
   const studentsByUid = new Map(allStudents.map((student) => [student.uid, student]));
@@ -187,11 +203,12 @@ export async function getUserStudentsView(
     canViewGrowth,
     noRecruited: resolvedRecruitedStudents.length === 0,
     equipmentLimits: equipmentCatalog.map(({ category, tier, maxLevel }) => ({ category, tier, maxLevel })),
+    namesUnavailable,
     students: allStudents.map((student) => {
       const recruitedStudent = recruitedByStudentUid.get(student.uid);
       const baseStudent: UserStudent = {
         uid: student.uid,
-        name: student.name,
+        ...(englishNaming ? englishNaming(student.uid, [student.name, ...student.altNames]) : { name: student.name }),
         attackType: student.attackType,
         defenseType: student.defenseType,
         role: student.role,

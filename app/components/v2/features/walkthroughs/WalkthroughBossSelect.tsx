@@ -1,10 +1,29 @@
 import { CheckIcon, ChevronDownIcon, MagnifyingGlassIcon } from "@heroicons/react/16/solid";
 import hangul from "hangul-js";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { type GameText, gameTextValue } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { bossImageUrl } from "~/models/assets";
 import { v2FocusRing } from "../../layout/styles";
+import { GameTextSpan } from "../../primitives/GameTextSpan";
 import { Popover } from "../../primitives/Popover";
+
+const messages = defineMessages({
+  ko: {
+    choose: "보스 선택",
+    search: "보스 이름으로 찾기",
+    list: "보스 목록",
+    noResults: "검색 결과가 없어요",
+  },
+  en: {
+    choose: "Select a boss",
+    search: "Search by boss name",
+    list: "Bosses",
+    noResults: "No results",
+  },
+});
 
 function BossArtwork({ uid, className }: { uid: string; className?: string }) {
   return (
@@ -31,11 +50,13 @@ export function WalkthroughBossSelect({
 }: {
   id?: string;
   value: string;
-  options: readonly { uid: string; name: string }[];
+  options: readonly { uid: string; name: GameText }[];
   onChange: (uid: string) => void;
   invalid?: boolean;
   describedBy?: string;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -44,10 +65,11 @@ export function WalkthroughBossSelect({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const selected = options.find((option) => option.uid === value) ?? null;
-  const filtered = useMemo(
-    () => options.filter((option) => hangul.search(option.name, query.trim()) >= 0),
-    [options, query],
-  );
+  const filtered = useMemo(() => {
+    // Capital letters are part of how an English name is written, not of what a visitor types to find it.
+    const fold = (text: string) => (language === "en" ? text.toLowerCase() : text);
+    return options.filter((option) => hangul.search(fold(gameTextValue(option.name)), fold(query.trim())) >= 0);
+  }, [options, query, language]);
   const active = filtered[Math.min(activeIndex, filtered.length - 1)] ?? null;
 
   useEffect(() => {
@@ -92,7 +114,7 @@ export function WalkthroughBossSelect({
       >
         {selected?.uid ? <BossArtwork uid={selected.uid} className="right-8 w-1/2" /> : null}
         <span className={cn("relative min-w-0 flex-1 truncate", !selected && "text-v2-fg-tertiary")}>
-          {selected?.name ?? "보스 선택"}
+          {selected ? <GameTextSpan text={selected.name} /> : t.choose}
         </span>
         <ChevronDownIcon
           className="pointer-events-none absolute inset-y-0 right-2 my-auto size-4 text-v2-fg-tertiary"
@@ -101,7 +123,7 @@ export function WalkthroughBossSelect({
       </button>
       <Popover
         open={open}
-        label="보스 선택"
+        label={t.choose}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
         className="w-80 max-w-[calc(100vw-2rem)] p-1.5"
@@ -111,13 +133,13 @@ export function WalkthroughBossSelect({
           <input
             ref={searchRef}
             role="combobox"
-            aria-label="보스 이름으로 찾기"
+            aria-label={t.search}
             aria-autocomplete="list"
             aria-expanded
             aria-controls={listId}
             aria-activedescendant={active ? `${listId}-${active.uid}` : undefined}
             value={query}
-            placeholder="보스 이름으로 찾기"
+            placeholder={t.search}
             onChange={(event) => {
               setQuery(event.currentTarget.value);
               setActiveIndex(0);
@@ -139,9 +161,9 @@ export function WalkthroughBossSelect({
             className="min-w-0 flex-1 bg-transparent text-base text-v2-fg outline-none placeholder:text-v2-fg-tertiary sm:text-sm"
           />
         </label>
-        <div ref={listRef} id={listId} role="listbox" aria-label="보스 목록" className="max-h-72 overflow-y-auto">
+        <div ref={listRef} id={listId} role="listbox" aria-label={t.list} className="max-h-72 overflow-y-auto">
           {filtered.length === 0 ? (
-            <p className="px-2.5 py-2 text-sm text-v2-fg-secondary">검색 결과가 없어요</p>
+            <p className="px-2.5 py-2 text-sm text-v2-fg-secondary">{t.noResults}</p>
           ) : (
             filtered.map((option) => (
               <button
@@ -163,7 +185,9 @@ export function WalkthroughBossSelect({
                 )}
               >
                 {option.uid ? <BossArtwork uid={option.uid} /> : null}
-                <span className="relative min-w-0 flex-1 truncate">{option.name}</span>
+                <span className="relative min-w-0 flex-1 truncate">
+                  <GameTextSpan text={option.name} />
+                </span>
                 {option.uid === value ? (
                   <CheckIcon className="relative size-4 shrink-0 text-v2-link" aria-hidden="true" />
                 ) : null}

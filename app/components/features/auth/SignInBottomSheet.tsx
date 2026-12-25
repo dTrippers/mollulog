@@ -8,12 +8,42 @@ import { FcGoogle } from "react-icons/fc";
 import { useFetcher, useLocation, useRouteLoaderData } from "react-router";
 import { Button } from "~/components/primitives";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { rememberPendingAuthEvent } from "~/lib/google-analytics-events.client";
+import { defineMessages } from "~/lib/messages";
+import { localizedPath } from "~/lib/site-language";
+
+const messages = defineMessages({
+  ko: {
+    title: "로그인",
+    close: "로그인 창 닫기",
+    google: "Google 계정으로 로그인",
+    discord: "Discord 계정으로 로그인",
+    github: "GitHub 계정으로 로그인",
+    passkey: "Passkey로 로그인",
+    description: "로그인 후 학생 정보, 미래시 계획을 관리해보세요.",
+    passkeyUnavailable: "이 브라우저에서는 Passkey를 사용할 수 없어요. 다른 방법으로 로그인해주세요.",
+    passkeyFailed: "Passkey 조회에 실패했어요. 다른 방법으로 로그인해주세요.",
+  },
+  en: {
+    title: "Sign in",
+    close: "Close sign-in",
+    google: "Sign in with Google",
+    discord: "Sign in with Discord",
+    github: "Sign in with GitHub",
+    passkey: "Sign in with a passkey",
+    description: "Sign in to manage your students and content forecast plans.",
+    passkeyUnavailable: "This browser doesn't support passkeys. Please sign in another way.",
+    passkeyFailed: "Passkey sign-in failed. Please sign in another way.",
+  },
+});
 
 type RootLoaderData = { currentUsername: string | null };
 type SignInBottomSheetProps = { initialError?: string | null };
 
 export default function SignInBottomSheet({ initialError = null }: SignInBottomSheetProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const location = useLocation();
   const fetcher = useFetcher<{ error?: string }>();
   const rootData = useRouteLoaderData("root") as RootLoaderData | undefined;
@@ -46,7 +76,9 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
 
   const redirectTarget = new URL(location.pathname + location.search, "https://mollulog.invalid");
   redirectTarget.searchParams.delete("auth_error");
-  const redirectToCookie = `redirectTo=${encodeURIComponent(redirectTarget.pathname + redirectTarget.search)}; path=/; max-age=300;`;
+  // The provider sends the browser back to an address outside the router, so the cookie names the full one.
+  const returnAddress = localizedPath(redirectTarget.pathname + redirectTarget.search, language);
+  const redirectToCookie = `redirectTo=${encodeURIComponent(returnAddress)}; path=/; max-age=300;`;
 
   const signInWithGoogle = () => {
     setClientError(null);
@@ -72,7 +104,7 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
   const signInWithPasskey = async () => {
     setClientError(null);
     if (!navigator.credentials) {
-      setClientError("이 브라우저에서는 Passkey를 사용할 수 없어요. 다른 방법으로 로그인해주세요.");
+      setClientError(t.passkeyUnavailable);
       return;
     }
 
@@ -81,13 +113,13 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
       const res = await fetch("/auth/passkey/signin");
       const responseBody = await res.json<unknown>();
       if (!res.ok) {
-        setClientError("Passkey 조회에 실패했어요. 다른 방법으로 로그인해주세요.");
+        setClientError(t.passkeyFailed);
         return;
       }
       const authenticationOptions = responseBody as PublicKeyCredentialRequestOptionsJSON;
       authenticationResponse = await startAuthentication({ optionsJSON: authenticationOptions });
     } catch {
-      setClientError("Passkey 조회에 실패했어요. 다른 방법으로 로그인해주세요.");
+      setClientError(t.passkeyFailed);
       return;
     }
 
@@ -108,7 +140,7 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
         type="button"
         className="w-screen h-full min-h-screen top-0 left-0 fixed bg-black opacity-50 z-layer-backdrop"
         onClick={hideSignIn}
-        aria-label="로그인 창 닫기"
+        aria-label={t.close}
       />
       <DialogPanel className="fixed bottom-0 left-1/2 z-layer-modal mx-auto w-full -translate-x-1/2 rounded-t-lg bg-popover p-4 text-popover-foreground shadow-t-xl md:max-w-3xl md:p-8">
         <DialogTitle
@@ -117,7 +149,7 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
           tabIndex={-1}
           className="mt-4 mb-4 text-2xl font-bold focus:outline-none md:mb-8 md:text-3xl"
         >
-          로그인
+          {t.title}
         </DialogTitle>
         {displayError && <p className="my-4 text-sm text-destructive md:text-base">{displayError}</p>}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -131,7 +163,7 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
           >
             <span className="flex w-full items-center">
               <FcGoogle className="size-5 shrink-0" aria-hidden="true" />
-              <span className="flex-1 text-center">Google 계정으로 로그인</span>
+              <span className="flex-1 text-center">{t.google}</span>
             </span>
           </Button>
           <Button
@@ -144,7 +176,7 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
           >
             <span className="flex w-full items-center">
               <FaDiscord className="size-5 shrink-0" color="#5865F2" aria-hidden="true" />
-              <span className="flex-1 text-center">Discord 계정으로 로그인</span>
+              <span className="flex-1 text-center">{t.discord}</span>
             </span>
           </Button>
           <Button
@@ -157,7 +189,7 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
           >
             <span className="flex w-full items-center">
               <FaGithub className="size-5 shrink-0" aria-hidden="true" />
-              <span className="flex-1 text-center">GitHub 계정으로 로그인</span>
+              <span className="flex-1 text-center">{t.github}</span>
             </span>
           </Button>
           <Button
@@ -170,12 +202,12 @@ export default function SignInBottomSheet({ initialError = null }: SignInBottomS
           >
             <span className="flex w-full items-center">
               <KeyIcon className="size-5 shrink-0" aria-hidden="true" />
-              <span className="flex-1 text-center">Passkey로 로그인</span>
+              <span className="flex-1 text-center">{t.passkey}</span>
             </span>
           </Button>
         </div>
         <p className="my-4 text-center text-sm text-muted-foreground">
-          로그인 후 학생 정보, 미래시 계획을 관리해보세요.
+          {t.description}
         </p>
       </DialogPanel>
     </Dialog>

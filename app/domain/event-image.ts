@@ -1,5 +1,6 @@
 import type { TimelineContent } from "~/domain/timeline-content";
 import { isInstantAfter, type UtcIsoString } from "~/lib/date-time";
+import type { SiteLanguage } from "~/lib/site-language";
 
 export type EventImageLocale = "kr" | "jp";
 
@@ -33,15 +34,18 @@ export function eventImage(eventUid: string, koreanRunStarted: boolean): EventIm
  *
  * The Korean image is skipped only for an event row of a first run that has not started at `now`. A shop event's runs
  * are not on the row, so its image keeps the Korean-then-Japanese order.
+ *
+ * The images hold the event's title. There is no English one, so the English site takes the Japanese one.
  */
 export function timelineContentEventImage(
   content: Pick<TimelineContent, "contentUid" | "shopContentUid" | "runType" | "startAt"> & { contentType: string },
   now: UtcIsoString,
+  language: SiteLanguage = "ko",
 ): EventImage | null {
   if (content.contentUid !== null) {
     if (content.contentType !== "event") return null;
     const firstRunUpcoming = content.runType === "first" && isInstantAfter(content.startAt, now);
-    return eventImage(content.contentUid, !firstRunUpcoming);
+    return eventImage(content.contentUid, language === "ko" && !firstRunUpcoming);
   }
-  return content.shopContentUid !== null ? eventImage(content.shopContentUid, true) : null;
+  return content.shopContentUid !== null ? eventImage(content.shopContentUid, language === "ko") : null;
 }

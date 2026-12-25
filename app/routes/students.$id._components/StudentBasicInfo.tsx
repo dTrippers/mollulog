@@ -8,7 +8,11 @@ import { calculateStudentStats, getEquipmentMaxLevel, getEquipmentSlotUnlockLeve
 import { applyStudentGrowthEdits, createStudentGrowthDraftStorageKey, dropSavedStudentGrowthEdits, getStudentGrowthDraftEdits, getStudentGrowthDraftState, parseStudentGrowthDraft, serializeStudentGrowthDraft, type StudentGrowthEdits } from "~/domain/student-growth-draft";
 import { getWeaponLevelMaxByTier } from "~/domain/student-growth-state";
 import { isStaleStudentStateActionResult, STUDENT_STATE_STALE_MESSAGE } from "~/domain/student-state-errors";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
 import { StudentSkillSelectionCondition, type Attack, type StudentCatalogStat, type StudentSkillTypeEnum } from "~/graphql/graphql";
 import { equipmentImageUrl } from "~/models/assets";
 import type { PublicKnowledgeEntry } from "~/models/knowledge-entry";
@@ -49,23 +53,87 @@ const nullableCurrentStateFields = [
   "equip1Level", "equip2Level", "equip3Level", "equipSpecial", "weaponLevel", "abilityHp", "abilityAtk", "abilityHeal",
 ] as const satisfies (keyof StudentCalculatorState)[];
 
-const skillSlotLabels: Record<StudentSkillTypeEnum, string> = {
-  ex: "EX 스킬",
-  public: "기본 스킬",
-  passive: "강화 스킬",
-  extra_passive: "서브 스킬",
-};
+const messages = defineMessages({
+  ko: {
+    skillSlots: { ex: "EX 스킬", public: "기본 스킬", passive: "강화 스킬", extra_passive: "서브 스킬" },
+    conditions: { enemy: "적에게 사용 시", self: "자신에게 사용 시" },
+    stats: { maxHp: "최대 체력", attack: "공격력", defense: "방어력", heal: "치유력" },
+    abilityNeedsWeapon: "고유무기 1성부터 능력 개방을 설정할 수 있어요",
+    abilityNeedsLevel: "학생 레벨 90부터 능력 개방을 설정할 수 있어요",
+    save: "내 프로필에 반영",
+    saving: "반영 중",
+    saved: "반영됨",
+    signInToUse: "로그인 후 사용 가능",
+    stale: STUDENT_STATE_STALE_MESSAGE,
+    statsTitle: "능력치",
+    skillEffects: "스킬 효과 반영",
+    editGrowth: "성장도 편집",
+    reload: "새로고침",
+    retry: "다시 시도",
+    knowledgeFailed: "용어 설명을 불러오지 못했어요.",
+    skills: "스킬",
+    skillsUnavailable: "현재 상태에 맞는 스킬 정보를 불러오지 못했어요",
+    weapon: "고유무기",
+    weaponStars: (stars: number) => `${stars}성`,
+    weaponLocked: "미개방",
+    level: "레벨",
+    equipment: "장비",
+    equipmentLocked: (level: number) => `학생 Lv.${level} 필요`,
+    tier: "티어",
+    equipmentTier: (name: string) => `${name} 티어`,
+    equipmentLevel: (name: string) => `${name} 레벨`,
+    gearApplies: (rank: number) => `인연 Lv.${rank}부터 적용`,
+    reviewSummary: "학생 평가 요약",
+    allReviews: "전체 평가 보기",
+    additionalSkill: "추가",
+    bond: "인연",
+    abilityRelease: "능력 개방",
+    abilityHp: "체력",
+  },
+  en: {
+    skillSlots: { ex: "EX Skill", public: "Basic Skill", passive: "Enhanced Skill", extra_passive: "Sub Skill" },
+    conditions: { enemy: "When used on an enemy", self: "When used on self" },
+    stats: { maxHp: "Max HP", attack: "ATK", defense: "DEF", heal: "Healing" },
+    abilityNeedsWeapon: "Talent Unlock requires Exclusive Weapon 1★.",
+    abilityNeedsLevel: "Talent Unlock requires student level 90.",
+    save: "Save to my profile",
+    saving: "Saving",
+    saved: "Saved",
+    signInToUse: "Sign in to save",
+    stale: "This page is out of date. Reload it and try again.",
+    statsTitle: "Stats",
+    skillEffects: "Apply skill effects",
+    editGrowth: "Edit growth",
+    reload: "Reload",
+    retry: "Try again",
+    knowledgeFailed: "Couldn't load term explanations.",
+    skills: "Skills",
+    skillsUnavailable: "Couldn't load the skills for this growth level.",
+    weapon: "Exclusive Weapon",
+    weaponStars: (stars: number) => `${stars}-star`,
+    weaponLocked: "Locked",
+    level: "Level",
+    equipment: "Equipment",
+    equipmentLocked: (level: number) => `Requires Lv. ${level}`,
+    tier: "Tier",
+    equipmentTier: (name: string) => `${name} tier`,
+    equipmentLevel: (name: string) => `${name} level`,
+    gearApplies: (rank: number) => `Active from Relationship Rank ${rank}`,
+    reviewSummary: "Review Summary",
+    allReviews: "View all reviews",
+    additionalSkill: "Additional",
+    bond: "Relationship",
+    abilityRelease: "Talent Unlock",
+    abilityHp: "HP",
+  },
+});
 
-const skillSelectionConditionLabels: Record<StudentSkillSelectionCondition, string> = {
-  [StudentSkillSelectionCondition.Enemy]: "적에게 사용 시",
-  [StudentSkillSelectionCondition.Self]: "자신에게 사용 시",
-};
 
 const primaryStats = [
-  { stat: "MAX_HP" as StudentCatalogStat, label: "최대 체력" },
-  { stat: "ATTACK_POWER" as StudentCatalogStat, label: "공격력" },
-  { stat: "DEFENSE_POWER" as StudentCatalogStat, label: "방어력" },
-  { stat: "HEAL_POWER" as StudentCatalogStat, label: "치유력" },
+  { stat: "MAX_HP" as StudentCatalogStat, label: "maxHp" },
+  { stat: "ATTACK_POWER" as StudentCatalogStat, label: "attack" },
+  { stat: "DEFENSE_POWER" as StudentCatalogStat, label: "defense" },
+  { stat: "HEAL_POWER" as StudentCatalogStat, label: "heal" },
 ] as const;
 
 export function normalizeNullableStudentBasicInfoField(
@@ -75,17 +143,21 @@ export function normalizeNullableStudentBasicInfoField(
   return field === "equipSpecial" && value === 0 ? null : value;
 }
 
-export function getSkillSelectionConditionLabel(condition: StudentSkillSelectionCondition): string {
-  return skillSelectionConditionLabels[condition];
+export function getSkillSelectionConditionLabel(
+  condition: StudentSkillSelectionCondition,
+  language: SiteLanguage = "ko",
+): string {
+  const { conditions } = messages[language];
+  return condition === StudentSkillSelectionCondition.Enemy ? conditions.enemy : conditions.self;
 }
 
 export function scrollToStudentBasicInfo() {
   document.getElementById("student-basic-info")?.scrollIntoView({ block: "start" });
 }
 
-export function getAbilityReleaseDisabledReason(tier: number, level = 90): string | null {
-  if (tier <= 5) return "고유무기 1성부터 능력 개방을 설정할 수 있어요";
-  if (level < 90) return "학생 레벨 90부터 능력 개방을 설정할 수 있어요";
+export function getAbilityReleaseDisabledReason(tier: number, level = 90, language: SiteLanguage = "ko"): string | null {
+  if (tier <= 5) return messages[language].abilityNeedsWeapon;
+  if (level < 90) return messages[language].abilityNeedsLevel;
   return null;
 }
 
@@ -93,6 +165,8 @@ export default function StudentBasicInfo({
   student, catalog, signedIn, currentUserId, released, recruited, savedState,
   relatedRelationshipLevels, onBondChange, nullableSemantics, knowledgeEntries, knowledgeLookupStatus, aiSummary, gradingSummary,
 }: StudentBasicInfoProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const fetcher = useFetcher<SaveResult>();
   const { hash } = useLocation();
   const navigationType = useNavigationType();
@@ -142,13 +216,13 @@ export default function StudentBasicInfo({
     return value === undefined ? [] : [{ stat, label, value }];
   });
   const primaryStatsAvailable = primaryStatValues.length === primaryStats.length;
-  const abilityReleaseDisabledReason = getAbilityReleaseDisabledReason(resolved.tier, resolved.level);
+  const abilityReleaseDisabledReason = getAbilityReleaseDisabledReason(resolved.tier, resolved.level, language);
   const saveAvailable = signedIn && released;
   const saveDisabled = fetcher.state !== "idle" || (!recruited && !draftReady) || staleWriteBlocked;
   const saving = fetcher.state !== "idle";
-  const saveLabel = "내 프로필에 반영";
+  const saveLabel = t.save;
   const saveError = staleWriteBlocked
-    ? STUDENT_STATE_STALE_MESSAGE
+    ? t.stale
     : fetcher.data && !fetcher.data.ok
       ? fetcher.data.error
       : null;
@@ -275,12 +349,12 @@ export default function StudentBasicInfo({
   return (
     <>
     <section id="student-basic-info" className="scroll-mt-[calc(var(--v2-toolbar-sticky-height,0px)+1rem)]">
-        <SectionHeading title="능력치">
+        <SectionHeading title={t.statsTitle}>
           <Switch
             id="student-skill-effects"
             checked={includeSkillEffects}
             onCheckedChange={(enabled) => setSkillEffectsState({ studentUid: student.uid, enabled })}
-            label="스킬 효과 반영"
+            label={t.skillEffects}
             size="sm"
             layout="inline"
           />
@@ -290,9 +364,9 @@ export default function StudentBasicInfo({
             <dl className="grid grid-cols-2 gap-x-3 gap-y-[10px] sm:grid-cols-4 sm:gap-3">
               {primaryStatValues.map(({ stat, label, value }) => (
                 <div key={stat} className="min-w-0">
-                  <dt className="truncate text-xs leading-[1.43] text-v2-fg-tertiary">{label}</dt>
+                  <dt className="truncate text-xs leading-[1.43] text-v2-fg-tertiary">{t.stats[label]}</dt>
                   <dd className="truncate text-lg font-semibold leading-[1.4] text-v2-fg tabular-nums">
-                    {value.toLocaleString("ko-KR")}
+                    {value.toLocaleString(NUMBER_LOCALES[language])}
                   </dd>
                 </div>
               ))}
@@ -303,16 +377,16 @@ export default function StudentBasicInfo({
           <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <GrowthSummaryRow growth={resolved} abilityReleaseDisabledReason={abilityReleaseDisabledReason} />
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              {saved && !growthSheetOpen ? <span className="text-xs leading-[1.43] font-medium text-v2-success">반영됨</span> : null}
+              {saved && !growthSheetOpen ? <span className="text-xs leading-[1.43] font-medium text-v2-success">{t.saved}</span> : null}
               <Button size="sm" onClick={() => setGrowthSheetOpen(true)}>
-                <PencilSquareIcon className="size-4" aria-hidden="true" />성장도 편집
+                <PencilSquareIcon className="size-4" aria-hidden="true" />{t.editGrowth}
               </Button>
               {saveAvailable ? (
                 <Button size="sm" variant="primary" disabled={saveDisabled} onClick={handleSave}>
-                  {saving ? "반영 중" : saveLabel}
+                  {saving ? t.saving : saveLabel}
                 </Button>
               ) : released && !signedIn ? (
-                <span className="whitespace-nowrap text-xs leading-[1.43] text-v2-fg-tertiary">로그인 후 사용 가능</span>
+                <span className="whitespace-nowrap text-xs leading-[1.43] text-v2-fg-tertiary">{t.signInToUse}</span>
               ) : null}
             </div>
           </div>
@@ -321,7 +395,7 @@ export default function StudentBasicInfo({
           <StatusNotice
             className="mt-[10px] [&>svg]:hidden"
             tone={staleWriteBlocked ? "warning" : "danger"}
-            action={staleWriteBlocked ? <Button className="-my-1" size="sm" variant="text" onClick={refresh}><ArrowPathIcon className="size-3.5" aria-hidden="true" />새로고침</Button> : retryAvailable ? <Button className="-my-1" size="sm" variant="text" onClick={handleRetry}><ArrowPathIcon className="size-3.5" aria-hidden="true" />다시 시도</Button> : undefined}
+            action={staleWriteBlocked ? <Button className="-my-1" size="sm" variant="text" onClick={refresh}><ArrowPathIcon className="size-3.5" aria-hidden="true" />{t.reload}</Button> : retryAvailable ? <Button className="-my-1" size="sm" variant="text" onClick={handleRetry}><ArrowPathIcon className="size-3.5" aria-hidden="true" />{t.retry}</Button> : undefined}
           >
             <span className="relative block pl-6 leading-[1.43]">
               {staleWriteBlocked ? <ExclamationTriangleIcon className="absolute top-0.5 left-0 size-4 text-v2-warning" aria-hidden="true" /> : <XCircleIcon className="absolute top-0.5 left-0 size-4 text-v2-danger" aria-hidden="true" />}
@@ -360,13 +434,13 @@ export default function StudentBasicInfo({
       {/* The AI 요약 card, only with a published summary; it stays after 능력치 when 학생 평가 요약 moves to the end. */}
       {aiSummary}
 
-      {knowledgeLookupStatus === "failed" ? <StatusNotice className="mt-6 [&>div:first-of-type]:leading-[1.43]" tone="neutral">용어 설명을 불러오지 못했어요.</StatusNotice> : null}
+      {knowledgeLookupStatus === "failed" ? <StatusNotice className="mt-6 [&>div:first-of-type]:leading-[1.43]" tone="neutral">{t.knowledgeFailed}</StatusNotice> : null}
 
       <section className="mt-6">
-        <SectionHeading title="스킬" />
+        <SectionHeading title={t.skills} />
         <div className="overflow-hidden rounded-lg bg-v2-surface p-v2-block-p">
           {displayedSkills.length === 0 ? (
-            <p className="text-sm leading-[1.43] text-v2-fg-secondary">현재 상태에 맞는 스킬 정보를 불러오지 못했어요</p>
+            <p className="text-sm leading-[1.43] text-v2-fg-secondary">{t.skillsUnavailable}</p>
           ) : (
             displayedSkills.map((row) => (
               <SkillRow
@@ -383,21 +457,21 @@ export default function StudentBasicInfo({
 
       <div className="mt-6 grid items-start gap-y-6 md:grid-cols-2 md:gap-x-4">
         <section className="flex min-w-0 flex-col">
-          <SectionHeading title="고유무기" />
+          <SectionHeading title={t.weapon} />
           <div className="flex items-center rounded-lg bg-v2-surface px-v2-block-p py-3">
             <div className="grid w-full grid-cols-[9.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 max-[767px]:grid-cols-[8.5rem_minmax(0,1fr)]">
               <div className="relative flex h-[4.75rem] min-h-0 min-w-0 items-center justify-center rounded-md bg-v2-inset max-[767px]:h-[4.25rem]">
-                {student.catalog?.weapon.imageUrl ? <img src={student.catalog.weapon.imageUrl} alt={student.catalog.weapon.name} className="h-full w-full object-contain" /> : null}
-                <span className="absolute right-2 bottom-1.5 inline-flex items-center gap-px" role="img" aria-label={`${resolved.weaponStar}성`}>
+                {student.catalog?.weapon.imageUrl ? <img src={student.catalog.weapon.imageUrl} alt={student.catalog.weapon.name} lang={student.catalog.weapon.nameLang} className="h-full w-full object-contain" /> : null}
+                <span className="absolute right-2 bottom-1.5 inline-flex items-center gap-px" {...(resolved.weaponStar > 0 ? { role: "img", "aria-label": t.weaponStars(resolved.weaponStar) } : {})}>
                   {/* biome-ignore lint/suspicious/noArrayIndexKey: decorative stars have no state and are added or removed as the weapon tier changes. */}
                   {Array.from({ length: Math.max(0, resolved.weaponStar) }, (_, index) => <StarIcon key={index} className="size-3.5 text-v2-perk" aria-hidden="true" />)}
-                  {resolved.weaponStar === 0 ? <span className="text-xs leading-[1.43] text-v2-fg-secondary">미개방</span> : null}
+                  {resolved.weaponStar === 0 ? <span className="text-xs leading-[1.43] text-v2-fg-secondary">{t.weaponLocked}</span> : null}
                 </span>
               </div>
               <div className="min-w-0">
-                <strong className="mb-1 block truncate text-sm leading-[1.43] font-semibold text-v2-fg">{student.catalog?.weapon.name}</strong>
+                <strong lang={student.catalog?.weapon.nameLang} className={`mb-1 block ${language === "en" ? "break-words" : "truncate"} text-sm leading-[1.43] font-semibold text-v2-fg`}>{student.catalog?.weapon.name}</strong>
                 <div className="w-[129px] max-w-full [&>label]:!gap-0 [&_label_span]:!leading-[1.43]">
-                  <RangeSlider className="!w-full" layout="stacked" label="레벨" value={resolved.weaponLevel} min={resolved.weaponStar > 0 ? 1 : 0} max={getWeaponLevelMaxByTier(resolved.tier)} disabled={resolved.weaponStar === 0} disabledAppearance="track" onChange={(value) => updateState("weaponLevel", value)} />
+                  <RangeSlider className="!w-full" layout="stacked" label={t.level} value={resolved.weaponLevel} min={resolved.weaponStar > 0 ? 1 : 0} max={getWeaponLevelMaxByTier(resolved.tier)} disabled={resolved.weaponStar === 0} disabledAppearance="track" onChange={(value) => updateState("weaponLevel", value)} />
                 </div>
               </div>
             </div>
@@ -405,7 +479,7 @@ export default function StudentBasicInfo({
         </section>
 
         <section className="flex min-w-0 flex-col">
-          <SectionHeading title="장비" />
+          <SectionHeading title={t.equipment} />
           <div className="grid flex-1 grid-cols-3 gap-y-3 gap-x-4 rounded-lg bg-v2-surface px-v2-block-p py-3 max-[767px]:gap-x-3">
             {student.equipments.map((category, index) => {
               const key = ["equip1", "equip2", "equip3"][index] as "equip1" | "equip2" | "equip3";
@@ -413,25 +487,25 @@ export default function StudentBasicInfo({
               const availableEquipmentTiers = catalog.equipment.filter((equipment) => equipment.category === category);
               const maxTier = availableEquipmentTiers.length > 0 ? Math.max(...availableEquipmentTiers.map((equipment) => equipment.tier)) : null;
               const selectedEquipment = availableEquipmentTiers.find((equipment) => equipment.tier === resolved[key]);
-              const equipmentLabel = EQUIPMENT_TYPE_LABELS[category] ?? "장비";
+              const equipmentLabel = (language === "en" ? gameTerms.en.equipmentType : EQUIPMENT_TYPE_LABELS)[category] ?? t.equipment;
               const unlockLevel = getEquipmentSlotUnlockLevel(index);
               const locked = resolved.level < unlockLevel;
               return (
                 <div key={key} className="flex min-w-0 flex-col gap-1">
                   <div className="relative flex aspect-[16/9] items-center justify-center overflow-hidden rounded-md bg-v2-inset">
-                    {selectedEquipment ? <img src={equipmentImageUrl(selectedEquipment.uid)} alt={selectedEquipment.name} className={`size-10 -translate-y-1 object-contain ${locked ? "opacity-40" : ""}`} /> : null}
+                    {selectedEquipment ? <img src={equipmentImageUrl(selectedEquipment.uid)} alt={selectedEquipment.name} lang={selectedEquipment.nameLang} className={`size-10 -translate-y-1 object-contain ${locked ? "opacity-40" : ""}`} /> : null}
                     <span className="absolute bottom-1.5 left-2 text-xs leading-[1.43] text-v2-fg-secondary">{equipmentLabel}</span>
                   </div>
                   {locked ? (
-                    <p className="flex min-h-12 items-start gap-1 pt-1 text-xs leading-[1.43] text-v2-fg-tertiary"><LockClosedIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" /><span className="break-keep">학생 Lv.{unlockLevel} 필요</span></p>
+                    <p className="flex min-h-12 items-start gap-1 pt-1 text-xs leading-[1.43] text-v2-fg-tertiary"><LockClosedIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" /><span className="break-keep">{t.equipmentLocked(unlockLevel)}</span></p>
                   ) : selectedEquipment && maxTier !== null ? (
                   <div className="flex flex-col [&>label]:grid-cols-[auto_minmax(0,1fr)_20px] [&_label_span]:!leading-[1.43]">
-                      <RangeSlider label="티어" accessibleLabel={`${equipmentLabel} 티어`} value={resolved[key]} min={1} max={maxTier} showValue onChange={(value) => {
+                      <RangeSlider label={t.tier} accessibleLabel={t.equipmentTier(equipmentLabel)} value={resolved[key]} min={1} max={maxTier} showValue onChange={(value) => {
                         const maxLevel = getEquipmentMaxLevel(catalog, category, value);
                         setSaved(false);
                         setEdits((current) => ({ ...current, [key]: value, [levelKey]: maxLevel }));
                       }} valueClassName="text-[13px]" />
-                      <RangeSlider label="레벨" accessibleLabel={`${equipmentLabel} 레벨`} value={resolved[levelKey]} min={1} max={selectedEquipment.maxLevel} showValue onChange={(value) => updateState(levelKey, value)} valueClassName="text-[13px]" />
+                      <RangeSlider label={t.level} accessibleLabel={t.equipmentLevel(equipmentLabel)} value={resolved[levelKey]} min={1} max={selectedEquipment.maxLevel} showValue onChange={(value) => updateState(levelKey, value)} valueClassName="text-[13px]" />
                     </div>
                   ) : (
                     <StudentPreparingState compact />
@@ -442,10 +516,10 @@ export default function StudentBasicInfo({
             {student.catalog?.gear ? (
               <div className="col-span-3 flex items-center gap-2 border-t border-v2-divider pt-2">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-v2-inset"><SparklesIcon className="size-4 text-v2-fg-tertiary" aria-hidden="true" /></span>
-                <div className="min-w-0 flex-1 [&>label]:grid-cols-[auto_minmax(0,1fr)_20px] [&_label_span]:!leading-[1.43]">
+                <div lang={student.catalog.gear.nameLang} className="min-w-0 flex-1 [&>label]:grid-cols-[auto_minmax(0,1fr)_20px] [&_label_span]:!leading-[1.43]">
                   <RangeSlider label={student.catalog.gear.name} value={resolved.equipSpecial} valuePrefix="T" min={0} max={2} showValue onChange={(value) => updateState("equipSpecial", value)} />
                   {selectedGearTier && resolved.bond < selectedGearTier.openFavorLevel ? (
-                    <p className="mt-0.5 text-xs leading-[1.43] text-v2-fg-tertiary">인연 Lv.{selectedGearTier.openFavorLevel}부터 적용</p>
+                    <p lang={student.catalog.gear.nameLang ? language : undefined} className="mt-0.5 text-xs leading-[1.43] text-v2-fg-tertiary">{t.gearApplies(selectedGearTier.openFavorLevel)}</p>
                   ) : null}
                 </div>
               </div>
@@ -457,9 +531,9 @@ export default function StudentBasicInfo({
       {/* 학생 평가 요약 is the centre column's last section, after the in-game information (능력치 to 장비). */}
       {gradingSummary ? (
         <section className="mt-6">
-          <SectionHeading title="학생 평가 요약">
+          <SectionHeading title={t.reviewSummary}>
             <Link to={`/students/${student.uid}/gradings`} className="inline-flex min-h-7 items-center gap-1 rounded-md px-2 text-xs leading-[1.43] font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg active:bg-v2-filled-hover v2-interaction-transition">
-              전체 평가 보기
+              {t.allReviews}
               <ArrowRightIcon className="size-3.5" aria-hidden="true" />
             </Link>
           </SectionHeading>
@@ -486,12 +560,14 @@ export function GrowthSummaryRow({
   growth: ReturnType<typeof resolveStudentCalculatorState>;
   abilityReleaseDisabledReason: string | null;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
     <p className="flex min-w-0 flex-auto flex-wrap items-center gap-x-[10px] gap-y-[2px] text-[13px] leading-[1.43] text-v2-fg-secondary tabular-nums">
       <span className="inline-flex items-center gap-[3px] whitespace-nowrap font-semibold text-v2-fg">{growth.tier <= 5 ? `★${growth.tier}` : <><img src="/icons/exclusive_weapon.png" alt="" className="size-3.5 shrink-0" />{growth.tier - 5}</>}</span>
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">Lv. <strong className="font-semibold text-v2-fg">{growth.level}</strong></span>
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">인연 <strong className="font-semibold text-v2-fg">{growth.bond}</strong></span>
-      {abilityReleaseDisabledReason === null ? <span className="inline-flex items-center gap-1.5 whitespace-nowrap">능력 개방 체력 <strong className="font-semibold text-v2-fg">{growth.abilityHp}</strong> · 공격력 <strong className="font-semibold text-v2-fg">{growth.abilityAtk}</strong> · 치유력 <strong className="font-semibold text-v2-fg">{growth.abilityHeal}</strong></span> : null}
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{t.bond} <strong className="font-semibold text-v2-fg">{growth.bond}</strong></span>
+      {abilityReleaseDisabledReason === null ? <span className={`inline-flex items-center gap-1.5 ${language === "en" ? "flex-wrap" : "whitespace-nowrap"}`}>{t.abilityRelease} {t.abilityHp} <strong className="font-semibold text-v2-fg">{growth.abilityHp}</strong> · {t.stats.attack} <strong className="font-semibold text-v2-fg">{growth.abilityAtk}</strong> · {t.stats.heal} <strong className="font-semibold text-v2-fg">{growth.abilityHeal}</strong></span> : null}
     </p>
   );
 }
@@ -502,14 +578,16 @@ function SkillRow({ row, entries, attackType, onLevelChange }: {
   attackType: Attack;
   onLevelChange: (value: number) => void;
 }) {
+  const t = messages[useSiteLanguage()];
   const { skill } = row;
   return (
     <div className="relative grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-x-[14px] gap-y-1 px-0 pt-[14px] pb-[15px] first:pt-0 last:pb-0 md:grid-cols-[2.5rem_minmax(0,1fr)_9.5rem]">
       <StudentSkillIcon attackType={attackType} iconUrl={skill.iconUrl} size="sm" />
       <div className="min-w-0">
-        <span className="block text-xs leading-[1.43] text-v2-fg-tertiary">{skillSlotLabels[skill.slot]}</span>
+        <span className="block text-xs leading-[1.43] text-v2-fg-tertiary">{t.skillSlots[skill.slot]}</span>
         <SkillName
           name={skill.name}
+          lang={skill.nameLang}
           cost={exSkillCost(skill, skill.slot, skill.selectedLevel)}
           className="text-sm leading-[1.43] font-semibold text-v2-fg"
         />
@@ -519,7 +597,7 @@ function SkillRow({ row, entries, attackType, onLevelChange }: {
         ))}
       </div>
       <div className="col-span-2 md:col-span-1 [&_label_span]:!leading-[1.43]">
-        <RangeSlider layout="stacked" label="레벨" value={skill.selectedLevel} min={1} max={skill.maxLevel} onChange={onLevelChange} />
+        <RangeSlider layout="stacked" label={t.level} value={skill.selectedLevel} min={1} max={skill.maxLevel} onChange={onLevelChange} />
       </div>
     </div>
   );
@@ -531,13 +609,14 @@ function LinkedSkill({ linked, slot, level, entries }: {
   level: number;
   entries: PublicKnowledgeEntry[];
 }) {
+  const language = useSiteLanguage();
   const { skill, link } = linked;
   return (
     <div className="mt-3 pl-4">
       <span className="text-xs leading-[1.43] text-v2-fg-tertiary">
-        {link.kind === "additional" ? "추가" : skillSelectionConditionLabels[link.condition]}
+        {link.kind === "additional" ? messages[language].additionalSkill : getSkillSelectionConditionLabel(link.condition, language)}
       </span>
-      <SkillName name={skill.name} cost={exSkillCost(skill, slot, level)} className="text-sm leading-[1.43] text-v2-fg" />
+      <SkillName name={skill.name} lang={skill.nameLang} cost={exSkillCost(skill, slot, level)} className="text-sm leading-[1.43] text-v2-fg" />
       <SkillDescription skill={{ ...skill, selectedLevel: level }} entries={entries} />
       {linked.linkedSkills.map((child) => (
         <LinkedSkill key={child.skill.uid} linked={child} slot={slot} level={level} entries={entries} />
@@ -555,10 +634,10 @@ function exSkillCost(
   return skill.levels.find((candidate) => candidate.level === level)?.cost ?? null;
 }
 
-function SkillName({ name, cost, className }: { name: string; cost: number | null; className?: string }) {
+function SkillName({ name, lang, cost, className }: { name: string; lang?: string; cost: number | null; className?: string }) {
   return (
     <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-      <strong className={className}>{name}</strong>
+      <strong lang={lang} className={className}>{name}</strong>
       {cost !== null && (
         <span className="shrink-0 rounded-sm bg-v2-inset px-1 py-px text-[10px] leading-3.5 font-semibold text-v2-fg-tertiary">
           COST <span className="text-xs font-bold tabular-nums text-v2-fg">{cost}</span>
@@ -568,10 +647,10 @@ function SkillName({ name, cost, className }: { name: string; cost: number | nul
   );
 }
 
-function SkillDescription({ skill, entries }: { skill: Parameters<typeof renderStudentSkillDescriptionParts>[0]; entries: PublicKnowledgeEntry[] }) {
+function SkillDescription({ skill, entries }: { skill: Parameters<typeof renderStudentSkillDescriptionParts>[0] & { descriptionLang?: string }; entries: PublicKnowledgeEntry[] }) {
   const parts = renderStudentSkillDescriptionParts(skill);
   if (!parts) return null;
-  return <p className="mt-1 whitespace-pre-line text-sm leading-[1.6] text-v2-fg-secondary"><KnowledgeAnnotatedDescription parts={parts} entries={entries} /></p>;
+  return <p lang={skill.descriptionLang} className="mt-1 whitespace-pre-line text-sm leading-[1.6] text-v2-fg-secondary"><KnowledgeAnnotatedDescription parts={parts} entries={entries} /></p>;
 }
 
 function skillFieldForSlot(slot: StudentSkillTypeEnum): "skillEx" | "skillNormal" | "skillEnhanced" | "skillSub" {

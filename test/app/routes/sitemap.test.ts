@@ -6,6 +6,7 @@ const raidRows = [
   { uid: "raid-elimination", contentType: "raid", endAt: null },
   { uid: "raid-unlimit", contentType: "raid", endAt: null },
   { uid: "raid-allied", contentType: "raid", endAt: null },
+  { uid: "summer-event", contentType: "event", endAt: null },
 ];
 const seasonPages = new Map([
   ["raid-total-assault", { raidType: "total_assault", seasonIndex: 80 }],
@@ -18,7 +19,7 @@ jest.mock("~/models/timeline-content.server", () => ({ getAllTimelineContentsMet
 jest.mock("~/models/timeline-dates.server", () => ({
   applyTimelineDateRule: async (_env: unknown, rows: unknown) => rows,
 }));
-jest.mock("~/models/student", () => ({ getAllStudents: async () => [] }));
+jest.mock("~/models/student", () => ({ getAllStudents: async () => [{ uid: "10000" }] }));
 jest.mock("~/models/raid-season.server", () => ({ getRaidRowSeasonPages: async () => seasonPages }));
 
 import { GUIDE_CONTENT_UPDATED_ON } from "~/domain/recruitment-guide";
@@ -50,6 +51,59 @@ describe("sitemap loader", () => {
     );
   });
 
+  it("lists the raid overview in both languages, each with the other as its alternate", async () => {
+    const entries = (await sitemapXml()).match(/<url>[\s\S]*?<\/url>/g) ?? [];
+    for (const address of ["https://mollulog.net/raids", "https://mollulog.net/en/raids"]) {
+      const entry = entries.find((candidate) => candidate.includes(`<loc>${address}</loc>`));
+      expect(entry).toContain('hreflang="ko" href="https://mollulog.net/raids"/>');
+      expect(entry).toContain('hreflang="en" href="https://mollulog.net/en/raids"/>');
+      expect(entry).toContain('hreflang="x-default" href="https://mollulog.net/en/raids"/>');
+    }
+  });
+
+  it("lists each language of a screen that has several, with all of them as alternates", async () => {
+    const xml = await sitemapXml();
+    const entries = xml.match(/<url>[\s\S]*?<\/url>/g) ?? [];
+    const alternates = [
+      '<xhtml:link rel="alternate" hreflang="ko" href="https://mollulog.net/students"/>',
+      '<xhtml:link rel="alternate" hreflang="en" href="https://mollulog.net/en/students"/>',
+      '<xhtml:link rel="alternate" hreflang="x-default" href="https://mollulog.net/en/students"/>',
+    ];
+
+    expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+    for (const address of ["https://mollulog.net/students", "https://mollulog.net/en/students"]) {
+      const entry = entries.find((candidate) => candidate.includes(`<loc>${address}</loc>`));
+      for (const alternate of alternates) expect(entry).toContain(alternate);
+    }
+    // The screens of the sitemap that exist in English; every other one is Korean only.
+    const english = [
+      "/more",
+      "/guide",
+      "/guide/recruitment",
+      "/utils/raidscore",
+      "/utils/relationship",
+      "/students",
+      "/students/10000",
+      "/furniture",
+      "/story/main",
+      "/story/mini",
+      "/story/group",
+      "/futures",
+      "/events",
+      "/events/summer-event",
+      "/raids",
+      "/raids/total-assault/80",
+      "/raids/grand-assault/36",
+      "/raids/unlimit/29",
+      "/utils/pyroxene",
+    ];
+    expect(entries.filter((entry) => entry.includes("xhtml:link"))).toHaveLength(english.length * 2);
+    const englishLocations = (await sitemapLocations()).filter((location) =>
+      location.startsWith("https://mollulog.net/en"),
+    );
+    expect(englishLocations.sort()).toEqual(english.map((path) => `https://mollulog.net/en${path}`).sort());
+  });
+
   it("lists the guide and its recruitment topic", async () => {
     const locations = await sitemapLocations();
     expect(locations).toEqual(
@@ -58,9 +112,10 @@ describe("sitemap loader", () => {
   });
 
   it("dates the guide pages by their last change, not by the day of the request", async () => {
-    const xml = await sitemapXml();
-    for (const path of ["/guide", "/guide/recruitment"]) {
-      expect(xml).toContain(`<loc>https://mollulog.net${path}</loc>\n  <lastmod>${GUIDE_CONTENT_UPDATED_ON}</lastmod>`);
+    const entries = (await sitemapXml()).match(/<url>[\s\S]*?<\/url>/g) ?? [];
+    for (const path of ["/guide", "/guide/recruitment", "/en/guide", "/en/guide/recruitment"]) {
+      const entry = entries.find((candidate) => candidate.includes(`<loc>https://mollulog.net${path}</loc>`));
+      expect(entry).toContain(`<lastmod>${GUIDE_CONTENT_UPDATED_ON}</lastmod>`);
     }
   });
 

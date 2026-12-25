@@ -4,6 +4,7 @@ import { data, redirect, useActionData, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { WalkthroughEditorForm } from "~/components/v2/features/walkthroughs/WalkthroughEditorForm";
 import { WalkthroughRouteError } from "~/components/v2/features/walkthroughs/WalkthroughRouteError";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { createPostgresWalkthroughTimelineWithCommunityPost } from "~/db/postgres/walkthrough-timelines";
 import { WALKTHROUGH_TIMELINE_SCHEMA_VERSION } from "~/domain/walkthrough-timeline";
 import { isActionValidationError } from "~/lib/action-errors";
@@ -20,7 +21,7 @@ import {
 
 type ActionData = { error: string };
 
-export const meta: MetaFunction = () => [{ title: "공략/타임라인 작성 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("공략/타임라인 작성 | 몰루로그", args) }];
 export const ErrorBoundary = WalkthroughRouteError;
 
 // Writes a new timeline as the signed-in person.

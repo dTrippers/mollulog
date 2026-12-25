@@ -57,8 +57,6 @@ function renderMore(
   mockUseOutletContext.mockReturnValue({
     currentUsername: data.account?.username ?? null,
     isAdmin: false,
-    darkMode: false,
-    setDarkMode: jest.fn(),
     mobileNavigationIds: ["feed", "students"],
     setMobileNavigationIds: jest.fn(),
     navigationBarContents: { ...navigationBarContents, ...contents },
@@ -105,6 +103,9 @@ describe("MoreIndexPage SSR rendering", () => {
     const markup = renderMore(data);
 
     expect(markup).toContain("모든 메뉴");
+    // The display modes live in the navigation's settings popover.
+    expect(markup).not.toContain("다크 모드");
+    expect(markup).not.toContain("헤일로 모드");
     expect(markup).toContain("게임 정보");
     expect(markup).toContain('id="mobile-navigation-settings"');
     expect(markup.indexOf("플래너·계산기")).toBeLessThan(markup.indexOf("게임 정보"));
@@ -112,10 +113,12 @@ describe("MoreIndexPage SSR rendering", () => {
       expect(markup).toContain("모집한 학생");
       expect(markup).toContain('href="/@sensei"');
       expect(markup).toContain('href="/signout"');
+      expect(markup).toMatch(/<h2 id="more-account"[^>]*>계정<\/h2>/);
       expect(markup.indexOf("커뮤니티")).toBeLessThan(markup.indexOf("나의 데이터"));
     } else {
       expect(markup).toContain("로그인 후 이용해 보세요");
       expect(markup).not.toContain('href="/signout"');
+      expect(markup).not.toContain("more-account");
       expect(markup).not.toContain("내 계획");
     }
   });

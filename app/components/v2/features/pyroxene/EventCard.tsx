@@ -9,6 +9,8 @@ import {
 } from "@heroicons/react/16/solid";
 import { forwardRef, type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { ForeignText, foreignTextLang } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getOfferedPickupChanceOptions } from "~/domain/pyroxene-assumptions";
 import type { PyroxenePickupChance } from "~/domain/pyroxene-planner";
 import { getBalanceRange, getPyroxeneEventStatus } from "~/domain/pyroxene-planner-view";
@@ -21,8 +23,10 @@ import {
 } from "~/domain/pyroxene-recruitment-goal";
 import { getEventOwnedStates, type TimelineEntry, type TimelinePickupStack } from "~/domain/pyroxene-timeline";
 import { getTaggedFreeRecruitmentPulls } from "~/domain/recruitment-notice";
-import { STUDENT_ACQUISITION_LABELS } from "~/domain/student-directory";
+import { studentDirectoryMessages } from "~/domain/student-directory";
 import dayjs from "~/lib/dayjs";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { Button, v2ButtonClassName } from "../../primitives/Button";
@@ -33,7 +37,7 @@ import { splitVisibleStudentName } from "../students/split-student-name";
 import { TierFace, tierMeaning } from "../students/TierFace";
 import { TierStarPicker } from "../students/TierStarPicker";
 import { OwnedResourcesDialog, type OwnedResourceValues } from "./OwnedResources";
-import { PICKUP_BASIS_SHORT_LABELS, SegmentedChoice } from "./PickupBasis";
+import { SegmentedChoice, usePickupBasisShortLabels } from "./PickupBasis";
 import {
   balanceClassName,
   formatAmount,
@@ -41,10 +45,104 @@ import {
   KST,
   PlannerDialog,
   type PyroxeneResourceKey,
-  RECRUITMENT_STACK_LABELS,
   ResourceIcon,
   StatusPill,
+  useRecruitmentStackLabels,
 } from "./pyroxene-ui";
+
+const pluralPulls = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "pull" : "pulls"}`;
+
+const messages = defineMessages({
+  ko: {
+    marker: (marker: number) => `${marker}번 목표`,
+    used: (count: number) => `${count.toLocaleString()}개 사용`,
+    gained: (count: number) => `${count.toLocaleString()}개 획득`,
+    remaining: "남은 재화",
+    range: "예상 범위 (80%)",
+    completed: "모집 완료",
+    legacyRule: "개편 전 규칙",
+    freePulls: (count: number) => `무료 ${count}회`,
+    targetTier: "목표 성급",
+    targetTierOf: (student: string) => `${student} 목표 성급`,
+    removeFavorite: "관심 학생에서 제외",
+    completionTitle: "모집 완료 기록",
+    record: "기록",
+    recruitedCount: (recruited: number, total: number) => `모집한 학생 ${recruited}/${total}`,
+    notRecruited: "미모집",
+    notRecruitedShort: "미모집",
+    currentTier: (tier: string) => `현재 성급 ${tier}`,
+    targetTierValue: (tier: string) => `목표 성급 ${tier}`,
+    setTargetTier: "목표 성급 설정",
+    addFavorite: "관심 학생으로 추가",
+    favorite: "관심 학생",
+    hideRecruited: "모집한 학생 접기",
+    showRecruited: (count: number) => `모집한 학생 ${count}명 보기`,
+    collapse: "접기",
+    estimated: "예상 모집",
+    pulls: (count: number) => `${count.toLocaleString()}회`,
+    manual: "직접 입력",
+    basisOf: (basis: string) => `${basis} 기준`,
+    reset: "기본으로",
+    setPulls: "모집 횟수 설정",
+    recordCompletion: "모집 완료 기록",
+    editRecord: "모집 기록 편집",
+    confirmDelete: "삭제",
+    deleteRecord: "모집 기록 삭제",
+    deleteWarning: "한 번 더 누르면 모집 기록 전체가 삭제돼요.",
+    defaultBasis: (basis: string) => `기본(${basis})`,
+    cancel: "취소",
+    save: "저장",
+    eventBasis: "이 이벤트의 계산 기준",
+    expectedPulls: "예상 모집 횟수",
+    defaultPulls: (count: number) => `기본 기준이면 ${count.toLocaleString()}회예요.`,
+    freeExcluded: "무료 모집과 모집 특전은 이 횟수에서 빼고 계산해요.",
+  },
+  en: {
+    marker: (marker: number) => `Goal ${marker}`,
+    used: (count: number) => `Uses ${count.toLocaleString("en-US")}`,
+    gained: (count: number) => `Gains ${count.toLocaleString("en-US")}`,
+    remaining: "Remaining",
+    range: "Likely Range (80%)",
+    completed: "Recruited",
+    legacyRule: "Before Rework",
+    freePulls: (count: number) => (count === 1 ? "1 Free Pull" : `${count} Free Pulls`),
+    targetTier: "Target Star Level",
+    targetTierOf: (student: string) => `Target Star Level: ${student}`,
+    removeFavorite: "Remove from favorite students",
+    completionTitle: "Record Recruitment",
+    record: "Record",
+    recruitedCount: (recruited: number, total: number) => `Recruited ${recruited}/${total}`,
+    notRecruited: "Not Recruited",
+    // The column under a portrait has no room for the full words beside the target.
+    notRecruitedShort: "Unowned",
+    currentTier: (tier: string) => `Current star level: ${tier}`,
+    targetTierValue: (tier: string) => `Target star level: ${tier}`,
+    setTargetTier: "Set target star level",
+    addFavorite: "Add to favorite students",
+    favorite: "Favorite student",
+    hideRecruited: "Hide recruited students",
+    showRecruited: (count: number) => `Show ${count} recruited ${count === 1 ? "student" : "students"}`,
+    collapse: "Hide",
+    estimated: "Estimated",
+    pulls: pluralPulls,
+    manual: "Custom",
+    basisOf: (basis: string) => `${basis} basis`,
+    reset: "Use default",
+    setPulls: "Set pulls",
+    recordCompletion: "Record recruitment",
+    editRecord: "Edit record",
+    confirmDelete: "Delete",
+    deleteRecord: "Delete record",
+    deleteWarning: "Press again to delete the whole recruitment record.",
+    defaultBasis: (basis: string) => `Default (${basis})`,
+    cancel: "Cancel",
+    save: "Save",
+    eventBasis: "Calculation basis for this event",
+    expectedPulls: "Expected pulls",
+    defaultPulls: (count: number) => `The default basis estimates ${pluralPulls(count)}.`,
+    freeExcluded: "Free pulls and recruitment perks are subtracted from this number.",
+  },
+});
 
 export type PlannerEventData = {
   completed: boolean;
@@ -83,10 +181,11 @@ type EventCardProps = {
 };
 
 export function MarkerBadge({ marker, short }: { marker: number; short: boolean }) {
+  const t = messages[useSiteLanguage()];
   return (
     <span
       role="img"
-      aria-label={`${marker}번 목표`}
+      aria-label={t.marker(marker)}
       className={cn(
         "inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[0.625rem] font-bold tabular-nums",
         short ? "bg-v2-danger-solid text-v2-on-danger" : "bg-v2-fg text-v2-canvas",
@@ -98,7 +197,7 @@ export function MarkerBadge({ marker, short }: { marker: number; short: boolean 
 }
 
 function StackBar({ stack }: { stack: TimelinePickupStack }) {
-  const label = RECRUITMENT_STACK_LABELS[stack.scope];
+  const label = useRecruitmentStackLabels()[stack.scope];
   return (
     <div className="flex items-center justify-end gap-1.5 text-xs text-v2-fg-secondary">
       <span className="whitespace-nowrap">{label}</span>
@@ -117,9 +216,9 @@ function StackBar({ stack }: { stack: TimelinePickupStack }) {
   );
 }
 
-function usageText(delta: number): string | null {
-  if (delta < 0) return `${Math.abs(delta).toLocaleString()}개 사용`;
-  if (delta > 0) return `${delta.toLocaleString()}개 획득`;
+function usageText(delta: number, language: SiteLanguage): string | null {
+  if (delta < 0) return messages[language].used(Math.abs(delta));
+  if (delta > 0) return messages[language].gained(delta);
   return null;
 }
 
@@ -140,7 +239,8 @@ function ResourceUnit({
   showUsage?: boolean;
   children?: ReactNode;
 }) {
-  const usage = showUsage ? usageText(delta) : null;
+  const language = useSiteLanguage();
+  const usage = showUsage ? usageText(delta, language) : null;
   return (
     <div className="flex flex-col items-end">
       <span className="flex items-center gap-1">
@@ -190,6 +290,7 @@ function ResourceLedger({
   showUsage?: boolean;
   className?: string;
 }) {
+  const t = messages[useSiteLanguage()];
   const plan = entry.pickupPlan;
   if (!plan) return null;
   const delta = entry.resourceDelta;
@@ -202,7 +303,7 @@ function ResourceLedger({
   return (
     <div className={cn("flex items-start justify-between gap-3 tabular-nums @2xl:justify-end", className)}>
       <span className="flex items-center gap-2 @2xl:hidden">
-        <span className="text-xs text-v2-fg-tertiary">남은 재화</span>
+        <span className="text-xs text-v2-fg-tertiary">{t.remaining}</span>
         {/* Desktop shows the status in the actions column instead. */}
         {status ? <StatusPill status={status} /> : null}
       </span>
@@ -210,7 +311,7 @@ function ResourceLedger({
         <ResourceUnit resource="pyroxene" amount={after.pyroxene} delta={delta.pyroxene} showUsage={showUsage} large>
           {range ? (
             <span className="mt-1.5 flex flex-col items-end text-xs text-v2-fg-tertiary">
-              <span className="text-[0.625rem] leading-3">예상 범위 (80%)</span>
+              <span className="text-[0.625rem] leading-3">{t.range}</span>
               <span>
                 {/* A low end below zero means bad luck can run the balance short. */}
                 <span className={cn(range.low < 0 && "font-semibold text-v2-warning")}>{formatAmount(range.low)}</span>
@@ -262,6 +363,9 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
   },
   ref,
 ) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const shortLabels = usePickupBasisShortLabels();
   const event = entry.source.event;
   const plan = entry.pickupPlan;
   const [dialog, setDialog] = useState<"target" | "complete" | null>(null);
@@ -305,7 +409,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
   // The name with its variant, so a student is never mistaken for another variant of the same name.
   const tierStudentLabel = tierStudentNames
     ? tierStudentNames.variant
-      ? `${tierStudentNames.name}(${tierStudentNames.variant})`
+      ? `${tierStudentNames.name}${language === "en" ? " " : ""}(${tierStudentNames.variant})`
       : tierStudentNames.name
     : null;
   const closeTierPopover = () => setTierPopover((current) => (current ? { ...current, open: false } : null));
@@ -319,18 +423,18 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
         {completed ? (
           <span className="inline-flex h-5.5 items-center gap-0.5 rounded-full bg-v2-success-subtle px-2 text-xs font-semibold text-v2-success">
             <CheckIcon className="size-3.5" aria-hidden="true" />
-            모집 완료
+            {t.completed}
           </span>
         ) : null}
         {ruleIsLegacy ? (
           <span className="inline-flex h-5.5 items-center rounded-full bg-v2-inset px-2 text-xs font-semibold text-v2-fg-secondary">
-            개편 전 규칙
+            {t.legacyRule}
           </span>
         ) : null}
         {freeLabel ? (
           <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-v2-perk">
             <StarIcon className="size-3.5" aria-hidden="true" />
-            무료 {freeLabel}회
+            {t.freePulls(freeLabel)}
           </span>
         ) : null}
       </>
@@ -352,14 +456,16 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
       />
       <Popover
         open={Boolean(tierStudent && tierPopover?.open)}
-        label={tierStudentLabel ? `${tierStudentLabel} 목표 성급` : "목표 성급"}
+        label={tierStudentLabel ? t.targetTierOf(tierStudentLabel) : t.targetTier}
         onClose={closeTierPopover}
         returnFocusRef={tierAnchorRef}
         className="flex w-fit flex-col gap-2 p-3"
       >
         {tierStudent && tierStudentLabel ? (
           <>
-            <p className="text-sm font-semibold text-v2-fg">{tierStudentLabel} 목표 성급</p>
+            <p className="text-sm font-semibold text-v2-fg">
+              <ForeignText>{t.targetTierOf(tierStudentLabel)}</ForeignText>
+            </p>
             <TierStarPicker
               value={targetTiers[tierStudent.uid] ?? DEFAULT_RECRUITMENT_TARGET_TIER}
               min={1}
@@ -384,15 +490,15 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
                 closeTierPopover();
               }}
             >
-              관심 학생에서 제외
+              {t.removeFavorite}
             </Button>
           </>
         ) : null}
       </Popover>
       <OwnedResourcesDialog
         open={dialog === "complete"}
-        title="모집 완료 기록"
-        submitLabel="기록"
+        title={t.completionTitle}
+        submitLabel={t.record}
         saving={favoritesSaving}
         onClose={() => setDialog(null)}
         onSubmit={(values) => {
@@ -412,7 +518,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
         v2FocusRing,
       )}
     >
-      모집한 학생 {recruited.length}/{students.length}
+      {t.recruitedCount(recruited.length, students.length)}
       <ChevronDownIcon className="hidden size-3.5 @2xl:block" aria-hidden="true" />
     </button>
   );
@@ -437,7 +543,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
         </span>
         <div className="flex min-w-0 flex-col items-start gap-1">
           <h3 className="text-sm leading-snug font-semibold break-keep whitespace-pre-line text-v2-fg-secondary">
-            {event.name}
+            <ForeignText>{event.name}</ForeignText>
           </h3>
           {recruited.length > 0 ? recruitedButton : null}
         </div>
@@ -481,7 +587,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
               </span>
             ) : null}
             <h3 className="min-w-0 text-base leading-snug font-semibold break-keep whitespace-pre-line text-v2-fg">
-              {event.name}
+              <ForeignText>{event.name}</ForeignText>
             </h3>
           </div>
         </div>
@@ -490,7 +596,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
           {visibleStudents.map((student) => {
             const names = splitVisibleStudentName(student.name);
             const tier = (targetTiers[student.uid] ?? DEFAULT_RECRUITMENT_TARGET_TIER) as RecruitmentTargetTier;
-            const acquisitionLabel = getAcquisitionLabel(student.acquisitionType);
+            const acquisitionLabel = getAcquisitionLabel(student.acquisitionType, language);
             // A signed-in plan counts copies from the current tier of a ★3 student, so its card shows the tier it
             // starts from beside the target. A ★2 student always needs one copy, and a guest plan starts unowned.
             const currentTier =
@@ -501,8 +607,12 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
             const showTier = student.favorited && !showTierChange && tier !== DEFAULT_RECRUITMENT_TARGET_TIER;
             const thumbDescription = [
               acquisitionLabel,
-              showTierChange ? (currentTier === null ? "미모집" : `현재 성급 ${tierMeaning(currentTier)}`) : null,
-              student.favorited ? `목표 성급 ${tierMeaning(tier)}` : null,
+              showTierChange
+                ? currentTier === null
+                  ? t.notRecruited
+                  : t.currentTier(tierMeaning(currentTier, language))
+                : null,
+              student.favorited ? t.targetTierValue(tierMeaning(tier, language)) : null,
             ]
               .filter(Boolean)
               .join(", ");
@@ -521,6 +631,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
                   studentUid={student.imageUid ?? student.uid}
                   name={names.name}
                   variant={names.variant}
+                  nameLanguage={foreignTextLang(student.name, language)}
                   small
                   fluid
                   ref={(node) => {
@@ -541,12 +652,12 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
                   selected={student.favorited}
                   showSelectedIndicator={false}
                   captionPlacement="overlay"
-                  selectionActionLabel={student.favorited ? "목표 성급 설정" : "관심 학생으로 추가"}
+                  selectionActionLabel={student.favorited ? t.setTargetTier : t.addFavorite}
                   favorite={{
                     visible: student.favorited,
                     icon: "favorited",
                     countText: null,
-                    accessibleName: "관심 학생",
+                    accessibleName: t.favorite,
                   }}
                   scrimAriaLabel={thumbDescription || undefined}
                 />
@@ -574,7 +685,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
                     className="mt-1 flex items-center justify-center gap-0.5 text-[0.625rem] leading-4 font-semibold whitespace-nowrap text-v2-fg-secondary"
                   >
                     {currentTier === null ? (
-                      <span className="font-medium text-v2-fg-tertiary">미모집</span>
+                      <span className="font-medium text-v2-fg-tertiary">{t.notRecruitedShort}</span>
                     ) : (
                       <TierFace tier={currentTier} iconClassName="size-3" />
                     )}
@@ -589,7 +700,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
             <button
               type="button"
               aria-expanded={showRecruited}
-              aria-label={showRecruited ? "모집한 학생 접기" : `모집한 학생 ${recruited.length}명 보기`}
+              aria-label={showRecruited ? t.hideRecruited : t.showRecruited(recruited.length)}
               onClick={() => setShowRecruited((current) => !current)}
               className={cn(
                 "flex aspect-[5/6] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md bg-v2-inset text-v2-fg-secondary hover:bg-v2-filled-hover v2-interaction-transition",
@@ -600,7 +711,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
               {showRecruited ? (
                 <>
                   <ChevronUpIcon className="size-4" aria-hidden="true" />
-                  <span className="text-[0.625rem] leading-none">접기</span>
+                  <span className="text-[0.625rem] leading-none">{t.collapse}</span>
                 </>
               ) : (
                 <span className="text-sm leading-none font-semibold tabular-nums">+{recruited.length}</span>
@@ -613,16 +724,17 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
           <div className="text-[0.8125rem] text-v2-fg-secondary tabular-nums">
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
               <span className="whitespace-nowrap text-v2-fg-secondary">
-                예상 모집 <span className="font-semibold text-v2-fg">{plan.pulls.toLocaleString()}회</span>
+                {`${t.estimated} `}
+                <span className="font-semibold text-v2-fg">{t.pulls(plan.pulls)}</span>
               </span>
               {plan.basis === "manual" ? (
                 <span className="inline-flex items-center gap-0.5 text-v2-fg-tertiary">
                   <PencilIcon className="size-3" aria-hidden="true" />
-                  직접 입력
+                  {t.manual}
                 </span>
               ) : plan.basisOverridden ? (
                 <span className="rounded bg-v2-accent-subtle px-1 text-xs leading-5 font-medium text-v2-accent">
-                  {PICKUP_BASIS_SHORT_LABELS[plan.basis]} 기준
+                  {t.basisOf(shortLabels[plan.basis])}
                 </span>
               ) : null}
               {plan.basis === "manual" || plan.basisOverridden ? (
@@ -635,7 +747,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
                     onClick={() => handlers.onUpdateEventData(event.uid, { expectedTrials: null, pickupChance: null })}
                   >
                     <ArrowUturnLeftIcon className="size-3" aria-hidden="true" />
-                    기본으로
+                    {t.reset}
                   </Button>
                 </>
               ) : null}
@@ -648,19 +760,19 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
           {plan ? (
             <Button size="sm" onClick={() => setDialog("target")}>
               <PencilIcon className="size-3" aria-hidden="true" />
-              모집 횟수 설정
+              {t.setPulls}
             </Button>
           ) : null}
           {canComplete ? (
             <Button size="sm" onClick={() => setDialog("complete")}>
               <CheckIcon className="size-3" aria-hidden="true" />
-              모집 완료 기록
+              {t.recordCompletion}
             </Button>
           ) : null}
           {completed && canRecordCompletion && recordEditLink ? (
             <Link to={recordEditLink} className={v2ButtonClassName({ size: "sm" })}>
               <PencilIcon className="size-3" aria-hidden="true" />
-              모집 기록 편집
+              {t.editRecord}
             </Link>
           ) : null}
           {completed && canRecordCompletion ? (
@@ -679,13 +791,13 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
               }}
             >
               <TrashIcon className="size-3" aria-hidden="true" />
-              {confirmingDelete ? "삭제" : "모집 기록 삭제"}
+              {confirmingDelete ? t.confirmDelete : t.deleteRecord}
             </Button>
           ) : null}
         </div>
         {confirmingDelete ? (
           <p id={deleteWarningId} className="text-xs text-v2-danger">
-            한 번 더 누르면 모집 기록 전체가 삭제돼요.
+            {t.deleteWarning}
           </p>
         ) : null}
       </div>
@@ -724,6 +836,9 @@ function TargetDialog({
   defaultPulls: number | null;
   onSave: (patch: PlannerEventDataPatch) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const shortLabels = usePickupBasisShortLabels();
   const initialBasis: TargetBasis =
     eventData?.expectedTrials != null ? "manual" : (eventData?.pickupChance ?? "default");
   const [basis, setBasis] = useState<TargetBasis>(initialBasis);
@@ -733,24 +848,24 @@ function TargetDialog({
   const savedBasis = eventData?.pickupChance;
   const options = useMemo(
     () => [
-      { value: "default" as const, label: `기본(${PICKUP_BASIS_SHORT_LABELS[defaultBasis]})` },
+      { value: "default" as const, label: t.defaultBasis(shortLabels[defaultBasis]) },
       ...getOfferedPickupChanceOptions([defaultBasis, savedBasis]).map(({ value }) => ({
         value,
-        label: PICKUP_BASIS_SHORT_LABELS[value],
+        label: shortLabels[value],
       })),
-      { value: "manual" as const, label: "직접 입력" },
+      { value: "manual" as const, label: t.manual },
     ],
-    [defaultBasis, savedBasis],
+    [defaultBasis, savedBasis, shortLabels, t],
   );
 
   return (
     <PlannerDialog
       open={open}
-      title="모집 횟수 설정"
+      title={t.setPulls}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>취소</Button>
+          <Button onClick={onClose}>{t.cancel}</Button>
           <Button
             variant="primary"
             onClick={() =>
@@ -761,20 +876,20 @@ function TargetDialog({
               )
             }
           >
-            저장
+            {t.save}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-v2-fg-secondary">이 이벤트의 계산 기준</span>
-        <SegmentedChoice label="이 이벤트의 계산 기준" options={options} value={basis} onChange={setBasis} />
+        <span className="text-xs font-medium text-v2-fg-secondary">{t.eventBasis}</span>
+        <SegmentedChoice label={t.eventBasis} options={options} value={basis} onChange={setBasis} />
       </div>
       {basis === "manual" ? (
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-3">
             <label htmlFor={inputId} className="text-sm text-v2-fg">
-              예상 모집 횟수
+              {t.expectedPulls}
             </label>
             <div className="ml-auto w-40">
               <NumberInput
@@ -783,24 +898,22 @@ function TargetDialog({
                 min={0}
                 step={10}
                 value={trials}
-                aria-label="예상 모집 횟수"
+                aria-label={t.expectedPulls}
                 onValueChange={setTrials}
               />
             </div>
           </div>
           {defaultPulls !== null ? (
-            <p className="text-xs text-v2-fg-tertiary tabular-nums">
-              기본 기준이면 {defaultPulls.toLocaleString()}회예요.
-            </p>
+            <p className="text-xs text-v2-fg-tertiary tabular-nums">{t.defaultPulls(defaultPulls)}</p>
           ) : null}
-          <p className="text-xs text-v2-fg-tertiary">무료 모집과 모집 특전은 이 횟수에서 빼고 계산해요.</p>
+          <p className="text-xs text-v2-fg-tertiary">{t.freeExcluded}</p>
         </div>
       ) : null}
     </PlannerDialog>
   );
 }
 
-function getAcquisitionLabel(acquisitionType: string | null | undefined): string | null {
+function getAcquisitionLabel(acquisitionType: string | null | undefined, language: SiteLanguage): string | null {
   if (!acquisitionType) return null;
-  return (STUDENT_ACQUISITION_LABELS as Record<string, string>)[acquisitionType] ?? null;
+  return (studentDirectoryMessages[language].acquisition as Record<string, string>)[acquisitionType] ?? null;
 }

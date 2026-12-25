@@ -2,21 +2,25 @@ import { ChatBubbleLeftEllipsisIcon, ExclamationCircleIcon, LockClosedIcon, Play
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { nowUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import type { NestedCommunityComment } from "~/models/community";
 import type { CommunityEngagementActionResult } from "~/models/community-engagement";
 import type { NestedComment } from "~/models/content";
-import { STUDENT_GRADING_TAG_DISPLAY, sortStudentGradingTags } from "~/models/student-grading-tag";
+import { STUDENT_GRADING_TAG_LABELS, sortStudentGradingTags } from "~/models/student-grading-tag";
 import type { EnrichedCommunityFeedPost, EnrichedCommunityPostBlock } from "~/views/community";
+import type { EnglishHomeFeedPost } from "~/views/home-english";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
+import { ForeignText } from "../../primitives/ForeignText";
 import { MarkdownContent } from "../../primitives/MarkdownContent";
 import { CommentComposer, type CommentVisibility } from "../comments/CommentComposer";
 import { type CommentSaveFailure, CommentThread } from "../comments/CommentThread";
 import { SenseiAvatar } from "../comments/SenseiAvatar";
-import { LIKE_FAILED_TEXT } from "../like-failure-text";
+import { likeFailureMessages } from "../like-failure-text";
 import { GradingTagIcon } from "../students/GradingTagIcon";
 import {
   EventAttachment,
@@ -26,6 +30,7 @@ import {
   WalkthroughAttachment,
 } from "./FeedAttachments";
 import { FeedLikeButton } from "./FeedLikeButton";
+import { feedMessages } from "./feed-messages";
 import {
   countFeedComments,
   getFeedPostRelativeTimestamp,
@@ -34,7 +39,11 @@ import {
   getLatestFeedComments,
 } from "./feed-model";
 
-export type FeedPostItem = EnrichedCommunityFeedPost;
+// A post of an English page carries the language of each name that has no English one.
+export type FeedPostItem = EnrichedCommunityFeedPost &
+  Partial<Pick<EnglishHomeFeedPost, "subjectContentNameSegments" | "subjectStudentNameLanguage">> & {
+    pickupStudents: EnglishHomeFeedPost["pickupStudents"];
+  };
 export type FeedStudentsByUid = Record<string, { name: string }>;
 export type { FeedPostVariant } from "./FeedAttachments";
 
@@ -62,14 +71,13 @@ function youtubeThumbnailUrl(post: FeedPostItem): string | null {
 }
 
 // Who the feed names for a post: a person, or the curated source ("공식 유튜브" for the official videos).
-function feedAuthorName(post: FeedPostItem): string {
+function feedAuthorName(post: FeedPostItem, language: SiteLanguage): string {
+  const t = feedMessages[language];
   if (post.author) return `@${post.author.username}`;
-  if (post.postType === "youtube_video") return "공식 유튜브";
-  if (post.origin === "curated") return post.sourceName ?? "큐레이션";
-  return "알 수 없음";
+  if (post.postType === "youtube_video") return t.officialYoutube;
+  if (post.origin === "curated") return post.sourceName ?? t.curation;
+  return t.unknownAuthor;
 }
-
-const COMMENT_FAILED_TEXT = "댓글을 반영하지 못했어요.";
 
 function FailureLine({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -82,17 +90,18 @@ function FailureLine({ children, className }: { children: ReactNode; className?:
 
 // 수정됨 and 비공개 of one post. In a run of posts by the same person each post carries its own.
 function FeedPostMarks({ edited, isPrivate, className }: { edited: boolean; isPrivate: boolean; className?: string }) {
+  const t = feedMessages[useSiteLanguage()];
   if (!edited && !isPrivate) {
     return null;
   }
   return (
     <span className={cn("inline-flex items-center gap-1.5", className)}>
-      {edited ? <span>수정됨</span> : null}
+      {edited ? <span>{t.edited}</span> : null}
       {edited && isPrivate ? <span aria-hidden="true">·</span> : null}
       {isPrivate ? (
         <span className="inline-flex items-center gap-0.5">
           <LockClosedIcon className="size-3.5" aria-hidden="true" />
-          비공개
+          {t.private}
         </span>
       ) : null}
     </span>
@@ -124,6 +133,9 @@ function FeedPostContent({
   const feed = variant === "feed";
   const timeZone = useDisplayTimeZone();
   const { showSignIn } = useSignIn();
+  const language = useSiteLanguage();
+  const t = feedMessages[language];
+  const userTextLang = language === "ko" ? undefined : "ko";
   const commentFetcher = useFetcher<CommunityEngagementActionResult>();
   const [comments, setComments] = useState(post.comments);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -149,7 +161,7 @@ function FeedPostContent({
   const threadComments = useMemo(() => toThreadComments(comments), [comments]);
   const latestComments = useMemo(() => getLatestFeedComments(comments), [comments]);
   const timestamp =
-    feed && now ? getFeedPostRelativeTimestamp(post, now, timeZone) : getFeedPostTimestamp(post, timeZone);
+    feed && now ? getFeedPostRelativeTimestamp(post, now, timeZone, language) : getFeedPostTimestamp(post, timeZone);
   const isPrivate = post.visibility === "private";
   const onLikeFailedChange = useCallback((failed: boolean) => setLikeFailed(failed), []);
 
@@ -207,6 +219,7 @@ function FeedPostContent({
         contentUid={post.subjectContentUid}
         contentType={post.subjectContentType}
         name={post.subjectContentName}
+        nameSegments={post.subjectContentNameSegments}
         pickupStudents={post.pickupStudents}
         variant={variant}
         trailing={rowMarks}
@@ -216,7 +229,8 @@ function FeedPostContent({
     hasStudentSubject && post.subjectStudentUid && (studentName || feed) ? (
       <StudentAttachment
         uid={post.subjectStudentUid}
-        name={studentName ?? "학생 정보"}
+        name={studentName ?? t.studentInfo}
+        nameLanguage={studentName ? post.subjectStudentNameLanguage : undefined}
         variant={variant}
         trailing={rowMarks}
       />
@@ -234,7 +248,7 @@ function FeedPostContent({
           commentUid: commentFailure.commentUid,
           body: commentFailure.body,
           visibility: commentFailure.visibility,
-          message: COMMENT_FAILED_TEXT,
+          message: t.commentFailed,
         } satisfies CommentSaveFailure)
       : null;
   const commentFailureAtComposer =
@@ -268,19 +282,27 @@ function FeedPostContent({
           )}
         >
           <span>
-            총 모집{" "}
+            {t.totalPulls}{" "}
             <b className="font-semibold text-v2-fg">
               {post.recruitmentStats.totalTrial === null
-                ? "미입력"
-                : `${post.recruitmentStats.totalTrial.toLocaleString("ko-KR")}회`}
+                ? t.notEntered
+                : t.pulls(
+                    post.recruitmentStats.totalTrial.toLocaleString(NUMBER_LOCALES[language]),
+                    post.recruitmentStats.totalTrial,
+                  )}
             </b>
           </span>
           <span>
-            ★3 <b className="font-semibold text-v2-fg">{post.recruitmentStats.tier3Count.toLocaleString("ko-KR")}회</b>
+            ★3{" "}
+            <b className="font-semibold text-v2-fg">
+              {t.obtained(post.recruitmentStats.tier3Count.toLocaleString(NUMBER_LOCALES[language]))}
+            </b>
           </span>
           <span>
-            픽업{" "}
-            <b className="font-semibold text-v2-fg">{post.recruitmentStats.pickupCount.toLocaleString("ko-KR")}회</b>
+            {t.pickup}{" "}
+            <b className="font-semibold text-v2-fg">
+              {t.obtained(post.recruitmentStats.pickupCount.toLocaleString(NUMBER_LOCALES[language]))}
+            </b>
           </span>
         </p>
       ) : null}
@@ -293,7 +315,7 @@ function FeedPostContent({
               feed ? "mt-1.5 flex-1 text-[0.9375rem] leading-normal" : "mt-1 text-base leading-[1.4]",
             )}
           >
-            {isVideo ? displayYoutubeTitle(post.title) : post.title}
+            <ForeignText>{isVideo ? displayYoutubeTitle(post.title) : post.title}</ForeignText>
           </h3>
           {walkthroughTitleRow ? (
             <span className="shrink-0 text-[0.78125rem] font-normal text-v2-fg-tertiary">{rowMarks}</span>
@@ -313,14 +335,14 @@ function FeedPostContent({
                 post.postType === "walkthrough_timeline" && "line-clamp-2",
               )}
             >
-              {block.text}
+              <ForeignText>{block.text}</ForeignText>
             </p>
           );
         }
         if (block.type === "markdown") {
           return block.text.trim().length === 0 ? null : (
             // biome-ignore lint/suspicious/noArrayIndexKey: blocks have no id and never reorder
-            <div key={`${block.type}-${index}`} className={feed ? "mt-1.5" : "mt-1"}>
+            <div key={`${block.type}-${index}`} className={feed ? "mt-1.5" : "mt-1"} lang={userTextLang}>
               <MarkdownContent html={block.html} headingLevel={3} />
             </div>
           );
@@ -335,7 +357,7 @@ function FeedPostContent({
               // biome-ignore lint/suspicious/noArrayIndexKey: blocks have no id and never reorder
               key={`${block.type}-${index}`}
               href={youtubeWatchUrl(block, post.sourceUrl)}
-              title={post.title ? displayYoutubeTitle(post.title) : "YouTube에서 보기"}
+              title={post.title ? displayYoutubeTitle(post.title) : t.watchOnYoutube}
               thumbnailUrl={youtubeThumbnailUrl(post)}
               variant={variant}
             />
@@ -349,7 +371,7 @@ function FeedPostContent({
           {sortStudentGradingTags(post.tags).map((tag) => (
             <li key={tag} className="inline-flex items-center gap-1 text-xs text-v2-fg-tertiary">
               <GradingTagIcon tag={tag} size="xs" />
-              {STUDENT_GRADING_TAG_DISPLAY[tag]}
+              {STUDENT_GRADING_TAG_LABELS[language][tag]}
             </li>
           ))}
         </ul>
@@ -362,7 +384,7 @@ function FeedPostContent({
               type="button"
               onClick={() => setCommentsOpen((open) => !open)}
               aria-expanded={commentsOpen}
-              aria-label={`댓글 ${commentCount}개`}
+              aria-label={t.commentCount(commentCount)}
               className={actionButtonClassName(commentsOpen)}
             >
               <ChatBubbleLeftEllipsisIcon className={feed ? "size-[1.0625rem]" : "size-4"} aria-hidden="true" />
@@ -382,7 +404,9 @@ function FeedPostContent({
           ) : null}
         </div>
       ) : null}
-      {likeFailed ? <FailureLine className={feed ? "mt-2" : undefined}>{LIKE_FAILED_TEXT}</FailureLine> : null}
+      {likeFailed ? (
+        <FailureLine className={feed ? "mt-2" : undefined}>{likeFailureMessages[language].likeFailed}</FailureLine>
+      ) : null}
 
       {feed && canComment && !commentsOpen && latestComments.length > 0 ? (
         <div className="mt-3 grid gap-2">
@@ -395,7 +419,7 @@ function FeedPostContent({
                 v2FocusRing,
               )}
             >
-              댓글 {commentCount}개 모두 보기
+              {t.showAllComments(commentCount)}
             </button>
           ) : null}
           {latestComments.map((comment) => (
@@ -416,7 +440,7 @@ function FeedPostContent({
               {/* The name and the text run on as one paragraph, so the second line has the full width on a phone. */}
               <span className="mt-px line-clamp-2 min-w-0 text-v2-fg-secondary break-keep [overflow-wrap:anywhere] group-hover:text-v2-fg">
                 <b className="mr-2 font-semibold text-v2-fg">{comment.sensei.username}</b>
-                {comment.body}
+                <ForeignText>{comment.body}</ForeignText>
               </span>
             </button>
           ))}
@@ -449,29 +473,29 @@ function FeedPostContent({
               }}
             />
           ) : (
-            <p className="text-sm text-v2-fg-tertiary">아직 댓글이 없어요</p>
+            <p className="text-sm text-v2-fg-tertiary">{t.noComments}</p>
           )}
           {signedIn ? (
             <div>
               <CommentComposer
                 // A failed save puts the typed text back: the composer starts again with it and takes focus.
                 key={commentFailureAtComposer?.mode === "create" ? commentFailureAtComposer.token : "composer"}
-                label="댓글 작성"
-                placeholder="댓글을 남겨보세요"
+                label={t.writeComment}
+                placeholder={t.commentPlaceholder}
                 initialBody={commentFailureAtComposer?.mode === "create" ? commentFailureAtComposer.body : ""}
                 autoFocus={commentFailureAtComposer?.mode === "create"}
                 showVisibility={false}
-                submitLabel="댓글 등록"
+                submitLabel={t.postComment}
                 disabled={submitting}
                 onSubmit={(body) => submitComment({ action: "create", body, visibility: "public" })}
               />
-              {commentFailureAtComposer ? <FailureLine>{COMMENT_FAILED_TEXT}</FailureLine> : null}
+              {commentFailureAtComposer ? <FailureLine>{t.commentFailed}</FailureLine> : null}
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2 text-sm text-v2-fg-secondary">
-              로그인하면 댓글을 남길 수 있어요.
+              {t.signInToComment}
               <Button size="sm" onClick={showSignIn}>
-                로그인
+                {t.signIn}
               </Button>
             </div>
           )}
@@ -493,6 +517,8 @@ export function FeedPost({
   studentsByUid: FeedStudentsByUid;
 }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
+  const t = feedMessages[language];
   const timestamp = getFeedPostTimestamp(post, timeZone);
   const authorName = post.author ? `@${post.author.username}` : (post.sourceName ?? "");
 
@@ -519,10 +545,12 @@ export function FeedPost({
               {authorName}
             </Link>
           ) : (
-            <span className="min-w-0 truncate text-sm font-bold text-v2-fg">{authorName}</span>
+            <span className="min-w-0 truncate text-sm font-bold text-v2-fg">
+              <ForeignText>{authorName}</ForeignText>
+            </span>
           )}
           <span aria-hidden="true">·</span>
-          <span>{getFeedPostTypeLabel(post.postType)}</span>
+          <span>{getFeedPostTypeLabel(post.postType, language)}</span>
           <span aria-hidden="true">·</span>
           <time dateTime={timestamp.dateTime} className="tabular-nums">
             {timestamp.text}
@@ -530,13 +558,13 @@ export function FeedPost({
           {timestamp.edited ? (
             <>
               <span aria-hidden="true">·</span>
-              <span>수정됨</span>
+              <span>{t.edited}</span>
             </>
           ) : null}
           {post.visibility === "private" ? (
             <span className="inline-flex items-center gap-0.5">
               <LockClosedIcon className="size-3.5" aria-hidden="true" />
-              비공개
+              {t.private}
             </span>
           ) : null}
         </div>
@@ -556,7 +584,7 @@ export function FeedPost({
 // The avatar of a feed group: the person's profile image (linked to the profile), or the official YouTube mark for a
 // curated source (linked to the source).
 function FeedGroupAvatar({ post }: { post: FeedPostItem }) {
-  const name = feedAuthorName(post);
+  const name = feedAuthorName(post, useSiteLanguage());
   if (post.author) {
     return (
       <Link
@@ -606,15 +634,16 @@ export function FeedPostGroup({
   now: UtcIsoString | null;
 }) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
   const first = posts[0];
   if (!first) {
     return null;
   }
   const multi = posts.length > 1;
   const firstTimestamp = now
-    ? getFeedPostRelativeTimestamp(first, now, timeZone)
+    ? getFeedPostRelativeTimestamp(first, now, timeZone, language)
     : getFeedPostTimestamp(first, timeZone);
-  const name = feedAuthorName(first);
+  const name = feedAuthorName(first, language);
   const nameClassName = "max-w-full truncate text-[0.9375rem] font-bold text-v2-fg hover:underline";
   return (
     <article className="relative grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3 px-4 pt-4 pb-[1.125rem] md:gap-3.5 md:px-6 md:pt-5 md:pb-[1.375rem]">
@@ -635,7 +664,7 @@ export function FeedPostGroup({
             <span className={cn(nameClassName, "hover:no-underline")}>{name}</span>
           )}
           <span aria-hidden="true">·</span>
-          <span>{getFeedPostTypeLabel(first.postType)}</span>
+          <span>{getFeedPostTypeLabel(first.postType, language)}</span>
           <span aria-hidden="true">·</span>
           <time dateTime={firstTimestamp.dateTime} className="tabular-nums">
             {firstTimestamp.text}
@@ -648,7 +677,7 @@ export function FeedPostGroup({
         </div>
         {posts.map((post, index) => {
           const timestamp = now
-            ? getFeedPostRelativeTimestamp(post, now, timeZone)
+            ? getFeedPostRelativeTimestamp(post, now, timeZone, language)
             : getFeedPostTimestamp(post, timeZone);
           return (
             <div
@@ -672,7 +701,7 @@ export function FeedPostGroup({
                 nameLineMarks={index === 0}
                 hiddenAuthorLine={
                   index > 0
-                    ? `${feedAuthorName(post)} · ${getFeedPostTypeLabel(post.postType)} · ${timestamp.text}`
+                    ? `${feedAuthorName(post, language)} · ${getFeedPostTypeLabel(post.postType, language)} · ${timestamp.text}`
                     : undefined
                 }
               />

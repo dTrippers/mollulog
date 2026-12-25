@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from "react";
 import { ChipRow, DirectoryToggleChip } from "~/components/v2/features/students/DirectoryFilterPanel";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
 
 export type FilterChoice<T extends string> = {
@@ -28,6 +29,7 @@ export function FilterChoiceRow<T extends string>({
   className?: string;
 }) {
   const titleId = useId();
+  const defaultLabel = useSiteLanguage() === "ko" ? "선택" : "Options";
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5 sm:gap-1", className)}>
       {title ? (
@@ -37,7 +39,7 @@ export function FilterChoiceRow<T extends string>({
       ) : null}
       <fieldset
         aria-labelledby={title ? titleId : undefined}
-        aria-label={title ? undefined : (label ?? "선택")}
+        aria-label={title ? undefined : (label ?? defaultLabel)}
         className="m-0 min-w-0 border-0 p-0"
       >
         <ChipRow>

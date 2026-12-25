@@ -23,6 +23,7 @@ import { PanelAction } from "~/components/v2/layout/PanelAction";
 import { PanelSheet } from "~/components/v2/layout/PanelSheet";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { V2Page } from "~/components/v2/layout/V2Page";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Pagination } from "~/components/v2/primitives/Pagination";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
@@ -51,10 +52,10 @@ const SORT_OPTIONS: { value: RaidFormationSort; label: string }[] = [
   { value: "score", label: "최고 점수순" },
 ];
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const description = "보스와 지형, 방어 타입, 난이도에 맞는 편성의 공략과 택틱 영상을 찾아보세요.";
   return [
-    { title: `${PAGE_TITLE} | 몰루로그` },
+    { title: pageDocumentTitle(`${PAGE_TITLE} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title: PAGE_TITLE, description, pathname: location.pathname }),
     canonicalLink(location.pathname),

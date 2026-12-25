@@ -1,9 +1,11 @@
 import { ClockIcon } from "@heroicons/react/24/solid";
 import { useEffect, useRef, useState } from "react";
 import { WalkthroughBossSelect } from "~/components/v2/features/walkthroughs/WalkthroughBossSelect";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type Boss, type Difficulty, normalizeBossUid, scoreToDifficultyAndTime } from "~/domain/raid-score";
 import { trackGoogleAnalyticsEventOncePerPage } from "~/lib/google-analytics-events.client";
-import { difficultyLocale } from "~/locales/ko";
+import { defineMessages } from "~/lib/messages";
+import { gameTerms } from "~/locales";
 import {
   CalculationError,
   CalculationResult,
@@ -15,7 +17,26 @@ import {
 
 export const STORAGE_KEY_SCORE_TO_TIME = "raid-score-util-scoreToTime";
 
+const messages = defineMessages({
+  ko: {
+    boss: "대상 보스",
+    score: "점수",
+    scorePlaceholder: "점수를 입력하세요",
+    result: "계산 결과",
+    unknownError: "알 수 없는 오류가 발생했어요",
+  },
+  en: {
+    boss: "Boss",
+    score: "Score",
+    scorePlaceholder: "Enter a score",
+    result: "Result",
+    unknownError: "Something went wrong.",
+  },
+});
+
 export function ScoreToTimeCalculator({ bossOptions }: { bossOptions: RaidScoreBossOption[] }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [boss, setBoss] = useState<Boss | null>(null);
   const [scoreString, setScoreString] = useState<string | null>(null);
 
@@ -68,7 +89,7 @@ export function ScoreToTimeCalculator({ bossOptions }: { bossOptions: RaidScoreB
     }
 
     try {
-      const { difficulty, clearTimeMillisec } = scoreToDifficultyAndTime(boss, score);
+      const { difficulty, clearTimeMillisec } = scoreToDifficultyAndTime(boss, score, language);
       trackGoogleAnalyticsEventOncePerPage("calculator_used", { tool: "raidscore" });
 
       const minute = Math.floor(clearTimeMillisec / 60000);
@@ -83,14 +104,14 @@ export function ScoreToTimeCalculator({ bossOptions }: { bossOptions: RaidScoreB
     } catch (error) {
       setCalculatedDifficulty(null);
       setCalculatedTimeString(null);
-      setError(error instanceof Error ? error.message : "알 수 없는 오류가 발생했어요");
+      setError(error instanceof Error ? error.message : t.unknownError);
     }
-  }, [boss, scoreString]);
+  }, [boss, scoreString, language, t]);
 
   return (
     <div className="flex flex-col gap-v2-group-gap">
       <CalculatorForm>
-        <CalculatorField label="대상 보스" htmlFor="raidscore-boss" wide>
+        <CalculatorField label={t.boss} htmlFor="raidscore-boss" wide>
           <WalkthroughBossSelect
             id="raidscore-boss"
             value={boss ?? ""}
@@ -98,11 +119,11 @@ export function ScoreToTimeCalculator({ bossOptions }: { bossOptions: RaidScoreB
             onChange={(selectedBoss) => setBoss(selectedBoss as Boss)}
           />
         </CalculatorField>
-        <CalculatorField label="점수" htmlFor="raidscore-score" wide>
+        <CalculatorField label={t.score} htmlFor="raidscore-score" wide>
           <CalculatorTextInput
             id="raidscore-score"
             name="score"
-            placeholder="점수를 입력하세요"
+            placeholder={t.scorePlaceholder}
             value={scoreString ?? ""}
             onChange={setScoreString}
           />
@@ -112,8 +133,8 @@ export function ScoreToTimeCalculator({ bossOptions }: { bossOptions: RaidScoreB
       {calculatedDifficulty && calculatedTimeString && (
         <CalculationResult
           Icon={ClockIcon}
-          label="계산 결과"
-          value={`${difficultyLocale[calculatedDifficulty]} / ${calculatedTimeString}`}
+          label={t.result}
+          value={`${gameTerms[language].difficulty[calculatedDifficulty]} / ${calculatedTimeString}`}
         />
       )}
       {error && <CalculationError message={error} />}

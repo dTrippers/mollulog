@@ -1,6 +1,8 @@
 import { ArrowTopRightOnSquareIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
 import type { ElementType } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { withObjectParticle } from "~/lib/korean";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { HintChip } from "../primitives/HintChip";
 import { isExternalHref, LinkTarget } from "./LinkTarget";
@@ -21,9 +23,15 @@ export type AsideLinkItem = {
   transition?: V2TransitionKind;
 };
 
+const messages = defineMessages({
+  ko: { newWindow: "새 창에서 열림", unavailable: (title: string) => `${withObjectParticle(title)} 쓸 수 없어요` },
+  en: { newWindow: " (opens in a new window)", unavailable: (title: string) => `${title} is unavailable` },
+});
+
 // One block of links. Use one AsideLinks per group inside PageAside. Rows sit on the page without a container; each icon
 // sits in a small tile. A disabled row is dimmed and explains itself behind an ⓘ button.
 export function AsideLinks({ items }: { items: AsideLinkItem[] }) {
+  const t = messages[useSiteLanguage()];
   return (
     <div className="flex flex-col gap-v2-list-gap">
       {items.map((item) => {
@@ -49,7 +57,7 @@ export function AsideLinks({ items }: { items: AsideLinkItem[] }) {
               external ? (
                 <>
                   <ArrowTopRightOnSquareIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-                  <span className="sr-only">새 창에서 열림</span>
+                  <span className="sr-only">{t.newWindow}</span>
                 </>
               ) : (
                 <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
@@ -67,7 +75,7 @@ export function AsideLinks({ items }: { items: AsideLinkItem[] }) {
               {content}
               <HintChip
                 variant="info"
-                label={`${withObjectParticle(item.title)} 쓸 수 없어요`}
+                label={t.unavailable(item.title)}
                 description={item.disabledReason ?? ""}
               />
             </div>

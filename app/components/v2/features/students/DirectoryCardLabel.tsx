@@ -2,10 +2,18 @@ import { StarIcon } from "@heroicons/react/16/solid";
 import { AttributeStripes } from "./AttributeStripes";
 import { StudentThumb } from "./StudentThumb";
 import { splitVisibleStudentName } from "./split-student-name";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { gameTextLang, gameTextValue } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
 import { terrainAdaptationIconUrl } from "~/models/assets";
 import { getStudentDirectoryLabel, type StudentDirectoryFilterState, type StudentDirectoryPersonalState } from "~/domain/student-directory";
 import type { StudentDirectoryStudent } from "~/models/student-directory";
+
+const messages = defineMessages({
+  ko: { nameUnavailable: "알 수 없음" },
+  en: { nameUnavailable: "Name unavailable" },
+});
 
 export function DirectoryCard({
   student,
@@ -16,17 +24,33 @@ export function DirectoryCard({
   state: StudentDirectoryFilterState;
   personal: StudentDirectoryPersonalState;
 }) {
+  const language = useSiteLanguage();
   const timeZone = useDisplayTimeZone();
-  const label = getStudentDirectoryLabel(student, state.displayBy, state.sort, personal, timeZone);
-  const { name, variant } = splitVisibleStudentName(student.name);
+  const label = getStudentDirectoryLabel(student, state.displayBy, state.sort, personal, timeZone, language);
+  const nameLanguage = gameTextLang(student.name);
+  const { name, variant } =
+    student.name === null
+      ? { name: messages[language].nameUnavailable, variant: null }
+      : splitVisibleStudentName(gameTextValue(student.name));
+  const labelLanguage = label?.language ?? (nameLanguage ? language : undefined);
+  const scrimContent = label ? <ScrimContent student={student} label={label} /> : null;
   return (
     <StudentThumb
       studentUid={student.uid}
       name={name}
       variant={variant}
+      nameLanguage={nameLanguage}
       relaxed
       linkTo={`/students/${student.uid}`}
-      scrimLabel={label ? <ScrimContent student={student} label={label} /> : null}
+      scrimLabel={
+        scrimContent && labelLanguage ? (
+          <span lang={labelLanguage} className="min-w-0 truncate">
+            {scrimContent}
+          </span>
+        ) : (
+          scrimContent
+        )
+      }
       scrimAriaLabel={label?.ariaLabel}
     />
   );
@@ -51,7 +75,7 @@ function ScrimContent({
     return <span className="inline-flex items-center gap-0.5"><StarIcon className="size-3 shrink-0" aria-hidden="true" /><span className="tabular-nums">{label.value}</span></span>;
   }
   if (label.kind === "personalTier") {
-    return label.ariaLabel.startsWith("고유무기") ? (
+    return label.exclusiveWeapon ? (
       <span className="inline-flex items-center gap-0.5"><img src="/icons/exclusive_weapon.png" alt="" className="size-3 shrink-0" /><span className="tabular-nums">{label.value}</span></span>
     ) : (
       <span className="inline-flex items-center gap-0.5"><StarIcon className="size-3 shrink-0" aria-hidden="true" /><span className="tabular-nums">{label.value}</span></span>

@@ -7,6 +7,16 @@ describe("splitVisibleStudentName", () => {
     expect(splitVisibleStudentName("키사키(수영복)")).toEqual({ name: "키사키", variant: "수영복" });
   });
 
+  it("reads the brackets of English and Japanese names", () => {
+    expect(splitVisibleStudentName("Kisaki (Swimsuit)")).toEqual({ name: "Kisaki", variant: "Swimsuit" });
+    expect(splitVisibleStudentName("Chinatsu (Hot Spring)")).toEqual({ name: "Chinatsu", variant: "Hot Spring" });
+    expect(splitVisibleStudentName("サツキ（水着）")).toEqual({ name: "サツキ", variant: "水着" });
+    expect(splitVisibleStudentName("Shiroko*Terror")).toEqual({ name: "Shiroko", variant: "Terror" });
+    expect(splitVisibleStudentName("シロコ＊テラー")).toEqual({ name: "シロコ", variant: "テラー" });
+    expect(splitVisibleStudentName("Hatsune Miku")).toEqual({ name: "Miku", variant: null });
+    expect(splitVisibleStudentName("Rio")).toEqual({ name: "Rio", variant: null });
+  });
+
   it("keeps a plain name without a variant", () => {
     expect(splitVisibleStudentName("리오")).toEqual({ name: "리오", variant: null });
   });

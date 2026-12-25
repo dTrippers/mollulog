@@ -10,13 +10,37 @@ import {
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
-import { getLogger } from "~/lib/observability.server";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { createAnalyticsEventsCookie } from "~/lib/analytics-redirect.server";
+import { defineMessages } from "~/lib/messages";
+import { getLogger } from "~/lib/observability.server";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { leaveAccount } from "~/models/account-security";
 import { getSenseiById } from "~/models/sensei";
 import AccountLeaveNotice from "./edit.leave._components/AccountLeaveNotice";
 
-export const meta: MetaFunction = () => [{ title: "회원 탈퇴 | 몰루로그" }];
+const messages = defineMessages({
+  ko: {
+    title: "회원 탈퇴",
+    back: "프로필 관리",
+    failed: "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해주세요.",
+    submit: "회원 탈퇴",
+    submitting: "탈퇴 처리 중...",
+  },
+  en: {
+    title: "Delete Account",
+    back: "Edit Profile",
+    failed: "Couldn't delete your account. Please try again in a moment.",
+    submit: "Delete account",
+    submitting: "Deleting account...",
+  },
+});
+
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${messages[language].title} | ${SITE_NAMES[language]}` }];
+};
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
@@ -46,7 +70,8 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     result = await leaveAccount(env, { userId: sensei.id }, { ctx });
   } catch (error) {
     logger.error("Account leave failed", error, { userId: sensei.id });
-    return data<ActionData>({ error: { form: "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해주세요." } }, { status: 500 });
+    const { failed } = messages[parseSiteAddress(new URL(request.url).pathname).language];
+    return data<ActionData>({ error: { form: failed } }, { status: 500 });
   }
 
   if (result.status === "inactive" || result.status === "not_found") {
@@ -102,10 +127,11 @@ export default function LeaveAccount() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
+  const text = messages[useSiteLanguage()];
 
   return (
     <V2Page width="reading">
-      <PageHeader title="회원 탈퇴" back={{ title: "프로필 관리", to: "/edit" }} />
+      <PageHeader title={text.title} back={{ title: text.back, to: "/edit" }} />
       <PageMain>
         <section className="space-y-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p">
           <AccountLeaveNotice />
@@ -113,7 +139,7 @@ export default function LeaveAccount() {
             {actionData?.error?.form ? <StatusNotice tone="danger">{actionData.error.form}</StatusNotice> : null}
             <div className="flex justify-end">
               <Button type="submit" variant="danger" disabled={isSubmitting}>
-                {isSubmitting ? "탈퇴 처리 중..." : "회원 탈퇴"}
+                {isSubmitting ? text.submitting : text.submit}
               </Button>
             </div>
           </Form>

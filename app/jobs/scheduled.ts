@@ -1,4 +1,3 @@
-import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { getIoWatchdogContext, watchIo } from "~/lib/io-watchdog";
@@ -7,28 +6,32 @@ import { serializeErrorForLogging } from "~/lib/privacy-scrub";
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
 import { isTimeoutError, withTimeout } from "~/lib/with-timeout";
 import { syncEventContentsList } from "~/models/event-content";
-import { getFurnitureCatalogSource } from "~/models/furniture-catalog";
+import { getEnglishFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resource";
-import { getItemCatalogResources } from "~/models/item-catalog";
-import { getMainStories } from "~/models/main-story";
+import { getEnglishItemCatalogNames, getItemCatalogResources } from "~/models/item-catalog";
+import { getEnglishMainStories, getMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
-import { collectRaidVideos } from "~/models/raid-video-collection.server";
 import { migrateProvisionalFavorites } from "~/models/provisional-favorite-migration.server";
+import { getEnglishRaidBossNames } from "~/models/raid";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
+import { collectRaidVideos } from "~/models/raid-video-collection.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
+import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { getAllStudentsFavoriteItems } from "~/models/resource";
-import { getCampaignFarmingStages } from "~/models/stage";
+import { getCampaignFarmingStages, getEnglishCampaignStageNames } from "~/models/stage";
 import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/models/student";
 import { syncStudentDirectory } from "~/models/student-directory";
 import { syncTimelineContentsFromSources } from "~/models/timeline-auto-sync.server";
 import { syncAllTimelineContentsMeta } from "~/models/timeline-content.server";
+import { getEnglishTimelineContentNames } from "~/models/timeline-content-names";
 import { syncYoutubeCommunityPosts } from "~/models/youtube";
-import { warmActiveUpcomingEventContent } from "~/views/events";
+import { refreshEnglishEventShopContent, warmActiveUpcomingEventContent } from "~/views/events";
 
 type ScheduledJobName =
   | "maintainOcrJobs"
   | "syncYoutubeCommunityPosts"
   | "refreshSourceCaches"
+  | "refreshEnglishSourceCaches"
   | "syncTimelineContents"
   | "migrateProvisionalFavorites"
   | "collectRaidVideos";
@@ -57,6 +60,13 @@ const SOURCE_FORCED_REFRESH_MARKER_KEY = cacheKey(
   1,
   cacheQuery({ name: "baql-sources" }),
 );
+const ENGLISH_SOURCE_REFRESH_MARKER_KEY = cacheKey(
+  "source",
+  "cron-source-refresh",
+  // Version 3: the English sources have new keys, which the first run after a deploy fills.
+  3,
+  cacheQuery({ name: "baql-sources", language: "en" }),
+);
 const TIMELINE_AUTO_SYNC_WINDOW_SECONDS = 60 * 60;
 const TIMELINE_AUTO_SYNC_MARKER_KEY = cacheKey(
   "source",
@@ -66,7 +76,12 @@ const TIMELINE_AUTO_SYNC_MARKER_KEY = cacheKey(
 );
 
 const YOUTUBE_SYNC_WINDOW_SECONDS = 60 * 60;
-const YOUTUBE_SYNC_MARKER_KEY = cacheKey("source", "cron-youtube-sync", 1, cacheQuery({ name: "youtube-community-posts" }));
+const YOUTUBE_SYNC_MARKER_KEY = cacheKey(
+  "source",
+  "cron-youtube-sync",
+  1,
+  cacheQuery({ name: "youtube-community-posts" }),
+);
 
 async function runSourceRefreshTasks(tasks: Array<() => Promise<unknown>>, errorMessage: string): Promise<void> {
   const errors: unknown[] = [];
@@ -139,6 +154,29 @@ async function refreshForcedSourceCaches(env: Env, ctx?: ExecutionContext): Prom
   await markKvCacheWindow(env, SOURCE_FORCED_REFRESH_MARKER_KEY);
 }
 
+// The sources of the English site have their own hourly window, so that a failed or slow one neither delays the Korean
+// sources nor makes them refresh again.
+async function refreshEnglishSourceCaches(env: Env, ctx?: ExecutionContext): Promise<void> {
+  if (await isKvCacheWindowFresh(env, ENGLISH_SOURCE_REFRESH_MARKER_KEY, SOURCE_FORCED_REFRESH_WINDOW_SECONDS)) {
+    return;
+  }
+
+  await runSourceRefreshTasks(
+    [
+      () => syncStudentDirectory(env, true, "en"),
+      () => getEnglishMainStories(env, true),
+      () => getEnglishFurnitureCatalogSource(env, true),
+      () => getEnglishRaidBossNames(env, true),
+      () => getEnglishTimelineContentNames(env, true),
+      () => refreshEnglishEventShopContent(env, ctx),
+      () => getEnglishItemCatalogNames(env, true),
+      () => getEnglishCampaignStageNames(env, true),
+    ],
+    "One or more hourly English source refresh tasks failed",
+  );
+  await markKvCacheWindow(env, ENGLISH_SOURCE_REFRESH_MARKER_KEY);
+}
+
 async function refreshSourceCaches(env: Env, ctx?: ExecutionContext): Promise<void> {
   const tasks: Array<() => Promise<unknown>> = [
     () => refreshForcedSourceCaches(env, ctx),
@@ -194,6 +232,7 @@ export async function runScheduledJobs(
             softFailure: true,
           },
           { name: "refreshSourceCaches", run: () => refreshSourceCaches(env, ctx) },
+          { name: "refreshEnglishSourceCaches", run: () => refreshEnglishSourceCaches(env, ctx) },
           { name: "syncTimelineContents", run: () => syncTimelineContentsHourly(env, ctx) },
           // Every 10 minutes, as fresh as the forecast banners a page reads: a name BAQL links to a student keeps its
           // favorites. Favorites no single student takes over fail the job, so the cron failure alert fires.

@@ -18,6 +18,7 @@ import {
 } from "~/locales/ko";
 import StudentPortrait from "~/components/primitives/StudentPortrait";
 import type { Role } from "~/models/content.d";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { parseVisibleNames } from "~/models/student-name";
 
 type StudentCardProps = {
@@ -366,7 +367,7 @@ export default function StudentCard({
                   <p
                     className={`${nameSize === "small" ? "text-[10px]" : "text-xs"} font-bold leading-tight tracking-tighter text-white line-clamp-1`}
                   >
-                    {overlayMainName}
+                    {overlayMainName ? <ForeignText>{overlayMainName}</ForeignText> : null}
                   </p>
                 </div>
               ) : showsBottomBand ? (
