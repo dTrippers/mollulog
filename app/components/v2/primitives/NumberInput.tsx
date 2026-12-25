@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../layout/styles";
 
@@ -108,8 +109,11 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
   const min = typeof minProp === "number" ? minProp : 0;
   const max = typeof maxProp === "number" ? maxProp : undefined;
   const step = typeof stepProp === "number" && stepProp > 0 ? stepProp : 1;
+  const english = useSiteLanguage() === "en";
   const accessibleLabel =
-    typeof inputProps["aria-label"] === "string" ? inputProps["aria-label"] : (inputProps.name ?? "수량");
+    typeof inputProps["aria-label"] === "string"
+      ? inputProps["aria-label"]
+      : (inputProps.name ?? (english ? "Quantity" : "수량"));
   const currentValue = Number(value ?? defaultValue ?? min);
   const clamp = (nextValue: number) => Math.max(min, max === undefined ? nextValue : Math.min(max, nextValue));
   const update = (nextValue: number) => {
@@ -174,16 +178,16 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
         <StepButton
           className="px-1"
           disabled={props.disabled}
-          label={`${accessibleLabel} 최소`}
+          label={english ? `${accessibleLabel}: minimum` : `${accessibleLabel} 최소`}
           onClick={() => update(min)}
         >
-          최소
+          {english ? "Min" : "최소"}
         </StepButton>
       ) : null}
       <StepButton
         className="min-w-4"
         disabled={props.disabled}
-        label={`${accessibleLabel} 감소`}
+        label={english ? `${accessibleLabel}: decrease` : `${accessibleLabel} 감소`}
         onClick={() => update(currentValue - step)}
       >
         −
@@ -212,7 +216,7 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
       <StepButton
         className="min-w-4"
         disabled={props.disabled}
-        label={`${accessibleLabel} 증가`}
+        label={english ? `${accessibleLabel}: increase` : `${accessibleLabel} 증가`}
         onClick={() => update(currentValue + step)}
       >
         +
@@ -221,10 +225,10 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
         <StepButton
           className="px-1"
           disabled={props.disabled || max === undefined}
-          label={`${accessibleLabel} 최대`}
+          label={english ? `${accessibleLabel}: maximum` : `${accessibleLabel} 최대`}
           onClick={() => max !== undefined && update(max)}
         >
-          최대
+          {english ? "Max" : "최대"}
         </StepButton>
       ) : null}
     </div>

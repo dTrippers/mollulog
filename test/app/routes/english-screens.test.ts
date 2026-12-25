@@ -24,7 +24,11 @@ import { meta as storyMiniMeta } from "~/routes/story.mini";
 import { meta as studentMeta } from "~/routes/students.$id";
 import { meta as studentStatisticsMeta } from "~/routes/students.$id.statistics";
 import { meta as unauthorizedMeta } from "~/routes/unauthorized";
+import { meta as growthMeta } from "~/routes/utils.growth";
 import { meta as raidScoreMeta } from "~/routes/utils.raidscore";
+import { meta as relationshipMeta } from "~/routes/utils.relationship";
+import { meta as farmingMeta } from "~/routes/utils.resources.farming";
+import { meta as inventoryMeta } from "~/routes/utils.resources.inventory";
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
 // The event pages read their English names through the database models, which these descriptions never do.
@@ -42,6 +46,10 @@ function texts(value: unknown): string[] {
 
 const SCREEN_META: Record<string, (args: never) => unknown> = {
   "/utils/raidscore": raidScoreMeta,
+  "/utils/growth/students": growthMeta,
+  "/utils/resources/inventory": inventoryMeta,
+  "/utils/resources/farming": farmingMeta,
+  "/utils/relationship": relationshipMeta,
   "/more": moreMeta,
   "/unauthorized": unauthorizedMeta,
   "/guide": guideMeta,

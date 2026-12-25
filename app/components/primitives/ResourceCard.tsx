@@ -1,8 +1,26 @@
 import { memo, type ReactNode } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { ResourceTypeEnum } from "~/graphql/graphql";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { type ResourceImageType, resourceImageUrl } from "~/models/assets";
 import HoverTooltip from "./HoverTooltip";
+
+const messages = defineMessages({
+  ko: {
+    imageAlt: "아이템 이미지",
+    noImage: "이미지 없음",
+    noImageOf: (name: string | null) => `${name ?? "아이템"} 이미지 없음`,
+    favoriteLevel: (level: number) => `호감 레벨 ${level}`,
+  },
+  en: {
+    imageAlt: "Item image",
+    noImage: "No image",
+    noImageOf: (name: string | null) => `No image for ${name ?? "item"}`,
+    favoriteLevel: (level: number) => `Gift reaction level ${level}`,
+  },
+});
 
 type ResourceCardProps = {
   resourceType?: ResourceTypeEnum;
@@ -12,6 +30,8 @@ type ResourceCardProps = {
   labelColor?: "white" | "yellow" | "red";
   labelBgColor?: "black" | "red";
   name?: string;
+  /** Set when the name is not in the language of the page. */
+  nameLanguage?: GameTextLanguage;
   imageAlt?: string;
   size?: "sm" | "md" | "lg";
   expandImageArea?: boolean;
@@ -36,10 +56,12 @@ function ResourceCard({
   labelColor = "white",
   labelBgColor = "black",
   name,
-  imageAlt = "아이템 이미지",
+  nameLanguage,
+  imageAlt,
   size = "md",
   expandImageArea = false,
 }: ResourceCardProps) {
+  const t = messages[useSiteLanguage()];
   const imageUrl =
     imageUrlProp || (itemUid ? resourceImageUrlForCard(resourceType ?? ResourceTypeEnum.Item, itemUid) : undefined);
 
@@ -58,20 +80,25 @@ function ResourceCard({
       : `${imageUrlProp ? imageSizeClass : "w-full h-full"} scale-110 object-contain`;
 
   return (
-    <HoverTooltip as="div" className="group shrink-0 pr-1 pb-1" content={name} disabled={!name}>
+    <HoverTooltip
+      as="div"
+      className="group shrink-0 pr-1 pb-1"
+      content={nameLanguage ? <span lang={nameLanguage}>{name}</span> : name}
+      disabled={!name}
+    >
       <div className="relative">
         <div
           className={`shrink-0 ${sizeClass} flex items-center justify-center overflow-hidden rounded-lg ${rarityBgClass(rarity)}`}
         >
           {imageUrl ? (
-            <img alt={imageAlt} src={imageUrl} className={imageClassName} loading="lazy" />
+            <img alt={imageAlt ?? t.imageAlt} src={imageUrl} className={imageClassName} loading="lazy" />
           ) : (
             <span
               role="img"
-              aria-label={`${name ?? "아이템"} 이미지 없음`}
+              aria-label={t.noImageOf(name ?? null)}
               className="px-1 text-center text-[8px] leading-tight text-muted-foreground"
             >
-              이미지 없음
+              {t.noImage}
             </span>
           )}
         </div>
@@ -88,7 +115,7 @@ function ResourceCard({
         {favoriteLevel && (
           <img
             src={favoriteLevelImageUrl(favoriteLevel)}
-            alt={`호감 레벨 ${favoriteLevel}`}
+            alt={t.favoriteLevel(favoriteLevel)}
             className="absolute -bottom-1 -right-1 w-6 h-6 object-contain"
             loading="lazy"
           />

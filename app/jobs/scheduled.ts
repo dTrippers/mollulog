@@ -8,7 +8,7 @@ import { isTimeoutError, withTimeout } from "~/lib/with-timeout";
 import { syncEventContentsList } from "~/models/event-content";
 import { getEnglishFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resource";
-import { getItemCatalogResources } from "~/models/item-catalog";
+import { getEnglishItemCatalogNames, getItemCatalogResources } from "~/models/item-catalog";
 import { getEnglishMainStories, getMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
 import { migrateProvisionalFavorites } from "~/models/provisional-favorite-migration.server";
@@ -18,7 +18,7 @@ import { collectRaidVideos } from "~/models/raid-video-collection.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
 import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { getAllStudentsFavoriteItems } from "~/models/resource";
-import { getCampaignFarmingStages } from "~/models/stage";
+import { getCampaignFarmingStages, getEnglishCampaignStageNames } from "~/models/stage";
 import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/models/student";
 import { syncStudentDirectory } from "~/models/student-directory";
 import { syncTimelineContentsFromSources } from "~/models/timeline-auto-sync.server";
@@ -63,8 +63,8 @@ const SOURCE_FORCED_REFRESH_MARKER_KEY = cacheKey(
 const ENGLISH_SOURCE_REFRESH_MARKER_KEY = cacheKey(
   "source",
   "cron-source-refresh",
-  // Version 2: the English sources have new keys, which the first run after a deploy fills.
-  2,
+  // Version 3: the English sources have new keys, which the first run after a deploy fills.
+  3,
   cacheQuery({ name: "baql-sources", language: "en" }),
 );
 const TIMELINE_AUTO_SYNC_WINDOW_SECONDS = 60 * 60;
@@ -168,6 +168,8 @@ async function refreshEnglishSourceCaches(env: Env): Promise<void> {
       () => getEnglishFurnitureCatalogSource(env, true),
       () => getEnglishRaidBossNames(env, true),
       () => getEnglishTimelineContentNames(env, true),
+      () => getEnglishItemCatalogNames(env, true),
+      () => getEnglishCampaignStageNames(env, true),
     ],
     "One or more hourly English source refresh tasks failed",
   );

@@ -2,6 +2,7 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { resourceCountLabel } from "~/domain/event-shop/utils";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
@@ -16,6 +17,8 @@ export type ResourceThumbProps = {
   itemUid: string;
   resourceType?: ResourceTypeEnum;
   name?: string;
+  /** Set when the name is not in the language of the page. */
+  nameLanguage?: GameTextLanguage;
   size?: ResourceThumbSize;
   imageUrl?: string;
   label?: ReactNode;
@@ -61,6 +64,7 @@ export function ResourceThumb({
   itemUid,
   resourceType = ResourceTypeEnum.Item,
   name,
+  nameLanguage,
   size = "md",
   imageUrl,
   label: labelProp,
@@ -80,11 +84,12 @@ export function ResourceThumb({
   const src = resourceThumbImageSrc(itemUid, resourceType, imageUrl);
   const rarityClassName = rarityClass(rarity);
   const label = labelProp ?? (quantity == null ? undefined : resourceCountLabel(quantity));
-  const exactQuantity = quantity == null ? null : quantity.toLocaleString(NUMBER_LOCALES[language], { maximumFractionDigits: 2 });
+  const exactQuantity =
+    quantity == null ? null : quantity.toLocaleString(NUMBER_LOCALES[language], { maximumFractionDigits: 2 });
   const tooltipText =
     name && exactQuantity && labelProp == null && exactQuantity !== label ? `${name} ×${exactQuantity}` : name;
   const image = src ? (
-    <img alt={name ?? ""} src={src} loading="lazy" className="size-full object-contain" />
+    <img alt={name ?? ""} lang={nameLanguage} src={src} loading="lazy" className="size-full object-contain" />
   ) : (
     <span
       role="img"
@@ -182,6 +187,7 @@ export function ResourceThumb({
             <span
               id={nameTooltipId}
               role="tooltip"
+              lang={nameLanguage}
               className="absolute bottom-full left-0 z-10 mb-2 w-max max-w-[calc(100vw-2rem)] break-words whitespace-normal rounded-md bg-v2-scrim px-2 py-1 text-xs font-normal text-v2-on-media shadow-md backdrop-blur-md"
             >
               {tooltipText}
@@ -191,6 +197,7 @@ export function ResourceThumb({
       ) : (
         <span
           title={tooltip ? tooltipText : undefined}
+          lang={tooltip ? nameLanguage : undefined}
           className={cn(
             "flex shrink-0 items-center justify-center overflow-hidden",
             !bare && "rounded-md",

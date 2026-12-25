@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { NeedCompositionBar } from "./NeedCompositionBar";
@@ -15,8 +18,13 @@ export type ExpBalanceSummaryProps = {
   needTrigger?: { key: string; open: boolean } | null;
 };
 
-function formatExp(value: number): string {
-  return value.toLocaleString("ko-KR");
+const messages = defineMessages({
+  ko: { required: "필요 경험치", owned: "보유 경험치", surplus: "여유 경험치", shortage: "부족 경험치" },
+  en: { required: "EXP needed", owned: "EXP owned", surplus: "EXP spare", shortage: "EXP short" },
+});
+
+function formatExp(value: number, language: SiteLanguage): string {
+  return value.toLocaleString(NUMBER_LOCALES[language]);
 }
 
 // An EXP section compares total EXP instead of item counts: required, owned, and the surplus or shortage, with one bar
@@ -29,6 +37,8 @@ export function ExpBalanceSummary({
   note,
   needTrigger,
 }: ExpBalanceSummaryProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const hasTarget = requiredExp > 0;
   const ownedPart = Math.min(ownedExp, requiredExp);
   return (
@@ -44,7 +54,7 @@ export function ExpBalanceSummary({
       ) : null}
       <div className={cn("grid gap-x-3 gap-y-1", hasTarget ? "grid-cols-3" : "grid-cols-1")}>
         {hasTarget ? (
-          <ExpCell label="필요 경험치" equivalent={equivalentOf?.(requiredExp)}>
+          <ExpCell label={t.required} equivalent={equivalentOf?.(requiredExp)}>
             {needTrigger ? (
               <button
                 type="button"
@@ -57,23 +67,23 @@ export function ExpBalanceSummary({
                   v2FocusRing,
                 )}
               >
-                {formatExp(requiredExp)}
+                {formatExp(requiredExp, language)}
               </button>
             ) : (
-              formatExp(requiredExp)
+              formatExp(requiredExp, language)
             )}
           </ExpCell>
         ) : null}
-        <ExpCell label="보유 경험치" equivalent={equivalentOf?.(ownedExp)}>
-          {formatExp(ownedExp)}
+        <ExpCell label={t.owned} equivalent={equivalentOf?.(ownedExp)}>
+          {formatExp(ownedExp, language)}
         </ExpCell>
         {hasTarget ? (
           <ExpCell
-            label={balance >= 0 ? "여유 경험치" : "부족 경험치"}
+            label={balance >= 0 ? t.surplus : t.shortage}
             equivalent={equivalentOf?.(Math.abs(balance))}
             tone={balance >= 0 ? "success" : "danger"}
           >
-            {formatExp(Math.abs(balance))}
+            {formatExp(Math.abs(balance), language)}
           </ExpCell>
         ) : null}
       </div>

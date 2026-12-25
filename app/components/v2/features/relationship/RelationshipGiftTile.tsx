@@ -1,5 +1,7 @@
 import { type ReactNode, useId } from "react";
 import type { StudentFavoriteGift } from "~/domain/relationship-gifts";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import type { NumberInputFlowNavigationInputProps } from "../../primitives/use-number-input-flow-navigation";
 import { ResourceThumb } from "../resources/ResourceThumb";
@@ -11,6 +13,29 @@ const formatNumber = (value: number) => value.toLocaleString("en-US");
 export function giftReactionImageUrl(favoriteLevel: number): string {
   return `https://assets.mollulog.net/assets/images/ui/gift-reaction-${favoriteLevel}.png`;
 }
+
+const messages = defineMessages({
+  ko: {
+    preferenceLevel: (level: number) => `선호 ${level}단계`,
+    target: "목표",
+    quantityLabel: (name: string) => `${name} 수량`,
+    used: "사용",
+    owned: "보유",
+    otherStudents: "다른 학생",
+    required: "필요",
+    short: " 부족",
+  },
+  en: {
+    preferenceLevel: (level: number) => `Preference level ${level}`,
+    target: "Goal",
+    quantityLabel: (name: string) => `Quantity of ${name}`,
+    used: "Used",
+    owned: "Own",
+    otherStudents: "Others",
+    required: "Need",
+    short: " (short)",
+  },
+});
 
 function TileRow({ label, children, dimmed = false }: { label: ReactNode; children: ReactNode; dimmed?: boolean }) {
   return (
@@ -52,6 +77,7 @@ export function RelationshipGiftTile({
   disabled?: boolean;
   onQuantityChange?: (quantity: number) => void;
 }) {
+  const t = messages[useSiteLanguage()];
   const quantityInputId = useId();
   const insufficient = requiredQuantity > ownedQuantity;
   const unneeded = requiredQuantity === 0;
@@ -59,10 +85,17 @@ export function RelationshipGiftTile({
   return (
     <div className="flex min-w-0 flex-col items-center gap-1">
       <span className="relative inline-flex">
-        <ResourceThumb itemUid={gift.item.uid} name={gift.item.name} rarity={gift.item.rarity} size="xl" nameTooltip />
+        <ResourceThumb
+          itemUid={gift.item.uid}
+          name={gift.item.name}
+          nameLanguage={gift.item.nameLanguage}
+          rarity={gift.item.rarity}
+          size="xl"
+          nameTooltip
+        />
         <img
           src={giftReactionImageUrl(gift.favoriteLevel)}
-          alt={`선호 ${gift.favoriteLevel}단계`}
+          alt={t.preferenceLevel(gift.favoriteLevel)}
           loading="lazy"
           className="pointer-events-none absolute -right-1.5 -bottom-1 size-6 object-contain"
         />
@@ -71,7 +104,7 @@ export function RelationshipGiftTile({
         {ownedMode ? null : (
           <div className="grid gap-0.5">
             <label htmlFor={quantityInputId} className="text-v2-fg-secondary">
-              목표
+              {t.target}
             </label>
             <RelationshipNumberInput
               {...inputProps}
@@ -79,7 +112,7 @@ export function RelationshipGiftTile({
               minValue={0}
               value={quantity}
               disabled={disabled}
-              aria-label={`${gift.item.name} 수량`}
+              aria-label={t.quantityLabel(gift.item.name)}
               onChange={(next) => onQuantityChange?.(next ?? 0)}
             />
           </div>
@@ -88,11 +121,11 @@ export function RelationshipGiftTile({
           <TileRow label="EXP">{formatNumber(gift.exp)}</TileRow>
           {ownedMode ? (
             <>
-              <TileRow label="사용">{formatNumber(quantity)}</TileRow>
+              <TileRow label={t.used}>{formatNumber(quantity)}</TileRow>
               {excludeOtherStudents ? (
                 <>
-                  <TileRow label="보유">{formatNumber(ownedQuantity)}</TileRow>
-                  <TileRow label="다른 학생">{formatNumber(allocatedQuantity)}</TileRow>
+                  <TileRow label={t.owned}>{formatNumber(ownedQuantity)}</TileRow>
+                  <TileRow label={t.otherStudents}>{formatNumber(allocatedQuantity)}</TileRow>
                 </>
               ) : null}
             </>
@@ -100,14 +133,14 @@ export function RelationshipGiftTile({
             <>
               <TileRow
                 dimmed={unneeded}
-                label={<GiftPlanBreakdownTrigger breakdown={breakdown}>필요</GiftPlanBreakdownTrigger>}
+                label={<GiftPlanBreakdownTrigger breakdown={breakdown}>{t.required}</GiftPlanBreakdownTrigger>}
               >
                 {formatNumber(requiredQuantity)}
               </TileRow>
-              <TileRow dimmed={unneeded} label="보유">
+              <TileRow dimmed={unneeded} label={t.owned}>
                 <span className={cn(insufficient && "text-v2-danger")}>
                   {formatNumber(ownedQuantity)}
-                  {insufficient ? <span className="sr-only"> 부족</span> : null}
+                  {insufficient ? <span className="sr-only">{t.short}</span> : null}
                 </span>
               </TileRow>
             </>

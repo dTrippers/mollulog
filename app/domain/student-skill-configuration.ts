@@ -1,3 +1,5 @@
+import type { SiteLanguage } from "~/lib/site-language";
+
 export const KOREAN_EX_SKILL_MAX_LEVEL = 5;
 export const EX_SKILL_MAX_LEVEL = 6;
 
@@ -16,11 +18,17 @@ export function getStudentExSkillMaxLevel(
 export function getExSkillLevelError(
   value: number | null | undefined,
   maxLevel: number | null | undefined,
+  language: SiteLanguage = "ko",
 ): string | null {
   if (value == null) return null;
-  if (maxLevel == null) return "학생 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요";
-  return Number.isInteger(value) && value >= 1 && value <= maxLevel
-    ? null
+  if (maxLevel == null) {
+    return language === "en"
+      ? "Couldn't read this student's data. Please try again in a moment."
+      : "학생 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요";
+  }
+  if (Number.isInteger(value) && value >= 1 && value <= maxLevel) return null;
+  return language === "en"
+    ? `EX Skill must be between 1 and ${maxLevel}.`
     : `EX 스킬은 1~${maxLevel} 사이로 입력해주세요.`;
 }
 

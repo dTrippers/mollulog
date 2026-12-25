@@ -81,6 +81,7 @@ describe("sitemap loader", () => {
       "/guide",
       "/guide/recruitment",
       "/utils/raidscore",
+      "/utils/relationship",
       "/students",
       "/students/10000",
       "/furniture",
