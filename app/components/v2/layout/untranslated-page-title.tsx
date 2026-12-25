@@ -20,19 +20,9 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/scanner/resource": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
   "/scanner/student": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
   "/developers": { ko: "몰루로그 개발자 센터", en: "MolluLog Developer Center" },
-  "/data-history": { ko: "데이터 변경 이력", en: "Data Change History" },
-  "/connect/import": { ko: "데이터 가져오기", en: "Import Data" },
-  "/connect/import/:draftUid": { ko: "가져온 데이터 검토", en: "Review Imported Data" },
-  "/connect/export": { ko: "데이터 내보내기", en: "Export Data" },
   "/timelines/new": { ko: "공략/타임라인 작성", en: "New Strategy / Timeline" },
   "/timelines": { ko: "공략/택틱 영상", en: menus.communityTimelines.name },
   "/news": { ko: "업데이트 소식", en: menus.news.name },
-  "/contact": { ko: "제안/문의", en: menus.contact.name },
-  "/edit": { ko: "프로필 관리", en: menus.editProfile.name },
-  "/edit/connected-apps": { ko: "연결된 애플리케이션", en: "Connected Applications" },
-  "/edit/passkey": { ko: "Passkey 관리", en: "Manage Passkeys" },
-  "/edit/leave": { ko: "회원 탈퇴", en: "Delete Account" },
-  "/notifications": { ko: "알림 설정", en: menus.notifications.name },
   "/@username": { ko: "프로필", en: menus.profile.name },
   "/@username/students": { ko: "학생부", en: menus.myStudents.name },
   "/@username/pickups": { ko: "모집 기록", en: menus.pickupHistory.name },
@@ -50,8 +40,6 @@ function screenKey(sitePath: string): string {
       .replace(/^\/(?:@|%40)[^/]+/i, "/@username")
       .replace(/^(\/@username\/pickups\/edit)\/[^/]+$/, "$1/:id")
       .replace(/^(\/@username\/raids)\/[^/]+\/edit$/, "$1/:id/edit")
-      .replace(/^(\/connect\/import)\/[^/]+$/, "$1/:draftUid")
-      .replace(/^(\/edit\/passkey)\/[^/]+$/, "$1")
       // Every screen of the developer center has the center's name as its heading.
       .replace(/^(\/developers)\/.+$/, "$1")
   );

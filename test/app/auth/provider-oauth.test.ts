@@ -463,6 +463,24 @@ describe("account linking", () => {
     expect((await sessionOf(cookieValue(response.headers.get("Set-Cookie")))).get("user")).toEqual(sensei);
   });
 
+  it("finishes a sign-in that started on an English page on the English site", async () => {
+    const registered = await start("github", "signin", undefined, "/en");
+    mockGitHubTokensAndUser();
+    const signedIn = await callback("github", "signin", `code=c&state=${registered.stored.state}`, registered.cookie);
+    expect(signedIn.headers.get("Location")).toBe("/en/register");
+
+    mockResolveProviderAuthentication.mockResolvedValueOnce({ kind: "registration", registration: { uid: "pending" } });
+    const unregistered = await start("github", "signin", undefined, "/en");
+    mockGitHubTokensAndUser();
+    const pending = await callback(
+      "github",
+      "signin",
+      `code=c&state=${unregistered.stored.state}`,
+      unregistered.cookie,
+    );
+    expect(pending.headers.get("Location")).toBe("/en/register");
+  });
+
   it("returns to the English page the link started on", async () => {
     const started = await start("github", "link", await cookieWith({ user: sensei }), "/en");
     // The provider always answers at the registered address.

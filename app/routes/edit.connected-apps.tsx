@@ -4,16 +4,65 @@ import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs, MetaFunct
 import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
-import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { getUserScopeSummary } from "~/domain/mollulog-api-spec";
 import { formatInstant } from "~/lib/date-time";
+import { defineMessages } from "~/lib/messages";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { disconnectOAuthGrant, getOAuthConnections, type OAuthConnection } from "~/models/mollulog-oauth";
 
-export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("연결된 애플리케이션 | 몰루로그", args) }];
+const messages = defineMessages({
+  ko: {
+    title: "연결된 애플리케이션",
+    back: "프로필 관리",
+    loadError: "연결된 애플리케이션을 불러오지 못했어요.",
+    empty: "연결된 애플리케이션이 없어요",
+    connected: (date: string) => `${date} 연결`,
+    lastUsed: (date: string) => `마지막 사용 ${date}`,
+    neverUsed: "아직 사용하지 않음",
+    disconnect: "연결 해제",
+    confirmLegend: (app: string) => `${app} 연결 해제 확인`,
+    // Follows the application's name.
+    confirmNotice: "에서 내 데이터에 더 이상 접근할 수 없어요.",
+    cancel: "취소",
+    disconnecting: "해제 중...",
+    confirm: "해제",
+    badRequest: "요청을 확인할 수 없어요.",
+    notFound: "연결된 애플리케이션을 찾지 못했어요.",
+    noConnection: "해제할 수 있는 연결을 찾지 못했어요.",
+    failed: "연결을 해제하지 못했어요. 잠시 후 다시 시도해주세요.",
+  },
+  en: {
+    title: "Connected Applications",
+    back: "Edit Profile",
+    loadError: "Couldn't load your connected applications.",
+    empty: "No connected applications",
+    connected: (date: string) => `Connected ${date}`,
+    lastUsed: (date: string) => `Last used ${date}`,
+    neverUsed: "Not used yet",
+    disconnect: "Disconnect",
+    confirmLegend: (app: string) => `Confirm disconnecting ${app}`,
+    confirmNotice: " will no longer be able to access your data.",
+    cancel: "Cancel",
+    disconnecting: "Disconnecting...",
+    confirm: "Disconnect",
+    badRequest: "That request wasn't valid.",
+    notFound: "Couldn't find the connected application.",
+    noConnection: "Couldn't find a connection to disconnect.",
+    failed: "Couldn't disconnect. Please try again later.",
+  },
+});
+
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${messages[language].title} | ${SITE_NAMES[language]}` }];
+};
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 export const headers: HeadersFunction = ({ parentHeaders }) => {
@@ -34,10 +83,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
 
   try {
     const connections = await getOAuthConnections(env, sensei.id, { ctx });
-    return data(
-      { connections: connections.map(toConnectionView), loadError: false },
-      { headers: privateHeaders },
-    );
+    return data({ connections: connections.map(toConnectionView), loadError: false }, { headers: privateHeaders });
   } catch (error) {
     console.error("[edit/connected-apps] failed to load OAuth connections", sanitizeErrorForLogging(error));
     return data({ connections: [] as ConnectionView[], loadError: true }, { headers: privateHeaders });
@@ -51,36 +97,25 @@ export async function action({ context, request }: ActionFunctionArgs) {
   const sensei = await getActiveSensei(env, request, ctx);
   if (!sensei) return redirect("/unauthorized", { headers: privateHeaders });
 
+  const text = messages[parseSiteAddress(new URL(request.url).pathname).language];
   const form = await request.formData();
   if (form.get("intent") !== "disconnect") {
-    return data<ConnectedAppsActionData>(
-      { error: "요청을 확인할 수 없어요." },
-      { status: 400, headers: privateHeaders },
-    );
+    return data<ConnectedAppsActionData>({ error: text.badRequest }, { status: 400, headers: privateHeaders });
   }
   const grantId = Number(form.get("grantId"));
   if (!Number.isSafeInteger(grantId) || grantId <= 0) {
-    return data<ConnectedAppsActionData>(
-      { error: "연결된 애플리케이션을 찾지 못했어요." },
-      { status: 400, headers: privateHeaders },
-    );
+    return data<ConnectedAppsActionData>({ error: text.notFound }, { status: 400, headers: privateHeaders });
   }
 
   try {
     const disconnected = await disconnectOAuthGrant(env, sensei.id, grantId, { ctx });
     if (!disconnected) {
-      return data<ConnectedAppsActionData>(
-        { error: "해제할 수 있는 연결을 찾지 못했어요." },
-        { status: 404, headers: privateHeaders },
-      );
+      return data<ConnectedAppsActionData>({ error: text.noConnection }, { status: 404, headers: privateHeaders });
     }
     return redirect("/edit/connected-apps", { headers: privateHeaders });
   } catch (error) {
     console.error("[edit/connected-apps] failed to disconnect OAuth connection", sanitizeErrorForLogging(error));
-    return data<ConnectedAppsActionData>(
-      { error: "연결을 해제하지 못했어요. 잠시 후 다시 시도해주세요." },
-      { status: 500, headers: privateHeaders },
-    );
+    return data<ConnectedAppsActionData>({ error: text.failed }, { status: 500, headers: privateHeaders });
   }
 }
 
@@ -95,18 +130,19 @@ function toConnectionView(connection: OAuthConnection): ConnectionView {
 export default function ConnectedApps() {
   const { connections, loadError } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
+  const text = messages[useSiteLanguage()];
 
   return (
     <V2Page width="wide">
-      <PageHeader title="연결된 애플리케이션" back={{ title: "프로필 관리", to: "/edit" }} />
+      <PageHeader title={text.title} back={{ title: text.back, to: "/edit" }} />
       <PageMain>
         <div className="@container space-y-v2-group-gap">
           {loadError ? (
-            <StatusNotice tone="danger">연결된 애플리케이션을 불러오지 못했어요.</StatusNotice>
+            <StatusNotice tone="danger">{text.loadError}</StatusNotice>
           ) : connections.length === 0 ? (
             <section className="flex flex-col items-center justify-center gap-3 rounded-lg bg-v2-surface px-v2-block-p py-8 text-center">
               <Squares2X2Icon aria-hidden="true" className="size-8 text-v2-fg-tertiary" />
-              <h2 className="text-base font-semibold">연결된 애플리케이션이 없어요</h2>
+              <h2 className="text-base font-semibold">{text.empty}</h2>
             </section>
           ) : (
             <>
@@ -132,7 +168,9 @@ function ConnectedAppRow({ connection }: { connection: ConnectionView }) {
   const [confirming, setConfirming] = useState(false);
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
-  const userScopeSummary = getUserScopeSummary(connection.scopes);
+  const language = useSiteLanguage();
+  const text = messages[language];
+  const userScopeSummary = getUserScopeSummary(connection.scopes, language);
 
   useEffect(() => {
     if (confirming) {
@@ -154,10 +192,15 @@ function ConnectedAppRow({ connection }: { connection: ConnectionView }) {
         <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
           <Squares2X2Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-v2-fg-tertiary" />
           <div className="min-w-0 flex-1 space-y-1">
-            <h2 className="break-words text-base font-semibold">{connection.applicationName}</h2>
+            <h2 className="break-words text-base font-semibold">
+              <ForeignText>{connection.applicationName}</ForeignText>
+            </h2>
             <p className="break-words text-sm text-v2-fg-secondary">{userScopeSummary}</p>
             <p className="break-words text-xs text-v2-fg-tertiary tabular-nums">
-              {formatInstant(connection.connectedAt, { timeZone: displayTimeZone })} 연결 · {connection.lastUsedAt ? `마지막 사용 ${formatInstant(connection.lastUsedAt, { timeZone: displayTimeZone })}` : "아직 사용하지 않음"}
+              {text.connected(formatInstant(connection.connectedAt, { timeZone: displayTimeZone }))} ·{" "}
+              {connection.lastUsedAt
+                ? text.lastUsed(formatInstant(connection.lastUsedAt, { timeZone: displayTimeZone }))
+                : text.neverUsed}
             </p>
           </div>
           <Button
@@ -168,23 +211,34 @@ function ConnectedAppRow({ connection }: { connection: ConnectionView }) {
             disabled={isSubmitting || confirming}
             onClick={() => setConfirming(true)}
           >
-            <span className="sr-only">{connection.applicationName} </span>
-            연결 해제
+            <span className="sr-only">
+              <ForeignText>{connection.applicationName}</ForeignText>{" "}
+            </span>
+            {text.disconnect}
           </Button>
         </div>
         {confirming ? (
-          <fieldset ref={confirmationRef} tabIndex={-1} className="mt-v2-group-gap space-y-4 rounded-md bg-v2-inset p-4">
-            <legend className="sr-only">{`${connection.applicationName} 연결 해제 확인`}</legend>
-            <p className="break-keep text-sm">{connection.applicationName}에서 내 데이터에 더 이상 접근할 수 없어요.</p>
+          <fieldset
+            ref={confirmationRef}
+            tabIndex={-1}
+            className="mt-v2-group-gap space-y-4 rounded-md bg-v2-inset p-4"
+          >
+            <legend className="sr-only">
+              <ForeignText>{text.confirmLegend(connection.applicationName)}</ForeignText>
+            </legend>
+            <p className="break-keep text-sm">
+              <ForeignText>{connection.applicationName}</ForeignText>
+              {text.confirmNotice}
+            </p>
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" variant="text" disabled={isSubmitting} onClick={cancelConfirmation}>
-                취소
+                {text.cancel}
               </Button>
               <Form method="post">
                 <input type="hidden" name="intent" value="disconnect" />
                 <input type="hidden" name="grantId" value={connection.id} />
                 <Button type="submit" variant="danger" disabled={isSubmitting}>
-                  {isSubmitting ? "해제 중..." : "해제"}
+                  {isSubmitting ? text.disconnecting : text.confirm}
                 </Button>
               </Form>
             </div>

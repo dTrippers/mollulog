@@ -1,3 +1,4 @@
+import type { SiteLanguage } from "~/lib/site-language";
 import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import { getAccumulatedRelationshipExpForLevel } from "~/domain/relationship-level";
 import {
@@ -103,6 +104,27 @@ export const API_SCOPE_REGISTRY = {
 export type ApiScope = keyof typeof API_SCOPE_REGISTRY;
 export const API_SCOPES = Object.keys(API_SCOPE_REGISTRY) as ApiScope[];
 
+// The permission names of the screens that exist in English: a user's connected apps and data change history. The API
+// documents and the consent page are Korean.
+const ENGLISH_SCOPE_LABELS: Record<ApiScope, { developerLabel: string; userLabel: string }> = {
+  profile: { developerLabel: "Profile", userLabel: "View profile" },
+  "account:read": { developerLabel: "Read MolluLog account data", userLabel: "View MolluLog account data" },
+  "account:write": {
+    developerLabel: "Write MolluLog account data",
+    userLabel: "View and change MolluLog account data",
+  },
+  "goals:read": { developerLabel: "Read growth goals", userLabel: "View growth goals" },
+  "goals:write": { developerLabel: "Write growth goals", userLabel: "View and change growth goals" },
+  "students:read": { developerLabel: "Read students", userLabel: "View recruited students" },
+  "students:write": { developerLabel: "Write students", userLabel: "View and change recruited students" },
+};
+
+const ENGLISH_READ_WRITE_DEVELOPER_LABELS: Partial<Record<ApiScope, string>> = {
+  "account:write": "Read and write MolluLog account data",
+  "goals:write": "Read and write growth goals",
+  "students:write": "Read and write students",
+};
+
 /**
  * The data a key or an app can be given, one row per kind in the permission tables, with the scope that reads it and,
  * when the API can change it, the scope that writes it. A write scope includes its read scope. A legacy row stays so
@@ -204,13 +226,23 @@ export function documentedRouteScopes(routeScopes: readonly ApiScope[]): ApiScop
   return routeScopes.filter((scope) => !isLegacyScope(scope));
 }
 
-export function getDeveloperScopeLabels(scopes: readonly ApiScope[]): string[] {
+export function getDeveloperScopeLabels(scopes: readonly ApiScope[], language: SiteLanguage = "ko"): string[] {
   const normalized = normalizeApiScopes(scopes);
   return API_SCOPE_RESOURCES.flatMap((resource) => {
     if (resource.write && resource.readWriteDeveloperLabel && normalized.includes(resource.write)) {
-      return [resource.readWriteDeveloperLabel];
+      return [
+        language === "ko"
+          ? resource.readWriteDeveloperLabel
+          : (ENGLISH_READ_WRITE_DEVELOPER_LABELS[resource.write] ??
+            ENGLISH_SCOPE_LABELS[resource.write].developerLabel),
+      ];
     }
-    return normalized.includes(resource.read) ? [API_SCOPE_REGISTRY[resource.read].developerLabel] : [];
+    if (!normalized.includes(resource.read)) return [];
+    return [
+      language === "ko"
+        ? API_SCOPE_REGISTRY[resource.read].developerLabel
+        : ENGLISH_SCOPE_LABELS[resource.read].developerLabel,
+    ];
   });
 }
 
@@ -222,15 +254,16 @@ export function formatApiRequiredScopes(routeScopes: readonly ApiScope[]): strin
     : scopes.map((scope) => API_SCOPE_REGISTRY[scope].developerLabel).join(" 또는 ");
 }
 
-export function getDeveloperScopeSummary(scopes: readonly ApiScope[]): string {
-  return getDeveloperScopeLabels(scopes).join(" · ");
+export function getDeveloperScopeSummary(scopes: readonly ApiScope[], language: SiteLanguage = "ko"): string {
+  return getDeveloperScopeLabels(scopes, language).join(" · ");
 }
 
-export function getUserScopeSummary(scopes: readonly ApiScope[]): string {
+export function getUserScopeSummary(scopes: readonly ApiScope[], language: SiteLanguage = "ko"): string {
   const normalized = normalizeApiScopes(scopes);
+  const labels = language === "ko" ? API_SCOPE_REGISTRY : ENGLISH_SCOPE_LABELS;
   return API_SCOPE_RESOURCES.flatMap((resource) => {
-    if (resource.write && normalized.includes(resource.write)) return [API_SCOPE_REGISTRY[resource.write].userLabel];
-    return normalized.includes(resource.read) ? [API_SCOPE_REGISTRY[resource.read].userLabel] : [];
+    if (resource.write && normalized.includes(resource.write)) return [labels[resource.write].userLabel];
+    return normalized.includes(resource.read) ? [labels[resource.read].userLabel] : [];
   }).join(" · ");
 }
 

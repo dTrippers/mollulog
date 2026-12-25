@@ -91,9 +91,9 @@ describe("the browser tab title of a page", () => {
 
   it.each([
     ["/community", "피드"],
-    ["/data-history", "데이터 변경 이력"],
-    ["/connect/import/some-draft", "가져온 데이터 검토"],
-    ["/edit/passkey/some-key", "Passkey 관리"],
+    ["/scanner/resource", "게임 화면 인식기"],
+    ["/@sensei/pickups/edit/some-id", "모집 기록"],
+    ["/timelines/new", "공략/타임라인 작성"],
     ["/@sensei/raids/new", "기록 추가"],
   ])("is the English heading of %s", (pathname, heading) => {
     renderAt(pathname, <PageAsideHeader title={heading} />);

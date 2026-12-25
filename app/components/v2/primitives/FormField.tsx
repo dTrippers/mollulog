@@ -1,4 +1,8 @@
 import { type ReactNode, useId } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
+
+const messages = defineMessages({ ko: { required: "필수" }, en: { required: "Required" } });
 
 // What a control needs from its field, ready to spread: the id the label points at, the label's own id for a control
 // that is not a native input, the required and invalid states, and the ids of the hint and error text that describe it.
@@ -22,6 +26,7 @@ export type FormFieldProps = {
 
 // One labelled form field. The tag sits beside the label, the hint under it, and the error text under the control.
 export function FormField({ label, required = false, hint, error, children }: FormFieldProps) {
+  const text = messages[useSiteLanguage()];
   const id = useId();
   const labelId = `${id}-label`;
   const hintId = `${id}-hint`;
@@ -41,7 +46,7 @@ export function FormField({ label, required = false, hint, error, children }: Fo
               aria-hidden="true"
               className="inline-flex min-h-5 items-center rounded bg-v2-inset px-1.5 text-xs font-semibold whitespace-nowrap text-v2-fg-secondary"
             >
-              필수
+              {text.required}
             </span>
           ) : null}
         </div>

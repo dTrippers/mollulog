@@ -52,7 +52,10 @@ function queueDiscordConnectionVerification(
       connectionUid: connection.connectionUid,
       connectionVersion: connection.connectionVersion,
     }).catch((error) => {
-      console.error("[discord-oauth] failed to queue immediate connection verification", sanitizeErrorForLogging(error));
+      console.error(
+        "[discord-oauth] failed to queue immediate connection verification",
+        sanitizeErrorForLogging(error),
+      );
     }),
   );
 }
@@ -238,13 +241,13 @@ export async function handleDiscordOAuthCallback(
     const resolution = await resolveProviderAuthentication(env, "discord", discordUserId, ctx);
     if (resolution.kind === "authenticated") {
       setSignedInSession(session, resolution.sensei);
-      return redirectWithCookies(redirectTo(request) ?? `/@${resolution.sensei.username}`, [
+      return redirectWithCookies(redirectTo(request) ?? inLanguage(`/@${resolution.sensei.username}`), [
         await storage.commitSession(session),
       ]);
     }
 
     setPendingRegistrationSession(session, resolution.registration.uid);
-    return redirectWithCookies("/register", [await storage.commitSession(session)]);
+    return redirectWithCookies(inLanguage("/register"), [await storage.commitSession(session)]);
   } catch (error) {
     if (
       error instanceof DiscordIdentityAlreadyLinkedError ||

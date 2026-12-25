@@ -267,10 +267,10 @@ export async function handleProviderOAuthCallback(
     const resolution = await resolveProviderAuthentication(env, provider, providerUserId, ctx);
     if (resolution.kind === "authenticated") {
       setSignedInSession(session, resolution.sensei);
-      return respond(SIGNIN_SUCCESS_LOCATION);
+      return respond(inLanguage(SIGNIN_SUCCESS_LOCATION));
     }
     setPendingRegistrationSession(session, resolution.registration.uid);
-    return respond("/register");
+    return respond(inLanguage("/register"));
   } catch (error) {
     fail(error);
     // No Set-Cookie: a callback sent twice with the pre-callback cookie fails here (the provider refuses the
