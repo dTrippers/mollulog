@@ -1,5 +1,4 @@
-import { parseUtcTimestamp } from "~/lib/date-time";
-import dayjs from "~/lib/dayjs";
+import { formatInstant, parseUtcTimestamp, type TimeZoneId } from "~/lib/date-time";
 import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import type { SyncDraftStatus, SyncDraftType } from "~/models/sync-draft";
@@ -57,10 +56,10 @@ export function draftStatusLabel(status: SyncDraftStatus, language: SiteLanguage
   return messages[language].status[status];
 }
 
-/** "2026/11/09 14:20" in Korean standard time, so the server and the browser render the same text. */
-export function formatDraftTimestamp(value: string): string {
+/** "2026/11/09 14:20", in Korean standard time unless the page shows times in the viewer's time zone. */
+export function formatDraftTimestamp(value: string, timeZone: TimeZoneId = "Asia/Seoul"): string {
   const at = parseUtcTimestamp(value);
-  return at.isValid() ? dayjs(at).tz("Asia/Seoul").format("YYYY/MM/DD HH:mm") : "";
+  return at.isValid() ? formatInstant(value, { timeZone, format: "YYYY/MM/DD HH:mm" }) : "";
 }
 
 /** The entry's recognition confidence from its meta JSON, or null when it has none. */

@@ -68,7 +68,9 @@ const RANGE_PATTERNS: readonly [RegExp, (name: string, groups: string[]) => stri
   ],
   [
     /^(.+)은\(는\) 현재 성급 기준 0부터 (\d+) 사이만 입력할 수 있어요$/,
-    (name, [max]) => `${name} must be from 0 to ${max} at the current star level.`,
+    // A goal is checked against the star level of the goal, though the Korean message says the current one.
+    (name, [max]) =>
+      `${name} must be from 0 to ${max} at the ${name.startsWith("Target ") ? "target" : "current"} star level.`,
   ],
   [/^(.+)은\(는\) (\d+) 이상만 입력할 수 있어요$/, (name, [min]) => `${name} must be at least ${min}.`],
   [/^(.+)은\(는\) 정수만 입력할 수 있어요$/, (name) => `${name} must be a whole number.`],

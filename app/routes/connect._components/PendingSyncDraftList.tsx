@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { defineMessages } from "~/lib/messages";
 import type { SyncDraftSummary } from "~/models/sync-draft";
 import { ConnectStateMessage } from "./ConnectStateMessage";
@@ -18,6 +19,7 @@ export type PendingSyncDraft = SyncDraftSummary & { entryCount: number };
 export default function PendingSyncDraftList({ drafts }: { drafts: PendingSyncDraft[] }) {
   const language = useSiteLanguage();
   const text = messages[language];
+  const timeZone = useDisplayTimeZone();
 
   if (drafts.length === 0) {
     return (
@@ -44,7 +46,7 @@ export default function PendingSyncDraftList({ drafts }: { drafts: PendingSyncDr
               </p>
               <p className="mt-0.5 text-xs text-v2-fg-tertiary tabular-nums">
                 {[
-                  formatDraftTimestamp(draft.createdAt),
+                  formatDraftTimestamp(draft.createdAt, language === "en" ? timeZone : undefined),
                   syncDraftTypeLabel(draft.type, language),
                   syncDraftCountLabel(draft.type, draft.entryCount, language),
                 ]

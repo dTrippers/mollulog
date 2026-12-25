@@ -1,5 +1,5 @@
 import { ClockIcon, ExclamationCircleIcon } from "@heroicons/react/24/outline";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, redirect, useFetcher, useLoaderData, useNavigate, useNavigation, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
@@ -157,25 +157,36 @@ function HistoryContent() {
     parseSiteAddress(navigation.location.pathname).sitePath === "/data-history" &&
     !navigation.formData;
 
-  // The fetcher returns the page that follows the last one shown. It is added once, and a failed page is not added.
+  // The fetcher returns the page that follows the last one shown, or a page read again for its names. A page is shown
+  // once, and a failed page is not added.
   useEffect(() => {
     const page = fetcher.data;
     if (fetcher.state !== "idle" || !page || page.loadError) return;
-    setOlderPages((pages) =>
-      pages.some((entry) => entry.nextCursor === page.nextCursor && entry.events[0]?.id === page.events[0]?.id)
-        ? pages
-        : [...pages, page],
-    );
+    setOlderPages((pages) => {
+      const shown = pages.findIndex(
+        (entry) => entry.nextCursor === page.nextCursor && entry.events[0]?.id === page.events[0]?.id,
+      );
+      return shown < 0 ? [...pages, page] : pages.map((entry, index) => (index === shown ? page : entry));
+    });
   }, [fetcher.data, fetcher.state]);
 
   const loadingOlder = fetcher.state !== "idle";
   const olderFailed = fetcher.state === "idle" && Boolean(fetcher.data?.loadError);
-  const loadOlder = () => {
-    if (!nextCursor) return;
-    fetcher.load(`/data-history?${new URLSearchParams({ filter, cursor: nextCursor })}`);
+  const requestedCursor = useRef<string | null>(null);
+  const loadPage = (cursor: string | null) => {
+    if (!cursor) return;
+    requestedCursor.current = cursor;
+    fetcher.load(`/data-history?${new URLSearchParams({ filter, cursor })}`);
   };
+  const loadOlder = () => loadPage(nextCursor);
 
   const pages = [first, ...olderPages];
+  // Reads the pages without names again: the first page with the route, an older one by the cursor that led to it.
+  const retryNames = () => {
+    if (first.namesFailed) revalidator.revalidate();
+    const older = olderPages.findIndex((page) => page.namesFailed);
+    if (older >= 0) loadPage(pages[older].nextCursor);
+  };
   const events = pages.flatMap((page) => page.events);
   const studentsByUid = Object.assign({}, ...pages.map((page) => page.studentsByUid)) as Record<string, GameText>;
   const itemNamesByUid = Object.assign({}, ...pages.map((page) => page.itemNamesByUid)) as Record<string, GameText>;
@@ -204,7 +215,7 @@ function HistoryContent() {
           </ToggleChip>
         ))}
       </fieldset>
-      {namesFailed ? <NamesUnavailableNotice /> : null}
+      {namesFailed ? <NamesUnavailableNotice onRetry={retryNames} retrying={loadingOlder} /> : null}
       {switchingFilter ? (
         <HistorySkeleton />
       ) : first.loadError ? (
@@ -244,7 +255,7 @@ function HistoryContent() {
                 tone="danger"
                 boxed
                 action={
-                  <Button type="button" size="sm" onClick={loadOlder}>
+                  <Button type="button" size="sm" onClick={() => loadPage(requestedCursor.current ?? nextCursor)}>
                     {t.retry}
                   </Button>
                 }

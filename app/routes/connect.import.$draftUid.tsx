@@ -7,6 +7,7 @@ import { LoadFailureState } from "~/components/v2/features/students/LoadFailureS
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import {
   parseStudentStateDraftValue,
@@ -20,9 +21,9 @@ import {
 } from "~/domain/student-state";
 import {
   isStaleStudentStateRequestError,
-  staleStudentStateMessage,
   StudentStateMergeConflictError,
   SyncDraftStudentStateValidationError,
+  staleStudentStateMessage,
 } from "~/domain/student-state-errors";
 import { studentStateMessage } from "~/domain/student-state-messages";
 import { createAnalyticsEventsCookie } from "~/lib/analytics-redirect.server";
@@ -344,10 +345,11 @@ export default function ConnectDraftDetailPage() {
 
 function DraftMeta({ draft }: { draft: SyncDraft }) {
   const language = useSiteLanguage();
+  const timeZone = useDisplayTimeZone();
   const source = draft.toolName
     ? syncDraftToolName(draft.toolName, language)
     : syncDraftTypeLabel(draft.type, language);
-  const timestamp = formatDraftTimestamp(draft.createdAt);
+  const timestamp = formatDraftTimestamp(draft.createdAt, language === "en" ? timeZone : undefined);
   return (
     <>
       <span>

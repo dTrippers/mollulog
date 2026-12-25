@@ -28,6 +28,14 @@ describe("importer and review messages on the English site", () => {
     ["EX 스킬은 1~5 사이로 입력해주세요.", "EX Skill must be between 1 and 5."],
     ["목표 레벨은(는) 1부터 90 사이만 입력할 수 있어요", "Target Level must be from 1 to 90."],
     ["인연 랭크은(는) 정수만 입력할 수 있어요", "Relationship Rank must be a whole number."],
+    [
+      "고유무기 레벨은(는) 현재 성급 기준 0부터 30 사이만 입력할 수 있어요",
+      "Exclusive Weapon level must be from 0 to 30 at the current star level.",
+    ],
+    [
+      "목표 고유무기 레벨은(는) 현재 성급 기준 0부터 30 사이만 입력할 수 있어요",
+      "Target Exclusive Weapon level must be from 0 to 30 at the target star level.",
+    ],
   ])("translates the range message %s", (korean, english) => {
     expect(studentStateMessage(korean, "en", FALLBACK)).toBe(english);
   });
