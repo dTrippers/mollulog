@@ -228,9 +228,17 @@ export function RaidRecordForm({
     () => (mode.kind === "new" ? mode.seasonsByServer[server].filter((option) => option.raidType === raidType) : []),
     [mode, server, raidType],
   );
-  const [season, setSeason] = useState<RaidSeasonSelectOption | null>(() =>
+  const [chosenSeason, setChosenSeason] = useState<RaidSeasonSelectOption | null>(() =>
     mode.kind === "new" ? defaultSeason(mode.seasonsByServer[mode.initialServer], mode.initialRaidType) : mode.season,
   );
+  // The boss comes from the latest read, so a name that could not be read shows once it can.
+  const latestSeason =
+    mode.kind === "new"
+      ? mode.seasonsByServer[server].find(
+          (option) => option.raidType === chosenSeason?.raidType && option.seasonIndex === chosenSeason.seasonIndex,
+        )
+      : mode.season;
+  const season = chosenSeason && { ...chosenSeason, boss: latestSeason?.boss ?? chosenSeason.boss };
   const [scores, setScores] = useState<ScoreDraft>(() =>
     mode.kind === "edit" ? Object.fromEntries(mode.record.scores.map((entry) => [entry.defenseType, entry.score])) : {},
   );
@@ -259,7 +267,7 @@ export function RaidRecordForm({
     activeDefenseType && defenseTypes.includes(activeDefenseType) ? activeDefenseType : (defenseTypes[0] ?? null);
 
   const chooseSeason = (next: RaidSeasonSelectOption | null) => {
-    setSeason(next);
+    setChosenSeason(next);
     setScores({});
     setTotalScore(null);
     if (!scoreModeChosen) setScoreMode(initialScoreMode(next));

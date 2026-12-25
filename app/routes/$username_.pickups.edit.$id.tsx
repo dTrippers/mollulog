@@ -312,7 +312,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     }
 
     const names = groupTimelineContents.map((content) => naming.content(content));
-    // Only the English site marks the language of each run and matches the Korean names too.
+    // Only the English site marks the language of each run and matches the Japanese and Korean names too.
     const nameSegments: ContentNameSegments | undefined =
       language === "ko"
         ? undefined
@@ -331,6 +331,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
             nameSegments,
             searchText: [
               ...groupTimelineContents.map((content) => content.name),
+              ...names.flatMap(({ japaneseName }) => japaneseName ?? []),
               ...students.flatMap((student) => student?.altNames ?? []),
             ].join(" "),
           }

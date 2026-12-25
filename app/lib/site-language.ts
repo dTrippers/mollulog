@@ -109,7 +109,8 @@ export function localizedPath(sitePath: string, language: SiteLanguage): string 
 /** Whether the screen at a site path exists in the language. Every screen exists in Korean. */
 export function isSitePathReady(sitePath: string, language: SiteLanguage): boolean {
   if (language === DEFAULT_SITE_LANGUAGE) return true;
-  const path = withoutTrailingSlash(sitePath);
+  // A link can carry the at sign of a username encoded. The router reads both as the same address.
+  const path = withoutTrailingSlash(sitePath).replace(/^\/%40/, "/@");
   return englishSitePath.test(path) && !UNTRANSLATED_SITE_PATHS.has(path);
 }
 

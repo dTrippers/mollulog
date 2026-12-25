@@ -229,6 +229,7 @@ const englishRaidBossNamesQuery = graphql(`
       nodes {
         uid
         localizedName(languages: [en, ja]) { language value }
+        japaneseName: localizedName(languages: [ja]) { language value }
       }
     }
   }
@@ -236,26 +237,30 @@ const englishRaidBossNamesQuery = graphql(`
 
 /**
  * The boss names of the English site, keyed by boss uid: BAQL's official English name, else the Japanese one, and null
- * with neither. Every boss BAQL has, also under the uid the site normalizes it to.
+ * with neither. Search also finds a boss by `japaneseName`. Every boss BAQL has, also under the uid the site normalizes it to.
  */
 export async function getEnglishRaidBossNames(
   env: Env,
   forceRefresh = false,
-): Promise<{ uid: string; name: GameText | null }[]> {
+): Promise<{ uid: string; name: GameText | null; japaneseName: string | null }[]> {
   const fetchNames = async () => {
     const { data, error } = await runQuery(englishRaidBossNamesQuery, {});
     if (error || !data) {
       throw error ?? "failed to fetch raid boss names";
     }
-    return data.raidBosses.nodes.map(({ uid, localizedName }) => ({ uid, name: toGameText(localizedName, "en") }));
+    return data.raidBosses.nodes.map(({ uid, localizedName, japaneseName }) => ({
+      uid,
+      name: toGameText(localizedName, "en"),
+      japaneseName: japaneseName?.value.trim() || null,
+    }));
   };
-  const key = cacheKey("source", "raid-boss-name", 1, "all:en");
+  const key = cacheKey("source", "raid-boss-name", 2, "all:en");
   const bosses = await fetchSourceCached(env, key, fetchNames, forceRefresh, { rejectOnForcedRefresh: true });
   // Some schedules name a boss by another uid than this list does, so its name is found under both.
   const uids = new Set(bosses.map(({ uid }) => uid));
-  const aliases = bosses.flatMap(({ uid, name }) => {
-    const siteUid = normalizeBossUid(uid);
-    return siteUid && !uids.has(siteUid) ? [{ uid: siteUid, name }] : [];
+  const aliases = bosses.flatMap((boss) => {
+    const siteUid = normalizeBossUid(boss.uid);
+    return siteUid && !uids.has(siteUid) ? [{ ...boss, uid: siteUid }] : [];
   });
   return [...bosses, ...aliases];
 }

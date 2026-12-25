@@ -34,12 +34,12 @@ const messages = defineMessages({
 });
 
 // Korean names match as they are typed, letter by letter. English names match without regard to case, and by the
-// Korean name too.
+// Japanese and Korean names too.
 export function matchesRaidBossName(boss: RaidSeasonSelectOption["boss"], query: string): boolean {
-  const names = [boss.name, boss.koreanName].filter((name): name is string => Boolean(name));
+  const names = [boss.name, ...(boss.searchNames ?? [])].filter((name): name is string => Boolean(name));
   if (names.some((name) => hangul.search(name, query) >= 0)) return true;
-  // A Korean name beside the shown one means the shown one is English.
-  return boss.koreanName !== undefined && (boss.name?.toLowerCase().includes(query.toLowerCase()) ?? false);
+  // Other names beside the shown one mean the page is English.
+  return boss.searchNames !== undefined && (boss.name?.toLowerCase().includes(query.toLowerCase()) ?? false);
 }
 
 // The season of a new record: started seasons of the server and raid type, newest first, searchable by number or boss.

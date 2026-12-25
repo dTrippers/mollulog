@@ -96,7 +96,11 @@ beforeEach(() => {
     const operation = query.definitions[0].name?.value;
     if (operation === failing) return { error: new Error(`${operation} failed`) };
     if (operation === "EnglishRaidBossNames") {
-      return { data: { raidBosses: { nodes: [{ uid: "binah", localizedName: text("Binah") }] } } };
+      return {
+        data: {
+          raidBosses: { nodes: [{ uid: "binah", localizedName: text("Binah"), japaneseName: text("ビナー", "ja") }] },
+        },
+      };
     }
     if (operation === "StudentDirectory") {
       return {

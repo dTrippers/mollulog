@@ -127,6 +127,7 @@ describe("screens that exist in English", () => {
     for (const path of [
       "/@sensei/pickups",
       "/@sensei/pickups/",
+      "/%40sensei/pickups",
       "/@sensei/pickups/edit/new",
       "/@sensei/pickups/edit/some-record",
       "/@sensei/raids",

@@ -20,6 +20,7 @@ import { isInstantBefore, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
 import type { SiteLanguage } from "~/lib/site-language";
+import { getEnglishRaidBossNames } from "~/models/raid";
 import {
   getRaidRecordRecruitedSnapshots,
   getRaidRecordSeasons,
@@ -29,7 +30,6 @@ import {
 import { findNumberedForecastRaidSeason } from "~/models/raid-season.server";
 import { getAllStudents } from "~/models/student";
 import { getEnglishStudentSearchNames } from "~/models/student-directory";
-import { loadRaidBossNamingOrUnavailable } from "~/views/raid-names";
 
 // What a list row, a table row, and the detail header show about a season.
 export type RaidRecordSeasonView = {
@@ -38,8 +38,8 @@ export type RaidRecordSeasonView = {
   seasonIndex: number;
   counterpartSeasonIndex: number | null;
   // On the English site `name` is the English name, `nameLanguage` is set when it is in another language, and
-  // `koreanName` is what search also matches.
-  boss: { uid: string; name: string | null; nameLanguage?: GameTextLanguage; koreanName?: string };
+  // `searchNames` are the Japanese and Korean names, which search also matches.
+  boss: { uid: string; name: string | null; nameLanguage?: GameTextLanguage; searchNames?: string[] };
   terrain: RaidRecordSeason["terrain"];
   startAt: UtcIsoString;
   endAt: UtcIsoString | null;
@@ -170,19 +170,35 @@ function seasonKey(raidType: string, seasonIndex: number) {
 /** Puts the boss names of the page's language on season views. `unavailable` tells that the read of them failed. */
 export async function loadRaidRecordBossNaming(env: Env, language: SiteLanguage, ctx?: ExecutionContext) {
   let unavailable = false;
-  const naming = await loadRaidBossNamingOrUnavailable(env, language, (error) => {
-    unavailable = true;
-    getLogger(env, ctx, { operation: "loadRaidRecordBossNaming" }).error(
-      "Failed to load English raid boss names",
-      error,
-    );
-  });
+  const bosses =
+    language === "ko"
+      ? null
+      : await getEnglishRaidBossNames(env).catch((error: unknown) => {
+          unavailable = true;
+          getLogger(env, ctx, { operation: "loadRaidRecordBossNaming" }).error(
+            "Failed to load English raid boss names",
+            error,
+          );
+          return null;
+        });
+  const names = new Map(bosses?.map((boss) => [boss.uid, boss]));
   return {
     unavailable,
     name<Season extends Pick<RaidRecordSeasonView, "boss">>(season: Season): Season {
       if (language === "ko") return season;
-      const { raidBoss } = naming({ raidBoss: season.boss });
-      return { ...season, boss: { ...raidBoss, koreanName: season.boss.name ?? undefined } };
+      const { uid, name: koreanName } = season.boss;
+      const english = names.get(uid);
+      const name = english?.name ?? null;
+      const nameLanguage = gameTextLang(name);
+      return {
+        ...season,
+        boss: {
+          uid,
+          name: unavailable ? NAME_UNAVAILABLE : gameTextValue(name),
+          ...(nameLanguage ? { nameLanguage } : {}),
+          searchNames: [english?.japaneseName, koreanName].filter((value): value is string => Boolean(value)),
+        },
+      };
     },
   };
 }
