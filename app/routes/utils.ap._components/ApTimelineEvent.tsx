@@ -12,6 +12,7 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import dayjs from "~/lib/dayjs";
 import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { cn } from "~/lib/utils";
 import { eventIconImageUrls } from "~/models/assets";
 import PlannerEventThumbnail from "~/components/features/planner/PlannerEventThumbnail";
 import { AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES } from "./ap-charge-overlap";
@@ -96,7 +97,7 @@ const messages = defineMessages({
     natural: "Natural recovery",
     cafe: "Cafe",
     dailyTasks: (days: number) => `Daily Tasks (${days} ${days === 1 ? "day" : "days"})`,
-    apPackage: "2-Week AP Package",
+    apPackage: "2-Week AP Pack",
     apCharge: "AP refills",
     tactical: "Tactical Challenge AP",
     needed: "Needed",
@@ -128,7 +129,7 @@ const messages = defineMessages({
     overlapTitle: "Can't apply a refill because it overlaps an AP refill exception.",
     overlapLink: "Edit the existing exception in the Pyroxene Planner.",
     noRefill: "There are no further AP refills to suggest.",
-    untilEnd: "Until the end:",
+    untilEnd: "By event end:",
     resultUnavailable: "Couldn't calculate the result.",
     ongoingWithToday:
       "Excludes the AP you hold now and today's Daily Tasks, and assumes you have not yet done today's AP refills or Tactical Challenge AP purchases.",
@@ -418,7 +419,13 @@ export default function ApTimelineEvent({
               showSurfaceUntilLoaded
               className="md:size-12"
             />
-            <div className="flex min-w-0 flex-1 items-start justify-between gap-2 sm:items-center">
+            {/* The English button is too wide to share a phone's line with the name. */}
+            <div
+              className={cn(
+                "flex min-w-0 flex-1 items-start justify-between gap-2 sm:items-center",
+                language === "en" && "max-sm:flex-col",
+              )}
+            >
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap gap-x-1.5 text-xs text-muted-foreground">
                   <span className="whitespace-nowrap">

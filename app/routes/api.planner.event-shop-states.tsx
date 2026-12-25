@@ -47,6 +47,10 @@ export type EventShopPlanDisplayCatalog = {
   shopItemNamesByUid: Record<string, string>;
   resourceNamesByUid: Record<string, string>;
   bonusResourceNamesByUid: Record<string, string>;
+  /** Every currency with bonus students, also one without a name. */
+  bonusResourceUids: string[];
+  /** English only: a failed read of the names, so an entry without a name is not taken for one the game does not name. */
+  namesUnavailable?: boolean;
   stageLabelsByUid: Record<string, string>;
   sweepStageUids: string[];
   studentNamesByUid: Record<string, string>;
@@ -187,6 +191,7 @@ function getEventShopPlanDisplayCatalog(
     shopItemNamesByUid,
     resourceNamesByUid,
     bonusResourceNamesByUid,
+    bonusResourceUids: [...new Set(content.eventRewardBonus.map(({ uid }) => uid))],
     stageLabelsByUid,
     sweepStageUids: content.stages.filter(({ difficulty }) => difficulty === 1).map(({ uid }) => uid),
     studentNamesByUid,
@@ -253,7 +258,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
 
   const logger = getLogger(env, ctx, { route: "api.planner.event-shop-states" });
   const onNameError = (error: unknown) => logger.error("Failed to read planner names", error);
-  const { namer } = await loadPlannerNamer(env, language, onNameError);
+  const { namer, namesUnavailable: plannerNamesUnavailable } = await loadPlannerNamer(env, language, onNameError);
 
   const identities = await Promise.all(
     events.map(async (event) => {
@@ -271,18 +276,19 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
           const shopContent = await getEventShopContent(env, event.timelineUid, false, ctx);
           if (shopContent) {
             let resource: CatalogNaming["resource"] = (_, koreanName) => koreanName;
+            let namesUnavailable = plannerNamesUnavailable;
             if (language === "en") {
               const names = await getEnglishEventShopResourceNames(env, event.timelineUid, ctx).catch((error) => {
                 onNameError(error);
+                namesUnavailable = true;
                 return new Map<string, string>();
               });
               resource = (resourceUid) => names.get(resourceUid);
             }
-            displayCatalog = getEventShopPlanDisplayCatalog(shopContent, {
-              language,
-              resource,
-              student: namer.student,
-            });
+            displayCatalog = {
+              ...getEventShopPlanDisplayCatalog(shopContent, { language, resource, student: namer.student }),
+              ...(namesUnavailable ? { namesUnavailable } : {}),
+            };
             if (recruitedStudentUids !== null) {
               defaultState = createDefaultEventShopState(shopContent.stages, recruitedStudentUids);
             }

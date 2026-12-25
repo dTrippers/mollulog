@@ -690,7 +690,7 @@ export default function PlannerCalendar({
     (calendarResources[selectedDate]?.changes.length ?? 0) > 0 ? (
       <span className="inline-flex" data-planner-focus-key="planner-calculation-method">
         <Button
-          text={t.calculationMethod}
+          text={t.calculationMethodAction}
           icon={QuestionMarkCircleIcon}
           size="xs"
           variant="default"

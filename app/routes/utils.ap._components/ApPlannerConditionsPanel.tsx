@@ -42,11 +42,11 @@ const messages = defineMessages({
     tactical: "Tactical Challenge AP",
     noPurchase: "Not buying",
     tacticalSummary: (count: number, ap: number) => `${count} a day · ${ap} AP`,
-    apPackage: "2-Week AP Package",
+    apPackage: "2-Week AP Pack",
     pyroxenePlanner: "Pyroxene Planner",
     dailyRefill: "Daily AP Refills",
     refillSummary: (count: number, pyroxene: string, exceptions: number) =>
-      `${count} · ${pyroxene} Pyroxene a day${exceptions > 0 ? ` · ${exceptions} ${exceptions === 1 ? "exception" : "exceptions"}` : ""}`,
+      `${count} a day · ${pyroxene} Pyroxenes a day${exceptions > 0 ? ` · ${exceptions} ${exceptions === 1 ? "exception" : "exceptions"}` : ""}`,
     loading: "Loading your play settings",
     loadFailed: "Couldn't load your play settings.",
   },

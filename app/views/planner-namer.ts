@@ -37,16 +37,22 @@ export async function loadPlannerNamer(
   if (language === "ko") return { namer: KOREAN_PLANNER_NAMER, namesUnavailable: false };
 
   const reader = createEnglishNameReader(env);
-  const [contentResult, studentResult] = await Promise.allSettled([reader.everyNamer(), reader.students()]);
-  const nameContent = contentResult.status === "fulfilled" ? contentResult.value : null;
-  const students = studentResult.status === "fulfilled" ? studentResult.value : null;
-  if (contentResult.status === "rejected") onError(contentResult.reason);
-  if (studentResult.status === "rejected") onError(studentResult.reason);
+  let namesUnavailable = false;
+  const onSourceError = (error: unknown) => {
+    namesUnavailable = true;
+    onError(error);
+  };
+  const [nameContent, students] = await Promise.all([
+    reader.everyNamer(onSourceError),
+    reader.students().catch((error) => {
+      onSourceError(error);
+      return null;
+    }),
+  ]);
 
   return {
     namer: {
       content: (row) => {
-        if (!nameContent) return NAME_UNAVAILABLE;
         const segments = nameContent({
           contentType: row.contentType,
           contentUid: row.contentUid,
@@ -59,6 +65,6 @@ export async function loadPlannerNamer(
       student: (studentUid, koreanName) =>
         students ? englishStudentName(studentUid, koreanName, students).studentName : NAME_UNAVAILABLE,
     },
-    namesUnavailable: !nameContent || !students,
+    namesUnavailable,
   };
 }

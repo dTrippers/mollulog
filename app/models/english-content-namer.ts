@@ -64,12 +64,24 @@ export function createEnglishNameReader(env: Env) {
   });
   const students = once(() => getEnglishStudentNamesByUid(env));
 
-  async function load(sources: ReadonlySet<EnglishContentNameSource>, withRaidSchedules: boolean) {
+  async function load(
+    sources: ReadonlySet<EnglishContentNameSource>,
+    withRaidSchedules: boolean,
+    // With it, a source that fails leaves only its own names out. Without it, the failure is the caller's.
+    onSourceError?: (error: unknown) => void,
+  ) {
+    const read = <T>(source: () => Promise<T>): Promise<T | null> =>
+      onSourceError
+        ? source().catch((error) => {
+            onSourceError(error);
+            return null;
+          })
+        : source();
     const [names, volumes, bosses, scheduleBosses] = await Promise.all([
-      sources.has("timeline") ? timeline() : null,
-      sources.has("mainStories") ? mainStories() : null,
-      sources.has("raids") ? raidBosses() : null,
-      withRaidSchedules ? raidScheduleBosses() : null,
+      sources.has("timeline") ? read(timeline) : null,
+      sources.has("mainStories") ? read(mainStories) : null,
+      sources.has("raids") ? read(raidBosses) : null,
+      withRaidSchedules ? read(raidScheduleBosses) : null,
     ]);
     const content: EnglishContentNameSources = {
       events: new Map(names?.events.map(({ uid, name }) => [uid, name])),
@@ -98,7 +110,7 @@ export function createEnglishNameReader(env: Env) {
       );
     },
     /** Names any row: every source is read at once, for a screen whose rows are still being read. */
-    everyNamer: () => load(EVERY_SOURCE, true),
+    everyNamer: (onSourceError?: (error: unknown) => void) => load(EVERY_SOURCE, true, onSourceError),
   };
 }
 

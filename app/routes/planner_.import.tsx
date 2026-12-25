@@ -274,9 +274,9 @@ const messages = defineMessages({
     savedCheckingCleanup: "Saved to your account. Checking the cleanup of the browser plan.",
     recordUnverified: "Couldn't check the signed-out income and spending plan.",
     buyRecord: "Pyroxene Purchase",
-    monthlyFull: "Pyroxene Package",
-    monthlyHalf: "Half Pyroxene Package",
-    apPackage: "AP Package",
+    monthlyFull: "Monthly Pyroxene Pack",
+    monthlyHalf: "Half Monthly Pyroxene Pack",
+    apPackage: "2-Week AP Pack",
     attendanceStart: "Attendance Start",
     otherIncome: "Other Income",
     guestSource: "Saved While Signed Out",
@@ -293,7 +293,7 @@ const messages = defineMessages({
     pyroxenePlanner: "Pyroxene Planner",
     fullPlanner: "Full Planner",
     backTo: (title: string) => `Back to ${title}`,
-    saving: "Saving...",
+    saving: "Saving…",
     save: "Save selection",
     title: "Import Data",
     description: "Compare what you saved while signed out with what your account has, and choose what to save.",
@@ -367,7 +367,7 @@ const messages = defineMessages({
     noGuestResources: "The new signed-out plan has no resources.",
     noLegacyResources: "The old version has no saved resources.",
     resourceLegend: "Value to use as current resources",
-    pyroxene: "Pyroxene",
+    pyroxene: "Pyroxenes",
     tenTicket: "10-Recruitment Ticket",
     oneTicket: "1-Recruitment Ticket",
     pyroxeneAmount: (value: string) => value,
@@ -375,7 +375,7 @@ const messages = defineMessages({
     enteredAt: (time: string) => `Entered ${time}`,
     pickupChances: { average: "Average (No Pity)", average_pity: "Average", ceil: "Pity" },
     raidTiers: { platinum: "Platinum", gold: "Gold", silver: "Silver", bronze: "Bronze" },
-    tacticalLevels: { in10: "Top 10", in100: "Top 100", in200: "Top 200", over200: "Below 200" },
+    tacticalLevels: { in10: "Top 10", in100: "Top 100", in200: "Top 200", over200: "201+" },
     recruitmentGoal: (chance: string) => `Recruitment goal · ${chance}`,
     rankSummary: (raid: string, tactical: string) => `Total Assault ${raid} · Tactical Challenge ${tactical}`,
     chargeSummary: (charges: number, timeline: number) => `AP refills: ${charges} · Timeline items shown: ${timeline}`,
@@ -402,7 +402,7 @@ const messages = defineMessages({
     onlyOtherStudents: (count: number) => `No event bonus students · ${count} selected without a bonus`,
     otherStudents: (count: number) => `${count} selected without an event bonus`,
     unknownShopItem: "Couldn't check the shop item's name",
-    dailyPurchase: (quantity: string, days: string) => `${quantity} a day · days: ${days}`,
+    dailyPurchase: (quantity: string, days: string) => `${quantity} a day · ${days} ${days === "1" ? "day" : "days"}`,
     purchaseCount: (quantity: string) => `×${quantity}`,
     unknownResource: "Couldn't check the resource's name",
     unknownTargetResource: "Couldn't check the target resource's name",
@@ -1438,6 +1438,9 @@ export default function UnifiedGuestPlannerImportPage() {
     () => sources.flatMap((source) => guestPlannerEventShopPlans(source.envelope).map((plan) => ({ source, plan }))),
     [sources],
   );
+  const shopNamesUnavailable = Boolean(
+    comparisonResponse?.states.some((row) => row.status === "available" && row.displayCatalog?.namesUnavailable),
+  );
   const defaultShopPlanKeys = useMemo(() => {
     if (!comparisonResponse?.success) return new Set<string>();
     return new Set(
@@ -1694,7 +1697,14 @@ export default function UnifiedGuestPlannerImportPage() {
   return (
     <Page title={t.title} description={t.description} backward={back} contentWidth="full">
       <div className="space-y-5 lg:max-w-4xl">
-        {account.namesUnavailable ? <NamesUnavailableNotice /> : null}
+        {account.namesUnavailable ? (
+          <NamesUnavailableNotice />
+        ) : shopNamesUnavailable ? (
+          <NamesUnavailableNotice
+            retrying={isComparing}
+            onRetry={() => setCompareAttempt((attempt) => attempt + 1)}
+          />
+        ) : null}
         {snapshotStatus === "memory" && (
           <Callout
             tone="warning"
@@ -2451,7 +2461,7 @@ function getPlanReviewSections(
   );
   const bonusItems = [
     ...new Set([
-      ...Object.keys(catalog?.bonusResourceNamesByUid ?? {}),
+      ...(catalog?.bonusResourceUids ?? []),
       ...Object.keys(state.selectedBonusStudentUidsByItem),
     ]),
   ];
@@ -2524,7 +2534,7 @@ function EventShopPlanSummary({
         <span className="font-medium text-foreground">{title}</span>
         <span className="ml-2 text-xs text-muted-foreground">{t.planCounts(itemCount, stageCount, currencyCount)}</span>
       </summary>
-      {!catalog && <p className="mt-2 text-xs text-muted-foreground">{t.catalogUnavailable}</p>}
+      {(!catalog || catalog.namesUnavailable) && <p className="mt-2 text-xs text-muted-foreground">{t.catalogUnavailable}</p>}
       <div className="mt-3 space-y-3 text-sm">
         {sections.map((section) => (
           <SummaryList key={section.title} title={section.title} lines={section.lines} empty={t.nothingEntered} />

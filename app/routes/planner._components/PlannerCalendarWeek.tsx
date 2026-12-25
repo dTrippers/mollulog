@@ -45,7 +45,7 @@ const resourceLabels = defineMessages({
     oneTimeTicket: RESOURCE_PRESENTATION.oneTimeTicket.label,
     tenTimeTicket: RESOURCE_PRESENTATION.tenTimeTicket.label,
   },
-  en: { pyroxene: "Pyroxene", oneTimeTicket: "1-Recruitment Ticket", tenTimeTicket: "10-Recruitment Ticket" },
+  en: { pyroxene: "Pyroxenes", oneTimeTicket: "1-Recruitment Ticket", tenTimeTicket: "10-Recruitment Ticket" },
 });
 
 export function resourceLabel(key: keyof typeof RESOURCE_PRESENTATION, language: SiteLanguage): string {
@@ -211,7 +211,7 @@ function PlannerRecruitmentAvatars({ students }: { students: ReturnType<typeof u
       {visibleStudents.map((student, index) => (
         <HoverTooltip
           key={student.uid}
-          content={student.name}
+          content={<ForeignText>{student.name}</ForeignText>}
           className={`inline-flex shrink-0 ${index > 0 ? "-ml-1.5" : ""}`}
         >
           <StudentPortrait

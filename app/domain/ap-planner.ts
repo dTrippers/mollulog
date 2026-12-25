@@ -43,14 +43,14 @@ const messages = defineMessages({
     startStockpile: "Start stockpiling AP · Stay out of the game until your login time",
     naturalFull: (maxAp: number) => `Natural recovery stops at your max of ${maxAp} AP`,
     natural: (ap: string) => `About ${ap} AP from natural recovery`,
-    apPackage: (ap: string, overflow: string) => `Log in to receive +${ap} AP from the 2-Week AP Package${overflow}`,
+    apPackage: (ap: string, overflow: string) => `Log in to receive +${ap} AP from the 2-Week AP Pack${overflow}`,
     accessTime: "Login time",
     claimCafe: (ap: string, alreadyLoggedIn: boolean, overflow: string) =>
       `${alreadyLoggedIn ? "Collect" : "Log in and collect"} ${ap} cafe AP${overflow}`,
     claimCafeLater: (limit: number, ap: string) =>
-      `You hold ${limit} AP, so collect the ${ap} cafe AP after spending AP`,
+      `You're holding ${limit} AP, so collect the ${ap} cafe AP after spending AP`,
     refills: (count: number) => `${count} AP ${count === 1 ? "refill" : "refills"}`,
-    tacticalPurchase: (ap: string) => `buy ${ap} Tactical Challenge AP`,
+    tacticalPurchase: (ap: string) => `Tactical Challenge purchase (${ap} AP)`,
     afterAccess: (actions: string, until: string) => `While spending AP: ${actions} (before ${until})`,
     mailbox: (ap: string, limit: number, until: string) =>
       `After spending AP, claim ${ap} AP from the mailbox (only if you stay within ${limit} AP · by ${until})`,

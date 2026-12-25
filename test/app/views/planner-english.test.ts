@@ -11,7 +11,7 @@ import {
 } from "~/routes/planner_.import";
 import { loadPlannerNamer } from "~/views/planner-namer";
 
-const mockEveryNamer = jest.fn<() => Promise<unknown>>();
+const mockEveryNamer = jest.fn<(onSourceError: (error: unknown) => void) => Promise<unknown>>();
 const mockStudents = jest.fn<() => Promise<unknown>>();
 jest.mock("~/models/english-content-namer", () => ({
   createEnglishNameReader: () => ({ everyNamer: mockEveryNamer, students: mockStudents }),
@@ -60,7 +60,10 @@ describe("planner names", () => {
 
   it("says that names could not be read instead of showing Korean ones", async () => {
     const error = new Error("failed");
-    mockEveryNamer.mockRejectedValue(error);
+    mockEveryNamer.mockImplementation(async (onSourceError) => {
+      onSourceError(error);
+      return () => ["Name unavailable"];
+    });
     mockStudents.mockRejectedValue(error);
     const onError = jest.fn();
 

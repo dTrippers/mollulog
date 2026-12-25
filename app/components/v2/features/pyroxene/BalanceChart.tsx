@@ -37,10 +37,10 @@ const messages = defineMessages({
     label: "날짜별 예상 청휘석 그래프. 자세한 값은 아래 일정에 있어요.",
   },
   en: {
-    pyroxene: (amount: string) => `Pyroxene ${amount}`,
+    pyroxene: (amount: string) => `Pyroxenes: ${amount}`,
     range: (low: string, high: string) => `Likely range (80%) ${low} ~ ${high}`,
     empty: "There is no schedule to chart yet",
-    label: "Chart of the expected Pyroxene by date. The exact values are in the schedule below.",
+    label: "Chart of expected Pyroxenes by date. The exact values are in the schedule below.",
   },
 });
 

@@ -11,7 +11,7 @@ const ENGLISH_SOURCE_LABELS: Record<TimelineSourceType, string> = {
   buy: "Pyroxene Purchase",
   package_onetime: "Package (First Payout)",
   package_daily: "Package (Daily)",
-  package_ap: "AP Package",
+  package_ap: "2-Week AP Pack",
   daily_mission: "Daily Tasks",
   weekly_mission: "Weekly Tasks",
   ap_charge: "AP Refill",
@@ -30,9 +30,9 @@ export function pyroxeneSourceLabelText(type: TimelineSourceType, language: Site
 }
 
 const ENGLISH_PACKAGE_NAMES: Record<string, string> = {
-  "하프 패키지": "Half Pyroxene Package",
-  "청휘석 패키지": "Pyroxene Package",
-  "AP 패키지": "AP Package",
+  "하프 패키지": "Half Monthly Pyroxene Pack",
+  "청휘석 패키지": "Monthly Pyroxene Pack",
+  "AP 패키지": "2-Week AP Pack",
 };
 
 /** A package's name as records store it, without the suffix of the payout. */

@@ -30,9 +30,9 @@ const messages = defineMessages({
     maxAp: (ap: number) => `Max AP ${ap}`,
     storageMax: (storage: string) => `Stores up to ${storage}`,
     perHour: (ap: string) => `About ${ap} AP per hour`,
-    tacticalHelp: "30 AP + 60 AP each time in the shop · up to 4 a day",
+    tacticalHelp: "30 AP + 60 AP per shop refresh · up to 4 times a day",
     refillHelp: (pyroxene: string, exceptions: number) =>
-      `${pyroxene} Pyroxene a day${exceptions > 0 ? ` · ${exceptions} period ${exceptions === 1 ? "exception is" : "exceptions are"} managed in the Pyroxene Planner` : ""}`,
+      `${pyroxene} Pyroxenes a day${exceptions > 0 ? ` · ${exceptions} period ${exceptions === 1 ? "exception is" : "exceptions are"} managed in the Pyroxene Planner` : ""}`,
     saveFailed: "Couldn't save your play settings. What you entered is kept, so try again.",
     title: "Play Settings",
     save: "Save",

@@ -38,7 +38,7 @@ const messages = defineMessages({
     mixedFrom: (eventName: string) => `The reworked rules apply from ${eventName}.`,
     legacyRule: "Before the rework, the calculation assumes you can exchange for the Pick-Up student every 200 pulls.",
     reworkRule:
-      "After the rework, until you get the Pick-Up student, the 100th pull gives them at a 50% chance and the 200th pull always does.",
+      "After the rework, until you get the Pick-Up student, the 100th pull has a 50% chance to give them and the 200th pull always does.",
     ruleTitle: "Recruitment Rules",
     goalTitle: "★3 Student Recruitment Goal",
     changeInPlanner: "Change in the Pyroxene Planner",
@@ -52,7 +52,7 @@ const messages = defineMessages({
     perksTitle: "Recruitment Perks and Free Pulls",
     perks: (thresholds: string) =>
       `With the reworked rules, the calculation assumes you use the 10-Recruitment Tickets given at ${thresholds} total pulls right away.`,
-    freeRecruitment: "For events with free pulls, the calculation spends that many fewer pulls of Pyroxene.",
+    freeRecruitment: "For events with free pulls, the calculation subtracts that many pulls' worth of Pyroxenes.",
     noPerks: "The current schedule has no recruitment perks or free pulls.",
   },
 });

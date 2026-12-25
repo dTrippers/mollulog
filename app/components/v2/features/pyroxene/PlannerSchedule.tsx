@@ -90,6 +90,11 @@ function ResourceDeltas({
   );
 }
 
+// English words are too long for the narrow content column, so the name takes the rest of its line and the numbers go
+// below it, in their own columns.
+const ENGLISH_NARROW_LABEL_CLASS_NAME = "@max-md:col-span-4";
+const ENGLISH_NARROW_DELTA_CLASS_NAME = "@max-md:col-start-3";
+
 function IncomeRowView({
   row,
   expanded,
@@ -101,7 +106,10 @@ function IncomeRowView({
   onToggle: () => void;
   handlers: ScheduleIncomeHandlers;
 }) {
-  const t = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const labelClassName = language === "en" ? ENGLISH_NARROW_LABEL_CLASS_NAME : undefined;
+  const deltaPlacement = language === "en" ? ENGLISH_NARROW_DELTA_CLASS_NAME : undefined;
   const breakdownId = useId();
   const breakdown = row.type === "aggregate" ? (row.breakdown ?? []) : [];
   return (
@@ -111,7 +119,7 @@ function IncomeRowView({
           {row.type === "aggregate" ? <span className="font-normal text-v2-fg-tertiary">~</span> : null}
           {row.date.tz(KST).format("MM/DD")}
         </span>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <span className={cn("flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5", labelClassName)}>
           {breakdown.length > 0 ? (
             <button
               type="button"
@@ -141,7 +149,7 @@ function IncomeRowView({
             </span>
           ) : null}
         </span>
-        <ResourceDeltas delta={row.delta} muted={row.collected} />
+        <ResourceDeltas delta={row.delta} muted={row.collected} className={deltaPlacement} />
         <span className="text-right text-v2-fg-secondary tabular-nums">{formatAmount(row.balance)}</span>
         <span className="-my-1.5 flex justify-end">
           {row.itemUid ? (
@@ -165,10 +173,10 @@ function IncomeRowView({
                 )}
               >
                 <span />
-                <span className="min-w-0 pl-3">
+                <span className={cn("min-w-0 pl-3", labelClassName)}>
                   <ForeignText>{item.label}</ForeignText>
                 </span>
-                <ResourceDeltas delta={item.delta} subtle className="font-medium" />
+                <ResourceDeltas delta={item.delta} subtle className={cn("font-medium", deltaPlacement)} />
                 <span />
                 <span />
               </li>

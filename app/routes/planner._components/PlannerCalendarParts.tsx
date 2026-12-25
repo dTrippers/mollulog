@@ -1,6 +1,7 @@
 import { HeartIcon } from "@heroicons/react/16/solid";
 import { type ReactNode, useState } from "react";
 import { Button, HoverTooltip } from "~/components/primitives";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { defineMessages } from "~/lib/messages";
 import SharedPlannerEventThumbnail from "~/components/features/planner/PlannerEventThumbnail";
@@ -77,7 +78,7 @@ function PlannerRecruitmentAvatar({ student }: { student: PlannerPeriodStudent }
   return (
     <HoverTooltip
       className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-muted ring-2 ring-popover"
-      content={student.name}
+      content={<ForeignText>{student.name}</ForeignText>}
       focusable
     >
       {!imageFailed ? (

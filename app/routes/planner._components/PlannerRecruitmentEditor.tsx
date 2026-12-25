@@ -45,7 +45,7 @@ const messages = defineMessages({
     favoriteStudents: "Favorite Students",
     noStudents: "There are no students to choose.",
     viewInPlanner: "View in the Pyroxene Planner",
-    discard: "Discard your unsaved favorite students and leave?",
+    discard: "Discard your unsaved favorite student selections and leave?",
     saving: "Saving…",
     save: "Save",
   },

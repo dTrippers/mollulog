@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { contentNameText, type EnglishContentNameRow } from "~/domain/english-content-name";
 import { runQuery } from "~/lib/baql";
-import { getEnglishContentNamer } from "~/models/english-content-namer";
+import { createEnglishNameReader, getEnglishContentNamer } from "~/models/english-content-namer";
 
 jest.mock("~/lib/baql", () => ({ runQuery: jest.fn() }));
 
@@ -62,5 +62,24 @@ describe("English content names", () => {
     // A source cached for the route's fresh time would make a visitor wait for BAQL every ten minutes.
     expect(mockLazyReads).toEqual([]);
     expect(mockScheduledReads).toHaveLength(5);
+  });
+
+  it("keeps the names of the other sources when one source fails, if the caller takes the failure", async () => {
+    mockedRunQuery.mockImplementation((async (query: unknown) => {
+      if (operationName(query) === "EnglishRaidBossNames") throw new Error("failed");
+      return { data: ANSWERS[operationName(query)] };
+    }) as never);
+    const onSourceError = jest.fn();
+
+    const name = await createEnglishNameReader({} as Env).everyNamer(onSourceError);
+
+    expect(contentNameText(name({ contentType: "mini_story", contentUid: "m1", nameI18n: { ko: "용궁" } }))).toBe(
+      "Road to the Palace",
+    );
+    expect(contentNameText(name({ contentType: "raid", contentUid: "r1", nameI18n: { ko: "비나" } }))).toBe(
+      "Name unavailable",
+    );
+    expect(onSourceError).toHaveBeenCalledTimes(1);
+    await expect(createEnglishNameReader({} as Env).everyNamer()).rejects.toThrow("failed");
   });
 });

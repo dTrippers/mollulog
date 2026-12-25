@@ -11,9 +11,9 @@ const messages = defineMessages({
     review: "내용 확인",
   },
   en: {
-    title: "You have a plan saved on the previous screen",
+    title: "You have a plan saved on the old version",
     description:
-      "Some items were changed differently on the previous screen and on this one. Nothing was overwritten, so review them and choose which values to use.",
+      "Some items were changed differently on the old version and on this one. Nothing was overwritten, so review them and choose which values to use.",
     review: "Review",
   },
 });

@@ -111,7 +111,7 @@ export function buildPyroxeneCalculationAssumptions(
 
 export function getPyroxeneRuleLabel(rule: PyroxeneRecruitmentRule, language: SiteLanguage = "ko"): string | null {
   if (rule.kind === "none") return null;
-  if (language === "en") return rule.kind === "legacy" ? "Before Recruitment Rework" : "With Recruitment Rework";
+  if (language === "en") return rule.kind === "legacy" ? "Before Recruitment Rework" : "After Recruitment Rework";
   return rule.kind === "legacy" ? "모집 개편 전 규칙" : "모집 개편 반영";
 }
 

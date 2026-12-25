@@ -69,6 +69,7 @@ const messages = defineMessages({
     record: "기록",
     recruitedCount: (recruited: number, total: number) => `모집한 학생 ${recruited}/${total}`,
     notRecruited: "미모집",
+    notRecruitedShort: "미모집",
     currentTier: (tier: string) => `현재 성급 ${tier}`,
     targetTierValue: (tier: string) => `목표 성급 ${tier}`,
     setTargetTier: "목표 성급 설정",
@@ -112,6 +113,8 @@ const messages = defineMessages({
     record: "Record",
     recruitedCount: (recruited: number, total: number) => `Recruited ${recruited}/${total}`,
     notRecruited: "Not Recruited",
+    // The column under a portrait has no room for the full words beside the target.
+    notRecruitedShort: "Unowned",
     currentTier: (tier: string) => `Current star level: ${tier}`,
     targetTierValue: (tier: string) => `Target star level: ${tier}`,
     setTargetTier: "Set target star level",
@@ -136,7 +139,7 @@ const messages = defineMessages({
     save: "Save",
     eventBasis: "Calculation basis for this event",
     expectedPulls: "Expected pulls",
-    defaultPulls: (count: number) => `The default basis gives ${pluralPulls(count)}.`,
+    defaultPulls: (count: number) => `The default basis estimates ${pluralPulls(count)}.`,
     freeExcluded: "Free pulls and recruitment perks are subtracted from this number.",
   },
 });
@@ -682,7 +685,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
                     className="mt-1 flex items-center justify-center gap-0.5 text-[0.625rem] leading-4 font-semibold whitespace-nowrap text-v2-fg-secondary"
                   >
                     {currentTier === null ? (
-                      <span className="font-medium text-v2-fg-tertiary">{t.notRecruited}</span>
+                      <span className="font-medium text-v2-fg-tertiary">{t.notRecruitedShort}</span>
                     ) : (
                       <TierFace tier={currentTier} iconClassName="size-3" />
                     )}
