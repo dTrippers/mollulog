@@ -24,6 +24,8 @@ import { getRecruitmentGuideQuestions } from "~/routes/guide._components/recruit
 import { meta as guideMeta } from "~/routes/guide._index";
 import { meta as recruitmentGuideMeta } from "~/routes/guide.recruitment";
 import { meta as moreMeta } from "~/routes/more._index";
+import { meta as plannerMeta } from "~/routes/planner";
+import { meta as plannerImportMeta } from "~/routes/planner_.import";
 import { meta as raidPortalMeta } from "~/routes/raids._index";
 import { meta as raidSeasonMeta } from "~/routes/raids.$raidType.$seasonIndex";
 import { storyMessages } from "~/routes/story._components/story-messages";
@@ -35,6 +37,8 @@ import { meta as studentStatisticsMeta } from "~/routes/students.$id.statistics"
 import { meta as unauthorizedMeta } from "~/routes/unauthorized";
 import { meta as eventShopMeta } from "~/routes/utils.event-shop";
 import { meta as growthMeta } from "~/routes/utils.growth";
+import { meta as apPlannerMeta } from "~/routes/utils.ap";
+import { meta as pyroxeneMeta } from "~/routes/utils.pyroxene";
 import { meta as raidScoreMeta } from "~/routes/utils.raidscore";
 import { meta as relationshipMeta } from "~/routes/utils.relationship";
 import { meta as farmingMeta } from "~/routes/utils.resources.farming";
@@ -104,6 +108,10 @@ const SCREEN_META: Record<string, (args: never) => unknown> = {
   "/futures": futuresMeta,
   "/events": eventsMeta,
   "/": homeMeta,
+  "/planner": plannerMeta,
+  "/planner/import": plannerImportMeta,
+  "/utils/pyroxene": pyroxeneMeta,
+  "/utils/ap": apPlannerMeta,
 };
 
 // The season screens of the list are patterns, and all of them take the description of their layout.
@@ -234,13 +242,20 @@ describe("English screens", () => {
     expect(meta("ko", [])).toContainEqual({ title: "여름 이벤트 - 상점 계산기 | 몰루로그" });
   });
 
-  // The sign-in notice is an error page with a title only, so it has no address to describe.
-  const indexed = Object.keys(SCREEN_META).filter((path) => path !== "/unauthorized");
+  // The sign-in notice is an error page and the data import is a private screen: each has a title only, so neither has an
+  // address to describe.
+  const titleOnly = ["/unauthorized", "/planner/import"];
+  const indexed = Object.keys(SCREEN_META).filter((path) => !titleOnly.includes(path));
 
   it("titles the sign-in notice in each language", () => {
     expect(JSON.stringify(metaOf("/unauthorized", "en"))).not.toMatch(HANGUL);
     // The Korean page keeps the title of the site, as before.
     expect(metaOf("/unauthorized", "ko")).toEqual([]);
+  });
+
+  it("titles the planner data import in each language", () => {
+    expect(metaOf("/planner/import", "en")).toEqual([{ title: "Import Data | MolluLog" }]);
+    expect(metaOf("/planner/import", "ko")).toEqual([{ title: "데이터 가져오기 | 몰루로그" }]);
   });
 
   it.each(indexed)("describes %s in each language, with its own canonical address", (pathname) => {

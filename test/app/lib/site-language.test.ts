@@ -88,6 +88,10 @@ describe("screens that exist in English", () => {
       "/utils/resources/inventory",
       "/utils/resources/farming",
       "/utils/relationship",
+      "/planner",
+      "/planner/import",
+      "/utils/pyroxene",
+      "/utils/ap",
     ]);
   });
 

@@ -40,7 +40,7 @@ const EVENT_STATIC_CONTENT_TTL = 7 * 24 * 60 * 60;
 // the static TTL would hide data entered later for a week, so an empty snapshot stays fresh only briefly.
 const EVENT_UNREGISTERED_CONTENT_TTL = 10 * 60;
 
-function toRunTypeEnum(runType: RunType): RunTypeEnum {
+export function toRunTypeEnum(runType: RunType): RunTypeEnum {
   if (runType === "rerun") return RunTypeEnum.Rerun;
   if (runType === "permanent") return RunTypeEnum.Permanent;
   return RunTypeEnum.First;

@@ -5,6 +5,44 @@ import type { ApPlannerState } from "~/domain/ap-planner";
 import { cafeProduction, comfortMaximum, formatCafeApPerHour, maxApForAccountLevel } from "~/domain/ap-planner";
 import { calculateDailyApChargePyroxene } from "~/domain/pyroxene-sources";
 import type { PyroxenePlannerOptions } from "~/domain/pyroxene-planner";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES } from "~/lib/site-language";
+
+const messages = defineMessages({
+  ko: {
+    maxAp: (ap: number) => `최대 AP ${ap}`,
+    storageMax: (storage: string) => `보관 최대 ${storage}`,
+    perHour: (ap: string) => `시간당 약 ${ap} AP`,
+    tacticalHelp: "상점 1회에 30 AP + 60 AP · 하루 최대 4회",
+    refillHelp: (pyroxene: string, exceptions: number) =>
+      `청휘석 하루 ${pyroxene}개${exceptions > 0 ? ` · 기간별 예외 ${exceptions}건은 청휘석 플래너에서 관리해요` : ""}`,
+    saveFailed: "플레이 조건을 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.",
+    title: "플레이 조건",
+    save: "저장",
+    accountLevel: "계정 레벨",
+    cafeRank: "카페 랭크",
+    comfort: "카페 쾌적도",
+    tactical: "전술 대회 AP 구매",
+    dailyRefill: "매일 AP 충전",
+  },
+  en: {
+    maxAp: (ap: number) => `Max AP ${ap}`,
+    storageMax: (storage: string) => `Stores up to ${storage}`,
+    perHour: (ap: string) => `About ${ap} AP per hour`,
+    tacticalHelp: "30 AP + 60 AP each time in the shop · up to 4 a day",
+    refillHelp: (pyroxene: string, exceptions: number) =>
+      `${pyroxene} Pyroxene a day${exceptions > 0 ? ` · ${exceptions} period ${exceptions === 1 ? "exception is" : "exceptions are"} managed in the Pyroxene Planner` : ""}`,
+    saveFailed: "Couldn't save your play settings. What you entered is kept, so try again.",
+    title: "Play Settings",
+    save: "Save",
+    accountLevel: "Account Level",
+    cafeRank: "Cafe Rank",
+    comfort: "Cafe Comfort",
+    tactical: "Tactical Challenge AP",
+    dailyRefill: "Daily AP Refills",
+  },
+});
 
 export type ApPlannerConditionValues = {
   accountLevel: number | null;
@@ -50,6 +88,8 @@ export default function ApPlannerConditionsSheet({
   onClose,
   onSave,
 }: Props) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [values, setValues] = useState<ApPlannerConditionDraftValues>(() => getValues(state, options));
   const [saveError, setSaveError] = useState<string | null>(null);
   const previousOpen = useRef(false);
@@ -77,33 +117,40 @@ export default function ApPlannerConditionsSheet({
   };
 
   const helperText = {
-    accountLevel: values.accountLevel === null ? null : `최대 AP ${maxApForAccountLevel(values.accountLevel)}`,
+    accountLevel: values.accountLevel === null ? null : t.maxAp(maxApForAccountLevel(values.accountLevel)),
     cafeRank:
-      values.cafeRank === null ? null : `보관 최대 ${cafeProduction(values.cafeRank, values.comfort).storageMax}`,
+      values.cafeRank === null
+        ? null
+        : t.storageMax(String(cafeProduction(values.cafeRank, values.comfort).storageMax)),
     comfort:
       values.cafeRank === null || values.comfort === null
         ? null
-        : `시간당 약 ${formatCafeApPerHour(values.cafeRank, values.comfort)} AP`,
-    tacticalApShopCount: "상점 1회에 30 AP + 60 AP · 하루 최대 4회",
+        : t.perHour(String(formatCafeApPerHour(values.cafeRank, values.comfort))),
+    tacticalApShopCount: t.tacticalHelp,
     apChargeCount:
       values.apChargeCount === null
         ? null
-        : `청휘석 하루 ${calculateDailyApChargePyroxene(values.apChargeCount).toLocaleString()}개${options.consumption.apChargeExceptions.length > 0 ? ` · 기간별 예외 ${options.consumption.apChargeExceptions.length}건은 청휘석 플래너에서 관리해요` : ""}`,
+        : t.refillHelp(
+            calculateDailyApChargePyroxene(values.apChargeCount).toLocaleString(NUMBER_LOCALES[language]),
+            options.consumption.apChargeExceptions.length,
+          ),
   };
 
   const handleSave = async () => {
     if (saving || disabled) return;
     setSaveError(null);
     try {
-      if (await onSave({
-        ...values,
-        tacticalApShopCount: values.tacticalApShopCount ?? 0,
-        apChargeCount: values.apChargeCount ?? 0,
-      })) {
+      if (
+        await onSave({
+          ...values,
+          tacticalApShopCount: values.tacticalApShopCount ?? 0,
+          apChargeCount: values.apChargeCount ?? 0,
+        })
+      ) {
         onClose();
       }
     } catch {
-      setSaveError("플레이 조건을 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.");
+      setSaveError(t.saveFailed);
     }
   };
 
@@ -111,11 +158,18 @@ export default function ApPlannerConditionsSheet({
   return (
     <BottomSheet
       Icon={Cog6ToothIcon}
-      title="플레이 조건"
+      title={t.title}
       fitContent
       onClose={onClose}
       footer={
-        <Button text="저장" size="sm" variant="primary" fullWidth disabled={disabled || saving} onClick={handleSave} />
+        <Button
+          text={t.save}
+          size="sm"
+          variant="primary"
+          fullWidth
+          disabled={disabled || saving}
+          onClick={handleSave}
+        />
       }
     >
       <div className="min-w-0 space-y-4 pb-8 break-keep">
@@ -127,7 +181,7 @@ export default function ApPlannerConditionsSheet({
         <div className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
           <div className="min-w-0">
             <NumberInput
-              label="계정 레벨"
+              label={t.accountLevel}
               aria-describedby={`${helperId}-account-level`}
               nullable
               fullWidth
@@ -147,7 +201,7 @@ export default function ApPlannerConditionsSheet({
           </div>
           <div className="min-w-0">
             <NumberInput
-              label="카페 랭크"
+              label={t.cafeRank}
               aria-describedby={`${helperId}-cafe-rank`}
               nullable
               fullWidth
@@ -167,7 +221,7 @@ export default function ApPlannerConditionsSheet({
           </div>
           <div className="min-w-0">
             <NumberInput
-              label="카페 쾌적도"
+              label={t.comfort}
               aria-describedby={helperText.comfort ? `${helperId}-comfort` : undefined}
               nullable
               fullWidth
@@ -187,7 +241,7 @@ export default function ApPlannerConditionsSheet({
           </div>
           <div className="min-w-0">
             <NumberInput
-              label="전술 대회 AP 구매"
+              label={t.tactical}
               aria-describedby={`${helperId}-tactical-ap-shop-count`}
               nullable
               fullWidth
@@ -205,7 +259,7 @@ export default function ApPlannerConditionsSheet({
           </div>
           <div className="min-w-0">
             <NumberInput
-              label="매일 AP 충전"
+              label={t.dailyRefill}
               aria-describedby={helperText.apChargeCount ? `${helperId}-ap-charge-count` : undefined}
               nullable
               fullWidth

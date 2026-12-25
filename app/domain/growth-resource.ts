@@ -1,9 +1,3 @@
-import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
-import {
-  ABILITY_RELEASE_COST_BANDS,
-  ABILITY_RELEASE_WB_UIDS,
-  TARGET_ABILITY_RELEASE_WB_UIDS,
-} from "~/domain/student-growth-state";
 import {
   calculateEquipmentTierUpExp,
   calculateWeaponLevelUpExp,
@@ -11,6 +5,12 @@ import {
   WEAPON_EXP_BONUS_FAMILIES,
   type WeaponExpByBonusFamily,
 } from "~/domain/growth-material-exp";
+import {
+  ABILITY_RELEASE_COST_BANDS,
+  ABILITY_RELEASE_WB_UIDS,
+  TARGET_ABILITY_RELEASE_WB_UIDS,
+} from "~/domain/student-growth-state";
+import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import type { GameTextLanguage } from "~/lib/game-text";
 import type { SiteLanguage } from "~/lib/site-language";
@@ -713,9 +713,11 @@ export function calculateGearResourceItems(
 }
 
 export function hasCompleteExLevelSixCosts(costs: SkillCostStudent["ex6"]): boolean {
-  return costs?.length === 3 &&
+  return (
+    costs?.length === 3 &&
     new Set(costs.map(({ item }) => item.uid)).size === 3 &&
-    costs.every(({ amount }) => Number.isSafeInteger(amount) && amount > 0);
+    costs.every(({ amount }) => Number.isSafeInteger(amount) && amount > 0)
+  );
 }
 
 export function calculateSkillResourceItems(

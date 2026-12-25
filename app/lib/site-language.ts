@@ -54,6 +54,10 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/utils/resources/inventory",
   "/utils/resources/farming",
   "/utils/relationship",
+  "/planner",
+  "/planner/import",
+  "/utils/pyroxene",
+  "/utils/ap",
 ];
 
 /** Screens of their own whose address a parameter of the list above would also match. */
