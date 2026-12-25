@@ -938,15 +938,12 @@ export function getMobileNavigationItems({
       )
       .map((item) => [item.mobileNavigationId, item]),
   );
-  const selectedItems = normalizedIds.flatMap((id) => {
-    const item = candidatesById.get(id);
-    return item ? [{ ...item, name: item.mobileLabel ?? item.name }] : [];
-  });
+  const selectedItems = normalizedIds.flatMap((id) => candidatesById.get(id) ?? []);
   const homeItem = catalog.find((item) => item.menuId === "home");
   const futuresItem = catalog.find((item) => item.menuId === "futures");
   const moreItem = catalog.find((item) => item.to === "/more");
-  return [homeItem, futuresItem, ...selectedItems, moreItem].filter((item): item is NavigationCatalogItem =>
-    Boolean(item),
+  return [homeItem, futuresItem, ...selectedItems, moreItem].flatMap((item) =>
+    item ? [{ ...item, name: item.mobileLabel ?? item.name }] : [],
   );
 }
 
