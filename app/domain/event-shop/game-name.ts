@@ -1,3 +1,4 @@
+import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import { type GameText, type GameTextLanguage, gameTextValue } from "~/lib/game-text";
 import type { SiteLanguage } from "~/lib/site-language";
 
@@ -53,7 +54,7 @@ export function withEnglishStudentNames<
 /**
  * Puts the English of a BAQL answer in place of the Korean the same query reads: each node with a `localizedName` or
  * `localizedDescription`, which holds the English text or else the Japanese one, takes it as its `name` or
- * `description`.
+ * `description`. A name the data has in neither language is unavailable, never the Korean one.
  */
 export function withEnglishNames<T>(node: T): T {
   if (Array.isArray(node)) return node.map(withEnglishNames) as T;
@@ -65,7 +66,7 @@ export function withEnglishNames<T>(node: T): T {
     localizedName?: { value: string } | null;
     localizedDescription?: { value: string } | null;
   };
-  if (localizedName?.value) result.name = localizedName.value;
+  if ("localizedName" in result) result.name = localizedName?.value || NAME_UNAVAILABLE;
   if (localizedDescription?.value) result.description = localizedDescription.value;
   return result as T;
 }

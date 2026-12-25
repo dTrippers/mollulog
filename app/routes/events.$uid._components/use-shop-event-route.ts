@@ -11,13 +11,23 @@ type EventRouteData = {
 };
 
 /** What the event layout read for its shop screens: the event's name and the selector's events, in the page's language. */
-export function useShopEventRoute(): { eventName: string; events: EventPickerEvent[] } {
+export function useShopEventRoute(): {
+  eventName: string;
+  events: EventPickerEvent[];
+  /** English site only: the shop could not read the student names, so it shows the game data's own. */
+  studentNamesUnavailable?: boolean;
+} {
   const language = useSiteLanguage();
-  const data = useMatches().find((match) => match.id === "routes/events.$uid")?.data as EventRouteData | undefined;
+  const matches = useMatches();
+  const data = matches.find((match) => match.id === "routes/events.$uid")?.data as EventRouteData | undefined;
   if (language === "en") {
+    const shop = matches.find((match) => match.id === "routes/events.$uid.shop")?.data as
+      | { namesUnavailable?: boolean }
+      | undefined;
     return {
       eventName: data?.english ? contentNameText(data.english.nameSegments) : "",
       events: data?.english?.events ?? [],
+      studentNamesUnavailable: shop?.namesUnavailable,
     };
   }
   return { eventName: data?.eventMetadata?.name ?? "", events: data?.shopAvailableEvents ?? [] };

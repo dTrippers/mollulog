@@ -43,6 +43,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   }
 
   const { language } = parseSiteAddress(new URL(request.url).pathname);
+  let namesUnavailable = false;
   try {
     const [koreanOrEnglishContent, shopSchedule, canonicalShopDates, currentUser, studentNames] = await Promise.all([
       getEventShopContentForMetadata(env, metadata, false, language),
@@ -55,6 +56,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       language === "en"
         ? getEnglishStudentNamesByUid(env).catch((error: unknown) => {
             logger.error("Failed to load English student names", error, { operation: "shop-student-names" });
+            namesUnavailable = true;
             return null;
           })
         : null,
@@ -128,6 +130,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     }
     return {
       status: "ready" as const,
+      ...(namesUnavailable ? { namesUnavailable } : {}),
       eventName: metadata.name,
       stages: shopContent.stages,
       shopResources: shopContent.shopResources,

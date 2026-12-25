@@ -1263,6 +1263,8 @@ export async function getEventShopContentForMetadata(
         ? EVENT_UNREGISTERED_CONTENT_TTL
         : EVENT_STATIC_CONTENT_TTL,
     forceRefresh,
+    // The hourly English refresh must see a failure, so that the next run reads the names again.
+    { rejectOnForcedRefresh: english },
   );
 }
 

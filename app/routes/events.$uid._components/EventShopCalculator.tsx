@@ -4,6 +4,7 @@ import { PageAside, PageMain, PanelSheet, useV2Page } from "~/components/v2/layo
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import { defineMessages } from "~/lib/messages";
+import { NamesUnavailableNotice } from "../students.$id._components/NamesUnavailableNotice";
 import { ShopMobileResultBar } from "./ShopMobileResultBar";
 import { EventShopPicker } from "./shop/EventShopPicker";
 import { ShopBalanceSection, ShopFinalRewardsSection } from "./shop/ShopBalanceSection";
@@ -25,12 +26,13 @@ export { ShopResultContents } from "./shop/ShopResultPanel";
 export default function EventShopCalculator() {
   const plan = useOutletContext<EventShopPlanContext>();
   const t = messages[useSiteLanguage()];
-  const { eventName, events } = useShopEventRoute();
+  const { eventName, events, studentNamesUnavailable } = useShopEventRoute();
   const { stacked } = useV2Page();
 
   return (
     <>
       <PageMain>
+        {studentNamesUnavailable ? <NamesUnavailableNotice className="mb-4" /> : null}
         <div className="flex flex-col gap-10">
           <ShopBonusSection plan={plan} />
           <ShopItemsSection plan={plan} />

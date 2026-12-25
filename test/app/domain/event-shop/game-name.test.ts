@@ -17,7 +17,7 @@ describe("names of game data on an English page", () => {
 
     expect(withEnglishNames(answer)).toMatchObject({
       items: [{ name: "Credit" }],
-      perk: { name: "특성", description: "Text" },
+      perk: { name: "Name unavailable", description: "Text" },
     });
     // The answer itself is left as it was read.
     expect(answer.items[0].name).toBe("크레딧");
