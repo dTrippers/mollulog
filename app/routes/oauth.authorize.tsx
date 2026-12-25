@@ -72,7 +72,7 @@ const messages = defineMessages({
     cancel: "Cancel",
     allow: "Allow and connect",
     signIn: "Sign in and continue",
-    invalidTitle: "This request can't be connected",
+    invalidTitle: "Can't complete this connection",
     invalidReasons: {
       unknown_application: "Couldn't verify the application.",
       unregistered_redirect: "The redirect address isn't registered for this app.",
@@ -80,7 +80,7 @@ const messages = defineMessages({
       changed_scopes: "The requested permissions have changed. Please review them again.",
       changed_application: "Couldn't verify the app.",
     },
-    home: "MolluLog Home",
+    home: "MolluLog home",
     inactiveTitle: "This account can't be connected",
     back: "Go back",
   },
