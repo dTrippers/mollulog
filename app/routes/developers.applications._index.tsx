@@ -4,17 +4,24 @@ import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "react-ro
 import { data, Link, useLoaderData } from "react-router";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
-import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getOAuthAccessTokenLifetimeSeconds } from "~/domain/mollulog-api-guide";
 import { getDeveloperScopeSummary, resolveApiDocumentUrls } from "~/domain/mollulog-api-spec";
+import { getApiScopeText } from "~/locales/api-scope-messages";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { getOAuthApplications } from "~/models/mollulog-oauth";
+import { applicationMessages } from "./developers._components/developer-messages";
 import { OAuthGuide } from "./developers._components/OAuthGuide";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
 
-export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("애플리케이션 | 몰루로그", args) }];
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${applicationMessages[language].listTitle} | ${SITE_NAMES[language]}` }];
+};
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 export const headers: HeadersFunction = ({ parentHeaders }) => {
@@ -54,31 +61,33 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
 
 export default function DeveloperApplications() {
   const { applications, loadError, oauth } = useLoaderData<typeof loader>();
+  const language = useSiteLanguage();
+  const t = applicationMessages[language];
 
   return (
     <PageMain>
       <div className="@container space-y-v2-block-gap">
         <header className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold">애플리케이션</h2>
+          <h2 className="text-lg font-semibold">{t.heading}</h2>
           <Link
             to="/developers/applications/new"
             className={v2ButtonClassName({ variant: "primary", className: "disabled:bg-v2-inset" })}
             {...getV2LinkTransitionProps("crossfade")}
           >
-            새 애플리케이션
+            {t.newApplication}
           </Link>
         </header>
         {loadError ? (
           <p role="alert" className="text-sm text-v2-danger">
-            애플리케이션 목록을 불러오지 못했어요.
+            {t.loadFailed}
           </p>
         ) : applications.length === 0 ? (
           <section className="flex flex-col items-center justify-center gap-3 rounded-lg bg-v2-surface px-v2-block-p py-8 text-center">
             <Squares2X2Icon aria-hidden="true" className="size-8 text-v2-fg-tertiary" />
-            <h3 className="text-base font-semibold">애플리케이션이 없어요</h3>
+            <h3 className="text-base font-semibold">{t.empty}</h3>
           </section>
         ) : (
-          <nav aria-label="내 애플리케이션">
+          <nav aria-label={t.myApplications}>
             <ul className="overflow-hidden rounded-lg bg-v2-surface">
               {applications.map((application) => (
                 <li key={application.uid}>
@@ -89,9 +98,11 @@ export default function DeveloperApplications() {
                   >
                     <Squares2X2Icon aria-hidden="true" className="size-4 shrink-0 text-v2-fg-tertiary" />
                     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
-                      <span className="min-w-0 flex-[1_1_auto] break-words">{application.name}</span>
+                      <span className="min-w-0 flex-[1_1_auto] break-words">
+                        <ForeignText>{application.name}</ForeignText>
+                      </span>
                       <span className="ml-auto max-w-full shrink-0 break-words text-right text-sm text-v2-fg-tertiary">
-                        {getDeveloperScopeSummary(application.scopes)}
+                        {getDeveloperScopeSummary(application.scopes, getApiScopeText(language).names)}
                       </span>
                     </span>
                     <ChevronRightIcon aria-hidden="true" className="size-5 shrink-0 text-v2-fg-tertiary" />

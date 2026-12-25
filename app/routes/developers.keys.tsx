@@ -6,10 +6,11 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { type CopyStatus, CopyStatusMessage, CopyTextButton } from "~/components/v2/features/developers/CopyTextButton";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
-import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import { Checkbox } from "~/components/v2/primitives/Checkbox";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type ApiFieldError, ApiInputError } from "~/domain/mollulog-api";
 import {
   API_SELECTABLE_SCOPES,
@@ -17,8 +18,11 @@ import {
   getDeveloperScopeLabels,
   normalizeApiScopes,
 } from "~/domain/mollulog-api-spec";
+import { getApiScopeText } from "~/locales/api-scope-messages";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import {
   createPersonalApiKey,
   getPersonalApiKeys,
@@ -28,8 +32,15 @@ import {
 } from "~/models/mollulog-api";
 import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
 import { formatKeyExpiryRemaining } from "./developers._components/api-key-expiry";
+import {
+  apiKeyActionMessages,
+  apiKeyMessages,
+} from "./developers._components/developer-messages";
 
-export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("API 키 | 몰루로그", args) }];
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${apiKeyMessages[language].pageTitle} | ${SITE_NAMES[language]}` }];
+};
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 export const headers: HeadersFunction = ({ parentHeaders }) => {
@@ -88,13 +99,15 @@ export async function action({ context, request }: ActionFunctionArgs) {
   const sensei = await getActiveSensei(env, request, ctx);
   if (!sensei) return redirect("/unauthorized", { headers: privateHeaders });
 
+  const language = parseSiteAddress(new URL(request.url).pathname).language;
+  const m = apiKeyActionMessages[language];
   const form = await request.formData();
   const intent = form.get("intent");
   if (intent === "issue") {
     const name = form.get("name");
     if (typeof name !== "string") {
       return data<KeyActionData>(
-        { ok: false, intent, message: "키 이름을 입력해주세요." },
+        { ok: false, intent, message: m.nameRequired },
         { status: 400, headers: privateHeaders },
       );
     }
@@ -120,13 +133,13 @@ export async function action({ context, request }: ActionFunctionArgs) {
     } catch (error) {
       if (error instanceof ApiInputError) {
         return data<KeyActionData>(
-          { ok: false, intent, message: error.message, fields: error.fields },
+          { ok: false, intent, ...inputErrorText(error, language) },
           { status: 400, headers: privateHeaders },
         );
       }
       console.error("[developers/keys] failed to issue personal API key", sanitizeErrorForLogging(error));
       return data<KeyActionData>(
-        { ok: false, intent, message: "API 키를 발급하지 못했어요. 잠시 후 다시 시도해주세요." },
+        { ok: false, intent, message: m.issueFailed },
         { status: 500, headers: privateHeaders },
       );
     }
@@ -138,13 +151,13 @@ export async function action({ context, request }: ActionFunctionArgs) {
     const baseName = form.get("baseName");
     if (typeof uid !== "string" || uid.length === 0) {
       return data<KeyActionData>(
-        { ok: false, intent, keyUid: null, message: "수정할 API 키를 찾지 못했어요." },
+        { ok: false, intent, keyUid: null, message: m.updateTargetMissing },
         { status: 400, headers: privateHeaders },
       );
     }
     if (typeof name !== "string") {
       return data<KeyActionData>(
-        { ok: false, intent, keyUid: uid, message: "키 이름을 입력해주세요." },
+        { ok: false, intent, keyUid: uid, message: m.nameRequired },
         { status: 400, headers: privateHeaders },
       );
     }
@@ -163,7 +176,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
       );
       if (!updated) {
         return data<KeyActionData>(
-          { ok: false, intent, keyUid: uid, message: "수정할 수 있는 API 키를 찾지 못했어요." },
+          { ok: false, intent, keyUid: uid, message: m.updateNotFound },
           { status: 404, headers: privateHeaders },
         );
       }
@@ -171,13 +184,13 @@ export async function action({ context, request }: ActionFunctionArgs) {
     } catch (error) {
       if (error instanceof ApiInputError) {
         return data<KeyActionData>(
-          { ok: false, intent, keyUid: uid, message: error.message, fields: error.fields },
+          { ok: false, intent, keyUid: uid, ...inputErrorText(error, language) },
           { status: 400, headers: privateHeaders },
         );
       }
       console.error("[developers/keys] failed to update personal API key", sanitizeErrorForLogging(error));
       return data<KeyActionData>(
-        { ok: false, intent, keyUid: uid, message: "잠시 후 다시 시도해주세요." },
+        { ok: false, intent, keyUid: uid, message: m.updateFailed },
         { status: 500, headers: privateHeaders },
       );
     }
@@ -187,7 +200,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
     const uid = form.get("keyUid");
     if (typeof uid !== "string" || uid.length === 0) {
       return data<KeyActionData>(
-        { ok: false, intent, message: "삭제할 API 키를 찾지 못했어요." },
+        { ok: false, intent, message: m.revokeTargetMissing },
         { status: 400, headers: privateHeaders },
       );
     }
@@ -196,7 +209,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
       const revoked = await revokePersonalApiKey(env, sensei.id, uid, { ctx });
       if (!revoked) {
         return data<KeyActionData>(
-          { ok: false, intent, message: "삭제할 수 있는 API 키를 찾지 못했어요." },
+          { ok: false, intent, message: m.revokeNotFound },
           { status: 404, headers: privateHeaders },
         );
       }
@@ -207,16 +220,28 @@ export async function action({ context, request }: ActionFunctionArgs) {
     } catch (error) {
       console.error("[developers/keys] failed to revoke personal API key", sanitizeErrorForLogging(error));
       return data<KeyActionData>(
-        { ok: false, intent, message: "API 키를 삭제하지 못했어요. 잠시 후 다시 시도해주세요." },
+        { ok: false, intent, message: m.revokeFailed },
         { status: 500, headers: privateHeaders },
       );
     }
   }
 
   return data<KeyActionData>(
-    { ok: false, intent: "issue", message: "요청을 확인할 수 없어요." },
+    { ok: false, intent: "issue", message: m.unknownRequest },
     { status: 400, headers: privateHeaders },
   );
+}
+
+/** What the screen says about refused input. The key model writes it in Korean, for the two fields it checks. */
+function inputErrorText(error: ApiInputError, language: SiteLanguage): { message: string; fields: ApiFieldError[] } {
+  if (language === "ko") return { message: error.message, fields: error.fields };
+  const m = apiKeyActionMessages[language];
+  const messageFor = (field: string | undefined) =>
+    field === "name" ? m.nameLength : field === "scopes" ? m.scopeRequired : m.invalidInput;
+  return {
+    message: messageFor(error.fields[0]?.field),
+    fields: error.fields.map(({ field }) => ({ field, message: messageFor(field) })),
+  };
 }
 
 function formScopes(form: FormData, field: string): ApiScope[] {
@@ -240,6 +265,8 @@ export default function DevelopersKeys() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
+  const language = useSiteLanguage();
+  const t = apiKeyMessages[language];
   const [isIssueOpen, setIsIssueOpen] = useState(false);
   const [isRevealVisible, setIsRevealVisible] = useState(true);
   const [issueResponseDismissed, setIssueResponseDismissed] = useState(false);
@@ -312,7 +339,7 @@ export default function DevelopersKeys() {
     <PageMain>
       <div className="@container space-y-v2-block-gap">
         <header className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold">API 키</h2>
+          <h2 className="text-lg font-semibold">{t.heading}</h2>
           <Button
             variant="primary"
             className="disabled:bg-v2-inset"
@@ -323,14 +350,14 @@ export default function DevelopersKeys() {
               setIsIssueOpen(true);
             }}
           >
-            새 API 키 발급
+            {t.newKey}
           </Button>
         </header>
 
         {isIssueOpen ? (
           <section aria-labelledby="api-key-issue-title" className="rounded-lg bg-v2-surface p-v2-block-p">
             <h3 id="api-key-issue-title" className="text-base font-semibold">
-              새 API 키 발급
+              {t.newKey}
             </h3>
             <Form
               method="post"
@@ -340,7 +367,7 @@ export default function DevelopersKeys() {
               <input type="hidden" name="intent" value="issue" />
               <div>
                 <label htmlFor="api-key-name" className="block text-sm font-medium">
-                  이름
+                  {t.name}
                 </label>
                 <input
                   id="api-key-name"
@@ -349,7 +376,7 @@ export default function DevelopersKeys() {
                   maxLength={80}
                   required
                   value={name}
-                  placeholder="API 키 구분을 위한 이름"
+                  placeholder={t.namePlaceholder}
                   autoComplete="off"
                   aria-invalid={nameError ? true : undefined}
                   aria-describedby={nameError ? "api-key-name-error" : undefined}
@@ -364,19 +391,20 @@ export default function DevelopersKeys() {
               </div>
               <ApplicationPermissionMatrix scopes={scopes} onChange={setScopes} error={scopeError} idPrefix="api-key" />
               <p className="text-sm text-v2-fg-secondary">
-                발급일로부터 <strong className="font-semibold text-v2-fg">1년</strong> 동안 사용할 수 있어요.
+                {t.validityBefore} <strong className="font-semibold text-v2-fg">{t.validityPeriod}</strong>{" "}
+                {t.validityAfter}
               </p>
               {issueError && !hasFieldErrors ? (
                 <StatusNotice tone="danger">
-                  <span className="font-semibold">키를 발급하지 못했어요.</span> {issueError.message}
+                  <span className="font-semibold">{t.issueFailed}</span> {issueError.message}
                 </StatusNotice>
               ) : null}
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="text" onClick={resetIssueForm} disabled={isSubmitting}>
-                  취소
+                  {t.cancel}
                 </Button>
                 <Button type="submit" variant="primary" className="min-w-24" disabled={isSubmitting}>
-                  {isSubmitting ? "발급 중..." : "발급"}
+                  {isSubmitting ? t.issuing : t.issue}
                 </Button>
               </div>
             </Form>
@@ -384,11 +412,11 @@ export default function DevelopersKeys() {
         ) : reveal ? (
           <section aria-labelledby="api-key-reveal-title" className="rounded-lg bg-v2-surface p-v2-block-p">
             <h3 id="api-key-reveal-title" className="text-base font-semibold">
-              API 키를 발급했어요
+              {t.issuedTitle}
             </h3>
             <div className="mt-v2-group-gap space-y-v2-group-gap">
               <StatusNotice tone="warning">
-                <span className="block font-semibold">키는 지금만 확인할 수 있어요.</span>
+                <span className="block font-semibold">{t.onlyNow}</span>
               </StatusNotice>
               <RevealedTokenField key={reveal.token} token={reveal.token} />
               <footer className="flex flex-wrap items-center justify-end gap-4">
@@ -397,10 +425,10 @@ export default function DevelopersKeys() {
                   className="text-sm font-medium text-v2-link underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
                   {...getV2LinkTransitionProps("crossfade")}
                 >
-                  API 문서 보기
+                  {t.viewDocs}
                 </Link>
                 <Button type="button" variant="secondary" onClick={() => setIsRevealVisible(false)}>
-                  확인했어요
+                  {t.done}
                 </Button>
               </footer>
             </div>
@@ -409,33 +437,31 @@ export default function DevelopersKeys() {
 
         {actionData?.ok && actionData.intent === "revoke" ? (
           <StatusNotice tone="success">
-            <span className="font-semibold">API 키를 삭제했어요.</span>{" "}
-            {actionData.keyName
-              ? `“${actionData.keyName}” 키는 더 이상 사용할 수 없어요.`
-              : "선택한 키는 더 이상 사용할 수 없어요."}
+            <span className="font-semibold">{t.revoked}</span>{" "}
+            {actionData.keyName ? <ForeignText>{t.revokedNamed(actionData.keyName)}</ForeignText> : t.revokedUnnamed}
           </StatusNotice>
         ) : null}
 
         {actionData?.ok && actionData.intent === "update" ? (
-          <StatusNotice tone="success">변경사항을 저장했어요.</StatusNotice>
+          <StatusNotice tone="success">{t.saved}</StatusNotice>
         ) : null}
 
         {updateError && !isUpdateErrorInForm ? (
           <StatusNotice tone="danger">
-            <span className="font-semibold">API 키를 수정하지 못했어요.</span> {updateError.message}
+            <span className="font-semibold">{t.updateFailed}</span> {updateError.message}
           </StatusNotice>
         ) : null}
 
         {actionData && !actionData.ok && actionData.intent === "revoke" ? (
           <StatusNotice tone="danger">
-            <span className="font-semibold">API 키를 삭제하지 못했어요.</span> {actionData.message}
+            <span className="font-semibold">{t.revokeFailed}</span> {actionData.message}
           </StatusNotice>
         ) : null}
 
         {loadError ? (
           <section className="space-y-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p">
             <StatusNotice tone="danger">
-              <span className="font-semibold">API 키 목록을 불러오지 못했어요.</span>
+              <span className="font-semibold">{t.loadFailed}</span>
             </StatusNotice>
             <Button
               type="button"
@@ -443,7 +469,7 @@ export default function DevelopersKeys() {
               disabled={revalidator.state !== "idle"}
               onClick={() => revalidator.revalidate()}
             >
-              {revalidator.state === "idle" ? "다시 불러오기" : "불러오는 중..."}
+              {revalidator.state === "idle" ? t.reload : t.loading}
             </Button>
           </section>
         ) : (
@@ -451,11 +477,11 @@ export default function DevelopersKeys() {
             {activeKeys.length === 0 ? (
               <section className="flex flex-col items-center gap-3 rounded-lg bg-v2-surface px-v2-block-p py-8 text-center">
                 <KeyIcon className="size-8 text-v2-fg-tertiary" aria-hidden="true" />
-                <h3 className="font-semibold">사용할 수 있는 API 키가 없어요</h3>
-                <p className="max-w-prose text-sm text-v2-fg-secondary">필요한 권한을 선택해 새 키를 발급해주세요.</p>
+                <h3 className="font-semibold">{t.emptyTitle}</h3>
+                <p className="max-w-prose text-sm text-v2-fg-secondary">{t.emptyDescription}</p>
               </section>
             ) : (
-              <ul className="space-y-4" aria-label="사용 가능한 API 키">
+              <ul className="space-y-4" aria-label={t.activeList}>
                 {activeKeys.map((key) => (
                   <KeyRow
                     key={key.uid}
@@ -482,13 +508,13 @@ export default function DevelopersKeys() {
             {inactiveKeys.length > 0 ? (
               <details className="group rounded-lg bg-v2-surface">
                 <summary className="flex min-h-v2-row-min cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-v2-block-p py-v2-row-y font-semibold hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition">
-                  <span>만료·삭제된 키 {inactiveKeys.length}개</span>
+                  <span>{t.inactiveSummary(inactiveKeys.length)}</span>
                   <ChevronDownIcon
                     className="size-4 shrink-0 text-v2-fg-tertiary motion-safe:transition-transform motion-safe:duration-v2-base motion-safe:ease-v2-standard group-open:rotate-180"
                     aria-hidden="true"
                   />
                 </summary>
-                <ul className="space-y-4 px-v2-block-p pb-v2-block-p" aria-label="만료되거나 삭제된 API 키">
+                <ul className="space-y-4 px-v2-block-p pb-v2-block-p" aria-label={t.inactiveList}>
                   {inactiveKeys.map((key) => (
                     <KeyRow
                       key={key.uid}
@@ -552,6 +578,8 @@ function KeyRow({
   onCancelEdit: () => void;
   onSubmitEdit: () => void;
 }) {
+  const language = useSiteLanguage();
+  const t = apiKeyMessages[language];
   const triggerId = useId();
   const editTriggerId = useId();
   const confirmationRef = useRef<HTMLFieldSetElement>(null);
@@ -568,8 +596,8 @@ function KeyRow({
   }, [editing, editTriggerId]);
 
   const isActive = keyRecord.revokedAt === null && new Date(keyRecord.expiresAt).getTime() > now;
-  const scopeLabels = getDeveloperScopeLabels(keyRecord.scopes);
-  const status = keyRecord.revokedAt ? "삭제됨" : isActive ? "사용 가능" : "만료";
+  const scopeLabels = getDeveloperScopeLabels(keyRecord.scopes, getApiScopeText(language).names);
+  const status = keyRecord.revokedAt ? t.statusRevoked : isActive ? t.statusActive : t.statusExpired;
   const lastUsedTime = keyRecord.lastUsedAt
     ? new Intl.DateTimeFormat("ko-KR", {
         hour: "2-digit",
@@ -606,9 +634,9 @@ function KeyRow({
             />
             <div className="min-w-0 space-y-2">
               <h3 className={isActive ? "break-words font-semibold" : "break-words font-semibold text-v2-fg-tertiary"}>
-                {keyRecord.name}
+                <ForeignText>{keyRecord.name}</ForeignText>
               </h3>
-              <ul className="flex flex-wrap gap-1.5" aria-label="API 권한">
+              <ul className="flex flex-wrap gap-1.5" aria-label={t.permissionList}>
                 {scopeLabels.map((label) => (
                   <li key={label} className="rounded-md bg-v2-inset px-2.5 py-1 text-xs font-medium">
                     {label}
@@ -629,24 +657,26 @@ function KeyRow({
         </div>
         <dl className="grid grid-cols-2 gap-4 text-sm @xl:grid-cols-3">
           <div className="space-y-1">
-            <dt className="text-xs text-v2-fg-tertiary">발급일</dt>
+            <dt className="text-xs text-v2-fg-tertiary">{t.issuedOn}</dt>
             <dd className="tabular-nums">{formatDate(keyRecord.createdAt)}</dd>
           </div>
           <div className="space-y-1">
-            <dt className="text-xs text-v2-fg-tertiary">{keyRecord.revokedAt ? "삭제일" : "만료일"}</dt>
+            <dt className="text-xs text-v2-fg-tertiary">{keyRecord.revokedAt ? t.revokedOn : t.expiresOn}</dt>
             <dd className="flex flex-wrap items-baseline gap-x-1 tabular-nums">
               <span>{formatDate(keyRecord.revokedAt ?? keyRecord.expiresAt)}</span>
               {isActive ? (
                 <span className="text-xs text-v2-fg-secondary">
-                  ({formatKeyExpiryRemaining(keyRecord.expiresAt, now)})
+                  ({formatKeyExpiryRemaining(keyRecord.expiresAt, now, language)})
                 </span>
               ) : null}
             </dd>
           </div>
           <div className="col-span-2 space-y-1 @xl:col-span-1">
-            <dt className="text-xs text-v2-fg-tertiary">마지막 사용</dt>
+            <dt className="text-xs text-v2-fg-tertiary">{t.lastUsed}</dt>
             <dd className="tabular-nums">
-              {keyRecord.lastUsedAt ? `${formatDate(keyRecord.lastUsedAt)} ${lastUsedTime}` : "아직 사용하지 않음"}
+              {keyRecord.lastUsedAt && lastUsedTime
+                ? t.lastUsedAt(formatDate(keyRecord.lastUsedAt), lastUsedTime)
+                : t.neverUsed}
             </dd>
           </div>
         </dl>
@@ -656,7 +686,7 @@ function KeyRow({
             className="whitespace-nowrap text-sm font-medium text-v2-link underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
             {...getV2LinkTransitionProps("crossfade")}
           >
-            데이터 변경 이력
+            {t.history}
           </Link>
           {isActive ? (
             <Button
@@ -665,8 +695,7 @@ function KeyRow({
               disabled={isSubmitting || confirming || editDisabled}
               onClick={onEdit}
             >
-              <span className="sr-only">{keyRecord.name} API 키 </span>
-              수정
+              <KeyActionLabel action={t.edit} keyName={keyRecord.name} />
             </Button>
           ) : null}
           {isActive ? (
@@ -677,26 +706,26 @@ function KeyRow({
               disabled={isSubmitting || confirming}
               onClick={onConfirm}
             >
-              <span className="sr-only">{keyRecord.name} API 키 </span>
-              삭제
+              <KeyActionLabel action={t.remove} keyName={keyRecord.name} />
             </Button>
           ) : null}
         </footer>
         {confirming ? (
           <fieldset ref={confirmationRef} tabIndex={-1} className="space-y-4 rounded-md bg-v2-inset p-4">
-            <legend className="sr-only">{`${keyRecord.name} API 키 삭제 확인`}</legend>
-            <p className="break-keep text-sm">삭제하면 이 키로 연결한 도구에서 더 이상 API를 사용할 수 없어요.</p>
+            <legend className="sr-only">
+              <ForeignText>{t.confirmLegend(keyRecord.name)}</ForeignText>
+            </legend>
+            <p className="break-keep text-sm">{t.confirmDescription}</p>
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" variant="text" onClick={onCancel} disabled={isSubmitting}>
-                취소
+                {t.cancel}
               </Button>
               <Form method="post">
                 <input type="hidden" name="intent" value="revoke" />
                 <input type="hidden" name="keyUid" value={keyRecord.uid} />
                 <input type="hidden" name="keyName" value={keyRecord.name} />
                 <Button type="submit" variant="danger" disabled={isSubmitting}>
-                  <span className="sr-only">{keyRecord.name} API 키 </span>
-                  {isSubmitting ? "삭제 중..." : "삭제 확인"}
+                  <KeyActionLabel action={isSubmitting ? t.removing : t.confirmRemove} keyName={keyRecord.name} />
                 </Button>
               </Form>
             </div>
@@ -704,6 +733,35 @@ function KeyRow({
         ) : null}
       </article>
     </li>
+  );
+}
+
+/**
+ * A button's visible text with the key it acts on named for screen readers: before the text in Korean, after it in
+ * English, as each language orders the two.
+ */
+function KeyActionLabel({ action, keyName }: { action: string; keyName: string }) {
+  const language = useSiteLanguage();
+  const { keyContext } = apiKeyMessages[language];
+  if (language === "ko") {
+    return (
+      <>
+        <span className="sr-only">
+          {keyName}
+          {` ${keyContext} `}
+        </span>
+        {action}
+      </>
+    );
+  }
+  return (
+    <>
+      {action}
+      <span className="sr-only">
+        {` ${keyContext} `}
+        <ForeignText>{keyName}</ForeignText>
+      </span>
+    </>
   );
 }
 
@@ -720,6 +778,7 @@ function KeyEditForm({
   onCancel: () => void;
   onSubmit: () => void;
 }) {
+  const t = apiKeyMessages[useSiteLanguage()];
   const idPrefix = `api-key-edit-${keyRecord.uid}`;
   const titleId = `${idPrefix}-title`;
   const nameInputId = `${idPrefix}-name`;
@@ -749,7 +808,7 @@ function KeyEditForm({
   return (
     <section aria-labelledby={titleId} className="rounded-lg bg-v2-surface p-v2-block-p">
       <h3 id={titleId} className="text-base font-semibold">
-        API 키 수정
+        {t.editTitle}
       </h3>
       <Form method="post" className="mt-v2-group-gap space-y-v2-group-gap" onSubmit={onSubmit}>
         <input type="hidden" name="intent" value="update" />
@@ -761,7 +820,7 @@ function KeyEditForm({
         ))}
         <div>
           <label htmlFor={nameInputId} className="block text-sm font-medium">
-            이름
+            {t.name}
           </label>
           <input
             ref={nameInputRef}
@@ -771,7 +830,7 @@ function KeyEditForm({
             maxLength={80}
             required
             value={name}
-            placeholder="API 키 구분을 위한 이름"
+            placeholder={t.namePlaceholder}
             autoComplete="off"
             aria-invalid={nameError ? true : undefined}
             aria-describedby={nameError ? nameErrorId : undefined}
@@ -787,15 +846,15 @@ function KeyEditForm({
         <ApplicationPermissionMatrix scopes={scopes} onChange={setScopes} error={scopeError} idPrefix={idPrefix} />
         {error && !hasFieldErrors ? (
           <StatusNotice tone="danger">
-            <span className="font-semibold">API 키를 수정하지 못했어요.</span> {error.message}
+            <span className="font-semibold">{t.updateFailed}</span> {error.message}
           </StatusNotice>
         ) : null}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="text" onClick={onCancel} disabled={isSubmitting}>
-            취소
+            {t.cancel}
           </Button>
           <Button type="submit" variant="primary" className="min-w-24" disabled={!isDirty || isSubmitting}>
-            {isSubmitting ? "저장 중..." : "저장"}
+            {isSubmitting ? t.saving : t.save}
           </Button>
         </div>
       </Form>
@@ -805,13 +864,14 @@ function KeyEditForm({
 
 function RevealedTokenField({ token }: { token: string }) {
   const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
+  const t = apiKeyMessages[useSiteLanguage()];
 
   return (
     <div>
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-[14rem] flex-1">
           <label htmlFor="revealed-api-key" className="mb-2 block text-sm font-medium">
-            API 키
+            {t.tokenLabel}
           </label>
           <input
             id="revealed-api-key"
@@ -825,10 +885,9 @@ function RevealedTokenField({ token }: { token: string }) {
         </div>
         <CopyTextButton
           value={token}
-          label="복사하기"
           variant="text"
           buttonVariant="secondary"
-          accessibleContext="API 키"
+          accessibleContext={t.tokenLabel}
           onStatusChange={setCopyStatus}
         />
       </div>

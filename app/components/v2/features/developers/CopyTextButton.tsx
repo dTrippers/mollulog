@@ -7,18 +7,23 @@ import { IconButton } from "../../primitives/IconButton";
 
 export type CopyStatus = "idle" | "copied" | "failed";
 
+// Korean names what is copied before the action, and English after it.
 const messages = defineMessages({
   ko: {
     copy: "복사하기",
-    copiedNow: "복사됐어요",
-    copiedButton: "복사됨",
+    copiedText: "복사됨",
+    copiedStatus: "복사됐어요",
     failed: "복사하지 못했어요. 텍스트를 직접 선택해 복사해주세요.",
+    named: (context: string, label: string) => `${context} ${label}`,
+    namedCopied: (context: string) => `${context} 복사됐어요`,
   },
   en: {
     copy: "Copy",
-    copiedNow: "Copied",
-    copiedButton: "Copied",
+    copiedText: "Copied",
+    copiedStatus: "Copied",
     failed: "Couldn't copy. Select the text and copy it yourself.",
+    named: (context: string, label: string) => `${label} ${context}`,
+    namedCopied: (context: string) => `${context} copied`,
   },
 });
 
@@ -41,10 +46,11 @@ export function CopyTextButton({
   className = "",
   onStatusChange,
 }: CopyTextButtonProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const actionLabel = label ?? t.copy;
   const [status, setStatus] = useState<CopyStatus>("idle");
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const t = messages[useSiteLanguage()];
-  const buttonLabel = label ?? t.copy;
   const updateStatus = (next: CopyStatus) => {
     setStatus(next);
     onStatusChange(next);
@@ -68,28 +74,40 @@ export function CopyTextButton({
     }
   }
 
-  const contextLabel = accessibleContext ? `${accessibleContext} ` : "";
+  const iconLabel =
+    status === "copied"
+      ? accessibleContext
+        ? t.namedCopied(accessibleContext)
+        : t.copiedStatus
+      : accessibleContext
+        ? t.named(accessibleContext, actionLabel)
+        : actionLabel;
+  // The spoken name of a text button reads the context on the side of the action that the language puts it.
+  const context = accessibleContext ? (
+    <span className="sr-only">{language === "ko" ? `${accessibleContext} ` : ` ${accessibleContext}`}</span>
+  ) : null;
 
   return (
     <div className={`flex flex-col items-start gap-1 ${className}`}>
       {variant === "icon" ? (
         <IconButton
           icon={status === "copied" ? CheckCircleIcon : ClipboardDocumentIcon}
-          label={`${contextLabel}${status === "copied" ? t.copiedNow : buttonLabel}`}
+          label={iconLabel}
           onClick={copy}
         />
       ) : (
         <Button type="button" variant={buttonVariant} onClick={copy}>
-          {accessibleContext ? <span className="sr-only">{accessibleContext} </span> : null}
+          {language === "ko" ? context : null}
           {status === "copied" ? (
             <>
-              <CheckCircleIcon className="size-4" aria-hidden="true" /> {t.copiedButton}
+              <CheckCircleIcon className="size-4" aria-hidden="true" /> {t.copiedText}
             </>
           ) : (
             <>
-              <ClipboardDocumentIcon className="size-4" aria-hidden="true" /> {buttonLabel}
+              <ClipboardDocumentIcon className="size-4" aria-hidden="true" /> {actionLabel}
             </>
           )}
+          {language === "ko" ? null : context}
         </Button>
       )}
     </div>
@@ -104,7 +122,7 @@ export function CopyStatusMessage({ status }: { status: CopyStatus }) {
     </p>
   ) : (
     <span aria-live="polite" className="sr-only">
-      {status === "copied" ? t.copiedNow : ""}
+      {status === "copied" ? t.copiedStatus : ""}
     </span>
   );
 }

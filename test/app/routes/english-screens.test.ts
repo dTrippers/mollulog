@@ -30,6 +30,22 @@ import { meta as raidRecordMeta } from "~/routes/$username_.raids.$id";
 import { meta as raidRecordEditMeta } from "~/routes/$username_.raids.$id_.edit";
 import { meta as raidRecordNewMeta } from "~/routes/$username_.raids.new";
 import { meta as raidRecordTableMeta } from "~/routes/$username_.raids.table";
+import {
+  apiKeyActionMessages,
+  apiKeyMessages,
+  applicationActionMessages,
+  applicationInputErrorsInEnglish,
+  applicationMessages,
+  developerHomeMessages,
+  developerNavigationMessages,
+  permissionTableMessages,
+} from "~/routes/developers._components/developer-messages";
+import { meta as developersMeta } from "~/routes/developers._index";
+import { meta as developerApplicationsMeta } from "~/routes/developers.applications._index";
+import { meta as developerApplicationDetailMeta } from "~/routes/developers.applications.$uid";
+import { meta as developerApplicationNewMeta } from "~/routes/developers.applications.new";
+import { meta as developerDocsMeta } from "~/routes/developers.docs";
+import { meta as developerKeysMeta } from "~/routes/developers.keys";
 import { meta as eventsMeta } from "~/routes/events._index";
 import { eventScreenMeta } from "~/routes/events.$uid._components/event-screen-meta";
 import { meta as simulatorMeta } from "~/routes/events.$uid.recruitment-simulator";
@@ -146,6 +162,12 @@ const SCREEN_META: Record<string, (args: never) => unknown> = {
   "/planner/import": plannerImportMeta,
   "/utils/pyroxene": pyroxeneMeta,
   "/utils/ap": apPlannerMeta,
+  "/developers": developersMeta,
+  "/developers/docs": developerDocsMeta,
+  "/developers/keys": developerKeysMeta,
+  "/developers/applications": developerApplicationsMeta,
+  "/developers/applications/new": developerApplicationNewMeta,
+  "/developers/applications/:uid": developerApplicationDetailMeta,
 };
 
 // A user's pages are not indexed, so they describe themselves for sharing only.
@@ -321,8 +343,38 @@ describe("English screens", () => {
 
   // The sign-in notice is an error page and the data import is a private screen: each has a title only, so neither has an
   // address to describe.
-  const titleOnly = ["/unauthorized", "/planner/import"];
-  const indexed = Object.keys(SCREEN_META).filter((path) => !titleOnly.includes(path));
+  const titleOnly = [
+    "/unauthorized",
+    "/planner/import",
+    "/developers/keys",
+    "/developers/applications",
+    "/developers/applications/new",
+    "/developers/applications/:uid",
+  ];
+  // The public developer screens have a link preview but no canonical address, in Korean as in English.
+  const previewOnly = ["/developers", "/developers/docs"];
+  const indexed = Object.keys(SCREEN_META).filter((path) => ![...titleOnly, ...previewOnly].includes(path));
+
+  it.each(previewOnly)("describes the link preview of %s in each language", (pathname) => {
+    for (const [language, address] of [
+      ["en", `https://mollulog.net/en${pathname}`],
+      ["ko", `https://mollulog.net${pathname}`],
+    ] as const) {
+      expect(metaOf(pathname, language)).toContainEqual({ property: "og:url", content: address });
+      expect(metaOf(pathname, language)).not.toContainEqual(expect.objectContaining({ rel: "canonical" }));
+    }
+    expect(JSON.stringify(metaOf(pathname, "en"))).not.toMatch(HANGUL);
+  });
+
+  it.each([
+    ["/developers/keys", "API Keys", "API 키"],
+    ["/developers/applications", "Applications", "애플리케이션"],
+    ["/developers/applications/new", "New Application", "새 애플리케이션"],
+    ["/developers/applications/:uid", "Application", "애플리케이션"],
+  ])("titles %s in each language", (pathname, english, korean) => {
+    expect(metaOf(pathname, "en")).toEqual([{ title: `${english} | MolluLog` }]);
+    expect(metaOf(pathname, "ko")).toEqual([{ title: `${korean} | 몰루로그` }]);
+  });
 
   it("titles the sign-in notice in each language", () => {
     expect(JSON.stringify(metaOf("/unauthorized", "en"))).not.toMatch(HANGUL);
@@ -387,6 +439,14 @@ describe("English screens", () => {
       favoriteMessages.en,
       studentsMessages.en,
       feedMessages.en,
+      developerNavigationMessages.en,
+      developerHomeMessages.en,
+      permissionTableMessages.en,
+      apiKeyMessages.en,
+      apiKeyActionMessages.en,
+      applicationMessages.en,
+      applicationActionMessages.en,
+      applicationInputErrorsInEnglish,
     ]) {
       for (const text of texts(messages)) expect(text).not.toMatch(HANGUL);
     }

@@ -83,6 +83,12 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/@:username/raids/table",
   "/@:username/raids/:id",
   "/@:username/raids/:id/edit",
+  "/developers",
+  "/developers/docs",
+  "/developers/keys",
+  "/developers/applications",
+  "/developers/applications/new",
+  "/developers/applications/:uid",
 ];
 
 /** Screens of their own whose address a parameter of the list above would also match. */

@@ -10,6 +10,7 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { getUserScopeSummary } from "~/domain/mollulog-api-spec";
+import { getApiScopeText } from "~/locales/api-scope-messages";
 import { formatInstant } from "~/lib/date-time";
 import { defineMessages } from "~/lib/messages";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
@@ -170,7 +171,7 @@ function ConnectedAppRow({ connection }: { connection: ConnectionView }) {
   const isSubmitting = navigation.state === "submitting";
   const language = useSiteLanguage();
   const text = messages[language];
-  const userScopeSummary = getUserScopeSummary(connection.scopes, language);
+  const userScopeSummary = getUserScopeSummary(connection.scopes, getApiScopeText(language).userLabel);
 
   useEffect(() => {
     if (confirming) {

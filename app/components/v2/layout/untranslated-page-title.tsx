@@ -9,8 +9,7 @@ const menus = navigationMenuMessages.en.menus;
 
 // The English titles of the menu screens and the signed-in screens, for as long as their content is Korean. The heading of
 // the page and the title of the browser tab both come from here. A heading is replaced only when it is the Korean one
-// written here, so a name from the data, such as a furniture theme on the same path, stays as it is. `screenKey` gives
-// the key of a path.
+// written here, so a name from the data, such as a furniture theme on the same path, stays as it is.
 const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/ai/recruit": { ko: "모집 추천 (β)", en: menus.recruitRecommendation.name },
   "/chat": { ko: "AI 챗봇", en: menus.aiQuestion.name },
@@ -19,26 +18,16 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/coupons": { ko: "쿠폰", en: menus.coupons.name },
   "/scanner/resource": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
   "/scanner/student": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
-  "/developers": { ko: "몰루로그 개발자 센터", en: "MolluLog Developer Center" },
   "/timelines/new": { ko: "공략/타임라인 작성", en: "New Strategy / Timeline" },
   "/timelines": { ko: "공략/택틱 영상", en: menus.communityTimelines.name },
   "/news": { ko: "업데이트 소식", en: menus.news.name },
 };
 
-/** The key of a screen above: its site path with the parts that vary replaced. */
-function screenKey(sitePath: string): string {
-  return (
-    withoutTrailingSlash(sitePath)
-      // Every screen of the developer center has the center's name as its heading.
-      .replace(/^(\/developers)\/.+$/, "$1")
-  );
-}
-
 /** The title to show for a page: its English one while only the title exists in English, and `title` otherwise. */
 export function usePageTitle(title: ReactNode): ReactNode {
   const page = useUntranslatedPage();
   if (!page) return title;
-  const known = ENGLISH_TITLES[screenKey(page.sitePath)];
+  const known = ENGLISH_TITLES[withoutTrailingSlash(page.sitePath)];
   return known && known.ko === title ? <span lang="en">{known.en}</span> : title;
 }
 
@@ -57,7 +46,7 @@ export function pageDocumentTitle(
 ): string {
   const language = metaSiteLanguage(matches);
   if (isSitePathReady(location.pathname, language)) return koreanTitle;
-  const known = ENGLISH_TITLES[screenKey(location.pathname)];
+  const known = ENGLISH_TITLES[withoutTrailingSlash(location.pathname)];
   if (!known) return koreanTitle;
-  return known.en.startsWith(SITE_NAMES.en) ? known.en : `${known.en} | ${SITE_NAMES.en}`;
+  return `${known.en} | ${SITE_NAMES.en}`;
 }

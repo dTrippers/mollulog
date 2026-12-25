@@ -116,6 +116,12 @@ describe("screens that exist in English", () => {
       "/@:username/raids/table",
       "/@:username/raids/:id",
       "/@:username/raids/:id/edit",
+      "/developers",
+      "/developers/docs",
+      "/developers/keys",
+      "/developers/applications",
+      "/developers/applications/new",
+      "/developers/applications/:uid",
     ]);
   });
 

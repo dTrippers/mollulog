@@ -101,11 +101,8 @@ describe("the browser tab title of a page", () => {
     expect(titleAt(pathname, "en")).toBe(`${shown} | MolluLog`);
   });
 
-  it("does not repeat the site name", () => {
-    expect(titleAt("/developers/docs", "en")).toBe("MolluLog Developer Center");
-  });
-
   it.each([
+    ["/developers/docs", "en"],
     ["/futures", "ko"],
     ["/terms", "en"],
     ["/events/some-event", "en"],

@@ -8,6 +8,7 @@ import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { API_AUDIT_HISTORY_DIRECT_SOURCES, type InventoryAuditChange } from "~/domain/api-audit-history";
 import { type Change, getChangedValues } from "~/domain/data-history";
 import { type ApiScope, getDeveloperScopeSummary, getUserScopeSummary } from "~/domain/mollulog-api-spec";
+import { getApiScopeText } from "~/locales/api-scope-messages";
 import { type GameText, type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
@@ -360,7 +361,7 @@ function KeySummary({ event, metadata, timeZone }: { event: ApiAuditEvent; metad
   const language = useSiteLanguage();
   const t = messages[language];
   const eventScopes = event.scopes ?? metadata?.scopes;
-  const scopes = isKnownAction && eventScopes ? getDeveloperScopeSummary(eventScopes, language) : null;
+  const scopes = isKnownAction && eventScopes ? getDeveloperScopeSummary(eventScopes, getApiScopeText(language).names) : null;
   const date = !metadata
     ? null
     : event.action === "revoked"
@@ -376,7 +377,7 @@ function KeySummary({ event, metadata, timeZone }: { event: ApiAuditEvent; metad
 function ConnectionSummary({ event, timeZone }: { event: ApiAuditEvent; timeZone: string }) {
   const language = useSiteLanguage();
   const t = messages[language];
-  const scopes = event.scopes ? getUserScopeSummary(event.scopes, language) : null;
+  const scopes = event.scopes ? getUserScopeSummary(event.scopes, getApiScopeText(language).userLabel) : null;
   return (
     <p className="mt-1 break-words text-sm text-v2-fg-secondary">
       {scopes || t.noScopes}
