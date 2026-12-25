@@ -539,7 +539,12 @@ function CutlineTable({
                 >
                   <th scope="row" className="py-1.5 pr-3 text-left font-semibold text-v2-fg">
                     {/* The English cutoff names wrap, so the table stays inside its card on a narrow phone. */}
-                    <span className={cn("inline-flex items-center gap-1.5", language === "ko" && "whitespace-nowrap")}>
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-x-1.5",
+                        language === "ko" ? "whitespace-nowrap" : boundary && "flex-wrap",
+                      )}
+                    >
                       {row.kind === "platinum_cut" ? (
                         <img
                           src="/icons/raid-tier-platinum.png"
