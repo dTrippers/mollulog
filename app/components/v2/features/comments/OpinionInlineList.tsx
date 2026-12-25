@@ -9,8 +9,9 @@ import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatThousands } from "~/domain/futures/futures-view-model";
 import type { UtcIsoString } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages as commentMessages } from "~/messages/comments/comment";
+import { messages } from "~/messages/comments/opinion-inline-list";
 import type { NestedComment } from "~/models/content";
 import { ActionMenu, type ActionMenuItem } from "../../primitives/ActionMenu";
 import { Button } from "../../primitives/Button";
@@ -18,26 +19,7 @@ import { Skeleton } from "../../primitives/Skeleton";
 import { StatusNotice } from "../../primitives/StatusNotice";
 import { CommentComposer, type CommentVisibility } from "./CommentComposer";
 import { formatRelativePast, sortByCreatedAt } from "./CommentThread";
-import { commentMessages } from "./comments-messages";
 import { SenseiAvatar } from "./SenseiAvatar";
-
-// The texts only this list has; the others are the comment features' own.
-const messages = defineMessages({
-  ko: {
-    loadFailed: "의견을 불러오지 못했어요",
-    noOpinions: "아직 의견이 없어요. 첫 의견을 남겨 보세요.",
-    earlier: (count: string, _total: number) => `이전 의견 ${count}개 더 보기`,
-    moreReplies: (count: string, _total: number) => `답글 ${count}개 더 보기`,
-    showMore: "더 보기",
-  },
-  en: {
-    loadFailed: "Couldn't load opinions.",
-    noOpinions: "No opinions yet. Be the first to share one.",
-    earlier: (count: string, total: number) => `Show ${count} earlier ${total === 1 ? "opinion" : "opinions"}`,
-    moreReplies: (count: string, total: number) => `Show ${count} more ${total === 1 ? "reply" : "replies"}`,
-    showMore: "Show more",
-  },
-});
 
 const INITIAL_VISIBLE = 3;
 const VISIBLE_STEP = 10;
@@ -144,7 +126,7 @@ export function OpinionInlineList({
               className="self-start px-0"
               onClick={() => setVisibleCount((value) => value + VISIBLE_STEP)}
             >
-              {text.earlier(formatThousands(remaining), remaining)}
+              {text.earlier({ count: formatThousands(remaining), total: remaining })}
               <ChevronUpIcon className="size-4" aria-hidden="true" />
             </Button>
           ) : null}
@@ -247,7 +229,7 @@ function InlineOpinion({
     <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2.5">
       <Link
         to={`/@${comment.sensei.username}`}
-        aria-label={t.profile(comment.sensei.username)}
+        aria-label={t.profile({ username: comment.sensei.username })}
         className="self-start rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
       >
         <SenseiAvatar profileStudentId={comment.sensei.profileStudentId} labels={comment.sensei.labels} />
@@ -292,7 +274,7 @@ function InlineOpinion({
             }}
             className="mt-1 ml-8 rounded-sm text-xs font-semibold text-v2-accent underline decoration-transparent hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
           >
-            {messages[language].moreReplies(formatThousands(moreReplies.length), moreReplies.length)}
+            {messages[language].moreReplies({ count: formatThousands(moreReplies.length), total: moreReplies.length })}
           </button>
         ) : null}
         {canReply && (moreReplies.length === 0 || repliesExpanded) ? (
@@ -327,7 +309,7 @@ function InlineReply({
     >
       <Link
         to={`/@${reply.sensei.username}`}
-        aria-label={t.profile(reply.sensei.username)}
+        aria-label={t.profile({ username: reply.sensei.username })}
         className="self-start rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
       >
         <SenseiAvatar profileStudentId={reply.sensei.profileStudentId} labels={reply.sensei.labels} size="compact" />

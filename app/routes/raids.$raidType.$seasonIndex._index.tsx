@@ -32,10 +32,10 @@ import {
 import type { ClearTimeDistribution } from "~/lib/ranks/clear-time-distribution";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
 import { fetchRangeStats, type RangeStats } from "~/lib/ranks/range-stats";
-import { defineMessages } from "~/lib/messages";
 import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-season/overview";
 import type { RaidType } from "~/models/content.d";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
@@ -53,65 +53,6 @@ import {
   useRaidChartMyScore,
 } from "./raids.$raidType.$seasonIndex._components/use-raid-chart-my-score";
 import { useRanksData } from "./raids.$raidType.$seasonIndex._components/use-ranks-data";
-
-const messages = defineMessages({
-  ko: {
-    statsFailed: (message: string) => `통계를 불러오지 못했어요: ${message}`,
-    statsPreparing: "통계 정보를 준비 중이에요",
-    difficultyParties: "난이도 · 파티 수",
-    partyStatsFailed: "파티 수 통계를 불러오지 못했어요",
-    noRecords: "기록이 없어요",
-    cutlines: "순위 컷라인",
-    noCutlines: "컷라인 정보가 없어요",
-    rank: "순위",
-    score: "점수",
-    clearTime: "클리어 시간",
-    difficulty: "난이도",
-    rankValue: (rank: number) => `${rank.toLocaleString()}위`,
-    metaChanges: "메타 변화",
-    usageChangeFrom: (season: string) => `${season} 대비 출전율 변화`,
-    noPreviousSeason: "비교할 이전 시즌이 없어요",
-    noComparableStats: "비교할 통계가 없어요",
-    rising: "상승",
-    falling: "하락",
-    added: "신규",
-    dropped: "이탈",
-    none: "없어요",
-    compareSeasons: "시즌 비교 →",
-    coreStudents: "핵심 학생",
-    usageRate: "출전율",
-    noStudentStats: "학생 통계가 없어요",
-    studentMeta: "학생 메타 →",
-  },
-  en: {
-    statsFailed: (message: string) => `Couldn't load the stats: ${message}`,
-    statsPreparing: "Stats aren't ready yet.",
-    difficultyParties: "Difficulty and Team Count",
-    partyStatsFailed: "Couldn't load team count stats.",
-    noRecords: "No records.",
-    cutlines: "Rank Cutoffs",
-    noCutlines: "No cutoff data.",
-    rank: "Rank",
-    score: "Score",
-    clearTime: "Clear Time",
-    difficulty: "Difficulty",
-    rankValue: (rank: number) => `#${rank.toLocaleString("en-US")}`,
-    metaChanges: "Meta Changes",
-    usageChangeFrom: (season: string) => `Usage rate vs. ${season}`,
-    noPreviousSeason: "There's no earlier season to compare.",
-    noComparableStats: "There are no stats to compare.",
-    rising: "Rising",
-    falling: "Falling",
-    added: "New",
-    dropped: "Dropped",
-    none: "None.",
-    compareSeasons: "Compare seasons →",
-    coreStudents: "Key Students",
-    usageRate: "Usage Rate",
-    noStudentStats: "No student stats.",
-    studentMeta: "Student Meta →",
-  },
-});
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   assertRaidSeasonPageType(params.raidType);
@@ -252,7 +193,7 @@ function RaidSummaryContent({ page, season }: { page: RaidPageContext; season: n
 
   let body: React.ReactNode;
   if (overview.status === "error") {
-    body = <StatusNotice tone="danger">{t.statsFailed(overview.message)}</StatusNotice>;
+    body = <StatusNotice tone="danger">{t.statsFailed({ message: overview.message })}</StatusNotice>;
   } else if (!overview.data) {
     body = <OverviewSkeleton />;
   } else if (totalClearCount === 0) {
@@ -555,7 +496,7 @@ function CutlineTable({
                       {row.label}
                       {boundary ? (
                         <span className="text-[0.6875rem] font-normal text-v2-fg-tertiary tabular-nums">
-                          {t.rankValue(row.rank)}
+                          {t.rankValue({ rank: row.rank })}
                         </span>
                       ) : null}
                     </span>
@@ -632,7 +573,7 @@ function MetaChangeCard({
     <SectionCard
       id="raid-meta-change"
       title={t.metaChanges}
-      subtitle={previousLabel ? t.usageChangeFrom(previousLabel) : null}
+      subtitle={previousLabel ? t.usageChangeFrom({ season: previousLabel }) : null}
       className="h-full"
     >
       {previousLabel === null ? (

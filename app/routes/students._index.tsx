@@ -14,7 +14,7 @@ import {
   type StudentDirectorySort,
   type StudentDirectorySortDirection,
 } from "~/domain/student-directory";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/students/directory";
 import {
   getStudentDirectoryScrollContainer,
   getStudentDirectorySessionStorage,
@@ -22,11 +22,6 @@ import {
   saveStudentDirectoryScrollPosition,
 } from "./students._components/student-directory-scroll-state";
 import type { StudentsPageContext } from "./students";
-
-const messages = defineMessages({
-  ko: { empty: "조건에 맞는 학생이 없어요", list: "학생 목록" },
-  en: { empty: "No students match these filters", list: "Student list" },
-});
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 

@@ -1,17 +1,6 @@
 import { CubeTransparentIcon } from "@heroicons/react/24/outline";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
-
-const messages = defineMessages({
-  ko: {
-    title: "이용 가능한 이벤트 상점이 없어요",
-    description: "진행 중이거나 예정된 이벤트 상점이 생기면 여기에서 바로 이동할 수 있어요.",
-  },
-  en: {
-    title: "No event shop is available",
-    description: "When an event shop is open or coming up, you can go straight to it from here.",
-  },
-});
+import { messages } from "~/messages/event-shop/event-shop-empty-state";
 
 export function EventShopEmptyState() {
   const t = messages[useSiteLanguage()];

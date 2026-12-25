@@ -1,0 +1,127 @@
+{
+  "entryPointLabels": {
+    "shop": "Shop Calculator",
+    "simulator": "Recruitment Simulator",
+    "card-flip": "Card Shop",
+    "card-game": "Card Game",
+    "janken": "World Crab Martial Arts Tournament",
+    "treasure-hunt": "Treasure Hunt",
+    "road-puzzle": "Railroad Puzzle"
+  },
+  "recruitmentKindLabels": {
+    "recollect": "Recollection Recruitment",
+    "encore": "Encore Recruitment",
+    "pickupRerun": "Pick-Up Recruitment Rerun",
+    "pickup": "Pick-Up Recruitment",
+    "other": "Recruitment"
+  },
+  "timeChip": {
+    "ongoing": "Ongoing, ",
+    "upcoming": "Upcoming, ",
+    "daysLeft": "{days, plural, one {1 day left} other {{days} days left}}",
+    "hoursLeft": "{hours, plural, one {1 hour left} other {{hours} hours left}}",
+    "startsInDays": "{days, plural, one {Starts in 1 day} other {Starts in {days} days}}",
+    "startsToday": "Starts today",
+    "published": "Out {monthDay}"
+  },
+  "homePrimitives": {
+    "retry": "Try again"
+  },
+  "homeAside": {
+    "channels": {
+      "kr": "Official Korean Channel",
+      "jp": "Official Japanese Channel"
+    },
+    "postTypes": {
+      "student_review": "Student Review",
+      "event_opinion": "Event Opinion",
+      "walkthrough_timeline": "Strategy / Timeline"
+    },
+    "otherPostType": "Strategy",
+    "tags": {
+      "performance": "Strong performer",
+      "universal": "Versatile",
+      "growth": "Good at low stars",
+      "love": "Love them"
+    },
+    "studentInfo": "About {name}",
+    "pickupTargets": "Pick-Up",
+    "others": "+{count} more",
+    "usedStudents": "{count, plural, one {1 student} other {{count} students}}",
+    "profile": "@{username}'s profile",
+    "unknownAuthor": "Unknown",
+    "feed": "Recent Feed",
+    "feedFailed": "Couldn't load the recent feed",
+    "noFeed": "There are no recent posts",
+    "more": "See more",
+    "videos": "Latest Official YouTube Videos",
+    "videosFailed": "Couldn't load the latest videos",
+    "noVideos": "There are no recent videos",
+    "jpServer": "Japanese server",
+    "krServer": "Korean server",
+    "newWindow": " (opens in a new window)"
+  },
+  "homeHeader": {
+    "title": "Ongoing Content",
+    "schedule": "Content Forecast",
+    "leftTitle": "Your account has been deleted",
+    "leftBody": "Thank you for using MolluLog. You're welcome back anytime!"
+  },
+  "homeBottomSection": {
+    "birthdaysFailed": "Couldn't load birthdays",
+    "noBirthdays": "No birthdays in the next 30 days",
+    "today": "Today",
+    "inDays": "{days, plural, one {In 1 day} other {In {days} days}}",
+    "newsFailed": "Couldn't load the news",
+    "noNews": "There's no news yet",
+    "birthdays": "Upcoming Birthdays",
+    "news": "MolluLog News",
+    "seeAll": "See all"
+  },
+  "homeContentSection": {
+    "failed": "Couldn't load the schedule",
+    "drill": "Joint Firing Drill",
+    "noDrill": "No season is scheduled",
+    "campaign": "Campaigns",
+    "noCampaign": "No campaigns are scheduled",
+    "campaignName": "{category}: {multiplier}x Rewards",
+    "mainStory": "Main Story",
+    "mainStoryFailed": "Couldn't load the main story",
+    "noMainStory": "No main story is out yet",
+    "otherContent": "Other Content"
+  },
+  "homeEventSection": {
+    "events": "Events",
+    "failed": "Couldn't load the schedule",
+    "none": "No events are running right now"
+  },
+  "homeRaidSection": {
+    "noSeason": "No season is scheduled",
+    "seeForecast": "View in Content Forecast",
+    "failed": "Couldn't load the schedule",
+    "raids": "Raids",
+    "total": "Total Assault / Grand Assault",
+    "unlimit": "Final Restriction Release"
+  },
+  "homeRecruitmentSection": {
+    "recruitment": "Student Recruitment",
+    "failed": "Couldn't load the schedule",
+    "viewerFailed": "Couldn't load your favorite students and recruitment records",
+    "none": "No students are being recruited right now",
+    "next": "Next recruitment · Starts {date}"
+  },
+  "homeSkeleton": {
+    "events": "Events",
+    "recruitment": "Student Recruitment",
+    "raids": "Raids",
+    "content": "Other Content",
+    "birthdays": "Upcoming Birthdays",
+    "news": "MolluLog News"
+  },
+  "page": {
+    "metaTitle": "MolluLog - Blue Archive Content Forecast and Tools",
+    "metaDescription": "Check Blue Archive content and plan ahead with a range of tools.",
+    "feedTitle": "Recent Feed",
+    "youtubeTitle": "Latest Official YouTube Videos"
+  }
+}

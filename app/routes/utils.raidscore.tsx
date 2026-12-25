@@ -6,32 +6,13 @@ import { PageHeader, PageMain, PageToolbar, ScreenTabs, V2Page } from "~/compone
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { ALL_TOTAL_ASSUALT_BOSS, type Boss, normalizeBossUid } from "~/domain/raid-score";
 import type { GameText } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/raid-score/page";
 import { getEnglishRaidBossNames } from "~/models/raid";
 import { getKoreanRaidSchedules } from "~/models/raid-season.server";
 import { ScoreToTimeCalculator } from "./utils.raidscore._components/ScoreToTimeCalculator";
 import { TimeToScoreCalculator } from "./utils.raidscore._components/TimeToScoreCalculator";
-
-const messages = defineMessages({
-  ko: {
-    title: "총력전 점수 계산기",
-    documentTitle: "총력전/대결전 점수 계산기",
-    description: "총력전/대결전 시간과 점수를 변환할 수 있어요",
-    metaDescription: "블루 아카이브 총력전/대결전 시간과 점수를 변환할 수 있어요",
-    timeToScore: "시간 → 점수",
-    scoreToTime: "점수 → 시간",
-  },
-  en: {
-    title: "Raid Score Calculator",
-    documentTitle: "Raid Score Calculator",
-    description: "Convert between clear time and score in Total Assault and Grand Assault.",
-    metaDescription: "Convert between clear time and score for Blue Archive Total Assault and Grand Assault.",
-    timeToScore: "Time → Score",
-    scoreToTime: "Score → Time",
-  },
-});
 
 /** The names of the Korean server's bosses in the language of the page. */
 async function readBossNames(env: Env, language: SiteLanguage): Promise<Map<Boss | string, GameText | null>> {

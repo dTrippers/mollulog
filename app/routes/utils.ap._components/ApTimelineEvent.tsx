@@ -10,11 +10,11 @@ import type { EventImage } from "~/domain/event-image";
 import type { RunType } from "~/domain/timeline-content";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import dayjs from "~/lib/dayjs";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { eventIconImageUrls } from "~/models/assets";
 import PlannerEventThumbnail from "~/components/features/planner/PlannerEventThumbnail";
+import { messages } from "~/messages/ap-planner/ap-timeline-event";
 import { AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES } from "./ap-charge-overlap";
 import ApComparisonBar from "./ApComparisonBar";
 import ApDisclosureButton from "./ApDisclosureButton";
@@ -23,131 +23,6 @@ import ApResultSummary from "./ApResultSummary";
 import ApStockpileSteps from "./ApStockpileSteps";
 
 const KST = "Asia/Seoul";
-
-const messages = defineMessages({
-  ko: {
-    first: "최초",
-    rerun: "복각",
-    basis: "계산 근거",
-    firstClear: "스토리 초회",
-    questSweep: "퀘스트 소탕",
-    extraSweep: "추가 소탕",
-    stockpile: "시작 전 모은 AP",
-    natural: "자연 회복",
-    cafe: "카페",
-    dailyTasks: (days: number) => `일일 미션 (${days}일)`,
-    apPackage: "2주 AP 패키지",
-    apCharge: "AP 충전",
-    tactical: "전술 대회 AP 구매",
-    needed: "필요",
-    available: "확보 가능",
-    exchangeUntil: (date: string) => `교환 ~${date}`,
-    stockpilePlan: "AP 모으기 계산",
-    rewardPending: "보상 데이터 준비 중",
-    cannotCalculateShort: "계산할 수 없음",
-    inputNeeded: "플레이 조건 입력 필요",
-    planNeeded: "AP 모으기 계산 필요",
-    accessTimeNeeded: "접속할 시각 입력 필요",
-    short: (ap: string) => `${ap} AP 부족`,
-    spare: (ap: string) => `${ap} AP 여유`,
-    unknownAp: "확인할 수 없음",
-    requiredAp: (ap: string) => `필요 AP ${ap}`,
-    eventPrefix: "이벤트",
-    noShopTarget: "상점 목표 없음",
-    planRegistered: "AP 모으기 계산 등록됨",
-    cancelPlan: "모으기 계산 취소",
-    addShopTarget: "상점 목표 등록",
-    cannotCalculate: "계산할 수 없어요",
-    loadFailed: "불러오지 못했어요",
-    editShopTarget: "상점 목표 수정",
-    inputNeededCaption: "계정 레벨과 카페 랭크를 입력하면 확보 가능한 AP를 계산해요.",
-    notPlannedCaption: "접속할 시간을 등록하고 AP 모으기 계산을 시작해보세요.",
-    accessTimeCaption: "접속할 시각을 입력하면 확보 가능한 AP와 AP 모으기 순서를 계산해요.",
-    refillHeading: "AP 충전으로 채우기",
-    refillHelp: "적용하면 청휘석 플래너 설정에 반영돼요",
-    overlapTitle: "기간별 AP 충전 예외가 겹쳐 적용할 수 없어요.",
-    overlapLink: "청휘석 플래너에서 기존 예외를 수정해주세요.",
-    noRefill: "적용할 추가 AP 충전 제안이 없어요.",
-    untilEnd: "종료까지",
-    resultUnavailable: "결과를 계산할 수 없어요.",
-    ongoingWithToday:
-      "현재 보유 AP와 오늘 일일 미션은 빼고, 오늘 AP 충전과 전술 대회 AP 구매는 아직 하지 않은 것으로 계산했어요.",
-    ongoingWithoutToday:
-      "현재 보유 AP와 오늘 일일 미션은 빼고, 오늘 AP 충전과 전술 대회 AP 구매는 앞 이벤트 몫으로 계산했어요.",
-    shopCalculator: "상점 계산기",
-    enterSettings: "플레이 조건 입력",
-    enterAccessTime: "접속할 시각 입력",
-    accessTime: "접속할 시각",
-    add: "추가",
-    save: "저장",
-    addPlanHelp: "이벤트가 열린 뒤 처음 접속할 시간이에요. 이 시간 24시간 전부터 AP를 모아요.",
-    accessHelp: "이벤트가 열린 뒤 처음 접속할 시간이에요.",
-    date: "날짜",
-    time: "시간",
-    withinEvent: "이벤트 시작 이후 종료 전 시각을 입력해주세요.",
-  },
-  en: {
-    first: "First",
-    rerun: "Rerun",
-    basis: "Breakdown",
-    firstClear: "Story first clears",
-    questSweep: "Quest sweeps",
-    extraSweep: "Extra sweeps",
-    stockpile: "AP saved before the start",
-    natural: "Natural recovery",
-    cafe: "Cafe",
-    dailyTasks: (days: number) => `Daily Tasks (${days} ${days === 1 ? "day" : "days"})`,
-    apPackage: "2-Week AP Pack",
-    apCharge: "AP refills",
-    tactical: "Tactical Challenge AP",
-    needed: "Needed",
-    available: "Available",
-    exchangeUntil: (date: string) => `Exchange until ${date}`,
-    stockpilePlan: "AP Stockpile Plan",
-    rewardPending: "Reward data not ready",
-    cannotCalculateShort: "Can't calculate",
-    inputNeeded: "Play settings needed",
-    planNeeded: "AP stockpile plan needed",
-    accessTimeNeeded: "Login time needed",
-    short: (ap: string) => `${ap} AP short`,
-    spare: (ap: string) => `${ap} AP to spare`,
-    unknownAp: "unknown",
-    requiredAp: (ap: string) => `AP needed: ${ap}`,
-    eventPrefix: "Event",
-    noShopTarget: "No shop targets",
-    planRegistered: "AP stockpile plan added",
-    cancelPlan: "Remove stockpile plan",
-    addShopTarget: "Set shop targets",
-    cannotCalculate: "can't calculate",
-    loadFailed: "couldn't load",
-    editShopTarget: "Edit shop targets",
-    inputNeededCaption: "Enter your Account Level and Cafe Rank to calculate the AP you can get.",
-    notPlannedCaption: "Add your login time to start an AP stockpile plan.",
-    accessTimeCaption: "Enter your login time to calculate the AP you can get and the stockpile steps.",
-    refillHeading: "Make Up With AP Refills",
-    refillHelp: "Applying one updates your Pyroxene Planner settings",
-    overlapTitle: "Can't apply a refill because it overlaps an AP refill exception.",
-    overlapLink: "Edit the existing exception in the Pyroxene Planner.",
-    noRefill: "There are no further AP refills to suggest.",
-    untilEnd: "By event end:",
-    resultUnavailable: "Couldn't calculate the result.",
-    ongoingWithToday:
-      "Excludes the AP you hold now and today's Daily Tasks, and assumes you have not yet done today's AP refills or Tactical Challenge AP purchases.",
-    ongoingWithoutToday:
-      "Excludes the AP you hold now and today's Daily Tasks, and counts today's AP refills and Tactical Challenge AP purchases toward the previous event.",
-    shopCalculator: "Shop Calculator",
-    enterSettings: "Enter play settings",
-    enterAccessTime: "Enter login time",
-    accessTime: "Login Time",
-    add: "Add",
-    save: "Save",
-    addPlanHelp: "The first time you will log in after the event opens. AP is saved up from 24 hours before it.",
-    accessHelp: "The first time you will log in after the event opens.",
-    date: "Date",
-    time: "Time",
-    withinEvent: "Enter a time after the event starts and before it ends.",
-  },
-});
 
 function eventRunTypeLabel(runType: RunType | null | undefined, language: SiteLanguage) {
   if (runType === "first") return messages[language].first;
@@ -232,7 +107,7 @@ function CalculationBasisRows({
         ...(showStockpile ? [{ label: t.stockpile, value: supply.stockpile }] : []),
         { label: t.natural, value: supply.natural },
         { label: t.cafe, value: supply.cafe },
-        { label: t.dailyTasks(supply.dailyTaskDays), value: supply.dailyTasks },
+        { label: t.dailyTasks({ days: supply.dailyTaskDays }), value: supply.dailyTasks },
         ...(supply.apPackage > 0 ? [{ label: t.apPackage, value: supply.apPackage }] : []),
         { label: t.apCharge, value: supply.apCharges },
         ...(supply.tacticalApShopCount > 0 ? [{ label: t.tactical, value: supply.tacticalApShop }] : []),
@@ -296,7 +171,9 @@ function EventIdentity({ event, planned }: { event: Props["event"]; planned: boo
             {formatApShortDate(event.startAt, language)} ~ {event.endAt ? formatApShortDate(event.endAt, language) : ""}
           </span>
           {event.exchangeUntil ? (
-            <span className="whitespace-nowrap">· {t.exchangeUntil(formatApDate(event.exchangeUntil, language))}</span>
+            <span className="whitespace-nowrap">
+              · {t.exchangeUntil({ date: formatApDate(event.exchangeUntil, language) })}
+            </span>
           ) : null}
           {planned ? (
             <span className="hidden items-center gap-1 font-medium text-green-700 dark:text-green-400 md:inline-flex">
@@ -394,9 +271,9 @@ export default function ApTimelineEvent({
             : calculation?.status === "not-planned"
               ? t.planNeeded
               : t.accessTimeNeeded
-      : (displayResult < 0 ? t.short : t.spare)(formatNumber(Math.abs(displayResult)));
+      : (displayResult < 0 ? t.short : t.spare)({ ap: formatNumber(Math.abs(displayResult)) });
   const eventName = `${t.eventPrefix} ${event.name}`;
-  const accessibleName = `${eventName}, ${t.requiredAp(calculation ? formatNumber(calculation.requiredAp) : t.unknownAp)}, ${accessibleResult}`;
+  const accessibleName = `${eventName}, ${t.requiredAp({ ap: calculation ? formatNumber(calculation.requiredAp) : t.unknownAp })}, ${accessibleResult}`;
 
   const removePlan = () => onRemovePlan();
   const cardHeader = <EventIdentity event={event} planned={planned} />;
@@ -440,7 +317,7 @@ export default function ApTimelineEvent({
                   ) : null}
                   {event.exchangeUntil ? (
                     <span className="whitespace-nowrap">
-                      · {t.exchangeUntil(formatApDate(event.exchangeUntil, language))}
+                      · {t.exchangeUntil({ date: formatApDate(event.exchangeUntil, language) })}
                     </span>
                   ) : null}
                 </p>

@@ -5,8 +5,8 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { PyroxenePickupChance } from "~/domain/pyroxene-planner";
 import type { PlannerIncomeRow, PlannerTimelineRow } from "~/domain/pyroxene-planner-view";
 import type { RecruitmentOwnedSnapshot } from "~/domain/pyroxene-recruitment-goal";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/pyroxene-planner/planner-schedule";
 import { v2FocusRing } from "../../layout/styles";
 import { IconButton } from "../../primitives/IconButton";
 import { Switch } from "../../primitives/Switch";
@@ -16,35 +16,6 @@ import { formatAmount, formatSigned, KST, ResourceIcon, SCHEDULE_GRID_CLASS_NAME
 export type ScheduleIncomeHandlers = {
   onDeleteItem: (itemUid: string) => void;
 };
-
-const messages = defineMessages({
-  ko: {
-    collected: "보상 받음",
-    delete: (label: string) => `${label} 삭제`,
-    schedule: "일정",
-    calculating: "계산 중…",
-    hideUntargeted: "관심 학생 없는 이벤트 숨기기",
-    selectedMissing: "선택한 이벤트를 지금 일정에서 찾을 수 없어요.",
-    empty: "표시할 일정이 없어요. 미래시에서 관심 학생을 등록하거나 수급 계획을 추가해주세요.",
-    date: "날짜",
-    content: "내용",
-    change: "재화 증감",
-    remaining: "남은 재화",
-  },
-  en: {
-    collected: "Reward received",
-    delete: (label: string) => `Delete ${label}`,
-    schedule: "Schedule",
-    calculating: "Calculating…",
-    hideUntargeted: "Hide events without favorite students",
-    selectedMissing: "The selected event is not in the current schedule.",
-    empty: "There is nothing to show. Add favorite students in Content Forecast, or add an income or spending plan.",
-    date: "Date",
-    content: "Details",
-    change: "Change",
-    remaining: "Left",
-  },
-});
 
 function deltaClassName(value: number): string {
   return value > 0 ? "text-v2-success" : value < 0 ? "text-v2-danger" : "text-v2-fg-tertiary";
@@ -155,7 +126,7 @@ function IncomeRowView({
           {row.itemUid ? (
             <IconButton
               icon={TrashIcon}
-              label={t.delete(row.label)}
+              label={t.delete({ label: row.label })}
               onClick={() => handlers.onDeleteItem(row.itemUid as string)}
             />
           ) : null}

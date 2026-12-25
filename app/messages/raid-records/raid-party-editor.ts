@@ -1,0 +1,46 @@
+// Written by scripts/build-messages.mjs from "raidPartyEditor" in messages/*/raid-records.json. Do not edit.
+import { pluralForm } from "~/lib/message-format";
+import { defineMessages } from "~/lib/messages";
+
+export const messages = defineMessages({
+  ko: {
+    expand: ({ title }: { title: string | number }) => `${title} 펼치기`,
+    studentCount: ({ count }: { count: number }) => `${count}명`,
+    refill: "모집한 학생 정보로 다시 채우기",
+    remove: ({ title }: { title: string | number }) => `${title} 삭제`,
+    assist: "조력자",
+    empty: "비어 있음",
+    unknownStudent: "알 수 없는 학생",
+    findStudent: ({ slot }: { slot: string | number }) => `${slot} 학생 찾기`,
+    chooseSlot: "학생을 넣을 슬롯을 고르세요",
+    searchStrikers: "스트라이커 이름으로 찾기",
+    searchSpecials: "스페셜 이름으로 찾기",
+    unmarkAssist: "조력자 해제",
+    markAssist: "조력자로 표시",
+    clearSlot: "슬롯 비우기",
+    results: "학생 검색 결과",
+    notRecruitedSuffix: ", 미모집",
+    notRecruited: "미모집",
+    noResults: "검색 결과가 없어요",
+  },
+  en: {
+    expand: ({ title }: { title: string | number }) => `Expand ${title}`,
+    studentCount: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? `1 student` : `${count} students`}`,
+    refill: "Reload from Recruited Students",
+    remove: ({ title }: { title: string | number }) => `Delete ${title}`,
+    assist: "Assist",
+    empty: "Empty",
+    unknownStudent: "Unknown student",
+    findStudent: ({ slot }: { slot: string | number }) => `Find a student for ${slot}`,
+    chooseSlot: "Choose a slot for a student",
+    searchStrikers: "Search strikers by name",
+    searchSpecials: "Search specials by name",
+    unmarkAssist: "Unmark Assist",
+    markAssist: "Mark as Assist",
+    clearSlot: "Clear slot",
+    results: "Student search results",
+    notRecruitedSuffix: ", not recruited",
+    notRecruited: "Not recruited",
+    noResults: "No students found.",
+  },
+});

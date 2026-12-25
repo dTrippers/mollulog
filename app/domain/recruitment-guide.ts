@@ -18,8 +18,9 @@ import {
   type SimulationStudent,
 } from "~/domain/recruitment-simulator";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
-import { defineMessages } from "~/lib/messages";
 import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { messages as carryOverMessages } from "~/messages/guide/carry-over";
+import { messages as rateGroupMessages } from "~/messages/guide/rate-group";
 
 // The day the text of the guide (/guide and /guide/recruitment) last changed, which the sitemap gives as `lastmod`. Set
 // it to the release day when that text changes: a date that moves on its own makes search engines ignore it.
@@ -102,10 +103,6 @@ const toGroup = (tone: GuideRateTone, label: string, rate: number): GuideRateGro
  * those only a 페스 offers and the rest (`GUIDE_FES_OTHER_FES_TIER3_RATE`). Stacks and the ten-pull's ★2 guarantee are not
  * counted.
  */
-const rateGroupMessages = defineMessages({
-  ko: { pickup: "픽업 학생", fesTier3: "다른 페스 ★3", remainingTier3: "그 밖의 ★3", otherTier3: "다른 ★3" },
-  en: { pickup: "Pick-Up Student", fesTier3: "Other Fest ★3", remainingTier3: "Remaining ★3", otherTier3: "Other ★3" },
-});
 
 export function getGuideRateGroups(
   kind: GuideRateKind,
@@ -244,29 +241,6 @@ export const GUIDE_CARRY_OVER_ROWS: readonly GuideCarryOverRow[] = [
     ],
   },
 ];
-
-const carryOverMessages = defineMessages({
-  ko: {
-    regular: { label: "통상", stackLabel: "모집 스택", next: { standard: "다음 통상 모집" } },
-    limited: {
-      label: "한정",
-      stackLabel: "특별 스택",
-      next: { limited: "다음 한정 모집", fest: "다음 페스 모집", recollect: "다음 리콜렉트·앙코르 모집" },
-    },
-  },
-  en: {
-    regular: { label: "Standard", stackLabel: "Recruitment Charge", next: { standard: "Next Standard Recruitment" } },
-    limited: {
-      label: "Limited",
-      stackLabel: "Unique Recruitment Charge",
-      next: {
-        limited: "Next Limited Recruitment",
-        fest: "Next Fest Recruitment",
-        recollect: "Next Recollection or Encore Recruitment",
-      },
-    },
-  },
-});
 
 /** The carry-over example with its labels in the page's language; student names stay as recorded above. */
 export function getGuideCarryOverRows(language: SiteLanguage = DEFAULT_SITE_LANGUAGE): GuideCarryOverRow[] {

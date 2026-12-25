@@ -1,11 +1,6 @@
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/students/directory-viewer-failure-notice";
 import { Button } from "../../primitives/Button";
-
-const messages = defineMessages({
-  ko: { failed: "내 기록을 불러오지 못했어요", retry: "다시 시도" },
-  en: { failed: "Couldn't load your records", retry: "Try again" },
-});
 
 export function DirectoryViewerFailureNotice({ onRetry }: { onRetry: () => void }) {
   const t = messages[useSiteLanguage()];

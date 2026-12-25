@@ -11,10 +11,10 @@ import {
 } from "~/domain/recruitment-result";
 import { compareInstantAsc, compareInstantDesc, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/pickup-records/page";
 import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import { getRecruitmentGroupsByUids } from "~/models/recruitment";
@@ -33,26 +33,11 @@ import PickupStats from "./$username.pickups._components/PickupStats";
 import { DELETE_FAILED } from "./$username.pickups._components/pickup-record";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
-const messages = defineMessages({
-  ko: {
-    pageTitle: "모집 기록",
-    description: (username: string) => `${username} 선생님이 모집한 학생 목록을 확인해보세요`,
-    uidMissing: "삭제할 모집 기록을 확인할 수 없어요",
-    loadFailed: "모집 기록을 불러오지 못했어요",
-  },
-  en: {
-    pageTitle: "Recruitment History",
-    description: (username: string) => `See the students Sensei ${username} has recruited.`,
-    uidMissing: "Couldn't find the recruitment record to delete.",
-    loadFailed: "Couldn't load the recruitment history.",
-  },
-});
-
 export const meta: MetaFunction = ({ params, location, matches }) => {
   const language = metaSiteLanguage(matches);
   const text = messages[language];
   const title = `${params.username || ""} - ${text.pageTitle} | ${SITE_NAMES[language]}`.trim();
-  const description = text.description(params.username ?? "");
+  const description = text.description({ username: params.username ?? "" });
   return [
     { title },
     { name: "description", content: description },

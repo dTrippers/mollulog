@@ -1,9 +1,7 @@
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/common/halo-mode-notice";
 import { HaloModeIcon } from "./HaloModeIcon";
-
-const messages = defineMessages({ ko: { notice: "헤일로 모드가 켜져 있어요" }, en: { notice: "Halo mode is on" } });
 
 // `center` suits a thumbnail with nothing else on it. `top-start` keeps a banner's overlaid text clear: the notice sits in
 // the top left corner, at the same offset as a time chip in the top right corner.

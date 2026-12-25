@@ -1,0 +1,28 @@
+{
+  "runTypeLabels": {
+    "first": "First",
+    "rerun": "Rerun",
+    "permanent": "Recap"
+  },
+  "eventCard": {
+    "current": "Ongoing",
+    "upcoming": "Upcoming",
+    "noSchedule": "No Korean server schedule yet"
+  },
+  "eventFilterPanel": {
+    "onlyUpcoming": "Upcoming Events Only",
+    "searchHeading": "Search by Name",
+    "searchLabel": "Search by name",
+    "searchPlaceholder": "Event name"
+  },
+  "page": {
+    "metaTitle": "Blue Archive Events",
+    "title": "Events",
+    "description": "Browse the schedule of Blue Archive events",
+    "filterTitle": "Event Filters",
+    "total": "{total, select, 1 {1 event} other {{total} events}}",
+    "filtered": "Showing {shown} of {total}",
+    "noMatch": "No events match these filters.",
+    "empty": "There are no events to show."
+  }
+}

@@ -6,22 +6,7 @@ import { PageMain, V2Page } from "~/components/v2/layout";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
-
-const messages = defineMessages({
-  ko: {
-    list: "학생 목록",
-    heading: "학생부",
-    notFound: "해당하는 학생 정보가 없어요",
-    failed: "학생 정보를 불러오지 못했어요",
-  },
-  en: {
-    list: "Students",
-    heading: "Student",
-    notFound: "This student doesn't exist.",
-    failed: "Couldn't load the student info.",
-  },
-});
+import { messages } from "~/messages/student-detail/student-detail-error-boundary";
 
 export function StudentDetailErrorBoundary() {
   const error = useRouteError();

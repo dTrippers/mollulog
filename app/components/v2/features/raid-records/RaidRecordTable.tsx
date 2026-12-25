@@ -8,10 +8,10 @@ import {
   type RaidRecordScoreMode,
   type RaidRecordServer,
 } from "~/domain/raid-record";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-records/raid-record-table";
 import type { RaidRecordTableRowView, RaidRecordTableView } from "~/views/raid-records";
 import { PageActionBar } from "../../layout/PageActionBar";
 import { v2FocusRing } from "../../layout/styles";
@@ -83,104 +83,6 @@ export type RaidRecordTableActionData =
 function serverOptions(language: SiteLanguage) {
   return (["kr", "jp"] as const).map((value) => ({ value, label: raidRecordServerLabel(value, language) }));
 }
-
-const messages = defineMessages({
-  ko: {
-    server: "서버",
-    raid: "레이드",
-    unrecordedOnly: "기록하지 않은 시즌만",
-    undo: "되돌리기",
-    restored: (count: number) => `저장하지 않은 기록 ${count}개를 불러왔어요.`,
-    noUnrecorded: "기록하지 않은 시즌이 없어요",
-    noSeasons: "기록할 수 있는 시즌이 없어요",
-    caption: (raidType: string) => `${raidType} 시즌별 점수와 순위`,
-    season: "시즌",
-    boss: "보스",
-    rank: "순위",
-    rankSuffix: "위",
-    rankPlaceholder: "",
-    score: "점수",
-    difficultyAndTime: "난이도 · 클리어 시간",
-    defenseTypeColumn: (number: number) => `방어 타입 ${number}`,
-    total: "합산",
-    status: "상태",
-    details: "상세",
-    edited: (count: number) => `수정한 기록 ${count}개`,
-    errorCount: (count: number) => `오류 ${count}개`,
-    moreErrors: " 외",
-    cancel: "취소",
-    saving: "저장 중…",
-    save: "저장",
-    leaveTitle: "저장하지 않고 나갈까요?",
-    leaveDescription: "저장하지 않은 기록이 있어요.",
-    keepEditing: "계속 편집",
-    leave: "저장하지 않고 나가기",
-    totalScoreInput: (season: number) => `#${season} 합산 점수`,
-    rankInput: (season: number) => `#${season} 순위`,
-    scoreInput: (season: number) => `#${season} 점수`,
-    defenseScoreInput: (season: number, defenseType: string) => `#${season} ${defenseType} 점수`,
-    switchToDefenseTypes: "방어 타입별로 입력",
-    switchToTotal: "합산 점수로 입력",
-    switchToDefenseTypesLabel: (season: number) => `#${season} 방어 타입별로 입력`,
-    switchToTotalLabel: (season: number) => `#${season} 합산 점수로 입력`,
-    previousRank: (rank: string) => `이전 ${rank}`,
-    newRecord: "새 기록",
-    changed: "바뀐 값",
-    statusChange: (from: string, to: string) => `${from}에서 ${to}으로`,
-    notEditable: "표에서 고칠 수 없는 기록이에요.",
-    openEditor: "수정 화면에서 보기",
-    loadMore: "아래로 스크롤하면 이전 시즌을 더 불러와요",
-  },
-  en: {
-    server: "Server",
-    raid: "Raid",
-    unrecordedOnly: "Unrecorded seasons only",
-    undo: "Undo",
-    restored: (count: number) => (count === 1 ? "Restored 1 unsaved record." : `Restored ${count} unsaved records.`),
-    noUnrecorded: "Every season has a record.",
-    noSeasons: "No seasons to record yet.",
-    caption: (raidType: string) => `${raidType} scores and ranks by season`,
-    season: "Season",
-    boss: "Boss",
-    rank: "Rank",
-    // English writes "#" before a rank, so the field has no unit after it.
-    rankSuffix: "",
-    // Without a unit inside the field, the empty field says what it takes.
-    rankPlaceholder: "Rank",
-    score: "Score",
-    difficultyAndTime: "Difficulty · Clear Time",
-    defenseTypeColumn: (number: number) => `Defense Type ${number}`,
-    total: "Total",
-    status: "Status",
-    details: "Details",
-    edited: (count: number) => `Edited records: ${count}`,
-    errorCount: (count: number) => `Errors: ${count}`,
-    moreErrors: ", and more",
-    cancel: "Cancel",
-    saving: "Saving…",
-    save: "Save",
-    leaveTitle: "Leave without saving?",
-    leaveDescription: "You have unsaved records.",
-    keepEditing: "Keep editing",
-    leave: "Leave without saving",
-    totalScoreInput: (season: number) => `#${season} total score`,
-    rankInput: (season: number) => `#${season} rank`,
-    scoreInput: (season: number) => `#${season} score`,
-    defenseScoreInput: (season: number, defenseType: string) => `#${season} ${defenseType} score`,
-    // Short enough for the total column, which is as narrow as in Korean.
-    switchToDefenseTypes: "By defense type",
-    switchToTotal: "Enter total",
-    switchToDefenseTypesLabel: (season: number) => `#${season} Enter scores by defense type`,
-    switchToTotalLabel: (season: number) => `#${season} Enter total score`,
-    previousRank: (rank: string) => `Was ${rank}`,
-    newRecord: "New record",
-    changed: "Changed",
-    statusChange: (from: string, to: string) => `${from} to ${to}`,
-    notEditable: "This record can't be edited in the table.",
-    openEditor: "Open its edit screen",
-    loadMore: "Scroll down to load earlier seasons",
-  },
-});
 
 // Rows render in pages, so a server with a hundred seasons does not mount a hundred rows of inputs at once.
 const ROWS_PER_PAGE = 30;
@@ -449,7 +351,7 @@ export function RaidRecordTable({
             </Button>
           }
         >
-          {text.restored(restoredSeasons.length)}
+          {text.restored({ count: restoredSeasons.length })}
         </StatusNotice>
       ) : null}
 
@@ -467,7 +369,9 @@ export function RaidRecordTable({
         ) : wide ? (
           <div className="rounded-lg bg-v2-surface px-2 py-1">
             <table className="w-full border-separate border-spacing-0 text-sm">
-              <caption className="sr-only">{text.caption(raidRecordTypeLabel(raidType, language))}</caption>
+              <caption className="sr-only">
+                {text.caption({ raidType: raidRecordTypeLabel(raidType, language) })}
+              </caption>
               <thead>
                 <tr className="[&>th]:border-b [&>th]:border-v2-divider [&>th]:px-2 [&>th]:py-2 [&>th]:text-xs [&>th]:font-semibold [&>th]:whitespace-nowrap [&>th]:text-v2-fg-secondary">
                   <th scope="col" className="w-px text-left">
@@ -492,7 +396,7 @@ export function RaidRecordTable({
                     <>
                       {[1, 2, 3].map((index) => (
                         <th key={index} scope="col" className="w-28 text-left">
-                          {text.defenseTypeColumn(index)}
+                          {text.defenseTypeColumn({ number: index })}
                         </th>
                       ))}
                       <th scope="col" className="w-28 text-right">
@@ -516,7 +420,10 @@ export function RaidRecordTable({
             </table>
           </div>
         ) : (
-          <ul className="flex flex-col gap-2" aria-label={text.caption(raidRecordTypeLabel(raidType, language))}>
+          <ul
+            className="flex flex-col gap-2"
+            aria-label={text.caption({ raidType: raidRecordTypeLabel(raidType, language) })}
+          >
             {visible.map((model) => (
               <SeasonCard key={model.row.season.seasonIndex} model={model} context={cellProps} />
             ))}
@@ -533,11 +440,11 @@ export function RaidRecordTable({
 
       <PageActionBar
         placement={stacked ? "fixed" : "sticky"}
-        summary={text.edited(changedModels.length)}
+        summary={text.edited({ count: changedModels.length })}
         note={
           uniqueErrorLabels.length > 0 ? (
             <span className="text-v2-danger">
-              {text.errorCount(uniqueErrorLabels.length)}
+              {text.errorCount({ count: uniqueErrorLabels.length })}
               {stacked
                 ? ""
                 : ` · ${uniqueErrorLabels.slice(0, 3).join(", ")}${uniqueErrorLabels.length > 3 ? text.moreErrors : ""}`}
@@ -657,7 +564,7 @@ function TotalScoreCell({ model, context }: { model: RowModel; context: CellCont
   return (
     <span className="block">
       <DigitsInput
-        aria-label={text.totalScoreInput(row.season.seasonIndex)}
+        aria-label={text.totalScoreInput({ season: row.season.seasonIndex })}
         value={draft.totalScore}
         onValueChange={(value) => context.setTotalScore(row, value)}
         changed={isRaidTableTotalScoreChanged(row, draft)}
@@ -687,8 +594,8 @@ function ScoreModeSwitch({ model, context }: { model: RowModel; context: CellCon
       disabled={row.unavailableRecordUid !== null}
       aria-label={
         showsTotal
-          ? text.switchToDefenseTypesLabel(row.season.seasonIndex)
-          : text.switchToTotalLabel(row.season.seasonIndex)
+          ? text.switchToDefenseTypesLabel({ season: row.season.seasonIndex })
+          : text.switchToTotalLabel({ season: row.season.seasonIndex })
       }
       className={cn(
         "cursor-pointer rounded-sm text-[0.6875rem] leading-4 font-medium whitespace-nowrap text-v2-link underline decoration-transparent hover:decoration-current disabled:cursor-not-allowed disabled:text-v2-fg-disabled disabled:no-underline v2-interaction-transition",
@@ -731,7 +638,7 @@ function RankCell({
           />
         </span>
         <DigitsInput
-          aria-label={text.rankInput(row.season.seasonIndex)}
+          aria-label={text.rankInput({ season: row.season.seasonIndex })}
           suffix={text.rankSuffix}
           placeholder={text.rankPlaceholder || undefined}
           value={draft.rank}
@@ -749,7 +656,7 @@ function RankCell({
           {error.message}
         </CellHint>
       ) : previous !== null ? (
-        <CellHint>{text.previousRank(formatRaidRank(previous, language))}</CellHint>
+        <CellHint>{text.previousRank({ rank: formatRaidRank(previous, language) })}</CellHint>
       ) : null}
     </span>
   );
@@ -791,7 +698,10 @@ function StatusCell({ status }: { status: RaidTableRowStatus }) {
       return (
         <span className="inline-flex items-center gap-1 text-xs text-v2-fg-tertiary">
           <span className="sr-only">
-            {text.statusChange(rankStatusLabel(status.from, language), rankStatusLabel(status.to, language))}
+            {text.statusChange({
+              from: rankStatusLabel(status.from, language),
+              to: rankStatusLabel(status.to, language),
+            })}
           </span>
           {/* The English statuses are wider than the column, so they wrap. */}
           <span aria-hidden="true" className={cn("inline-flex items-center gap-1", language === "en" && "flex-wrap")}>
@@ -923,7 +833,7 @@ function TableRow({ model, context }: { model: RowModel; context: CellContext })
                 model={model}
                 defenseType={season.scoreDefenseTypes[0].defenseType}
                 context={context}
-                label={text.scoreInput(season.seasonIndex)}
+                label={text.scoreInput({ season: season.seasonIndex })}
               />
             ) : null}
           </td>
@@ -956,10 +866,10 @@ function TableRow({ model, context }: { model: RowModel; context: CellContext })
                         model={model}
                         defenseType={entry.defenseType}
                         context={context}
-                        label={text.defenseScoreInput(
-                          season.seasonIndex,
-                          gameTerms[language].defenseType[entry.defenseType],
-                        )}
+                        label={text.defenseScoreInput({
+                          season: season.seasonIndex,
+                          defenseType: gameTerms[language].defenseType[entry.defenseType],
+                        })}
                       />
                     </span>
                   ) : null}
@@ -1046,7 +956,7 @@ function SeasonCard({ model, context }: { model: RowModel; context: CellContext 
                 model={model}
                 defenseType={season.scoreDefenseTypes[0].defenseType}
                 context={context}
-                label={text.scoreInput(season.seasonIndex)}
+                label={text.scoreInput({ season: season.seasonIndex })}
               />
             ) : null}
             <span className="text-xs text-v2-fg-tertiary">
@@ -1071,7 +981,10 @@ function SeasonCard({ model, context }: { model: RowModel; context: CellContext 
                     model={model}
                     defenseType={defenseType}
                     context={context}
-                    label={text.defenseScoreInput(season.seasonIndex, gameTerms[language].defenseType[defenseType])}
+                    label={text.defenseScoreInput({
+                      season: season.seasonIndex,
+                      defenseType: gameTerms[language].defenseType[defenseType],
+                    })}
                   />
                 </span>
               ))}

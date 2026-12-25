@@ -6,11 +6,11 @@ import type { ContentNameSegments } from "~/domain/english-content-name";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { defenseTypeColor } from "~/locales/ko";
+import { messages as feedMessages } from "~/messages/feed/feed";
 import { bossImageUrl } from "~/models/assets";
 import type { WalkthroughTimelineCommunityPostBlock } from "~/models/community";
 import { ContentName } from "../futures/ContentName";
 import { RoundStudentImage } from "../students/RoundStudentImage";
-import { feedMessages } from "./feed-messages";
 import { getFeedPickupSummary, getPickupAvatarSummary } from "./feed-model";
 
 // "profile" is the compact post of a person's profile. "feed" is the community feed's post: pickup students are linked,
@@ -56,7 +56,7 @@ function PickupAvatars({
           </span>
         ),
       )}
-      {remainingCount > 0 ? <span className="ml-0.5">{t.morePickups(remainingCount)}</span> : null}
+      {remainingCount > 0 ? <span className="ml-0.5">{t.morePickups({ count: remainingCount })}</span> : null}
     </span>
   );
 }
@@ -232,7 +232,9 @@ export function WalkthroughAttachment({
                 <RoundStudentImage key={uid} studentUid={uid} size={8} className="bg-v2-surface" />
               ))}
               {block.partyCount > 1 ? (
-                <span className="ml-0.5 text-xs text-v2-fg-tertiary">{t.moreParties(block.partyCount - 1)}</span>
+                <span className="ml-0.5 text-xs text-v2-fg-tertiary">
+                  {t.moreParties({ count: block.partyCount - 1 })}
+                </span>
               ) : null}
             </span>
           </span>
@@ -272,7 +274,7 @@ export function WalkthroughAttachment({
             </span>
           ) : null}
           {block.partyCount > 1 ? (
-            <span className="text-xs text-v2-fg-tertiary">{t.moreParties(block.partyCount - 1)}</span>
+            <span className="text-xs text-v2-fg-tertiary">{t.moreParties({ count: block.partyCount - 1 })}</span>
           ) : null}
         </span>
         <span className="ml-auto text-xs font-medium text-v2-link">{t.openTimeline}</span>
@@ -301,7 +303,7 @@ export function VideoAttachment({
         href={href}
         target="_blank"
         rel="noreferrer"
-        aria-label={t.watchVideoOnYoutube(title)}
+        aria-label={t.watchVideoOnYoutube({ title })}
         className="relative mt-3 block aspect-video overflow-hidden rounded-lg bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
       >
         {thumbnailUrl ? <img src={thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" /> : null}

@@ -11,23 +11,8 @@ import { Button } from "~/components/v2/primitives/Button";
 import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/account/passkey-list";
 import { getPasskeysBySensei } from "~/models/passkey";
-
-const messages = defineMessages({
-  ko: {
-    addFailed: "Passkey를 추가하는 중 오류가 발생했어요.",
-    today: "오늘",
-    daysAgo: (days: number) => `${days}일 전`,
-    add: "Passkey 추가",
-  },
-  en: {
-    addFailed: "Something went wrong while adding the passkey.",
-    today: "Today",
-    daysAgo: (days: number) => `${days} ${days === 1 ? "day" : "days"} ago`,
-    add: "Add passkey",
-  },
-});
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
@@ -98,7 +83,7 @@ export default function EditPasskeyIndex() {
                     <ForeignText>{passkey.memo}</ForeignText>
                   </span>
                   <span className="shrink-0 text-v2-fg-secondary tabular-nums">
-                    {daysDiff === 0 ? text.today : text.daysAgo(daysDiff)}
+                    {daysDiff === 0 ? text.today : text.daysAgo({ days: daysDiff })}
                   </span>
                   <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
                 </Link>

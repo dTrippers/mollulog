@@ -1,50 +1,15 @@
 import { CheckIcon } from "@heroicons/react/16/solid";
 import { Link } from "react-router";
 import { RankStatusPill } from "~/components/v2/features/raid-records/RaidRecordBits";
-import {
-  formatRaidRank,
-  formatRaidScore,
-  RAID_RECORD_SERVER_LABEL,
-  RAID_RECORD_SERVER_SHORT_LABEL,
-} from "~/components/v2/features/raid-records/raid-record-format";
+import { formatRaidRank, formatRaidScore } from "~/components/v2/features/raid-records/raid-record-format";
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { RAID_RECORD_SERVERS, type RaidRecordServer } from "~/domain/raid-record";
 import { getHttpStatusMessage } from "~/lib/http-status";
-import { defineMessages } from "~/lib/messages";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-season/raid-chart-my-record";
 import type { RaidChartRecordView } from "~/views/raid-records";
 import type { RaidChartMyScoreMode, RaidChartSaveStatus } from "./use-raid-chart-my-score";
-
-const messages = defineMessages({
-  ko: {
-    recordServer: "기록 서버",
-    serverShort: RAID_RECORD_SERVER_SHORT_LABEL,
-    server: RAID_RECORD_SERVER_LABEL,
-    // The API names what is wrong with the score, in Korean.
-    saveFailed: (message: string) => message,
-    scoreRejected: (message: string) => message,
-    retry: "다시 시도",
-    myRecord: "내 기록",
-    total: (score: string) => `합산 ${score}`,
-    viewRecord: "기록 보기",
-    addRank: "순위·편성 입력하기",
-    saved: "내 기록에 점수를 저장했어요",
-  },
-  en: {
-    recordServer: "Record server",
-    serverShort: { kr: "Korea", jp: "Japan" },
-    server: { kr: "Korean server", jp: "Japanese server" },
-    saveFailed: (_message: string) => "Couldn't save.",
-    scoreRejected: (_message: string) => "Couldn't save this score. Check the number.",
-    retry: "Try again",
-    myRecord: "My record",
-    total: (score: string) => `Total ${score}`,
-    viewRecord: "View record",
-    addRank: "Add rank and teams",
-    saved: "Score saved to your records.",
-  },
-});
 
 // "한국 | 일본" before "내 점수", shown only when the Sensei has a record of the matching Japanese season.
 export function RaidChartServerChoice({
@@ -111,8 +76,8 @@ export function RaidChartRecordLine({
       language === "en" && status.signedOut
         ? getHttpStatusMessage(401, "en").message
         : status.retryable
-          ? text.saveFailed(status.message)
-          : text.scoreRejected(status.message);
+          ? text.saveFailed({ message: status.message })
+          : text.scoreRejected({ message: status.message });
     return (
       <p role="alert" className={`${lineClassName} font-medium text-v2-danger`}>
         <span>{failure}</span>
@@ -133,7 +98,7 @@ export function RaidChartRecordLine({
   if (raidType === "elimination") {
     const defenseTypes = gameTerms[language].defenseType;
     parts.push(defenseTypes[defenseType as keyof typeof defenseTypes] ?? defenseType);
-    parts.push(text.total(formatRaidScore(record.totalScore, language)));
+    parts.push(text.total({ score: formatRaidScore(record.totalScore, language) }));
   } else if (inputEmpty && savedScore !== null) {
     // The input was emptied, but the record keeps its score.
     parts.push(formatRaidScore(savedScore, language));

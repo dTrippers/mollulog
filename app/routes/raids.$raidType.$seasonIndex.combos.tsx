@@ -41,9 +41,9 @@ import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-event
 import { type ClearTimeDistribution, fetchClearTimeDistribution } from "~/lib/ranks/clear-time-distribution";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
 import { fetchRangeStats, type RangeStats, type RangeStatsOftenUsedParty } from "~/lib/ranks/range-stats";
-import { defineMessages } from "~/lib/messages";
 import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-season/combos";
 import type { RaidType } from "~/models/content.d";
 import { getRaidDefenseTypeSetByQuery } from "~/models/raid";
 import { getKoreanRaidScheduleByTypeAndSeason } from "~/models/raid-season.server";
@@ -64,61 +64,6 @@ import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/Raid
 import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/RaidUnavailableState";
 import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 import { useRanksData } from "./raids.$raidType.$seasonIndex._components/use-ranks-data";
-
-const messages = defineMessages({
-  ko: {
-    title: "인기 조합",
-    filter: "필터",
-    clearFilters: "필터 해제",
-    difficulty: "난이도",
-    all: "전체",
-    partyCount: "파티 수",
-    myStudents: "내 학생 기준",
-    excludeNotOwned: "내가 모집하지 않은 학생 제외",
-    signInToExclude: "로그인 후 내가 모집하지 않은 학생 제외 필터 사용",
-    allowAssist: "조력자 1명 허용",
-    withStudent: "이 학생을 포함한 편성 탐색",
-    withoutStudent: "이 학생을 제외한 편성 탐색",
-    selectedRange: (range: string) => `선택 구간 · ${range}`,
-    clearRange: "선택 구간 해제",
-    loadFailed: (message: string) => `인기 조합을 불러오지 못했어요: ${message}`,
-    empty: (limit: number) => `조건에 맞는 인기 조합이 없어요. 인기 조합은 상위 ${limit}개까지만 볼 수 있어요.`,
-    findInRanks: "상위권 편성 탐색에서 찾기 →",
-    usageShare: (share: string) => `사용 비율 ${share}`,
-    bestScoreTime: "최고 점수/시간",
-    bestRank: "최고 순위",
-    rank: (rank: number) => `${rank.toLocaleString()}위`,
-    watch: "영상 보기",
-    viewRanks: "이 편성 순위 보기 →",
-    more: "더 보기",
-  },
-  en: {
-    title: "Popular Comps",
-    filter: "Filters",
-    clearFilters: "Clear filters",
-    difficulty: "Difficulty",
-    all: "All",
-    partyCount: "Team Count",
-    myStudents: "My Students",
-    excludeNotOwned: "Exclude students I haven't recruited",
-    signInToExclude: "Sign in to exclude students you haven't recruited",
-    allowAssist: "Allow 1 assist",
-    withStudent: "Find teams with this student",
-    withoutStudent: "Find teams without this student",
-    selectedRange: (range: string) => `Range: ${range}`,
-    clearRange: "Clear selected range",
-    loadFailed: (message: string) => `Couldn't load popular comps: ${message}`,
-    empty: (limit: number) => `No popular comps match these filters. Only the top ${limit} comps are listed.`,
-    findInRanks: "Search in Top Teams →",
-    usageShare: (share: string) => `Usage ${share}`,
-    bestScoreTime: "Best Score / Time",
-    bestRank: "Best Rank",
-    rank: (rank: number) => `#${rank.toLocaleString("en-US")}`,
-    watch: "Watch video",
-    viewRanks: "See ranks with this comp →",
-    more: "Show more",
-  },
-});
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   assertRaidSeasonPageType(params.raidType);
@@ -421,14 +366,14 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
         {hasRange ? (
           <div className="flex flex-wrap gap-1.5">
             <RemovableChip
-              label={text.selectedRange(formatScoreRangeLabel(scoreGte, scoreLt, language))}
+              label={text.selectedRange({ range: formatScoreRangeLabel(scoreGte, scoreLt, language) })}
               ariaLabel={text.clearRange}
               onRemove={() => updateParams({ scoreGte: null, scoreLt: null })}
             />
           </div>
         ) : null}
         {overview.status === "error" ? (
-          <StatusNotice tone="danger">{text.loadFailed(overview.message)}</StatusNotice>
+          <StatusNotice tone="danger">{text.loadFailed({ message: overview.message })}</StatusNotice>
         ) : (
           <FormationList
             raidType={raidType}
@@ -534,7 +479,7 @@ function FormationList({
   });
 
   if (stats.status === "error") {
-    return <StatusNotice tone="danger">{text.loadFailed(stats.message)}</StatusNotice>;
+    return <StatusNotice tone="danger">{text.loadFailed({ message: stats.message })}</StatusNotice>;
   }
   if (!stats.data) {
     return <RaidPartyListSkeleton />;
@@ -550,7 +495,7 @@ function FormationList({
   if (sections.every((section) => section.formations.length === 0)) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
-        <p>{text.empty(TOP_FORMATIONS)}</p>
+        <p>{text.empty({ limit: TOP_FORMATIONS })}</p>
         <Link to={explorePath} state={linkState} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
           {text.findInRanks}
         </Link>
@@ -577,9 +522,9 @@ function FormationList({
                     <span className="flex items-baseline gap-2">
                       <span className="text-sm font-semibold text-v2-fg">{`#${index + 1}`}</span>
                       <span className="text-sm text-v2-fg-secondary tabular-nums">
-                        {text.usageShare(
-                          formatShare(section.sampleSize > 0 ? formation.count / section.sampleSize : 0),
-                        )}
+                        {text.usageShare({
+                          share: formatShare(section.sampleSize > 0 ? formation.count / section.sampleSize : 0),
+                        })}
                       </span>
                     </span>
                   }
@@ -589,7 +534,7 @@ function FormationList({
                       label: text.bestScoreTime,
                       value: <ScoreWithTime score={formation.maxScore} time={clearTimeOf(formation.maxScore)} />,
                     },
-                    { label: text.bestRank, value: text.rank(formation.maxRank) },
+                    { label: text.bestRank, value: text.rank({ rank: formation.maxRank }) },
                   ]}
                   tierBadge={tierBadgeFor(parties)}
                   getStudentActions={getStudentActions}

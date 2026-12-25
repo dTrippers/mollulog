@@ -16,7 +16,7 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getPyroxeneEventStatus, isTargetEventEntry } from "~/domain/pyroxene-planner-view";
 import type { Timeline } from "~/domain/pyroxene-timeline";
 import dayjs from "~/lib/dayjs";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/pyroxene-planner/balance-chart";
 import { getStudentPortraitPresentation } from "~/models/student-image-policy";
 import { formatAmount } from "./pyroxene-ui";
 
@@ -28,21 +28,6 @@ type ChartPoint = {
 };
 
 type ChartEvent = { name: string; marker: number; short: boolean; students: { uid: string; name: string }[] };
-
-const messages = defineMessages({
-  ko: {
-    pyroxene: (amount: string) => `청휘석 ${amount}`,
-    range: (low: string, high: string) => `예상 범위 (80%) ${low} ~ ${high}`,
-    empty: "그래프로 볼 일정이 아직 없어요",
-    label: "날짜별 예상 청휘석 그래프. 자세한 값은 아래 일정에 있어요.",
-  },
-  en: {
-    pyroxene: (amount: string) => `Pyroxenes: ${amount}`,
-    range: (low: string, high: string) => `Likely range (80%) ${low} ~ ${high}`,
-    empty: "There is no schedule to chart yet",
-    label: "Chart of expected Pyroxenes by date. The exact values are in the schedule below.",
-  },
-});
 
 const FACE_SIZE = 16;
 const FACE_GAP = 2;
@@ -105,9 +90,13 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
           {event.marker}. <ForeignText>{event.name}</ForeignText>
         </p>
       ))}
-      <p className={point.balance < 0 ? "text-v2-danger" : "text-v2-fg"}>{t.pyroxene(formatAmount(point.balance))}</p>
+      <p className={point.balance < 0 ? "text-v2-danger" : "text-v2-fg"}>
+        {t.pyroxene({ amount: formatAmount(point.balance) })}
+      </p>
       {point.range ? (
-        <p className="text-v2-fg-tertiary">{t.range(formatAmount(point.range[0]), formatAmount(point.range[1]))}</p>
+        <p className="text-v2-fg-tertiary">
+          {t.range({ low: formatAmount(point.range[0]), high: formatAmount(point.range[1]) })}
+        </p>
       ) : null}
     </div>
   );

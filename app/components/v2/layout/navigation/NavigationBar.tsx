@@ -34,11 +34,12 @@ import type { NavigationNowCard } from "~/domain/navigation-now-card";
 import type { SiteBanner as SiteBannerData } from "~/domain/site-banner";
 import { parseUtcTimestamp, type UtcIsoString } from "~/lib/date-time";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { submitPreference } from "~/lib/preference-submission.client";
 import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
+import { messages } from "~/messages/layout/navigation-bar";
 import type { SearchResponse, SearchResult } from "~/routes/api.search";
 import { v2FocusRing } from "../styles";
 import { MobilePageShareButton } from "./MobilePageShareButton";
@@ -48,7 +49,7 @@ import {
   useMobileNavigationSettingsArrival,
 } from "./mobile-navigation-tutorial";
 import { NavigationAccountPopover } from "./NavigationAccountPopover";
-import { NavigationDotMark, navigationDotMessages } from "./NavigationDotMark";
+import { NavigationDotMark  } from "./NavigationDotMark";
 import { NavigationFlyout } from "./NavigationFlyout";
 import { NavigationFavoriteMenuRow, NavigationMenuRow } from "./NavigationMenuRow";
 import { NavigationNowCardView } from "./NavigationNowCard";
@@ -108,55 +109,6 @@ type NavigationSettingsProps = {
 };
 
 type NavigationSearchVariant = "desktop" | "mobile" | "rail";
-
-const messages = defineMessages({
-  ko: {
-    favoritesEmpty: "☆를 눌러 즐겨찾기에 추가",
-    favorites: "즐겨찾기",
-    search: "검색",
-    siteSearch: "전역 검색",
-    openSearch: "검색 열기",
-    closeSearch: "검색 닫기",
-    searchFailed: "검색하지 못했어요",
-    searchEmpty: "결과가 없어요",
-    searching: "검색 중",
-    nameUnavailable: "알 수 없음",
-    siteBanner: "사이트 배너",
-    toggleMenu: "메뉴 접기/펼치기",
-    expandMenu: "메뉴 펼치기",
-    collapseMenu: "메뉴 접기",
-    goHome: "몰루로그 홈으로 이동",
-    logo: "몰루로그 로고",
-    desktopMenu: "데스크톱 주요 메뉴",
-    mainMenu: "주요 메뉴",
-    tabTip: { message: "하단 탭을 자주 쓰는 메뉴로 변경할 수 있어요", action: "바꾸기", close: "탭 설정 안내 닫기" },
-  },
-  en: {
-    favoritesEmpty: "Select ☆ to add a favorite",
-    favorites: "Favorites",
-    search: "Search",
-    siteSearch: "Search the site",
-    openSearch: "Open search",
-    closeSearch: "Close search",
-    searchFailed: "Search failed",
-    searchEmpty: "No results",
-    searching: "Searching",
-    nameUnavailable: "Name unavailable",
-    siteBanner: "Site banner",
-    toggleMenu: "Collapse or expand menu",
-    expandMenu: "Expand menu",
-    collapseMenu: "Collapse menu",
-    goHome: "Go to MolluLog home",
-    logo: "MolluLog logo",
-    desktopMenu: "Desktop main menu",
-    mainMenu: "Main menu",
-    tabTip: {
-      message: "You can change the bottom tabs to the menus you use most",
-      action: "Change",
-      close: "Close tab settings tip",
-    },
-  },
-});
 
 export function NavigationFavoriteEmptyHint() {
   const t = messages[useSiteLanguage()];

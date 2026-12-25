@@ -2,27 +2,12 @@ import { ChevronUpDownIcon, UserCircleIcon } from "@heroicons/react/24/outline";
 import { Link } from "react-router";
 import { SenseiAvatar } from "~/components/v2/features/comments/SenseiAvatar";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/layout/navigation-account-popover";
 import { v2FocusRing } from "../styles";
 import { NavigationPopoverSurface } from "./NavigationPopoverSurface";
 import type { NavigationItem } from "./navigation-menu";
 import { useNavigationPopover } from "./use-navigation-popover";
-
-const messages = defineMessages({
-  ko: {
-    signIn: "로그인",
-    account: "계정",
-    accountOf: (username: string) => `계정 ${username}`,
-    accountMenu: "계정 메뉴",
-  },
-  en: {
-    signIn: "Sign in",
-    account: "Account",
-    accountOf: (username: string) => `Account: ${username}`,
-    accountMenu: "Account menu",
-  },
-});
 
 type NavigationAccountPopoverProps = {
   variant: "expanded" | "rail";
@@ -101,7 +86,7 @@ export function NavigationAccountPopover({
           (isActive || isOpen) && "bg-v2-nav-active text-v2-fg",
           v2FocusRing,
         )}
-        aria-label={t.accountOf(username)}
+        aria-label={t.accountOf({ username })}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         aria-controls={isOpen ? popoverId : undefined}

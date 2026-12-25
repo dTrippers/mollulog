@@ -20,10 +20,10 @@ import {
   type RaidScoreSeason,
 } from "~/domain/raid-record";
 import { isInstantBefore } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-records/raid-record-form";
 import { PageActionBar } from "../../layout/PageActionBar";
 import { v2FocusRing } from "../../layout/styles";
 import { useV2Page } from "../../layout/V2Page";
@@ -97,90 +97,6 @@ export type RaidRecordFormSubmission = {
   memo: string;
   parties: RaidRecordParty[];
 };
-
-const messages = defineMessages({
-  ko: {
-    resultHeading: "시즌과 결과",
-    server: "서버",
-    raid: "레이드",
-    raidType: "레이드 종류",
-    season: "시즌",
-    noSeason: "이 서버에서 시작한 시즌이 아직 없어요.",
-    score: "점수",
-    scoreMode: "점수 입력 방식",
-    byDefenseType: "방어 타입별",
-    totalScore: "합산 점수",
-    rank: "순위",
-    rankSuffix: "위",
-    memo: "메모",
-    optional: "선택",
-    memoPlaceholder: "공략 메모를 남겨 보세요",
-    teams: "편성",
-    cancel: "취소",
-    saving: "저장 중…",
-    save: "저장",
-    rankRequired: "순위를 입력해 주세요.",
-    rankInvalid: "순위를 확인해 주세요.",
-    seasonRequired: "시즌을 골라 주세요.",
-    anyScoreRequired: "방어 타입 점수를 하나 이상 입력해 주세요.",
-    scoreRequired: "점수를 입력해 주세요.",
-    totalScoreRequired: "합산 점수를 입력해 주세요.",
-    unknownDifficulty: "난이도를 알 수 없어요.",
-    savedAsProvisional: "잠정 순위로 저장돼요.",
-    beforeConfirmation: "잠정 순위로 저장되며, 순위는 ",
-    afterConfirmation: "에 확정돼요.",
-    beforeEnteredEarly: "",
-    afterEnteredEarly: " 전에 입력한 순위예요. 지금 확인해 저장하면 확정 순위가 돼요.",
-    defenseType: "방어 타입",
-    difficultyAndTime: "난이도 · 클리어 시간",
-    total: "합산",
-    teamCount: "파티 ",
-    teamTitle: (number: number) => `${number}파티`,
-    addTeam: "파티 추가",
-    teamLimit: (limit: number) => `파티는 ${limit}개까지 추가할 수 있어요.`,
-  },
-  en: {
-    resultHeading: "Season and Result",
-    server: "Server",
-    raid: "Raid",
-    raidType: "Raid Type",
-    season: "Season",
-    noSeason: "No season has started on this server yet.",
-    score: "Score",
-    scoreMode: "Score Entry",
-    byDefenseType: "By Defense Type",
-    totalScore: "Total Score",
-    rank: "Rank",
-    // English writes "#" before a rank, so the field has no unit after it.
-    rankSuffix: "",
-    memo: "Memo",
-    optional: "Optional",
-    memoPlaceholder: "Leave notes on your strategy",
-    teams: "Teams",
-    cancel: "Cancel",
-    saving: "Saving…",
-    save: "Save",
-    rankRequired: "Enter a rank.",
-    rankInvalid: "Check the rank.",
-    seasonRequired: "Choose a season.",
-    anyScoreRequired: "Enter a score for at least one defense type.",
-    scoreRequired: "Enter a score.",
-    totalScoreRequired: "Enter the total score.",
-    unknownDifficulty: "Difficulty unknown.",
-    savedAsProvisional: "This rank will be saved as provisional.",
-    beforeConfirmation: "This rank will be saved as provisional. Ranks are confirmed starting ",
-    afterConfirmation: ".",
-    beforeEnteredEarly: "You entered this rank before ",
-    afterEnteredEarly: ". Check it and save now to confirm it.",
-    defenseType: "Defense Type",
-    difficultyAndTime: "Difficulty · Clear Time",
-    total: "Total",
-    teamCount: "Teams: ",
-    teamTitle: (number: number) => `Team ${number}`,
-    addTeam: "Add team",
-    teamLimit: (limit: number) => `You can add up to ${limit} teams.`,
-  },
-});
 
 type ScoreDraft = Partial<Record<RaidRecordDefenseType, number | null>>;
 
@@ -942,7 +858,7 @@ function PartyList({
         <RaidPartyCard
           key={party.id}
           party={party}
-          title={`${prefix}${text.teamTitle(index + 1)}`}
+          title={`${prefix}${text.teamTitle({ number: index + 1 })}`}
           expanded={party.id === expandedId}
           focusSearch={party.id === focusPartyId}
           onSearchFocused={onPartyFocused}
@@ -959,7 +875,7 @@ function PartyList({
         </Button>
         {full ? (
           <span className="text-xs text-v2-fg-tertiary">
-            {text.teamLimit(RAID_RECORD_LIMITS.partiesPerDefenseType)}
+            {text.teamLimit({ limit: RAID_RECORD_LIMITS.partiesPerDefenseType })}
           </span>
         ) : null}
       </div>

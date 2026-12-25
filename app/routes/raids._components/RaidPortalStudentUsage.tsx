@@ -26,10 +26,10 @@ import {
   usageHeatLevel,
 } from "~/domain/raid-portal";
 import { formatInstant } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raids/raid-portal-student-usage";
 import type { RaidPortalStudent } from "~/views/raid-portal";
 import {
   BossThumb,
@@ -47,67 +47,6 @@ const DETAIL_SEASON_CAP = 15;
 const PERIODS: RaidPortalUsagePeriod[] = ["next", "6m", "1y", "2y"];
 const TYPES: RaidPortalRaidType[] = ["total_assault", "elimination"];
 const ROLES: RaidPortalStudentRole[] = ["striker", "special"];
-
-const messages = defineMessages({
-  ko: {
-    title: "학생 출전율",
-    periods: { next: "다가오는 시즌", "6m": "최근 6개월", "1y": "최근 1년", "2y": "최근 2년" },
-    all: "전체",
-    period: "기간",
-    type: "종류",
-    role: "역할",
-    defenseType: "방어 타입",
-    allDefenses: "방어 전체",
-    unknownStudent: "학생 정보 확인 불가",
-    fullName: (name: string, variant: string) => `${name}(${variant})`,
-    forecast: "일정 예상",
-    student: "학생",
-    average: "평균",
-    averageOf: (rate: string) => `평균 ${rate}`,
-    notUsed: "출전 없음",
-    moreSeasons: (count: number) => `나머지 ${count}개 시즌 보기`,
-    studentDetails: "학생 정보",
-    sort: "정렬",
-    byAverage: "평균 출전율순",
-    bySeason: (date: string, boss: string, type: string) => `${date} ${boss} · ${type} 출전율순`,
-    year: (year: string) => `${year}년`,
-    basis: (count: number, range: string) => `${count}개 시즌${range} · 플래티넘 기준`,
-    upcomingBasis: (count: number) => `다가오는 ${count}개 시즌 · 플래티넘 기준`,
-    empty: "조건에 맞는 시즌이 없어요",
-    usedSeasons: (used: number, count: number) => `${used}/${count}개 시즌 출전`,
-    more: (rest: number) => `더 보기 (${rest.toLocaleString("ko-KR")})`,
-  },
-  en: {
-    title: "Student Usage Rate",
-    periods: { next: "Upcoming", "6m": "6M", "1y": "1Y", "2y": "2Y" },
-    all: "All",
-    period: "Period",
-    type: "Type",
-    role: "Role",
-    defenseType: "Defense Type",
-    allDefenses: "All Defenses",
-    unknownStudent: "Unknown student",
-    fullName: (name: string, variant: string) => `${name} (${variant})`,
-    forecast: "estimated dates",
-    student: "Student",
-    average: "Average",
-    averageOf: (rate: string) => `Avg. ${rate}`,
-    notUsed: "Not used",
-    moreSeasons: (count: number) => (count === 1 ? "Show 1 more season" : `Show ${count} more seasons`),
-    studentDetails: "Student details",
-    sort: "Sort",
-    byAverage: "Average Usage Rate",
-    bySeason: (date: string, boss: string, type: string) => `${date} ${boss} · ${type} Usage Rate`,
-    year: (year: string) => year,
-    basis: (count: number, range: string) =>
-      `${count === 1 ? "1 season" : `${count} seasons`}${range} · JP Platinum clears`,
-    upcomingBasis: (count: number) =>
-      `${count === 1 ? "1 upcoming season" : `${count} upcoming seasons`} · JP Platinum clears`,
-    empty: "No seasons match these filters.",
-    usedSeasons: (used: number, count: number) => `Used in ${used}/${count} ${count === 1 ? "season" : "seasons"}`,
-    more: (rest: number) => `Show more (${rest.toLocaleString("en-US")})`,
-  },
-});
 
 // Spelled out so Tailwind sees every class.
 const HEAT_CLASS = [
@@ -156,7 +95,7 @@ function useBoardMode(ref: RefObject<HTMLElement | null>, columnCount: number): 
 function studentLabel(student: RaidPortalStudent | undefined, language: SiteLanguage) {
   if (!student) return messages[language].unknownStudent;
   const { name, variant } = splitVisibleStudentName(student.name);
-  return variant ? messages[language].fullName(name, variant) : name;
+  return variant ? messages[language].fullName({ name, variant }) : name;
 }
 
 function yearOf(instant: string, timeZone: string) {
@@ -477,7 +416,7 @@ function RowDetail({
             onClick={onShowAll}
             className={v2ButtonClassName({ variant: "link", size: "sm", className: "min-h-0 tabular-nums" })}
           >
-            {t.moreSeasons(rest)}
+            {t.moreSeasons({ count: rest })}
           </button>
         ) : null}
         <Link
@@ -523,14 +462,14 @@ function SortSelect({
         >
           <option value="">{t.byAverage}</option>
           {[...byYear].map(([year, items]) => (
-            <optgroup key={year} label={t.year(year)}>
+            <optgroup key={year} label={t.year({ year })}>
               {items.map((column) => (
                 <option key={column.season.key} value={column.season.key} lang={column.season.bossNameLanguage}>
-                  {t.bySeason(
-                    formatMonthDay(column.season.startAt, timeZone),
-                    bossLabel(column.season, language),
-                    gameTerms[language].raidType[column.season.raidType],
-                  )}
+                  {t.bySeason({
+                    date: formatMonthDay(column.season.startAt, timeZone),
+                    boss: bossLabel(column.season, language),
+                    type: gameTerms[language].raidType[column.season.raidType],
+                  })}
                 </option>
               ))}
             </optgroup>
@@ -636,7 +575,7 @@ export default function RaidPortalStudentUsage({
     count > 0 && !isNext
       ? ` · ${formatInstant(columns[0].season.startAt, { timeZone, format: "YYYY.MM" })} ~ ${formatInstant(columns[count - 1].season.startAt, { timeZone, format: "YYYY.MM" })}`
       : "";
-  const basis = isNext ? t.upcomingBasis(count) : t.basis(count, range);
+  const basis = isNext ? t.upcomingBasis({ count }) : t.basis({ count, range });
   const periodOptions = PERIODS.map((value) => ({ value, label: t.periods[value] }));
   const typeOptions: { value: "all" | RaidPortalRaidType; label: string }[] = [
     { value: "all", label: t.all },
@@ -763,7 +702,7 @@ export default function RaidPortalStudentUsage({
                               {studentLabel(student, language)}
                             </span>
                             <span className="block text-[0.6875rem] whitespace-nowrap text-v2-fg-tertiary tabular-nums">
-                              {t.usedSeasons(row.usedSeasonCount, count)}
+                              {t.usedSeasons({ used: row.usedSeasonCount, count })}
                             </span>
                           </span>
                         </span>
@@ -789,7 +728,7 @@ export default function RaidPortalStudentUsage({
                               : formatUsageRate(row.average)}
                             {listFocus ? (
                               <span className="block text-[0.6875rem] font-normal text-v2-fg-tertiary">
-                                {t.averageOf(formatUsageRate(row.average))}
+                                {t.averageOf({ rate: formatUsageRate(row.average) })}
                               </span>
                             ) : null}
                           </span>
@@ -822,7 +761,7 @@ export default function RaidPortalStudentUsage({
                   className: "mt-2 w-full text-v2-fg-secondary tabular-nums",
                 })}
               >
-                {t.more(rows.length - shown.length)}
+                {t.more({ rest: rows.length - shown.length })}
               </button>
             ) : null}
           </>

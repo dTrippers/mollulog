@@ -17,9 +17,9 @@ import {
 import type { ScreenTabItem } from "~/components/v2/layout";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages as developerNavigationMessages } from "~/messages/developers/developer-navigation";
 import { getSenseiById } from "~/models/sensei";
 import { ApiDocsAsideToc } from "./developers._components/ApiDocsToc";
-import { developerNavigationMessages } from "./developers._components/developer-messages";
 
 const developerScreens = (canManageApplications: boolean, language: SiteLanguage) => {
   const t = developerNavigationMessages[language];

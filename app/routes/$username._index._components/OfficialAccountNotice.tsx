@@ -2,7 +2,7 @@ import { CheckBadgeIcon } from "@heroicons/react/16/solid";
 import { Link } from "react-router";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { profileMessages } from "./profile-messages";
+import { messages as profileMessages } from "~/messages/profile/profile";
 
 // "몰루로그 공식 계정이에요" sits at the top of the profile screen, once.
 export function OfficialAccountNotice() {

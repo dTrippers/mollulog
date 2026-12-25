@@ -48,11 +48,11 @@ import {
   type RaidRecordRaidType,
   type RaidRecordServer,
 } from "~/domain/raid-record";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-records/list";
 import { confirmRaidRecordRank } from "~/models/raid-record";
 import { loadRaidRecordList, type RaidRecordRowView } from "~/views/raid-records";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
@@ -60,64 +60,11 @@ import { useUserLayout } from "./$username._components/user-layout";
 import { parseRaidRecordListScope } from "./$username.raids._components/raid-record-list-query";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
-const messages = defineMessages({
-  ko: {
-    pageTitle: "총력전·대결전 기록",
-    description: (username: string) => `${username} 선생님의 총력전·대결전 시즌별 점수와 순위를 확인해 보세요`,
-    invalidRequest: "요청을 확인하지 못했어요.",
-    rankRequired: "순위를 입력해 주세요.",
-    notFound: "기록을 찾을 수 없어요.",
-    saveFailed: "저장하지 못했어요. 다시 시도해 주세요.",
-    all: "전체",
-    server: "서버",
-    raid: "레이드",
-    tableEntry: "표로 입력",
-    addRecord: "기록 추가",
-    noRecordsFor: (server: string, raidType: string) => `${server} ${raidType} 기록이 없어요`,
-    noServerRecords: (server: string) => `${server} 기록이 없어요`,
-    noRecords: "기록이 없어요",
-    raidRecords: (raidType: string) => `${raidType} 기록`,
-    provisionalRank: (rank: string) => `잠정 ${rank}`,
-    seasonUnavailable: "이 기록의 시즌 정보를 확인하지 못했어요.",
-    unrecorded: (count: number) => `아직 기록하지 않은 지난 시즌 ${count.toLocaleString("ko-KR")}개`,
-    enterRank: "순위 입력",
-    noRank: "순위 없음",
-    confirmRank: "순위 확정하기",
-    confirmsAt: (at: string) => `${at} 확정`,
-  },
-  en: {
-    pageTitle: "Total / Grand Assault Records",
-    description: (username: string) =>
-      `See Sensei ${username}'s Total Assault and Grand Assault scores and ranks by season.`,
-    invalidRequest: "Couldn't read the request.",
-    rankRequired: "Enter a rank.",
-    notFound: "Record not found.",
-    saveFailed: "Couldn't save. Please try again.",
-    all: "All",
-    server: "Server",
-    raid: "Raid",
-    tableEntry: "Table entry",
-    addRecord: "Add record",
-    noRecordsFor: (server: string, raidType: string) => `No ${raidType} records for the ${server} yet.`,
-    noServerRecords: (server: string) => `No records for the ${server} yet.`,
-    noRecords: "No records yet.",
-    raidRecords: (raidType: string) => `${raidType} records`,
-    provisionalRank: (rank: string) => `Provisional ${rank}`,
-    seasonUnavailable: "Couldn't check this record's season.",
-    unrecorded: (count: number) =>
-      count === 1 ? "1 past season without a record" : `${count.toLocaleString("en-US")} past seasons without a record`,
-    enterRank: "Enter rank",
-    noRank: "No rank",
-    confirmRank: "Confirm rank",
-    confirmsAt: (at: string) => `Confirms ${at}`,
-  },
-});
-
 export const meta: MetaFunction = ({ params, location, matches }) => {
   const language = metaSiteLanguage(matches);
   const text = messages[language];
   const title = `${params.username || ""} - ${text.pageTitle} | ${SITE_NAMES[language]}`.trim();
-  const description = text.description(params.username ?? "");
+  const description = text.description({ username: params.username ?? "" });
   return [
     { title },
     { name: "description", content: description },
@@ -324,8 +271,8 @@ export default function UserRaidRecords() {
             <>
               <p className="text-sm font-semibold text-v2-fg">
                 {raidLabel
-                  ? text.noRecordsFor(raidRecordServerLabel(server, language), raidLabel)
-                  : text.noServerRecords(raidRecordServerLabel(server, language))}
+                  ? text.noRecordsFor({ server: raidRecordServerLabel(server, language), raidType: raidLabel })
+                  : text.noServerRecords({ server: raidRecordServerLabel(server, language) })}
               </p>
               <div className="mt-3 flex justify-center gap-2">
                 <Link to={tableLink} className={v2ButtonClassName({ variant: "secondary" })}>
@@ -342,7 +289,7 @@ export default function UserRaidRecords() {
         </div>
       ) : (
         <ul
-          aria-label={raidLabel ? text.raidRecords(raidLabel) : text.pageTitle}
+          aria-label={raidLabel ? text.raidRecords({ raidType: raidLabel }) : text.pageTitle}
           className="@container flex flex-col gap-1.5"
         >
           {rows.map((row) => (
@@ -362,7 +309,7 @@ export default function UserRaidRecords() {
                     <>
                       {raidRecordTypeLabel(row.season.raidType, language)} #{row.season.seasonIndex}{" "}
                       <RaidBossName boss={row.season.boss} /> · {raidRecordServerLabel(row.season.server, language)} ·{" "}
-                      {text.provisionalRank(formatRaidRank(row.rank ?? 0, language))}
+                      {text.provisionalRank({ rank: formatRaidRank(row.rank ?? 0, language) })}
                     </>
                   ),
                 })
@@ -382,7 +329,9 @@ export default function UserRaidRecords() {
 
       {isOwner && !empty && unrecordedPastSeasonCount > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-v2-surface px-4 py-3">
-          <p className="text-sm text-v2-fg-secondary tabular-nums">{text.unrecorded(unrecordedPastSeasonCount)}</p>
+          <p className="text-sm text-v2-fg-secondary tabular-nums">
+            {text.unrecorded({ count: unrecordedPastSeasonCount })}
+          </p>
           <Link to={tableLink} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
             {text.tableEntry}
           </Link>
@@ -558,7 +507,7 @@ function RankCell({
       ) : null}
       {isOwner && row.rankStatus === "provisional" && !row.canConfirmRank && row.season.rankConfirmAt ? (
         <span className="text-xs text-v2-fg-tertiary tabular-nums">
-          {text.confirmsAt(formatRankConfirmAt(row.season.rankConfirmAt, timeZone, language))}
+          {text.confirmsAt({ at: formatRankConfirmAt(row.season.rankConfirmAt, timeZone, language) })}
         </span>
       ) : null}
     </>

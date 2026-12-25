@@ -1,16 +1,11 @@
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { RAID_RECORD_LIMITS, type RaidRecordParty } from "~/domain/raid-record";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/raid-records/raid-party-view";
 import { StudentThumb } from "../students/StudentThumb";
 import { splitVisibleStudentName } from "../students/split-student-name";
 import { PartyGrowthReadOnlyTable } from "./PartyGrowthTable";
 import { EmptyPartySlot, PartySlotGroups, partySlotWidthClassName } from "./PartySlotGroups";
 import type { RaidPartyStudent } from "./raid-party-student";
-
-const messages = defineMessages({
-  ko: { unknownStudent: "알 수 없는 학생", assist: "조력자" },
-  en: { unknownStudent: "Unknown student", assist: "Assist" },
-});
 
 // A saved party, read-only: its slots and the growth values recorded with it.
 export function RaidPartyView({

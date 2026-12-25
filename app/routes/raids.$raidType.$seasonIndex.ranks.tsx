@@ -48,9 +48,9 @@ import { type ClearTimeDistribution, fetchClearTimeDistribution } from "~/lib/ra
 import { fetchRaidOverview } from "~/lib/ranks/overview";
 import { fetchRangeStats } from "~/lib/ranks/range-stats";
 import type { ParsedRaidRankDocument } from "~/lib/ranks/ranks";
-import { defineMessages } from "~/lib/messages";
 import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-season/ranks";
 import type { RaidType } from "~/models/content.d";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
@@ -74,65 +74,6 @@ import {
 } from "./raids.$raidType.$seasonIndex._components/rank-filter-settings";
 import { useRaidRanks } from "./raids.$raidType.$seasonIndex._components/use-raid-ranks";
 import { useRanksData } from "./raids.$raidType.$seasonIndex._components/use-ranks-data";
-
-const messages = defineMessages({
-  ko: {
-    title: "상위권 편성 탐색",
-    find: "편성 찾기",
-    filterShort: "필터",
-    clearFilters: "필터 해제",
-    exactTeams: "정확한 편성",
-    exactMatch: (count: number) => `${count.toLocaleString()}개 파티가 모두 일치`,
-    clearExact: "정확한 편성 해제",
-    difficulty: "난이도",
-    all: "전체",
-    partyCount: "파티 수",
-    include: "포함할 학생",
-    searchInclude: "포함할 학생 검색",
-    exclude: "제외할 학생",
-    searchExclude: "제외할 학생 검색",
-    excludeNotOwned: "내가 모집하지 않은 학생 제외",
-    signInToExclude: "로그인 후 내가 모집하지 않은 학생 제외 필터 사용",
-    allowAssist: "조력자 1명 허용",
-    onlyWith: "이 학생을 포함한 편성만 보기",
-    onlyWithout: "이 학생을 제외한 편성만 보기",
-    selectedRange: (range: string) => `선택 구간 · ${range}`,
-    clearRange: "선택 구간 해제",
-    loadFailed: (message: string) => `순위를 불러오지 못했어요: ${message}`,
-    empty: "조건에 맞는 순위 정보가 없어요",
-    rank: (rank: number) => `${rank.toLocaleString()}위`,
-    scoreTime: "점수/시간",
-    watch: "영상 보기",
-  },
-  en: {
-    title: "Top Teams",
-    find: "Find Teams",
-    filterShort: "Filters",
-    clearFilters: "Clear filters",
-    exactTeams: "Exact Teams",
-    exactMatch: (count: number) => (count === 1 ? "Matching 1 team" : `Matching all ${count} teams`),
-    clearExact: "Clear exact teams",
-    difficulty: "Difficulty",
-    all: "All",
-    partyCount: "Team Count",
-    include: "Students to Include",
-    searchInclude: "Search students to include",
-    exclude: "Students to Exclude",
-    searchExclude: "Search students to exclude",
-    excludeNotOwned: "Exclude students I haven't recruited",
-    signInToExclude: "Sign in to exclude students you haven't recruited",
-    allowAssist: "Allow 1 assist",
-    onlyWith: "Only show teams with this student",
-    onlyWithout: "Only show teams without this student",
-    selectedRange: (range: string) => `Range: ${range}`,
-    clearRange: "Clear selected range",
-    loadFailed: (message: string) => `Couldn't load the ranks: ${message}`,
-    empty: "No ranks match these filters.",
-    rank: (rank: number) => `#${rank.toLocaleString("en-US")}`,
-    scoreTime: "Score / Time",
-    watch: "Watch video",
-  },
-});
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   assertRaidSeasonPageType(params.raidType);
@@ -384,7 +325,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
           <div className="flex flex-col gap-1.5">
             <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">{text.exactTeams}</h3>
             <RemovableChip
-              label={text.exactMatch(exactParties.length)}
+              label={text.exactMatch({ count: exactParties.length })}
               ariaLabel={text.clearExact}
               onRemove={() => updateParams({ [EXACT_PARTY_SEARCH_PARAM]: null })}
             />
@@ -525,7 +466,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
         {hasRange ? (
           <div className="flex flex-wrap gap-1.5">
             <RemovableChip
-              label={text.selectedRange(formatScoreRangeLabel(scoreGte, scoreLt, language))}
+              label={text.selectedRange({ range: formatScoreRangeLabel(scoreGte, scoreLt, language) })}
               ariaLabel={text.clearRange}
               onRemove={() => updateParams({ scoreGte: null, scoreLt: null })}
             />
@@ -589,7 +530,7 @@ function RankList({
   const ranks = useRaidRanks({ raidType, season, defenseType, apiFilter, partyCount, page: currentPage });
 
   if (ranks.status === "error") {
-    return <StatusNotice tone="danger">{text.loadFailed(ranks.message)}</StatusNotice>;
+    return <StatusNotice tone="danger">{text.loadFailed({ message: ranks.message })}</StatusNotice>;
   }
   if (!ranks.data) {
     return <RaidPartyListSkeleton />;
@@ -611,7 +552,9 @@ function RankList({
               key={`${rank.rank}-${rank.score}`}
               heading={
                 <span className="flex items-center gap-2">
-                  <span className="min-w-14 text-sm font-semibold text-v2-fg tabular-nums">{text.rank(rank.rank)}</span>
+                  <span className="min-w-14 text-sm font-semibold text-v2-fg tabular-nums">
+                    {text.rank({ rank: rank.rank })}
+                  </span>
                   {rankDifficulty ? (
                     <DifficultyName difficulty={rankDifficulty} className="text-xs font-medium text-v2-fg-secondary" />
                   ) : null}

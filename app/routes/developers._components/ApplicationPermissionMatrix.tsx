@@ -2,7 +2,7 @@ import { Checkbox } from "~/components/v2/primitives/Checkbox";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { API_SELECTABLE_SCOPE_RESOURCES, type ApiScope, normalizeApiScopes } from "~/domain/mollulog-api-spec";
 import { getApiScopeText } from "~/locales/api-scope-messages";
-import { permissionTableMessages } from "./developer-messages";
+import { messages as permissionTableMessages } from "~/messages/developers/permission-table";
 
 /**
  * The permission table of an API key or an app: one row per kind of data, a read and a write column. Each checked
@@ -71,7 +71,7 @@ export function ApplicationPermissionMatrix({
                       onCheckedChange={(checked) => set(resource.read, checked)}
                       {...checkboxProps}
                     >
-                      <span className="sr-only">{t.readLabel(label)}</span>
+                      <span className="sr-only">{t.readLabel({ resource: label })}</span>
                     </Checkbox>
                   </div>
                 </td>
@@ -93,7 +93,7 @@ export function ApplicationPermissionMatrix({
                         onCheckedChange={(checked) => set(writeScope, checked)}
                         {...checkboxProps}
                       >
-                        <span className="sr-only">{t.writeLabel(label)}</span>
+                        <span className="sr-only">{t.writeLabel({ resource: label })}</span>
                       </Checkbox>
                     </div>
                   </td>

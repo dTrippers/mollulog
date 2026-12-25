@@ -21,8 +21,8 @@ import {
   sortGrowthStudents,
 } from "~/domain/growth-planner";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/growth-planner/growth-table";
 import { GrowthAddStudent } from "./GrowthAddStudent";
 import {
   columnsStyle,
@@ -47,27 +47,6 @@ import {
 import { useGrowthViewSettings } from "./growth-view-settings";
 import type { GrowthActionResult, GrowthAvailableStudent, GrowthStudent } from "./types";
 import { GROWTH_ACTION_SUBMIT_OPTIONS } from "./use-growth-row";
-
-const messages = defineMessages({
-  ko: {
-    empty: "상단의 학생 추가 버튼으로 성장 목표를 관리할 학생을 등록해주세요.",
-    addFailed: "학생을 추가하지 못했어요",
-    groupTabs: "성장 상태 묶음",
-    reorderHint: "위아래 방향키로 순서를 옮길 수 있어요.",
-    table: "학생 성장 목표",
-    student: "학생",
-    setAll: "일괄 적용",
-  },
-  en: {
-    empty: "Use the Add student button above to choose the students whose growth goals you want to manage.",
-    addFailed: "Couldn't add the student",
-    groupTabs: "Growth fields",
-    reorderHint: "Use the up and down arrow keys to reorder.",
-    table: "Student growth goals",
-    student: "Student",
-    setAll: "Set All",
-  },
-});
 
 type GrowthTableProps = {
   students: GrowthStudent[];

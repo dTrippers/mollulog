@@ -10,7 +10,7 @@ import {
 } from "~/domain/recruitment-record-summary";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { profileMessages } from "./profile-messages";
+import { messages as profileMessages } from "~/messages/profile/profile";
 
 // The record summary: how many students the teacher has recruited, and the totals of the recruitment records. Each card
 // links to its screen. Below 40rem of body width the two cards stack.
@@ -89,13 +89,16 @@ function StudentsTile({
   return (
     <Link
       to={`/@${username}/students`}
-      aria-label={t.viewRecruitedStudents(recruitedCount, String(recruitedCount))}
+      aria-label={t.viewRecruitedStudents({ count: recruitedCount, text: String(recruitedCount) })}
       className={cn(tileClassName, "hover:bg-v2-hover v2-interaction-transition")}
     >
       <TileHeading>{t.recruitedStudents}</TileHeading>
       <p className="text-2xl leading-[1.2] font-bold text-v2-fg tabular-nums">
         {number(recruitedCount)}
-        <span className="ml-0.5 text-sm font-semibold text-v2-fg-tertiary"> {t.outOf(number(totalCount))}</span>
+        <span className="ml-0.5 text-sm font-semibold text-v2-fg-tertiary">
+          {" "}
+          {t.outOf({ total: number(totalCount) })}
+        </span>
       </p>
       <ul
         aria-label={t.studentsByTier}
@@ -151,7 +154,7 @@ function TierBarLabel({ tier }: { tier: number | null }) {
       <span className="inline-flex items-center gap-px text-[0.6875rem] text-v2-fg-secondary">
         <StarIcon className="size-3 text-v2-star" aria-hidden="true" />
         <span aria-hidden="true">{tier}</span>
-        <span className="sr-only">{t.star(tier)}</span>
+        <span className="sr-only">{t.star({ tier })}</span>
       </span>
     );
   }
@@ -159,7 +162,7 @@ function TierBarLabel({ tier }: { tier: number | null }) {
     <span className="inline-flex items-center gap-px text-[0.6875rem] text-v2-fg-secondary">
       <img src="/icons/exclusive_weapon.png" alt="" className="size-3" />
       <span aria-hidden="true">{tier - 5}</span>
-      <span className="sr-only">{t.exclusiveWeapon(tier - 5)}</span>
+      <span className="sr-only">{t.exclusiveWeapon({ level: tier - 5 })}</span>
     </span>
   );
 }
@@ -237,7 +240,7 @@ function RecordStat({ label, count, rate }: { label: string; count: number; rate
     <div>
       <p className="text-[0.6875rem] text-v2-fg-tertiary">{label}</p>
       <p className="text-base font-bold text-v2-fg tabular-nums">
-        {t.obtained(count.toLocaleString(NUMBER_LOCALES[language]))}
+        {t.obtained({ count: count.toLocaleString(NUMBER_LOCALES[language]) })}
         {rate ? <span className="ml-1 text-xs font-normal text-v2-fg-tertiary">{rate}</span> : null}
       </p>
     </div>

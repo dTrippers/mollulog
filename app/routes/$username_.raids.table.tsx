@@ -4,21 +4,16 @@ import { RaidRecordTable } from "~/components/v2/features/raid-records/RaidRecor
 import { RaidRecordTrophyHelp } from "~/components/v2/features/raid-records/RaidRecordTrophyHelp";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/raid-records/table";
 import { loadRaidRecordTable } from "~/views/raid-records";
 import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
 import { parseRaidRecordListQuery, raidRecordListTo } from "./$username.raids._components/raid-record-list-query";
 import { requireRaidRecordOwner } from "./$username.raids._components/raid-record-owner.server";
 import { handleRaidRecordTableAction } from "./$username.raids._components/raid-record-table.server";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
-
-const messages = defineMessages({
-  ko: { documentTitle: "총력전·대결전 기록 표로 입력", list: "총력전·대결전 기록", title: "표로 입력" },
-  en: { documentTitle: "Table Entry", list: "Total / Grand Assault Records", title: "Table Entry" },
-});
 
 export const meta: MetaFunction = ({ matches }) => {
   const language = metaSiteLanguage(matches);

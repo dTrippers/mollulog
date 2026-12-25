@@ -6,7 +6,7 @@ import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { AccountLabel } from "~/domain/account-label";
 import { cn } from "~/lib/utils";
-import { friendMessages } from "./friend-messages";
+import { messages as friendMessages } from "~/messages/profile/friend";
 
 export type FriendListItem = {
   username: string;
@@ -64,7 +64,7 @@ export function FriendList({ tab, senseis }: { tab: FriendTab; senseis: FriendLi
                 ) : null}
                 {codeBelowName && sensei.friendCode ? (
                   <span className="text-xs text-v2-fg-tertiary tabular-nums sm:hidden">
-                    {t.friendCode(sensei.friendCode)}
+                    {t.friendCode({ code: sensei.friendCode })}
                   </span>
                 ) : null}
               </span>
@@ -72,7 +72,7 @@ export function FriendList({ tab, senseis }: { tab: FriendTab; senseis: FriendLi
                 <span
                   className={cn("shrink-0 text-xs text-v2-fg-tertiary tabular-nums", codeBelowName && "max-sm:hidden")}
                 >
-                  {t.friendCode(sensei.friendCode)}
+                  {t.friendCode({ code: sensei.friendCode })}
                 </span>
               ) : null}
               <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />

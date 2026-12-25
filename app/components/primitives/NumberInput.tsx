@@ -1,28 +1,9 @@
 import type { ComponentPropsWithoutRef } from "react";
 import { useEffect, useId, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/common/number-input";
 import Field from "./Field";
-
-const messages = defineMessages({
-  ko: {
-    setMin: "최소값으로 설정",
-    min: "최소",
-    decrease: "감소",
-    increase: "증가",
-    setMax: "최대값으로 설정",
-    max: "최대",
-  },
-  en: {
-    setMin: "Set to minimum",
-    min: "Min",
-    decrease: "Decrease",
-    increase: "Increase",
-    setMax: "Set to maximum",
-    max: "Max",
-  },
-});
 
 type NumberInputElementProps = Omit<
   ComponentPropsWithoutRef<"input">,

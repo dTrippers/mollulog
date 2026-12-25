@@ -1,8 +1,8 @@
 import { formatInstant, parseUtcTimestamp, type UtcIsoString } from "~/lib/date-time";
 import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { messages as feedMessages } from "~/messages/feed/feed";
 import type { CommunityPostType, NestedCommunityComment } from "~/models/community";
 import { formatRelativePast } from "../comments/CommentThread";
-import { feedMessages } from "./feed-messages";
 
 export function getFeedPostTypeLabel(
   postType: CommunityPostType,

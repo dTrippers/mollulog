@@ -12,8 +12,8 @@ import { Popover } from "~/components/v2/primitives/Popover";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages as userLayoutMessages } from "~/messages/profile/user-layout";
 import type { ActionData } from "../api.followerships";
-import { userLayoutMessages } from "./user-layout-messages";
 
 // The visitor's primary header action. The action contract is `/api/followerships`: POST follows, DELETE unfollows,
 // and the layout loader revalidates afterwards, so `following` always comes from the server.

@@ -4,7 +4,7 @@ import { createPageErrorBoundary } from "~/components/features/layout";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { raidTypeToParam, SEASON_PAGE_RAID_TYPES } from "~/domain/raid";
 import { routeError } from "~/lib/http-errors";
-import { defineMessages } from "~/lib/messages";
+import { messages as errorPage } from "~/messages/raid-season/error-page";
 
 // Valid URL path params (dash-format): the raid types that have season pages. Any other type, such as `allied`, is 404.
 const VALID_URL_PARAMS = SEASON_PAGE_RAID_TYPES.map(raidTypeToParam);
@@ -40,17 +40,6 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 export default function RaidTypeLayout() {
   return <Outlet />;
 }
-
-const errorPage = defineMessages({
-  ko: {
-    title: "총력전 정보",
-    description: "일본 서버에서 개최된 총력전/대결전의 최상위권 편성, 통계, 공략 영상 정보를 확인할 수 있어요",
-  },
-  en: {
-    title: "Total Assault",
-    description: "Top teams and stats from the Japanese server, plus raid videos, for Total Assault and Grand Assault.",
-  },
-});
 
 const errorBoundaries = {
   ko: createPageErrorBoundary(errorPage.ko),

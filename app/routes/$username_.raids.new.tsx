@@ -4,21 +4,16 @@ import { RaidRecordForm } from "~/components/v2/features/raid-records/RaidRecord
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import { defineMessages } from "~/lib/messages";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/raid-records/create";
 import { loadRaidRecordFormData } from "~/views/raid-records";
 import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
 import { handleRaidRecordFormAction } from "./$username.raids._components/raid-record-form.server";
 import { parseRaidRecordListQuery, raidRecordListTo } from "./$username.raids._components/raid-record-list-query";
 import { requireRaidRecordOwner } from "./$username.raids._components/raid-record-owner.server";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
-
-const messages = defineMessages({
-  ko: { documentTitle: "총력전·대결전 기록 추가", list: "총력전·대결전 기록", title: "기록 추가" },
-  en: { documentTitle: "Add Record", list: "Total / Grand Assault Records", title: "Add Record" },
-});
 
 export const meta: MetaFunction = ({ matches }) => {
   const language = metaSiteLanguage(matches);

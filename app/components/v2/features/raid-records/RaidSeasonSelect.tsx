@@ -2,8 +2,8 @@ import { ArrowUpRightIcon, ChevronDownIcon } from "@heroicons/react/16/solid";
 import hangul from "hangul-js";
 import { useMemo, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-records/raid-season-select";
 import type { RaidRecordSeasonView } from "~/views/raid-records";
 import { v2FocusRing } from "../../layout/styles";
 import { Popover } from "../../primitives/Popover";
@@ -13,27 +13,6 @@ import { RaidBossBackdrop, RaidSeasonMeta, RaidSeasonTitle } from "./RaidRecordB
 export type RaidSeasonSelectOption = RaidRecordSeasonView & { recordUid: string | null };
 
 const MAX_LISTED_SEASONS = 60;
-
-const messages = defineMessages({
-  ko: {
-    change: (season: number, boss: string) => `시즌 #${season} ${boss}, 바꾸기`,
-    changeWithoutBoss: (season: number) => `시즌 #${season}, 바꾸기`,
-    choose: "시즌 선택",
-    find: "시즌 찾기",
-    findPlaceholder: "시즌 번호·보스 이름으로 찾기",
-    recorded: "기록 있음",
-    noResults: "검색 결과가 없어요",
-  },
-  en: {
-    change: (season: number, boss: string) => `Season #${season} ${boss}, change`,
-    changeWithoutBoss: (season: number) => `Season #${season}, change`,
-    choose: "Choose a season",
-    find: "Find a season",
-    findPlaceholder: "Season number or boss name",
-    recorded: "Recorded",
-    noResults: "No results.",
-  },
-});
 
 // Korean names match as they are typed, letter by letter. English names match without regard to case, and by the
 // Japanese and Korean names too.
@@ -92,8 +71,8 @@ export function RaidSeasonSelect({
           !value
             ? text.choose
             : value.boss.name
-              ? text.change(value.seasonIndex, value.boss.name)
-              : text.changeWithoutBoss(value.seasonIndex)
+              ? text.change({ season: value.seasonIndex, boss: value.boss.name })
+              : text.changeWithoutBoss({ season: value.seasonIndex })
         }
         onClick={() => setOpen((current) => !current)}
         className={cn(

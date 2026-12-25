@@ -1,24 +1,7 @@
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
-
-const messages = defineMessages({
-  ko: {
-    findByName: "이름으로 찾기",
-    namePlaceholder: "재화 이름",
-    rarity: "등급",
-    ownership: "보유 상태",
-    shortageOnly: "부족 재화만",
-  },
-  en: {
-    findByName: "Find by Name",
-    namePlaceholder: "Item name",
-    rarity: "Rarity",
-    ownership: "Stock",
-    shortageOnly: "Short Items Only",
-  },
-});
+import { messages } from "~/messages/resource-planner/resource-inventory-filter-panel";
 
 // The swatch is the item's rarity background, the same color its tiles show.
 export const RESOURCE_INVENTORY_RARITY_OPTIONS = [

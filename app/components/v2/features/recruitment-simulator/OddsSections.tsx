@@ -12,7 +12,7 @@ import {
 import { cn } from "~/lib/utils";
 import { OddsCurve, PositionHistogram } from "./OddsCharts";
 import { formatCount, formatProbability } from "./simulator-format";
-import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
+import { messages as recruitmentSimulatorMessages } from "~/messages/recruitment-simulator/simulator";
 
 const PULLS_PER_BIN = 10;
 // The slider starts at the average, a neutral point that is never the trivial 100% at the ceiling; without an average

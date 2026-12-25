@@ -1,10 +1,5 @@
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
-
-const messages = defineMessages({
-  ko: { api: "몰루로그 API", center: "몰루로그 개발자 센터", beta: "베타" },
-  en: { api: "MolluLog API", center: "MolluLog Developer Center", beta: "Beta" },
-});
+import { messages } from "~/messages/developers/api-name";
 
 export function ApiName() {
   const t = messages[useSiteLanguage()];

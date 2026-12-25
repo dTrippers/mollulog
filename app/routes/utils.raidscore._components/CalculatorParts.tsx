@@ -3,17 +3,12 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { GameText } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/raid-score/calculator-parts";
 
 export type RaidScoreBossOption = {
   uid: string;
   name: GameText;
 };
-
-const messages = defineMessages({
-  ko: { conditions: "변환 조건", conditionsDescription: "계산에 사용할 값을 입력해주세요" },
-  en: { conditions: "Conversion Inputs", conditionsDescription: "Enter the values to convert." },
-});
 
 // The inputs of one conversion, on one surface under their section title.
 export function CalculatorForm({ children }: { children: ReactNode }) {

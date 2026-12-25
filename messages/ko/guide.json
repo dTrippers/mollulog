@@ -1,0 +1,280 @@
+{
+  "rateGroup": {
+    "pickup": "픽업 학생",
+    "fesTier3": "다른 페스 ★3",
+    "remainingTier3": "그 밖의 ★3",
+    "otherTier3": "다른 ★3"
+  },
+  "carryOver": {
+    "regular": {
+      "label": "통상",
+      "stackLabel": "모집 스택",
+      "next": {
+        "standard": "다음 통상 모집"
+      }
+    },
+    "limited": {
+      "label": "한정",
+      "stackLabel": "특별 스택",
+      "next": {
+        "limited": "다음 한정 모집",
+        "fest": "다음 페스 모집",
+        "recollect": "다음 리콜렉트·앙코르 모집"
+      }
+    }
+  },
+  "stage": {
+    "info": {
+      "title": "게임 정보를 확인하세요",
+      "context": "본격적인 계획을 세우기 전에 필요한 내용을 미리 살펴보세요."
+    },
+    "plan": {
+      "title": "목표를 정하고 계획을 세우세요",
+      "context": "원하는 목표에 맞춰 필요한 재화를 계산하고, 날짜별 일정으로 정리할 수 있어요."
+    },
+    "farming": {
+      "title": "필요한 재화를 모으세요",
+      "context": "효율적인 수급 경로를 계산하고, 바로 받을 수 있는 보상도 함께 챙길 수 있어요."
+    },
+    "strategy": {
+      "title": "공략을 준비하세요",
+      "context": "상위권 편성과 택틱 영상을 참고해 전략을 세우고, 목표 점수도 가늠해 보세요."
+    },
+    "record": {
+      "title": "플레이 결과와 보유 현황을 기록하세요",
+      "context": "남겨 둔 데이터는 다음 계획을 세울 때 바로 이어서 활용할 수 있어요."
+    }
+  },
+  "card": {
+    "futures": "일본 서버 일정을 바탕으로 예상한 이벤트·픽업·총력전 일정",
+    "events": "이벤트별 개최·복각·상설 일정",
+    "students": "학생 프로필과 평가",
+    "recruit-recommendation": "다가오는 픽업 학생의 모집 우선순위",
+    "pyroxene-planner": "관심 학생 모집 시점의 예상 청휘석 계산",
+    "integrated-planner": "날짜별 모집·청휘석·이벤트 상점 계획",
+    "student-growth-planner": "현재 성장 상태에서 목표까지 필요한 재화 계산",
+    "resource-planner": "재화별 보유·필요 수량 관리",
+    "relationship-calculator": "목표 인연 랭크까지 필요한 선물 개수",
+    "event-shop-calculator": "이벤트 상점 구매 목표에 필요한 소탕 횟수",
+    "ap-planner": "이벤트 상점 목표에 필요한 AP와 모으기 순서",
+    "farming-calculator": "필요한 장비 설계도를 모을 스테이지 추천",
+    "coupons": "사용 가능한 쿠폰 확인과 등록",
+    "raids": "시즌 일정과 통계, 상위권 편성",
+    "community-timelines": "보스·지형·방어 타입별 편성과 택틱 영상",
+    "raid-score-calculator": "클리어 시간과 점수 변환",
+    "screen-scanner": "스크린샷이나 녹화 영상으로 보유 아이템과 학생 성장 상태를 계정에 반영",
+    "pickup-history": "픽업별 모집 횟수와 모집한 ★3 학생",
+    "raid-records": "시즌별 순위와 점수, 편성"
+  },
+  "question": {
+    "types": {
+      "title": "모집 종류에는 무엇이 있나요?",
+      "shortTitle": "모집 종류"
+    },
+    "rate": {
+      "title": "픽업 학생은 얼마나 자주 나오나요?",
+      "shortTitle": "픽업 확률"
+    },
+    "stack-mileage": {
+      "title": "스택과 마일리지는 어떻게 다른가요?",
+      "shortTitle": "스택과 마일리지"
+    },
+    "carry-over": {
+      "title": "쌓은 스택은 다음에 어떤 모집에서 쓸 수 있나요?",
+      "shortTitle": "스택 이월"
+    },
+    "cost": {
+      "title": "픽업 학생을 모집하려면 청휘석이 얼마나 필요한가요?",
+      "shortTitle": "필요한 청휘석"
+    }
+  },
+  "@guideDiagram": "The words inside the figures. English ones are kept short, because a panel does not wrap or shrink them.",
+  "guideDiagram": {
+    "upcomingSchedule": "다가오는 일정",
+    "pickup": "픽업 모집",
+    "event": "이벤트",
+    "totalAssault": "총력전",
+    "today": "오늘",
+    "eventSchedule": "이벤트 일정",
+    "firstRun": "개최",
+    "rerun": "복각",
+    "permanent": "상설",
+    "ongoing": "진행중",
+    "upcoming": "예정",
+    "seasonStats": "시즌 통계",
+    "clearTimeDistribution": "클리어 시간 분포",
+    "topTeams": "상위권 편성",
+    "firstPlace": "1위",
+    "goalTopRank": "최상위권",
+    "goalPlatinum": "플래티넘",
+    "goalNewcomer": "뉴비",
+    "priority": "우선",
+    "ifSpare": "여유 시",
+    "goal": "목표",
+    "upcomingPickups": "다가오는 픽업",
+    "heldPyroxene": "보유 청휘석",
+    "recruitmentTime": "모집 시점",
+    "enough": "충분",
+    "tuesday": "화",
+    "thursday": "목",
+    "saturday": "토",
+    "recruitment": "모집",
+    "buyPyroxene": "청휘석 구매",
+    "eventShop": "이벤트 상점",
+    "planByDate": "날짜별 계획",
+    "students": "학생부",
+    "profile": "프로필",
+    "review": "평가",
+    "strongPerformance": "성능이 강해요",
+    "growthGoal": "성장 목표",
+    "neededResources": "필요 재화",
+    "amountByResource": "재화별 수량",
+    "held": "보유",
+    "needed": "필요",
+    "short": "{count}개 부족",
+    "relationshipRank": "인연 랭크",
+    "neededGifts": "필요 선물",
+    "sweeps": "{count}회",
+    "purchaseGoal": "구매 목표",
+    "neededSweeps": "필요 소탕",
+    "shopGoal": "상점 목표",
+    "dailyAp": "날마다 모이는 AP",
+    "neededAp": "필요 AP",
+    "day": "{day}일",
+    "normalStage": "노말 {stage}",
+    "hardStage": "하드 {stage}",
+    "suggestedStages": "추천 파밍 임무",
+    "availableCoupons": "사용 가능한 쿠폰",
+    "code": "코드",
+    "screenshot": "스크린샷",
+    "recording": "녹화 영상",
+    "heldAmounts": "보유 수량",
+    "growthState": "성장 상태",
+    "recruitmentEvent": "모집 이벤트",
+    "recruitmentResult": "모집 결과",
+    "totalRecruits": "총 모집 횟수",
+    "recruitCount": "{count}회",
+    "tier3Students": "★3 학생",
+    "grandAssault": "대결전",
+    "rank": "{rank}위",
+    "recordsBySeason": "시즌별 기록",
+    "boss": "보스",
+    "videosByTeam": "편성별 택틱 영상",
+    "clearTime": "소요 시간",
+    "score": "점수"
+  },
+  "guideStageSection": {
+    "signInRequired": "로그인 필요"
+  },
+  "guideTopicSection": {
+    "heading": "게임 시스템 알아보기",
+    "recruitment": "모집",
+    "recruitmentSummary": "학생을 모집하는 방법과 스택, 필요한 청휘석"
+  },
+  "@page": "Search results and share cards show these away from the site, so they name the game; the page's own heading is short.",
+  "page": {
+    "metaTitle": "블루 아카이브 가이드",
+    "documentTitle": "블루 아카이브 가이드 | 몰루로그",
+    "metaDescription": "블루 아카이브의 모집 시스템을 이해하고, 미래시와 플래너 등 필요한 몰루로그 기능을 바로 이용해 보세요"
+  },
+  "costQuestion": {
+    "intro": "스택 0에서 시작해 픽업 학생 한 명을 모집할 확률과, 그때까지 필요한 재화입니다.",
+    "certain": "확정",
+    "outcomeCertain": "픽업 학생 확정",
+    "outcomeChance": "픽업 학생을 모집할 확률 {probability}",
+    "recruits": "{pulls}회 모집",
+    "chart": "모집 횟수별 픽업 학생을 모집할 확률. {pulls}회 모집하면 {outcome}",
+    "slider": "모집 횟수",
+    "sliderSuffix": "회",
+    "valueText": "{recruits}, {outcome}",
+    "pyroxene": "청휘석",
+    "ticket": "10회 모집 티켓",
+    "ticketCount": "{count}장",
+    "assumption": "마일리지 보상으로 받은 10회 모집 티켓을 즉시 사용한 기준입니다."
+  },
+  "questionNav": {
+    "list": "질문 목록",
+    "heading": "질문"
+  },
+  "rateQuestion": {
+    "kinds": {
+      "pickup": "픽업 · 특별 픽업",
+      "fes": "페스"
+    },
+    "kindLabel": "모집 종류",
+    "distribution": "모집 {pulls, number}회의 결과 분포: {counts}",
+    "groupCount": "{label} {count, number}명",
+    "studentCount": "{count, number}명",
+    "intro": "1,000회 모집했을 때 나오는 학생 수의 평균입니다. 페스 모집은 ★3 확률이 2배지만, 픽업 학생 한 명의 확률은 같습니다.",
+    "assumptions": "★3 픽업 학생 기준이며, 스택과 10회 모집의 ★2 이상 보장은 제외한 수치입니다."
+  },
+  "staticQuestions": {
+    "typesIntro": "모집은 크게 픽업이 끝난 뒤 픽업 학생을 어디에서 모집할 수 있는지에 따라 통상, 한정, 페스로 나뉩니다. 통상과 한정은 커뮤니티에서 많이 쓰는 이름이고, 게임에서는 픽업 모집과 특별 픽업 모집이라고 합니다.",
+    "types": {
+      "standard": {
+        "term": "통상",
+        "gameTerm": "픽업 모집",
+        "description": "픽업이 끝난 뒤에도 다른 모집에서 낮은 확률로 나옵니다."
+      },
+      "limited": {
+        "term": "한정",
+        "gameTerm": "특별 픽업 모집",
+        "description": "해당 학생의 픽업 기간에만 나옵니다. 기간이 끝나면 복각을 기다려야 합니다."
+      },
+      "fest": {
+        "term": "페스",
+        "gameTerm": "페스 모집",
+        "description": "페스 모집에서만 나옵니다."
+      }
+    },
+    "choiceHeading": "학생을 골라서 모집하는 경우",
+    "choiceIntro": "목록에서 원하는 학생 한 명을 골라 픽업으로 지정합니다.",
+    "choices": {
+      "archive": {
+        "term": "아카이브",
+        "description": "대상 학생은 이후 다른 모집에 나오지 않습니다. 스택 대신 아카이브 포인트가 쌓이고, 포인트는 사라지지 않습니다."
+      },
+      "recollect": {
+        "term": "리콜렉트",
+        "description": "지난 페스 학생이 대상입니다. 이후 페스 모집에는 나오지 않습니다. 특별 스택이 쌓입니다."
+      },
+      "encore": {
+        "term": "앙코르",
+        "description": "지난 한정 학생이 대상입니다. 이후 별도의 한정 픽업이 열리지 않습니다. 특별 스택이 쌓입니다."
+      }
+    },
+    "specialStackNote": "리콜렉트와 앙코르의 특별 스택은 일본 서버를 기준으로 한 예상입니다. 한국 서버의 공식 안내는 아직 없습니다.",
+    "stackMileageIntro": "스택은 픽업 학생이 나오지 않을 때마다, 마일리지는 모집할 때마다 1씩 쌓입니다. 쓰임과 사라지는 때도 다릅니다.",
+    "stack": "스택",
+    "stackRules": "픽업 학생을 확정으로 얻기 위한 값입니다. {star3}이 되면 ★3 학생이 확정되고, 그 학생이 픽업 학생일 확률은 50%입니다. {pickup}이 되면 픽업 학생이 확정됩니다. 흔히 {pickup} 스택을 천장이라고 부릅니다.",
+    "stackReset": "픽업 학생이 나오면 0으로 돌아갑니다. 모집 기간이 끝나도 사라지지 않고 같은 종류의 다음 모집으로 이어집니다.",
+    "mileage": "마일리지",
+    "mileageRewards": "모집한 횟수에 따라 보상을 받는 값입니다. 10이 되면 첫 보상을 받고, 그 뒤로 20이 쌓일 때마다 엘리그마, 선물 상자, 상급 기술 노트 선택 상자, 10회 모집 티켓 등을 받습니다.",
+    "mileageTickets": "10회 모집 티켓은 마일리지가 {thresholds}이 될 때 1장씩 받습니다.",
+    "mileageReset": "픽업 학생이 나와도 계속 쌓입니다. 모집 기간이 끝나면 사라집니다.",
+    "stackMileageExample": "예를 들어 60번째 모집에서 픽업 학생이 처음 나오면 스택은 0이 되지만, 마일리지는 60 그대로입니다.",
+    "carryOverIntroBefore": "스택은 통상끼리, 한정끼리 함께 쌓이고, 같은 스택을 쓰는 다음 모집으로 이어집니다. ",
+    "carryOverIntroAfter": "에 시작한 모집을 예로 들면 다음과 같습니다.",
+    "currentColumn": "이번 모집",
+    "stackColumn": "쌓인 스택",
+    "nextColumn": "이어지는 모집",
+    "pulls": "{pulls}회",
+    "carryOverNote": "픽업 학생이 나오지 않은 모집 횟수를 예로 들었습니다. 두 스택은 서로 합쳐지지 않습니다. 다음 모집의 학생은 미래시의 예상 일정이고, 리콜렉트·앙코르 모집의 특별 스택은 일본 서버를 기준으로 한 예상입니다.",
+    "nameUnavailable": "이름 확인 불가"
+  },
+  "recruitment": {
+    "title": "모집",
+    "subtitle": "블루 아카이브 한국 서버 기준",
+    "metaTitle": "블루 아카이브 모집 가이드: 확률, 스택, 마일리지",
+    "documentTitle": "블루 아카이브 모집 가이드: 확률, 스택, 마일리지 | 몰루로그",
+    "metaDescription": "블루 아카이브 한국 서버의 모집 종류와 스택·마일리지 규칙을 이해하고, 픽업 확률과 필요한 청휘석을 직접 계산해 보세요",
+    "signInRequired": "로그인 필요",
+    "nextHeading": "이제 내 모집을 준비해 보세요",
+    "sourcesBefore": "출처: 블루 아카이브 공식 게임 가이드 ",
+    "sourcesAfter": ", 2026/11/10 업데이트 안내, 한국 서버 게임 데이터 · 확인일 2026/12/22",
+    "simulatorPrompt": "실제 픽업 학생으로 미리 모집해 보세요",
+    "simulatorName": "모집 시뮬레이션",
+    "carryOverPrompt": "다음 모집이 어떤 종류인지 확인하세요",
+    "costPrompt": "모집 시점까지 모을 청휘석을 계산해 보세요"
+  }
+}

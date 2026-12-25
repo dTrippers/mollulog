@@ -9,123 +9,12 @@ import { API_AUDIT_HISTORY_DIRECT_SOURCES, type InventoryAuditChange } from "~/d
 import { type Change, getChangedValues } from "~/domain/data-history";
 import { type ApiScope, getDeveloperScopeSummary, getUserScopeSummary } from "~/domain/mollulog-api-spec";
 import { type GameText, type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { getApiScopeText } from "~/locales/api-scope-messages";
+import { messages } from "~/messages/data-connection/history-list";
 import type { ApiAuditEvent } from "~/models/mollulog-api";
 import { TierFace } from "../connect._components/TierFace";
-
-const messages = defineMessages({
-  ko: {
-    listLabel: (date: string) => `${date} 데이터 변경 이력`,
-    ownedResources: "보유 재화",
-    ownedFurniture: "보유 가구",
-    connected: "연결",
-    scopesExpanded: "권한 추가",
-    disconnected: "연결 해제",
-    unknownAction: "동작을 확인할 수 없어요",
-    keyIssued: "API 키 발급",
-    keyUpdated: "API 키 수정",
-    keyRevoked: "API 키 삭제",
-    unknownKeyAction: "키 정보를 확인할 수 없어요",
-    recruitedAdded: "모집 등록",
-    recruitedRemoved: "모집 해제",
-    itemsChanged: (count: number) => `${count}개 항목 변경`,
-    noApplicationName: "애플리케이션 정보를 확인할 수 없어요",
-    noKeyName: "키 이름을 확인할 수 없어요",
-    noDataName: "변경한 데이터를 확인할 수 없어요",
-    noStudent: "학생 정보를 찾을 수 없어요",
-    keyManagement: "API 키 관리",
-    noActor: "주체 정보를 확인할 수 없어요",
-    sources: {
-      api: "API",
-      connection: "연결된 애플리케이션",
-      draft: "데이터 반영",
-      recruitment: "모집 결과 기록",
-      direct: "웹에서 수정",
-      unknown: "변경 경로를 확인할 수 없어요",
-    },
-    issuedAt: (date: string) => `${date} 발급`,
-    expiresAt: (date: string) => `${date} 만료`,
-    noKeyInfo: "키 정보를 확인할 수 없어요",
-    noScopes: "권한 정보를 확인할 수 없어요",
-    connectedAt: (date: string) => `${date} 연결`,
-    applicationDeleted: "앱 삭제로 해제",
-    noChanges: "변경 내용을 표시할 수 없어요.",
-    before: "이전 값: ",
-    after: "변경 후 값: ",
-    collapse: "접기",
-    showChanges: (count: number) => `변경 ${count}개 보기`,
-    allChanges: "전체 변경 내용",
-    fieldColumn: "항목",
-    beforeColumn: "이전",
-    afterColumn: "변경 후",
-    noGift: "선물 정보를 찾을 수 없어요",
-    noFurniture: "가구 정보를 찾을 수 없어요",
-    noResource: "재화 정보를 찾을 수 없어요",
-    notSet: "미입력",
-    recruited: "모집",
-    notRecruited: "미모집",
-    notEquipped: "미장착",
-    unreadableValue: "변경 값을 표시할 수 없어요",
-    quantity: (value: number | string) => `${value}개`,
-  },
-  en: {
-    listLabel: (date: string) => `Data changes on ${date}`,
-    ownedResources: "Owned Resources",
-    ownedFurniture: "Owned Furniture",
-    connected: "Connected",
-    scopesExpanded: "Permissions added",
-    disconnected: "Disconnected",
-    unknownAction: "Unknown action",
-    keyIssued: "API key issued",
-    keyUpdated: "API key updated",
-    keyRevoked: "API key deleted",
-    unknownKeyAction: "Unknown key activity",
-    recruitedAdded: "Marked as recruited",
-    recruitedRemoved: "Marked as not recruited",
-    itemsChanged: (count: number) => `${count} ${count === 1 ? "item" : "items"} changed`,
-    noApplicationName: "Application info unavailable",
-    noKeyName: "Key name unavailable",
-    noDataName: "Changed data unavailable",
-    noStudent: "Student not found",
-    keyManagement: "API key management",
-    noActor: "Source unavailable",
-    sources: {
-      api: "API",
-      connection: "Connected App",
-      draft: "Applied Data",
-      recruitment: "Recruitment Result",
-      direct: "Edited on Web",
-      unknown: "Unknown Source",
-    },
-    issuedAt: (date: string) => `Issued ${date}`,
-    expiresAt: (date: string) => `Expires ${date}`,
-    noKeyInfo: "Key info unavailable",
-    noScopes: "Permission info unavailable",
-    connectedAt: (date: string) => `Connected ${date}`,
-    applicationDeleted: "Disconnected because the app was deleted",
-    noChanges: "These changes can't be shown.",
-    before: "Before: ",
-    after: "After: ",
-    collapse: "Collapse",
-    showChanges: (count: number) => `Show ${count} changes`,
-    allChanges: "All changes",
-    fieldColumn: "Field",
-    beforeColumn: "Before",
-    afterColumn: "After",
-    noGift: "Gift not found",
-    noFurniture: "Furniture not found",
-    noResource: "Resource not found",
-    notSet: "Not set",
-    recruited: "Recruited",
-    notRecruited: "Not recruited",
-    notEquipped: "Not equipped",
-    unreadableValue: "Can't show this value",
-    quantity: (value: number | string) => `${value}`,
-  },
-});
 
 /** A change row whose label is a game name, which can be in another language than the page. */
 type HistoryChange = Change & { labelLang?: GameTextLanguage };
@@ -151,7 +40,7 @@ export default function HistoryList({
       {groupEventsByDate(events, displayTimeZone).map(({ date, events: groupedEvents }) => (
         <section key={date} className="flex flex-col gap-1">
           <h2 className="px-1 text-xs font-semibold tabular-nums text-v2-fg-secondary">{date}</h2>
-          <ol className="rounded-lg bg-v2-surface py-0.5" aria-label={t.listLabel(date)}>
+          <ol className="rounded-lg bg-v2-surface py-0.5" aria-label={t.listLabel({ date })}>
             {groupedEvents.map((event) => (
               <HistoryEvent
                 key={`${event.kind}-${event.id}`}
@@ -248,7 +137,7 @@ function HistoryEvent({
             ? t.recruitedAdded
             : t.recruitedRemoved
           : event.kind === "inventory"
-            ? t.itemsChanged(changes.length)
+            ? t.itemsChanged({ count: changes.length })
             : groups.join(" · ");
   const writtenName =
     event.kind === "connection" ? event.oauthApplicationName : event.kind === "key" ? event.apiKeyName : null;
@@ -366,8 +255,8 @@ function KeySummary({ event, metadata, timeZone }: { event: ApiAuditEvent; metad
   const date = !metadata
     ? null
     : event.action === "revoked"
-      ? t.issuedAt(formatDate(metadata.createdAt, timeZone))
-      : t.expiresAt(formatDate(metadata.expiresAt, timeZone));
+      ? t.issuedAt({ date: formatDate(metadata.createdAt, timeZone) })
+      : t.expiresAt({ date: formatDate(metadata.expiresAt, timeZone) });
   return (
     <p className="mt-1 break-words text-sm text-v2-fg-secondary">
       {scopes ? (date ? `${scopes} · ${date}` : scopes) : t.noKeyInfo}
@@ -383,7 +272,7 @@ function ConnectionSummary({ event, timeZone }: { event: ApiAuditEvent; timeZone
     <p className="mt-1 break-words text-sm text-v2-fg-secondary">
       {scopes || t.noScopes}
       {event.action === "disconnected" && event.grantCreatedAt
-        ? ` · ${t.connectedAt(formatDate(event.grantCreatedAt, timeZone))}`
+        ? ` · ${t.connectedAt({ date: formatDate(event.grantCreatedAt, timeZone) })}`
         : null}
       {event.disconnectReason === "application_deleted" ? ` · ${t.applicationDeleted}` : null}
     </p>
@@ -445,7 +334,7 @@ function ChangedValues({
               v2FocusRing,
             )}
           >
-            {expanded ? t.collapse : t.showChanges(changes.length)}
+            {expanded ? t.collapse : t.showChanges({ count: changes.length })}
           </button>
           {expanded ? (
             <div id={detailsId} className="mt-2 rounded-md bg-v2-inset p-3">
@@ -535,5 +424,5 @@ function renderAuditValue(key: string, value: unknown, language: SiteLanguage): 
     return value === 0 ? t.notEquipped : <TierFace tier={5 + value} />;
   }
   if (typeof value !== "number" && typeof value !== "string") return t.unreadableValue;
-  return key.startsWith("gift:") || key.startsWith("inventory:") ? t.quantity(value) : String(value);
+  return key.startsWith("gift:") || key.startsWith("inventory:") ? t.quantity({ value }) : String(value);
 }

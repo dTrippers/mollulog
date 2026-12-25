@@ -1,12 +1,7 @@
 import { ExclamationCircleIcon } from "@heroicons/react/16/solid";
 import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
-
-const messages = defineMessages({
-  ko: { unknownError: "알 수 없는 오류가 발생했어요", home: "첫 화면으로", reload: "새로고침" },
-  en: { unknownError: "Something went wrong", home: "Go to home", reload: "Reload" },
-});
+import { messages } from "~/messages/layout/error-page";
 
 type ErrorPageProps = {
   Icon?: typeof ExclamationCircleIcon;

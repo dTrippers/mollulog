@@ -9,8 +9,8 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { RaidRankStudentFilter } from "~/domain/raid-rank-filter";
 import { filterStudentByName } from "~/filters/student";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-season/raid-rank-student-picker";
 
 export type PickableStudent = {
   uid: string;
@@ -19,23 +19,6 @@ export type PickableStudent = {
   altNames?: string[];
   tiers: number[];
 };
-
-const messages = defineMessages({
-  ko: {
-    placeholder: "학생 이름",
-    add: (name: string) => `${name} 추가`,
-    remove: (name: string) => `${name} 제거`,
-    unknownStudent: "알 수 없는 학생",
-    all: "전체",
-  },
-  en: {
-    placeholder: "Student name",
-    add: (name: string) => `Add ${name}`,
-    remove: (name: string) => `Remove ${name}`,
-    unknownStudent: "Unknown student",
-    all: "All",
-  },
-});
 
 const RESULT_LIMIT = 6;
 
@@ -75,7 +58,7 @@ export function RaidRankStudentPicker({
                   onSelect({ uid: student.uid, tiers: [] });
                   setSearch("");
                 }}
-                aria-label={text.add(student.name || text.unknownStudent)}
+                aria-label={text.add({ name: student.name || text.unknownStudent })}
                 className={cn(
                   "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm text-v2-fg hover:bg-v2-hover v2-interaction-transition",
                   v2FocusRing,
@@ -105,7 +88,7 @@ export function RaidRankStudentPicker({
                   <button
                     type="button"
                     onClick={() => onRemove(uid)}
-                    aria-label={text.remove(name)}
+                    aria-label={text.remove({ name })}
                     className={cn(
                       "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
                       v2FocusRing,

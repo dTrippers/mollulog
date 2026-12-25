@@ -4,40 +4,11 @@ import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb"
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { CHARACTER_EXP_REPORTS, type StudentGrowthResourceRequirements } from "~/domain/growth-resource";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/growth-planner/growth-resource-requirements";
 
 type Phase = "collapsed" | "open" | "closing";
-
-const messages = defineMessages({
-  ko: {
-    failed: "필요 재화를 계산하지 못했어요",
-    none: "필요한 재화가 없어요",
-    collapse: "필요 재화 접기",
-    collapseName: (name: string) => `${name} 필요 재화 접기`,
-    expandName: (name: string) => `${name} 필요 재화 펼치기`,
-    expandVisible: "펼쳐서 필요 재화 확인",
-    partial: "(필요량 일부 계산 못함)",
-    activityReport: "활동 보고서",
-    levelExp: "레벨 경험치",
-    credit: "크레딧",
-    calculating: "재화 계산 중...",
-  },
-  en: {
-    failed: "Couldn't calculate the required items",
-    none: "No items needed",
-    collapse: "Hide required items",
-    collapseName: (name: string) => `Hide the required items for ${name}`,
-    expandName: (name: string) => `Show the required items for ${name}`,
-    expandVisible: "Show required items",
-    partial: "(some amounts couldn't be calculated)",
-    activityReport: "Activity Report",
-    levelExp: "Level EXP",
-    credit: "Credits",
-    calculating: "Calculating items...",
-  },
-});
 
 export type GrowthResourceDisclosure = {
   phase: Phase;
@@ -111,7 +82,7 @@ export function GrowthResourceToggle({ studentName, requirements, calculating, d
       type="button"
       aria-expanded={open}
       aria-controls={disclosure.contentId}
-      aria-label={open ? t.collapseName(studentName) : t.expandName(studentName)}
+      aria-label={open ? t.collapseName({ name: studentName }) : t.expandName({ name: studentName })}
       onClick={disclosure.toggle}
       className={cn(
         "inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-md text-xs font-medium whitespace-nowrap text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition",

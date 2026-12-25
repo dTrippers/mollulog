@@ -9,46 +9,7 @@ import { Sheet } from "~/components/v2/primitives/Sheet";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { ResolvedStudentCalculatorState } from "~/domain/student-calculator";
-import { defineMessages } from "~/lib/messages";
-
-const messages = defineMessages({
-  ko: {
-    saving: "반영 중",
-    reload: "새로고침",
-    retry: "다시 시도",
-    signInToUse: "로그인 후 사용 가능",
-    saved: "반영됨",
-    title: "성장도",
-    close: "닫기",
-    settings: "성장도 설정",
-    star: "신비 해방",
-    level: "레벨",
-    bond: "인연 랭크",
-    abilityRelease: "능력 개방",
-    maxHp: "최대 체력",
-    attack: "공격력",
-    heal: "치유력",
-    max: (value: number) => `최대 ${value}`,
-  },
-  en: {
-    saving: "Saving",
-    reload: "Reload",
-    retry: "Try again",
-    signInToUse: "Sign in to save",
-    saved: "Saved",
-    title: "Growth",
-    close: "Close",
-    settings: "Growth settings",
-    star: "Star Level",
-    level: "Level",
-    bond: "Relationship Rank",
-    abilityRelease: "Talent Unlock",
-    maxHp: "Max HP",
-    attack: "ATK",
-    heal: "Healing",
-    max: (value: number) => `Maximum ${value}`,
-  },
-});
+import { messages } from "~/messages/student-detail/growth-editor-sheet";
 
 export function shouldShowStickyFooterSurface(scrollTop: number, scrollHeight: number, clientHeight: number): boolean {
   return scrollHeight > clientHeight && scrollTop < scrollHeight - clientHeight - 1;
@@ -272,7 +233,7 @@ function GrowthNumberField({
         onChange={(event) => onChange(clampGrowthInput(Number(event.currentTarget.value), min, max))}
         className="leading-[1.43]"
       /></div>
-      <span className="sr-only">{t.max(max)}</span>
+      <span className="sr-only">{t.max({ value: max })}</span>
     </div>
   );
 }

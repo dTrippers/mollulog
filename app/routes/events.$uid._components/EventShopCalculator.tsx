@@ -3,7 +3,7 @@ import { useOutletContext } from "react-router";
 import { PageAside, PageMain, PanelSheet, useV2Page } from "~/components/v2/layout";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/event-shop/event-shop-calculator";
 import { NamesUnavailableNotice } from "../students.$id._components/NamesUnavailableNotice";
 import { ShopMobileResultBar } from "./ShopMobileResultBar";
 import { EventShopPicker } from "./shop/EventShopPicker";
@@ -14,11 +14,6 @@ import { ShopMinigameSection } from "./shop/ShopMinigameSection";
 import { ShopDataNote, ShopResultContents, ShopSignInNote } from "./shop/ShopResultPanel";
 import { ShopStagesSection } from "./shop/ShopStagesSection";
 import { useShopEventRoute } from "./use-shop-event-route";
-
-const messages = defineMessages({
-  ko: { result: "계산 결과", selectEvent: "이벤트 선택" },
-  en: { result: "Results", selectEvent: "Select Event" },
-});
 
 export { matchesShopEventSearch } from "./shop/EventShopPicker";
 export { ShopResultContents } from "./shop/ShopResultPanel";

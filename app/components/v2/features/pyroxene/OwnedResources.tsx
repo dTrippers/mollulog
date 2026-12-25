@@ -5,8 +5,8 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { MAX_RECRUITMENT_STACK, type RecruitmentStacks } from "~/domain/pyroxene-recruitment-goal";
 import type { PickupResources } from "~/domain/pyroxene-timeline";
 import dayjs from "~/lib/dayjs";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/pyroxene-planner/owned-resources";
 import { Button } from "../../primitives/Button";
 import { Checkbox } from "../../primitives/Checkbox";
 import { NumberInput } from "../../primitives/NumberInput";
@@ -20,25 +20,6 @@ import {
   usePyroxeneResourceLabels,
   useRecruitmentStackLabels,
 } from "./pyroxene-ui";
-
-const messages = defineMessages({
-  ko: {
-    edit: "수정",
-    enteredAt: (date: string) => `${date} 입력`,
-    notEntered: "아직 입력하지 않았어요",
-    cancel: "취소",
-    received: "이미 받은 보상",
-    paid: (date: string) => `${date} 지급`,
-  },
-  en: {
-    edit: "Edit",
-    enteredAt: (date: string) => `Entered ${date}`,
-    notEntered: "Not entered yet",
-    cancel: "Cancel",
-    received: "Rewards Already Received",
-    paid: (date: string) => `Paid ${date}`,
-  },
-});
 
 export type OwnedResourceValues = { resources: PickupResources; stacks: RecruitmentStacks };
 
@@ -104,7 +85,7 @@ export function OwnedResourcesHeaderAction({ onEdit }: { onEdit: () => void }) {
 
 export function formatInputAt(inputAt: Date | null, language: SiteLanguage = "ko"): string {
   const t = messages[language];
-  return inputAt ? t.enteredAt(dayjs(inputAt).tz("Asia/Seoul").format("MM/DD HH:mm")) : t.notEntered;
+  return inputAt ? t.enteredAt({ date: dayjs(inputAt).tz("Asia/Seoul").format("MM/DD HH:mm") }) : t.notEntered;
 }
 
 const NO_REWARDS: ReceivableReward[] = [];
@@ -263,7 +244,7 @@ export function OwnedResourcesDialog({
                     {formatSigned(reward.pyroxene)}
                   </span>
                   <span className="text-xs text-v2-fg-tertiary">
-                    {t.paid(dayjs(reward.date).tz(KST).format("MM/DD"))}
+                    {t.paid({ date: dayjs(reward.date).tz(KST).format("MM/DD") })}
                   </span>
                 </span>
               </li>

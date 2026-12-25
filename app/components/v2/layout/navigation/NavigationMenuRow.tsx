@@ -3,26 +3,12 @@ import { StarIcon as StarSolidIcon } from "@heroicons/react/24/solid";
 import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type NavMenuClickSurface, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
+import { messages } from "~/messages/layout/navigation-menu-row";
 import { v2FocusRing } from "../styles";
-import { NavigationDotMark, navigationDotMessages } from "./NavigationDotMark";
+import { NavigationDotMark  } from "./NavigationDotMark";
 import type { NavigationItem } from "./navigation-menu";
-
-const messages = defineMessages({
-  ko: {
-    addFavorite: "즐겨찾기에 추가",
-    removeFavorite: "즐겨찾기에서 제거",
-    addMenuFavorite: (menu: string) => `${menu} 즐겨찾기에 추가`,
-    removeMenuFavorite: (menu: string) => `${menu} 즐겨찾기에서 제거`,
-  },
-  en: {
-    addFavorite: "Add to favorites",
-    removeFavorite: "Remove from favorites",
-    addMenuFavorite: (menu: string) => `Add ${menu} to favorites`,
-    removeMenuFavorite: (menu: string) => `Remove ${menu} from favorites`,
-  },
-});
 
 type NavigationMenuRowProps = NavigationItem & {
   isFavorite?: boolean;
@@ -121,7 +107,7 @@ export function NavigationMenuRow({
             event.stopPropagation();
             favoriteAction?.onFavoriteToggle(favoriteAction.favoriteId);
           }}
-          aria-label={isFavorite ? t.removeMenuFavorite(name) : t.addMenuFavorite(name)}
+          aria-label={isFavorite ? t.removeMenuFavorite({ menu: name }) : t.addMenuFavorite({ menu: name })}
           aria-pressed={isFavorite}
           title={isFavorite ? t.removeFavorite : t.addFavorite}
         >

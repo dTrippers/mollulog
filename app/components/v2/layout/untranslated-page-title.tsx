@@ -3,7 +3,7 @@ import type { MetaArgs } from "react-router";
 import { useUntranslatedPage } from "~/contexts/SiteLanguageContext";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { isSitePathReady, withoutTrailingSlash } from "~/lib/site-language";
-import { navigationMenuMessages } from "./navigation/navigation-menu-messages";
+import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
 
 const menus = navigationMenuMessages.en.menus;
 

@@ -1,0 +1,250 @@
+{
+  "validation": {
+    "integer": "{label}은(는) 정수로 입력해주세요.",
+    "tierRange": "성급은 ★{initialTier}부터 고유무기 {maxWeaponTier}까지 선택해주세요.",
+    "weaponBeforeEquip": "고유무기 Lv는 고유무기를 장착한 뒤 입력할 수 있어요.",
+    "weaponMax": "고유무기 {weaponTier}단계에서는 고유무기 Lv를 {max}까지 입력할 수 있어요.",
+    "abilityBeforeEquip": "능력 개방은 고유무기 장착 후 입력할 수 있어요.",
+    "notApplicable": "{label}은(는) 이 학생에게 입력할 수 없어요.",
+    "equipmentUnknown": "장비 {slot} 정보를 확인하지 못했어요.",
+    "equipmentRange": "장비 {slot} Lv는 {min}부터 {max} 사이로 입력해주세요.",
+    "range": "{label}은(는) {min}~{max} 사이로 입력해주세요."
+  },
+  "@studentGradingTagLabels": "The tag labels of screens that exist in both languages.",
+  "studentGradingTagLabels": {
+    "performance": "성능이 강해요",
+    "universal": "범용적으로 활약해요",
+    "growth": "저성급으로 충분해요",
+    "love": "애정해요"
+  },
+  "@batchRow": "What the recruited students table shows on the row of a student that was not saved.",
+  "batchRow": {
+    "notRecruited": "모집한 학생이 아니라서 저장하지 못했어요.",
+    "invalidValue": "저장할 값이 올바르지 않아요.",
+    "bondRequired": "인연 랭크는 비울 수 없어요."
+  },
+  "studentRaidSummaryModel": {
+    "insufficient": {
+      "value": "지표 부족",
+      "description": "판단을 위한 정보가 부족해요"
+    },
+    "assist": {
+      "value": "조력 학생 위주",
+      "description": "조력 학생으로 클리어 한 비율이 높아요"
+    },
+    "even": {
+      "value": "모집/조력 비슷",
+      "description": "모집 학생과 조력 학생이 비슷하게 쓰였어요"
+    },
+    "own": {
+      "value": "모집 학생 위주",
+      "description": "직접 모집한 학생의 출전 비율이 높아요"
+    }
+  },
+  "studentDetailErrorBoundary": {
+    "list": "학생 목록",
+    "heading": "학생부",
+    "notFound": "해당하는 학생 정보가 없어요",
+    "failed": "학생 정보를 불러오지 못했어요"
+  },
+  "page": {
+    "list": "학생 목록",
+    "scanner": "영상 인식기",
+    "scannerShort": "인식기",
+    "info": "학생 정보",
+    "statistics": "편성/통계",
+    "gradings": "평가",
+    "fallbackTitle": "학생 정보",
+    "title": "{fullName} - 블루 아카이브 학생 스킬·평가·통계",
+    "description": "블루 아카이브 {name}의 프로필, 스킬, 성장도별 능력치와 총력전·대결전 통계 및 평가를 확인해보세요."
+  },
+  "studentRaidRecordList": {
+    "title": "총력전/대결전 상세 기록",
+    "empty": "100회를 초과해 편성된 총력전/대결전 정보가 없어요",
+    "collapse": "접기",
+    "showMore": "더 보기",
+    "form": "폼",
+    "formNumber": "폼 {number}",
+    "currentForm": " 현재 폼",
+    "mode": "집계 대상",
+    "all": "전체",
+    "own": "모집",
+    "assist": "조력",
+    "weapon": "고유 {level}",
+    "people": "{count}명"
+  },
+  "usageBarChart": {
+    "empty": "표시할 기록이 부족해요",
+    "failed": "분석 정보를 불러오지 못했어요",
+    "retry": "다시 시도"
+  },
+  "studentBossUsageChart": {
+    "title": "보스별 출전 횟수",
+    "empty": "출전 기록이 부족해요",
+    "times": "{count}회",
+    "collapse": "접기",
+    "showMore": "+{count}개 더 보기"
+  },
+  "studentDifficultyUsageChart": {
+    "title": "난이도별 출전 비율",
+    "empty": "출전 기록이 부족해요"
+  },
+  "studentRaidInvestmentChart": {
+    "title": "성장도별 출전 비율",
+    "empty": "모집 편성 기록이 없어요.",
+    "includesFive": "5성 포함",
+    "orLower": "이하",
+    "myStudent": "내 학생",
+    "myGrowth": "내 학생 성장도",
+    "times": "{count}회",
+    "weapon": "고유무기",
+    "mostCommon": "{label}로 가장 많이 출전",
+    "fiveOrWeapon": "고유 ★1",
+    "threeOrLower": "★3 이하",
+    "needsHigh": "높은 성장이 필요해요",
+    "needsSome": "적당한 성장이 필요해요",
+    "needsLittle": "성장도가 낮아도 충분해요"
+  },
+  "studentRaidSummaryCard": {
+    "title": "모집 vs 조력",
+    "ratio": "모집 {own}, 조력 {assist}",
+    "own": "모집 학생",
+    "assist": "조력 학생",
+    "times": "{count}회"
+  },
+  "studentRaidUsageBarChart": {
+    "all": "전체",
+    "own": "모집",
+    "assist": "조력",
+    "times": "{count}회"
+  },
+  "studentRaidUsageChart": {
+    "all": "전체",
+    "title": "역대 편성 횟수",
+    "empty": "표시할 총력전/대결전 통계가 없어요",
+    "label": "역대 편성 통계",
+    "defenseType": "방어 타입",
+    "chartLabel": "총력전·대결전 시즌별 편성 횟수 차트",
+    "legend": "성급 범례",
+    "caption": "총력전·대결전 시즌별 편성 횟수",
+    "season": "시즌",
+    "own": "모집",
+    "assist": "조력"
+  },
+  "studentSynergyPartners": {
+    "title": "함께 쓰는 학생",
+    "retry": "다시 시도",
+    "failed": "분석 정보를 불러오지 못했어요",
+    "together": "함께 출전 {count, number}회",
+    "myStudent": "내 학생",
+    "notRecruited": "미모집"
+  },
+  "statistics": {
+    "fallbackTitle": "학생 통계",
+    "title": "{fullName} - 총력전/대결전 통계",
+    "description": "블루 아카이브 {name}의 편성 추이, 성장도, 보스별 활용도와 함께 편성한 학생을 확인해보세요.",
+    "scope": "총력전/대결전 통계만 포함되어 있어요",
+    "scopeLabel": "통계 범위 안내",
+    "scopeDetail": "제약해제결전 등 다른 컨텐츠에서 활약하는 학생은 추천도가 낮게 표현될 수 있어요",
+    "mergedForms": "모든 폼의 기록을 합친 통계예요"
+  },
+  "growthEditorSheet": {
+    "saving": "반영 중",
+    "reload": "새로고침",
+    "retry": "다시 시도",
+    "signInToUse": "로그인 후 사용 가능",
+    "saved": "반영됨",
+    "title": "성장도",
+    "close": "닫기",
+    "settings": "성장도 설정",
+    "star": "신비 해방",
+    "level": "레벨",
+    "bond": "인연 랭크",
+    "abilityRelease": "능력 개방",
+    "maxHp": "최대 체력",
+    "attack": "공격력",
+    "heal": "치유력",
+    "max": "최대 {value}"
+  },
+  "studentBasicInfo": {
+    "skillSlots": {
+      "ex": "EX 스킬",
+      "public": "기본 스킬",
+      "passive": "강화 스킬",
+      "extra_passive": "서브 스킬"
+    },
+    "conditions": {
+      "enemy": "적에게 사용 시",
+      "self": "자신에게 사용 시"
+    },
+    "stats": {
+      "maxHp": "최대 체력",
+      "attack": "공격력",
+      "defense": "방어력",
+      "heal": "치유력"
+    },
+    "abilityNeedsWeapon": "고유무기 1성부터 능력 개방을 설정할 수 있어요",
+    "abilityNeedsLevel": "학생 레벨 90부터 능력 개방을 설정할 수 있어요",
+    "save": "내 프로필에 반영",
+    "saving": "반영 중",
+    "saved": "반영됨",
+    "signInToUse": "로그인 후 사용 가능",
+    "stale": "페이지가 최신 상태가 아니라 저장하지 못했어요. 새로고침 후 다시 입력해주세요.",
+    "statsTitle": "능력치",
+    "skillEffects": "스킬 효과 반영",
+    "editGrowth": "성장도 편집",
+    "reload": "새로고침",
+    "retry": "다시 시도",
+    "knowledgeFailed": "용어 설명을 불러오지 못했어요.",
+    "skills": "스킬",
+    "skillsUnavailable": "현재 상태에 맞는 스킬 정보를 불러오지 못했어요",
+    "weapon": "고유무기",
+    "weaponStars": "{stars}성",
+    "weaponLocked": "미개방",
+    "level": "레벨",
+    "equipment": "장비",
+    "equipmentLocked": "학생 Lv.{level} 필요",
+    "tier": "티어",
+    "equipmentTier": "{name} 티어",
+    "equipmentLevel": "{name} 레벨",
+    "gearApplies": "인연 Lv.{rank}부터 적용",
+    "reviewSummary": "학생 평가 요약",
+    "allReviews": "전체 평가 보기",
+    "additionalSkill": "추가",
+    "bond": "인연",
+    "abilityRelease": "능력 개방",
+    "abilityHp": "체력"
+  },
+  "studentAiSummaryCard": {
+    "title": "AI 요약",
+    "disclaimer": "AI가 생성한 결과로 내용이 부정확할 수 있어요"
+  },
+  "studentRelationshipStoryList": {
+    "unlock": {
+      "neutral": "인연 랭크 {rank}",
+      "met": "인연 랭크 {rank} 달성",
+      "unmet": "인연 랭크 {rank} 필요"
+    },
+    "title": "인연 스토리",
+    "failed": "인연 스토리를 불러오지 못했어요.",
+    "episode": "{episode}화",
+    "memoryLobby": "메모리얼 로비",
+    "pyroxene": "청휘석"
+  },
+  "studentGradingChart": {
+    "recent": "최근 평가",
+    "mine": "나의 평가",
+    "edit": "내 평가 수정",
+    "nobody": "아무도 평가를 남기지 않았어요",
+    "notYet": "아직 평가를 작성하지 않았어요",
+    "signIn": "로그인 후 학생 평가를 공유해보세요",
+    "first": "첫 번째 평가를 남겨보세요!",
+    "write": "평가 작성"
+  },
+  "overview": {
+    "reviewSummary": "학생 평가 요약",
+    "allReviews": "전체 평가 보기",
+    "history": "역대 편성 통계",
+    "details": "상세 통계 보기"
+  }
+}

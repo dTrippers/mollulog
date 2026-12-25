@@ -23,9 +23,9 @@ import {
 } from "~/domain/student-growth-edit";
 import { assertAbilityReleaseAvailable, assertWeaponLevelRange } from "~/domain/student-growth-state";
 import { ActionValidationError } from "~/lib/action-errors";
-import { defineMessages } from "~/lib/messages";
 import { type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages as batchRowMessages } from "~/messages/student-detail/batch-row";
 import {
   MAX_RECRUITED_STUDENT_BATCH_SIZE,
   type RecruitedStudentCurrentStateInput,
@@ -268,20 +268,6 @@ export type StudentBasicInfoBatchEntry = {
   // changed it in the meantime.
   expected: Partial<StudentGrowthEditValues>;
 };
-
-// What the recruited students table shows on the row of a student that was not saved.
-const batchRowMessages = defineMessages({
-  ko: {
-    notRecruited: "모집한 학생이 아니라서 저장하지 못했어요.",
-    invalidValue: "저장할 값이 올바르지 않아요.",
-    bondRequired: "인연 랭크는 비울 수 없어요.",
-  },
-  en: {
-    notRecruited: "Couldn't save because this student isn't recruited.",
-    invalidValue: "The value to save isn't valid.",
-    bondRequired: "Relationship Rank can't be empty.",
-  },
-});
 
 export type StudentBasicInfoBatchOptions = {
   createClient?: PostgresClientFactory;

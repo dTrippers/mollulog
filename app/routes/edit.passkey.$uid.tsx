@@ -13,14 +13,9 @@ import { Button } from "~/components/v2/primitives/Button";
 import { foreignTextLang } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/account/passkey-edit";
 import { deletePasskey, getPasskeysBySensei, updatePasskeyMemo } from "~/models/passkey";
 import { PasskeyDeleteConfirmation } from "./edit.passkey._components/PasskeyDeleteConfirmation";
-
-const messages = defineMessages({
-  ko: { name: "이름", saved: "Passkey 이름을 저장했어요.", saving: "저장 중...", save: "이름 저장" },
-  en: { name: "Name", saved: "Passkey name saved.", saving: "Saving...", save: "Save name" },
-});
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

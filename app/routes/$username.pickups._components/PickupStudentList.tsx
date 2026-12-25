@@ -3,14 +3,9 @@ import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { StudentThumbList } from "~/components/v2/features/students/StudentThumbList";
 import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/pickup-records/pickup-student-list";
 import type { PickupStudent } from "./pickup-record";
-
-const messages = defineMessages({
-  ko: { showMore: (count: number) => `외 ${count}명 보기` },
-  en: { showMore: (count: number) => `Show ${count} more` },
-});
 
 // Students shown before the "+N" tile: one row on a phone, where five tiles fit, and eight from sm.
 const VISIBLE_LIMIT = { mobile: 4, wide: 8 } as const;
@@ -79,7 +74,7 @@ function MoreTile({ count, className, onClick }: { count: number; className: str
     <li className={className}>
       <button
         type="button"
-        aria-label={text.showMore(count)}
+        aria-label={text.showMore({ count })}
         onClick={onClick}
         className={cn(
           "flex aspect-[5/6] w-14 cursor-pointer items-center justify-center rounded-md bg-v2-inset text-sm font-medium text-v2-fg-secondary tabular-nums hover:bg-v2-filled-hover sm:w-16 v2-interaction-transition",

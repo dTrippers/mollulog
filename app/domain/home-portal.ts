@@ -1,8 +1,9 @@
 import type { TimelineContent } from "~/domain/timeline-content";
 import { compareInstantAsc, formatInstantDateKey, isInstantAfter, type UtcIsoString } from "~/lib/date-time";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages as entryPointLabels } from "~/messages/home/entry-point-labels";
+import { messages as recruitmentKindLabels } from "~/messages/home/recruitment-kind-labels";
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
@@ -53,28 +54,6 @@ export function isHomeShopAvailable(
     (content.contentType === "event" && content.contentUid != null && content.runType !== "permanent")
   );
 }
-
-/** The names of an event's screens, also used by the tabs of the event page. */
-export const entryPointLabels = defineMessages({
-  ko: {
-    shop: "상점 계산기",
-    simulator: "모집 시뮬레이션",
-    "card-flip": "카드 뒤집기",
-    "card-game": "카드 게임",
-    janken: "천하게일 무술대회",
-    "treasure-hunt": "보물찾기",
-    "road-puzzle": "철도 연결",
-  },
-  en: {
-    shop: "Shop Calculator",
-    simulator: "Recruitment Simulator",
-    "card-flip": "Card Shop",
-    "card-game": "Card Game",
-    janken: "World Crab Martial Arts Tournament",
-    "treasure-hunt": "Treasure Hunt",
-    "road-puzzle": "Railroad Puzzle",
-  },
-});
 
 export type HomeEntryPoint = { key: keyof typeof entryPointLabels.ko; label: string; href: string };
 
@@ -226,23 +205,6 @@ function addDaysToDateKey(dateKey: string, days: number): string {
   const time = Date.parse(`${dateKey}T00:00:00Z`) + days * MS_PER_DAY;
   return new Date(time).toISOString().slice(0, 10);
 }
-
-const recruitmentKindLabels = defineMessages({
-  ko: {
-    recollect: "리콜렉트 모집",
-    encore: "앙코르 모집",
-    pickupRerun: "복각 픽업 모집",
-    pickup: "픽업 모집",
-    other: "모집",
-  },
-  en: {
-    recollect: "Recollection Recruitment",
-    encore: "Encore Recruitment",
-    pickupRerun: "Pick-Up Recruitment Rerun",
-    pickup: "Pick-Up Recruitment",
-    other: "Recruitment",
-  },
-});
 
 // The recruitment group kind label for a group row, such as "복각 픽업 모집". A group without a known kind reads 모집.
 export function getHomeRecruitmentKindLabel(

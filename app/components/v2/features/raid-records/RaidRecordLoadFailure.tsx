@@ -1,12 +1,7 @@
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/raid-records/raid-record-load-failure";
 import { Button } from "../../primitives/Button";
-
-const messages = defineMessages({
-  ko: { title: "기록을 불러오지 못했어요", retry: "다시 시도" },
-  en: { title: "Couldn't load your records.", retry: "Try again" },
-});
 
 export function RaidRecordLoadFailure({
   onRetry,

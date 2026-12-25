@@ -11,15 +11,13 @@ import {
   mobileNavigationSettingsAnchorId,
   useMobileNavigationSettingsArrival,
 } from "~/components/v2/layout/navigation/mobile-navigation-tutorial";
-import { NavigationDotMark, navigationDotMessages } from "~/components/v2/layout/navigation/NavigationDotMark";
+import { NavigationDotMark } from "~/components/v2/layout/navigation/NavigationDotMark";
 import {
   getMoreNavigationSections,
-  guideMessages,
   localizedBadgeOverride,
   type MoreNavigationSection,
   type NavigationItem,
 } from "~/components/v2/layout/navigation/navigation-menu";
-import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
 import { PageHeader } from "~/components/v2/layout/PageHeader";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { v2FocusRing } from "~/components/v2/layout/styles";
@@ -39,11 +37,14 @@ import {
 import { applyMenuBadgeOverride, type NavigationDot } from "~/domain/navigation-menu-badges";
 import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { submitPreference } from "~/lib/preference-submission.client";
 import { localizedPageLinks, metaSiteLanguage, socialMeta } from "~/lib/seo";
 import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages as guideMessages } from "~/messages/layout/guide";
+import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
+import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
+import { messages } from "~/messages/more/page";
 import { resourceImageUrl } from "~/models/assets";
 import type { RootOutletContext } from "~/root";
 import { getMoreViewData, type MoreAccount, type MoreSummary } from "~/views/more";
@@ -53,115 +54,6 @@ type PinnableItem = NavigationItem & { mobileNavigationId: MobileNavigationId };
 
 const PYROXENE_IMAGE_URL = resourceImageUrl("currency", "2");
 const PIN_SHEET_ID = "more-bottom-tab-pins";
-
-const englishOrdinal = (n: number) => (n === 3 ? "3rd" : `${n}th`);
-const englishCount = (count: number, one: string, many: string) =>
-  `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
-
-const messages = defineMessages({
-  ko: {
-    documentTitle: "더보기 | 몰루로그",
-    description: "몰루로그의 메뉴, 프로필, 설정을 한곳에서 확인하세요.",
-    signInTitle: "로그인 후 이용해 보세요",
-    signInDescription: "청휘석, 학생 성장, 인연 랭크 등 다양한 데이터를 관리할 수 있어요",
-    signIn: "로그인",
-    myProfile: "내 프로필",
-    retry: "다시 시도",
-    summaryFailed: "내 정보를 불러오지 못했어요.",
-    recruitedStudents: "모집한 학생",
-    studentUnit: "명",
-    pickupHistory: "모집 기록",
-    pickupHistoryUnit: "건",
-    coupons: "쿠폰",
-    couponUnit: "개 사용 가능",
-    myPlans: "내 계획",
-    upcomingRecruitment: "다가오는 모집",
-    scheduleToday: "D-0",
-    scheduleWithinDay: "D-1",
-    scheduleInDays: (days: number) => `D-${days}`,
-    enterResources: "현재 보유 재화를 입력해 주세요",
-    enterResourcesDescription: "관심 학생 모집 시점의 예상 청휘석을 계산할 수 있어요",
-    noFavoriteSchedule: "관심 학생 모집 일정이 없어요",
-    expectedPyroxene: "예상 청휘석",
-    cannotCalculate: "계산할 수 없어요",
-    pyroxeneUnit: "개",
-    ticketPrefix: "티켓 ",
-    ticketUnit: (_count: number) => "회",
-    heldPyroxene: (count: number) => `현재 보유 ${count.toLocaleString()}개`,
-    favoritedRecruitments: (count: number) => `관심 모집 ${count.toLocaleString()}건`,
-    heldTickets: (count: number) => `티켓 ${count.toLocaleString()}회`,
-    openRelationship: "인연 랭크 계산기 열기",
-    relationshipCalculator: "인연 랭크 계산기",
-    trackedStudents: (count: number) => `${count.toLocaleString()}명의 학생 관리 중`,
-    currentRelationship: (level: number) => `현재 인연 랭크 ${level}`,
-    noGoals: "목표 없음",
-    add: "추가",
-    allMenus: "모든 메뉴",
-    newNews: "새 소식 있음",
-    unreadReplies: "읽지 않은 답변 있음",
-    pinTitle: "하단 탭 고정",
-    pinDescription: "즐겨찾는 메뉴를 하단 탭에 고정할 수 있어요",
-    change: "바꾸기",
-    pinMenu: (name: string) => `${name} 고정`,
-    chooseReplaced: "하단 탭에서 교체할 메뉴를 선택해 주세요",
-    tab: (position: number) => `${position}번째 탭`,
-    replaceTab: "이 탭과 교체",
-    saveFailed: "저장하지 못했어요.",
-    pinnedAt: (name: string, position: number) => `${name}, 현재 ${position}번째 하단 탭에 고정됨`,
-    account: "계정",
-  },
-  en: {
-    documentTitle: "More | MolluLog",
-    description: "Every MolluLog menu, your profile and your settings in one place.",
-    signInTitle: "Sign in to do more with MolluLog",
-    signInDescription: "Keep track of your Pyroxenes, student growth, Relationship Ranks and more.",
-    signIn: "Sign in",
-    myProfile: "My profile",
-    retry: "Try again",
-    summaryFailed: "We couldn't load your information.",
-    recruitedStudents: "Recruited Students",
-    studentUnit: "",
-    pickupHistory: "Recruitment History",
-    pickupHistoryUnit: "",
-    coupons: "Coupons",
-    couponUnit: " available",
-    myPlans: "My Plans",
-    upcomingRecruitment: "Upcoming Recruitment",
-    scheduleToday: "Today",
-    scheduleWithinDay: "Within 24 hours",
-    scheduleInDays: (days: number) => `In ${days} days`,
-    enterResources: "Enter the resources you have",
-    enterResourcesDescription: "See how many Pyroxenes you can expect when your favorite students arrive.",
-    noFavoriteSchedule: "No recruitment is scheduled for your favorite students",
-    expectedPyroxene: "Expected Pyroxenes",
-    cannotCalculate: "Can't calculate",
-    pyroxeneUnit: "",
-    ticketPrefix: "",
-    ticketUnit: (count: number) => (count === 1 ? " ticket pull" : " ticket pulls"),
-    heldPyroxene: (count: number) => `${englishCount(count, "Pyroxene", "Pyroxenes")} now`,
-    favoritedRecruitments: (count: number) => englishCount(count, "favorite recruitment", "favorite recruitments"),
-    heldTickets: (count: number) => englishCount(count, "ticket pull", "ticket pulls"),
-    openRelationship: "Open the Relationship Rank Calculator",
-    relationshipCalculator: "Relationship Rank Calculator",
-    trackedStudents: (count: number) => englishCount(count, "student", "students"),
-    currentRelationship: (level: number) => `Current Relationship Rank ${level}`,
-    noGoals: "No goals",
-    add: "Add",
-    allMenus: "All Menus",
-    newNews: "new updates",
-    unreadReplies: "unread replies",
-    pinTitle: "Bottom Tab Pins",
-    pinDescription: "Pin the menus you use most to the bottom tabs.",
-    change: "Change",
-    pinMenu: (name: string) => `Pin ${name}`,
-    chooseReplaced: "Choose the bottom tab to replace.",
-    tab: (position: number) => `${englishOrdinal(position)} Tab`,
-    replaceTab: "Replace this tab",
-    saveFailed: "We couldn't save that.",
-    pinnedAt: (name: string, position: number) => `${name}, pinned as the ${englishOrdinal(position)} bottom tab`,
-    account: "Account",
-  },
-});
 
 /** The numbers on an English page are written the same way on the server and in every browser. */
 function formatNumber(value: number, language: SiteLanguage): string {
@@ -515,7 +407,7 @@ function PyroxenePlanCard({ summary }: { summary: MoreSummary | null }) {
                 <span className="whitespace-nowrap">
                   {t.ticketPrefix ? <PlanUnit>{t.ticketPrefix}</PlanUnit> : null}
                   <span className="tabular-nums">{formatNumber(pyroxene.expectedTicketTrialCount ?? 0, language)}</span>
-                  <PlanUnit>{t.ticketUnit(pyroxene.expectedTicketTrialCount ?? 0)}</PlanUnit>
+                  <PlanUnit>{t.ticketUnit({ count: pyroxene.expectedTicketTrialCount ?? 0 })}</PlanUnit>
                 </span>
               </p>
             )}
@@ -533,11 +425,11 @@ function PlanUnit({ children }: { children: ReactNode }) {
 function getHoldingsLine(pyroxene: NonNullable<MoreSummary["pyroxene"]>, language: SiteLanguage): string {
   const t = messages[language];
   const ticketCount = pyroxene.oneTimeTicket + pyroxene.tenTimeTicket * 10;
-  const items = [t.heldPyroxene(pyroxene.pyroxene)];
+  const items = [t.heldPyroxene({ count: pyroxene.pyroxene })];
   if (pyroxene.favoritedRecruitmentCount > 0) {
-    items.push(t.favoritedRecruitments(pyroxene.favoritedRecruitmentCount));
+    items.push(t.favoritedRecruitments({ count: pyroxene.favoritedRecruitmentCount }));
   } else if (ticketCount > 0) {
-    items.push(t.heldTickets(ticketCount));
+    items.push(t.heldTickets({ count: ticketCount }));
   }
   return items.join(" / ");
 }
@@ -555,7 +447,7 @@ function ScheduleLabel({ label }: { label: string }) {
       ? t.scheduleToday
       : days === 1
         ? t.scheduleWithinDay
-        : t.scheduleInDays(days);
+        : t.scheduleInDays({ days });
   return (
     <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-v2-inset px-2 text-xs font-medium text-v2-fg-secondary tabular-nums">
       {text}
@@ -628,7 +520,7 @@ function RelationshipPlanCard({ summary }: { summary: MoreSummary | null }) {
           title={t.relationshipCalculator}
           meta={
             relationship && relationship.targetStudentCount > 0
-              ? t.trackedStudents(relationship.targetStudentCount)
+              ? t.trackedStudents({ count: relationship.targetStudentCount })
               : null
           }
         />
@@ -639,7 +531,8 @@ function RelationshipPlanCard({ summary }: { summary: MoreSummary | null }) {
             // A name in another language is read from the image, which is marked with that language.
             const otherLanguage = gameTextLang(student.name) !== undefined;
             const imageLabel = student.name && !otherLanguage ? getStudentImageLabel(student.name) : null;
-            const levelLabel = student.currentLevel == null ? null : t.currentRelationship(student.currentLevel);
+            const levelLabel =
+              student.currentLevel == null ? null : t.currentRelationship({ level: student.currentLevel });
             return (
               <Link
                 key={student.uid}
@@ -853,7 +746,7 @@ function BottomTabPins({
       <Sheet
         open={sheetOpen}
         Icon={StarIcon}
-        title={pendingItem ? t.pinMenu(pendingItem.name) : t.pinTitle}
+        title={pendingItem ? t.pinMenu({ name: pendingItem.name }) : t.pinTitle}
         description={pendingItem ? t.chooseReplaced : undefined}
         panelId={PIN_SHEET_ID}
         onClose={() => {
@@ -880,7 +773,7 @@ function BottomTabPins({
                     <CurrentIcon className="size-5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
                   ) : null}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs text-v2-fg-tertiary">{t.tab(slot + 3)}</span>
+                    <span className="block text-xs text-v2-fg-tertiary">{t.tab({ position: slot + 3 })}</span>
                     {currentItem ? (
                       <span className="mt-px block truncate text-sm font-semibold text-v2-fg">
                         {currentItem.mobileLabel ?? currentItem.name}
@@ -913,7 +806,7 @@ function BottomTabPins({
                   type="button"
                   key={item.mobileNavigationId}
                   disabled={slot >= 0}
-                  aria-label={slot >= 0 ? t.pinnedAt(item.name, slot + 3) : undefined}
+                  aria-label={slot >= 0 ? t.pinnedAt({ name: item.name, position: slot + 3 }) : undefined}
                   onClick={() => {
                     setSaveFailed(false);
                     setPendingItem(item);
@@ -928,7 +821,7 @@ function BottomTabPins({
                     <span className={cn("block", language === "ko" ? "truncate" : "line-clamp-2 leading-4")}>
                       {item.name}
                     </span>
-                    {slot >= 0 ? <span className="block text-xs">{t.tab(slot + 3)}</span> : null}
+                    {slot >= 0 ? <span className="block text-xs">{t.tab({ position: slot + 3 })}</span> : null}
                   </span>
                 </button>
               );

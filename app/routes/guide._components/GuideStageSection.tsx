@@ -2,8 +2,8 @@ import { ChevronRightIcon, LockClosedIcon } from "@heroicons/react/24/outline";
 import { Link } from "react-router";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/guide/guide-stage-section";
 import { GuideDiagram } from "./GuideDiagram";
 import { type GuideCard, type GuideStage, guideStageAnchorId } from "./guide-content";
 
@@ -16,11 +16,6 @@ const cardClassName = cn(
   "@min-[60rem]/page-available:flex-col @min-[60rem]/page-available:items-stretch @min-[60rem]/page-available:gap-3",
   v2FocusRing,
 );
-
-const messages = defineMessages({
-  ko: { signInRequired: "로그인 필요" },
-  en: { signInRequired: "Sign-in required" },
-});
 
 function GuideCardContent({ card, signInShown }: { card: GuideCard; signInShown: boolean }) {
   const t = messages[useSiteLanguage()];

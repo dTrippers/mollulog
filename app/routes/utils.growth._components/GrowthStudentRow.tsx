@@ -10,7 +10,6 @@ import type { NumberInputFlowNavigationInputProps } from "~/components/v2/primit
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getCurrentExSkillMaxLevel } from "~/domain/student-skill-configuration";
 import { staleStudentStateMessage } from "~/domain/student-state-errors";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import {
@@ -22,6 +21,7 @@ import {
 } from "./GrowthResourceRequirements";
 import { GrowthRowMenu, type GrowthRowMenuItem } from "./GrowthRowMenu";
 import { GrowthValueInput } from "~/components/v2/features/students/GrowthValueInput";
+import { messages } from "~/messages/growth-planner/growth-student-row";
 import {
   cellKey,
   cellLabel,
@@ -44,53 +44,6 @@ import type { GrowthStudent } from "./types";
 import { type GrowthRowState, useGrowthRow } from "./use-growth-row";
 
 export type GrowthRowSide = "current" | "target";
-
-const messages = defineMessages({
-  ko: {
-    current: "현재",
-    target: "목표",
-    resources: "재화",
-    relationshipRank: "인연 랭크",
-    reload: "새로고침",
-    retry: "다시 시도",
-    notRecruited: "아직 모집하지 않은 학생이에요",
-    enroll: "모집 학생으로 등록",
-    setAllMax: "모두 최대",
-    setAllMaxName: (name: string, side: string) => `${name} ${side} 모두 최대`,
-    dragName: (name: string) => `${name} 순서 옮기기`,
-    moveUp: (name: string) => `${name} 위로`,
-    moveDown: (name: string) => `${name} 아래로`,
-    studentPage: "학생부",
-    calculator: "인연 랭크 계산기",
-    remove: "삭제",
-    menuName: (name: string) => `${name} 메뉴`,
-    removeTitle: "정말로 성장 목표를 삭제할까요?",
-    removeText: "삭제된 기록은 복구할 수 없어요.",
-    cancel: "취소",
-  },
-  en: {
-    current: "Now",
-    target: "Goal",
-    resources: "Items",
-    relationshipRank: "Relationship Rank",
-    reload: "Reload",
-    retry: "Try again",
-    notRecruited: "Not recruited yet",
-    enroll: "Mark as recruited",
-    setAllMax: "All max",
-    setAllMaxName: (name: string, side: string) => `Set all of ${name}'s ${side} values to max`,
-    dragName: (name: string) => `Reorder ${name}`,
-    moveUp: (name: string) => `Move ${name} up`,
-    moveDown: (name: string) => `Move ${name} down`,
-    studentPage: "Student page",
-    calculator: "Relationship Rank Calculator",
-    remove: "Delete",
-    menuName: (name: string) => `${name} menu`,
-    removeTitle: "Delete this student's growth goals?",
-    removeText: "Deleted records can't be recovered.",
-    cancel: "Cancel",
-  },
-});
 
 // The side as an accessible name says it, such as "Aru current EX Skill".
 function sideName(side: GrowthRowSide, language: SiteLanguage): string {
@@ -342,7 +295,7 @@ function SetAllMaxButton({
   return (
     <Button
       size="sm"
-      aria-label={t.setAllMaxName(name, sideName(side, language))}
+      aria-label={t.setAllMaxName({ name, side: sideName(side, language) })}
       onClick={side === "current" ? row.handleSetAllMaxCurrent : row.handleSetAllMaxTargets}
       className={fill ? "w-full" : "w-[4.75rem]"}
     >
@@ -379,7 +332,7 @@ function DragHandle({ name, reorder }: { name: string; reorder: GrowthReorderCon
   return (
     <button
       type="button"
-      aria-label={t.dragName(name)}
+      aria-label={t.dragName({ name })}
       aria-describedby="growth-reorder-hint"
       onPointerDown={reorder.onHandlePointerDown}
       onKeyDown={handleKeyDown}
@@ -407,7 +360,7 @@ function MoveButton({
   const t = messages[useSiteLanguage()];
   const Icon = direction === -1 ? ArrowUpIcon : ArrowDownIcon;
   const enabled = direction === -1 ? reorder.canMoveUp : reorder.canMoveDown;
-  const label = direction === -1 ? t.moveUp(name) : t.moveDown(name);
+  const label = direction === -1 ? t.moveUp({ name }) : t.moveDown({ name });
   return (
     <button
       type="button"
@@ -510,7 +463,7 @@ export function GrowthStudentRow({
     { key: "remove", label: t.remove, danger: true, onSelect: () => setConfirmingRemove(true) },
   ];
   const menu = (
-    <GrowthRowMenu label={t.menuName(name)} items={menuItems} disabled={row.staleWriteBlocked || row.isRemoving} />
+    <GrowthRowMenu label={t.menuName({ name })} items={menuItems} disabled={row.staleWriteBlocked || row.isRemoving} />
   );
   const removeDialog = (
     <Dialog open={confirmingRemove} onClose={() => setConfirmingRemove(false)} title={t.removeTitle} size="sm">

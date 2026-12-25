@@ -1,14 +1,9 @@
 import { ArrowPathIcon, CheckIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { useEffect, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/common/save-toast";
 import { v2FocusRing } from "../layout/styles";
-
-const messages = defineMessages({
-  ko: { saving: "저장 중...", failed: "저장하지 못했어요", retry: "다시 시도", close: "닫기", saved: "저장됨" },
-  en: { saving: "Saving...", failed: "Couldn't save", retry: "Try again", close: "Close", saved: "Saved" },
-});
 
 // Autosave status in the bottom-right corner. Saving and saved show briefly; a failure stays until it is dismissed or
 // retried, and the edited values stay on screen meanwhile.

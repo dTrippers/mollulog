@@ -9,8 +9,8 @@ import {
   shouldRenderGlobalSiteBanner,
 } from "~/domain/site-banner";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/layout/site-banner";
 import { v2FocusRing } from "../styles";
 
 export type SiteBannerSlot = SiteBannerScreen;
@@ -60,11 +60,6 @@ const presetClassNames: Record<SiteBannerPreset, string> = {
   pink: "bg-v2-banner-pink text-v2-banner-pink-fg",
   black: "bg-v2-banner-black text-v2-banner-black-fg",
 };
-
-const messages = defineMessages({
-  ko: { close: "배너 닫기" },
-  en: { close: "Close banner" },
-});
 
 export function SiteBanner({ banner, slot, onDismiss, className }: SiteBannerProps) {
   const t = messages[useSiteLanguage()];

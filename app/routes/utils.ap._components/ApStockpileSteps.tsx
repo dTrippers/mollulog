@@ -5,62 +5,11 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { ApPlannerCalculation } from "~/domain/ap-planner";
 import { formatApDate, formatApShortDate } from "~/domain/ap-planner";
 import dayjs from "~/lib/dayjs";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
+import { messages } from "~/messages/ap-planner/ap-stockpile-steps";
 import ApDisclosureButton from "./ApDisclosureButton";
 
 const KST = "Asia/Seoul";
-
-const messages = defineMessages({
-  ko: {
-    mailboxAp: (ap: string) => `우편함 ${ap} AP`,
-    cafeAp: (ap: string) => `카페 ${ap} AP`,
-    dayBefore: "하루 전",
-    openingDay: "개최일",
-    loginDay: "접속일",
-    daysBefore: (days: number) => `${days}일 전`,
-    cannotStockpile: "모을 수 없어요",
-    heading: "AP 모으기",
-    start: "모으기 시작",
-    accessTime: "접속할 시각",
-    change: "변경",
-    atLogin: "접속 시",
-    holding: (ap: string) => `약 ${ap} AP 보유`,
-    included: (note: string) => ` (${note} 포함)`,
-    afterPrevious: "앞 이벤트",
-    startsAfter: "가 끝난 뒤부터 모아요.",
-    endsAfter: "가 접속할 시각 뒤에 끝나서 미리 모을 AP가 없어요.",
-    startPassed: "모으기 시작 시각이 지났어요. 그 뒤 AP를 쓰지 않았다고 가정해요.",
-    showSteps: "모으기 순서 보기",
-    usable: (ap: string) => `사용 가능 약 ${ap} AP`,
-    mailbox: (ap: string) => `우편함 ${ap}`,
-    held: (ap: string) => `보유 ${ap}`,
-  },
-  en: {
-    mailboxAp: (ap: string) => `${ap} AP in the mailbox`,
-    cafeAp: (ap: string) => `${ap} AP in the cafe`,
-    dayBefore: "1 day before",
-    openingDay: "Opening day",
-    loginDay: "Login day",
-    daysBefore: (days: number) => `${days} ${days === 1 ? "day" : "days"} before`,
-    cannotStockpile: "Nothing to stockpile",
-    heading: "Stockpiling AP",
-    start: "Start",
-    accessTime: "Login time",
-    change: "Change",
-    atLogin: "At login",
-    holding: (ap: string) => `About ${ap} AP held`,
-    included: (note: string) => ` (including ${note})`,
-    afterPrevious: "Previous event",
-    startsAfter: " ends first, so stockpiling starts after it.",
-    endsAfter: " ends after your login time, so there is no AP to stockpile in advance.",
-    startPassed: "The start time has passed. This assumes you have spent no AP since then.",
-    showSteps: "Show stockpile steps",
-    usable: (ap: string) => `About ${ap} AP usable`,
-    mailbox: (ap: string) => `Mailbox ${ap}`,
-    held: (ap: string) => `Held ${ap}`,
-  },
-});
 
 function dayDifference(fromDate: string, toDate: string) {
   return dayjs.tz(`${fromDate}T12:00:00`, KST).diff(dayjs.tz(`${toDate}T12:00:00`, KST), "day");
@@ -92,8 +41,8 @@ export default function ApStockpileSteps({
   const accessStep = calculation.stockpileSteps.find((step) => step.kind === "access");
   const pendingNote = accessStep
     ? [
-        accessStep.mailboxAp ? t.mailboxAp(formatNumber(accessStep.mailboxAp)) : null,
-        accessStep.unclaimedCafeAp ? t.cafeAp(formatNumber(accessStep.unclaimedCafeAp)) : null,
+        accessStep.mailboxAp ? t.mailboxAp({ ap: formatNumber(accessStep.mailboxAp) }) : null,
+        accessStep.unclaimedCafeAp ? t.cafeAp({ ap: formatNumber(accessStep.unclaimedCafeAp) }) : null,
       ]
         .filter(Boolean)
         .join(" · ")
@@ -118,7 +67,7 @@ export default function ApStockpileSteps({
           ? accessDateKey === eventDateKey
             ? t.openingDay
             : t.loginDay
-          : t.daysBefore(startDaysBeforeAccess);
+          : t.daysBefore({ days: startDaysBeforeAccess });
   const startValue =
     stockpileStart && startLabel
       ? `${startLabel}${language === "en" ? "," : ""} ${formatApDate(stockpileStart, language)} ${dayjs(stockpileStart).tz(KST).format("HH:mm")}`
@@ -143,8 +92,8 @@ export default function ApStockpileSteps({
           <div className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-3">
             <dt className="text-muted-foreground">{t.atLogin}</dt>
             <dd className="tabular-nums">
-              <span className="font-semibold">{t.holding(formatNumber(accessStep.ap))}</span>
-              {pendingNote ? <span className="text-muted-foreground">{t.included(pendingNote)}</span> : null}
+              <span className="font-semibold">{t.holding({ ap: formatNumber(accessStep.ap) })}</span>
+              {pendingNote ? <span className="text-muted-foreground">{t.included({ note: pendingNote })}</span> : null}
             </dd>
           </div>
         ) : null}
@@ -178,7 +127,7 @@ export default function ApStockpileSteps({
                       : t.loginDay
                     : daysBeforeAccess === 1
                       ? t.dayBefore
-                      : t.daysBefore(Math.max(1, daysBeforeAccess));
+                      : t.daysBefore({ days: Math.max(1, daysBeforeAccess) });
                 return (
                   <li key={dateKey} className="grid min-w-0 gap-1 md:grid-cols-[4.25rem_minmax(0,1fr)] md:gap-4">
                     <div className="md:pt-1">
@@ -204,14 +153,14 @@ export default function ApStockpileSteps({
                             }
                           >
                             {step.kind === "access"
-                              ? t.usable(formatNumber(step.ap))
+                              ? t.usable({ ap: formatNumber(step.ap) })
                               : step.kind === "after-access"
                                 ? `+${formatNumber(step.receivedAp ?? 0)} AP`
                                 : step.kind === "mailbox"
-                                  ? t.mailbox(formatNumber(step.mailboxAp ?? 0))
+                                  ? t.mailbox({ ap: formatNumber(step.mailboxAp ?? 0) })
                                   : step.mailboxAp
-                                    ? `${t.held(formatNumber(step.ap))} · ${t.mailbox(formatNumber(step.mailboxAp))}`
-                                    : t.held(formatNumber(step.ap))}
+                                    ? `${t.held({ ap: formatNumber(step.ap) })} · ${t.mailbox({ ap: formatNumber(step.mailboxAp) })}`
+                                    : t.held({ ap: formatNumber(step.ap) })}
                           </span>
                         </li>
                       ))}

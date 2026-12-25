@@ -4,15 +4,10 @@ import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/data-connection/pending-sync-draft-list";
 import type { SyncDraftSummary } from "~/models/sync-draft";
 import { ConnectStateMessage } from "./ConnectStateMessage";
 import { formatDraftTimestamp, syncDraftCountLabel, syncDraftToolName, syncDraftTypeLabel } from "./sync-draft-labels";
-
-const messages = defineMessages({
-  ko: { empty: "대기 중인 데이터가 없어요", review: "검토하기", reviewItem: (title: string) => `${title} 검토하기` },
-  en: { empty: "No data waiting for review", review: "Review", reviewItem: (title: string) => `Review ${title}` },
-});
 
 export type PendingSyncDraft = SyncDraftSummary & { entryCount: number };
 
@@ -56,7 +51,7 @@ export default function PendingSyncDraftList({ drafts }: { drafts: PendingSyncDr
             </div>
             <Link
               to={`/connect/import/${draft.uid}`}
-              aria-label={text.reviewItem(title)}
+              aria-label={text.reviewItem({ title })}
               className={v2ButtonClassName({ variant: "secondary", size: "sm", className: "shrink-0" })}
             >
               {text.review}

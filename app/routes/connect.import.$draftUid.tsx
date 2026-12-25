@@ -29,13 +29,13 @@ import { studentStateMessage } from "~/domain/student-state-messages";
 import { createAnalyticsEventsCookie } from "~/lib/analytics-redirect.server";
 import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { routeError } from "~/lib/http-errors";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { isServerRouteError, normalizeRouteError } from "~/lib/route-error";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/data-connection/import-draft";
 import { getStudentGearData } from "~/models/growth-resource";
 import { getEnglishItemCatalogNames, getItemCatalogResourceMap } from "~/models/item-catalog";
 import { getRecruitedStudents, getRecruitedStudentTiers } from "~/models/recruited-student";
@@ -77,49 +77,6 @@ import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavaila
 type ActionData = SyncDraftReviewActionData;
 
 const DRAFT_NOT_FOUND_MESSAGE = "가져온 데이터를 찾을 수 없어요";
-
-const messages = defineMessages({
-  ko: {
-    title: "가져온 데이터 검토",
-    description: "잘못된 값이 있는지 확인하고 수정하여 반영해요",
-    back: "데이터 가져오기",
-    invalidValue: "입력값을 확인해주세요",
-    invalidSelection: "반영할 항목을 확인해주세요",
-    conflict: "다른 곳에서 값이 변경되었어요. 새로고침 후 다시 확인해주세요.",
-    appliedTitle: "반영됨",
-    alreadyApplied: "이미 프로필에 반영한 데이터라 다시 반영할 수 없어요.",
-    seeRecruited: "지금 값은 모집한 학생에서 확인할 수 있어요.",
-    discardedTitle: "삭제됨",
-    alreadyDiscarded: "이미 삭제한 데이터라 반영할 수 없어요.",
-    expiredTitle: "만료됨",
-    expired: "기간이 지난 데이터라 반영할 수 없어요.",
-    importAgain: "반영하려면 데이터를 새로 가져와주세요.",
-    loadFailed: "가져온 데이터를 불러오지 못했어요",
-    notFound: DRAFT_NOT_FOUND_MESSAGE,
-    notFoundHint: "주소가 잘못되었거나 다른 계정의 데이터일 수 있어요.",
-    backToImport: "데이터 가져오기로 돌아가기",
-  },
-  en: {
-    title: "Review Imported Data",
-    description: "Check for wrong values, correct them and apply the data.",
-    back: "Import Data",
-    invalidValue: "Check the value you entered.",
-    invalidSelection: "Check the entries you selected.",
-    conflict: "A value was changed somewhere else. Reload and check again.",
-    appliedTitle: "Applied",
-    alreadyApplied: "This data is already applied to your profile, so it can't be applied again.",
-    seeRecruited: "You can see the current values in your recruited students.",
-    discardedTitle: "Discarded",
-    alreadyDiscarded: "This data was already discarded, so it can't be applied.",
-    expiredTitle: "Expired",
-    expired: "This data has expired, so it can't be applied.",
-    importAgain: "To apply it, import the data again.",
-    loadFailed: "Couldn't load the imported data",
-    notFound: "Couldn't find the imported data",
-    notFoundHint: "The address may be wrong, or the data may belong to another account.",
-    backToImport: "Back to Import Data",
-  },
-});
 
 export const meta: MetaFunction = ({ matches }) => {
   const language = metaSiteLanguage(matches);

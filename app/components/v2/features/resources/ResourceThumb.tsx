@@ -4,9 +4,9 @@ import { gameNameLang } from "~/domain/event-shop/game-name";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { resourceCountLabel } from "~/domain/event-shop/utils";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/resource-planner/resource-thumb";
 import { type ResourceImageType, resourceImageUrl } from "~/models/assets";
 
 // drop (32px) and tile (48px) are the shop calculator's stage drop and item tile sizes. card is a card's leading icon:
@@ -45,21 +45,6 @@ const sizeClassName = {
   xl: "size-15",
 } as const;
 
-const messages = defineMessages({
-  ko: {
-    item: "아이템",
-    noImage: "이미지 없음",
-    noImageOf: (name: string) => `${name} 이미지 없음`,
-    showName: (name: string) => `${name} 이름 표시`,
-  },
-  en: {
-    item: "Item",
-    noImage: "No image",
-    noImageOf: (name: string) => `${name}: no image`,
-    showName: (name: string) => `Show the name of ${name}`,
-  },
-});
-
 // Item image thumbnail. Without a known image type or image, a labeled neutral placeholder is shown instead of a guess.
 export function ResourceThumb({
   itemUid,
@@ -95,7 +80,7 @@ export function ResourceThumb({
   ) : (
     <span
       role="img"
-      aria-label={t.noImageOf(name ?? t.item)}
+      aria-label={t.noImageOf({ name: name ?? t.item })}
       className="px-1 text-center text-[8px] leading-tight text-v2-fg-tertiary"
     >
       {t.noImage}
@@ -144,7 +129,7 @@ export function ResourceThumb({
       {nameTooltip && name ? (
         <button
           type="button"
-          aria-label={t.showName(name)}
+          aria-label={t.showName({ name })}
           aria-expanded={nameTooltipOpen}
           aria-describedby={nameTooltipOpen ? nameTooltipId : undefined}
           title={tooltip ? tooltipText : undefined}

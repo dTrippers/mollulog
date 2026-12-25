@@ -1,12 +1,7 @@
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/students/load-failure-state";
 import { Button } from "../../primitives/Button";
-
-const messages = defineMessages({
-  ko: { studentListFailed: "학생 목록을 불러오지 못했어요", retry: "다시 시도" },
-  en: { studentListFailed: "Couldn't load the student list", retry: "Try again" },
-});
 
 export function LoadFailureState({
   onRetry,

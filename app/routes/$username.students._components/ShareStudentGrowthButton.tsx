@@ -6,7 +6,7 @@ import { Popover } from "~/components/v2/primitives/Popover";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { copyTextToClipboard } from "~/lib/clipboard.client";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { studentsMessages } from "./students-messages";
+import { messages as studentsMessages } from "~/messages/recruited-students/students";
 
 export type ShareStudentGrowthResult = "shared" | "copied" | "cancelled";
 

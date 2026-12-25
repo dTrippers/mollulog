@@ -52,7 +52,6 @@ import { ResourceTypeEnum } from "~/graphql/graphql";
 import dayjs from "~/lib/dayjs";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { cn } from "~/lib/utils";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { NUMBER_LOCALES, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
@@ -67,373 +66,7 @@ import { nowUtcIso } from "~/lib/date-time";
 import type { EventShopPlanDisplayCatalog, EventShopStateLookupResponse } from "~/routes/api.planner.event-shop-states";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
-
-const messages = defineMessages({
-  ko: {
-    signInRequired: "로그인이 필요해요",
-    unreadableData: "가져올 데이터를 확인하지 못했어요",
-    mismatchedSelection: "선택한 항목이 원본 데이터와 일치하지 않아요",
-    duplicateSelection: "같은 항목을 둘 이상의 계획에서 선택했어요",
-    importFailed: "선택한 항목을 가져오지 못했어요",
-    plannerItem: "플래너 항목",
-    currentResources: "현재 보유 재화",
-    plannerSettings: "플래너 설정",
-    apPlanner: "AP 플래너",
-    collectedRewards: "수령한 보상",
-    favoritesAndSettings: "관심 학생과 모집 설정",
-    eventShopPlan: "이벤트 상점 계획",
-    favoriteStudent: "관심 학생",
-    selectionSummary: (selected: number, cleanup: number) =>
-      `${selected}개 항목 선택${cleanup > 0 ? ` · 저장에 성공하면 삭제할 미선택 항목 ${cleanup}개` : ""}`,
-    cleanupDeleted: (count: number) => `이 브라우저에서 항목 ${count}개를 삭제했어요.`,
-    cleanupTidied: "가져온 항목을 이 브라우저에서 정리했어요.",
-    cleanupRemaining: "가져오지 않은 항목은 이 브라우저에 남아 있어요.",
-    failure: (labels: string) => `가져오지 못한 항목은 이 브라우저에 남겨뒀어요: ${labels}. 다시 시도할 수 있어요.`,
-    checkingCleanup: "브라우저 계획 정리를 확인하고 있어요.",
-    savedCheckingCleanup: "계정에 저장했고, 브라우저 계획 정리를 확인하고 있어요.",
-    recordUnverified: "미로그인 상태의 수급/소비 계획을 확인하지 못했어요.",
-    buyRecord: "청휘석 구매",
-    monthlyFull: "월정액",
-    monthlyHalf: "반정액",
-    apPackage: "AP 패키지",
-    attendanceStart: "출석 시작일",
-    otherIncome: "기타 수급",
-    guestSource: "비로그인 시 등록한 값",
-    accountSource: "계정에 저장된 값",
-    legacySource: "이전 버전 화면에서 저장한 값",
-    deletedRecords: (count: number) => `수급/소비 계획 ${count}건`,
-    deletedRecruitment: (count: number) => `관심 학생과 모집 설정 ${count}건`,
-    deletedRewards: (count: number) => `수령한 보상 ${count}건`,
-    deletedShopPlans: (count: number) => `이벤트 상점 계획 ${count}건`,
-    recruitmentDone: "모집 완료",
-    pulls: (count: number) => `${count}회`,
-    recruitmentSettings: "모집 설정",
-    compareFailed: "계정 계획을 확인하지 못했어요. 다시 시도해주세요.",
-    pyroxenePlanner: "청휘석 플래너",
-    fullPlanner: "통합 플래너",
-    backTo: (title: string) => `${title}로 돌아가기`,
-    saving: "저장하는 중...",
-    save: "선택 내용 저장",
-    title: "데이터 가져오기",
-    description: "비로그인 시 등록한 데이터와 계정에 저장된 데이터를 비교해 저장할 내용을 선택해주세요.",
-    memoryTitle: "브라우저에 저장되지 않은 임시 계획이 있어요",
-    memoryDescription:
-      "현재 탭에는 남아 있지만 새로고침 후 사라질 수 있어요. 계획을 가져오거나 유지하기 전에 브라우저 저장 상태를 확인해주세요.",
-    tabConflictTitle: "다른 탭에서 플래너가 바뀌었어요",
-    tabConflictDescription: "동시에 변경된 계획은 덮어쓰지 않았어요. 최신 계획을 다시 읽은 뒤 비교해주세요.",
-    corruptTitle: "미로그인 상태의 플래너 계획을 읽을 수 없어요",
-    corruptDescription: "저장된 데이터가 손상되어 계획을 읽지 못했어요. 원본 데이터는 브라우저에 그대로 남아 있어요.",
-    storageTitle: "브라우저 플래너 저장소를 사용할 수 없어요",
-    storageDescription: "저장 공간에 접근할 수 없어 미로그인 상태의 계획을 확인하지 못했어요.",
-    pyroxeneCorruptTitle: "미로그인 상태의 청휘석 계획을 읽을 수 없어요",
-    shopCorruptTitle: "미로그인 상태의 상점 계획을 읽을 수 없어요",
-    compareErrorTitle: "계정 상점 계획을 확인하지 못했어요",
-    compareErrorDescription: (error: string) => `${error} 확인하기 전까지 이벤트 상점 계획은 선택할 수 없어요.`,
-    checkAgain: "다시 확인",
-    uncomparedTitle: (count: number) => `이벤트 상점 계획 ${count}건의 계정 계획을 확인하지 못했어요`,
-    uncomparedDescription:
-      "확인하기 전까지 해당 이벤트 상점 계획은 선택할 수 없어요. 이 브라우저 계획은 그대로 남아 있어요.",
-    revisionTitle: "다른 탭이나 기기에서 플래너가 바뀌었어요",
-    partialTitle: "일부 항목을 가져오지 못했어요",
-    savedTitle: "선택한 내용을 저장했어요",
-    selectedItems: "선택한 항목",
-    loadingGuest: "미로그인 상태의 계획을 불러오고 있어요…",
-    noDataTitle: "가져올 데이터를 찾지 못했어요",
-    noDataDescription: "이 브라우저에서 비로그인 시 플래너에 등록한 데이터가 없어요.",
-    chooseValue: "앞으로 사용할 값을 선택해주세요.",
-    noAccountResources: "계정에 저장된 보유 재화가 없어요.",
-    noStoredResources: "저장된 보유 재화가 없어요.",
-    removedTitle: "이전 버전에서 삭제한 항목",
-    removedDescription:
-      "저장을 확인하면 이 충돌 항목을 브라우저 계획에서 정리해요. 계정에 저장된 내용은 바뀌지 않아요.",
-    recordsTitle: "수급/소비 계획",
-    recordsDescription:
-      "계정에 추가할 계획을 선택해주세요. 일부만 선택하면 선택하지 않은 계획은 저장할 때 이 브라우저에서 삭제해요.",
-    sameRecord: "같은 내용이 계정에 저장되어 있어요. 한 번 더 추가하려면 선택해주세요.",
-    replacesAttendance: "선택하면 계정에 저장된 출석 계획이 이 날짜로 바뀌어요.",
-    addToAccount: "계정에 추가",
-    chooseSettings: "앞으로 사용할 설정을 선택해주세요.",
-    missingSelected: "계정에 없는 항목은 기본으로 선택했어요.",
-    alreadyFavorite: "이미 계정의 관심 학생으로 저장되어 있어요.",
-    addFavorite: "계정의 관심 학생에 추가",
-    recruitment: "모집",
-    replacesTarget: "계정에 모집 목표가 저장되어 있어요. 선택하면 비로그인 시 등록한 값으로 바뀌어요.",
-    missingRecordsSelected: "계정에 없는 기록은 기본으로 선택했어요.",
-    newCollected: (count: number) => `새로 가져올 수령 기록 ${count}건`,
-    addCollected: "계정의 수령 기록에 추가",
-    existingCollected: (count: number) => `계정에 이미 저장된 수령 기록 ${count}건`,
-    alreadySaved: "이미 계정에 저장되어 있어요.",
-    shopPlansDescription: "이벤트별 미로그인 상태의 계획과 계정 계획을 비교해 가져올 내용을 선택해주세요.",
-    checkingAccountPlan: "계정 계획을 확인하고 있어요…",
-    unknownEvent: "이벤트 정보를 확인할 수 없어요",
-    planUnchecked: "계정 계획을 확인할 수 없어요",
-    planMissing: "계정에 계획이 없어요",
-    planSame: "계정 계획과 같아요",
-    planDifferent: "계정 계획과 내용이 달라요",
-    selectableAfterCheck: "계정 계획을 확인한 뒤 선택할 수 있어요. 이 브라우저 계획은 그대로 남아 있어요.",
-    samePlanSaved: "같은 계획이 계정에 저장되어 있어요.",
-    savesBrowserPlan: "선택하면 이 브라우저 계획을 계정에 저장해요.",
-    accountPlan: "계정 계획",
-    browserPlan: "이 브라우저 계획",
-    apDescription: "플레이 조건과 이벤트별 AP 모으기 계산·접속할 시각을 비교해 가져올 내용을 선택해주세요.",
-    apSame: "계정 AP 플래너와 같은 내용이에요.",
-    apReplaces: "선택하면 이 브라우저의 AP 플래너 상태가 계정에 저장돼요.",
-    chooseLegend: (name: string) => `${name} 선택`,
-    olderResources: "가져온 시각 기준 보유량으로 저장돼요",
-    noGuestResources: "새 미로그인 상태의 계획에는 보유 재화가 없어요.",
-    noLegacyResources: "이전 버전 화면에는 보유 재화가 저장되어 있지 않아요.",
-    resourceLegend: "현재 보유 재화로 사용할 값",
-    pyroxene: "청휘석",
-    tenTicket: "10회 모집 티켓",
-    oneTicket: "1회 모집 티켓",
-    pyroxeneAmount: (value: string) => `${value}개`,
-    ticketAmount: (value: string) => `${value}장`,
-    enteredAt: (time: string) => `${time} 입력`,
-    pickupChances: { average: "평균 (천장 미반영)", average_pity: "평균", ceil: "천장" },
-    raidTiers: { platinum: "플래티넘", gold: "골드", silver: "실버", bronze: "브론즈" },
-    tacticalLevels: { in10: "10위 내", in100: "100위 내", in200: "200위 내", over200: "200위 밖" },
-    recruitmentGoal: (chance: string) => `모집 목표 · ${chance}`,
-    rankSummary: (raid: string, tactical: string) => `총력전 ${raid} · 전술대회 ${tactical}`,
-    chargeSummary: (charges: number, timeline: number) => `AP 충전 ${charges}회 · 타임라인 ${timeline}개 표시`,
-    chargeExceptions: (count: number) => `기간별 AP 충전 예외 ${count}건`,
-    chargesPerDay: (count: number) => `매일 ${count}회`,
-    noApState: "저장된 AP 플래너 상태가 없어요.",
-    playConditions: "플레이 조건",
-    noAccountLevel: "계정 레벨 미입력",
-    accountLevel: (level: number) => `계정 레벨 Lv.${level}`,
-    noCafeRank: "카페 랭크 미입력",
-    cafeRank: (rank: number) => `카페 랭크 ${rank}`,
-    comfortAtMax: "쾌적도 랭크 최대",
-    comfort: (value: string) => `쾌적도 ${value}`,
-    apPlanCount: (count: number) => `AP 모으기 계산 ${count}건`,
-    eventSchedulePending: "이벤트 일정 확인 중",
-    noAccessTime: "접속할 시각 미입력",
-    olderInfoKept: "현재 화면에서 편집할 수 없는 이전 버전 정보도 함께 유지해요.",
-    treasureCosts: { expected: "보통 비용", min: "상위 10% 비용", max: "하위 10% 비용" },
-    minigameCosts: { expected: "기대 비용", min: "최소 비용", max: "최대 비용" },
-    minigameSummary: (plays: string, startRound: string, treasureHunt: boolean, cost: string) =>
-      `${plays}회 · ${startRound}${treasureHunt ? "회차" : "라운드"}부터 · ${cost}`,
-    noStudentSelected: "선택한 학생 없음",
-    shopStudentsUnavailable: "이벤트 상점 학생 정보를 확인할 수 없어요.",
-    onlyOtherStudents: (count: number) => `이벤트 보너스 학생 없음 · 대상 외 선택 ${count}명`,
-    otherStudents: (count: number) => `이벤트 보너스 대상이 아닌 선택 ${count}명`,
-    unknownShopItem: "상점 아이템 이름을 확인할 수 없어요",
-    dailyPurchase: (quantity: string, days: string) => `하루 ${quantity}회 · ${days}일`,
-    purchaseCount: (quantity: string) => `${quantity}회`,
-    unknownResource: "재화 이름을 확인할 수 없어요",
-    unknownTargetResource: "목표 재화 이름을 확인할 수 없어요",
-    unknownBonusResource: "보너스 재화 이름을 확인할 수 없어요",
-    unknownStage: "스테이지 정보를 확인할 수 없어요",
-    resourceCount: (quantity: string) => `${quantity}개`,
-    stageOn: "선택",
-    stageOff: "해제",
-    unknownStages: (count: number) => `${count}개 스테이지의 선택 상태를 확인할 수 없어요`,
-    extraRuns: (runs: string) => `추가 ${runs}회`,
-    unknownMinigame: (plays: string) => `미니게임 정보를 확인할 수 없어요 · ${plays}회`,
-    noMinigame: "미니게임 계획 없음",
-    purchaseTargetsTitle: "상점 구매 목표",
-    noPurchaseTargets: "구매 목표 없음",
-    noOwnedResources: "보유 재화 입력 없음",
-    overridesTitle: "직접 입력한 목표 수량",
-    noOverrides: "직접 입력한 목표 없음",
-    bonusStudentsTitle: "보너스 학생",
-    selectionMode: (shared: boolean) => `선택 방식: ${shared ? "공통 선택" : "재화별 선택"}`,
-    recruitedApplied: (applied: boolean) => `모집한 학생 반영: ${applied ? "포함" : "미포함"}`,
-    stagePlanTitle: "스테이지 계획",
-    firstClear: (included: boolean) => `스토리 / 초회 보상: ${included ? "포함" : "미포함"}`,
-    noQuestStages: "퀘스트 스테이지 정보가 없어요",
-    noExtraRuns: "추가 소탕 입력 없음",
-    minigameTitle: "미니게임",
-    planCounts: (items: number, stages: number, currencies: number) =>
-      `${items}개 구매 목표 · ${stages}개 선택 스테이지 · ${currencies}개 보유 재화 입력`,
-    catalogUnavailable: "이벤트 상점 이름 정보를 확인할 수 없어 일부 항목을 이름 확인 불가로 표시했어요.",
-    nothingEntered: "입력 없음",
-  },
-  en: {
-    signInRequired: "Please sign in",
-    unreadableData: "Couldn't read the data to import",
-    mismatchedSelection: "The selected items don't match the original data",
-    duplicateSelection: "The same item is selected in more than one plan",
-    importFailed: "Couldn't import the selected items",
-    plannerItem: "Planner item",
-    currentResources: "Current Resources",
-    plannerSettings: "Planner Settings",
-    apPlanner: "AP Planner",
-    collectedRewards: "Collected Rewards",
-    favoritesAndSettings: "Favorite Students and Recruitment Settings",
-    eventShopPlan: "Event Shop Plans",
-    favoriteStudent: "Favorite student",
-    selectionSummary: (selected: number, cleanup: number) =>
-      `${selected} ${selected === 1 ? "item" : "items"} selected${cleanup > 0 ? ` · ${cleanup} unselected ${cleanup === 1 ? "item" : "items"} will be removed once saved` : ""}`,
-    cleanupDeleted: (count: number) => `Removed ${count} ${count === 1 ? "item" : "items"} from this browser.`,
-    cleanupTidied: "Cleared the imported items from this browser.",
-    cleanupRemaining: "Items you didn't import are still in this browser.",
-    failure: (labels: string) =>
-      `Items that couldn't be imported are still in this browser: ${labels}. You can try again.`,
-    checkingCleanup: "Checking the cleanup of the browser plan.",
-    savedCheckingCleanup: "Saved to your account. Checking the cleanup of the browser plan.",
-    recordUnverified: "Couldn't check the signed-out income and spending plan.",
-    buyRecord: "Pyroxene Purchase",
-    monthlyFull: "Monthly Pyroxene Pack",
-    monthlyHalf: "Half Monthly Pyroxene Pack",
-    apPackage: "2-Week AP Pack",
-    attendanceStart: "Attendance Start",
-    otherIncome: "Other Income",
-    guestSource: "Saved While Signed Out",
-    accountSource: "Saved in Your Account",
-    legacySource: "Saved on the Old Version",
-    deletedRecords: (count: number) => `Income and spending plans: ${count}`,
-    deletedRecruitment: (count: number) => `Favorite students and recruitment settings: ${count}`,
-    deletedRewards: (count: number) => `Collected rewards: ${count}`,
-    deletedShopPlans: (count: number) => `Event shop plans: ${count}`,
-    recruitmentDone: "Recruitment done",
-    pulls: (count: number) => `${count} ${count === 1 ? "pull" : "pulls"}`,
-    recruitmentSettings: "Recruitment settings",
-    compareFailed: "Couldn't check your account's plans. Please try again.",
-    pyroxenePlanner: "Pyroxene Planner",
-    fullPlanner: "Full Planner",
-    backTo: (title: string) => `Back to ${title}`,
-    saving: "Saving…",
-    save: "Save selection",
-    title: "Import Data",
-    description: "Compare what you saved while signed out with what your account has, and choose what to save.",
-    memoryTitle: "A temporary plan is not saved in the browser",
-    memoryDescription:
-      "It is still in this tab but may be lost after a reload. Check browser storage before you import or keep the plan.",
-    tabConflictTitle: "The planner changed in another tab",
-    tabConflictDescription:
-      "Plans changed at the same time were not overwritten. Read the latest plan and compare again.",
-    corruptTitle: "Couldn't read the signed-out planner",
-    corruptDescription:
-      "The saved data is damaged, so the plan couldn't be read. The original data is still in the browser.",
-    storageTitle: "The browser's planner storage is unavailable",
-    storageDescription: "Storage can't be accessed, so the signed-out plan couldn't be checked.",
-    pyroxeneCorruptTitle: "Couldn't read the signed-out Pyroxene plan",
-    shopCorruptTitle: "Couldn't read the signed-out shop plans",
-    compareErrorTitle: "Couldn't check your account's shop plans",
-    compareErrorDescription: (error: string) => `${error} Event shop plans can't be selected until they are checked.`,
-    checkAgain: "Check again",
-    uncomparedTitle: (count: number) =>
-      `Couldn't check your account's plan for ${count} event shop ${count === 1 ? "plan" : "plans"}`,
-    uncomparedDescription:
-      "Those event shop plans can't be selected until they are checked. The plans in this browser are kept.",
-    revisionTitle: "The planner changed in another tab or on another device",
-    partialTitle: "Some items couldn't be imported",
-    savedTitle: "Saved your selection",
-    selectedItems: "the selected items",
-    loadingGuest: "Loading the signed-out plan…",
-    noDataTitle: "No data to import",
-    noDataDescription: "This browser has no planner data saved while signed out.",
-    chooseValue: "Choose the value to use from now on.",
-    noAccountResources: "Your account has no saved resources.",
-    noStoredResources: "There are no saved resources.",
-    removedTitle: "Removed in the Old Version",
-    removedDescription:
-      "When you save, these conflicting entries are cleared from the browser plan. What your account has does not change.",
-    recordsTitle: "Income and Spending Plans",
-    recordsDescription:
-      "Choose the plans to add to your account. If you choose only some, the others are removed from this browser when you save.",
-    sameRecord: "Your account already has the same entry. Select it to add it once more.",
-    replacesAttendance: "Selecting it moves your account's attendance plan to this date.",
-    addToAccount: "Add to your account",
-    chooseSettings: "Choose the settings to use from now on.",
-    missingSelected: "Items your account doesn't have are selected by default.",
-    alreadyFavorite: "Already one of your account's favorite students.",
-    addFavorite: "Add to your account's favorite students",
-    recruitment: "Recruitment",
-    replacesTarget: "Your account has a recruitment goal. Selecting this replaces it with the signed-out one.",
-    missingRecordsSelected: "Records your account doesn't have are selected by default.",
-    newCollected: (count: number) => `New collection records: ${count}`,
-    addCollected: "Add to your account's collection records",
-    existingCollected: (count: number) => `Collection records already in your account: ${count}`,
-    alreadySaved: "Already saved in your account.",
-    shopPlansDescription: "Compare each event's signed-out plan with your account's plan and choose what to import.",
-    checkingAccountPlan: "Checking your account's plans…",
-    unknownEvent: "Couldn't check the event",
-    planUnchecked: "Couldn't check your account's plan",
-    planMissing: "Your account has no plan",
-    planSame: "Same as your account's plan",
-    planDifferent: "Differs from your account's plan",
-    selectableAfterCheck: "You can select it once your account's plan is checked. The plan in this browser is kept.",
-    samePlanSaved: "Your account already has the same plan.",
-    savesBrowserPlan: "Selecting it saves this browser's plan to your account.",
-    accountPlan: "Account Plan",
-    browserPlan: "Plan in This Browser",
-    apDescription: "Compare play settings, AP stockpile plans and login times, and choose what to import.",
-    apSame: "Same as your account's AP Planner.",
-    apReplaces: "Selecting it saves this browser's AP Planner data to your account.",
-    chooseLegend: (name: string) => `Choose ${name}`,
-    olderResources: "Saved as your balance at the time it was entered",
-    noGuestResources: "The new signed-out plan has no resources.",
-    noLegacyResources: "The old version has no saved resources.",
-    resourceLegend: "Value to use as current resources",
-    pyroxene: "Pyroxenes",
-    tenTicket: "10-Recruitment Ticket",
-    oneTicket: "1-Recruitment Ticket",
-    pyroxeneAmount: (value: string) => value,
-    ticketAmount: (value: string) => value,
-    enteredAt: (time: string) => `Entered ${time}`,
-    pickupChances: { average: "Average (No Pity)", average_pity: "Average", ceil: "Pity" },
-    raidTiers: { platinum: "Platinum", gold: "Gold", silver: "Silver", bronze: "Bronze" },
-    tacticalLevels: { in10: "Top 10", in100: "Top 100", in200: "Top 200", over200: "201+" },
-    recruitmentGoal: (chance: string) => `Recruitment goal · ${chance}`,
-    rankSummary: (raid: string, tactical: string) => `Total Assault ${raid} · Tactical Challenge ${tactical}`,
-    chargeSummary: (charges: number, timeline: number) => `AP refills: ${charges} · Timeline items shown: ${timeline}`,
-    chargeExceptions: (count: number) => `AP refill exceptions by period: ${count}`,
-    chargesPerDay: (count: number) => `${count} a day`,
-    noApState: "There is no saved AP Planner data.",
-    playConditions: "Play Settings",
-    noAccountLevel: "Account Level not entered",
-    accountLevel: (level: number) => `Account Level ${level}`,
-    noCafeRank: "Cafe Rank not entered",
-    cafeRank: (rank: number) => `Cafe Rank ${rank}`,
-    comfortAtMax: "Comfort at the rank's max",
-    comfort: (value: string) => `Comfort ${value}`,
-    apPlanCount: (count: number) => `AP stockpile plans: ${count}`,
-    eventSchedulePending: "Checking the event schedule",
-    noAccessTime: "Login time not entered",
-    olderInfoKept: "Information from the old version that can't be edited here is kept too.",
-    treasureCosts: { expected: "Typical cost", min: "Cost with top 10% luck", max: "Cost with bottom 10% luck" },
-    minigameCosts: { expected: "Expected cost", min: "Minimum cost", max: "Maximum cost" },
-    minigameSummary: (plays: string, startRound: string, treasureHunt: boolean, cost: string) =>
-      `Plays: ${plays} · from ${treasureHunt ? "board" : "round"} ${startRound} · ${cost}`,
-    noStudentSelected: "No students selected",
-    shopStudentsUnavailable: "Couldn't check the event shop's students.",
-    onlyOtherStudents: (count: number) => `No event bonus students · ${count} selected without a bonus`,
-    otherStudents: (count: number) => `${count} selected without an event bonus`,
-    unknownShopItem: "Couldn't check the shop item's name",
-    dailyPurchase: (quantity: string, days: string) => `${quantity} a day · ${days} ${days === "1" ? "day" : "days"}`,
-    purchaseCount: (quantity: string) => `×${quantity}`,
-    unknownResource: "Couldn't check the resource's name",
-    unknownTargetResource: "Couldn't check the target resource's name",
-    unknownBonusResource: "Couldn't check the bonus resource's name",
-    unknownStage: "Couldn't check the stage",
-    resourceCount: (quantity: string) => quantity,
-    stageOn: "Selected",
-    stageOff: "Not selected",
-    unknownStages: (count: number) => `Couldn't check the selection of ${count} ${count === 1 ? "stage" : "stages"}`,
-    extraRuns: (runs: string) => `Extra sweeps: ${runs}`,
-    unknownMinigame: (plays: string) => `Couldn't check the minigame · plays: ${plays}`,
-    noMinigame: "No minigame plan",
-    purchaseTargetsTitle: "Shop Purchase Targets",
-    noPurchaseTargets: "No purchase targets",
-    noOwnedResources: "No resources entered",
-    overridesTitle: "Target Amounts Entered by Hand",
-    noOverrides: "No targets entered by hand",
-    bonusStudentsTitle: "Bonus Students",
-    selectionMode: (shared: boolean) => `Selection: ${shared ? "shared" : "by resource"}`,
-    recruitedApplied: (applied: boolean) => `Recruited students applied: ${applied ? "yes" : "no"}`,
-    stagePlanTitle: "Stage Plan",
-    firstClear: (included: boolean) => `Story / first clear rewards: ${included ? "included" : "not included"}`,
-    noQuestStages: "There is no quest stage data",
-    noExtraRuns: "No extra sweeps entered",
-    minigameTitle: "Minigame",
-    planCounts: (items: number, stages: number, currencies: number) =>
-      `Purchase targets: ${items} · Stages selected: ${stages} · Resources entered: ${currencies}`,
-    catalogUnavailable: "The event shop's names couldn't be checked, so some entries are shown without a name.",
-    nothingEntered: "Nothing entered",
-  },
-});
+import { messages } from "~/messages/planner-import/page";
 
 type GuestPlannerSelection = {
   resources: boolean;
@@ -515,14 +148,14 @@ export function describeImportSelectionSummary(
   unselectedCleanupCount: number,
   language: SiteLanguage = "ko",
 ): string {
-  return messages[language].selectionSummary(selectedCount, unselectedCleanupCount);
+  return messages[language].selectionSummary({ selected: selectedCount, cleanup: unselectedCleanupCount });
 }
 
 export function describeImportCleanup(outcome: GuestPlannerCleanupOutcome, language: SiteLanguage = "ko"): string {
   const t = messages[language];
   const deletion =
     outcome.deletedCount > 0
-      ? t.cleanupDeleted(outcome.deletedCount)
+      ? t.cleanupDeleted({ count: outcome.deletedCount })
       : outcome.hasRemainingItems
         ? ""
         : t.cleanupTidied;
@@ -536,7 +169,7 @@ export function describeImportFailure(
   language: SiteLanguage = "ko",
 ): string {
   const t = messages[language];
-  const failure = t.failure(failedLabels.join(", "));
+  const failure = t.failure({ labels: failedLabels.join(", ") });
   const cleanup = cleanupOutcome ? describeImportCleanup(cleanupOutcome, language) : t.checkingCleanup;
   return [failure, cleanup].filter(Boolean).join(" ");
 }
@@ -791,22 +424,22 @@ export function buildSources(
           }
           if (removed.records.length > 0) {
             resolutionSections.push("records");
-            deletionLabels.push(t.deletedRecords(removed.records.length));
+            deletionLabels.push(t.deletedRecords({ count: removed.records.length }));
             deletionCount += removed.records.length;
           }
           if (removed.eventTrials.length + removed.favorites.length > 0) {
             resolutionSections.push("recruitment");
-            deletionLabels.push(t.deletedRecruitment(removed.eventTrials.length + removed.favorites.length));
+            deletionLabels.push(t.deletedRecruitment({ count: removed.eventTrials.length + removed.favorites.length }));
             deletionCount += removed.eventTrials.length + removed.favorites.length;
           }
           if (removed.collectedSourceKeys.length > 0) {
             resolutionSections.push("collectedSourceKeys");
-            deletionLabels.push(t.deletedRewards(removed.collectedSourceKeys.length));
+            deletionLabels.push(t.deletedRewards({ count: removed.collectedSourceKeys.length }));
             deletionCount += removed.collectedSourceKeys.length;
           }
         } else if (removed.eventShopUids.length > 0) {
           resolutionSections.push("eventShops");
-          deletionLabels.push(t.deletedShopPlans(removed.eventShopUids.length));
+          deletionLabels.push(t.deletedShopPlans({ count: removed.eventShopUids.length }));
           deletionCount += removed.eventShopUids.length;
         }
         sources.push({
@@ -1037,7 +670,7 @@ type GuestEventPlan = GuestPlannerEnvelope["document"]["pyroxene"]["eventData"][
 function guestEventPlanLabel(state: GuestEventPlan, language: SiteLanguage): string {
   const t = messages[language];
   if (state.completed) return t.recruitmentDone;
-  if (state.expectedTrials !== null) return t.pulls(state.expectedTrials);
+  if (state.expectedTrials !== null) return t.pulls({ count: state.expectedTrials });
   return t.recruitmentSettings;
 }
 
@@ -1706,7 +1339,7 @@ export default function UnifiedGuestPlannerImportPage() {
         {describeImportSelectionSummary(selectedCount, unselectedCleanupCount, language)}
       </p>
       <div className="flex flex-col-reverse gap-2 sm:flex-row">
-        <Button text={t.backTo(back.title)} to={back.to} variant="secondary" />
+        <Button text={t.backTo({ title: back.title })} to={back.to} variant="secondary" />
         <Button
           variant="primary"
           disabled={isSubmitting || isComparing || (selectedCount === 0 && unselectedCleanupCount === 0)}
@@ -1788,7 +1421,7 @@ export default function UnifiedGuestPlannerImportPage() {
             tone="warning"
             Icon={ExclamationCircleIcon}
             title={t.compareErrorTitle}
-            description={t.compareErrorDescription(compareError)}
+            description={t.compareErrorDescription({ error: compareError })}
           >
             <Button
               text={t.checkAgain}
@@ -1803,7 +1436,7 @@ export default function UnifiedGuestPlannerImportPage() {
           <Callout
             tone="warning"
             Icon={ExclamationCircleIcon}
-            title={t.uncomparedTitle(uncomparedShopPlanCount)}
+            title={t.uncomparedTitle({ count: uncomparedShopPlanCount })}
             description={t.uncomparedDescription}
           >
             <Button
@@ -2004,7 +1637,7 @@ export default function UnifiedGuestPlannerImportPage() {
                             onChange={(checked) => {
                               for (const key of missingSourceKeys) toggleUnique(source.id, "sourceKeys", key, checked);
                             }}
-                            title={t.newCollected(missingSourceKeys.length)}
+                            title={t.newCollected({ count: missingSourceKeys.length })}
                             description={t.addCollected}
                           />
                         )}
@@ -2014,7 +1647,7 @@ export default function UnifiedGuestPlannerImportPage() {
                             onChange={(checked) => {
                               for (const key of existingSourceKeys) toggleUnique(source.id, "sourceKeys", key, checked);
                             }}
-                            title={t.existingCollected(existingSourceKeys.length)}
+                            title={t.existingCollected({ count: existingSourceKeys.length })}
                             description={t.alreadySaved}
                           />
                         )}
@@ -2138,7 +1771,7 @@ function ImportSourceComparison({
   return (
     <fieldset>
       <legend className="sr-only">
-        {t.chooseLegend(name.startsWith("resources") ? t.currentResources : t.plannerSettings)}
+        {t.chooseLegend({ name: name.startsWith("resources") ? t.currentResources : t.plannerSettings })}
       </legend>
       <div className="grid gap-3 md:grid-cols-2">
         {(["guest", "account"] as const).map((source) => (
@@ -2270,21 +1903,21 @@ function ResourceSourceSummary({ resources, inputAt }: { resources: PickupResour
       itemUid: PYROXENE_RESOURCE_UIDS.pyroxene,
       label: t.pyroxene,
       value: resources.pyroxene,
-      amount: t.pyroxeneAmount,
+      amount: (value: string) => t.pyroxeneAmount({ value }),
     },
     {
       resourceType: ResourceTypeEnum.Item,
       itemUid: PYROXENE_RESOURCE_UIDS.tenTimeTicket,
       label: t.tenTicket,
       value: resources.tenTimeTicket,
-      amount: t.ticketAmount,
+      amount: (value: string) => t.ticketAmount({ value }),
     },
     {
       resourceType: ResourceTypeEnum.Item,
       itemUid: PYROXENE_RESOURCE_UIDS.oneTimeTicket,
       label: t.oneTicket,
       value: resources.oneTimeTicket,
-      amount: t.ticketAmount,
+      amount: (value: string) => t.ticketAmount({ value }),
     },
   ];
   return (
@@ -2301,7 +1934,7 @@ function ResourceSourceSummary({ resources, inputAt }: { resources: PickupResour
         ))}
       </span>
       <span className="mt-2 block text-sm text-muted-foreground">
-        {t.enteredAt(dayjs(inputAt).format("MM/DD HH:mm"))}
+        {t.enteredAt({ time: dayjs(inputAt).format("MM/DD HH:mm") })}
       </span>
     </span>
   );
@@ -2314,19 +1947,19 @@ function PlannerOptionsSummary({ options }: { options: PyroxenePlannerOptions })
   const tacticalLevel = t.tacticalLevels[options.tactical.level];
   return (
     <span className="space-y-1 text-sm">
-      <span className="block font-medium text-foreground">{t.recruitmentGoal(pickupChance)}</span>
-      <span className="block text-muted-foreground">{t.rankSummary(raidTier, tacticalLevel)}</span>
+      <span className="block font-medium text-foreground">{t.recruitmentGoal({ chance: pickupChance })}</span>
+      <span className="block text-muted-foreground">{t.rankSummary({ raid: raidTier, tactical: tacticalLevel })}</span>
       <span className="block text-muted-foreground">
-        {t.chargeSummary(options.consumption.apChargeCount, options.timeline.display.length)}
+        {t.chargeSummary({ charges: options.consumption.apChargeCount, timeline: options.timeline.display.length })}
       </span>
       <span className="block text-muted-foreground">
-        {t.chargeExceptions(options.consumption.apChargeExceptions.length)}
+        {t.chargeExceptions({ count: options.consumption.apChargeExceptions.length })}
       </span>
       {options.consumption.apChargeExceptions.length > 0 ? (
         <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
           {options.consumption.apChargeExceptions.map((exception) => (
             <li key={exception.uid}>
-              {exception.startDate} ~ {exception.endDate} · {t.chargesPerDay(exception.count)}
+              {exception.startDate} ~ {exception.endDate} · {t.chargesPerDay({ count: exception.count })}
             </li>
           ))}
         </ul>
@@ -2357,11 +1990,11 @@ function ApPlannerSummary({
     <div className="space-y-2 text-sm">
       <p className="font-medium">{t.playConditions}</p>
       <p className="text-muted-foreground">
-        {state.accountLevel === null ? t.noAccountLevel : t.accountLevel(state.accountLevel)} ·{" "}
-        {state.cafeRank === null ? t.noCafeRank : t.cafeRank(state.cafeRank)} ·{" "}
-        {state.comfort === null ? t.comfortAtMax : t.comfort(state.comfort.toLocaleString(NUMBER_LOCALES[language]))}
+        {state.accountLevel === null ? t.noAccountLevel : t.accountLevel({ level: state.accountLevel })} ·{" "}
+        {state.cafeRank === null ? t.noCafeRank : t.cafeRank({ rank: state.cafeRank })} ·{" "}
+        {state.comfort === null ? t.comfortAtMax : t.comfort({ value: state.comfort.toLocaleString(NUMBER_LOCALES[language]) })}
       </p>
-      <p className="font-medium">{t.apPlanCount(plans.length)}</p>
+      <p className="font-medium">{t.apPlanCount({ count: plans.length })}</p>
       {plans.length > 0 ? (
         <ul className="space-y-1 text-muted-foreground">
           {plans.map(([eventUid, plan]) => (
@@ -2426,11 +2059,7 @@ export function formatMinigamePlanSummary(
   const t = messages[language];
   const treasureHunt = minigameType === "treasure_hunt";
   const paymentMode = (treasureHunt ? t.treasureCosts : t.minigameCosts)[state.minigamePaymentQuantityMode];
-  return t.minigameSummary(
-    state.minigamePlayCount.toLocaleString(NUMBER_LOCALES[language]),
-    state.minigameStartRound.toLocaleString(NUMBER_LOCALES[language]),
-    treasureHunt,
-    paymentMode,
+  return t.minigameSummary({ plays: state.minigamePlayCount.toLocaleString(NUMBER_LOCALES[language]), startRound: state.minigameStartRound.toLocaleString(NUMBER_LOCALES[language]), treasureHunt, cost: paymentMode }
   );
 }
 
@@ -2454,8 +2083,8 @@ export function formatStudents(
     if (name) names.push(name);
     else nonBonusStudentCount += 1;
   }
-  if (names.length === 0) return t.onlyOtherStudents(nonBonusStudentCount);
-  return [names.join(" · "), ...(nonBonusStudentCount > 0 ? [t.otherStudents(nonBonusStudentCount)] : [])].join(" · ");
+  if (names.length === 0) return t.onlyOtherStudents({ count: nonBonusStudentCount });
+  return [names.join(" · "), ...(nonBonusStudentCount > 0 ? [t.otherStudents({ count: nonBonusStudentCount })] : [])].join(" · ");
 }
 
 function getPlanReviewSections(
@@ -2472,17 +2101,17 @@ function getPlanReviewSections(
       const name = visibleName(catalog?.shopItemNamesByUid, uid, t.unknownShopItem);
       const quantity = state.itemQuantities[uid] ?? 0;
       const days = state.itemPurchaseDays[uid] ?? 0;
-      return `${name}: ${days > 0 ? t.dailyPurchase(format(quantity), format(days)) : t.purchaseCount(format(quantity))}`;
+      return `${name}: ${days > 0 ? t.dailyPurchase({ quantity: format(quantity), days: format(days) }) : t.purchaseCount({ quantity: format(quantity) })}`;
     });
   const owned = Object.entries(state.existingPaymentItemQuantities)
     .filter(([, quantity]) => quantity > 0)
     .map(
       ([uid, quantity]) =>
-        `${visibleName(catalog?.resourceNamesByUid, uid, t.unknownResource)}: ${t.resourceCount(format(quantity))}`,
+        `${visibleName(catalog?.resourceNamesByUid, uid, t.unknownResource)}: ${t.resourceCount({ quantity: format(quantity) })}`,
     );
   const overrides = Object.entries(state.overriddenRequiredQuantities).map(
     ([uid, quantity]) =>
-      `${visibleName(catalog?.resourceNamesByUid, uid, t.unknownTargetResource)}: ${t.resourceCount(format(quantity))}`,
+      `${visibleName(catalog?.resourceNamesByUid, uid, t.unknownTargetResource)}: ${t.resourceCount({ quantity: format(quantity) })}`,
   );
   const bonusItems = [
     ...new Set([
@@ -2502,16 +2131,16 @@ function getPlanReviewSections(
       `${visibleName(catalog?.stageLabelsByUid, uid, t.unknownStage)}: ${state.enabledStages[uid] ? t.stageOn : t.stageOff}`,
   );
   const unknownStageCount = Object.keys(state.enabledStages).filter((uid) => !catalog?.stageLabelsByUid[uid]).length;
-  if (unknownStageCount > 0) stages.push(t.unknownStages(unknownStageCount));
+  if (unknownStageCount > 0) stages.push(t.unknownStages({ count: unknownStageCount }));
   const extraRuns = Object.entries(state.extraStageRuns)
     .filter(([, runs]) => runs > 0)
     .map(
-      ([uid, runs]) => `${visibleName(catalog?.stageLabelsByUid, uid, t.unknownStage)}: ${t.extraRuns(format(runs))}`,
+      ([uid, runs]) => `${visibleName(catalog?.stageLabelsByUid, uid, t.unknownStage)}: ${t.extraRuns({ runs: format(runs) })}`,
     );
   const minigame =
     catalog && !catalog.hasMinigame
       ? state.minigamePlayCount > 0
-        ? t.unknownMinigame(format(state.minigamePlayCount))
+        ? t.unknownMinigame({ plays: format(state.minigamePlayCount) })
         : t.noMinigame
       : formatMinigamePlanSummary(state, catalog?.minigameType, language);
   return [
@@ -2521,15 +2150,15 @@ function getPlanReviewSections(
     {
       title: t.bonusStudentsTitle,
       lines: [
-        t.selectionMode(state.bonusStudentSelectionMode === "shared"),
-        t.recruitedApplied(state.includeRecruitedStudents),
+        t.selectionMode({ shared: state.bonusStudentSelectionMode === "shared" }),
+        t.recruitedApplied({ applied: state.includeRecruitedStudents }),
         ...bonuses,
       ],
     },
     {
       title: t.stagePlanTitle,
       lines: [
-        t.firstClear(state.includeFirstClear),
+        t.firstClear({ included: state.includeFirstClear }),
         ...(stages.length ? stages : [t.noQuestStages]),
         ...(extraRuns.length ? extraRuns : [t.noExtraRuns]),
       ],
@@ -2557,7 +2186,7 @@ function EventShopPlanSummary({
     <details open className="rounded-md bg-muted/40 p-3">
       <summary className="cursor-pointer list-inside list-disc">
         <span className="font-medium text-foreground">{title}</span>
-        <span className="ml-2 text-xs text-muted-foreground">{t.planCounts(itemCount, stageCount, currencyCount)}</span>
+        <span className="ml-2 text-xs text-muted-foreground">{t.planCounts({ items: itemCount, stages: stageCount, currencies: currencyCount })}</span>
       </summary>
       {(!catalog || catalog.namesUnavailable) && <p className="mt-2 text-xs text-muted-foreground">{t.catalogUnavailable}</p>}
       <div className="mt-3 space-y-3 text-sm">

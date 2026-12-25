@@ -1,33 +1,8 @@
 import { ArchiveBoxIcon, CameraIcon, MapIcon, TableCellsIcon } from "@heroicons/react/24/outline";
 import type { PageLinkProps } from "~/components/features/layout/PageLink";
-import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
-
-const messages = defineMessages({
-  ko: {
-    resourcePlannerDescription: "재화별 보유·필요 수량 관리",
-    farmingCalculator: "파밍 계산기",
-    farmingCalculatorShort: "파밍 계산기",
-    farmingCalculatorDescription: "필요 장비를 얻을 스테이지 계산",
-    scanner: "스크린샷 인식기",
-    scannerShort: "스크린샷 인식기",
-    scannerDescription: "아이템 스크린샷에서 보유 재화 인식",
-    studentGrowthShort: "학생 성장 플래너",
-    studentGrowthDescription: "성장 목표에 필요한 재화 계산",
-  },
-  en: {
-    resourcePlannerDescription: "Manage owned and needed items",
-    farmingCalculator: "Farming Calculator",
-    farmingCalculatorShort: "Farming",
-    farmingCalculatorDescription: "Find stages for the equipment you need",
-    scanner: "Game Screen Scanner",
-    scannerShort: "Scanner",
-    scannerDescription: "Read your items from screenshots",
-    studentGrowthShort: "Growth",
-    studentGrowthDescription: "Count the items your growth goals need",
-  },
-});
+import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
+import { messages } from "~/messages/resource-planner/resource-page-links";
 
 function resourcePageLinks(language: SiteLanguage) {
   const t = messages[language];

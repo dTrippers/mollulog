@@ -1,7 +1,7 @@
 import type { FurnitureCategory, FurnitureRarity } from "~/domain/furniture-catalog";
-import { defineMessages } from "~/lib/messages";
 import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
-import { furnitureMessages } from "./furniture-messages";
+import { messages as furnitureInputErrors } from "~/messages/furniture/furniture-input-errors";
+import { messages as furnitureMessages } from "~/messages/furniture/furniture";
 
 export type FurnitureCatalogMode = "themes" | "all";
 
@@ -21,16 +21,6 @@ export const FURNITURE_INPUT_ERROR_MESSAGES = {
   exceedsMax: "최대 수량(2,147,483,647)보다 많아요.",
   saveFailed: "저장하지 못했어요.",
 } as const;
-
-export const furnitureInputErrors = defineMessages({
-  ko: FURNITURE_INPUT_ERROR_MESSAGES,
-  en: {
-    emptyRecorded: "A recorded quantity can't be left empty.",
-    notNonNegativeInteger: "Enter a whole number of 0 or more.",
-    exceedsMax: "The number is over the maximum of 2,147,483,647.",
-    saveFailed: "Couldn't save.",
-  },
-});
 
 const VALID_CATEGORIES = new Set<FurnitureCategory>(["furnitures", "decorations", "interiors"]);
 const VALID_RARITIES = new Set<FurnitureRarity>([1, 2, 3, 4]);

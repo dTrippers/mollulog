@@ -1,16 +1,11 @@
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/guide/question-nav";
 import { getRecruitmentGuideQuestions } from "../guide._components/recruitment-guide-content";
 import { jumpToGuideQuestion } from "./GuideQuestion";
 
 const linkClassName = cn("rounded-md text-v2-fg-secondary hover:text-v2-fg v2-interaction-transition", v2FocusRing);
-
-const messages = defineMessages({
-  ko: { list: "질문 목록", heading: "질문" },
-  en: { list: "Question list", heading: "Questions" },
-});
 
 // The topic's questions as a list to jump along. From 60rem the list stands on the right of the answers, inside their
 // container, and sticks while they scroll; below that it is a row of chips above the first question, which pins under the

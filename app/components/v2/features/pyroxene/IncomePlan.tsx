@@ -17,9 +17,9 @@ import {
 import { pyroxeneBuyPriceText } from "~/domain/pyroxene-text";
 import type { PickupResources } from "~/domain/pyroxene-timeline";
 import dayjs from "~/lib/dayjs";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/pyroxene-planner/income-plan";
 import type { PyroxeneTimelineRepeatType } from "~/models/pyroxene-planner";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
@@ -39,188 +39,6 @@ import {
 } from "./pyroxene-ui";
 
 const KST = "Asia/Seoul";
-
-const count = (value: number) => value.toLocaleString("en-US");
-
-const messages = defineMessages({
-  ko: {
-    raidTiers: { platinum: "플래티넘", gold: "골드", silver: "실버", bronze: "브론즈" },
-    tacticalLevels: { in10: "10위 내", in100: "100위 내", in200: "200위 내", over200: "200위 밖" },
-    exceptionUnreadable: "기간별 AP 충전 예외를 확인할 수 없어요.",
-    showInSchedule: "일정에 표시",
-    showSourceInSchedule: (label: string) => `${label} 일정에 표시`,
-    shown: "표시",
-    hidden: "숨김",
-    activePackages: "적용 중인 패키지",
-    days: (days: number) => `${days}일`,
-    delete: (name: string) => `${name} 삭제`,
-    monthlyPackage: "청휘석 패키지",
-    activeCount: (total: number) => `${total}개 적용 중`,
-    addMonthlyPackage: "청휘석 패키지 추가",
-    monthlyPackageSettings: "청휘석 패키지 설정",
-    firstPayout: "초회 지급",
-    dailyPayout: "일간 지급",
-    active: "적용 중",
-    noActivePackage: "적용 중인 패키지가 없어요.",
-    income: "수급",
-    eventRewards: "이벤트/스토리 보상",
-    raid: "총력전·대결전",
-    raidSettings: "총력전·대결전 설정",
-    raidRewards: "총력전·대결전 보상",
-    raidTier: "총력전·대결전 등급",
-    missions: "임무",
-    dailyMission: "일일 임무",
-    daily: "일일",
-    weeklyMission: "주간 임무",
-    weekly: "주간",
-    tactical: "전술대회",
-    tacticalSettings: "전술대회 설정",
-    tacticalRewards: "전술대회 보상",
-    tacticalRank: "전술대회 순위",
-    attendance: "출석",
-    attendanceSettings: "출석 설정",
-    notSet: "설정 안 함",
-    buy: "청휘석 구매",
-    addBuy: "청휘석 구매 추가",
-    otherGain: "기타 획득",
-    addOtherGain: "기타 획득 추가",
-    spending: "소비",
-    apCharge: "AP 충전",
-    apChargeSettings: "AP 충전 설정",
-    apChargeSummary: (times: number, exceptions: number) =>
-      `하루 ${times}회${exceptions > 0 ? ` · 예외 ${exceptions}` : ""}`,
-    off: "안 함",
-    packages: "기간 패키지",
-    apPackage: "AP 패키지",
-    addApPackage: "AP 패키지 추가",
-    hiddenStillCounted: "일정에서 숨긴 항목도 계산에는 들어가요.",
-    cancel: "취소",
-    save: "저장",
-    add: "추가",
-    addTitle: (name: string) => `${name} 추가`,
-    chargesPerDay: "하루 충전 횟수",
-    dailySpend: (pyroxene: number) => `매일 청휘석 ${pyroxene.toLocaleString()}개 소비`,
-    exceptions: "기간별 예외",
-    everyDay: (times: number) => `매일 ${times}회`,
-    deleteException: (period: string) => `${period} 예외 삭제`,
-    exceptionHint: "기간별 예외는 AP 플래너에서 추가할 수 있어요.",
-    attendanceRewards: "5일차에 청휘석 50개, 10일차에 100개를 받아요. 저장하면 기존 출석 계획을 덮어써요.",
-    attendanceStart: "출석 1일차",
-    purchaseDate: "구매 날짜",
-    repeatMonthly: "매월 반복 구매",
-    monthlyCount: "월 구매 횟수",
-    monthlyEffect: (pyroxene: number) =>
-      `입력한 날짜에 ${pyroxene.toLocaleString()}개를 반영하고, 다음 달부터 매월 1일에 같은 수량을 반영해요.`,
-    packageType: "패키지 종류",
-    fullPackage: (pyroxene: number) => `월간 (+${pyroxene})`,
-    halfPackage: (pyroxene: number) => `하프 (+${pyroxene})`,
-    autoRepurchase: "만료 후 자동으로 다시 구매",
-    apPackageReward: (pyroxene: number) => `구매 즉시 청휘석 ${pyroxene}개를 받아요.`,
-    gainDate: "획득 날짜",
-    reason: "획득 사유",
-    reasonPlaceholder: "20자 이하 (예: 점검 보상)",
-    reasonTooLong: "획득 사유는 20자 이하로 입력해주세요",
-    products: "구매 상품",
-    quantity: (pyroxene: number) => `${pyroxene.toLocaleString()}개`,
-    limited: " · 한정",
-    moreProducts: "다른 상품 더 보기",
-    startMode: "시작 날짜 입력 방식",
-    startDate: "시작 날짜",
-    daysLeft: "남은 일수",
-    packageStartDate: "패키지 시작 날짜",
-    effectDaysLeft: "적용 효과 남은 일수",
-    countedFrom: (date: string) => `${date}에 시작한 것으로 계산해요`,
-  },
-  en: {
-    raidTiers: { platinum: "Platinum", gold: "Gold", silver: "Silver", bronze: "Bronze" },
-    tacticalLevels: { in10: "Top 10", in100: "Top 100", in200: "Top 200", over200: "201+" },
-    exceptionUnreadable: "We couldn't read the AP refill exception.",
-    showInSchedule: "Show in Schedule",
-    showSourceInSchedule: (label: string) => `Show ${label} in the schedule`,
-    shown: "Shown",
-    hidden: "Hidden",
-    activePackages: "Active packages",
-    days: (days: number) => (days === 1 ? "1 day" : `${days} days`),
-    delete: (name: string) => `Delete ${name}`,
-    monthlyPackage: "Pyroxene Packs",
-    activeCount: (total: number) => `${total} active`,
-    addMonthlyPackage: "Add Pyroxene Pack",
-    monthlyPackageSettings: "Pyroxene Pack settings",
-    firstPayout: "First Payout",
-    dailyPayout: "Daily Payout",
-    active: "Active",
-    noActivePackage: "There are no active packages.",
-    income: "Income",
-    eventRewards: "Event/Story Rewards",
-    raid: "Total/Grand Assault",
-    raidSettings: "Total/Grand Assault settings",
-    raidRewards: "Total/Grand Assault Rewards",
-    raidTier: "Total/Grand Assault tier",
-    missions: "Tasks",
-    dailyMission: "Daily Tasks",
-    daily: "Daily",
-    weeklyMission: "Weekly Tasks",
-    weekly: "Weekly",
-    tactical: "Tactical Challenge",
-    tacticalSettings: "Tactical Challenge settings",
-    tacticalRewards: "Tactical Challenge Rewards",
-    tacticalRank: "Tactical Challenge rank",
-    attendance: "Attendance",
-    attendanceSettings: "Attendance settings",
-    notSet: "Not set",
-    buy: "Pyroxene Purchase",
-    addBuy: "Add Pyroxene Purchase",
-    otherGain: "Other Gains",
-    addOtherGain: "Add Other Gains",
-    spending: "Spending",
-    apCharge: "AP Refill",
-    apChargeSettings: "AP Refill settings",
-    apChargeSummary: (times: number, exceptions: number) =>
-      `${times} a day${exceptions > 0 ? ` · ${exceptions} ${exceptions === 1 ? "exception" : "exceptions"}` : ""}`,
-    off: "Off",
-    packages: "Packages",
-    apPackage: "2-Week AP Pack",
-    addApPackage: "Add 2-Week AP Pack",
-    hiddenStillCounted: "Items hidden from the schedule still count in the calculation.",
-    cancel: "Cancel",
-    save: "Save",
-    add: "Add",
-    addTitle: (name: string) => `Add ${name}`,
-    chargesPerDay: "Refills per day",
-    dailySpend: (pyroxene: number) => `Spends ${count(pyroxene)} Pyroxenes every day`,
-    exceptions: "Period Exceptions",
-    everyDay: (times: number) => `${times} a day`,
-    deleteException: (period: string) => `Delete the exception for ${period}`,
-    exceptionHint: "You can add period exceptions in the AP Planner.",
-    attendanceRewards:
-      "You get 50 Pyroxenes on day 5 and 100 on day 10. Saving replaces your current attendance plan.",
-    attendanceStart: "Attendance day 1",
-    purchaseDate: "Purchase date",
-    repeatMonthly: "Repeat every month",
-    monthlyCount: "Purchases per month",
-    monthlyEffect: (pyroxene: number) =>
-      `Adds ${count(pyroxene)} Pyroxenes on the date you enter, then the same amount on the 1st of each month after that.`,
-    packageType: "Package type",
-    fullPackage: (pyroxene: number) => `Monthly (+${pyroxene})`,
-    halfPackage: (pyroxene: number) => `Half Monthly (+${pyroxene})`,
-    autoRepurchase: "Buy again automatically when it expires",
-    apPackageReward: (pyroxene: number) => `You get ${count(pyroxene)} Pyroxenes as soon as you buy it.`,
-    gainDate: "Date received",
-    reason: "Reason",
-    reasonPlaceholder: "Up to 20 characters (e.g. maintenance)",
-    reasonTooLong: "Enter a reason of 20 characters or fewer",
-    products: "Pyroxene amount",
-    quantity: (pyroxene: number) => count(pyroxene),
-    limited: " · Limited",
-    moreProducts: "Show more products",
-    startMode: "How to enter the start date",
-    startDate: "Start date",
-    daysLeft: "Days left",
-    packageStartDate: "Package start date",
-    effectDaysLeft: "Days remaining",
-    countedFrom: (date: string) => `Counted as started on ${date}`,
-  },
-});
 
 const RAID_TIERS = ["platinum", "gold", "silver", "bronze"] as const;
 const TACTICAL_LEVELS = ["in10", "in100", "in200", "over200"] as const;
@@ -324,8 +142,8 @@ function VisibilityToggle({
   return (
     <button
       type="button"
-      aria-label={t.showSourceInSchedule(label)}
-      title={t.showSourceInSchedule(label)}
+      aria-label={t.showSourceInSchedule({ label })}
+      title={t.showSourceInSchedule({ label })}
       aria-pressed={visible}
       onClick={onToggle}
       className={cn(
@@ -396,10 +214,10 @@ function ActivePackageList({
           <span className="min-w-0 flex-1 text-xs">
             <span className="text-v2-fg-secondary">{item.name}</span>
             <span className="ml-1.5 text-v2-fg-tertiary tabular-nums">
-              {dayjs(item.date).tz(KST).format("MM/DD")}~ · {t.days(item.activeDays)}
+              {dayjs(item.date).tz(KST).format("MM/DD")}~ · {t.days({ days: item.activeDays })}
             </span>
           </span>
-          <IconButton icon={TrashIcon} label={t.delete(item.name)} onClick={() => onDelete(item.uid)} />
+          <IconButton icon={TrashIcon} label={t.delete({ name: item.name })} onClick={() => onDelete(item.uid)} />
         </li>
       ))}
     </ul>
@@ -432,7 +250,7 @@ function MonthlyPackageRow({
   return (
     <SourceRow
       label={t.monthlyPackage}
-      detail={packages.length > 0 ? t.activeCount(packages.length) : undefined}
+      detail={packages.length > 0 ? t.activeCount({ total: packages.length }) : undefined}
       actions={
         <>
           <RowAction icon={PlusIcon} label={t.addMonthlyPackage} onClick={onAdd} />
@@ -480,10 +298,10 @@ function MonthlyPackageRow({
                       <span className="min-w-0 flex-1 text-sm">
                         <span className="text-v2-fg">{item.name}</span>
                         <span className="ml-1.5 text-xs text-v2-fg-tertiary tabular-nums">
-                          {dayjs(item.date).tz(KST).format("MM/DD")}~ · {t.days(item.activeDays)}
+                          {dayjs(item.date).tz(KST).format("MM/DD")}~ · {t.days({ days: item.activeDays })}
                         </span>
                       </span>
-                      <IconButton icon={TrashIcon} label={t.delete(item.name)} onClick={() => onDelete(item.uid)} />
+                      <IconButton icon={TrashIcon} label={t.delete({ name: item.name })} onClick={() => onDelete(item.uid)} />
                     </li>
                   ))}
                 </ul>
@@ -602,7 +420,7 @@ export function IncomePlanPanel({
           label={t.apCharge}
           detail={
             options.consumption.apChargeCount > 0
-              ? t.apChargeSummary(options.consumption.apChargeCount, exceptionCount)
+              ? t.apChargeSummary({ times: options.consumption.apChargeCount, exceptions: exceptionCount })
               : t.off
           }
           actions={
@@ -766,7 +584,7 @@ function ApChargeDialog({
         </div>
       </div>
       <p className="text-xs text-v2-fg-secondary tabular-nums">
-        {t.dailySpend(calculateDailyApChargePyroxene(count))}
+        {t.dailySpend({ pyroxene: calculateDailyApChargePyroxene(count) })}
       </p>
       {options.consumption.apChargeExceptions.length > 0 ? (
         <section className="flex flex-col gap-1.5">
@@ -780,11 +598,11 @@ function ApChargeDialog({
                   className="flex items-center gap-2 rounded-md bg-v2-inset py-1 pr-1 pl-3 text-sm"
                 >
                   <span className="min-w-0 flex-1 tabular-nums">
-                    {period} · {t.everyDay(exception.count)}
+                    {period} · {t.everyDay({ times: exception.count })}
                   </span>
                   <IconButton
                     icon={TrashIcon}
-                    label={t.deleteException(period)}
+                    label={t.deleteException({ period })}
                     onClick={() => onRemoveException(exception.uid)}
                   />
                 </li>
@@ -910,7 +728,7 @@ export function AddIncomeDialog({
   return (
     <PlannerDialog
       open={open}
-      title={t.addTitle(tab ? tabNames[tab] : "")}
+      title={t.addTitle({ name: tab ? tabNames[tab] : "" })}
       onClose={onClose}
       footer={
         <>
@@ -951,7 +769,7 @@ export function AddIncomeDialog({
                 </div>
               </div>
               <p className="text-xs text-v2-fg-tertiary tabular-nums">
-                {t.monthlyEffect(buy.quantity * buy.monthlyCount)}
+                {t.monthlyEffect({ pyroxene: buy.quantity * buy.monthlyCount })}
               </p>
             </div>
           ) : null}
@@ -962,8 +780,8 @@ export function AddIncomeDialog({
           <SegmentedChoice
             label={t.packageType}
             options={[
-              { value: "full" as const, label: t.fullPackage(PYROXENE_MONTHLY_PACKAGE_CONFIG.full.oneTime) },
-              { value: "half" as const, label: t.halfPackage(PYROXENE_MONTHLY_PACKAGE_CONFIG.half.oneTime) },
+              { value: "full" as const, label: t.fullPackage({ pyroxene: PYROXENE_MONTHLY_PACKAGE_CONFIG.full.oneTime }) },
+              { value: "half" as const, label: t.halfPackage({ pyroxene: PYROXENE_MONTHLY_PACKAGE_CONFIG.half.oneTime }) },
             ]}
             value={monthly.type}
             onChange={(type) => setMonthly((v) => ({ ...v, type }))}
@@ -985,7 +803,7 @@ export function AddIncomeDialog({
       ) : null}
       {tab === "ap" ? (
         <>
-          <p className="text-sm text-v2-fg-secondary">{t.apPackageReward(PYROXENE_AP_PACKAGE_CONFIG.oneTime)}</p>
+          <p className="text-sm text-v2-fg-secondary">{t.apPackageReward({ pyroxene: PYROXENE_AP_PACKAGE_CONFIG.oneTime })}</p>
           <PackageStartInput
             durationDays={PYROXENE_AP_PACKAGE_CONFIG.repurchaseIntervalDays}
             value={ap.startDate}
@@ -1080,7 +898,7 @@ function BuyPresetPicker({ value, onChange }: { value: number; onChange: (quanti
                 v2FocusRing,
               )}
             >
-              <span className="text-sm font-semibold tabular-nums">{t.quantity(preset.quantity)}</span>
+              <span className="text-sm font-semibold tabular-nums">{t.quantity({ pyroxene: preset.quantity })}</span>
               <span className="text-xs opacity-80 tabular-nums">
                 {pyroxeneBuyPriceText(preset.price, language)}
                 {preset.limited ? t.limited : ""}
@@ -1148,7 +966,7 @@ function PackageStartInput({
             </div>
           </div>
           <p className="text-xs text-v2-fg-tertiary tabular-nums">
-            {t.countedFrom(dayjs(value).tz(KST).format("MM/DD"))}
+            {t.countedFrom({ date: dayjs(value).tz(KST).format("MM/DD") })}
           </p>
         </div>
       )}

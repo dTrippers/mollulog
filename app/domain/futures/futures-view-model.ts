@@ -14,8 +14,8 @@ import {
 import type { EventType, RaidType } from "~/models/content.d";
 import { SHOW_LINK_CONTENT_TYPES, SHOW_LINK_RAID_TYPES } from "~/models/content-rules";
 import type { ContentFilterState } from "./content-filter-state";
-import { defineMessages } from "~/lib/messages";
 import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/futures/futures-view-model";
 
 // Favorite counts from this value on are shown in 만 units, such as 1.2만, and as 12K in English.
 const FAVORITE_COUNT_MAN_THRESHOLD = 10000;
@@ -26,40 +26,6 @@ const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 export function formatThousands(value: number): string {
   return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
-
-const messages = defineMessages({
-  ko: {
-    completedState: ", 모집 완료",
-    favoritedState: ", 내 관심 등록",
-    favorite: (state: string) => `관심 학생${state}`,
-    favoriteWithCount: (_count: number, countText: string, state: string) => `관심 학생 ${countText}명${state}`,
-    weekdays: { sun: "일", mon: "월", tue: "화", wed: "수", thu: "목", fri: "금", sat: "토" },
-    today: "오늘",
-    daysAfter: (days: number) => `${days}일 후`,
-    recruitmentEnded: "모집 종료",
-    recruitmentRange: (range: string) => `모집 기간 · ${range}`,
-    undecided: "미정",
-    addedFrom: (start: string) => `${start} 추가`,
-    releasedFrom: (start: string) => `${start} 공개`,
-    from: (start: string) => `${start}부터`,
-  },
-  en: {
-    completedState: ", recruited",
-    favoritedState: ", in your favorites",
-    favorite: (state: string) => `Favorite student${state}`,
-    favoriteWithCount: (count: number, countText: string, state: string) =>
-      `Favorited by ${countText} ${count === 1 ? "Sensei" : "Senseis"}${state}`,
-    weekdays: { sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat" },
-    today: "Today",
-    daysAfter: (days: number) => (days === 1 ? "In 1 day" : `In ${days} days`),
-    recruitmentEnded: "Recruitment ended",
-    recruitmentRange: (range: string) => `Recruitment · ${range}`,
-    undecided: "TBD",
-    addedFrom: (start: string) => `${start} update`,
-    releasedFrom: (start: string) => `${start} release`,
-    from: (start: string) => `From ${start}`,
-  },
-});
 
 export function formatFavoriteCount(count: number, language: SiteLanguage = DEFAULT_SITE_LANGUAGE): string {
   if (count < FAVORITE_COUNT_MAN_THRESHOLD) return formatThousands(count);
@@ -100,14 +66,14 @@ export function getFavoriteLabelState({
       visible: personalCompleted || personalFavorited,
       icon,
       countText: null,
-      accessibleName: t.favorite(stateText),
+      accessibleName: t.favorite({ state: stateText }),
     };
   }
   return {
     visible: personalCompleted || count > 0,
     icon,
     countText: count > 0 ? formatFavoriteCount(count, language) : null,
-    accessibleName: t.favoriteWithCount(count, formatThousands(count), stateText),
+    accessibleName: t.favoriteWithCount({ count, countText: formatThousands(count), state: stateText }),
   };
 }
 
@@ -248,7 +214,7 @@ export function getDayDividerParts(
   const days = dayDifference(now, since, timeZone);
   return {
     dateText: `${formatInstant(since, { timeZone, format: "MM/DD" })} (${getWeekdayLabel(since, timeZone, language)})`,
-    relativeText: days <= 0 ? t.today : t.daysAfter(days),
+    relativeText: days <= 0 ? t.today : t.daysAfter({ days }),
   };
 }
 
@@ -291,7 +257,7 @@ export function getCautionText(
     return messages[language].recruitmentEnded;
   }
   if (specialCase.kind === "caution-period") {
-    return messages[language].recruitmentRange(specialCase.range);
+    return messages[language].recruitmentRange({ range: specialCase.range });
   }
   return null;
 }
@@ -414,8 +380,8 @@ export function formatOpenEndedStart(
   language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
 ): string {
   const t = messages[language];
-  if (contentType === "ko_voice") return t.addedFrom(startLabel);
-  return isStoryContentType(contentType) ? t.releasedFrom(startLabel) : t.from(startLabel);
+  if (contentType === "ko_voice") return t.addedFrom({ start: startLabel });
+  return isStoryContentType(contentType) ? t.releasedFrom({ start: startLabel }) : t.from({ start: startLabel });
 }
 
 // The period of a content or a list row, as both the timeline and the list show it. Open-ended dates (no end, or

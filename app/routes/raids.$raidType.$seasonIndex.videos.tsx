@@ -15,8 +15,8 @@ import { canClearWithRecruitedTiers } from "~/domain/raid-formation";
 import { buildRaidPartyStudentMap, type PartySlotView } from "~/domain/raid-party";
 import { getFilterableRaidDifficulties, getRaidDifficultyScoreRange, parseDifficulty } from "~/domain/raid-score";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/raid-season/videos";
 import { getRaidDefenseTypeSetByQuery } from "~/models/raid";
 import { getKoreanRaidScheduleByTypeAndSeason } from "~/models/raid-season.server";
 import { getRaidVideoParties, parseVideoSort, RAID_VIDEOS_PAGE_SIZE } from "~/models/raid-videos";
@@ -33,33 +33,6 @@ import { useRaidVideosFeed } from "./raids.$raidType.$seasonIndex._components/us
 const FILTER_PANEL_ID = "raid-videos-filter";
 // The guide links beside the title, as buttons like every other cross-screen action on the season pages.
 const headerLinkClassName = v2ButtonClassName({ variant: "secondary", size: "sm" });
-
-const messages = defineMessages({
-  ko: {
-    filterAndSort: "필터 및 정렬",
-    filter: "필터",
-    title: "수집 영상",
-    guides: "공략/택틱 영상 →",
-    youtube: "YouTube 검색",
-    classifiedNote: "편성 정보는 자동 분류되어 정확하지 않을 수 있어요.",
-    exactMatch: (count: number) => `${count.toLocaleString()}개 파티가 모두 일치하는 영상`,
-    clearExact: "정확한 편성 해제",
-    noExactVideos: "이 편성의 공략 영상이 없어요",
-    noTeamVideos: "편성 정보가 있는 공략 영상이 없어요",
-  },
-  en: {
-    filterAndSort: "Filters and Sort",
-    filter: "Filters",
-    title: "Collected Videos",
-    guides: "Strategies & Videos →",
-    youtube: "Search YouTube",
-    classifiedNote: "Team details are detected automatically and may be inaccurate.",
-    exactMatch: (count: number) => (count === 1 ? "Videos matching this team" : `Videos matching all ${count} teams`),
-    clearExact: "Clear exact teams",
-    noExactVideos: "There are no raid videos for this comp.",
-    noTeamVideos: "There are no raid videos with team details.",
-  },
-});
 
 function createErrorResponse(message: string, status: number) {
   return new Response(JSON.stringify({ error: { message } }), {
@@ -260,7 +233,7 @@ export default function RaidVideos() {
         {exactParties.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             <RemovableChip
-              label={text.exactMatch(exactParties.length)}
+              label={text.exactMatch({ count: exactParties.length })}
               ariaLabel={text.clearExact}
               onRemove={() =>
                 setSearchParams(

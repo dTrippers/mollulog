@@ -18,68 +18,11 @@ import { gameNameLang } from "~/domain/event-shop/game-name";
 import { resourceCountLabel } from "~/domain/event-shop/utils";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/event-shop/shop-items-section";
 import { CurrencyIcon, formatCount, ShopSection, ShopSectionHeader } from "./shop-ui";
 
 type ShopItem = EventShopPlanContext["shopResources"][number];
-
-const messages = defineMessages({
-  ko: {
-    favorite: "관심 학생",
-    title: "상점 아이템",
-    maxAll: "모두 최대",
-    reset: "초기화",
-    currencies: "상점 결제 재화",
-    owned: (count: number) => `보유 ${formatCount(count)}`,
-    dailyReset: (limit: number) => `매일 초기화 · 하루 ${formatCount(limit)}회`,
-    dailyResetUnlimited: "매일 초기화 · 하루 제한 없음",
-    noLimitShort: "제한 없음",
-    noLimit: "구매 제한 없음",
-    limit: (count: number) => `최대 ${formatCount(count)}회`,
-    dailyQuantity: "하루 구매량",
-    days: "구매 일수",
-    dailyQuantityLabel: (name: string) => `${name} 하루 구매량`,
-    daysLabel: (name: string) => `${name} 구매 일수`,
-    quantityLabel: (name: string) => `${name} 구매량`,
-    noPrice: "가격 정보 없음",
-    nextTier: "다음 단계",
-    upTo: (count: number) => `${formatCount(count)}회째까지`,
-    from: (count: number) => `${formatCount(count)}회째부터`,
-    between: (start: number, end: number) => `${formatCount(start)}~${formatCount(end)}회째`,
-    total: (count: number) => `합계 ${formatCount(count)}회`,
-    showStudents: (name: string) => `${name} 상호작용 학생 보기`,
-    studentsOf: (name: string) => `${name} 상호작용 학생`,
-    students: "상호작용 학생",
-  },
-  en: {
-    favorite: "Favorite",
-    title: "Shop Items",
-    maxAll: "Max all",
-    reset: "Reset",
-    currencies: "Shop currencies",
-    owned: (count: number) => `Owned ${formatCount(count)}`,
-    dailyReset: (limit: number) => `Daily reset · ${formatCount(limit)} per day`,
-    dailyResetUnlimited: "Daily reset · no daily limit",
-    noLimitShort: "No limit",
-    noLimit: "No purchase limit",
-    limit: (count: number) => `Max ${formatCount(count)}`,
-    dailyQuantity: "Per Day",
-    days: "Days",
-    dailyQuantityLabel: (name: string) => `${name}: quantity per day`,
-    daysLabel: (name: string) => `${name}: days of purchase`,
-    quantityLabel: (name: string) => `${name}: quantity`,
-    noPrice: "No price data",
-    nextTier: "Next price tier",
-    upTo: (count: number) => `up to ${formatCount(count)}`,
-    from: (count: number) => `${formatCount(count)}+`,
-    between: (start: number, end: number) => `${formatCount(start)}–${formatCount(end)}`,
-    total: (count: number) => `Total ${formatCount(count)}`,
-    showStudents: (name: string) => `Show students who interact with ${name}`,
-    studentsOf: (name: string) => `Students who interact with ${name}`,
-    students: "Interacting Students",
-  },
-});
 
 // Under 40rem of section width (the `items` container), tiles use the compact layout: a centered icon and a stepper
 // without the min and max ends.
@@ -204,7 +147,8 @@ function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanConte
         tooltip
       />
     );
-  const ownedLine = owned !== undefined && owned !== 0 ? <span className="tabular-nums">{t.owned(owned)}</span> : null;
+  const ownedLine =
+    owned !== undefined && owned !== 0 ? <span className="tabular-nums">{t.owned({ count: owned })}</span> : null;
 
   return (
     <article
@@ -229,14 +173,14 @@ function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanConte
         >
           <ItemPrice item={item} />
           {daily ? (
-            <span>{item.shopAmount === null ? t.dailyResetUnlimited : t.dailyReset(item.shopAmount)}</span>
+            <span>{item.shopAmount === null ? t.dailyResetUnlimited : t.dailyReset({ limit: item.shopAmount })}</span>
           ) : item.shopAmount === null ? (
             <span>
               <span className={`@min-[40rem]/items:hidden`}>{t.noLimitShort}</span>
               <span className={`hidden @min-[40rem]/items:inline`}>{t.noLimit}</span>
             </span>
           ) : (
-            <span className="tabular-nums">{t.limit(item.shopAmount)}</span>
+            <span className="tabular-nums">{t.limit({ count: item.shopAmount })}</span>
           )}
           {ownedLine}
         </div>
@@ -245,14 +189,14 @@ function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanConte
         <div className="mt-auto flex flex-col gap-1.5 text-xs text-v2-fg-secondary">
           <DailyStepper
             label={t.dailyQuantity}
-            ariaLabel={t.dailyQuantityLabel(name)}
+            ariaLabel={t.dailyQuantityLabel({ name })}
             value={quantity}
             max={maxQuantity}
             onChange={(value) => plan.actions.updateItemQuantity(item.uid, value)}
           />
           <DailyStepper
             label={t.days}
-            ariaLabel={t.daysLabel(name)}
+            ariaLabel={t.daysLabel({ name })}
             value={days}
             max={maxDays}
             onChange={(value) => plan.actions.updateItemPurchaseDay(item.uid, value)}
@@ -263,7 +207,7 @@ function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanConte
         <div className="mt-auto flex flex-col gap-1.5">
           <NumberInput
             grouped
-            aria-label={t.quantityLabel(name)}
+            aria-label={t.quantityLabel({ name })}
             value={quantity}
             min={0}
             max={maxQuantity}
@@ -383,10 +327,10 @@ function TierSummary({ item, total }: { item: ShopItem; total: number }) {
     );
     const range =
       index === 0 && end !== null
-        ? t.upTo(end)
+        ? t.upTo({ count: end })
         : end === null || index === tiers.length - 1
-          ? t.from(start)
-          : t.between(start, end);
+          ? t.from({ count: start })
+          : t.between({ start, end });
     return (
       <span key={tier.tierIndex} className="inline-flex items-center gap-1 whitespace-nowrap">
         ·{icon}
@@ -396,7 +340,7 @@ function TierSummary({ item, total }: { item: ShopItem; total: number }) {
   });
   return (
     <p className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs leading-4 text-v2-fg-tertiary tabular-nums">
-      <span>{t.total(total)}</span>
+      <span>{t.total({ count: total })}</span>
       {parts}
     </p>
   );
@@ -420,7 +364,7 @@ function FurnitureThumb({
       <button
         ref={triggerRef}
         type="button"
-        aria-label={t.showStudents(item.resource.name)}
+        aria-label={t.showStudents({ name: item.resource.name })}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -439,7 +383,7 @@ function FurnitureThumb({
       </button>
       <Popover
         open={open}
-        label={t.studentsOf(item.resource.name)}
+        label={t.studentsOf({ name: item.resource.name })}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
         anchorRef={triggerRef}

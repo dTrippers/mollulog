@@ -26,14 +26,13 @@ import {
   type OAuthApplication,
 } from "~/models/mollulog-oauth";
 import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
-import {
-  applicationActionMessages,
-  applicationInputErrorsInEnglish,
-  applicationMessages,
+import { applicationInputErrorsInEnglish, 
 } from "./developers._components/developer-messages";
 import { OAUTH_GUIDE_ANCHOR } from "./developers._components/OAuthGuide";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { messages as applicationActionMessages } from "~/messages/developers/application-action";
+import { messages as applicationMessages } from "~/messages/developers/application";
 
 export const meta: MetaFunction = ({ matches }) => {
   const language = metaSiteLanguage(matches);
@@ -304,7 +303,7 @@ export default function DeveloperApplicationDetail() {
               ) : (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-sm text-v2-fg-secondary tabular-nums">{t.secretIssued(formatInstant(application.clientSecretIssuedAt, { timeZone: displayTimeZone }))}</span>
+                    <span className="text-sm text-v2-fg-secondary tabular-nums">{t.secretIssued({ date: formatInstant(application.clientSecretIssuedAt, { timeZone: displayTimeZone }) })}</span>
                     <Button
                       id="application-rotate-trigger"
                       type="button"
@@ -369,7 +368,7 @@ export default function DeveloperApplicationDetail() {
                   return (
                     <li key={id} className="flex min-w-0 items-start gap-2">
                       <div className="min-w-0 flex-1">
-                        <label htmlFor={`application-redirect-uri-${index}`} className="sr-only">{t.redirectUriLabel(index + 1)}</label>
+                        <label htmlFor={`application-redirect-uri-${index}`} className="sr-only">{t.redirectUriLabel({ number: index + 1 })}</label>
                         <input
                           id={`application-redirect-uri-${index}`}
                           name="redirectUris"
@@ -388,7 +387,7 @@ export default function DeveloperApplicationDetail() {
                       </div>
                       <IconButton
                         icon={XMarkIcon}
-                        label={t.removeRedirectUri(index + 1)}
+                        label={t.removeRedirectUri({ number: index + 1 })}
                         disabled={redirectUris.length <= 1 || isSubmitting}
                         onClick={() => setRedirectUris((currentUris) => currentUris.filter((row) => row.id !== id))}
                       />

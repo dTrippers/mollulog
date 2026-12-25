@@ -23,12 +23,12 @@ import { getRecruitmentPeriodNoticeKind } from "~/domain/recruitment-period-noti
 import { formatInstant, isInstantAfter, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { GameTextLanguage } from "~/lib/game-text";
 import { conjunctionParticle } from "~/lib/korean";
-import { defineMessages } from "~/lib/messages";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { DEFAULT_OPEN_GRAPH_IMAGE_URL, localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/event-detail/overview";
 import { getNestedContentComments } from "~/models/content.server";
 import { getEventMetadata, getEventMinigameType } from "~/models/event-content";
 import {
@@ -56,102 +56,6 @@ import type { EventLayoutContext } from "./events.$uid._components/event-screens
 import { type EventShopPortalData, getEventShopPortalData } from "./events.$uid._components/event-shop-availability";
 import { RecruitmentStackGuide } from "./events.$uid._components/RecruitmentStackGuide";
 import { EventShopPicker } from "./events.$uid._components/shop/EventShopPicker";
-
-const messages = defineMessages({
-  ko: {
-    recruitStudents: "모집 학생",
-    recruitmentFailed: "모집 정보를 불러오지 못했어요",
-    retry: "다시 시도",
-    noRecruitStudents: "이 이벤트에는 모집 학생이 없어요",
-    pickupStudents: "픽업 대상 학생",
-    pickupRoundBefore: "",
-    pickupRoundAfter: "차 픽업 · ",
-    nonPickupStudents: "픽업 외 모집 가능",
-    noPickupLabel: "픽업 불가",
-    noPickupNotice: "아래 학생은 ‘픽뚫’로만 모집할 수 있고, 모집 포인트(천장)로는 교환할 수 없어요",
-    selectEvent: "이벤트 선택",
-    eventMenu: "이벤트 메뉴",
-    period: "모집 기간",
-    periodEnded: " · 끝났어요",
-    endsBefore: (days: number) => `이벤트보다 ${days}일 먼저 끝나요`,
-    endsAfter: (days: number) => `이벤트보다 ${days}일 늦게 끝나요`,
-    differentStart: "이벤트와 시작일이 달라요",
-    method: "모집 방식",
-    fes: "페스",
-    fesRate: "★3 확률 6%",
-    methodTitle: (label: string) => `${label} 모집`,
-    fesTitle: "페스 모집",
-    fesDescription: "★3 학생 모집 확률이 6%로 상승해요. 단, 픽업 확률은 유지돼요.",
-    archive: "아카이브",
-    archiveDescription:
-      "아래 학생 중 한 명을 지정하여 픽업 모집할 수 있어요. 대상 학생들은 이후 모집에서 등장하지 않아요. 모집 포인트(천장)는 만료되지 않고 무기한 유지돼요.",
-    recollect: "리콜렉트",
-    recollectDescription:
-      "아래 학생 중 한 명을 지정하여 픽업 모집할 수 있어요. 대상 학생들은 이후 페스 모집에서 등장하지 않아요.",
-    encore: "앙코르",
-    encoreDescription:
-      "아래 학생 중 한 명을 지정하여 픽업 모집할 수 있어요. 대상 학생들은 이후 한정 픽업을 진행하지 않아요.",
-    freeRecruitment: "무료 모집",
-    freePullsAfter: (_count: number) => "회 무료",
-    sharedPoints: "천장 공유",
-    sharedPointsBefore: "모집 포인트를 ",
-    sharedPointsAfter: " 같이 써요",
-    premiumDash: "프리미엄 대시",
-    daysAfter: "일간",
-    premiumDashBefore: "이벤트 시작일(",
-    premiumDashAfter: ")과 블루 아카이브 최초 가입일 중 늦은 날부터",
-    noCarryOverLabel: "이월 불가",
-    noCarryOverNotice: "남은 무료 모집 횟수는 다음 모집으로 넘어가지 않아요",
-    metaFallbackTitle: "이벤트 정보",
-  },
-  en: {
-    recruitStudents: "Recruitable Students",
-    recruitmentFailed: "Couldn't load the recruitment details.",
-    retry: "Try again",
-    noRecruitStudents: "This event has no students to recruit.",
-    pickupStudents: "Pick-Up Students",
-    pickupRoundBefore: "Pick-Up ",
-    pickupRoundAfter: " · ",
-    nonPickupStudents: "Non-Pick-Up Students",
-    noPickupLabel: "No Pick-Up",
-    noPickupNotice:
-      "You can only get the students below as off-banner pulls, and you can't claim them with Recruitment Points (pity).",
-    selectEvent: "Select Event",
-    eventMenu: "Event menu",
-    period: "Period",
-    periodEnded: " · Ended",
-    endsBefore: (days: number) => `Ends ${days} ${days === 1 ? "day" : "days"} before the event`,
-    endsAfter: (days: number) => `Ends ${days} ${days === 1 ? "day" : "days"} after the event`,
-    differentStart: "Starts on a different day from the event",
-    method: "Type",
-    fes: "Fest",
-    fesRate: "★3 rate 6%",
-    methodTitle: (label: string) => `${label} Recruitment`,
-    fesTitle: "Fest Recruitment",
-    fesDescription: "The ★3 student rate rises to 6%. The Pick-Up rate stays the same.",
-    archive: "Archive",
-    archiveDescription:
-      "Choose one of the students below as your Pick-Up. These students no longer appear in other recruitments. You earn Archive Points, which never expire.",
-    recollect: "Recollection",
-    recollectDescription:
-      "Choose one of the students below as your Pick-Up. These students no longer appear in later Fest Recruitments.",
-    encore: "Encore",
-    encoreDescription:
-      "Choose one of the students below as your Pick-Up. These students will not get another Unique Pick-Up.",
-    freeRecruitment: "Free Pulls",
-    freePullsAfter: (count: number) => ` free ${count === 1 ? "pull" : "pulls"}`,
-    sharedPoints: "Shared Pity",
-    sharedPointsBefore: "Recruitment Points are shared with ",
-    sharedPointsAfter: "",
-    premiumDash: "Premium Dash",
-    daysAfter: " days",
-    premiumDashBefore: "From the event start (",
-    premiumDashAfter: ") or your first Blue Archive sign-up, whichever is later",
-    noCarryOverLabel: "No Carry-Over",
-    noCarryOverNotice: "Unused free pulls don't carry over to the next recruitment.",
-    metaFallbackTitle: "Event Info",
-  },
-});
 
 export const loader = async ({ params, context, request }: LoaderFunctionArgs) => {
   const timelineUid = params.uid;
@@ -627,7 +531,7 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
     const days = calendarDayDifference(period.endAt, eventContent.until, timeZone);
     periodNote = (
       <span className="text-xs text-v2-warning">
-        {days > 0 ? text.endsBefore(days) : days < 0 ? text.endsAfter(-days) : text.differentStart}
+        {days > 0 ? text.endsBefore({ days }) : days < 0 ? text.endsAfter({ days: -days }) : text.differentStart}
       </span>
     );
   }
@@ -668,7 +572,7 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
               <FactPill tone="neutral">{text[method]}</FactPill>
               <HintChip
                 variant="info"
-                label={text.methodTitle(text[method])}
+                label={text.methodTitle({ label: text[method] })}
                 description={text[`${method}Description`]}
               />
             </span>
@@ -684,7 +588,7 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
       detail: (
         <FactPill tone="perk">
           {data.freeRecruitmentPulls}
-          {text.freePullsAfter(data.freeRecruitmentPulls)}
+          {text.freePullsAfter({ count: data.freeRecruitmentPulls })}
         </FactPill>
       ),
     });

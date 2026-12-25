@@ -1,29 +1,10 @@
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/home/home-skeleton";
 import { HomeSection } from "./HomePrimitives";
 
 // The loading state keeps the page's structure: each section title is real, and its blocks are placeholders of the same
 // shapes as the loaded blocks. The whole state is hidden from assistive technology.
-
-const messages = defineMessages({
-  ko: {
-    events: "이벤트",
-    recruitment: "학생 모집",
-    raids: "레이드",
-    content: "그 외 컨텐츠",
-    birthdays: "다가오는 생일",
-    news: "몰루로그 소식",
-  },
-  en: {
-    events: "Events",
-    recruitment: "Student Recruitment",
-    raids: "Raids",
-    content: "Other Content",
-    birthdays: "Upcoming Birthdays",
-    news: "MolluLog News",
-  },
-});
 
 // The label row of a tile: the label, then the chip at the right.
 function LabelRowSkeleton({ labelClassName, chipClassName }: { labelClassName: string; chipClassName: string }) {

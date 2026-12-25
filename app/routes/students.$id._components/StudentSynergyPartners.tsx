@@ -7,8 +7,8 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import type { StudentAnalysisSynergyPartner } from "~/lib/ranks/student-analysis";
+import { messages } from "~/messages/student-detail/student-synergy-partners";
 import { formatTierLabel } from "./raidTierVisual";
 
 type StudentSynergyPartnersProps = {
@@ -21,25 +21,6 @@ type StudentSynergyPartnersProps = {
   recruitedStudentTiers: Record<string, number>;
   className?: string;
 };
-
-const messages = defineMessages({
-  ko: {
-    title: "함께 쓰는 학생",
-    retry: "다시 시도",
-    failed: "분석 정보를 불러오지 못했어요",
-    together: (count: number) => `함께 출전 ${count.toLocaleString()}회`,
-    myStudent: "내 학생",
-    notRecruited: "미모집",
-  },
-  en: {
-    title: "Used Together",
-    retry: "Try again",
-    failed: "Couldn't load the analysis.",
-    together: (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "time" : "times"}`,
-    myStudent: "My student:",
-    notRecruited: "not recruited",
-  },
-});
 
 const percentFormatters = {
   ko: new Intl.NumberFormat("ko-KR", { style: "percent", maximumFractionDigits: 1 }),
@@ -85,7 +66,7 @@ export default function StudentSynergyPartners({ partners, loading, failed = fal
                     <span className="min-w-0">
                       <span lang={student.nameLang} className="block truncate text-sm leading-[1.43] font-medium text-v2-fg underline decoration-transparent group-hover:decoration-current v2-interaction-transition">{student.name}</span>
                       <span className={`block ${language === "en" ? "" : "truncate "}text-xs leading-[1.43] text-v2-fg-tertiary`}>
-                        {t.together(partner.coCount)}{signedIn ? <> · {t.myStudent} {tier === null ? <span>{t.notRecruited}</span> : <span>{formatTierLabel(tier, language)}</span>}</> : null}
+                        {t.together({ count: partner.coCount })}{signedIn ? <> · {t.myStudent} {tier === null ? <span>{t.notRecruited}</span> : <span>{formatTierLabel(tier, language)}</span>}</> : null}
                       </span>
                     </span>
                     <span className="text-right text-sm leading-[1.43] font-semibold text-v2-fg tabular-nums">{percentFormatters[language].format(partner.coRate)}</span>

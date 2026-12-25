@@ -8,6 +8,7 @@ import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
 import { gameTerms } from "~/locales";
+import { messages as studentsMessages } from "~/messages/recruited-students/students";
 import {
   ATTACK_OPTIONS,
   DEFENSE_OPTIONS,
@@ -17,7 +18,6 @@ import {
   type StudentsFilterState,
   TACTIC_ROLE_OPTIONS,
 } from "./students-filter";
-import { studentsMessages } from "./students-messages";
 
 type ListKey = "attackTypes" | "defenseTypes" | "roles" | "tacticRoles" | "positions";
 

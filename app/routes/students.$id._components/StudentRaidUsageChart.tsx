@@ -5,9 +5,9 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { Defense } from "~/graphql/graphql";
 import type { UtcIsoString } from "~/lib/date-time";
 import type { RaidStatistics } from "~/lib/ranks/stats";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/student-detail/student-raid-usage-chart";
 import type { RaidScheduleListItem } from "~/models/raid";
 import { formatTierLabel, TIER_COLORS } from "./raidTierVisual";
 import { buildStudentRaidUsageChartData, getRaidDetailPath, type StudentRaidUsageDefenseFilter } from "./StudentRaidUsageChartModel";
@@ -20,35 +20,6 @@ type StudentRaidUsageChartProps = {
   statistics: RaidStatistics[];
   title?: string | null;
 };
-
-const messages = defineMessages({
-  ko: {
-    all: "전체",
-    title: "역대 편성 횟수",
-    empty: "표시할 총력전/대결전 통계가 없어요",
-    label: "역대 편성 통계",
-    defenseType: "방어 타입",
-    chartLabel: "총력전·대결전 시즌별 편성 횟수 차트",
-    legend: "성급 범례",
-    caption: "총력전·대결전 시즌별 편성 횟수",
-    season: "시즌",
-    own: "모집",
-    assist: "조력",
-  },
-  en: {
-    all: "All",
-    title: "Entries by Season",
-    empty: "No Total Assault or Grand Assault stats to show.",
-    label: "Usage History",
-    defenseType: "Defense Type",
-    chartLabel: "Chart of entries in each Total Assault and Grand Assault season",
-    legend: "Star level legend",
-    caption: "Entries in each Total Assault and Grand Assault season",
-    season: "Season",
-    own: "Own",
-    assist: "Assist",
-  },
-});
 
 const DEFENSE_FILTER_TYPES = [Defense.Light, Defense.Heavy, Defense.Special, Defense.Elastic] as const;
 

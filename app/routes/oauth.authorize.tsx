@@ -27,7 +27,7 @@ import { isEnglishSiteOpen } from "~/lib/english-site";
 import { metaSiteLanguage, socialMeta } from "~/lib/seo";
 import { isKoreanLanguageTag, localizedPath, parseSiteAddress } from "~/lib/site-language";
 import { getApiScopeText } from "~/locales/api-scope-messages";
-import { oauthConsentMessages as messages } from "~/messages/oauth-consent";
+import { messages } from "~/messages/developers/oauth-consent";
 import {
   getActiveOAuthGrant,
   getOAuthApplicationForClient,

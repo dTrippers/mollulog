@@ -1,45 +1,24 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, jest } from "@jest/globals";
 import type { MetaDescriptor } from "react-router";
-import { feedMessages } from "~/components/v2/features/feed/feed-messages";
 import { getGuideCarryOverRows, getGuideRateGroups } from "~/domain/recruitment-guide";
 import { formatEpisodeRange, formatMainStoryChapterTitle, formatStoryVolumeTitle } from "~/domain/story";
 import { ENGLISH_SITE_PATHS } from "~/lib/site-language";
-import {
-  boxGachaMessages,
-  cardFlipMessages,
-  cardGameMessages,
-  jankenMessages,
-  roadPuzzleMessages,
-  treasureHuntMessages,
-} from "~/locales/event-shop-messages";
-import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
+import { boxGachaMessages, cardGameMessages } from "~/locales/event-shop-messages";
 import { meta as homeMeta } from "~/routes/_index";
-import { userLayoutMessages } from "~/routes/$username._components/user-layout-messages";
 import { meta as profileMeta } from "~/routes/$username._index";
-import { profileMessages } from "~/routes/$username._index._components/profile-messages";
 import { meta as friendsMeta } from "~/routes/$username.friends";
-import { friendMessages } from "~/routes/$username.friends._components/friend-messages";
 import { meta as favoritesMeta } from "~/routes/$username.futures";
-import { favoriteMessages } from "~/routes/$username.futures._components/favorite-messages";
 import { meta as pickupsMeta } from "~/routes/$username.pickups._index";
 import { meta as raidRecordsMeta } from "~/routes/$username.raids._index";
 import { meta as recruitedStudentsMeta } from "~/routes/$username.students";
-import { studentsMessages } from "~/routes/$username.students._components/students-messages";
 import { meta as pickupEditorMeta } from "~/routes/$username_.pickups.edit.$id";
 import { meta as raidRecordMeta } from "~/routes/$username_.raids.$id";
 import { meta as raidRecordEditMeta } from "~/routes/$username_.raids.$id_.edit";
 import { meta as raidRecordNewMeta } from "~/routes/$username_.raids.new";
 import { meta as raidRecordTableMeta } from "~/routes/$username_.raids.table";
-import {
-  apiKeyActionMessages,
-  apiKeyMessages,
-  applicationActionMessages,
-  applicationInputErrorsInEnglish,
-  applicationMessages,
-  developerHomeMessages,
-  developerNavigationMessages,
-  permissionTableMessages,
-} from "~/routes/developers._components/developer-messages";
+import { applicationInputErrorsInEnglish } from "~/routes/developers._components/developer-messages";
 import { meta as developersMeta } from "~/routes/developers._index";
 import { meta as developerApplicationsMeta } from "~/routes/developers.applications._index";
 import { meta as developerApplicationDetailMeta } from "~/routes/developers.applications.$uid";
@@ -50,7 +29,6 @@ import { meta as eventsMeta } from "~/routes/events._index";
 import { eventScreenMeta } from "~/routes/events.$uid._components/event-screen-meta";
 import { meta as simulatorMeta } from "~/routes/events.$uid.recruitment-simulator";
 import { meta as furnitureMeta } from "~/routes/furniture";
-import { furnitureMessages } from "~/routes/furniture._components/furniture-messages";
 import { meta as futuresMeta } from "~/routes/futures";
 import { getGuideStages } from "~/routes/guide._components/guide-content";
 import { getRecruitmentGuideQuestions } from "~/routes/guide._components/recruitment-guide-content";
@@ -61,7 +39,6 @@ import { meta as plannerMeta } from "~/routes/planner";
 import { meta as plannerImportMeta } from "~/routes/planner_.import";
 import { meta as raidPortalMeta } from "~/routes/raids._index";
 import { meta as raidSeasonMeta } from "~/routes/raids.$raidType.$seasonIndex";
-import { storyMessages } from "~/routes/story._components/story-messages";
 import { meta as storyGroupMeta } from "~/routes/story.group";
 import { meta as storyMainMeta } from "~/routes/story.main";
 import { meta as storyMiniMeta } from "~/routes/story.mini";
@@ -424,31 +401,15 @@ describe("English screens", () => {
   });
 
   it("writes no Korean in the English messages", () => {
-    for (const messages of [
-      storyMessages.en,
-      furnitureMessages.en,
-      recruitmentSimulatorMessages.en,
-      boxGachaMessages.en,
-      cardFlipMessages.en,
-      cardGameMessages.en,
-      jankenMessages.en,
-      roadPuzzleMessages.en,
-      treasureHuntMessages.en,
-      userLayoutMessages.en,
-      profileMessages.en,
-      friendMessages.en,
-      favoriteMessages.en,
-      studentsMessages.en,
-      feedMessages.en,
-      developerNavigationMessages.en,
-      developerHomeMessages.en,
-      permissionTableMessages.en,
-      apiKeyMessages.en,
-      apiKeyActionMessages.en,
-      applicationMessages.en,
-      applicationActionMessages.en,
-      applicationInputErrorsInEnglish,
-    ]) {
+    const directory = join(process.cwd(), "messages/en");
+    const files = readdirSync(directory);
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const groups = JSON.parse(readFileSync(join(directory, file), "utf8"));
+      for (const text of texts(groups)) expect(text).not.toMatch(HANGUL);
+    }
+    // The guide of the card game takes the facts of the event, so its text stays in code.
+    for (const messages of [boxGachaMessages.en, cardGameMessages.en, applicationInputErrorsInEnglish]) {
       for (const text of texts(messages)) expect(text).not.toMatch(HANGUL);
     }
     for (const content of [

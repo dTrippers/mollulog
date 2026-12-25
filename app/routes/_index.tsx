@@ -7,17 +7,10 @@ import { V2Page } from "~/components/v2/layout/V2Page";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { DEFAULT_TIME_ZONE, normalizeTimeZone, nowUtcIso } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
-import {
-  DEFAULT_OPEN_GRAPH_IMAGE_URL,
-  HOME_DESCRIPTION,
-  HOME_TITLE,
-  localizedPageLinks,
-  metaSiteLanguage,
-  socialMeta,
-} from "~/lib/seo";
+import { DEFAULT_OPEN_GRAPH_IMAGE_URL, localizedPageLinks, metaSiteLanguage, socialMeta } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/home/page";
 import { createEnglishNameReader } from "~/models/english-content-namer";
 import { getCommunityFeedPage } from "~/models/community.server";
 import { getUserFavoritedStudents } from "~/models/favorite-students";
@@ -39,21 +32,6 @@ import { HomeAccountLeftNotice, HomeHeader } from "./_index._components/HomeHead
 import { HomeMain } from "./_index._components/HomeMain";
 import { HomeAsideSkeleton, HomeMainSkeleton } from "./_index._components/HomeSkeleton";
 import { type HomeViewerData, useHomeViewerState } from "./_index._components/home-viewer-state";
-
-const messages = defineMessages({
-  ko: {
-    metaTitle: HOME_TITLE,
-    metaDescription: HOME_DESCRIPTION,
-    feedTitle: "최근 피드",
-    youtubeTitle: "공식 유튜브 최근 영상",
-  },
-  en: {
-    metaTitle: "MolluLog - Blue Archive Content Forecast and Tools",
-    metaDescription: "Check Blue Archive content and plan ahead with a range of tools.",
-    feedTitle: "Recent Feed",
-    youtubeTitle: "Latest Official YouTube Videos",
-  },
-});
 
 export const meta: MetaFunction = ({ location, matches }) => {
   const language = metaSiteLanguage(matches);

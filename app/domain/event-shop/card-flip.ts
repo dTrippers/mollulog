@@ -7,7 +7,7 @@ import type {
   RewardItem,
 } from "~/domain/event-shop";
 import type { SiteLanguage } from "~/lib/site-language";
-import { cardFlipMessages } from "~/locales/event-shop-messages";
+import { messages as cardFlipMessages } from "~/messages/event-minigames/card-flip";
 import { buildResourceBreakdownLines, type ResourceBreakdownLines } from "./calculations/resource-breakdown-lines";
 import type { ItemBreakdownResult } from "./calculations/types";
 import { resourceCountLabel } from "./utils";
@@ -86,11 +86,11 @@ export function cardFlipCardAccessibleName(card: CardFlipCard, language: SiteLan
   }
   const rarity = card.rarity === 1 || card.rarity === 2 || card.rarity === 3 || card.rarity === 4 ? card.rarity : null;
   if (rarity) {
-    identity.push(t.rarityName(t.rarity[rarity].text));
+    identity.push(t.rarityName({ rarity: t.rarity[rarity].text }));
   }
 
   const rewards = card.rewards.map(({ resourceName, quantity }) =>
-    resourceName ? t.rewardAmount(resourceName, quantity) : t.rewardQuantity(quantity),
+    resourceName ? t.rewardAmount({ name: resourceName, quantity }) : t.rewardQuantity({ quantity }),
   );
   return `${identity.length > 0 ? `${identity.join(", ")}, ` : ""}${rewards.join(", ")}`;
 }

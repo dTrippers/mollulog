@@ -18,66 +18,15 @@ import { TextArea } from "~/components/v2/primitives/TextArea";
 import { TextInput } from "~/components/v2/primitives/TextInput";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { rememberPendingAuthEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { DEFAULT_SITE_LANGUAGE, localizedPath, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/account/page";
 import { createSenseiWithAuthIdentity, getSenseiByAuthIdentity } from "~/models/auth-identity";
 import { deletePendingSenseiRegistration, getPendingSenseiRegistration } from "~/models/pending-sensei-registration";
 import { getProfileStudents } from "~/models/profile-students";
 import { getSenseiById, getSenseiByUsername } from "~/models/sensei";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
-
-const messages = defineMessages({
-  ko: {
-    title: "선생님 등록",
-    description: "프로필 정보는 다른 사람에게 표시돼요",
-    username: "닉네임",
-    usernameHint: "4~20글자의 영숫자 및 _ 기호",
-    usernamePlaceholder: "닉네임 입력",
-    profileStudent: "프로필 학생",
-    profileStudentPlaceholder: "프로필 학생 선택",
-    friendCode: "친구 코드",
-    friendCodeHint: "8자리 영문자",
-    friendCodePlaceholder: "[소셜] > [친구] > [ID 카드]에서 확인",
-    bio: "자기소개",
-    bioHint: "100글자까지",
-    bioPlaceholder: "자기소개 입력",
-    submit: "선생님 등록하기",
-    submitting: "등록 중...",
-    invalidUsername: "4~20글자의 영숫자 및 _ 기호만 사용할 수 있어요.",
-    takenUsername: "이미 사용 중인 닉네임이에요.",
-    longBio: "100글자 이하로 작성해주세요.",
-    invalidFriendCode: "친구 코드는 알파벳 8글자예요.",
-    failed: "선생님 등록에 실패했어요.",
-    linkedAccount: "이미 다른 계정에 연결된 로그인 계정이에요.",
-    unavailableDiscord: "이미 연결된 Discord 계정이 있거나 사용할 수 없는 Discord 계정이에요.",
-  },
-  en: {
-    title: "Sensei Registration",
-    description: "Other people can see your profile information.",
-    username: "Username",
-    usernameHint: "4–20 letters, numbers, or underscores",
-    usernamePlaceholder: "Enter a username",
-    profileStudent: "Profile Student",
-    profileStudentPlaceholder: "Select a profile student",
-    friendCode: "Friend Code",
-    friendCodeHint: "8 letters",
-    friendCodePlaceholder: "Find it on your in-game ID Card",
-    bio: "Bio",
-    bioHint: "Up to 100 characters",
-    bioPlaceholder: "Tell others about yourself",
-    submit: "Register",
-    submitting: "Registering...",
-    invalidUsername: "Use 4–20 letters, numbers, or underscores.",
-    takenUsername: "That username is already taken.",
-    longBio: "Keep your bio to 100 characters or fewer.",
-    invalidFriendCode: "A friend code is 8 letters.",
-    failed: "Couldn't complete your registration.",
-    linkedAccount: "This sign-in account is already connected to another account.",
-    unavailableDiscord: "This Discord account is already connected or can't be used.",
-  },
-});
 
 export const meta: MetaFunction = ({ matches }) => {
   const language = metaSiteLanguage(matches);

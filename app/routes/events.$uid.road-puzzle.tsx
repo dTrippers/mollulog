@@ -2,7 +2,7 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
 import { RoadPuzzleViewerPage } from "~/components/features/events/road-puzzle/RoadPuzzleViewerPage";
 import { parseSiteAddress } from "~/lib/site-language";
-import { roadPuzzleMessages } from "~/locales/event-shop-messages";
+import { messages as roadPuzzleMessages } from "~/messages/event-minigames/road-puzzle";
 import { getEventMetadata, getEventMinigameType, getEventShopContentForMetadata } from "~/models/event-content";
 import { eventScreenMeta } from "./events.$uid._components/event-screen-meta";
 

@@ -1,26 +1,10 @@
 import type { ActionFunctionArgs } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { defineMessages } from "~/lib/messages";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/comments/opinion-errors";
 import { updateSensei } from "~/models/sensei";
 
 type RecruitmentOpinionSettingResponse = { ok: true; hideRecruitmentOpinions: boolean } | { ok: false; error: string };
-
-// The setting is saved from the page of either language, and the failure is shown on it.
-const messages = defineMessages({
-  ko: {
-    signinRequired: "로그인이 필요해요.",
-    badRequest: "잘못된 요청이에요.",
-    invalidValue: "설정 값이 올바르지 않아요.",
-    saveFailed: "설정을 저장하지 못했어요.",
-  },
-  en: {
-    signinRequired: "Please sign in.",
-    badRequest: "That request wasn't valid.",
-    invalidValue: "The setting value isn't valid.",
-    saveFailed: "Couldn't save the setting.",
-  },
-});
 
 export async function action({ request, context }: ActionFunctionArgs) {
   const { env, ctx } = context.cloudflare;

@@ -7,7 +7,6 @@ import { raidSeasonPagePath } from "~/domain/raid";
 import type { Defense } from "~/graphql/graphql";
 import { formatInstantPeriod, type UtcIsoString } from "~/lib/date-time";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { bossImageUrl } from "~/models/assets";
@@ -18,6 +17,7 @@ import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transiti
 import { SortControl } from "~/components/v2/primitives/SortControl";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/student-detail/student-raid-record-list";
 import { formatUsagePercent } from "./formatUsagePercent";
 import { formatTierKey, TIER_COLORS } from "./raidTierVisual";
 
@@ -45,39 +45,6 @@ export type StudentRaidRecord = {
 type RecordMode = "all" | "own" | "assist";
 export type StudentFormLabel = { uid: string; name: string; tacticRole: TacticRole };
 
-const messages = defineMessages({
-  ko: {
-    title: "총력전/대결전 상세 기록",
-    empty: "100회를 초과해 편성된 총력전/대결전 정보가 없어요",
-    collapse: "접기",
-    showMore: "더 보기",
-    form: "폼",
-    formNumber: (number: number) => `폼 ${number}`,
-    currentForm: " 현재 폼",
-    mode: "집계 대상",
-    all: "전체",
-    own: "모집",
-    assist: "조력",
-    weapon: (level: number) => `고유 ${level}`,
-    people: (count: string) => `${count}명`,
-  },
-  en: {
-    title: "Total Assault and Grand Assault Records",
-    empty: "No Total Assault or Grand Assault seasons with more than 100 entries.",
-    collapse: "Show less",
-    showMore: "Show more",
-    form: "Form",
-    formNumber: (number: number) => `Form ${number}`,
-    currentForm: ", current form",
-    mode: "Entries counted",
-    all: "All",
-    own: "Own",
-    assist: "Assist",
-    weapon: (level: number) => `Exclusive Weapon ${level}`,
-    people: (count: string) => count,
-  },
-});
-
 export function buildFormUsageItems({
   forms,
   usage,
@@ -96,7 +63,7 @@ export function buildFormUsageItems({
   // Forms with the same name and role are numbered as the form switch numbers them.
   const labelOf = (form: StudentFormLabel, index: number) => {
     if (!sameName) return form.name;
-    return new Set(forms.map(roleOf)).size === forms.length ? roleOf(form) : messages[language].formNumber(index + 1);
+    return new Set(forms.map(roleOf)).size === forms.length ? roleOf(form) : messages[language].formNumber({ number: index + 1 });
   };
   const usageByStudentUid = new Map(usage.map((item) => [item.studentUid, item]));
   const usedForms = forms.flatMap((form, index) => {
@@ -257,12 +224,12 @@ function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid
         {Array.from({ length: maxTier - 2 }, (_, index) => maxTier - index).map((tier) => (
           <div key={tier} className="grid grid-cols-[2.25rem_minmax(0,1fr)_3.75rem] items-center gap-x-2">
             <dt className="inline-flex items-center gap-1 text-v2-fg">
-              {tier > 5 ? <span role="img" aria-label={t.weapon(tier - 5)} className="inline-flex items-center gap-1"><img src="/icons/exclusive_weapon.png" alt="" className="size-3.5" /><span aria-hidden="true">{tier - 5}</span></span> : <span>★{tier}</span>}
+              {tier > 5 ? <span role="img" aria-label={t.weapon({ level: tier - 5 })} className="inline-flex items-center gap-1"><img src="/icons/exclusive_weapon.png" alt="" className="size-3.5" /><span aria-hidden="true">{tier - 5}</span></span> : <span>★{tier}</span>}
             </dt>
             <dd className="h-1.5 overflow-hidden rounded-full bg-v2-inset">
               <span className="block h-full rounded-full" style={{ width: `${((tierCounts.get(tier) ?? 0) / maxCount) * 100}%`, backgroundColor: TIER_COLORS[formatTierKey(tier)] }} />
             </dd>
-            <dd className="whitespace-nowrap text-right text-v2-fg-secondary tabular-nums">{t.people((tierCounts.get(tier) ?? 0).toLocaleString(NUMBER_LOCALES[language]))}</dd>
+            <dd className="whitespace-nowrap text-right text-v2-fg-secondary tabular-nums">{t.people({ count: (tierCounts.get(tier) ?? 0).toLocaleString(NUMBER_LOCALES[language]) })}</dd>
           </div>
         ))}
       </dl>

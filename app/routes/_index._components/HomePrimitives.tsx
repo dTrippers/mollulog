@@ -5,11 +5,9 @@ import { Button } from "~/components/v2/primitives/Button";
 import { LiveDot } from "~/components/v2/primitives/LiveDot";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { HomeTimeChip as HomeTimeChipValue } from "~/domain/home-portal";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/home/home-primitives";
 import { formatHomeTimeChip } from "./home-format";
-
-const messages = defineMessages({ ko: { retry: "다시 시도" }, en: { retry: "Try again" } });
 
 // From md up, a main column narrower than 720px writes the names inside banners and tiles one step smaller. The main
 // column is the `home-main` container; section titles keep their size.

@@ -3,10 +3,8 @@ import { Link } from "react-router";
 import { UntranslatedPageNotice } from "~/components/v2/layout/UntranslatedPageNotice";
 import { PageTitleText } from "~/components/v2/layout/untranslated-page-title";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-
-const messages = defineMessages({ ko: { back: "상위 페이지로 이동" }, en: { back: "Go back" } });
+import { messages } from "~/messages/common/title";
 
 type TitleProps = {
   text: string;

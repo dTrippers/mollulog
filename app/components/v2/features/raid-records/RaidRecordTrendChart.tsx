@@ -8,8 +8,8 @@ import {
   raidRankTierBands,
 } from "~/domain/raid-record";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/raid-records/raid-record-trend-chart";
 import { RAID_RANK_TIER_LABEL, RaidRankTierBadge, rankStatusLabel } from "./RaidRecordBits";
 import { formatRaidRank, formatRaidScore, raidRecordTypeLabel } from "./raid-record-format";
 
@@ -27,27 +27,6 @@ export type RaidRecordTrendPoint = {
   rank: number;
   rankStatus: RaidRecordRankStatus;
 };
-
-const messages = defineMessages({
-  ko: {
-    title: "순위 추이",
-    caption: "시즌별 순위",
-    season: "시즌",
-    rank: "순위",
-    score: "점수",
-    tierBounds: "트로피 기준 순위",
-    tierBound: (tier: string, rank: string) => `${tier} ${rank}까지`,
-  },
-  en: {
-    title: "Rank Trend",
-    caption: "Ranks by season",
-    season: "Season",
-    rank: "Rank",
-    score: "Score",
-    tierBounds: "Trophy Cutoffs",
-    tierBound: (tier: string, rank: string) => `${tier} down to ${rank}`,
-  },
-});
 
 // The list shows the chart once this many records have a rank.
 export const RAID_RECORD_TREND_MIN_POINTS = 3;
@@ -99,7 +78,10 @@ export function formatRankTick(value: number): string {
 export function formatTierBounds(bands: RaidRankTierBands | null, language: SiteLanguage = "ko"): string {
   if (!bands) return "–";
   return TIER_LINES.map((tier) =>
-    messages[language].tierBound(RAID_RANK_TIER_LABEL[language][tier], formatRaidRank(bands[tier], language)),
+    messages[language].tierBound({
+      tier: RAID_RANK_TIER_LABEL[language][tier],
+      rank: formatRaidRank(bands[tier], language),
+    }),
   ).join(", ");
 }
 

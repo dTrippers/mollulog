@@ -2,9 +2,9 @@ import { type CSSProperties, type ReactNode, useId } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type RaidRecordSnapshotField, type RaidRecordUnit, raidRecordFieldName } from "~/domain/raid-record";
 import { STUDENT_GROWTH_EDIT_RANGES } from "~/domain/student-growth-edit";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-records/party-growth-table";
 import { useNumberInputFlowNavigation } from "../../primitives/use-number-input-flow-navigation";
 import { GrowthValueInput } from "../students/GrowthValueInput";
 import { RoundStudentImage } from "../students/RoundStudentImage";
@@ -68,31 +68,6 @@ const GROUPS: GrowthGroup[] = [
   },
 ];
 
-const messages = defineMessages({
-  ko: {
-    caption: (title: string) => `${title} 성장 정보`,
-    student: "학생",
-    assist: "조력자",
-    required: "필수",
-    changed: "모집한 학생 정보에서 수정한 값",
-    unknownStudent: "알 수 없는 학생",
-    none: "없음",
-    tierLabel: (name: string) => `${name} 성급`,
-    requiredTierLabel: (name: string) => `${name} 성급 (필수)`,
-  },
-  en: {
-    caption: (title: string) => `${title} growth values`,
-    student: "Student",
-    assist: "Assist",
-    required: "Required",
-    changed: "Changed from your Recruited Students values",
-    unknownStudent: "Unknown student",
-    none: "None",
-    tierLabel: (name: string) => `${name} Star Level`,
-    requiredTierLabel: (name: string) => `${name} Star Level (required)`,
-  },
-});
-
 const SKILL_FIELDS: ReadonlySet<RaidRecordSnapshotField> = new Set([
   "skillEx",
   "skillNormal",
@@ -141,7 +116,7 @@ function GrowthTableFrame({
   return (
     <div className="relative w-fit max-w-full min-w-0 overflow-x-auto">
       <table className="w-max border-separate border-spacing-0 text-sm">
-        <caption className="sr-only">{text.caption(title)}</caption>
+        <caption className="sr-only">{text.caption({ title })}</caption>
         <thead>
           <tr>
             <th scope="col" rowSpan={2} className={cn(headerCell, stickyColumn, "pr-1 pb-1.5 text-left align-bottom")}>
@@ -428,7 +403,7 @@ function GrowthFieldBox({
           return (
             <div key={cell.field} className={cn("min-w-0", isChanged && changedClassName)}>
               <TierInput
-                label={tierRequired ? text.requiredTierLabel(row.name) : text.tierLabel(row.name)}
+                label={tierRequired ? text.requiredTierLabel({ name: row.name }) : text.tierLabel({ name: row.name })}
                 value={value}
                 initialTier={row.student?.initialTier ?? 1}
                 min={range.min}

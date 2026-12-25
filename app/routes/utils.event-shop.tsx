@@ -4,15 +4,10 @@ import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getEventShopDestinationPath, selectEventShopDestination } from "~/domain/event-shop-destination";
 import { nowUtcIso } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { messages } from "~/messages/event-shop/page";
 import { getShopAvailableEvents } from "~/models/event-content";
 import { EventShopEmptyState } from "./utils.event-shop._components/EventShopEmptyState";
-
-const messages = defineMessages({
-  ko: { title: "이벤트 상점 계산기" },
-  en: { title: "Event Shop Calculator" },
-});
 
 export const loader = async ({ context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;

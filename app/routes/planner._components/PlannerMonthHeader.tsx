@@ -10,34 +10,11 @@ import { Link } from "react-router";
 import { Button } from "~/components/primitives";
 import { GuestPlannerLegacyConflictCallout } from "~/components/features/futures";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages as plannerCalendarMessages } from "~/messages/planner/planner-calendar";
+import { messages } from "~/messages/planner/planner-month-header";
 import type { PlannerForecastStatus } from "./PlannerCalendarWeek";
-import { plannerCalendarMessages } from "./planner-calendar-messages";
 import { PlannerPlanLegend } from "./PlannerPlanMarks";
-
-const messages = defineMessages({
-  ko: {
-    previousMonth: "이전 달",
-    nextMonth: "다음 달",
-    needsCheckCount: (total: number) => `확인 필요 ${total}개`,
-    needsCheck: "확인 필요",
-    calculating: "예상 재화 계산 중",
-    enterResources: "보유 재화 입력 필요 · 입력하기",
-    unavailableDetail: "예상 재화 변동을 계산할 수 없어요. 입력을 확인하거나 다시 시도해주세요.",
-    unavailable: "예상 재화 계산 실패",
-  },
-  en: {
-    previousMonth: "Previous month",
-    nextMonth: "Next month",
-    needsCheckCount: (total: number) => `${total} ${total === 1 ? "notice" : "notices"} to check`,
-    needsCheck: "Notices",
-    calculating: "Calculating…",
-    enterResources: "Enter resources",
-    unavailableDetail: "Couldn't calculate the expected changes. Check what you entered or try again.",
-    unavailable: "Calculation failed",
-  },
-});
 
 const WEEKDAYS: Record<SiteLanguage, string[]> = {
   ko: ["월", "화", "수", "목", "금", "토", "일"],
@@ -93,7 +70,7 @@ export default function PlannerMonthHeader({
         {noticeCount > 0 ? (
           <Popover className="relative ml-auto shrink-0">
             <PopoverButton
-              aria-label={t.needsCheckCount(noticeCount)}
+              aria-label={t.needsCheckCount({ total: noticeCount })}
               className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-background px-1.5 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 max-[380px]:gap-0.5 max-[380px]:px-1 max-[380px]:text-[11px]"
             >
               <ExclamationTriangleIcon aria-hidden="true" className="size-4 shrink-0 text-amber-600 dark:text-amber-300" />

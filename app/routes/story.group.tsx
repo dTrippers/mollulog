@@ -10,10 +10,10 @@ import { nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages as storyMessages } from "~/messages/story/story";
 import { type GroupStoryListItem, type GroupStoryPersonalStatus, getGroupStoryList } from "~/views/stories.server";
 import { GroupStoryBlock, GroupStorySkeleton } from "./story._components/GroupStoryBlock";
 import { StoryEmptyState, StoryListReveal, StoryLoadFailure } from "./story._components/StoryParts";
-import { storyMessages } from "./story._components/story-messages";
 import { storyScreenMeta } from "./story._components/story-screens";
 
 export const meta: MetaFunction = (args) => storyScreenMeta("group", args);

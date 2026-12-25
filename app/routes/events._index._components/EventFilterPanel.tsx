@@ -1,23 +1,8 @@
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { Switch } from "~/components/v2/primitives/Switch";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/events/event-filter-panel";
 import type { EventFilterState } from "~/views/event-list-filter";
-
-const messages = defineMessages({
-  ko: {
-    onlyUpcoming: "다가오는 이벤트만 보기",
-    searchHeading: "이름으로 찾기",
-    searchLabel: "이름으로 찾기",
-    searchPlaceholder: "이벤트 이름",
-  },
-  en: {
-    onlyUpcoming: "Upcoming Events Only",
-    searchHeading: "Search by Name",
-    searchLabel: "Search by name",
-    searchPlaceholder: "Event name",
-  },
-});
 
 // Filter panel body. The count line belongs to the PanelSheet that hosts this body.
 export function EventFilterPanel({

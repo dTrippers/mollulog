@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
-import { furnitureMessages } from "./furniture-messages";
+import { messages as furnitureMessages } from "~/messages/furniture/furniture";
 import { getFurnitureQuantityAriaDescription } from "./furniture-state";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -93,7 +93,7 @@ export function FurnitureQuantityField({
           onChange={(event) => onChange(event.currentTarget.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          aria-label={t.quantityLabel(furnitureName)}
+          aria-label={t.quantityLabel({ name: furnitureName })}
           aria-description={ariaDescription}
           aria-invalid={errorMessage ? true : undefined}
           className={cn(errorMessage && "bg-v2-danger-subtle pr-6 pl-1.5")}

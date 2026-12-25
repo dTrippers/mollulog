@@ -4,23 +4,12 @@ import { useLocation, useMatches } from "react-router";
 import { TooltipBubble } from "~/components/v2/primitives/Tooltip";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { isPageShareHidden } from "~/lib/page-share";
 import { sharePage } from "~/lib/page-share.client";
 import { shareableAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/layout/mobile-page-share-button";
 import { v2FocusRing } from "../styles";
-
-const messages = defineMessages({
-  ko: {
-    share: "공유하기",
-    copyResult: { copied: "링크를 복사했어요", copy_failed: "링크를 복사하지 못했어요" },
-  },
-  en: {
-    share: "Share",
-    copyResult: { copied: "Link copied", copy_failed: "Couldn't copy the link" },
-  },
-});
 
 type CopyResult = keyof typeof messages.ko.copyResult;
 

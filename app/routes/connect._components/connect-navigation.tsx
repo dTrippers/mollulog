@@ -8,8 +8,8 @@ import type { ScreenTabItem } from "~/components/v2/layout/ScreenTabs";
 import { ScreenNavigationFocusScope } from "~/components/v2/layout/screen-navigation-focus";
 import { V2Page } from "~/components/v2/layout/V2Page";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/data-connection/connect-navigation";
 
 export type ConnectScreen = "scanner" | "import" | "export" | "history";
 
@@ -19,27 +19,6 @@ const connectScreens = [
   { key: "export", link: "/connect/export", Icon: ArrowUpTrayIcon },
   { key: "history", link: "/data-history", Icon: ClockIcon },
 ] as const satisfies readonly { key: ConnectScreen; link: string; Icon: ScreenTabItem["Icon"] }[];
-
-const messages = defineMessages({
-  ko: {
-    aside: {
-      scanner: "게임 화면 인식기",
-      import: "데이터 가져오기",
-      export: "데이터 내보내기",
-      history: "데이터 변경 이력",
-    },
-    tabs: { scanner: "인식기", import: "가져오기", export: "내보내기", history: "변경 이력" },
-  },
-  en: {
-    aside: {
-      scanner: "Game Screen Scanner",
-      import: "Import Data",
-      export: "Export Data",
-      history: "Data Change History",
-    },
-    tabs: { scanner: "Scanner", import: "Import", export: "Export", history: "History" },
-  },
-});
 
 /**
  * The group's screens as navigation items. The Aside shows the full names, and the stacked tabs show the short ones.

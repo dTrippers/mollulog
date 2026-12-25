@@ -11,14 +11,15 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages as commentMessages } from "~/messages/comments/comment";
 import type { NestedComment } from "~/models/content";
 import { ActionMenu, type ActionMenuItem } from "../../primitives/ActionMenu";
 import { ForeignText } from "../../primitives/ForeignText";
 import { IconButton } from "../../primitives/IconButton";
-import { type CommentNoun, commentMessages } from "./comments-messages";
 import { SenseiAvatar } from "./SenseiAvatar";
 
-export type { CommentNoun };
+/** What an entry is called in its own labels: 댓글 in a feed post, 의견 on event and student pages. */
+export type CommentNoun = keyof typeof commentMessages.ko.entries;
 
 export type CommentItemProps = {
   comment: NestedComment;
@@ -144,7 +145,7 @@ export function CommentItem({
     >
       <Link
         to={`/@${username}`}
-        aria-label={t.profile(username)}
+        aria-label={t.profile({ username })}
         className="flex shrink-0 self-start rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
       >
         <SenseiAvatar

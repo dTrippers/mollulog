@@ -15,12 +15,12 @@ import type { GameText } from "~/lib/game-text";
 import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages as storyMessages } from "~/messages/story/story";
 import type { MainStoryVolume } from "~/models/main-story";
 import { getEnglishNamedKoreanMainStories, getKoreanMainStories } from "~/models/main-story.server";
 import { MainStoryReleaseOrder, MainStoryReleaseOrderSkeleton } from "./story._components/MainStoryReleaseOrder";
 import { MainStoryStoryOrder, MainStoryStoryOrderSkeleton } from "./story._components/MainStoryStoryOrder";
 import { StoryEmptyState, StoryListReveal, StoryLoadFailure } from "./story._components/StoryParts";
-import { storyMessages } from "./story._components/story-messages";
 import { storyScreenMeta } from "./story._components/story-screens";
 
 export const meta: MetaFunction = (args) => storyScreenMeta("main", args);

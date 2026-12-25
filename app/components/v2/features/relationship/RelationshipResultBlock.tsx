@@ -3,9 +3,9 @@ import { HeartIcon } from "@heroicons/react/24/solid";
 import { useEffect, useState } from "react";
 import type { RelationshipRequiredGift, RelationshipShortfallSummary } from "~/domain/relationship-gifts";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/relationship/relationship-result-block";
 import { Button } from "../../primitives/Button";
 import { ProgressBar } from "../../primitives/ProgressBar";
 import { Skeleton } from "../../primitives/Skeleton";
@@ -21,61 +21,6 @@ function requiredGiftImageUrl(gift: RelationshipRequiredGift): string {
   if (gift.favoriteLevel != null) return giftReactionImageUrl(gift.favoriteLevel);
   return gift.type === "schedule" ? SCHEDULE_ICON_URL : CAFE_ICON_URL;
 }
-
-const messages = defineMessages({
-  ko: {
-    reachedSummary: (rank: number, target: number, excess: string) =>
-      `도달 랭크 ${rank}, 목표 ${target}랭크 도달 완료, ${excess} EXP 초과`,
-    shortSummary: (rank: number, next: string, target: number, remaining: string) =>
-      `도달 랭크 ${rank}, ${next}, 목표 ${target}랭크까지 ${remaining} EXP 남음`,
-    nextRankSummary: (exp: string) => `다음 랭크까지 ${exp} EXP`,
-    highestRank: "최고 랭크",
-    loading: "계산 결과 불러오는 중",
-    result: "계산 결과",
-    failed: "선물 정보를 불러오지 못해 계산할 수 없어요.",
-    retry: "다시 시도",
-    reachedRank: "도달 랭크",
-    heart: "인연 하트",
-    beforeNextRankExp: "다음 랭크까지 ",
-    afterNextRankExp: "",
-    toTarget: (target: string) => `목표 ${target}랭크까지`,
-    reached: "도달 완료",
-    excess: (exp: string) => `${exp} EXP 초과`,
-    expLeft: "EXP 남음",
-    coveredLabel: "선물로 채운 EXP",
-    requiredGifts: "필요 선물",
-    onHold: "계산 보류",
-    preferenceLevel: (level: number) => ` 선호 ${level}단계`,
-    giftCount: (count: string) => `${count}개`,
-    visitCount: (count: string) => `${count}번`,
-  },
-  en: {
-    reachedSummary: (rank: number, target: number, excess: string) =>
-      `Reaches rank ${rank}. Target rank ${target} reached, ${excess} EXP over.`,
-    shortSummary: (rank: number, next: string, target: number, remaining: string) =>
-      `Reaches rank ${rank}, ${next}, ${remaining} EXP left to target rank ${target}.`,
-    nextRankSummary: (exp: string) => `${exp} EXP to the next rank`,
-    highestRank: "Highest rank",
-    loading: "Loading the result",
-    result: "Result",
-    failed: "Couldn't load gift data, so nothing can be calculated.",
-    retry: "Try again",
-    reachedRank: "Rank Reached",
-    heart: "Relationship heart",
-    beforeNextRankExp: "",
-    afterNextRankExp: " to next rank",
-    toTarget: (target: string) => `To Target Rank ${target}`,
-    reached: "Reached",
-    excess: (exp: string) => `${exp} EXP over`,
-    expLeft: "EXP Left",
-    coveredLabel: "EXP covered by gifts",
-    requiredGifts: "Gifts Needed",
-    onHold: "Calculation on hold",
-    preferenceLevel: (level: number) => `, gift reaction level ${level}`,
-    giftCount: (count: string) => `×${count}`,
-    visitCount: (count: string) => `×${count}`,
-  },
-});
 
 // The eight fixed ways to fill EXP are named in Korean in the game constants, which also key the cells.
 function requiredGiftName(gift: RelationshipRequiredGift, language: SiteLanguage): string {
@@ -109,13 +54,18 @@ export function RelationshipResultBlock({
   const t = messages[language];
   const summary = result
     ? result.reached
-      ? t.reachedSummary(result.expectedLevel, targetLevel ?? 0, formatNumber(result.excessExp))
-      : t.shortSummary(
-          result.expectedLevel,
-          result.nextRankExp == null ? t.highestRank : t.nextRankSummary(formatNumber(result.nextRankExp)),
-          targetLevel ?? 0,
-          formatNumber(result.remainingExp),
-        )
+      ? t.reachedSummary({
+          rank: result.expectedLevel,
+          target: targetLevel ?? 0,
+          excess: formatNumber(result.excessExp),
+        })
+      : t.shortSummary({
+          rank: result.expectedLevel,
+          next:
+            result.nextRankExp == null ? t.highestRank : t.nextRankSummary({ exp: formatNumber(result.nextRankExp) }),
+          target: targetLevel ?? 0,
+          remaining: formatNumber(result.remainingExp),
+        })
     : "";
   const [liveSummary, setLiveSummary] = useState("");
   useEffect(() => {
@@ -192,7 +142,7 @@ export function RelationshipResultBlock({
             </div>
             <div className="min-w-0">
               <p className="text-sm text-v2-fg-secondary">
-                {t.toTarget(targetLevel === null ? "-" : String(targetLevel))}
+                {t.toTarget({ target: targetLevel === null ? "-" : String(targetLevel) })}
               </p>
               {result.reached ? (
                 <>
@@ -201,7 +151,7 @@ export function RelationshipResultBlock({
                     {t.reached}
                   </p>
                   <p className="mt-2 text-sm tabular-nums text-v2-fg-secondary">
-                    {t.excess(formatNumber(result.excessExp))}
+                    {t.excess({ exp: formatNumber(result.excessExp) })}
                   </p>
                 </>
               ) : (
@@ -246,12 +196,14 @@ export function RelationshipResultBlock({
               <span className="text-xs text-v2-fg-secondary">
                 {requiredGiftName(gift, language)}
                 {gift.favoriteLevel != null ? (
-                  <span className="sr-only">{t.preferenceLevel(gift.favoriteLevel)}</span>
+                  <span className="sr-only">{t.preferenceLevel({ level: gift.favoriteLevel })}</span>
                 ) : null}
               </span>
               <span className="text-sm font-semibold tabular-nums text-v2-fg">
                 {result ? (
-                  (gift.type === "item" ? t.giftCount : t.visitCount)(formatNumber(result.reached ? 0 : gift.quantity))
+                  (gift.type === "item" ? t.giftCount : t.visitCount)({
+                    count: formatNumber(result.reached ? 0 : gift.quantity),
+                  })
                 ) : (
                   <span aria-hidden="true">-</span>
                 )}

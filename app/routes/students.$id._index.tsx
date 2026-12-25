@@ -26,10 +26,10 @@ import { isActionValidationError } from "~/lib/action-errors";
 import { isStudentNotFoundError } from "~/lib/baql/errors";
 import { toUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { fetchRaidStatisticsByStudent, type RaidStatistics } from "~/lib/ranks/stats";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/student-detail/overview";
 import { createEnglishNameReader } from "~/models/english-content-namer";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getStudentRecruitmentGroupUids } from "~/models/recruitment";
@@ -54,21 +54,6 @@ import { StudentRelationshipStorySection } from "./students.$id._components/Stud
 import StudentGradingChart from "./students.$id._components/StudentGradingChart";
 import { StudentKnowledgePopoverProvider } from "./students.$id._components/StudentKnowledgeAnnotations";
 import StudentRaidUsageChart from "./students.$id._components/StudentRaidUsageChart";
-
-const messages = defineMessages({
-  ko: {
-    reviewSummary: "학생 평가 요약",
-    allReviews: "전체 평가 보기",
-    history: "역대 편성 통계",
-    details: "상세 통계 보기",
-  },
-  en: {
-    reviewSummary: "Review Summary",
-    allReviews: "View all reviews",
-    history: "Usage History (JP Server)",
-    details: "View detailed stats",
-  },
-});
 
 /** The save errors of the English site, by what the visitor can do about them. */
 const ENGLISH_SAVE_ERRORS = {

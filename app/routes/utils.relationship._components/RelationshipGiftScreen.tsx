@@ -13,7 +13,6 @@ import {
 import { getRelationshipGiftQuantityBreakdown } from "~/domain/relationship-gifts";
 import { isStaleStudentStateActionResult, staleStudentStateMessage } from "~/domain/student-state-errors";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import {
   RelationshipGiftDetails,
   type RelationshipGiftSaveStatus,
@@ -24,42 +23,12 @@ import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb"
 import { MobileActionBar, PageMain, PanelSheet, type ScreenTabItem } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
+import { messages } from "~/messages/relationship/relationship-gift-screen";
 import type { AllStudentsFavoriteItems } from "~/models/resource";
 import type { AllFavoriteItemsLoad, RelationshipGiftSaveRequest } from "./relationship-types";
 import { getResourcePlannerItem, RelationshipAside } from "./RelationshipShell";
 
 export const RELATIONSHIP_GIFT_PANEL_ID = "relationship-gifts";
-
-const messages = defineMessages({
-  ko: {
-    resourcePlannerShort: "재화 플래너",
-    giftList: "선물 목록",
-    giftShort: "선물",
-    saveFailed: "저장하지 못했어요",
-    anotherGift: "다른 선물",
-    intro: "선물을 선호하는 학생을 확인하고 필요한 개수를 계산할 수 있어요",
-    chooseGift: "선물을 선택해 주세요",
-    chooseGiftDescription: "선호 학생과 입력 수량을 여기에서 확인할 수 있어요.",
-    loadingGifts: "선물 목록 불러오는 중",
-    loadingGiftData: "선물 정보 불러오는 중",
-    failed: "선물 정보를 불러오지 못했어요.",
-    retry: "다시 시도",
-  },
-  en: {
-    resourcePlannerShort: "Resources",
-    giftList: "Gifts",
-    giftShort: "Gifts",
-    saveFailed: "Couldn't save.",
-    anotherGift: "Change gift",
-    intro: "See which students like a gift and work out how many you need.",
-    chooseGift: "Choose a gift",
-    chooseGiftDescription: "The students who like it and the planned amounts show here.",
-    loadingGifts: "Loading gifts",
-    loadingGiftData: "Loading gift data",
-    failed: "Couldn't load gift data.",
-    retry: "Try again",
-  },
-});
 
 type GiftSaveTarget = { itemUid: string; favoriteLevel: number; studentUids: string[] };
 const giftSaveKey = (itemUid: string, favoriteLevel: number) => `${itemUid}:${favoriteLevel}`;

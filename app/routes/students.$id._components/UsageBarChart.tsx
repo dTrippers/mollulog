@@ -4,13 +4,8 @@ import { Button } from "~/components/v2/primitives/Button";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-
-const messages = defineMessages({
-  ko: { empty: "표시할 기록이 부족해요", failed: "분석 정보를 불러오지 못했어요", retry: "다시 시도" },
-  en: { empty: "Not enough entries to show.", failed: "Couldn't load the analysis.", retry: "Try again" },
-});
+import { messages } from "~/messages/student-detail/usage-bar-chart";
 
 type UsageChartCardProps = {
   title: string;

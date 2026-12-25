@@ -9,60 +9,13 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { resourceCountLabel } from "~/domain/event-shop/utils";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-import { roadPuzzleMessages } from "~/locales/event-shop-messages";
+import { messages as roadPuzzleMessages } from "~/messages/event-minigames/road-puzzle";
+import { messages } from "~/messages/event-shop/shop-stages-section";
 import { normalStages } from "./shop-model";
 import { formatCount, ShopSection, ShopSectionHeader } from "./shop-ui";
 
 type Stage = EventShopPlanContext["stages"][number];
-
-const sweeps = (count: number) => `${formatCount(count)} ${count === 1 ? "Sweep" : "Sweeps"}`;
-
-const messages = defineMessages({
-  ko: {
-    title: "스테이지 소탕",
-    firstClear: "초회 보상",
-    includeFirstClear: "초회 보상 포함",
-    stage: (index: string) => `스테이지 ${index}`,
-    requiredSweeps: "필요 소탕",
-    requiredSweepsShort: "필요 소탕",
-    extraSweeps: "추가 소탕",
-    runs: (count: number) => `${formatCount(count)}회`,
-    total: (runs: string) => `합계 ${runs}`,
-    totalRuns: (count: number) => `${formatCount(count)}회`,
-    disabledStages: (count: number) => `대상이 아닌 스테이지 ${formatCount(count)}개`,
-    useColumn: "대상",
-    stageColumn: "스테이지",
-    dropColumn: "드롭",
-    totalLabel: "합계",
-    enabledStages: (count: number) => `대상 스테이지 ${formatCount(count)}개`,
-    extraLabel: (index: string) => `스테이지 ${index} 추가 소탕`,
-    bonusName: (name: string) => `${name} 보너스`,
-  },
-  en: {
-    title: "Stage Sweeps",
-    firstClear: "First Clear",
-    includeFirstClear: "Include First-Clear Rewards",
-    stage: (index: string) => `Stage ${index}`,
-    requiredSweeps: "Required Sweeps",
-    // The card on a phone has no room for the full label beside its AP.
-    requiredSweepsShort: "Required",
-    extraSweeps: "Extra Sweeps",
-    // The label beside each number already says Sweeps.
-    runs: (count: number) => formatCount(count),
-    total: (runs: string) => `Total ${runs}`,
-    totalRuns: (count: number) => sweeps(count),
-    disabledStages: (count: number) => `${formatCount(count)} ${count === 1 ? "stage" : "stages"} not included`,
-    useColumn: "Use",
-    stageColumn: "Stage",
-    dropColumn: "Drops",
-    totalLabel: "Total",
-    enabledStages: (count: number) => `${formatCount(count)} ${count === 1 ? "stage" : "stages"} included`,
-    extraLabel: (index: string) => `Stage ${index}: extra sweeps`,
-    bonusName: (name: string) => `${name} (bonus)`,
-  },
-});
 
 export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
   const { stacked } = useV2Page();
@@ -103,7 +56,7 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
           {enabled.map((stage) => (
             <article
               key={stage.uid}
-              aria-label={t.stage(stage.index)}
+              aria-label={t.stage({ index: stage.index })}
               className="flex flex-col gap-3 rounded-lg bg-v2-surface p-3"
             >
               <div className="flex items-center justify-between gap-2">
@@ -113,7 +66,7 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
               <StageDrops plan={plan} stage={stage} />
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[0.8125rem] text-v2-fg-secondary tabular-nums">
-                  {t.requiredSweepsShort} <b className="font-bold text-v2-fg">{runsKnown ? t.runs(runsOf(stage)) : "—"}</b>
+                  {t.requiredSweepsShort} <b className="font-bold text-v2-fg">{runsKnown ? t.runs({ count: runsOf(stage) }) : "—"}</b>
                   {runsKnown ? ` · ${formatCount((runsOf(stage) + extraOf(stage)) * stage.entryAp)} AP` : null}
                 </p>
                 <ExtraRunsInput plan={plan} stage={stage} />
@@ -122,13 +75,13 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
           ))}
           {enabled.length > 0 ? (
             <div className="flex items-center justify-between px-0.5 text-[0.8125rem] font-semibold tabular-nums">
-              <span className="text-v2-fg">{t.total(runsKnown ? t.totalRuns(totalRuns + totalExtra) : "—")}</span>
+              <span className="text-v2-fg">{t.total({ runs: runsKnown ? t.totalRuns({ count: totalRuns + totalExtra }) : "—" })}</span>
               <span className="text-v2-ap">{runsKnown ? `${formatCount(totalAp)} AP` : "—"}</span>
             </div>
           ) : null}
           {disabled.length > 0 ? (
             <div className="rounded-lg bg-v2-surface p-3">
-              <p className="mb-1 text-xs text-v2-fg-tertiary">{t.disabledStages(disabled.length)}</p>
+              <p className="mb-1 text-xs text-v2-fg-tertiary">{t.disabledStages({ count: disabled.length })}</p>
               <ul className="flex flex-col">
                 {disabled.map((stage) => (
                   <li key={stage.uid} className="flex min-h-11 items-center justify-between gap-2">
@@ -184,7 +137,7 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
                       <StageDrops plan={plan} stage={stage} />
                     </td>
                     <td className="text-right font-bold tabular-nums text-v2-fg">
-                      {on && runsKnown ? t.runs(runs) : <span className="font-normal text-v2-fg-tertiary">—</span>}
+                      {on && runsKnown ? t.runs({ count: runs }) : <span className="font-normal text-v2-fg-tertiary">—</span>}
                     </td>
                     <td className="pl-4">{on ? <ExtraRunsInput plan={plan} stage={stage} /> : null}</td>
                     <td className="pr-3.5 text-right font-semibold tabular-nums text-v2-fg">
@@ -201,10 +154,10 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
             <tfoot>
               <tr className="h-[3.25rem] bg-v2-inset">
                 <td colSpan={3} className="rounded-bl-lg pl-3 text-v2-fg-tertiary">
-                  <b className="font-semibold text-v2-fg">{t.totalLabel}</b> · {t.enabledStages(enabled.length)}
+                  <b className="font-semibold text-v2-fg">{t.totalLabel}</b> · {t.enabledStages({ count: enabled.length })}
                 </td>
-                <td className="text-right font-bold tabular-nums text-v2-fg">{runsKnown ? t.runs(totalRuns) : "—"}</td>
-                <td className="pl-4 text-v2-fg-tertiary tabular-nums">{t.runs(totalExtra)}</td>
+                <td className="text-right font-bold tabular-nums text-v2-fg">{runsKnown ? t.runs({ count: totalRuns }) : "—"}</td>
+                <td className="pl-4 text-v2-fg-tertiary tabular-nums">{t.runs({ count: totalExtra })}</td>
                 <td className="rounded-br-lg pr-3.5 text-right font-bold tabular-nums text-v2-ap">
                   {runsKnown ? formatCount(totalAp) : "—"}
                 </td>
@@ -245,7 +198,7 @@ function StageSwitch({ plan, stage }: { plan: EventShopPlanContext; stage: Stage
       id={`stage-${stage.uid}`}
       checked={!!plan.state.enabledStages[stage.uid]}
       onCheckedChange={(checked) => plan.actions.toggleStage(stage.uid, checked)}
-      label={t.stage(stage.index)}
+      label={t.stage({ index: stage.index })}
       layout="inline"
       hideLabel
     />
@@ -258,7 +211,7 @@ function ExtraRunsInput({ plan, stage }: { plan: EventShopPlanContext; stage: St
   return (
     <NumberInput
       grouped
-      aria-label={t.extraLabel(stage.index)}
+      aria-label={t.extraLabel({ index: stage.index })}
       value={value}
       min={0}
       showMin={false}
@@ -303,7 +256,7 @@ function StageDrops({ plan, stage, compact = false }: { plan: EventShopPlanConte
           key={`bonus:${item.uid}:${amount}`}
           itemUid={item.uid}
           resourceType={item.resourceType ?? ResourceTypeEnum.Item}
-          name={t.bonusName(item.name)}
+          name={t.bonusName({ name: item.name })}
           imageUrl={item.imageUrl ?? undefined}
           rarity={item.rarity}
           size={size}

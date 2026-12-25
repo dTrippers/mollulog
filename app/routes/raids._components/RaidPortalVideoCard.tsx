@@ -3,40 +3,23 @@ import { splitVisibleStudentName } from "~/components/v2/features/students/split
 import { writtenTextLang } from "~/components/v2/features/raids/raid-text";
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raids/raid-portal-video-card";
 import { getRaidVideoParties, type RaidVideoItem, raidVideoScoreLabel } from "~/models/raid-videos";
 import type { RaidPortalStudent } from "~/views/raid-portal";
 
 // A party has four strikers and two specials; the two groups sit apart by a narrow gap.
 const STRIKER_SLOTS = 4;
 
-const messages = defineMessages({
-  ko: {
-    finalRank: (rank: number) => `최종 ${rank.toLocaleString("ko-KR")}위`,
-    bestRank: (rank: number) => `최고 ${rank.toLocaleString("ko-KR")}위`,
-    watch: (title: string) => `${title} 영상 보기`,
-    parties: (count: number) => `${count}파티`,
-    fullName: (name: string, variant: string) => `${name}(${variant})`,
-  },
-  en: {
-    finalRank: (rank: number) => `Final #${rank.toLocaleString("en-US")}`,
-    bestRank: (rank: number) => `Best #${rank.toLocaleString("en-US")}`,
-    watch: (title: string) => `Watch video: ${title}`,
-    parties: (count: number) => (count === 1 ? "1 team" : `${count} teams`),
-    fullName: (name: string, variant: string) => `${name} (${variant})`,
-  },
-});
-
 export function videoRankLabel(
   video: Pick<RaidVideoItem, "rankMatch" | "rankHint">,
   language: SiteLanguage = "ko",
 ): string | null {
   const t = messages[language];
-  if (video.rankMatch && video.rankMatch.finalRank > 0) return t.finalRank(video.rankMatch.finalRank);
-  if (video.rankHint && video.rankHint.rank > 0) return t.bestRank(video.rankHint.rank);
+  if (video.rankMatch && video.rankMatch.finalRank > 0) return t.finalRank({ rank: video.rankMatch.finalRank });
+  if (video.rankHint && video.rankHint.rank > 0) return t.bestRank({ rank: video.rankHint.rank });
   return null;
 }
 
@@ -87,7 +70,7 @@ export default function RaidPortalVideoCard({
       target="_blank"
       rel="noopener noreferrer"
       onClick={() => trackGoogleAnalyticsEventIfAllowed("raid_video_opened", { raid_type: raidType })}
-      aria-label={t.watch(video.title)}
+      aria-label={t.watch({ title: video.title })}
       className="group flex min-w-0 snap-start flex-col gap-1.5 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
     >
       <VideoThumbnail src={video.thumbnailUrl} rankLabel={rankLabel} />
@@ -100,7 +83,7 @@ export default function RaidPortalVideoCard({
         </span>
         {parties.length > 1 ? (
           <span className="shrink-0 text-[0.6875rem] text-v2-fg-tertiary tabular-nums">
-            {t.parties(parties.length)}
+            {t.parties({ count: parties.length })}
           </span>
         ) : null}
       </span>
@@ -122,7 +105,7 @@ export default function RaidPortalVideoCard({
                       fluid
                     />
                     <span className="sr-only" lang={student?.nameLanguage}>
-                      {variant ? t.fullName(name, variant) : name}
+                      {variant ? t.fullName({ name, variant }) : name}
                     </span>
                   </>
                 ) : (

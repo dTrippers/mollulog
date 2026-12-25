@@ -5,9 +5,9 @@ import { buildReleaseOrder, isUpcomingRelease } from "~/domain/story";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
 import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages as storyMessages } from "~/messages/story/story";
 import type { MainStoryVolume } from "~/models/main-story";
 import { StoryListBlock, StoryTitleText, UpcomingLabel } from "./StoryParts";
-import { storyMessages } from "./story-messages";
 
 // The release order view: every part by its date under its year, the date in the left column and 예정 at the row end.
 // The parts without a date come last under 예정, with an empty date cell.
@@ -31,7 +31,7 @@ export function MainStoryReleaseOrder({
   return (
     <div>
       {years.map((group, index) => {
-        const label = group.year === null ? t.upcoming : t.year(group.year);
+        const label = group.year === null ? t.upcoming : t.year({ year: group.year });
         return (
           <section key={group.year ?? "upcoming"} aria-label={label}>
             <h2 className={cn(yearHeadingClassName, "mb-2", index > 0 && "mt-5")}>{label}</h2>

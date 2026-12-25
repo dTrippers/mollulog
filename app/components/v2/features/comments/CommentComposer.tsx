@@ -11,9 +11,9 @@ import {
 } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages as commentMessages } from "~/messages/comments/comment";
 import { v2FocusRing } from "../../layout/styles";
 import { IconButton } from "../../primitives/IconButton";
-import { commentMessages } from "./comments-messages";
 
 export type CommentVisibility = "private" | "public";
 export type CommentDraft = { body: string; visibility: CommentVisibility };
@@ -161,7 +161,7 @@ export function CommentComposer({
             setVisibility(next);
             onDraftChange?.({ body, visibility: next });
           }}
-          aria-label={t.visibility(isPrivate ? t.onlyMe : t.everyone)}
+          aria-label={t.visibility({ value: isPrivate ? t.onlyMe : t.everyone })}
           title={nextVisibilityText}
           className={cn(
             "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg disabled:cursor-not-allowed disabled:text-v2-fg-disabled v2-interaction-transition",

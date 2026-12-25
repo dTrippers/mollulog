@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/resource-planner/inventory-tile-detail";
 import { getFixedBarInsets } from "../../primitives/Popover";
 import { getPopoverPosition } from "../../primitives/popover-position";
 import { getNeedSegmentLabel, type NeedCompositionSegmentKind, needSegmentFillClassName } from "./NeedCompositionBar";
@@ -28,26 +28,6 @@ export type InventoryTileDetailData = {
   ownedOnly: number | null;
   universal: { tier: number; cost: number } | null;
 };
-
-const messages = defineMessages({
-  ko: {
-    requiredOf: (count: string) => `필요 ${count}개 중`,
-    owned: "보유",
-    count: (count: string) => `${count}개`,
-    universalRate: (tier: number, cost: string, _cost: number) =>
-      `T${tier} 설계도 1개를 대체하려면 만능 설계도 ${cost}개가 필요해요.`,
-    universalUsed: (count: string, _count: number) => `만능 설계도 ${count}개 사용`,
-  },
-  en: {
-    requiredOf: (count: string) => `${count} needed`,
-    owned: "Owned",
-    count: (count: string) => count,
-    universalRate: (tier: number, cost: string, total: number) =>
-      `Replacing 1 T${tier} blueprint takes ${cost} General ${total === 1 ? "Blueprint" : "Blueprints"}.`,
-    universalUsed: (count: string, total: number) =>
-      `${count} General ${total === 1 ? "Blueprint" : "Blueprints"} used`,
-  },
-});
 
 function formatCount(value: number, language: SiteLanguage): string {
   return value.toLocaleString(NUMBER_LOCALES[language]);
@@ -127,7 +107,7 @@ export function InventoryTileDetail({
       </h4>
       {detail.required !== null ? (
         <p className="mt-0.5 text-xs text-v2-fg-tertiary tabular-nums">
-          {t.requiredOf(formatCount(detail.required, language))}
+          {t.requiredOf({ count: formatCount(detail.required, language) })}
         </p>
       ) : null}
       {detail.rows.length > 0 || detail.ownedOnly !== null ? (
@@ -140,7 +120,7 @@ export function InventoryTileDetail({
               <span className="text-xs whitespace-nowrap text-v2-fg-secondary">{t.owned}</span>
               <span />
               <span className="text-right text-xs font-semibold whitespace-nowrap tabular-nums">
-                {t.count(formatCount(detail.ownedOnly, language))}
+                {t.count({ count: formatCount(detail.ownedOnly, language) })}
               </span>
             </>
           ) : null}
@@ -148,7 +128,11 @@ export function InventoryTileDetail({
       ) : null}
       {detail.universal ? (
         <p className="mt-2.5 border-t border-v2-popover-divider pt-2 text-xs text-v2-fg-secondary">
-          {t.universalRate(detail.universal.tier, formatCount(detail.universal.cost, language), detail.universal.cost)}
+          {t.universalRate({
+            tier: detail.universal.tier,
+            cost: formatCount(detail.universal.cost, language),
+            total: detail.universal.cost,
+          })}
         </p>
       ) : null}
       {keyboardHint ? <p className="mt-2 text-[0.71875rem] text-v2-fg-tertiary">{keyboardHint}</p> : null}
@@ -177,11 +161,11 @@ function DetailRow({ row }: { row: InventoryTileDetailRow }) {
           row.amount === 0 ? "font-medium text-v2-fg-disabled" : "font-semibold",
         )}
       >
-        {t.count(formatCount(row.amount, language))}
+        {t.count({ count: formatCount(row.amount, language) })}
       </span>
       {row.universalUsed !== null ? (
         <span className="col-span-2 col-start-2 -mt-0.75 text-[0.6875rem] text-v2-fg-tertiary tabular-nums">
-          {t.universalUsed(formatCount(row.universalUsed, language), row.universalUsed)}
+          {t.universalUsed({ count: formatCount(row.universalUsed, language), total: row.universalUsed })}
         </span>
       ) : null}
     </>

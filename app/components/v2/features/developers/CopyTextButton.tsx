@@ -1,31 +1,11 @@
 import { CheckCircleIcon, ClipboardDocumentIcon } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/developers/copy-text-button";
 import { Button } from "../../primitives/Button";
 import { IconButton } from "../../primitives/IconButton";
 
 export type CopyStatus = "idle" | "copied" | "failed";
-
-// Korean names what is copied before the action, and English after it.
-const messages = defineMessages({
-  ko: {
-    copy: "복사하기",
-    copiedText: "복사됨",
-    copiedStatus: "복사됐어요",
-    failed: "복사하지 못했어요. 텍스트를 직접 선택해 복사해주세요.",
-    named: (context: string, label: string) => `${context} ${label}`,
-    namedCopied: (context: string) => `${context} 복사됐어요`,
-  },
-  en: {
-    copy: "Copy",
-    copiedText: "Copied",
-    copiedStatus: "Copied",
-    failed: "Couldn't copy. Select the text and copy it yourself.",
-    named: (context: string, label: string) => `${label} ${context}`,
-    namedCopied: (context: string) => `${context} copied`,
-  },
-});
 
 type CopyTextButtonProps = {
   value: string;
@@ -77,10 +57,10 @@ export function CopyTextButton({
   const iconLabel =
     status === "copied"
       ? accessibleContext
-        ? t.namedCopied(accessibleContext)
+        ? t.namedCopied({ context: accessibleContext })
         : t.copiedStatus
       : accessibleContext
-        ? t.named(accessibleContext, actionLabel)
+        ? t.named({ context: accessibleContext, label: actionLabel })
         : actionLabel;
   // The spoken name of a text button reads the context on the side of the action that the language puts it.
   const context = accessibleContext ? (

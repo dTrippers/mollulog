@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages as screenNavigationMessages } from "~/messages/layout/screen-navigation";
 import { useScreenNavigationFocus } from "./screen-navigation-focus";
 import type { ScreenTabItem } from "./screen-navigation-item";
 import { ScreenNavigationItemRenderer } from "./screen-navigation-item";
-import { screenNavigationMessages } from "./screen-navigation-messages";
 
 export type { ScreenTabItem } from "./screen-navigation-item";
 

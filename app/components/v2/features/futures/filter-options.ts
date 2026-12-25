@@ -1,6 +1,6 @@
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import type { EventType, RaidType } from "~/models/content.d";
-import { futuresMessages } from "./futures-messages";
 
 export type FilterChipOption = {
   label: string;

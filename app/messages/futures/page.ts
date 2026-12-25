@@ -1,0 +1,34 @@
+// Written by scripts/build-messages.mjs from "page" in messages/*/futures.json. Do not edit.
+import { pluralForm } from "~/lib/message-format";
+import { defineMessages } from "~/lib/messages";
+
+export const messages = defineMessages({
+  ko: {
+    metaTitle: "블루 아카이브 이벤트, 픽업 미래시",
+    metaDescription: "블루 아카이브 한국 서버의 이벤트 및 총력전, 픽업 미래시 정보 모음",
+    title: "미래시",
+    headerDescription: "일본 서버를 기준으로 추정한 일정이라 추후 변경될 수 있어요",
+    filterTitle: "컨텐츠 필터",
+    filter: "필터",
+    reset: "초기화",
+    timeline: "타임라인",
+    list: "목록",
+    schedule: "일정표",
+    totalCount: ({ total }: { total: string | number; value: number }) => `전체 ${total}건`,
+    shownCount: ({ shown, total }: { shown: string | number; total: string | number }) => `${total}건 중 ${shown}건 표시`,
+  },
+  en: {
+    metaTitle: "Content Forecast",
+    metaDescription: "Forecast of Blue Archive events, Total Assaults and Pick-Ups on the Korean server.",
+    title: "Content Forecast",
+    headerDescription: "Korean server dates estimated from the Japanese server, so they may change",
+    filterTitle: "Content Filters",
+    filter: "Filters",
+    reset: "Reset",
+    timeline: "Timeline",
+    list: "List",
+    schedule: "Schedule",
+    totalCount: ({ total, value }: { total: string | number; value: number }) => `${total} ${pluralForm("en", value) === "one" ? `item` : `items`}`,
+    shownCount: ({ shown, total }: { shown: string | number; total: string | number }) => `Showing ${shown} of ${total}`,
+  },
+});

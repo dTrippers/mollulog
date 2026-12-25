@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { AronaMark } from "~/components/v2/features/ai/AronaMark";
 import { NAVIGATION_ICONS } from "~/components/v2/layout/navigation/navigation-icons";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/guide/guide-diagram";
 import { equipmentCategoryImageUrl, itemImageUrl, resourceImageUrl } from "~/models/assets";
 import { getStudentPortraitPresentation } from "~/models/student-image-policy";
 import type { GuideDiagramId } from "./guide-content";
@@ -36,158 +36,6 @@ const IMAGES = {
   raidTierPlatinum: "/icons/raid-tier-platinum.png",
   raidTierGold: "/icons/raid-tier-gold.png",
 } as const;
-
-// The words inside the figures. English ones are kept short, because a panel does not wrap or shrink them.
-const messages = defineMessages({
-  ko: {
-    upcomingSchedule: "다가오는 일정",
-    pickup: "픽업 모집",
-    event: "이벤트",
-    totalAssault: "총력전",
-    today: "오늘",
-    eventSchedule: "이벤트 일정",
-    firstRun: "개최",
-    rerun: "복각",
-    permanent: "상설",
-    ongoing: "진행중",
-    upcoming: "예정",
-    seasonStats: "시즌 통계",
-    clearTimeDistribution: "클리어 시간 분포",
-    topTeams: "상위권 편성",
-    firstPlace: "1위",
-    goalTopRank: "최상위권",
-    goalPlatinum: "플래티넘",
-    goalNewcomer: "뉴비",
-    priority: "우선",
-    ifSpare: "여유 시",
-    goal: "목표",
-    upcomingPickups: "다가오는 픽업",
-    heldPyroxene: "보유 청휘석",
-    recruitmentTime: "모집 시점",
-    enough: "충분",
-    tuesday: "화",
-    thursday: "목",
-    saturday: "토",
-    recruitment: "모집",
-    buyPyroxene: "청휘석 구매",
-    eventShop: "이벤트 상점",
-    planByDate: "날짜별 계획",
-    students: "학생부",
-    profile: "프로필",
-    review: "평가",
-    strongPerformance: "성능이 강해요",
-    growthGoal: "성장 목표",
-    neededResources: "필요 재화",
-    amountByResource: "재화별 수량",
-    held: "보유",
-    needed: "필요",
-    short: (count: number) => `${count}개 부족`,
-    relationshipRank: "인연 랭크",
-    neededGifts: "필요 선물",
-    sweeps: (count: number) => `${count}회`,
-    purchaseGoal: "구매 목표",
-    neededSweeps: "필요 소탕",
-    shopGoal: "상점 목표",
-    dailyAp: "날마다 모이는 AP",
-    neededAp: "필요 AP",
-    day: (day: number) => `${day}일`,
-    normalStage: (stage: string) => `노말 ${stage}`,
-    hardStage: (stage: string) => `하드 ${stage}`,
-    suggestedStages: "추천 파밍 임무",
-    availableCoupons: "사용 가능한 쿠폰",
-    code: "코드",
-    screenshot: "스크린샷",
-    recording: "녹화 영상",
-    heldAmounts: "보유 수량",
-    growthState: "성장 상태",
-    recruitmentEvent: "모집 이벤트",
-    recruitmentResult: "모집 결과",
-    totalRecruits: "총 모집 횟수",
-    recruitCount: (count: number) => `${count}회`,
-    tier3Students: "★3 학생",
-    grandAssault: "대결전",
-    rank: (rank: string) => `${rank}위`,
-    recordsBySeason: "시즌별 기록",
-    boss: "보스",
-    videosByTeam: "편성별 택틱 영상",
-    clearTime: "소요 시간",
-    score: "점수",
-  },
-  en: {
-    upcomingSchedule: "Upcoming Schedule",
-    pickup: "Pick-Up",
-    event: "Event",
-    totalAssault: "Total Assault",
-    today: "Today",
-    eventSchedule: "Event Schedule",
-    firstRun: "New",
-    rerun: "Rerun",
-    permanent: "Recap",
-    ongoing: "Ongoing",
-    upcoming: "Upcoming",
-    seasonStats: "Season Stats",
-    clearTimeDistribution: "Clear Times",
-    topTeams: "Top Teams",
-    firstPlace: "1st",
-    goalTopRank: "Top Rank",
-    goalPlatinum: "Platinum",
-    goalNewcomer: "Newcomer",
-    priority: "Priority",
-    ifSpare: "If Spare",
-    goal: "Goal",
-    upcomingPickups: "Pick-Ups",
-    heldPyroxene: "Your Pyroxenes",
-    recruitmentTime: "Recruit",
-    enough: "Enough",
-    tuesday: "Tu",
-    thursday: "Th",
-    saturday: "Sa",
-    recruitment: "Recruit",
-    buyPyroxene: "Buy Pyroxenes",
-    eventShop: "Event Shop",
-    planByDate: "Plan by Date",
-    students: "Students",
-    profile: "Profile",
-    review: "Review",
-    strongPerformance: "Strong",
-    growthGoal: "Growth Goal",
-    neededResources: "Needed",
-    amountByResource: "Resources",
-    held: "Have",
-    needed: "Need",
-    short: (count: number) => `${count} short`,
-    relationshipRank: "Relationship Rank",
-    neededGifts: "Gifts",
-    sweeps: (count: number) => `×${count}`,
-    purchaseGoal: "Goal",
-    neededSweeps: "Sweeps",
-    shopGoal: "Goal",
-    dailyAp: "AP per Day",
-    neededAp: "Need",
-    day: (day: number) => `D${day}`,
-    normalStage: (stage: string) => `Normal ${stage}`,
-    hardStage: (stage: string) => `Hard ${stage}`,
-    suggestedStages: "Suggested Stages",
-    availableCoupons: "Available Coupons",
-    code: "Code",
-    screenshot: "Screenshot",
-    recording: "Recording",
-    heldAmounts: "Inventory",
-    growthState: "Growth",
-    recruitmentEvent: "Event",
-    recruitmentResult: "Results",
-    totalRecruits: "Total Pulls",
-    recruitCount: (count: number) => `${count}`,
-    tier3Students: "★3 Students",
-    grandAssault: "Grand Assault",
-    rank: (rank: string) => `#${rank}`,
-    recordsBySeason: "Season Records",
-    boss: "Boss",
-    videosByTeam: "Videos by Team",
-    clearTime: "Clear Time",
-    score: "Score",
-  },
-});
 
 function useDiagramMessages() {
   return messages[useSiteLanguage()];
@@ -627,7 +475,7 @@ function ResourcePlannerDiagram() {
           <Resource src={IMAGES.eligma} className="size-5.5" />
           <span className="text-right text-xs text-v2-fg">340</span>
           <span className="text-right text-xs text-v2-fg">500</span>
-          <span className={cn(statusClassName, "bg-v2-danger-subtle text-v2-danger")}>{t.short(160)}</span>
+          <span className={cn(statusClassName, "bg-v2-danger-subtle text-v2-danger")}>{t.short({ count: 160 })}</span>
           <Resource src={IMAGES.hat} className="size-5.5" />
           <span className="text-right text-xs text-v2-fg">52</span>
           <span className="text-right text-xs text-v2-fg">30</span>
@@ -667,8 +515,8 @@ function EventShopCalculatorDiagram() {
   ];
   // The calculator splits the sweeps between the event's stages; the screen numbers stages by their index.
   const stages = [
-    { stage: "9", runs: t.sweeps(14) },
-    { stage: "12", runs: t.sweeps(10) },
+    { stage: "9", runs: t.sweeps({ count: 14 }) },
+    { stage: "12", runs: t.sweeps({ count: 10 }) },
   ];
   return (
     <Figure>
@@ -736,7 +584,7 @@ function ApPlannerDiagram() {
           </span>
           <span className="flex gap-1.5 pr-11.5">
             {[1, 2, 3, 4]
-              .map((day) => t.day(day))
+              .map((day) => t.day({ day }))
               .map((day) => (
                 <span key={day} className="w-4.5 text-center text-[11px] leading-3.5 text-v2-fg-tertiary tabular-nums">
                   {day}
@@ -753,8 +601,8 @@ function FarmingCalculatorDiagram() {
   const t = useDiagramMessages();
   // Stages in sweep priority, each with the equipment blueprints it drops; the screen shows no sweep counts.
   const rows = [
-    { rank: "1", stage: t.normalStage("12-3"), drops: [IMAGES.hat, IMAGES.gloves] },
-    { rank: "2", stage: t.hardStage("9-2"), drops: [IMAGES.gloves] },
+    { rank: "1", stage: t.normalStage({ stage: "12-3" }), drops: [IMAGES.hat, IMAGES.gloves] },
+    { rank: "2", stage: t.hardStage({ stage: "9-2" }), drops: [IMAGES.gloves] },
   ];
   return (
     <Figure>
@@ -877,7 +725,7 @@ function PickupHistoryDiagram() {
         <Panel label={t.recruitmentResult}>
           <span className="grid grid-cols-[auto_auto] items-center gap-x-2 gap-y-1.5">
             <Small>{t.totalRecruits}</Small>
-            <Value>{t.recruitCount(120)}</Value>
+            <Value>{t.recruitCount({ count: 120 })}</Value>
             <Small>{t.tier3Students}</Small>
             <span className="flex items-center gap-0.5">
               <Portrait className="h-5 w-4.5" />
@@ -894,8 +742,8 @@ function RaidRecordsDiagram() {
   const t = useDiagramMessages();
   // Each row is one season: its raid, the reward tier the final rank falls in, and the rank.
   const rows = [
-    { raid: t.totalAssault, src: IMAGES.raidTierPlatinum, rank: t.rank("2,345") },
-    { raid: t.grandAssault, src: IMAGES.raidTierGold, rank: t.rank("18,910") },
+    { raid: t.totalAssault, src: IMAGES.raidTierPlatinum, rank: t.rank({ rank: "2,345" }) },
+    { raid: t.grandAssault, src: IMAGES.raidTierGold, rank: t.rank({ rank: "18,910" }) },
   ];
   return (
     <Figure>

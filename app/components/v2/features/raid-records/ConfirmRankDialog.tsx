@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { RaidRecordRaidType, RaidRecordServer } from "~/domain/raid-record";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/raid-records/confirm-rank-dialog";
 import { Button } from "../../primitives/Button";
 import { Dialog } from "../../primitives/Dialog";
 import { StatusNotice } from "../../primitives/StatusNotice";
@@ -19,30 +19,6 @@ export type ConfirmRankTarget = {
 };
 
 export type ConfirmRankActionData = { ok: true; uid: string } | { ok: false; uid: string; error: string };
-
-const messages = defineMessages({
-  ko: {
-    title: "순위 확정하기",
-    label: "확정 순위",
-    suffix: "위",
-    required: "순위를 입력해 주세요.",
-    hint: "게임에서 확인한 순위와 같으면 그대로 저장해 주세요.",
-    cancel: "취소",
-    saving: "저장 중…",
-    save: "확정 순위로 저장",
-  },
-  en: {
-    title: "Confirm Rank",
-    label: "Confirmed Rank",
-    // English writes "#" before a rank, so the field has no unit after it.
-    suffix: "",
-    required: "Enter a rank.",
-    hint: "If this matches the rank you saw in the game, save it as it is.",
-    cancel: "Cancel",
-    saving: "Saving…",
-    save: "Save as confirmed rank",
-  },
-});
 
 // "순위 확정하기": the 잠정 rank opens prefilled, and saving it makes it 확정.
 export function ConfirmRankDialog({

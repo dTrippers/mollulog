@@ -1,15 +1,10 @@
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/resource-planner/need-composition-bar";
 
 export type NeedCompositionSegmentKind = "own" | "choiceBox" | "universal" | "shortage";
 
 export type NeedCompositionSegment = { kind: NeedCompositionSegmentKind; amount: number };
-
-const messages = defineMessages({
-  ko: { own: "보유", choiceBox: "선택 상자 사용", universal: "만능 설계도로 대체", shortage: "부족" },
-  en: { own: "Owned", choiceBox: "Choice Boxes", universal: "General Blueprints", shortage: "Short" },
-});
 
 /** What each segment of a requirement stands for, in the bar's order. The detail lists the same names with the counts. */
 export function getNeedSegmentLabel(kind: NeedCompositionSegmentKind, language: SiteLanguage): string {

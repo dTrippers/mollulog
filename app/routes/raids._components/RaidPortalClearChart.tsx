@@ -3,7 +3,6 @@ import { Link } from "react-router";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { TooltipBubble, useHoldTooltip } from "~/components/v2/primitives/Tooltip";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import {
   formatClearShare,
@@ -16,6 +15,7 @@ import {
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raids/raid-portal-clear-chart";
 import {
   BossThumb,
   bossLabel,
@@ -29,23 +29,6 @@ import {
 } from "./raid-portal-parts";
 
 type ClearColumn = { season: RaidPortalSeason; shares: PlatinumClearShares["shares"] | null; upcoming: boolean };
-
-const messages = defineMessages({
-  ko: {
-    forecast: "일정 예상",
-    recent: "최근 2년",
-    upcoming: "예정",
-    title: "플래티넘 클리어 난이도",
-    seasonCount: (count: number) => `총력전 ${count}개 시즌`,
-  },
-  en: {
-    forecast: "estimated dates",
-    recent: "Last 2 Years",
-    upcoming: "Upcoming",
-    title: "Platinum Clear Difficulty",
-    seasonCount: (count: number) => (count === 1 ? "1 Total Assault season" : `${count} Total Assault seasons`),
-  },
-});
 
 function defenseNames(season: RaidPortalSeason, language: SiteLanguage) {
   return season.defenses.map(({ defenseType }) => defenseName(defenseType, language)).join("·");
@@ -306,7 +289,7 @@ export default function RaidPortalClearChart({
         <h2 id="raid-portal-clear-title" className="text-base font-semibold text-v2-fg">
           {t.title}
         </h2>
-        <span className="text-xs text-v2-fg-tertiary tabular-nums">{t.seasonCount(columns.length)}</span>
+        <span className="text-xs text-v2-fg-tertiary tabular-nums">{t.seasonCount({ count: columns.length })}</span>
       </div>
       <div className="rounded-lg bg-v2-surface p-3">
         <ClearGrid columns={columns} pastCount={pastCount} />

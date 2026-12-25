@@ -4,59 +4,10 @@ import { Select } from "~/components/v2/primitives/Select";
 import { Switch } from "~/components/v2/primitives/Switch";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { DiscordNotificationSettingsInput } from "~/domain/discord-notifications";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/notifications/notification-groups";
 
 type BooleanSettingKey = Exclude<keyof DiscordNotificationSettingsInput, "leadHours">;
-
-const messages = defineMessages({
-  ko: {
-    gameContent: "게임 컨텐츠 알림",
-    mollulog: "몰루로그 알림",
-    timing: "알림 시점",
-    timingHint: "알림은 기준 시점부터 수 분 정도 걸릴 수 있어요",
-    hoursBefore: (hours: number) => `${hours}시간 전`,
-    rows: {
-      eventStartEnabled: { title: "이벤트 시작", description: "새로운 이벤트 시작 알림" },
-      eventEndEnabled: { title: "이벤트 종료", description: "이벤트 플레이 종료 시점 알림" },
-      rewardExchangeEndEnabled: {
-        title: "이벤트 보상 교환 종료",
-        description: "상점, 미션 등 이벤트 보상 획득 종료 시점 알림",
-      },
-      recruitmentStartEnabled: { title: "학생 모집 시작", description: "관심 학생의 모집 시작 시점 알림" },
-      shopResetEnabled: { title: "상점 초기화 알림", description: "매월 1일 상점 초기화 알림" },
-      couponExpiryEnabled: { title: "쿠폰 만료", description: "사용 완료로 기록하지 않은 쿠폰의 만료 시점 알림" },
-      feedbackReplyEnabled: { title: "제안/문의 답글", description: "제안/문의에 답변이 작성되면 알림" },
-      eventOpinionReplyEnabled: { title: "이벤트 의견 답글", description: "내 이벤트 의견에 답글이 작성되면 알림" },
-    },
-  },
-  en: {
-    gameContent: "Game Content Notifications",
-    mollulog: "MolluLog Notifications",
-    timing: "Notification Timing",
-    timingHint: "A notification can take a few minutes to arrive after that time.",
-    hoursBefore: (hours: number) => `${hours} ${hours === 1 ? "hour" : "hours"} before`,
-    rows: {
-      eventStartEnabled: { title: "Event Start", description: "When a new event starts" },
-      eventEndEnabled: { title: "Event End", description: "When an event's play period ends" },
-      rewardExchangeEndEnabled: {
-        title: "Event Reward Exchange End",
-        description: "When the time to claim event rewards, such as from the shop and missions, ends",
-      },
-      recruitmentStartEnabled: {
-        title: "Student Recruitment Start",
-        description: "When recruitment of a favorite student starts",
-      },
-      shopResetEnabled: { title: "Shop Reset", description: "On the 1st of every month, when the shop resets" },
-      couponExpiryEnabled: { title: "Coupon Expiry", description: "When a coupon you haven't marked as used expires" },
-      feedbackReplyEnabled: { title: "Feedback Replies", description: "When your feedback or inquiry gets a reply" },
-      eventOpinionReplyEnabled: {
-        title: "Event Opinion Replies",
-        description: "When someone replies to your event opinion",
-      },
-    },
-  },
-});
 
 type NotificationRow = { key: BooleanSettingKey; title: string; description: string };
 
@@ -195,7 +146,7 @@ export function NotificationGroups({ settings, unavailableReason, onChange }: No
             <Select
               label={text.timing}
               value={String(settings.leadHours)}
-              options={LEAD_HOURS.map((hours) => ({ value: String(hours), label: text.hoursBefore(hours) }))}
+              options={LEAD_HOURS.map((hours) => ({ value: String(hours), label: text.hoursBefore({ hours }) }))}
               onChange={(value) => onChange({ ...settings, leadHours: Number(value) })}
               className="w-full sm:max-w-60 [&>select]:w-full"
             />

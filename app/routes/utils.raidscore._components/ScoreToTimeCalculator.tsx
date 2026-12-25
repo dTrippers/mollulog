@@ -4,8 +4,8 @@ import { WalkthroughBossSelect } from "~/components/v2/features/walkthroughs/Wal
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type Boss, type Difficulty, normalizeBossUid, scoreToDifficultyAndTime } from "~/domain/raid-score";
 import { trackGoogleAnalyticsEventOncePerPage } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-score/score-to-time-calculator";
 import {
   CalculationError,
   CalculationResult,
@@ -16,23 +16,6 @@ import {
 } from "./CalculatorParts";
 
 export const STORAGE_KEY_SCORE_TO_TIME = "raid-score-util-scoreToTime";
-
-const messages = defineMessages({
-  ko: {
-    boss: "대상 보스",
-    score: "점수",
-    scorePlaceholder: "점수를 입력하세요",
-    result: "계산 결과",
-    unknownError: "알 수 없는 오류가 발생했어요",
-  },
-  en: {
-    boss: "Boss",
-    score: "Score",
-    scorePlaceholder: "Enter a score",
-    result: "Result",
-    unknownError: "Something went wrong.",
-  },
-});
 
 export function ScoreToTimeCalculator({ bossOptions }: { bossOptions: RaidScoreBossOption[] }) {
   const language = useSiteLanguage();

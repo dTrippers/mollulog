@@ -24,6 +24,8 @@ import {
 import type { PyroxeneCalculationAssumptions as PyroxeneCalculationAssumptionsData } from "~/domain/pyroxene-assumptions";
 import { pyroxeneDescriptionText } from "~/domain/pyroxene-text";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages as calendarViewMessages } from "~/messages/planner/calendar-view";
+import { messages as plannerCalendarMessages } from "~/messages/planner/planner-calendar";
 import PlannerCalendarWeek, { DailyResourceChanges, type PlannerForecastStatus } from "./PlannerCalendarWeek";
 import PlannerDateScheduleRow from "./PlannerDateScheduleRow";
 import PlannerMonthHeader from "./PlannerMonthHeader";
@@ -33,7 +35,6 @@ import PlannerRecruitmentEditor, {
   type PlannerRecruitmentSaveInput,
   type PlannerRecruitmentSaveResult,
 } from "./PlannerRecruitmentEditor";
-import { calendarViewMessages, plannerCalendarMessages } from "./planner-calendar-messages";
 
 export type PlannerCalendarShopPlan = {
   timelineUid: string;
@@ -664,10 +665,10 @@ export default function PlannerCalendar({
   const detailDescription =
     dialogView === "summary"
       ? selectedDate === todayDateKey
-        ? t.todayItems(dateSchedule.items.length)
+        ? t.todayItems({ total: dateSchedule.items.length })
         : dateSchedule.items.length === 0
           ? t.noItems
-          : t.items(dateSchedule.items.length)
+          : t.items({ total: dateSchedule.items.length })
       : dialogView === "calculation-method"
         ? t.calculationDescription
         : formatDateKey(selectedDate, language);
@@ -749,7 +750,7 @@ export default function PlannerCalendar({
 
         <aside
           ref={sidePanelRef}
-          aria-label={t.detailLabel(formatDateKey(selectedDate, language))}
+          aria-label={t.detailLabel({ date: formatDateKey(selectedDate, language) })}
           className="hidden min-h-0 self-start rounded-lg border border-border bg-card [--planner-detail-bg:var(--color-card)] @min-[64rem]/page-available:sticky @min-[64rem]/page-available:top-4 @min-[64rem]/page-available:flex @min-[64rem]/page-available:max-h-[calc(100dvh-2rem)] @min-[64rem]/page-available:flex-col"
         >
           {!sheetOpen ? (

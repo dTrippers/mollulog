@@ -7,10 +7,9 @@ import { Link, useFetcher, useLocation, useNavigationType } from "react-router";
 import { calculateStudentStats, getEquipmentMaxLevel, getEquipmentSlotUnlockLevel, renderStudentSkillDescriptionParts, resolveStudentCalculatorState, type StudentCalculatorCatalog, type StudentCalculatorSource, type StudentCalculatorState, type DisplayedLinkedStudentSkill, type DisplayedStudentSkill, selectDisplayedStudentSkills, selectStudentSkills } from "~/domain/student-calculator";
 import { applyStudentGrowthEdits, createStudentGrowthDraftStorageKey, dropSavedStudentGrowthEdits, getStudentGrowthDraftEdits, getStudentGrowthDraftState, parseStudentGrowthDraft, serializeStudentGrowthDraft, type StudentGrowthEdits } from "~/domain/student-growth-draft";
 import { getWeaponLevelMaxByTier } from "~/domain/student-growth-state";
-import { isStaleStudentStateActionResult, STUDENT_STATE_STALE_MESSAGE } from "~/domain/student-state-errors";
+import { isStaleStudentStateActionResult, } from "~/domain/student-state-errors";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { StudentSkillSelectionCondition, type Attack, type StudentCatalogStat, type StudentSkillTypeEnum } from "~/graphql/graphql";
@@ -23,6 +22,7 @@ import { Switch } from "~/components/v2/primitives/Switch";
 import { StudentSkillIcon } from "~/components/v2/features/students/StudentSkillIcon";
 import { StudentPreparingState } from "~/components/v2/features/students/StudentPreparingState";
 import { EQUIPMENT_TYPE_LABELS } from "~/domain/growth-resource";
+import { messages } from "~/messages/student-detail/student-basic-info";
 import GrowthEditorSheet from "./GrowthEditorSheet";
 import { KnowledgeAnnotatedDescription } from "./StudentKnowledgeAnnotations";
 
@@ -52,81 +52,6 @@ const nullableCurrentStateFields = [
   "level", "skillEx", "skillNormal", "skillEnhanced", "skillSub", "equip1", "equip2", "equip3",
   "equip1Level", "equip2Level", "equip3Level", "equipSpecial", "weaponLevel", "abilityHp", "abilityAtk", "abilityHeal",
 ] as const satisfies (keyof StudentCalculatorState)[];
-
-const messages = defineMessages({
-  ko: {
-    skillSlots: { ex: "EX 스킬", public: "기본 스킬", passive: "강화 스킬", extra_passive: "서브 스킬" },
-    conditions: { enemy: "적에게 사용 시", self: "자신에게 사용 시" },
-    stats: { maxHp: "최대 체력", attack: "공격력", defense: "방어력", heal: "치유력" },
-    abilityNeedsWeapon: "고유무기 1성부터 능력 개방을 설정할 수 있어요",
-    abilityNeedsLevel: "학생 레벨 90부터 능력 개방을 설정할 수 있어요",
-    save: "내 프로필에 반영",
-    saving: "반영 중",
-    saved: "반영됨",
-    signInToUse: "로그인 후 사용 가능",
-    stale: STUDENT_STATE_STALE_MESSAGE,
-    statsTitle: "능력치",
-    skillEffects: "스킬 효과 반영",
-    editGrowth: "성장도 편집",
-    reload: "새로고침",
-    retry: "다시 시도",
-    knowledgeFailed: "용어 설명을 불러오지 못했어요.",
-    skills: "스킬",
-    skillsUnavailable: "현재 상태에 맞는 스킬 정보를 불러오지 못했어요",
-    weapon: "고유무기",
-    weaponStars: (stars: number) => `${stars}성`,
-    weaponLocked: "미개방",
-    level: "레벨",
-    equipment: "장비",
-    equipmentLocked: (level: number) => `학생 Lv.${level} 필요`,
-    tier: "티어",
-    equipmentTier: (name: string) => `${name} 티어`,
-    equipmentLevel: (name: string) => `${name} 레벨`,
-    gearApplies: (rank: number) => `인연 Lv.${rank}부터 적용`,
-    reviewSummary: "학생 평가 요약",
-    allReviews: "전체 평가 보기",
-    additionalSkill: "추가",
-    bond: "인연",
-    abilityRelease: "능력 개방",
-    abilityHp: "체력",
-  },
-  en: {
-    skillSlots: { ex: "EX Skill", public: "Basic Skill", passive: "Enhanced Skill", extra_passive: "Sub Skill" },
-    conditions: { enemy: "When used on an enemy", self: "When used on self" },
-    stats: { maxHp: "Max HP", attack: "ATK", defense: "DEF", heal: "Healing" },
-    abilityNeedsWeapon: "Talent Unlock requires Exclusive Weapon 1★.",
-    abilityNeedsLevel: "Talent Unlock requires student level 90.",
-    save: "Save to my profile",
-    saving: "Saving",
-    saved: "Saved",
-    signInToUse: "Sign in to save",
-    stale: "This page is out of date. Reload it and try again.",
-    statsTitle: "Stats",
-    skillEffects: "Apply skill effects",
-    editGrowth: "Edit growth",
-    reload: "Reload",
-    retry: "Try again",
-    knowledgeFailed: "Couldn't load term explanations.",
-    skills: "Skills",
-    skillsUnavailable: "Couldn't load the skills for this growth level.",
-    weapon: "Exclusive Weapon",
-    weaponStars: (stars: number) => `${stars}-star`,
-    weaponLocked: "Locked",
-    level: "Level",
-    equipment: "Equipment",
-    equipmentLocked: (level: number) => `Requires Lv. ${level}`,
-    tier: "Tier",
-    equipmentTier: (name: string) => `${name} tier`,
-    equipmentLevel: (name: string) => `${name} level`,
-    gearApplies: (rank: number) => `Active from Relationship Rank ${rank}`,
-    reviewSummary: "Review Summary",
-    allReviews: "View all reviews",
-    additionalSkill: "Additional",
-    bond: "Relationship",
-    abilityRelease: "Talent Unlock",
-    abilityHp: "HP",
-  },
-});
 
 
 const primaryStats = [
@@ -462,7 +387,7 @@ export default function StudentBasicInfo({
             <div className="grid w-full grid-cols-[9.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 max-[767px]:grid-cols-[8.5rem_minmax(0,1fr)]">
               <div className="relative flex h-[4.75rem] min-h-0 min-w-0 items-center justify-center rounded-md bg-v2-inset max-[767px]:h-[4.25rem]">
                 {student.catalog?.weapon.imageUrl ? <img src={student.catalog.weapon.imageUrl} alt={student.catalog.weapon.name} lang={student.catalog.weapon.nameLang} className="h-full w-full object-contain" /> : null}
-                <span className="absolute right-2 bottom-1.5 inline-flex items-center gap-px" {...(resolved.weaponStar > 0 ? { role: "img", "aria-label": t.weaponStars(resolved.weaponStar) } : {})}>
+                <span className="absolute right-2 bottom-1.5 inline-flex items-center gap-px" {...(resolved.weaponStar > 0 ? { role: "img", "aria-label": t.weaponStars({ stars: resolved.weaponStar }) } : {})}>
                   {/* biome-ignore lint/suspicious/noArrayIndexKey: decorative stars have no state and are added or removed as the weapon tier changes. */}
                   {Array.from({ length: Math.max(0, resolved.weaponStar) }, (_, index) => <StarIcon key={index} className="size-3.5 text-v2-perk" aria-hidden="true" />)}
                   {resolved.weaponStar === 0 ? <span className="text-xs leading-[1.43] text-v2-fg-secondary">{t.weaponLocked}</span> : null}
@@ -497,15 +422,15 @@ export default function StudentBasicInfo({
                     <span className="absolute bottom-1.5 left-2 text-xs leading-[1.43] text-v2-fg-secondary">{equipmentLabel}</span>
                   </div>
                   {locked ? (
-                    <p className="flex min-h-12 items-start gap-1 pt-1 text-xs leading-[1.43] text-v2-fg-tertiary"><LockClosedIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" /><span className="break-keep">{t.equipmentLocked(unlockLevel)}</span></p>
+                    <p className="flex min-h-12 items-start gap-1 pt-1 text-xs leading-[1.43] text-v2-fg-tertiary"><LockClosedIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" /><span className="break-keep">{t.equipmentLocked({ level: unlockLevel })}</span></p>
                   ) : selectedEquipment && maxTier !== null ? (
                   <div className="flex flex-col [&>label]:grid-cols-[auto_minmax(0,1fr)_20px] [&_label_span]:!leading-[1.43]">
-                      <RangeSlider label={t.tier} accessibleLabel={t.equipmentTier(equipmentLabel)} value={resolved[key]} min={1} max={maxTier} showValue onChange={(value) => {
+                      <RangeSlider label={t.tier} accessibleLabel={t.equipmentTier({ name: equipmentLabel })} value={resolved[key]} min={1} max={maxTier} showValue onChange={(value) => {
                         const maxLevel = getEquipmentMaxLevel(catalog, category, value);
                         setSaved(false);
                         setEdits((current) => ({ ...current, [key]: value, [levelKey]: maxLevel }));
                       }} valueClassName="text-[13px]" />
-                      <RangeSlider label={t.level} accessibleLabel={t.equipmentLevel(equipmentLabel)} value={resolved[levelKey]} min={1} max={selectedEquipment.maxLevel} showValue onChange={(value) => updateState(levelKey, value)} valueClassName="text-[13px]" />
+                      <RangeSlider label={t.level} accessibleLabel={t.equipmentLevel({ name: equipmentLabel })} value={resolved[levelKey]} min={1} max={selectedEquipment.maxLevel} showValue onChange={(value) => updateState(levelKey, value)} valueClassName="text-[13px]" />
                     </div>
                   ) : (
                     <StudentPreparingState compact />
@@ -519,7 +444,7 @@ export default function StudentBasicInfo({
                 <div lang={student.catalog.gear.nameLang} className="min-w-0 flex-1 [&>label]:grid-cols-[auto_minmax(0,1fr)_20px] [&_label_span]:!leading-[1.43]">
                   <RangeSlider label={student.catalog.gear.name} value={resolved.equipSpecial} valuePrefix="T" min={0} max={2} showValue onChange={(value) => updateState("equipSpecial", value)} />
                   {selectedGearTier && resolved.bond < selectedGearTier.openFavorLevel ? (
-                    <p lang={student.catalog.gear.nameLang ? language : undefined} className="mt-0.5 text-xs leading-[1.43] text-v2-fg-tertiary">{t.gearApplies(selectedGearTier.openFavorLevel)}</p>
+                    <p lang={student.catalog.gear.nameLang ? language : undefined} className="mt-0.5 text-xs leading-[1.43] text-v2-fg-tertiary">{t.gearApplies({ rank: selectedGearTier.openFavorLevel })}</p>
                   ) : null}
                 </div>
               </div>

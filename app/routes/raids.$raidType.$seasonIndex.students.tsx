@@ -38,11 +38,11 @@ import { filterStudentByName } from "~/filters/student";
 import { Attack } from "~/graphql/graphql";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
 import { fetchRangeStats, type RangeStats, type RangeStatsStudentUsage } from "~/lib/ranks/range-stats";
-import { defineMessages } from "~/lib/messages";
 import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { attackTypeColor, roleColor } from "~/locales/ko";
+import { messages } from "~/messages/raid-season/students";
 import type { RaidType } from "~/models/content.d";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
@@ -53,115 +53,6 @@ import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/Raid
 import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/RaidUnavailableState";
 import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 import { useRanksData } from "./raids.$raidType.$seasonIndex._components/use-ranks-data";
-
-const messages = defineMessages({
-  ko: {
-    title: "학생 메타",
-    views: { summary: "요약", growth: "성장도", impact: "클리어 영향" },
-    sorts: { usage: "출전율순", assist: "조력 의존도순", impact: "클리어 시간 영향순" },
-    all: "전체",
-    own: "모집",
-    assist: "조력",
-    selectedRange: "선택 구간",
-    selectedRangeChip: (range: string) => `선택 구간 · ${range}`,
-    clearRange: "선택 구간 해제",
-    allDifficulties: "전체 난이도",
-    filter: "필터",
-    reset: "초기화",
-    entryType: "출전 구분",
-    role: "역할",
-    attackType: "공격 타입",
-    searchStudents: "학생 검색",
-    studentName: "학생 이름",
-    loadFailed: (message: string) => `학생 통계를 불러오지 못했어요: ${message}`,
-    empty: "조건에 맞는 학생이 없어요",
-    showMore: (count: number) => `더 보기 (${count.toLocaleString()}명)`,
-    showLess: "접기",
-    platinumBasis: "플래티넘 기준",
-    defenseTypeBasis: "방어 타입별 상위권 기준",
-    difficulty: "난이도",
-    view: "보기",
-    sort: "정렬",
-    difficultyImpact: (difficulty: string) => `${difficulty} 클리어 영향`,
-    impact: "클리어 영향",
-    student: "학생",
-    usage: "출전율",
-    usageOwn: "출전율 (모집)",
-    usageAssist: "출전율 (조력)",
-    // The column beside the difficulty names already says 출전율.
-    difficultyUsageSuffix: " 출전율",
-    growthSpread: "성장도 분포",
-    teamsWithStudent: "포함한 편성 보기",
-    teamsWithStudentLink: "포함한 편성 보기 →",
-    details: (name: string, expanded: boolean) => `${name} 상세 ${expanded ? "접기" : "펼치기"}`,
-    unknownStudent: "알 수 없는 학생",
-    usageByGrowth: "성장도별 출전",
-    clearChange: "편성 시 클리어 변화",
-    impactLabel: "영향",
-    usageByDifficulty: "난이도별 출전율",
-    studentPage: "학생부 보기 →",
-    ownShare: (share: string) => `모집 ${share}`,
-    assistShare: (share: string) => `조력 ${share}`,
-    weapon: "고유무기",
-    myGrowth: "내 학생 성장도",
-    insufficient: "비교군 부족",
-    usageNote: "출전율 : 출전 횟수 ÷ 기록 수. 조력 학생으로 두 번 편성한 경우 100%를 넘을 수 있어요.",
-    impactNote: "클리어 영향 : 해당 학생을 포함한 편성과 포함하지 않는 편성의 기록 차이.",
-  },
-  en: {
-    title: "Student Meta",
-    views: { summary: "Summary", growth: "Growth", impact: "Clear Impact" },
-    sorts: { usage: "Usage Rate", assist: "Assist Reliance", impact: "Time Impact" },
-    all: "All",
-    own: "Own",
-    assist: "Assist",
-    selectedRange: "Selected Range",
-    selectedRangeChip: (range: string) => `Range: ${range}`,
-    clearRange: "Clear selected range",
-    allDifficulties: "All difficulties",
-    filter: "Filters",
-    reset: "Reset",
-    entryType: "Entry Type",
-    role: "Role",
-    attackType: "Attack Type",
-    searchStudents: "Search Students",
-    studentName: "Student name",
-    loadFailed: (message: string) => `Couldn't load the student stats: ${message}`,
-    empty: "No students match these filters.",
-    showMore: (count: number) => `Show ${count.toLocaleString("en-US")} more`,
-    showLess: "Show less",
-    platinumBasis: "JP Platinum clears",
-    defenseTypeBasis: "JP top ranks for this defense type",
-    difficulty: "Difficulty",
-    view: "View",
-    sort: "Sort",
-    difficultyImpact: (difficulty: string) => `${difficulty} Impact`,
-    impact: "Clear Impact",
-    student: "Student",
-    usage: "Usage Rate",
-    usageOwn: "Usage (Own)",
-    usageAssist: "Usage (Assist)",
-    difficultyUsageSuffix: " Usage",
-    growthSpread: "Growth Spread",
-    teamsWithStudent: "View teams",
-    teamsWithStudentLink: "View teams →",
-    details: (name: string, expanded: boolean) => `${expanded ? "Hide" : "Show"} details for ${name}`,
-    unknownStudent: "Unknown student",
-    usageByGrowth: "Usage by Growth",
-    clearChange: "Clear Impact When Fielded",
-    impactLabel: "Impact",
-    usageByDifficulty: "Usage Rate by Difficulty",
-    studentPage: "Student page →",
-    ownShare: (share: string) => `Own ${share}`,
-    assistShare: (share: string) => `Assist ${share}`,
-    weapon: "Exclusive Weapon",
-    myGrowth: "My growth",
-    insufficient: "Too few to compare",
-    usageNote: "Usage rate: appearances ÷ records. It can exceed 100% when a student appears twice, once as an assist.",
-    impactNote:
-      "Clear impact: the difference in clear time and team count between clears with and without the student.",
-  },
-});
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   assertRaidSeasonPageType(params.raidType);
@@ -473,7 +364,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
   const stats = scopeStats.data;
   let list: React.ReactNode;
   if (scopeStats.status === "error") {
-    list = <StatusNotice tone="danger">{text.loadFailed(scopeStats.message)}</StatusNotice>;
+    list = <StatusNotice tone="danger">{text.loadFailed({ message: scopeStats.message })}</StatusNotice>;
   } else if (!stats) {
     list = <Skeleton className="h-96 w-full rounded-lg" />;
   } else if (rows.length === 0) {
@@ -531,7 +422,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
                   v2FocusRing,
                 )}
               >
-                {hiddenCount > 0 ? text.showMore(hiddenCount) : text.showLess}
+                {hiddenCount > 0 ? text.showMore({ count: hiddenCount }) : text.showLess}
               </button>
             </div>
           ) : null}
@@ -570,7 +461,7 @@ function RaidStudentMetaContent({ page, season }: { page: RaidPageContext; seaso
             ) : null}
             {hasRange ? (
               <RemovableChip
-                label={text.selectedRangeChip(formatScoreRangeLabel(scoreGte, scoreLt, language))}
+                label={text.selectedRangeChip({ range: formatScoreRangeLabel(scoreGte, scoreLt, language) })}
                 ariaLabel={text.clearRange}
                 onRemove={() => updateParams({ scoreGte: null, scoreLt: null })}
               />
@@ -643,7 +534,9 @@ function summaryColumnsClassName(compare: boolean, language: SiteLanguage): stri
 
 function impactColumnLabel(column: ImpactColumn, language: SiteLanguage): string {
   const text = messages[language];
-  return column.difficulty ? text.difficultyImpact(difficultyLabel(column.difficulty, language)) : text.impact;
+  return column.difficulty
+    ? text.difficultyImpact({ difficulty: difficultyLabel(column.difficulty, language) })
+    : text.impact;
 }
 
 function MetaTableHeader({
@@ -862,7 +755,7 @@ function StudentMetaRow({
           type="button"
           aria-expanded={expanded}
           aria-controls={detailId}
-          aria-label={text.details(studentName, expanded)}
+          aria-label={text.details({ name: studentName, expanded })}
           onClick={onToggle}
           className={cn(
             "col-start-4 row-start-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-filled-hover hover:text-v2-fg v2-interaction-transition @min-[36rem]:col-start-5 @min-[60rem]:col-start-6",
@@ -1011,14 +904,14 @@ function UsageCell({
             language === "ko" ? "items-center" : "flex-col items-end @min-[36rem]:flex-row @min-[36rem]:items-center",
           )}
         >
-          <span className="text-v2-attr-green">{text.ownShare(formatShare(ownRatio))}</span>
+          <span className="text-v2-attr-green">{text.ownShare({ share: formatShare(ownRatio) })}</span>
           <span
             className={cn("text-v2-fg-tertiary", language !== "ko" && "hidden @min-[36rem]:inline")}
             aria-hidden="true"
           >
             ·
           </span>
-          <span className="text-v2-accent">{text.assistShare(formatShare(assistRatio))}</span>
+          <span className="text-v2-accent">{text.assistShare({ share: formatShare(assistRatio) })}</span>
         </span>
       ) : null}
     </span>

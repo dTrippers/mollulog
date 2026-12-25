@@ -2,7 +2,7 @@ import { Form } from "react-router";
 import { Button } from "~/components/v2/primitives/Button";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { contactMessages } from "./contact-messages";
+import { messages as contactMessages } from "~/messages/contact/contact";
 
 type ContactFormProps = {
   errors?: { title?: string; content?: string };

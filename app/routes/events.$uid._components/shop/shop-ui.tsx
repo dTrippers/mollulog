@@ -4,13 +4,8 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { gameNameLang } from "~/domain/event-shop/game-name";
 import { ResourceTypeEnum } from "~/graphql/graphql";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-
-const messages = defineMessages({
-  ko: { noImageOf: (name: string) => `${name} 이미지 없음`, noCurrencyImage: "재화 이미지 없음" },
-  en: { noImageOf: (name: string) => `${name}: no image`, noCurrencyImage: "Currency: no image" },
-});
+import { messages } from "~/messages/event-shop/shop-ui";
 
 // A sentence that holds game names. A name gets its own language mark when it is not in the page's language; a sentence
 // without such a name stays one piece of text.
@@ -156,7 +151,7 @@ export function CurrencyIcon({
       ) : (
         <span
           role="img"
-          aria-label={name == null ? messages[language].noCurrencyImage : messages[language].noImageOf(name)}
+          aria-label={name == null ? messages[language].noCurrencyImage : messages[language].noImageOf({ name })}
         />
       )}
     </span>

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/resource-planner/exp-balance-summary";
 import { v2FocusRing } from "../../layout/styles";
 import { NeedCompositionBar } from "./NeedCompositionBar";
 
@@ -17,11 +17,6 @@ export type ExpBalanceSummaryProps = {
   /** The 필요 경험치 opens its 필요량 내역. Null when the 내역 cannot explain the number. */
   needTrigger?: { key: string; open: boolean } | null;
 };
-
-const messages = defineMessages({
-  ko: { required: "필요 경험치", owned: "보유 경험치", surplus: "여유 경험치", shortage: "부족 경험치" },
-  en: { required: "EXP Needed", owned: "EXP Owned", surplus: "EXP Spare", shortage: "EXP Short" },
-});
 
 function formatExp(value: number, language: SiteLanguage): string {
   return value.toLocaleString(NUMBER_LOCALES[language]);

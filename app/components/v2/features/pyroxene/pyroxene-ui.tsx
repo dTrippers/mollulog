@@ -3,9 +3,11 @@ import type { ReactNode } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { PyroxeneEventStatus } from "~/domain/pyroxene-planner-view";
 import { PYROXENE_RESOURCE_UIDS } from "~/domain/pyroxene-sources";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages as recruitmentStackLabels } from "~/messages/pyroxene-planner/recruitment-stack-labels";
+import { messages as resourceLabels } from "~/messages/pyroxene-planner/resource-labels";
+import { messages as statusLabels } from "~/messages/pyroxene-planner/status-labels";
 import { resourceImageUrl } from "~/models/assets";
 import { useV2Page } from "../../layout/V2Page";
 import { Dialog } from "../../primitives/Dialog";
@@ -21,21 +23,11 @@ export const PYROXENE_RESOURCE_LABELS: Record<PyroxeneResourceKey, string> = {
   oneTimeTicket: "1회 모집 티켓",
 };
 
-const resourceLabels = defineMessages({
-  ko: PYROXENE_RESOURCE_LABELS,
-  en: { pyroxene: "Pyroxenes", tenTimeTicket: "10-Recruitment Ticket", oneTimeTicket: "1-Recruitment Ticket" },
-});
-
 export function usePyroxeneResourceLabels() {
   return resourceLabels[useSiteLanguage()];
 }
 
 export const RECRUITMENT_STACK_LABELS = { regular: "모집 스택", limited: "특별 스택" } as const;
-
-const recruitmentStackLabels = defineMessages({
-  ko: RECRUITMENT_STACK_LABELS,
-  en: { regular: "Recruitment Charge", limited: "Unique Recruitment Charge" },
-});
 
 export function useRecruitmentStackLabels() {
   return recruitmentStackLabels[useSiteLanguage()];
@@ -72,11 +64,6 @@ const statusContent: Record<PyroxeneEventStatus, { className: string; Icon: type
   caution: { className: "bg-v2-warning-subtle text-v2-warning", Icon: ExclamationTriangleIcon },
   short: { className: "bg-v2-danger-subtle text-v2-danger", Icon: ExclamationCircleIcon },
 };
-
-const statusLabels = defineMessages({
-  ko: { enough: "충분", caution: "주의", short: "부족" },
-  en: { enough: "Enough", caution: "Tight", short: "Short" },
-});
 
 export function StatusPill({ status }: { status: PyroxeneEventStatus }) {
   const label = statusLabels[useSiteLanguage()][status];

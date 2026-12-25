@@ -24,10 +24,10 @@ import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import { nowUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
-import { defineMessages } from "~/lib/messages";
 import { metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-records/detail";
 import { getRaidRecord, getRaidRecordSeasons } from "~/models/raid-record";
 import { getAllStudents } from "~/models/student";
 import { loadRaidRecordBossNaming, loadRaidRecordStudentNaming, toRaidRecordRowView } from "~/views/raid-records";
@@ -35,37 +35,6 @@ import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
 import { raidRecordListTo } from "./$username.raids._components/raid-record-list-query";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
-
-const messages = defineMessages({
-  ko: {
-    title: "총력전·대결전 기록",
-    seasonTitle: (season: string) => `${season} 기록`,
-    back: (username: string) => `@${username}의 총력전·대결전 기록`,
-    result: "결과",
-    score: "점수",
-    notEntered: "입력 안 함",
-    total: "합산",
-    rank: "순위",
-    noRank: "순위 없음",
-    memo: "메모",
-    teams: "편성",
-    teamTitle: (number: number) => `${number}파티`,
-  },
-  en: {
-    title: "Total / Grand Assault Records",
-    seasonTitle: (season: string) => `${season} Record`,
-    back: (username: string) => `@${username}'s Total / Grand Assault Records`,
-    result: "Result",
-    score: "Score",
-    notEntered: "Not entered",
-    total: "Total",
-    rank: "Rank",
-    noRank: "No rank",
-    memo: "Memo",
-    teams: "Teams",
-    teamTitle: (number: number) => `Team ${number}`,
-  },
-});
 
 export const meta: MetaFunction<typeof loader> = ({ data, params, location, matches }) => {
   const language = metaSiteLanguage(matches);
@@ -78,7 +47,7 @@ export const meta: MetaFunction<typeof loader> = ({ data, params, location, matc
     const name = [raidRecordTypeLabel(season.raidType, language), `#${season.seasonIndex}`, boss]
       .filter(Boolean)
       .join(" ");
-    pageTitle = `${params.username} - ${text.seasonTitle(name)}`;
+    pageTitle = `${params.username} - ${text.seasonTitle({ season: name })}`;
   }
   const title = `${pageTitle} | ${SITE_NAMES[language]}`;
   return [{ title }, ...socialMeta({ title, pathname: location.pathname, language })];
@@ -139,7 +108,7 @@ export default function RaidRecordDetail() {
   return (
     <V2Page width="wide">
       <PageHeader
-        back={{ title: text.back(username), to: listTo }}
+        back={{ title: text.back({ username }), to: listTo }}
         title={
           season.boss.nameLanguage ? (
             <>
@@ -260,7 +229,7 @@ export default function RaidRecordDetail() {
                     // biome-ignore lint/suspicious/noArrayIndexKey: saved parties have no id and keep their order
                     key={`${defenseType}-${index}`}
                     party={party}
-                    title={`${prefix}${text.teamTitle(index + 1)}`}
+                    title={`${prefix}${text.teamTitle({ number: index + 1 })}`}
                     studentsByUid={studentsByUid}
                   />
                 ));

@@ -3,8 +3,8 @@ import { hasStudentGiftPlanChanges, type StudentItemsMap } from "~/domain/relati
 import { staleStudentStateMessage } from "~/domain/student-state-errors";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/relationship/relationship-gift-details";
 import type { AllStudentsFavoriteItems } from "~/models/resource";
 import { useV2Page } from "../../layout/V2Page";
 import { Button } from "../../primitives/Button";
@@ -18,55 +18,6 @@ import { RelationshipNumberInput } from "./RelationshipNumberInput";
 import { matchesStudentName } from "./RelationshipStudentPicker";
 
 const formatNumber = (value: number) => value.toLocaleString("en-US");
-
-const messages = defineMessages({
-  ko: {
-    required: (count: string) => `필요 ${count}`,
-    owned: (count: string) => `보유 ${count}`,
-    short: "부족",
-    preferenceLevel: (level: number) => `선호 ${level}단계`,
-    count: (count: string) => `${count}개`,
-    everyStudentLikes: "모든 학생이 선호해요",
-    findStudent: "학생 이름으로 찾기",
-    add: "추가",
-    noResults: "검색 결과가 없어요",
-    quantitiesByStudent: "학생별 선물 수량",
-    quantityLabel: (student: string, item: string) => `${student} ${item} 수량`,
-    noStudents: "입력된 학생이 없어요",
-    addByName: "학생 이름을 검색해서 추가해 주세요.",
-    reload: "새로고침",
-    retry: "다시 시도",
-    saved: "저장 완료",
-    saving: "저장 중...",
-    changed: (count: number) => `${count}명 변경됨`,
-    cancel: "취소",
-    save: "변경 사항 저장",
-    enterQuantities: "선물 개수 입력",
-  },
-  en: {
-    required: (count: string) => `Need ${count}`,
-    owned: (count: string) => `Own ${count}`,
-    short: "Short",
-    preferenceLevel: (level: number) => `Gift reaction level ${level}`,
-    count: (count: string) => `×${count}`,
-    everyStudentLikes: "Every student likes this.",
-    findStudent: "Find a student by name",
-    add: "Add",
-    noResults: "No results.",
-    quantitiesByStudent: "Gift quantities by student",
-    quantityLabel: (student: string, item: string) => `Quantity of ${item} for ${student}`,
-    noStudents: "No students entered",
-    addByName: "Search by name to add a student.",
-    reload: "Reload",
-    retry: "Try again",
-    saved: "Saved",
-    saving: "Saving...",
-    changed: (count: number) => `${count} changed`,
-    cancel: "Cancel",
-    save: "Save changes",
-    enterQuantities: "Enter gift quantities",
-  },
-});
 
 export type RelationshipGiftStudent = {
   uid: string;
@@ -132,10 +83,12 @@ export function RelationshipGiftDetails({
       {ownedQuantity !== null ? (
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums text-v2-fg-secondary">
           <GiftPlanBreakdownTrigger breakdown={breakdown}>
-            {t.required(formatNumber(requiredQuantity))}
+            {t.required({ count: formatNumber(requiredQuantity) })}
           </GiftPlanBreakdownTrigger>
           <span aria-hidden="true">·</span>
-          <span className={cn(insufficient && "text-v2-danger")}>{t.owned(formatNumber(ownedQuantity))}</span>
+          <span className={cn(insufficient && "text-v2-danger")}>
+            {t.owned({ count: formatNumber(ownedQuantity) })}
+          </span>
           {insufficient ? <span className="font-semibold text-v2-danger">{t.short}</span> : null}
         </p>
       ) : null}
@@ -281,12 +234,14 @@ function RelationshipGiftLevel({
         <p className="flex min-h-7 items-center gap-2 text-sm font-semibold text-v2-fg tabular-nums">
           <img
             src={giftReactionImageUrl(favoriteLevel)}
-            alt={t.preferenceLevel(favoriteLevel)}
+            alt={t.preferenceLevel({ level: favoriteLevel })}
             className="size-6 object-contain"
           />
           +{formatNumber(exp)} EXP
         </p>
-        <span className="shrink-0 text-sm tabular-nums text-v2-fg-secondary">{t.count(formatNumber(totalCount))}</span>
+        <span className="shrink-0 text-sm tabular-nums text-v2-fg-secondary">
+          {t.count({ count: formatNumber(totalCount) })}
+        </span>
       </div>
       {isCommonGift ? <p className="mt-2 text-xs text-v2-fg-tertiary">{t.everyStudentLikes}</p> : null}
       {showEditor ? (
@@ -365,7 +320,7 @@ function RelationshipGiftLevel({
                       <RelationshipNumberInput
                         minValue={0}
                         value={studentItemsMap.get(student.uid)?.items[item.itemUid] ?? 0}
-                        aria-label={t.quantityLabel(student.name, item.itemName)}
+                        aria-label={t.quantityLabel({ student: student.name, item: item.itemName })}
                         onChange={(quantity) => {
                           setManuallyAddedStudentUids((current) => new Set(current).add(student.uid));
                           onQuantityChange(student.uid, item.itemUid, quantity ?? 0);
@@ -418,7 +373,7 @@ function RelationshipGiftLevel({
                   {t.saving}
                 </p>
               ) : (
-                <p className="text-xs text-v2-fg-tertiary">{t.changed(changedStudents.length)}</p>
+                <p className="text-xs text-v2-fg-tertiary">{t.changed({ count: changedStudents.length })}</p>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -449,7 +404,7 @@ function RelationshipGiftLevel({
                   name={name}
                   nameLanguage={student.nameLanguage}
                   variant={variant}
-                  scrimLabel={quantity > 0 ? t.count(formatNumber(quantity)) : undefined}
+                  scrimLabel={quantity > 0 ? t.count({ count: formatNumber(quantity) }) : undefined}
                 />
               );
             })}

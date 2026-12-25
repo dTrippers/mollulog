@@ -2,9 +2,9 @@ import { normalizeBossUid, scoreToDifficultyAndTime } from "~/domain/raid-score"
 import { compareInstantDesc, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { ClearTimeDifficultyBand } from "~/lib/ranks/clear-time-distribution";
 import type { RaidCutline } from "~/lib/ranks/overview";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-season/raid-season-detail";
 
 // Known difficulties from the lowest to the highest. A difficulty the game adds later is not in this list; it sorts
 // above every known one and shows its key as the label until the locale names it.
@@ -23,50 +23,6 @@ export function difficultyRank(difficulty: string): number {
   const index = (KNOWN_DIFFICULTY_ORDER as readonly string[]).indexOf(difficulty);
   return index < 0 ? KNOWN_DIFFICULTY_ORDER.length : index;
 }
-
-// The words of the formatters below. A caller that names no language gets Korean.
-const messages = defineMessages({
-  ko: {
-    platinumCutline: "플래티넘 컷",
-    difficultyCutline: (difficulty: string) => `${difficulty} 컷`,
-    rank: (rank: number) => `${rank.toLocaleString()}위`,
-    parties: (count: number) => `${count}파티`,
-    partiesFrom: (count: number) => `${count}파티+`,
-    allParties: "전체",
-    scoreBetween: (from: number, to: number) => `${from.toLocaleString()}점 ~ ${to.toLocaleString()}점`,
-    scoreFrom: (from: number) => `${from.toLocaleString()}점 이상`,
-    scoreUnder: (to: number) => `${to.toLocaleString()}점 미만`,
-    seconds: (seconds: string) => `${seconds}초`,
-    minutes: (minutes: number) => `${minutes}분`,
-    minutesSeconds: (minutes: number, seconds: number) => `${minutes}분 ${seconds}초`,
-    similarTime: "시간 비슷",
-    faster: (amount: string) => `${amount} 빠름`,
-    slower: (amount: string) => `${amount} 느림`,
-    similarPartyCount: "파티 수 비슷",
-    fewerParties: (amount: string) => `평균 ${amount}파티 적음`,
-    moreParties: (amount: string) => `평균 ${amount}파티 많음`,
-  },
-  en: {
-    platinumCutline: "Platinum Cutoff",
-    difficultyCutline: (difficulty: string) => `${difficulty} Cutoff`,
-    rank: (rank: number) => `#${rank.toLocaleString("en-US")}`,
-    parties: (count: number) => (count === 1 ? "1 team" : `${count} teams`),
-    partiesFrom: (count: number) => `${count}+ teams`,
-    allParties: "All",
-    scoreBetween: (from: number, to: number) => `${from.toLocaleString("en-US")}–${to.toLocaleString("en-US")} pts`,
-    scoreFrom: (from: number) => `${from.toLocaleString("en-US")}+ pts`,
-    scoreUnder: (to: number) => `Under ${to.toLocaleString("en-US")} pts`,
-    seconds: (seconds: string) => `${seconds}s`,
-    minutes: (minutes: number) => `${minutes}m`,
-    minutesSeconds: (minutes: number, seconds: number) => `${minutes}m ${seconds}s`,
-    similarTime: "Similar time",
-    faster: (amount: string) => `${amount} faster`,
-    slower: (amount: string) => `${amount} slower`,
-    similarPartyCount: "Similar team count",
-    fewerParties: (amount: string) => `${amount} fewer teams on average`,
-    moreParties: (amount: string) => `${amount} more teams on average`,
-  },
-});
 
 export function difficultyLabel(difficulty: string, language: SiteLanguage = "ko"): string {
   return gameTerms[language].difficulty[difficulty] ?? difficulty;
@@ -163,9 +119,9 @@ function cutlineLabel(cutline: RaidCutline, language: SiteLanguage): string {
     return t.platinumCutline;
   }
   if (cutline.kind === "difficulty_boundary") {
-    return t.difficultyCutline(difficultyLabel(cutline.difficulty, language));
+    return t.difficultyCutline({ difficulty: difficultyLabel(cutline.difficulty, language) });
   }
-  return t.rank(cutline.rank);
+  return t.rank({ rank: cutline.rank });
 }
 
 export function deriveCutlinesFromBands(
@@ -256,14 +212,14 @@ export function groupPartyCountTail(
     .filter((bucket) => bucket.partyCount < from)
     .map((bucket) => ({
       key: `${bucket.partyCount}`,
-      label: t.parties(bucket.partyCount),
+      label: t.parties({ count: bucket.partyCount }),
       entryCount: bucket.entryCount,
     }));
   const tail = sorted.filter((bucket) => bucket.partyCount >= from);
   if (tail.length > 0) {
     bars.push({
       key: `${from}+`,
-      label: t.partiesFrom(from),
+      label: t.partiesFrom({ count: from }),
       entryCount: tail.reduce((sum, bucket) => sum + bucket.entryCount, 0),
     });
   }
@@ -403,9 +359,9 @@ export function formatScoreRangeLabel(
   const t = messages[language];
   const hasGte = typeof scoreGte === "number" && Number.isFinite(scoreGte);
   const hasLt = typeof scoreLt === "number" && Number.isFinite(scoreLt);
-  if (hasGte && hasLt) return t.scoreBetween(scoreGte, scoreLt);
-  if (hasGte) return t.scoreFrom(scoreGte);
-  if (hasLt) return t.scoreUnder(scoreLt);
+  if (hasGte && hasLt) return t.scoreBetween({ from: scoreGte, to: scoreLt });
+  if (hasGte) return t.scoreFrom({ from: scoreGte });
+  if (hasLt) return t.scoreUnder({ to: scoreLt });
   return "";
 }
 
@@ -421,9 +377,9 @@ export function formatPercentPointDelta(delta: number, language: SiteLanguage = 
 /** A clear time difference in seconds with one decimal and its sign: faster (negative) reads "−1.2초". */
 export function formatSecondsDelta(seconds: number, language: SiteLanguage = "ko"): string {
   const t = messages[language];
-  if (!Number.isFinite(seconds) || Math.abs(seconds) < 0.05) return t.seconds("0");
+  if (!Number.isFinite(seconds) || Math.abs(seconds) < 0.05) return t.seconds({ seconds: "0" });
   const sign = seconds > 0 ? "+" : "−";
-  return `${sign}${t.seconds(Math.abs(seconds).toFixed(1))}`;
+  return `${sign}${t.seconds({ seconds: Math.abs(seconds).toFixed(1) })}`;
 }
 
 /** A difference in the average party count with two decimals and its sign, such as "+0.05" or "−0.20". */
@@ -443,11 +399,11 @@ export function formatClearTimeImpact(seconds: number, language: SiteLanguage = 
     const rounded = Math.round(abs);
     const mins = Math.floor(rounded / 60);
     const secs = rounded % 60;
-    amount = secs > 0 ? t.minutesSeconds(mins, secs) : t.minutes(mins);
+    amount = secs > 0 ? t.minutesSeconds({ minutes: mins, seconds: secs }) : t.minutes({ minutes: mins });
   } else {
-    amount = t.seconds(abs.toFixed(1));
+    amount = t.seconds({ seconds: abs.toFixed(1) });
   }
-  return seconds < 0 ? t.faster(amount) : t.slower(amount);
+  return seconds < 0 ? t.faster({ amount }) : t.slower({ amount });
 }
 
 /** Human-readable Korean party-count difference for a student (with vs without): e.g. "평균 1.98파티 적음". */
@@ -455,7 +411,7 @@ export function formatPartyCountImpact(diff: number, language: SiteLanguage = "k
   const t = messages[language];
   if (!Number.isFinite(diff) || Math.abs(diff) < 0.005) return t.similarPartyCount;
   const amount = Math.abs(diff).toFixed(2);
-  return diff < 0 ? t.fewerParties(amount) : t.moreParties(amount);
+  return diff < 0 ? t.fewerParties({ amount }) : t.moreParties({ amount });
 }
 
 /** Totals of a student's usage across a range: entries that fielded the student, by its own copy or by a helper. */

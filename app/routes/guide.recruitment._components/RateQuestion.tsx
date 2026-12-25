@@ -8,33 +8,9 @@ import {
   type GuideRateTone,
   getGuideRateGroups,
 } from "~/domain/recruitment-guide";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/guide/rate-question";
 import { GuideQuestion, guidePanelClassName, guideProseClassName } from "./GuideQuestion";
-
-const messages = defineMessages({
-  ko: {
-    kinds: { pickup: "픽업 · 특별 픽업", fes: "페스" },
-    kindLabel: "모집 종류",
-    distribution: (pulls: number, counts: string) => `모집 ${pulls.toLocaleString("ko-KR")}회의 결과 분포: ${counts}`,
-    groupCount: (label: string, count: number) => `${label} ${count.toLocaleString("ko-KR")}명`,
-    studentCount: (count: number) => `${count.toLocaleString("ko-KR")}명`,
-    intro:
-      "1,000회 모집했을 때 나오는 학생 수의 평균입니다. 페스 모집은 ★3 확률이 2배지만, 픽업 학생 한 명의 확률은 같습니다.",
-    assumptions: "★3 픽업 학생 기준이며, 스택과 10회 모집의 ★2 이상 보장은 제외한 수치입니다.",
-  },
-  en: {
-    kinds: { pickup: "Pick-Up · Unique Pick-Up", fes: "Fest" },
-    kindLabel: "Recruitment type",
-    distribution: (pulls: number, counts: string) => `Results of ${pulls.toLocaleString("en-US")} pulls: ${counts}`,
-    groupCount: (label: string, count: number) => `${label}: ${count.toLocaleString("en-US")}`,
-    studentCount: (count: number) => count.toLocaleString("en-US"),
-    intro:
-      "The average number of students from 1,000 pulls. Fest Recruitment doubles the ★3 rate, but the rate for a single Pick-Up student is the same.",
-    assumptions:
-      "Based on a ★3 Pick-Up student. Recruitment Charge and the ★2-or-higher guarantee of a 10-pull are not included.",
-  },
-});
 
 // ★2 and ★3 take the recruitment tiers' colors the simulator uses, ★1 stays neutral, and the pickup student is the
 // accent. ★2 is toned down so its 185 dots do not outshine the 7 of the pickup student. A 페스's other ★3 students come in two shades: those only a 페스 offers, and the rest.
@@ -47,8 +23,8 @@ const toneClassName = (kind: GuideRateKind): Record<GuideRateTone, string> => ({
 });
 
 function dotsDescription(t: (typeof messages)["ko"], groups: readonly GuideRateGroup[]): string {
-  const counts = groups.map(({ label, count }) => t.groupCount(label, count)).join(", ");
-  return t.distribution(GUIDE_RATE_SAMPLE_PULLS, counts);
+  const counts = groups.map(({ label, count }) => t.groupCount({ label, count })).join(", ");
+  return t.distribution({ pulls: GUIDE_RATE_SAMPLE_PULLS, counts });
 }
 
 // Interactive: one toggle, and the picture, counts and shares follow it. It reads no other question's state.
@@ -88,7 +64,7 @@ export function RateQuestion({ id, title }: { id: string; title: string }) {
           {groups.map((group) => (
             <li key={group.tone} className="text-[0.8125rem] leading-snug text-v2-fg-secondary">
               <span className="block text-xl leading-tight font-semibold text-v2-fg">
-                {t.studentCount(group.count)}
+                {t.studentCount({ count: group.count })}
                 <small className="ml-1.5 text-[0.8125rem] font-normal text-v2-fg-secondary">{group.percent}%</small>
               </span>
               <span className="mt-0.5 flex items-center gap-1.5">

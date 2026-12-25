@@ -3,8 +3,8 @@ import { Link } from "react-router";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/guide/guide-topic-section";
 import {
   getRecruitmentGuideQuestions,
   RECRUITMENT_GUIDE_PATH,
@@ -15,19 +15,6 @@ const linkClassName = cn(
   "-mx-2.5 rounded-md px-2.5 py-2 break-keep hover:bg-v2-inset v2-interaction-transition",
   v2FocusRing,
 );
-
-const messages = defineMessages({
-  ko: {
-    heading: "게임 시스템 알아보기",
-    recruitment: "모집",
-    recruitmentSummary: "학생을 모집하는 방법과 스택, 필요한 청휘석",
-  },
-  en: {
-    heading: "Learn the Game Systems",
-    recruitment: "Recruitment",
-    recruitmentSummary: "How recruiting works, Recruitment Charge and the Pyroxenes you need",
-  },
-});
 
 // The game topics on /guide, one card each. A card's title leads to the top of the topic screen, for reading it through;
 // the questions under it each lead to their place on that screen.

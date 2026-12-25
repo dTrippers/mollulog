@@ -1,9 +1,9 @@
 import { StarIcon } from "@heroicons/react/16/solid";
 import { type FocusEventHandler, type KeyboardEventHandler, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/tier-input";
 import { Popover } from "../../primitives/Popover";
 import type { NumberInputFlowNavigationInputProps } from "../../primitives/use-number-input-flow-navigation";
 import { getTierMeaning, TierStarPicker } from "./TierStarPicker";
@@ -29,14 +29,9 @@ export type TierInputProps = {
 
 export { getTierMeaning };
 
-const messages = defineMessages({
-  ko: { unselected: "선택", picker: (label: string) => `${label} 성급 선택` },
-  en: { unselected: "not selected", picker: (label: string) => `Choose ${label}` },
-});
-
 /** The accessible name of the popover with the tiers. */
 export function tierPickerLabel(label: string, language: SiteLanguage): string {
-  return messages[language].picker(label);
+  return messages[language].picker({ label });
 }
 
 // The visible face of a tier: a star and the number up to 5, and the exclusive weapon icon with its level after 5 (the

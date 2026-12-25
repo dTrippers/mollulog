@@ -7,30 +7,13 @@ import { useHaloMode } from "~/contexts/HaloModeContext";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { isEnglishSiteOpen } from "~/lib/english-site";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { submitPreference } from "~/lib/preference-submission.client";
 import { localizedPath, SITE_LANGUAGES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/layout/navigation-settings-popover";
 import { v2FocusRing } from "../styles";
 import { NavigationPopoverSurface } from "./NavigationPopoverSurface";
 import { type NavigationPopoverPlacement, useNavigationPopover } from "./use-navigation-popover";
-
-const messages = defineMessages({
-  ko: {
-    settings: "설정",
-    darkMode: "다크 모드",
-    haloMode: "헤일로 모드",
-    haloDescription: "학생·이벤트 썸네일을 가려요",
-    language: "언어",
-  },
-  en: {
-    settings: "Settings",
-    darkMode: "Dark mode",
-    haloMode: "Halo mode",
-    haloDescription: "Hides student and event thumbnails",
-    language: "Language",
-  },
-});
 
 // Each language carries its own name, so a visitor finds it on a page they cannot read.
 const LANGUAGE_NAMES: Record<SiteLanguage, string> = { ko: "한국어", en: "English" };

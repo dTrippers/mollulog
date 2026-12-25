@@ -19,7 +19,7 @@ import { useSignIn } from "~/contexts/SignInProvider";
 import { useAddressLanguage, useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { canonicalUrl, metaSiteLanguage, socialMeta } from "~/lib/seo";
 import type { SiteLanguage } from "~/lib/site-language";
-import { developerHomeMessages } from "./developers._components/developer-messages";
+import { messages as developerHomeMessages } from "~/messages/developers/developer-home";
 
 export const meta: MetaFunction = ({ location, matches }) => {
   const language = metaSiteLanguage(matches);

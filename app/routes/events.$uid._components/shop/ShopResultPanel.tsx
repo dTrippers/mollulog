@@ -14,72 +14,11 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { gameNameLang } from "~/domain/event-shop/game-name";
 import { nowUtcIso } from "~/lib/date-time";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-import { treasureHuntMessages } from "~/locales/event-shop-messages";
+import { messages as treasureHuntMessages } from "~/messages/event-minigames/treasure-hunt";
+import { messages } from "~/messages/event-shop/shop-result-panel";
 import { resourceShortfalls, resultSlotState, stageRunRows } from "./shop-model";
 import { CurrencyIcon, formatCount, NamedText } from "./shop-ui";
-
-const sweeps = (count: number) => `${formatCount(count)} ${count === 1 ? "Sweep" : "Sweeps"}`;
-
-const messages = defineMessages({
-  ko: {
-    requiredAp: "필요 AP",
-    chooseItems: "살 아이템을 고르면 계산해요",
-    calculating: "계산 중...",
-    requiredSweeps: (count: number) => `필요 소탕 ${formatCount(count)}회`,
-    extraSweeps: (count: number) => `추가 소탕 ${formatCount(count)}회`,
-    firstClear: "초회 보상",
-    notIncluded: "포함 안 함",
-    currencies: "재화",
-    short: (amount: number) => `${formatCount(amount)} 부족`,
-    enough: "충분",
-    signInNote: "로그인하면 계정 저장·모집한 학생 반영",
-    signIn: "로그인",
-    dataNoteTitle: "게임 데이터가 일본 서비스와 다를 수 있어요",
-    dataNote: "데이터가 부정확할 수 있어요",
-    report: "오류 제보",
-    reportTitle: "데이터 오류 제보",
-    reportSent: "제보를 보냈어요.",
-    close: "닫기",
-    reportContext: (eventName: string) =>
-      `${eventName} 상점 계산기 · 지금 화면의 아이템·스테이지 정보가 함께 전달돼요.`,
-    reportQuestion: "어떤 점이 다른가요? (선택)",
-    reportPlaceholder: "예: 스테이지 9의 껍질 드롭이 게임과 달라요",
-    reportFailed: "제보를 보내지 못했어요. 잠시 후 다시 시도해주세요.",
-    cancel: "취소",
-    submitting: "제출 중...",
-    submit: "제출",
-  },
-  en: {
-    requiredAp: "Required AP",
-    chooseItems: "Choose items to buy to calculate.",
-    calculating: "Calculating...",
-    requiredSweeps: (count: number) => `Required: ${sweeps(count)}`,
-    extraSweeps: (count: number) => `Extra: ${sweeps(count)}`,
-    firstClear: "First-Clear Rewards",
-    notIncluded: "Not included",
-    currencies: "Currencies",
-    short: (amount: number) => `${formatCount(amount)} short`,
-    enough: "Enough",
-    signInNote: "Sign in to save to your account and use your recruited students",
-    signIn: "Sign in",
-    dataNoteTitle: "Game data may differ from the Japanese server",
-    dataNote: "Data may be inaccurate",
-    report: "Report an error",
-    reportTitle: "Report a Data Error",
-    reportSent: "Report sent.",
-    close: "Close",
-    reportContext: (eventName: string) =>
-      `${eventName} shop calculator · The items and stages on this screen are sent with your report.`,
-    reportQuestion: "What's different? (optional)",
-    reportPlaceholder: "e.g. The shell drop on Stage 9 doesn't match the game",
-    reportFailed: "Couldn't send the report. Try again in a moment.",
-    cancel: "Cancel",
-    submitting: "Submitting...",
-    submit: "Submit",
-  },
-});
 
 // The calculation result: required AP and how it splits, then whether each currency is enough. The stages to sweep
 // are listed in the stage section, not here.
@@ -148,8 +87,12 @@ export function ShopResultContents({ plan }: { plan: EventShopPlanContext }) {
       {showDetails ? (
         <div className={cn(recalculating && "opacity-50")}>
           <div className="mt-2 flex flex-col">
-            <SummaryRow label={t.requiredSweeps(questRuns)} value={formatCount(calculation.questSweepAp)} strong />
-            <SummaryRow label={t.extraSweeps(extraRuns)} value={formatCount(calculation.extraSweepAp)} />
+            <SummaryRow
+              label={t.requiredSweeps({ count: questRuns })}
+              value={formatCount(calculation.questSweepAp)}
+              strong
+            />
+            <SummaryRow label={t.extraSweeps({ count: extraRuns })} value={formatCount(calculation.extraSweepAp)} />
             <SummaryRow
               label={t.firstClear}
               value={plan.state.includeFirstClear ? formatCount(calculation.firstClearAp) : t.notIncluded}
@@ -177,7 +120,7 @@ export function ShopResultContents({ plan }: { plan: EventShopPlanContext }) {
                         </span>
                         {shortfall ? (
                           <span className="shrink-0 font-semibold tabular-nums text-v2-danger">
-                            {t.short(shortfall)}
+                            {t.short({ amount: shortfall })}
                           </span>
                         ) : (
                           <span className="shrink-0 font-semibold text-v2-success">{t.enough}</span>
@@ -306,7 +249,7 @@ export function ShopReportDialog({
           className="space-y-3"
         >
           <p className="text-[0.8125rem] text-v2-fg-secondary">
-            <NamedText text={t.reportContext(eventName)} name={eventName} />
+            <NamedText text={t.reportContext({ eventName })} name={eventName} />
           </p>
           <label className="block space-y-1.5 text-xs text-v2-fg-secondary">
             <span>{t.reportQuestion}</span>

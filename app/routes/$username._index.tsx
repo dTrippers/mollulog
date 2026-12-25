@@ -8,6 +8,7 @@ import { hasAccountLabel } from "~/domain/account-label";
 import { getLogger } from "~/lib/observability.server";
 import { metaSiteLanguage, socialMeta } from "~/lib/seo";
 import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { messages as profileMessages } from "~/messages/profile/profile";
 import { getCommunityFeedPage } from "~/models/community.server";
 import { isCommunityEngagementActionResult } from "~/models/community-engagement";
 import { createEnglishNameReader } from "~/models/english-content-namer";
@@ -24,7 +25,6 @@ import {
   ProfileRecordSummary,
   type ProfileRecordSummaryData,
 } from "./$username._index._components/ProfileRecordSummary";
-import { profileMessages } from "./$username._index._components/profile-messages";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
 function parsePage(request: Request) {
@@ -132,8 +132,8 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({ actionResult, defau
 export const meta: MetaFunction = ({ params, location, matches }) => {
   const language = metaSiteLanguage(matches);
   const t = profileMessages[language];
-  const title = t.metaTitle(params.username || "");
-  const description = t.metaDescription(params.username ?? "");
+  const title = t.metaTitle({ username: params.username || "" });
+  const description = t.metaDescription({ username: params.username ?? "" });
   return [
     { title },
     { name: "description", content: description },

@@ -6,7 +6,7 @@ import {
   useLoaderData,
 } from "react-router";
 import { isEventShopStateSubmission } from "~/lib/revalidation";
-import { cardFlipMessages } from "~/locales/event-shop-messages";
+import { messages as cardFlipMessages } from "~/messages/event-minigames/card-flip";
 import { getEventMetadata, getEventMinigameType } from "~/models/event-content";
 import CardFlipScreen from "./events.$uid._components/CardFlipScreen";
 import { eventScreenMeta } from "./events.$uid._components/event-screen-meta";

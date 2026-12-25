@@ -6,9 +6,9 @@ import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { partySlotsFromServer, type RaidPartyStudentMap } from "~/domain/raid-party";
 import { formatShare, groupPartyCountTail } from "~/domain/raid-season-detail";
-import { defineMessages } from "~/lib/messages";
 import type { RangeStats } from "~/lib/ranks/range-stats";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-season/raid-range-snapshot";
 import { StudentValueRows } from "./StudentValueRows";
 
 export type RangeLinks = { students: string; ranks: string };
@@ -27,45 +27,6 @@ const actionClassName = v2ButtonClassName({ variant: "secondary", size: "sm", cl
 // Columns stack with a divider between them, and sit side by side with one between them once the panel is wide.
 const COLUMN_CLASS_NAME =
   "flex min-w-0 flex-col gap-2 py-3 first:pt-0 last:pb-0 @min-[44rem]:py-0 @min-[44rem]:px-4 @min-[44rem]:first:pl-0 @min-[44rem]:last:pr-0";
-
-const messages = defineMessages({
-  ko: {
-    failed: "구간 통계를 불러오지 못했어요",
-    retry: "다시 시도",
-    noWholeStats: "전체 구간의 상세 통계가 없어요",
-    noRangeStats: "선택한 구간의 상세 통계가 없어요",
-    share: (share: string) => `전체 기록의 ${share}`,
-    partyCount: "파티 수",
-    topStudents: "많이 쓴 학생",
-    topCombos: "많이 쓴 편성",
-    partyLabel: (combo: number, party: number) => `${combo}번째 편성 ${party}파티`,
-    students: "학생 메타 보기 →",
-    rangeStudents: "이 구간 학생 메타 보기 →",
-    ranks: "상위권 편성 탐색 →",
-    rangeRanks: "이 구간 편성 탐색 →",
-    wholeRange: "전체 구간",
-    selectedRange: "선택 구간",
-    clear: "구간 해제",
-  },
-  en: {
-    failed: "Couldn't load the stats for this range.",
-    retry: "Try again",
-    noWholeStats: "There are no detailed stats for this season.",
-    noRangeStats: "There are no detailed stats for the selected range.",
-    share: (share: string) => `${share} of all records`,
-    partyCount: "Team Count",
-    topStudents: "Most Used Students",
-    topCombos: "Most Used Comps",
-    partyLabel: (combo: number, party: number) => `Comp ${combo}, team ${party}`,
-    students: "Student Meta →",
-    rangeStudents: "Student Meta for this range →",
-    ranks: "Top Teams →",
-    rangeRanks: "Top Teams for this range →",
-    wholeRange: "All Scores",
-    selectedRange: "Selected Range",
-    clear: "Clear range",
-  },
-});
 
 function SnapshotHeading({ children }: { children: string }) {
   return <h4 className="text-sm font-semibold text-v2-fg-secondary">{children}</h4>;
@@ -165,7 +126,7 @@ export function RaidRangeSnapshot({
     >
       <SnapshotHead
         wholeRange={wholeRange}
-        share={wholeRange ? null : text.share(formatShare(totalCount > 0 ? size / totalCount : 0))}
+        share={wholeRange ? null : text.share({ share: formatShare(totalCount > 0 ? size / totalCount : 0) })}
         onClear={onClear}
       />
 
@@ -234,7 +195,7 @@ export function RaidRangeSnapshot({
                           {partyIndex + 1}
                         </span>
                         <RaidPartySlots
-                          label={text.partyLabel(index + 1, partyIndex + 1)}
+                          label={text.partyLabel({ combo: index + 1, party: partyIndex + 1 })}
                           slots={partySlotsFromServer(
                             party,
                             allStudents,

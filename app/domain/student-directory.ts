@@ -2,10 +2,10 @@ import hangul from "hangul-js";
 import { Attack, Defense } from "~/graphql/graphql";
 import { formatInstant } from "~/lib/date-time";
 import { type GameText, type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { equipmentTypeOrder } from "~/locales/ko";
+import { messages as studentDirectoryMessages } from "~/messages/students/student-directory";
 import type { Position, TacticRole } from "~/models/content.d";
 import type { Role } from "~/models/student";
 import type { StudentDirectoryStudent } from "~/models/student-directory";
@@ -163,177 +163,6 @@ export const defaultStudentDirectoryFilterState: StudentDirectoryFilterState = {
   groupBy: "none",
   search: "",
 };
-
-export const studentDirectoryMessages = defineMessages({
-  ko: {
-    unknown: "알 수 없음",
-    none: "없음",
-    display: {
-      none: "없음",
-      sortValue: "정렬 값",
-      school: "학교",
-      attackType: "공격 타입",
-      defenseType: "방어 타입",
-      role: "클래스",
-      tacticRole: "역할",
-      position: "포지션",
-      equipment1: "장비 1",
-      equipment2: "장비 2",
-      equipment3: "장비 3",
-      initialTier: "초기 성급",
-      age: "나이",
-      schoolYear: "학년",
-      height: "키",
-      street: "시가지 적성",
-      outdoor: "야외 적성",
-      indoor: "실내 적성",
-    },
-    group: {
-      none: "그룹 없음",
-      school: "학교",
-      attackType: "공격 타입",
-      defenseType: "방어 타입",
-      role: "클래스",
-      position: "포지션",
-    },
-    sort: {
-      release: "출시",
-      name: "이름",
-      initialTier: "초기 성급",
-      street: "시가지 적성",
-      outdoor: "야외 적성",
-      indoor: "실내 적성",
-      school: "학교",
-      club: "동아리",
-      myTier: "내 등급",
-      myLevel: "내 레벨",
-      myBond: "내 인연 랭크",
-    },
-    direction: {
-      latest: "최신순",
-      oldest: "과거순",
-      nameAscending: "가나다순",
-      nameDescending: "역순",
-      highest: "높은 순",
-      lowest: "낮은 순",
-    },
-    skillEffect: {
-      debuff: "디버프",
-      crowd_control: "군중 제어",
-      heal: "회복",
-      shield: "보호막",
-      cleanse: "정화",
-      knockback: "넉백",
-      self_reposition: "위치 이동",
-      summon: "소환",
-      obstacle: "장애물",
-    },
-    acquisition: {
-      regular: "통상",
-      limited: "한정",
-      festival: "페스",
-      event_reward: "배포",
-      archive: "아카이브",
-    },
-    recruitment: { recruited: "모집함", unrecruited: "미모집" },
-    cover: { usable: "엄폐 가능", unusable: "엄폐 불가" },
-    baseCostume: { label: "기본", accessibleLabel: "기본 이격" },
-    upcoming: "예정",
-    upcomingRelease: (date: string) => `${date} 출시 예정`,
-    notEntered: "미입력",
-    exclusiveWeapon: (stage: number) => `고유무기 ${stage}성`,
-    myTier: (tier: number) => `내 등급 ${tier}성`,
-    initialTier: (tier: number) => `초기 성급 ${tier}성`,
-    tierChip: (tier: number) => `${tier}성`,
-    terrainRank: (terrain: string, rank: string) => `${terrain} 적성 ${rank}`,
-    terrainUnknown: (terrain: string) => `${terrain} 적성 알 수 없음`,
-    equipmentChip: (slot: number, equipment: string) => `장비${slot} ${equipment}`,
-  },
-  en: {
-    unknown: "Unknown",
-    none: "None",
-    display: {
-      none: "None",
-      sortValue: "Sort Value",
-      school: "School",
-      attackType: "Attack Type",
-      defenseType: "Defense Type",
-      role: "Class",
-      tacticRole: "Role",
-      position: "Position",
-      equipment1: "Equipment 1",
-      equipment2: "Equipment 2",
-      equipment3: "Equipment 3",
-      initialTier: "Initial Star Level",
-      age: "Age",
-      schoolYear: "School Year",
-      height: "Height",
-      street: "Urban Adaptation",
-      outdoor: "Field Adaptation",
-      indoor: "Indoor Adaptation",
-    },
-    group: {
-      none: "No Groups",
-      school: "School",
-      attackType: "Attack Type",
-      defenseType: "Defense Type",
-      role: "Class",
-      position: "Position",
-    },
-    sort: {
-      release: "Release",
-      name: "Name",
-      initialTier: "Initial Star Level",
-      street: "Urban Adaptation",
-      outdoor: "Field Adaptation",
-      indoor: "Indoor Adaptation",
-      school: "School",
-      club: "Club",
-      myTier: "My Star Level",
-      myLevel: "My Level",
-      myBond: "My Relationship Rank",
-    },
-    direction: {
-      latest: "Newest",
-      oldest: "Oldest",
-      nameAscending: "Ascending",
-      nameDescending: "Descending",
-      highest: "Highest",
-      lowest: "Lowest",
-    },
-    skillEffect: {
-      debuff: "Debuff",
-      crowd_control: "Crowd Control",
-      heal: "Heal",
-      shield: "Barrier",
-      cleanse: "Debuff Removal",
-      knockback: "Knockback",
-      self_reposition: "Reposition",
-      summon: "Summon",
-      obstacle: "Obstacle",
-    },
-    acquisition: {
-      regular: "Regular",
-      limited: "Limited",
-      festival: "Fest",
-      event_reward: "Event",
-      archive: "Archive",
-    },
-    recruitment: { recruited: "Recruited", unrecruited: "Not Recruited" },
-    cover: { usable: "Uses Cover", unusable: "Doesn't Use Cover" },
-    baseCostume: { label: "Original", accessibleLabel: "Original variant" },
-    upcoming: "Upcoming",
-    upcomingRelease: (date: string) => `Releases ${date}`,
-    notEntered: "Not entered",
-    exclusiveWeapon: (stage: number) => `Exclusive Weapon ${stage}★`,
-    myTier: (tier: number) => `My Star Level ${tier}`,
-    initialTier: (tier: number) => `Initial Star Level ${tier}`,
-    tierChip: (tier: number) => `${tier}★`,
-    terrainRank: (terrain: string, rank: string) => `${terrain} Adaptation ${rank}`,
-    terrainUnknown: (terrain: string) => `${terrain} Adaptation unknown`,
-    equipmentChip: (slot: number, equipment: string) => `Equipment ${slot}: ${equipment}`,
-  },
-});
 
 export const STUDENT_DIRECTORY_DISPLAY_OPTIONS = Object.keys(
   studentDirectoryMessages.ko.display,
@@ -821,7 +650,7 @@ export function getStudentDirectoryLabel(
       const date = formatStudentReleaseDate(student.releaseAt, timeZone);
       if (!date) return textLabel(null);
       if (!student.released) {
-        return { kind: "text", value: t.upcoming, narrowValue: t.upcoming, ariaLabel: t.upcomingRelease(date) };
+        return { kind: "text", value: t.upcoming, narrowValue: t.upcoming, ariaLabel: t.upcomingRelease({ date }) };
       }
       return {
         kind: "text",
@@ -872,8 +701,8 @@ function getPersonalLabel(
     if (record.tier === null) return textLabel(t.notEntered);
     const stage = record.tier - 5;
     return record.tier > 5
-      ? { kind: "personalTier", value: String(stage), ariaLabel: t.exclusiveWeapon(stage), exclusiveWeapon: true }
-      : { kind: "personalTier", value: String(record.tier), ariaLabel: t.myTier(record.tier) };
+      ? { kind: "personalTier", value: String(stage), ariaLabel: t.exclusiveWeapon({ stage }), exclusiveWeapon: true }
+      : { kind: "personalTier", value: String(record.tier), ariaLabel: t.myTier({ tier: record.tier }) };
   }
   if (sort === "myLevel") return record.level === null ? textLabel(t.notEntered) : textLabel(`Lv.${record.level}`);
   return record.bondLevel === null ? textLabel(t.notEntered) : textLabel(String(record.bondLevel));
@@ -882,7 +711,7 @@ function getPersonalLabel(
 function initialTierLabel(tier: number, language: SiteLanguage): StudentDirectoryLabel {
   const t = studentDirectoryMessages[language];
   if (tier <= 0) return toTextLabel(null, t.unknown);
-  return { kind: "initialTier", value: String(tier), ariaLabel: t.initialTier(tier) };
+  return { kind: "initialTier", value: String(tier), ariaLabel: t.initialTier({ tier }) };
 }
 
 function terrainLabel(
@@ -893,8 +722,8 @@ function terrainLabel(
   const t = studentDirectoryMessages[language];
   const area = gameTerms[language].terrain[field];
   const rank = student.catalog?.terrainAdaptations[field];
-  if (rank === undefined) return { kind: "text", value: t.unknown, ariaLabel: t.terrainUnknown(area) };
-  return { kind: "terrain", value: rank, ariaLabel: t.terrainRank(area, rank) };
+  if (rank === undefined) return { kind: "text", value: t.unknown, ariaLabel: t.terrainUnknown({ terrain: area }) };
+  return { kind: "terrain", value: rank, ariaLabel: t.terrainRank({ terrain: area, rank }) };
 }
 
 function attributeLabel(
@@ -1000,8 +829,8 @@ export function getStudentDirectoryAppliedFilters(
   for (const value of state.initialTiers) {
     chips.push({
       key: `tier:${value}`,
-      label: t.tierChip(value),
-      ariaLabel: t.initialTier(value),
+      label: t.tierChip({ tier: value }),
+      ariaLabel: t.initialTier({ tier: value }),
       tier: value,
       remove: (current) => ({ ...current, initialTiers: current.initialTiers.filter((tier) => tier !== value) }),
     });
@@ -1054,7 +883,7 @@ export function getStudentDirectoryAppliedFilters(
       chips.push({
         key: `terrain:${field}:${rank}`,
         label: title,
-        ariaLabel: t.terrainRank(title, rank),
+        ariaLabel: t.terrainRank({ terrain: title, rank }),
         terrainRank: rank,
         remove: (current) => ({
           ...current,
@@ -1075,7 +904,7 @@ export function getStudentDirectoryAppliedFilters(
       const label = terms.equipmentType[value] ?? t.unknown;
       chips.push({
         key: `equipment:${slotIndex}:${value}`,
-        label: t.equipmentChip(slotIndex + 1, label),
+        label: t.equipmentChip({ slot: slotIndex + 1, equipment: label }),
         remove: (current) => ({
           ...current,
           equipmentSlots: current.equipmentSlots.map((slot, index) =>

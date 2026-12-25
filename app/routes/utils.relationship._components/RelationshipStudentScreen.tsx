@@ -23,7 +23,7 @@ import {
 import { getAccumulatedRelationshipExpForLevel } from "~/domain/relationship-level";
 import { staleStudentStateMessage } from "~/domain/student-state-errors";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/relationship/relationship-student-screen";
 import type { RelationshipGiftCalculationMode } from "./relationship-types";
 import { useRelationshipStudentItems } from "./use-relationship-student-items";
 
@@ -39,87 +39,6 @@ export type RelationshipScreenStudent = { uid: string; name: string; nameLanguag
 export type RelationshipSaveState = "idle" | "pending" | "submitting" | "loading";
 
 const formatNumber = (value: number) => value.toLocaleString("en-US");
-
-const messages = defineMessages({
-  ko: {
-    holdBoth: "현재 랭크와 목표 랭크를 입력하면 계산할 수 있어요.",
-    holdCurrent: "현재 랭크를 입력하면 계산할 수 있어요.",
-    holdTarget: "목표 랭크를 입력하면 계산할 수 있어요.",
-    holdOther: "계산할 수 없어요.",
-    replacePlanConfirm: "현재 학생의 기존 선물 계획을 보유 선물 수량으로 변경할까요?",
-    anotherStudent: "다른 학생",
-    reload: "새로고침",
-    retry: "다시 시도",
-    calculationMode: "선물 계산 방식",
-    enterQuantities: "선물 수량 입력",
-    giveAllOwned: "보유한 모든 선물 주기",
-    ownedScope: "보유 선물 범위",
-    allOwned: "전체 보유",
-    excludeAllocated: "다른 학생 배정분 제외",
-    saveAsPlan: "선물 계획으로 저장",
-    rankTitle: "인연 랭크",
-    enterExp: "EXP 입력",
-    currentExp: "현재 경험치",
-    currentRank: "현재 랭크",
-    targetRank: "목표 랭크",
-    currentExpOf: (name: string) => `${name} 현재 경험치`,
-    currentRankOf: (name: string) => `${name} 현재 랭크`,
-    targetRankOf: (name: string) => `${name} 목표 랭크`,
-    giftList: "선물 목록",
-    ownedDescription: "현재 보유한 모든 선물을 주었을 때의 결과예요",
-    manualDescription: "선물할 개수를 입력하고 예상 도달 랭크를 계산해보세요",
-    favoriteOnly: "좋아하는 선물만 보기",
-    ownedTotal: (count: string, exp: string, _count: number) => `총 ${count}개로 ${exp} EXP를 얻을 수 있어요.`,
-    excludedNote: (count: string, _count: number) => ` 다른 학생 배정분 ${count}개는 제외했어요.`,
-    nothingAfterExclusion: "다른 학생 배정분을 제외하면 남은 선물이 없어요.",
-    loadingGifts: "선물 목록 불러오는 중",
-    giftsFailed: "선물 목록을 불러오지 못했어요.",
-    noGiftData: "선물 정보가 없어요.",
-    noOwnedGifts: "재화 플래너에 등록된 보유 선물이 없어요.",
-    noGiftsToShow: "표시할 선물이 없어요.",
-    reset: "초기화",
-  },
-  en: {
-    holdBoth: "Enter the current and target ranks to calculate.",
-    holdCurrent: "Enter the current rank to calculate.",
-    holdTarget: "Enter the target rank to calculate.",
-    holdOther: "Can't calculate.",
-    replacePlanConfirm: "Replace this student's gift plan with your owned gift quantities?",
-    anotherStudent: "Change student",
-    reload: "Reload",
-    retry: "Try again",
-    calculationMode: "Gift calculation",
-    enterQuantities: "Enter quantities",
-    giveAllOwned: "Give all owned gifts",
-    ownedScope: "Owned gifts to use",
-    allOwned: "All owned",
-    excludeAllocated: "Exclude others' plans",
-    saveAsPlan: "Save as gift plan",
-    rankTitle: "Relationship Rank",
-    enterExp: "Enter EXP",
-    currentExp: "Current EXP",
-    currentRank: "Current Rank",
-    targetRank: "Target Rank",
-    currentExpOf: (name: string) => `Current EXP of ${name}`,
-    currentRankOf: (name: string) => `Current rank of ${name}`,
-    targetRankOf: (name: string) => `Target rank of ${name}`,
-    giftList: "Gifts",
-    ownedDescription: "The result of giving every gift you own.",
-    manualDescription: "Enter how many to give to see the rank you'd reach.",
-    favoriteOnly: "Favorite gifts only",
-    ownedTotal: (count: string, exp: string, total: number) =>
-      `${count} ${total === 1 ? "gift gives" : "gifts give"} ${exp} EXP.`,
-    excludedNote: (count: string, total: number) =>
-      ` ${count} planned for other students ${total === 1 ? "is" : "are"} left out.`,
-    nothingAfterExclusion: "No gifts are left once those planned for other students are left out.",
-    loadingGifts: "Loading gifts",
-    giftsFailed: "Couldn't load gifts.",
-    noGiftData: "No gift data.",
-    noOwnedGifts: "You have no gifts recorded in the Resource Planner.",
-    noGiftsToShow: "No gifts to show.",
-    reset: "Reset",
-  },
-});
 
 // A wider column gap keeps a four-digit quantity at the end of a row apart from the next tile's label at 320px.
 // Three tiles in a row on the narrowest phones, where four leave no room for the quantity between its step buttons.
@@ -371,7 +290,7 @@ export function RelationshipStudentScreen({
                 nullable={nullableSemantics}
                 minValue={0}
                 id={currentInputId}
-                aria-label={t.currentExpOf(student.name)}
+                aria-label={t.currentExpOf({ name: student.name })}
                 onChange={handleCurrentExpChange}
               />
             ) : (
@@ -381,7 +300,7 @@ export function RelationshipStudentScreen({
                 minValue={1}
                 maxValue={100}
                 id={currentInputId}
-                aria-label={t.currentRankOf(student.name)}
+                aria-label={t.currentRankOf({ name: student.name })}
                 onChange={(value) =>
                   onRelationshipChange((previous) => ({ ...previous, currentLevel: value, currentExp: null }))
                 }
@@ -398,7 +317,7 @@ export function RelationshipStudentScreen({
               minValue={1}
               maxValue={100}
               id={targetInputId}
-              aria-label={t.targetRankOf(student.name)}
+              aria-label={t.targetRankOf({ name: student.name })}
               onChange={(value) => onRelationshipChange((previous) => ({ ...previous, targetLevel: value }))}
             />
           </div>
@@ -433,9 +352,9 @@ export function RelationshipStudentScreen({
         {ownedMode ? (
           giftCount > 0 ? (
             <p className="mt-3 text-sm tabular-nums text-v2-fg-secondary">
-              {t.ownedTotal(formatNumber(giftCount), formatNumber(giftExp), giftCount)}
+              {t.ownedTotal({ count: formatNumber(giftCount), exp: formatNumber(giftExp), total: giftCount })}
               {excludeOtherStudents && excludedCount > 0
-                ? t.excludedNote(formatNumber(excludedCount), excludedCount)
+                ? t.excludedNote({ count: formatNumber(excludedCount), total: excludedCount })
                 : ""}
             </p>
           ) : noAvailableGiftsAfterExclusion ? (

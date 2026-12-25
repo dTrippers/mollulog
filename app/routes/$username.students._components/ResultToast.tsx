@@ -4,7 +4,7 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
-import { studentsMessages } from "./students-messages";
+import { messages as studentsMessages } from "~/messages/recruited-students/students";
 
 export type ResultToastState = { id: number; tone: "success" | "failure"; message: string };
 

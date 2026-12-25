@@ -1,8 +1,6 @@
 import { type ReactNode, useId } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
-
-const messages = defineMessages({ ko: { required: "필수" }, en: { required: "Required" } });
+import { messages } from "~/messages/common/form-field";
 
 // What a control needs from its field, ready to spread: the id the label points at, the label's own id for a control
 // that is not a native input, the required and invalid states, and the ids of the hint and error text that describe it.

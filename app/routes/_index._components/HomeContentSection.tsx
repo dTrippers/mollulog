@@ -18,36 +18,9 @@ import {
   type HomeTimeChip as HomeTimeChipValue,
 } from "~/domain/home-portal";
 import type { UtcIsoString } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/home/home-content-section";
 import type { HomeOverviewSources, HomeSourceResult, HomeTimelineContent } from "~/views/home";
 import { HomeFailure, HomeSection, HomeTile, HomeTileEmpty } from "./HomePrimitives";
-
-const messages = defineMessages({
-  ko: {
-    failed: "일정을 불러오지 못했어요",
-    drill: "종합전술시험",
-    noDrill: "예정된 시즌이 없어요",
-    campaign: "캠페인",
-    noCampaign: "예정된 캠페인이 없어요",
-    campaignName: (category: string, multiplier: number) => `${category} ${multiplier}배`,
-    mainStory: "메인 스토리",
-    mainStoryFailed: "메인 스토리를 불러오지 못했어요",
-    noMainStory: "공개된 메인 스토리가 없어요",
-    otherContent: "그 외 컨텐츠",
-  },
-  en: {
-    failed: "Couldn't load the schedule",
-    drill: "Joint Firing Drill",
-    noDrill: "No season is scheduled",
-    campaign: "Campaigns",
-    noCampaign: "No campaigns are scheduled",
-    campaignName: (category: string, multiplier: number) => `${category}: ${multiplier}x Rewards`,
-    mainStory: "Main Story",
-    mainStoryFailed: "Couldn't load the main story",
-    noMainStory: "No main story is out yet",
-    otherContent: "Other Content",
-  },
-});
 
 function FailureTile({
   label,
@@ -165,7 +138,7 @@ function CampaignTile({
       chip={getHomeOngoingChip(first.endAt, now, timeZone)}
       name={selection.campaigns.map((campaign) => (
         <span key={campaign.uid} className="block">
-          {t.campaignName(campaign.categoryLabel, campaign.multiplier)}
+          {t.campaignName({ category: campaign.categoryLabel, multiplier: campaign.multiplier })}
         </span>
       ))}
     />

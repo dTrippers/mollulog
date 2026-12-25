@@ -4,8 +4,8 @@ import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { FavoriteLabelState } from "~/domain/futures/futures-view-model";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/student-thumb";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { AiRecommendedMark } from "../ai/AiMarks";
 import { FavoriteLabel } from "./FavoriteLabel";
@@ -79,23 +79,6 @@ export type StudentThumbProps = {
   reserveVariantLine?: boolean;
 };
 
-const messages = defineMessages({
-  ko: {
-    fullName: (name: string, variant: string) => `${name}(${variant})`,
-    details: "상세",
-    selected: "선택됨",
-    notSelected: "선택 안 됨",
-    aiRecommended: "AI 추천",
-  },
-  en: {
-    fullName: (name: string, variant: string) => `${name} (${variant})`,
-    details: "details",
-    selected: "selected",
-    notSelected: "not selected",
-    aiRecommended: "AI recommended",
-  },
-});
-
 // A linked or clickable thumbnail fades on hover, as every 2.0 pressable element does. It never scales. The fade needs a
 // fine pointer: a touch leaves :hover on the tapped thumbnail, and in a selection grid a dimmed thumbnail reads as not
 // chosen.
@@ -149,7 +132,7 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
   // The button's aria-label replaces the names of its children, so the favorite label's count and own state join the
   // button's own name. A hidden label (no count, no own state) adds nothing.
   const actionLabel = onSelect ? (selectionActionLabel ?? t.details) : (openActionLabel ?? t.details);
-  const detailName = `${variant ? t.fullName(name, variant) : name} ${actionLabel}`;
+  const detailName = `${variant ? t.fullName({ name, variant }) : name} ${actionLabel}`;
   const selectionName = onSelect ? (selected ? t.selected : t.notSelected) : null;
   const showAiMark = aiRecommended && showCaption && captionPlacement === "below";
   const accessibleName = [

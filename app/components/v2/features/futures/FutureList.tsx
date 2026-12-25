@@ -16,12 +16,12 @@ import {
 } from "~/domain/futures/futures-view-model";
 import { formatInstantDateKey, type UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
 import { ContentMedia } from "./ContentMedia";
 import { ContentName } from "./ContentName";
-import { futuresMessages } from "./futures-messages";
 import { ContentHighlightOverlay } from "./FeaturedContentBanner";
 import { getFutureMediaTypeLabel } from "./labels";
 import StudentPortrait from "../students/StudentPortrait";
@@ -70,7 +70,9 @@ export function FutureList({
                   <DateHeading since={group.groupDate} now={now} timeZone={timeZone} />
                 </h2>
               )}
-              <span className="text-xs text-v2-fg-tertiary tabular-nums">{t.contentCount(group.contents.length)}</span>
+              <span className="text-xs text-v2-fg-tertiary tabular-nums">
+                {t.contentCount({ count: group.contents.length })}
+              </span>
             </header>
             <ul className="divide-y divide-v2-inset">
               {group.contents.map((content) => (
@@ -296,7 +298,7 @@ function SpecialNote({
     return (
       <span className={cn("inline-flex items-center gap-1 font-semibold text-v2-perk", noteClassName)}>
         <StarIcon className="size-3.5 lg:shrink-0" aria-hidden="true" />
-        <span className={textClassName}>{futuresMessages[language].freePulls(specialCase.freePulls)}</span>
+        <span className={textClassName}>{futuresMessages[language].freePulls({ count: specialCase.freePulls })}</span>
       </span>
     );
   }

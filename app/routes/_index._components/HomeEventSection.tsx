@@ -17,9 +17,9 @@ import { useHaloMode } from "~/contexts/HaloModeContext";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getHomeEntryPoints, getHomeOngoingChip, getHomeUpcomingChip, type HomeEntryPoint } from "~/domain/home-portal";
 import type { UtcIsoString } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/home/home-event-section";
 import { uploadedImageProps } from "~/models/assets";
 import type { HomeEventsSource, HomeSourceResult, HomeTimelineContent } from "~/views/home";
 import {
@@ -30,11 +30,6 @@ import {
   HomeTimeChip,
   homeCompactTileName,
 } from "./HomePrimitives";
-
-const messages = defineMessages({
-  ko: { events: "이벤트", failed: "일정을 불러오지 못했어요", none: "현재 진행 중인 이벤트가 없어요" },
-  en: { events: "Events", failed: "Couldn't load the schedule", none: "No events are running right now" },
-});
 
 const entryIcon = {
   shop: ShoppingCartIcon,

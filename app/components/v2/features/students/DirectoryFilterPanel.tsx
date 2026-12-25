@@ -11,50 +11,21 @@ import {
   STUDENT_DIRECTORY_ROLES,
   STUDENT_DIRECTORY_SKILL_EFFECTS,
   STUDENT_DIRECTORY_TERRAIN_RANKS,
-  studentDirectoryMessages,
   type StudentDirectoryFilterState,
   type StudentDirectoryPersonalState,
 } from "~/domain/student-directory";
 import { gameTextValue } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { attackTypeColor, defenseTypeColor, roleColor } from "~/locales/ko";
+import { messages as studentDirectoryMessages } from "~/messages/students/student-directory";
+import { messages } from "~/messages/students/directory-filter-panel";
 import { terrainAdaptationIconUrl } from "~/models/assets";
 import type { StudentDirectoryStudent } from "~/models/student-directory";
 import { GameTextSpan } from "../../primitives/GameTextSpan";
 import { ToggleChip } from "../../primitives/ToggleChip";
 import { FilterGroupDisclosure } from "./FilterGroupDisclosure";
 import { StarTierLabel } from "./StarTierLabel";
-
-const messages = defineMessages({
-  ko: {
-    recruitment: "모집 여부",
-    unaffiliated: "소속 없음",
-    costume: "이격명",
-    terrain: "지형 적성",
-    weaponType: "무기 종류",
-    cover: "엄폐",
-    skillEffect: "스킬 효과",
-    acquisition: "획득 유형",
-    equipment: "장비",
-    signIn: "로그인 후 사용 가능",
-    signInDescription: "로그인 후 사용 가능: 로그인하고 내 기록으로 정렬·필터하기",
-  },
-  en: {
-    recruitment: "Recruited",
-    unaffiliated: "No Club",
-    costume: "Variant",
-    terrain: "Terrain Adaptation",
-    weaponType: "Weapon Type",
-    cover: "Cover",
-    skillEffect: "Skill Effects",
-    acquisition: "Availability",
-    equipment: "Equipment",
-    signIn: "Sign in to use",
-    signInDescription: "Sign in to use: sort and filter by your own records",
-  },
-});
 const TERRAINS = ["street", "outdoor", "indoor"] as const;
 
 export function DirectoryFilterPanel({
@@ -272,7 +243,7 @@ export function DirectoryFilterPanel({
                   {STUDENT_DIRECTORY_TERRAIN_RANKS.map((rank) => (
                     <DirectoryToggleChip
                       key={rank}
-                      ariaLabel={names.terrainRank(terms.terrain[field], rank)}
+                      ariaLabel={names.terrainRank({ terrain: terms.terrain[field], rank })}
                       pressed={state.terrain[field].includes(rank)}
                       onPressedChange={(pressed) =>
                         onChange((current) => ({

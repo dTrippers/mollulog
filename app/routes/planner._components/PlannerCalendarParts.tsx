@@ -3,7 +3,6 @@ import { type ReactNode, useState } from "react";
 import { Button, HoverTooltip } from "~/components/primitives";
 import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import SharedPlannerEventThumbnail from "~/components/features/planner/PlannerEventThumbnail";
 import type {
   PlannerPeriod,
@@ -12,23 +11,7 @@ import type {
   PlannerPeriodStudent,
 } from "~/domain/integrated-planner";
 import StudentPortrait from "~/components/primitives/StudentPortrait";
-
-const messages = defineMessages({
-  ko: {
-    favoriteStudents: (names: string) => `관심 학생 ${names}`,
-    noFavorite: "관심 학생을 선택하지 않았어요.",
-    eventDetails: "이벤트 상세",
-    apPlanner: "AP 플래너",
-    shopCalculator: "상점 계산기",
-  },
-  en: {
-    favoriteStudents: (names: string) => `Favorite students: ${names}`,
-    noFavorite: "No favorite students selected.",
-    eventDetails: "Event details",
-    apPlanner: "AP Planner",
-    shopCalculator: "Shop Calculator",
-  },
-});
+import { messages } from "~/messages/planner/planner-calendar-parts";
 
 export function PlannerEventThumbnail({ period }: { period?: PlannerPeriod }) {
   return (
@@ -156,7 +139,7 @@ export function PlannerRecruitmentRow({
     .filter(Boolean)
     .join(", ");
   const prefixedAccessibleName =
-    favoriteMarker && accessibleName ? t.favoriteStudents(accessibleName) : accessibleName;
+    favoriteMarker && accessibleName ? t.favoriteStudents({ names: accessibleName }) : accessibleName;
 
   return (
     <fieldset

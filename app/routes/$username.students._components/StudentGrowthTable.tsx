@@ -32,6 +32,7 @@ import {
 import { getCurrentExSkillMaxLevel } from "~/domain/student-skill-configuration";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages as studentsMessages } from "~/messages/recruited-students/students";
 import { equipmentImageUrl } from "~/models/assets";
 import {
   type GrowthBaseline,
@@ -54,7 +55,6 @@ import {
   VIEW_GROUPS,
   VIEW_TABS,
 } from "./growth-layout";
-import { studentsMessages } from "./students-messages";
 import { TierMark } from "./TierMark";
 
 export type GrowthTableMode = "view" | "edit";
@@ -340,7 +340,7 @@ export function StudentGrowthTable({
                   <Link
                     to={getDetailHref(row.uid)}
                     prefetch="intent"
-                    aria-label={t.studentProfile(fullStudentName(row.name, language))}
+                    aria-label={t.studentProfile({ name: fullStudentName(row.name, language) })}
                     {...getV2LinkTransitionProps("forward")}
                     className={cn(
                       "inline-flex size-6 items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
@@ -472,7 +472,7 @@ function RowIssueMark({ name, issues }: { name: string; issues: readonly Student
       <button
         ref={triggerRef}
         type="button"
-        aria-label={t.issueCount(name, issues.length)}
+        aria-label={t.issueCount({ name, count: issues.length })}
         aria-haspopup="dialog"
         aria-expanded={open}
         onPointerEnter={() => {
@@ -489,7 +489,7 @@ function RowIssueMark({ name, issues }: { name: string; issues: readonly Student
       </button>
       <Popover
         open={open}
-        label={t.issues(name)}
+        label={t.issues({ name })}
         lang={language}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
@@ -625,10 +625,14 @@ function EditBox({
       const conflict = conflicts && cell.field in conflicts;
       const error = errors?.[cell.field];
       if (error)
-        return { tone: "error" as const, text: error.max != null ? t.maximum(error.max) : "", message: error.message };
+        return {
+          tone: "error" as const,
+          text: error.max != null ? t.maximum({ value: error.max }) : "",
+          message: error.message,
+        };
       if (conflict) {
         const current = conflicts?.[cell.field];
-        return { tone: "conflict" as const, text: t.now(String(current ?? "–")), message: "" };
+        return { tone: "conflict" as const, text: t.now({ value: String(current ?? "–") }), message: "" };
       }
     }
     return null;
@@ -739,7 +743,7 @@ function EditSegment({
         ? "bg-v2-accent-subtle"
         : undefined;
   const flowProps = getInputProps({ disabled });
-  const label = studentsMessages[language].fieldLabel(name, studentGrowthFieldLabel(field, language));
+  const label = studentsMessages[language].fieldLabel({ name, field: studentGrowthFieldLabel(field, language) });
   if (field === "tier") {
     return (
       <TierInput

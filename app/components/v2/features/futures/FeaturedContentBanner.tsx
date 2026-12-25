@@ -2,10 +2,10 @@ import { ArrowDownIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { selectFutureMediaSource } from "~/domain/futures/futures-view-model";
 import { cn } from "~/lib/utils";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import { v2FocusRing } from "../../layout/styles";
 import { ContentMedia } from "./ContentMedia";
 import { ContentName } from "./ContentName";
-import { futuresMessages } from "./futures-messages";
 import { getFutureMediaTypeLabel } from "./labels";
 import type { FutureViewContent } from "./types";
 

@@ -30,44 +30,17 @@ import { isStudentNotFoundError } from "~/lib/baql/errors";
 import { toUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
-import { defineMessages } from "~/lib/messages";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { isSitePathReady, parseSiteAddress } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { schoolNameLocale } from "~/locales/ko";
+import { messages } from "~/messages/student-detail/page";
 import { getStudentHeader } from "~/models/student";
 import { getEnglishStudentHeader } from "~/models/student-english.server";
 import { formatStudentFullName } from "~/models/student-name";
 import type { TimelineContent } from "~/models/timeline-content";
 import { findEventsForRecruitmentStudent, groupTimelineContentsByRecruitmentGroupUid } from "~/models/timeline-content";
 import { StudentDetailErrorBoundary } from "./students.$id._components/StudentDetailErrorBoundary";
-
-const messages = defineMessages({
-  ko: {
-    list: "학생 목록",
-    scanner: "영상 인식기",
-    scannerShort: "인식기",
-    info: "학생 정보",
-    statistics: "편성/통계",
-    gradings: "평가",
-    fallbackTitle: "학생 정보",
-    title: (fullName: string) => `${fullName} - 블루 아카이브 학생 스킬·평가·통계`,
-    description: (name: string) =>
-      `블루 아카이브 ${name}의 프로필, 스킬, 성장도별 능력치와 총력전·대결전 통계 및 평가를 확인해보세요.`,
-  },
-  en: {
-    list: "Students",
-    scanner: "Game Screen Scanner",
-    scannerShort: "Scanner",
-    info: "Info",
-    statistics: "Usage Stats",
-    gradings: "Reviews",
-    fallbackTitle: "Student Info",
-    title: (fullName: string) => `${fullName} - Blue Archive Student Skills, Reviews & Stats`,
-    description: (name: string) =>
-      `Check ${name}'s Blue Archive profile, skills, stats by growth level, reviews, and Total Assault and Grand Assault usage on the Japanese server.`,
-  },
-});
 
 /**
  * Restricts the events shown on a student's page to the ones actually listing that student,
@@ -201,8 +174,8 @@ export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) =
     language === "en"
       ? { fullName: englishName(english?.name).name, name: englishName(english?.name).name }
       : { fullName: formatStudentFullName(student), name: student.name };
-  const title = t.title(names.fullName);
-  const description = t.description(names.name);
+  const title = t.title({ fullName: names.fullName });
+  const description = t.description({ name: names.name });
   return [
     { title: `${title} | ${SITE_NAMES[language]}` },
     { name: "description", content: description },

@@ -2,10 +2,8 @@ import { Dialog, DialogBackdrop, DialogPanel, DialogTitle, Transition, Transitio
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { Fragment, useEffect, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-
-const messages = defineMessages({ ko: { close: "바텀시트 닫기" }, en: { close: "Close" } });
+import { messages } from "~/messages/common/bottom-sheet";
 
 type BottomSheetProps = {
   children: React.ReactNode | React.ReactNode[];

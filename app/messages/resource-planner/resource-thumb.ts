@@ -1,0 +1,17 @@
+// Written by scripts/build-messages.mjs from "resourceThumb" in messages/*/resource-planner.json. Do not edit.
+import { defineMessages } from "~/lib/messages";
+
+export const messages = defineMessages({
+  ko: {
+    item: "아이템",
+    noImage: "이미지 없음",
+    noImageOf: ({ name }: { name: string | number }) => `${name} 이미지 없음`,
+    showName: ({ name }: { name: string | number }) => `${name} 이름 표시`,
+  },
+  en: {
+    item: "Item",
+    noImage: "No image",
+    noImageOf: ({ name }: { name: string | number }) => `${name}: no image`,
+    showName: ({ name }: { name: string | number }) => `Show the name of ${name}`,
+  },
+});

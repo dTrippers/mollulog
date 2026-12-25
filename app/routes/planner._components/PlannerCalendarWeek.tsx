@@ -18,10 +18,12 @@ import {
 } from "~/domain/integrated-planner";
 import { PYROXENE_RESOURCE_UIDS } from "~/domain/pyroxene-sources";
 import { formatInstant, getInstantTime } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { resourceImageUrl } from "~/models/assets";
 import StudentPortrait from "~/components/primitives/StudentPortrait";
+import { messages as calendarViewMessages } from "~/messages/planner/calendar-view";
+import { messages as plannerCalendarMessages } from "~/messages/planner/planner-calendar";
+import { messages as resourceLabels } from "~/messages/planner/resource-labels";
 import {
   hasPlannerPlanMark,
   type PlannerPlanMarkState,
@@ -29,7 +31,6 @@ import {
   plannerPlanMarkLabels,
   plannerPlanMarkState,
 } from "./PlannerPlanMarks";
-import { calendarViewMessages, plannerCalendarMessages } from "./planner-calendar-messages";
 
 export type PlannerForecastStatus = "ready" | "pending" | "input-needed" | "unavailable";
 
@@ -38,15 +39,6 @@ export const RESOURCE_PRESENTATION = {
   oneTimeTicket: { label: "1회 모집 티켓", uid: PYROXENE_RESOURCE_UIDS.oneTimeTicket, imageType: "item" },
   tenTimeTicket: { label: "10회 모집 티켓", uid: PYROXENE_RESOURCE_UIDS.tenTimeTicket, imageType: "item" },
 } as const;
-
-const resourceLabels = defineMessages({
-  ko: {
-    pyroxene: RESOURCE_PRESENTATION.pyroxene.label,
-    oneTimeTicket: RESOURCE_PRESENTATION.oneTimeTicket.label,
-    tenTimeTicket: RESOURCE_PRESENTATION.tenTimeTicket.label,
-  },
-  en: { pyroxene: "Pyroxenes", oneTimeTicket: "1-Recruitment Ticket", tenTimeTicket: "10-Recruitment Ticket" },
-});
 
 export function resourceLabel(key: keyof typeof RESOURCE_PRESENTATION, language: SiteLanguage): string {
   return resourceLabels[language][key];
@@ -237,9 +229,7 @@ function formatStripInterval(strip: PlannerCalendarStrip, timeZone: string, lang
     const parts = formatPlannerPeriodRangeParts(strip.period.startAt, strip.period.endAt, timeZone);
     if (parts) return plannerPeriodRangeLabel(parts);
   }
-  return calendarViewMessages[language].fromTo(
-    formatDate(strip.period.startDate, language),
-    formatDate(strip.period.endDate, language),
+  return calendarViewMessages[language].fromTo({ from: formatDate(strip.period.startDate, language), to: formatDate(strip.period.endDate, language) }
   );
 }
 
@@ -280,7 +270,7 @@ function stripAccessibleName(
           ? `${plannerRaidTypeLabel(strip.period, language)} · ${strip.period.name}`
           : name;
   const studentNames =
-    students.length > 0 ? ` · ${t.recruitableStudents(students.map(({ name }) => name).join(", "))}` : "";
+    students.length > 0 ? ` · ${t.recruitableStudents({ names: students.map(({ name }) => name).join(", ") })}` : "";
   const timing = strip.timingStatus === "invalid" ? ` · ${t.unknownPeriod}` : "";
   const continuation = `${strip.continuesBefore ? ` · ${t.continuesBefore}` : ""}${strip.continuesAfter ? ` · ${t.continuesAfter}` : ""}`;
   const plan = planLabels.map((label) => `${label} · `).join("");
@@ -348,7 +338,7 @@ export default function PlannerCalendarWeek({
       left.strip.key.localeCompare(right.strip.key),
   );
   const eventStartMarkers = weekLayout.eventStartMarkers.map((marker) => ({ marker, laneIndex: marker.track }));
-  const weekLabel = t.weekLabel(formatDate(week[0].dateKey, language), formatDate(week[6].dateKey, language));
+  const weekLabel = t.weekLabel({ from: formatDate(week[0].dateKey, language), to: formatDate(week[6].dateKey, language) });
   const gridTemplateRows =
     weekLayout.laneCount + weekLayout.raidLaneCount > 0
       ? `minmax(40px, auto) repeat(${weekLayout.laneCount + weekLayout.raidLaneCount}, 28px)`
@@ -433,8 +423,8 @@ export default function PlannerCalendarWeek({
             if (!raid) return [];
             const factLabel =
               fact.kind === "raid-reward"
-                ? words.rewardAt(formatPlannerPeriodPoint(fact.at, timeZone))
-                : words.ticketExpiresAt(formatPlannerPeriodPoint(fact.at, timeZone));
+                ? words.rewardAt({ point: formatPlannerPeriodPoint(fact.at, timeZone) })
+                : words.ticketExpiresAt({ point: formatPlannerPeriodPoint(fact.at, timeZone) });
             return [`${plannerRaidTypeLabel(raid, language)} · ${raid.name}, ${factLabel}`];
           });
         const accessibleSummary = [
@@ -454,7 +444,7 @@ export default function PlannerCalendarWeek({
               if (isToday) onTodayCellRef?.(element);
             }}
             type="button"
-            aria-label={t.viewSchedule(accessibleSummary)}
+            aria-label={t.viewSchedule({ summary: accessibleSummary })}
             aria-current={isToday ? "date" : undefined}
             aria-pressed={selectedDate === day.dateKey}
             className={`relative z-10 flex h-auto min-h-10 min-w-0 cursor-pointer flex-col items-stretch justify-start bg-transparent px-2 py-0 text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 max-sm:min-h-11 max-sm:px-0 ${
@@ -592,7 +582,7 @@ export default function PlannerCalendarWeek({
               const planPrefix = plannerPlanMarkLabels(planMarks, language)
                 .map((planLabel) => `${planLabel} · `)
                 .join("");
-              const accessibleName = `${planPrefix}${label}${startsAt ? `, ${t.startsAt(startsAt)}` : ""}`;
+              const accessibleName = `${planPrefix}${label}${startsAt ? `, ${t.startsAt({ point: startsAt })}` : ""}`;
               return (
                 <button
                   key={`${marker.key}:${week[0].dateKey}`}

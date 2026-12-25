@@ -11,9 +11,9 @@ import {
 import type { UtcIsoString } from "~/lib/date-time";
 import { gameTextLang, gameTextValue } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages as storyMessages } from "~/messages/story/story";
 
 import { StoryDateCell, StoryGameName, StoryName } from "./StoryParts";
-import { storyMessages } from "./story-messages";
 
 // One group story in its own surface block: the title and episodes with the date flush right, then the unlock condition
 // and the club's students. On a wide row the condition sits in the name column; on a narrow row it takes the full width
@@ -48,7 +48,7 @@ export function GroupStoryBlock({
         <div className="col-span-2 @min-[32rem]:col-span-1 @min-[32rem]:mt-1">
           <div className="flex min-h-5 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-v2-fg-secondary">
             <span className="text-v2-fg-tertiary">{t.unlockCondition}</span>
-            <span>{t.recruitAtLeast(story.unlockStudentCount)}</span>
+            <span>{t.recruitAtLeast({ count: story.unlockStudentCount })}</span>
             {status?.kind === "met" ? (
               <span className={cn(pillClassName, "bg-v2-success-subtle text-v2-success")}>
                 <CheckIcon className="size-3.5" aria-hidden="true" />
@@ -56,7 +56,7 @@ export function GroupStoryBlock({
               </span>
             ) : status?.kind === "short" ? (
               <span className={cn(pillClassName, "bg-v2-danger-subtle text-v2-danger")}>
-                {t.missing(status.missing)}
+                {t.missing({ count: status.missing })}
               </span>
             ) : null}
           </div>
@@ -70,7 +70,7 @@ export function GroupStoryBlock({
                     key={student.uid}
                     studentUid={student.uid}
                     size="sm"
-                    alt={unrecruited ? t.unrecruited(name) : name}
+                    alt={unrecruited ? t.unrecruited({ name }) : name}
                     altLang={gameTextLang(student.name)}
                     className={cn(unrecruited && "opacity-50 grayscale")}
                   />

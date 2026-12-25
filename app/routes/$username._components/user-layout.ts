@@ -1,10 +1,10 @@
 import type { ElementType, ReactNode } from "react";
 import { useOutletContext } from "react-router";
 import type { MobileActionBarProps, ScreenTabItem } from "~/components/v2/layout";
-import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
+import { messages as userLayoutMessages } from "~/messages/profile/user-layout";
 import type { ProfileVisibility } from "~/models/sensei";
-import { userLayoutMessages } from "./user-layout-messages";
 
 export type UserScreen = "profile" | "students" | "pickups" | "futures" | "raids";
 

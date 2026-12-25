@@ -5,8 +5,8 @@ import { RangeSlider } from "~/components/v2/primitives/RangeSlider";
 import { Switch } from "~/components/v2/primitives/Switch";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { RECRUITMENT_STACK_GUIDE_ANCHOR } from "~/domain/recruitment-notice";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/event-detail/recruitment-stack-guide";
 
 // The copy follows the official notices for this event only. See RECRUITMENT_STACK_GUIDE_EVENT_UID.
 
@@ -15,81 +15,6 @@ const FREE_PULL_STEP = 10; // Free pulls can only be spent as 10-pulls.
 const STAR3_PULL = 100;
 const PICKUP_PULL = 200;
 const DEFAULT_USED = 150;
-
-const messages = defineMessages({
-  ko: {
-    title: "무료 모집 횟수와 특별 스택 안내",
-    headline: "남은 무료 모집 횟수는 사라져도",
-    headlineAccent: "특별 스택은 페스 모집으로 이어져요",
-    sliderLabel: "사용한 무료 모집 횟수",
-    pullUnit: "회",
-    pickedAtStar3: "특별 스택 100에서 픽업 학생이 나온 경우",
-    summary: (freeLeft: number, stack: number) =>
-      `11/17 10:59까지 남은 무료 모집 횟수 ${freeLeft}회, 특별 스택 ${stack}이에요. 11/17 11:00부터 남은 무료 모집 횟수는 사라지고, 특별 스택 ${stack}은 페스 모집으로 이어져요.`,
-    uniquePickup: "특별 픽업 모집",
-    uniquePickupUntil: "11/17 10:59까지",
-    fes: "페스 모집",
-    fesFrom: "11/17 11:00부터",
-    freeLeft: "남은 무료 모집 횟수",
-    disappears: "사라져요",
-    uniqueStack: "특별 스택",
-    carriesOver: "이어져요",
-    resetAtPickup: "특별 스택 200에서 픽업 학생을 뽑아 0이 됐어요.",
-    resetAtStar3: "특별 스택 100에서 픽업 학생을 뽑아 0부터 다시 쌓였어요.",
-    resetNote: "도중에 픽업 학생을 뽑으면 0부터 다시 쌓여요.",
-    rulesTitle: "특별 스택 규칙",
-    rulePerPull: "픽업 학생이 나오지 않은 모집 1회마다 1씩 쌓여요.",
-    rulePickup: "픽업 학생을 뽑으면 0부터 다시 쌓여요.",
-    ruleStar3: "100이 되면 ★3 확정, 그중 픽업 확률 50%예요.",
-    ruleGuaranteed: "200이 되면 픽업 학생을 확정으로 뽑아요.",
-    faqTitle: "자주 묻는 질문",
-    carryQuestion: "무료 모집에서 쌓인 특별 스택도 페스 모집으로 이어지나요?",
-    carryAnswer:
-      "네. 무료 모집이든 청휘석 모집이든 특별 스택은 똑같이 쌓이고, 11/17 페스 모집으로 이어져요. 11/17 11:00에 사라지는 건 남은 무료 모집 횟수뿐이에요.",
-    endQuestion: "특별 스택이 190인데 무료 모집 기간이 끝나면 어떻게 되나요?",
-    endAnswer:
-      "특별 스택 190은 페스 모집으로 그대로 이어져요. 페스 모집에서 10회 더 모집해 특별 스택이 200이 되면 픽업 학생을 확정으로 뽑아요.",
-    scheduleQuestion: "무료 모집 횟수는 언제 얼마나 받나요?",
-    scheduleAnswer:
-      "11/10에 110회, 11/11~11/13에는 매일 10회, 11/14~11/16에는 매일 20회를 받아 모두 200회예요. 늦게 접속해도 지나간 날 분까지 모두 받아요.",
-  },
-  en: {
-    title: "Free Pulls and Unique Recruitment Charges",
-    headline: "Unused free pulls disappear, but",
-    headlineAccent: "Unique Recruitment Charges carry over to Fest",
-    sliderLabel: "Free pulls used",
-    pullUnit: "",
-    pickedAtStar3: "If the Pick-Up student appears at 100 Charges",
-    summary: (freeLeft: number, stack: number) =>
-      `Until 11/17 10:59, free pulls left: ${freeLeft}, Unique Recruitment Charges: ${stack}. From 11/17 11:00, unused free pulls disappear, and Unique Recruitment Charges (${stack}) carry over to Fest Recruitment.`,
-    uniquePickup: "Unique Pick-Up Recruitment",
-    uniquePickupUntil: "Until 11/17 10:59",
-    fes: "Fest Recruitment",
-    fesFrom: "From 11/17 11:00",
-    freeLeft: "Free Pulls Left",
-    disappears: "Expired",
-    uniqueStack: "Unique Recruitment Charges",
-    carriesOver: "Carried over",
-    resetAtPickup: "You got the Pick-Up student at 200 Charges, so the count returned to 0.",
-    resetAtStar3: "You got the Pick-Up student at 100 Charges, so the count started again from 0.",
-    resetNote: "If you get the Pick-Up student along the way, the count starts again from 0.",
-    rulesTitle: "Unique Recruitment Charge Rules",
-    rulePerPull: "You gain 1 Charge for each pull without the Pick-Up student.",
-    rulePickup: "When you get the Pick-Up student, the count starts again from 0.",
-    ruleStar3: "At 100, a ★3 student is guaranteed, with a 50% chance of the Pick-Up student.",
-    ruleGuaranteed: "At 200, the Pick-Up student is guaranteed.",
-    faqTitle: "FAQ",
-    carryQuestion: "Do the Charges from free pulls also carry over to Fest Recruitment?",
-    carryAnswer:
-      "Yes. Free pulls and Pyroxene pulls add Unique Recruitment Charges the same way, and they carry over to Fest Recruitment on 11/17. Only the unused free pulls disappear at 11/17 11:00.",
-    endQuestion: "What if the free pull period ends while I have 190 Unique Recruitment Charges?",
-    endAnswer:
-      "All 190 carry over to Fest Recruitment. Make 10 more pulls there to reach 200, and the Pick-Up student is guaranteed.",
-    scheduleQuestion: "When do I get the free pulls, and how many?",
-    scheduleAnswer:
-      "110 on 11/10, 10 a day from 11/11 to 11/13, and 20 a day from 11/14 to 11/16, for 200 in total. If you sign in late, you still receive the pulls from the days you missed.",
-  },
-});
 
 // The example starts from 0 stacks. Without the stack-100 pickup it assumes no pickup until the guaranteed stack 200.
 function stackAfter(used: number, pickedAtStar3: boolean): number {
@@ -177,7 +102,7 @@ export function RecruitmentStackGuide() {
             </div>
 
             <p className="sr-only" aria-live="polite">
-              {text.summary(freeLeft, stack)}
+              {text.summary({ freeLeft, stack })}
             </p>
             <div aria-hidden="true" className="mt-3 grid grid-cols-2">
               <PeriodHeader title={text.uniquePickup} detail={text.uniquePickupUntil} />

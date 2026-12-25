@@ -18,7 +18,7 @@ import type {
 import { getRoadPuzzleRoundRows } from "~/domain/road-puzzle/calculator";
 import type { RailCounts } from "~/domain/road-puzzle/solver";
 import { useRoadPuzzleStats } from "~/lib/event-shop/hooks/useRoadPuzzleStats";
-import { roadPuzzleMessages } from "~/locales/event-shop-messages";
+import { messages as roadPuzzleMessages } from "~/messages/event-minigames/road-puzzle";
 import { RoadPuzzleMapSvg } from "./RoadPuzzleMapSvg";
 import { RoadPuzzleRouteSummary } from "./RoadPuzzleRouteSummary";
 import {
@@ -123,7 +123,7 @@ function RoadPuzzleRoundRewards({ config }: { config: RoadPuzzleConfig }) {
           {rows.map(({ round, isLoop, completionRewards, pathRewards }) => (
             <div key={round} className="space-y-2 rounded-md bg-v2-surface p-v2-tile-p">
               <span className="whitespace-nowrap text-sm font-semibold text-v2-fg">
-                {isLoop ? t.loopRound : t.roundLabel(round)}
+                {isLoop ? t.loopRound : t.roundLabel({ round })}
               </span>
               <div className="grid grid-cols-1 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)] sm:items-start sm:gap-x-2">
                 <span className="text-xs text-v2-fg-secondary">{t.totalRewards}</span>
@@ -341,7 +341,7 @@ export function RoadPuzzleViewerPage({ config, payment }: RoadPuzzleViewerPagePr
                 label={t.round}
                 options={VIEWER_ROUNDS.map((round) => ({
                   value: round,
-                  text: round === 7 ? t.loopRound : t.roundLabel(round),
+                  text: round === 7 ? t.loopRound : t.roundLabel({ round }),
                 }))}
                 selected={selectedRound}
                 onSelect={(round) => setSelection(round, 1)}
@@ -352,7 +352,7 @@ export function RoadPuzzleViewerPage({ config, payment }: RoadPuzzleViewerPagePr
                   label={t.map}
                   options={[1, 2, 3, 4, 5].map((number) => ({
                     value: number,
-                    text: t.mapNumber(number),
+                    text: t.mapNumber({ number }),
                   }))}
                   selected={selectedMapNumber}
                   onSelect={(number) => setSelection(selectedRound, number)}
@@ -453,9 +453,9 @@ export function RoadPuzzleViewerPage({ config, payment }: RoadPuzzleViewerPagePr
                         : displayedAnalysis?.status === "completable"
                           ? t.canCompleteNow
                           : displayedAnalysis?.status === "incomplete"
-                            ? t.progressExpectationLive(
-                                Math.round((displayedAnalysis.expectedTiles ?? 0) * payment.quantity),
-                              )
+                            ? t.progressExpectationLive({
+                                value: Math.round((displayedAnalysis.expectedTiles ?? 0) * payment.quantity),
+                              })
                             : t.calculationComplete}
               </p>
             </div>

@@ -7,29 +7,8 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { DiscordConnectionStatus } from "~/db/postgres/schema";
 import { type DiscordNotificationNotice, discordConnectionStatusLabel } from "~/domain/discord-notification-view";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-
-const messages = defineMessages({
-  ko: {
-    unlinkConfirmation: "연결을 끊으면 모든 알림을 받을 수 없어요. 정말 연결을 끊을까요?",
-    heading: "알림 수단",
-    cancelConnection: "연결 취소",
-    disconnect: "연결 해제",
-    retry: "다시 시도",
-    connect: "연결",
-    messageLanguage: "",
-  },
-  en: {
-    unlinkConfirmation: "If you disconnect, you won't receive any notifications. Do you want to disconnect?",
-    heading: "Notification Method",
-    cancelConnection: "Cancel connection",
-    disconnect: "Disconnect",
-    retry: "Try again",
-    connect: "Connect",
-    messageLanguage: "Discord messages are sent in Korean for now.",
-  },
-});
+import { messages } from "~/messages/notifications/notification-connection-panel";
 
 export const DISCORD_UNLINK_CONFIRMATION = messages.ko.unlinkConfirmation;
 

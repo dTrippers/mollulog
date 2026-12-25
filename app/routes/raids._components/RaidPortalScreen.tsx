@@ -1,28 +1,11 @@
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/raids/raid-portal-screen";
 import type { RaidPortalData } from "~/views/raid-portal";
 import RaidPortalClearChart from "./RaidPortalClearChart";
 import RaidPortalHero from "./RaidPortalHero";
 import RaidPortalSeasonDirectory from "./RaidPortalSeasonDirectory";
 import RaidPortalStudentUsage from "./RaidPortalStudentUsage";
-
-const messages = defineMessages({
-  ko: {
-    clearFailed: "플래티넘 클리어 정보를 불러오지 못했어요",
-    clearPartial: "일부 시즌의 플래티넘 클리어 정보를 불러오지 못했어요",
-    noCurrentSeason: "현재 진행 중이거나 예정된 총력전·대결전이 없어요",
-    clearTitle: "플래티넘 클리어 난이도",
-    usageTitle: "학생 출전율",
-  },
-  en: {
-    clearFailed: "Couldn't load Platinum clear data.",
-    clearPartial: "Couldn't load Platinum clear data for some seasons.",
-    noCurrentSeason: "No Total Assault or Grand Assault is running or coming up.",
-    clearTitle: "Platinum Clear Difficulty",
-    usageTitle: "Student Usage Rate",
-  },
-});
 
 function BattleFailure({ titleId, title }: { titleId: string; title: string }) {
   const t = messages[useSiteLanguage()];

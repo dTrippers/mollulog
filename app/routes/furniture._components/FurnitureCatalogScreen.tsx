@@ -54,12 +54,12 @@ import {
 } from "~/lib/google-analytics-events.client";
 import { sendAfter, sendOnLeave, useFlushOnLeave } from "~/lib/leave-save";
 import { cn } from "~/lib/utils";
+import { messages as furnitureInputErrors } from "~/messages/furniture/furniture-input-errors";
+import { messages as furnitureMessages } from "~/messages/furniture/furniture";
 import type { FurnitureInventoryActionResult, FurnitureInventorySaveJob } from "./action-data";
 import { FurnitureQuantityField } from "./FurnitureQuantityField";
-import { furnitureMessages } from "./furniture-messages";
 import {
   type FurnitureCatalogMode,
-  furnitureInputErrors,
   getEmptyFurnitureInventoryInputBehavior,
   getFurnitureQuantityInputError,
   isImageAlreadyBroken,
@@ -583,7 +583,7 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
   const isAllMode = !activeTheme && mode === "all";
   const panelTitle = isAllMode ? t.searchAndFilter : t.search;
   const resultSummaryText =
-    liveView && isAllMode ? t.resultSummary(liveView.items.length, visibleItems.length) : undefined;
+    liveView && isAllMode ? t.resultSummary({ total: liveView.items.length, shown: visibleItems.length }) : undefined;
 
   const navItems: ScreenTabItem[] = [
     {
@@ -1005,7 +1005,7 @@ function ThemeGrid({
           <Link
             key={theme.uid}
             to={`/furniture?theme=${encodeURIComponent(theme.uid)}`}
-            aria-label={t.viewTheme(name.text)}
+            aria-label={t.viewTheme({ name: name.text })}
             {...getV2LinkTransitionProps("forward", onSelectTheme)}
             className={cn(
               "flex h-full flex-col overflow-hidden rounded-lg bg-v2-surface text-left hover:bg-v2-filled-hover v2-interaction-transition",
@@ -1016,7 +1016,7 @@ function ThemeGrid({
               {representativePreview ? (
                 <CatalogImage
                   src={representativePreview.thumbnailUrl}
-                  alt={t.themeImage(name.text)}
+                  alt={t.themeImage({ name: name.text })}
                   className="absolute inset-0 size-full object-cover"
                 />
               ) : (
@@ -1035,7 +1035,9 @@ function ThemeGrid({
               {hasInventoryRecord ? (
                 <ThemeProgressSummary progress={theme.progress} />
               ) : (
-                <p className="text-xs tabular-nums text-v2-fg-tertiary">{t.furnitureCount(theme.items.length)}</p>
+                <p className="text-xs tabular-nums text-v2-fg-tertiary">
+                  {t.furnitureCount({ value: theme.items.length })}
+                </p>
               )}
             </div>
           </Link>
@@ -1050,7 +1052,7 @@ function ThemeProgressSummary({ progress }: { progress: FurnitureCatalogViewThem
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-xs font-medium tabular-nums text-v2-fg">
-        {t.ownedCount(progress.ownedKinds, progress.totalKinds)}
+        {t.ownedCount({ owned: progress.ownedKinds, total: progress.totalKinds })}
       </p>
       {progress.totalKinds > 0 ? (
         <ProgressBar value={progress.ownedKinds} max={progress.totalKinds} label={t.collectionProgress} />
@@ -1080,7 +1082,9 @@ function ThemeDetailSummary({
   const progressBlock = hasInventoryRecord ? (
     <ThemeProgressSummary progress={theme.progress} />
   ) : (
-    <p className="text-xs font-medium tabular-nums text-v2-fg-tertiary">{t.furnitureCount(theme.items.length)}</p>
+    <p className="text-xs font-medium tabular-nums text-v2-fg-tertiary">
+      {t.furnitureCount({ value: theme.items.length })}
+    </p>
   );
 
   if (layout === "stacked") {
@@ -1090,7 +1094,7 @@ function ThemeDetailSummary({
           <button
             type="button"
             onClick={() => onPreviewSelect(representativePreview)}
-            aria-label={t.enlargeImage(previewTitle?.text ?? "")}
+            aria-label={t.enlargeImage({ title: previewTitle?.text ?? "" })}
             title={previewTitle?.text}
             className={cn(
               "relative aspect-[512/374] w-28 shrink-0 cursor-pointer overflow-hidden rounded-md bg-v2-inset [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 v2-interaction-transition",
@@ -1099,7 +1103,7 @@ function ThemeDetailSummary({
           >
             <CatalogImage
               src={representativePreview.thumbnailUrl}
-              alt={t.themeImage(name.text)}
+              alt={t.themeImage({ name: name.text })}
               className="absolute inset-0 size-full object-cover"
             />
             <span
@@ -1121,7 +1125,7 @@ function ThemeDetailSummary({
         <button
           type="button"
           onClick={() => onPreviewSelect(representativePreview)}
-          aria-label={t.enlargeImage(previewTitle?.text ?? "")}
+          aria-label={t.enlargeImage({ title: previewTitle?.text ?? "" })}
           title={previewTitle?.text}
           className={cn(
             "relative aspect-[512/374] w-full cursor-pointer overflow-hidden rounded-md bg-v2-inset [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 v2-interaction-transition",
@@ -1130,7 +1134,7 @@ function ThemeDetailSummary({
         >
           <CatalogImage
             src={representativePreview.thumbnailUrl}
-            alt={t.themeImage(name.text)}
+            alt={t.themeImage({ name: name.text })}
             className="absolute inset-0 size-full object-cover"
           />
           <span
@@ -1172,7 +1176,7 @@ function FurnitureCollection({
               <h2 className="text-sm font-semibold text-v2-fg">{t.categories[category]}</h2>
               {showCategoryCounts ? (
                 <span className="text-xs tabular-nums text-v2-fg-tertiary">
-                  {t.categoryCount(categoryItems.length)}
+                  {t.categoryCount({ value: categoryItems.length })}
                 </span>
               ) : null}
             </div>
@@ -1224,7 +1228,7 @@ function FurnitureCard({
     <div className="relative inline-flex overflow-hidden rounded-md">
       <div
         role="img"
-        aria-label={t.imageFailed(name.text)}
+        aria-label={t.imageFailed({ name: name.text })}
         title={t.imageFailedText}
         className="flex size-12 items-center justify-center bg-v2-inset text-v2-fg-tertiary md:size-14"
       >
@@ -1261,7 +1265,7 @@ function FurnitureCard({
 
   return (
     <article
-      aria-label={t.furnitureLabel(name.text, FURNITURE_RARITY_LABELS[item.rarity])}
+      aria-label={t.furnitureLabel({ name: name.text, rarity: FURNITURE_RARITY_LABELS[item.rarity] })}
       className={cn(
         "grid min-w-0 grid-cols-1 grid-rows-subgrid items-start justify-items-center gap-1.5 rounded-lg px-0.5 py-1",
         signedIn ? "row-span-3" : "row-span-2",
@@ -1304,7 +1308,7 @@ function CatalogImage({ src, alt, lang, className }: { src: string; alt: string;
   return failed ? (
     <div
       role="img"
-      aria-label={t.imageFailed(alt)}
+      aria-label={t.imageFailed({ name: alt })}
       className={cn(className, "flex items-center justify-center p-2 text-center text-xs text-v2-fg-tertiary")}
     >
       {t.imageFailedText}

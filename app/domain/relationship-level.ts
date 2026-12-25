@@ -1,5 +1,5 @@
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/relationship/relationship-level";
 
 export const RELATIONSHIP_EXP_TABLE = [
   { level: 1, expToNext: 15, accumulatedExp: 0 },
@@ -112,21 +112,6 @@ export type RelationshipLevelInput = {
 export function getAccumulatedRelationshipExpForLevel(level: number): number {
   return RELATIONSHIP_EXP_TABLE.find((entry) => entry.level === level)?.accumulatedExp ?? 0;
 }
-
-const messages = defineMessages({
-  ko: {
-    currentRange: "현재 인연 랭크는 1부터 100 사이만 입력할 수 있어요",
-    targetRange: "목표 인연 랭크는 1부터 100 사이만 입력할 수 있어요",
-    targetBelowCurrent: "목표 인연 랭크는 현재 인연 랭크보다 낮을 수 없어요",
-    giftPlanFormat: "선물 계획 형식이 올바르지 않아요",
-  },
-  en: {
-    currentRange: "The current Relationship Rank must be between 1 and 100.",
-    targetRange: "The target Relationship Rank must be between 1 and 100.",
-    targetBelowCurrent: "The target Relationship Rank can't be lower than the current one.",
-    giftPlanFormat: "The gift plan isn't in a valid format.",
-  },
-});
 
 export function getRelationshipLevelValidationError(
   input: RelationshipLevelInput,

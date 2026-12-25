@@ -17,8 +17,8 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { ContentNameSegments } from "~/domain/english-content-name";
 import type { TimelineContentVideo } from "~/domain/timeline-content";
 import { gameTextLang } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/event-detail/event-overview-hero";
 import { uploadedImageProps } from "~/models/assets";
 
 type YouTubePlayer = {
@@ -29,31 +29,6 @@ type YouTubePlayer = {
 };
 
 type YouTubeEvent = { target: YouTubePlayer };
-
-const messages = defineMessages({
-  ko: {
-    haloOn: "헤일로 모드를 사용 중이에요",
-    changeSetting: "설정에서 바꾸기",
-    previousVideo: "이전 영상",
-    nextVideo: "다음 영상",
-    soundOff: "소리 꺼짐",
-    soundOn: "소리 켜짐",
-    artwork: "일러스트로",
-    videosBefore: "이벤트 영상 ",
-    videosAfter: (_count: number) => "개",
-  },
-  en: {
-    haloOn: "Halo mode is on",
-    changeSetting: "Change in settings",
-    previousVideo: "Previous video",
-    nextVideo: "Next video",
-    soundOff: "Sound off",
-    soundOn: "Sound on",
-    artwork: "Show artwork",
-    videosBefore: "",
-    videosAfter: (count: number) => ` event ${count === 1 ? "video" : "videos"}`,
-  },
-});
 
 // Video titles are typed by operators, mostly in Korean, and stay as written on the English site.
 function videoTitleLang(title: string | undefined, language: string): "ko" | undefined {
@@ -261,7 +236,7 @@ export function EventOverviewHero({
               <PlayIcon className="size-4" aria-hidden="true" />
               {text.videosBefore}
               {videos.length}
-              {text.videosAfter(videos.length)}
+              {text.videosAfter({ count: videos.length })}
             </button>
           ) : null}
         </>

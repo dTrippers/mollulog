@@ -4,15 +4,10 @@ import { Field } from "~/components/primitives";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { filterStudentByName } from "~/filters/student";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import StudentPortrait from "~/components/primitives/StudentPortrait";
+import { messages } from "~/messages/common/student-select-form";
 import { useFormGroup } from "./FormGroup";
-
-const messages = defineMessages({
-  ko: { search: "검색해서 찾기...", selected: "선택됨", noResults: "검색 결과가 없어요" },
-  en: { search: "Search...", selected: "Selected", noResults: "No results." },
-});
 
 type Student = {
   uid: string;

@@ -6,36 +6,11 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { HOME_BIRTHDAY_LIMIT, type HomeBirthday } from "~/domain/home-portal";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/home/home-bottom-section";
 import type { Post } from "~/models/post";
 import type { HomeSourceResult } from "~/views/home";
 import { HomeEmpty, HomeFailureBlock, HomeSection } from "./HomePrimitives";
-
-const messages = defineMessages({
-  ko: {
-    birthdaysFailed: "생일을 불러오지 못했어요",
-    noBirthdays: "30일 안에 생일인 학생이 없어요",
-    today: "오늘",
-    inDays: (days: number) => `${days}일 후`,
-    newsFailed: "소식을 불러오지 못했어요",
-    noNews: "등록된 소식이 없어요",
-    birthdays: "다가오는 생일",
-    news: "몰루로그 소식",
-    seeAll: "모두 보기",
-  },
-  en: {
-    birthdaysFailed: "Couldn't load birthdays",
-    noBirthdays: "No birthdays in the next 30 days",
-    today: "Today",
-    inDays: (days: number) => (days === 1 ? "In 1 day" : `In ${days} days`),
-    newsFailed: "Couldn't load the news",
-    noNews: "There's no news yet",
-    birthdays: "Upcoming Birthdays",
-    news: "MolluLog News",
-    seeAll: "See all",
-  },
-});
 
 function birthdayDateLabel(monthDay: string) {
   return monthDay.replace("-", "/");
@@ -96,7 +71,7 @@ export function HomeBirthdaysBlock({
                 birthday.daysUntil === 0 ? "font-semibold text-v2-fg" : "text-v2-fg-tertiary",
               )}
             >
-              {birthday.daysUntil === 0 ? t.today : t.inDays(birthday.daysUntil)}
+              {birthday.daysUntil === 0 ? t.today : t.inDays({ days: birthday.daysUntil })}
             </span>
           </Link>
         </li>

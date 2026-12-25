@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getFavoriteLabelState, isNewRecruitment } from "~/domain/futures/futures-view-model";
+import { messages as quickPanelMessages } from "~/messages/students/quick-panel";
 import { useV2Page } from "../../layout/V2Page";
 import { Popover } from "../../primitives/Popover";
 import { Sheet } from "../../primitives/Sheet";
@@ -8,7 +9,6 @@ import { AttributeStripes } from "./AttributeStripes";
 import { StudentQuickPanelBody } from "./StudentQuickPanel";
 import { StudentThumb } from "./StudentThumb";
 import { splitVisibleStudentName } from "./split-student-name";
-import { quickPanelMessages } from "./student-quick-panel-messages";
 import type { FutureStudentEntry } from "./types";
 
 // Whether any student in one list shows a variant, so the students without one keep the variant line and their AI marks
@@ -44,7 +44,7 @@ export function StudentSlot({
   // Set when a sheet closes for the sign-in prompt, so its exit leaves focus with the prompt.
   const skipSheetFocusReturnRef = useRef(false);
   const { name, variant } = splitVisibleStudentName(entry.studentName);
-  const fullName = variant ? quickPanelMessages[language].fullName(name, variant) : name;
+  const fullName = variant ? quickPanelMessages[language].fullName({ name, variant }) : name;
   // Own state is not read while it is pending, so the label shows the public count alone.
   const ownStateKnown = signedIn && !entry.viewerPending && !entry.viewerUnavailable;
   const favorite = getFavoriteLabelState({
@@ -101,7 +101,7 @@ export function StudentSlot({
       />
       <Popover
         open={panelOpen}
-        label={quickPanelMessages[language].panelLabel(name)}
+        label={quickPanelMessages[language].panelLabel({ name })}
         onClose={() => onOpenChange(false)}
         returnFocusRef={triggerRef}
         anchorRef={slotRef}

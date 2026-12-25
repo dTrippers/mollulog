@@ -12,9 +12,9 @@ import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import { useNumberInputFlowNavigation } from "~/components/v2/primitives/use-number-input-flow-navigation";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getEquipmentResourceTierLabel } from "~/domain/growth-resource";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/data-connection/sync-draft-review";
 import type { SyncDraft, SyncDraftType } from "~/models/sync-draft";
 import { ConnectStateMessage } from "../connect._components/ConnectStateMessage";
 import { parseConfidence, syncDraftTypeLabel } from "../connect._components/sync-draft-labels";
@@ -40,69 +40,6 @@ type Filter = "all" | "changed" | "review";
 
 const LOW_CONFIDENCE_THRESHOLD = 0.7;
 const NO_FAVORITE_LABEL = { visible: false, icon: "unfavorited", countText: null, accessibleName: "" } as const;
-
-const koreanCount = (value: number) => value.toLocaleString(NUMBER_LOCALES.ko);
-const englishCount = (value: number) => value.toLocaleString(NUMBER_LOCALES.en);
-
-const messages = defineMessages({
-  ko: {
-    lowConfidence: "인식 신뢰도가 낮아요.",
-    lowerTier: "성급이 지금 값보다 낮아져요.",
-    lowerQuantity: "보유 수량이 지금 값보다 낮아져요.",
-    tabsLabel: "가져온 데이터 종류",
-    filtersLabel: "검토 필터",
-    all: (value: number) => `전체 ${koreanCount(value)}`,
-    changedOnly: (tier: boolean, value: number) => `바뀌는 ${tier ? "학생" : "아이템"}만 ${koreanCount(value)}`,
-    needsReview: (value: number) => `확인 필요 ${koreanCount(value)}`,
-    arrowKeys: "화살표 키로 입력칸 사이를 이동할 수 있어요.",
-    nothingToReview: "검토할 항목이 없어요",
-    nothingChanges: "바뀌는 값이 없어요",
-    selectAll: (tier: boolean) => `보이는 ${tier ? "학생" : "아이템"} 모두 선택`,
-    entry: (tier: boolean) => (tier ? "학생" : "아이템"),
-    currentColumn: (tier: boolean) => (tier ? "지금 값" : "보유 수량"),
-    newColumn: "반영할 값",
-    changeColumn: "변화",
-    current: "지금 값",
-    applyEntry: (name: string) => `${name} 반영`,
-    newValueOf: (name: string) => `${name} 반영할 값`,
-    summary: (tier: boolean, value: number) =>
-      tier ? `학생 ${koreanCount(value)}명` : `아이템 ${koreanCount(value)}개`,
-    discardNote: (tier: boolean, unselected: number) =>
-      unselected > 0
-        ? `선택하지 않은 ${tier ? "학생" : "아이템"} ${koreanCount(unselected)}${tier ? "명" : "개"}의 값은 반영되지 않고 삭제돼요.`
-        : `선택하지 않은 ${tier ? "학생" : "아이템"}의 값은 반영되지 않고 삭제돼요.`,
-    delta: (tier: boolean, sign: string, amount: number) => `${sign}${koreanCount(amount)}${tier ? "단계" : "개"}`,
-  },
-  en: {
-    lowConfidence: "Recognition confidence is low.",
-    lowerTier: "Star Level is lower than the current value.",
-    lowerQuantity: "Quantity is lower than what you have now.",
-    tabsLabel: "Imported data type",
-    filtersLabel: "Review filters",
-    all: (value: number) => `All ${englishCount(value)}`,
-    changedOnly: (tier: boolean, value: number) => `Changed ${tier ? "Students" : "Items"} ${englishCount(value)}`,
-    needsReview: (value: number) => `Needs Review ${englishCount(value)}`,
-    arrowKeys: "Use the arrow keys to move between fields.",
-    nothingToReview: "Nothing to review",
-    nothingChanges: "No values will change",
-    selectAll: (tier: boolean) => `Select all shown ${tier ? "students" : "items"}`,
-    entry: (tier: boolean) => (tier ? "Student" : "Item"),
-    currentColumn: (tier: boolean) => (tier ? "Current" : "Owned"),
-    newColumn: "New value",
-    changeColumn: "Change",
-    current: "Current",
-    applyEntry: (name: string) => `Apply ${name}`,
-    newValueOf: (name: string) => `New value for ${name}`,
-    summary: (tier: boolean, value: number) =>
-      `${englishCount(value)} ${tier ? "student" : "item"}${value === 1 ? "" : "s"}`,
-    discardNote: (tier: boolean, unselected: number) =>
-      unselected > 0
-        ? `Values for ${englishCount(unselected)} unselected ${tier ? "student" : "item"}${unselected === 1 ? "" : "s"} won't be applied and will be discarded.`
-        : `Values for unselected ${tier ? "student" : "item"}s won't be applied and will be discarded.`,
-    delta: (tier: boolean, sign: string, amount: number) =>
-      tier ? `${sign}${englishCount(amount)} ${amount === 1 ? "tier" : "tiers"}` : `${sign}${englishCount(amount)}`,
-  },
-});
 
 /** The review of a student-tier or an item-inventory draft: one value per entry, applied per selected entry. */
 export default function SyncDraftReview({ draft, metadataByKey, currentValues, actionData }: SyncDraftReviewProps) {
@@ -194,13 +131,13 @@ export default function SyncDraftReview({ draft, metadataByKey, currentValues, a
       />
       <fieldset className="m-0 min-w-0 border-0 p-0 flex flex-wrap items-center gap-2" aria-label={t.filtersLabel}>
         <ToggleChip pressed={filter === "all"} onPressedChange={() => setFilter("all")}>
-          {t.all(counts.all)}
+          {t.all({ value: counts.all })}
         </ToggleChip>
         <ToggleChip pressed={filter === "changed"} onPressedChange={() => setFilter("changed")}>
-          {t.changedOnly(isTier, counts.changed)}
+          {t.changedOnly({ tier: isTier, value: counts.changed })}
         </ToggleChip>
         <ToggleChip pressed={filter === "review"} onPressedChange={() => setFilter("review")}>
-          {t.needsReview(counts.review)}
+          {t.needsReview({ value: counts.review })}
         </ToggleChip>
         {stacked ? null : <span className="ml-auto text-xs text-v2-fg-tertiary">{t.arrowKeys}</span>}
       </fieldset>
@@ -230,12 +167,12 @@ export default function SyncDraftReview({ draft, metadataByKey, currentValues, a
                     checked={allVisibleSelected}
                     mixed={selectedVisibleCount > 0 && !allVisibleSelected}
                     disabled={visibleSelectable.length === 0}
-                    label={t.selectAll(isTier)}
+                    label={t.selectAll({ tier: isTier })}
                     onCheckedChange={toggleVisible}
                   />
-                  {t.entry(isTier)}
+                  {t.entry({ tier: isTier })}
                 </span>
-                <span className="text-right">{t.currentColumn(isTier)}</span>
+                <span className="text-right">{t.currentColumn({ tier: isTier })}</span>
                 <span className="text-center">{t.newColumn}</span>
                 <span className="text-right">{t.changeColumn}</span>
               </div>
@@ -261,7 +198,7 @@ export default function SyncDraftReview({ draft, metadataByKey, currentValues, a
                       <SelectionCheckbox
                         checked={selected}
                         disabled={!selectable}
-                        label={t.applyEntry(label)}
+                        label={t.applyEntry({ name: label })}
                         onCheckedChange={(next) => toggleRow(row.entry.entryKey, next)}
                       />
                       <EntryIdentity type={draft.type} entryKey={row.entry.entryKey} metadata={row.metadata} />
@@ -300,7 +237,7 @@ export default function SyncDraftReview({ draft, metadataByKey, currentValues, a
                             value={row.raw}
                             disabled={submitting}
                             warning={row.delta < 0}
-                            aria-label={t.newValueOf(label)}
+                            aria-label={t.newValueOf({ name: label })}
                             aria-invalid={fieldError ? true : undefined}
                             className={cn(row.delta !== 0 && reviewChangedClassName, fieldError && "border-v2-danger")}
                             onChange={(event) => setValue(row.entry.entryKey, event.currentTarget.value)}
@@ -328,8 +265,8 @@ export default function SyncDraftReview({ draft, metadataByKey, currentValues, a
       </Form>
       <DraftApplyBar
         applyFormId={formId}
-        summary={t.summary(isTier, selectedRows.length)}
-        discardNote={t.discardNote(isTier, unselectedCount)}
+        summary={t.summary({ tier: isTier, value: selectedRows.length })}
+        discardNote={t.discardNote({ tier: isTier, unselected: unselectedCount })}
         canApply={!submitting && selectedRows.length > 0}
         actionData={actionData}
         invalidInputCount={Object.keys(fieldErrors).length}
@@ -401,5 +338,9 @@ function EntryIdentity({
 
 function formatDelta(type: SyncDraftType, delta: number, language: SiteLanguage): string {
   if (delta === 0) return "";
-  return messages[language].delta(type === "student_tier", delta > 0 ? "+" : "-", Math.abs(delta));
+  return messages[language].delta({
+    tier: type === "student_tier",
+    sign: delta > 0 ? "+" : "-",
+    amount: Math.abs(delta),
+  });
 }

@@ -11,56 +11,12 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { gameNameLang } from "~/domain/event-shop/game-name";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-import { formatCount, ShopSection, ShopSectionHeader } from "./shop-ui";
+import { messages } from "~/messages/event-shop/shop-bonus-section";
+import { ShopSection, ShopSectionHeader } from "./shop-ui";
 
 type BonusItem = EventShopPlanContext["eventRewardBonus"][number];
 type BonusStudent = BonusItem["rewardBonuses"][number]["student"];
-
-const messages = defineMessages({
-  ko: {
-    favorite: "관심 학생",
-    title: "학생 보너스",
-    description: "재화마다 보너스가 높은 학생부터 스트라이커 4명, 스페셜 2명까지 적용돼요.",
-    selectStudents: (selected: number, total: number) => `학생 선택 · ${formatCount(selected)} / ${formatCount(total)}`,
-    applyRecruited: "모집한 학생 반영",
-    selectAll: "모두 선택",
-    reset: "초기화",
-    viewLabel: "학생 보너스 보기",
-    byStudent: "학생별",
-    byCurrency: "재화별",
-    perItemNotice: "재화마다 서로 다른 보너스 학생을 선택했어요. 재화별 탭에서 확인해주세요.",
-    maximum: (ratio: string) => `최대 ${ratio}`,
-    applied: (ratio: string) => `적용 ${ratio}`,
-    shared: "모든 재화 동일",
-    perItem: "재화마다 다르게",
-    striker: "스트라이커",
-    special: "스페셜",
-    recruited: "모집",
-  },
-  en: {
-    favorite: "Favorite",
-    title: "Student Bonuses",
-    description: "For each currency, up to 4 Strikers and 2 Specials apply, highest bonus first.",
-    selectStudents: (selected: number, total: number) =>
-      `Select students · ${formatCount(selected)} / ${formatCount(total)}`,
-    applyRecruited: "Use recruited students",
-    selectAll: "Select all",
-    reset: "Reset",
-    viewLabel: "Student bonus view",
-    byStudent: "By Student",
-    byCurrency: "By Currency",
-    perItemNotice: "You picked different bonus students for each currency. Check the By Currency tab.",
-    maximum: (ratio: string) => `Max ${ratio}`,
-    applied: (ratio: string) => `Applied ${ratio}`,
-    shared: "Same for All",
-    perItem: "Per Currency",
-    striker: "Striker",
-    special: "Special",
-    recruited: "Recruited",
-  },
-});
 const STUDENT_PICK_GRID = "grid grid-cols-7 gap-v2-block-gap md:grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))]";
 
 function percent(value: Decimal) {
@@ -117,7 +73,7 @@ export function ShopBonusSection({ plan }: { plan: EventShopPlanContext }) {
           aria-controls={pickerOpen ? pickerId : undefined}
           onClick={() => setPickerOpen(!pickerOpen)}
         >
-          {t.selectStudents(selectedCount, students.length)}
+          {t.selectStudents({ selected: selectedCount, total: students.length })}
           {pickerOpen ? (
             <ChevronUpIcon className="size-4" aria-hidden="true" />
           ) : (
@@ -229,7 +185,9 @@ function BonusSummary({ plan, bonusItems }: { plan: EventShopPlanContext; bonusI
                 >
                   {ratios ? `${ratios.applied}%` : "—"}
                 </span>
-                <span className="text-xs text-v2-fg-tertiary">{t.maximum(ratios ? `${ratios.maximum}%` : "—")}</span>
+                <span className="text-xs text-v2-fg-tertiary">
+                  {t.maximum({ ratio: ratios ? `${ratios.maximum}%` : "—" })}
+                </span>
               </p>
             </div>
           </div>
@@ -279,8 +237,10 @@ function ItemBonusView({ plan, bonusItems }: { plan: EventShopPlanContext; bonus
                 {item.name}
               </h3>
               <p className="shrink-0 text-xs tabular-nums text-v2-fg-tertiary">
-                <span className="font-medium text-v2-fg">{t.applied(ratios ? `${ratios.applied}%` : "—")}</span> /{" "}
-                {t.maximum(ratios ? `${ratios.maximum}%` : "—")}
+                <span className="font-medium text-v2-fg">
+                  {t.applied({ ratio: ratios ? `${ratios.applied}%` : "—" })}
+                </span>{" "}
+                / {t.maximum({ ratio: ratios ? `${ratios.maximum}%` : "—" })}
               </p>
             </div>
             <BonusRoleRow studentRole="striker" label={t.striker} item={item} plan={plan} />

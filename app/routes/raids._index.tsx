@@ -4,27 +4,12 @@ import { useLoaderData, useLocation, useRevalidator, useRouteError } from "react
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { captureClientError } from "~/lib/observability.client";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/raids/page";
 import { getRaidPortalData } from "~/views/raid-portal";
 import RaidPortalScreen from "./raids._components/RaidPortalScreen";
-
-const messages = defineMessages({
-  ko: {
-    title: "총력전·대결전",
-    description: "총력전·대결전 일정과 시즌 통계, 상위권 편성, 공략 영상을 한곳에서 확인해보세요.",
-    metaTitle: "총력전·대결전 정보",
-    loadFailed: "총력전·대결전 정보를 불러오지 못했어요",
-  },
-  en: {
-    title: "Total / Grand Assault",
-    description: "Korean server schedules, with stats and top teams from the Japanese server, plus raid videos.",
-    metaTitle: "Total / Grand Assault",
-    loadFailed: "Couldn't load Total Assault and Grand Assault data",
-  },
-});
 
 export const meta: MetaFunction = ({ location, matches }) => {
   const language = metaSiteLanguage(matches);

@@ -1,13 +1,8 @@
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { useEffect, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-
-const messages = defineMessages({
-  ko: { label: "이름 검색", placeholder: "학생 이름", clear: "검색어 지우기" },
-  en: { label: "Search by name", placeholder: "Name", clear: "Clear search" },
-});
+import { messages } from "~/messages/common/search-input";
 
 export function SearchInput({
   value,

@@ -2,10 +2,10 @@ import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { AronaMark } from "../ai/AronaMark";
-import { futuresMessages } from "./futures-messages";
 
 // The 미래시 Aside's link to 모집 추천. It looks the same whether or not the Sensei has picked a goal.
 export function RecruitRecommendationBanner() {

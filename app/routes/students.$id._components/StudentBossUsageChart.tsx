@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { Defense } from "~/graphql/graphql";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/student-detail/student-boss-usage-chart";
 import { formatUsagePercent } from "./formatUsagePercent";
 import type { StudentBossUsageSummary } from "./StudentDifficultyUsageModel";
 import { UsageBarList, UsageChartCard } from "./UsageBarChart";
@@ -16,23 +16,6 @@ const defenseTypeColor: Record<Defense, string> = {
   composite: "green",
   normal: "grey",
 };
-
-const messages = defineMessages({
-  ko: {
-    title: "보스별 출전 횟수",
-    empty: "출전 기록이 부족해요",
-    times: (count: string) => `${count}회`,
-    collapse: "접기",
-    showMore: (count: number) => `+${count}개 더 보기`,
-  },
-  en: {
-    title: "Entries by Boss",
-    empty: "Not enough entries yet.",
-    times: (count: string) => count,
-    collapse: "Show less",
-    showMore: (count: number) => `Show ${count} more`,
-  },
-});
 
 function formatDefenseTypeSetLabel(defenseTypes: Defense[], language: SiteLanguage) {
   const labels = gameTerms[language].defenseType;
@@ -76,11 +59,11 @@ export default function StudentBossUsageChart({
           </>
         )}
         getBarStyle={(row) => (row.defenseTypes[0] ? { backgroundColor: `var(--v2-attr-${defenseTypeColor[row.defenseTypes[0]]})` } : {})}
-        renderValue={(row) => `${formatUsagePercent(row.usageRate, language)} · ${t.times(row.usageCount.toLocaleString(NUMBER_LOCALES[language]))}`}
+        renderValue={(row) => `${formatUsagePercent(row.usageRate, language)} · ${t.times({ count: row.usageCount.toLocaleString(NUMBER_LOCALES[language]) })}`}
       />
       {hiddenCount > 0 || expanded ? (
         <button type="button" className="mt-1.5 inline-flex min-h-7 items-center rounded-md px-2 text-xs leading-[1.43] font-medium text-v2-fg-secondary hover:bg-v2-hover v2-interaction-transition" onClick={() => setExpanded((current) => !current)}>
-          {expanded ? t.collapse : t.showMore(hiddenCount)}
+          {expanded ? t.collapse : t.showMore({ count: hiddenCount })}
         </button>
       ) : null}
     </UsageChartCard>

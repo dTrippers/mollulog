@@ -11,54 +11,12 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { getUserScopeSummary } from "~/domain/mollulog-api-spec";
 import { formatInstant } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
 import { getApiScopeText } from "~/locales/api-scope-messages";
+import { messages } from "~/messages/account/connected-apps";
 import { disconnectOAuthGrant, getOAuthConnections, type OAuthConnection } from "~/models/mollulog-oauth";
-
-const messages = defineMessages({
-  ko: {
-    title: "연결된 애플리케이션",
-    back: "프로필 관리",
-    loadError: "연결된 애플리케이션을 불러오지 못했어요.",
-    empty: "연결된 애플리케이션이 없어요",
-    connected: (date: string) => `${date} 연결`,
-    lastUsed: (date: string) => `마지막 사용 ${date}`,
-    neverUsed: "아직 사용하지 않음",
-    disconnect: "연결 해제",
-    confirmLegend: (app: string) => `${app} 연결 해제 확인`,
-    // Follows the application's name.
-    confirmNotice: "에서 내 데이터에 더 이상 접근할 수 없어요.",
-    cancel: "취소",
-    disconnecting: "해제 중...",
-    confirm: "해제",
-    badRequest: "요청을 확인할 수 없어요.",
-    notFound: "연결된 애플리케이션을 찾지 못했어요.",
-    noConnection: "해제할 수 있는 연결을 찾지 못했어요.",
-    failed: "연결을 해제하지 못했어요. 잠시 후 다시 시도해주세요.",
-  },
-  en: {
-    title: "Connected Applications",
-    back: "Edit Profile",
-    loadError: "Couldn't load your connected applications.",
-    empty: "No connected applications",
-    connected: (date: string) => `Connected ${date}`,
-    lastUsed: (date: string) => `Last used ${date}`,
-    neverUsed: "Not used yet",
-    disconnect: "Disconnect",
-    confirmLegend: (app: string) => `Confirm disconnecting ${app}`,
-    confirmNotice: " will no longer be able to access your data.",
-    cancel: "Cancel",
-    disconnecting: "Disconnecting...",
-    confirm: "Disconnect",
-    badRequest: "That request wasn't valid.",
-    notFound: "Couldn't find the connected application.",
-    noConnection: "Couldn't find a connection to disconnect.",
-    failed: "Couldn't disconnect. Please try again in a moment.",
-  },
-});
 
 export const meta: MetaFunction = ({ matches }) => {
   const language = metaSiteLanguage(matches);
@@ -198,9 +156,9 @@ function ConnectedAppRow({ connection }: { connection: ConnectionView }) {
             </h2>
             <p className="break-words text-sm text-v2-fg-secondary">{userScopeSummary}</p>
             <p className="break-words text-xs text-v2-fg-tertiary tabular-nums">
-              {text.connected(formatInstant(connection.connectedAt, { timeZone: displayTimeZone }))} ·{" "}
+              {text.connected({ date: formatInstant(connection.connectedAt, { timeZone: displayTimeZone }) })} ·{" "}
               {connection.lastUsedAt
-                ? text.lastUsed(formatInstant(connection.lastUsedAt, { timeZone: displayTimeZone }))
+                ? text.lastUsed({ date: formatInstant(connection.lastUsedAt, { timeZone: displayTimeZone }) })
                 : text.neverUsed}
             </p>
           </div>
@@ -225,7 +183,7 @@ function ConnectedAppRow({ connection }: { connection: ConnectionView }) {
             className="mt-v2-group-gap space-y-4 rounded-md bg-v2-inset p-4"
           >
             <legend className="sr-only">
-              <ForeignText>{text.confirmLegend(connection.applicationName)}</ForeignText>
+              <ForeignText>{text.confirmLegend({ app: connection.applicationName })}</ForeignText>
             </legend>
             <p className="break-keep text-sm">
               <ForeignText>{connection.applicationName}</ForeignText>

@@ -18,6 +18,7 @@ import { formatInstant } from "~/lib/date-time";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages as favoriteMessages } from "~/messages/profile/favorite";
 import { equipmentCategoryImageUrl } from "~/models/assets";
 import {
   countDaysUntilStart,
@@ -25,7 +26,6 @@ import {
   type FavoriteEventOpinion,
   type FavoriteEventStudent,
 } from "./favorite-events";
-import { favoriteMessages } from "./favorite-messages";
 
 const NO_FAVORITE_LABEL = { visible: false, icon: "unfavorited", countText: null, accessibleName: "" } as const;
 const OPINION_PREVIEW_LENGTH = 50;
@@ -138,7 +138,7 @@ function FavoriteStudentRow({ student }: { student: FavoriteEventStudent }) {
         {meta.length > 0 ? <p className="text-xs text-v2-fg-secondary">{meta.join(" · ")}</p> : null}
         <AttributeStripes attackType={student.attackType} defenseType={student.defenseType} role={student.role} />
         {hasResources ? (
-          <ul aria-label={t.materials(student.name)} className="flex flex-wrap gap-1.5 pt-0.5">
+          <ul aria-label={t.materials({ name: student.name })} className="flex flex-wrap gap-1.5 pt-0.5">
             {student.equipments.map((equipment) => (
               <li key={`equipment-${equipment}`}>
                 <ResourceThumb
@@ -188,7 +188,7 @@ function OpinionSummary({ opinion }: { opinion: FavoriteEventOpinion }) {
           {opinion.count.toLocaleString(NUMBER_LOCALES[language])}
         </span>
         <span className="sr-only">
-          {t.opinionCount(opinion.count.toLocaleString(NUMBER_LOCALES[language]), opinion.count)}
+          {t.opinionCount({ count: opinion.count.toLocaleString(NUMBER_LOCALES[language]), value: opinion.count })}
         </span>
         {opinion.hasRecentOpinion ? (
           <>

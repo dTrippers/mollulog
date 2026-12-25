@@ -4,7 +4,7 @@ import type { ScreenTabItem } from "~/components/v2/layout/ScreenTabs";
 import { STORY_SCREEN_PATHS, type StoryScreen } from "~/domain/story";
 import { localizedPageLinks, metaSiteLanguage, socialMeta } from "~/lib/seo";
 import type { SiteLanguage } from "~/lib/site-language";
-import { storyMessages } from "./story-messages";
+import { messages as storyMessages } from "~/messages/story/story";
 
 const STORY_SCREENS = [
   { key: "main", Icon: BookOpenIcon },

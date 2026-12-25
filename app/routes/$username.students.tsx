@@ -29,7 +29,6 @@ import { Popover } from "~/components/v2/primitives/Popover";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { Switch } from "~/components/v2/primitives/Switch";
-import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   MAX_RECRUITED_STUDENT_BATCH_SIZE,
@@ -52,6 +51,8 @@ import { normalizeRouteError } from "~/lib/route-error";
 import { metaSiteLanguage, socialMeta } from "~/lib/seo";
 import { localizedPath, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
+import { messages as studentsMessages } from "~/messages/recruited-students/students";
 import {
   addRecruitedStudents,
   type RecruitedStudentBatchInput,
@@ -100,7 +101,6 @@ import {
   type StudentsFilterState,
   writeStudentsFilterCookie,
 } from "./$username.students._components/students-filter";
-import { studentsMessages } from "./$username.students._components/students-messages";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
 const BATCH_ADD_INTENT = "batch-add";
@@ -162,8 +162,8 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
 export const meta: MetaFunction = ({ params, location, matches }) => {
   const language = metaSiteLanguage(matches);
   const t = studentsMessages[language];
-  const title = t.metaTitle(params.username || "");
-  const description = t.metaDescription(params.username ?? "");
+  const title = t.metaTitle({ username: params.username || "" });
+  const description = t.metaDescription({ username: params.username ?? "" });
   return [
     { title },
     { name: "description", content: description },
@@ -562,12 +562,12 @@ export default function UserPage() {
       setOpenUid(null);
       trackGoogleAnalyticsEvent("student_state_saved", { source: "manual", scope: "single" });
       if (pending.kind === "tier") {
-        const tierName = pending.tier <= 5 ? `★${pending.tier}` : t.weaponTierName(pending.tier - 5);
-        showToast("success", t.savedTier(displayName(pending.student), tierName));
+        const tierName = pending.tier <= 5 ? `★${pending.tier}` : t.weaponTierName({ level: pending.tier - 5 });
+        showToast("success", t.savedTier({ name: displayName(pending.student), tierName }));
       } else if (pending.kind === "remove") {
-        showToast("success", t.removed(displayName(pending.student)));
+        showToast("success", t.removed({ name: displayName(pending.student) }));
       } else {
-        showToast("success", t.added(displayName(pending.student)));
+        showToast("success", t.added({ name: displayName(pending.student) }));
       }
       return;
     }
@@ -589,7 +589,7 @@ export default function UserPage() {
     if (batchFetcher.data === batchDataAtSubmitRef.current) return;
     batchSubmittingRef.current = false;
     if (isSuccess(batchFetcher.data)) {
-      showToast("success", t.batchAdded(batchUids.size));
+      showToast("success", t.batchAdded({ count: batchUids.size }));
       setBatchUids(new Set());
       setBatchMode(false);
       trackGoogleAnalyticsEvent("student_state_saved", { source: "manual", scope: "bulk" });
@@ -739,7 +739,7 @@ export default function UserPage() {
       return;
     }
     if ("ok" in result && result.ok) {
-      showToast("success", t.growthSaved(result.saved));
+      showToast("success", t.growthSaved({ count: result.saved }));
       trackGoogleAnalyticsEvent("student_state_saved", { source: "manual", scope: "bulk" });
       exitEditing();
       return;
@@ -807,7 +807,7 @@ export default function UserPage() {
         <PanelSheet
           panelId={FILTER_PANEL_ID}
           title={t.filterAndSort}
-          description={t.showing(students.length, filteredStudents.length)}
+          description={t.showing({ total: students.length, shown: filteredStudents.length })}
           Icon={FunnelIcon}
           headerAction={
             filtersActive ? (
@@ -920,7 +920,7 @@ export default function UserPage() {
   const noMatches = filteredStudents.length === 0 && students.length > 0;
   const barClass = editBarFixed ? undefined : "mt-v2-group-gap";
 
-  const dirtyMessage = t.leaveMessage(changes.values);
+  const dirtyMessage = t.leaveMessage({ values: changes.values });
 
   return (
     <div className={cn("min-w-0 space-y-v2-group-gap", (editing || batchBarShown) && stacked && "pb-24")}>
@@ -1099,8 +1099,8 @@ export default function UserPage() {
                 placement={editBarFixed ? "fixed" : "sticky"}
                 expandActions={editBarFixed}
                 className={barClass}
-                summary={t.selected(batchUids.size)}
-                note={batchOverLimit ? t.batchLimit(MAX_RECRUITED_STUDENT_BATCH_SIZE) : t.initialTierNote}
+                summary={t.selected({ count: batchUids.size })}
+                note={batchOverLimit ? t.batchLimit({ limit: MAX_RECRUITED_STUDENT_BATCH_SIZE }) : t.initialTierNote}
               >
                 <Button
                   disabled={batchSubmitting || unrecruitedStudents.length === 0}
@@ -1136,7 +1136,7 @@ export default function UserPage() {
           placement={editBarFixed ? "fixed" : "sticky"}
           expandActions={editBarFixed}
           className={barClass}
-          summary={t.changeSummary(changes.students, changes.values)}
+          summary={t.changeSummary({ students: changes.students, values: changes.values })}
           note={
             saving ? (
               <StatusNotice tone="neutral" Icon={ArrowPathIcon} className="text-xs font-medium">
@@ -1144,11 +1144,11 @@ export default function UserPage() {
               </StatusNotice>
             ) : conflictCount > 0 ? (
               <StatusNotice tone="warning" className="text-xs font-medium">
-                {t.conflicts(conflictCount)}
+                {t.conflicts({ count: conflictCount })}
               </StatusNotice>
             ) : errorCount > 0 ? (
               <StatusNotice tone="danger" className="text-xs font-medium">
-                {t.errors(errorCount)}
+                {t.errors({ count: errorCount })}
               </StatusNotice>
             ) : saveFailure ? (
               <StatusNotice tone="danger" className="text-xs font-medium">

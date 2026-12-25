@@ -4,22 +4,9 @@ import { Dialog } from "~/components/v2/primitives/Dialog";
 import { IconButton } from "~/components/v2/primitives/IconButton";
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/student-standing-backdrop";
 import { studentStandingImageUrl } from "~/models/assets";
-
-const messages = defineMessages({
-  ko: {
-    expand: "일러스트 크게 보기",
-    dialogTitle: (name: string) => `${name} 일러스트`,
-    imageAlt: (name: string) => `${name} 스탠딩 일러스트`,
-  },
-  en: {
-    expand: "View full illustration",
-    dialogTitle: (name: string) => `${name} illustration`,
-    imageAlt: (name: string) => `${name} standing illustration`,
-  },
-});
 
 export type StudentStandingImage = ReturnType<typeof useStudentStandingImage>;
 
@@ -55,9 +42,9 @@ export function StudentStandingExpandButton({ image, name, className }: { image:
         onClick={() => setOpen(true)}
         className={cn("bg-v2-surface/40 text-v2-fg-secondary backdrop-blur-sm hover:bg-v2-surface/70 hover:text-v2-fg", className)}
       />
-      <Dialog open={open} title={t.dialogTitle(name)} onClose={() => setOpen(false)} size="fit" titleHidden>
+      <Dialog open={open} title={t.dialogTitle({ name })} onClose={() => setOpen(false)} size="fit" titleHidden>
         <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-v2-inset">
-          <img src={image.src} alt={t.imageAlt(name)} className="max-h-[calc(100dvh-4.5rem)] w-auto max-w-[calc(100vw-4.5rem)] object-contain" />
+          <img src={image.src} alt={t.imageAlt({ name })} className="max-h-[calc(100dvh-4.5rem)] w-auto max-w-[calc(100vw-4.5rem)] object-contain" />
         </div>
       </Dialog>
     </>

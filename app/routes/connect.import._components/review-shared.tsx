@@ -9,9 +9,8 @@ import { useV2Page } from "~/components/v2/layout/V2Page";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
-import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/data-connection/review-shared";
 import { TierFace } from "../connect._components/TierFace";
 import type { SyncDraftDisplayMetadata, SyncDraftReviewActionData } from "./review-types";
 
@@ -20,40 +19,6 @@ export { TierFace };
 
 /** The cell and row states of a review table, shared by the student and the item/tier reviews. */
 export const reviewChangedClassName = "ring-1 ring-inset ring-v2-accent";
-
-const messages = defineMessages({
-  ko: {
-    needsReviewOf: (reasons: string) => `확인 필요: ${reasons}`,
-    currentHint: "입력칸 아래 숫자는 지금 값",
-    changed: "바뀌는 값",
-    toCheck: "확인할 값",
-    needsReview: "확인 필요",
-    invalidInputs: (count: number) => `확인할 입력값이 ${count.toLocaleString(NUMBER_LOCALES.ko)}개 있어요.`,
-    retry: "다시 시도",
-    applyFailed: "프로필에 반영하지 못했어요.",
-    discardFailed: "데이터를 삭제하지 못했어요. 잠시 후 다시 시도해주세요.",
-    discarding: "삭제 중…",
-    discard: "삭제",
-    applying: "반영 중…",
-    apply: "프로필에 반영",
-  },
-  en: {
-    needsReviewOf: (reasons: string) => `Needs review: ${reasons}`,
-    currentHint: "Numbers under the fields are current values",
-    changed: "Changed value",
-    toCheck: "Value to check",
-    needsReview: "Needs review",
-    invalidInputs: (count: number) =>
-      `Check ${count.toLocaleString(NUMBER_LOCALES.en)} ${count === 1 ? "value you entered" : "values you entered"}.`,
-    retry: "Try again",
-    applyFailed: "Couldn't apply the data to your profile.",
-    discardFailed: "Couldn't discard the data. Please try again in a moment.",
-    discarding: "Discarding…",
-    discard: "Discard",
-    applying: "Applying…",
-    apply: "Apply to profile",
-  },
-});
 
 /** A checkbox that can show a partial selection. The name comes from `label`, so a table needs no visible text. */
 export function SelectionCheckbox({
@@ -111,7 +76,7 @@ export function ReviewWarningMark({ reasons }: { reasons: string[] }) {
   return (
     <button
       type="button"
-      aria-label={t.needsReviewOf(description)}
+      aria-label={t.needsReviewOf({ reasons: description })}
       title={description}
       className={cn("inline-flex shrink-0 cursor-help rounded-sm text-v2-warning", v2FocusRing)}
     >
@@ -181,7 +146,7 @@ export function DraftApplyBar({
         {invalidInputCount > 0 ? (
           <div role="alert">
             <StatusNotice tone="danger" boxed>
-              {t.invalidInputs(invalidInputCount)}
+              {t.invalidInputs({ count: invalidInputCount })}
             </StatusNotice>
           </div>
         ) : null}

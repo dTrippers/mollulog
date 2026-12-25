@@ -1,11 +1,9 @@
 import { HeartIcon, ShoppingBagIcon } from "@heroicons/react/16/solid";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { PlannerPeriod } from "~/domain/integrated-planner";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
-import { plannerCalendarMessages } from "./planner-calendar-messages";
-
-const messages = defineMessages({ ko: { legend: "계획 표시 범례" }, en: { legend: "Plan mark legend" } });
+import { messages as plannerCalendarMessages } from "~/messages/planner/planner-calendar";
+import { messages } from "~/messages/planner/planner-plan-marks";
 
 export type PlannerPlanMarkState = { recruitment: boolean; shop: boolean };
 

@@ -8,9 +8,9 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getHomeOngoingChip, getHomeUpcomingChip, type HomeTimeChip as HomeTimeChipValue } from "~/domain/home-portal";
 import { raidTypeToParam } from "~/domain/raid";
 import type { UtcIsoString } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/home/home-raid-section";
 import type { HomeRaidContent, HomeRaidSlot, HomeRaidSlots, HomeSourceResult } from "~/views/home";
 import {
   HomeFailure,
@@ -20,25 +20,6 @@ import {
   HomeTileLabelRow,
   homeCompactTileName,
 } from "./HomePrimitives";
-
-const messages = defineMessages({
-  ko: {
-    noSeason: "예정된 시즌이 없어요",
-    seeForecast: "미래시에서 보기",
-    failed: "일정을 불러오지 못했어요",
-    raids: "레이드",
-    total: "총력전·대결전",
-    unlimit: "제약해제결전",
-  },
-  en: {
-    noSeason: "No season is scheduled",
-    seeForecast: "View in Content Forecast",
-    failed: "Couldn't load the schedule",
-    raids: "Raids",
-    total: "Total Assault / Grand Assault",
-    unlimit: "Final Restriction Release",
-  },
-});
 
 function raidChip(content: HomeRaidContent, now: UtcIsoString, timeZone: string): HomeTimeChipValue {
   if (content.endAt && new Date(content.startAt) <= new Date(now)) {

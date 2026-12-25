@@ -16,8 +16,8 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages as studentsMessages } from "~/messages/recruited-students/students";
 import type { UserStudent } from "~/views/user-students.server";
-import { studentsMessages } from "./students-messages";
 import { TierMark } from "./TierMark";
 
 export type StudentActionFailure = { uid: string; message: string };
@@ -159,7 +159,8 @@ function StudentCell({
     nameLanguage: student.nameLanguage,
     relaxed: true,
     scrimLabel: student.tier === null ? undefined : <TierMark tier={student.tier} className="text-v2-on-media" />,
-    scrimAriaLabel: student.tier === null ? undefined : t.currentTierLabel(tierMeaning(student.tier, language)),
+    scrimAriaLabel:
+      student.tier === null ? undefined : t.currentTierLabel({ tier: tierMeaning(student.tier, language) }),
     showRecruitmentLabel: false,
   } as const;
 
@@ -187,7 +188,7 @@ function StudentCell({
         <>
           <Popover
             open={panelOpen}
-            label={t.quickView(fullName)}
+            label={t.quickView({ name: fullName })}
             lang={language}
             onClose={() => onOpenChange(false)}
             returnFocusRef={triggerRef}

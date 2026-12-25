@@ -6,38 +6,15 @@ import { MobileActionBar, PageAside, PageHeader, PageMain, PanelSheet, V2Page } 
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { nowUtcIso } from "~/lib/date-time";
 import { getGoogleAnalyticsResultBucket, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/events/page";
 import { type EventFilterState, filterEventList } from "~/views/event-list-filter";
 import { getEventList } from "~/views/events";
 import { EventCard } from "./events._index._components/EventCard";
 import { EventFilterPanel } from "./events._index._components/EventFilterPanel";
 
 const FILTER_PANEL_ID = "event-filter";
-
-const messages = defineMessages({
-  ko: {
-    metaTitle: "블루 아카이브 이벤트",
-    title: "이벤트",
-    description: "블루 아카이브의 이벤트 개최 일정을 확인해보세요",
-    filterTitle: "이벤트 필터",
-    total: (total: string) => `총 ${total}개`,
-    filtered: (total: string, shown: string) => `총 ${total}개 중 ${shown}개 표시`,
-    noMatch: "필터 조건에 맞는 이벤트가 없어요.",
-    empty: "표시할 이벤트가 없어요.",
-  },
-  en: {
-    metaTitle: "Blue Archive Events",
-    title: "Events",
-    description: "Browse the schedule of Blue Archive events",
-    filterTitle: "Event Filters",
-    total: (total: string) => (total === "1" ? "1 event" : `${total} events`),
-    filtered: (total: string, shown: string) => `Showing ${shown} of ${total}`,
-    noMatch: "No events match these filters.",
-    empty: "There are no events to show.",
-  },
-});
 
 const defaultFilter: EventFilterState = {
   onlyUpcoming: false,
@@ -90,8 +67,8 @@ export default function EventsIndex() {
   }, [filter.search]);
   const countText =
     events.length === filteredEvents.length
-      ? t.total(events.length.toLocaleString())
-      : t.filtered(events.length.toLocaleString(), filteredEvents.length.toLocaleString());
+      ? t.total({ total: events.length.toLocaleString() })
+      : t.filtered({ total: events.length.toLocaleString(), shown: filteredEvents.length.toLocaleString() });
 
   return (
     <V2Page width="wide">

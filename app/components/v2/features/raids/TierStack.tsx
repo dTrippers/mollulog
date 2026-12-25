@@ -1,12 +1,7 @@
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatShare, TIER_BUCKETS, type TierBucketKey, type TierBucketShare } from "~/domain/raid-season-detail";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-
-const messages = defineMessages({
-  ko: { weapon: "고유무기", myGrowth: "내 학생 성장도", myGrowthMark: "내 학생 성장도" },
-  en: { weapon: "Exclusive Weapon", myGrowth: "My Growth", myGrowthMark: "My growth" },
-});
+import { messages } from "~/messages/raids/tier-stack";
 
 // A growth bucket's name: the exclusive weapon icon and its level, or the star tier.
 export function TierBucketLabel({ bucket }: { bucket: (typeof TIER_BUCKETS)[number] }) {

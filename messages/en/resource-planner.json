@@ -1,0 +1,134 @@
+{
+  "resourceInventoryFilterPanel": {
+    "findByName": "Find by Name",
+    "namePlaceholder": "Item name",
+    "rarity": "Rarity",
+    "ownership": "Stock",
+    "shortageOnly": "Short Items Only"
+  },
+  "resourceInventoryModel": {
+    "underOneStudent": "Less than 1 student",
+    "students": "{count} {count, plural, one {student} other {students}}",
+    "noMatch": "No items match.",
+    "noMatchingShortage": "No matching items are short.",
+    "noShortageInCalculated": "Nothing is short in the amounts that could be calculated.",
+    "noShortage": "Nothing is short.",
+    "noGoals": "Set growth goals for your students to see the items you need.",
+    "noNeededInCalculated": "Nothing here is needed in the amounts that could be calculated.",
+    "noNeeded": "Your growth goals need nothing here.",
+    "nothingToShow": "No items to show.",
+    "choiceBoxes": "Choice Boxes",
+    "universal": "Any",
+    "sources": {
+      "level": "Level",
+      "tier": "Star Level",
+      "skill": "Skills",
+      "equipment": "Equipment",
+      "gear": "Unique Item",
+      "ability": "Talent Unlock",
+      "relationship": "Relationship"
+    }
+  },
+  "resourcePageLinks": {
+    "resourcePlannerDescription": "Manage owned and needed items",
+    "farmingCalculator": "Farming Calculator",
+    "farmingCalculatorShort": "Farming",
+    "farmingCalculatorDescription": "Find stages for the equipment you need",
+    "scanner": "Game Screen Scanner",
+    "scannerShort": "Scanner",
+    "scannerDescription": "Read your items from screenshots",
+    "studentGrowthShort": "Growth",
+    "studentGrowthDescription": "Count the items your growth goals need"
+  },
+  "resourceThumb": {
+    "item": "Item",
+    "noImage": "No image",
+    "noImageOf": "{name}: no image",
+    "showName": "Show the name of {name}"
+  },
+  "farming": {
+    "title": "Farming Calculator",
+    "description": "Find stages for the equipment you need.",
+    "settings": "Settings",
+    "difficulty": "Stage Difficulty",
+    "normal": "Normal",
+    "hard": "Hard",
+    "highTierFirst": "Prioritize Higher Tiers",
+    "highTierFirstDescription": "Weights each blueprint by its cost.",
+    "apply": "Apply"
+  },
+  "needCompositionBar": {
+    "own": "Owned",
+    "choiceBox": "Choice Boxes",
+    "universal": "General Blueprints",
+    "shortage": "Short"
+  },
+  "expBalanceSummary": {
+    "required": "EXP Needed",
+    "owned": "EXP Owned",
+    "surplus": "EXP Spare",
+    "shortage": "EXP Short"
+  },
+  "inventoryTile": {
+    "shortageSuffix": " short",
+    "surplusSuffix": " spare",
+    "required": "Need",
+    "owned": "Owned",
+    "quantityLabel": "Owned quantity of {name}"
+  },
+  "inventoryTileDetail": {
+    "requiredOf": "{count} needed",
+    "owned": "Owned",
+    "count": "{count}",
+    "universalRate": "Replacing 1 T{tier} blueprint takes {cost} General {total, plural, one {Blueprint} other {Blueprints}}.",
+    "universalUsed": "{count} General {total, plural, one {Blueprint} other {Blueprints}} used"
+  },
+  "needBreakdownContent": {
+    "expSummary": "{total} EXP needed · {students} {students, plural, one {student} other {students}}",
+    "itemSummary": "{total} needed · {students} {students, plural, one {student} other {students}}",
+    "count": "{count}",
+    "gap": "(part of the amount couldn't be calculated)",
+    "gapNote": "Some amounts for the marked students couldn't be calculated, so they may be lower than the actual amounts."
+  },
+  "resourceInventoryEditor": {
+    "modes": {
+      "all": "All",
+      "needed": "Needed",
+      "shortage": "Short"
+    },
+    "equipmentExpNote": "Assumes each piece of equipment is raised to the max level at every tier.",
+    "weaponExpNote": "Materials that match the weapon type and Firing Pins give 1.5× EXP; other materials give base EXP.",
+    "keyboardHint": "{key}+↓ Show who needs this",
+    "requirementGap": "Some students' amounts couldn't be calculated, so the amounts needed may be lower than the actual amounts.",
+    "expBreakdown": "{title}: EXP needed by student",
+    "itemBreakdown": "{title}: amount needed by student",
+    "unsavedSummary": "You have unsaved changes",
+    "unsavedNote": "{count} changed {total, plural, one {item} other {items}} will be saved.",
+    "reset": "Discard",
+    "saving": "Saving...",
+    "saveAgain": "Try again",
+    "save": "Save",
+    "leaveConfirm": "You have unsaved changes. Leave this page?",
+    "credit": "Credits",
+    "creditNeeded": "Credits Needed",
+    "shortageCount": "{count} short",
+    "sectionGap": "Amounts may be incomplete",
+    "relationshipCalculator": "Relationship Rank Calculator",
+    "viewLabel": "{title} view",
+    "fromLevelOne": "{equivalent} from Level 1 → 90"
+  },
+  "inventory": {
+    "title": "Resource Planner",
+    "description": "Manage how many of each item you own and need.",
+    "filter": "Search & Filters",
+    "filterApplied": "(applied)",
+    "signInRequired": "Sign in to save.",
+    "unsupportedMethod": "This request isn't supported.",
+    "invalidRequest": "This request isn't valid.",
+    "itemsRequired": "There's nothing to save.",
+    "invalidItems": "Check the quantities. Each must be a whole number, 0 or more.",
+    "nothingChanged": "No owned quantities changed.",
+    "saveFailed": "Couldn't save your items. Please try again in a moment.",
+    "catalogFailed": "Couldn't load the General Blueprint data."
+  }
+}

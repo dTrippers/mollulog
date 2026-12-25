@@ -13,7 +13,7 @@ import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { SimulatorStudentThumb } from "./SimulatorStudentThumb";
 import { formatCount, formatTier3Rate } from "./simulator-format";
-import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
+import { messages as recruitmentSimulatorMessages } from "~/messages/recruitment-simulator/simulator";
 
 export type PickupChoice = {
   uid: string;

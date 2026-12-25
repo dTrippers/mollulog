@@ -1,12 +1,9 @@
 import type { CollectableResource, MinigameConfig, ShopResource, Stage } from "~/domain/event-shop";
 import { ResourceTypeEnum } from "~/graphql/graphql";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/event-shop/collectable-resources";
 import type { ClueSearchExchange } from "../clue-search";
 import { getTreasureHuntCellCostResources } from "../treasure-hunt";
-
-// Named when the game data has no name for a payment resource.
-const messages = defineMessages({ ko: { currency: "재화" }, en: { currency: "Currency" } });
 
 type BuildCollectableResourcesInput = {
   shopResources: ShopResource[];

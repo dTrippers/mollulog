@@ -12,8 +12,8 @@ import {
   fetchClearTimeDistribution,
 } from "~/lib/ranks/clear-time-distribution";
 import type { RangeStats } from "~/lib/ranks/range-stats";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-season/raid-score-histogram";
 import type { RaidType, Role } from "~/models/content.d";
 import type { RaidChartRecordContextView } from "~/views/raid-records";
 import { RaidChartRecordLine, RaidChartSaveToast, RaidChartServerChoice } from "./RaidChartMyRecord";
@@ -103,32 +103,6 @@ type PendingFocus = { from: Element; targets: (() => HTMLElement | null)[] };
 const reportedDifficultyBandStatsMismatches = new Set<string>();
 // Range stats wait this long after the range settles, so a quick series of changes sends one request.
 const RANGE_STATS_DELAY = 250;
-const messages = defineMessages({
-  ko: {
-    title: "점수 · 클리어 시간 분포",
-    outOfRange: "범위 밖의 점수예요",
-    outOfDifficulty: "선택한 난이도 밖의 점수예요",
-    myScore: "내 점수",
-    scorePlaceholder: "점수 입력",
-    touchZoomHint: "막대를 가로로 드래그해 구간 확대",
-    zoomHint: "막대를 드래그해 구간 확대",
-    positionBasis: "일본 서버 기록 기준 위치예요",
-    difficulty: "난이도",
-    all: "전체",
-  },
-  en: {
-    title: "Score and Clear Time Distribution",
-    outOfRange: "This score is outside the range.",
-    outOfDifficulty: "This score is outside the selected difficulty.",
-    myScore: "My Score",
-    scorePlaceholder: "Enter score",
-    touchZoomHint: "Drag sideways across bars to zoom",
-    zoomHint: "Drag across bars to zoom",
-    positionBasis: "Position is based on Japanese server records.",
-    difficulty: "Difficulty",
-    all: "All",
-  },
-});
 const HISTOGRAM_TITLE_ID = "raid-clear-time-title";
 const CHART_SKELETON_BARS = [
   { key: "bar-1", heightClassName: "h-1/3" },

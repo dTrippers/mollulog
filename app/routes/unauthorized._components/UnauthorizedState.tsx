@@ -2,12 +2,7 @@ import { ExclamationCircleIcon } from "@heroicons/react/24/outline";
 import { Button } from "~/components/v2/primitives/Button";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
-
-export const unauthorizedMessages = defineMessages({
-  ko: { title: "로그인 후 이용해주세요.", signIn: "로그인" },
-  en: { title: "Please sign in to continue", signIn: "Sign in" },
-});
+import { messages as unauthorizedMessages } from "~/messages/account/unauthorized";
 
 export function UnauthorizedState() {
   const { showSignIn } = useSignIn();

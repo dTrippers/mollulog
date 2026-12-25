@@ -11,8 +11,8 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, 
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { RaidRecordSnapshotField } from "~/domain/raid-record";
 import { filterStudentByName } from "~/filters/student";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-records/raid-party-editor";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
 import { IconButton } from "../../primitives/IconButton";
@@ -44,49 +44,6 @@ const noop = () => {};
 function slotLabel(slot: number, strikerSlots: number): string {
   return slot < strikerSlots ? `STRIKER ${slot + 1}` : `SPECIAL ${slot - strikerSlots + 1}`;
 }
-
-const messages = defineMessages({
-  ko: {
-    expand: (title: string) => `${title} 펼치기`,
-    studentCount: (count: number) => `${count}명`,
-    refill: "모집한 학생 정보로 다시 채우기",
-    remove: (title: string) => `${title} 삭제`,
-    assist: "조력자",
-    empty: "비어 있음",
-    unknownStudent: "알 수 없는 학생",
-    findStudent: (slot: string) => `${slot} 학생 찾기`,
-    chooseSlot: "학생을 넣을 슬롯을 고르세요",
-    searchStrikers: "스트라이커 이름으로 찾기",
-    searchSpecials: "스페셜 이름으로 찾기",
-    unmarkAssist: "조력자 해제",
-    markAssist: "조력자로 표시",
-    clearSlot: "슬롯 비우기",
-    results: "학생 검색 결과",
-    notRecruitedSuffix: ", 미모집",
-    notRecruited: "미모집",
-    noResults: "검색 결과가 없어요",
-  },
-  en: {
-    expand: (title: string) => `Expand ${title}`,
-    studentCount: (count: number) => (count === 1 ? "1 student" : `${count} students`),
-    refill: "Reload from Recruited Students",
-    remove: (title: string) => `Delete ${title}`,
-    assist: "Assist",
-    empty: "Empty",
-    unknownStudent: "Unknown student",
-    findStudent: (slot: string) => `Find a student for ${slot}`,
-    chooseSlot: "Choose a slot for a student",
-    searchStrikers: "Search strikers by name",
-    searchSpecials: "Search specials by name",
-    unmarkAssist: "Unmark Assist",
-    markAssist: "Mark as Assist",
-    clearSlot: "Clear slot",
-    results: "Student search results",
-    notRecruitedSuffix: ", not recruited",
-    notRecruited: "Not recruited",
-    noResults: "No students found.",
-  },
-});
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Party card
@@ -121,7 +78,7 @@ export function RaidPartyCard({
       <button
         type="button"
         onClick={onExpand}
-        aria-label={text.expand(title)}
+        aria-label={text.expand({ title })}
         className={cn(
           "flex w-full cursor-pointer items-center gap-3 rounded-lg border border-v2-divider px-3.5 py-2.5 text-left hover:bg-v2-hover v2-interaction-transition",
           v2FocusRing,
@@ -130,7 +87,7 @@ export function RaidPartyCard({
         <span className="w-12 shrink-0 text-sm font-semibold text-v2-fg">{title}</span>
         <PartyMiniRow party={party} studentsByUid={context.studentsByUid} />
         <span className="text-xs text-v2-fg-tertiary tabular-nums">
-          {text.studentCount(raidFormPartyStudentCount(party))}
+          {text.studentCount({ count: raidFormPartyStudentCount(party) })}
         </span>
         <ChevronDownIcon className="ml-auto size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
       </button>
@@ -151,7 +108,7 @@ export function RaidPartyCard({
           <ArrowPathIcon className="size-3.5" aria-hidden="true" />
           {text.refill}
         </Button>
-        <IconButton icon={TrashIcon} label={text.remove(title)} danger onClick={onRemove} />
+        <IconButton icon={TrashIcon} label={text.remove({ title })} danger onClick={onRemove} />
       </div>
       <PartySlots
         party={party}
@@ -482,7 +439,7 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
             ref={searchRef}
             type="text"
             role="combobox"
-            aria-label={text.findStudent(slotName ?? title)}
+            aria-label={text.findStudent({ slot: slotName ?? title })}
             aria-autocomplete="list"
             aria-expanded={matches.length > 0}
             aria-controls={listId}

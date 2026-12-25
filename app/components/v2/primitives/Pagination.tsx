@@ -2,7 +2,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 import { type FormEvent, type MouseEvent, useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/common/pagination";
 import { getV2LinkTransitionProps } from "../layout/screen-transition";
 import { v2FocusRing } from "../layout/styles";
 import { Button } from "./Button";
@@ -62,25 +62,6 @@ const currentClassName =
 const disabledClassName =
   "inline-flex min-h-v2-row-min min-w-v2-row-min items-center justify-center rounded-md px-2 text-v2-fg-disabled disabled:cursor-not-allowed";
 
-const messages = defineMessages({
-  ko: {
-    nav: "페이지",
-    previous: "이전 페이지",
-    next: "다음 페이지",
-    page: (page: number) => `${page}페이지`,
-    jumpLabel: (total: number) => `이동할 페이지 (1–${total})`,
-    jump: "이동",
-  },
-  en: {
-    nav: "Pages",
-    previous: "Previous page",
-    next: "Next page",
-    page: (page: number) => `Page ${page}`,
-    jumpLabel: (total: number) => `Page to go to (1–${total})`,
-    jump: "Go",
-  },
-});
-
 export type PaginationProps = {
   currentPage: number;
   totalPages: number;
@@ -128,7 +109,7 @@ export function Pagination({ currentPage, totalPages, getHref }: PaginationProps
             <Link
               key={item.page}
               to={getHref(item.page)}
-              aria-label={text.page(item.page)}
+              aria-label={text.page({ page: item.page })}
               aria-current={isCurrent ? "page" : undefined}
               className={`${itemClassName} ${isCurrent ? currentClassName : ""} ${item.neighbor ? "max-md:hidden" : ""} ${v2FocusRing}`}
               {...getV2LinkTransitionProps("crossfade")}
@@ -178,7 +159,7 @@ function PageJumpForm({ totalPages, onJump }: { totalPages: number; onJump: (pag
   return (
     <form className="flex items-center gap-2 text-sm text-v2-fg-tertiary" onSubmit={handleSubmit}>
       <label htmlFor={inputId} className="sr-only">
-        {text.jumpLabel(totalPages)}
+        {text.jumpLabel({ total: totalPages })}
       </label>
       <input
         id={inputId}

@@ -1,15 +1,10 @@
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/student-detail/student-difficulty-usage-chart";
 import { formatUsagePercent } from "./formatUsagePercent";
 import type { StudentDifficultyUsage } from "./StudentDifficultyUsageModel";
 import { UsageBarList, UsageChartCard } from "./UsageBarChart";
-
-const messages = defineMessages({
-  ko: { title: "난이도별 출전 비율", empty: "출전 기록이 부족해요" },
-  en: { title: "Usage by Difficulty", empty: "Not enough entries yet." },
-});
 
 export default function StudentDifficultyUsageChart({
   rows,

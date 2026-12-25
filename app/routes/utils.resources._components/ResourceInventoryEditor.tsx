@@ -38,9 +38,9 @@ import {
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { GameTextLanguage } from "~/lib/game-text";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/resource-planner/resource-inventory-editor";
 import { isResourceInventoryFilterActive, type ResourceInventoryFilterState } from "./ResourceInventoryFilterPanel";
 import {
   buildInventoryResources,
@@ -91,56 +91,6 @@ type ResourceInventoryEditorActionData = {
 
 type NumberInputFlowNavigation = ReturnType<typeof useNumberInputFlowNavigation>;
 
-const messages = defineMessages({
-  ko: {
-    modes: { all: "전체", needed: "필요한 재화", shortage: "부족한 재화" },
-    equipmentExpNote: "장비는 티어마다 최대 레벨까지 올린다고 보고 계산해요.",
-    weaponExpNote: "무기 종류에 맞는 재료와 공이는 1.5배 경험치로, 나머지 재료는 기본 경험치로 계산해요.",
-    keyboardHint: (key: string) => `${key}+↓ 필요량 내역 보기`,
-    requirementGap: "일부 학생의 필요량을 계산하지 못해, 필요 수량이 실제보다 적을 수 있어요.",
-    expBreakdown: (title: string) => `${title} 필요 경험치 내역`,
-    itemBreakdown: (title: string) => `${title} 필요량 내역`,
-    unsavedSummary: "변경 사항이 있습니다",
-    unsavedNote: (count: string, _total: number) => `변경된 재화 ${count}개를 저장합니다.`,
-    reset: "되돌리기",
-    saving: "저장 중...",
-    saveAgain: "다시 저장",
-    save: "저장",
-    leaveConfirm: "저장하지 않은 변경 사항이 있어요. 페이지를 벗어나시겠어요?",
-    credit: "크레딧",
-    creditNeeded: "필요 크레딧",
-    shortageCount: (count: number) => `${count}종 부족`,
-    sectionGap: "필요량이 빠졌을 수 있어요",
-    relationshipCalculator: "인연 랭크 계산기",
-    viewLabel: (title: string) => `${title} 보기`,
-    fromLevelOne: (equivalent: string) => `레벨 1 → 90 기준 ${equivalent}`,
-  },
-  en: {
-    modes: { all: "All", needed: "Needed", shortage: "Short" },
-    equipmentExpNote: "Assumes each piece of equipment is raised to the max level at every tier.",
-    weaponExpNote: "Materials that match the weapon type and Firing Pins give 1.5× EXP; other materials give base EXP.",
-    keyboardHint: (key: string) => `${key}+↓ Show who needs this`,
-    requirementGap:
-      "Some students' amounts couldn't be calculated, so the amounts needed may be lower than the actual amounts.",
-    expBreakdown: (title: string) => `${title}: EXP needed by student`,
-    itemBreakdown: (title: string) => `${title}: amount needed by student`,
-    unsavedSummary: "You have unsaved changes",
-    unsavedNote: (count: string, total: number) => `${count} changed ${total === 1 ? "item" : "items"} will be saved.`,
-    reset: "Discard",
-    saving: "Saving...",
-    saveAgain: "Try again",
-    save: "Save",
-    leaveConfirm: "You have unsaved changes. Leave this page?",
-    credit: "Credits",
-    creditNeeded: "Credits Needed",
-    shortageCount: (count: number) => `${count} short`,
-    sectionGap: "Amounts may be incomplete",
-    relationshipCalculator: "Relationship Rank Calculator",
-    viewLabel: (title: string) => `${title} view`,
-    fromLevelOne: (equivalent: string) => `${equivalent} from Level 1 → 90`,
-  },
-});
-
 function materialExpNote(kindOrder: number, language: SiteLanguage): string | undefined {
   if (kindOrder === GROWTH_RESOURCE_KIND_ORDER.equipmentExp) return messages[language].equipmentExpNote;
   if (kindOrder === GROWTH_RESOURCE_KIND_ORDER.uniqueWeaponGrowth) return messages[language].weaponExpNote;
@@ -180,7 +130,7 @@ function expNeedKey(kindOrder: number): string {
 
 function getKeyboardHint(language: SiteLanguage): string {
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
-  return messages[language].keyboardHint(mac ? "⌥" : "Alt");
+  return messages[language].keyboardHint({ key: mac ? "⌥" : "Alt" });
 }
 
 export default function ResourceInventoryEditor({
@@ -368,7 +318,9 @@ export default function ResourceInventoryEditor({
       <Popover
         key={need ? `${need.key}:${need.session}` : "closed"}
         open={need !== null && needEntry !== undefined}
-        label={needEntry ? (needEntry.unit === "exp" ? t.expBreakdown : t.itemBreakdown)(needEntry.title) : ""}
+        label={
+          needEntry ? (needEntry.unit === "exp" ? t.expBreakdown : t.itemBreakdown)({ title: needEntry.title }) : ""
+        }
         onClose={interactions.closeNeed}
         returnFocusRef={interactions.needReturnRef}
         anchorRef={interactions.needAnchorRef}
@@ -408,7 +360,10 @@ export default function ResourceInventoryEditor({
           summary={t.unsavedSummary}
           note={
             <>
-              {t.unsavedNote(changedItems.length.toLocaleString(NUMBER_LOCALES[language]), changedItems.length)}
+              {t.unsavedNote({
+                count: changedItems.length.toLocaleString(NUMBER_LOCALES[language]),
+                total: changedItems.length,
+              })}
               {submitError ? (
                 <span role="alert" className="mt-0.5 block font-medium text-v2-danger">
                   {submitError}
@@ -529,7 +484,7 @@ function ResourceSection({
           <h2 className="text-[1.0625rem] font-bold">{title}</h2>
           {shortageCount > 0 ? (
             <span className="text-[0.8125rem] font-semibold whitespace-nowrap text-v2-danger tabular-nums">
-              {t.shortageCount(shortageCount)}
+              {t.shortageCount({ count: shortageCount })}
             </span>
           ) : null}
           {requirementGap ? (
@@ -544,7 +499,7 @@ function ResourceSection({
           ) : null}
           {policy.modes.length > 1 ? (
             <SegmentedControl
-              label={t.viewLabel(title)}
+              label={t.viewLabel({ title })}
               value={mode}
               onChange={(nextMode) => onModeChange(kindOrder, nextMode)}
               options={policy.modes.map((option) => ({
@@ -563,7 +518,7 @@ function ResourceSection({
           balance={states.exp.balance}
           equivalentOf={
             kindOrder === GROWTH_RESOURCE_KIND_ORDER.characterExp
-              ? (exp) => t.fromLevelOne(formatCharacterExpEquivalent(exp, language))
+              ? (exp) => t.fromLevelOne({ equivalent: formatCharacterExpEquivalent(exp, language) })
               : undefined
           }
           note={materialExpNote(kindOrder, language)}

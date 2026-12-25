@@ -1,5 +1,4 @@
 import { EX_SKILL_MAX_LEVEL, getExSkillLevelError } from "~/domain/student-skill-configuration";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import {
@@ -7,6 +6,7 @@ import {
   getWeaponLevelMaxByTier,
   WEAPON_LEVEL_MAX_LEVEL,
 } from "~/domain/student-growth-state";
+import { messages as validationMessages } from "~/messages/growth-planner/validation";
 import type { GrowthStudent } from "./types";
 
 // One numeric value of a student's growth, with its current and target keys. The label is the column name in the table;
@@ -249,22 +249,6 @@ export function getFieldMax(
   return isWeaponLevelField(key) ? getWeaponLevelMaxByTier(tier) : fallbackMax;
 }
 
-const validationMessages = defineMessages({
-  ko: {
-    abilityNeedsWeapon: "능력 개방은 고유무기 장착 후 입력할 수 있어요",
-    targetAbilityNeedsWeapon: "능력 개방 목표값은 고유무기 장착 후 입력할 수 있어요",
-    range: (name: string, min: number, max: number) => `${name}은(는) ${min}부터 ${max} 사이만 입력할 수 있어요`,
-    targetRange: (name: string, min: number, max: number) =>
-      `${name} 목표값은 ${min}부터 ${max} 사이만 입력할 수 있어요`,
-  },
-  en: {
-    abilityNeedsWeapon: "Talent Unlock needs the Exclusive Weapon.",
-    targetAbilityNeedsWeapon: "A Talent Unlock target needs the Exclusive Weapon.",
-    range: (name: string, min: number, max: number) => `${name} must be between ${min} and ${max}.`,
-    targetRange: (name: string, min: number, max: number) => `The ${name} target must be between ${min} and ${max}.`,
-  },
-});
-
 export function getClientValidationError(
   values: GrowthValues,
   currentTier: number,
@@ -298,10 +282,10 @@ export function getClientValidationError(
       return t.targetAbilityNeedsWeapon;
     }
     if (current != null && (current < min || current > currentMax)) {
-      return t.range(fieldName(definition, language), min, currentMax);
+      return t.range({ name: fieldName(definition, language), min, max: currentMax });
     }
     if (target != null && (target < min || target > targetMax)) {
-      return t.targetRange(fieldName(definition, language), min, targetMax);
+      return t.targetRange({ name: fieldName(definition, language), min, max: targetMax });
     }
   }
   return null;

@@ -1,8 +1,8 @@
 import { type ReactNode, useId } from "react";
 import type { StudentFavoriteGift } from "~/domain/relationship-gifts";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/relationship/relationship-gift-tile";
 import type { NumberInputFlowNavigationInputProps } from "../../primitives/use-number-input-flow-navigation";
 import { ResourceThumb } from "../resources/ResourceThumb";
 import { GiftPlanBreakdownTrigger, type GiftPlanBreakdownEntry } from "./GiftPlanBreakdown";
@@ -13,29 +13,6 @@ const formatNumber = (value: number) => value.toLocaleString("en-US");
 export function giftReactionImageUrl(favoriteLevel: number): string {
   return `https://assets.mollulog.net/assets/images/ui/gift-reaction-${favoriteLevel}.png`;
 }
-
-const messages = defineMessages({
-  ko: {
-    preferenceLevel: (level: number) => `선호 ${level}단계`,
-    target: "목표",
-    quantityLabel: (name: string) => `${name} 수량`,
-    used: "사용",
-    owned: "보유",
-    otherStudents: "다른 학생",
-    required: "필요",
-    short: " 부족",
-  },
-  en: {
-    preferenceLevel: (level: number) => `Gift reaction level ${level}`,
-    target: "Plan",
-    quantityLabel: (name: string) => `Quantity of ${name}`,
-    used: "Used",
-    owned: "Own",
-    otherStudents: "Others",
-    required: "Need",
-    short: " (short)",
-  },
-});
 
 function TileRow({ label, children, dimmed = false }: { label: ReactNode; children: ReactNode; dimmed?: boolean }) {
   return (
@@ -95,7 +72,7 @@ export function RelationshipGiftTile({
         />
         <img
           src={giftReactionImageUrl(gift.favoriteLevel)}
-          alt={t.preferenceLevel(gift.favoriteLevel)}
+          alt={t.preferenceLevel({ level: gift.favoriteLevel })}
           loading="lazy"
           className="pointer-events-none absolute -right-1.5 -bottom-1 size-6 object-contain"
         />
@@ -112,7 +89,7 @@ export function RelationshipGiftTile({
               minValue={0}
               value={quantity}
               disabled={disabled}
-              aria-label={t.quantityLabel(gift.item.name)}
+              aria-label={t.quantityLabel({ name: gift.item.name })}
               onChange={(next) => onQuantityChange?.(next ?? 0)}
             />
           </div>

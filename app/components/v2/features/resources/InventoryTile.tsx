@@ -2,9 +2,9 @@ import { type FocusEvent, forwardRef, type KeyboardEvent, useState } from "react
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { ResourceTypeEnum } from "~/graphql/graphql";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/resource-planner/inventory-tile";
 import { NumberInput } from "../../primitives/NumberInput";
 import type { NumberInputFlowNavigationInputProps } from "../../primitives/use-number-input-flow-navigation";
 import { NeedCompositionBar, type NeedCompositionSegment } from "./NeedCompositionBar";
@@ -12,23 +12,6 @@ import { ResourceThumb, resourceThumbImageSrc } from "./ResourceThumb";
 
 /** The largest quantity the inventory stores (PostgreSQL integer). */
 export const INVENTORY_QUANTITY_MAX = 2_147_483_647;
-
-const messages = defineMessages({
-  ko: {
-    shortageSuffix: "개 부족",
-    surplusSuffix: "개 여유",
-    required: "필요",
-    owned: "보유",
-    quantityLabel: (name: string) => `${name} 보유 수량`,
-  },
-  en: {
-    shortageSuffix: " short",
-    surplusSuffix: " spare",
-    required: "Need",
-    owned: "Owned",
-    quantityLabel: (name: string) => `Owned quantity of ${name}`,
-  },
-});
 
 export function formatInventoryCount(value: number, language: SiteLanguage = "ko"): string {
   return value.toLocaleString(NUMBER_LOCALES[language]);
@@ -275,7 +258,7 @@ function InventoryQuantityInput({
         type="text"
         inputMode="numeric"
         autoComplete="off"
-        aria-label={t.quantityLabel(name)}
+        aria-label={t.quantityLabel({ name })}
         aria-describedby={describedBy}
         value={shown}
         onFocus={(event: FocusEvent<HTMLInputElement>) => {

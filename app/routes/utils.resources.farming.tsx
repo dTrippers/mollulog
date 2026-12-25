@@ -9,10 +9,10 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { buildEquipmentFarmingNeeded, buildEquipmentFarmingRequirements } from "~/domain/farming-recommendation";
 import { aggregateGrowthResourceRequirements } from "~/domain/growth-resource";
 import type { GameText } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/resource-planner/farming";
 import { getCampaignFarmingStages, getEnglishCampaignStageNames } from "~/models/stage";
 import { getUserResourceInventoryMap } from "~/models/user-resource-inventory";
 import { loadEnglishResourceNaming, type PlannerName } from "~/views/planner-names";
@@ -20,31 +20,6 @@ import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavaila
 import FarmingRecommendationPanel from "./utils.growth.farming._components/FarmingRecommendationPanel";
 import type { ResourcePlannerOutletContext } from "./utils.resources";
 import { getFarmingCalculatorPageLinks } from "./utils.resources._components/resource-page-links";
-
-const messages = defineMessages({
-  ko: {
-    title: "파밍 계산기",
-    description: "필요 장비를 얻기 위한 스테이지를 확인해요",
-    settings: "계산 설정",
-    difficulty: "스테이지 난이도",
-    normal: "노말",
-    hard: "하드",
-    highTierFirst: "상위티어 우선",
-    highTierFirstDescription: "설계도 단가를 반영하여 계산해요",
-    apply: "적용",
-  },
-  en: {
-    title: "Farming Calculator",
-    description: "Find stages for the equipment you need.",
-    settings: "Settings",
-    difficulty: "Stage Difficulty",
-    normal: "Normal",
-    hard: "Hard",
-    highTierFirst: "Prioritize Higher Tiers",
-    highTierFirstDescription: "Weights each blueprint by its cost.",
-    apply: "Apply",
-  },
-});
 
 export const meta: MetaFunction = ({ location, matches }) => {
   const language = metaSiteLanguage(matches);

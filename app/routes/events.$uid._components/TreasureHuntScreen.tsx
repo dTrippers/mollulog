@@ -29,7 +29,7 @@ import {
   shapeKey,
 } from "~/lib/treasure-hunt/board-utils";
 import { useTreasureHuntBoardAnalysis } from "~/lib/treasure-hunt/useTreasureHuntBoardAnalysis";
-import { treasureHuntMessages } from "~/locales/event-shop-messages";
+import { messages as treasureHuntMessages } from "~/messages/event-minigames/treasure-hunt";
 
 type TreasureHuntScreenProps = { eventUid: string; config: TreasureHuntConfig | null };
 type SelectedShape = { width: number; height: number; orientation: TreasureHuntBoardOrientation };
@@ -237,7 +237,8 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
         }
       : null;
   const nextRound = persisted.board.round < config.loopRound ? persisted.board.round + 1 : config.loopRound;
-  const nextRoundLabel = nextRound === config.loopRound ? t.roundAfter(config.loopRound) : t.round(nextRound);
+  const nextRoundLabel =
+    nextRound === config.loopRound ? t.roundAfter({ round: config.loopRound }) : t.round({ round: nextRound });
 
   return (
     <PageMain>
@@ -258,7 +259,10 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
               >
                 <div className="flex w-max gap-1 whitespace-nowrap">
                   {Array.from({ length: config.loopRound }, (_, index) => index + 1).map((value) => {
-                    const label = value === config.loopRound ? t.roundAfter(config.loopRound) : t.round(value);
+                    const label =
+                      value === config.loopRound
+                        ? t.roundAfter({ round: config.loopRound })
+                        : t.round({ round: value });
                     return (
                       <ToggleChip
                         key={value}
@@ -299,10 +303,10 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
               <StatusNotice tone="success">{t.noRemainingTreasure}</StatusNotice>
             ) : analysis.status === "ok" && analysis.result?.status === "ok" ? (
               <p className="text-sm font-medium text-v2-fg-secondary">
-                {t.recommendation(
-                  analysis.result.recommended.length,
-                  Math.round(maximumProbability(analysis.result.cells) * 100),
-                )}
+                {t.recommendation({
+                  count: analysis.result.recommended.length,
+                  probability: Math.round(maximumProbability(analysis.result.cells) * 100),
+                })}
               </p>
             ) : null}
 
@@ -338,7 +342,12 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                             role="gridcell"
                             aria-rowindex={y + 1}
                             aria-colindex={x + 1}
-                            aria-label={t.treasureCellLabel(y + 1, x + 1, treasure.width, treasure.height)}
+                            aria-label={t.treasureCellLabel({
+                              row: y + 1,
+                              column: x + 1,
+                              width: treasure.width,
+                              height: treasure.height,
+                            })}
                             aria-selected={isSelected}
                             tabIndex={focusedCell.x === x && focusedCell.y === y ? 0 : -1}
                             data-board-x={x}
@@ -440,9 +449,9 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                     >
                       {invalidMessage ??
                         (selected
-                          ? t.selectedNotice(selected.width, selected.height)
+                          ? t.selectedNotice({ width: selected.width, height: selected.height })
                           : placement
-                            ? t.placementNotice(placement.width, placement.height)
+                            ? t.placementNotice({ width: placement.width, height: placement.height })
                             : t.idleNotice)}
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -474,7 +483,7 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                         variant={complete ? "primary" : "secondary"}
                         onClick={() => startNextRound(nextRound)}
                       >
-                        {complete ? t.nextRoundLabel(nextRoundLabel) : t.nextRound}
+                        {complete ? t.nextRoundLabel({ roundLabel: nextRoundLabel }) : t.nextRound}
                       </Button>
                     </div>
                   </div>
@@ -493,7 +502,7 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                           {shape.width}×{shape.height}
                         </span>
                         <span className="text-xs text-v2-fg-secondary">
-                          {t.remainingCount(shape.remaining, shape.total)}
+                          {t.remainingCount({ remaining: shape.remaining, total: shape.total })}
                         </span>
                         <div className="ml-auto flex gap-2">
                           {(
@@ -538,7 +547,7 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
               </div>
             </div>
             <p className="sr-only" aria-live="polite">
-              {t.foundCount(foundCount)}
+              {t.foundCount({ count: foundCount })}
             </p>
           </section>
         </ShopSection>
@@ -593,7 +602,10 @@ function TreasureRoundDetails({ config }: { config: TreasureHuntConfig }) {
             (sum, treasure) => sum + treasure.width * treasure.height * treasure.count,
             0,
           );
-          const label = round.round === config.loopRound ? t.roundAfter(config.loopRound) : t.round(round.round);
+          const label =
+            round.round === config.loopRound
+              ? t.roundAfter({ round: config.loopRound })
+              : t.round({ round: round.round });
           return (
             <div key={round.round} className="min-w-0 rounded-md bg-v2-surface p-v2-tile-p">
               <div className="flex flex-wrap justify-between gap-2 text-sm">
@@ -601,10 +613,10 @@ function TreasureRoundDetails({ config }: { config: TreasureHuntConfig }) {
                   {label} · {round.boardWidth}×{round.boardHeight}
                 </strong>
                 <span className="text-xs tabular-nums text-v2-fg-secondary">
-                  {t.theoreticalRange(
-                    occupiedCells * round.cellCost.quantity,
-                    round.boardWidth * round.boardHeight * round.cellCost.quantity,
-                  )}
+                  {t.theoreticalRange({
+                    minimum: occupiedCells * round.cellCost.quantity,
+                    maximum: round.boardWidth * round.boardHeight * round.cellCost.quantity,
+                  })}
                 </span>
               </div>
               <div className="mt-2 space-y-3">
@@ -616,7 +628,7 @@ function TreasureRoundDetails({ config }: { config: TreasureHuntConfig }) {
                     <div className="flex min-w-0 items-center gap-2 sm:h-10">
                       <TreasureShapeGlyph width={treasure.width} height={treasure.height} />
                       <span className="min-w-0 whitespace-nowrap text-xs text-v2-fg-secondary">
-                        {t.shapeCount(treasure.width, treasure.height, treasure.count)}
+                        {t.shapeCount({ width: treasure.width, height: treasure.height, count: treasure.count })}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -695,10 +707,10 @@ function getCellLabel(
   recommended: boolean,
   empty: boolean,
 ) {
-  const position = t.cellPosition(y + 1, x + 1);
-  if (empty) return t.emptyCellLabel(position);
-  if (probability === null) return t.pendingCellLabel(position);
-  return t.probabilityCellLabel(position, Math.round(probability * 100), recommended);
+  const position = t.cellPosition({ row: y + 1, column: x + 1 });
+  if (empty) return t.emptyCellLabel({ position });
+  if (probability === null) return t.pendingCellLabel({ position });
+  return t.probabilityCellLabel({ position, probability: Math.round(probability * 100), recommended });
 }
 
 function getHeatClass(percent: number) {

@@ -6,19 +6,14 @@ import {
   plannerPeriodRangeLabel,
   plannerPeriodsShareRange,
 } from "~/domain/integrated-planner";
-import { defineMessages } from "~/lib/messages";
+import { messages as plannerCalendarMessages } from "~/messages/planner/planner-calendar";
+import { messages } from "~/messages/planner/planner-event-card-details";
 import {
   PlannerEventCardActions,
   type PlannerEventCardRecruitmentAction,
   PlannerPeriodRange,
   PlannerRecruitmentRow,
 } from "./PlannerCalendarParts";
-import { plannerCalendarMessages } from "./planner-calendar-messages";
-
-const messages = defineMessages({
-  ko: { editFavorites: "관심 학생 수정", addPlan: "모집 계획 추가" },
-  en: { editFavorites: "Edit favorite students", addPlan: "Add recruitment plan" },
-});
 
 type PlannerEventShopPlan = {
   timelineUid: string;

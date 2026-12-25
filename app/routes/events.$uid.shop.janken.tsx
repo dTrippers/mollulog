@@ -8,7 +8,7 @@ import {
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { isEventShopStateSubmission } from "~/lib/revalidation";
 import { NUMBER_LOCALES, parseSiteAddress } from "~/lib/site-language";
-import { jankenMessages } from "~/locales/event-shop-messages";
+import { messages as jankenMessages } from "~/messages/event-minigames/janken";
 import { getEventMetadata, getEventMinigameType } from "~/models/event-content";
 import { eventScreenMeta } from "./events.$uid._components/event-screen-meta";
 import JankenScreen from "./events.$uid._components/JankenScreen";

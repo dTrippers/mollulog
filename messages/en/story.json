@@ -1,0 +1,39 @@
+{
+  "story": {
+    "main": {
+      "title": "Main Story",
+      "documentTitle": "Main Story | MolluLog",
+      "description": "Blue Archive main story list with Global server release dates",
+      "failed": "Couldn't load the main story",
+      "empty": "No main story has been added yet"
+    },
+    "mini": {
+      "title": "Mini Story",
+      "documentTitle": "Mini Story | MolluLog",
+      "description": "Blue Archive mini story list with Global server release dates",
+      "failed": "Couldn't load the mini stories",
+      "empty": "No mini stories have been added yet"
+    },
+    "group": {
+      "title": "Group Story",
+      "documentTitle": "Group Story | MolluLog",
+      "description": "Blue Archive group story list with Global server release dates",
+      "failed": "Couldn't load the group stories",
+      "empty": "No group stories have been added yet"
+    },
+    "sortLabel": "Main story sort order",
+    "storyOrder": "Story Order",
+    "releaseOrder": "Release Order",
+    "upcoming": "Upcoming",
+    "year": "{year}",
+    "titleUnavailable": "Title unavailable",
+    "signInPrompt": "Sign in to see which students you've recruited",
+    "signIn": "Sign in",
+    "unlockCondition": "Unlock Condition",
+    "recruitAtLeast": "Recruit {count} or more students",
+    "conditionMet": "Met",
+    "missing": "{count} more needed",
+    "unrecruited": "{name} (not recruited)",
+    "nameUnavailable": "Name unavailable"
+  }
+}

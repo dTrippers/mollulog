@@ -1,12 +1,7 @@
 import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/students/student-preparing-state";
 import { StatusNotice } from "../../primitives/StatusNotice";
-
-const messages = defineMessages({
-  ko: { preparing: "학생 기본 정보를 준비하고 있어요" },
-  en: { preparing: "Basic student info isn't ready yet." },
-});
 
 export function StudentPreparingState({ compact = false }: { compact?: boolean }) {
   const t = messages[useSiteLanguage()];

@@ -12,18 +12,13 @@ import { raidTypeToParam } from "~/domain/raid";
 import type { UtcIsoString } from "~/lib/date-time";
 import { gameTextLang, gameTextValue } from "~/lib/game-text";
 import { type NavNowCardClickTarget, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/layout/navigation-now-card";
 import { uploadedImageProps } from "~/models/assets";
 import { formatHomeTimeChip } from "~/routes/_index._components/home-format";
 import { v2FocusRing } from "../styles";
-
-const messages = defineMessages({
-  ko: { failed: "일정을 불러오지 못했어요", event: "이벤트", raid: "총력전·대결전" },
-  en: { failed: "Couldn't load the schedule", event: "Event", raid: "Total Assault / Grand Assault" },
-});
 
 function track(target: NavNowCardClickTarget) {
   trackGoogleAnalyticsEvent("nav_now_card_click", { target });

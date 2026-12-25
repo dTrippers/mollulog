@@ -7,7 +7,7 @@ import { isUpcomingRelease, type StoryTitle } from "~/domain/story";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
 import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
-import { storyMessages } from "./story-messages";
+import { messages as storyMessages } from "~/messages/story/story";
 
 // Parts the three story screens share: the rows' date cell, the list block, and the loading, failure and empty states.
 // The screens lay their rows out against the content width: `@min-[32rem]` is the wide row, narrower is the stacked

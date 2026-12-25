@@ -6,25 +6,12 @@ import { useSignIn } from "~/contexts/SignInProvider";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { Attack, Defense } from "~/graphql/graphql";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/recruitment-student-card";
 import type { Role } from "~/models/content.d";
 import { AttributeStripes } from "./AttributeStripes";
 import StudentPortrait from "./StudentPortrait";
 import { splitVisibleStudentName } from "./split-student-name";
-
-const messages = defineMessages({
-  ko: {
-    profile: "평가/통계",
-    favorite: "관심",
-    favoriteCount: (count: number) => `관심 ${count}명`,
-  },
-  en: {
-    profile: "Profile",
-    favorite: "Favorite",
-    favoriteCount: (count: number) => (count === 1 ? "Favorited by 1 Sensei" : `Favorited by ${count} Senseis`),
-  },
-});
 
 export function RecruitmentStudentCard({
   studentUid,
@@ -123,7 +110,7 @@ export function RecruitmentStudentCard({
         {favoriteKey ? (
           <button
             type="button"
-            aria-label={currentCount === null ? t.favorite : t.favoriteCount(currentCount)}
+            aria-label={currentCount === null ? t.favorite : t.favoriteCount({ count: currentCount })}
             aria-pressed={currentFavorited}
             disabled={favoriteDisabled}
             className={cn(

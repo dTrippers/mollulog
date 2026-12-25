@@ -1,0 +1,136 @@
+{
+  "tierStack": {
+    "weapon": "Exclusive Weapon",
+    "myGrowth": "My Growth",
+    "myGrowthMark": "My growth"
+  },
+  "raidPartyCard": {
+    "unknownStudent": "Unknown student",
+    "startingSkill": "Starting skill {order}",
+    "assist": "Assist",
+    "unrecruited": "Not recruited",
+    "party": "Team {number}"
+  },
+  "raidPortalParts": {
+    "unknownBoss": "Unknown boss",
+    "forecast": "Est."
+  },
+  "raidPortalClearChart": {
+    "forecast": "estimated dates",
+    "recent": "Last 2 Years",
+    "upcoming": "Upcoming",
+    "title": "Platinum Clear Difficulty",
+    "seasonCount": "{count, plural, one {1 Total Assault season} other {{count} Total Assault seasons}}"
+  },
+  "raidPortalVideoCard": {
+    "finalRank": "Final #{rank, number}",
+    "bestRank": "Best #{rank, number}",
+    "watch": "Watch video: {title}",
+    "parties": "{count, plural, one {1 team} other {{count} teams}}",
+    "fullName": "{name} ({variant})"
+  },
+  "raidPortalHero": {
+    "clearTitle": "Platinum Clear Difficulty",
+    "currentSeason": "Current Season",
+    "nextSeason": "Next Season",
+    "seasonPages": "Season pages",
+    "stats": "Stats",
+    "teams": "Teams",
+    "videos": "Videos",
+    "guides": "Strategies",
+    "strategyVideos": "Raid Videos",
+    "viewAll": "View all",
+    "videosFailed": "Couldn't load raid videos.",
+    "noVideos": "No raid videos with team details yet."
+  },
+  "raidPortalSeasonDirectory": {
+    "all": "All",
+    "type": "Type",
+    "boss": "Boss",
+    "allBosses": "All Bosses",
+    "terrain": "Terrain",
+    "allTerrains": "All Terrains",
+    "defenseType": "Defense Type",
+    "allDefenses": "All Defenses",
+    "seasonCount": "{count, plural, one {1 season} other {{count, number} seasons}}",
+    "reset": "Reset filters",
+    "empty": "No seasons match these filters.",
+    "current": "Ongoing and Upcoming",
+    "year": "{year}",
+    "morePast": "Show more past seasons ({rest, number})",
+    "allSeasons": "All Seasons"
+  },
+  "raidPortalStudentUsage": {
+    "title": "Student Usage Rate",
+    "periods": {
+      "next": "Upcoming",
+      "6m": "6M",
+      "1y": "1Y",
+      "2y": "2Y"
+    },
+    "all": "All",
+    "period": "Period",
+    "type": "Type",
+    "role": "Role",
+    "defenseType": "Defense Type",
+    "allDefenses": "All Defenses",
+    "unknownStudent": "Unknown student",
+    "fullName": "{name} ({variant})",
+    "forecast": "estimated dates",
+    "student": "Student",
+    "average": "Average",
+    "averageOf": "Avg. {rate}",
+    "notUsed": "Not used",
+    "moreSeasons": "{count, plural, one {Show 1 more season} other {Show {count} more seasons}}",
+    "studentDetails": "Student details",
+    "sort": "Sort",
+    "byAverage": "Average Usage Rate",
+    "bySeason": "{date} {boss} · {type} Usage Rate",
+    "year": "{year}",
+    "basis": "{count, plural, one {1 season} other {{count} seasons}}{range} · JP Platinum clears",
+    "upcomingBasis": "{count, plural, one {1 upcoming season} other {{count} upcoming seasons}} · JP Platinum clears",
+    "empty": "No seasons match these filters.",
+    "usedSeasons": "Used in {used}/{count} {count, plural, one {season} other {seasons}}",
+    "more": "Show more ({rest, number})"
+  },
+  "raidPortalScreen": {
+    "clearFailed": "Couldn't load Platinum clear data.",
+    "clearPartial": "Couldn't load Platinum clear data for some seasons.",
+    "noCurrentSeason": "No Total Assault or Grand Assault is running or coming up.",
+    "clearTitle": "Platinum Clear Difficulty",
+    "usageTitle": "Student Usage Rate"
+  },
+  "page": {
+    "title": "Total / Grand Assault",
+    "description": "Korean server schedules, with stats and top teams from the Japanese server, plus raid videos.",
+    "metaTitle": "Total / Grand Assault",
+    "loadFailed": "Couldn't load Total Assault and Grand Assault data"
+  },
+  "raidSelector": {
+    "changeSeason": "{season}, change season",
+    "choose": "Choose a season",
+    "contentType": "Content type"
+  },
+  "studentStatisticsState": {
+    "loading": "Loading",
+    "empty": "No Total Assault or Grand Assault entries yet.",
+    "failed": "Couldn't load the stats.",
+    "retry": "Try again"
+  },
+  "walkthroughBossSelect": {
+    "choose": "Select a boss",
+    "search": "Search by boss name",
+    "list": "Bosses",
+    "noResults": "No results"
+  },
+  "raidVideosScreen": {
+    "preparing": "Raid videos aren't ready yet.",
+    "finalRank": "Final #{rank, number}",
+    "noRank": "No rank data",
+    "bestRank": "Best #{rank, number}",
+    "watch": "Watch video: {title}",
+    "party": "Team {number}",
+    "viewRanks": "See ranks with this comp →",
+    "noTeams": "No team details."
+  }
+}

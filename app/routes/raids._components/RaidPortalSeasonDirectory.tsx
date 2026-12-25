@@ -8,7 +8,6 @@ import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { Select } from "~/components/v2/primitives/Select";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import {
   RAID_PORTAL_DEFENSE_TYPES,
@@ -19,44 +18,8 @@ import {
 import { formatInstant } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raids/raid-portal-season-directory";
 import { bossLabel, SeasonMetaLine, SeasonTimeChip, seasonName, seasonPath } from "./raid-portal-parts";
-
-const messages = defineMessages({
-  ko: {
-    all: "전체",
-    type: "종류",
-    boss: "보스",
-    allBosses: "보스 전체",
-    terrain: "지형",
-    allTerrains: "지형 전체",
-    defenseType: "방어 타입",
-    allDefenses: "방어 전체",
-    seasonCount: (count: number) => `${count.toLocaleString("ko-KR")}개 시즌`,
-    reset: "필터 초기화",
-    empty: "조건에 맞는 시즌이 없어요",
-    current: "진행 중·예정",
-    year: (year: string) => `${year}년`,
-    morePast: (rest: number) => `이전 시즌 더 보기 (${rest.toLocaleString("ko-KR")})`,
-    allSeasons: "전체 시즌",
-  },
-  en: {
-    all: "All",
-    type: "Type",
-    boss: "Boss",
-    allBosses: "All Bosses",
-    terrain: "Terrain",
-    allTerrains: "All Terrains",
-    defenseType: "Defense Type",
-    allDefenses: "All Defenses",
-    seasonCount: (count: number) => (count === 1 ? "1 season" : `${count.toLocaleString("en-US")} seasons`),
-    reset: "Reset filters",
-    empty: "No seasons match these filters.",
-    current: "Ongoing and Upcoming",
-    year: (year: string) => year,
-    morePast: (rest: number) => `Show more past seasons (${rest.toLocaleString("en-US")})`,
-    allSeasons: "All Seasons",
-  },
-});
 
 const TYPES: RaidPortalRaidType[] = ["total_assault", "elimination"];
 const TERRAINS = ["indoor", "outdoor", "street"] as const;
@@ -259,7 +222,7 @@ export default function RaidPortalSeasonDirectory({ seasons, now }: { seasons: R
 
       <div className="mb-2 flex items-center justify-between gap-2 text-xs text-v2-fg-tertiary">
         <span className="tabular-nums" aria-live="polite">
-          {t.seasonCount(filtered.length)}
+          {t.seasonCount({ count: filtered.length })}
         </span>
         {active ? (
           <button
@@ -282,7 +245,7 @@ export default function RaidPortalSeasonDirectory({ seasons, now }: { seasons: R
           {[...shownByYear].map(([year, items]) => (
             <TileGroup
               key={year}
-              label={t.year(year)}
+              label={t.year({ year })}
               total={totalByYear.get(year) ?? items.length}
               seasons={items}
               now={now}
@@ -300,7 +263,7 @@ export default function RaidPortalSeasonDirectory({ seasons, now }: { seasons: R
             className: "mt-2 w-full text-v2-fg-secondary tabular-nums",
           })}
         >
-          {t.morePast(rest)}
+          {t.morePast({ rest })}
         </button>
       ) : null}
     </section>

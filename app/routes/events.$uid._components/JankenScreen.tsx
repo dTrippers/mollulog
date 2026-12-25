@@ -32,12 +32,8 @@ import type { JankenPlannerEntry } from "~/domain/planner-state";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import {
-  formatJankenPresetScore,
-  formatJankenScore,
-  formatJankenTier,
-  jankenMessages,
-} from "~/locales/event-shop-messages";
+import { formatJankenPresetScore, formatJankenScore, formatJankenTier } from "~/locales/event-shop-messages";
+import { messages as jankenMessages } from "~/messages/event-minigames/janken";
 import type { loader } from "../events.$uid.shop.janken";
 import { ShopSignInNote } from "./shop/ShopResultPanel";
 import { CurrencyIcon, NamedText, Pill, Segmented, ShopSection, ShopSectionHeader } from "./shop/shop-ui";
@@ -76,9 +72,9 @@ const stageLabel = (t: Messages, config: AvailableConfig, stageUid: string) => {
   const stage = config.stages.find(({ uid }) => uid === stageUid);
   if (!stage) return t.challengeStage;
   return stage.stageType === "story"
-    ? t.storyStage(stage.stageNumber)
+    ? t.storyStage({ number: stage.stageNumber })
     : stage.stageType === "normal"
-      ? t.normalStage(stage.stageNumber)
+      ? t.normalStage({ number: stage.stageNumber })
       : t.challengeStage;
 };
 
@@ -183,10 +179,10 @@ function scoreTargetOptions(language: SiteLanguage, config: AvailableConfig, tar
   const t = jankenMessages[language];
   const options = config.scoreRewards.map(({ score, tier }) => ({
     value: String(score),
-    label: t.scorePreset(formatJankenPresetScore(score, language), tier),
+    label: t.scorePreset({ score: formatJankenPresetScore(score, language), tier }),
   }));
   if (targetScore != null && !config.scoreRewards.some(({ score }) => score === targetScore)) {
-    options.push({ value: String(targetScore), label: t.customScore(targetScore) });
+    options.push({ value: String(targetScore), label: t.customScore({ score: targetScore }) });
   }
   return [{ value: "none", label: t.noGoal }, ...options];
 }
@@ -288,7 +284,13 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
   const ap =
     planned.status === "available" && !apPending && !apFailed ? plan.stageCalculations.totalApWithExtras : null;
   const apText =
-    ap == null ? (apFailed ? t.calculationFailed : apPending ? t.calculationPending : "—") : t.approximate(ap);
+    ap == null
+      ? apFailed
+        ? t.calculationFailed
+        : apPending
+          ? t.calculationPending
+          : "—"
+      : t.approximate({ amount: ap });
   const entryUid = planned.entryResourceUid;
   const entryName = nameOf(entryUid, t.entryCurrency);
   const entryCostText =
@@ -442,7 +444,7 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
                         >
                           {t.inventoryPlanner}
                         </Link>
-                        {t.inventorySourceSuffix(loaderData.inventoryDate)}
+                        {t.inventorySourceSuffix({ date: loaderData.inventoryDate })}
                       </>
                     ) : null}
                   </p>
@@ -544,7 +546,7 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
                     missingAverageScore ? "text-v2-warning" : "text-v2-fg-tertiary",
                   )}
                 >
-                  {missingAverageScore ? t.scoreAverageSummary : t.mobileBarCaption(apText)}
+                  {missingAverageScore ? t.scoreAverageSummary : t.mobileBarCaption({ ap: apText })}
                 </span>
               </span>
               <ChevronUpIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
@@ -561,7 +563,7 @@ function summaryRows(t: Messages, config: AvailableConfig, rows: StepRow[]) {
   const byStage = new Map<string, { plays: number; cost: number }>();
   for (const row of rows) {
     if (row.kind === "prerequisite") {
-      result.push({ label: t.firstClearSummary(row.stageUids.length), cost: row.cost });
+      result.push({ label: t.firstClearSummary({ count: row.stageUids.length }), cost: row.cost });
       continue;
     }
     const uid = row.stageUids[0] ?? "";
@@ -569,16 +571,17 @@ function summaryRows(t: Messages, config: AvailableConfig, rows: StepRow[]) {
     byStage.set(uid, { plays: previous.plays + row.plays, cost: previous.cost + row.cost });
   }
   for (const [uid, { plays, cost }] of byStage) {
-    result.push({ label: t.stagePlaysSummary(stageLabel(t, config, uid), plays), cost });
+    result.push({ label: t.stagePlaysSummary({ stage: stageLabel(t, config, uid), plays }), cost });
   }
   return result;
 }
 
 function stepTitle(t: Messages, row: StepRow, goals: JankenPlannerEntry["goals"], language: SiteLanguage) {
   if (row.kind === "prerequisite") return t.prerequisiteStep;
-  if (row.kind === "equipment" && goals.targetEquipmentTier != null) return t.equipmentStep(goals.targetEquipmentTier);
+  if (row.kind === "equipment" && goals.targetEquipmentTier != null)
+    return t.equipmentStep({ tier: goals.targetEquipmentTier });
   if (row.kind === "score" && goals.targetScore != null) {
-    return t.scoreStep(formatJankenScore(goals.targetScore, language));
+    return t.scoreStep({ score: formatJankenScore(goals.targetScore, language) });
   }
   return t.remainingStep;
 }
@@ -595,15 +598,16 @@ function stepNote(
 ) {
   if (row.kind === "prerequisite") return t.prerequisiteNote;
   if (row.kind === "equipment" && context.targetEquipmentTier != null) {
-    return t.equipmentStepResult(
-      context.equipmentName,
-      Math.floor(row.equipmentHave),
-      context.equipmentRequired,
-      context.targetEquipmentTier,
-    );
+    return t.equipmentStepResult({
+      name: context.equipmentName,
+      have: Math.floor(row.equipmentHave),
+      need: context.equipmentRequired,
+      tier: context.targetEquipmentTier,
+    });
   }
-  if (row.kind === "score") return row.scoreGain > 0 ? t.scoreResult(row.scoreGain) : null;
-  if (context.studentRequired != null) return t.studentStepResult(Math.floor(row.studentHave), context.studentRequired);
+  if (row.kind === "score") return row.scoreGain > 0 ? t.scoreResult({ score: row.scoreGain }) : null;
+  if (context.studentRequired != null)
+    return t.studentStepResult({ have: Math.floor(row.studentHave), need: context.studentRequired });
   return null;
 }
 
@@ -649,7 +653,7 @@ function StepItem({
                   ))
                 : row.stageUids.map((uid) => (
                     <Pill key={uid} tone="neutral" className="h-5">
-                      {t.stagePlaysPill(stageLabel(t, config, uid), row.plays)}
+                      {t.stagePlaysPill({ stage: stageLabel(t, config, uid), plays: row.plays })}
                     </Pill>
                   ))}
             </span>
@@ -681,7 +685,7 @@ function StepItem({
                 key={multiplier}
                 className="inline-flex h-5 items-center rounded bg-v2-accent-subtle px-1.5 text-[0.6875rem] font-bold text-v2-accent"
               >
-                {t.multiplierBadge(multiplier, count)}
+                {t.multiplierBadge({ multiplier, count })}
               </span>
             ))}
             <span className="text-xs text-v2-fg-tertiary">{t.multiplierNote}</span>
@@ -955,7 +959,7 @@ function StudentGoalCard({
       name={name}
       status={
         targetTier == null ? null : shortfall > 0 ? (
-          <GoalStatus tone="danger">{t.shortfall(shortfall)}</GoalStatus>
+          <GoalStatus tone="danger">{t.shortfall({ amount: shortfall })}</GoalStatus>
         ) : (
           <GoalStatus tone="success">{t.reached}</GoalStatus>
         )
@@ -1056,10 +1060,10 @@ function EquipmentGoalCard({
         )
       }
       name={name}
-      subline={t.equipmentGoalHint(config.equipments.length)}
+      subline={t.equipmentGoalHint({ count: config.equipments.length })}
       status={
         targetTier == null ? null : shortfall > 0 ? (
-          <GoalStatus tone="danger">{t.shortfall(shortfall)}</GoalStatus>
+          <GoalStatus tone="danger">{t.shortfall({ amount: shortfall })}</GoalStatus>
         ) : (
           <GoalStatus tone="success">{t.reached}</GoalStatus>
         )
@@ -1140,8 +1144,8 @@ function ScoreGoalCard({
         ) : remaining > 0 ? (
           <GoalStatus tone="danger">
             {remaining >= 10_000
-              ? t.largeScoreShortfall(formatJankenScore(remaining, language))
-              : t.scoreShortfall(remaining)}
+              ? t.largeScoreShortfall({ score: formatJankenScore(remaining, language) })
+              : t.scoreShortfall({ score: remaining })}
           </GoalStatus>
         ) : (
           <GoalStatus tone="success">{t.reached}</GoalStatus>
@@ -1218,7 +1222,7 @@ function ShopCurrencyGoalCard({
       subline={t.shopCurrencySubtitle}
       status={
         shortfall > 0 ? (
-          <GoalStatus tone="danger">{t.shortfall(shortfall)}</GoalStatus>
+          <GoalStatus tone="danger">{t.shortfall({ amount: shortfall })}</GoalStatus>
         ) : (
           <GoalStatus tone="success">{t.enough}</GoalStatus>
         )
@@ -1287,7 +1291,7 @@ function ClearedStagesSection({
                     key={stage.uid}
                     type="button"
                     aria-pressed={done}
-                    aria-label={t.stageCleared(label)}
+                    aria-label={t.stageCleared({ stage: label })}
                     onClick={() =>
                       onChange(done ? cleared.filter((uid) => uid !== stage.uid) : [...cleared, stage.uid])
                     }
@@ -1450,7 +1454,7 @@ function ReferenceSection({
                     )}
                   >
                     <span>
-                      {t.scoreTierLabel(reward.tier, reward.score)}
+                      {t.scoreTierLabel({ tier: reward.tier, score: reward.score })}
                       {targetScore === reward.score ? (
                         <span className="ml-2 text-xs text-v2-link">{t.targetTag}</span>
                       ) : null}
@@ -1490,13 +1494,13 @@ function ReferenceSection({
                       size="sm"
                     />
                   ) : null}
-                  {t.equipmentCostRow(
+                  {t.equipmentCostRow({
                     tier,
-                    quantity,
-                    config.equipmentUpgrade.tierCosts
+                    cost: quantity,
+                    cumulative: config.equipmentUpgrade.tierCosts
                       .filter((cost) => cost.tier <= tier)
                       .reduce((sum, cost) => sum + cost.quantity, 0),
-                  )}
+                  })}
                 </div>
               ))}
             </div>

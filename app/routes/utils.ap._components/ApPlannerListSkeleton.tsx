@@ -1,17 +1,6 @@
 import SectionCard from "~/components/primitives/SectionCard";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
-
-const messages = defineMessages({
-  ko: {
-    loading: "이벤트 별 AP 계획을 불러오고 있어요",
-    monthEvents: (month: string) => `${month} 이벤트 AP`,
-  },
-  en: {
-    loading: "Loading AP plans by event",
-    monthEvents: (month: string) => `Event AP, ${month}`,
-  },
-});
+import { messages } from "~/messages/ap-planner/ap-planner-list-skeleton";
 
 type ApPlannerSkeletonGroup = {
   month: string;
@@ -63,7 +52,7 @@ export default function ApPlannerListSkeleton({ groups }: { groups: ApPlannerSke
     <div role="status" aria-label={t.loading} className="space-y-3">
       <span className="sr-only">{t.loading}</span>
       {groups.map(({ month, events }) => (
-        <section key={month} aria-label={t.monthEvents(month)}>
+        <section key={month} aria-label={t.monthEvents({ month })}>
           <div className="pb-2 pt-3">
             <span className="text-sm font-semibold tabular-nums text-muted-foreground">{month}</span>
           </div>

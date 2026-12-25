@@ -65,10 +65,9 @@ import {
   summarizeNavigationDots,
 } from "~/domain/navigation-menu-badges";
 import type { UtcIsoString } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
 import { NAVIGATION_ICONS } from "./navigation-icons";
-import { navigationMenuMessages } from "./navigation-menu-messages";
 
 type IconComponent = ComponentType<ComponentProps<"svg">>;
 
@@ -185,16 +184,6 @@ export const NAVIGATION_GROUPS: readonly Omit<NavigationGroup, "name" | "shortNa
 export function getNavigationGroups(language: SiteLanguage = DEFAULT_SITE_LANGUAGE): NavigationGroup[] {
   return NAVIGATION_GROUPS.map((group) => ({ ...group, ...navigationMenuMessages[language].groups[group.id] }));
 }
-
-/** The line that says what 가이드 is for, on the guide and on the card that leads to it. */
-export const guideMessages = defineMessages({
-  ko: {
-    description: "게임 시스템을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요",
-  },
-  en: {
-    description: "Learn how the game works and go straight to the MolluLog tools you need.",
-  },
-});
 
 const NAVIGATION_SEARCH_GROUP_ORDER: readonly NavigationGroupId[] = [
   "home",

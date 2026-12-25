@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as screenNavigationMessages } from "~/messages/layout/screen-navigation";
 import { PageToolbar } from "./PageToolbar";
 import { ScreenTabs } from "./ScreenTabs";
 import { useScreenNavigationFocus } from "./screen-navigation-focus";
 import type { ScreenTabItem } from "./screen-navigation-item";
 import { ScreenNavigationItemRenderer } from "./screen-navigation-item";
-import { screenNavigationMessages } from "./screen-navigation-messages";
 import { useV2Page } from "./V2Page";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;

@@ -5,7 +5,7 @@ import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { normalizeRouteError } from "~/lib/route-error";
-import { contactMessages } from "./contact-messages";
+import { messages as contactMessages } from "~/messages/contact/contact";
 
 export function ContactRouteError() {
   const error = useRouteError();

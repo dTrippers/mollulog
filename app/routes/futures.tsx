@@ -32,7 +32,6 @@ import {
 } from "~/components/v2/features/futures/FutureStates";
 import { FutureTimeline } from "~/components/v2/features/futures/FutureTimeline";
 import { eventFilterOptions, raidFilterOptions } from "~/components/v2/features/futures/filter-options";
-import { futuresMessages } from "~/components/v2/features/futures/futures-messages";
 import { RecruitRecommendationBanner } from "~/components/v2/features/futures/RecruitRecommendationBanner";
 import type { FutureBannerId, FutureOpinionState, FutureViewContent } from "~/components/v2/features/futures/types";
 import type { FutureStudentEntry } from "~/components/v2/features/students/types";
@@ -78,12 +77,13 @@ import { compareInstantAsc, isInstantAfter, nowUtcIso } from "~/lib/date-time";
 import { futuresRevealedSpoilerKey, parseRevealedSpoilerContentUids } from "~/lib/future-spoilers";
 import type { GameTextLanguage } from "~/lib/game-text";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
+import { messages as futuresMessages } from "~/messages/futures/futures";
+import { messages } from "~/messages/futures/page";
 import type { ContentCommentSummary, NestedComment } from "~/models/content";
 import type { EventType, RaidType } from "~/models/content.d";
 import { getContentsCommentSummaries } from "~/models/content.server";
@@ -127,37 +127,6 @@ import {
   type ViewerLoaded,
   type ViewerStatus,
 } from "./futures._components/viewer-state";
-
-const messages = defineMessages({
-  ko: {
-    metaTitle: "블루 아카이브 이벤트, 픽업 미래시",
-    metaDescription: "블루 아카이브 한국 서버의 이벤트 및 총력전, 픽업 미래시 정보 모음",
-    title: "미래시",
-    headerDescription: "일본 서버를 기준으로 추정한 일정이라 추후 변경될 수 있어요",
-    filterTitle: "컨텐츠 필터",
-    filter: "필터",
-    reset: "초기화",
-    timeline: "타임라인",
-    list: "목록",
-    schedule: "일정표",
-    totalCount: (total: string, _value: number) => `전체 ${total}건`,
-    shownCount: (total: string, shown: string) => `${total}건 중 ${shown}건 표시`,
-  },
-  en: {
-    metaTitle: "Content Forecast",
-    metaDescription: "Forecast of Blue Archive events, Total Assaults and Pick-Ups on the Korean server.",
-    title: "Content Forecast",
-    headerDescription: "Korean server dates estimated from the Japanese server, so they may change",
-    filterTitle: "Content Filters",
-    filter: "Filters",
-    reset: "Reset",
-    timeline: "Timeline",
-    list: "List",
-    schedule: "Schedule",
-    totalCount: (total: string, value: number) => `${total} ${value === 1 ? "item" : "items"}`,
-    shownCount: (total: string, shown: string) => `Showing ${shown} of ${total}`,
-  },
-});
 
 export const meta: MetaFunction = ({ location, matches }) => {
   const language = metaSiteLanguage(matches);
@@ -1493,8 +1462,8 @@ function FutureContentsScreen({
     summary === null
       ? undefined
       : summary.kind === "all"
-        ? t.totalCount(formatThousands(summary.total), summary.total)
-        : t.shownCount(formatThousands(summary.total), formatThousands(summary.shown));
+        ? t.totalCount({ total: formatThousands(summary.total), value: summary.total })
+        : t.shownCount({ total: formatThousands(summary.total), shown: formatThousands(summary.shown) });
 
   const openCommentContent = sheetCommentContentUid
     ? viewContents.find((content) => content.uid === sheetCommentContentUid)

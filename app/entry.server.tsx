@@ -5,7 +5,6 @@ import { prerender } from "react-dom/static";
 import type { AppLoadContext, EntryContext, HandleErrorFunction } from "react-router";
 import { isRouteErrorResponse, ServerRouter } from "react-router";
 import { watchIo } from "./lib/io-watchdog";
-import { defineMessages } from "./lib/messages";
 import { captureServerError, getLogger } from "./lib/observability.server";
 import { sanitizeErrorForLogging } from "./lib/privacy-scrub";
 import { createRequestDiagnostics } from "./lib/request-diagnostics";
@@ -20,6 +19,7 @@ import {
   validateSeoDocumentInvariant,
 } from "./lib/seo-crawler";
 import { parseSiteAddress, type SiteLanguage } from "./lib/site-language";
+import { messages as temporaryUnavailableMessages } from "~/messages/common/temporary-unavailable";
 
 const SEO_DEBUG_HEADERS = {
   renderId: "X-Mollulog-Render-Id",
@@ -212,11 +212,6 @@ async function sha256Hex(body: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-
-const temporaryUnavailableMessages = defineMessages({
-  ko: { title: "일시적으로 페이지를 불러올 수 없습니다", description: "잠시 후 다시 시도해 주세요." },
-  en: { title: "This page is temporarily unavailable", description: "Please try again in a moment." },
-});
 
 function createTemporaryUnavailableDocument(renderId: string, language: SiteLanguage): string {
   const { title, description } = temporaryUnavailableMessages[language];

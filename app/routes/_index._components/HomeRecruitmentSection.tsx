@@ -10,10 +10,10 @@ import { useHaloMode } from "~/contexts/HaloModeContext";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getHomeOngoingChip, getHomeRecruitmentKindLabel, getHomeUpcomingChip } from "~/domain/home-portal";
 import { formatInstant, formatInstantDateKey, type UtcIsoString } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/home/home-recruitment-section";
 import { uploadedImageProps } from "~/models/assets";
 import type { HomeRecruitmentGroup, HomeSourceResult } from "~/views/home";
 import {
@@ -25,23 +25,6 @@ import {
   homeCompactTileName,
 } from "./HomePrimitives";
 import type { HomeViewerState } from "./home-viewer-state";
-
-const messages = defineMessages({
-  ko: {
-    recruitment: "학생 모집",
-    failed: "일정을 불러오지 못했어요",
-    viewerFailed: "관심 학생과 모집 기록을 불러오지 못했어요",
-    none: "모집 중인 학생이 없어요",
-    next: (date: string) => `다음 모집 · ${date} 시작`,
-  },
-  en: {
-    recruitment: "Student Recruitment",
-    failed: "Couldn't load the schedule",
-    viewerFailed: "Couldn't load your favorite students and recruitment records",
-    none: "No students are being recruited right now",
-    next: (date: string) => `Next recruitment · Starts ${date}`,
-  },
-});
 
 // The kind label of a group. The group carries it in Korean; English is worked out from the same recruitments.
 function groupKindLabel(group: HomeRecruitmentGroup, language: SiteLanguage): string {
@@ -93,7 +76,7 @@ function NextRecruitmentPreview({ groups, timeZone }: { groups: HomeRecruitmentG
     >
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <p className="text-xs leading-4 text-v2-fg-tertiary tabular-nums">
-          {t.next(formatInstant(firstGroup.since, { timeZone, format: "MM/DD" }))}
+          {t.next({ date: formatInstant(firstGroup.since, { timeZone, format: "MM/DD" }) })}
         </p>
         <ul className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-2">
           {nextGroups.map((group) => {

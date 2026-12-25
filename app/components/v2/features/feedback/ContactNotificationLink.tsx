@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { contactMessages } from "./contact-messages";
+import { messages as contactMessages } from "~/messages/contact/contact";
 
 // Same visual form as the v2 secondary Button used for the scanner feedback action, rendered as a router link.
 export function ContactNotificationLink() {

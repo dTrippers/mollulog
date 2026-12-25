@@ -7,10 +7,13 @@ import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages as STUDENT_GRADING_TAG_LABELS } from "~/messages/student-detail/student-grading-tag-labels";
+import { messages as feedMessages } from "~/messages/feed/feed";
+import { messages as likeFailureMessages } from "~/messages/common/like-failure";
 import type { NestedCommunityComment } from "~/models/community";
 import type { CommunityEngagementActionResult } from "~/models/community-engagement";
 import type { NestedComment } from "~/models/content";
-import { STUDENT_GRADING_TAG_LABELS, sortStudentGradingTags } from "~/models/student-grading-tag";
+import { sortStudentGradingTags } from "~/models/student-grading-tag";
 import type { EnrichedCommunityFeedPost, EnrichedCommunityPostBlock } from "~/views/community";
 import type { EnglishHomeFeedPost } from "~/views/home-english";
 import { v2FocusRing } from "../../layout/styles";
@@ -20,7 +23,6 @@ import { MarkdownContent } from "../../primitives/MarkdownContent";
 import { CommentComposer, type CommentVisibility } from "../comments/CommentComposer";
 import { type CommentSaveFailure, CommentThread } from "../comments/CommentThread";
 import { SenseiAvatar } from "../comments/SenseiAvatar";
-import { likeFailureMessages } from "../like-failure-text";
 import { GradingTagIcon } from "../students/GradingTagIcon";
 import {
   EventAttachment,
@@ -30,7 +32,6 @@ import {
   WalkthroughAttachment,
 } from "./FeedAttachments";
 import { FeedLikeButton } from "./FeedLikeButton";
-import { feedMessages } from "./feed-messages";
 import {
   countFeedComments,
   getFeedPostRelativeTimestamp,
@@ -286,22 +287,19 @@ function FeedPostContent({
             <b className="font-semibold text-v2-fg">
               {post.recruitmentStats.totalTrial === null
                 ? t.notEntered
-                : t.pulls(
-                    post.recruitmentStats.totalTrial.toLocaleString(NUMBER_LOCALES[language]),
-                    post.recruitmentStats.totalTrial,
-                  )}
+                : t.pulls({ count: post.recruitmentStats.totalTrial.toLocaleString(NUMBER_LOCALES[language]) })}
             </b>
           </span>
           <span>
             ★3{" "}
             <b className="font-semibold text-v2-fg">
-              {t.obtained(post.recruitmentStats.tier3Count.toLocaleString(NUMBER_LOCALES[language]))}
+              {t.obtained({ count: post.recruitmentStats.tier3Count.toLocaleString(NUMBER_LOCALES[language]) })}
             </b>
           </span>
           <span>
             {t.pickup}{" "}
             <b className="font-semibold text-v2-fg">
-              {t.obtained(post.recruitmentStats.pickupCount.toLocaleString(NUMBER_LOCALES[language]))}
+              {t.obtained({ count: post.recruitmentStats.pickupCount.toLocaleString(NUMBER_LOCALES[language]) })}
             </b>
           </span>
         </p>
@@ -384,7 +382,7 @@ function FeedPostContent({
               type="button"
               onClick={() => setCommentsOpen((open) => !open)}
               aria-expanded={commentsOpen}
-              aria-label={t.commentCount(commentCount)}
+              aria-label={t.commentCount({ count: commentCount })}
               className={actionButtonClassName(commentsOpen)}
             >
               <ChatBubbleLeftEllipsisIcon className={feed ? "size-[1.0625rem]" : "size-4"} aria-hidden="true" />
@@ -419,7 +417,7 @@ function FeedPostContent({
                 v2FocusRing,
               )}
             >
-              {t.showAllComments(commentCount)}
+              {t.showAllComments({ count: commentCount })}
             </button>
           ) : null}
           {latestComments.map((comment) => (

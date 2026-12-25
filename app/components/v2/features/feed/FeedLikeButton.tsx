@@ -6,10 +6,10 @@ import { useSignIn } from "~/contexts/SignInProvider";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { LikeChangedActionResult } from "~/domain/like";
 import { cn } from "~/lib/utils";
+import { messages as feedMessages } from "~/messages/feed/feed";
 import type { CommunityEngagementFailedActionResult } from "~/models/community-engagement";
 import { v2FocusRing } from "../../layout/styles";
 import type { FeedPostVariant } from "./FeedAttachments";
-import { feedMessages } from "./feed-messages";
 
 // The like toggle of a feed post. It counts at once and the server answer corrects it. When the server could not save
 // the like, the count goes back to what it was and `onFailedChange(true)` lets the post say so. The button stays
@@ -87,7 +87,7 @@ export function FeedLikeButton({
       type="button"
       onClick={toggle}
       aria-disabled={saving || undefined}
-      aria-label={t.likeCount(likeCount)}
+      aria-label={t.likeCount({ count: likeCount })}
       aria-pressed={liked}
       className={cn(
         "cursor-pointer tabular-nums v2-interaction-transition",

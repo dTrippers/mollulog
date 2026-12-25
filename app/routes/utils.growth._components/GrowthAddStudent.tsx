@@ -8,24 +8,11 @@ import { Popover } from "~/components/v2/primitives/Popover";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { filterStudentByName } from "~/filters/student";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/growth-planner/growth-add-student";
 import type { GrowthAvailableStudent } from "./types";
 
 const MAX_LISTED_STUDENTS = 50;
-
-const messages = defineMessages({
-  ko: {
-    add: "학생 추가",
-    search: "학생 이름으로 검색",
-    noResults: "검색 결과가 없어요",
-  },
-  en: {
-    add: "Add student",
-    search: "Search by student name",
-    noResults: "No results.",
-  },
-});
 
 // The "학생 추가" button and its search. Picking a student adds it to the planner and closes the search.
 export function GrowthAddStudent({

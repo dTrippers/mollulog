@@ -5,8 +5,8 @@ import { BottomSheet } from "~/components/primitives";
 import { UntranslatedPageNotice } from "~/components/v2/layout/UntranslatedPageNotice";
 import { usePageTitle } from "~/components/v2/layout/untranslated-page-title";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/layout/page";
 import PageLink, { type PageLinkProps } from "./PageLink";
 import PagePanel, { type PagePanelProps } from "./PagePanel";
 import PageScreenSelector, {
@@ -267,8 +267,6 @@ function PageSidebar({
     </div>
   );
 }
-
-const messages = defineMessages({ ko: { screens: "화면 탐색" }, en: { screens: "Screens" } });
 
 function MobileTabBar({ screens, isSticky }: { screens: PageScreenSelectorProps["screens"]; isSticky: boolean }) {
   const { screens: navigationLabel } = messages[useSiteLanguage()];

@@ -9,7 +9,7 @@ import {
 import { cn } from "~/lib/utils";
 import { formatCount, getAxisTicks, getProbabilityTicks } from "./simulator-format";
 import { useElementWidth } from "./simulator-hooks";
-import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
+import { messages as recruitmentSimulatorMessages } from "~/messages/recruitment-simulator/simulator";
 
 const PULLS_PER_BIN = 10;
 const MARGIN = { left: 34, right: 10, top: 14, bottom: 20 };

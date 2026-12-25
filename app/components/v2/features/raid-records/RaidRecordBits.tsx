@@ -10,10 +10,10 @@ import {
   type RaidRecordServer,
   raidRankTier,
 } from "~/domain/raid-record";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-records/raid-record-bits";
 import { bossImageUrl } from "~/models/assets";
 import type { Terrain } from "~/models/content.d";
 import { LiveDot } from "../../primitives/LiveDot";
@@ -28,11 +28,6 @@ const DEFENSE_STRIPE_CLASS: Record<RaidRecordDefenseType, string> = {
   composite: "bg-v2-attr-green",
   normal: "bg-v2-attr-grey",
 };
-
-const messages = defineMessages({
-  ko: { ongoing: "진행 중", trophies: "트로피" },
-  en: { ongoing: "Ongoing", trophies: "Trophies" },
-});
 
 // The defense type's color as a short vertical bar, for places that name the defense type some other way.
 export function DefenseStripe({ defenseType, className }: { defenseType: RaidRecordDefenseType; className?: string }) {

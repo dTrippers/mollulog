@@ -66,10 +66,10 @@ import ApPlannerListSkeleton from "~/routes/utils.ap._components/ApPlannerListSk
 import ApTimelineEvent from "~/routes/utils.ap._components/ApTimelineEvent";
 import type { IntegratedPlannerShopEvent, IntegratedPlannerTimelineEvent } from "~/views/integrated-planner";
 import { getIntegratedPlannerData } from "~/views/integrated-planner";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/ap-planner/page";
 import { AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES } from "~/routes/utils.ap._components/ap-charge-overlap";
 import { loadPlannerNamer } from "~/views/planner-namer";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
@@ -78,150 +78,6 @@ const KST = "Asia/Seoul";
 const EMPTY_JANKEN_STAGE_PLAYS: Record<string, number> = {};
 // Thrown inside the options update and recognized again in the catch below; the response is in the request language.
 const AP_CHARGE_EXCEPTION_OVERLAP_MESSAGE = AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES.ko;
-const messages = defineMessages({
-  ko: {
-    title: "AP 플래너",
-    description: "이벤트 상점 목표에 필요한 AP와 AP 모으기 순서를 확인해보세요",
-    checkRequest: "요청 내용을 확인해주세요.",
-    signInRequired: "로그인이 필요해요.",
-    checkSettings: "플레이 조건을 확인해주세요.",
-    checkEnteredSettings: "입력한 플레이 조건을 확인해주세요.",
-    cafeRankFirst: "카페 랭크를 먼저 입력해주세요.",
-    conflict: "다른 탭이나 기기에서 플래너가 바뀌었어요. 최신 내용을 확인한 뒤 다시 시도해주세요.",
-    bothSaveFailed: "AP 조건과 매일 AP 충전 설정을 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.",
-    apSaveFailed: "AP 조건을 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.",
-    refillSaveFailed: "매일 AP 충전 설정을 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.",
-    checkEvent: "이벤트를 확인해주세요.",
-    shopUnavailable: "이벤트 상점 정보를 확인할 수 없어요.",
-    tooManyPlans: "AP 모으기 계산이 너무 많아요.",
-    checkAccessTime: "접속할 시각을 확인해주세요.",
-    eventTimesUnavailable: "이벤트 시작·종료 시각을 확인할 수 없어요.",
-    accessOutsideEvent: "이벤트 시작 이후 종료 전 시각을 입력해주세요.",
-    planMissing: "먼저 AP 모으기 계산을 등록해주세요.",
-    checkException: "AP 충전 예외를 확인해주세요.",
-    settingsSaveFailed: "플레이 조건을 저장하지 못했어요. 다시 시도해주세요.",
-    pyroxeneSaveFailed: "청휘석 플래너 설정을 저장하지 못했어요. 다시 시도해주세요.",
-    planSaveFailed: "AP 모으기 계산을 저장하지 못했어요. 다시 시도해주세요.",
-    accountUnavailable: "계정 AP 플래너 정보를 불러오지 못했어요.",
-    shopLoadFailed: "이벤트 상점 정보를 불러오지 못했어요.",
-    shopStateLoadFailed: "상점 계산 상태를 불러오지 못했어요.",
-    guestCorrupt: "게스트 플래너 저장을 읽지 못했어요.",
-    guestUnavailable: "게스트 플래너 저장소를 사용할 수 없어요.",
-    treasureHunt: "보물찾기가 포함된 AP는 이벤트 상점 계산기에서 확인해주세요.",
-    rewardPending: "해당 이벤트의 퀘스트/미니게임 보상 데이터를 준비중이에요. 조금만 기다려주세요.",
-    endUnknown: "이벤트 종료 시각을 확인할 수 없어 AP를 계산하지 못했어요.",
-    calculationFailed: "이 이벤트의 AP 계산을 완료하지 못했어요.",
-    months: {
-      1: "1월",
-      2: "2월",
-      3: "3월",
-      4: "4월",
-      5: "5월",
-      6: "6월",
-      7: "7월",
-      8: "8월",
-      9: "9월",
-      10: "10월",
-      11: "11월",
-      12: "12월",
-    },
-    yearLabel: (year: string) => `${year}년`,
-    monthEvents: (month: string) => `${month} 이벤트 AP`,
-    guestApSaveKept: "게스트 AP 플래너를 저장하지 못했어요. 입력을 보존하고 다시 시도해주세요.",
-    guestApSaveFailed: "게스트 AP 플래너를 저장하지 못했어요. 다시 시도해주세요.",
-    conditionsSaveKept: "플레이 조건을 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.",
-    guestSaveKept: "게스트 플래너를 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.",
-    pyroxenePlanner: "청휘석 플래너",
-    pyroxeneShort: "청휘석",
-    pyroxeneLinkHelp: "AP 충전 설정도 함께 관리해요",
-    fullPlanner: "통합 플래너",
-    fullShort: "통합",
-    fullLinkHelp: "이벤트 일정을 날짜별로 확인해보세요",
-    settings: "플레이 조건",
-    settingsHelp: "AP 계산에 필요한 조건을 설정해주세요",
-    edit: "수정",
-    dataLoadFailed: "일정이나 이벤트 상점 정보를 불러오지 못했어요.",
-    guestConflict: "여러 탭의 게스트 계획을 안전하게 저장하지 못했어요.",
-    guestLoadFailed: "게스트 플래너 저장을 불러오지 못했어요.",
-    browserStorageUnavailable: "이 브라우저의 저장소를 사용할 수 없어요.",
-    guestMemory: "게스트 AP 플래너를 브라우저에 저장하지 못했어요.",
-    eventNotFound: "요청한 이벤트를 찾지 못했어요.",
-    listHeading: "이벤트 별 AP 계획",
-    method: "계산 방식",
-    empty: "표시할 이벤트 상점이 없어요",
-  },
-  en: {
-    title: "AP Planner",
-    description: "See the AP your event shop targets need and the steps for stockpiling it",
-    checkRequest: "Check your request.",
-    signInRequired: "Please sign in.",
-    checkSettings: "Check your play settings.",
-    checkEnteredSettings: "Check the play settings you entered.",
-    cafeRankFirst: "Enter your Cafe Rank first.",
-    conflict: "The planner changed in another tab or on another device. Check the latest data and try again.",
-    bothSaveFailed: "Couldn't save your AP settings and daily AP refills. What you entered is kept, so try again.",
-    apSaveFailed: "Couldn't save your AP settings. What you entered is kept, so try again.",
-    refillSaveFailed: "Couldn't save your daily AP refills. What you entered is kept, so try again.",
-    checkEvent: "Check the event.",
-    shopUnavailable: "Couldn't check the event shop.",
-    tooManyPlans: "You have too many AP stockpile plans.",
-    checkAccessTime: "Check the login time.",
-    eventTimesUnavailable: "Couldn't check when the event starts and ends.",
-    accessOutsideEvent: "Enter a time after the event starts and before it ends.",
-    planMissing: "Add an AP stockpile plan first.",
-    checkException: "Check the AP refill exception.",
-    settingsSaveFailed: "Couldn't save your play settings. Please try again.",
-    pyroxeneSaveFailed: "Couldn't save your Pyroxene Planner settings. Please try again.",
-    planSaveFailed: "Couldn't save the AP stockpile plan. Please try again.",
-    accountUnavailable: "Couldn't load your account's AP Planner data.",
-    shopLoadFailed: "Couldn't load the event shop.",
-    shopStateLoadFailed: "Couldn't load your shop plan.",
-    guestCorrupt: "Couldn't read the saved signed-out planner.",
-    guestUnavailable: "The signed-out planner storage is unavailable.",
-    treasureHunt: "For AP that includes Treasure Hunt, use the event's Shop Calculator.",
-    rewardPending: "Quest and minigame reward data for this event is not ready yet. Please wait a little.",
-    endUnknown: "Couldn't calculate AP because the event's end time is unknown.",
-    calculationFailed: "Couldn't finish the AP calculation for this event.",
-    months: {
-      1: "January",
-      2: "February",
-      3: "March",
-      4: "April",
-      5: "May",
-      6: "June",
-      7: "July",
-      8: "August",
-      9: "September",
-      10: "October",
-      11: "November",
-      12: "December",
-    },
-    yearLabel: (year: string) => year,
-    monthEvents: (month: string) => `Event AP, ${month}`,
-    guestApSaveKept: "Couldn't save the signed-out AP planner. What you entered is kept, so try again.",
-    guestApSaveFailed: "Couldn't save the signed-out AP planner. Please try again.",
-    conditionsSaveKept: "Couldn't save your play settings. What you entered is kept, so try again.",
-    guestSaveKept: "Couldn't save the signed-out planner. What you entered is kept, so try again.",
-    pyroxenePlanner: "Pyroxene Planner",
-    pyroxeneShort: "Pyroxenes",
-    pyroxeneLinkHelp: "Also manages your AP refill settings",
-    fullPlanner: "Full Planner",
-    fullShort: "Planner",
-    fullLinkHelp: "Check event schedules by date",
-    settings: "Play Settings",
-    settingsHelp: "Set what the AP calculation needs",
-    edit: "Edit",
-    dataLoadFailed: "Couldn't load the schedule or the event shops.",
-    guestConflict: "Couldn't safely save guest plans edited in several tabs.",
-    guestLoadFailed: "Couldn't load the saved signed-out planner.",
-    browserStorageUnavailable: "Storage in this browser is unavailable.",
-    guestMemory: "Couldn't save the signed-out AP planner in this browser.",
-    eventNotFound: "Couldn't find the requested event.",
-    listHeading: "AP Plans by Event",
-    method: "How It's Calculated",
-    empty: "There are no event shops to show",
-  },
-});
 
 type ApActionResult = {
   success: boolean;
@@ -864,9 +720,9 @@ function ApMonthDivider({ month }: { month: string }) {
   return (
     <div className="pb-2 pt-3">
       <span className="text-sm font-semibold tabular-nums text-muted-foreground">
-        {t.months[Number(number) as MonthNumber]}
+        {t.months[String(Number(number)) as MonthNumber]}
       </span>
-      <span className="sr-only">{t.yearLabel(year ?? "")}</span>
+      <span className="sr-only">{t.yearLabel({ year: year ?? "" })}</span>
     </div>
   );
 }
@@ -1114,7 +970,7 @@ export default function ApPlannerRoute() {
   });
   const listSkeletonGroups = [...loadingGroups.entries()].map(([month, monthEvents]) => {
     const [, number] = month.split("-");
-    return { month: t.months[Number(number) as MonthNumber], events: monthEvents };
+    return { month: t.months[String(Number(number)) as MonthNumber], events: monthEvents };
   });
   const deepLinkResolved = eventUidFromQuery ? events.some((event) => event.timelineUid === eventUidFromQuery) : true;
   const canEdit = loaderData.signedIn
@@ -1497,7 +1353,7 @@ export default function ApPlannerRoute() {
             <EmptyView text={t.empty} />
           ) : (
             [...groupedEvents.entries()].map(([month, monthEvents]) => (
-              <section key={month} aria-label={t.monthEvents(month)}>
+              <section key={month} aria-label={t.monthEvents({ month })}>
                 <ApMonthDivider month={month} />
                 <div className="space-y-3">
                   {monthEvents.map((entry) => (

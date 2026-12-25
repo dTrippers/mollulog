@@ -1,6 +1,6 @@
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as commentMessages } from "~/messages/comments/comment";
 import { Switch } from "../../primitives/Switch";
-import { commentMessages } from "./comments-messages";
 
 // The saved opinion setting as the filter panel shows it. The route owns the save (see
 // app/routes/futures._components/recruitment-opinion-setting.ts), so a save survives the panel moving between the aside

@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { parseUtcTimestamp, type UtcIsoString } from "~/lib/date-time";
 import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { messages as commentMessages } from "~/messages/comments/comment";
 import type { NestedComment } from "~/models/content";
 import { CommentComposer, type CommentVisibility } from "./CommentComposer";
 import { CommentItem, type CommentNoun } from "./CommentItem";
-import { commentMessages } from "./comments-messages";
 
 export type CommentThreadActions = {
   canReply: boolean;
@@ -59,13 +59,13 @@ export function formatRelativePast(
     return t.justNow;
   }
   if (diffMinutes < 60) {
-    return t.minutesAgo(diffMinutes);
+    return t.minutesAgo({ minutes: diffMinutes });
   }
   const hours = Math.floor(diffMinutes / 60);
   if (hours < 24) {
-    return t.hoursAgo(hours);
+    return t.hoursAgo({ hours });
   }
-  return t.daysAgo(Math.floor(hours / 24));
+  return t.daysAgo({ days: Math.floor(hours / 24) });
 }
 
 // Opinions in posting order. Replies sit under their parent, in the parent's content column. One inline editor or reply

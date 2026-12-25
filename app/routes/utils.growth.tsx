@@ -6,11 +6,11 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { AsideLinks, LinkTarget, MobileActionBar, PageAside, PageHeader, V2Page } from "~/components/v2/layout";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/growth-planner/page";
 import { loadDeferredGrowthPlannerData } from "./utils.growth._components/growth-data.server";
 import { mergeGrowthStudentUpdate } from "./utils.growth._components/growth-student-update";
 import type {
@@ -20,20 +20,6 @@ import type {
 } from "./utils.growth._components/types";
 import { getGrowthPlannerPageLinks } from "./utils.resources._components/resource-page-links";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
-
-const messages = defineMessages({
-  ko: {
-    title: "학생 성장 플래너",
-    metaDescription: "<블루 아카이브> 학생들의 현재 성장 상태와 목표를 입력하고 필요한 재화량을 계산해보세요.",
-    description: "학생들의 현재 성장 상태와 목표를 입력하고 필요한 재화량을 계산해보세요.",
-  },
-  en: {
-    title: "Student Growth Planner",
-    metaDescription:
-      "Enter your Blue Archive students' current growth and goals to work out the items you need to raise them.",
-    description: "Enter your students' current growth and goals to see the items you need.",
-  },
-});
 
 export const meta: MetaFunction = ({ location, matches }) => {
   const language = metaSiteLanguage(matches);

@@ -1,31 +1,7 @@
 import { formatInstant, parseUtcTimestamp, type TimeZoneId } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
-import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { type SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/data-connection/sync-draft-labels";
 import type { SyncDraftStatus, SyncDraftType } from "~/models/sync-draft";
-
-const messages = defineMessages({
-  ko: {
-    type: {
-      student_state: "학생 현재 상태, 육성 목표",
-      student_tier: "학생 보유 등급",
-      item_inventory: "아이템 보유 수량",
-    },
-    itemCount: (count: number) => `아이템 ${count.toLocaleString(NUMBER_LOCALES.ko)}개`,
-    studentCount: (count: number) => `학생 ${count.toLocaleString(NUMBER_LOCALES.ko)}명`,
-    status: { applied: "반영됨", discarded: "삭제됨", expired: "만료됨", pending: "대기 중" },
-  },
-  en: {
-    type: {
-      student_state: "Student Current State and Growth Goals",
-      student_tier: "Student Star Levels",
-      item_inventory: "Item Quantities",
-    },
-    itemCount: (count: number) => `${count.toLocaleString(NUMBER_LOCALES.en)} ${count === 1 ? "item" : "items"}`,
-    studentCount: (count: number) =>
-      `${count.toLocaleString(NUMBER_LOCALES.en)} ${count === 1 ? "student" : "students"}`,
-    status: { applied: "Applied", discarded: "Discarded", expired: "Expired", pending: "Pending" },
-  },
-});
 
 // The names a draft is saved with, which stay as stored. The screens that make drafts write these.
 const ENGLISH_TOOL_NAMES: Readonly<Record<string, string>> = {
@@ -49,7 +25,7 @@ export function syncDraftTypeLabel(type: SyncDraftType, language: SiteLanguage =
 
 export function syncDraftCountLabel(type: SyncDraftType, count: number, language: SiteLanguage = "ko"): string {
   const text = messages[language];
-  return type === "item_inventory" ? text.itemCount(count) : text.studentCount(count);
+  return type === "item_inventory" ? text.itemCount({ count }) : text.studentCount({ count });
 }
 
 export function draftStatusLabel(status: SyncDraftStatus, language: SiteLanguage = "ko"): string {

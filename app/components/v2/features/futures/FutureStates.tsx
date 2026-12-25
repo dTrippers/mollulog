@@ -1,8 +1,8 @@
 import { ArrowPathIcon } from "@heroicons/react/16/solid";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import { Button } from "../../primitives/Button";
 import { Skeleton } from "../../primitives/Skeleton";
-import { futuresMessages } from "./futures-messages";
 
 // Full loading skeleton for client navigation. It follows the timeline feed: a date divider with a hairline, items joined by
 // the same-date connector, student rows on some items only, and an opinion row with the real row's width limit.
@@ -87,7 +87,9 @@ export function FilterEmptyState({
       <div className="w-full rounded-lg bg-v2-surface p-v2-block-p">
         <p className="text-base font-semibold text-v2-fg">{t.emptyFiltered}</p>
         {filterActive && selectedLabels.length > 0 ? (
-          <p className="mt-1 text-sm text-v2-fg-secondary">{t.selectedFilters(selectedLabels.join(", "))}</p>
+          <p className="mt-1 text-sm text-v2-fg-secondary">
+            {t.selectedFilters({ labels: selectedLabels.join(", ") })}
+          </p>
         ) : null}
         {filterActive ? (
           <Button variant="danger-subtle" className="mt-3" onClick={onReset}>

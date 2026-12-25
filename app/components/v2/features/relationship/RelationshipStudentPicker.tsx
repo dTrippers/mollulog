@@ -3,8 +3,8 @@ import hangul from "hangul-js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/relationship/relationship-student-picker";
 import { v2FocusRing } from "../../layout/styles";
 import { SearchInput } from "../../primitives/SearchInput";
 import { splitVisibleStudentName } from "../students/split-student-name";
@@ -22,25 +22,6 @@ export type RelationshipStudent = {
   order: number;
   hasSavedState: boolean;
 };
-
-const messages = defineMessages({
-  ko: {
-    search: "학생 이름으로 찾기",
-    placeholder: "이름으로 찾기...",
-    rank: "인연 랭크 ",
-    noRank: "랭크 미입력",
-    noResults: "검색 결과가 없어요",
-    startBySearching: "학생 이름을 검색해서 계산을 시작해보세요.",
-  },
-  en: {
-    search: "Find a student by name",
-    placeholder: "Find by name...",
-    rank: "Relationship Rank ",
-    noRank: "No rank entered",
-    noResults: "No results.",
-    startBySearching: "Search for a student to start calculating.",
-  },
-});
 
 /** Whether one of a student's names holds the search text, by Korean letters as they are typed. */
 export function matchesStudentName(student: { name: string; searchNames?: string[] }, query: string): boolean {

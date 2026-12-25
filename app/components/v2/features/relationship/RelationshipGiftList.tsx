@@ -1,30 +1,11 @@
 import type { AllStudentsFavoriteItems } from "~/models/resource";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/relationship/relationship-gift-list";
 import { v2FocusRing } from "../../layout/styles";
 import { ResourceThumb } from "../resources/ResourceThumb";
 
 const formatNumber = (value: number) => value.toLocaleString("en-US");
-
-const messages = defineMessages({
-  ko: {
-    label: (name: string, rarity: number) => `${name}, 희귀도 ${rarity}`,
-    quantities: (required: number, owned: number) => `, 필요 ${required}, 보유 ${owned}`,
-    shortSuffix: ", 부족",
-    required: "필요",
-    owned: "보유",
-    short: "부족",
-  },
-  en: {
-    label: (name: string, rarity: number) => `${name}, rarity ${rarity}`,
-    quantities: (required: number, owned: number) => `, need ${required}, own ${owned}`,
-    shortSuffix: ", short",
-    required: "Need",
-    owned: "Own",
-    short: "Short",
-  },
-});
 
 // The gifts to choose from. A signed-in user also sees, under each gift, what every student's plan needs and what they
 // own, with 부족 where the plans need more than they own.
@@ -56,8 +37,10 @@ export function RelationshipGiftList({
             <button
               type="button"
               aria-pressed={selected}
-              aria-label={`${t.label(item.itemName, item.itemRarity)}${
-                ownedQuantities !== null ? `${t.quantities(required, owned)}${insufficient ? t.shortSuffix : ""}` : ""
+              aria-label={`${t.label({ name: item.itemName, rarity: item.itemRarity })}${
+                ownedQuantities !== null
+                  ? `${t.quantities({ required, owned })}${insufficient ? t.shortSuffix : ""}`
+                  : ""
               }`}
               title={item.itemName}
               lang={item.itemNameLanguage}

@@ -13,43 +13,16 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { getRaidRecordRankStatus, getRaidRecordShownTotalScore } from "~/domain/raid-record";
 import { routeError } from "~/lib/http-errors";
-import { defineMessages } from "~/lib/messages";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/raid-records/edit";
 import { getRaidRecord } from "~/models/raid-record";
 import { loadRaidRecordFormData } from "~/views/raid-records";
 import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
 import { handleRaidRecordFormAction, raidRecordListPath } from "./$username.raids._components/raid-record-form.server";
 import { requireRaidRecordOwner } from "./$username.raids._components/raid-record-owner.server";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
-
-const messages = defineMessages({
-  ko: {
-    documentTitle: "총력전·대결전 기록 수정",
-    list: "총력전·대결전 기록",
-    title: "기록 수정",
-    deleteRecord: "기록 삭제",
-    score: (score: string) => `${score}점`,
-    confirmation: " 기록을 삭제할까요? 점수·순위·메모·편성이 모두 사라지고 되돌릴 수 없어요.",
-    confirmationStart: "",
-    cancel: "취소",
-    deleting: "삭제 중…",
-    delete: "삭제",
-  },
-  en: {
-    documentTitle: "Edit Record",
-    list: "Total / Grand Assault Records",
-    title: "Edit Record",
-    deleteRecord: "Delete record",
-    score: (score: string) => `${score} points`,
-    confirmationStart: "Delete this record (",
-    confirmation: ")? Its score, rank, memo and teams will be removed for good.",
-    cancel: "Cancel",
-    deleting: "Deleting…",
-    delete: "Delete",
-  },
-});
 
 export const meta: MetaFunction = ({ matches }) => {
   const language = metaSiteLanguage(matches);
@@ -153,7 +126,7 @@ export default function EditRaidRecord() {
         summary={
           <>
             #{season.seasonIndex} <RaidBossName boss={season.boss} /> ·{" "}
-            {text.score(formatRaidScore(getRaidRecordShownTotalScore(record), language))}
+            {text.score({ score: formatRaidScore(getRaidRecordShownTotalScore(record), language) })}
           </>
         }
       />

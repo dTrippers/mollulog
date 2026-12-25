@@ -13,8 +13,8 @@ import { getApiScopeText } from "~/locales/api-scope-messages";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { messages as applicationMessages } from "~/messages/developers/application";
 import { getOAuthApplications } from "~/models/mollulog-oauth";
-import { applicationMessages } from "./developers._components/developer-messages";
 import { OAuthGuide } from "./developers._components/OAuthGuide";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
 

@@ -12,30 +12,13 @@ import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { createAnalyticsEventsCookie } from "~/lib/analytics-redirect.server";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/account/leave";
 import { leaveAccount } from "~/models/account-security";
 import { getSenseiById } from "~/models/sensei";
 import AccountLeaveNotice from "./edit.leave._components/AccountLeaveNotice";
-
-const messages = defineMessages({
-  ko: {
-    title: "회원 탈퇴",
-    back: "프로필 관리",
-    failed: "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해주세요.",
-    submit: "회원 탈퇴",
-    submitting: "탈퇴 처리 중...",
-  },
-  en: {
-    title: "Delete Account",
-    back: "Edit Profile",
-    failed: "Couldn't delete your account. Please try again in a moment.",
-    submit: "Delete account",
-    submitting: "Deleting account...",
-  },
-});
 
 export const meta: MetaFunction = ({ matches }) => {
   const language = metaSiteLanguage(matches);

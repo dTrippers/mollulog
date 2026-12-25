@@ -14,6 +14,7 @@ import { formatThousands } from "~/domain/futures/futures-view-model";
 import type { Attack, Defense } from "~/graphql/graphql";
 import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages as quickPanelMessages } from "~/messages/students/quick-panel";
 import type { Role } from "~/models/content.d";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
@@ -22,7 +23,6 @@ import { Popover } from "../../primitives/Popover";
 import { Sheet } from "../../primitives/Sheet";
 import { AronaGradientMark } from "../ai/AronaMark";
 import { AttributeStripes } from "./AttributeStripes";
-import { quickPanelMessages } from "./student-quick-panel-messages";
 import type { FutureStudentEntry } from "./types";
 
 export const studentQuickPanelRowClassName = cn(
@@ -66,7 +66,7 @@ function StudentQuickPanelFrame({
   children,
 }: StudentQuickPanelFrameProps) {
   const t = quickPanelMessages[useSiteLanguage()];
-  const fullName = variant ? t.fullName(name, variant) : name;
+  const fullName = variant ? t.fullName({ name, variant }) : name;
   const hasHeader = showHeader || Boolean(statusNote);
   return (
     <div className="space-y-2">
@@ -135,7 +135,7 @@ export function StudentQuickPanel({
 }) {
   const t = quickPanelMessages[useSiteLanguage()];
   const { stacked } = useV2Page();
-  const fullName = variant ? t.fullName(name, variant) : name;
+  const fullName = variant ? t.fullName({ name, variant }) : name;
   const hasAttributes = Boolean(attackType || defenseType || role);
   const panelOpen = open && !stacked;
   const sheetOpen = open && stacked;
@@ -144,7 +144,7 @@ export function StudentQuickPanel({
     <>
       <Popover
         open={panelOpen}
-        label={t.panelLabel(name)}
+        label={t.panelLabel({ name })}
         onClose={onClose}
         returnFocusRef={returnFocusRef}
         anchorRef={anchorRef}
@@ -266,7 +266,7 @@ export function StudentQuickPanelBody({
         <span className="min-w-0 flex-1">{favoriteLabel}</span>
         {entry.favoritedCount === null ? null : (
           <span className="shrink-0 text-xs text-v2-fg-secondary tabular-nums">
-            {t.favoritedCount(formatThousands(entry.favoritedCount), entry.favoritedCount)}
+            {t.favoritedCount({ count: formatThousands(entry.favoritedCount), people: entry.favoritedCount })}
           </span>
         )}
       </button>

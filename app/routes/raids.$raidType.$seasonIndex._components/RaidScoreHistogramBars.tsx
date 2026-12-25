@@ -3,8 +3,8 @@ import { difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button } from "~/components/v2/primitives/Button";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-season/raid-score-histogram-bars";
 import {
   type BarCount,
   barTimeLabel,
@@ -44,30 +44,6 @@ const SKELETON_BARS = Array.from({ length: 24 }, (_, index) => ({
 const MOUSE_DRAG_PX = 4;
 const TOUCH_DRAG_PX = 8;
 const numberFormats = { ko: new Intl.NumberFormat("ko-KR"), en: new Intl.NumberFormat("en-US") };
-const messages = defineMessages({
-  ko: {
-    scoreRange: (from: string, to: string) => `${from}~${to}점`,
-    people: (_count: number, value: string) => `${value}명`,
-    rank: (rank: string) => `${rank}위`,
-    ranks: (from: string, to: string) => `${from}~${to}위`,
-    binStep: (step: string) => `${step} 단위`,
-    myScore: "내 점수",
-    loadFailed: "분포를 불러오지 못했어요",
-    retry: "다시 시도",
-    empty: "이 구간에는 기록이 없어요",
-  },
-  en: {
-    scoreRange: (from: string, to: string) => `${from}–${to} pts`,
-    people: (count: number, value: string) => `${value} ${count === 1 ? "player" : "players"}`,
-    rank: (rank: string) => `#${rank}`,
-    ranks: (from: string, to: string) => `#${from}–${to}`,
-    binStep: (step: string) => `${step} bins`,
-    myScore: "My Score",
-    loadFailed: "Couldn't load the distribution.",
-    retry: "Try again",
-    empty: "No records in this range.",
-  },
-});
 
 export function RaidScoreHistogramBars({
   layerKey,
@@ -404,13 +380,16 @@ export function RaidScoreHistogramBars({
     tipBar && tipSegment && tipCount
       ? [
           `${formatDifficulty(tipBar.band.difficulty, language)} ${barTimeLabel(tipBar, tipSegment.binTenths)}`,
-          text.scoreRange(numberFormat.format(tipBar.gte), numberFormat.format(tipBar.lt - 1)),
-          text.people(tipCount.count, numberFormat.format(tipCount.count)),
+          text.scoreRange({ from: numberFormat.format(tipBar.gte), to: numberFormat.format(tipBar.lt - 1) }),
+          text.people({ count: tipCount.count, value: numberFormat.format(tipCount.count) }),
           ...(tipCount.rank
             ? [
                 tipCount.rank[0] === tipCount.rank[1]
-                  ? text.rank(numberFormat.format(tipCount.rank[0]))
-                  : text.ranks(numberFormat.format(tipCount.rank[0]), numberFormat.format(tipCount.rank[1])),
+                  ? text.rank({ rank: numberFormat.format(tipCount.rank[0]) })
+                  : text.ranks({
+                      from: numberFormat.format(tipCount.rank[0]),
+                      to: numberFormat.format(tipCount.rank[1]),
+                    }),
               ]
             : []),
         ]
@@ -452,7 +431,7 @@ export function RaidScoreHistogramBars({
                   </span>
                   {stacked ? null : <span className="text-v2-fg-tertiary">·</span>}
                   <span className="truncate text-v2-fg-tertiary tabular-nums">
-                    {text.binStep(formatBinStep(segment.binTenths, language))}
+                    {text.binStep({ step: formatBinStep(segment.binTenths, language) })}
                   </span>
                 </div>
               );

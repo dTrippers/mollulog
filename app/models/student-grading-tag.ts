@@ -1,4 +1,4 @@
-import { defineMessages } from "~/lib/messages";
+import { messages as STUDENT_GRADING_TAG_LABELS } from "~/messages/student-detail/student-grading-tag-labels";
 
 // Tag constants for better maintainability
 export const STUDENT_GRADING_TAG_CONSTANTS = {
@@ -10,22 +10,6 @@ export const STUDENT_GRADING_TAG_CONSTANTS = {
 
 export type StudentGradingTagKey = keyof typeof STUDENT_GRADING_TAG_CONSTANTS;
 export type StudentGradingTagValue = (typeof STUDENT_GRADING_TAG_CONSTANTS)[StudentGradingTagKey];
-
-// The tag labels of screens that exist in both languages.
-export const STUDENT_GRADING_TAG_LABELS = defineMessages({
-  ko: {
-    performance: "성능이 강해요",
-    universal: "범용적으로 활약해요",
-    growth: "저성급으로 충분해요",
-    love: "애정해요",
-  },
-  en: {
-    performance: "Strong Performance",
-    universal: "Versatile",
-    growth: "Fine at Low Stars",
-    love: "Favorite",
-  },
-});
 
 // Tag display mapping
 export const STUDENT_GRADING_TAG_DISPLAY: Record<StudentGradingTagValue, string> = STUDENT_GRADING_TAG_LABELS.ko;

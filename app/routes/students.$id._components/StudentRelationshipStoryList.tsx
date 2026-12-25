@@ -8,8 +8,8 @@ import {
   type StudentRelationshipStory,
 } from "~/domain/student-relationship-stories";
 import { ResourceTypeEnum } from "~/graphql/graphql";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/student-detail/student-relationship-story-list";
 
 /** BAQL Currency 3, the free pyroxene a relationship story gives. */
 const PYROXENE_CURRENCY_UID = "3";
@@ -21,33 +21,6 @@ const unlockStateClassNames: Record<RelationshipStoryUnlockState, string> = {
   unmet: "text-v2-fg-tertiary",
 };
 
-const messages = defineMessages({
-  ko: {
-    unlock: {
-      neutral: (rank: number) => `인연 랭크 ${rank}`,
-      met: (rank: number) => `인연 랭크 ${rank} 달성`,
-      unmet: (rank: number) => `인연 랭크 ${rank} 필요`,
-    },
-    title: "인연 스토리",
-    failed: "인연 스토리를 불러오지 못했어요.",
-    episode: (episode: number) => `${episode}화`,
-    memoryLobby: "메모리얼 로비",
-    pyroxene: "청휘석",
-  },
-  en: {
-    unlock: {
-      neutral: (rank: number) => `Relationship Rank ${rank}`,
-      met: (rank: number) => `Relationship Rank ${rank}, reached`,
-      unmet: (rank: number) => `Relationship Rank ${rank}, required`,
-    },
-    title: "Relationship Stories",
-    failed: "Couldn't load the relationship stories.",
-    episode: (episode: number) => `Ep. ${episode}`,
-    memoryLobby: "Recollection Lobby",
-    pyroxene: "Pyroxene",
-  },
-});
-
 
 /**
  * The accessible name of an episode's requirement. The visible face is the relationship heart and the rank, followed by
@@ -58,7 +31,7 @@ export function getRelationshipStoryUnlockLabel(
   state: RelationshipStoryUnlockState,
   language: SiteLanguage = "ko",
 ): string {
-  return messages[language].unlock[state](favorRank);
+  return messages[language].unlock[state]({ rank: favorRank });
 }
 
 /**
@@ -118,7 +91,7 @@ export default function StudentRelationshipStoryList({
         return (
           <li key={story.uid} className="col-span-full grid grid-cols-subgrid items-center gap-y-0.5">
             <div className="col-span-full flex min-w-0 items-baseline gap-2 @min-[28rem]/relationship-stories:contents">
-              <span className="shrink-0 text-xs text-v2-fg-tertiary tabular-nums @min-[28rem]/relationship-stories:text-[13px]">{t.episode(story.episode)}</span>
+              <span className="shrink-0 text-xs text-v2-fg-tertiary tabular-nums @min-[28rem]/relationship-stories:text-[13px]">{t.episode({ episode: story.episode })}</span>
               <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 <span lang={story.titleLang} className="min-w-0 text-sm font-semibold text-v2-fg">{story.title}</span>
                 {story.memoryLobby ? <span className="whitespace-nowrap text-v2-fg-secondary">{t.memoryLobby}</span> : null}

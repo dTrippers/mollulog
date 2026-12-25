@@ -12,9 +12,9 @@ import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { filterStudentByName } from "~/filters/student";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/pickup-records/pickup-student-picker";
 
 // `altNames` are the other names search finds a student by.
 export type PickupStudentOption = { uid: string; name: string; nameLanguage?: GameTextLanguage; altNames?: string[] };
@@ -25,33 +25,6 @@ function formatPickerName(rawName: string, language: SiteLanguage): string {
   if (!variant) return name;
   return language === "ko" ? `${name}(${variant})` : `${name} (${variant})`;
 }
-
-const messages = defineMessages({
-  ko: {
-    pickup: "픽업",
-    offPickup: "픽업 외",
-    remove: (name: string) => `${name} 제거`,
-    addTo: (label: string) => `${label} 추가`,
-    add: "추가",
-    findIn: (label: string) => `${label} 찾기`,
-    placeholder: "학생 이름으로 찾기",
-    pickupTarget: "픽업 대상",
-    selected: "선택됨",
-    noResults: "검색 결과가 없어요",
-  },
-  en: {
-    pickup: "Pick-Up",
-    offPickup: "Off-banner",
-    remove: (name: string) => `Remove ${name}`,
-    addTo: (label: string) => `Add to ${label}`,
-    add: "Add",
-    findIn: (label: string) => `Find in ${label}`,
-    placeholder: "Search by student name",
-    pickupTarget: "Pick-Up",
-    selected: "Selected",
-    noResults: "No students found.",
-  },
-});
 
 const MAX_LISTED_STUDENTS = 50;
 
@@ -173,7 +146,7 @@ export default function PickupStudentPicker({
                       ) : null}
                       <button
                         type="button"
-                        aria-label={text.remove(formatPickerName(option.name, language))}
+                        aria-label={text.remove({ name: formatPickerName(option.name, language) })}
                         onClick={() =>
                           onChange(
                             selectedUids.filter((_, position) => position !== index),
@@ -196,7 +169,7 @@ export default function PickupStudentPicker({
                     type="button"
                     aria-haspopup="dialog"
                     aria-expanded={open}
-                    aria-label={text.addTo(label)}
+                    aria-label={text.addTo({ label })}
                     disabled={full}
                     onClick={() => setOpen((prev) => !prev)}
                     className={cn(
@@ -216,14 +189,14 @@ export default function PickupStudentPicker({
               </StudentThumbList>
               <Popover
                 open={open}
-                label={text.findIn(label)}
+                label={text.findIn({ label })}
                 onClose={closePopover}
                 returnFocusRef={triggerRef}
                 anchorRef={triggerRef}
                 className="w-[min(22rem,calc(100vw-2rem))] p-2"
               >
                 <SearchInput
-                  aria-label={text.findIn(label)}
+                  aria-label={text.findIn({ label })}
                   placeholder={text.placeholder}
                   value={query}
                   onChange={setQuery}

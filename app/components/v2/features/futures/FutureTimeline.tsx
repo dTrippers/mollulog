@@ -37,6 +37,7 @@ import { formatInstant, formatInstantDateKey, isInstantAfter, type UtcIsoString 
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { attackTypeColor, defenseTypeColor } from "~/locales/ko";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
@@ -45,7 +46,6 @@ import { hasVariantName, StudentSlot } from "../students/StudentSlot";
 import { StudentThumbList } from "../students/StudentThumbList";
 import { ContentMedia } from "./ContentMedia";
 import { ContentName, ContentNameWithIcon } from "./ContentName";
-import { futuresMessages } from "./futures-messages";
 import { FeatureBanner } from "./FeatureBanner";
 import { ContentHighlightOverlay } from "./FeaturedContentBanner";
 import { getFutureMediaTypeLabel } from "./labels";
@@ -392,7 +392,7 @@ function SpecialCaseChip({ specialCase }: { specialCase: FutureSpecialCase }) {
       <MetaSeparatorAnd>
         <span className="inline-flex items-center gap-1 font-semibold text-v2-perk">
           <StarIcon className="size-3.5" aria-hidden="true" />
-          {futuresMessages[language].freePulls(specialCase.freePulls)}
+          {futuresMessages[language].freePulls({ count: specialCase.freePulls })}
         </span>
         <HintChip {...getFreeRecruitmentNotice(specialCase.freePulls, language)} />
       </MetaSeparatorAnd>

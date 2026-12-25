@@ -1,8 +1,8 @@
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/resource-planner/need-breakdown-content";
 import { RoundStudentImage } from "../students/RoundStudentImage";
 
 export type NeedBreakdownContentRow = {
@@ -19,25 +19,6 @@ export type NeedBreakdownContentRow = {
 
 /** More rows than this split into two columns where the viewport has room. */
 export const NEED_BREAKDOWN_TWO_COLUMN_ROWS = 10;
-
-const messages = defineMessages({
-  ko: {
-    expSummary: (total: string, students: number) => `필요 경험치 ${total} · 학생 ${students}명`,
-    itemSummary: (total: string, students: number) => `필요 ${total}개 · 학생 ${students}명`,
-    count: (count: string) => `${count}개`,
-    gap: "(필요량 일부 계산 못함)",
-    gapNote: "표시한 학생은 필요량을 일부 계산하지 못해, 실제보다 적을 수 있어요.",
-  },
-  en: {
-    expSummary: (total: string, students: number) =>
-      `${total} EXP needed · ${students} ${students === 1 ? "student" : "students"}`,
-    itemSummary: (total: string, students: number) =>
-      `${total} needed · ${students} ${students === 1 ? "student" : "students"}`,
-    count: (count: string) => count,
-    gap: "(part of the amount couldn't be calculated)",
-    gapNote: "Some amounts for the marked students couldn't be calculated, so they may be lower than the actual amounts.",
-  },
-});
 
 function formatCount(value: number, language: SiteLanguage): string {
   return value.toLocaleString(NUMBER_LOCALES[language]);
@@ -81,8 +62,8 @@ export function NeedBreakdownContent({
   const t = messages[language];
   const summary =
     unit === "exp"
-      ? t.expSummary(formatCount(total, language), rows.length)
-      : `${t.itemSummary(formatCount(total, language), rows.length)}${commonSourceLabel ? ` · ${commonSourceLabel}` : ""}`;
+      ? t.expSummary({ total: formatCount(total, language), students: rows.length })
+      : `${t.itemSummary({ total: formatCount(total, language), students: rows.length })}${commonSourceLabel ? ` · ${commonSourceLabel}` : ""}`;
   const columns = twoColumns
     ? [rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))]
     : [rows];
@@ -125,7 +106,7 @@ export function NeedBreakdownContent({
                   />
                 </span>
                 <span className="text-right text-xs font-semibold whitespace-nowrap text-v2-fg tabular-nums">
-                  {unit === "exp" ? formatCount(row.amount, language) : t.count(formatCount(row.amount, language))}
+                  {unit === "exp" ? formatCount(row.amount, language) : t.count({ count: formatCount(row.amount, language) })}
                 </span>
               </li>
             ))}

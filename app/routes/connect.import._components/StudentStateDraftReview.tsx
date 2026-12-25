@@ -34,9 +34,9 @@ import {
   studentStateTargetFields,
 } from "~/domain/student-state";
 import { studentStateMessage } from "~/domain/student-state-messages";
-import { defineMessages } from "~/lib/messages";
-import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/data-connection/student-state-draft-review";
 import { formatVisibleName } from "~/models/student-name";
 import type { SyncDraft } from "~/models/sync-draft";
 import { ConnectStateMessage } from "../connect._components/ConnectStateMessage";
@@ -197,173 +197,6 @@ const REVIEW_GROUPS: readonly ReviewGroup[] = [
     ],
   },
 ];
-
-const count = (value: number, language: SiteLanguage) => value.toLocaleString(NUMBER_LOCALES[language]);
-const englishCount = (value: number, one: string, other: string) =>
-  `${count(value, "en")} ${value === 1 ? one : other}`;
-
-const messages = defineMessages({
-  ko: {
-    groups: { basic: "기본 정보", skill: "스킬", equipment: "장비 티어", ability: "능력 해방" },
-    columns: {
-      tier: "성급",
-      level: "Lv",
-      weaponLevel: "고유무기",
-      bond: "인연",
-      skillEx: "EX",
-      skillNormal: "기본",
-      skillEnhanced: "강화",
-      skillSub: "서브",
-      equip1: "1",
-      equip2: "2",
-      equip3: "3",
-      equipSpecial: "애용품",
-      abilityHp: "HP",
-      abilityAtk: "공격력",
-      abilityHeal: "치유력",
-    },
-    fieldNames: {
-      tier: "성급",
-      level: "학생 Lv",
-      weaponLevel: "고유무기 Lv",
-      bond: "인연 랭크",
-      skillEx: "EX 스킬",
-      skillNormal: "기본 스킬",
-      skillEnhanced: "강화 스킬",
-      skillSub: "서브 스킬",
-      equip1: "장비1",
-      equip2: "장비2",
-      equip3: "장비3",
-      equipSpecial: "애용품",
-      abilityHp: "HP 해방",
-      abilityAtk: "공격력 해방",
-      abilityHeal: "치유력 해방",
-    },
-    decreased: {
-      tier: "성급이 지금 값보다 낮아져요.",
-      level: "Lv가 지금 값보다 낮아져요.",
-      weaponLevel: "고유무기 Lv가 지금 값보다 낮아져요.",
-      bond: "인연 랭크가 지금 값보다 낮아져요.",
-      skillEx: "EX 스킬이 지금 값보다 낮아져요.",
-      skillNormal: "기본 스킬이 지금 값보다 낮아져요.",
-      skillEnhanced: "강화 스킬이 지금 값보다 낮아져요.",
-      skillSub: "서브 스킬이 지금 값보다 낮아져요.",
-      equip1: "장비 1 티어가 지금 값보다 낮아져요.",
-      equip2: "장비 2 티어가 지금 값보다 낮아져요.",
-      equip3: "장비 3 티어가 지금 값보다 낮아져요.",
-      equipSpecial: "애용품이 지금 값보다 낮아져요.",
-      abilityHp: "HP 해방이 지금 값보다 낮아져요.",
-      abilityAtk: "공격력 해방이 지금 값보다 낮아져요.",
-      abilityHeal: "치유력 해방이 지금 값보다 낮아져요.",
-    },
-    inputLabel: (student: string, target: boolean, field: string) => `${student} ${target ? "목표 " : ""}${field}`,
-    lowConfidence: "인식 신뢰도가 낮아요.",
-    unreadable: "가져온 학생 데이터를 읽을 수 없어요",
-    tabCurrent: (value: number) => `학생 현재 상태 ${count(value, "ko")}`,
-    tabTarget: (value: number) => `육성 목표 ${count(value, "ko")}`,
-    tabsLabel: "가져온 데이터 종류",
-    filtersLabel: "검토 필터",
-    all: (value: number) => `전체 ${count(value, "ko")}`,
-    changedOnly: (value: number) => `바뀌는 학생만 ${count(value, "ko")}`,
-    needsReview: (value: number) => `확인 필요 ${count(value, "ko")}`,
-    arrowKeys: "화살표 키로 입력칸 사이를 이동할 수 있어요.",
-    nothingToReview: "검토할 항목이 없어요",
-    nothingChanges: "바뀌는 값이 없어요",
-    selectAll: "보이는 학생 모두 선택",
-    student: "학생",
-    changeColumn: "변화",
-    applyStudent: (name: string) => `${name} 반영`,
-    rowChanges: (value: number) => `${count(value, "ko")}개`,
-    cardChanges: (value: number) => `${count(value, "ko")}개 변화`,
-    currentValue: "지금 값 ",
-    summary: (students: number, values: number) =>
-      `학생 ${count(students, "ko")}명 · 바뀌는 값 ${count(values, "ko")}개`,
-    discardNote: (unselected: number) =>
-      unselected > 0
-        ? `선택하지 않은 학생 ${count(unselected, "ko")}명의 값은 반영되지 않고 삭제돼요.`
-        : "선택하지 않은 학생의 값은 반영되지 않고 삭제돼요.",
-  },
-  en: {
-    groups: { basic: "Basics", skill: "Skills", equipment: "Equipment Tier", ability: "Talent Unlock" },
-    columns: {
-      tier: "Star",
-      level: "Lv",
-      weaponLevel: "Wpn",
-      bond: "Rank",
-      skillEx: "EX",
-      skillNormal: "Basic",
-      skillEnhanced: "Enh.",
-      skillSub: "Sub",
-      equip1: "1",
-      equip2: "2",
-      equip3: "3",
-      equipSpecial: "Unique Item",
-      abilityHp: "HP",
-      abilityAtk: "ATK",
-      abilityHeal: "Heal",
-    },
-    fieldNames: {
-      tier: "Star Level",
-      level: "Level",
-      weaponLevel: "Exclusive Weapon Level",
-      bond: "Relationship Rank",
-      skillEx: "EX Skill",
-      skillNormal: "Basic Skill",
-      skillEnhanced: "Enhanced Skill",
-      skillSub: "Sub Skill",
-      equip1: "Equipment Slot 1 Tier",
-      equip2: "Equipment Slot 2 Tier",
-      equip3: "Equipment Slot 3 Tier",
-      equipSpecial: "Unique Item",
-      abilityHp: "Talent Unlock Max HP",
-      abilityAtk: "Talent Unlock ATK",
-      abilityHeal: "Talent Unlock Healing",
-    },
-    decreased: {
-      tier: "Star Level is lower than the current value.",
-      level: "Level is lower than the current value.",
-      weaponLevel: "Exclusive Weapon Level is lower than the current value.",
-      bond: "Relationship Rank is lower than the current value.",
-      skillEx: "EX Skill is lower than the current value.",
-      skillNormal: "Basic Skill is lower than the current value.",
-      skillEnhanced: "Enhanced Skill is lower than the current value.",
-      skillSub: "Sub Skill is lower than the current value.",
-      equip1: "Equipment Slot 1 Tier is lower than the current value.",
-      equip2: "Equipment Slot 2 Tier is lower than the current value.",
-      equip3: "Equipment Slot 3 Tier is lower than the current value.",
-      equipSpecial: "Unique Item is lower than the current value.",
-      abilityHp: "Talent Unlock Max HP is lower than the current value.",
-      abilityAtk: "Talent Unlock ATK is lower than the current value.",
-      abilityHeal: "Talent Unlock Healing is lower than the current value.",
-    },
-    inputLabel: (student: string, target: boolean, field: string) => `${student} ${target ? "Target " : ""}${field}`,
-    lowConfidence: "Recognition confidence is low.",
-    unreadable: "Couldn't read the imported student data.",
-    tabCurrent: (value: number) => `Current State ${count(value, "en")}`,
-    tabTarget: (value: number) => `Growth Goals ${count(value, "en")}`,
-    tabsLabel: "Imported data type",
-    filtersLabel: "Review filters",
-    all: (value: number) => `All ${count(value, "en")}`,
-    changedOnly: (value: number) => `Changed Students ${count(value, "en")}`,
-    needsReview: (value: number) => `Needs Review ${count(value, "en")}`,
-    arrowKeys: "Use the arrow keys to move between fields.",
-    nothingToReview: "Nothing to review",
-    nothingChanges: "No values will change",
-    selectAll: "Select all shown students",
-    student: "Student",
-    changeColumn: "Changes",
-    applyStudent: (name: string) => `Apply ${name}`,
-    rowChanges: (value: number) => count(value, "en"),
-    cardChanges: (value: number) => englishCount(value, "change", "changes"),
-    currentValue: "Current value ",
-    summary: (students: number, values: number) =>
-      `${englishCount(students, "student", "students")} · ${englishCount(values, "change", "changes")}`,
-    discardNote: (unselected: number) =>
-      unselected > 0
-        ? `Values for ${englishCount(unselected, "unselected student", "unselected students")} won't be applied and will be discarded.`
-        : "Values for unselected students won't be applied and will be discarded.",
-  },
-});
 
 function findComparisonField(currentKey: keyof StudentStateStoredCurrentValue): StudentStateComparisonField {
   const field = studentStateComparisonFields.find((candidate) => candidate.currentKey === currentKey);
@@ -604,9 +437,9 @@ export default function StudentStateDraftReview({
   const invalidInputCount = Object.keys(fieldErrors).length;
   const tabItems = sections.map((target) => ({
     id: target,
-    label: (target === "current" ? t.tabCurrent : t.tabTarget)(
-      rows.filter((row) => row.draftValue?.[target] != null).length,
-    ),
+    label: (target === "current" ? t.tabCurrent : t.tabTarget)({
+      value: rows.filter((row) => row.draftValue?.[target] != null).length,
+    }),
   }));
 
   const table =
@@ -679,13 +512,13 @@ export default function StudentStateDraftReview({
       />
       <fieldset className="m-0 min-w-0 border-0 p-0 flex flex-wrap items-center gap-2" aria-label={t.filtersLabel}>
         <ToggleChip pressed={filter === "all"} onPressedChange={() => setFilter("all")}>
-          {t.all(counts.all)}
+          {t.all({ value: counts.all })}
         </ToggleChip>
         <ToggleChip pressed={filter === "changed"} onPressedChange={() => setFilter("changed")}>
-          {t.changedOnly(counts.changed)}
+          {t.changedOnly({ value: counts.changed })}
         </ToggleChip>
         <ToggleChip pressed={filter === "review"} onPressedChange={() => setFilter("review")}>
-          {t.needsReview(counts.review)}
+          {t.needsReview({ value: counts.review })}
         </ToggleChip>
         {stacked ? null : <span className="ml-auto text-xs text-v2-fg-tertiary">{t.arrowKeys}</span>}
       </fieldset>
@@ -707,8 +540,8 @@ export default function StudentStateDraftReview({
       </Form>
       <DraftApplyBar
         applyFormId={formId}
-        summary={t.summary(selectedRows.length, changedValueCount)}
-        discardNote={t.discardNote(unselectedCount)}
+        summary={t.summary({ students: selectedRows.length, values: changedValueCount })}
+        discardNote={t.discardNote({ unselected: unselectedCount })}
         canApply={!submitting && selectedRows.length > 0}
         actionData={actionData}
         invalidInputCount={invalidInputCount}
@@ -812,7 +645,7 @@ function ReviewTableRow(props: RowProps) {
           <SelectionCheckbox
             checked={selected}
             disabled={!selectable}
-            label={t.applyStudent(row.metadata.label)}
+            label={t.applyStudent({ name: row.metadata.label })}
             onCheckedChange={onSelectedChange}
           />
           <ReviewStudentIdentity row={row} section={section} writeMode={writeMode} fieldError={fieldError} />
@@ -830,7 +663,7 @@ function ReviewTableRow(props: RowProps) {
             </td>
           ))}
           <td className="py-2 pr-v2-block-p text-right align-top text-xs text-v2-fg-tertiary tabular-nums">
-            {changedCount > 0 ? t.rowChanges(changedCount) : ""}
+            {changedCount > 0 ? t.rowChanges({ value: changedCount }) : ""}
           </td>
         </>
       )}
@@ -851,14 +684,16 @@ function ReviewCard(props: RowProps) {
         <SelectionCheckbox
           checked={selected}
           disabled={!selectable}
-          label={t.applyStudent(row.metadata.label)}
+          label={t.applyStudent({ name: row.metadata.label })}
           onCheckedChange={onSelectedChange}
         />
         <div className="min-w-0 flex-1">
           <ReviewStudentIdentity row={row} section={section} writeMode={writeMode} fieldError={fieldError} />
         </div>
         {changedCount > 0 ? (
-          <span className="shrink-0 text-xs text-v2-fg-tertiary tabular-nums">{t.cardChanges(changedCount)}</span>
+          <span className="shrink-0 text-xs text-v2-fg-tertiary tabular-nums">
+            {t.cardChanges({ value: changedCount })}
+          </span>
         ) : null}
       </div>
       {failed ? (
@@ -974,7 +809,11 @@ function ReviewGroupFields({
         style={gridStyle(group, mobile, language)}
       >
         {groupStates.map((state) => {
-          const label = t.inputLabel(studentName, section === "target", t.fieldNames[state.group.currentKey]);
+          const label = t.inputLabel({
+            student: studentName,
+            target: section === "target",
+            field: t.fieldNames[state.group.currentKey],
+          });
           if (!state.visible) {
             return (
               <span

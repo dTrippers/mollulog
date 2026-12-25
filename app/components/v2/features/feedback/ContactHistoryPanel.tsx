@@ -7,7 +7,7 @@ import { formatInstant } from "~/lib/date-time";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
-import { contactMessages } from "./contact-messages";
+import { messages as contactMessages } from "~/messages/contact/contact";
 import { ContactStatus } from "./ContactStatus";
 
 const HISTORY_SCROLL_KEY = "mollulog:contact-history-scroll";

@@ -14,8 +14,8 @@ import type { EventImage } from "~/domain/event-image";
 import { formatInstant } from "~/lib/date-time";
 import { futuresRevealedSpoilerKey, parseRevealedSpoilerContentUids } from "~/lib/future-spoilers";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/pickup-records/pickup-event-picker";
 import { getPickupTypeLabel } from "./pickup-record";
 
 export type PickupEventOption = {
@@ -38,27 +38,6 @@ export type PickupEventOption = {
 };
 
 const MAX_VISIBLE_EVENTS = 20;
-
-const messages = defineMessages({
-  ko: {
-    since: (date: string) => `${date} 이후`,
-    pickupStudents: "픽업 대상 학생 ",
-    choose: "이벤트 선택",
-    recruitment: "모집",
-    find: "이벤트 찾기",
-    placeholder: "이벤트 또는 모집 학생 이름으로 찾기",
-    noResults: "검색 결과가 없어요",
-  },
-  en: {
-    since: (date: string) => `From ${date}`,
-    pickupStudents: "Pick-Up students: ",
-    choose: "Choose an event",
-    recruitment: "Recruitment",
-    find: "Find an event",
-    placeholder: "Event or student name",
-    noResults: "No results.",
-  },
-});
 
 export function useRevealedSpoilers() {
   const [revealed, setRevealed] = useState<string[]>([]);
@@ -97,7 +76,9 @@ function usePeriod() {
   const text = messages[useSiteLanguage()];
   return (event: PickupEventOption) => {
     const since = formatInstant(event.since, { timeZone, format: "MM/DD" });
-    return event.until ? `${since} ~ ${formatInstant(event.until, { timeZone, format: "MM/DD" })}` : text.since(since);
+    return event.until
+      ? `${since} ~ ${formatInstant(event.until, { timeZone, format: "MM/DD" })}`
+      : text.since({ date: since });
   };
 }
 

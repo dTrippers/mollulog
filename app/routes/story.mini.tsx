@@ -7,6 +7,7 @@ import { nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages as storyMessages } from "~/messages/story/story";
 import { getMiniStoryList, type MiniStoryListItem } from "~/views/stories.server";
 import {
   StoryDateCell,
@@ -19,7 +20,6 @@ import {
   StoryRowSkeleton,
   storyRowClassName,
 } from "./story._components/StoryParts";
-import { storyMessages } from "./story._components/story-messages";
 import { storyScreenMeta } from "./story._components/story-screens";
 
 export const meta: MetaFunction = (args) => storyScreenMeta("mini", args);

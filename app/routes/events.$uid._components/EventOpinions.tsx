@@ -2,7 +2,6 @@ import { AdjustmentsHorizontalIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import type { CommentVisibility } from "~/components/v2/features/comments/CommentComposer";
-import { commentMessages } from "~/components/v2/features/comments/comments-messages";
 import { OpinionInlineList } from "~/components/v2/features/comments/OpinionInlineList";
 import { OpinionPreview } from "~/components/v2/features/comments/OpinionPreview";
 import { OpinionSheet } from "~/components/v2/features/comments/OpinionSheet";
@@ -15,15 +14,11 @@ import { useSignIn } from "~/contexts/SignInProvider";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { ContentNameSegments } from "~/domain/english-content-name";
 import type { UtcIsoString } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
+import { messages as commentMessages } from "~/messages/comments/comment";
+import { messages } from "~/messages/event-detail/event-opinions";
 import type { NestedComment } from "~/models/content";
 import type { ActionData as CommentActionData, CommentResponse } from "~/routes/api.contents.$uid.comments";
 import { useRecruitmentOpinionSetting } from "../futures._components/recruitment-opinion-setting";
-
-const messages = defineMessages({
-  ko: { settings: "모집 의견 표시 설정", opinions: "의견" },
-  en: { settings: "Recruitment opinion display settings", opinions: "Opinions" },
-});
 
 export function EventOpinions({
   eventUid,

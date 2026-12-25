@@ -4,7 +4,7 @@ import { type CopyStatus, CopyStatusMessage, CopyTextButton } from "~/components
 import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { NUMBER_LOCALES } from "~/lib/site-language";
-import { userLayoutMessages } from "./user-layout-messages";
+import { messages as userLayoutMessages } from "~/messages/profile/user-layout";
 
 // The full-width lines under the @username row: the introduction, then the friend code with its copy button and the
 // following and follower counts, each a bold number before a muted label. The units wrap as a whole when the header is
@@ -52,7 +52,7 @@ export function UserHeaderDetails({
                 <CountLink to={`/@${username}/friends?tab=following`} label={t.following} value={counts.following} />
                 <CountLink
                   to={`/@${username}/friends?tab=followers`}
-                  label={t.followers(counts.followers)}
+                  label={t.followers({ count: counts.followers })}
                   value={counts.followers}
                 />
               </span>

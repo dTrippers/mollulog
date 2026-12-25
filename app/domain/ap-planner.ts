@@ -6,56 +6,8 @@ import {
 } from "~/domain/pyroxene-planner";
 import { calculateDailyApChargePyroxene, PYROXENE_AP_PACKAGE_CONFIG } from "~/domain/pyroxene-sources";
 import dayjs from "~/lib/dayjs";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
-
-const messages = defineMessages({
-  ko: {
-    noPurchases: "구매 기록 없음",
-    autoRepurchasing: "자동 재구매 중",
-    noActivePackage: "진행 중인 패키지 없음",
-    until: (date: string) => `${date}까지`,
-    mailboxOverflow: (limit: number, overflow: string, until: string) =>
-      ` (${limit} AP를 넘는 ${overflow} AP는 우편함으로 · ${until}까지 받기)`,
-    drainBeforeStockpile: "카페 AP를 받고 AP를 모두 사용하기 · 이후 접속할 시각까지 게임에 접속하지 않기",
-    startStockpile: "AP 모으기 시작 · 이후 접속할 시각까지 게임에 접속하지 않기",
-    naturalFull: (maxAp: number) => `자연 회복이 최대 AP ${maxAp}에 도달하면 멈춰요`,
-    natural: (ap: string) => `자연 회복으로 약 ${ap} AP 모아요`,
-    apPackage: (ap: string, overflow: string) => `접속하면 2주 AP 패키지 +${ap} AP 자동 수령${overflow}`,
-    accessTime: "접속할 시각",
-    claimCafe: (ap: string, alreadyLoggedIn: boolean, overflow: string) =>
-      `${alreadyLoggedIn ? "" : "접속해서 "}카페 AP ${ap} 받기${overflow}`,
-    claimCafeLater: (limit: number, ap: string) => `보유 AP가 ${limit}라 카페 AP ${ap}는 AP를 쓴 뒤 받기`,
-    refills: (count: number) => `AP 충전 ${count}회`,
-    tacticalPurchase: (ap: string) => `전술 대회 AP ${ap} 구매`,
-    afterAccess: (actions: string, until: string) => `AP를 쓰면서 ${actions} (${until} 전까지)`,
-    mailbox: (ap: string, limit: number, until: string) =>
-      `AP를 쓴 뒤 우편함 AP ${ap} 받기 (받은 뒤 ${limit} AP를 넘지 않을 때만 · ${until}까지)`,
-  },
-  en: {
-    noPurchases: "No purchases",
-    autoRepurchasing: "Auto-repurchasing",
-    noActivePackage: "No active package",
-    until: (date: string) => `Until ${date}`,
-    mailboxOverflow: (limit: number, overflow: string, until: string) =>
-      ` (${overflow} AP over ${limit} AP goes to the mailbox · claim by ${until})`,
-    drainBeforeStockpile: "Collect cafe AP and spend all AP · Stay out of the game until your login time",
-    startStockpile: "Start stockpiling AP · Stay out of the game until your login time",
-    naturalFull: (maxAp: number) => `Natural recovery stops at your max of ${maxAp} AP`,
-    natural: (ap: string) => `About ${ap} AP from natural recovery`,
-    apPackage: (ap: string, overflow: string) => `Log in to receive +${ap} AP from the 2-Week AP Pack${overflow}`,
-    accessTime: "Login time",
-    claimCafe: (ap: string, alreadyLoggedIn: boolean, overflow: string) =>
-      `${alreadyLoggedIn ? "Collect" : "Log in and collect"} ${ap} cafe AP${overflow}`,
-    claimCafeLater: (limit: number, ap: string) =>
-      `You're holding ${limit} AP, so collect the ${ap} cafe AP after spending AP`,
-    refills: (count: number) => `${count} AP ${count === 1 ? "refill" : "refills"}`,
-    tacticalPurchase: (ap: string) => `Tactical Challenge purchase (${ap} AP)`,
-    afterAccess: (actions: string, until: string) => `While spending AP: ${actions} (before ${until})`,
-    mailbox: (ap: string, limit: number, until: string) =>
-      `After spending AP, claim ${ap} AP from the mailbox (only if you stay within ${limit} AP · by ${until})`,
-  },
-});
+import { messages } from "~/messages/ap-planner/ap-planner";
 
 export const AP_PER_REFILL = 120;
 export const AP_PER_NATURAL_REGEN_MINUTES = 1;
@@ -454,7 +406,7 @@ export function apPackagePanelSummary(
     .at(-1) as string;
   const lastCoveredDate = apPackageRuns(records, lastPurchaseDate).at(-1)?.end ?? null;
   if (!lastCoveredDate || lastCoveredDate < currentGameDate) return t.noActivePackage;
-  return t.until(dayjs.tz(`${lastCoveredDate}T12:00:00`, KST).format("M/D"));
+  return t.until({ date: dayjs.tz(`${lastCoveredDate}T12:00:00`, KST).format("M/D") });
 }
 
 function durationHours(from: string, until: string): number {
@@ -746,11 +698,11 @@ function receiveOverflowingAp(heldAp: number, receivedAp: number): { heldAp: num
 function mailboxOverflowLabel(overflowAp: number, receivedAt: dayjs.Dayjs, language: SiteLanguage): string {
   if (overflowAp <= 0) return "";
   const expiresAt = receivedAt.add(MAILBOX_VALID_HOURS, "hour").toISOString();
-  return messages[language].mailboxOverflow(
-    AP_REFILL_HOLD_LIMIT,
-    overflowAp.toLocaleString(NUMBER_LOCALES[language]),
-    formatApShortDate(expiresAt, language),
-  );
+  return messages[language].mailboxOverflow({
+    limit: AP_REFILL_HOLD_LIMIT,
+    overflow: overflowAp.toLocaleString(NUMBER_LOCALES[language]),
+    until: formatApShortDate(expiresAt, language),
+  });
 }
 
 function emptyStockpilePlan(): StockpilePlan {
@@ -831,7 +783,7 @@ function buildStockpileSteps(
     if (naturalFullAt.isBefore(access)) {
       steps.push({
         at: naturalFullAt.toISOString(),
-        label: t.naturalFull(maxAp),
+        label: t.naturalFull({ maxAp }),
         ap: currentAp,
         kind: "natural",
       });
@@ -841,7 +793,7 @@ function buildStockpileSteps(
     if (naturalAt.isBefore(access)) {
       steps.push({
         at: naturalAt.toISOString(),
-        label: t.natural(currentAp.toLocaleString(numberLocale)),
+        label: t.natural({ ap: currentAp.toLocaleString(numberLocale) }),
         ap: currentAp,
         kind: "natural",
       });
@@ -855,10 +807,10 @@ function buildStockpileSteps(
     mailboxAp += received.overflowAp;
     steps.push({
       at: access.toISOString(),
-      label: t.apPackage(
-        packageAp.toLocaleString(numberLocale),
-        mailboxOverflowLabel(received.overflowAp, access, language),
-      ),
+      label: t.apPackage({
+        ap: packageAp.toLocaleString(numberLocale),
+        overflow: mailboxOverflowLabel(received.overflowAp, access, language),
+      }),
       ap: currentAp,
       mailboxAp,
       kind: "ap-package",
@@ -874,14 +826,14 @@ function buildStockpileSteps(
     const received = receiveOverflowingAp(currentAp, storedCafeAp);
     currentAp = received.heldAp;
     mailboxAp += received.overflowAp;
-    accessLabel = t.claimCafe(
-      storedCafeAp.toLocaleString(numberLocale),
-      packageAp > 0,
-      mailboxOverflowLabel(received.overflowAp, access, language),
-    );
+    accessLabel = t.claimCafe({
+      ap: storedCafeAp.toLocaleString(numberLocale),
+      alreadyLoggedIn: packageAp > 0,
+      overflow: mailboxOverflowLabel(received.overflowAp, access, language),
+    });
   } else if (storedCafeAp > 0) {
     unclaimedCafeAp = storedCafeAp;
-    accessLabel = t.claimCafeLater(AP_REFILL_HOLD_LIMIT, storedCafeAp.toLocaleString(numberLocale));
+    accessLabel = t.claimCafeLater({ limit: AP_REFILL_HOLD_LIMIT, ap: storedCafeAp.toLocaleString(numberLocale) });
   }
   steps.push({
     at: access.toISOString(),
@@ -896,12 +848,15 @@ function buildStockpileSteps(
   const carryOverChargeAp = carryOverChargeCount * AP_PER_REFILL;
   if (carryOverChargeAp + carryOverTacticalAp > 0) {
     const actions = [
-      carryOverChargeCount > 0 ? t.refills(carryOverChargeCount) : null,
-      carryOverTacticalAp > 0 ? t.tacticalPurchase(carryOverTacticalAp.toLocaleString(numberLocale)) : null,
+      carryOverChargeCount > 0 ? t.refills({ count: carryOverChargeCount }) : null,
+      carryOverTacticalAp > 0 ? t.tacticalPurchase({ ap: carryOverTacticalAp.toLocaleString(numberLocale) }) : null,
     ].filter(Boolean);
     steps.push({
       at: access.toISOString(),
-      label: t.afterAccess(actions.join(" · "), formatApShortDate(getNextDailyReset(accessAt), language)),
+      label: t.afterAccess({
+        actions: actions.join(" · "),
+        until: formatApShortDate(getNextDailyReset(accessAt), language),
+      }),
       ap: currentAp,
       kind: "after-access",
       receivedAp: carryOverChargeAp + carryOverTacticalAp,
@@ -910,11 +865,11 @@ function buildStockpileSteps(
   if (mailboxAp > 0) {
     steps.push({
       at: access.toISOString(),
-      label: t.mailbox(
-        mailboxAp.toLocaleString(numberLocale),
-        AP_REFILL_HOLD_LIMIT,
-        formatApShortDate(access.add(MAILBOX_VALID_HOURS, "hour").toISOString(), language),
-      ),
+      label: t.mailbox({
+        ap: mailboxAp.toLocaleString(numberLocale),
+        limit: AP_REFILL_HOLD_LIMIT,
+        until: formatApShortDate(access.add(MAILBOX_VALID_HOURS, "hour").toISOString(), language),
+      }),
       ap: currentAp,
       mailboxAp,
       kind: "mailbox",

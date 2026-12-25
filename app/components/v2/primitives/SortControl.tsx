@@ -13,32 +13,10 @@ import {
   getStudentDirectorySortTitle,
   STUDENT_DIRECTORY_SORTS,
 } from "~/domain/student-directory";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/common/sort-control";
 import { v2FocusRing } from "../layout/styles";
 import { Popover } from "./Popover";
-
-const messages = defineMessages({
-  ko: {
-    direction: (label: string) => `정렬 방향: ${label}`,
-    sort: (title: string) => `정렬 기준: ${title}`,
-    chooseSort: "정렬 기준 선택",
-    myRecords: "내 기록",
-    signIn: "로그인 후 사용 가능",
-    signInDescription: "로그인 후 사용 가능: 로그인하고 내 기록으로 정렬·필터하기",
-    // The star icon stands between the two parts.
-    myTier: { before: "내\u00a0", after: "등급" },
-  },
-  en: {
-    direction: (label: string) => `Sort order: ${label}`,
-    sort: (title: string) => `Sort by: ${title}`,
-    chooseSort: "Choose how to sort",
-    myRecords: "My Records",
-    signIn: "Sign in to use",
-    signInDescription: "Sign in to use: sort and filter by your own records",
-    myTier: { before: "My\u00a0", after: "\u00a0Level" },
-  },
-});
 
 const publicSorts = STUDENT_DIRECTORY_SORTS.filter((sort) => !sort.startsWith("my"));
 const personalSorts = STUDENT_DIRECTORY_SORTS.filter((sort) => sort.startsWith("my"));
@@ -71,7 +49,7 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
     return (
       <button
         type="button"
-        aria-label={t.direction(label)}
+        aria-label={t.direction({ label })}
         disabled={directionDisabled}
         onClick={() => onDirectionChange(currentDirection === "recent" ? "old" : "recent")}
         className={cn(
@@ -107,7 +85,7 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
       <button
         ref={triggerRef}
         type="button"
-        aria-label={t.sort(getStudentDirectorySortTitle(sort, language))}
+        aria-label={t.sort({ title: getStudentDirectorySortTitle(sort, language) })}
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled}
@@ -122,7 +100,7 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
       </button>
       <button
         type="button"
-        aria-label={t.direction(directionLabel)}
+        aria-label={t.direction({ label: directionLabel })}
         disabled={disabled}
         onClick={toggleDirection}
         className={cn(

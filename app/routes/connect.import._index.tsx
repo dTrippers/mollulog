@@ -10,12 +10,12 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { serializeStudentStateDraftValue } from "~/domain/student-state";
 import { studentStateMessage } from "~/domain/student-state-messages";
 import { parseStudentStateImport } from "~/domain/student-state-serialization";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
-import { NUMBER_LOCALES, parseSiteAddress } from "~/lib/site-language";
+import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/data-connection/import";
 import { getAllStudentsMap } from "~/models/student";
 import {
   createSyncDraft,
@@ -33,39 +33,6 @@ type ActionData = {
 
 const MAX_IMPORT_STUDENT_ENTRIES = 5000;
 const IMPORT_DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const messages = defineMessages({
-  ko: {
-    title: "데이터 가져오기",
-    description: "현재 SchaleDB와 Justin163 플래너를 지원해요",
-    pending: "검토 대상 데이터 목록",
-    input: "가져올 데이터",
-    placeholder: "SchaleDB 또는 Justin163 플래너에서 내보낸 데이터를 이곳에 입력해주세요",
-    importing: "처리 중…",
-    submit: "가져오기",
-    signInRequired: "로그인이 필요해요",
-    failed: "데이터를 가져오지 못했어요. 잠시 후 다시 시도해주세요.",
-    tooMany: (max: number) =>
-      `한 번에 최대 ${max.toLocaleString(NUMBER_LOCALES.ko)}명의 학생 데이터만 가져올 수 있어요.`,
-    unknownStudents: (count: number) =>
-      `데이터를 가져오지 못했어요. 몰루로그에서 찾을 수 없는 학생 ${count.toLocaleString(NUMBER_LOCALES.ko)}명이 들어 있어요.`,
-  },
-  en: {
-    title: "Import Data",
-    description: "Currently supports SchaleDB and Justin163's planner.",
-    pending: "Data Waiting for Review",
-    input: "Data to import",
-    placeholder: "Paste the data exported from SchaleDB or Justin163's planner here",
-    importing: "Processing…",
-    submit: "Import",
-    signInRequired: "Please sign in.",
-    failed: "Couldn't import the data. Please try again in a moment.",
-    tooMany: (max: number) => `You can import up to ${max.toLocaleString(NUMBER_LOCALES.en)} students at a time.`,
-    unknownStudents: (count: number) =>
-      `Couldn't import the data. It contains ${count.toLocaleString(NUMBER_LOCALES.en)} ${
-        count === 1 ? "student" : "students"
-      } not found in MolluLog.`,
-  },
-});
 
 const PLACEHOLDER_WIDE = '{"characters":[{"id":10145,"star":3,"level":1,...}],"owned":{...}}';
 
@@ -120,7 +87,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     return formError(error instanceof Error ? studentStateMessage(error.message, language, text.failed) : text.failed);
   }
   if (parsed.entries.length > MAX_IMPORT_STUDENT_ENTRIES) {
-    return formError(text.tooMany(MAX_IMPORT_STUDENT_ENTRIES));
+    return formError(text.tooMany({ max: MAX_IMPORT_STUDENT_ENTRIES }));
   }
 
   // The student catalog lookup hits the cache/PostgreSQL layer, so its failures
@@ -137,7 +104,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     studentUids.has(entry.studentId) ? [] : [entry.studentId],
   );
   if (unknownStudentIds.length > 0) {
-    return formError(text.unknownStudents(unknownStudentIds.length));
+    return formError(text.unknownStudents({ count: unknownStudentIds.length }));
   }
 
   const entries = parsed.entries.map((entry) => {

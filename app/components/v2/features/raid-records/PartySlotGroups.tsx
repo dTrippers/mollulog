@@ -1,10 +1,8 @@
 import { UserIcon } from "@heroicons/react/24/outline";
 import { Children, type CSSProperties, type ReactNode } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-
-const messages = defineMessages({ ko: { empty: "비어 있음" }, en: { empty: "Empty" } });
+import { messages } from "~/messages/raid-records/party-slot-groups";
 
 // The width of one slot. On a phone the slots share the row's full width; from the sm breakpoint each is 64px.
 export const partySlotWidthClassName = "min-w-0 sm:w-16";

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { apPackagePanelSummary, formatApDate, formatApShortDate } from "~/domain/ap-planner";
 import { PYROXENE_SOURCE_DEFINITIONS } from "~/domain/pyroxene-sources";
 import { pyroxeneDescriptionText, pyroxeneSourceLabelText } from "~/domain/pyroxene-text";
-import { calendarViewMessages, plannerCalendarMessages } from "~/routes/planner._components/planner-calendar-messages";
+import { messages as calendarViewMessages } from "~/messages/planner/calendar-view";
+import { messages as plannerCalendarMessages } from "~/messages/planner/planner-calendar";
 import {
   describeImportCleanup,
   describeImportFailure,

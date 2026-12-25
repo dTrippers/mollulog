@@ -1,8 +1,8 @@
 import { ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
 import type { ElementType, ReactNode } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/layout/mobile-action-bar";
 import { isExternalHref, LinkTarget } from "./LinkTarget";
 import type { V2TransitionKind } from "./screen-transition";
 import { v2FocusRing } from "./styles";
@@ -33,11 +33,6 @@ export type MobileActionBarProps = {
   panels?: MobileActionPanel[];
   leading?: ReactNode;
 };
-
-const messages = defineMessages({
-  ko: { newWindow: " (새 창)" },
-  en: { newWindow: " (opens in a new window)" },
-});
 
 const itemClassName = cn(
   "flex min-h-12 min-w-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md px-3 py-1.5 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover active:bg-v2-filled-hover disabled:cursor-not-allowed disabled:text-v2-fg-disabled disabled:hover:bg-transparent v2-interaction-transition",

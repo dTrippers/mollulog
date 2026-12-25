@@ -2,8 +2,8 @@ import { DialogBackdrop, DialogPanel, DialogTitle, Dialog as HeadlessDialog } fr
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import type { ReactNode } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/common/dialog";
 import { IconButton } from "./IconButton";
 
 export type DialogProps = {
@@ -18,8 +18,6 @@ export type DialogProps = {
   // For an image that needs no caption: the title stays the panel's accessible name, and the close button floats over the content's corner.
   titleHidden?: boolean;
 };
-
-const messages = defineMessages({ ko: { close: "닫기" }, en: { close: "Close" } });
 
 // Modal dialog for a full-size image or a confirmation. The title is the accessible name of the panel.
 // It sits on the shared modal layer, above the global navigation, and has its own close button for touch users.

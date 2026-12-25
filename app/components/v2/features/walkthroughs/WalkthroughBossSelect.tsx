@@ -3,27 +3,12 @@ import hangul from "hangul-js";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type GameText, gameTextValue } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raids/walkthrough-boss-select";
 import { bossImageUrl } from "~/models/assets";
 import { v2FocusRing } from "../../layout/styles";
 import { GameTextSpan } from "../../primitives/GameTextSpan";
 import { Popover } from "../../primitives/Popover";
-
-const messages = defineMessages({
-  ko: {
-    choose: "보스 선택",
-    search: "보스 이름으로 찾기",
-    list: "보스 목록",
-    noResults: "검색 결과가 없어요",
-  },
-  en: {
-    choose: "Select a boss",
-    search: "Search by boss name",
-    list: "Bosses",
-    noResults: "No results",
-  },
-});
 
 function BossArtwork({ uid, className }: { uid: string; className?: string }) {
   return (

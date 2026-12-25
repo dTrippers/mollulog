@@ -3,7 +3,7 @@ import { type KeyboardEvent, useEffect, useId, useRef } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { RoadPuzzleCoordinate, RoadPuzzleMap } from "~/domain/event-shop";
 import type { RoadPuzzlePathStep, RoadPuzzleSolution } from "~/domain/road-puzzle/solver";
-import { roadPuzzleMessages } from "~/locales/event-shop-messages";
+import { messages as roadPuzzleMessages } from "~/messages/event-minigames/road-puzzle";
 
 const HEX_RADIUS = 10;
 const SQRT_3 = Math.sqrt(3);
@@ -143,11 +143,11 @@ export function RoadPuzzleMapSvg({
     (solution?.witness ?? []).filter(({ tile }) => tile === "empty").map((step) => [key(step), step]),
   );
   const markKeys = new Set(marks.map(key));
-  const mapTitle = round >= 7 ? t.loopMapTitle(mapNumber) : t.mapTitle(round);
+  const mapTitle = round >= 7 ? t.loopMapTitle({ map: mapNumber }) : t.mapTitle({ round });
   const resultTitle = () => {
     if (!solution) return mapTitle;
     const counts = solution.minimumVector;
-    return t.resultTitle(mapTitle, counts.straight + counts.longCurve + counts.shortCurve, counts);
+    return t.resultTitle({ ...counts, title: mapTitle, total: counts.straight + counts.longCurve + counts.shortCurve });
   };
 
   useEffect(() => {
@@ -190,8 +190,8 @@ export function RoadPuzzleMapSvg({
       >
         <title id={titleId}>
           {noRoute
-            ? t.noRouteMapTitle(mapTitle, marks.length)
-            : `${resultTitle()}${marks.length > 0 ? `, ${t.rewardTileCount(marks.length)}` : ""}`}
+            ? t.noRouteMapTitle({ title: mapTitle, count: marks.length })
+            : `${resultTitle()}${marks.length > 0 ? `, ${t.rewardTileCount({ count: marks.length })}` : ""}`}
         </title>
         <g>
           {playableTiles.map((tile) => {
@@ -230,7 +230,7 @@ export function RoadPuzzleMapSvg({
                       role: "button" as const,
                       tabIndex: focusedKey === key(tile) ? 0 : -1,
                       "aria-pressed": isMarked,
-                      "aria-label": `${t.cell(rowByZ.get(tile.z), columnByKey.get(key(tile)))}${routeLabel}`,
+                      "aria-label": `${t.cell({ row: rowByZ.get(tile.z) ?? "", column: columnByKey.get(key(tile)) ?? "" })}${routeLabel}`,
                       onClick: () => {
                         onFocusCell(tile);
                         onToggleMark(tile);
@@ -344,7 +344,7 @@ export function RoadPuzzleMapSvg({
       </svg>
       <ol className="sr-only">
         {(solution?.witness ?? []).map((step, index) => (
-          <li key={key(step)}>{t.witnessStep(index, getRailLabel(t, step))}</li>
+          <li key={key(step)}>{t.witnessStep({ step: index + 1, type: getRailLabel(t, step) })}</li>
         ))}
       </ol>
     </>

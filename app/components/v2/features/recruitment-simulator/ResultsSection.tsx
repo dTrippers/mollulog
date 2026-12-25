@@ -14,7 +14,7 @@ import { cn } from "~/lib/utils";
 import { SimulatorStudentThumb } from "./SimulatorStudentThumb";
 import { formatCount } from "./simulator-format";
 import { useMediaQuery } from "./simulator-hooks";
-import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
+import { messages as recruitmentSimulatorMessages } from "~/messages/recruitment-simulator/simulator";
 
 // How many pull rows stay open under "이전 결과 보기": the latest results, which are the ones being watched.
 const OPEN_ROWS = 5;

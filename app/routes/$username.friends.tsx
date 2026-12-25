@@ -5,10 +5,10 @@ import { SectionTabs } from "~/components/v2/primitives/SectionTabs";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { metaSiteLanguage, socialMeta } from "~/lib/seo";
 import { NUMBER_LOCALES } from "~/lib/site-language";
+import { messages as friendMessages } from "~/messages/profile/friend";
 import { getFollowershipLists } from "~/models/followership";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { FriendList, type FriendTab } from "./$username.friends._components/FriendList";
-import { friendMessages } from "./$username.friends._components/friend-messages";
 
 export const loader = async ({ params, context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
@@ -19,7 +19,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 
 export const meta: MetaFunction = ({ params, location, matches }) => {
   const language = metaSiteLanguage(matches);
-  const title = friendMessages[language].metaTitle(params.username || "");
+  const title = friendMessages[language].metaTitle({ username: params.username || "" });
   return [{ title }, ...socialMeta({ title, pathname: location.pathname, language })];
 };
 
@@ -41,8 +41,8 @@ export default function UserFriends() {
         selectedId={tab}
         onChange={(id) => setSearchParams({ tab: id })}
         items={[
-          { id: "following", label: t.following(following.length.toLocaleString(NUMBER_LOCALES[language])) },
-          { id: "followers", label: t.followers(followers.length.toLocaleString(NUMBER_LOCALES[language])) },
+          { id: "following", label: t.following({ count: following.length.toLocaleString(NUMBER_LOCALES[language]) }) },
+          { id: "followers", label: t.followers({ count: followers.length.toLocaleString(NUMBER_LOCALES[language]) }) },
         ]}
       />
       <FriendList tab={tab} senseis={tab === "followers" ? followers : following} />

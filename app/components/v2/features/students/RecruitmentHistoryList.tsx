@@ -4,17 +4,12 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import type { ContentNameSegments } from "~/domain/english-content-name";
 import { compareInstantDesc, formatInstantPeriod, type UtcIsoString } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/students/recruitment-history-list";
 import { uploadedImageProps } from "~/models/assets";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { getContentTypeIcon } from "../futures/ContentMedia";
 import { ContentName } from "../futures/ContentName";
-
-const messages = defineMessages({
-  ko: { title: "모집 일정", pickup: "픽업" },
-  en: { title: "Recruitments (Korean Server)", pickup: "Pick-Up" },
-});
 
 export type RecruitmentHistoryEntry = {
   uid: string;

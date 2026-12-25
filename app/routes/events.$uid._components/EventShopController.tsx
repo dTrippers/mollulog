@@ -12,7 +12,7 @@ import type { JankenPlannerEntry } from "~/domain/planner-state";
 import { nowUtcIso } from "~/lib/date-time";
 import { useEventShopPlan } from "~/lib/event-shop/useEventShopPlan";
 import { type GuestPlannerSnapshot, readGuestPlanner, subscribeGuestPlanner } from "~/lib/guest-planner.client";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/event-shop/event-shop-controller";
 import type { loader } from "../events.$uid.shop";
 import { CloudSlashIcon } from "./CloudSlashIcon";
 import { EventShopPicker } from "./shop/EventShopPicker";
@@ -20,29 +20,6 @@ import { ShopReportDialog } from "./shop/ShopResultPanel";
 import { useShopEventRoute } from "./use-shop-event-route";
 import { useCardGamePlanPersistence } from "./useCardGamePlanPersistence";
 import { useJankenPlannerPersistence } from "./useJankenPlannerPersistence";
-
-const messages = defineMessages({
-  ko: {
-    loading: "상점 계획을 불러오는 중",
-    loadFailed: "상점 정보를 불러오지 못했어요",
-    planKept: "계획은 그대로 저장돼 있어요",
-    retry: "다시 시도",
-    ended: "종료된 이벤트예요",
-    noData: "상점 정보가 아직 없어요",
-    viewOverview: "개요 보기",
-    report: "오류 제보",
-  },
-  en: {
-    loading: "Loading the shop plan",
-    loadFailed: "Couldn't load the shop",
-    planKept: "Your plan is still saved",
-    retry: "Try again",
-    ended: "This event has ended",
-    noData: "No shop information yet",
-    viewOverview: "View overview",
-    report: "Report an error",
-  },
-});
 
 export default function EventShopController() {
   const data = useLoaderData<typeof loader>();

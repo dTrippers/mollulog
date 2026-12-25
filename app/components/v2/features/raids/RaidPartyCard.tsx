@@ -4,8 +4,8 @@ import { type ElementType, type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { PartySlotView } from "~/domain/raid-party";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raids/raid-party-card";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { useV2Page } from "../../layout/V2Page";
 import { EmptyPartySlot } from "../raid-records/PartySlotGroups";
@@ -29,23 +29,6 @@ export const INCLUDE_ACTION_ICON = PlusCircleIcon;
 export const EXCLUDE_ACTION_ICON = MinusCircleIcon;
 
 const SLOT_COUNT = 6;
-
-const messages = defineMessages({
-  ko: {
-    unknownStudent: "알 수 없는 학생",
-    startingSkill: (order: number) => `시작 스킬 ${order}번`,
-    assist: "조력자",
-    unrecruited: "미모집",
-    party: (number: number) => `${number}파티`,
-  },
-  en: {
-    unknownStudent: "Unknown student",
-    startingSkill: (order: number) => `Starting skill ${order}`,
-    assist: "Assist",
-    unrecruited: "Not recruited",
-    party: (number: number) => `Team ${number}`,
-  },
-});
 
 // The in-game assist mark: a blue "A" on the portrait's bottom-left corner.
 function AssistMark() {
@@ -86,7 +69,7 @@ function PartySlot({
   const accessibleName = [
     fullName,
     slot.tier ? tierMeaning(slot.tier, language) : null,
-    slot.startingSkillOrder != null ? text.startingSkill(slot.startingSkillOrder) : null,
+    slot.startingSkillOrder != null ? text.startingSkill({ order: slot.startingSkillOrder }) : null,
     slot.isAssist ? text.assist : null,
     slot.unrecruited ? text.unrecruited : null,
   ]
@@ -232,14 +215,18 @@ export function RaidPartyCard({
                 <span aria-hidden="true" className="text-xs font-semibold text-v2-fg-tertiary tabular-nums">
                   {index + 1}
                 </span>
-                <RaidPartySlots slots={slots} label={text.party(index + 1)} getActions={getStudentActions} />
+                <RaidPartySlots
+                  slots={slots}
+                  label={text.party({ number: index + 1 })}
+                  getActions={getStudentActions}
+                />
               </div>
             ) : (
               <RaidPartySlots
                 // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
                 key={index}
                 slots={slots}
-                label={text.party(index + 1)}
+                label={text.party({ number: index + 1 })}
                 getActions={getStudentActions}
               />
             ),

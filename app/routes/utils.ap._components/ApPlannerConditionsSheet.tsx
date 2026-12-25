@@ -6,43 +6,8 @@ import { cafeProduction, comfortMaximum, formatCafeApPerHour, maxApForAccountLev
 import { calculateDailyApChargePyroxene } from "~/domain/pyroxene-sources";
 import type { PyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
-
-const messages = defineMessages({
-  ko: {
-    maxAp: (ap: number) => `최대 AP ${ap}`,
-    storageMax: (storage: string) => `보관 최대 ${storage}`,
-    perHour: (ap: string) => `시간당 약 ${ap} AP`,
-    tacticalHelp: "상점 1회에 30 AP + 60 AP · 하루 최대 4회",
-    refillHelp: (pyroxene: string, exceptions: number) =>
-      `청휘석 하루 ${pyroxene}개${exceptions > 0 ? ` · 기간별 예외 ${exceptions}건은 청휘석 플래너에서 관리해요` : ""}`,
-    saveFailed: "플레이 조건을 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.",
-    title: "플레이 조건",
-    save: "저장",
-    accountLevel: "계정 레벨",
-    cafeRank: "카페 랭크",
-    comfort: "카페 쾌적도",
-    tactical: "전술 대회 AP 구매",
-    dailyRefill: "매일 AP 충전",
-  },
-  en: {
-    maxAp: (ap: number) => `Max AP ${ap}`,
-    storageMax: (storage: string) => `Stores up to ${storage}`,
-    perHour: (ap: string) => `About ${ap} AP per hour`,
-    tacticalHelp: "30 AP + 60 AP per shop refresh · up to 4 times a day",
-    refillHelp: (pyroxene: string, exceptions: number) =>
-      `${pyroxene} Pyroxenes a day${exceptions > 0 ? ` · ${exceptions} period ${exceptions === 1 ? "exception is" : "exceptions are"} managed in the Pyroxene Planner` : ""}`,
-    saveFailed: "Couldn't save your play settings. What you entered is kept, so try again.",
-    title: "Play Settings",
-    save: "Save",
-    accountLevel: "Account Level",
-    cafeRank: "Cafe Rank",
-    comfort: "Cafe Comfort",
-    tactical: "Tactical Challenge AP",
-    dailyRefill: "Daily AP Refills",
-  },
-});
+import { messages } from "~/messages/ap-planner/ap-planner-conditions-sheet";
 
 export type ApPlannerConditionValues = {
   accountLevel: number | null;
@@ -117,23 +82,23 @@ export default function ApPlannerConditionsSheet({
   };
 
   const helperText = {
-    accountLevel: values.accountLevel === null ? null : t.maxAp(maxApForAccountLevel(values.accountLevel)),
+    accountLevel: values.accountLevel === null ? null : t.maxAp({ ap: maxApForAccountLevel(values.accountLevel) }),
     cafeRank:
       values.cafeRank === null
         ? null
-        : t.storageMax(String(cafeProduction(values.cafeRank, values.comfort).storageMax)),
+        : t.storageMax({ storage: String(cafeProduction(values.cafeRank, values.comfort).storageMax) }),
     comfort:
       values.cafeRank === null || values.comfort === null
         ? null
-        : t.perHour(String(formatCafeApPerHour(values.cafeRank, values.comfort))),
+        : t.perHour({ ap: String(formatCafeApPerHour(values.cafeRank, values.comfort)) }),
     tacticalApShopCount: t.tacticalHelp,
     apChargeCount:
       values.apChargeCount === null
         ? null
-        : t.refillHelp(
-            calculateDailyApChargePyroxene(values.apChargeCount).toLocaleString(NUMBER_LOCALES[language]),
-            options.consumption.apChargeExceptions.length,
-          ),
+        : t.refillHelp({
+            pyroxene: calculateDailyApChargePyroxene(values.apChargeCount).toLocaleString(NUMBER_LOCALES[language]),
+            exceptions: options.consumption.apChargeExceptions.length,
+          }),
   };
 
   const handleSave = async () => {

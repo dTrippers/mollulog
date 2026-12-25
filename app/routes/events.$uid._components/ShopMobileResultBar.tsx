@@ -9,35 +9,10 @@ import { MobileActionBar, useV2Page } from "~/components/v2/layout";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/event-shop/shop-mobile-result-bar";
 import { resourceShortfalls, resultSlotState, stageRunRows } from "./shop/shop-model";
 import { formatCount, NamedText, Pill } from "./shop/shop-ui";
-
-const messages = defineMessages({
-  ko: {
-    selectEvent: "이벤트 선택",
-    event: "이벤트",
-    openResult: "계산 결과 열기",
-    short: (name: string, amount: number) => `${name} ${formatCount(amount)} 부족`,
-    shortCurrencies: (count: number) => `재화 ${formatCount(count)}종 부족`,
-    allEnough: "재화 모두 충분",
-    calculating: "계산 중...",
-    requiredAp: (stages: number) => `필요 AP · 스테이지 ${formatCount(stages)}곳`,
-    chooseItems: "살 아이템을 고르면 계산해요",
-  },
-  en: {
-    selectEvent: "Select Event",
-    event: "Events",
-    openResult: "Open the results",
-    short: (name: string, amount: number) => `${name}: ${formatCount(amount)} short`,
-    shortCurrencies: (count: number) => `${formatCount(count)} currencies short`,
-    allEnough: "All currencies covered",
-    calculating: "Calculating...",
-    requiredAp: (stages: number) => `Required AP · ${formatCount(stages)} ${stages === 1 ? "stage" : "stages"}`,
-    chooseItems: "Choose items to buy to calculate.",
-  },
-});
 
 // Stacked layouts float the result summary above the bottom navigation. Tapping it opens the result sheet; the event
 // selector beside it opens the "events" sheet when another event's shop is available.
@@ -92,19 +67,19 @@ export function ShopMobileResultBar({
                     <Pill tone="danger" className="min-w-0">
                       <span className="truncate">
                         <NamedText
-                          text={t.short(short[0]?.name ?? "", shortfalls[short[0]?.uid ?? ""] ?? 0)}
+                          text={t.short({ name: short[0]?.name ?? "", amount: shortfalls[short[0]?.uid ?? ""] ?? 0 })}
                           name={short[0]?.name}
                         />
                       </span>
                     </Pill>
                   ) : short.length > 1 ? (
-                    <Pill tone="danger">{t.shortCurrencies(short.length)}</Pill>
+                    <Pill tone="danger">{t.shortCurrencies({ count: short.length })}</Pill>
                   ) : plan.collectableResources.length > 0 ? (
                     <Pill tone="success">{t.allEnough}</Pill>
                   ) : null}
                 </span>
                 <span className="mt-0.5 block text-xs text-v2-fg-tertiary">
-                  {recalculating ? t.calculating : t.requiredAp(stageCount)}
+                  {recalculating ? t.calculating : t.requiredAp({ stages: stageCount })}
                 </span>
               </>
             ) : slot.kind === "empty" ? (

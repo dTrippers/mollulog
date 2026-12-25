@@ -7,26 +7,13 @@ import {
   hasStudentDirectoryFilters,
 } from "~/domain/student-directory";
 import { gameTextValue } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/students/result-summary";
 import { terrainAdaptationIconUrl } from "~/models/assets";
 import type { StudentDirectoryStudent } from "~/models/student-directory";
 import { Button } from "../../primitives/Button";
 import { GameTextSpan } from "../../primitives/GameTextSpan";
 import { RemovableChip } from "../../primitives/RemovableChip";
 import { StarTierLabel } from "./StarTierLabel";
-
-const messages = defineMessages({
-  ko: {
-    countUnit: (_count: number) => "명",
-    remove: (filter: string) => `${filter} 해제`,
-    reset: "초기화",
-  },
-  en: {
-    countUnit: (count: number) => (count === 1 ? " student" : " students"),
-    remove: (filter: string) => `Remove ${filter}`,
-    reset: "Reset",
-  },
-});
 
 export function ResultSummary({
   students,
@@ -74,7 +61,7 @@ export function ResultSummary({
         className="mr-1 text-sm tabular-nums text-v2-fg-secondary"
       >
         {count}
-        {t.countUnit(count)}
+        {t.countUnit({ count })}
       </span>
       {chips.map((chip, index) => (
         <RemovableChip
@@ -98,7 +85,7 @@ export function ResultSummary({
               <GameTextSpan text={chip.label} />
             )
           }
-          ariaLabel={t.remove(chip.ariaLabel ?? gameTextValue(chip.label))}
+          ariaLabel={t.remove({ filter: chip.ariaLabel ?? gameTextValue(chip.label) })}
           onRemove={() => {
             nextFocusIndex.current = index;
             onChange((current) => chip.remove(current));

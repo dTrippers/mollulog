@@ -4,8 +4,8 @@ import { flushSync } from "react-dom";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { filterStudentByName } from "~/filters/student";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/student-select";
 import { formatVisibleName } from "~/models/student-name";
 import { v2FocusRing } from "../../layout/styles";
 import { v2FieldControlClassName } from "../../primitives/field-control-style";
@@ -13,23 +13,6 @@ import { Popover } from "../../primitives/Popover";
 import { SearchInput } from "../../primitives/SearchInput";
 import { RoundStudentImage } from "./RoundStudentImage";
 import { splitVisibleStudentName } from "./split-student-name";
-
-const messages = defineMessages({
-  ko: {
-    searchPlaceholder: "학생 이름으로 검색",
-    dialog: "학생 선택",
-    search: "학생 이름 검색",
-    list: "학생",
-    noResults: "검색 결과가 없어요",
-  },
-  en: {
-    searchPlaceholder: "Search by student name",
-    dialog: "Select a student",
-    search: "Search by student name",
-    list: "Students",
-    noResults: "No results.",
-  },
-});
 
 export type StudentSelectStudent = {
   uid: string;

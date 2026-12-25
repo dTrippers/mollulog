@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Toggle } from "~/components/primitives";
-import { commentMessages } from "~/components/v2/features/comments/comments-messages";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { messages as commentMessages } from "~/messages/comments/comment";
 
 type SettingResponse = { ok: true; hideRecruitmentOpinions: boolean } | { ok: false; error?: string };
 

@@ -10,64 +10,11 @@ import { calculateBoughtResourceQuantities } from "~/domain/event-shop/calculati
 import { calculateMinigameRewards } from "~/domain/event-shop/utils";
 import type { ResourceTypeEnum } from "~/graphql/graphql";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-import { cardFlipMessages } from "~/locales/event-shop-messages";
+import { messages as cardFlipMessages } from "~/messages/event-minigames/card-flip";
+import { messages } from "~/messages/event-shop/shop-balance-section";
 import { minigameTitle, normalStages, resultSlotState } from "./shop-model";
 import { formatCount, NamedText, ShopSection, ShopSectionHeader } from "./shop-ui";
-
-const messages = defineMessages({
-  ko: {
-    title: "재화 계산 결과",
-    minigame: "미니게임",
-    expectedRewards: (minigame: string) => `${minigame} 기대 보상`,
-    calculationFailed: "계산 실패",
-    calculationBlocked: "계산 불가",
-    calculating: "계산 중",
-    required: "필요 개수",
-    enteredTarget: "입력한 목표 개수",
-    acquired: "획득 개수",
-    unobtainable: "획득할 수 없는 재화가 있어요",
-    addStage: (stage: string) => `스테이지 ${stage} 추가`,
-    remaining: "남은 개수",
-    short: "부족 개수",
-    ownedLabel: (name: string) => `${name} 보유 개수`,
-    ownedButton: "보유 개수 입력",
-    targetLabel: (name: string) => `${name} 목표 개수`,
-    targetButton: "목표 개수 입력",
-    noSource: "· 획득처 없음",
-    enter: (label: string) => `${label} 입력`,
-    reset: "초기화",
-    cancel: "취소",
-    save: "저장",
-    finalRewards: "최종 획득 재화",
-  },
-  en: {
-    title: "Currency Results",
-    minigame: "Minigame",
-    expectedRewards: (minigame: string) => `${minigame} (expected)`,
-    calculationFailed: "Calculation failed",
-    calculationBlocked: "Can't calculate",
-    calculating: "Calculating",
-    required: "Needed",
-    enteredTarget: "Target you entered",
-    acquired: "Obtained",
-    unobtainable: "Can't obtain enough of this currency",
-    addStage: (stage: string) => `Add Stage ${stage}`,
-    remaining: "Left Over",
-    short: "Short",
-    ownedLabel: (name: string) => `${name}: amount owned`,
-    ownedButton: "Set owned",
-    targetLabel: (name: string) => `${name}: target amount`,
-    targetButton: "Set target",
-    noSource: "· No source",
-    enter: (label: string) => `Edit ${label}`,
-    reset: "Reset",
-    cancel: "Cancel",
-    save: "Save",
-    finalRewards: "Final Rewards",
-  },
-});
 
 // Per currency, as the calculator showed it before the rebuild: what the plan needs and gets with their sources, then
 // what remains or lacks, and the owned and target counts edited from buttons under each card.
@@ -103,7 +50,7 @@ function BalanceCard({
     plan.stageCalculations.itemBreakdown,
     uid,
     plan.state.overriddenRequiredQuantities,
-    { minigameRequired: minigame, minigameAcquired: t.expectedRewards(minigame) },
+    { minigameRequired: minigame, minigameAcquired: t.expectedRewards({ minigame }) },
     language,
   );
   // The owned count is the player's input, so it reads the state right away rather than the debounced calculation.
@@ -154,7 +101,7 @@ function BalanceCard({
               </span>
               {fixStage ? (
                 <Button size="sm" onClick={() => plan.actions.toggleStage(fixStage.uid, true)}>
-                  {t.addStage(fixStage.index)}
+                  {t.addStage({ stage: fixStage.index })}
                 </Button>
               ) : null}
             </div>
@@ -183,7 +130,7 @@ function BalanceCard({
       </div>
       <div className="mt-auto flex flex-wrap justify-end gap-2 pt-3">
         <EditableQuantity
-          label={t.ownedLabel(resource.name)}
+          label={t.ownedLabel({ name: resource.name })}
           name={resource.name}
           buttonLabel={t.ownedButton}
           value={owned}
@@ -191,7 +138,7 @@ function BalanceCard({
           onReset={owned > 0 ? () => plan.actions.updateExistingQuantity(uid, 0) : undefined}
         />
         <EditableQuantity
-          label={t.targetLabel(resource.name)}
+          label={t.targetLabel({ name: resource.name })}
           name={resource.name}
           buttonLabel={t.targetButton}
           value={required}
@@ -270,7 +217,7 @@ function EditableQuantity({
       <button
         ref={triggerRef}
         type="button"
-        aria-label={t.enter(label)}
+        aria-label={t.enter({ label })}
         disabled={disabled}
         onClick={() => {
           setEditValue(value);

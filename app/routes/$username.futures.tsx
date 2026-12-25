@@ -9,6 +9,7 @@ import { getLogger } from "~/lib/observability.server";
 import { metaSiteLanguage, socialMeta } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages as favoriteMessages } from "~/messages/profile/favorite";
 import { type ContentCommentWithSensei, getContentsComments } from "~/models/content.server";
 import { getUserFavoritedStudents } from "~/models/favorite-students";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
@@ -22,15 +23,14 @@ import {
   KOREAN_FAVORITE_NAMING,
   selectFavoriteEventContents,
 } from "./$username.futures._components/favorite-events";
-import { favoriteMessages } from "./$username.futures._components/favorite-messages";
 import { loadEnglishFavoriteNaming } from "./$username.futures._components/favorite-naming.server";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
 export const meta: MetaFunction = ({ params, location, matches }) => {
   const language = metaSiteLanguage(matches);
   const t = favoriteMessages[language];
-  const title = t.metaTitle(params.username || "");
-  const description = t.metaDescription(params.username ?? "");
+  const title = t.metaTitle({ username: params.username || "" });
+  const description = t.metaDescription({ username: params.username ?? "" });
   return [
     { title },
     { name: "description", content: description },

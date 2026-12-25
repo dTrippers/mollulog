@@ -7,7 +7,7 @@ import { ScreenNavigationFocusScope } from "~/components/v2/layout/screen-naviga
 import { V2Page } from "~/components/v2/layout/V2Page";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getStoryScreen } from "~/domain/story";
-import { storyMessages } from "./story._components/story-messages";
+import { messages as storyMessages } from "~/messages/story/story";
 import { getStoryScreenItems } from "./story._components/story-screens";
 
 /**

@@ -4,7 +4,7 @@ import { formatInstant } from "~/lib/date-time";
 import type { FeedbackReply, FeedbackTicket } from "~/models/feedback";
 import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
-import { contactMessages } from "./contact-messages";
+import { messages as contactMessages } from "~/messages/contact/contact";
 
 export function ContactThread({ ticket, replies }: { ticket: FeedbackTicket; replies: FeedbackReply[] }) {
   const timeZone = useDisplayTimeZone();
@@ -25,7 +25,9 @@ export function ContactThread({ ticket, replies }: { ticket: FeedbackTicket; rep
             {text.thread}
           </h2>
           {replies.length > 0 ? (
-            <p className="shrink-0 text-xs tabular-nums text-v2-fg-tertiary">{text.replyCount(replies.length)}</p>
+            <p className="shrink-0 text-xs tabular-nums text-v2-fg-tertiary">
+              {text.replyCount({ count: replies.length })}
+            </p>
           ) : null}
         </div>
 

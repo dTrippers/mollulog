@@ -1,9 +1,8 @@
 import { ArrowTopRightOnSquareIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
 import type { ElementType } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { withObjectParticle } from "~/lib/korean";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/layout/aside-links";
 import { HintChip } from "../primitives/HintChip";
 import { isExternalHref, LinkTarget } from "./LinkTarget";
 import type { V2TransitionKind } from "./screen-transition";
@@ -22,11 +21,6 @@ export type AsideLinkItem = {
   preventScrollReset?: boolean;
   transition?: V2TransitionKind;
 };
-
-const messages = defineMessages({
-  ko: { newWindow: "새 창에서 열림", unavailable: (title: string) => `${withObjectParticle(title)} 쓸 수 없어요` },
-  en: { newWindow: " (opens in a new window)", unavailable: (title: string) => `${title} is unavailable` },
-});
 
 // One block of links. Use one AsideLinks per group inside PageAside. Rows sit on the page without a container; each icon
 // sits in a small tile. A disabled row is dimmed and explains itself behind an ⓘ button.
@@ -75,7 +69,7 @@ export function AsideLinks({ items }: { items: AsideLinkItem[] }) {
               {content}
               <HintChip
                 variant="info"
-                label={t.unavailable(item.title)}
+                label={t.unavailable({ title: item.title })}
                 description={item.disabledReason ?? ""}
               />
             </div>

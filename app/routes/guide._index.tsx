@@ -1,34 +1,18 @@
 import type { MetaFunction } from "react-router";
-import { guideMessages } from "~/components/v2/layout/navigation/navigation-menu";
-import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
 import { PageHeader } from "~/components/v2/layout/PageHeader";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { V2Page } from "~/components/v2/layout/V2Page";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { localizedPageLinks, metaSiteLanguage, socialMeta } from "~/lib/seo";
+import { messages as guideMessages } from "~/messages/layout/guide";
+import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
+import { messages } from "~/messages/guide/page";
 import { GuideStageSection } from "./guide._components/GuideStageSection";
 import { GuideTopicSection } from "./guide._components/GuideTopicSection";
 import { getGuideStages } from "./guide._components/guide-content";
 import { useGuideContext } from "./guide._components/guide-context";
 import { useHashFocus } from "./guide._components/use-hash-focus";
-
-// Search results and share cards show these away from the site, so they name the game; the page's own heading is short.
-const messages = defineMessages({
-  ko: {
-    metaTitle: "블루 아카이브 가이드",
-    documentTitle: "블루 아카이브 가이드 | 몰루로그",
-    metaDescription:
-      "블루 아카이브의 모집 시스템을 이해하고, 미래시와 플래너 등 필요한 몰루로그 기능을 바로 이용해 보세요",
-  },
-  en: {
-    metaTitle: "Blue Archive Guide",
-    documentTitle: "Blue Archive Guide | MolluLog",
-    metaDescription:
-      "Learn how recruitment works in Blue Archive and go straight to MolluLog tools such as Content Forecast and the planners.",
-  },
-});
 
 export const meta: MetaFunction = ({ location, matches }) => {
   const language = metaSiteLanguage(matches);

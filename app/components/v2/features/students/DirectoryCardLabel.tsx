@@ -5,15 +5,10 @@ import { splitVisibleStudentName } from "./split-student-name";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { gameTextLang, gameTextValue } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { terrainAdaptationIconUrl } from "~/models/assets";
 import { getStudentDirectoryLabel, type StudentDirectoryFilterState, type StudentDirectoryPersonalState } from "~/domain/student-directory";
+import { messages } from "~/messages/students/directory-card-label";
 import type { StudentDirectoryStudent } from "~/models/student-directory";
-
-const messages = defineMessages({
-  ko: { nameUnavailable: "알 수 없음" },
-  en: { nameUnavailable: "Name unavailable" },
-});
 
 export function DirectoryCard({
   student,

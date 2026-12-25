@@ -9,31 +9,10 @@ import {
   useState,
 } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/common/v2-number-input";
 import { v2FocusRing } from "../layout/styles";
-
-const messages = defineMessages({
-  ko: {
-    quantity: "수량",
-    minimum: "최소",
-    maximum: "최대",
-    minimumLabel: (label: string) => `${label} 최소`,
-    decreaseLabel: (label: string) => `${label} 감소`,
-    increaseLabel: (label: string) => `${label} 증가`,
-    maximumLabel: (label: string) => `${label} 최대`,
-  },
-  en: {
-    quantity: "Quantity",
-    minimum: "Min",
-    maximum: "Max",
-    minimumLabel: (label: string) => `${label}: minimum`,
-    decreaseLabel: (label: string) => `${label}: decrease`,
-    increaseLabel: (label: string) => `${label}: increase`,
-    maximumLabel: (label: string) => `${label}: maximum`,
-  },
-});
 
 type NumberInputBaseProps = InputHTMLAttributes<HTMLInputElement> & {
   // A value that needs confirmation. The warning tone is the background only, and the text keeps the default color.
@@ -200,7 +179,7 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
         <StepButton
           className="px-1"
           disabled={props.disabled}
-          label={t.minimumLabel(accessibleLabel)}
+          label={t.minimumLabel({ label: accessibleLabel })}
           onClick={() => update(min)}
         >
           {t.minimum}
@@ -209,7 +188,7 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
       <StepButton
         className="min-w-4"
         disabled={props.disabled}
-        label={t.decreaseLabel(accessibleLabel)}
+        label={t.decreaseLabel({ label: accessibleLabel })}
         onClick={() => update(currentValue - step)}
       >
         −
@@ -238,7 +217,7 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
       <StepButton
         className="min-w-4"
         disabled={props.disabled}
-        label={t.increaseLabel(accessibleLabel)}
+        label={t.increaseLabel({ label: accessibleLabel })}
         onClick={() => update(currentValue + step)}
       >
         +
@@ -247,7 +226,7 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
         <StepButton
           className="px-1"
           disabled={props.disabled || max === undefined}
-          label={t.maximumLabel(accessibleLabel)}
+          label={t.maximumLabel({ label: accessibleLabel })}
           onClick={() => max !== undefined && update(max)}
         >
           {t.maximum}

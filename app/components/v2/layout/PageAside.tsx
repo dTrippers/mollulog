@@ -1,11 +1,6 @@
 import type { ReactNode } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
-
-const messages = defineMessages({
-  ko: { label: "보조 도구" },
-  en: { label: "Page tools" },
-});
+import { messages } from "~/messages/layout/page-aside";
 
 export type PageAsideProps = {
   // "extra-wide" shows the Aside only from 96rem of page-available width, for a screen whose main column needs the

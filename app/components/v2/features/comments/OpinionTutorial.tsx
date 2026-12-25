@@ -1,8 +1,8 @@
 import { EyeSlashIcon } from "@heroicons/react/16/solid";
 import type { RefObject } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as commentMessages } from "~/messages/comments/comment";
 import { FeatureHint } from "../feature-hint";
-import { commentMessages } from "./comments-messages";
 
 // Explains the opinion-hiding setting once per visit. 설정 보기 opens the filter panel, and the close control dismisses it.
 // The notice is the feature hint at full sheet width.

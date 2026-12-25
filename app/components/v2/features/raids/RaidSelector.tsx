@@ -2,7 +2,6 @@ import { ChevronDownIcon } from "@heroicons/react/16/solid";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { raidTypeToParam } from "~/domain/raid";
 import type { Defense } from "~/graphql/graphql";
@@ -10,6 +9,7 @@ import { compareInstantDesc, formatInstant, nowUtcIso, type UtcIsoString } from 
 import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raids/raid-selector";
 import type { RaidType, Terrain } from "~/models/content.d";
 import { v2FocusRing } from "../../layout/styles";
 import { Popover } from "../../primitives/Popover";
@@ -32,15 +32,6 @@ export type SelectableRaid = {
 type SelectorRaidType = "total_assault" | "elimination";
 
 const RAID_TYPES = ["total_assault", "elimination"] as const;
-
-const messages = defineMessages({
-  ko: { changeSeason: (season: string) => `${season}, 시즌 바꾸기`, choose: "시즌 선택", contentType: "콘텐츠 종류" },
-  en: {
-    changeSeason: (season: string) => `${season}, change season`,
-    choose: "Choose a season",
-    contentType: "Content type",
-  },
-});
 
 function displayDefenseTypeSets(raid: SelectableRaid) {
   if (raid.defenseTypeSets && raid.defenseTypeSets.length > 0) {
@@ -130,11 +121,15 @@ export function RaidSelector({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={t.changeSeason(
-          [terms.raidType[currentRaid.raidType as RaidType], `#${currentRaid.seasonIndex}`, currentRaid.raidBoss.name]
+        aria-label={t.changeSeason({
+          season: [
+            terms.raidType[currentRaid.raidType as RaidType],
+            `#${currentRaid.seasonIndex}`,
+            currentRaid.raidBoss.name,
+          ]
             .filter(Boolean)
             .join(" "),
-        )}
+        })}
         onClick={() => setOpen((current) => !current)}
         className={cn(
           "relative flex w-full cursor-pointer items-center gap-2 overflow-hidden rounded-lg bg-v2-surface py-3 pr-3 pl-4 text-left hover:bg-v2-hover v2-interaction-transition",

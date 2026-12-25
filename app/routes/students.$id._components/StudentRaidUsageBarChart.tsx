@@ -4,9 +4,9 @@ import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { formatInstant } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/student-detail/student-raid-usage-bar-chart";
 import { formatTierLabel, TIER_COLORS } from "./raidTierVisual";
 import {
   getRaidDetailPath,
@@ -23,11 +23,6 @@ import {
 function formatCount(value: number, language: SiteLanguage) {
   return value.toLocaleString(NUMBER_LOCALES[language]);
 }
-
-const messages = defineMessages({
-  ko: { all: "전체", own: "모집", assist: "조력", times: (count: string) => `${count}회` },
-  en: { all: "All", own: "Own", assist: "Assist", times: (count: string) => count },
-});
 
 function getTooltipPayload(payload: unknown): StudentRaidUsageChartRow | null {
   if (!Array.isArray(payload) || payload.length === 0) return null;
@@ -139,14 +134,14 @@ export default function StudentRaidUsageBarChart({ chartData, tierKeys, yAxisMax
                   <p className="text-xs leading-[1.43] text-v2-fg-tertiary tabular-nums">{formatInstant(row.startAt, { timeZone, format: "YYYY/MM/DD" })}</p>
                   <p className="mt-0.5 text-[13px] leading-[1.43] font-semibold">{terms.raidType[row.raidType]} #{row.seasonIndex} · {row.bossName === null ? null : <>{row.bossNameLang ? <span lang={row.bossNameLang}>{row.bossName}</span> : row.bossName} · </>}{terms.defenseType[row.defenseType]}</p>
                   <div className="mt-2 grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-xs leading-[1.43] text-v2-fg-secondary">
-                    <span>{t.all}</span><span className="text-right font-medium text-v2-fg tabular-nums">{t.times(row.totalCount.toLocaleString(NUMBER_LOCALES[language]))}</span>
-                    <span>{t.own}</span><span className="text-right font-medium text-v2-fg tabular-nums">{t.times(row.slotCount.toLocaleString(NUMBER_LOCALES[language]))}</span>
-                    <span>{t.assist}</span><span className="text-right font-medium text-v2-fg tabular-nums">{t.times(row.assistCount.toLocaleString(NUMBER_LOCALES[language]))}</span>
+                    <span>{t.all}</span><span className="text-right font-medium text-v2-fg tabular-nums">{t.times({ count: row.totalCount.toLocaleString(NUMBER_LOCALES[language]) })}</span>
+                    <span>{t.own}</span><span className="text-right font-medium text-v2-fg tabular-nums">{t.times({ count: row.slotCount.toLocaleString(NUMBER_LOCALES[language]) })}</span>
+                    <span>{t.assist}</span><span className="text-right font-medium text-v2-fg tabular-nums">{t.times({ count: row.assistCount.toLocaleString(NUMBER_LOCALES[language]) })}</span>
                     <span className="col-span-2 my-1 border-t border-v2-popover-divider" aria-hidden="true" />
                     {tierKeys.filter((key) => row[key as `tier${number}`] > 0).map((key) => (
                       <div key={key} className="col-span-2 grid grid-cols-[auto_auto] gap-x-4">
                         <span className="flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ backgroundColor: TIER_COLORS[key] }} />{formatTierLabel(key, language)}</span>
-                        <span className="text-right font-medium text-v2-fg tabular-nums">{t.times(row[key as `tier${number}`].toLocaleString(NUMBER_LOCALES[language]))}</span>
+                        <span className="text-right font-medium text-v2-fg tabular-nums">{t.times({ count: row[key as `tier${number}`].toLocaleString(NUMBER_LOCALES[language]) })}</span>
                       </div>
                     ))}
                   </div>

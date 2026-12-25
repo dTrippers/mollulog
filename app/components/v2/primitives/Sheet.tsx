@@ -2,13 +2,8 @@ import { Dialog, DialogBackdrop, DialogPanel, DialogTitle, Transition, Transitio
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { type ElementType, type ReactNode, type Ref, useRef } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/common/sheet";
 import { v2FocusRing } from "../layout/styles";
-
-const messages = defineMessages({
-  ko: { close: "닫기" },
-  en: { close: "Close" },
-});
 
 export type SheetProps = {
   open: boolean;

@@ -21,7 +21,7 @@ import {
   useMediaQuery,
   useStickyTop,
 } from "~/components/v2/features/recruitment-simulator/simulator-hooks";
-import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
+import { messages as recruitmentSimulatorMessages } from "~/messages/recruitment-simulator/simulator";
 import { useRecruitmentSimulator } from "~/components/v2/features/recruitment-simulator/use-recruitment-simulator";
 import { PageMain } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";

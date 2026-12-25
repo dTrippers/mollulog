@@ -1,7 +1,7 @@
 import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import { FeatureHint } from "../feature-hint";
-import { futuresMessages } from "./futures-messages";
 
 // Timeline feature hint. Dismissal is saved by the route.
 export function FeatureBanner({

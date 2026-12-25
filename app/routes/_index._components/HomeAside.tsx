@@ -8,9 +8,9 @@ import { GradingTagIcon } from "~/components/v2/features/students/GradingTagIcon
 import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/home/home-aside";
 import { type StudentGradingTagValue, sortStudentGradingTags } from "~/models/student-grading-tag";
 import type { HomeYoutubeChannelSection, YoutubeChannelKey } from "~/models/youtube";
 import type { EnglishHomeFeedPost } from "~/views/home-english";
@@ -21,62 +21,6 @@ export type HomeFeedState = { status: "success"; posts: EnglishHomeFeedPost[] } 
 export type HomeYoutubeState = { status: "success"; sections: HomeYoutubeChannelSection[] } | { status: "error" };
 
 export type HomeYoutubeChannelLink = { key: YoutubeChannelKey; url: string };
-
-const messages = defineMessages({
-  ko: {
-    channels: { kr: "한국 공식 채널", jp: "일본 공식 채널" } satisfies Record<YoutubeChannelKey, string>,
-    postTypes: { student_review: "학생 평가", event_opinion: "이벤트 의견", walkthrough_timeline: "공략/타임라인" },
-    otherPostType: "공략",
-    tags: {
-      performance: "성능이 강해요",
-      universal: "범용적으로 활약해요",
-      growth: "저성급으로 충분해요",
-      love: "애정해요",
-    },
-    studentInfo: (name: string) => `${name} 정보`,
-    pickupTargets: "픽업 대상",
-    others: (count: number) => `외 ${count}명`,
-    usedStudents: (count: number) => `학생 ${count}명`,
-    profile: (username: string) => `@${username} 프로필`,
-    unknownAuthor: "알 수 없음",
-    feed: "최근 피드",
-    feedFailed: "최근 피드를 불러오지 못했어요",
-    noFeed: "최근 피드가 없어요",
-    more: "더 보기",
-    videos: "공식 유튜브 최근 영상",
-    videosFailed: "최근 영상을 불러오지 못했어요",
-    noVideos: "최근 영상이 없어요",
-    jpServer: "일본 서버",
-    krServer: "한국 서버",
-    newWindow: "새 창",
-  },
-  en: {
-    channels: { kr: "Official Korean Channel", jp: "Official Japanese Channel" },
-    postTypes: {
-      student_review: "Student Review",
-      event_opinion: "Event Opinion",
-      walkthrough_timeline: "Strategy / Timeline",
-    },
-    otherPostType: "Strategy",
-    tags: { performance: "Strong performer", universal: "Versatile", growth: "Good at low stars", love: "Love them" },
-    studentInfo: (name: string) => `About ${name}`,
-    pickupTargets: "Pick-Up",
-    others: (count: number) => `+${count} more`,
-    usedStudents: (count: number) => (count === 1 ? "1 student" : `${count} students`),
-    profile: (username: string) => `@${username}'s profile`,
-    unknownAuthor: "Unknown",
-    feed: "Recent Feed",
-    feedFailed: "Couldn't load the recent feed",
-    noFeed: "There are no recent posts",
-    more: "See more",
-    videos: "Latest Official YouTube Videos",
-    videosFailed: "Couldn't load the latest videos",
-    noVideos: "There are no recent videos",
-    jpServer: "Japanese server",
-    krServer: "Korean server",
-    newWindow: " (opens in a new window)",
-  },
-});
 
 // The item's target follows the existing community feed: an event opinion opens its event, a student review opens its
 // student, and a walkthrough opens its timeline. The item has no link when the post has no such target.
@@ -111,7 +55,7 @@ function FeedStudentImage({
   return (
     <Link
       to={`/students/${uid}`}
-      aria-label={t.studentInfo(name)}
+      aria-label={t.studentInfo({ name })}
       lang={nameLanguage}
       title={name}
       className="inline-flex min-w-0 items-center gap-1.5 rounded-sm hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
@@ -173,7 +117,7 @@ function feedContext(post: EnglishHomeFeedPost, language: SiteLanguage): ReactNo
                 nameLanguage={student.nameLanguage}
               />
             ))}
-            {remainingCount > 0 ? <span>{t.others(remainingCount)}</span> : null}
+            {remainingCount > 0 ? <span>{t.others({ count: remainingCount })}</span> : null}
           </span>
         ) : null}
       </div>
@@ -188,7 +132,7 @@ function feedContext(post: EnglishHomeFeedPost, language: SiteLanguage): ReactNo
     return [
       terms.terrain[timeline.terrain],
       `${terms.defenseType[timeline.defenseType]} ${terms.difficulty[timeline.maxDifficulty]}`,
-      t.usedStudents(timeline.usedStudentUids.length),
+      t.usedStudents({ count: timeline.usedStudentUids.length }),
     ].join(" · ");
   }
   return null;
@@ -249,7 +193,7 @@ function FeedItem({ post, timeZone }: { post: EnglishHomeFeedPost; timeZone: str
       {post.author ? (
         <Link
           to={`/@${post.author.username}`}
-          aria-label={t.profile(post.author.username)}
+          aria-label={t.profile({ username: post.author.username })}
           className="shrink-0 hover:opacity-80 v2-interaction-transition"
         >
           <SenseiAvatar profileStudentId={post.author.profileStudentId} labels={post.author.labels} />

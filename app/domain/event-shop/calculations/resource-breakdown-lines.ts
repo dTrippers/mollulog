@@ -1,23 +1,6 @@
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/event-shop/resource-breakdown-lines";
 import type { ItemBreakdownResult } from "./types";
-
-const messages = defineMessages({
-  ko: {
-    minigame: "미니게임",
-    shopPurchases: "상점 구매",
-    owned: "기존 보유",
-    firstClear: "스토리 / 초회 보상",
-    quests: "퀘스트",
-  },
-  en: {
-    minigame: "Minigame",
-    shopPurchases: "Shop Purchases",
-    owned: "Already Owned",
-    firstClear: "Story / First-Clear Rewards",
-    quests: "Quests",
-  },
-});
 
 export type BreakdownLine = {
   label: string;

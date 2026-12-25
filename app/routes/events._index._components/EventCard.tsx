@@ -2,17 +2,13 @@ import { Link } from "react-router";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { LiveDot } from "~/components/v2/primitives/LiveDot";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages as runTypeLabels } from "~/messages/events/run-type-labels";
+import { messages } from "~/messages/events/event-card";
 import type { RunType } from "~/models/timeline-content";
 import type { EventListItem, EventListSchedule } from "~/views/events";
 import { EventBanner } from "./EventBanner";
-import { formatSchedulePeriod, getScheduleBadge, runTypeLabels, scheduleOrder } from "./event-schedule";
-
-const messages = defineMessages({
-  ko: { current: "진행 중", upcoming: "예정", noSchedule: "GL 서버 일정 정보가 없어요" },
-  en: { current: "Ongoing", upcoming: "Upcoming", noSchedule: "No Korean server schedule yet" },
-});
+import { formatSchedulePeriod, getScheduleBadge, scheduleOrder } from "./event-schedule";
 
 // One line high, so a run the event does not have keeps the same height as a row. The English run names are wider.
 const scheduleRowClassName = {

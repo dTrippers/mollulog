@@ -1,0 +1,174 @@
+{
+  "sessionExpired": {
+    "unavailable": "We can't check your sign-in status right now. Please try again in a moment."
+  },
+  "discordProfileFeedback": {
+    "linked": "Discord sign-in account connected.",
+    "identityInUse": "This Discord account is already connected to another Sensei's account.",
+    "signinRequired": "Please sign in and try again.",
+    "cancelled": "Discord sign-in was canceled. Please try again.",
+    "failed": "Couldn't connect your Discord account. Please try again."
+  },
+  "discordSigninFeedback": {
+    "identityInUse": "This Discord account is already connected. Please try again with another account.",
+    "cancelled": "Discord sign-in was cancelled. Please try again.",
+    "failed": "Discord sign-in failed. Please try again."
+  },
+  "profileEditor": {
+    "profileStudent": "Profile Student",
+    "profileStudentDescription": "You can use a student as your profile picture.",
+    "profileStudentPlaceholder": "Select a profile student",
+    "studentSearch": "Search by student name",
+    "friendCode": "Friend Code",
+    "friendCodeDescription": "8 letters",
+    "friendCodePlaceholder": "Find it on your in-game ID Card",
+    "username": "Username",
+    "usernameDescription": "4–20 letters, numbers, or underscores",
+    "usernamePlaceholder": "Enter a username",
+    "bio": "Bio",
+    "bioDescription": "Up to 100 characters",
+    "bioPlaceholder": "Tell others about yourself"
+  },
+  "signInBottomSheet": {
+    "title": "Sign in",
+    "close": "Close sign-in",
+    "google": "Sign in with Google",
+    "discord": "Sign in with Discord",
+    "github": "Sign in with GitHub",
+    "passkey": "Sign in with a passkey",
+    "description": "Sign in to manage your students and content forecast plans.",
+    "passkeyUnavailable": "This browser doesn't support passkeys. Please sign in another way.",
+    "passkeyFailed": "Passkey sign-in failed. Please sign in another way."
+  },
+  "notificationSettingsLink": {
+    "title": "Notification Settings",
+    "status": "Discord: {status}"
+  },
+  "edit": {
+    "title": "Edit Profile",
+    "saving": "Saving...",
+    "saved": "Saved",
+    "visibilityTitle": "Profile Visibility",
+    "visibilityDescription": "Lets other people see your profile and what you've posted.",
+    "visibilityToggle": "Public Profile",
+    "growthTitle": "Public Student Growth",
+    "growthDescription": "Lets other people see how far you've grown your recruited students.",
+    "growthToggle": "Public Student Growth",
+    "linked": "Connected",
+    "link": "Connect",
+    "profileSection": "Profile Information",
+    "profileSectionDescription": "Manage your profile information and who can see it.",
+    "saveProfile": "Save profile",
+    "opinionSection": "Opinion Display Settings",
+    "accountSection": "Blue Archive Account Information",
+    "accountSectionDescription": "Other people can't see your account information.",
+    "memberCode": "Member Code",
+    "memberCodeDescription": "Used for redeeming game coupons.",
+    "memberCodePlaceholder": "Find it under Menu > Account > Customer Center",
+    "saveAccount": "Save account information",
+    "servicesSection": "Connected Services",
+    "servicesSectionDescription": "You can use these to sign in.",
+    "securitySection": "Authentication & Security",
+    "passkeys": "Manage Passkeys",
+    "passkeyCount": "{count} registered",
+    "connectedApps": "Connected Applications",
+    "dataHistory": "Data Change History",
+    "signOut": "Sign Out",
+    "deleteAccount": "Delete Account",
+    "authLinked": "Sign-in account connected.",
+    "authIdentityInUse": "This sign-in account is already connected to another Sensei's account.",
+    "authSigninRequired": "Please sign in and try again.",
+    "authFailed": "Couldn't connect the sign-in account. Please try again.",
+    "unlinkFailed": "Couldn't disconnect Discord notifications.",
+    "badRequest": "That request wasn't valid. Please try again.",
+    "badVisibility": "The visibility setting isn't valid.",
+    "usernameRequired": "Enter a username.",
+    "invalidUsername": "Use 4–20 letters, numbers, or underscores.",
+    "longBio": "Keep your bio to 100 characters or fewer.",
+    "invalidFriendCode": "A friend code is 8 letters.",
+    "takenUsername": "That username is already taken.",
+    "linkedAccount": "This sign-in account is already connected to another account."
+  },
+  "connectedApps": {
+    "title": "Connected Applications",
+    "back": "Edit Profile",
+    "loadError": "Couldn't load your connected applications.",
+    "empty": "No connected applications",
+    "connected": "Connected {date}",
+    "lastUsed": "Last used {date}",
+    "neverUsed": "Not used yet",
+    "disconnect": "Disconnect",
+    "confirmLegend": "Confirm disconnecting {app}",
+    "confirmNotice": " will no longer be able to access your data.",
+    "cancel": "Cancel",
+    "disconnecting": "Disconnecting...",
+    "confirm": "Disconnect",
+    "badRequest": "That request wasn't valid.",
+    "notFound": "Couldn't find the connected application.",
+    "noConnection": "Couldn't find a connection to disconnect.",
+    "failed": "Couldn't disconnect. Please try again in a moment."
+  },
+  "accountLeaveNotice": {
+    "heading": "Delete your account?",
+    "description": "Once you delete your account, you can't access any of your data, and it can't be recovered. Do you want to continue?"
+  },
+  "leave": {
+    "title": "Delete Account",
+    "back": "Edit Profile",
+    "failed": "Couldn't delete your account. Please try again in a moment.",
+    "submit": "Delete account",
+    "submitting": "Deleting account..."
+  },
+  "passkey": {
+    "title": "Manage Passkeys",
+    "profile": "Edit Profile"
+  },
+  "page": {
+    "title": "Sensei Registration",
+    "description": "Other people can see your profile information.",
+    "username": "Username",
+    "usernameHint": "4–20 letters, numbers, or underscores",
+    "usernamePlaceholder": "Enter a username",
+    "profileStudent": "Profile Student",
+    "profileStudentPlaceholder": "Select a profile student",
+    "friendCode": "Friend Code",
+    "friendCodeHint": "8 letters",
+    "friendCodePlaceholder": "Find it on your in-game ID Card",
+    "bio": "Bio",
+    "bioHint": "Up to 100 characters",
+    "bioPlaceholder": "Tell others about yourself",
+    "submit": "Register",
+    "submitting": "Registering...",
+    "invalidUsername": "Use 4–20 letters, numbers, or underscores.",
+    "takenUsername": "That username is already taken.",
+    "longBio": "Keep your bio to 100 characters or fewer.",
+    "invalidFriendCode": "A friend code is 8 letters.",
+    "failed": "Couldn't complete your registration.",
+    "linkedAccount": "This sign-in account is already connected to another account.",
+    "unavailableDiscord": "This Discord account is already connected or can't be used."
+  },
+  "passkeyDeleteConfirmation": {
+    "trigger": "Delete this passkey",
+    "legend": "Confirm deleting the passkey",
+    "notice": "Delete this passkey? A deleted passkey can't be recovered.",
+    "cancel": "Cancel",
+    "deleting": "Deleting...",
+    "confirm": "Delete"
+  },
+  "passkeyEdit": {
+    "name": "Name",
+    "saved": "Passkey name saved.",
+    "saving": "Saving...",
+    "save": "Save name"
+  },
+  "unauthorized": {
+    "title": "Please sign in to continue",
+    "signIn": "Sign in"
+  },
+  "passkeyList": {
+    "addFailed": "Something went wrong while adding the passkey.",
+    "today": "Today",
+    "daysAgo": "{days} {days, plural, one {day} other {days}} ago",
+    "add": "Add passkey"
+  }
+}

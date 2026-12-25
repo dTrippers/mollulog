@@ -2,9 +2,9 @@ import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { ChatBubbleOvalLeftEllipsisIcon } from "@heroicons/react/24/outline";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import { v2FocusRing } from "../../layout/styles";
 import { Skeleton } from "../../primitives/Skeleton";
-import { futuresMessages } from "./futures-messages";
 import type { FutureOpinionState } from "./types";
 
 const PREVIEW_LENGTH = 50;
@@ -64,7 +64,7 @@ export function OpinionRow({ opinion, onOpen }: { opinion: FutureOpinionState; o
         <span className="text-v2-fg-tertiary tabular-nums" aria-hidden="true">
           {summary.count}
         </span>
-        <span className="sr-only">{t.opinionCount(summary.count)}</span>
+        <span className="sr-only">{t.opinionCount({ count: summary.count })}</span>
         {summary.hasRecentComment ? (
           <>
             <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-v2-live motion-safe:animate-pulse" />

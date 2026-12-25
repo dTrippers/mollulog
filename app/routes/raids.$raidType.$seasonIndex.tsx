@@ -35,11 +35,11 @@ import type { Defense } from "~/graphql/graphql";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { routeError } from "~/lib/http-errors";
 import { normalizeRouteError } from "~/lib/route-error";
-import { defineMessages } from "~/lib/messages";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-season/page";
 import type { RaidType } from "~/models/content.d";
 import { getRaidDefenseTypeSetByQuery, getRaidDefenseTypeSetKey, type RaidDefenseTypeSet } from "~/models/raid";
 import { buildRaidYoutubeSearchUrl, getVideoDateRange } from "~/models/raid-videos";
@@ -50,71 +50,6 @@ import { useFutureDetailReturn } from "./futures._components/use-futures-navigat
 import { RaidSeasonFrame, RaidSeasonFrameContext } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidUnavailableState from "./raids.$raidType.$seasonIndex._components/RaidUnavailableState";
 import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
-
-const messages = defineMessages({
-  ko: {
-    notFound: "총력전·대결전 정보를 찾을 수 없어요",
-    fallbackTitle: "총력전 정보",
-    metaTitle: (raid: { type: string; season: number; boss: string; date: string }) =>
-      `${raid.type} 시즌 #${raid.season} ${raid.boss}(${raid.date}) 정보`,
-    metaTitleWithoutBoss: (raid: { type: string; season: number; date: string }) =>
-      `${raid.type} 시즌 #${raid.season}(${raid.date}) 정보`,
-    metaDescription: (raid: { name: string; date: string; held: boolean }) =>
-      `${raid.date}에 진행${raid.held ? "된" : "될"} ${raid.name}의 상위권 순위, 학생 통계, 공략 영상 정보 등을 확인해 보세요.`,
-    raids: "총력전·대결전",
-    reload: "새로고침",
-    futures: "미래시",
-    pageTitle: (boss: string, type: string) => `${boss} ${type} 정보`,
-    pageTitleWithoutBoss: (type: string) => `${type} 정보`,
-    pageDescription: "총력전·대결전의 편성, 통계, 공략 영상 정보를 확인할 수 있어요",
-    screens: {
-      overview: "시즌 개요",
-      students: "학생 메타",
-      combos: "인기 조합",
-      ranks: "상위권 편성 탐색",
-      compare: "시즌 비교",
-    },
-    defenseType: "방어 타입",
-    currentRaid: (type: string) => `이번 개최 ${type}으로 이동 →`,
-    videos: "수집 영상",
-    videosShort: "영상",
-    guides: "공략/택틱 영상",
-    guidesShort: "공략",
-    youtube: "YouTube 검색",
-    guideLinks: "공략 · 영상",
-  },
-  en: {
-    notFound: "We couldn't find that Total Assault or Grand Assault.",
-    fallbackTitle: "Total Assault",
-    metaTitle: (raid: { type: string; season: number; boss: string; date: string }) =>
-      `${raid.type} #${raid.season} ${raid.boss} (${raid.date})`,
-    metaTitleWithoutBoss: (raid: { type: string; season: number; date: string }) =>
-      `${raid.type} #${raid.season} (${raid.date})`,
-    metaDescription: (raid: { name: string; date: string; held: boolean }) =>
-      `Top ranks and student stats from the Japanese server, plus raid videos, for ${raid.name}, ${raid.held ? "held on" : "coming to"} the Korean server in ${raid.date}.`,
-    raids: "Total / Grand Assault",
-    reload: "Reload",
-    futures: "Content Forecast",
-    pageTitle: (boss: string, type: string) => `${boss} ${type}`,
-    pageTitleWithoutBoss: (type: string) => type,
-    pageDescription: "Teams and stats from the Japanese server, plus raid videos. Dates follow the Korean server.",
-    screens: {
-      overview: "Season Overview",
-      students: "Student Meta",
-      combos: "Popular Comps",
-      ranks: "Top Teams",
-      compare: "Season Comparison",
-    },
-    defenseType: "Defense Type",
-    currentRaid: (type: string) => `Go to the current ${type} →`,
-    videos: "Collected Videos",
-    videosShort: "Videos",
-    guides: "Strategies & Videos",
-    guidesShort: "Strategies",
-    youtube: "Search YouTube",
-    guideLinks: "Guides & Videos",
-  },
-});
 
 /** The month a season is in, as each language writes it. */
 function formatRaidMonth(year: number, month: number, language: SiteLanguage) {
@@ -344,8 +279,8 @@ export default function RaidPage() {
   const raidPath = `/raids/${raidTypeToParam(currentRaid.raidType)}/${currentRaid.seasonIndex}`;
   const raidTypeLabel = raidTypes[currentRaid.raidType as keyof typeof raidTypes] ?? currentRaid.raidType;
   const pageTitle = currentRaid.raidBoss.name
-    ? t.pageTitle(currentRaid.raidBoss.name, raidTypeLabel)
-    : t.pageTitleWithoutBoss(raidTypeLabel);
+    ? t.pageTitle({ boss: currentRaid.raidBoss.name, type: raidTypeLabel })
+    : t.pageTitleWithoutBoss({ type: raidTypeLabel });
   const currentOrClosestRaidPath = currentOrClosestRaid
     ? `/raids/${raidTypeToParam(currentOrClosestRaid.raidType)}/${currentOrClosestRaid.seasonIndex}`
     : null;
@@ -449,7 +384,7 @@ export default function RaidPage() {
                 v2FocusRing,
               )}
             >
-              {t.currentRaid(currentOrClosestRaidTypeLabel as string)}
+              {t.currentRaid({ type: currentOrClosestRaidTypeLabel as string })}
             </Link>
           ) : null
         }

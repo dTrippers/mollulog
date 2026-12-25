@@ -10,8 +10,8 @@ import {
   type RaidRecordScoreMode,
 } from "~/domain/raid-record";
 import { isInstantBefore } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/raid-records/raid-record-table-state";
 import type { RaidRecordTableRowView } from "~/views/raid-records";
 
 // What a table row holds while the Sensei types: one score per scoring defense type of the season, the total entered
@@ -103,29 +103,6 @@ function enteredScores(row: RaidRecordTableRowView, draft: RaidTableDraft) {
     return score === null ? [] : [{ defenseType, score }];
   });
 }
-
-const messages = defineMessages({
-  ko: {
-    deleteFromEditor: "기록을 지우려면 수정 화면에서 삭제해 주세요.",
-    totalScoreRequired: "합산 점수를 입력해 주세요.",
-    anyScoreRequired: "방어 타입 점수를 하나 이상 입력해 주세요.",
-    scoreRequired: "점수를 입력해 주세요.",
-    rankRequired: "순위를 입력해 주세요.",
-    rankLabel: "순위",
-    totalScoreLabel: "합산",
-    scoreLabel: "점수",
-  },
-  en: {
-    deleteFromEditor: "To remove a record, delete it on its edit screen.",
-    totalScoreRequired: "Enter the total score.",
-    anyScoreRequired: "Enter a score for at least one defense type.",
-    scoreRequired: "Enter a score.",
-    rankRequired: "Enter a rank.",
-    rankLabel: "Rank",
-    totalScoreLabel: "Total",
-    scoreLabel: "Score",
-  },
-});
 
 // The errors of a changed row. A row the Sensei did not touch keeps what is saved, even a score saved without a rank.
 export function raidTableRowErrors(

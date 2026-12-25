@@ -1,14 +1,8 @@
 import { formatInstant } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import type { RunType } from "~/models/timeline-content";
 import type { EventListSchedule } from "~/views/events";
 
 const GL_TIME_ZONE = "Asia/Seoul";
-
-export const runTypeLabels = defineMessages({
-  ko: { first: "개최", rerun: "복각", permanent: "상설" },
-  en: { first: "First", rerun: "Rerun", permanent: "Recap" },
-}) satisfies Record<string, Record<RunType, string>>;
 
 // The rows of a card always follow this order, so the same run lines up across cards.
 export const scheduleOrder: RunType[] = ["first", "rerun", "permanent"];

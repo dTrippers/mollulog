@@ -13,12 +13,12 @@ import type { Defense } from "~/graphql/graphql";
 import { compareInstantAsc, compareInstantDesc, getInstantTime, type UtcIsoString } from "~/lib/date-time";
 import type { GameText, GameTextLanguage } from "~/lib/game-text";
 import { routeError } from "~/lib/http-errors";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { fetchRaidStatisticsByStudent, type RaidStatistics } from "~/lib/ranks/stats";
 import { fetchStudentAnalysis, type StudentAnalysisSynergyPartner } from "~/lib/ranks/student-analysis";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
 import { isSitePathReady, parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/student-detail/statistics";
 import type { RaidType, Terrain } from "~/models/content.d";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getRecruitedStudents } from "~/models/recruited-student";
@@ -48,30 +48,6 @@ import StudentRaidUsageChart from "./students.$id._components/StudentRaidUsageCh
 import StudentSynergyPartners from "./students.$id._components/StudentSynergyPartners";
 import { loadRaidBossNamingOrUnavailable } from "~/views/raid-names";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
-
-const messages = defineMessages({
-  ko: {
-    fallbackTitle: "학생 통계",
-    title: (fullName: string) => `${fullName} - 총력전/대결전 통계`,
-    description: (name: string) =>
-      `블루 아카이브 ${name}의 편성 추이, 성장도, 보스별 활용도와 함께 편성한 학생을 확인해보세요.`,
-    scope: "총력전/대결전 통계만 포함되어 있어요",
-    scopeLabel: "통계 범위 안내",
-    scopeDetail: "제약해제결전 등 다른 컨텐츠에서 활약하는 학생은 추천도가 낮게 표현될 수 있어요",
-    mergedForms: "모든 폼의 기록을 합친 통계예요",
-  },
-  en: {
-    fallbackTitle: "Student Stats",
-    title: (fullName: string) => `${fullName} - Total Assault and Grand Assault Stats`,
-    description: (name: string) =>
-      `See ${name}'s usage trend, growth, bosses and students used together in Blue Archive Total Assault and Grand Assault. Stats are from the Japanese server, and dates follow the Korean server.`,
-    scope: "Japanese server Total Assault and Grand Assault stats only",
-    scopeLabel: "About these stats",
-    scopeDetail:
-      "Students who shine in other content, such as Final Restriction Release, can look weaker here. Dates follow the Korean server.",
-    mergedForms: "These stats combine the records of every form.",
-  },
-});
 
 type EnrichedRaidStatistics = Omit<RaidStatistics, "raid"> & {
   raid: {
@@ -178,8 +154,8 @@ export const meta: MetaFunction<typeof loader, { "routes/students.$id": typeof s
       ...localizedPageLinks(canonicalPath, language),
     ];
   }
-  const title = t.title(formatStudentFullName(student));
-  const description = t.description(student.name);
+  const title = t.title({ fullName: formatStudentFullName(student) });
+  const description = t.description({ name: student.name });
   const canonicalPath = `/students/${data.primaryStudentUid}/statistics`;
   return [
     { title: `${title} | ${SITE_NAMES[language]}` },

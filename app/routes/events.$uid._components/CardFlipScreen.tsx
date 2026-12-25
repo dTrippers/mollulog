@@ -14,7 +14,7 @@ import { gameNameLang } from "~/domain/event-shop/game-name";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { NUMBER_LOCALES } from "~/lib/site-language";
-import { cardFlipMessages } from "~/locales/event-shop-messages";
+import { messages as cardFlipMessages } from "~/messages/event-minigames/card-flip";
 import { ShopResultContents } from "./EventShopCalculator";
 import { ShopMobileResultBar } from "./ShopMobileResultBar";
 import { NamedText } from "./shop/shop-ui";
@@ -116,11 +116,7 @@ export default function CardFlipScreen() {
                   persistenceKey="event-shop-section::card-flip-current-plan"
                   variant="shop"
                 >
-                  <p className="text-xs text-v2-fg-secondary">
-                    {t.strategies[summary.strategy].label(
-                      cardFlip.status === "available" ? cardFlip.drawRules.maxDrawCount : 4,
-                    )}
-                  </p>
+                  <p className="text-xs text-v2-fg-secondary">{t.strategies[summary.strategy].label}</p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <ResourceSummary label={t.costLabel} resources={summary.costs} />
                     <ResourceSummary label={t.averageRewards} resources={summary.rewards} />
@@ -181,7 +177,7 @@ export default function CardFlipScreen() {
               ) : null}
 
               <ShopSection
-                title={t.cardListTitle(cardFlip.cards.length)}
+                title={t.cardListTitle({ count: cardFlip.cards.length })}
                 persistenceKey="event-shop-section::card-flip-cards"
                 variant="shop"
               >
@@ -313,7 +309,9 @@ function StrategyTable({
                         id={ruleId}
                         className="break-keep text-center text-[0.625rem] font-normal leading-snug sm:text-right"
                       >
-                        {strategyCopy.rule(maxDrawCount)}
+                        {typeof strategyCopy.rule === "string"
+                          ? strategyCopy.rule
+                          : strategyCopy.rule({ count: maxDrawCount })}
                       </span>
                     </label>
                   </th>

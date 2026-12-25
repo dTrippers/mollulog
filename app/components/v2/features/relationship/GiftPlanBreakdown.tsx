@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/relationship/gift-plan-breakdown";
 import { v2FocusRing } from "../../layout/styles";
 import { Popover } from "../../primitives/Popover";
 import { isHoverPointer } from "../../primitives/Tooltip";
@@ -15,11 +15,6 @@ export type GiftPlanBreakdownEntry = {
   nameLanguage?: GameTextLanguage;
   quantity: number;
 };
-
-const messages = defineMessages({
-  ko: { label: "필요한 학생별 선물 수량", heading: "필요한 학생", count: (count: string) => `${count}개` },
-  en: { label: "Gifts needed by student", heading: "Needed By", count: (count: string) => `×${count}` },
-});
 
 const formatNumber = (value: number) => value.toLocaleString("en-US");
 
@@ -138,7 +133,9 @@ export function GiftPlanBreakdownTrigger({
                     {entry.name}
                   </span>
                 </span>
-                <span className="shrink-0 tabular-nums text-v2-fg">{t.count(formatNumber(entry.quantity))}</span>
+                <span className="shrink-0 tabular-nums text-v2-fg">
+                  {t.count({ count: formatNumber(entry.quantity) })}
+                </span>
               </li>
             );
           })}

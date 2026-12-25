@@ -1,19 +1,6 @@
 import { UserMinusIcon } from "@heroicons/react/24/outline";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
-
-// Leaving deactivates the account and keeps what the user wrote, so the text promises no more than losing access.
-const messages = defineMessages({
-  ko: {
-    heading: "회원 탈퇴를 진행할까요?",
-    description: "탈퇴하면 모든 데이터에 접근할 수 없고 복구할 수 없어요. 정말 진행할까요?",
-  },
-  en: {
-    heading: "Delete your account?",
-    description:
-      "Once you delete your account, you can't access any of your data, and it can't be recovered. Do you want to continue?",
-  },
-});
+import { messages } from "~/messages/account/account-leave-notice";
 
 export default function AccountLeaveNotice() {
   const text = messages[useSiteLanguage()];

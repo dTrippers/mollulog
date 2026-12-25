@@ -11,11 +11,11 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { formatInstant } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/contact/detail";
 import {
   createFeedbackReply,
   getFeedbackThreadByUidForUser,
@@ -23,23 +23,6 @@ import {
   getLatestAdminFeedbackReplyId,
   markFeedbackTicketAdminRepliesSeen,
 } from "~/models/feedback";
-
-const messages = defineMessages({
-  ko: {
-    contact: "제안/문의",
-    detail: "문의 상세",
-    description: (title: string) => `${title} 문의의 상태와 대화 내역을 확인해보세요.`,
-    genericDescription: "문의 상태와 대화 내역을 확인해보세요.",
-    contentRequired: "내용을 입력해주세요.",
-  },
-  en: {
-    contact: "Feedback & Contact",
-    detail: "Inquiry",
-    description: (title: string) => `Check the status and replies of your inquiry "${title}".`,
-    genericDescription: "Check the status and replies of your inquiry.",
-    contentRequired: "Enter a message.",
-  },
-});
 
 type ContactDetailActionData = {
   success?: boolean;
@@ -135,7 +118,7 @@ export const meta: MetaFunction<typeof loader> = ({ data, matches }) => {
     { title: `${title} | ${SITE_NAMES[language]}` },
     {
       name: "description",
-      content: ticketTitle ? text.description(ticketTitle) : text.genericDescription,
+      content: ticketTitle ? text.description({ title: ticketTitle }) : text.genericDescription,
     },
   ];
 };

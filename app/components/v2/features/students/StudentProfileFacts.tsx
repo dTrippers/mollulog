@@ -2,8 +2,8 @@ import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { StudentHeaderTextLanguages } from "~/domain/student-english-texts";
 import { ResourceTypeEnum, type StudentHeaderQuery } from "~/graphql/graphql";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/student-profile-facts";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { RoundStudentImage } from "./RoundStudentImage";
 import { ResourceThumb } from "../resources/ResourceThumb";
@@ -12,34 +12,6 @@ import { v2FocusRing } from "../../layout/styles";
 import { StudentStandingBackdrop, StudentStandingExpandButton, useStudentStandingImage } from "./StudentStandingBackdrop";
 
 type Student = Pick<NonNullable<StudentHeaderQuery["student"]>, "club" | "catalog" | "character" | "studentVariant" | "interactionFurnitures">;
-
-const messages = defineMessages({
-  ko: {
-    profile: "프로필",
-    club: "동아리",
-    age: "나이",
-    height: "키",
-    hobby: "취미",
-    unknown: "알 수 없음",
-    outfits: "다른 의상",
-    furniture: "상호작용 가구",
-    furnitureCompact: "상호작용 가구",
-    showName: (name: string) => `${name} 이름 표시`,
-  },
-  en: {
-    profile: "Profile",
-    club: "Club",
-    age: "Age",
-    height: "Height",
-    hobby: "Hobby",
-    unknown: "Unknown",
-    outfits: "Variants",
-    furniture: "Interactive Furniture",
-    // Beside the illustration of the compact panel, the full name would run over the picture.
-    furnitureCompact: "Furniture",
-    showName: (name: string) => `Show the name of ${name}`,
-  },
-});
 
 export function StudentProfileFacts({
   student,
@@ -120,7 +92,7 @@ export function StudentProfileFacts({
               <li key={furniture.uid} lang={languages?.furniture[furniture.uid]}>
                 {/* Furniture icons carry wide transparent margins, so the icon is drawn at 110% of the tile. */}
                 <TooltipButton
-                  label={t.showName(furniture.name)}
+                  label={t.showName({ name: furniture.name })}
                   tooltip={furniture.name}
                   tooltipLang={languages?.furniture[furniture.uid]}
                   className={cn("block rounded-md [&_img]:size-[110%] [&_img]:max-w-none [&_img]:shrink-0", compact ? "[&>span]:!size-10" : "[&>span]:!size-11", v2FocusRing)}

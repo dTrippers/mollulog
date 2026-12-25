@@ -8,7 +8,7 @@ import type { MinigamePayment, RoadPuzzleMap } from "~/domain/event-shop";
 import { gameNameLang } from "~/domain/event-shop/game-name";
 import type { RailCounts, RoadPuzzleInteractiveAnalysis, RoadPuzzleSolution } from "~/domain/road-puzzle/solver";
 import { NUMBER_LOCALES } from "~/lib/site-language";
-import { roadPuzzleMessages } from "~/locales/event-shop-messages";
+import { messages as roadPuzzleMessages } from "~/messages/event-minigames/road-puzzle";
 
 type RailKind = keyof RailCounts;
 
@@ -163,7 +163,9 @@ export function RoadPuzzleRouteSummary({
                       <span aria-hidden="true">
                         {drawn[kind]}/{required[kind]}
                       </span>
-                      <span className="sr-only">{t.drawnRequiredLabel(required[kind], drawn[kind])}</span>
+                      <span className="sr-only">
+                        {t.drawnRequiredLabel({ required: required[kind], drawn: drawn[kind] })}
+                      </span>
                     </>
                   ) : (
                     required[kind]
@@ -177,7 +179,7 @@ export function RoadPuzzleRouteSummary({
                     min={0}
                     max={map.deck[kind]}
                     value={remaining?.[kind] ?? map.deck[kind]}
-                    aria-label={t.remainingInput(t.railTypes[kind])}
+                    aria-label={t.remainingInput({ type: t.railTypes[kind] })}
                     className="ml-auto w-16"
                     onValueChange={(value) => onRemainingChange(kind, value)}
                   />
@@ -239,7 +241,9 @@ export function RoadPuzzleRouteSummary({
                           {expected ? "≈+" : "+"}
                           {deltaValue.toLocaleString(NUMBER_LOCALES[language])}
                         </span>
-                        <span className="sr-only">{t.shortestDelta(deltaValue, expected ?? false)}</span>
+                        <span className="sr-only">
+                          {t.shortestDelta({ value: deltaValue, expected: expected ?? false })}
+                        </span>
                       </span>
                     )}
                   </dd>

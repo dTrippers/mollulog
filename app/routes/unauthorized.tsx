@@ -2,7 +2,8 @@ import type { MetaFunction } from "react-router";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
-import { UnauthorizedState, unauthorizedMessages } from "./unauthorized._components/UnauthorizedState";
+import { messages as unauthorizedMessages } from "~/messages/account/unauthorized";
+import { UnauthorizedState } from "./unauthorized._components/UnauthorizedState";
 
 // The Korean page has no title of its own.
 export const meta: MetaFunction = ({ matches }) => {

@@ -1,18 +1,5 @@
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
-
-const messages = defineMessages({
-  ko: {
-    clearTimeOutOfRange: "소요 시간은 0 ~ 60분 사이여야 해요",
-    difficultyNotHeld: "선택한 보스는 아직 해당 난이도가 개최되지 않았어요",
-    invalidScore: "유효하지 않은 점수에요",
-  },
-  en: {
-    clearTimeOutOfRange: "The clear time must be between 0 and 60 minutes.",
-    difficultyNotHeld: "This difficulty hasn't been released for this boss yet.",
-    invalidScore: "That isn't a valid score.",
-  },
-});
+import { messages } from "~/messages/raid-score/raid-score";
 
 export type Difficulty = "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
 

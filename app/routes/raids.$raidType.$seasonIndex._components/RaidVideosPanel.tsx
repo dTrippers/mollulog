@@ -2,31 +2,10 @@ import { difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
 import { Switch } from "~/components/v2/primitives/Switch";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { Difficulty } from "~/domain/raid-score";
-import { defineMessages } from "~/lib/messages";
 import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-season/raid-videos-panel";
 import type { VideoSort } from "~/models/raid-videos";
 import { ChoiceStripe, FilterChoiceRow } from "./FilterChoiceRow";
-
-const messages = defineMessages({
-  ko: {
-    difficulty: "난이도",
-    all: "전체",
-    sort: "정렬",
-    byScore: "점수순",
-    byDate: "최신순",
-    onlyWithTeams: "편성 정보가 있는 영상만 보기",
-    showUnrecruited: "미모집 학생 표시",
-  },
-  en: {
-    difficulty: "Difficulty",
-    all: "All",
-    sort: "Sort",
-    byScore: "Score",
-    byDate: "Newest",
-    onlyWithTeams: "Only videos with team details",
-    showUnrecruited: "Mark students I haven't recruited",
-  },
-});
 
 type RaidVideosPanelProps = {
   difficulty: Difficulty | null;

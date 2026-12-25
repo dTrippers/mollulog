@@ -4,9 +4,9 @@ import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import type { MinigameConfig } from "~/domain/event-shop";
 import { createDefaultEventShopState, type EventShopState } from "~/domain/event-shop-state";
 import { buildEventShopStateIdentity } from "~/domain/event-shop-state-key";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/event-shop/stage-names";
 import { getEnglishEventShopResourceNames } from "~/models/english-event-shop-names";
 import { getEventMetadata, getEventShopContent } from "~/models/event-content";
 import { getEventShopStates } from "~/models/event-shop-state";
@@ -81,29 +81,6 @@ function addName(target: Record<string, string>, uid: string, name: string | nul
   if (normalizedName && target[uid] === undefined) target[uid] = normalizedName;
 }
 
-const messages = defineMessages({
-  ko: {
-    unreadable: "요청 내용을 읽지 못했어요",
-    signInRequired: "로그인이 필요해요",
-    checkRequest: "상점 계획 요청을 확인해주세요",
-    story: "스토리",
-    quest: "퀘스트",
-    challenge: "챌린지",
-    stage: (kind: string) => `${kind} 스테이지`,
-    numberedStage: (kind: string, index: string) => `${kind} ${index}`,
-  },
-  en: {
-    unreadable: "Couldn't read the request",
-    signInRequired: "Please sign in",
-    checkRequest: "Check the shop plan request",
-    story: "Story",
-    quest: "Quest",
-    challenge: "Challenge",
-    stage: (kind: string) => `${kind} stage`,
-    numberedStage: (kind: string, index: string) => `${kind} ${index}`,
-  },
-});
-
 /** The names of a catalog in the language of the page. A null resource name leaves the screen to say so. */
 type CatalogNaming = {
   language: SiteLanguage;
@@ -145,7 +122,9 @@ function getEventShopPlanDisplayCatalog(
 
   for (const stage of content.stages) {
     const kind = stage.difficulty === 0 ? t.story : stage.difficulty === 1 ? t.quest : t.challenge;
-    stageLabelsByUid[stage.uid] = stage.index.trim() ? t.numberedStage(kind, stage.index) : t.stage(kind);
+    stageLabelsByUid[stage.uid] = stage.index.trim()
+      ? t.numberedStage({ kind, index: stage.index })
+      : t.stage({ kind });
     for (const reward of stage.rewards) {
       if (reward.item) addResourceName(resourceNamesByUid, reward.item.uid, reward.item.uid, reward.item.name);
     }

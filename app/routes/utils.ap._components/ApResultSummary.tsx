@@ -1,24 +1,7 @@
 import { BoltIcon, ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
 import { NUMBER_LOCALES } from "~/lib/site-language";
-
-const messages = defineMessages({
-  ko: {
-    cannotCalculate: "계산할 수 없어요.",
-    loadFailed: "불러오지 못했어요",
-    required: "필요",
-    short: (ap: string) => `${ap} AP 부족`,
-    spare: (ap: string) => `${ap} AP 여유`,
-  },
-  en: {
-    cannotCalculate: "Can't calculate.",
-    loadFailed: "Couldn't load",
-    required: "needed",
-    short: (ap: string) => `${ap} AP short`,
-    spare: (ap: string) => `${ap} AP to spare`,
-  },
-});
+import { messages } from "~/messages/ap-planner/ap-result-summary";
 
 type Props =
   | { kind: "required"; requiredAp: number }
@@ -73,7 +56,7 @@ export default function ApResultSummary(props: Props) {
           className={`text-2xl font-bold tabular-nums md:text-2xl ${isShort ? "text-red-700 dark:text-red-400" : "text-green-700 dark:text-green-400"}`}
         >
           {props.message ? `${props.message} ` : ""}
-          {(isShort ? t.short : t.spare)(formatAp(result))}
+          {(isShort ? t.short : t.spare)({ ap: formatAp(result) })}
         </p>
       </div>
     );

@@ -23,85 +23,17 @@ import { calculateTreasureHuntRoundEstimates } from "~/domain/event-shop/treasur
 import { calculateMinigameRewards, hasVariableMinigamePayment } from "~/domain/event-shop/utils";
 import { getRoadPuzzleRoundRows, getRoadPuzzleTotalCost } from "~/domain/road-puzzle/calculator";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import {
-  boxGachaMessages,
-  cardFlipMessages,
-  cardGameMessages,
-  formatJankenScore,
-  formatJankenTier,
-  jankenMessages,
-  localizedMinigameDescription,
-  roadPuzzleMessages,
-  treasureHuntMessages,
+import { boxGachaMessages, cardGameMessages, formatJankenScore, formatJankenTier, localizedMinigameDescription, 
 } from "~/locales/event-shop-messages";
+import { messages as cardFlipMessages } from "~/messages/event-minigames/card-flip";
+import { messages as jankenMessages } from "~/messages/event-minigames/janken";
+import { messages as roadPuzzleMessages } from "~/messages/event-minigames/road-puzzle";
+import { messages as treasureHuntMessages } from "~/messages/event-minigames/treasure-hunt";
+import { messages } from "~/messages/event-shop/shop-minigame-section";
 import { minigameTitle } from "./shop-model";
 import { CurrencyIcon, formatCount, LabeledRow, Pill, Segmented, ShopSection, ShopSectionHeader } from "./shop-ui";
-
-const messages = defineMessages({
-  ko: {
-    costModes: { min: "최소", expected: "기대", max: "최대" },
-    janken: "세부 설정",
-    cardFlip: "전략 비교",
-    treasureHunt: "보물찾기 탭",
-    roadPuzzle: "철도 연결 탭",
-    costBasis: "비용 기준",
-    completedRounds: "완료한 회차",
-    targetRound: "목표 회차",
-    moreRewards: (count: number) => `외 ${formatCount(count)}종`,
-    shortfall: "부족분",
-    amount: (count: number) => `${formatCount(count)}개`,
-    jankenRewards: "기대 획득 개수 · 누적 스코어 보상 포함",
-    cards: "카드 수",
-    strategy: "전략",
-    spent: "소비",
-    expectedRewards: (count: number) => `기대 획득 개수 · ${formatCount(count)}종`,
-    treasureModes: "하위 10% · 50% · 90% 지점",
-    round: (round: number) => `${round}회차`,
-    rounds: (from: number, to: number) => `${from} ~ ${to}회차`,
-    plays: (count: number) => `${formatCount(count)}회`,
-    perPlay: "회당",
-    needed: "필요",
-    roadModes: "맵 중 최소 · 평균 · 최대",
-    roadRewardNote: "선택한 회차의 완성 보상만 “최종 획득 재화”에 더해요. 경로 보상은 빠져요.",
-    playCount: "플레이 횟수",
-    diceCount: "주사위 횟수",
-    startRound: "시작 회차",
-    paymentBasis: "지불 기준",
-  },
-  en: {
-    costModes: { min: "Min", expected: "Expected", max: "Max" },
-    janken: "Settings",
-    cardFlip: "Compare strategies",
-    treasureHunt: "Treasure Hunt tab",
-    roadPuzzle: "Railroad Puzzle tab",
-    costBasis: "Cost Basis",
-    completedRounds: "Rounds Done",
-    targetRound: "Target Round",
-    moreRewards: (count: number) => `+${formatCount(count)} more`,
-    shortfall: "Shortfall",
-    amount: (count: number) => formatCount(count),
-    jankenRewards: "Expected rewards · includes total score rewards",
-    cards: "Cards",
-    strategy: "Strategy",
-    spent: "Spend",
-    expectedRewards: (count: number) => `Expected rewards · ${formatCount(count)} ${count === 1 ? "item" : "items"}`,
-    treasureModes: "10th · 50th · 90th percentile",
-    round: (round: number) => `Round ${round}`,
-    rounds: (from: number, to: number) => `Rounds ${from}–${to}`,
-    plays: (count: number) => `×${formatCount(count)}`,
-    perPlay: "Each",
-    needed: "Need",
-    roadModes: "Lowest · average · highest of the maps",
-    roadRewardNote: "Only completion rewards for the selected rounds count in Final Rewards. Route rewards are left out.",
-    playCount: "Plays",
-    diceCount: "Dice Rolls",
-    startRound: "Start Round",
-    paymentBasis: "Payment Basis",
-  },
-});
 
 const costModeOptions = (language: SiteLanguage) =>
   (["min", "expected", "max"] as const satisfies readonly MinigamePaymentQuantityMode[]).map((value) => ({
@@ -317,7 +249,7 @@ function ExpectedRewards({
           />
         ))}
         {hidden > 0 ? (
-          <span className="ml-1 text-xs text-v2-fg-tertiary">{messages[language].moreRewards(hidden)}</span>
+          <span className="ml-1 text-xs text-v2-fg-tertiary">{messages[language].moreRewards({ count: hidden })}</span>
         ) : null}
       </div>
     </div>
@@ -370,7 +302,7 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
       ? [
           {
             key: "shop",
-            title: jankenText.shopCurrencyTarget(shopName),
+            title: jankenText.shopCurrencyTarget({ shopCurrency: shopName }),
             icon: iconOf(roles.shopUid, shopName),
             label: t.shortfall,
           },
@@ -379,9 +311,9 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
         ? [
             {
               key: "shop",
-              title: jankenText.shopCurrencyTargetAmount(shopName, goals.manualShopCurrency),
+              title: jankenText.shopCurrencyTargetAmount({ shopCurrency: shopName, amount: goals.manualShopCurrency }),
               icon: iconOf(roles.shopUid, shopName),
-              label: t.amount(goals.manualShopCurrency),
+              label: t.amount({ count: goals.manualShopCurrency }),
             },
           ]
         : []),
@@ -390,7 +322,7 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
       : [
           {
             key: "student",
-            title: jankenText.studentGoalTarget(studentName, formatJankenTier(goals.targetTier, language)),
+            title: jankenText.studentGoalTarget({ resource: studentName, tier: formatJankenTier(goals.targetTier, language) }),
             icon: iconOf(roles.studentUid, studentName),
             label: formatJankenTier(goals.targetTier, language),
           },
@@ -400,9 +332,9 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
       : [
           {
             key: "score",
-            title: jankenText.scoreGoalTarget(formatJankenScore(goals.targetScore, language)),
+            title: jankenText.scoreGoalTarget({ score: formatJankenScore(goals.targetScore, language) }),
             icon: null,
-            label: jankenText.scoreGoalTarget(formatJankenScore(goals.targetScore, language)),
+            label: jankenText.scoreGoalTarget({ score: formatJankenScore(goals.targetScore, language) }),
           },
         ]),
     ...(goals.targetEquipmentTier == null
@@ -410,7 +342,7 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
       : [
           {
             key: "equipment",
-            title: jankenText.equipmentGoalTarget(goals.targetEquipmentTier),
+            title: jankenText.equipmentGoalTarget({ tier: goals.targetEquipmentTier }),
             icon: iconOf(roles.equipmentUid, jankenText.equipmentGoal),
             label: `T${goals.targetEquipmentTier}`,
           },
@@ -418,9 +350,9 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
   ];
   const stageLabel = (stage: (typeof janken.stages)[number]) =>
     stage.stageType === "story"
-      ? jankenText.storyStage(stage.stageNumber)
+      ? jankenText.storyStage({ number: stage.stageNumber })
       : stage.stageType === "normal"
-        ? jankenText.normalStage(stage.stageNumber)
+        ? jankenText.normalStage({ number: stage.stageNumber })
         : jankenText.challengeStage;
   const playedStages = janken.stages.filter((stage) => (planned.stagePlays[stage.uid] ?? 0) > 0);
   const entryName = (stage: (typeof janken.stages)[number]) =>
@@ -463,7 +395,7 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
             </span>
           ))
         ) : (
-          <span className="text-xs text-v2-fg-secondary">{jankenText.shopCurrencyTarget(shopName)}</span>
+          <span className="text-xs text-v2-fg-secondary">{jankenText.shopCurrencyTarget({ shopCurrency: shopName })}</span>
         )}
       </div>
       <div className="flex flex-col gap-1">
@@ -475,7 +407,7 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
               label={
                 <>
                   <Pill tone="neutral">{stageLabel(stage)}</Pill>
-                  <span className="font-semibold tabular-nums text-v2-fg">{jankenText.playCountBadge(plays)}</span>
+                  <span className="font-semibold tabular-nums text-v2-fg">{jankenText.playCountBadge({ count: plays })}</span>
                 </>
               }
               uid={stage.entryCost.resourceUid}
@@ -620,7 +552,7 @@ function CardFlipCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
         />
       ) : null}
       {plan.state.minigamePlayCount > 0 ? (
-        <ExpectedRewards caption={t.expectedRewards(rewards.length)} rewards={rewards} limit={8} />
+        <ExpectedRewards caption={t.expectedRewards({ count: rewards.length })} rewards={rewards} limit={8} />
       ) : null}
     </MinigameCard>
   );
@@ -686,10 +618,10 @@ function TreasureHuntCard({ plan, config }: { plan: EventShopPlanContext; config
         <div className="flex flex-col gap-1">
           {groups.map((group) => {
             const label = group.isLoop
-              ? treasureHunt.roundAfter(group.from)
+              ? treasureHunt.roundAfter({ round: group.from })
               : group.from === group.to
-                ? t.round(group.from)
-                : t.rounds(group.from, group.to);
+                ? t.round({ round: group.from })
+                : t.rounds({ from: group.from, to: group.to });
             const perPlay = group.estimate.payment;
             return (
               <AmountRow
@@ -697,7 +629,7 @@ function TreasureHuntCard({ plan, config }: { plan: EventShopPlanContext; config
                 label={
                   <>
                     <Pill tone="neutral">{label}</Pill>
-                    <span className="font-semibold tabular-nums text-v2-fg">{t.plays(group.plays)}</span>
+                    <span className="font-semibold tabular-nums text-v2-fg">{t.plays({ count: group.plays })}</span>
                   </>
                 }
                 uid={cellCost.resourceUid}
@@ -715,7 +647,7 @@ function TreasureHuntCard({ plan, config }: { plan: EventShopPlanContext; config
                     <span className="text-xs text-v2-fg-tertiary">
                       {calculation.progress === null
                         ? treasureHunt.calculatingShort
-                        : treasureHunt.progress(calculation.progress)}
+                        : treasureHunt.progress({ percentage: calculation.progress })}
                     </span>
                   )
                 }
@@ -811,10 +743,10 @@ function RoadPuzzleCard({ plan, config }: { plan: EventShopPlanContext; config: 
                 label={
                   <>
                     <Pill tone="neutral">
-                      {row.isLoop ? treasureHuntMessages[language].roundAfter(row.round) : t.round(row.round)}
+                      {row.isLoop ? treasureHuntMessages[language].roundAfter({ round: row.round }) : t.round({ round: row.round })}
                     </Pill>
                     {row.isLoop ? (
-                      <span className="font-semibold tabular-nums text-v2-fg">{t.plays(plays)}</span>
+                      <span className="font-semibold tabular-nums text-v2-fg">{t.plays({ count: plays })}</span>
                     ) : null}
                   </>
                 }

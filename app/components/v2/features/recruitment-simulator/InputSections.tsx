@@ -23,7 +23,7 @@ import type { RecruitmentPoolSnapshot, SimulationStudent } from "~/domain/recrui
 import { cn } from "~/lib/utils";
 import { SimulatorStudentThumb } from "./SimulatorStudentThumb";
 import { formatCount } from "./simulator-format";
-import { recruitmentSimulatorMessages } from "~/messages/recruitment-simulator";
+import { messages as recruitmentSimulatorMessages } from "~/messages/recruitment-simulator/simulator";
 
 const blockHeadingClassName = "text-[0.8125rem] font-bold text-v2-fg-secondary";
 // Before the first pull the targets are the first thing to do on the screen, so their heading is as large as a section's.

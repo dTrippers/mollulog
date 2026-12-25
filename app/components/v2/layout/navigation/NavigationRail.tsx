@@ -4,30 +4,12 @@ import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { NavigationDot } from "~/domain/navigation-menu-badges";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
+import { messages } from "~/messages/layout/navigation-rail";
 import { v2FocusRing } from "../styles";
-import { NavigationDotMark, navigationDotMessages } from "./NavigationDotMark";
+import { NavigationDotMark  } from "./NavigationDotMark";
 import { getNavigationGroupBadgeSummary, type NavigationGroup, type NavigationItem } from "./navigation-menu";
-
-const messages = defineMessages({
-  ko: {
-    goHome: "몰루로그 홈으로 이동",
-    logo: "몰루로그",
-    openSearch: "검색 열기",
-    openBanner: "사이트 배너 열기",
-    mainMenu: "주요 메뉴",
-    favorites: "즐겨찾기",
-  },
-  en: {
-    goHome: "Go to MolluLog home",
-    logo: "MolluLog",
-    openSearch: "Open search",
-    openBanner: "Open site banner",
-    mainMenu: "Main menu",
-    favorites: "Favorites",
-  },
-});
 
 export type NavigationRailGroup = Omit<
   Pick<NavigationGroup, "name" | "shortName" | "OutlineIcon" | "SolidIcon">,

@@ -36,12 +36,12 @@ import {
 } from "~/domain/recruitment-result";
 import { compareInstantAsc, compareInstantDesc, isInstantBefore, nowUtcIso, toUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
-import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { NUMBER_LOCALES, parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/pickup-records/editor";
 import { showRecruitmentGroups } from "~/models/non-pickup-students.server";
 import type { PickupHistory } from "~/models/pickup-history";
 import { getPickupHistory } from "~/models/pickup-history.server";
@@ -64,112 +64,6 @@ import {
   type PickupRecordField,
 } from "./$username.pickups._components/pickup-record-validation";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
-
-const messages = defineMessages({
-  ko: {
-    editTitle: "모집 기록 편집",
-    addTitle: "모집 기록 추가",
-    historyTitle: "모집 기록",
-    loadFailed: "이 모집 기록을 불러오지 못했어요",
-    retry: "다시 시도",
-    recordLoadFailed: "모집 기록 정보를 불러오지 못했어요",
-    groupMissing: "모집 이벤트를 찾을 수 없어요",
-    exchangeUnavailable: "이 모집에서는 모집 포인트로 학생을 교환할 수 없어요",
-    exchangeStudentInvalid: "모집 포인트 교환 학생을 확인할 수 없어요",
-    exchangeCountInvalid: "모집 포인트 교환 학생 수가 모집 횟수와 맞지 않아요",
-    offPickupInvalid: "픽업 외로 고른 학생을 확인할 수 없어요",
-    event: "모집 이벤트",
-    eventUnavailable: "모집 이벤트 정보를 불러오지 못했어요.",
-    loadExisting: "기존 기록 불러오기",
-    existing: "이 모집에는 이미 모집 기록이 있어요.",
-    overwrite: "저장하면 기존 기록을 덮어써요.",
-    result: "모집 결과",
-    import: "외부 데이터 가져오기",
-    totalCount: "총 모집 횟수",
-    tier3Count: "모집한 ★3 횟수",
-    tier3Students: "모집한 ★3 학생",
-    offPickupHelp:
-      "픽업 대상 학생을 그 학생의 픽업 모집이 아닌 곳에서 얻었다면 사진 아래 ‘픽업’을 눌러 ‘픽업 외’로 바꿔주세요. ‘픽업 외’로 바꾼 학생은 픽업 수에서만 빠져요.",
-    countsFirst: "총 모집 횟수와 ★3 횟수를 먼저 입력해주세요.",
-    selectedCount: (count: number) => `${count}명 선택됨`,
-    pickupCountLabel: "픽업 ",
-    offPickupCountLabel: "픽업 외 ",
-    people: (count: number) => `${count}명`,
-    skip: "선택하지 않기",
-    exchangedStudents: "모집 포인트 교환 학생",
-    exchangeLimit: (total: string, limit: number) => `${total}회 모집 기준 최대 ${limit}명까지 선택할 수 있어요.`,
-    totalFirst: "총 모집 횟수를 입력하면 선택할 수 있어요.",
-    eventFirst: "모집 이벤트를 먼저 선택해주세요.",
-    comment: "모집 결과 의견",
-    commentOptional: "입력하지 않아도 저장할 수 있어요.",
-    commentPublic: "남긴 의견은 다른 사람에게 공개돼요.",
-    saveFailed: "모집 기록을 저장하지 못했어요.",
-    deleteFailed: "모집 기록을 삭제하지 못했어요. 다시 시도해주세요.",
-    saving: "저장하는 중이에요…",
-    issueCount: (count: number) => `확인할 입력값이 ${count}개 있어요.`,
-    savingAddsBoth: "저장하면 ★3 학생과 교환 학생이 모집한 학생에 추가돼요.",
-    savingAdds: "저장하면 ★3 학생이 모집한 학생에 추가돼요.",
-    delete: "삭제",
-    savingButton: "저장 중…",
-    save: "모집 결과 저장",
-    deleteTitle: "정말로 이 모집 기록을 삭제할까요?",
-    deleteDescription: "남긴 의견도 함께 삭제돼요. 모집한 학생에 추가된 학생은 그대로 남아요.",
-    cancel: "취소",
-    countUnit: "회",
-  },
-  en: {
-    editTitle: "Edit Record",
-    addTitle: "Add Record",
-    historyTitle: "Recruitment History",
-    loadFailed: "Couldn't load this recruitment record.",
-    retry: "Try again",
-    recordLoadFailed: "Couldn't load the recruitment record.",
-    groupMissing: "Couldn't find the recruitment event.",
-    exchangeUnavailable: "This recruitment has no Recruitment Point exchange.",
-    exchangeStudentInvalid: "Couldn't find the student chosen for the Recruitment Point exchange.",
-    exchangeCountInvalid: "The number of exchanged students doesn't match the number of pulls.",
-    offPickupInvalid: "Couldn't find the student marked Off-banner.",
-    event: "Recruitment Event",
-    eventUnavailable: "Couldn't load the recruitment event.",
-    loadExisting: "Open record",
-    existing: "This recruitment already has a record.",
-    overwrite: "Saving replaces the existing record.",
-    result: "Recruitment Result",
-    import: "Import external data",
-    totalCount: "Total Pulls",
-    tier3Count: "★3 Pulls",
-    tier3Students: "Recruited ★3 Students",
-    offPickupHelp:
-      "If you got a Pick-Up student somewhere other than their own Pick-Up Recruitment, press “Pick-Up” below the portrait to change it to “Off-banner”. An Off-banner student is left out of the Pick-Up count only.",
-    countsFirst: "Enter the total pulls and the ★3 pulls first.",
-    selectedCount: (count: number) => `Selected: ${count}`,
-    pickupCountLabel: "Pick-Up: ",
-    offPickupCountLabel: "Off-banner: ",
-    people: (count: number) => `${count}`,
-    skip: "Don't choose students",
-    exchangedStudents: "Recruitment Point Exchange",
-    exchangeLimit: (total: string, limit: number) => `With ${total} pulls you can choose up to ${limit}.`,
-    totalFirst: "Enter the total pulls to choose students.",
-    eventFirst: "Choose a recruitment event first.",
-    comment: "Recruitment Comment",
-    commentOptional: "Optional.",
-    commentPublic: "Others can see your comment.",
-    saveFailed: "Couldn't save the recruitment record.",
-    deleteFailed: "Couldn't delete the recruitment record. Please try again.",
-    saving: "Saving…",
-    issueCount: (count: number) => `Fields to check: ${count}`,
-    savingAddsBoth: "Saving adds the ★3 and exchanged students to Recruited Students.",
-    savingAdds: "Saving adds the ★3 students to Recruited Students.",
-    delete: "Delete",
-    savingButton: "Saving…",
-    save: "Save result",
-    deleteTitle: "Delete this recruitment record?",
-    deleteDescription: "Your comment will be deleted with it. Students added to Recruited Students will stay there.",
-    cancel: "Cancel",
-    // The field labels already say that these count pulls.
-    countUnit: "",
-  },
-});
 
 export const meta: MetaFunction<typeof loader> = ({ data, matches }) => {
   const language = metaSiteLanguage(matches);
@@ -764,7 +658,7 @@ function EditPickupForm() {
   } else if (saving) {
     barMessage = text.saving;
   } else if (inlineIssues.length > 0) {
-    barMessage = text.issueCount(inlineIssues.length);
+    barMessage = text.issueCount({ count: inlineIssues.length });
     barTone = "danger";
   } else if (issues.length > 0) {
     barMessage = issues[0].message;
@@ -890,16 +784,18 @@ function EditPickupForm() {
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-v2-fg-tertiary">
                   {skipTier3StudentList ? null : (
                     <span className="tabular-nums">
-                      {text.selectedCount(submittedTier3StudentUids.length)}
+                      {text.selectedCount({ count: submittedTier3StudentUids.length })}
                       {selectedEvent ? (
                         <>
                           {` · ${text.pickupCountLabel}`}
-                          <span className="font-semibold text-v2-fg-secondary">{text.people(pickupDrawCount)}</span>
+                          <span className="font-semibold text-v2-fg-secondary">
+                            {text.people({ count: pickupDrawCount })}
+                          </span>
                           {offPickupDrawCount > 0 ? (
                             <>
                               {` · ${text.offPickupCountLabel}`}
                               <span className="font-semibold text-v2-fg-secondary">
-                                {text.people(offPickupDrawCount)}
+                                {text.people({ count: offPickupDrawCount })}
                               </span>
                             </>
                           ) : null}
@@ -924,7 +820,10 @@ function EditPickupForm() {
               label={text.exchangedStudents}
               description={
                 exchangeCountLimit > 0 && selectedEvent && totalCount !== undefined
-                  ? text.exchangeLimit(totalCount.toLocaleString(NUMBER_LOCALES[language]), exchangeCountLimit)
+                  ? text.exchangeLimit({
+                      total: totalCount.toLocaleString(NUMBER_LOCALES[language]),
+                      limit: exchangeCountLimit,
+                    })
                   : undefined
               }
               options={exchangeableStudents}

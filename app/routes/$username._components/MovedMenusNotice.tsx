@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { IconButton } from "~/components/v2/primitives/IconButton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { userLayoutMessages } from "./user-layout-messages";
+import { messages as userLayoutMessages } from "~/messages/profile/user-layout";
 
 export const MOVED_MENUS_NOTICE_STORAGE_KEY = "mollulog:user-moved-menus-notice-dismissed";
 // The notice runs through the end of November 2026 (KST). Remove this component after that date.

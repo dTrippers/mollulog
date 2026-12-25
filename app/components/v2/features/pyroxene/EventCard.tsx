@@ -23,11 +23,11 @@ import {
 } from "~/domain/pyroxene-recruitment-goal";
 import { getEventOwnedStates, type TimelineEntry, type TimelinePickupStack } from "~/domain/pyroxene-timeline";
 import { getTaggedFreeRecruitmentPulls } from "~/domain/recruitment-notice";
-import { studentDirectoryMessages } from "~/domain/student-directory";
 import dayjs from "~/lib/dayjs";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages as studentDirectoryMessages } from "~/messages/students/student-directory";
+import { messages } from "~/messages/pyroxene-planner/event-card";
 import { v2FocusRing } from "../../layout/styles";
 import { Button, v2ButtonClassName } from "../../primitives/Button";
 import { NumberInput } from "../../primitives/NumberInput";
@@ -49,100 +49,6 @@ import {
   StatusPill,
   useRecruitmentStackLabels,
 } from "./pyroxene-ui";
-
-const pluralPulls = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "pull" : "pulls"}`;
-
-const messages = defineMessages({
-  ko: {
-    marker: (marker: number) => `${marker}번 목표`,
-    used: (count: number) => `${count.toLocaleString()}개 사용`,
-    gained: (count: number) => `${count.toLocaleString()}개 획득`,
-    remaining: "남은 재화",
-    range: "예상 범위 (80%)",
-    completed: "모집 완료",
-    legacyRule: "개편 전 규칙",
-    freePulls: (count: number) => `무료 ${count}회`,
-    targetTier: "목표 성급",
-    targetTierOf: (student: string) => `${student} 목표 성급`,
-    removeFavorite: "관심 학생에서 제외",
-    completionTitle: "모집 완료 기록",
-    record: "기록",
-    recruitedCount: (recruited: number, total: number) => `모집한 학생 ${recruited}/${total}`,
-    notRecruited: "미모집",
-    notRecruitedShort: "미모집",
-    currentTier: (tier: string) => `현재 성급 ${tier}`,
-    targetTierValue: (tier: string) => `목표 성급 ${tier}`,
-    setTargetTier: "목표 성급 설정",
-    addFavorite: "관심 학생으로 추가",
-    favorite: "관심 학생",
-    hideRecruited: "모집한 학생 접기",
-    showRecruited: (count: number) => `모집한 학생 ${count}명 보기`,
-    collapse: "접기",
-    estimated: "예상 모집",
-    pulls: (count: number) => `${count.toLocaleString()}회`,
-    manual: "직접 입력",
-    basisOf: (basis: string) => `${basis} 기준`,
-    reset: "기본으로",
-    setPulls: "모집 횟수 설정",
-    recordCompletion: "모집 완료 기록",
-    editRecord: "모집 기록 편집",
-    confirmDelete: "삭제",
-    deleteRecord: "모집 기록 삭제",
-    deleteWarning: "한 번 더 누르면 모집 기록 전체가 삭제돼요.",
-    defaultBasis: (basis: string) => `기본(${basis})`,
-    cancel: "취소",
-    save: "저장",
-    eventBasis: "이 이벤트의 계산 기준",
-    expectedPulls: "예상 모집 횟수",
-    defaultPulls: (count: number) => `기본 기준이면 ${count.toLocaleString()}회예요.`,
-    freeExcluded: "무료 모집과 모집 특전은 이 횟수에서 빼고 계산해요.",
-  },
-  en: {
-    marker: (marker: number) => `Goal ${marker}`,
-    used: (count: number) => `Uses ${count.toLocaleString("en-US")}`,
-    gained: (count: number) => `Gains ${count.toLocaleString("en-US")}`,
-    remaining: "Remaining",
-    range: "Likely Range (80%)",
-    completed: "Recruited",
-    legacyRule: "Before Rework",
-    freePulls: (count: number) => (count === 1 ? "1 Free Pull" : `${count} Free Pulls`),
-    targetTier: "Target Star Level",
-    targetTierOf: (student: string) => `Target Star Level: ${student}`,
-    removeFavorite: "Remove from favorite students",
-    completionTitle: "Record Recruitment",
-    record: "Record",
-    recruitedCount: (recruited: number, total: number) => `Recruited ${recruited}/${total}`,
-    notRecruited: "Not Recruited",
-    // The column under a portrait has no room for the full words beside the target.
-    notRecruitedShort: "Unowned",
-    currentTier: (tier: string) => `Current star level: ${tier}`,
-    targetTierValue: (tier: string) => `Target star level: ${tier}`,
-    setTargetTier: "Set target star level",
-    addFavorite: "Add to favorite students",
-    favorite: "Favorite student",
-    hideRecruited: "Hide recruited students",
-    showRecruited: (count: number) => `Show ${count} recruited ${count === 1 ? "student" : "students"}`,
-    collapse: "Hide",
-    estimated: "Estimated",
-    pulls: pluralPulls,
-    manual: "Custom",
-    basisOf: (basis: string) => `${basis} basis`,
-    reset: "Use default",
-    setPulls: "Set pulls",
-    recordCompletion: "Record recruitment",
-    editRecord: "Edit record",
-    confirmDelete: "Delete",
-    deleteRecord: "Delete record",
-    deleteWarning: "Press again to delete the whole recruitment record.",
-    defaultBasis: (basis: string) => `Default (${basis})`,
-    cancel: "Cancel",
-    save: "Save",
-    eventBasis: "Calculation basis for this event",
-    expectedPulls: "Expected pulls",
-    defaultPulls: (count: number) => `The default basis estimates ${pluralPulls(count)}.`,
-    freeExcluded: "Free pulls and recruitment perks are subtracted from this number.",
-  },
-});
 
 export type PlannerEventData = {
   completed: boolean;
@@ -185,7 +91,7 @@ export function MarkerBadge({ marker, short }: { marker: number; short: boolean 
   return (
     <span
       role="img"
-      aria-label={t.marker(marker)}
+      aria-label={t.marker({ marker })}
       className={cn(
         "inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[0.625rem] font-bold tabular-nums",
         short ? "bg-v2-danger-solid text-v2-on-danger" : "bg-v2-fg text-v2-canvas",
@@ -217,8 +123,8 @@ function StackBar({ stack }: { stack: TimelinePickupStack }) {
 }
 
 function usageText(delta: number, language: SiteLanguage): string | null {
-  if (delta < 0) return messages[language].used(Math.abs(delta));
-  if (delta > 0) return messages[language].gained(delta);
+  if (delta < 0) return messages[language].used({ count: Math.abs(delta) });
+  if (delta > 0) return messages[language].gained({ count: delta });
   return null;
 }
 
@@ -434,7 +340,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
         {freeLabel ? (
           <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-v2-perk">
             <StarIcon className="size-3.5" aria-hidden="true" />
-            {t.freePulls(freeLabel)}
+            {t.freePulls({ count: freeLabel })}
           </span>
         ) : null}
       </>
@@ -456,7 +362,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
       />
       <Popover
         open={Boolean(tierStudent && tierPopover?.open)}
-        label={tierStudentLabel ? t.targetTierOf(tierStudentLabel) : t.targetTier}
+        label={tierStudentLabel ? t.targetTierOf({ student: tierStudentLabel }) : t.targetTier}
         onClose={closeTierPopover}
         returnFocusRef={tierAnchorRef}
         className="flex w-fit flex-col gap-2 p-3"
@@ -464,7 +370,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
         {tierStudent && tierStudentLabel ? (
           <>
             <p className="text-sm font-semibold text-v2-fg">
-              <ForeignText>{t.targetTierOf(tierStudentLabel)}</ForeignText>
+              <ForeignText>{t.targetTierOf({ student: tierStudentLabel })}</ForeignText>
             </p>
             <TierStarPicker
               value={targetTiers[tierStudent.uid] ?? DEFAULT_RECRUITMENT_TARGET_TIER}
@@ -518,7 +424,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
         v2FocusRing,
       )}
     >
-      {t.recruitedCount(recruited.length, students.length)}
+      {t.recruitedCount({ recruited: recruited.length, total: students.length })}
       <ChevronDownIcon className="hidden size-3.5 @2xl:block" aria-hidden="true" />
     </button>
   );
@@ -610,9 +516,9 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
               showTierChange
                 ? currentTier === null
                   ? t.notRecruited
-                  : t.currentTier(tierMeaning(currentTier, language))
+                  : t.currentTier({ tier: tierMeaning(currentTier, language) })
                 : null,
-              student.favorited ? t.targetTierValue(tierMeaning(tier, language)) : null,
+              student.favorited ? t.targetTierValue({ tier: tierMeaning(tier, language) }) : null,
             ]
               .filter(Boolean)
               .join(", ");
@@ -700,7 +606,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
             <button
               type="button"
               aria-expanded={showRecruited}
-              aria-label={showRecruited ? t.hideRecruited : t.showRecruited(recruited.length)}
+              aria-label={showRecruited ? t.hideRecruited : t.showRecruited({ count: recruited.length })}
               onClick={() => setShowRecruited((current) => !current)}
               className={cn(
                 "flex aspect-[5/6] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md bg-v2-inset text-v2-fg-secondary hover:bg-v2-filled-hover v2-interaction-transition",
@@ -725,7 +631,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
               <span className="whitespace-nowrap text-v2-fg-secondary">
                 {`${t.estimated} `}
-                <span className="font-semibold text-v2-fg">{t.pulls(plan.pulls)}</span>
+                <span className="font-semibold text-v2-fg">{t.pulls({ count: plan.pulls })}</span>
               </span>
               {plan.basis === "manual" ? (
                 <span className="inline-flex items-center gap-0.5 text-v2-fg-tertiary">
@@ -734,7 +640,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
                 </span>
               ) : plan.basisOverridden ? (
                 <span className="rounded bg-v2-accent-subtle px-1 text-xs leading-5 font-medium text-v2-accent">
-                  {t.basisOf(shortLabels[plan.basis])}
+                  {t.basisOf({ basis: shortLabels[plan.basis] })}
                 </span>
               ) : null}
               {plan.basis === "manual" || plan.basisOverridden ? (
@@ -848,7 +754,7 @@ function TargetDialog({
   const savedBasis = eventData?.pickupChance;
   const options = useMemo(
     () => [
-      { value: "default" as const, label: t.defaultBasis(shortLabels[defaultBasis]) },
+      { value: "default" as const, label: t.defaultBasis({ basis: shortLabels[defaultBasis] }) },
       ...getOfferedPickupChanceOptions([defaultBasis, savedBasis]).map(({ value }) => ({
         value,
         label: shortLabels[value],
@@ -904,7 +810,7 @@ function TargetDialog({
             </div>
           </div>
           {defaultPulls !== null ? (
-            <p className="text-xs text-v2-fg-tertiary tabular-nums">{t.defaultPulls(defaultPulls)}</p>
+            <p className="text-xs text-v2-fg-tertiary tabular-nums">{t.defaultPulls({ count: defaultPulls })}</p>
           ) : null}
           <p className="text-xs text-v2-fg-tertiary">{t.freeExcluded}</p>
         </div>

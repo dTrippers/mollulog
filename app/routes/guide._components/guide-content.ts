@@ -1,7 +1,8 @@
 import { getNavigationCatalog } from "~/components/v2/layout/navigation/navigation-menu";
 import type { NavigationMenuId } from "~/domain/navigation-menu-badges";
-import { defineMessages } from "~/lib/messages";
 import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { messages as cardMessages } from "~/messages/guide/card";
+import { messages as stageMessages } from "~/messages/guide/stage";
 
 export type GuideStageId = "info" | "plan" | "farming" | "strategy" | "record";
 
@@ -82,98 +83,6 @@ export const GUIDE_STAGES: readonly GuideStageDefinition[] = [
     ],
   },
 ];
-
-const stageMessages = defineMessages({
-  ko: {
-    info: {
-      title: "게임 정보를 확인하세요",
-      context: "본격적인 계획을 세우기 전에 필요한 내용을 미리 살펴보세요.",
-    },
-    plan: {
-      title: "목표를 정하고 계획을 세우세요",
-      context: "원하는 목표에 맞춰 필요한 재화를 계산하고, 날짜별 일정으로 정리할 수 있어요.",
-    },
-    farming: {
-      title: "필요한 재화를 모으세요",
-      context: "효율적인 수급 경로를 계산하고, 바로 받을 수 있는 보상도 함께 챙길 수 있어요.",
-    },
-    strategy: {
-      title: "공략을 준비하세요",
-      context: "상위권 편성과 택틱 영상을 참고해 전략을 세우고, 목표 점수도 가늠해 보세요.",
-    },
-    record: {
-      title: "플레이 결과와 보유 현황을 기록하세요",
-      context: "남겨 둔 데이터는 다음 계획을 세울 때 바로 이어서 활용할 수 있어요.",
-    },
-  },
-  en: {
-    info: {
-      title: "Check the game information",
-      context: "Look over what you need before you start planning.",
-    },
-    plan: {
-      title: "Set a goal and make a plan",
-      context: "Work out the resources your goal needs and lay them out by date.",
-    },
-    farming: {
-      title: "Gather the resources you need",
-      context: "Find efficient ways to get them, and pick up the rewards you can claim right away.",
-    },
-    strategy: {
-      title: "Prepare your strategy",
-      context: "Plan with top teams and strategy videos, and estimate the score to aim for.",
-    },
-    record: {
-      title: "Record your results and what you own",
-      context: "The data you save carries straight into your next plan.",
-    },
-  },
-});
-
-const cardMessages = defineMessages({
-  ko: {
-    futures: "일본 서버 일정을 바탕으로 예상한 이벤트·픽업·총력전 일정",
-    events: "이벤트별 개최·복각·상설 일정",
-    students: "학생 프로필과 평가",
-    "recruit-recommendation": "다가오는 픽업 학생의 모집 우선순위",
-    "pyroxene-planner": "관심 학생 모집 시점의 예상 청휘석 계산",
-    "integrated-planner": "날짜별 모집·청휘석·이벤트 상점 계획",
-    "student-growth-planner": "현재 성장 상태에서 목표까지 필요한 재화 계산",
-    "resource-planner": "재화별 보유·필요 수량 관리",
-    "relationship-calculator": "목표 인연 랭크까지 필요한 선물 개수",
-    "event-shop-calculator": "이벤트 상점 구매 목표에 필요한 소탕 횟수",
-    "ap-planner": "이벤트 상점 목표에 필요한 AP와 모으기 순서",
-    "farming-calculator": "필요한 장비 설계도를 모을 스테이지 추천",
-    coupons: "사용 가능한 쿠폰 확인과 등록",
-    raids: "시즌 일정과 통계, 상위권 편성",
-    "community-timelines": "보스·지형·방어 타입별 편성과 택틱 영상",
-    "raid-score-calculator": "클리어 시간과 점수 변환",
-    "screen-scanner": "스크린샷이나 녹화 영상으로 보유 아이템과 학생 성장 상태를 계정에 반영",
-    "pickup-history": "픽업별 모집 횟수와 모집한 ★3 학생",
-    "raid-records": "시즌별 순위와 점수, 편성",
-  },
-  en: {
-    futures: "Expected events, Pick-Ups and Total Assaults, based on the Japanese server schedule",
-    events: "When each event is first held, rerun or added to Event Recap",
-    students: "Student profiles and reviews",
-    "recruit-recommendation": "Which upcoming Pick-Up students to recruit first",
-    "pyroxene-planner": "Estimated Pyroxenes when your favorite students arrive",
-    "integrated-planner": "Recruitment, Pyroxene and event shop plans by date",
-    "student-growth-planner": "Resources needed to reach your growth goals",
-    "resource-planner": "Track what you have and need of each resource",
-    "relationship-calculator": "Gifts needed to reach your target Relationship Rank",
-    "event-shop-calculator": "Sweeps needed for your event shop goals",
-    "ap-planner": "AP needed for your event shop goals and the order to save it",
-    "farming-calculator": "Recommended stages for the equipment blueprints you need",
-    coupons: "Check and redeem available coupons",
-    raids: "Season schedules, stats and top teams",
-    "community-timelines": "Teams and strategy videos by boss, terrain and defense type",
-    "raid-score-calculator": "Convert between clear time and score",
-    "screen-scanner": "Add your items and student growth to your account from screenshots or recordings",
-    "pickup-history": "Pull counts and the ★3 students you got in each Pick-Up",
-    "raid-records": "Your rank, score and teams for each season",
-  },
-});
 
 export function guideStageAnchorId(stageId: GuideStageId): string {
   return `step-${stageId}`;

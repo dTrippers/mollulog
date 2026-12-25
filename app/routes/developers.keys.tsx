@@ -7,7 +7,6 @@ import { type CopyStatus, CopyStatusMessage, CopyTextButton } from "~/components
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { Button } from "~/components/v2/primitives/Button";
-import { Checkbox } from "~/components/v2/primitives/Checkbox";
 import { ForeignText, foreignTextLang } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
@@ -23,6 +22,8 @@ import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { messages as apiKeyActionMessages } from "~/messages/developers/api-key-action";
+import { messages as apiKeyMessages } from "~/messages/developers/api-key";
 import {
   createPersonalApiKey,
   getPersonalApiKeys,
@@ -32,10 +33,6 @@ import {
 } from "~/models/mollulog-api";
 import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
 import { formatKeyExpiryRemaining } from "./developers._components/api-key-expiry";
-import {
-  apiKeyActionMessages,
-  apiKeyMessages,
-} from "./developers._components/developer-messages";
 
 export const meta: MetaFunction = ({ matches }) => {
   const language = metaSiteLanguage(matches);
@@ -438,7 +435,7 @@ export default function DevelopersKeys() {
         {actionData?.ok && actionData.intent === "revoke" ? (
           <StatusNotice tone="success">
             <span className="font-semibold">{t.revoked}</span>{" "}
-            {actionData.keyName ? <ForeignText>{t.revokedNamed(actionData.keyName)}</ForeignText> : t.revokedUnnamed}
+            {actionData.keyName ? <ForeignText>{t.revokedNamed({ name: actionData.keyName })}</ForeignText> : t.revokedUnnamed}
           </StatusNotice>
         ) : null}
 
@@ -508,7 +505,7 @@ export default function DevelopersKeys() {
             {inactiveKeys.length > 0 ? (
               <details className="group rounded-lg bg-v2-surface">
                 <summary className="flex min-h-v2-row-min cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-v2-block-p py-v2-row-y font-semibold hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition">
-                  <span>{t.inactiveSummary(inactiveKeys.length)}</span>
+                  <span>{t.inactiveSummary({ count: inactiveKeys.length })}</span>
                   <ChevronDownIcon
                     className="size-4 shrink-0 text-v2-fg-tertiary motion-safe:transition-transform motion-safe:duration-v2-base motion-safe:ease-v2-standard group-open:rotate-180"
                     aria-hidden="true"
@@ -675,7 +672,7 @@ function KeyRow({
             <dt className="text-xs text-v2-fg-tertiary">{t.lastUsed}</dt>
             <dd className="tabular-nums">
               {keyRecord.lastUsedAt && lastUsedTime
-                ? t.lastUsedAt(formatDate(keyRecord.lastUsedAt), lastUsedTime)
+                ? t.lastUsedAt({ date: formatDate(keyRecord.lastUsedAt), time: lastUsedTime })
                 : t.neverUsed}
             </dd>
           </div>
@@ -713,7 +710,7 @@ function KeyRow({
         {confirming ? (
           <fieldset ref={confirmationRef} tabIndex={-1} className="space-y-4 rounded-md bg-v2-inset p-4">
             <legend className="sr-only">
-              <ForeignText>{t.confirmLegend(keyRecord.name)}</ForeignText>
+              <ForeignText>{t.confirmLegend({ name: keyRecord.name })}</ForeignText>
             </legend>
             <p className="break-keep text-sm">{t.confirmDescription}</p>
             <div className="flex flex-wrap justify-end gap-2">

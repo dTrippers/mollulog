@@ -3,13 +3,13 @@ import { ChatBubbleOvalLeftEllipsisIcon } from "@heroicons/react/24/solid";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { UtcIsoString } from "~/lib/date-time";
+import { messages as commentMessages } from "~/messages/comments/comment";
 import type { NestedComment } from "~/models/content";
 import { Button } from "../../primitives/Button";
 import { Sheet } from "../../primitives/Sheet";
 import { Skeleton } from "../../primitives/Skeleton";
 import { CommentComposer, type CommentDraft, type CommentVisibility } from "./CommentComposer";
 import { CommentThread, type CommentThreadActions } from "./CommentThread";
-import { commentMessages } from "./comments-messages";
 import { OpinionTutorial } from "./OpinionTutorial";
 
 export type OpinionSheetProps = {
@@ -101,12 +101,12 @@ export function OpinionSheet({
       commentCount === null ? (
         contentName
       ) : (
-        `${contentName} · ${t.opinionSuffix(commentCount)}`
+        `${contentName} · ${t.opinionSuffix({ total: commentCount })}`
       )
     ) : (
       <>
         {contentNameLabel}
-        {commentCount === null ? null : ` · ${t.opinionSuffix(commentCount)}`}
+        {commentCount === null ? null : ` · ${t.opinionSuffix({ total: commentCount })}`}
       </>
     );
 

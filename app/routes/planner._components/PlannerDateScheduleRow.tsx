@@ -12,22 +12,17 @@ import {
   plannerPeriodBoldEndpoint,
   plannerPeriodRangeLabel,
 } from "~/domain/integrated-planner";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
+import { messages as plannerCalendarMessages } from "~/messages/planner/planner-calendar";
+import { messages } from "~/messages/planner/planner-date-schedule-row";
 import { PlannerEventThumbnail, PlannerPeriodRange } from "./PlannerCalendarParts";
 import { DailyResourceChanges, formatSignedQuantity, resourceLabel } from "./PlannerCalendarWeek";
 import PlannerEventCardDetails from "./PlannerEventCardDetails";
 import { PlannerPlanMarks, plannerPlanMarkLabels, plannerPlanMarkState } from "./PlannerPlanMarks";
-import { plannerCalendarMessages } from "./planner-calendar-messages";
 
 type PlannerDateScheduleShopPlan = {
   timelineUid: string;
 };
-
-const messages = defineMessages({
-  ko: { selected: "선택한 일정", raidInfo: "레이드 정보" },
-  en: { selected: "Selected", raidInfo: "Raid info" },
-});
 
 function runTypeLabel(period: PlannerPeriod | undefined, language: SiteLanguage): string | null {
   const { runTypes } = plannerCalendarMessages[language];
@@ -60,8 +55,8 @@ function rowRangeFactKinds(
 
 function raidPointFactLabel(fact: PlannerScheduleFact, timeZone: string, language: SiteLanguage): string | null {
   const point = formatPlannerPeriodPoint(fact.at, timeZone);
-  if (fact.kind === "raid-reward") return plannerCalendarMessages[language].rewardAt(point);
-  if (fact.kind === "raid-ticket-expiry") return plannerCalendarMessages[language].ticketExpiresAt(point);
+  if (fact.kind === "raid-reward") return plannerCalendarMessages[language].rewardAt({ point });
+  if (fact.kind === "raid-ticket-expiry") return plannerCalendarMessages[language].ticketExpiresAt({ point });
   return null;
 }
 

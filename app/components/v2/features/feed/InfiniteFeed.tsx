@@ -11,11 +11,11 @@ import {
 import type { UtcIsoString } from "~/lib/date-time";
 import { nowUtcIso } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
+import { messages as feedMessages } from "~/messages/feed/feed";
 import { Button } from "../../primitives/Button";
 import { Skeleton } from "../../primitives/Skeleton";
 import { StatusNotice } from "../../primitives/StatusNotice";
 import { FeedPost, FeedPostGroup, type FeedPostItem, type FeedPostVariant, type FeedStudentsByUid } from "./FeedPost";
-import { feedMessages } from "./feed-messages";
 import { groupFeedPosts } from "./feed-model";
 import { getFeedRestoreStorage, saveFeedPageDepth, takeFeedPageDepth } from "./feed-restore";
 

@@ -13,8 +13,8 @@ import {
 } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
-import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/furniture/furniture-interaction-students-popover";
 import { v2FocusRing } from "../../layout/styles";
 import { Popover } from "../../primitives/Popover";
 import { StudentThumb } from "../students/StudentThumb";
@@ -24,20 +24,6 @@ export type FurnitureInteractionStudent = {
   uid: string;
   name: GameText | null;
 };
-
-const messages = defineMessages({
-  ko: {
-    heading: "상호작용 학생",
-    show: (furnitureName: string, count: number) => `${furnitureName} 상호작용 학생 ${count}명 보기`,
-    nameUnavailable: "이름 확인 불가",
-  },
-  en: {
-    heading: "Interacting Students",
-    show: (furnitureName: string, count: number) =>
-      `View the ${count === 1 ? "student" : `${count} students`} who can interact with ${furnitureName}`,
-    nameUnavailable: "Name unavailable",
-  },
-});
 
 type OpenReason = "hover" | "focus" | "click" | null;
 
@@ -205,7 +191,7 @@ export default function FurnitureInteractionStudentsPopover({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={t.show(furnitureName, students.length)}
+        aria-label={t.show({ furnitureName, count: students.length })}
         className={cn(
           "block cursor-pointer rounded-md [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 v2-interaction-transition",
           v2FocusRing,

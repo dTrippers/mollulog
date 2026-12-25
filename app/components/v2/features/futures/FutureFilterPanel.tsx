@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { ContentFilterState } from "~/domain/futures/content-filter-state";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import type { EventType, RaidType } from "~/models/content.d";
 import { Skeleton } from "../../primitives/Skeleton";
 import { Switch } from "../../primitives/Switch";
 import { ToggleChip } from "../../primitives/ToggleChip";
 import { type RecruitmentOpinionSettingView, RecruitmentOpinionToggle } from "../comments/RecruitmentOpinionToggle";
 import { eventFilterOptions, type FilterChipOption, raidFilterOptions } from "./filter-options";
-import { futuresMessages } from "./futures-messages";
 
 export const futureOpinionSwitchId = "future-hide-recruitment-opinions";
 const pickupSwitchId = "future-only-pickups";

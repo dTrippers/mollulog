@@ -1,26 +1,11 @@
 import { ArrowPathIcon, XCircleIcon } from "@heroicons/react/24/outline";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { defineMessages } from "~/lib/messages";
+import { messages } from "~/messages/raids/student-statistics-state";
 import { Button } from "../../primitives/Button";
 import { Skeleton } from "../../primitives/Skeleton";
 import { StatusNotice } from "../../primitives/StatusNotice";
 
 export type StudentStatisticsStateKind = "loading" | "empty" | "failed";
-
-const messages = defineMessages({
-  ko: {
-    loading: "불러오는 중",
-    empty: "편성된 총력전/대결전 정보가 없어요",
-    failed: "통계를 불러오지 못했어요",
-    retry: "다시 시도",
-  },
-  en: {
-    loading: "Loading",
-    empty: "No Total Assault or Grand Assault entries yet.",
-    failed: "Couldn't load the stats.",
-    retry: "Try again",
-  },
-});
 
 const legendSkeletonKeys = ["legend-1", "legend-2", "legend-3", "legend-4", "legend-5", "legend-6", "legend-7"];
 const rowSkeletonKeys = {

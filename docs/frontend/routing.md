@@ -144,8 +144,15 @@ language alternates and the English sitemap entries are gone.
 
 Text of a screen that exists in both languages:
 
-- Define it with `defineMessages` beside the component or route. A missing key or a different parameter list does not
-  compile. Write text with a value or a plural in it as a function.
+- It lives in `messages/<language>/<group>.json`, in the section of its component or route. `pnpm run messages` writes
+  `app/messages/<group>/<section>.ts` from it; import `messages` from there and never edit those files. Commit both.
+  `pnpm run lint` fails when they differ, and a key or parameter that one language lacks stops the script.
+- A text with a value uses ICU MessageFormat: `{name}`, `{count, number}` for thousands separators,
+  `{count, plural, one {# day} other {# days}}`, `{isOpen, select, true {Open} other {Closed}}`. It becomes a function
+  that takes one object: `t.daysLeft({ days })`. A language that has no use for a value writes
+  `{count, plural, other {…}}` around the text. In Korean, `{name}을(를)`, `{name}은(는)` and `{name}(으)로` get the
+  particle that fits the value.
+- `"@key"` beside a key holds a note for translators.
 - Components read the language with `useSiteLanguage()`. Loaders, `meta` (`metaSiteLanguage(matches)`), and pure functions
   take it as an argument. Never keep it in module state, because one Worker serves both languages at once.
 - Game terms come from `gameTerms` in `~/locales`. English terms are the ones the Global client uses.

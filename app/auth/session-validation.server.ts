@@ -4,8 +4,8 @@ import {
   sessionValidationSessionKey,
   sessionValidationStorage,
 } from "~/auth/authenticator.server";
-import { defineMessages } from "~/lib/messages";
 import { localizedPath, parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/account/session-expired";
 import { type AccountSessionState, getAccountSessionState } from "~/models/account-security";
 
 export const SESSION_VALIDATION_LEASE_MS = 15 * 60 * 1000;
@@ -49,11 +49,6 @@ function isLeaseFresh(lease: SessionLease | null, userId: number, now: number): 
   if (!lease || lease.userId !== userId) return false;
   return now >= lease.validatedAt && now - lease.validatedAt < SESSION_VALIDATION_LEASE_MS;
 }
-
-const messages = defineMessages({
-  ko: { unavailable: "일시적으로 로그인 상태를 확인할 수 없어요. 잠시 후 다시 시도해주세요." },
-  en: { unavailable: "We can't check your sign-in status right now. Please try again in a moment." },
-});
 
 function sessionValidationFailureResponse(request: Request): Response {
   const { language } = parseSiteAddress(new URL(request.url).pathname);

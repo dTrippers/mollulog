@@ -1,8 +1,8 @@
 import { ArrowPathIcon, CheckCircleIcon, ClockIcon } from "@heroicons/react/16/solid";
 import type { ElementType } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as contactMessages } from "~/messages/contact/contact";
 import type { FeedbackTicketStatus } from "~/models/feedback";
-import { contactMessages } from "./contact-messages";
 
 const statusPresentation = {
   waiting: { Icon: ClockIcon, className: "text-v2-fg-secondary" },

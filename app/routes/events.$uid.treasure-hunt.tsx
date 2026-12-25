@@ -1,6 +1,6 @@
 import { type LoaderFunctionArgs, type MetaFunction, redirect, useLoaderData } from "react-router";
 import { parseSiteAddress } from "~/lib/site-language";
-import { treasureHuntMessages } from "~/locales/event-shop-messages";
+import { messages as treasureHuntMessages } from "~/messages/event-minigames/treasure-hunt";
 import { getEventMetadata, getEventShopContentForMetadata } from "~/models/event-content";
 import { eventScreenMeta } from "./events.$uid._components/event-screen-meta";
 import { TreasureHuntScreen } from "./events.$uid._components/TreasureHuntScreen";

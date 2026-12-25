@@ -8,18 +8,13 @@ import { raidTypeToParam } from "~/domain/raid";
 import { type RaidPortalSeason, raidPortalSeasonState } from "~/domain/raid-portal";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatInstant } from "~/lib/date-time";
-import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { defenseTypeLocale } from "~/locales/ko";
+import { messages } from "~/messages/raids/raid-portal-parts";
 import { bossImageUrl } from "~/models/assets";
 import { formatHomeTimeChip } from "~/routes/_index._components/home-format";
-
-const messages = defineMessages({
-  ko: { unknownBoss: "보스 정보 확인 불가", forecast: "예상" },
-  en: { unknownBoss: "Unknown boss", forecast: "Est." },
-});
 
 type KnownDefense = keyof typeof defenseTypeLocale;
 
