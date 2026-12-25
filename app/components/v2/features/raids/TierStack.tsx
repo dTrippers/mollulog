@@ -4,8 +4,8 @@ import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 
 const messages = defineMessages({
-  ko: { weapon: "고유무기", myGrowth: "내 학생 성장도" },
-  en: { weapon: "Exclusive Weapon", myGrowth: "Your growth" },
+  ko: { weapon: "고유무기", myGrowth: "내 학생 성장도", myGrowthMark: "내 학생 성장도" },
+  en: { weapon: "Exclusive Weapon", myGrowth: "My Growth", myGrowthMark: "My growth" },
 });
 
 // A growth bucket's name: the exclusive weapon icon and its level, or the star tier.
@@ -70,7 +70,7 @@ export function TierStack({
             <span className={cn("size-1.5 rounded-sm", item.bucket.colorClassName)} aria-hidden="true" />
             <TierBucketLabel bucket={item.bucket} />
             <span className="ml-0.5 text-v2-fg-secondary">{formatShare(item.share)}</span>
-            {item.bucket.key === myBucket ? <span className="sr-only">{text.myGrowth}</span> : null}
+            {item.bucket.key === myBucket ? <span className="sr-only">{text.myGrowthMark}</span> : null}
           </span>
         ))}
       </span>

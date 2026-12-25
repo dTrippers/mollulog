@@ -50,6 +50,7 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
       priority: 0.8,
     },
     { path: "/events", lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
+    { path: "/raids", lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { path: "/utils/relationship", lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { path: "/utils/pyroxene", lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
     { path: "/utils/raidscore", lastmod: dayjs(), changefreq: "daily", priority: 0.9 },
