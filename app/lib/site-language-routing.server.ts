@@ -1,4 +1,5 @@
-import { isKoreanOnlyFlow, parseSiteAddress } from "./site-language";
+import { isEnglishSiteOpen } from "./english-site";
+import { DEFAULT_SITE_LANGUAGE, isKoreanOnlyFlow, parseSiteAddress } from "./site-language";
 
 /** Addresses that programs call. They answer at exactly the address they were given. */
 const NON_PAGE_PATH = /^\/(?:api|auth|internal|oauth|v1)\//;
@@ -24,7 +25,8 @@ export function createTrailingSlashResponse(request: Request): Response | null {
 /**
  * Answers a request for the English address of a flow that only runs under its Korean one, and returns null for every
  * other request, which then goes to the request handler of its language. A page that is only waiting for its English
- * text is not redirected: it renders with a notice.
+ * text is not redirected: it renders with a notice. While the English site is closed, every English address leads to the
+ * Korean one.
  */
 export function createKoreanOnlyFlowResponse(request: Request): Response | null {
   // An action must run where it was sent.
@@ -33,7 +35,8 @@ export function createKoreanOnlyFlowResponse(request: Request): Response | null 
   const { language, sitePath } = parseSiteAddress(url.pathname);
   const isDataRequest = sitePath.endsWith(".data");
   const pagePath = isDataRequest ? dataRequestPagePath(sitePath) : sitePath;
-  if (!isKoreanOnlyFlow(pagePath, language)) return null;
+  if (language === DEFAULT_SITE_LANGUAGE) return null;
+  if (isEnglishSiteOpen() && !isKoreanOnlyFlow(pagePath, language)) return null;
 
   return redirectToKorean(`${url.origin}${pagePath}${pageSearch(url, isDataRequest)}`, isDataRequest);
 }
