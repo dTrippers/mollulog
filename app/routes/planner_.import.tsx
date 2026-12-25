@@ -80,6 +80,8 @@ type GuestImportSource = {
   conflictSource?: "pyroxene" | "eventShops";
   conflictBaseEnvelope?: GuestPlannerEnvelope;
   conflictResolutionSections?: GuestPlannerSection[];
+  /** Event shops whose account plan was not read. They could not be chosen, so an import never removes them. */
+  uncomparedEventShopUids?: ReadonlySet<string>;
   conflictDeletionCount?: number;
   conflictDeletionLabels?: string[];
 };
@@ -487,6 +489,23 @@ export function withComparedEventShopSelections(
   );
 }
 
+/** Marks the event shops of each source whose account plan has not been compared, so that an import keeps them. */
+export function withUncomparedEventShops<T extends GuestImportSource>(
+  sources: readonly T[],
+  comparedShopStateUids: ReadonlySet<string>,
+): T[] {
+  return sources.map((source) => ({
+    ...source,
+    uncomparedEventShopUids: new Set(
+      Object.keys(source.envelope.document.eventShops).filter((uid) => !comparedShopStateUids.has(uid)),
+    ),
+  }));
+}
+
+function isKeptByImport(source: GuestImportSource, item: GuestPlannerItemReference): boolean {
+  return item.type === "eventShop" && source.uncomparedEventShopUids?.has(item.key) === true;
+}
+
 function initialSelections(
   sources: readonly GuestImportSource[],
   account: Parameters<typeof initialSelection>[1],
@@ -559,7 +578,9 @@ export function countUnselectedItemsToCleanup(
       const selected = selectedBySection[section];
       if (selected.length === 0) continue;
       const selectedKeys = new Set(selected.map(({ type, key }) => `${type}\u0000${key}`));
-      count += allBySection[section].filter(({ type, key }) => !selectedKeys.has(`${type}\u0000${key}`)).length;
+      count += allBySection[section].filter(
+        (item) => !selectedKeys.has(`${item.type}\u0000${item.key}`) && !isKeptByImport(source, item),
+      ).length;
     }
     // Conflict tombstones are explicitly shown as items that are removed after a successful save.
     count += source.conflictDeletionCount ?? 0;
@@ -710,7 +731,7 @@ export function applyGuestPlannerImportCleanup(
   let envelope = current;
   let deletedCount = 0;
   for (const source of submitted) {
-    const items = cleanupItems[source.id] ?? [];
+    const items = (cleanupItems[source.id] ?? []).filter((item) => !isKeptByImport(source, item));
     if (source.kind === "current") {
       const before = envelope;
       envelope = clearGuestPlannerItemsIfUnchanged(envelope, source.envelope, items);
@@ -1195,8 +1216,12 @@ export default function UnifiedGuestPlannerImportPage() {
     (count, source) => count + countSelection(effectiveSelectionBySource[source.id] ?? emptySelection()),
     0,
   );
+  const importSources = withUncomparedEventShops(sources, comparedShopStateUids);
   const unselectedCleanupCount = countUnselectedItemsToCleanup(
-    sources.map((source) => ({ ...source, selection: effectiveSelectionBySource[source.id] ?? emptySelection() })),
+    importSources.map((source) => ({
+      ...source,
+      selection: effectiveSelectionBySource[source.id] ?? emptySelection(),
+    })),
   );
   const isSubmitting = fetcher.state !== "idle";
   const failedLabels = fetcher.data?.failedLabels ?? [];
@@ -1239,7 +1264,7 @@ export default function UnifiedGuestPlannerImportPage() {
   };
 
   const submit = () => {
-    submittedSources.current = sources;
+    submittedSources.current = importSources;
     setCleanupOutcome(null);
     const bodySources = sources.map((source) => ({
       id: source.id,

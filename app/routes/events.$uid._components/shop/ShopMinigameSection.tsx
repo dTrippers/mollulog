@@ -751,7 +751,7 @@ function RoadPuzzleCard({ plan, config }: { plan: EventShopPlanContext; config: 
       {roadPuzzle.rounds.every((round) => round.rewards.length === 0) ? (
         <StatusNotice tone="neutral">{roadPuzzleLocale.rewardDataMissing}</StatusNotice>
       ) : (
-        <p className="text-xs text-v2-fg-tertiary">완성 보상 3회분만 “최종 획득 재화”에 더해요. 경로 보상은 빠져요.</p>
+        <p className="text-xs text-v2-fg-tertiary">선택한 회차의 완성 보상만 “최종 획득 재화”에 더해요. 경로 보상은 빠져요.</p>
       )}
     </MinigameCard>
   );

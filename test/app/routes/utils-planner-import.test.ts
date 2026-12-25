@@ -53,6 +53,7 @@ import {
   MAX_GUEST_PLANNER_IMPORT_REQUEST_BYTES,
   ResourceConflictComparison,
   withComparedEventShopSelections,
+  withUncomparedEventShops,
 } from "~/routes/planner_.import";
 
 const env = {} as Env;
@@ -996,5 +997,51 @@ describe("withComparedEventShopSelections", () => {
         current: { ...selection, eventShopUids: [] },
       });
     }
+  });
+});
+
+describe("event shops whose account plan was not read", () => {
+  function sourceWithShops() {
+    const envelope = createEmptyGuestPlanner("dataset");
+    const state = {} as (typeof envelope.document.eventShops)[string];
+    envelope.document.eventShops = { "shop-1": state, "shop-2": state, "shop-3": state };
+    return {
+      id: "current",
+      label: "비로그인 시 등록한 값",
+      kind: "current" as const,
+      envelope,
+      selection: {
+        resources: false,
+        options: false,
+        recordUids: [],
+        sourceKeys: [],
+        eventUids: [],
+        eventShopUids: ["shop-1"],
+        favorites: [],
+        ap: false,
+      },
+    };
+  }
+  const cleanupItems = {
+    current: ["shop-1", "shop-2", "shop-3"].map((key) => ({ type: "eventShop" as const, key })),
+  };
+
+  it("stay in the browser and out of the count when another shop is imported", () => {
+    // shop-2 was compared and left unselected; shop-3 could not be compared, so it could not be chosen either.
+    const [source] = withUncomparedEventShops([sourceWithShops()], new Set(["shop-1", "shop-2"]));
+
+    expect(countUnselectedItemsToCleanup([source])).toBe(1);
+    const { envelope, deletedCount } = applyGuestPlannerImportCleanup(source.envelope, [source], cleanupItems, true);
+    expect(Object.keys(envelope.document.eventShops)).toEqual(["shop-3"]);
+    expect(deletedCount).toBe(2);
+  });
+
+  it("are removed with the rest once every account plan was read", () => {
+    const [source] = withUncomparedEventShops([sourceWithShops()], new Set(["shop-1", "shop-2", "shop-3"]));
+
+    expect(countUnselectedItemsToCleanup([source])).toBe(2);
+    const { envelope, deletedCount } = applyGuestPlannerImportCleanup(source.envelope, [source], cleanupItems, true);
+    expect(envelope.document.eventShops).toEqual({});
+    expect(deletedCount).toBe(3);
   });
 });
