@@ -6,6 +6,7 @@ const raidRows = [
   { uid: "raid-elimination", contentType: "raid", endAt: null },
   { uid: "raid-unlimit", contentType: "raid", endAt: null },
   { uid: "raid-allied", contentType: "raid", endAt: null },
+  { uid: "summer-event", contentType: "event", endAt: null },
 ];
 const seasonPages = new Map([
   ["raid-total-assault", { raidType: "total_assault", seasonIndex: 80 }],
@@ -77,6 +78,7 @@ describe("sitemap loader", () => {
       "/story/group",
       "/futures",
       "/events",
+      "/events/summer-event",
       "/raids/total-assault/80",
       "/raids/grand-assault/36",
       "/raids/unlimit/29",

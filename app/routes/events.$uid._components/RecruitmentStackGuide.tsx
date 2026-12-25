@@ -3,7 +3,9 @@ import { type ReactNode, useId, useState } from "react";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { RangeSlider } from "~/components/v2/primitives/RangeSlider";
 import { Switch } from "~/components/v2/primitives/Switch";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { RECRUITMENT_STACK_GUIDE_ANCHOR } from "~/domain/recruitment-notice";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 
 // The copy follows the official notices for this event only. See RECRUITMENT_STACK_GUIDE_EVENT_UID.
@@ -14,23 +16,80 @@ const STAR3_PULL = 100;
 const PICKUP_PULL = 200;
 const DEFAULT_USED = 150;
 
-const FAQ = [
-  {
-    question: "무료 모집에서 쌓인 특별 스택도 페스 모집으로 이어지나요?",
-    answer:
+const messages = defineMessages({
+  ko: {
+    title: "무료 모집 횟수와 특별 스택 안내",
+    headline: "남은 무료 모집 횟수는 사라져도",
+    headlineAccent: "특별 스택은 페스 모집으로 이어져요",
+    sliderLabel: "사용한 무료 모집 횟수",
+    pullUnit: "회",
+    pickedAtStar3: "특별 스택 100에서 픽업 학생이 나온 경우",
+    summary: (freeLeft: number, stack: number) =>
+      `11/17 10:59까지 남은 무료 모집 횟수 ${freeLeft}회, 특별 스택 ${stack}이에요. 11/17 11:00부터 남은 무료 모집 횟수는 사라지고, 특별 스택 ${stack}은 페스 모집으로 이어져요.`,
+    uniquePickup: "특별 픽업 모집",
+    uniquePickupUntil: "11/17 10:59까지",
+    fes: "페스 모집",
+    fesFrom: "11/17 11:00부터",
+    freeLeft: "남은 무료 모집 횟수",
+    disappears: "사라져요",
+    uniqueStack: "특별 스택",
+    carriesOver: "이어져요",
+    resetAtPickup: "특별 스택 200에서 픽업 학생을 뽑아 0이 됐어요.",
+    resetAtStar3: "특별 스택 100에서 픽업 학생을 뽑아 0부터 다시 쌓였어요.",
+    resetNote: "도중에 픽업 학생을 뽑으면 0부터 다시 쌓여요.",
+    rulesTitle: "특별 스택 규칙",
+    rulePerPull: "픽업 학생이 나오지 않은 모집 1회마다 1씩 쌓여요.",
+    rulePickup: "픽업 학생을 뽑으면 0부터 다시 쌓여요.",
+    ruleStar3: "100이 되면 ★3 확정, 그중 픽업 확률 50%예요.",
+    ruleGuaranteed: "200이 되면 픽업 학생을 확정으로 뽑아요.",
+    faqTitle: "자주 묻는 질문",
+    carryQuestion: "무료 모집에서 쌓인 특별 스택도 페스 모집으로 이어지나요?",
+    carryAnswer:
       "네. 무료 모집이든 청휘석 모집이든 특별 스택은 똑같이 쌓이고, 11/17 페스 모집으로 이어져요. 11/17 11:00에 사라지는 건 남은 무료 모집 횟수뿐이에요.",
-  },
-  {
-    question: "특별 스택이 190인데 무료 모집 기간이 끝나면 어떻게 되나요?",
-    answer:
+    endQuestion: "특별 스택이 190인데 무료 모집 기간이 끝나면 어떻게 되나요?",
+    endAnswer:
       "특별 스택 190은 페스 모집으로 그대로 이어져요. 페스 모집에서 10회 더 모집해 특별 스택이 200이 되면 픽업 학생을 확정으로 뽑아요.",
-  },
-  {
-    question: "무료 모집 횟수는 언제 얼마나 받나요?",
-    answer:
+    scheduleQuestion: "무료 모집 횟수는 언제 얼마나 받나요?",
+    scheduleAnswer:
       "11/10에 110회, 11/11~11/13에는 매일 10회, 11/14~11/16에는 매일 20회를 받아 모두 200회예요. 늦게 접속해도 지나간 날 분까지 모두 받아요.",
   },
-] as const;
+  en: {
+    title: "Free Pulls and Unique Recruitment Charges",
+    headline: "Unused free pulls disappear, but",
+    headlineAccent: "Unique Recruitment Charges carry over to Fest",
+    sliderLabel: "Free pulls used",
+    pullUnit: "",
+    pickedAtStar3: "If the Pick-Up student appears at 100 Charges",
+    summary: (freeLeft: number, stack: number) =>
+      `Until 11/17 10:59, free pulls left: ${freeLeft}, Unique Recruitment Charges: ${stack}. From 11/17 11:00, unused free pulls disappear, and Unique Recruitment Charges (${stack}) carry over to Fest Recruitment.`,
+    uniquePickup: "Unique Pick-Up Recruitment",
+    uniquePickupUntil: "Until 11/17 10:59",
+    fes: "Fest Recruitment",
+    fesFrom: "From 11/17 11:00",
+    freeLeft: "Free Pulls Left",
+    disappears: "Gone",
+    uniqueStack: "Unique Recruitment Charges",
+    carriesOver: "Carried over",
+    resetAtPickup: "You got the Pick-Up student at 200 Charges, so the count returned to 0.",
+    resetAtStar3: "You got the Pick-Up student at 100 Charges, so the count started again from 0.",
+    resetNote: "If you get the Pick-Up student along the way, the count starts again from 0.",
+    rulesTitle: "Unique Recruitment Charge Rules",
+    rulePerPull: "You gain 1 Charge for each pull without the Pick-Up student.",
+    rulePickup: "When you get the Pick-Up student, the count starts again from 0.",
+    ruleStar3: "At 100, a ★3 student is guaranteed, with a 50% chance of the Pick-Up student.",
+    ruleGuaranteed: "At 200, the Pick-Up student is guaranteed.",
+    faqTitle: "FAQ",
+    carryQuestion: "Do the Charges from free pulls also carry over to Fest Recruitment?",
+    carryAnswer:
+      "Yes. Free pulls and Pyroxene pulls add Unique Recruitment Charges the same way, and they carry over to the Fest Recruitment on 11/17. Only the unused free pulls disappear at 11/17 11:00.",
+    endQuestion: "What if the free pull period ends while I have 190 Unique Recruitment Charges?",
+    endAnswer:
+      "All 190 carry over to Fest Recruitment. Make 10 more pulls there to reach 200, and the Pick-Up student is guaranteed.",
+    scheduleQuestion: "When do I get the free pulls, and how many?",
+    scheduleAnswer:
+      "110 on 11/10, 10 a day from 11/11 to 11/13, and 20 a day from 11/14 to 11/16, for 200 in total. If you sign in late, you still receive the pulls from the days you missed.",
+  },
+});
 
 // The example starts from 0 stacks. Without the stack-100 pickup it assumes no pickup until the guaranteed stack 200.
 function stackAfter(used: number, pickedAtStar3: boolean): number {
@@ -39,6 +98,12 @@ function stackAfter(used: number, pickedAtStar3: boolean): number {
 }
 
 export function RecruitmentStackGuide() {
+  const text = messages[useSiteLanguage()];
+  const faq = [
+    { question: text.carryQuestion, answer: text.carryAnswer },
+    { question: text.endQuestion, answer: text.endAnswer },
+    { question: text.scheduleQuestion, answer: text.scheduleAnswer },
+  ];
   const [open, setOpen] = useState(true);
   const [used, setUsed] = useState(DEFAULT_USED);
   const [pickedAtStar3, setPickedAtStar3] = useState(false);
@@ -70,7 +135,7 @@ export function RecruitmentStackGuide() {
             v2FocusRing,
           )}
         >
-          무료 모집 횟수와 특별 스택 안내
+          {text.title}
           <ChevronDownIcon
             className={cn(
               "size-4 shrink-0 text-v2-fg-tertiary motion-safe:transition-transform duration-v2-base ease-v2-standard",
@@ -85,18 +150,18 @@ export function RecruitmentStackGuide() {
         <div id={bodyId} className="grid gap-6 px-3 pt-1 pb-4 md:grid-cols-2 md:gap-8">
           <div className="flex min-w-0 flex-col">
             <p className="text-[0.9375rem] leading-snug font-bold tracking-[-0.2px] text-v2-fg">
-              남은 무료 모집 횟수는 사라져도
+              {text.headline}
               <br />
-              <span className="text-v2-accent">특별 스택은 페스 모집으로 이어져요</span>
+              <span className="text-v2-accent">{text.headlineAccent}</span>
             </p>
 
             <RangeSlider
-              label="사용한 무료 모집 횟수"
+              label={text.sliderLabel}
               value={used}
               min={0}
               max={FREE_PULLS}
               step={FREE_PULL_STEP}
-              valueSuffix="회"
+              valueSuffix={text.pullUnit}
               layout="stacked"
               className="[--v2-range-track:var(--v2-switch-off)]"
               onChange={setUsed}
@@ -107,57 +172,53 @@ export function RecruitmentStackGuide() {
                 layout="inline"
                 checked={pickedAtStar3}
                 onCheckedChange={setPickedAtStar3}
-                label="특별 스택 100에서 픽업 학생이 나온 경우"
+                label={text.pickedAtStar3}
               />
             </div>
 
             <p className="sr-only" aria-live="polite">
-              {`11/17 10:59까지 남은 무료 모집 횟수 ${freeLeft}회, 특별 스택 ${stack}이에요. 11/17 11:00부터 남은 무료 모집 횟수는 사라지고, 특별 스택 ${stack}은 페스 모집으로 이어져요.`}
+              {text.summary(freeLeft, stack)}
             </p>
             <div aria-hidden="true" className="mt-3 grid grid-cols-2">
-              <PeriodHeader title="특별 픽업 모집" detail="11/17 10:59까지" />
-              <PeriodHeader title="페스 모집" detail="11/17 11:00부터" className="pl-4" />
+              <PeriodHeader title={text.uniquePickup} detail={text.uniquePickupUntil} />
+              <PeriodHeader title={text.fes} detail={text.fesFrom} className="pl-4" />
 
-              <RowCaption>남은 무료 모집 횟수</RowCaption>
+              <RowCaption>{text.freeLeft}</RowCaption>
               <Band tone="danger">
-                <Amount value={freeLeft} unit="회" tone="neutral" />
-                <Amount value={0} unit="회" note="사라져요" tone="danger" />
+                <Amount value={freeLeft} unit={text.pullUnit} tone="neutral" />
+                <Amount value={0} unit={text.pullUnit} note={text.disappears} tone="danger" />
               </Band>
 
-              <RowCaption>특별 스택</RowCaption>
+              <RowCaption>{text.uniqueStack}</RowCaption>
               <Band tone="accent">
                 <Amount value={stack} tone="accent" />
-                <Amount value={stack} note="이어져요" tone="accent" />
+                <Amount value={stack} note={text.carriesOver} tone="accent" />
               </Band>
               <p className="col-span-2 min-h-4.5 px-2 pt-1 text-[0.6875rem] text-v2-fg-tertiary tabular-nums">
-                {reachedPickup
-                  ? "특별 스택 200에서 픽업 학생을 뽑아 0이 됐어요."
-                  : resetAtStar3
-                    ? "특별 스택 100에서 픽업 학생을 뽑아 0부터 다시 쌓였어요."
-                    : "도중에 픽업 학생을 뽑으면 0부터 다시 쌓여요."}
+                {reachedPickup ? text.resetAtPickup : resetAtStar3 ? text.resetAtStar3 : text.resetNote}
               </p>
             </div>
           </div>
 
           <div className="flex min-w-0 flex-col gap-6">
             <div>
-              <h4 className="text-xs font-semibold text-v2-fg-secondary">특별 스택 규칙</h4>
+              <h4 className="text-xs font-semibold text-v2-fg-secondary">{text.rulesTitle}</h4>
               <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 text-xs text-v2-fg-secondary">
-                <Rule label="+1">픽업 학생이 나오지 않은 모집 1회마다 1씩 쌓여요.</Rule>
-                <Rule label="0">픽업 학생을 뽑으면 0부터 다시 쌓여요.</Rule>
+                <Rule label="+1">{text.rulePerPull}</Rule>
+                <Rule label="0">{text.rulePickup}</Rule>
                 <Rule label="100" reached={reachedStar3}>
-                  100이 되면 ★3 확정, 그중 픽업 확률 50%예요.
+                  {text.ruleStar3}
                 </Rule>
                 <Rule label="200" reached={reachedPickup}>
-                  200이 되면 픽업 학생을 확정으로 뽑아요.
+                  {text.ruleGuaranteed}
                 </Rule>
               </dl>
             </div>
 
             <div>
-              <h4 className="text-xs font-semibold text-v2-fg-secondary">자주 묻는 질문</h4>
+              <h4 className="text-xs font-semibold text-v2-fg-secondary">{text.faqTitle}</h4>
               <div className="mt-1 -mx-2 flex flex-col">
-                {FAQ.map(({ question, answer }) => (
+                {faq.map(({ question, answer }) => (
                   <details key={question} className="group">
                     <summary
                       className={cn(

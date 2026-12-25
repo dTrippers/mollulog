@@ -4,6 +4,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { SiteLanguageProvider } from "~/contexts/SiteLanguageContext";
 import type { CallChargeDrawResult } from "~/domain/recruitment-call-charge-simulation";
 import type { RecruitmentRuleSet } from "~/domain/recruitment-cost";
 import type { RecruitmentStacks } from "~/domain/recruitment-simulation";
@@ -41,6 +42,7 @@ jest.mock("~/components/v2/layout", () => {
 });
 // The route file also holds the loader, which reads the session and the planner on the server.
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
+jest.mock("~/views/event-detail-english", () => ({ readEnglishSimulator: jest.fn() }));
 jest.mock("~/models/pyroxene-planner", () => ({ getLatestPyroxeneOwnedResource: jest.fn() }));
 jest.mock("~/lib/observability.server", () => ({ getLogger: jest.fn() }));
 jest.mock("~/models/forecast-release-dates.server", () => ({
@@ -440,5 +442,44 @@ describe("event recruitment simulator screen", () => {
 
     expect(spy).toHaveBeenCalled();
     expect(() => jest.advanceTimersByTime(3000)).not.toThrow();
+  });
+});
+
+describe("event recruitment simulator screen in English", () => {
+  const spoken = () =>
+    Array.from(document.querySelectorAll("[aria-label], [alt], [placeholder], [title]"), (element) =>
+      ["aria-label", "alt", "placeholder", "title"].map((name) => element.getAttribute(name) ?? "").join(" "),
+    ).join(" ");
+
+  it("writes no Korean before a run, after it, and in its dialogs", () => {
+    mockSnapshot = snapshot([student("kisaki", "Kisaki (Swimsuit)"), student("shun", "Shun (Swimsuit)")]);
+    mockDraw = (args) =>
+      draw(
+        args,
+        Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, { student: { ...filler, name: "Filler" } }])),
+      );
+    render(
+      <SiteLanguageProvider value="en">
+        <EventRecruitmentSimulator />
+      </SiteLanguageProvider>,
+    );
+    const expectEnglish = () => expect(`${document.body.textContent} ${spoken()}`).not.toMatch(/[가-힣]/);
+    expectEnglish();
+
+    fireEvent.click(within(bar()).getByRole("button", { name: "10 pulls" }));
+    settle();
+    expect(within(bar()).getByText("10 pulls", { selector: "b" })).toBeTruthy();
+    expectEnglish();
+
+    fireEvent.click(screen.getByRole("button", { name: "About Recruitment Charge" }));
+    expectEnglish();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Other students" }));
+    expectEnglish();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    fireEvent.click(within(bar()).getByRole("button", { name: "Reset" }));
+    expectEnglish();
   });
 });

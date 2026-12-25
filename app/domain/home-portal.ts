@@ -54,7 +54,8 @@ export function isHomeShopAvailable(
   );
 }
 
-const entryPointLabels = defineMessages({
+/** The names of an event's screens, also used by the tabs of the event page. */
+export const entryPointLabels = defineMessages({
   ko: {
     shop: "상점 계산기",
     simulator: "모집 시뮬레이션",
