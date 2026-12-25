@@ -358,6 +358,11 @@ const migratedRouteFiles: string[] = [
   "routes/utils.raidscore._components/CalculatorParts.tsx",
   "routes/utils.raidscore._components/ScoreToTimeCalculator.tsx",
   "routes/utils.raidscore._components/TimeToScoreCalculator.tsx",
+  "routes/notifications.tsx",
+  "routes/notifications._components/NotificationConnectionPanel.tsx",
+  "routes/notifications._components/NotificationGroups.tsx",
+  "routes/notifications._components/notification-autosave.ts",
+  "routes/notifications._components/useNotificationAutosave.ts",
 ];
 // Allowed exceptions: the file, the line pattern, and the reason.
 const v2GuardExceptions: { file: string; pattern: RegExp; reason: string }[] = [
@@ -365,6 +370,11 @@ const v2GuardExceptions: { file: string; pattern: RegExp; reason: string }[] = [
     file: "routes/timelines.$uid.tsx",
     pattern: /"~\/components\/features\/walkthrough-timeline\/useWalkthroughViewerWindow"/,
     reason: "The timeline viewer window stays on the 1.x viewer until MLLG-73 redesigns it.",
+  },
+  {
+    file: "routes/notifications._components/NotificationConnectionPanel.tsx",
+    pattern: /color="#5865F2"/,
+    reason: "The Discord logo keeps the brand color of the Discord guidelines, which no token expresses.",
   },
 ];
 
