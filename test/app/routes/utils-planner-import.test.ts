@@ -1044,4 +1044,67 @@ describe("event shops whose account plan was not read", () => {
     expect(envelope.document.eventShops).toEqual({});
     expect(deletedCount).toBe(3);
   });
+
+  it("stay in an older version's conflict that also deletes a plan", () => {
+    const state = {} as (typeof envelope.document.eventShops)[string];
+    const eventShops = createEmptyGuestEventShopPlanner();
+    eventShops.data.plans = Object.fromEntries(
+      ["shop-1", "shop-3"].map((shopStateUid) => [shopStateUid, { timelineUid: "timeline", shopStateUid, state }]),
+    );
+    const conflict: GuestPlannerLegacyConflict = {
+      id: "conflict",
+      pyroxene: null,
+      eventShops,
+      keys: {
+        pyroxene: {
+          resources: false,
+          records: [],
+          options: false,
+          eventTrials: [],
+          favorites: [],
+          collectedSourceKeys: [],
+        },
+        eventShopUids: ["shop-1", "shop-3"],
+        removed: {
+          resources: false,
+          records: [],
+          eventTrials: [],
+          favorites: [],
+          collectedSourceKeys: [],
+          eventShopUids: ["shop-9"],
+        },
+      },
+    };
+    const envelope = createEmptyGuestPlanner("dataset");
+    envelope.legacyConflicts = [conflict];
+    const conflictEnvelope = createGuestPlannerConflictEnvelope(conflict, "eventShops");
+    if (!conflictEnvelope) throw new Error("Fixture conflict is missing.");
+    const [source] = withUncomparedEventShops(
+      [
+        {
+          id: "legacy",
+          label: "이전 버전 화면에서 저장한 값",
+          kind: "legacyConflict" as const,
+          envelope: conflictEnvelope,
+          legacyConflict: conflict,
+          conflictSource: "eventShops" as const,
+          conflictResolutionSections: ["eventShops" as const],
+          conflictDeletionCount: 1,
+        },
+      ],
+      new Set(["shop-1"]),
+    );
+
+    const cleanup = applyGuestPlannerImportCleanup(
+      envelope,
+      [source],
+      { legacy: ["shop-1", "shop-3"].map((key) => ({ type: "eventShop" as const, key })) },
+      true,
+    );
+    expect(cleanup.deletedCount).toBe(2);
+    const [left] = cleanup.envelope.legacyConflicts;
+    expect(Object.keys(left.eventShops?.data.plans ?? {})).toEqual(["shop-3"]);
+    expect(left.keys.eventShopUids).toEqual(["shop-3"]);
+    expect(left.keys.removed.eventShopUids).toEqual([]);
+  });
 });
