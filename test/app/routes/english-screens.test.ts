@@ -83,7 +83,7 @@ jest.mock("~/views/event-detail-english", () => ({}));
 
 const HANGUL = /[가-힣]/;
 
-// The account screens are titled, not indexed; account-screens-english.test.ts covers them.
+// The account screens are titled, not indexed; account-screens-english.test.ts and oauth.authorize-ui.test.tsx cover them.
 const ACCOUNT_SCREENS = [
   "/register",
   "/edit",
@@ -97,6 +97,7 @@ const ACCOUNT_SCREENS = [
   "/connect/import",
   "/connect/import/:draftUid",
   "/connect/export",
+  "/oauth/authorize",
   "/data-history",
 ];
 

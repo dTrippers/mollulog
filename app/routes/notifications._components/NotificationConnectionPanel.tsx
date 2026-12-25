@@ -5,8 +5,8 @@ import { Form } from "react-router";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { type DiscordNotificationNotice, discordConnectionStatusLabel } from "~/domain/discord-notification-view";
 import type { DiscordConnectionStatus } from "~/db/postgres/schema";
+import { type DiscordNotificationNotice, discordConnectionStatusLabel } from "~/domain/discord-notification-view";
 import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 
@@ -18,6 +18,7 @@ const messages = defineMessages({
     disconnect: "연결 해제",
     retry: "다시 시도",
     connect: "연결",
+    messageLanguage: "",
   },
   en: {
     unlinkConfirmation: "If you disconnect, you won't receive any notifications. Do you want to disconnect?",
@@ -26,6 +27,7 @@ const messages = defineMessages({
     disconnect: "Disconnect",
     retry: "Try again",
     connect: "Connect",
+    messageLanguage: "Discord messages are sent in Korean for now.",
   },
 });
 
@@ -125,6 +127,7 @@ export function NotificationConnectionPanel({ status, notice, error, busy }: Not
             <ConnectionAction status={status} busy={busy} />
           </div>
         </div>
+        {text.messageLanguage ? <p className="text-xs text-v2-fg-tertiary">{text.messageLanguage}</p> : null}
       </div>
     </section>
   );

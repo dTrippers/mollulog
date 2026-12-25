@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import {
   ENGLISH_SITE_PATHS,
-  isKoreanOnlyFlow,
   isSitePathReady,
   localizedPath,
   localizeSiteLinks,
@@ -116,6 +115,7 @@ describe("screens that exist in English", () => {
       "/@:username/raids/table",
       "/@:username/raids/:id",
       "/@:username/raids/:id/edit",
+      "/oauth/authorize",
       "/developers",
       "/developers/docs",
       "/developers/keys",
@@ -216,16 +216,6 @@ describe("screens that exist in English", () => {
   it("has every screen in Korean", () => {
     expect(isSitePathReady("/timelines", "ko")).toBe(true);
     expect(isSitePathReady("/", "ko")).toBe(true);
-  });
-});
-
-describe("flows that only run in Korean", () => {
-  it("names them exactly", () => {
-    expect(isKoreanOnlyFlow("/oauth/authorize", "en")).toBe(true);
-    expect(isKoreanOnlyFlow("/oauth/authorize", "ko")).toBe(false);
-    for (const path of ["/", "/raids", "/edit", "/register", "/unauthorized"]) {
-      expect(isKoreanOnlyFlow(path, "en")).toBe(false);
-    }
   });
 });
 

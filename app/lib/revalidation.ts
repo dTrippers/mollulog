@@ -1,5 +1,5 @@
 import type { ShouldRevalidateFunctionArgs } from "react-router";
-import { isKoreanOnlyFlow, parseSiteAddress } from "./site-language";
+import { parseSiteAddress } from "./site-language";
 
 // React Router reruns every loader on the page after any action, including background fetcher submissions such as the
 // event shop autosave that posts every 1.5 seconds. These helpers name the submissions whose results some loaders never
@@ -89,11 +89,4 @@ export function isCommunityFeedLoad({
     parseSiteAddress(nextUrl.pathname).sitePath === "/community" &&
     formMethod === undefined
   );
-}
-
-// The server redirects the English address of a Korean-only flow. The router skips the request when no loader of the next
-// page needs to run, so a navigation there always runs the root loader.
-export function isKoreanOnlyFlowNavigation({ nextUrl }: Pick<ShouldRevalidateFunctionArgs, "nextUrl">): boolean {
-  const { language, sitePath } = parseSiteAddress(nextUrl.pathname);
-  return isKoreanOnlyFlow(sitePath, language);
 }

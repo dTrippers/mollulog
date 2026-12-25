@@ -1,10 +1,11 @@
 import type { ActionFunctionArgs } from "react-router";
-import { getPreference, serializePreference, type Preference } from "~/auth/preference.server";
+import { getPreference, type Preference, serializePreference } from "~/auth/preference.server";
+import { normalizeDesktopNavigationExpandedGroups } from "~/domain/desktop-navigation-preference";
 import { normalizeMobileNavigationIds } from "~/domain/mobile-navigation";
 import { normalizeNavigationFavoriteIds } from "~/domain/navigation-favorites";
-import { normalizeDesktopNavigationExpandedGroups } from "~/domain/desktop-navigation-preference";
 import { addDismissedSiteBannerUid } from "~/domain/site-banner";
 import { normalizeTimeZone } from "~/lib/date-time";
+import { isSiteLanguage } from "~/lib/site-language";
 
 export async function action({ request, context }: ActionFunctionArgs) {
   const env = context.cloudflare.env;
@@ -52,6 +53,10 @@ export async function action({ request, context }: ActionFunctionArgs) {
             submittedPreference.dismissedSiteBannerUid,
           ),
     siteLanguageSettled: submittedPreference.siteLanguageSettled === true || currentPreference.siteLanguageSettled,
+    siteLanguage:
+      typeof submittedPreference.siteLanguage === "string" && isSiteLanguage(submittedPreference.siteLanguage)
+        ? submittedPreference.siteLanguage
+        : currentPreference.siteLanguage,
     timeZone:
       submittedPreference.timeZone === undefined
         ? currentPreference.timeZone

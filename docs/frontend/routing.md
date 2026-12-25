@@ -128,7 +128,9 @@ language alternates and the English sitemap entries are gone.
 - The English title of a menu or signed-in screen that is still in Korean is in `untranslated-page-title.tsx`, for both
   the heading and the browser tab. A title built from several elements wraps its text in `PageTitleText`, and the route's
   `meta` wraps its `title` in `pageDocumentTitle`. The `socialMeta` values and the canonical link stay Korean.
-- `KOREAN_ONLY_FLOW_PATHS` lists the few pages whose `/en` address redirects to the Korean one, with the reason for each.
+- `/oauth/authorize` is the one page that picks the language itself, because an application opens the same address for
+  everyone and the page is not indexed. It uses the language chosen in the settings popover, else the browser's first
+  one, and redirects to its English address.
 - Inside a page, `useAddressLanguage()` gives the language for a link the router does not build. Share a page with
   `shareableAddress`, which gives the Korean address of a page without English. `MarkdownContent` puts links of stored
   content that lead to the site under the language of the page.

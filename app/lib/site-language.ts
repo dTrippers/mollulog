@@ -9,6 +9,11 @@ export function isSiteLanguage(value: string): value is SiteLanguage {
   return SITE_LANGUAGES.includes(value as SiteLanguage);
 }
 
+/** Whether a language tag of a browser, such as `ko-KR`, is Korean. */
+export function isKoreanLanguageTag(tag: string): boolean {
+  return /^ko\b/i.test(tag);
+}
+
 /** The locale each language writes its numbers in. */
 export const NUMBER_LOCALES: Record<SiteLanguage, string> = { ko: "ko-KR", en: "en-US" };
 
@@ -85,6 +90,7 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/@:username/raids/table",
   "/@:username/raids/:id",
   "/@:username/raids/:id/edit",
+  "/oauth/authorize",
   "/developers",
   "/developers/docs",
   "/developers/keys",
@@ -98,12 +104,6 @@ const UNTRANSLATED_SITE_PATHS: ReadonlySet<string> = new Set(["/students/grading
 
 // The list holds path segments and parameter names only, so nothing in it needs escaping.
 const englishSitePath = new RegExp(`^(?:${ENGLISH_SITE_PATHS.join("|").replace(/:[^/|]+/g, "[^/]+")})$`);
-
-/**
- * Pages that are not menus and only work under their Korean address, so their English address leads there:
- * - `/oauth/authorize` is the consent page an application opens at one registered address, and it has no navigation.
- */
-const KOREAN_ONLY_FLOW_PATHS: ReadonlySet<string> = new Set(["/oauth/authorize"]);
 
 export type SiteAddress = {
   language: SiteLanguage;
@@ -137,11 +137,6 @@ export function isSitePathReady(sitePath: string, language: SiteLanguage): boole
   // A browser may send the at sign of a user's address encoded.
   const path = withoutTrailingSlash(sitePath).replace(/^\/%40/i, "/@");
   return englishSitePath.test(path) && !UNTRANSLATED_SITE_PATHS.has(path);
-}
-
-/** Whether an address of another language leads to the Korean address of the same flow. */
-export function isKoreanOnlyFlow(sitePath: string, language: SiteLanguage): boolean {
-  return language !== DEFAULT_SITE_LANGUAGE && KOREAN_ONLY_FLOW_PATHS.has(withoutTrailingSlash(sitePath));
 }
 
 /**

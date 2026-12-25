@@ -219,7 +219,7 @@ describe("English hint", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]);
 
     expect(screen.queryByText(HINT_TEXT)).toBeNull();
-    expect(mockSubmitPreference).toHaveBeenCalledWith({ siteLanguageSettled: true });
+    expect(mockSubmitPreference).toHaveBeenCalledWith({ siteLanguageSettled: true, siteLanguage: "ko" });
   });
 
   it("gives way to the open mobile search", () => {
@@ -252,7 +252,7 @@ describe("useSiteLanguageChoice", () => {
     act(() => result.current.handleLanguageLinkClick(event as never));
     await act(async () => undefined);
     expect(event.preventDefault).toHaveBeenCalled();
-    expect(submit).toHaveBeenCalledWith({ siteLanguageSettled: true });
+    expect(submit).toHaveBeenCalledWith({ siteLanguageSettled: true, siteLanguage: "en" });
     expect(openAddress).not.toHaveBeenCalled();
 
     await act(async () => finishSave());
@@ -279,17 +279,25 @@ describe("useSiteLanguageChoice", () => {
     expect(openAddress).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves the link to the browser for a new tab and once the language is settled", () => {
-    const submit = jest.fn(() => Promise.resolve());
+  it("leaves the link to the browser for a new tab and for the current language once it is settled", () => {
+    const submit = jest.fn((_preference: unknown) => Promise.resolve());
     const { result } = renderHook(() => useSiteLanguageChoice(false, { submit }), { wrapper });
     const newTab = linkClick({ metaKey: true });
     act(() => result.current.handleLanguageLinkClick(newTab as never));
     expect(newTab.preventDefault).not.toHaveBeenCalled();
     expect(submit).toHaveBeenCalledTimes(1);
 
-    const later = linkClick();
-    act(() => result.current.handleLanguageLinkClick(later as never));
-    expect(later.preventDefault).not.toHaveBeenCalled();
+    const current = linkClick({ currentTarget: { href: "https://mollulog.net/students" } });
+    act(() => result.current.handleLanguageLinkClick(current as never));
+    expect(current.preventDefault).not.toHaveBeenCalled();
     expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a language chosen after the first choice", () => {
+    const submit = jest.fn((_preference: unknown) => Promise.resolve());
+    const { result } = renderHook(() => useSiteLanguageChoice(true, { submit, openAddress: jest.fn() }), { wrapper });
+
+    act(() => result.current.handleLanguageLinkClick(linkClick() as never));
+    expect(submit).toHaveBeenCalledWith({ siteLanguageSettled: true, siteLanguage: "en" });
   });
 });

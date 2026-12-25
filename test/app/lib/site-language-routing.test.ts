@@ -1,56 +1,15 @@
 import { describe, expect, it } from "@jest/globals";
-import { createKoreanOnlyFlowResponse, createTrailingSlashResponse } from "~/lib/site-language-routing.server";
+import { createClosedEnglishSiteResponse, createTrailingSlashResponse } from "~/lib/site-language-routing.server";
 
-function respond(path: string, init?: RequestInit) {
-  return createKoreanOnlyFlowResponse(new Request(`https://mollulog.net${path}`, init));
-}
-
-describe("the English address of a flow that only runs in Korean", () => {
-  it.each([
-    ["/en/oauth/authorize", "/oauth/authorize"],
-    ["/en/oauth/authorize/", "/oauth/authorize/"],
-    ["/en/oauth/authorize?client_id=a&state=b", "/oauth/authorize?client_id=a&state=b"],
-  ])("sends the document %s to its Korean address", (path, korean) => {
-    const response = respond(path);
-
-    expect(response?.status).toBe(302);
-    expect(response?.headers.get("Location")).toBe(`https://mollulog.net${korean}`);
-    expect(response?.headers.get("Cache-Control")).toBe("no-store");
-  });
-
-  it.each([
-    ["/en/oauth/authorize.data", "/oauth/authorize"],
-    ["/en/oauth/authorize/_.data", "/oauth/authorize/"],
-    ["/en/oauth/authorize.data?client_id=a&_routes=root%2Croutes%2Foauth.authorize", "/oauth/authorize?client_id=a"],
-  ])("makes the router load the Korean document for %s", (path, korean) => {
-    const response = respond(path);
-
-    expect(response?.status).toBe(204);
-    // An absolute address, because the router would put its basename before a path.
-    expect(response?.headers.get("X-Remix-Redirect")).toBe(`https://mollulog.net${korean}`);
-    expect(response?.headers.get("X-Remix-Status")).toBe("302");
-    expect(response?.headers.get("X-Remix-Reload-Document")).toBe("true");
-  });
-});
-
-describe("requests that go to the app", () => {
-  it.each([
-    ["the Korean flow", "/oauth/authorize"],
-    ["the English home page", "/en"],
-    ["a page without English", "/en/raids"],
-    ["the data of a page without English", "/en/raids.data"],
-    ["a ready page", "/en/students"],
-    ["the English registration", "/en/register"],
-    ["the route manifest", "/en/__manifest?paths=%2Fen%2Fstudents"],
-    ["an unknown path", "/en/nope"],
-    ["a longer path", "/en/oauth/authorize/other"],
-  ])("leaves %s alone", (_name, path) => {
-    expect(respond(path)).toBeNull();
-  });
-
-  it("runs a submission where it was sent", () => {
-    expect(respond("/en/oauth/authorize", { method: "POST" })).toBeNull();
-  });
+it.each([
+  "/",
+  "/en",
+  "/en/students",
+  "/en/community",
+  "/en/oauth/authorize?client_id=a",
+  "/en/nope",
+])("leaves %s to the app while the English site is open", (path) => {
+  expect(createClosedEnglishSiteResponse(new Request(`https://mollulog.net${path}`))).toBeNull();
 });
 
 describe("a page address that ends with a slash", () => {

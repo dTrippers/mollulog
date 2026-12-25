@@ -29,6 +29,17 @@ const USER_SCOPE_LABELS_IN_ENGLISH: Record<ApiScope, string> = {
   "students:write": "View and change recruited students",
 };
 
+// What each scope covers, on the page where a user allows an app.
+const USER_SCOPE_DESCRIPTIONS_IN_ENGLISH: Record<ApiScope, string> = {
+  profile: "Username · profile student",
+  "account:read": "Recruited students, owned resources and furniture",
+  "account:write": "Adding and removing recruited students, growth, Relationship Rank, owned resources and furniture",
+  "goals:read": "Student growth goals, Relationship Rank goals, gift plans",
+  "goals:write": "Student growth goals, Relationship Rank goals, gift plans",
+  "students:read": "Recruitment status, growth, Relationship Rank",
+  "students:write": "Adding and removing recruited students, growth, Relationship Rank",
+};
+
 type ScopeResource = ApiScopeResource["resource"];
 
 const SCOPE_RESOURCES_IN_ENGLISH: Record<
@@ -57,6 +68,8 @@ export type ApiScopeText = {
   names: ApiDeveloperScopeNames;
   /** What a user is told a scope allows. */
   userLabel: (scope: ApiScope) => string;
+  /** What a user is told a scope covers. */
+  userDescription: (scope: ApiScope) => string;
   /** The data a row of the permission table covers, and what is in it. */
   resource: (resource: ApiScopeResource) => { label: string; description: string };
 };
@@ -65,6 +78,7 @@ const apiScopeText: Record<SiteLanguage, ApiScopeText> = {
   ko: {
     names: KOREAN_SCOPE_NAMES,
     userLabel: (scope) => API_SCOPE_REGISTRY[scope].userLabel,
+    userDescription: (scope) => API_SCOPE_REGISTRY[scope].description,
     resource: ({ label, description }) => ({ label, description }),
   },
   en: {
@@ -73,6 +87,7 @@ const apiScopeText: Record<SiteLanguage, ApiScopeText> = {
       readWrite: (resource) => SCOPE_RESOURCES_IN_ENGLISH[resource].readWrite,
     },
     userLabel: (scope) => USER_SCOPE_LABELS_IN_ENGLISH[scope],
+    userDescription: (scope) => USER_SCOPE_DESCRIPTIONS_IN_ENGLISH[scope],
     resource: ({ resource }) => SCOPE_RESOURCES_IN_ENGLISH[resource],
   },
 };

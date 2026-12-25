@@ -8,11 +8,13 @@ import {
   XCircleIcon,
 } from "@heroicons/react/24/outline";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
-import { data, Form, Link, redirect, useActionData, useLoaderData } from "react-router";
+import { data, Form, Link, redirect, redirectDocument, useActionData, useLoaderData } from "react-router";
 import { getAuthenticator, sessionStorage } from "~/auth/authenticator.server";
+import { getPreference } from "~/auth/preference.server";
 import SenseiAvatar from "~/components/features/profile/SenseiAvatar";
 import { Button } from "~/components/v2/primitives/Button";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   API_SCOPE_REGISTRY,
   API_SCOPES,
@@ -21,7 +23,11 @@ import {
   normalizeApiScopes,
   withoutImpliedReadScopes,
 } from "~/domain/mollulog-api-spec";
-import { socialMeta } from "~/lib/seo";
+import { isEnglishSiteOpen } from "~/lib/english-site";
+import { defineMessages } from "~/lib/messages";
+import { metaSiteLanguage, socialMeta } from "~/lib/seo";
+import { isKoreanLanguageTag, localizedPath, parseSiteAddress } from "~/lib/site-language";
+import { getApiScopeText } from "~/locales/api-scope-messages";
 import {
   getActiveOAuthGrant,
   getOAuthApplicationForClient,
@@ -30,6 +36,57 @@ import {
   validateOAuthRedirectUri,
 } from "~/models/mollulog-oauth";
 import { getSenseiById, type Sensei } from "~/models/sensei";
+
+const messages = defineMessages({
+  ko: {
+    title: "몰루로그 계정으로 로그인",
+    beforeLogo: "",
+    afterLogo: "계정으로 로그인",
+    developer: "개발자",
+    redirectHost: "이동할 사이트",
+    requestedPermissions: "요청 권한",
+    alreadyAllowed: "이미 허용됨",
+    cancel: "취소",
+    allow: "허용하고 연결",
+    signIn: "로그인하고 계속",
+    invalidTitle: "연결할 수 없는 요청이에요",
+    invalidReasons: {
+      unknown_application: "애플리케이션 정보를 확인할 수 없어요.",
+      unregistered_redirect: "앱에 등록되지 않은 이동 주소예요.",
+      unverified_request: "요청을 확인할 수 없어요.",
+      changed_scopes: "요청한 권한이 변경됐어요. 다시 확인해주세요.",
+      changed_application: "앱 정보를 확인할 수 없어요.",
+    },
+    home: "몰루로그 홈",
+    inactiveTitle: "이 계정으로는 연결할 수 없어요",
+    back: "돌아가기",
+  },
+  en: {
+    title: "Sign in with MolluLog",
+    beforeLogo: "Sign in with",
+    afterLogo: "",
+    developer: "Developer",
+    redirectHost: "Redirects to",
+    requestedPermissions: "Requested permissions",
+    alreadyAllowed: "Already allowed",
+    cancel: "Cancel",
+    allow: "Allow and connect",
+    signIn: "Sign in and continue",
+    invalidTitle: "This request can't be connected",
+    invalidReasons: {
+      unknown_application: "Couldn't verify the application.",
+      unregistered_redirect: "The redirect address isn't registered for this app.",
+      unverified_request: "Couldn't verify the request.",
+      changed_scopes: "The requested permissions have changed. Please review them again.",
+      changed_application: "Couldn't verify the app.",
+    },
+    home: "MolluLog Home",
+    inactiveTitle: "This account can't be connected",
+    back: "Go back",
+  },
+});
+
+type InvalidReason = keyof (typeof messages)["ko"]["invalidReasons"];
 
 const oauthHeaders = {
   "Cache-Control": "private, no-store",
@@ -76,12 +133,13 @@ type ConsentScreenData = {
 
 type AuthorizeScreenData =
   | ConsentScreenData
-  | { kind: "invalid"; reason: string }
+  | { kind: "invalid"; reason: InvalidReason }
   | { kind: "inactive"; username: string | null; profileStudentId: string | null };
 
-export const meta: MetaFunction = ({ location }) => {
-  const title = "몰루로그 계정으로 로그인";
-  return [{ title }, ...socialMeta({ title, pathname: location.pathname })];
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const { title } = messages[language];
+  return [{ title }, ...socialMeta({ title, pathname: location.pathname, language })];
 };
 
 export const headers: HeadersFunction = ({ parentHeaders }) => {
@@ -170,7 +228,7 @@ async function resolveAuthorizationRequest(
   parameters: OAuthParameters,
   ctx?: ExecutionContext,
 ): Promise<
-  | { kind: "invalid"; reason: string }
+  | { kind: "invalid"; reason: InvalidReason }
   | { kind: "redirect_error"; redirectTo: string }
   | {
       kind: "valid";
@@ -181,11 +239,11 @@ async function resolveAuthorizationRequest(
     }
 > {
   if (!parameters.clientId || parameters.duplicateFields.includes("client_id")) {
-    return { kind: "invalid", reason: "애플리케이션 정보를 확인할 수 없어요." };
+    return { kind: "invalid", reason: "unknown_application" };
   }
 
   const client = await getOAuthApplicationForClient(env, parameters.clientId, { ctx });
-  if (!client) return { kind: "invalid", reason: "애플리케이션 정보를 확인할 수 없어요." };
+  if (!client) return { kind: "invalid", reason: "unknown_application" };
 
   const application: OAuthApplicationInfo = {
     id: client.application.id,
@@ -201,7 +259,7 @@ async function resolveAuthorizationRequest(
     parameters.duplicateFields.includes("redirect_uri") ||
     !applicationRedirectUriIsRegistered(client.application.redirectUris, redirectUri)
   ) {
-    return { kind: "invalid", reason: "앱에 등록되지 않은 이동 주소예요." };
+    return { kind: "invalid", reason: "unregistered_redirect" };
   }
 
   if (parameters.duplicateFields.length > 0) {
@@ -263,13 +321,30 @@ async function getCurrentSensei(
   return { sessionUserId: sessionSensei.id, sensei };
 }
 
-function invalidRequest(reason: string) {
+function invalidRequest(reason: InvalidReason) {
   return data<AuthorizeScreenData>({ kind: "invalid", reason }, { status: 400, headers: oauthHeaders });
+}
+
+/**
+ * An application opens one address for everyone, so this page finds the reader's language itself: the one they chose for
+ * the site, else the first one of their browser.
+ */
+async function prefersEnglish(env: Env, request: Request): Promise<boolean> {
+  if (!isEnglishSiteOpen()) return false;
+  const { siteLanguageSettled, siteLanguage } = await getPreference(env, request);
+  if (siteLanguageSettled) return siteLanguage === "en";
+  const [browserLanguage] = (request.headers.get("Accept-Language") ?? "").split(",");
+  return /^[a-z]/i.test(browserLanguage) && !isKoreanLanguageTag(browserLanguage);
 }
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;
-  const parameters = readOAuthParameters(new URL(request.url).searchParams);
+  const url = new URL(request.url);
+  if (parseSiteAddress(url.pathname).language === "ko" && (await prefersEnglish(env, request))) {
+    return redirectDocument(localizedPath(`${url.pathname}${url.search}`, "en"), { headers: oauthHeaders });
+  }
+
+  const parameters = readOAuthParameters(url.searchParams);
   const authorization = await resolveAuthorizationRequest(env, parameters, ctx);
   if (authorization.kind === "invalid") return data<AuthorizeScreenData>(authorization, { headers: oauthHeaders });
   if (authorization.kind === "redirect_error") return redirect(authorization.redirectTo, { headers: oauthHeaders });
@@ -383,7 +458,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
   try {
     form = await request.formData();
   } catch {
-    return invalidRequest("요청을 확인할 수 없어요.");
+    return invalidRequest("unverified_request");
   }
 
   const parameters = readOAuthParameters(form);
@@ -391,7 +466,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
   const decisionField = readField(form, "decision");
 
   if (decisionField.value === "deny" && !decisionField.duplicate) {
-    if (parameters.duplicateFields.length > 0) return invalidRequest("요청을 확인할 수 없어요.");
+    if (parameters.duplicateFields.length > 0) return invalidRequest("unverified_request");
     const authorization = await resolveAuthorizationRequest(env, parameters, ctx);
     if (authorization.kind === "invalid") {
       return data<AuthorizeScreenData>(authorization, { status: 400, headers: oauthHeaders });
@@ -407,7 +482,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
   const storage = sessionStorage(env);
   const session = await storage.getSession(request.headers.get("Cookie")).catch(() => null);
   if (!session) {
-    return invalidRequest("요청을 확인할 수 없어요.");
+    return invalidRequest("unverified_request");
   }
 
   const { sessionUserId, sensei } = await getCurrentSensei(env, request, ctx);
@@ -427,7 +502,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
     sessionUserId !== expectedUserId ||
     expectedFingerprint !== (await fingerprintParameters(parameters, sessionUserId, expectedScopes))
   ) {
-    return invalidRequest("요청을 확인할 수 없어요.");
+    return invalidRequest("unverified_request");
   }
 
   const authorization = await resolveAuthorizationRequest(env, parameters, ctx);
@@ -435,7 +510,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
     return data<AuthorizeScreenData>(authorization, { status: 400, headers: oauthHeaders });
   if (authorization.kind === "redirect_error") return redirect(authorization.redirectTo, { headers: oauthHeaders });
   if (normalizeApiScopes(authorization.scopes).join(" ") !== normalizeApiScopes(expectedScopes).join(" ")) {
-    return invalidRequest("요청한 권한이 변경됐어요. 다시 확인해주세요.");
+    return invalidRequest("changed_scopes");
   }
   if (!sensei?.active) {
     return data<AuthorizeScreenData>(
@@ -444,7 +519,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
     );
   }
   if (decisionField.duplicate || decisionField.value !== "allow") {
-    return invalidRequest("요청을 확인할 수 없어요.");
+    return invalidRequest("unverified_request");
   }
 
   try {
@@ -478,7 +553,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
       );
     }
     return data<AuthorizeScreenData>(
-      { kind: "invalid", reason: "앱 정보를 확인할 수 없어요." },
+      { kind: "invalid", reason: "changed_application" },
       { status: 400, headers: oauthHeaders },
     );
   }
@@ -498,6 +573,9 @@ export default function OAuthAuthorize() {
 
 function ConsentScreen({ data: screen }: { data: ConsentScreenData }) {
   const { showSignIn } = useSignIn();
+  const language = useSiteLanguage();
+  const text = messages[language];
+  const scopeText = getApiScopeText(language);
   const signedIn = screen.kind === "consent";
   const granted = new Set(screen.grantedScopes);
 
@@ -508,31 +586,30 @@ function ConsentScreen({ data: screen }: { data: ConsentScreenData }) {
         <section className="mt-4 rounded-lg bg-v2-surface p-4 md:p-5">
           <h2 className="break-words text-lg font-semibold">{screen.application.name}</h2>
           <dl className="mt-3 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-            <dt className="text-v2-fg-tertiary">개발자</dt>
+            <dt className="text-v2-fg-tertiary">{text.developer}</dt>
             <dd className="min-w-0 break-words">{screen.application.ownerUsername}</dd>
-            <dt className="text-v2-fg-tertiary">이동할 사이트</dt>
+            <dt className="text-v2-fg-tertiary">{text.redirectHost}</dt>
             <dd className="min-w-0 break-all">{screen.redirectHost}</dd>
           </dl>
 
-          <ul aria-label="요청 권한" className="mt-4 space-y-3 rounded-lg bg-v2-inset p-3.5">
+          <ul aria-label={text.requestedPermissions} className="mt-4 space-y-3 rounded-lg bg-v2-inset p-3.5">
             {withoutImpliedReadScopes(screen.scopes).map((scope) => {
               const wasGranted = granted.has(scope);
-              const definition = API_SCOPE_REGISTRY[scope];
               return (
                 <li key={scope} className="flex min-w-0 items-start gap-3">
                   <ScopeIcon scope={scope} />
                   <div className="min-w-0 flex-1">
                     <p className={`text-sm font-medium ${wasGranted ? "text-v2-fg-secondary" : "text-v2-fg"}`}>
-                      {definition.userLabel}
+                      {scopeText.userLabel(scope)}
                     </p>
                     <p className={`mt-0.5 text-xs ${wasGranted ? "text-v2-fg-secondary" : "text-v2-fg-tertiary"}`}>
-                      {definition.description}
+                      {scopeText.userDescription(scope)}
                     </p>
                   </div>
                   {wasGranted ? (
                     <>
                       <CheckIcon className="mt-0.5 size-4 shrink-0 text-v2-success" aria-hidden="true" />
-                      <span className="sr-only">이미 허용됨</span>
+                      <span className="sr-only">{text.alreadyAllowed}</span>
                     </>
                   ) : null}
                 </li>
@@ -543,7 +620,7 @@ function ConsentScreen({ data: screen }: { data: ConsentScreenData }) {
           <Form method="post" action="/oauth/authorize" className="mt-4 flex items-center gap-2 md:justify-end">
             <AuthorizationFields parameters={screen.parameters} csrfToken={screen.csrfToken} />
             <Button type="submit" name="decision" value="deny" variant="secondary" className="shrink-0">
-              취소
+              {text.cancel}
             </Button>
             {signedIn ? (
               <Button
@@ -553,11 +630,11 @@ function ConsentScreen({ data: screen }: { data: ConsentScreenData }) {
                 variant="primary"
                 className="min-w-0 flex-1 md:flex-none"
               >
-                허용하고 연결
+                {text.allow}
               </Button>
             ) : (
               <Button type="button" variant="primary" className="min-w-0 flex-1 md:flex-none" onClick={showSignIn}>
-                로그인하고 계속
+                {text.signIn}
               </Button>
             )}
           </Form>
@@ -587,13 +664,15 @@ function AuthorizationFields({ parameters, csrfToken }: { parameters: OAuthParam
 }
 
 function ConsentTopBar({ username, profileStudentId }: { username: string | null; profileStudentId: string | null }) {
+  const text = messages[useSiteLanguage()];
   return (
     <header className="flex min-h-8 items-center justify-between gap-3">
-      <h1 aria-label="몰루로그 계정으로 로그인" className="flex min-w-0 items-center gap-2 text-sm font-medium">
+      <h1 aria-label={text.title} className="flex min-w-0 items-center gap-2 text-sm font-medium">
         <span className="flex min-w-0 items-center gap-2" aria-hidden="true">
+          {text.beforeLogo ? <span className="whitespace-nowrap text-v2-fg-secondary">{text.beforeLogo}</span> : null}
           <img src="/mollulog-full-light.png" alt="" className="h-5 w-auto dark:hidden" />
           <img src="/mollulog-full-dark.png" alt="" className="hidden h-5 w-auto dark:block" />
-          <span className="whitespace-nowrap text-v2-fg-secondary">계정으로 로그인</span>
+          {text.afterLogo ? <span className="whitespace-nowrap text-v2-fg-secondary">{text.afterLogo}</span> : null}
         </span>
       </h1>
       {username ? (
@@ -622,7 +701,8 @@ function ScopeIcon({ scope }: { scope: ApiScope }) {
   return <Icon className="mt-0.5 size-5 shrink-0 text-v2-fg-secondary" aria-hidden="true" />;
 }
 
-function InvalidRequestScreen({ reason }: { reason: string }) {
+function InvalidRequestScreen({ reason }: { reason: InvalidReason }) {
+  const text = messages[useSiteLanguage()];
   return (
     <main className="min-h-dvh bg-v2-canvas px-4 pb-8 pt-8 text-v2-fg md:pt-[12vh]">
       <div className="mx-auto w-full max-w-md">
@@ -631,13 +711,13 @@ function InvalidRequestScreen({ reason }: { reason: string }) {
           <div className="flex items-start gap-2">
             <XCircleIcon className="mt-0.5 size-5 shrink-0 text-v2-danger" aria-hidden="true" />
             <div className="min-w-0">
-              <h2 className="text-base font-semibold">연결할 수 없는 요청이에요</h2>
-              <p className="mt-1 text-sm text-v2-fg-secondary">{reason}</p>
+              <h2 className="text-base font-semibold">{text.invalidTitle}</h2>
+              <p className="mt-1 text-sm text-v2-fg-secondary">{text.invalidReasons[reason]}</p>
             </div>
           </div>
           <div className="mt-4 flex justify-end">
             <Link to="/" className={consentButtonClassName("secondary")}>
-              몰루로그 홈
+              {text.home}
             </Link>
           </div>
         </section>
@@ -653,6 +733,7 @@ function InactiveAccountScreen({
   username: string | null;
   profileStudentId: string | null;
 }) {
+  const text = messages[useSiteLanguage()];
   return (
     <main className="min-h-dvh bg-v2-canvas px-4 pb-8 pt-8 text-v2-fg md:pt-[12vh]">
       <div className="mx-auto w-full max-w-md">
@@ -660,11 +741,11 @@ function InactiveAccountScreen({
         <section className="mt-6 rounded-lg bg-v2-surface p-4 md:p-5">
           <div className="flex items-start gap-2">
             <ExclamationCircleIcon className="mt-0.5 size-5 shrink-0 text-v2-fg-secondary" aria-hidden="true" />
-            <h2 className="text-base font-semibold">이 계정으로는 연결할 수 없어요</h2>
+            <h2 className="text-base font-semibold">{text.inactiveTitle}</h2>
           </div>
           <div className="mt-4 flex justify-end">
             <Link to="/" className={consentButtonClassName("secondary")}>
-              돌아가기
+              {text.back}
             </Link>
           </div>
         </section>

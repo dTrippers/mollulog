@@ -30,6 +30,7 @@ jest.mock("~/models/mollulog-oauth", () => {
 });
 
 import { getAuthenticator } from "~/auth/authenticator.server";
+import { serializePreference } from "~/auth/preference.server";
 import {
   getActiveOAuthGrant,
   getOAuthApplicationForClient,
@@ -179,7 +180,7 @@ describe("OAuth authorize route", () => {
   it("shows an inline error and does not redirect for an unregistered redirect URI", async () => {
     const result = await loader(createArgs(new Request(authorizeUrl({ redirect_uri: "https://attacker.example/callback" }))));
 
-    expect(dataValue(result)).toEqual({ kind: "invalid", reason: "앱에 등록되지 않은 이동 주소예요." });
+    expect(dataValue(result)).toEqual({ kind: "invalid", reason: "unregistered_redirect" });
     expect(result).not.toBeInstanceOf(Response);
   });
 
@@ -306,7 +307,7 @@ describe("OAuth authorize route", () => {
     screen.parameters.state = "changed-state";
     const result = await action(createArgs(consentPost(cookie, screen, "allow")));
 
-    expect(dataValue(result)).toEqual({ kind: "invalid", reason: "요청을 확인할 수 없어요." });
+    expect(dataValue(result)).toEqual({ kind: "invalid", reason: "unverified_request" });
     expect(issueOAuthAuthorizationCode).not.toHaveBeenCalled();
   });
 
@@ -321,7 +322,7 @@ describe("OAuth authorize route", () => {
 
     const result = await action(createArgs(consentPost(cookie, screen, "allow")));
 
-    expect(dataValue(result)).toEqual({ kind: "invalid", reason: "요청한 권한이 변경됐어요. 다시 확인해주세요." });
+    expect(dataValue(result)).toEqual({ kind: "invalid", reason: "changed_scopes" });
     expect(issueOAuthAuthorizationCode).not.toHaveBeenCalled();
   });
 
@@ -333,5 +334,44 @@ describe("OAuth authorize route", () => {
     expect(values.get("Cache-Control")).toBe("private, no-store");
     expect(values.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
     expect(values.get("X-Frame-Options")).toBe("DENY");
+  });
+});
+
+describe("the language of the consent page", () => {
+  const open = (url: string, requestHeaders: Record<string, string> = {}) =>
+    loader(createArgs(new Request(url, { headers: requestHeaders })));
+  const location = (result: unknown) => (result instanceof Response ? result.headers.get("Location") : null);
+  const koreanUrl = authorizeUrl();
+  const englishPath = `/en${koreanUrl.slice("https://mollulog.net".length)}`;
+
+  beforeEach(() => {
+    jest.mocked(getAuthenticator).mockReturnValue({ isAuthenticated: async () => null } as never);
+    jest.mocked(getOAuthApplicationForClient).mockResolvedValue({ application, ownerUsername: "developer" } as never);
+  });
+
+  it("follows the first language of a browser that never chose one", async () => {
+    const result = await open(koreanUrl, { "Accept-Language": "en-US,en;q=0.9,ko;q=0.8" });
+    expect(location(result)).toBe(englishPath);
+    expect((result as Response).headers.get("X-Remix-Reload-Document")).toBe("true");
+    expect((result as Response).headers.get("Cache-Control")).toBe("private, no-store");
+
+    for (const requestHeaders of [{}, { "Accept-Language": "ko-KR,en;q=0.9" }, { "Accept-Language": "*" }]) {
+      expect(location(await open(koreanUrl, requestHeaders as Record<string, string>))).toBeNull();
+    }
+  });
+
+  it("follows the chosen language over the one of the browser", async () => {
+    const chose = async (siteLanguage?: "ko" | "en") => ({
+      Cookie: await serializePreference(env, { siteLanguageSettled: true, siteLanguage }),
+    });
+    expect(location(await open(koreanUrl, { ...(await chose("en")), "Accept-Language": "ko-KR" }))).toBe(englishPath);
+    expect(location(await open(koreanUrl, { ...(await chose("ko")), "Accept-Language": "en-US" }))).toBeNull();
+    // The visitor closed the hint that offers English.
+    expect(location(await open(koreanUrl, { ...(await chose()), "Accept-Language": "en-US" }))).toBeNull();
+  });
+
+  it("stays at the English address once there", async () => {
+    const result = await open(`https://mollulog.net${englishPath}`, { "Accept-Language": "ko-KR" });
+    expect(dataValue(result)).toMatchObject({ kind: "signed_out" });
   });
 });
