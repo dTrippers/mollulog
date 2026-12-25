@@ -35,6 +35,7 @@ import type { TimelineContent } from "~/models/timeline-content.server";
 import { getTimelineContentDatesByContentUid, getTimelineContents } from "~/models/timeline-dates.server";
 import type { PyroxenePlannerContent } from "~/views/pyroxene";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
+import { KOREAN_PLANNER_NAMER, type PlannerNamer } from "~/views/planner-names";
 
 type SourceStatus = "available" | "unavailable";
 
@@ -130,9 +131,11 @@ export async function getIntegratedPlannerData(
   env: Env,
   userId: number | null,
   ctx?: ExecutionContext,
+  // The names of the page's language. Without it the data carries Korean names.
+  namer: PlannerNamer = KOREAN_PLANNER_NAMER,
 ): Promise<IntegratedPlannerData> {
   const [pyroxeneSchedulesResult, timelineEventsResult, shopAvailableEventsResult] = await Promise.allSettled([
-    getPyroxenePlannerContents(env, false, ctx),
+    getPyroxenePlannerContents(env, false, ctx, namer),
     getTimelineContents(env, nowUtcIso(), { ctx }),
     getShopAvailableEvents(env, ctx),
   ]);
@@ -150,6 +153,7 @@ export async function getIntegratedPlannerData(
               content.contentType === "main_story" ||
               content.contentType === "pickup",
           )
+          .map((content) => ({ ...content, name: namer.content(content) }))
           .map(
             ({
               uid,
@@ -203,10 +207,25 @@ export async function getIntegratedPlannerData(
     recruitmentGroupsStatus = "unavailable";
   }
 
+  // A shop's event takes the name of its row, which every shop event has among the current rows.
+  const eventNamesByUid = new Map(
+    (timelineEventsResult.status === "fulfilled" ? timelineEventsResult.value : []).map((content) => [
+      content.uid,
+      namer.content(content),
+    ]),
+  );
   const [accountStateResult, shopEventsResult] = await Promise.all([
     userId === null ? Promise.resolve(null) : loadAccountState(env, userId, pyroxeneSchedules, ctx),
     shopAvailableEventsResult.status === "fulfilled"
-      ? loadShopEvents(env, shopAvailableEventsResult.value, userId, ctx)
+      ? loadShopEvents(
+          env,
+          shopAvailableEventsResult.value.map((event) => ({
+            ...event,
+            name: eventNamesByUid.get(event.uid) ?? event.name,
+          })),
+          userId,
+          ctx,
+        )
       : Promise.resolve(null),
   ]);
 

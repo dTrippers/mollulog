@@ -4,6 +4,8 @@ import { Link, useLocation } from "react-router";
 import { BottomSheet } from "~/components/primitives";
 import { UntranslatedPageNotice } from "~/components/v2/layout/UntranslatedPageNotice";
 import { usePageTitle } from "~/components/v2/layout/untranslated-page-title";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import PageLink, { type PageLinkProps } from "./PageLink";
 import PagePanel, { type PagePanelProps } from "./PagePanel";
@@ -266,7 +268,10 @@ function PageSidebar({
   );
 }
 
+const messages = defineMessages({ ko: { screens: "화면 탐색" }, en: { screens: "Screens" } });
+
 function MobileTabBar({ screens, isSticky }: { screens: PageScreenSelectorProps["screens"]; isSticky: boolean }) {
+  const { screens: navigationLabel } = messages[useSiteLanguage()];
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const activeScreenKey =
     screens.find((screen) => screen.active)?.link ?? screens.find((screen) => screen.active)?.text;
@@ -284,7 +289,7 @@ function MobileTabBar({ screens, isSticky }: { screens: PageScreenSelectorProps[
 
   return (
     <nav
-      aria-label="화면 탐색"
+      aria-label={navigationLabel}
       className={cn(`
       lg:hidden sticky top-0 z-10 -mx-4 md:-mx-8 mt-2 bg-background/95 px-4 py-2 backdrop-blur-sm
       ${isSticky ? "shadow-sm" : ""}

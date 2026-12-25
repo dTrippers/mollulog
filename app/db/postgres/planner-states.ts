@@ -6,6 +6,7 @@ import { normalizePyroxenePlannerOptions, type StoredPyroxenePlannerOptions } fr
 import {
   normalizeCardGamePlannerProgress,
   normalizeJankenPlannerProgress,
+  PLANNER_STATE_REVISION_CONFLICT_MESSAGE,
   type PlannerStateDocumentV1,
   projectPlannerStateDocument,
 } from "~/domain/planner-state";
@@ -18,8 +19,6 @@ export type PlannerStateDatabaseOptions = {
   createClient?: PostgresClientFactory;
   ctx?: ExecutionContext;
 };
-
-export const PLANNER_STATE_REVISION_CONFLICT_MESSAGE = "다른 탭이나 기기에서 플래너가 바뀌었어요";
 
 export type PlannerStateMutation<T> = (
   transaction: PlannerStateDatabase,

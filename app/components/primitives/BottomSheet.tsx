@@ -1,14 +1,18 @@
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle, Transition, TransitionChild } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { Fragment, useEffect, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
+
+const messages = defineMessages({ ko: { close: "바텀시트 닫기" }, en: { close: "Close" } });
 
 type BottomSheetProps = {
   children: React.ReactNode | React.ReactNode[];
   Icon?: React.ElementType;
   id?: string;
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   headerLeadingAction?: React.ReactNode;
   headerAction?: React.ReactNode;
   footer?: React.ReactNode;
@@ -32,6 +36,7 @@ export default function BottomSheet({
   open = true,
   onExited,
 }: BottomSheetProps) {
+  const { close: closeLabel } = messages[useSiteLanguage()];
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -99,7 +104,7 @@ export default function BottomSheet({
                     type="button"
                     className="rounded-md p-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={onClose}
-                    aria-label="바텀시트 닫기"
+                    aria-label={closeLabel}
                   >
                     <XMarkIcon className="size-6 text-muted-foreground" aria-hidden="true" />
                   </button>

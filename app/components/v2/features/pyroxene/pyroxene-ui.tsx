@@ -4,6 +4,7 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { PyroxeneEventStatus } from "~/domain/pyroxene-planner-view";
 import { PYROXENE_RESOURCE_UIDS } from "~/domain/pyroxene-sources";
 import { defineMessages } from "~/lib/messages";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { resourceImageUrl } from "~/models/assets";
 import { useV2Page } from "../../layout/V2Page";
@@ -20,25 +21,42 @@ export const PYROXENE_RESOURCE_LABELS: Record<PyroxeneResourceKey, string> = {
   oneTimeTicket: "1회 모집 티켓",
 };
 
-// The icon also shows on screens that exist in English, so its name follows the page's language.
-const resourceIconLabels = defineMessages({
+const resourceLabels = defineMessages({
   ko: PYROXENE_RESOURCE_LABELS,
   en: { pyroxene: "Pyroxenes", tenTimeTicket: "10-Recruitment Ticket", oneTimeTicket: "1-Recruitment Ticket" },
 });
 
+export function usePyroxeneResourceLabels() {
+  return resourceLabels[useSiteLanguage()];
+}
+
 export const RECRUITMENT_STACK_LABELS = { regular: "모집 스택", limited: "특별 스택" } as const;
 
+const recruitmentStackLabels = defineMessages({
+  ko: RECRUITMENT_STACK_LABELS,
+  en: { regular: "Recruitment Charge", limited: "Unique Recruitment Charge" },
+});
+
+export function useRecruitmentStackLabels() {
+  return recruitmentStackLabels[useSiteLanguage()];
+}
+
+// Korean and English group digits alike, so one locale serves both and the server writes what the browser writes.
+function groupDigits(value: number): string {
+  return value.toLocaleString(NUMBER_LOCALES.en);
+}
+
 export function formatAmount(value: number): string {
-  return value < 0 ? `−${Math.abs(value).toLocaleString()}` : value.toLocaleString();
+  return value < 0 ? `−${groupDigits(Math.abs(value))}` : groupDigits(value);
 }
 
 export function formatSigned(value: number): string {
   if (value === 0) return "0";
-  return value > 0 ? `+${value.toLocaleString()}` : `−${Math.abs(value).toLocaleString()}`;
+  return value > 0 ? `+${groupDigits(value)}` : `−${groupDigits(Math.abs(value))}`;
 }
 
 export function ResourceIcon({ resource, className }: { resource: PyroxeneResourceKey; className?: string }) {
-  const labels = resourceIconLabels[useSiteLanguage()];
+  const labels = usePyroxeneResourceLabels();
   return (
     <img
       src={resourceImageUrl(resource === "pyroxene" ? "currency" : "item", PYROXENE_RESOURCE_UIDS[resource])}
@@ -49,14 +67,20 @@ export function ResourceIcon({ resource, className }: { resource: PyroxeneResour
   );
 }
 
-const statusContent: Record<PyroxeneEventStatus, { label: string; className: string; Icon: typeof CheckIcon }> = {
-  enough: { label: "충분", className: "bg-v2-success-subtle text-v2-success", Icon: CheckIcon },
-  caution: { label: "주의", className: "bg-v2-warning-subtle text-v2-warning", Icon: ExclamationTriangleIcon },
-  short: { label: "부족", className: "bg-v2-danger-subtle text-v2-danger", Icon: ExclamationCircleIcon },
+const statusContent: Record<PyroxeneEventStatus, { className: string; Icon: typeof CheckIcon }> = {
+  enough: { className: "bg-v2-success-subtle text-v2-success", Icon: CheckIcon },
+  caution: { className: "bg-v2-warning-subtle text-v2-warning", Icon: ExclamationTriangleIcon },
+  short: { className: "bg-v2-danger-subtle text-v2-danger", Icon: ExclamationCircleIcon },
 };
 
+const statusLabels = defineMessages({
+  ko: { enough: "충분", caution: "주의", short: "부족" },
+  en: { enough: "Enough", caution: "Tight", short: "Short" },
+});
+
 export function StatusPill({ status }: { status: PyroxeneEventStatus }) {
-  const { label, className, Icon } = statusContent[status];
+  const label = statusLabels[useSiteLanguage()][status];
+  const { className, Icon } = statusContent[status];
   return (
     <span
       className={cn(

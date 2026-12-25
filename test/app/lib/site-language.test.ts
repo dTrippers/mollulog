@@ -77,6 +77,10 @@ describe("screens that exist in English", () => {
       "/raids/:raidType/:seasonIndex/videos",
       "/students/:id",
       "/students/:id/statistics",
+      "/planner",
+      "/planner/import",
+      "/utils/pyroxene",
+      "/utils/ap",
     ]);
   });
 

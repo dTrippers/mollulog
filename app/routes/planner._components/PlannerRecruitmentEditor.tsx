@@ -1,11 +1,55 @@
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { StudentCards } from "~/components/features/students";
 import { Button } from "~/components/primitives";
 import StudentPortrait from "~/components/primitives/StudentPortrait";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatInstant } from "~/lib/date-time";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
 import { uploadedImageProps } from "~/models/assets";
 import type { RunType } from "~/models/timeline-content";
+import { plannerCalendarMessages } from "./planner-calendar-messages";
+
+const messages = defineMessages({
+  ko: {
+    unknownEnd: "종료 시각을 확인할 수 없어요",
+    saveFailed: "모집 계획을 저장하지 못했어요. 입력은 유지했으니 다시 시도해주세요.",
+    saved: "모집 계획을 저장했어요.",
+    notStarted: "저장 요청을 시작하지 못했어요. 다시 시도해주세요.",
+    nothingOnDate: "선택한 날짜에 진행 중인 모집이 없어요.",
+    cancel: "취소",
+    choose: "모집을 선택해주세요.",
+    favoriteCount: (total: number) => `관심 ${total}명`,
+    noPlan: "계획 없음",
+    change: "모집 변경",
+    favoriteStudents: "관심 학생",
+    noStudents: "선택할 학생 정보가 없어요.",
+    viewInPlanner: "청휘석 플래너에서 보기",
+    discard: "저장하지 않은 관심 학생 선택을 버리고 이동할까요?",
+    saving: "저장 중…",
+    save: "저장",
+  },
+  en: {
+    unknownEnd: "End time unavailable",
+    saveFailed: "Couldn't save the recruitment plan. Your choices are kept, so try again.",
+    saved: "Saved your recruitment plan.",
+    notStarted: "Couldn't start saving. Please try again.",
+    nothingOnDate: "No recruitment is running on the selected date.",
+    cancel: "Cancel",
+    choose: "Choose a recruitment.",
+    favoriteCount: (total: number) => `${total} ${total === 1 ? "favorite" : "favorites"}`,
+    noPlan: "No plan",
+    change: "Change recruitment",
+    favoriteStudents: "Favorite Students",
+    noStudents: "There are no students to choose.",
+    viewInPlanner: "View in the Pyroxene Planner",
+    discard: "Discard your unsaved favorite students and leave?",
+    saving: "Saving…",
+    save: "Save",
+  },
+});
 
 export type PlannerRecruitmentCandidate = {
   eventUid: string;
@@ -139,11 +183,9 @@ function saveInputAsState(
   };
 }
 
-function recruitmentRunTypeLabel(runType?: RunType): string | null {
-  if (runType === "first") return "최초";
-  if (runType === "rerun") return "복각";
-  if (runType === "permanent") return "상설";
-  return null;
+function recruitmentRunTypeLabel(runType: RunType | undefined, language: SiteLanguage): string | null {
+  const { runTypes } = plannerCalendarMessages[language];
+  return runType === "first" || runType === "rerun" || runType === "permanent" ? runTypes[runType] : null;
 }
 
 function formatRecruitmentEndpoint(
@@ -164,11 +206,16 @@ function formatRecruitmentEndpoint(
       : fallback;
 }
 
-function formatRecruitmentRange(candidate: PlannerRecruitmentCandidate, referenceDateKey: string, timeZone: string) {
+function formatRecruitmentRange(
+  candidate: PlannerRecruitmentCandidate,
+  referenceDateKey: string,
+  timeZone: string,
+  language: SiteLanguage,
+) {
   const start = formatRecruitmentEndpoint(candidate.startDate, candidate.startAt, referenceDateKey, timeZone);
   const end = candidate.endAt
     ? formatRecruitmentEndpoint(candidate.endDate, candidate.endAt, referenceDateKey, timeZone)
-    : "종료 시각을 확인할 수 없어요";
+    : messages[language].unknownEnd;
   return `${start} ~ ${end}`;
 }
 
@@ -176,9 +223,11 @@ function formatRecruitmentMetadata(
   candidate: PlannerRecruitmentCandidate,
   referenceDateKey: string,
   timeZone: string,
+  language: SiteLanguage,
 ): string {
-  const runType = recruitmentRunTypeLabel(candidate.runType);
-  return `${runType ? `${runType} · ` : ""}모집 ${formatRecruitmentRange(candidate, referenceDateKey, timeZone)}`;
+  const runType = recruitmentRunTypeLabel(candidate.runType, language);
+  const range = formatRecruitmentRange(candidate, referenceDateKey, timeZone, language);
+  return `${runType ? `${runType} · ` : ""}${plannerCalendarMessages[language].recruitment} ${range}`;
 }
 
 function RecruitmentEventImage({
@@ -278,6 +327,8 @@ export function PlannerRecruitmentEditor({
   onSaved,
   onCancel,
 }: PlannerRecruitmentEditorProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [selectedEventUid, setSelectedEventUid] = useState(() => getInitialEventUid(candidates, preferredEventUid));
   const [draftsByEventUid, setDraftsByEventUid] = useState(() => createInitialDrafts(candidates, savedStates));
   const [confirmedStatesByEventUid, setConfirmedStatesByEventUid] = useState<
@@ -351,7 +402,7 @@ export function PlannerRecruitmentEditor({
     if (!saveResult.success) {
       setFeedback({
         tone: "warning",
-        message: saveResult.error || "모집 계획을 저장하지 못했어요. 입력은 유지했으니 다시 시도해주세요.",
+        message: saveResult.error || t.saveFailed,
       });
       return;
     }
@@ -370,9 +421,9 @@ export function PlannerRecruitmentEditor({
         ? current
         : { ...current, [input.eventUid]: submittedDraft };
     });
-    setFeedback({ tone: "success", message: "모집 계획을 저장했어요." });
+    setFeedback({ tone: "success", message: t.saved });
     onSaved?.();
-  }, [onSaved, pendingSubmission, saveResult, savedStates]);
+  }, [onSaved, pendingSubmission, saveResult, savedStates, t]);
 
   const selectedCandidate =
     candidates.find((candidate) => candidate.eventUid === selectedEventUid) ??
@@ -418,7 +469,7 @@ export function PlannerRecruitmentEditor({
       onSave(input);
     } catch {
       setPendingSubmission(null);
-      setFeedback({ tone: "warning", message: "저장 요청을 시작하지 못했어요. 다시 시도해주세요." });
+      setFeedback({ tone: "warning", message: t.notStarted });
     }
   }
 
@@ -437,12 +488,12 @@ export function PlannerRecruitmentEditor({
       {candidates.length === 0 ? (
         <>
           <p className="text-sm text-muted-foreground" role="status">
-            선택한 날짜에 진행 중인 모집이 없어요.
+            {t.nothingOnDate}
           </p>
           <div data-page-bottom-bar="" className="sticky bottom-0 z-layer-navigation flex justify-end border-t border-border bg-background/95 py-3 backdrop-blur-sm">
             <Button
               type="button"
-              text="취소"
+              text={t.cancel}
               variant="secondary"
               size="sm"
               onClick={handleCancel}
@@ -452,7 +503,7 @@ export function PlannerRecruitmentEditor({
         </>
       ) : isChoosingCandidate ? (
         <div className="space-y-0">
-          <p className="mb-1 text-sm text-muted-foreground">모집을 선택해주세요.</p>
+          <p className="mb-1 text-sm text-muted-foreground">{t.choose}</p>
           <div className="border-t border-border">
             {candidates.map((candidate) => {
               const targetCount = getSavedState(savedStates, candidate.eventUid)?.favoriteStudentUids.length ?? 0;
@@ -473,15 +524,15 @@ export function PlannerRecruitmentEditor({
                   />
                   <span className="min-w-0">
                     <span className="line-clamp-2 block whitespace-pre-line break-keep text-sm font-semibold text-foreground">
-                      {candidate.eventName}
+                      <ForeignText>{candidate.eventName}</ForeignText>
                     </span>
                     <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
-                      {formatRecruitmentMetadata(candidate, selectedDate, timeZone)}
+                      {formatRecruitmentMetadata(candidate, selectedDate, timeZone, language)}
                     </span>
                     <span className="mt-1.5 flex min-w-0 items-center gap-2">
                       <RecruitmentStudentPortraits students={candidate.students} />
                       <span className="text-xs text-muted-foreground">
-                        {targetCount > 0 ? `관심 ${targetCount}명` : "계획 없음"}
+                        {targetCount > 0 ? t.favoriteCount(targetCount) : t.noPlan}
                       </span>
                     </span>
                   </span>
@@ -493,7 +544,7 @@ export function PlannerRecruitmentEditor({
           <div className="-mx-4 mt-3 border-t border-border bg-popover px-4 py-3 sm:mx-0 sm:flex sm:justify-end sm:border-0 sm:bg-transparent sm:p-0 lg:-mx-6 lg:px-6">
             <Button
               type="button"
-              text="취소"
+              text={t.cancel}
               variant="secondary"
               size="sm"
               onClick={handleCancel}
@@ -512,16 +563,16 @@ export function PlannerRecruitmentEditor({
             />
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 whitespace-pre-line break-keep text-sm font-semibold text-foreground">
-                {selectedCandidate.eventName}
+                <ForeignText>{selectedCandidate.eventName}</ForeignText>
               </p>
               <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                {formatRecruitmentMetadata(selectedCandidate, selectedDate, timeZone)}
+                {formatRecruitmentMetadata(selectedCandidate, selectedDate, timeZone, language)}
               </p>
             </div>
             {candidates.length > 1 ? (
               <Button
                 type="button"
-                text="모집 변경"
+                text={t.change}
                 size="xs"
                 variant="default"
                 className="shrink-0"
@@ -536,9 +587,9 @@ export function PlannerRecruitmentEditor({
 
           <div className="space-y-3">
             <fieldset className="space-y-2" disabled={isPending}>
-              <legend className="text-sm font-medium text-foreground">관심 학생</legend>
+              <legend className="text-sm font-medium text-foreground">{t.favoriteStudents}</legend>
               {selectedCandidate.students.length === 0 ? (
-                <p className="text-sm text-muted-foreground">선택할 학생 정보가 없어요.</p>
+                <p className="text-sm text-muted-foreground">{t.noStudents}</p>
               ) : (
                 <StudentCards
                   layout="responsive-wrap"
@@ -564,14 +615,14 @@ export function PlannerRecruitmentEditor({
             </fieldset>
             <Button
               to={`/utils/pyroxene?eventUid=${encodeURIComponent(selectedCandidate.eventUid)}`}
-              text="청휘석 플래너에서 보기"
+              text={t.viewInPlanner}
               size="xs"
               variant="secondary"
               className="bg-muted hover:bg-muted/70"
               onClick={(event) => {
                 if (
                   hasUnsavedRecruitmentChanges &&
-                  !window.confirm("저장하지 않은 관심 학생 선택을 버리고 이동할까요?")
+                  !window.confirm(t.discard)
                 ) {
                   event.preventDefault();
                 }
@@ -588,7 +639,7 @@ export function PlannerRecruitmentEditor({
           <div data-page-bottom-bar="" className="sticky bottom-0 z-layer-navigation -mx-4 grid grid-cols-2 gap-2 border-t border-border bg-popover px-4 py-3 sm:flex sm:justify-end lg:-mx-6 lg:px-6">
             <Button
               type="button"
-              text="취소"
+              text={t.cancel}
               size="sm"
               variant="secondary"
               onClick={handleCancel}
@@ -598,7 +649,7 @@ export function PlannerRecruitmentEditor({
             />
             <Button
               type="submit"
-              text={isPending ? "저장 중…" : "저장"}
+              text={isPending ? t.saving : t.save}
               size="sm"
               variant="primary"
               disabled={isPending || !hasDraftChanges(draft, savedState)}
