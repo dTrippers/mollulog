@@ -1,10 +1,12 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import type { MetaDescriptor } from "react-router";
+import { simulatorMessages } from "~/components/v2/features/recruitment-simulator/simulator-messages";
 import { getGuideCarryOverRows, getGuideRateGroups } from "~/domain/recruitment-guide";
 import { formatEpisodeRange, formatMainStoryChapterTitle, formatStoryVolumeTitle } from "~/domain/story";
 import { ENGLISH_SITE_PATHS } from "~/lib/site-language";
 import { meta as homeMeta } from "~/routes/_index";
 import { meta as eventsMeta } from "~/routes/events._index";
+import { meta as simulatorMeta } from "~/routes/events.$uid.recruitment-simulator";
 import { meta as furnitureMeta } from "~/routes/furniture";
 import { furnitureMessages } from "~/routes/furniture._components/furniture-messages";
 import { meta as futuresMeta } from "~/routes/futures";
@@ -25,6 +27,8 @@ import { meta as unauthorizedMeta } from "~/routes/unauthorized";
 import { meta as raidScoreMeta } from "~/routes/utils.raidscore";
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
+// The event pages read their English names through the database models, which these descriptions never do.
+jest.mock("~/views/event-detail-english", () => ({}));
 
 const HANGUL = /[가-힣]/;
 
@@ -67,8 +71,13 @@ function metaOf(pathname: string, language: "ko" | "en"): MetaDescriptor[] {
 
 describe("English screens", () => {
   it("covers every screen of the English list but the student directory", () => {
+    // The event pages describe the event they are about; events-meta.test.ts and the simulator's case below cover them.
     const covered = ENGLISH_SITE_PATHS.filter(
-      (path) => path !== "/students" && !path.startsWith(RAID_SEASON_PATTERN) && !path.startsWith(STUDENT_PATTERN),
+      (path) =>
+        path !== "/students" &&
+        !path.startsWith(RAID_SEASON_PATTERN) &&
+        !path.startsWith("/events/:uid") &&
+        !path.startsWith(STUDENT_PATTERN),
     );
     expect(Object.keys(SCREEN_META).sort()).toEqual(covered.sort());
   });
@@ -129,6 +138,26 @@ describe("English screens", () => {
     }
   });
 
+  it("describes the recruitment simulator of an event in each language, with its own canonical address", () => {
+    const pathname = "/events/summer-event/recruitment-simulator";
+    const meta = (language: "ko" | "en") =>
+      simulatorMeta({
+        loaderData: { eventName: language === "en" ? "Summer Event" : "여름 이벤트" },
+        location: { pathname },
+        matches: [{ id: "root", loaderData: { language } }],
+      } as never) as MetaDescriptor[];
+
+    expect(meta("en")).toContainEqual({ title: "Summer Event - Recruitment Simulator | MolluLog" });
+    expect(JSON.stringify(meta("en"))).not.toMatch(HANGUL);
+    expect(meta("ko")).toContainEqual({ title: "여름 이벤트 - 모집 시뮬레이션 | 몰루로그" });
+    for (const [language, address] of [
+      ["en", `https://mollulog.net/en${pathname}`],
+      ["ko", `https://mollulog.net${pathname}`],
+    ] as const) {
+      expect(meta(language)).toContainEqual(expect.objectContaining({ rel: "canonical", href: address }));
+    }
+  });
+
   // The sign-in notice is an error page with a title only, so it has no address to describe.
   const indexed = Object.keys(SCREEN_META).filter((path) => path !== "/unauthorized");
 
@@ -153,7 +182,7 @@ describe("English screens", () => {
   });
 
   it("writes no Korean in the English messages", () => {
-    for (const messages of [storyMessages.en, furnitureMessages.en]) {
+    for (const messages of [storyMessages.en, furnitureMessages.en, simulatorMessages.en]) {
       for (const text of texts(messages)) expect(text).not.toMatch(HANGUL);
     }
     for (const content of [

@@ -6,7 +6,7 @@ import { gameTextLang, gameTextValue } from "~/lib/game-text";
 import type { GameTextLanguage } from "~/lib/game-text";
 import type { SiteLanguage } from "~/lib/site-language";
 import { getEnglishRaidBossNames } from "~/models/raid";
-import { getStudentDirectoryStudents } from "~/models/student-directory";
+import { getEnglishStudentSearchNames } from "~/models/student-directory";
 
 type NamedRaid = { raidBoss: { uid: string; name: string | null | undefined } };
 
@@ -48,30 +48,30 @@ export async function loadRaidBossNamingOrUnavailable(
 }
 
 /**
- * Puts the names of a language on the students of a raid screen. A form the student list leaves out takes the name of
- * its representative.
+ * Reads the student names of a language and returns a function that puts them on the students of a raid screen. A form
+ * the student list leaves out takes the name of its representative. `altNames`, which only search reads, keeps the names
+ * a student has and gains the ones the English student directory searches by.
  */
-export async function localizeRaidStudents(
+export async function loadRaidStudentNaming(
   env: Env,
-  students: RaidPartyStudentMap,
   language: SiteLanguage,
-): Promise<RaidPartyStudentMap> {
-  if (language === "ko") return students;
-  const directory = await getStudentDirectoryStudents(env, true, "en");
-  const byUid = new Map(directory.map((student) => [student.uid, student]));
-  return Object.fromEntries(
-    Object.entries(students).map(([uid, student]) => {
-      const english = byUid.get(uid) ?? (student.primaryUid ? byUid.get(student.primaryUid) : undefined);
-      const name = english?.name ?? null;
-      return [
-        uid,
-        {
-          ...student,
-          name: gameTextValue(name) ?? "",
-          nameLanguage: gameTextLang(name),
-          altNames: english?.altNames ?? [],
-        },
-      ];
-    }),
-  );
+): Promise<(students: RaidPartyStudentMap) => RaidPartyStudentMap> {
+  if (language === "ko") return (students) => students;
+  const names = await getEnglishStudentSearchNames(env);
+  return (students) =>
+    Object.fromEntries(
+      Object.entries(students).map(([uid, student]) => {
+        const english = names.get(uid) ?? (student.primaryUid ? names.get(student.primaryUid) : undefined);
+        const name = english?.name ?? null;
+        return [
+          uid,
+          {
+            ...student,
+            name: gameTextValue(name) ?? "",
+            nameLanguage: gameTextLang(name),
+            altNames: [...new Set([...(student.altNames ?? []), ...(english?.searchNames ?? [])])],
+          },
+        ];
+      }),
+    );
 }

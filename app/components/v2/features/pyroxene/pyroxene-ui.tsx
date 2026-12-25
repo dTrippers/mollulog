@@ -1,7 +1,9 @@
 import { CheckIcon, ExclamationCircleIcon, ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import type { ReactNode } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { PyroxeneEventStatus } from "~/domain/pyroxene-planner-view";
 import { PYROXENE_RESOURCE_UIDS } from "~/domain/pyroxene-sources";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { resourceImageUrl } from "~/models/assets";
 import { useV2Page } from "../../layout/V2Page";
@@ -18,6 +20,12 @@ export const PYROXENE_RESOURCE_LABELS: Record<PyroxeneResourceKey, string> = {
   oneTimeTicket: "1회 모집 티켓",
 };
 
+// The icon also shows on screens that exist in English, so its name follows the page's language.
+const resourceIconLabels = defineMessages({
+  ko: PYROXENE_RESOURCE_LABELS,
+  en: { pyroxene: "Pyroxenes", tenTimeTicket: "10-Recruitment Ticket", oneTimeTicket: "1-Recruitment Ticket" },
+});
+
 export const RECRUITMENT_STACK_LABELS = { regular: "모집 스택", limited: "특별 스택" } as const;
 
 export function formatAmount(value: number): string {
@@ -30,10 +38,11 @@ export function formatSigned(value: number): string {
 }
 
 export function ResourceIcon({ resource, className }: { resource: PyroxeneResourceKey; className?: string }) {
+  const labels = resourceIconLabels[useSiteLanguage()];
   return (
     <img
       src={resourceImageUrl(resource === "pyroxene" ? "currency" : "item", PYROXENE_RESOURCE_UIDS[resource])}
-      alt={PYROXENE_RESOURCE_LABELS[resource]}
+      alt={labels[resource]}
       className={cn("-my-1 inline-block size-6 shrink-0 object-contain", className)}
       loading="lazy"
     />

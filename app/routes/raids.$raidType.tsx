@@ -48,7 +48,7 @@ const errorPage = defineMessages({
   },
   en: {
     title: "Total Assault",
-    description: "Top teams, stats and strategy videos for Total Assault and Grand Assault on the Japanese server.",
+    description: "Top teams and stats from the Japanese server, plus raid videos, for Total Assault and Grand Assault.",
   },
 });
 

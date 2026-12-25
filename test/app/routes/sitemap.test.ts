@@ -6,6 +6,7 @@ const raidRows = [
   { uid: "raid-elimination", contentType: "raid", endAt: null },
   { uid: "raid-unlimit", contentType: "raid", endAt: null },
   { uid: "raid-allied", contentType: "raid", endAt: null },
+  { uid: "summer-event", contentType: "event", endAt: null },
 ];
 const seasonPages = new Map([
   ["raid-total-assault", { raidType: "total_assault", seasonIndex: 80 }],
@@ -50,6 +51,16 @@ describe("sitemap loader", () => {
     );
   });
 
+  it("lists the raid overview in both languages, each with the other as its alternate", async () => {
+    const entries = (await sitemapXml()).match(/<url>[\s\S]*?<\/url>/g) ?? [];
+    for (const address of ["https://mollulog.net/raids", "https://mollulog.net/en/raids"]) {
+      const entry = entries.find((candidate) => candidate.includes(`<loc>${address}</loc>`));
+      expect(entry).toContain('hreflang="ko" href="https://mollulog.net/raids"/>');
+      expect(entry).toContain('hreflang="en" href="https://mollulog.net/en/raids"/>');
+      expect(entry).toContain('hreflang="x-default" href="https://mollulog.net/en/raids"/>');
+    }
+  });
+
   it("lists each language of a screen that has several, with all of them as alternates", async () => {
     const xml = await sitemapXml();
     const entries = xml.match(/<url>[\s\S]*?<\/url>/g) ?? [];
@@ -78,6 +89,8 @@ describe("sitemap loader", () => {
       "/story/group",
       "/futures",
       "/events",
+      "/events/summer-event",
+      "/raids",
       "/raids/total-assault/80",
       "/raids/grand-assault/36",
       "/raids/unlimit/29",

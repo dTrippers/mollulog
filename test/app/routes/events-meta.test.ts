@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createRoutesStub, type MetaFunction, Outlet } from "react-router";
+import { createRoutesStub, type MetaDescriptor, type MetaFunction, Outlet } from "react-router";
 import { DEFAULT_OPEN_GRAPH_IMAGE_URL } from "~/lib/seo";
 import { Layout } from "~/root";
 import { meta as eventMeta, handle as eventRouteHandle } from "~/routes/events.$uid._index";
@@ -149,6 +149,7 @@ describe("event detail title", () => {
     const tags = eventMeta({
       data: { eventContent: { type: "event", ...event, imageUrl: null } },
       location: { pathname: "/events/event-1" },
+      matches: [],
     } as unknown as MetaArgs);
     return (tags ?? []).flatMap((tag) => ("title" in tag ? [tag.title] : []))[0];
   }
@@ -193,5 +194,77 @@ describe("event detail title", () => {
     expect(titleOf({ ...event, since: "2026-12-08T02:00:00.000Z" })).toBe(
       "픽업 모집(2026년 12월) - 블루 아카이브 모집 정보 | 몰루로그",
     );
+  });
+
+  it.each([
+    ["first", "Summer Sky's Promise (December 2026)", "event"],
+    ["rerun", "Summer Sky's Promise Rerun (December 2026)", "event"],
+    ["permanent", "Summer Sky's Promise Recap (December 2026)", "event"],
+    ["first", "Summer Sky's Promise (December 2026)", "pickup"],
+  ])("titles the English page of a %s run of an %s page", (runType, name, type) => {
+    const tags = eventMeta({
+      data: {
+        eventContent: {
+          name: "Summer Sky's\nPromise",
+          type,
+          runType,
+          since: "2026-12-22T02:00:00.000Z",
+          confirmed: true,
+          imageUrl: null,
+        },
+      },
+      location: { pathname: "/events/event-1" },
+      matches: [{ id: "root", loaderData: { language: "en" } }],
+    } as unknown as MetaArgs) as MetaDescriptor[];
+    const subject = type === "pickup" ? "Recruitment" : "Event";
+
+    expect(tags).toContainEqual({ title: `${name} - Blue Archive ${subject} Info | MolluLog` });
+    expect(tags).toContainEqual(
+      expect.objectContaining({ rel: "canonical", href: "https://mollulog.net/en/events/event-1" }),
+    );
+    expect(JSON.stringify(tags)).not.toMatch(/[가-힣]/);
+  });
+
+  it.each([
+    [[{ value: "데카그라마톤", language: "ko" }]],
+    [["Name unavailable"]],
+  ])("titles the English page without a name that is Korean only or could not be read", (nameSegments) => {
+    const tags = eventMeta({
+      data: {
+        eventContent: {
+          name: "데카그라마톤",
+          nameSegments,
+          type: "event",
+          runType: "rerun",
+          since: "2026-04-22T02:00:00.000Z",
+          confirmed: true,
+          imageUrl: null,
+        },
+      },
+      location: { pathname: "/events/event-1" },
+      matches: [{ id: "root", loaderData: { language: "en" } }],
+    } as unknown as MetaArgs) as MetaDescriptor[];
+
+    expect(tags).toContainEqual({ title: "Blue Archive Event Info (April 2026) | MolluLog" });
+    expect(tags).toContainEqual({
+      name: "description",
+      content: "Pick-Ups and rewards for a Blue Archive event, on the Korean server in April 2026.",
+    });
+    expect(JSON.stringify(tags)).not.toMatch(/[가-힣]|unavailable/);
+  });
+
+  it("says in the English description that the month is the Korean server's, and whether it is expected", () => {
+    const describedAs = (since: string, confirmed: boolean) =>
+      (
+        eventMeta({
+          data: { eventContent: { name: "Event", type: "event", runType: "first", since, confirmed, imageUrl: null } },
+          location: { pathname: "/events/event-1" },
+          matches: [{ id: "root", loaderData: { language: "en" } }],
+        } as unknown as MetaArgs) as MetaDescriptor[]
+      ).flatMap((tag) => ("name" in tag && tag.name === "description" ? [tag.content] : []))[0];
+
+    expect(describedAs("2026-12-22T02:00:00.000Z", true)).toContain("on the Korean server in December 2026.");
+    expect(describedAs("2027-02-02T02:00:00.000Z", true)).toContain("coming to the Korean server in February 2027.");
+    expect(describedAs("2027-02-02T02:00:00.000Z", false)).toContain("expected on the Korean server in February 2027.");
   });
 });

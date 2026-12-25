@@ -322,6 +322,22 @@ export async function getEnglishStudentNamesByUid(env: Env): Promise<Map<string,
   return new Map(students.map(({ uid, name }) => [uid, name]));
 }
 
+/**
+ * Every student's name on the English site and the other texts the directory searches a student by, by uid, for screens
+ * that name and search students without showing the directory. The release state is not read.
+ */
+export async function getEnglishStudentSearchNames(
+  env: Env,
+): Promise<Map<string, { name: GameText | null; searchNames: string[] }>> {
+  const students = await readNamedStudents(env, "en", false);
+  return new Map(
+    students.map(({ uid, name, familyName, altNames }) => [
+      uid,
+      { name, searchNames: familyName ? [familyName, ...altNames] : altNames },
+    ]),
+  );
+}
+
 export async function getStudentDirectoryStudents<Language extends SiteLanguage = "ko">(
   env: Env,
   includeUnreleased = false,

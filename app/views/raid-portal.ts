@@ -20,7 +20,7 @@ import { getRaidVideoParties, getVideoDateRange, type RaidVideoItem } from "~/mo
 import { getRaidVideos } from "~/models/raid-videos.server";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
 import { buildRaidPartyStudentMap } from "~/domain/raid-party";
-import { loadRaidBossNaming, localizeRaidStudents, type NamedRaidBoss } from "~/views/raid-names";
+import { loadRaidBossNaming, loadRaidStudentNaming, type NamedRaidBoss } from "~/views/raid-names";
 
 const SUPPORTED_RAID_TYPES = new Set<string>(["total_assault", "elimination"]);
 const RECENT_VIDEO_LIMIT = 4;
@@ -244,12 +244,13 @@ export async function getRaidPortalData(
   language: SiteLanguage = "ko",
 ): Promise<RaidPortalData> {
   const now = nowUtcIso();
-  const [allSchedules, allStudents, studentForms, nameBoss] = await Promise.all([
+  const [allSchedules, allStudents, studentForms, nameBoss, nameStudents] = await Promise.all([
     // Every season here links to its season page, so a forecast season without a season number is left out.
     getNumberedKoreanRaidSchedules(env, { forceRefresh, ctx }),
     getAllStudentsMap(env, forceRefresh),
     getStudentForms(env),
     loadRaidBossNaming(env, language),
+    loadRaidStudentNaming(env, language),
   ]);
   const raids = allSchedules.filter((raid) => SUPPORTED_RAID_TYPES.has(raid.raidType)).map(nameBoss);
   const seasons = raids
@@ -275,7 +276,7 @@ export async function getRaidPortalData(
       for (const slot of party.slots) if (slot.studentUid) studentUids.add(slot.studentUid);
     }
   }
-  const namedStudents = await localizeRaidStudents(env, buildRaidPartyStudentMap(allStudents, studentForms), language);
+  const namedStudents = nameStudents(buildRaidPartyStudentMap(allStudents, studentForms));
   const students: Record<string, RaidPortalStudent> = {};
   for (const studentUid of studentUids) {
     // Party records and statistics can name a student's other form, which the student catalog leaves out.

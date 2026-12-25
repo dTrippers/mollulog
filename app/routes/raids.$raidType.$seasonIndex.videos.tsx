@@ -23,7 +23,7 @@ import { getRaidVideoParties, parseVideoSort, RAID_VIDEOS_PAGE_SIZE } from "~/mo
 import { getRaidVideos } from "~/models/raid-videos.server";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
-import { localizeRaidStudents } from "~/views/raid-names";
+import { loadRaidStudentNaming } from "~/views/raid-names";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidVideosPanel from "./raids.$raidType.$seasonIndex._components/RaidVideosPanel";
@@ -51,13 +51,13 @@ const messages = defineMessages({
     filterAndSort: "Filters and Sort",
     filter: "Filters",
     title: "Collected Videos",
-    guides: "Strategy Videos →",
+    guides: "Strategies & Videos →",
     youtube: "Search YouTube",
-    classifiedNote: "Team details are sorted automatically and may be inaccurate.",
+    classifiedNote: "Team details are detected automatically and may be inaccurate.",
     exactMatch: (count: number) => (count === 1 ? "Videos matching this team" : `Videos matching all ${count} teams`),
     clearExact: "Clear exact teams",
-    noExactVideos: "There are no strategy videos for this combo.",
-    noTeamVideos: "There are no strategy videos with team details.",
+    noExactVideos: "There are no raid videos for this comp.",
+    noTeamVideos: "There are no raid videos with team details.",
   },
 });
 
@@ -98,23 +98,28 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
   const difficulty =
     requestedDifficulty && filterableDifficulties.includes(requestedDifficulty) ? requestedDifficulty : null;
   const scoreRange = getRaidDifficultyScoreRange(difficulty);
-  const [rawAllStudents, studentForms, sensei] = await Promise.all([
+  // A season without defense type sets (a JP season created from a notice, before the client import gives its battles)
+  // renders the parent's unavailable state instead of this tab, so its videos and English names are not fetched.
+  const hasBattles = currentRaid.defenseTypeSets.length > 0;
+  const language = parseSiteAddress(url.pathname).language;
+  const [rawAllStudents, studentForms, nameStudents, sensei] = await Promise.all([
     getAllStudentsMap(env, true),
     getStudentForms(env),
+    hasBattles ? loadRaidStudentNaming(env, language) : null,
     getActiveSensei(env, request),
   ]);
   const recruitedStudentTiers = sensei ? await getRecruitedStudentTiers(env, sensei.id) : {};
-  const allStudents = await localizeRaidStudents(
-    env,
-    buildRaidPartyStudentMap(rawAllStudents, studentForms),
-    parseSiteAddress(url.pathname).language,
-  );
-
-  // A season without defense type sets (a JP season created from a notice, before the client import gives its battles)
-  // renders the parent's unavailable state instead of this tab, so its videos are not fetched.
-  if (currentRaid.defenseTypeSets.length === 0) {
-    return { initialData: null, allStudents, recruitedStudentTiers, hasRecruitedStudentData: sensei !== null };
+  const students = buildRaidPartyStudentMap(rawAllStudents, studentForms);
+  if (!nameStudents) {
+    return {
+      initialData: null,
+      // The names of the data are Korean, so an English page carries none.
+      allStudents: language === "ko" ? students : {},
+      recruitedStudentTiers,
+      hasRecruitedStudentData: sensei !== null,
+    };
   }
+  const allStudents = nameStudents(students);
 
   try {
     const initialData = await getRaidVideos(

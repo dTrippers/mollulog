@@ -63,9 +63,9 @@ const messages = defineMessages({
     ranks: (from: string, to: string) => `#${from}–${to}`,
     binStep: (step: string) => `${step} bins`,
     myScore: "My Score",
-    loadFailed: "Couldn't load the distribution",
+    loadFailed: "Couldn't load the distribution.",
     retry: "Try again",
-    empty: "No records in this range",
+    empty: "No records in this range.",
   },
 });
 

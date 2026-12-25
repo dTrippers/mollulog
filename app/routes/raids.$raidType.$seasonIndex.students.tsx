@@ -46,7 +46,7 @@ import { attackTypeColor, roleColor } from "~/locales/ko";
 import type { RaidType } from "~/models/content.d";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
-import { localizeRaidStudents } from "~/views/raid-names";
+import { loadRaidStudentNaming } from "~/views/raid-names";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import { type FilterChoice, FilterChoiceRow } from "./raids.$raidType.$seasonIndex._components/FilterChoiceRow";
 import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
@@ -115,8 +115,8 @@ const messages = defineMessages({
     all: "All",
     own: "Own",
     assist: "Assist",
-    selectedRange: "Selected range",
-    selectedRangeChip: (range: string) => `Selected range · ${range}`,
+    selectedRange: "Selected Range",
+    selectedRangeChip: (range: string) => `Range: ${range}`,
     clearRange: "Clear selected range",
     allDifficulties: "All difficulties",
     filter: "Filters",
@@ -130,8 +130,8 @@ const messages = defineMessages({
     empty: "No students match these filters.",
     showMore: (count: number) => `Show ${count.toLocaleString("en-US")} more`,
     showLess: "Show less",
-    platinumBasis: "Platinum ranks",
-    defenseTypeBasis: "Top ranks for this defense type",
+    platinumBasis: "JP Platinum clears",
+    defenseTypeBasis: "JP top ranks for this defense type",
     difficulty: "Difficulty",
     view: "View",
     sort: "Sort",
@@ -147,35 +147,33 @@ const messages = defineMessages({
     teamsWithStudentLink: "View teams →",
     details: (name: string, expanded: boolean) => `${expanded ? "Hide" : "Show"} details for ${name}`,
     unknownStudent: "Unknown student",
-    usageByGrowth: "Entries by Growth",
-    clearChange: "Clear Change When Fielded",
+    usageByGrowth: "Usage by Growth",
+    clearChange: "Clear Impact When Fielded",
     impactLabel: "Impact",
     usageByDifficulty: "Usage Rate by Difficulty",
     studentPage: "Student page →",
     ownShare: (share: string) => `Own ${share}`,
     assistShare: (share: string) => `Assist ${share}`,
     weapon: "Exclusive Weapon",
-    myGrowth: "Your growth",
+    myGrowth: "My growth",
     insufficient: "Too few to compare",
     usageNote: "Usage rate: appearances ÷ records. It can exceed 100% when a student appears twice, once as an assist.",
-    impactNote: "Clear impact: the difference in records between teams with and without the student.",
+    impactNote:
+      "Clear impact: the difference in clear time and team count between clears with and without the student.",
   },
 });
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   assertRaidSeasonPageType(params.raidType);
   const { env } = context.cloudflare;
-  const [rawAllStudents, studentForms, sensei] = await Promise.all([
+  const [rawAllStudents, studentForms, nameStudents, sensei] = await Promise.all([
     getAllStudentsMap(env, true),
     getStudentForms(env),
+    loadRaidStudentNaming(env, parseSiteAddress(new URL(request.url).pathname).language),
     getActiveSensei(env, request),
   ]);
   return {
-    allStudents: await localizeRaidStudents(
-      env,
-      buildRaidPartyStudentMap(rawAllStudents, studentForms),
-      parseSiteAddress(new URL(request.url).pathname).language,
-    ),
+    allStudents: nameStudents(buildRaidPartyStudentMap(rawAllStudents, studentForms)),
     recruitedStudentTiers: sensei ? await getRecruitedStudentTiers(env, sensei.id) : {},
     hasRecruitedStudentData: sensei !== null,
   };
@@ -631,10 +629,15 @@ const ROW_GRID = cn(
 );
 const VIEW_CELL = "col-span-3 col-start-2 min-w-0 @min-[36rem]:col-span-1 @min-[36rem]:col-start-auto";
 
-function summaryColumnsClassName(compare: boolean): string {
+function summaryColumnsClassName(compare: boolean, language: SiteLanguage): string {
   return cn(
     "grid min-w-0 grid-cols-1 items-center gap-2.5 @min-[36rem]:gap-3.5 @min-[48rem]:gap-5",
-    compare ? "@min-[36rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)]" : "grid-cols-1",
+    compare
+      ? // The English difficulty names do not fit beside the growth bar in the narrow table, so the two stack there.
+        language === "ko"
+        ? "@min-[36rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)]"
+        : "@min-[48rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)]"
+      : "grid-cols-1",
   );
 }
 
@@ -683,10 +686,11 @@ function MetaTableHeader({
           ))}
         </span>
       ) : (
-        <span className={summaryColumnsClassName(compareDifficulties !== null)}>
-          {/* The usage column beside it already says 출전율, so the narrow table drops the word. */}
+        <span className={summaryColumnsClassName(compareDifficulties !== null, language)}>
+          {/* The usage column beside it already says 출전율, so the narrow table drops the word. English names are longer
+              than the column, so they wrap. */}
           {compareDifficulties ? (
-            <span className="whitespace-nowrap">
+            <span className={language === "ko" ? "whitespace-nowrap" : undefined}>
               {compareDifficulties.map((item) => difficultyLabel(item, language)).join(" · ")}
               <span className="hidden @min-[48rem]:inline">{text.difficultyUsageSuffix}</span>
             </span>
@@ -779,7 +783,7 @@ function StudentMetaRow({
     );
   } else {
     viewCell = (
-      <span className={summaryColumnsClassName(compareDifficulties !== null)}>
+      <span className={summaryColumnsClassName(compareDifficulties !== null, language)}>
         {compareDifficulties ? (
           <DifficultyUsageBars
             uid={row.uid}

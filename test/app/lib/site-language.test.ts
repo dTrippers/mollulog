@@ -65,6 +65,8 @@ describe("screens that exist in English", () => {
       "/story/group",
       "/futures",
       "/events",
+      "/events/:uid",
+      "/events/:uid/recruitment-simulator",
       "/",
       "/raids",
       "/raids/:raidType/:seasonIndex",

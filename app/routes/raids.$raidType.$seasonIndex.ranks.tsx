@@ -54,7 +54,7 @@ import { cn } from "~/lib/utils";
 import type { RaidType } from "~/models/content.d";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
-import { localizeRaidStudents } from "~/views/raid-names";
+import { loadRaidStudentNaming } from "~/views/raid-names";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import { ChoiceStripe, FilterChoiceRow } from "./raids.$raidType.$seasonIndex._components/FilterChoiceRow";
 import {
@@ -110,7 +110,7 @@ const messages = defineMessages({
     filterShort: "Filters",
     clearFilters: "Clear filters",
     exactTeams: "Exact Teams",
-    exactMatch: (count: number) => (count === 1 ? "1 team matches" : `All ${count} teams match`),
+    exactMatch: (count: number) => (count === 1 ? "Matching 1 team" : `Matching all ${count} teams`),
     clearExact: "Clear exact teams",
     difficulty: "Difficulty",
     all: "All",
@@ -124,7 +124,7 @@ const messages = defineMessages({
     allowAssist: "Allow 1 assist",
     onlyWith: "Only show teams with this student",
     onlyWithout: "Only show teams without this student",
-    selectedRange: (range: string) => `Selected range · ${range}`,
+    selectedRange: (range: string) => `Range: ${range}`,
     clearRange: "Clear selected range",
     loadFailed: (message: string) => `Couldn't load the ranks: ${message}`,
     empty: "No ranks match these filters.",
@@ -143,18 +143,15 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     return redirect(`/raids/${params.raidType}/${params.seasonIndex}/combos${query ? `?${query}` : ""}`);
   }
   const { env } = context.cloudflare;
-  const [rawAllStudents, studentForms, sensei] = await Promise.all([
+  const [rawAllStudents, studentForms, nameStudents, sensei] = await Promise.all([
     getAllStudentsMap(env, true),
     getStudentForms(env),
+    loadRaidStudentNaming(env, parseSiteAddress(url.pathname).language),
     getActiveSensei(env, request),
   ]);
 
   return {
-    allStudents: await localizeRaidStudents(
-      env,
-      buildRaidPartyStudentMap(rawAllStudents, studentForms),
-      parseSiteAddress(url.pathname).language,
-    ),
+    allStudents: nameStudents(buildRaidPartyStudentMap(rawAllStudents, studentForms)),
     recruitedStudentTiers: sensei ? await getRecruitedStudentTiers(env, sensei.id) : {},
     hasRecruitedStudentData: sensei !== null,
   };

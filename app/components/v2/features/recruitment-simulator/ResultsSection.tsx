@@ -2,6 +2,7 @@ import { EnvelopeIcon } from "@heroicons/react/24/outline";
 import { type ReactNode, type RefObject, useMemo } from "react";
 import { Button } from "~/components/v2/primitives/Button";
 import { Switch } from "~/components/v2/primitives/Switch";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type {
   SimulatedExchangeRow,
   SimulatedPullRow,
@@ -13,6 +14,7 @@ import { cn } from "~/lib/utils";
 import { SimulatorStudentThumb } from "./SimulatorStudentThumb";
 import { formatCount } from "./simulator-format";
 import { useMediaQuery } from "./simulator-hooks";
+import { simulatorMessages } from "./simulator-messages";
 
 // How many pull rows stay open under "이전 결과 보기": the latest results, which are the ones being watched.
 const OPEN_ROWS = 5;
@@ -44,22 +46,23 @@ function ResultCard({
   /** The pull that gave the student, who is one of the targets. */
   isTarget: boolean;
 }) {
+  const t = simulatorMessages[useSiteLanguage()];
   const selectedPickup = result.pickup && result.student.uid === pickupUid;
   const label = [
     `★${result.rarity} ${result.student.name}`,
-    selectedPickup ? "픽업" : null,
-    result.adjustment ? `스택 ${result.adjustment} 보정` : null,
-    result.resetCharge ? "스택 0으로 초기화" : null,
-    isTarget ? "목표 학생" : null,
+    selectedPickup ? t.pickup : null,
+    result.adjustment ? t.adjustedLabel(result.adjustment) : null,
+    result.resetCharge ? t.resetLabel : null,
+    isTarget ? t.targetStudent : null,
   ]
     .filter(Boolean)
     .join(", ");
   const stackBadge = result.adjustment
     ? result.resetCharge
       ? `${result.adjustment}→0`
-      : `스택 ${result.adjustment}`
+      : t.adjustedBadge(result.adjustment)
     : result.resetCharge
-      ? "스택→0"
+      ? t.resetBadge
       : null;
   return (
     <div role="img" aria-label={label} className="flex min-w-0 flex-col gap-1">
@@ -92,9 +95,9 @@ function ResultCard({
       {!hidden && (isTarget || selectedPickup || stackBadge) ? (
         <div aria-hidden="true" className="flex flex-wrap justify-center gap-0.5">
           {selectedPickup && !isTarget ? (
-            <span className={cn(badgeClassName, "bg-v2-inset text-v2-fg-secondary")}>픽업</span>
+            <span className={cn(badgeClassName, "bg-v2-inset text-v2-fg-secondary")}>{t.pickup}</span>
           ) : null}
-          {isTarget ? <span className={cn(badgeClassName, "bg-v2-accent text-v2-surface")}>목표</span> : null}
+          {isTarget ? <span className={cn(badgeClassName, "bg-v2-accent text-v2-surface")}>{t.target}</span> : null}
           {stackBadge ? (
             <span
               className={cn(
@@ -123,17 +126,24 @@ function PullRowView({
   hidden: boolean;
   targetHits: ReadonlyMap<string, number>;
 }) {
+  const t = simulatorMessages[useSiteLanguage()];
   const end = row.start + row.results.length - 1;
   const pickup = snapshot.pickupStudents.find((student) => student.uid === row.pickupUid);
   return (
     <div className={rowClassName}>
       <div className="mb-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <h3 className="text-xs font-bold text-v2-fg-secondary tabular-nums">
-          {formatCount(row.start)}~{formatCount(end)}회
+          {t.rangeBefore}
+          {formatCount(row.start)}
+          {t.rangeBetween}
+          {formatCount(end)}
+          {t.rangeAfter}
         </h3>
         {pickup && snapshot.pickupStudents.length > 1 && row.pickupChanged ? (
           <span className={cn("text-xs", row.start > 1 ? "font-semibold text-v2-fg" : "text-v2-fg-tertiary")}>
-            {pickup.name} 픽업
+            {t.pickupOfBefore}
+            <span lang={pickup.nameLanguage}>{pickup.name}</span>
+            {t.pickupOfAfter}
           </span>
         ) : null}
       </div>
@@ -161,10 +171,13 @@ function ExchangeRowView({
   pickups: readonly SimulationStudent[];
   onChoose: (rowId: string, uid: string) => void;
 }) {
+  const t = simulatorMessages[useSiteLanguage()];
   return (
     <div className="rounded-lg bg-v2-accent-subtle p-v2-block-p">
       <h3 className="mb-2.5 text-[0.8125rem] font-bold text-v2-fg tabular-nums">
-        {formatCount(row.count)}회 모집 포인트 교환
+        {t.exchangeBefore}
+        {formatCount(row.count)}
+        {t.exchangeAfter}
       </h3>
       <div className="relative flex gap-2 overflow-x-auto pb-1">
         {pickups.map((student) => (
@@ -173,7 +186,7 @@ function ExchangeRowView({
               student={student}
               onSelect={() => onChoose(row.id, student.uid)}
               selected={row.selectedUid === student.uid}
-              selectionActionLabel="선택"
+              selectionActionLabel={t.select}
               grayscaleWhenUnselected={row.selectedUid !== null}
               mutedWhenUnselected={row.selectedUid !== null}
             />
@@ -212,6 +225,7 @@ export function ResultsSection({
   /** The buttons that begin a run, shown in the empty card on a screen that keeps no floating bar before the first pull. */
   start: ReactNode;
 }) {
+  const t = simulatorMessages[useSiteLanguage()];
   const phone = useMediaQuery("(max-width: 639px)", false);
   const openRows = phone ? OPEN_ROWS_ON_PHONE : OPEN_ROWS;
   const pullRows = useMemo(() => run.rows.filter((row): row is SimulatedPullRow => row.type === "pull"), [run.rows]);
@@ -220,7 +234,7 @@ export function ResultsSection({
   if (run.rows.length === 0) {
     body = (
       <div className="rounded-lg bg-v2-surface px-v2-block-p py-5 min-[1200px]:py-8">
-        <p className="text-center text-sm text-v2-fg-secondary">아직 모집 결과가 없어요</p>
+        <p className="text-center text-sm text-v2-fg-secondary">{t.noRuns}</p>
         {start}
       </div>
     );
@@ -236,8 +250,12 @@ export function ResultsSection({
             className="min-h-10 w-full justify-between bg-v2-surface px-3.5 hover:bg-v2-filled-hover"
             onClick={onExpand}
           >
-            <span>이전 결과 보기</span>
-            <span className="font-normal text-v2-fg-tertiary tabular-nums">1~{formatCount(firstOpen.start - 1)}회</span>
+            <span>{t.showEarlier}</span>
+            <span className="font-normal text-v2-fg-tertiary tabular-nums">
+              {t.earlierBefore}
+              {formatCount(firstOpen.start - 1)}
+              {t.earlierAfter}
+            </span>
           </Button>
         ) : null}
         {visibleRows.map((row) =>
@@ -260,11 +278,11 @@ export function ResultsSection({
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-v2-fg">모집 결과</h2>
+        <h2 className="text-base font-semibold text-v2-fg">{t.results}</h2>
         <Switch
           id="recruitment-simulator-skip-effects"
           layout="inline"
-          label="연출 건너뛰기"
+          label={t.skipEffects}
           checked={skipEffects}
           onCheckedChange={onSkipEffectsChange}
         />

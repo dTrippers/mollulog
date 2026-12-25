@@ -28,6 +28,8 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
   "/story/group",
   "/futures",
   "/events",
+  "/events/:uid",
+  "/events/:uid/recruitment-simulator",
   "/",
   "/raids",
   "/raids/:raidType/:seasonIndex",

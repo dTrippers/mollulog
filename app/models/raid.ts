@@ -1,3 +1,4 @@
+import { normalizeBossUid } from "~/domain/raid-score";
 import { graphql } from "~/graphql";
 import type { Defense, Difficulty as GraphqlDifficulty } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
@@ -235,9 +236,9 @@ const englishRaidBossNamesQuery = graphql(`
 
 /**
  * The boss names of the English site, keyed by boss uid: BAQL's official English name, else the Japanese one, and null
- * with neither. Every boss BAQL has, so a boss listed under another uid on each server is named under both.
+ * with neither. Every boss BAQL has, also under the uid the site normalizes it to.
  */
-export function getEnglishRaidBossNames(
+export async function getEnglishRaidBossNames(
   env: Env,
   forceRefresh = false,
 ): Promise<{ uid: string; name: GameText | null }[]> {
@@ -248,9 +249,15 @@ export function getEnglishRaidBossNames(
     }
     return data.raidBosses.nodes.map(({ uid, localizedName }) => ({ uid, name: toGameText(localizedName, "en") }));
   };
-  return fetchSourceCached(env, cacheKey("source", "raid-boss-name", 1, "all:en"), fetchNames, forceRefresh, {
-    rejectOnForcedRefresh: true,
+  const key = cacheKey("source", "raid-boss-name", 1, "all:en");
+  const bosses = await fetchSourceCached(env, key, fetchNames, forceRefresh, { rejectOnForcedRefresh: true });
+  // Some schedules name a boss by another uid than this list does, so its name is found under both.
+  const uids = new Set(bosses.map(({ uid }) => uid));
+  const aliases = bosses.flatMap(({ uid, name }) => {
+    const siteUid = normalizeBossUid(uid);
+    return siteUid && !uids.has(siteUid) ? [{ uid: siteUid, name }] : [];
   });
+  return [...bosses, ...aliases];
 }
 
 export type RaidSchedule = NonNullable<Awaited<ReturnType<typeof getRaidSchedule>>>;

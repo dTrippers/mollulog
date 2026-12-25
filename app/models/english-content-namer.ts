@@ -3,8 +3,8 @@ import {
   composeEnglishContentName,
   type EnglishContentNameRow,
   type EnglishContentNameSource,
-  englishContentNameSource,
   type EnglishContentNameSources,
+  englishContentNameSource,
 } from "~/domain/english-content-name";
 import type { GameText } from "~/lib/game-text";
 import { type BaqlMainStoryVolume, formatMainStorySeasonTitle, getEnglishMainStories } from "./main-story";
@@ -87,6 +87,8 @@ export function createEnglishNameReader(env: Env) {
   return {
     students,
     raidBosses,
+    /** The event, story and campaign names, for a screen that also searches by their Japanese names. */
+    timeline,
     /** Names these rows, reading only the sources they need. */
     namer(rows: readonly EnglishContentNameRow[]) {
       const sources = rows.map((row) => ({ row, source: englishContentNameSource(row) }));
