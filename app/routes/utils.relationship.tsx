@@ -1134,7 +1134,7 @@ export default function RelationshipUtil() {
                     students={managedStudents}
                     selectedStudentUid={selectedStudentUid}
                     nullableSemantics={writeMode === "nullable"}
-                    showAllStudents
+                    showAllWhenNoneSaved
                     onSelectStudentUid={handleSelectStudentUid}
                   />
                 </div>

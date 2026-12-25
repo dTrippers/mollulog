@@ -23,18 +23,18 @@ function sortByLevel(students: RelationshipStudent[]): RelationshipStudent[] {
 // In the Aside the list scrolls under the search field at a capped height, like the gift list of the other tab, so many
 // saved students do not stretch the page. On stacked layouts the sheet or the page scrolls instead.
 // Without a search, the list holds the students with saved ranks. With one, it searches every student by name.
-// `showAllStudents` lists every student without a search, for the screen where no student is chosen yet.
+// `showAllWhenNoneSaved` lists every student while nothing is saved yet, for the screen where the list is the whole page.
 export function RelationshipStudentPicker({
   students,
   selectedStudentUid,
   nullableSemantics,
-  showAllStudents = false,
+  showAllWhenNoneSaved = false,
   onSelectStudentUid,
 }: {
   students: RelationshipStudent[];
   selectedStudentUid: string | null;
   nullableSemantics: boolean;
-  showAllStudents?: boolean;
+  showAllWhenNoneSaved?: boolean;
   onSelectStudentUid: (studentUid: string) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -43,11 +43,11 @@ export function RelationshipStudentPicker({
     if (normalizedQuery) {
       return sortByLevel(students.filter((student) => hangul.search(student.name, normalizedQuery) >= 0));
     }
-    if (showAllStudents) return sortByLevel(students);
-    return sortByLevel(
-      students.filter((student) => (nullableSemantics ? student.hasSavedState : student.currentLevel !== null)),
+    const savedStudents = students.filter((student) =>
+      nullableSemantics ? student.hasSavedState : student.currentLevel !== null,
     );
-  }, [normalizedQuery, nullableSemantics, showAllStudents, students]);
+    return sortByLevel(savedStudents.length === 0 && showAllWhenNoneSaved ? students : savedStudents);
+  }, [normalizedQuery, nullableSemantics, showAllWhenNoneSaved, students]);
 
   // A new search starts at its first result. Without one, the chosen student's row is brought into the capped list, for a
   // page opened on a student far down the list. Only the list scrolls, never the page.

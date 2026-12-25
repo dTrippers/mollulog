@@ -55,9 +55,13 @@ describe("RelationshipStudentPicker", () => {
     expect(listed()).toEqual(["호시노(무장)인연 랭크 50", "아루인연 랭크 20", "하루나랭크 미입력"]);
   });
 
-  it("lists every student without a search where no student is chosen yet", () => {
-    renderPicker({ showAllStudents: true });
+  it("lists every student on the first screen only while nothing is saved", () => {
+    renderPicker({ showAllWhenNoneSaved: true });
+    expect(listed()).toEqual(["호시노(무장)인연 랭크 50", "아루인연 랭크 20"]);
 
+    cleanup();
+    const unsaved = students.map((student) => ({ ...student, currentLevel: null, hasSavedState: false }));
+    renderPicker({ students: unsaved, showAllWhenNoneSaved: true });
     expect(listed()).toHaveLength(4);
   });
 
