@@ -10,6 +10,8 @@ import {
   type RaidRecordScoreMode,
 } from "~/domain/raid-record";
 import { isInstantBefore } from "~/lib/date-time";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
 import type { RaidRecordTableRowView } from "~/views/raid-records";
 
 // What a table row holds while the Sensei types: one score per scoring defense type of the season, the total entered
@@ -102,60 +104,88 @@ function enteredScores(row: RaidRecordTableRowView, draft: RaidTableDraft) {
   });
 }
 
+const messages = defineMessages({
+  ko: {
+    deleteFromEditor: "기록을 지우려면 수정 화면에서 삭제해 주세요.",
+    totalScoreRequired: "합산 점수를 입력해 주세요.",
+    anyScoreRequired: "방어 타입 점수를 하나 이상 입력해 주세요.",
+    scoreRequired: "점수를 입력해 주세요.",
+    rankRequired: "순위를 입력해 주세요.",
+    rankLabel: "순위",
+    totalScoreLabel: "합산",
+    scoreLabel: "점수",
+  },
+  en: {
+    deleteFromEditor: "To remove a record, delete it on its edit screen.",
+    totalScoreRequired: "Enter the total score.",
+    anyScoreRequired: "Enter a score for at least one defense type.",
+    scoreRequired: "Enter a score.",
+    rankRequired: "Enter a rank.",
+    rankLabel: "Rank",
+    totalScoreLabel: "Total",
+    scoreLabel: "Score",
+  },
+});
+
 // The errors of a changed row. A row the Sensei did not touch keeps what is saved, even a score saved without a rank.
-export function raidTableRowErrors(row: RaidRecordTableRowView, draft: RaidTableDraft): RaidTableCellError[] {
+export function raidTableRowErrors(
+  row: RaidRecordTableRowView,
+  draft: RaidTableDraft,
+  language: SiteLanguage = "ko",
+): RaidTableCellError[] {
   if (!isRaidTableRowChanged(row, draft)) return [];
+  const text = messages[language];
   const scores = enteredScores(row, draft);
   const showsTotal = raidTableShowsTotal(row, draft);
   const errors: RaidTableCellError[] = [];
   if (scores.length === 0 && draft.totalScore === null && draft.rank === null) {
     // Only a saved record can be emptied; an empty new row is unchanged.
-    return [{ field: showsTotal ? "totalScore" : "score", message: "기록을 지우려면 수정 화면에서 삭제해 주세요." }];
+    return [{ field: showsTotal ? "totalScore" : "score", message: text.deleteFromEditor }];
   }
   if (showsTotal && draft.totalScore === null) {
-    errors.push({ field: "totalScore", message: "합산 점수를 입력해 주세요." });
+    errors.push({ field: "totalScore", message: text.totalScoreRequired });
   }
   if (!showsTotal && scores.length === 0) {
     errors.push({
       field: "score",
-      message: row.season.raidType === "elimination" ? "방어 타입 점수를 하나 이상 입력해 주세요." : "점수를 입력해 주세요.",
+      message: row.season.raidType === "elimination" ? text.anyScoreRequired : text.scoreRequired,
     });
   }
   if (showsTotal) {
-    const totalError = totalScoreErrorOf(draft);
+    const totalError = totalScoreErrorOf(draft, language);
     if (totalError) errors.push({ field: "totalScore", message: totalError });
   } else {
     for (const { defenseType, score } of scores) {
-      const scoreError = scoreErrorOf(score);
+      const scoreError = scoreErrorOf(score, language);
       if (scoreError) errors.push({ field: "score", defenseType, message: scoreError });
     }
   }
-  if (draft.rank === null) errors.push({ field: "rank", message: "순위를 입력해 주세요." });
+  if (draft.rank === null) errors.push({ field: "rank", message: text.rankRequired });
   else {
-    const rangeError = raidRecordRangeError(() => parseRaidRecordRank(draft.rank));
+    const rangeError = raidRecordRangeError(() => parseRaidRecordRank(draft.rank), language);
     if (rangeError) errors.push({ field: "rank", message: rangeError });
   }
   return errors;
 }
 
 // The same range the save checks, such as a score of 0.
-function scoreErrorOf(score: number): string | null {
-  return raidRecordRangeError(() => parseRaidRecordScore(score));
+function scoreErrorOf(score: number, language: SiteLanguage = "ko"): string | null {
+  return raidRecordRangeError(() => parseRaidRecordScore(score), language);
 }
 
-function totalScoreErrorOf(draft: RaidTableDraft): string | null {
+function totalScoreErrorOf(draft: RaidTableDraft, language: SiteLanguage = "ko"): string | null {
   if (draft.totalScore === null) return null;
-  return raidRecordRangeError(() => parseRaidRecordTotalScore(draft.totalScore));
+  return raidRecordRangeError(() => parseRaidRecordTotalScore(draft.totalScore), language);
 }
 
 // The message of a domain parse function that rejects a value, or null when it accepts it. Screens check input with the
 // same parse functions as the save, so a value the screen accepts is never rejected on save.
-export function raidRecordRangeError(parse: () => unknown): string | null {
+export function raidRecordRangeError(parse: () => unknown, language: SiteLanguage = "ko"): string | null {
   try {
     parse();
     return null;
   } catch (error) {
-    if (error instanceof InvalidRaidRecordError) return error.message;
+    if (error instanceof InvalidRaidRecordError) return error.messageFor(language);
     throw error;
   }
 }
@@ -167,7 +197,11 @@ function rankStatusAt(rankConfirmAt: string | null, now: string): RaidRecordRank
 
 // The same rule as the save: a rank keeps its time unless it changed, so editing only a score does not confirm a
 // 잠정 rank, and a rank entered after the confirmation time is 확정.
-export function raidTableRowStatus(row: RaidRecordTableRowView, draft: RaidTableDraft, now: string): RaidTableRowStatus {
+export function raidTableRowStatus(
+  row: RaidRecordTableRowView,
+  draft: RaidTableDraft,
+  now: string,
+): RaidTableRowStatus {
   const record = row.record;
   if (!isRaidTableRowChanged(row, draft)) {
     return record ? { kind: "saved", status: record.rankStatus } : { kind: "none" };
@@ -200,8 +234,14 @@ export function toRaidTableSubmissionRow(row: RaidRecordTableRowView, draft: Rai
   };
 }
 
-export function raidTableErrorLabel(row: RaidRecordTableRowView, error: RaidTableCellError): string {
-  const label = error.field === "rank" ? "순위" : error.field === "totalScore" ? "합산" : "점수";
+export function raidTableErrorLabel(
+  row: RaidRecordTableRowView,
+  error: RaidTableCellError,
+  language: SiteLanguage = "ko",
+): string {
+  const text = messages[language];
+  const label =
+    error.field === "rank" ? text.rankLabel : error.field === "totalScore" ? text.totalScoreLabel : text.scoreLabel;
   return `#${row.season.seasonIndex} ${label}`;
 }
 

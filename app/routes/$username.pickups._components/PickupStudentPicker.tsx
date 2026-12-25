@@ -1,24 +1,57 @@
 import { ArrowsRightLeftIcon, PlusIcon, XMarkIcon } from "@heroicons/react/16/solid";
-import hangul from "hangul-js";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { RoundStudentImage } from "~/components/v2/features/students/RoundStudentImage";
 import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { StudentThumbList } from "~/components/v2/features/students/StudentThumbList";
 import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
 
-// "시로코*테러" reads as "시로코(테러)", as the screen shows it.
-function formatPickerName(rawName: string): string {
-  const { name, variant } = splitVisibleStudentName(rawName);
-  return variant ? `${name}(${variant})` : name;
-}
-
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { filterStudentByName } from "~/filters/student";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 
-export type PickupStudentOption = { uid: string; name: string };
+// `altNames` are the other names search finds a student by.
+export type PickupStudentOption = { uid: string; name: string; nameLanguage?: GameTextLanguage; altNames?: string[] };
+
+// "시로코*테러" reads as "시로코(테러)", as the screen shows it. English has a space before the bracket.
+function formatPickerName(rawName: string, language: SiteLanguage): string {
+  const { name, variant } = splitVisibleStudentName(rawName);
+  if (!variant) return name;
+  return language === "ko" ? `${name}(${variant})` : `${name} (${variant})`;
+}
+
+const messages = defineMessages({
+  ko: {
+    pickup: "픽업",
+    offPickup: "픽업 외",
+    remove: (name: string) => `${name} 제거`,
+    addTo: (label: string) => `${label} 추가`,
+    add: "추가",
+    findIn: (label: string) => `${label} 찾기`,
+    placeholder: "학생 이름으로 찾기",
+    pickupTarget: "픽업 대상",
+    selected: "선택됨",
+    noResults: "검색 결과가 없어요",
+  },
+  en: {
+    pickup: "Pick-Up",
+    offPickup: "Off-banner",
+    remove: (name: string) => `Remove ${name}`,
+    addTo: (label: string) => `Add to ${label}`,
+    add: "Add",
+    findIn: (label: string) => `Find in ${label}`,
+    placeholder: "Search by student name",
+    pickupTarget: "Pick-Up",
+    selected: "Selected",
+    noResults: "No students found.",
+  },
+});
 
 const MAX_LISTED_STUDENTS = 50;
 
@@ -63,6 +96,8 @@ export default function PickupStudentPicker({
   error,
   footer,
 }: PickupStudentPickerProps) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const titleId = useId();
   const descriptionId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -73,7 +108,7 @@ export default function PickupStudentPicker({
   const ordered = pickupUids
     ? [...options].sort((a, b) => Number(pickupUids.has(b.uid)) - Number(pickupUids.has(a.uid)))
     : options;
-  const matches = ordered.filter((option) => hangul.search(option.name, query.trim()) >= 0);
+  const matches = filterStudentByName(query.trim(), ordered, undefined, language);
 
   const closePopover = () => {
     setOpen(false);
@@ -112,17 +147,25 @@ export default function PickupStudentPicker({
                   const offPickup = pickupChoice?.offPickupFlags[index] === true;
                   return (
                     // The same student can be selected twice, so the position joins the key.
-                    // biome-ignore lint/suspicious/noArrayIndexKey: duplicates are valid and the list is edited by position
-                    <li key={`${uid}-${index}`} className="relative flex w-14 flex-col sm:w-16">
+                    <li
+                      // biome-ignore lint/suspicious/noArrayIndexKey: duplicates are valid and the list is edited by position
+                      key={`${uid}-${index}`}
+                      className={cn(
+                        "relative flex w-14 flex-col sm:w-16",
+                        // "Off-banner" on the chip below the portrait needs a wider tile.
+                        language === "en" && isPickup && pickupChoice && "w-[4.75rem] sm:w-[4.75rem]",
+                      )}
+                    >
                       <StudentThumb
                         studentUid={uid}
                         name={name}
                         variant={variant}
-                        recruitmentLabel={isPickup && !pickupChoice ? "픽업" : undefined}
+                        nameLanguage={option.nameLanguage}
+                        recruitmentLabel={isPickup && !pickupChoice ? text.pickup : undefined}
                       />
                       {isPickup && pickupChoice ? (
                         <PickupChoiceChip
-                          studentName={formatPickerName(option.name)}
+                          studentName={formatPickerName(option.name, language)}
                           offPickup={offPickup}
                           describedBy={description ? descriptionId : undefined}
                           onToggle={() => pickupChoice.onToggle(index)}
@@ -130,7 +173,7 @@ export default function PickupStudentPicker({
                       ) : null}
                       <button
                         type="button"
-                        aria-label={`${formatPickerName(option.name)} 제거`}
+                        aria-label={text.remove(formatPickerName(option.name, language))}
                         onClick={() =>
                           onChange(
                             selectedUids.filter((_, position) => position !== index),
@@ -153,7 +196,7 @@ export default function PickupStudentPicker({
                     type="button"
                     aria-haspopup="dialog"
                     aria-expanded={open}
-                    aria-label={`${label} 추가`}
+                    aria-label={text.addTo(label)}
                     disabled={full}
                     onClick={() => setOpen((prev) => !prev)}
                     className={cn(
@@ -167,21 +210,21 @@ export default function PickupStudentPicker({
                     aria-hidden="true"
                     className={cn("mt-1 text-xs leading-4", full ? "text-v2-fg-disabled" : "text-v2-fg-tertiary")}
                   >
-                    추가
+                    {text.add}
                   </span>
                 </li>
               </StudentThumbList>
               <Popover
                 open={open}
-                label={`${label} 찾기`}
+                label={text.findIn(label)}
                 onClose={closePopover}
                 returnFocusRef={triggerRef}
                 anchorRef={triggerRef}
                 className="w-[min(22rem,calc(100vw-2rem))] p-2"
               >
                 <SearchInput
-                  aria-label={`${label} 찾기`}
-                  placeholder="학생 이름으로 찾기"
+                  aria-label={text.findIn(label)}
+                  placeholder={text.placeholder}
                   value={query}
                   onChange={setQuery}
                 />
@@ -200,21 +243,21 @@ export default function PickupStudentPicker({
                           )}
                         >
                           <RoundStudentImage studentUid={option.uid} size="md" />
-                          <span className="min-w-0 flex-1 truncate text-sm text-v2-fg">
+                          <span lang={option.nameLanguage} className="min-w-0 flex-1 truncate text-sm text-v2-fg">
                             {name}
                             {variant ? <span className="ml-1 text-xs text-v2-fg-tertiary">{variant}</span> : null}
                           </span>
                           {pickupUids?.has(option.uid) ? (
-                            <span className="text-xs text-v2-fg-secondary">픽업 대상</span>
+                            <span className="text-xs text-v2-fg-secondary">{text.pickupTarget}</span>
                           ) : null}
                           {selectedUids.includes(option.uid) ? (
-                            <span className="text-xs text-v2-fg-tertiary">선택됨</span>
+                            <span className="text-xs text-v2-fg-tertiary">{text.selected}</span>
                           ) : null}
                         </button>
                       );
                     })
                   ) : (
-                    <p className="px-3 py-6 text-center text-sm text-v2-fg-secondary">검색 결과가 없어요</p>
+                    <p className="px-3 py-6 text-center text-sm text-v2-fg-secondary">{text.noResults}</p>
                   )}
                 </div>
               </Popover>
@@ -241,7 +284,8 @@ function PickupChoiceChip({
   describedBy?: string;
   onToggle: () => void;
 }) {
-  const label = offPickup ? "픽업 외" : "픽업";
+  const text = messages[useSiteLanguage()];
+  const label = offPickup ? text.offPickup : text.pickup;
   return (
     <button
       type="button"

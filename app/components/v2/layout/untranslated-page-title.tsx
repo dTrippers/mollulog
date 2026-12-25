@@ -35,12 +35,6 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/notifications": { ko: "알림 설정", en: menus.notifications.name },
   "/@username": { ko: "프로필", en: menus.profile.name },
   "/@username/students": { ko: "학생부", en: menus.myStudents.name },
-  "/@username/pickups": { ko: "모집 기록", en: menus.pickupHistory.name },
-  "/@username/pickups/edit/:id": { ko: "모집 기록", en: menus.pickupHistory.name },
-  "/@username/raids": { ko: "총력전·대결전 기록", en: menus.raidRecords.name },
-  "/@username/raids/new": { ko: "기록 추가", en: "Add Record" },
-  "/@username/raids/table": { ko: "표로 입력", en: "Table Entry" },
-  "/@username/raids/:id/edit": { ko: "기록 수정", en: "Edit Record" },
 };
 
 /** The key of a screen above: its site path with the parts that vary replaced. */
@@ -48,8 +42,6 @@ function screenKey(sitePath: string): string {
   return (
     withoutTrailingSlash(sitePath)
       .replace(/^\/(?:@|%40)[^/]+/i, "/@username")
-      .replace(/^(\/@username\/pickups\/edit)\/[^/]+$/, "$1/:id")
-      .replace(/^(\/@username\/raids)\/[^/]+\/edit$/, "$1/:id/edit")
       .replace(/^(\/connect\/import)\/[^/]+$/, "$1/:draftUid")
       .replace(/^(\/edit\/passkey)\/[^/]+$/, "$1")
       // Every screen of the developer center has the center's name as its heading.

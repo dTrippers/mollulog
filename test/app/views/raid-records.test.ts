@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import type { RaidRecord } from "~/domain/raid-record";
 import { Terrain } from "~/graphql/graphql";
 import { getRaidRecordSeasons, listRaidRecords, type RaidRecordSeason } from "~/models/raid-record";
+import { loadRaidBossNamingOrUnavailable } from "~/views/raid-names";
 import { loadRaidRecordList, loadRaidRecordTable, toRaidRecordRowView } from "~/views/raid-records";
 
 jest.mock("~/models/raid-record", () => ({
@@ -11,6 +12,7 @@ jest.mock("~/models/raid-record", () => ({
 }));
 jest.mock("~/models/raid-season.server", () => ({ findNumberedForecastRaidSeason: jest.fn() }));
 jest.mock("~/models/student", () => ({ getAllStudents: jest.fn() }));
+jest.mock("~/views/raid-names", () => ({ loadRaidBossNamingOrUnavailable: jest.fn() }));
 
 const mockedListRaidRecords = jest.mocked(listRaidRecords);
 const mockedGetRaidRecordSeasons = jest.mocked(getRaidRecordSeasons);
@@ -68,6 +70,8 @@ const elimination20 = season("elimination", 20, "2026-11-01T02:00:00.000Z", "202
 beforeEach(() => {
   jest.useFakeTimers().setSystemTime(new Date(NOW));
   mockedGetRaidRecordSeasons.mockResolvedValue([ended89, ended90, ongoing91, upcoming92, elimination19, elimination20]);
+  // A Korean page gets the season back as it is.
+  jest.mocked(loadRaidBossNamingOrUnavailable).mockResolvedValue(((raid: object) => raid) as never);
 });
 
 afterEach(() => {
@@ -120,6 +124,29 @@ describe("loadRaidRecordList", () => {
     ["elimination", 2],
   ] as const)("counts the ended seasons without a record (%s)", async (raidType, count) => {
     expect((await loadRaidRecordList(env, 1, "kr", raidType)).unrecordedPastSeasonCount).toBe(count);
+  });
+});
+
+describe("boss names on the English site", () => {
+  beforeEach(() => {
+    mockedListRaidRecords.mockResolvedValue([record()]);
+  });
+
+  it("shows the English name and keeps the Korean one for search", async () => {
+    jest.mocked(loadRaidBossNamingOrUnavailable).mockResolvedValue((({ raidBoss }: { raidBoss: object }) => ({
+      raidBoss: { ...raidBoss, name: "Hod" },
+    })) as never);
+
+    const view = await loadRaidRecordList(env, 1, "kr", null, undefined, "en");
+
+    expect(view.rows[0].season.boss).toEqual({ uid: "hod", name: "Hod", koreanName: "호드" });
+    expect(view.namesUnavailable).toBe(false);
+  });
+
+  it("leaves the season as it is on a Korean page", async () => {
+    const view = await loadRaidRecordList(env, 1, "kr", null);
+
+    expect(view.rows[0].season.boss).toEqual({ uid: "hod", name: "호드" });
   });
 });
 

@@ -94,7 +94,7 @@ describe("the browser tab title of a page", () => {
     ["/data-history", "데이터 변경 이력"],
     ["/connect/import/some-draft", "가져온 데이터 검토"],
     ["/edit/passkey/some-key", "Passkey 관리"],
-    ["/@sensei/raids/new", "기록 추가"],
+    ["/coupons", "쿠폰"],
   ])("is the English heading of %s", (pathname, heading) => {
     renderAt(pathname, <PageAsideHeader title={heading} />);
     const shown = screen.getByRole("heading").textContent;

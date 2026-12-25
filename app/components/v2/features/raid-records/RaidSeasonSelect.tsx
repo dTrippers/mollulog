@@ -1,6 +1,8 @@
 import { ArrowUpRightIcon, ChevronDownIcon } from "@heroicons/react/16/solid";
 import hangul from "hangul-js";
 import { useMemo, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import type { RaidRecordSeasonView } from "~/views/raid-records";
 import { v2FocusRing } from "../../layout/styles";
@@ -11,6 +13,34 @@ import { RaidBossBackdrop, RaidSeasonMeta, RaidSeasonTitle } from "./RaidRecordB
 export type RaidSeasonSelectOption = RaidRecordSeasonView & { recordUid: string | null };
 
 const MAX_LISTED_SEASONS = 60;
+
+const messages = defineMessages({
+  ko: {
+    change: (season: number, boss: string | null) => `${[`시즌 #${season}`, boss].filter(Boolean).join(" ")}, 바꾸기`,
+    choose: "시즌 선택",
+    find: "시즌 찾기",
+    findPlaceholder: "시즌 번호·보스 이름으로 찾기",
+    recorded: "기록 있음",
+    noResults: "검색 결과가 없어요",
+  },
+  en: {
+    change: (season: number, boss: string | null) => `${[`Season #${season}`, boss].filter(Boolean).join(" ")}, change`,
+    choose: "Choose Season",
+    find: "Find a season",
+    findPlaceholder: "Season number or boss name",
+    recorded: "Recorded",
+    noResults: "No results.",
+  },
+});
+
+// Korean names match as they are typed, letter by letter. English names match without regard to case, and by the
+// Korean name too.
+export function matchesRaidBossName(boss: RaidSeasonSelectOption["boss"], query: string): boolean {
+  const names = [boss.name, boss.koreanName].filter((name): name is string => Boolean(name));
+  if (names.some((name) => hangul.search(name, query) >= 0)) return true;
+  // A Korean name beside the shown one means the shown one is English.
+  return boss.koreanName !== undefined && (boss.name?.toLowerCase().includes(query.toLowerCase()) ?? false);
+}
 
 // The season of a new record: started seasons of the server and raid type, newest first, searchable by number or boss.
 // A season that already has a record carries "기록 있음", and choosing it opens that record instead.
@@ -31,6 +61,7 @@ export function RaidSeasonSelect({
   onChange: (option: RaidSeasonSelectOption) => void;
   onOpenRecord: (recordUid: string) => void;
 }) {
+  const text = messages[useSiteLanguage()];
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -38,9 +69,7 @@ export function RaidSeasonSelect({
     const trimmed = query.trim().replace(/^#/, "");
     if (!trimmed) return options;
     return options.filter(
-      (option) =>
-        String(option.seasonIndex) === trimmed ||
-        (option.boss.name !== null && hangul.search(option.boss.name, trimmed) >= 0),
+      (option) => String(option.seasonIndex) === trimmed || matchesRaidBossName(option.boss, trimmed),
     );
   }, [options, query]);
   const close = () => {
@@ -57,11 +86,7 @@ export function RaidSeasonSelect({
         aria-expanded={open}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        aria-label={
-          value
-            ? `${[`시즌 #${value.seasonIndex}`, value.boss.name].filter(Boolean).join(" ")}, 바꾸기`
-            : "시즌 선택"
-        }
+        aria-label={value ? text.change(value.seasonIndex, value.boss.name) : text.choose}
         onClick={() => setOpen((current) => !current)}
         className={cn(
           "relative flex min-h-11 w-full max-w-[28.75rem] cursor-pointer items-center gap-2 overflow-hidden rounded-md border border-v2-control-border bg-v2-surface py-1.5 pr-2 pl-3 text-left hover:border-v2-control-border-strong v2-interaction-transition",
@@ -78,6 +103,7 @@ export function RaidSeasonSelect({
                 seasonIndex={value.seasonIndex}
                 counterpartSeasonIndex={value.counterpartSeasonIndex}
                 bossName={value.boss.name}
+                bossNameLang={value.boss.nameLanguage}
                 ongoing={value.ongoing}
                 className="text-sm font-semibold text-v2-fg"
               />
@@ -92,19 +118,19 @@ export function RaidSeasonSelect({
             </span>
           </>
         ) : (
-          <span className="flex-1 text-sm text-v2-fg-tertiary">시즌 선택</span>
+          <span className="flex-1 text-sm text-v2-fg-tertiary">{text.choose}</span>
         )}
         <ChevronDownIcon className="relative size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
       </button>
       <Popover
         open={open}
-        label="시즌 선택"
+        label={text.choose}
         onClose={close}
         returnFocusRef={triggerRef}
         anchorRef={triggerRef}
         className="w-[min(28.75rem,calc(100vw-2rem))] p-2"
       >
-        <SearchInput aria-label="시즌 찾기" placeholder="시즌 번호·보스 이름으로 찾기" value={query} onChange={setQuery} />
+        <SearchInput aria-label={text.find} placeholder={text.findPlaceholder} value={query} onChange={setQuery} />
         <div className="mt-2 flex max-h-80 flex-col gap-1 overflow-y-auto">
           {matches.length > 0 ? (
             matches.slice(0, MAX_LISTED_SEASONS).map((option) => {
@@ -130,7 +156,8 @@ export function RaidSeasonSelect({
                     aria-hidden="true"
                     className={cn(
                       "pointer-events-none absolute inset-0 group-hover:bg-v2-hover v2-interaction-transition",
-                      selected && "bg-v2-hover before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-v2-accent",
+                      selected &&
+                        "bg-v2-hover before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-v2-accent",
                     )}
                   />
                   <span className="relative flex min-w-0 flex-1 flex-col">
@@ -139,6 +166,7 @@ export function RaidSeasonSelect({
                       seasonIndex={option.seasonIndex}
                       counterpartSeasonIndex={option.counterpartSeasonIndex}
                       bossName={option.boss.name}
+                      bossNameLang={option.boss.nameLanguage}
                       ongoing={option.ongoing}
                       className="text-sm font-semibold text-v2-fg"
                     />
@@ -154,7 +182,7 @@ export function RaidSeasonSelect({
                   {option.recordUid ? (
                     <>
                       <span className="relative inline-flex min-h-5 shrink-0 items-center rounded bg-v2-inset px-1.5 text-xs font-medium text-v2-fg-secondary">
-                        기록 있음
+                        {text.recorded}
                       </span>
                       <ArrowUpRightIcon className="relative size-3.5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
                     </>
@@ -163,7 +191,7 @@ export function RaidSeasonSelect({
               );
             })
           ) : (
-            <p className="px-3 py-6 text-center text-sm text-v2-fg-secondary">검색 결과가 없어요</p>
+            <p className="px-3 py-6 text-center text-sm text-v2-fg-secondary">{text.noResults}</p>
           )}
         </div>
       </Popover>
