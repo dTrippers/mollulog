@@ -32,7 +32,7 @@ const DEFAULT_FARMING_SETTINGS: FarmingPlannerSettings = {
 
 export type ResourcePlannerOutletContext = Pick<
   GrowthLayoutContext,
-  "managedStudents" | "availableStudents" | "farmingStageFilter"
+  "managedStudents" | "availableStudents" | "namesUnavailable" | "farmingStageFilter"
 > & {
   resourceInventoryFilter: ResourceInventoryFilterState;
   setResourceInventoryFilter: Dispatch<SetStateAction<ResourceInventoryFilterState>>;
@@ -99,6 +99,7 @@ export default function ResourcePlannerLayout() {
     // route, updates the totals.
     managedStudents: loaderData.managedStudents,
     availableStudents: loaderData.availableStudents,
+    namesUnavailable: loaderData.namesUnavailable,
     resourceInventoryFilter,
     setResourceInventoryFilter,
     setFarmingSettings,

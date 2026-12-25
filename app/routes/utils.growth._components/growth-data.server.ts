@@ -182,6 +182,7 @@ export async function loadStudentRow(
 
   return {
     ...withStudentName(base, naming),
+    ...(naming?.namesUnavailable ? { namesUnavailable: true } : {}),
     resourceRequirements: resourceRequirements && withRequirementNames(resourceRequirements, naming),
   };
 }

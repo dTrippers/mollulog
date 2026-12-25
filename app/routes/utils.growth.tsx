@@ -151,6 +151,8 @@ export default function GrowthLayout() {
     setManagedStudents((prev) =>
       prev.map((student) => ({
         ...student,
+        // These come from a new read of the whole planner, which reports its own failure.
+        namesUnavailable: undefined,
         resourceRequirements: resourceRequirements[student.uid] ?? student.resourceRequirements,
       })),
     );
@@ -169,6 +171,7 @@ export default function GrowthLayout() {
   const [stacked, setStacked] = useState(true);
   const language = useSiteLanguage();
   const t = messages[language];
+  const namesUnavailable = loaderData.namesUnavailable || managedStudents.some((student) => student.namesUnavailable);
   const links = getGrowthPlannerPageLinks(language);
 
   const contextValue: GrowthLayoutContext = {
@@ -201,7 +204,7 @@ export default function GrowthLayout() {
         trailingInline
         trailingClassName="hidden @min-[48rem]/page-available:block @min-[96rem]/page-available:hidden"
       />
-      {loaderData.namesUnavailable ? <NamesUnavailableNotice className="mb-4" /> : null}
+      {namesUnavailable ? <NamesUnavailableNotice className="mb-4" /> : null}
       <Suspense fallback={null}>
         <Await resolve={loaderData.resourceRequirements}>
           {(resourceRequirements) => (

@@ -3,6 +3,7 @@
  */
 import "../components/v2/layout/layout-test-polyfills";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { filterStudentByName } from "~/filters/student";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createMemoryRouter, createRoutesStub, Outlet, RouterProvider } from "react-router";
@@ -293,6 +294,10 @@ describe("English planner screens", () => {
   });
 
   it("finds students and resources by their English, Japanese and Korean names", () => {
+    const students = [{ name: "Shiroko", altNames: ["シロコ", "시로코"] }];
+    for (const keyword of ["shiro", "シロ", "시로", "시ㄹ"]) {
+      expect(filterStudentByName(keyword, students, undefined, "en")).toHaveLength(1);
+    }
     const student = { name: "Aru", searchNames: ["アル", "아루"] };
     for (const query of ["ar", "アル", "아루"]) expect(matchesStudentName(student, query)).toBe(true);
     expect(matchesStudentName(student, "mika")).toBe(false);

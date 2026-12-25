@@ -14,6 +14,8 @@ export type GrowthStudent = {
   name: string;
   /** Set on the English site when the name is not in English. */
   nameLanguage?: GameTextLanguage;
+  /** English site only: this row's names could not be read, so they are not to be taken for missing names. */
+  namesUnavailable?: boolean;
   order: number;
   plannerCreatedAt: string | null;
   // The manual order, ascending from the top. Null sits above every positioned student.

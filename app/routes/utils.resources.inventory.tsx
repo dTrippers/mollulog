@@ -239,8 +239,13 @@ function ResourceInventoryScreen() {
   const language = useSiteLanguage();
   const t = messages[language];
   const actionData = useActionData<typeof action>();
-  const { managedStudents, availableStudents, resourceInventoryFilter, setResourceInventoryFilter } =
-    useOutletContext<ResourcePlannerOutletContext>();
+  const {
+    managedStudents,
+    availableStudents,
+    namesUnavailable: studentNamesUnavailable,
+    resourceInventoryFilter,
+    setResourceInventoryFilter,
+  } = useOutletContext<ResourcePlannerOutletContext>();
   const { stacked, openSheet } = useV2Page();
 
   const requiredResources = useMemo(
@@ -327,7 +332,7 @@ function ResourceInventoryScreen() {
         <AsideLinks items={links} />
       </PageAside>
       <PageMain>
-        {namesUnavailable ? <NamesUnavailableNotice className="mb-4" /> : null}
+        {namesUnavailable || studentNamesUnavailable ? <NamesUnavailableNotice className="mb-4" /> : null}
         <ResourceInventoryEditor
           resources={resources}
           requiredResources={requiredResources}
