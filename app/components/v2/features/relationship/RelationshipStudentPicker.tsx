@@ -1,6 +1,6 @@
 import { HeartIcon } from "@heroicons/react/16/solid";
 import hangul from "hangul-js";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { SearchInput } from "../../primitives/SearchInput";
@@ -20,6 +20,8 @@ function sortByLevel(students: RelationshipStudent[]): RelationshipStudent[] {
   return [...students].sort((a, b) => (b.currentLevel ?? 0) - (a.currentLevel ?? 0) || a.order - b.order);
 }
 
+// In the Aside the list scrolls under the search field at a capped height, like the gift list of the other tab, so many
+// saved students do not stretch the page. On stacked layouts the sheet or the page scrolls instead.
 // Without a search, the list holds the students with saved ranks. With one, it searches every student by name.
 // `showAllStudents` lists every student without a search, for the screen where no student is chosen yet.
 export function RelationshipStudentPicker({
@@ -47,10 +49,35 @@ export function RelationshipStudentPicker({
     );
   }, [normalizedQuery, nullableSemantics, showAllStudents, students]);
 
+  // A new search starts at its first result. Without one, the chosen student's row is brought into the capped list, for a
+  // page opened on a student far down the list. Only the list scrolls, never the page.
+  const listRef = useRef<HTMLUListElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the chosen student is read from the rendered rows.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || list.scrollHeight <= list.clientHeight) return;
+    if (normalizedQuery) {
+      list.scrollTop = 0;
+      return;
+    }
+    const row = list.querySelector('[aria-current="true"]');
+    if (!row) return;
+    const listRect = list.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    if (rowRect.top < listRect.top || rowRect.bottom > listRect.bottom) {
+      list.scrollTop += rowRect.top - listRect.top - (list.clientHeight - rowRect.height) / 2;
+    }
+  }, [normalizedQuery, selectedStudentUid]);
+
   return (
     <div className="min-w-0">
       <SearchInput value={query} onChange={setQuery} aria-label="학생 이름으로 찾기" placeholder="이름으로 찾기..." />
-      <ul className="mt-2 flex flex-col gap-v2-list-gap">
+      <ul
+        ref={listRef}
+        // `relative` keeps the rows' screen-reader-only text inside the capped list, or it would stretch the Aside. The
+        // capped list clips what leaves its box, so its padding keeps room for a row's focus ring.
+        className="relative mt-2 flex flex-col gap-v2-list-gap @min-[48rem]/page-available:-mx-1 @min-[48rem]/page-available:mt-1 @min-[48rem]/page-available:max-h-[28rem] @min-[48rem]/page-available:overflow-y-auto @min-[48rem]/page-available:p-1"
+      >
         {visibleStudents.map((student) => {
           const selected = student.uid === selectedStudentUid;
           const { name, variant } = splitVisibleStudentName(student.name);

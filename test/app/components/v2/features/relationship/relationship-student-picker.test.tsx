@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import "../../layout/layout-test-polyfills";
-import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { RelationshipStudentPicker } from "~/components/v2/features/relationship/RelationshipStudentPicker";
 
@@ -83,5 +83,50 @@ describe("RelationshipStudentPicker", () => {
     expect(screen.getByRole("button", { name: /^호시노/ }).getAttribute("aria-current")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^호시노/ }));
     expect(onSelect).toHaveBeenCalledWith("hoshino");
+  });
+
+  describe("in a capped list", () => {
+    const ROW = 40;
+    const VIEW = 200;
+    const many = Array.from({ length: 30 }, (_, index) => ({
+      uid: `s${index}`,
+      name: `학생${index}`,
+      currentLevel: 50 - index,
+      order: index,
+      hasSavedState: true,
+    }));
+
+    beforeEach(() => {
+      // jsdom has no layout, so the rows get a fixed height inside a list of a fixed height.
+      jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(VIEW);
+      jest.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(many.length * ROW);
+      jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        const list = this.closest("ul");
+        const row = this.closest("li");
+        const top = list && row ? [...list.children].indexOf(row) * ROW - list.scrollTop : 0;
+        return new DOMRect(0, top, 100, row ? ROW : VIEW);
+      });
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it("brings the chosen student's row into view, and leaves the list alone when it already shows", () => {
+      renderPicker({ students: many, selectedStudentUid: "s20" });
+      expect(screen.getByRole("list").scrollTop).toBe(20 * ROW - (VIEW - ROW) / 2);
+
+      cleanup();
+      renderPicker({ students: many, selectedStudentUid: "s2" });
+      expect(screen.getByRole("list").scrollTop).toBe(0);
+    });
+
+    it("starts a search at its first result and returns to the chosen student after it", async () => {
+      renderPicker({ students: many, selectedStudentUid: "s20" });
+
+      await search("학생");
+      expect(screen.getByRole("list").scrollTop).toBe(0);
+      await search("");
+      expect(screen.getByRole("list").scrollTop).toBe(20 * ROW - (VIEW - ROW) / 2);
+    });
   });
 });
