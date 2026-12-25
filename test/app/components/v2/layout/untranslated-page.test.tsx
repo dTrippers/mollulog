@@ -43,7 +43,7 @@ describe("a page without English", () => {
     renderAt("/futures", heading);
 
     const title = screen.getByRole("heading", { level: 1 });
-    expect(title.textContent).toBe("Future Content");
+    expect(title.textContent).toBe("Content Forecast");
     expect(title.querySelector("[lang=en]")).not.toBeNull();
     const notice = screen.getByText(NOTICE);
     expect(notice.closest("[lang=en]")?.getAttribute("data-untranslated-notice")).toBe("title");

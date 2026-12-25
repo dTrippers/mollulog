@@ -32,7 +32,7 @@ const messages = defineMessages({
     discord: "Sign in with Discord",
     github: "Sign in with GitHub",
     passkey: "Sign in with a passkey",
-    description: "Sign in to manage your students and future content plans.",
+    description: "Sign in to manage your students and content forecast plans.",
     passkeyUnavailable: "This browser doesn't support passkeys. Please sign in another way.",
     passkeyFailed: "Passkey sign-in failed. Please sign in another way.",
   },

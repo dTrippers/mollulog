@@ -393,6 +393,7 @@ export function getNavigationCatalog({
       surfaces: ["desktop", "mobileBottom", "search"],
       to: "/futures",
       name: t.menus.futures.name,
+      mobileLabel: t.menus.futures.mobileName,
       favoriteId: "futures",
       mobileNavigationId: undefined,
       OutlineIcon: NAVIGATION_ICONS.futures.OutlineIcon,
