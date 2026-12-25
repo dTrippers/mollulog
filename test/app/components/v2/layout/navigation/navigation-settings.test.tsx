@@ -3,6 +3,7 @@ import "../layout-test-polyfills";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("~/lib/preference-submission.client", () => ({ submitPreference: jest.fn() }));
+jest.mock("~/lib/english-site", () => ({ isEnglishSiteOpen: jest.fn(() => true) }));
 
 import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -12,6 +13,7 @@ import NavigationBar from "~/components/v2/layout/navigation/NavigationBar";
 import { useSiteLanguageChoice } from "~/components/v2/layout/navigation/use-site-language-choice";
 import { HaloModeProvider } from "~/contexts/HaloModeContext";
 import { SiteLanguageProvider } from "~/contexts/SiteLanguageContext";
+import { isEnglishSiteOpen } from "~/lib/english-site";
 import { submitPreference } from "~/lib/preference-submission.client";
 import type { SiteLanguage } from "~/lib/site-language";
 
@@ -140,6 +142,20 @@ describe("navigation settings popover", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "설정" })).toBeNull();
     expect(document.activeElement?.closest("[data-settings-placement]")).toBeTruthy();
+  });
+
+  it("shows no other language while the English site is closed", async () => {
+    setBrowserLanguages(["en-US"]);
+    jest.mocked(isEnglishSiteOpen).mockReturnValue(false);
+    try {
+      render(navigation());
+      await act(async () => undefined);
+
+      expect(screen.queryByText(HINT_TEXT)).toBeNull();
+      expect(within(openSettings("expanded")).queryAllByRole("link")).toEqual([]);
+    } finally {
+      jest.mocked(isEnglishSiteOpen).mockReturnValue(true);
+    }
   });
 
   it("links to the same page in each language and keeps the query string", () => {
