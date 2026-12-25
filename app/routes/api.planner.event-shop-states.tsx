@@ -89,7 +89,8 @@ const messages = defineMessages({
     story: "스토리",
     quest: "퀘스트",
     challenge: "챌린지",
-    stage: (kind: string, index: string) => (index ? `${kind} ${index}` : `${kind} 스테이지`),
+    stage: (kind: string) => `${kind} 스테이지`,
+    numberedStage: (kind: string, index: string) => `${kind} ${index}`,
   },
   en: {
     unreadable: "Couldn't read the request",
@@ -98,7 +99,8 @@ const messages = defineMessages({
     story: "Story",
     quest: "Quest",
     challenge: "Challenge",
-    stage: (kind: string, index: string) => (index ? `${kind} ${index}` : `${kind} stage`),
+    stage: (kind: string) => `${kind} stage`,
+    numberedStage: (kind: string, index: string) => `${kind} ${index}`,
   },
 });
 
@@ -143,7 +145,7 @@ function getEventShopPlanDisplayCatalog(
 
   for (const stage of content.stages) {
     const kind = stage.difficulty === 0 ? t.story : stage.difficulty === 1 ? t.quest : t.challenge;
-    stageLabelsByUid[stage.uid] = t.stage(kind, stage.index.trim() ? stage.index : "");
+    stageLabelsByUid[stage.uid] = stage.index.trim() ? t.numberedStage(kind, stage.index) : t.stage(kind);
     for (const reward of stage.rewards) {
       if (reward.item) addResourceName(resourceNamesByUid, reward.item.uid, reward.item.uid, reward.item.name);
     }

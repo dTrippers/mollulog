@@ -49,7 +49,7 @@ export function CommentItem({
   comment,
   timeLabel,
   level,
-  noun = "의견",
+  noun = "opinion",
   canReply,
   replying,
   editing,
@@ -111,21 +111,21 @@ export function CommentItem({
         <>
           <IconButton
             icon={PencilSquareIcon}
-            label={t.editEntry(noun)}
+            label={t.entries[noun].edit}
             onClick={onEdit}
             disabled={submitting}
             className="max-lg:hidden"
           />
           <IconButton
             icon={TrashIcon}
-            label={t.deleteEntry(noun)}
+            label={t.entries[noun].delete}
             danger
             onClick={onDelete}
             disabled={submitting}
             className="max-lg:hidden"
           />
           <ActionMenu
-            label={t.entryMenu(noun)}
+            label={t.entries[noun].menu}
             icon={EllipsisHorizontalIcon}
             items={menuItems}
             className="lg:hidden"

@@ -8,8 +8,8 @@ import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 
 const messages = defineMessages({
-  ko: { noImageOf: (name: string | undefined) => `${name ?? "재화"} 이미지 없음` },
-  en: { noImageOf: (name: string | undefined) => `${name ?? "Currency"}: no image` },
+  ko: { noImageOf: (name: string) => `${name} 이미지 없음`, noCurrencyImage: "재화 이미지 없음" },
+  en: { noImageOf: (name: string) => `${name}: no image`, noCurrencyImage: "Currency: no image" },
 });
 
 // A sentence that holds game names. A name gets its own language mark when it is not in the page's language; a sentence
@@ -154,7 +154,10 @@ export function CurrencyIcon({
           )}
         />
       ) : (
-        <span role="img" aria-label={messages[language].noImageOf(name)} />
+        <span
+          role="img"
+          aria-label={name == null ? messages[language].noCurrencyImage : messages[language].noImageOf(name)}
+        />
       )}
     </span>
   );

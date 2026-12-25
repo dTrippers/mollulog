@@ -1,26 +1,17 @@
-import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
 import { defineMessages } from "~/lib/messages";
-
-const menus = navigationMenuMessages.en.menus;
 
 /** The text of the layout every screen of a user shares: its header, tabs, follow button and error states. */
 export const userLayoutMessages = defineMessages({
   ko: {
-    profile: "프로필",
     privateProfile: "비공개 프로필",
     editProfile: "프로필 관리",
-    scannerTitle: "화면 인식·데이터 연동",
     scannerShortTitle: "데이터 연동",
     scannerDescription: "스크린샷·녹화 인식과 외부 데이터 가져오기·내보내기",
     loadFailed: "프로필을 불러오지 못했어요",
     privateTitle: "비공개 프로필이에요",
     privateDescription: "이 프로필의 정보와 작성한 콘텐츠는 본인만 볼 수 있어요.",
     tabs: {
-      profile: "프로필",
-      students: "모집한 학생",
-      pickups: "모집 기록",
       futures: "관심 학생",
-      raids: "총력전·대결전 기록",
     },
     friendCode: "친구 코드",
     copyFriendCode: "친구 코드 복사",
@@ -39,21 +30,15 @@ export const userLayoutMessages = defineMessages({
     myStrategies: "내 공략/타임라인",
   },
   en: {
-    profile: menus.profile.name,
     privateProfile: "Private profile",
-    editProfile: menus.editProfile.name,
-    scannerTitle: menus.screenScanner.name,
+    editProfile: "Edit Profile",
     scannerShortTitle: "Data Sync",
     scannerDescription: "Read screenshots and recordings, and import or export data",
     loadFailed: "Couldn't load this profile",
     privateTitle: "This profile is private",
     privateDescription: "Only its owner can see this profile's information and posts.",
     tabs: {
-      profile: menus.profile.name,
-      students: menus.myStudents.name,
-      pickups: menus.pickupHistory.name,
       futures: "Favorite Students",
-      raids: menus.raidRecords.name,
     },
     friendCode: "Friend Code",
     copyFriendCode: "Copy friend code",

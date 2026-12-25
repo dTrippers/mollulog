@@ -252,6 +252,19 @@ describe("event shop v2 calculator", () => {
     expect(markup).toContain("스테이지 코인");
   });
 
+  it("says how many of a daily-reset item can be bought a day, or that there is no daily limit", () => {
+    const { currency, shopResource } = createShopFixture();
+    mockPlan = createEventShopPlan({
+      shopResources: [shopResource, { ...shopResource, uid: "shop-item-2", shopAmount: null }],
+      collectableResources: [{ ...currency, forPayment: true }],
+    });
+
+    const markup = render();
+
+    expect(markup).toContain("매일 초기화 · 하루 20회");
+    expect(markup).toContain("매일 초기화 · 하루 제한 없음");
+  });
+
   it("hides the owned quantity line when inventory is zero or undefined", () => {
     const { currency, shopResource } = createShopFixture();
     const inventoryCases: NonNullable<EventShopPlanContext["ownedQuantities"]>[] = [{ [shopResource.uid]: 0 }, {}];

@@ -16,6 +16,8 @@ jest.mock("~/views/more", () => ({ getMoreViewData: jest.fn() }));
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, useLoaderData, useOutletContext, useSubmit } from "react-router";
+import { SiteLanguageProvider } from "~/contexts/SiteLanguageContext";
+import type { SiteLanguage } from "~/lib/site-language";
 import type { NavigationBarContents } from "~/views/navigation";
 import type { MoreAccount, MoreSummary } from "~/views/more";
 import MoreIndexPage from "~/routes/more._index";
@@ -52,6 +54,7 @@ function createSummary(): MoreSummary {
 function renderMore(
   data: { account: MoreAccount | null; summary: MoreSummary | null },
   contents: Partial<NavigationBarContents> = {},
+  language: SiteLanguage = "ko",
 ): string {
   mockUseLoaderData.mockReturnValue(data);
   mockUseOutletContext.mockReturnValue({
@@ -63,7 +66,8 @@ function renderMore(
   });
   mockUseSubmit.mockReturnValue(jest.fn());
 
-  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(MoreIndexPage)));
+  const page = createElement(SiteLanguageProvider, { value: language }, createElement(MoreIndexPage));
+  return renderToStaticMarkup(createElement(MemoryRouter, null, page));
 }
 
 // The first link whose opening tag has every given attribute fragment, in any order. It fails the test when none does,
@@ -194,6 +198,29 @@ describe("MoreIndexPage SSR rendering", () => {
       : null;
 
     expect(renderMore({ account, summary })).toContain(text);
+  });
+
+  it.each([
+    ["ko", "D-3", "D-3"],
+    ["ko", "D-1", "D-1"],
+    ["ko", "D-0", "D-0"],
+    ["en", "D-3", "In 3 days"],
+    ["en", "D-1", "Within 24 hours"],
+    ["en", "D-0", "Today"],
+  ] as const)("labels the %s schedule badge of %s as %s", (language, nextTimelineLabel, text) => {
+    const summary = createSummary();
+    summary.pyroxene = {
+      pyroxene: 12340,
+      oneTimeTicket: 0,
+      tenTimeTicket: 0,
+      favoritedRecruitmentCount: 0,
+      nextStudents: [],
+      nextTimelineLabel,
+      expectedPyroxene: null,
+      expectedTicketTrialCount: null,
+    };
+
+    expect(renderMore({ account, summary }, {}, language)).toContain(`>${text}<`);
   });
 
   it("shows a pickup student who is not in the catalog yet with the unlisted image and its name", () => {

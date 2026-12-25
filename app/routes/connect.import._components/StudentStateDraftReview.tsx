@@ -198,24 +198,6 @@ const REVIEW_GROUPS: readonly ReviewGroup[] = [
   },
 ];
 
-const ENGLISH_FIELD_NAMES: Record<FieldKey, string> = {
-  tier: "Star Level",
-  level: "Level",
-  weaponLevel: "Exclusive Weapon Level",
-  bond: "Relationship Rank",
-  skillEx: "EX Skill",
-  skillNormal: "Basic Skill",
-  skillEnhanced: "Enhanced Skill",
-  skillSub: "Sub Skill",
-  equip1: "Equipment Slot 1 Tier",
-  equip2: "Equipment Slot 2 Tier",
-  equip3: "Equipment Slot 3 Tier",
-  equipSpecial: "Unique Item",
-  abilityHp: "Talent Unlock Max HP",
-  abilityAtk: "Talent Unlock ATK",
-  abilityHeal: "Talent Unlock Healing",
-};
-
 const count = (value: number, language: SiteLanguage) => value.toLocaleString(NUMBER_LOCALES[language]);
 const englishCount = (value: number, one: string, other: string) =>
   `${count(value, "en")} ${value === 1 ? one : other}`;
@@ -240,6 +222,23 @@ const messages = defineMessages({
       abilityAtk: "공격력",
       abilityHeal: "치유력",
     },
+    fieldNames: {
+      tier: "성급",
+      level: "학생 Lv",
+      weaponLevel: "고유무기 Lv",
+      bond: "인연 랭크",
+      skillEx: "EX 스킬",
+      skillNormal: "기본 스킬",
+      skillEnhanced: "강화 스킬",
+      skillSub: "서브 스킬",
+      equip1: "장비1",
+      equip2: "장비2",
+      equip3: "장비3",
+      equipSpecial: "애용품",
+      abilityHp: "HP 해방",
+      abilityAtk: "공격력 해방",
+      abilityHeal: "치유력 해방",
+    },
     decreased: {
       tier: "성급이 지금 값보다 낮아져요.",
       level: "Lv가 지금 값보다 낮아져요.",
@@ -257,8 +256,7 @@ const messages = defineMessages({
       abilityAtk: "공격력 해방이 지금 값보다 낮아져요.",
       abilityHeal: "치유력 해방이 지금 값보다 낮아져요.",
     },
-    inputLabel: (student: string, target: boolean, field: StudentStateComparisonField) =>
-      `${student} ${target ? "목표 " : ""}${field.label}`,
+    inputLabel: (student: string, target: boolean, field: string) => `${student} ${target ? "목표 " : ""}${field}`,
     lowConfidence: "인식 신뢰도가 낮아요.",
     unreadable: "가져온 학생 데이터를 읽을 수 없어요",
     tabCurrent: (value: number) => `학생 현재 상태 ${count(value, "ko")}`,
@@ -304,11 +302,41 @@ const messages = defineMessages({
       abilityAtk: "ATK",
       abilityHeal: "Heal",
     },
-    decreased: Object.fromEntries(
-      Object.entries(ENGLISH_FIELD_NAMES).map(([key, name]) => [key, `${name} is lower than the current value.`]),
-    ) as Record<FieldKey, string>,
-    inputLabel: (student: string, target: boolean, field: StudentStateComparisonField) =>
-      `${student} ${target ? "Target " : ""}${ENGLISH_FIELD_NAMES[field.currentKey as FieldKey]}`,
+    fieldNames: {
+      tier: "Star Level",
+      level: "Level",
+      weaponLevel: "Exclusive Weapon Level",
+      bond: "Relationship Rank",
+      skillEx: "EX Skill",
+      skillNormal: "Basic Skill",
+      skillEnhanced: "Enhanced Skill",
+      skillSub: "Sub Skill",
+      equip1: "Equipment Slot 1 Tier",
+      equip2: "Equipment Slot 2 Tier",
+      equip3: "Equipment Slot 3 Tier",
+      equipSpecial: "Unique Item",
+      abilityHp: "Talent Unlock Max HP",
+      abilityAtk: "Talent Unlock ATK",
+      abilityHeal: "Talent Unlock Healing",
+    },
+    decreased: {
+      tier: "Star Level is lower than the current value.",
+      level: "Level is lower than the current value.",
+      weaponLevel: "Exclusive Weapon Level is lower than the current value.",
+      bond: "Relationship Rank is lower than the current value.",
+      skillEx: "EX Skill is lower than the current value.",
+      skillNormal: "Basic Skill is lower than the current value.",
+      skillEnhanced: "Enhanced Skill is lower than the current value.",
+      skillSub: "Sub Skill is lower than the current value.",
+      equip1: "Equipment Slot 1 Tier is lower than the current value.",
+      equip2: "Equipment Slot 2 Tier is lower than the current value.",
+      equip3: "Equipment Slot 3 Tier is lower than the current value.",
+      equipSpecial: "Unique Item is lower than the current value.",
+      abilityHp: "Talent Unlock Max HP is lower than the current value.",
+      abilityAtk: "Talent Unlock ATK is lower than the current value.",
+      abilityHeal: "Talent Unlock Healing is lower than the current value.",
+    },
+    inputLabel: (student: string, target: boolean, field: string) => `${student} ${target ? "Target " : ""}${field}`,
     lowConfidence: "Recognition confidence is low.",
     unreadable: "Couldn't read the imported student data.",
     tabCurrent: (value: number) => `Current State ${count(value, "en")}`,
@@ -946,7 +974,7 @@ function ReviewGroupFields({
         style={gridStyle(group, mobile, language)}
       >
         {groupStates.map((state) => {
-          const label = t.inputLabel(studentName, section === "target", state.field);
+          const label = t.inputLabel(studentName, section === "target", t.fieldNames[state.group.currentKey]);
           if (!state.visible) {
             return (
               <span

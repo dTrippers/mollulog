@@ -11,11 +11,7 @@ import { formatInstant, type UtcIsoString } from "~/lib/date-time";
 import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
-import {
-  STUDENT_GRADING_TAG_DISPLAY,
-  type StudentGradingTagValue,
-  sortStudentGradingTags,
-} from "~/models/student-grading-tag";
+import { type StudentGradingTagValue, sortStudentGradingTags } from "~/models/student-grading-tag";
 import type { HomeYoutubeChannelSection, YoutubeChannelKey } from "~/models/youtube";
 import type { EnglishHomeFeedPost } from "~/views/home-english";
 import { HomeEmpty, HomeFailureBlock, HomeSection } from "./HomePrimitives";
@@ -31,7 +27,12 @@ const messages = defineMessages({
     channels: { kr: "한국 공식 채널", jp: "일본 공식 채널" } satisfies Record<YoutubeChannelKey, string>,
     postTypes: { student_review: "학생 평가", event_opinion: "이벤트 의견", walkthrough_timeline: "공략/타임라인" },
     otherPostType: "공략",
-    tags: STUDENT_GRADING_TAG_DISPLAY,
+    tags: {
+      performance: "성능이 강해요",
+      universal: "범용적으로 활약해요",
+      growth: "저성급으로 충분해요",
+      love: "애정해요",
+    },
     studentInfo: (name: string) => `${name} 정보`,
     pickupTargets: "픽업 대상",
     others: (count: number) => `외 ${count}명`,

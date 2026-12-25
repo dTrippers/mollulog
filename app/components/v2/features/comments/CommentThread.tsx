@@ -78,7 +78,7 @@ export function CommentThread({
   actions,
   onInlineComposerChange,
   saveFailure = null,
-  noun = "의견",
+  noun = "opinion",
   showEditVisibility = true,
 }: {
   comments: NestedComment[];
@@ -123,7 +123,7 @@ export function CommentThread({
   useEffect(() => () => onInlineComposerChange?.(false), [onInlineComposerChange]);
 
   const confirmDelete = (commentUid: string) => {
-    if (window.confirm(t.confirmDelete(noun))) {
+    if (window.confirm(t.entries[noun].confirmDelete)) {
       actions.onDelete(commentUid);
     }
   };
@@ -160,8 +160,8 @@ export function CommentThread({
               editing ? (
                 <>
                   <CommentComposer
-                    label={t.editEntry(noun)}
-                    placeholder={t.editEntryPlaceholder(noun)}
+                    label={t.entries[noun].edit}
+                    placeholder={t.entries[noun].editPlaceholder}
                     initialBody={
                       restored?.mode === "update" && restored.commentUid === comment.uid ? restored.body : comment.body
                     }

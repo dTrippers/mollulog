@@ -186,14 +186,12 @@ export function getNavigationGroups(language: SiteLanguage = DEFAULT_SITE_LANGUA
   return NAVIGATION_GROUPS.map((group) => ({ ...group, ...navigationMenuMessages[language].groups[group.id] }));
 }
 
-/** The name of 가이드 and the line that says what it is for, on the guide and on the card that leads to it. */
+/** The line that says what 가이드 is for, on the guide and on the card that leads to it. */
 export const guideMessages = defineMessages({
   ko: {
-    title: navigationMenuMessages.ko.menus.guide.name,
     description: "게임 시스템을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요",
   },
   en: {
-    title: navigationMenuMessages.en.menus.guide.name,
     description: "Learn how the game works and go straight to the MolluLog tools you need.",
   },
 });

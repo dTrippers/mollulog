@@ -123,7 +123,7 @@ function RoadPuzzleRoundRewards({ config }: { config: RoadPuzzleConfig }) {
           {rows.map(({ round, isLoop, completionRewards, pathRewards }) => (
             <div key={round} className="space-y-2 rounded-md bg-v2-surface p-v2-tile-p">
               <span className="whitespace-nowrap text-sm font-semibold text-v2-fg">
-                {isLoop ? t.mapRound(7) : t.roundLabel(round)}
+                {isLoop ? t.loopRound : t.roundLabel(round)}
               </span>
               <div className="grid grid-cols-1 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)] sm:items-start sm:gap-x-2">
                 <span className="text-xs text-v2-fg-secondary">{t.totalRewards}</span>
@@ -341,7 +341,7 @@ export function RoadPuzzleViewerPage({ config, payment }: RoadPuzzleViewerPagePr
                 label={t.round}
                 options={VIEWER_ROUNDS.map((round) => ({
                   value: round,
-                  text: round === 7 ? t.mapRound(7) : t.roundLabel(round),
+                  text: round === 7 ? t.loopRound : t.roundLabel(round),
                 }))}
                 selected={selectedRound}
                 onSelect={(round) => setSelection(round, 1)}

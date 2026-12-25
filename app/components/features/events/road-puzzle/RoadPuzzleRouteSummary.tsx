@@ -139,7 +139,7 @@ export function RoadPuzzleRouteSummary({
                   <button
                     type="button"
                     aria-pressed={selected}
-                    aria-label={t.highlightRail(t.railTypes[kind])}
+                    aria-label={t.highlightRail[kind]}
                     className="flex w-full items-center gap-1 rounded-sm py-2 text-left text-v2-fg focus-visible:outline-2 focus-visible:outline-v2-focus"
                     onClick={() => onSelectRailKind(kind)}
                   >

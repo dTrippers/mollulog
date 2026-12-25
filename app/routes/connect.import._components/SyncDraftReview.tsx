@@ -95,12 +95,10 @@ const messages = defineMessages({
     newValueOf: (name: string) => `New value for ${name}`,
     summary: (tier: boolean, value: number) =>
       `${englishCount(value)} ${tier ? "student" : "item"}${value === 1 ? "" : "s"}`,
-    discardNote: (tier: boolean, unselected: number) => {
-      const noun = tier ? "student" : "item";
-      return unselected > 0
-        ? `Values for ${englishCount(unselected)} unselected ${noun}${unselected === 1 ? "" : "s"} won't be applied and will be discarded.`
-        : `Values for unselected ${noun}s won't be applied and will be discarded.`;
-    },
+    discardNote: (tier: boolean, unselected: number) =>
+      unselected > 0
+        ? `Values for ${englishCount(unselected)} unselected ${tier ? "student" : "item"}${unselected === 1 ? "" : "s"} won't be applied and will be discarded.`
+        : `Values for unselected ${tier ? "student" : "item"}s won't be applied and will be discarded.`,
     delta: (tier: boolean, sign: string, amount: number) =>
       tier ? `${sign}${englishCount(amount)} ${amount === 1 ? "tier" : "tiers"}` : `${sign}${englishCount(amount)}`,
   },

@@ -6,8 +6,6 @@ import type { SiteLanguage } from "~/lib/site-language";
 
 const messages = defineMessages({
   ko: {
-    resourcePlanner: "재화 플래너",
-    resourcePlannerShort: "재화 플래너",
     resourcePlannerDescription: "재화별 보유·필요 수량 관리",
     farmingCalculator: "파밍 계산기",
     farmingCalculatorShort: "파밍 계산기",
@@ -15,13 +13,10 @@ const messages = defineMessages({
     scanner: "스크린샷 인식기",
     scannerShort: "스크린샷 인식기",
     scannerDescription: "아이템 스크린샷에서 보유 재화 인식",
-    studentGrowth: "학생 성장 플래너",
     studentGrowthShort: "학생 성장 플래너",
     studentGrowthDescription: "성장 목표에 필요한 재화 계산",
   },
   en: {
-    resourcePlanner: navigationMenuMessages.en.menus.resourcePlanner.name,
-    resourcePlannerShort: navigationMenuMessages.en.menus.resourcePlanner.mobileName,
     resourcePlannerDescription: "Manage owned and needed items",
     farmingCalculator: "Farming Calculator",
     farmingCalculatorShort: "Farming",
@@ -29,18 +24,18 @@ const messages = defineMessages({
     scanner: "Game Screen Scanner",
     scannerShort: "Scanner",
     scannerDescription: "Read your items from screenshots",
-    studentGrowth: navigationMenuMessages.en.menus.studentGrowthPlanner.name,
-    studentGrowthShort: navigationMenuMessages.en.menus.studentGrowthPlanner.mobileName,
+    studentGrowthShort: "Growth",
     studentGrowthDescription: "Count the items your growth goals need",
   },
 });
 
 function resourcePageLinks(language: SiteLanguage) {
   const t = messages[language];
+  const { menus } = navigationMenuMessages[language];
   return {
     resourcePlanner: {
-      title: t.resourcePlanner,
-      shortTitle: t.resourcePlannerShort,
+      title: menus.resourcePlanner.name,
+      shortTitle: menus.resourcePlanner.mobileName,
       description: t.resourcePlannerDescription,
       to: "/utils/resources/inventory",
       Icon: ArchiveBoxIcon,
@@ -60,7 +55,7 @@ function resourcePageLinks(language: SiteLanguage) {
       Icon: CameraIcon,
     },
     studentGrowth: {
-      title: t.studentGrowth,
+      title: menus.studentGrowthPlanner.name,
       shortTitle: t.studentGrowthShort,
       description: t.studentGrowthDescription,
       to: "/utils/growth/students",

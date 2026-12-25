@@ -456,7 +456,7 @@ function FeedPostContent({
         >
           {threadComments.length > 0 ? (
             <CommentThread
-              noun="댓글"
+              noun="comment"
               // The community feed's comment editor has no visibility control (it had none before); the profile's keeps it.
               showEditVisibility={!feed}
               comments={threadComments}

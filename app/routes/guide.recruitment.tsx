@@ -1,7 +1,7 @@
 import { ChevronRightIcon, LockClosedIcon } from "@heroicons/react/24/outline";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { guideMessages } from "~/components/v2/layout/navigation/navigation-menu";
+import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
 import { PageHeader } from "~/components/v2/layout/PageHeader";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { v2FocusRing } from "~/components/v2/layout/styles";
@@ -204,7 +204,7 @@ export default function RecruitmentGuidePage() {
   return (
     <V2Page width="wide">
       <PageHeader
-        back={{ title: guideMessages[language].title, to: "/guide" }}
+        back={{ title: navigationMenuMessages[language].menus.guide.name, to: "/guide" }}
         title={t.title}
         description={t.subtitle}
       />

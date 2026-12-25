@@ -11,13 +11,15 @@ const messages = defineMessages({
   ko: {
     imageAlt: "아이템 이미지",
     noImage: "이미지 없음",
-    noImageOf: (name: string | null) => `${name ?? "아이템"} 이미지 없음`,
+    noImageOf: (name: string) => `${name} 이미지 없음`,
+    noItemImage: "아이템 이미지 없음",
     favoriteLevel: (level: number) => `호감 레벨 ${level}`,
   },
   en: {
     imageAlt: "Item image",
     noImage: "No image",
-    noImageOf: (name: string | null) => `No image for ${name ?? "item"}`,
+    noImageOf: (name: string) => `No image for ${name}`,
+    noItemImage: "No image for item",
     favoriteLevel: (level: number) => `Gift reaction level ${level}`,
   },
 });
@@ -95,7 +97,7 @@ function ResourceCard({
           ) : (
             <span
               role="img"
-              aria-label={t.noImageOf(name ?? null)}
+              aria-label={name == null ? t.noItemImage : t.noImageOf(name)}
               className="px-1 text-center text-[8px] leading-tight text-muted-foreground"
             >
               {t.noImage}

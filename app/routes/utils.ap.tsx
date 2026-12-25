@@ -78,21 +78,6 @@ const KST = "Asia/Seoul";
 const EMPTY_JANKEN_STAGE_PLAYS: Record<string, number> = {};
 // Thrown inside the options update and recognized again in the catch below; the response is in the request language.
 const AP_CHARGE_EXCEPTION_OVERLAP_MESSAGE = AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES.ko;
-const ENGLISH_MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 const messages = defineMessages({
   ko: {
     title: "AP 플래너",
@@ -126,7 +111,20 @@ const messages = defineMessages({
     rewardPending: "해당 이벤트의 퀘스트/미니게임 보상 데이터를 준비중이에요. 조금만 기다려주세요.",
     endUnknown: "이벤트 종료 시각을 확인할 수 없어 AP를 계산하지 못했어요.",
     calculationFailed: "이 이벤트의 AP 계산을 완료하지 못했어요.",
-    monthLabel: (month: number) => `${month}월`,
+    months: {
+      1: "1월",
+      2: "2월",
+      3: "3월",
+      4: "4월",
+      5: "5월",
+      6: "6월",
+      7: "7월",
+      8: "8월",
+      9: "9월",
+      10: "10월",
+      11: "11월",
+      12: "12월",
+    },
     yearLabel: (year: string) => `${year}년`,
     monthEvents: (month: string) => `${month} 이벤트 AP`,
     guestApSaveKept: "게스트 AP 플래너를 저장하지 못했어요. 입력을 보존하고 다시 시도해주세요.",
@@ -184,7 +182,20 @@ const messages = defineMessages({
     rewardPending: "Quest and minigame reward data for this event is not ready yet. Please wait a little.",
     endUnknown: "Couldn't calculate AP because the event's end time is unknown.",
     calculationFailed: "Couldn't finish the AP calculation for this event.",
-    monthLabel: (month: number) => ENGLISH_MONTHS[month - 1] ?? String(month),
+    months: {
+      1: "January",
+      2: "February",
+      3: "March",
+      4: "April",
+      5: "May",
+      6: "June",
+      7: "July",
+      8: "August",
+      9: "September",
+      10: "October",
+      11: "November",
+      12: "December",
+    },
     yearLabel: (year: string) => year,
     monthEvents: (month: string) => `Event AP, ${month}`,
     guestApSaveKept: "Couldn't save the signed-out AP planner. What you entered is kept, so try again.",
@@ -845,12 +856,16 @@ function isAccessAtWithinEvent(event: ApDisplayEvent, accessAt: string) {
   return Number.isFinite(timestamp) && timestamp >= Date.parse(event.startAt) && timestamp < Date.parse(event.endAt);
 }
 
+type MonthNumber = keyof typeof messages.ko.months;
+
 function ApMonthDivider({ month }: { month: string }) {
   const t = messages[useSiteLanguage()];
   const [year, number] = month.split("-");
   return (
     <div className="pb-2 pt-3">
-      <span className="text-sm font-semibold tabular-nums text-muted-foreground">{t.monthLabel(Number(number))}</span>
+      <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+        {t.months[Number(number) as MonthNumber]}
+      </span>
       <span className="sr-only">{t.yearLabel(year ?? "")}</span>
     </div>
   );
@@ -1099,7 +1114,7 @@ export default function ApPlannerRoute() {
   });
   const listSkeletonGroups = [...loadingGroups.entries()].map(([month, monthEvents]) => {
     const [, number] = month.split("-");
-    return { month: t.monthLabel(Number(number)), events: monthEvents };
+    return { month: t.months[Number(number) as MonthNumber], events: monthEvents };
   });
   const deepLinkResolved = eventUidFromQuery ? events.some((event) => event.timelineUid === eventUidFromQuery) : true;
   const canEdit = loaderData.signedIn

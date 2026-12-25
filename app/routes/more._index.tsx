@@ -76,7 +76,9 @@ const messages = defineMessages({
     couponUnit: "개 사용 가능",
     myPlans: "내 계획",
     upcomingRecruitment: "다가오는 모집",
-    scheduleLabel: (label: string) => label,
+    scheduleToday: "D-0",
+    scheduleWithinDay: "D-1",
+    scheduleInDays: (days: number) => `D-${days}`,
     enterResources: "현재 보유 재화를 입력해 주세요",
     enterResourcesDescription: "관심 학생 모집 시점의 예상 청휘석을 계산할 수 있어요",
     noFavoriteSchedule: "관심 학생 모집 일정이 없어요",
@@ -125,13 +127,9 @@ const messages = defineMessages({
     couponUnit: " available",
     myPlans: "My Plans",
     upcomingRecruitment: "Upcoming Recruitment",
-    scheduleLabel: (label: string) => {
-      const days = Number(/^D-(\d+)$/.exec(label)?.[1]);
-      if (Number.isNaN(days)) return label;
-      if (days === 0) return "Today";
-      // The count is rounded up, so 1 is any time in the next 24 hours.
-      return days === 1 ? "Within 24 hours" : `In ${days} days`;
-    },
+    scheduleToday: "Today",
+    scheduleWithinDay: "Within 24 hours",
+    scheduleInDays: (days: number) => `In ${days} days`,
     enterResources: "Enter the resources you have",
     enterResourcesDescription: "See how many Pyroxenes you can expect when your favorite students arrive.",
     noFavoriteSchedule: "No recruitment is scheduled for your favorite students",
@@ -316,7 +314,7 @@ function GuideEntry({ badgeLabel, dot }: { badgeLabel?: string; dot?: Navigation
       <LightBulbIcon className="size-5 shrink-0 text-v2-accent" aria-hidden="true" />
       <span className="flex min-w-0 flex-1 items-center gap-x-2">
         <span className="flex shrink-0 items-center gap-x-1.5">
-          <span className="text-sm font-semibold text-v2-fg">{guide.title}</span>
+          <span className="text-sm font-semibold text-v2-fg">{navigationMenuMessages[language].menus.guide.name}</span>
           {badgeLabel ? (
             badgeLabel === navigationMenuMessages[language].badges.ongoing ? (
               <LiveLabel />
@@ -549,9 +547,18 @@ function ScheduleLabel({ label }: { label: string }) {
   if (label === "진행중") {
     return <LiveLabel />;
   }
+  // The view writes the label as `D-<days>`, with the count rounded up, so 1 is any time in the next 24 hours.
+  const days = Number(/^D-(\d+)$/.exec(label)?.[1]);
+  const text = Number.isNaN(days)
+    ? label
+    : days === 0
+      ? t.scheduleToday
+      : days === 1
+        ? t.scheduleWithinDay
+        : t.scheduleInDays(days);
   return (
     <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-v2-inset px-2 text-xs font-medium text-v2-fg-secondary tabular-nums">
-      {t.scheduleLabel(label)}
+      {text}
     </span>
   );
 }

@@ -16,7 +16,8 @@ const MAX_LISTED_SEASONS = 60;
 
 const messages = defineMessages({
   ko: {
-    change: (season: number, boss: string | null) => `${[`시즌 #${season}`, boss].filter(Boolean).join(" ")}, 바꾸기`,
+    change: (season: number, boss: string) => `시즌 #${season} ${boss}, 바꾸기`,
+    changeWithoutBoss: (season: number) => `시즌 #${season}, 바꾸기`,
     choose: "시즌 선택",
     find: "시즌 찾기",
     findPlaceholder: "시즌 번호·보스 이름으로 찾기",
@@ -24,7 +25,8 @@ const messages = defineMessages({
     noResults: "검색 결과가 없어요",
   },
   en: {
-    change: (season: number, boss: string | null) => `${[`Season #${season}`, boss].filter(Boolean).join(" ")}, change`,
+    change: (season: number, boss: string) => `Season #${season} ${boss}, change`,
+    changeWithoutBoss: (season: number) => `Season #${season}, change`,
     choose: "Choose a season",
     find: "Find a season",
     findPlaceholder: "Season number or boss name",
@@ -86,7 +88,13 @@ export function RaidSeasonSelect({
         aria-expanded={open}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        aria-label={value ? text.change(value.seasonIndex, value.boss.name) : text.choose}
+        aria-label={
+          !value
+            ? text.choose
+            : value.boss.name
+              ? text.change(value.seasonIndex, value.boss.name)
+              : text.changeWithoutBoss(value.seasonIndex)
+        }
         onClick={() => setOpen((current) => !current)}
         className={cn(
           "relative flex min-h-11 w-full max-w-[28.75rem] cursor-pointer items-center gap-2 overflow-hidden rounded-md border border-v2-control-border bg-v2-surface py-1.5 pr-2 pl-3 text-left hover:border-v2-control-border-strong v2-interaction-transition",

@@ -38,7 +38,7 @@ const messages = defineMessages({
     heart: "인연 하트",
     beforeNextRankExp: "다음 랭크까지 ",
     afterNextRankExp: "",
-    toTarget: (target: number | null) => `목표 ${target}랭크까지`,
+    toTarget: (target: string) => `목표 ${target}랭크까지`,
     reached: "도달 완료",
     excess: (exp: string) => `${exp} EXP 초과`,
     expLeft: "EXP 남음",
@@ -64,7 +64,7 @@ const messages = defineMessages({
     heart: "Relationship heart",
     beforeNextRankExp: "",
     afterNextRankExp: " to next rank",
-    toTarget: (target: number | null) => `To Target Rank ${target ?? "-"}`,
+    toTarget: (target: string) => `To Target Rank ${target}`,
     reached: "Reached",
     excess: (exp: string) => `${exp} EXP over`,
     expLeft: "EXP Left",
@@ -191,7 +191,9 @@ export function RelationshipResultBlock({
               </p>
             </div>
             <div className="min-w-0">
-              <p className="text-sm text-v2-fg-secondary">{t.toTarget(targetLevel)}</p>
+              <p className="text-sm text-v2-fg-secondary">
+                {t.toTarget(targetLevel === null ? "-" : String(targetLevel))}
+              </p>
               {result.reached ? (
                 <>
                   <p className="mt-1 flex items-center gap-1.5 text-2xl leading-none font-semibold text-v2-success">

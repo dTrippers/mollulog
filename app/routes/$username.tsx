@@ -28,6 +28,7 @@ import {
 } from "~/components/v2/layout";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { isRecordedRecruitmentResult } from "~/domain/recruitment-result";
+import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { defineMessages } from "~/lib/messages";
 import { getLogger } from "~/lib/observability.server";
@@ -246,7 +247,7 @@ export default function User() {
                     {
                       key: "scanner",
                       Icon: CameraIcon,
-                      title: t.scannerTitle,
+                      title: navigationMenuMessages[language].menus.screenScanner.name,
                       description: t.scannerDescription,
                       to: SCANNER_PATH,
                       transition: "forward",
@@ -291,7 +292,7 @@ export function ErrorBoundary() {
   if (isServerRouteError(normalized)) {
     return (
       <V2Page width="wide">
-        <PageHeader title={layout.profile} titleHidden />
+        <PageHeader title={navigationMenuMessages[language].menus.profile.name} titleHidden />
         <PageMain>
           <LoadFailureState title={layout.loadFailed} onRetry={() => revalidator.revalidate()} />
         </PageMain>
@@ -303,7 +304,13 @@ export function ErrorBoundary() {
     return (
       <V2Page width="wide">
         <PageHeader
-          title={username ? <span className="block truncate">@{username}</span> : layout.profile}
+          title={
+            username ? (
+              <span className="block truncate">@{username}</span>
+            ) : (
+              navigationMenuMessages[language].menus.profile.name
+            )
+          }
           titleHidden={!username}
         />
         <PageMain>

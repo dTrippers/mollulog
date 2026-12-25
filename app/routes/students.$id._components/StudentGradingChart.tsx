@@ -14,7 +14,6 @@ import { STUDENT_GRADING_TAG_LABELS, type StudentGradingTagValue } from "~/model
 
 const messages = defineMessages({
   ko: {
-    tags: STUDENT_GRADING_TAG_LABELS.ko,
     recent: "최근 평가",
     mine: "나의 평가",
     edit: "내 평가 수정",
@@ -25,7 +24,6 @@ const messages = defineMessages({
     write: "평가 작성",
   },
   en: {
-    tags: STUDENT_GRADING_TAG_LABELS.en,
     recent: "Latest review",
     mine: "My review",
     edit: "Edit my review",
@@ -59,6 +57,7 @@ export default function StudentGradingChart({
   variant = "default",
 }: StudentGradingChartProps) {
   const language = useSiteLanguage();
+  const tagLabels = STUDENT_GRADING_TAG_LABELS[language];
   const t = messages[language];
   const maxCount = Math.max(...tagCounts.map(({ count }) => count), 1);
   // Embedded, the tag rows share one grid: the name and count columns take their widest content and the bar takes the
@@ -69,9 +68,9 @@ export default function StudentGradingChart({
         <div key={tag} className={variant === "embedded" ? "contents text-xs leading-[1.43]" : "grid min-w-0 grid-cols-[8.75rem_minmax(3rem,1fr)_1.75rem] items-center gap-2 text-xs leading-[1.43]"}>
           <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-v2-fg-secondary">
             <GradingTagIcon tag={tag} size="sm" />
-            <span>{t.tags[tag]}</span>
+            <span>{tagLabels[tag]}</span>
           </span>
-          <ProgressBar value={count} max={maxCount} label={`${t.tags[tag]} ${count}`} className="[&::-webkit-progress-value]:bg-v2-fg-secondary [&::-moz-progress-bar]:bg-v2-fg-secondary" />
+          <ProgressBar value={count} max={maxCount} label={`${tagLabels[tag]} ${count}`} className="[&::-webkit-progress-value]:bg-v2-fg-secondary [&::-moz-progress-bar]:bg-v2-fg-secondary" />
           <span className="text-right tabular-nums text-v2-fg">{count.toLocaleString(NUMBER_LOCALES[language])}</span>
         </div>
       ))}
@@ -123,14 +122,14 @@ function ReviewGroup({ label, children }: { label: string; children: ReactNode }
 }
 
 function ReviewTags({ tags }: { tags: StudentGradingTimelineItem["tags"] }) {
-  const t = messages[useSiteLanguage()];
+  const tagLabels = STUDENT_GRADING_TAG_LABELS[useSiteLanguage()];
   if (!tags || tags.length === 0) return null;
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs leading-[1.43] text-v2-fg-secondary">
       {tags.map((tag) => (
         <span key={tag} className="inline-flex items-center gap-1">
           <GradingTagIcon tag={tag} size="xs" />
-          {t.tags[tag]}
+          {tagLabels[tag]}
         </span>
       ))}
     </span>

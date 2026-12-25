@@ -29,6 +29,7 @@ import { Popover } from "~/components/v2/primitives/Popover";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { Switch } from "~/components/v2/primitives/Switch";
+import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   MAX_RECRUITED_STUDENT_BATCH_SIZE,
@@ -561,7 +562,8 @@ export default function UserPage() {
       setOpenUid(null);
       trackGoogleAnalyticsEvent("student_state_saved", { source: "manual", scope: "single" });
       if (pending.kind === "tier") {
-        showToast("success", t.savedTier(displayName(pending.student), pending.tier));
+        const tierName = pending.tier <= 5 ? `★${pending.tier}` : t.weaponTierName(pending.tier - 5);
+        showToast("success", t.savedTier(displayName(pending.student), tierName));
       } else if (pending.kind === "remove") {
         showToast("success", t.removed(displayName(pending.student)));
       } else {
@@ -822,7 +824,7 @@ export default function UserPage() {
             {
               key: "students",
               Icon: IdentificationIcon,
-              title: t.directoryTitle,
+              title: navigationMenuMessages[language].menus.students.name,
               description: t.directoryDescription,
               to: DIRECTORY_PATH,
               transition: "forward",
@@ -854,6 +856,7 @@ export default function UserPage() {
     setFilter,
     me,
     t,
+    language,
   ]);
 
   useEffect(() => {
@@ -865,7 +868,7 @@ export default function UserPage() {
             links: [
               {
                 key: "students",
-                title: t.directoryTitle,
+                title: navigationMenuMessages[language].menus.students.name,
                 Icon: IdentificationIcon,
                 to: DIRECTORY_PATH,
                 transition: "forward",
@@ -885,7 +888,7 @@ export default function UserPage() {
           },
     );
     return () => setMobileActions(null);
-  }, [setMobileActions, hideMobileBar, me, t]);
+  }, [setMobileActions, hideMobileBar, me, t, language]);
 
   // ---- View ----
   const changeView = (nextView: UserStudentsViewMode) => {

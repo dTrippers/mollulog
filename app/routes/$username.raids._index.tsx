@@ -73,8 +73,8 @@ const messages = defineMessages({
     raid: "레이드",
     tableEntry: "표로 입력",
     addRecord: "기록 추가",
-    noRecordsFor: (server: string, raidType: string | null) =>
-      `${server} ${raidType ? `${raidType} ` : ""}기록이 없어요`,
+    noRecordsFor: (server: string, raidType: string) => `${server} ${raidType} 기록이 없어요`,
+    noServerRecords: (server: string) => `${server} 기록이 없어요`,
     noRecords: "기록이 없어요",
     raidRecords: (raidType: string) => `${raidType} 기록`,
     provisionalRank: (rank: string) => `잠정 ${rank}`,
@@ -98,8 +98,8 @@ const messages = defineMessages({
     raid: "Raid",
     tableEntry: "Table entry",
     addRecord: "Add record",
-    noRecordsFor: (server: string, raidType: string | null) =>
-      `No ${raidType ? `${raidType} ` : ""}records for the ${server} yet.`,
+    noRecordsFor: (server: string, raidType: string) => `No ${raidType} records for the ${server} yet.`,
+    noServerRecords: (server: string) => `No records for the ${server} yet.`,
     noRecords: "No records yet.",
     raidRecords: (raidType: string) => `${raidType} records`,
     provisionalRank: (rank: string) => `Provisional ${rank}`,
@@ -323,7 +323,9 @@ export default function UserRaidRecords() {
           {isOwner ? (
             <>
               <p className="text-sm font-semibold text-v2-fg">
-                {text.noRecordsFor(raidRecordServerLabel(server, language), raidLabel)}
+                {raidLabel
+                  ? text.noRecordsFor(raidRecordServerLabel(server, language), raidLabel)
+                  : text.noServerRecords(raidRecordServerLabel(server, language))}
               </p>
               <div className="mt-3 flex justify-center gap-2">
                 <Link to={tableLink} className={v2ButtonClassName({ variant: "secondary" })}>

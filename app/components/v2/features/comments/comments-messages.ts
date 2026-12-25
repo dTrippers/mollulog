@@ -1,9 +1,7 @@
 import { defineMessages } from "~/lib/messages";
 
 // What an entry is called in its own labels: 댓글 in a feed post, 의견 on event and student pages.
-export type CommentNoun = "의견" | "댓글";
-
-const englishNouns: Record<CommentNoun, string> = { 의견: "opinion", 댓글: "comment" };
+export type CommentNoun = "opinion" | "comment";
 
 const count = (value: number, unit: string) => `${value} ${unit}${value === 1 ? "" : "s"} ago`;
 
@@ -13,11 +11,22 @@ export const commentMessages = defineMessages({
     minutesAgo: (minutes: number) => `${minutes}분 전`,
     hoursAgo: (hours: number) => `${hours}시간 전`,
     daysAgo: (days: number) => `${days}일 전`,
-    confirmDelete: (noun: CommentNoun) => `${noun}을 삭제할까요?`,
-    editEntry: (noun: CommentNoun) => `${noun} 수정`,
-    editEntryPlaceholder: (noun: CommentNoun) => `${noun}을 수정해주세요`,
-    deleteEntry: (noun: CommentNoun) => `${noun} 삭제`,
-    entryMenu: (noun: CommentNoun) => `${noun} 메뉴`,
+    entries: {
+      opinion: {
+        confirmDelete: "의견을 삭제할까요?",
+        edit: "의견 수정",
+        editPlaceholder: "의견을 수정해주세요",
+        delete: "의견 삭제",
+        menu: "의견 메뉴",
+      },
+      comment: {
+        confirmDelete: "댓글을 삭제할까요?",
+        edit: "댓글 수정",
+        editPlaceholder: "댓글을 수정해주세요",
+        delete: "댓글 삭제",
+        menu: "댓글 메뉴",
+      },
+    },
     save: "저장",
     editReply: "답글 수정",
     editReplyPlaceholder: "답글을 수정해주세요",
@@ -68,11 +77,22 @@ export const commentMessages = defineMessages({
     minutesAgo: (minutes: number) => count(minutes, "minute"),
     hoursAgo: (hours: number) => count(hours, "hour"),
     daysAgo: (days: number) => count(days, "day"),
-    confirmDelete: (noun: CommentNoun) => `Delete this ${englishNouns[noun]}?`,
-    editEntry: (noun: CommentNoun) => `Edit ${englishNouns[noun]}`,
-    editEntryPlaceholder: (noun: CommentNoun) => `Edit your ${englishNouns[noun]}`,
-    deleteEntry: (noun: CommentNoun) => `Delete ${englishNouns[noun]}`,
-    entryMenu: (noun: CommentNoun) => `Menu for this ${englishNouns[noun]}`,
+    entries: {
+      opinion: {
+        confirmDelete: "Delete this opinion?",
+        edit: "Edit opinion",
+        editPlaceholder: "Edit your opinion",
+        delete: "Delete opinion",
+        menu: "Menu for this opinion",
+      },
+      comment: {
+        confirmDelete: "Delete this comment?",
+        edit: "Edit comment",
+        editPlaceholder: "Edit your comment",
+        delete: "Delete comment",
+        menu: "Menu for this comment",
+      },
+    },
     save: "Save",
     editReply: "Edit reply",
     editReplyPlaceholder: "Edit your reply",

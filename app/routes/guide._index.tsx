@@ -1,5 +1,6 @@
 import type { MetaFunction } from "react-router";
 import { guideMessages } from "~/components/v2/layout/navigation/navigation-menu";
+import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
 import { PageHeader } from "~/components/v2/layout/PageHeader";
 import { PageMain } from "~/components/v2/layout/PageMain";
 import { V2Page } from "~/components/v2/layout/V2Page";
@@ -53,7 +54,7 @@ export default function GuidePage() {
       {/* The description goes in `details` so it can keep Korean words whole on a phone; `details` sits 0.75rem below
           the title, so the paragraph pulls up to the 0.5rem gap of a header description. */}
       <PageHeader
-        title={t.title}
+        title={navigationMenuMessages[language].menus.guide.name}
         details={<p className="-mt-1 max-w-prose text-sm break-keep text-v2-fg-secondary">{t.description}</p>}
       />
       <PageMain>

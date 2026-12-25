@@ -11,7 +11,7 @@ import { calendarDayDifference, entryPointLabels } from "~/domain/home-portal";
 import { formatInstant, isInstantAfter, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { defineMessages } from "~/lib/messages";
 import type { SiteLanguage } from "~/lib/site-language";
-import { cardFlipLocale, cardGameLocale, jankenLocale, roadPuzzleLocale, treasureHuntLocale } from "~/locales/ko";
+import { treasureHuntLocale } from "~/locales/ko";
 import type { PageSimulationAvailability } from "~/models/recruitment-pages.server";
 import type { EventPickerEvent } from "~/views/event-detail-english";
 import type { EventShopAvailability } from "./event-shop-availability";
@@ -32,15 +32,9 @@ export type EventScreen = ScreenTabItem & { key: EventDetailTabKey; description?
 const messages = defineMessages({
   ko: {
     overview: "개요",
-    shop: "상점 계산기",
     shopDescription: "아이템 구매에 필요한 AP 계산",
-    simulator: "모집 시뮬레이션",
     simulatorDescription: "픽업 모집 결과 미리 확인",
-    cardFlip: cardFlipLocale.menuTitle,
-    cardGame: cardGameLocale.menuTitle,
-    janken: jankenLocale.menuTitle,
     treasureHunt: treasureHuntLocale.simulatorTitle,
-    roadPuzzle: roadPuzzleLocale.menuTitle,
     minigameDescription: "미니게임 정보 확인과 결과 시뮬레이션",
     unavailable: "정보를 불러오지 못했어요",
     noPickup: "모집 시뮬레이션은 픽업이 있는 이벤트에서만 쓸 수 있어요.",
@@ -56,15 +50,9 @@ const messages = defineMessages({
   },
   en: {
     overview: "Overview",
-    shop: entryPointLabels.en.shop,
     shopDescription: "AP needed to buy event items",
-    simulator: entryPointLabels.en.simulator,
     simulatorDescription: "Preview Pick-Up Recruitment results",
-    cardFlip: entryPointLabels.en["card-flip"],
-    cardGame: entryPointLabels.en["card-game"],
-    janken: entryPointLabels.en.janken,
-    treasureHunt: entryPointLabels.en["treasure-hunt"],
-    roadPuzzle: entryPointLabels.en["road-puzzle"],
+    treasureHunt: "Treasure Hunt",
     minigameDescription: "Minigame details and result simulation",
     unavailable: "Couldn't load the information.",
     noPickup: "The recruitment simulator is only available for events with a Pick-Up.",
@@ -113,6 +101,7 @@ export function buildEventScreens({
   language?: SiteLanguage;
 }): EventScreen[] {
   const text = messages[language];
+  const entryPoints = entryPointLabels[language];
   const shopDisabled = shopAvailability === "no-data" || shopAvailability === "unavailable";
   const shopDisabledReason = shopAvailability === "unavailable" ? text.unavailable : text.noShopData;
   const simulatorDisabledReasons: Record<Exclude<EventSimulatorAvailability, "available">, string> = {
@@ -129,7 +118,7 @@ export function buildEventScreens({
     },
     {
       key: "shop",
-      text: text.shop,
+      text: entryPoints.shop,
       description: text.shopDescription,
       Icon: ShoppingCartIcon,
       link: `/events/${uid}/shop`,
@@ -138,7 +127,7 @@ export function buildEventScreens({
     },
     {
       key: "simulator",
-      text: text.simulator,
+      text: entryPoints.simulator,
       description: text.simulatorDescription,
       Icon: SparklesIcon,
       link: `/events/${uid}/recruitment-simulator`,
@@ -150,7 +139,7 @@ export function buildEventScreens({
   if (minigameType === "card_flip") {
     screens.push({
       key: "card-flip",
-      text: text.cardFlip,
+      text: entryPoints["card-flip"],
       description: text.minigameDescription,
       Icon: RectangleStackIcon,
       link: `/events/${uid}/shop/card-flip`,
@@ -161,7 +150,7 @@ export function buildEventScreens({
   if (minigameType === "card_game") {
     screens.push({
       key: "card-game",
-      text: text.cardGame,
+      text: entryPoints["card-game"],
       description: text.minigameDescription,
       Icon: RectangleStackIcon,
       link: `/events/${uid}/shop/card-game`,
@@ -172,7 +161,7 @@ export function buildEventScreens({
   if (minigameType === "janken") {
     screens.push({
       key: "janken",
-      text: text.janken,
+      text: entryPoints.janken,
       description: text.minigameDescription,
       Icon: RectangleStackIcon,
       link: `/events/${uid}/shop/janken`,
@@ -192,7 +181,7 @@ export function buildEventScreens({
   if (minigameType === "road_puzzle") {
     screens.push({
       key: "road-puzzle",
-      text: text.roadPuzzle,
+      text: entryPoints["road-puzzle"],
       description: text.minigameDescription,
       Icon: MapIcon,
       link: `/events/${uid}/road-puzzle`,

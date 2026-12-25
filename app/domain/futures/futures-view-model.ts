@@ -20,6 +20,8 @@ import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
 // Favorite counts from this value on are shown in 만 units, such as 1.2만, and as 12K in English.
 const FAVORITE_COUNT_MAN_THRESHOLD = 10000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+// In the order of `dayjs().day()`.
+const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 export function formatThousands(value: number): string {
   return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -27,15 +29,11 @@ export function formatThousands(value: number): string {
 
 const messages = defineMessages({
   ko: {
-    favoriteCount: (count: number) =>
-      count >= FAVORITE_COUNT_MAN_THRESHOLD
-        ? `${(count / FAVORITE_COUNT_MAN_THRESHOLD).toFixed(1)}만`
-        : formatThousands(count),
     completedState: ", 모집 완료",
     favoritedState: ", 내 관심 등록",
     favorite: (state: string) => `관심 학생${state}`,
-    favoriteWithCount: (count: number, state: string) => `관심 학생 ${formatThousands(count)}명${state}`,
-    weekday: (day: number) => ["일", "월", "화", "수", "목", "금", "토"][day],
+    favoriteWithCount: (_count: number, countText: string, state: string) => `관심 학생 ${countText}명${state}`,
+    weekdays: { sun: "일", mon: "월", tue: "화", wed: "수", thu: "목", fri: "금", sat: "토" },
     today: "오늘",
     daysAfter: (days: number) => `${days}일 후`,
     recruitmentEnded: "모집 종료",
@@ -46,14 +44,12 @@ const messages = defineMessages({
     from: (start: string) => `${start}부터`,
   },
   en: {
-    favoriteCount: (count: number) =>
-      count >= FAVORITE_COUNT_MAN_THRESHOLD ? `${(count / 1000).toFixed(1)}K` : formatThousands(count),
     completedState: ", recruited",
     favoritedState: ", in your favorites",
     favorite: (state: string) => `Favorite student${state}`,
-    favoriteWithCount: (count: number, state: string) =>
-      `Favorited by ${formatThousands(count)} ${count === 1 ? "Sensei" : "Senseis"}${state}`,
-    weekday: (day: number) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day],
+    favoriteWithCount: (count: number, countText: string, state: string) =>
+      `Favorited by ${countText} ${count === 1 ? "Sensei" : "Senseis"}${state}`,
+    weekdays: { sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat" },
     today: "Today",
     daysAfter: (days: number) => (days === 1 ? "In 1 day" : `In ${days} days`),
     recruitmentEnded: "Recruitment ended",
@@ -66,7 +62,8 @@ const messages = defineMessages({
 });
 
 export function formatFavoriteCount(count: number, language: SiteLanguage = DEFAULT_SITE_LANGUAGE): string {
-  return messages[language].favoriteCount(count);
+  if (count < FAVORITE_COUNT_MAN_THRESHOLD) return formatThousands(count);
+  return language === "en" ? `${(count / 1000).toFixed(1)}K` : `${(count / FAVORITE_COUNT_MAN_THRESHOLD).toFixed(1)}만`;
 }
 
 export type FavoriteLabelState = {
@@ -110,7 +107,7 @@ export function getFavoriteLabelState({
     visible: personalCompleted || count > 0,
     icon,
     countText: count > 0 ? formatFavoriteCount(count, language) : null,
-    accessibleName: t.favoriteWithCount(count, stateText),
+    accessibleName: t.favoriteWithCount(count, formatThousands(count), stateText),
   };
 }
 
@@ -237,7 +234,7 @@ export function getWeekdayLabel(
   timeZone: string,
   language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
 ): string {
-  return messages[language].weekday(parseUtcTimestamp(value).tz(timeZone).day());
+  return messages[language].weekdays[WEEKDAY_KEYS[parseUtcTimestamp(value).tz(timeZone).day()]];
 }
 
 // Day dividers show `MM/DD (요일)` and the days until the date, and `오늘` for the current day.

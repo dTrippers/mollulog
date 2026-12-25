@@ -238,7 +238,7 @@ function InlineOpinion({
       icon: TrashIcon,
       danger: true,
       onSelect: () => {
-        if (window.confirm(t.confirmDelete("의견"))) onDelete(comment.uid);
+        if (window.confirm(t.entries.opinion.confirmDelete)) onDelete(comment.uid);
       },
     },
   ];
@@ -257,7 +257,7 @@ function InlineOpinion({
           <OpinionMeta comment={comment} now={now} size="top" />
           {own ? (
             <ActionMenu
-              label={t.entryMenu("의견")}
+              label={t.entries.opinion.menu}
               icon={EllipsisHorizontalIcon}
               items={menuItems}
               className="-my-2"

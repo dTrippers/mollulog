@@ -127,6 +127,22 @@ describe("planner event shop state batch lookup", () => {
     });
   });
 
+  it("labels a stage without a number by its kind", async () => {
+    const content = (await mockGetEventShopContent()) as object;
+    mockGetEventShopContent.mockResolvedValue({
+      ...content,
+      stages: [{ uid: "stage-1", entryAp: 10, index: " ", difficulty: 1, rewards: [] }],
+    });
+
+    const result = await action(
+      actionArgs({ requestId: "request-1", events: [{ timelineUid: "timeline-1", shopStateUid: "canonical-shop-1" }] }),
+    );
+
+    expect(result).toMatchObject({
+      states: [{ displayCatalog: { stageLabelsByUid: { "stage-1": "퀘스트 스테이지" } } }],
+    });
+  });
+
   it("marks unresolved or mismatched identities unavailable instead of treating them as guest-only", async () => {
     mockGetEventMetadata.mockImplementation(async (_env, uid) =>
       uid === "missing" ? null : { name: "Event", shopContentUid: "canonical-shop-1" },

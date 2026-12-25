@@ -143,6 +143,12 @@ export function RoadPuzzleMapSvg({
     (solution?.witness ?? []).filter(({ tile }) => tile === "empty").map((step) => [key(step), step]),
   );
   const markKeys = new Set(marks.map(key));
+  const mapTitle = round >= 7 ? t.loopMapTitle(mapNumber) : t.mapTitle(round);
+  const resultTitle = () => {
+    if (!solution) return mapTitle;
+    const counts = solution.minimumVector;
+    return t.resultTitle(mapTitle, counts.straight + counts.longCurve + counts.shortCurve, counts);
+  };
 
   useEffect(() => {
     if (!focusedCell) return;
@@ -184,8 +190,8 @@ export function RoadPuzzleMapSvg({
       >
         <title id={titleId}>
           {noRoute
-            ? t.noRouteMapTitle(round, mapNumber, marks.length)
-            : `${solution ? t.resultTitle(round, mapNumber, solution.minimumVector) : t.mapTitle(round, mapNumber)}${marks.length > 0 ? `, ${t.rewardTileCount(marks.length)}` : ""}`}
+            ? t.noRouteMapTitle(mapTitle, marks.length)
+            : `${resultTitle()}${marks.length > 0 ? `, ${t.rewardTileCount(marks.length)}` : ""}`}
         </title>
         <g>
           {playableTiles.map((tile) => {

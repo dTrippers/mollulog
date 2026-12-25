@@ -1,8 +1,6 @@
-import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
 import { withDirectionParticle, withObjectParticle } from "~/lib/korean";
 import { defineMessages } from "~/lib/messages";
 
-const menus = navigationMenuMessages.en.menus;
 const plural = (value: number, unit: string) => `${value} ${unit}${value === 1 ? "" : "s"}`;
 
 /** The text of the recruited students screen of a user: the list, the growth table, the filter and the share button. */
@@ -10,9 +8,10 @@ export const studentsMessages = defineMessages({
   ko: {
     metaTitle: (username: string) => `${username} - 학생부 | 몰루로그`.trim(),
     metaDescription: (username: string) => `${username} 선생님이 모집한 학생 목록을 확인해보세요`,
-    // A tier as a saved-tier message and a screen reader name it.
-    savedTier: (name: string, tier: number) =>
-      `${withObjectParticle(name)} ${withDirectionParticle(tier <= 5 ? `★${tier}` : `고유무기 ${tier - 5}`)} 저장했어요`,
+    // A tier above ★5 is named by the level of the exclusive weapon.
+    weaponTierName: (level: number) => `고유무기 ${level}`,
+    savedTier: (name: string, tierName: string) =>
+      `${withObjectParticle(name)} ${withDirectionParticle(tierName)} 저장했어요`,
     removed: (name: string) => `${withObjectParticle(name)} 모집한 학생에서 제외했어요`,
     added: (name: string) => `${withObjectParticle(name)} 모집한 학생에 추가했어요`,
     tierFailed: "성급을 저장하지 못했어요. 다시 시도해주세요.",
@@ -24,7 +23,6 @@ export const studentsMessages = defineMessages({
     growthSaved: (count: number) => `학생 ${count}명의 성장 상태를 저장했어요`,
     scannerTitle: "게임 화면 인식기",
     scannerDescription: "학생 기본 정보 스크린샷·녹화로 성장도 등록",
-    directoryTitle: "학생부",
     directoryDescription: "모든 학생의 프로필과 통계 확인",
     filterAndSort: "필터 및 정렬",
     filter: "필터",
@@ -111,10 +109,10 @@ export const studentsMessages = defineMessages({
     fieldLabel: (name: string, field: string) => `${name} ${field}`,
   },
   en: {
-    metaTitle: (username: string) => `${username} - ${menus.myStudents.name} | MolluLog`.trim(),
+    metaTitle: (username: string) => `${username} - Recruited Students | MolluLog`.trim(),
     metaDescription: (username: string) => `See the students Sensei ${username} has recruited.`,
-    savedTier: (name: string, tier: number) =>
-      `Saved ${name} at ${tier <= 5 ? `★${tier}` : `Exclusive Weapon ${tier - 5}`}.`,
+    weaponTierName: (level: number) => `Exclusive Weapon ${level}`,
+    savedTier: (name: string, tierName: string) => `Saved ${name} at ${tierName}.`,
     removed: (name: string) => `Removed ${name} from recruited students.`,
     added: (name: string) => `Added ${name} to recruited students.`,
     tierFailed: "Couldn't save the star level. Try again.",
@@ -126,7 +124,6 @@ export const studentsMessages = defineMessages({
     growthSaved: (count: number) => `Saved growth for ${plural(count, "student")}.`,
     scannerTitle: "Game Screen Scanner",
     scannerDescription: "Record growth from screenshots or recordings of student info",
-    directoryTitle: menus.students.name,
     directoryDescription: "Profiles and statistics of every student",
     filterAndSort: "Filter & Sort",
     filter: "Filter",
@@ -197,7 +194,7 @@ export const studentsMessages = defineMessages({
     profilePrivateDescription: "Make your profile public in Edit Profile to create a share link.",
     growthPrivateTitle: "Student growth is private, so it can't be shared.",
     growthPrivateDescription: "Make student growth public in Edit Profile to create a share link.",
-    editProfile: menus.editProfile.name,
+    editProfile: "Edit Profile",
     preparingShare: "Preparing to share",
     share: "Share growth",
     shareTitle: "Student Growth",

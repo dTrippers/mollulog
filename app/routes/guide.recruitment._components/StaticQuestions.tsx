@@ -65,8 +65,7 @@ const messages = defineMessages({
     mileage: "마일리지",
     mileageRewards:
       "모집한 횟수에 따라 보상을 받는 값입니다. 10이 되면 첫 보상을 받고, 그 뒤로 20이 쌓일 때마다 엘리그마, 선물 상자, 상급 기술 노트 선택 상자, 10회 모집 티켓 등을 받습니다.",
-    mileageTickets: (thresholds: readonly number[]) =>
-      `10회 모집 티켓은 마일리지가 ${thresholds.join(", ")}이 될 때 1장씩 받습니다.`,
+    mileageTickets: (thresholds: string) => `10회 모집 티켓은 마일리지가 ${thresholds}이 될 때 1장씩 받습니다.`,
     mileageReset: "픽업 학생이 나와도 계속 쌓입니다. 모집 기간이 끝나면 사라집니다.",
     stackMileageExample:
       "예를 들어 60번째 모집에서 픽업 학생이 처음 나오면 스택은 0이 되지만, 마일리지는 60 그대로입니다.",
@@ -127,8 +126,8 @@ const messages = defineMessages({
     mileage: "Recruitment Mileage",
     mileageRewards:
       "Mileage gives rewards for the number of pulls. You get the first reward at 10 and another every 20 after that, including Eligma, Gift Boxes, Advanced Tech Notes Choice Boxes and 10-Recruitment Tickets.",
-    mileageTickets: (thresholds: readonly number[]) =>
-      `You get one 10-Recruitment Ticket each time your Mileage reaches ${thresholds.join(", ")}.`,
+    mileageTickets: (thresholds: string) =>
+      `You get one 10-Recruitment Ticket each time your Mileage reaches ${thresholds}.`,
     mileageReset: "It keeps growing after you get the Pick-Up student, and expires when the recruitment period ends.",
     stackMileageExample:
       "For example, if you first get the Pick-Up student on your 60th pull, your Recruitment Charge drops to 0, but your Mileage stays at 60.",
@@ -222,7 +221,7 @@ export function StackMileageQuestion({ id, title, footer }: { id: string; title:
         <div>
           <h3 className="text-[0.9375rem] leading-snug font-semibold text-v2-fg">{t.mileage}</h3>
           <p className={proseClassName}>{t.mileageRewards}</p>
-          <p className={proseClassName}>{t.mileageTickets(GUIDE_MILEAGE_TICKET_THRESHOLDS)}</p>
+          <p className={proseClassName}>{t.mileageTickets(GUIDE_MILEAGE_TICKET_THRESHOLDS.join(", "))}</p>
           <p className={proseClassName}>{t.mileageReset}</p>
         </div>
       </div>

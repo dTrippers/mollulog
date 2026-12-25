@@ -37,7 +37,7 @@ import { routeError } from "~/lib/http-errors";
 import { normalizeRouteError } from "~/lib/route-error";
 import { defineMessages } from "~/lib/messages";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
-import { parseSiteAddress } from "~/lib/site-language";
+import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import type { RaidType } from "~/models/content.d";
@@ -55,14 +55,17 @@ const messages = defineMessages({
   ko: {
     notFound: "총력전·대결전 정보를 찾을 수 없어요",
     fallbackTitle: "총력전 정보",
-    metaTitle: (raid: { type: string; season: number; boss: string | null | undefined; year: number; month: number }) =>
-      `${[raid.type, "시즌", `#${raid.season}`, raid.boss].filter(Boolean).join(" ")}(${raid.year}년 ${raid.month}월) 정보`,
-    metaDescription: (raid: { name: string; year: number; month: number; held: boolean }) =>
-      `${raid.year}년 ${raid.month}월에 진행${raid.held ? "된" : "될"} ${raid.name}의 상위권 순위, 학생 통계, 공략 영상 정보 등을 확인해 보세요.`,
+    metaTitle: (raid: { type: string; season: number; boss: string; date: string }) =>
+      `${raid.type} 시즌 #${raid.season} ${raid.boss}(${raid.date}) 정보`,
+    metaTitleWithoutBoss: (raid: { type: string; season: number; date: string }) =>
+      `${raid.type} 시즌 #${raid.season}(${raid.date}) 정보`,
+    metaDescription: (raid: { name: string; date: string; held: boolean }) =>
+      `${raid.date}에 진행${raid.held ? "된" : "될"} ${raid.name}의 상위권 순위, 학생 통계, 공략 영상 정보 등을 확인해 보세요.`,
     raids: "총력전·대결전",
     reload: "새로고침",
     futures: "미래시",
-    pageTitle: (boss: string | null | undefined, type: string) => [boss, type, "정보"].filter(Boolean).join(" "),
+    pageTitle: (boss: string, type: string) => `${boss} ${type} 정보`,
+    pageTitleWithoutBoss: (type: string) => `${type} 정보`,
     pageDescription: "총력전·대결전의 편성, 통계, 공략 영상 정보를 확인할 수 있어요",
     screens: {
       overview: "시즌 개요",
@@ -83,14 +86,17 @@ const messages = defineMessages({
   en: {
     notFound: "We couldn't find that Total Assault or Grand Assault.",
     fallbackTitle: "Total Assault",
-    metaTitle: (raid: { type: string; season: number; boss: string | null | undefined; year: number; month: number }) =>
-      `${[raid.type, `#${raid.season}`, raid.boss].filter(Boolean).join(" ")} (${englishMonth(raid.year, raid.month)})`,
-    metaDescription: (raid: { name: string; year: number; month: number; held: boolean }) =>
-      `Top ranks and student stats from the Japanese server, plus raid videos, for ${raid.name}, ${raid.held ? "held on" : "coming to"} the Korean server in ${englishMonth(raid.year, raid.month)}.`,
+    metaTitle: (raid: { type: string; season: number; boss: string; date: string }) =>
+      `${raid.type} #${raid.season} ${raid.boss} (${raid.date})`,
+    metaTitleWithoutBoss: (raid: { type: string; season: number; date: string }) =>
+      `${raid.type} #${raid.season} (${raid.date})`,
+    metaDescription: (raid: { name: string; date: string; held: boolean }) =>
+      `Top ranks and student stats from the Japanese server, plus raid videos, for ${raid.name}, ${raid.held ? "held on" : "coming to"} the Korean server in ${raid.date}.`,
     raids: "Total / Grand Assault",
     reload: "Reload",
     futures: "Content Forecast",
-    pageTitle: (boss: string | null | undefined, type: string) => [boss, type].filter(Boolean).join(" "),
+    pageTitle: (boss: string, type: string) => `${boss} ${type}`,
+    pageTitleWithoutBoss: (type: string) => type,
     pageDescription: "Teams and stats from the Japanese server, plus raid videos. Dates follow the Korean server.",
     screens: {
       overview: "Season Overview",
@@ -110,7 +116,9 @@ const messages = defineMessages({
   },
 });
 
-function englishMonth(year: number, month: number) {
+/** The month a season is in, as each language writes it. */
+function formatRaidMonth(year: number, month: number, language: SiteLanguage) {
+  if (language === "ko") return `${year}년 ${month}월`;
   return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(
     Date.UTC(year, month - 1),
   );
@@ -184,12 +192,14 @@ export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) =
   const raidTypeName = raidType[currentRaid.raidType as keyof typeof raidType] ?? currentRaid.raidType;
   // A boss BAQL has no name for in any language leaves its name out.
   const bossName = currentRaid.raidBoss.name;
-  const [year, month] = [since.year(), since.month() + 1];
-  const title = t.metaTitle({ type: raidTypeName, season: currentRaid.seasonIndex, boss: bossName, year, month });
+  const date = formatRaidMonth(since.year(), since.month() + 1, language);
+  const season = currentRaid.seasonIndex;
+  const title = bossName
+    ? t.metaTitle({ type: raidTypeName, season, boss: bossName, date })
+    : t.metaTitleWithoutBoss({ type: raidTypeName, season, date });
   const description = t.metaDescription({
     name: [raidTypeName, bossName].filter(Boolean).join(" "),
-    year,
-    month,
+    date,
     held: !dayjs(currentRaid.endAt).isAfter(dayjs()),
   });
   return [
@@ -333,6 +343,9 @@ export default function RaidPage() {
     chartAddress?.locationKey === locationKey ? new URLSearchParams(chartAddress.search) : searchParams;
   const raidPath = `/raids/${raidTypeToParam(currentRaid.raidType)}/${currentRaid.seasonIndex}`;
   const raidTypeLabel = raidTypes[currentRaid.raidType as keyof typeof raidTypes] ?? currentRaid.raidType;
+  const pageTitle = currentRaid.raidBoss.name
+    ? t.pageTitle(currentRaid.raidBoss.name, raidTypeLabel)
+    : t.pageTitleWithoutBoss(raidTypeLabel);
   const currentOrClosestRaidPath = currentOrClosestRaid
     ? `/raids/${raidTypeToParam(currentOrClosestRaid.raidType)}/${currentOrClosestRaid.seasonIndex}`
     : null;
@@ -493,7 +506,7 @@ export default function RaidPage() {
               <span lang={currentRaid.raidBoss.nameLanguage}>{currentRaid.raidBoss.name}</span> {raidTypeLabel}
             </>
           ) : (
-            t.pageTitle(currentRaid.raidBoss.name, raidTypeLabel)
+            pageTitle
           )
         }
         description={t.pageDescription}

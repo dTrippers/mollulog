@@ -32,8 +32,8 @@ const messages = defineMessages({
     reset: "초기화",
     currencies: "상점 결제 재화",
     owned: (count: number) => `보유 ${formatCount(count)}`,
-    dailyReset: (limit: number | null) =>
-      `매일 초기화 · 하루 ${limit === null ? "제한 없음" : `${formatCount(limit)}회`}`,
+    dailyReset: (limit: number) => `매일 초기화 · 하루 ${formatCount(limit)}회`,
+    dailyResetUnlimited: "매일 초기화 · 하루 제한 없음",
     noLimitShort: "제한 없음",
     noLimit: "구매 제한 없음",
     limit: (count: number) => `최대 ${formatCount(count)}회`,
@@ -59,8 +59,8 @@ const messages = defineMessages({
     reset: "Reset",
     currencies: "Shop currencies",
     owned: (count: number) => `Owned ${formatCount(count)}`,
-    dailyReset: (limit: number | null) =>
-      `Daily reset · ${limit === null ? "no daily limit" : `${formatCount(limit)} per day`}`,
+    dailyReset: (limit: number) => `Daily reset · ${formatCount(limit)} per day`,
+    dailyResetUnlimited: "Daily reset · no daily limit",
     noLimitShort: "No limit",
     noLimit: "No purchase limit",
     limit: (count: number) => `Max ${formatCount(count)}`,
@@ -229,7 +229,7 @@ function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanConte
         >
           <ItemPrice item={item} />
           {daily ? (
-            <span>{t.dailyReset(item.shopAmount)}</span>
+            <span>{item.shopAmount === null ? t.dailyResetUnlimited : t.dailyReset(item.shopAmount)}</span>
           ) : item.shopAmount === null ? (
             <span>
               <span className={`@min-[40rem]/items:hidden`}>{t.noLimitShort}</span>

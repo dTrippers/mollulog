@@ -20,7 +20,8 @@ export const cardFlipMessages = defineMessages({
   ko: {
     ...cardFlipLocale,
     rarityName: (rarity: string) => `${rarity} 등급`,
-    rewardAmount: (name: string, quantity: number) => `${name ? `${name} ` : ""}${quantity.toLocaleString("ko-KR")}개`,
+    rewardAmount: (name: string, quantity: number) => `${name} ${quantity.toLocaleString("ko-KR")}개`,
+    rewardQuantity: (quantity: number) => `${quantity.toLocaleString("ko-KR")}개`,
     planTableLabel: "현재 계획 재화 표",
     currencyColumn: "재화",
     neededColumn: "필요",
@@ -31,7 +32,8 @@ export const cardFlipMessages = defineMessages({
   },
   en: {
     rarityName: (rarity: string) => `${rarity} rarity`,
-    rewardAmount: (name: string, quantity: number) => `${name ? `${name} ` : ""}×${number(quantity)}`,
+    rewardAmount: (name: string, quantity: number) => `${name} ×${number(quantity)}`,
+    rewardQuantity: (quantity: number) => `×${number(quantity)}`,
     planTableLabel: "Currencies in the current plan",
     currencyColumn: "Currency",
     neededColumn: "Needed",
@@ -95,14 +97,6 @@ export const cardFlipMessages = defineMessages({
     unavailableDescription: "The shop calculator can't calculate the Card Shop either",
     invalidTitle: "Couldn't load the card reward details",
     invalidDescription: "Some card details are invalid, so the shop calculator can't calculate the Card Shop either",
-    cardCostStatement: (resourceName: string, costs: { flip: number; quantity: number }[]) => {
-      if (costs.every(({ quantity }) => quantity === costs[0]?.quantity)) {
-        return `Each card costs ${number(costs[0]?.quantity ?? 0)} ${resourceName}`;
-      }
-      return `Cost by flip order: ${costs
-        .map(({ flip, quantity }) => `card ${flip}: ${number(quantity)} ${resourceName}`)
-        .join(" · ")}`;
-    },
     rarity: {
       1: { text: "N", color: "grey" },
       2: { text: "R", color: "blue" },
@@ -241,22 +235,24 @@ export const treasureHuntMessages = defineMessages({
   },
 });
 
-const roadMapRound = (round: number) => (round >= 7 ? "Round 7+" : `Round ${round}`);
-const roadMapTitle = (round: number, map: number) => `${roadMapRound(round)}${round >= 7 ? ` map ${map}` : " map"}`;
 const roadRewardTileCount = (count: number) => plural(count, "reward cell");
 
 export const roadPuzzleMessages = defineMessages({
   ko: {
     ...roadPuzzleLocale,
     railColumn: "레일 종류",
-    highlightRail: (type: string) => `${type} 레일 강조`,
+    highlightRail: { straight: "직선 레일 강조", longCurve: "큰 곡선 레일 강조", shortCurve: "작은 곡선 레일 강조" },
     remainingInput: (type: string) => `${type} ${roadPuzzleLocale.remainingCount}`,
     cell: (row: number | undefined, column: number | undefined) =>
       `${row}${roadPuzzleLocale.rowUnit} ${column}${roadPuzzleLocale.columnUnit}`,
   },
   en: {
     railColumn: "Rail Type",
-    highlightRail: (type: string) => `Highlight ${type.toLowerCase()} rails`,
+    highlightRail: {
+      straight: "Highlight straight rails",
+      longCurve: "Highlight wide curve rails",
+      shortCurve: "Highlight tight curve rails",
+    },
     remainingInput: (type: string) => `${type} rails left`,
     cell: (row: number | undefined, column: number | undefined) => `Row ${row}, column ${column}`,
     menuTitle: "Railroad Puzzle",
@@ -295,8 +291,7 @@ export const roadPuzzleMessages = defineMessages({
     reward: "Reward",
     rewardHelp: "Tap the reward cells the route has to pass",
     rewardTileCount: roadRewardTileCount,
-    noRouteMapTitle: (round: number, map: number, count: number) =>
-      `${roadMapTitle(round, map)}, ${roadRewardTileCount(count)}: no route`,
+    noRouteMapTitle: (title: string, count: number) => `${title}, ${roadRewardTileCount(count)}: no route`,
     rowUnit: "row",
     columnUnit: "column",
     routePassesCell: "on the route",
@@ -320,15 +315,24 @@ export const roadPuzzleMessages = defineMessages({
       "The expected value is what you need on average if the remaining rails appear in random order and you stop once the route is complete.",
     plannerPending: "Calculating the Railroad Puzzle cost...",
     plannerFailed: "The Railroad Puzzle cost couldn't be calculated, so Sweeps and AP can't be shown",
-    resultTitle: (round: number, map: number, counts: { straight: number; longCurve: number; shortCurve: number }) =>
-      `${roadMapRound(round)} map${round >= 7 ? ` ${map}` : ""}, ${plural(counts.straight + counts.longCurve + counts.shortCurve, "rail")}: ${counts.straight} straight, ${counts.longCurve} wide curve, ${counts.shortCurve} tight curve`,
-    mapTitle: roadMapTitle,
-    mapRound: roadMapRound,
+    resultTitle: (title: string, total: number, counts: { straight: number; longCurve: number; shortCurve: number }) =>
+      `${title}, ${plural(total, "rail")}: ${counts.straight} straight, ${counts.longCurve} wide curve, ${counts.shortCurve} tight curve`,
+    mapTitle: (round: number) => `Round ${round} map`,
+    loopMapTitle: (map: number) => `Round 7+ map ${map}`,
+    loopRound: "Round 7+",
     witnessStep: (index: number, type: string) => `Step ${index + 1}: ${type}`,
   },
 });
 
-const jankenScoreInMan = (score: number) => compact.format(score);
+/** A score in each language's short form: 만 units in Korean and compact units in English. */
+export function formatJankenScore(score: number, language: SiteLanguage): string {
+  return language === "en" ? compact.format(score) : `${Math.floor(score / 10_000).toLocaleString()}만`;
+}
+
+/** The short score of a reward tier's option. The Korean one has no thousands separator. */
+export function formatJankenPresetScore(score: number, language: SiteLanguage): string {
+  return language === "en" ? compact.format(score) : `${Math.floor(score / 10_000)}만`;
+}
 const jankenTime = (count: number) => plural(count, "time");
 
 export const jankenMessages = defineMessages({
@@ -356,7 +360,7 @@ export const jankenMessages = defineMessages({
     shopCurrencyTarget: (shopCurrency: string) => `${shopCurrency} shortfall`,
     shopCurrencyTargetAmount: (shopCurrency: string, amount: number) => `${number(amount)} ${shopCurrency}`,
     studentGoalTarget: (resource: string, tier: string) => `${resource} ${tier}`,
-    scoreGoalTarget: (score: number) => `${jankenScoreInMan(score)} total score`,
+    scoreGoalTarget: (score: string) => `${score} total score`,
     equipmentGoalTarget: (tier: number) => `Tournament equipment T${tier}`,
     shopAverageMissingWarning:
       "Plays couldn't be calculated because the detailed settings have no average score per play.",
@@ -378,8 +382,8 @@ export const jankenMessages = defineMessages({
     required: "Needed",
     shopCurrencySubtitle: "Shop currency",
     shortfall: (amount: number) => `${number(amount)} short`,
-    scoreShortfall: (score: number) =>
-      `${score >= 10_000 ? jankenScoreInMan(score) : number(score)} ${score === 1 ? "point" : "points"} short`,
+    scoreShortfall: (score: number) => `${number(score)} ${score === 1 ? "point" : "points"} short`,
+    largeScoreShortfall: (score: string) => `${score} points short`,
     enough: "Enough",
     reached: "Already reached",
     averageInputPlaceholder: "Enter",
@@ -412,14 +416,13 @@ export const jankenMessages = defineMessages({
     targetScore: "Goal Score",
     averageScore: "Average Score per Play",
     averageScoreShort: "Per Play",
-    scorePreset: (score: number, tier: number) => `${jankenScoreInMan(score)} · Tier ${tier}`,
+    scorePreset: (score: string, tier: number) => `${score} · Tier ${tier}`,
     scoreAverageRequired: "Enter the average score per play.",
     scoreAverageNeeded: "Average needed",
-    scoreInMan: jankenScoreInMan,
     prerequisiteStep: "First Clear",
     prerequisiteNote: "Once each · 3★ clear · includes first-clear rewards",
     equipmentStep: (tier: number) => `Up to equipment T${tier}`,
-    scoreStep: (score: number) => `${jankenScoreInMan(score)} total score`,
+    scoreStep: (score: string) => `${score} total score`,
     remainingStep: "Remaining Goals",
     normalStage: (stage: number) => `Normal ${stage}`,
     storyStage: (stage: number) => `Story ${stage}`,
@@ -430,8 +433,8 @@ export const jankenMessages = defineMessages({
     multiplierNote: "Multiplier after a 3★ clear",
     scoreResult: (score: number) => `+${number(score)} points expected`,
     equipmentStepResult: (name: string, have: number, need: number, tier: number) =>
-      `${name} ${number(Math.floor(have))} / ${number(need)} → equipment T${tier}`,
-    studentStepResult: (have: number, need: number) => `Eleph ${number(Math.floor(have))} / ${number(need)}`,
+      `${name} ${number(have)} / ${number(need)} → equipment T${tier}`,
+    studentStepResult: (have: number, need: number) => `Eleph ${number(have)} / ${number(need)}`,
     efficiencyTab: "Efficiency",
     scoreRewardsTab: "Total Score Rewards",
     equipmentTab: "Equipment Upgrades",
@@ -461,13 +464,20 @@ export const jankenMessages = defineMessages({
     overwrite: "Save my input",
     entryCurrency: "Entry Currency",
     studentGrowth: "Student Growth",
-    tierLabel: (tier: number) => (tier <= 5 ? `${tier}★` : `Exclusive Weapon ${tier - 5}`),
+    tierLabel: (tier: number) => `${tier}★`,
+    weaponTierLabel: (level: number) => `Exclusive Weapon ${level}`,
     shopCurrency: "Shop Currency",
     equipmentCurrency: "Equipment Upgrade Currency",
     stageCleared: (stage: string) => `${stage} cleared`,
     otherReward: "Reward Currency",
   },
 });
+
+/** A student's tier goal: stars up to 5, then the level of the exclusive weapon. */
+export function formatJankenTier(tier: number, language: SiteLanguage): string {
+  const t = jankenMessages[language];
+  return tier <= 5 ? t.tierLabel(tier) : t.weaponTierLabel(tier - 5);
+}
 
 type CardGameMessages = typeof cardGameLocale;
 

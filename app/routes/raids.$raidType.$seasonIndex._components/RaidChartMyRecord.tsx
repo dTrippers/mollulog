@@ -22,7 +22,8 @@ const messages = defineMessages({
     serverShort: RAID_RECORD_SERVER_SHORT_LABEL,
     server: RAID_RECORD_SERVER_LABEL,
     // The API names what is wrong with the score, in Korean.
-    saveFailed: (message: string, _retryable: boolean, _signedOut?: boolean) => message,
+    saveFailed: (message: string) => message,
+    scoreRejected: (message: string) => message,
     retry: "다시 시도",
     myRecord: "내 기록",
     total: (score: string) => `합산 ${score}`,
@@ -34,11 +35,8 @@ const messages = defineMessages({
     recordServer: "Record server",
     serverShort: { kr: "Korea", jp: "Japan" },
     server: { kr: "Korean server", jp: "Japanese server" },
-    saveFailed: (_message: string, retryable: boolean, signedOut?: boolean) => {
-      // A session that ended is not a wrong number.
-      if (signedOut) return getHttpStatusMessage(401, "en").message;
-      return retryable ? "Couldn't save." : "Couldn't save this score. Check the number.";
-    },
+    saveFailed: (_message: string) => "Couldn't save.",
+    scoreRejected: (_message: string) => "Couldn't save this score. Check the number.",
     retry: "Try again",
     myRecord: "My record",
     total: (score: string) => `Total ${score}`,
@@ -108,9 +106,16 @@ export function RaidChartRecordLine({
   }
   if (mode !== "record") return null;
   if (status.kind === "failed") {
+    // In English, a session that ended is not a wrong number.
+    const failure =
+      language === "en" && status.signedOut
+        ? getHttpStatusMessage(401, "en").message
+        : status.retryable
+          ? text.saveFailed(status.message)
+          : text.scoreRejected(status.message);
     return (
       <p role="alert" className={`${lineClassName} font-medium text-v2-danger`}>
-        <span>{text.saveFailed(status.message, status.retryable, status.signedOut)}</span>
+        <span>{failure}</span>
         {status.retryable ? (
           <button type="button" onClick={onRetry} className={`cursor-pointer ${linkClassName}`}>
             {text.retry}

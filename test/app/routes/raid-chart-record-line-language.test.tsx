@@ -46,12 +46,20 @@ describe("a failed score save on the season chart", () => {
     expect(screen.getByRole("alert").textContent).toBe("Please sign in to continue.");
     first.unmount();
 
-    show("en", rejected);
+    const second = show("en", rejected);
     expect(screen.getByRole("alert").textContent).toBe("Couldn't save this score. Check the number.");
+    second.unmount();
+
+    show("en", { ...rejected, retryable: true });
+    expect(screen.getByRole("alert").textContent).toBe("Couldn't save.Try again");
   });
 
   it("keeps the server's message on the Korean page", () => {
-    show("ko", signedOut);
+    const first = show("ko", signedOut);
     expect(screen.getByRole("alert").textContent).toBe("로그인이 필요해요.");
+    first.unmount();
+
+    show("ko", rejected);
+    expect(screen.getByRole("alert").textContent).toBe("점수를 확인해주세요.");
   });
 });

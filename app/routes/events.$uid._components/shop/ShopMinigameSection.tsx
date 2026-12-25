@@ -30,6 +30,8 @@ import {
   boxGachaMessages,
   cardFlipMessages,
   cardGameMessages,
+  formatJankenScore,
+  formatJankenTier,
   jankenMessages,
   localizedMinigameDescription,
   roadPuzzleMessages,
@@ -388,9 +390,9 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
       : [
           {
             key: "student",
-            title: jankenText.studentGoalTarget(studentName, jankenText.tierLabel(goals.targetTier)),
+            title: jankenText.studentGoalTarget(studentName, formatJankenTier(goals.targetTier, language)),
             icon: iconOf(roles.studentUid, studentName),
-            label: jankenText.tierLabel(goals.targetTier),
+            label: formatJankenTier(goals.targetTier, language),
           },
         ]),
     ...(goals.targetScore == null
@@ -398,9 +400,9 @@ function JankenCard({ plan, config }: { plan: EventShopPlanContext; config: Mini
       : [
           {
             key: "score",
-            title: jankenText.scoreGoalTarget(goals.targetScore),
+            title: jankenText.scoreGoalTarget(formatJankenScore(goals.targetScore, language)),
             icon: null,
-            label: jankenText.scoreGoalTarget(goals.targetScore),
+            label: jankenText.scoreGoalTarget(formatJankenScore(goals.targetScore, language)),
           },
         ]),
     ...(goals.targetEquipmentTier == null

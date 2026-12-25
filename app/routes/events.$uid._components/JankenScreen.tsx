@@ -32,7 +32,12 @@ import type { JankenPlannerEntry } from "~/domain/planner-state";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { jankenMessages } from "~/locales/event-shop-messages";
+import {
+  formatJankenPresetScore,
+  formatJankenScore,
+  formatJankenTier,
+  jankenMessages,
+} from "~/locales/event-shop-messages";
 import type { loader } from "../events.$uid.shop.janken";
 import { ShopSignInNote } from "./shop/ShopResultPanel";
 import { CurrencyIcon, NamedText, Pill, Segmented, ShopSection, ShopSectionHeader } from "./shop/shop-ui";
@@ -178,7 +183,7 @@ function scoreTargetOptions(language: SiteLanguage, config: AvailableConfig, tar
   const t = jankenMessages[language];
   const options = config.scoreRewards.map(({ score, tier }) => ({
     value: String(score),
-    label: t.scorePreset(score, tier),
+    label: t.scorePreset(formatJankenPresetScore(score, language), tier),
   }));
   if (targetScore != null && !config.scoreRewards.some(({ score }) => score === targetScore)) {
     options.push({ value: String(targetScore), label: t.customScore(targetScore) });
@@ -480,7 +485,7 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
                           index={index}
                           row={row}
                           config={config}
-                          title={stepTitle(t, row, goals)}
+                          title={stepTitle(t, row, goals, language)}
                           note={stepNote(t, row, {
                             equipmentName: nameOf(roles.equipmentUid, t.equipmentCurrency),
                             equipmentRequired,
@@ -569,10 +574,12 @@ function summaryRows(t: Messages, config: AvailableConfig, rows: StepRow[]) {
   return result;
 }
 
-function stepTitle(t: Messages, row: StepRow, goals: JankenPlannerEntry["goals"]) {
+function stepTitle(t: Messages, row: StepRow, goals: JankenPlannerEntry["goals"], language: SiteLanguage) {
   if (row.kind === "prerequisite") return t.prerequisiteStep;
   if (row.kind === "equipment" && goals.targetEquipmentTier != null) return t.equipmentStep(goals.targetEquipmentTier);
-  if (row.kind === "score" && goals.targetScore != null) return t.scoreStep(goals.targetScore);
+  if (row.kind === "score" && goals.targetScore != null) {
+    return t.scoreStep(formatJankenScore(goals.targetScore, language));
+  }
   return t.remainingStep;
 }
 
@@ -590,13 +597,13 @@ function stepNote(
   if (row.kind === "equipment" && context.targetEquipmentTier != null) {
     return t.equipmentStepResult(
       context.equipmentName,
-      row.equipmentHave,
+      Math.floor(row.equipmentHave),
       context.equipmentRequired,
       context.targetEquipmentTier,
     );
   }
   if (row.kind === "score") return row.scoreGain > 0 ? t.scoreResult(row.scoreGain) : null;
-  if (context.studentRequired != null) return t.studentStepResult(row.studentHave, context.studentRequired);
+  if (context.studentRequired != null) return t.studentStepResult(Math.floor(row.studentHave), context.studentRequired);
   return null;
 }
 
@@ -872,7 +879,7 @@ function TierPicker({
     <button
       key={key}
       type="button"
-      aria-label={none ? undefined : t.tierLabel(Number(key))}
+      aria-label={none ? undefined : formatJankenTier(Number(key), language)}
       aria-pressed={selected}
       disabled={disabled || off}
       onClick={onClick}
@@ -1131,7 +1138,11 @@ function ScoreGoalCard({
         targetScore == null ? null : missingAverage ? (
           <GoalStatus tone="warning">{t.scoreAverageNeeded}</GoalStatus>
         ) : remaining > 0 ? (
-          <GoalStatus tone="danger">{t.scoreShortfall(remaining)}</GoalStatus>
+          <GoalStatus tone="danger">
+            {remaining >= 10_000
+              ? t.largeScoreShortfall(formatJankenScore(remaining, language))
+              : t.scoreShortfall(remaining)}
+          </GoalStatus>
         ) : (
           <GoalStatus tone="success">{t.reached}</GoalStatus>
         )

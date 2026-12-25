@@ -1,6 +1,7 @@
 import type { ElementType, ReactNode } from "react";
 import { useOutletContext } from "react-router";
 import type { MobileActionBarProps, ScreenTabItem } from "~/components/v2/layout";
+import { navigationMenuMessages } from "~/components/v2/layout/navigation/navigation-menu-messages";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import type { ProfileVisibility } from "~/models/sensei";
 import { userLayoutMessages } from "./user-layout-messages";
@@ -83,12 +84,19 @@ export function buildUserScreenItems({
   language?: SiteLanguage;
 }): ScreenTabItem[] {
   const { tabs } = userLayoutMessages[language];
+  const { menus } = navigationMenuMessages[language];
   const screen = getUserScreen(pathname, username);
   return [
-    { key: "profile", text: tabs.profile, Icon: icons.profile, link: `/@${username}`, active: screen === "profile" },
+    {
+      key: "profile",
+      text: menus.profile.name,
+      Icon: icons.profile,
+      link: `/@${username}`,
+      active: screen === "profile",
+    },
     {
       key: "students",
-      text: tabs.students,
+      text: menus.myStudents.name,
       label: formatUserCount(recruitedStudentCount, language),
       Icon: icons.students,
       link: `/@${username}/students`,
@@ -96,7 +104,7 @@ export function buildUserScreenItems({
     },
     {
       key: "pickups",
-      text: tabs.pickups,
+      text: menus.pickupHistory.name,
       label: formatUserCount(pickupCount, language),
       Icon: icons.pickups,
       link: `/@${username}/pickups`,
@@ -111,7 +119,7 @@ export function buildUserScreenItems({
     },
     {
       key: "raids",
-      text: tabs.raids,
+      text: menus.raidRecords.name,
       label: formatUserCount(raidRecordCount, language),
       Icon: icons.raids,
       link: `/@${username}/raids`,

@@ -89,6 +89,8 @@ export function cardFlipCardAccessibleName(card: CardFlipCard, language: SiteLan
     identity.push(t.rarityName(t.rarity[rarity].text));
   }
 
-  const rewards = card.rewards.map(({ resourceName, quantity }) => t.rewardAmount(resourceName ?? "", quantity));
+  const rewards = card.rewards.map(({ resourceName, quantity }) =>
+    resourceName ? t.rewardAmount(resourceName, quantity) : t.rewardQuantity(quantity),
+  );
   return `${identity.length > 0 ? `${identity.join(", ")}, ` : ""}${rewards.join(", ")}`;
 }
