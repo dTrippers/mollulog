@@ -25,7 +25,7 @@ export type AsideLinkItem = {
 
 const messages = defineMessages({
   ko: { newWindow: "새 창에서 열림", unavailable: (title: string) => `${withObjectParticle(title)} 쓸 수 없어요` },
-  en: { newWindow: "opens in a new window", unavailable: (title: string) => `${title} is unavailable` },
+  en: { newWindow: " (opens in a new window)", unavailable: (title: string) => `${title} is unavailable` },
 });
 
 // One block of links. Use one AsideLinks per group inside PageAside. Rows sit on the page without a container; each icon

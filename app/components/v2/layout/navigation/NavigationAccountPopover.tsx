@@ -19,7 +19,7 @@ const messages = defineMessages({
   en: {
     signIn: "Sign in",
     account: "Account",
-    accountOf: (username: string) => `Account ${username}`,
+    accountOf: (username: string) => `Account: ${username}`,
     accountMenu: "Account menu",
   },
 });

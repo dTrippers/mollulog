@@ -40,9 +40,9 @@ export const terrainLocale: Record<Terrain, string> = {
 export const eventTypeLocale: Record<EventType, string> = {
   live: "Official Livestream",
   event: "Event",
-  immortal_event: "Permanent Event",
+  immortal_event: "Event Recap",
   mini_event: "Mini Event",
-  guide_mission: "Guide Mission",
+  guide_mission: "Guide Task",
   collab: "Collab Event",
   fes: "Fest Event",
   pickup: "Pick-Up Recruitment",

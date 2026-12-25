@@ -36,7 +36,7 @@ export type MobileActionBarProps = {
 
 const messages = defineMessages({
   ko: { newWindow: " (새 창)" },
-  en: { newWindow: " (new window)" },
+  en: { newWindow: " (opens in a new window)" },
 });
 
 const itemClassName = cn(

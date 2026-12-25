@@ -32,10 +32,10 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/utils/ap": { ko: "AP 플래너", en: menus.apPlanner.name },
   "/utils/growth/students": { ko: "학생 성장 플래너", en: menus.studentGrowthPlanner.name },
   "/utils/resources/inventory": { ko: "재화 플래너", en: menus.resourcePlanner.name },
-  "/utils/resources/farming": { ko: "파밍 계산기", en: menus.farmingCalculator.name },
+  "/utils/resources/farming": { ko: "파밍 계산기", en: "Farming Calculator" },
   "/utils/event-shop": { ko: "이벤트 상점 계산기", en: menus.eventShopCalculator.name },
   "/utils/relationship": { ko: "인연 랭크 계산기", en: menus.relationshipCalculator.name },
-  "/utils/raidscore": { ko: "총력전 점수 계산기", en: menus.raidScoreCalculator.name },
+  "/utils/raidscore": { ko: "총력전 점수 계산기", en: "Raid Score Calculator" },
   "/scanner/resource": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
   "/scanner/student": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
   "/developers": { ko: "몰루로그 개발자 센터", en: "MolluLog Developer Center" },
@@ -61,7 +61,7 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/@username/pickups/edit/:id": { ko: "모집 기록", en: menus.pickupHistory.name },
   "/@username/raids": { ko: "총력전·대결전 기록", en: menus.raidRecords.name },
   "/@username/raids/new": { ko: "기록 추가", en: "Add Record" },
-  "/@username/raids/table": { ko: "표로 입력", en: "Enter in a Table" },
+  "/@username/raids/table": { ko: "표로 입력", en: "Table Entry" },
   "/@username/raids/:id/edit": { ko: "기록 수정", en: "Edit Record" },
 };
 

@@ -33,10 +33,10 @@ const messages = defineMessages({
     direction: (label: string) => `Sort order: ${label}`,
     sort: (title: string) => `Sort by: ${title}`,
     chooseSort: "Choose how to sort",
-    myRecords: "My records",
+    myRecords: "My Records",
     signIn: "Sign in to use",
     signInDescription: "Sign in to use: sort and filter by your own records",
-    myTier: { before: "My\u00a0", after: "\u00a0level" },
+    myTier: { before: "My\u00a0", after: "\u00a0Level" },
   },
 });
 

@@ -114,7 +114,7 @@ describe("student directory names on the English page", () => {
     );
     for (const [heading, chip] of [
       ["Club", "玄龍門"],
-      ["Outfit", "水着"],
+      ["Variant", "水着"],
     ]) {
       fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${heading}`) }));
       const button = screen.getByRole("button", { name: chip });

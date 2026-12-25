@@ -138,12 +138,12 @@ const messages = defineMessages({
     siteSearch: "Search the site",
     openSearch: "Open search",
     closeSearch: "Close search",
-    searchFailed: "Couldn't search",
+    searchFailed: "Search failed",
     searchEmpty: "No results",
     searching: "Searching",
     nameUnavailable: "Name unavailable",
     siteBanner: "Site banner",
-    toggleMenu: "Collapse or expand the menu",
+    toggleMenu: "Collapse or expand menu",
     expandMenu: "Expand menu",
     collapseMenu: "Collapse menu",
     goHome: "Go to MolluLog home",
@@ -153,7 +153,7 @@ const messages = defineMessages({
     tabTip: {
       message: "You can change the bottom tabs to the menus you use most",
       action: "Change",
-      close: "Close the tab settings tip",
+      close: "Close tab settings tip",
     },
   },
 });
@@ -871,7 +871,8 @@ function DesktopNavigationGroup({
   onFavoriteToggle: (favoriteId: string) => void;
   onToggle?: (expanded: boolean) => void;
 }) {
-  const dotLabels = navigationDotMessages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const dotLabels = navigationDotMessages[language];
   const controlsId = `desktop-navigation-group-${id}`;
   const renderRow = (item: NavigationItem, twoColumn: boolean) => (
     <NavigationMenuRow
@@ -913,7 +914,13 @@ function DesktopNavigationGroup({
         <div className="space-y-0.5">{items.slice(0, primaryCount).map((item) => renderRow(item, false))}</div>
         {secondaryItems.length > 0 ? (
           // Two columns in reading order: the DOM and the keyboard order are the same as the order on screen.
-          <div className="mt-0.5 grid grid-cols-[5.25rem_minmax(0,1fr)] gap-y-0.5 pl-7">
+          // English names are longer, so the first column is wider there.
+          <div
+            className={cn(
+              "mt-0.5 grid gap-y-0.5 pl-7",
+              language === "en" ? "grid-cols-[6.25rem_minmax(0,1fr)]" : "grid-cols-[5.25rem_minmax(0,1fr)]",
+            )}
+          >
             {secondaryItems.map((item) => renderRow(item, true))}
           </div>
         ) : null}

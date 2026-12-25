@@ -5,7 +5,7 @@ import type { FutureViewContent } from "./types";
 
 const messages = defineMessages({
   ko: { permanentEvent: "이벤트 상설화", rerun: (type: string) => `복각 ${type}` },
-  en: { permanentEvent: "Permanent Event", rerun: (type: string) => `${type} Rerun` },
+  en: { permanentEvent: "Event Recap", rerun: (type: string) => `${type} Rerun` },
 });
 
 // Type label of a content. A rerun of an event or pickup gets the 복각 prefix, and a permanent event shows 이벤트 상설화.
