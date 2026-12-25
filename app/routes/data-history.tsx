@@ -46,7 +46,7 @@ const messages = defineMessages({
   },
   en: {
     title: "Data Change History",
-    description: "You can see the history of the past year.",
+    description: "You can see changes from the past year.",
     filtersLabel: "Change source",
     filters: {
       all: "All",

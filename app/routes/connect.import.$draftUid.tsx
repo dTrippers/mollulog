@@ -112,7 +112,7 @@ const messages = defineMessages({
     discardedTitle: "Discarded",
     alreadyDiscarded: "This data was already discarded, so it can't be applied.",
     expiredTitle: "Expired",
-    expired: "This data is past its period, so it can't be applied.",
+    expired: "This data has expired, so it can't be applied.",
     importAgain: "To apply it, import the data again.",
     loadFailed: "Couldn't load the imported data",
     notFound: "Couldn't find the imported data",

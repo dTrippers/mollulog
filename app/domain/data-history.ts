@@ -46,7 +46,7 @@ const ENGLISH_GROUPS: Readonly<Record<string, string>> = {
 };
 
 const ENGLISH_LABELS: Readonly<Record<string, string>> = {
-  recruited: "Recruitment status",
+  recruited: "Recruitment Status",
   tier: "Star Level",
   weaponTier: "Exclusive Weapon Star Level",
   level: "Level",

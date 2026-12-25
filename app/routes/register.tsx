@@ -74,8 +74,8 @@ const messages = defineMessages({
     longBio: "Keep your bio to 100 characters or fewer.",
     invalidFriendCode: "A friend code is 8 letters.",
     failed: "Couldn't complete your registration.",
-    linkedAccount: "This sign-in account is already linked to another account.",
-    unavailableDiscord: "This Discord account is already linked or can't be used.",
+    linkedAccount: "This sign-in account is already connected to another account.",
+    unavailableDiscord: "This Discord account is already connected or can't be used.",
   },
 });
 

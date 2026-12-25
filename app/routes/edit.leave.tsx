@@ -31,7 +31,7 @@ const messages = defineMessages({
   en: {
     title: "Delete Account",
     back: "Edit Profile",
-    failed: "Couldn't delete your account. Please try again later.",
+    failed: "Couldn't delete your account. Please try again in a moment.",
     submit: "Delete account",
     submitting: "Deleting account...",
   },

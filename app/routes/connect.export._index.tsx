@@ -39,7 +39,7 @@ const messages = defineMessages({
   },
   en: {
     title: "Export Data",
-    description: "SchaleDB and Justin163's planner are supported for now.",
+    description: "Currently supports SchaleDB and Justin163's planner.",
     warningTitle: "Data on the other site may be lost",
     warning:
       "Entering the exported data into another site overwrites the data that's already there. First import that site's data into MolluLog to combine them, then export again.",

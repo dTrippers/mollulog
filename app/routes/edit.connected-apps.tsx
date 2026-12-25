@@ -56,7 +56,7 @@ const messages = defineMessages({
     badRequest: "That request wasn't valid.",
     notFound: "Couldn't find the connected application.",
     noConnection: "Couldn't find a connection to disconnect.",
-    failed: "Couldn't disconnect. Please try again later.",
+    failed: "Couldn't disconnect. Please try again in a moment.",
   },
 });
 

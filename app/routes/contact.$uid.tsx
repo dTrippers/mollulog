@@ -35,8 +35,8 @@ const messages = defineMessages({
   en: {
     contact: "Feedback & Contact",
     detail: "Inquiry",
-    description: (title: string) => `Check the status and conversation of your inquiry "${title}".`,
-    genericDescription: "Check the status and conversation of your inquiry.",
+    description: (title: string) => `Check the status and replies of your inquiry "${title}".`,
+    genericDescription: "Check the status and replies of your inquiry.",
     contentRequired: "Enter a message.",
   },
 });

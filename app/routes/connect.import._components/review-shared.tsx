@@ -40,7 +40,7 @@ const messages = defineMessages({
   en: {
     needsReviewOf: (reasons: string) => `Needs review: ${reasons}`,
     currentHint: "Numbers under the fields are current values",
-    changed: "Changing value",
+    changed: "Changed value",
     toCheck: "Value to check",
     needsReview: "Needs review",
     invalidInputs: (count: number) =>

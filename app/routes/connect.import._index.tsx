@@ -51,7 +51,7 @@ const messages = defineMessages({
   },
   en: {
     title: "Import Data",
-    description: "SchaleDB and Justin163's planner are supported for now.",
+    description: "Currently supports SchaleDB and Justin163's planner.",
     pending: "Data Waiting for Review",
     input: "Data to import",
     placeholder: "Paste the data exported from SchaleDB or Justin163's planner here",
@@ -63,7 +63,7 @@ const messages = defineMessages({
     unknownStudents: (count: number) =>
       `Couldn't import the data. It contains ${count.toLocaleString(NUMBER_LOCALES.en)} ${
         count === 1 ? "student" : "students"
-      } that MolluLog doesn't know.`,
+      } not found in MolluLog.`,
   },
 });
 

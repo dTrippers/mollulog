@@ -35,10 +35,10 @@ const SCOPE_RESOURCES_IN_ENGLISH: Record<
   ScopeResource,
   { label: string; description: string; readWrite: string | null }
 > = {
-  profile: { label: "Profile", description: "Nickname · profile student", readWrite: null },
+  profile: { label: "Profile", description: "Username · profile student", readWrite: null },
   account: {
     label: "MolluLog Account Data",
-    description: "Recruited students, and the resources and furniture you own",
+    description: "Recruited students, owned resources and furniture",
     readWrite: "Read & Write MolluLog Account Data",
   },
   goals: {

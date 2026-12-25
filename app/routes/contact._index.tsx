@@ -32,7 +32,7 @@ const messages = defineMessages({
   },
   en: {
     title: "Feedback & Contact",
-    metaDescription: "Suggest content or features, report errors, send other inquiries and check the replies.",
+    metaDescription: "Suggest content or features, report bugs, send inquiries and check replies.",
     description: "Share ideas to improve the service, request new features, or report problems you've found.",
     titleRequired: "Enter a title.",
     contentRequired: "Enter a message.",

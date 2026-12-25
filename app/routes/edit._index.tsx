@@ -93,7 +93,7 @@ const messages = defineMessages({
     accountSectionDescription: "Other people can't see your account information.",
     memberCode: "Member Code",
     memberCodeDescription: "Used for redeeming game coupons.",
-    memberCodePlaceholder: "Find it under Menu > Account > Customer Support",
+    memberCodePlaceholder: "Find it under Menu > Account > Customer Center",
     saveAccount: "Save account information",
     servicesSection: "Connected Services",
     servicesSectionDescription: "You can use these to sign in.",

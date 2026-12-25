@@ -32,7 +32,7 @@ export const contactMessages = defineMessages({
     title: "Title",
     content: "Message",
     privacy:
-      "We use what you submit only for purposes such as improving the service, and destroy personal information as soon as that purpose is met.",
+      "We use what you submit only for purposes such as improving the service, and delete personal information as soon as that purpose is met.",
     submitting: "Submitting...",
     submit: "Submit",
     empty: "You haven't sent any inquiries yet.",

@@ -7,7 +7,7 @@ import type { SiteLanguage } from "~/lib/site-language";
 
 const ENGLISH_MESSAGES: Readonly<Record<string, string>> = {
   "데이터를 가져오지 못했어요. SchaleDB 또는 Justin163 플래너에서 내보낸 데이터를 그대로 붙여넣었는지 확인해주세요.":
-    "Couldn't import the data. Check that you pasted the data exported from SchaleDB or Justin163's planner as it is.",
+    "Couldn't import the data. Check that you pasted the exact data exported from SchaleDB or Justin163's planner.",
   "가져올 데이터를 입력해주세요.": "Enter the data to import.",
   "학생 등급은 1부터 9까지의 값만 가져올 수 있어요.": "Only student star levels from 1 to 9 can be imported.",
   "가져올 학생 데이터가 없어요.": "There's no student data to import.",

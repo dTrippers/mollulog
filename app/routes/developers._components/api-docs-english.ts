@@ -54,7 +54,7 @@ export const API_GUIDE_ENGLISH = {
     baseUrlCopyLabel: "Copy base URL",
     authorizationCopyLabel: "Copy authorization header",
   },
-  scopeTable: { columns: ["Permission ID", "Name", "Route groups"] },
+  scopeTable: { columns: ["Permission ID", "Name", "Route Groups"] },
   endpoint: {
     requiredScopes: "Required permissions",
     noScopes: "None",
@@ -114,7 +114,7 @@ export const API_OAUTH_GUIDE_ENGLISH = {
     "If you send `scope`, it must match the permissions registered for the application.",
     "PKCE is optional, and only `S256` is supported.",
     SCOPE_NORMALIZATION_RULE,
-    `An access token is valid for ${months(OAUTH_ACCESS_TOKEN_LIFETIME_MONTHS)} from issue. No refresh token is issued, so go through authorization again after it expires.`,
+    `An access token is valid for ${months(OAUTH_ACCESS_TOKEN_LIFETIME_MONTHS)} from issue. No refresh token is issued, so users authorize again after it expires.`,
   ],
 };
 
@@ -129,7 +129,7 @@ export const API_ROUTE_SUMMARIES_ENGLISH = {
   listItems: "List or look up items",
   listEquipment: "List or look up equipment",
   listFurniture: "List or look up furniture",
-  getMe: "My profile",
+  getMe: "Get my profile",
   listRecruitedStudents: "List recruited students",
   getRecruitedStudent: "Get a recruited student",
   registerRecruitedStudent: "Register a recruited student",
@@ -159,7 +159,7 @@ export const API_ROUTE_NOTES_ENGLISH = {
   registerRecruitedStudent: ["studentUid, tier and weaponTier are required."],
   patchRecruitedStudent: ["Only the fields you send are changed."],
   deleteRecruitedStudent: [
-    "Deletes the recruitment record, the current growth, and Relationship Rank and EXP.",
+    "Deletes the recruitment record, current growth, and Relationship Rank and EXP.",
     "Growth goals, gift plans and planners are kept.",
   ],
   listMyItems: [
@@ -185,10 +185,10 @@ export const API_ROUTE_NOTES_ENGLISH = {
   ],
   deleteStudentGoal: [
     "Deletes the growth goal and the target Relationship Rank.",
-    "The current growth, Relationship Rank and gift plan are kept.",
+    "Current growth, Relationship Rank and gift plan are kept.",
   ],
   listGiftPlans: [],
-  replaceGiftPlan: ["Replaces the student's gift plan with the list you send.", "An empty list deletes all of it."],
+  replaceGiftPlan: ["Replaces the student's gift plan with the list you send.", "An empty list clears the gift plan."],
 } as const satisfies Record<ApiRouteId, readonly string[]>;
 
 export const API_PAGE_FIELD_RULES_ENGLISH = ["The whole request is rejected if the resulting state breaks a rule."];
@@ -197,11 +197,11 @@ export const API_ERRORS_ENGLISH = {
   invalid_request: {
     title: "Invalid request",
     description:
-      "A wrong request format or value, or an HTTP method the path does not support · when single fields are at fault, `fields` names them",
+      "An invalid request format or value, or an HTTP method the path does not support · when specific fields are invalid, `fields` lists them",
   },
   unauthorized: {
     title: "Authentication failed",
-    description: "The API key or access token is missing, wrong, expired or deleted",
+    description: "The API key or access token is missing, invalid, expired or deleted",
   },
   forbidden: {
     title: "Not permitted",
@@ -238,7 +238,7 @@ export const API_ERRORS_ENGLISH = {
 export const API_ERROR_CONDITIONS_ENGLISH: Readonly<Record<string, string>> = {
   "학생 목록에 없는 학생 UID를 경로에 넣은 경우": "The path has a student UID that is not in the student list",
   "학생 목록에 없거나 한국 서버에 출시되지 않은 학생의 UID로 등록 요청한 경우":
-    "Registering a UID that is not in the student list, or of a student not released on the Korean server",
+    "Registering a UID that is not in the student list, or that belongs to a student not released on the Korean server",
   "등록하지 않은 학생 UID로 요청한 경우": "The request names a student you have not registered",
   "이미 등록한 학생 UID로 요청한 경우": "The request names a student who is already registered",
 };
@@ -247,7 +247,7 @@ export const API_PARAMETER_DESCRIPTIONS_ENGLISH = {
   limit: `Default ${API_STUDENT_PAGE_SIZE} · at most ${API_STUDENT_PAGE_SIZE_MAX}`,
   cursor: "The nextCursor of the previous response",
   // A search matches only the Korean names of students, besides their UIDs.
-  query: `Student UID or Korean name to search for (${API_STUDENT_QUERY_MIN_LENGTH}–${API_STUDENT_QUERY_MAX_LENGTH} characters) · finds only students released in Korea · leave out to list all`,
+  query: `Student UID or Korean name to search for (${API_STUDENT_QUERY_MIN_LENGTH}–${API_STUDENT_QUERY_MAX_LENGTH} characters) · finds only students released on the Korean server · leave out to list all`,
   studentUid: "Student UID from the student search",
   uids: (resource: "item" | "equipment" | "furniture") =>
     `Comma-separated ${resource} UIDs (at most ${API_GAME_DATA_UIDS_MAX}) · can't be sent with \`limit\` or \`cursor\``,
@@ -260,13 +260,13 @@ export const API_STATE_NOTE_WORDS_ENGLISH: ApiStudentStateNoteWords = {
   weaponTierNeedsMax: (weaponTier, tier) =>
     `${weaponTier} or higher is allowed only when the resulting \`tier\` is ${tier}`,
   weaponLevels: (weaponTiers, maximums) =>
-    `Exclusive Weapon star level (${maximums.join("·")} for levels ${weaponTiers.join("·")})`,
+    `Exclusive Weapon star level (${maximums.join("·")} for ${weaponTiers.join("·")})`,
   weaponLevelMax: (weaponLevels) => `The maximum depends on the resulting ${weaponLevels}`,
   abilityNeedsWeapon: (level, weaponTier) =>
     `${level} or higher is allowed only when the resulting Exclusive Weapon star level is ${weaponTier} or higher`,
   bondExpOnRegistration: "Saved as null if it does not match the resulting Relationship Rank",
   bondExpOnPatch:
-    "Saved as null if it does not match the resulting Relationship Rank · even when left out, saved as null if a change of `bond` makes it stop matching",
+    "Saved as null if it does not match the resulting Relationship Rank · even when left out, saved as null if changing `bond` makes it no longer match",
   goalTierPair: (pair) =>
     `Send it with \`${pair}\` · rejected if only one of them is null · both null deletes the star level goal`,
   goalWeaponTierNeedsMax: (weaponTier, tier) => `${weaponTier} or higher is allowed only when \`tier\` is ${tier}`,
@@ -277,7 +277,7 @@ export const API_STATE_NOTE_WORDS_ENGLISH: ApiStudentStateNoteWords = {
     `${level} or higher is allowed only when the target Exclusive Weapon star level is ${weaponTier} or higher, saved goals included · ${basis}`,
   goalTiersTogether: (pair) => `Both this and \`${pair}\` are null, or both are integers`,
   goalDelete: "Sending null deletes this goal",
-  nullOnRegistration: "If left out, the saved value stays, or null without one · sending null saves null",
+  nullOnRegistration: "If left out, the saved value stays, or null if there is none · sending null saves null",
   nullOnPatch: "Sending null clears the value",
   goalUnset: () => "A goal that is not set is null",
   unset: "A value that was not entered is null",
@@ -291,7 +291,7 @@ export const API_FIELD_DESCRIPTIONS_ENGLISH: Readonly<Record<string, string>> = 
   "보유 수량": "Quantity owned",
   "전체 반영 또는 전체 미반영": "Applied all or nothing",
   "0이면 삭제": "0 deletes it",
-  "uids로 조회했지만 찾지 못한 UID": "UIDs asked for with uids that were not found",
+  "uids로 조회했지만 찾지 못한 UID": "Requested UIDs that were not found",
   "아이템 목록": "Items",
   "장비 목록": "Equipment",
   "가구 목록": "Furniture",
@@ -314,7 +314,7 @@ export const API_FIELD_DESCRIPTIONS_ENGLISH: Readonly<Record<string, string>> = 
   "이 가구와 상호작용하는 학생 UID": "UIDs of the students who interact with this furniture",
   "API 키에서는 계정별로, OAuth에서는 애플리케이션 연결별로 부여되는 사용자 ID":
     "User ID, given per account with an API key and per application connection with OAuth",
-  닉네임: "Nickname",
+  닉네임: "Username",
   "프로필 학생 · 설정하지 않았으면 null": "Profile student · null if not set",
   "모집 학생 목록": "Recruited students",
   "삭제 완료 · 항상 true": "Deleted · always true",
@@ -328,12 +328,12 @@ export const API_FIELD_DESCRIPTIONS_ENGLISH: Readonly<Record<string, string>> = 
   "/equipment의 UID": "UID in /equipment",
   "/furniture의 UID": "UID in /furniture",
   "해당 학생의 선물 계획 전체 · 빈 배열이면 모두 삭제":
-    "The student's whole gift plan · an empty array deletes all of it",
+    "The student's whole gift plan · an empty array clears it",
   "해당 학생의 선물 계획 전체": "The student's whole gift plan",
   "/items의 UID · /items에 없으면 /items?uids= 조회 시 unknownUids에 포함":
-    "UID in /items · one that is not in /items comes back in unknownUids from /items?uids=",
+    "UID in /items · if it is not there, /items?uids= returns it in unknownUids",
   "/equipment의 UID · /equipment에 없으면 /equipment?uids= 조회 시 unknownUids에 포함":
-    "UID in /equipment · one that is not in /equipment comes back in unknownUids from /equipment?uids=",
+    "UID in /equipment · if it is not there, /equipment?uids= returns it in unknownUids",
   "보유 아이템 목록": "Owned items",
   "보유 장비 목록": "Owned equipment",
   "보유 가구 목록": "Owned furniture",
@@ -345,12 +345,12 @@ export const API_FIELD_DESCRIPTIONS_ENGLISH: Readonly<Record<string, string>> = 
   "기본 스킬": "Basic Skill",
   "강화 스킬": "Enhanced Skill",
   "서브 스킬": "Sub Skill",
-  "장비 1 티어": "Equipment 1 tier",
-  "장비 2 티어": "Equipment 2 tier",
-  "장비 3 티어": "Equipment 3 tier",
-  "장비 1 레벨": "Equipment 1 level",
-  "장비 2 레벨": "Equipment 2 level",
-  "장비 3 레벨": "Equipment 3 level",
+  "장비 1 티어": "Equipment Slot 1 tier",
+  "장비 2 티어": "Equipment Slot 2 tier",
+  "장비 3 티어": "Equipment Slot 3 tier",
+  "장비 1 레벨": "Equipment Slot 1 level",
+  "장비 2 레벨": "Equipment Slot 2 level",
+  "장비 3 레벨": "Equipment Slot 3 level",
   애용품: "Unique Item",
   "고유무기 Lv": "Exclusive Weapon level",
   "능력 해방 (HP)": "Talent Unlock (Max HP)",
@@ -464,8 +464,8 @@ export const API_GAME_VALUES_ENGLISH: { readonly [Kind in ApiGameValueKind]: Rec
     eleph: "Eleph",
     gift: "Gifts",
     activity_report: "Activity Reports",
-    coin: "Coins · content shop coins, Eligma, event currencies and more",
-    consumable: "Consumables · boxes, selection tickets, AP recovery items and more",
+    coin: "Coins · shop coins, Eligma, event currencies and more",
+    consumable: "Consumables · boxes, choice tickets, AP recovery items and more",
     collectible: "Collectibles",
     recruit_point: "Recruitment Points",
     unknown: UNKNOWN,
@@ -503,8 +503,8 @@ export const API_GAME_VALUES_ENGLISH: { readonly [Kind in ApiGameValueKind]: Rec
     closet: "Storage",
     prop: "Prop",
     trophy: "Trophy",
-    floor_decoration: "Floor decoration",
-    wall_decoration: "Wall decoration",
+    floor_decoration: "Floor Decoration",
+    wall_decoration: "Wall Decoration",
     home_appliance: "Appliance",
     other: "Other",
     unknown: UNKNOWN,

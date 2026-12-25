@@ -15,11 +15,11 @@ const messages = defineMessages({
     failed: "Discord 계정 연결에 실패했어요. 다시 시도해주세요.",
   },
   en: {
-    linked: "Discord sign-in account linked.",
-    identityInUse: "This Discord account is already linked to another Sensei's account.",
+    linked: "Discord sign-in account connected.",
+    identityInUse: "This Discord account is already connected to another Sensei's account.",
     signinRequired: "Please sign in and try again.",
     cancelled: "Discord sign-in was canceled. Please try again.",
-    failed: "Couldn't link your Discord account. Please try again.",
+    failed: "Couldn't connect your Discord account. Please try again.",
   },
 });
 
