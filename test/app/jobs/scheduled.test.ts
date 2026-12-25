@@ -60,6 +60,7 @@ jest.mock("~/models/event-content", () => ({
 }));
 
 jest.mock("~/views/events", () => ({
+  refreshEnglishEventShopContent: jest.fn(),
   warmActiveUpcomingEventContent: jest.fn(),
 }));
 
@@ -123,7 +124,7 @@ import { runScheduledJobs } from "~/jobs/scheduled";
 
 const SOURCE_WARM_MARKER_KEY = "source::cron-source-warm::v1::name=students-events";
 const SOURCE_FORCED_REFRESH_MARKER_KEY = "source::cron-source-refresh::v1::name=baql-sources";
-const ENGLISH_SOURCE_REFRESH_MARKER_KEY = "source::cron-source-refresh::v2::language=en::name=baql-sources";
+const ENGLISH_SOURCE_REFRESH_MARKER_KEY = "source::cron-source-refresh::v3::language=en::name=baql-sources";
 
 const TIMELINE_AUTO_SYNC_MARKER_KEY = "source::cron-timeline-auto-sync::v1::name=timeline-contents";
 const YOUTUBE_SYNC_MARKER_KEY = "source::cron-youtube-sync::v1::name=youtube-community-posts";

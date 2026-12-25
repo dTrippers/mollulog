@@ -650,7 +650,8 @@ export const roadPuzzleLocale = {
 } as const;
 
 // Draft copy taken from the approved prototype; the Korean copy audit runs after the screen is built.
-export type CardGameRichText = (string | { b: string } | { icon: "entry" | "perk" })[];
+/** `name` is a game data name inside a sentence, which a translation marks with its own language. */
+export type CardGameRichText = (string | { b: string } | { icon: "entry" | "perk" } | { name: string })[];
 export type CardGameGuideBlock = { kind: "p"; text: CardGameRichText } | { kind: "ul"; items: CardGameRichText[] };
 export type CardGameGuideFacts = {
   entryName: string;

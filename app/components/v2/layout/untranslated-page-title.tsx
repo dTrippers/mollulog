@@ -23,7 +23,6 @@ const ENGLISH_TITLES: Readonly<Record<string, { ko: string; en: string }>> = {
   "/utils/growth/students": { ko: "학생 성장 플래너", en: menus.studentGrowthPlanner.name },
   "/utils/resources/inventory": { ko: "재화 플래너", en: menus.resourcePlanner.name },
   "/utils/resources/farming": { ko: "파밍 계산기", en: "Farming Calculator" },
-  "/utils/event-shop": { ko: "이벤트 상점 계산기", en: menus.eventShopCalculator.name },
   "/utils/relationship": { ko: "인연 랭크 계산기", en: menus.relationshipCalculator.name },
   "/scanner/resource": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },
   "/scanner/student": { ko: "게임 화면 인식기", en: "Game Screen Scanner" },

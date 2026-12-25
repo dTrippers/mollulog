@@ -4,8 +4,17 @@ import { simulatorMessages } from "~/components/v2/features/recruitment-simulato
 import { getGuideCarryOverRows, getGuideRateGroups } from "~/domain/recruitment-guide";
 import { formatEpisodeRange, formatMainStoryChapterTitle, formatStoryVolumeTitle } from "~/domain/story";
 import { ENGLISH_SITE_PATHS } from "~/lib/site-language";
+import {
+  boxGachaMessages,
+  cardFlipMessages,
+  cardGameMessages,
+  jankenMessages,
+  roadPuzzleMessages,
+  treasureHuntMessages,
+} from "~/locales/event-shop-messages";
 import { meta as homeMeta } from "~/routes/_index";
 import { meta as eventsMeta } from "~/routes/events._index";
+import { eventScreenMeta } from "~/routes/events.$uid._components/event-screen-meta";
 import { meta as simulatorMeta } from "~/routes/events.$uid.recruitment-simulator";
 import { meta as furnitureMeta } from "~/routes/furniture";
 import { furnitureMessages } from "~/routes/furniture._components/furniture-messages";
@@ -24,6 +33,7 @@ import { meta as storyMiniMeta } from "~/routes/story.mini";
 import { meta as studentMeta } from "~/routes/students.$id";
 import { meta as studentStatisticsMeta } from "~/routes/students.$id.statistics";
 import { meta as unauthorizedMeta } from "~/routes/unauthorized";
+import { meta as eventShopMeta } from "~/routes/utils.event-shop";
 import { meta as raidScoreMeta } from "~/routes/utils.raidscore";
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
@@ -32,16 +42,48 @@ jest.mock("~/views/event-detail-english", () => ({}));
 
 const HANGUL = /[가-힣]/;
 
+// The card game's guide writes its parts from the facts of the event.
+const GUIDE_FACTS = {
+  entryName: "Ticket",
+  entryQuantity: 1,
+  strikerName: "Striker",
+  deck: [{ name: "Card", copies: 2 }],
+  floorCount: 3,
+  stagesPerFloor: 3,
+  lastStageLabel: "3-3",
+  perkCount: 2,
+  perkTotalCost: 10,
+  perkCurrencyName: "Coin",
+  studentGrowthName: "Striker",
+  shopCurrencyName: "Token",
+};
+
+// Most message functions take numbers or names; a few take a list, a name and a list, or the facts of an event.
+const ARGUMENTS: unknown[][] = [[2, 3, 4], [[2, 3], 3, 4], ["Item", [{ flip: 1, quantity: 2 }]], [GUIDE_FACTS]];
+
+function call(message: (...args: unknown[]) => unknown): unknown {
+  let failure: unknown;
+  for (const args of ARGUMENTS) {
+    try {
+      return message(...args);
+    } catch (error) {
+      failure = error;
+    }
+  }
+  throw failure;
+}
+
 // Every text of a message tree, with its functions called.
 function texts(value: unknown): string[] {
   if (typeof value === "string") return [value];
-  if (typeof value === "function") return texts(value(2, 3, 4));
+  if (typeof value === "function") return texts(call(value as (...args: unknown[]) => unknown));
   if (value && typeof value === "object") return Object.values(value).flatMap(texts);
   return [];
 }
 
 const SCREEN_META: Record<string, (args: never) => unknown> = {
   "/utils/raidscore": raidScoreMeta,
+  "/utils/event-shop": eventShopMeta,
   "/more": moreMeta,
   "/unauthorized": unauthorizedMeta,
   "/guide": guideMeta,
@@ -158,6 +200,32 @@ describe("English screens", () => {
     }
   });
 
+  it("titles the shop and minigame screens of an event in each language", () => {
+    const pathname = "/events/summer-event/shop";
+    const meta = (language: "ko" | "en", nameSegments: { value: string; language?: "ko" | "ja" }[]) =>
+      eventScreenMeta({
+        matches: [
+          { id: "root", loaderData: { language } },
+          { id: "routes/events.$uid", loaderData: { english: { nameSegments, events: [], unavailable: false } } },
+        ],
+        pathname,
+        koreanEventName: "여름 이벤트",
+        titles: { ko: "상점 계산기", en: "Shop Calculator" },
+      });
+
+    const english = meta("en", [{ value: "Summer Event" }]);
+    expect(english).toContainEqual({ title: "Summer Event - Shop Calculator | MolluLog" });
+    expect(english).toContainEqual(
+      expect.objectContaining({ rel: "canonical", href: `https://mollulog.net/en${pathname}` }),
+    );
+    expect(JSON.stringify(english)).not.toMatch(HANGUL);
+    // A name that only exists in Korean stays out of the title.
+    expect(meta("en", [{ value: "여름 이벤트", language: "ko" }])).toContainEqual({
+      title: "Shop Calculator | MolluLog",
+    });
+    expect(meta("ko", [])).toContainEqual({ title: "여름 이벤트 - 상점 계산기 | 몰루로그" });
+  });
+
   // The sign-in notice is an error page with a title only, so it has no address to describe.
   const indexed = Object.keys(SCREEN_META).filter((path) => path !== "/unauthorized");
 
@@ -182,7 +250,17 @@ describe("English screens", () => {
   });
 
   it("writes no Korean in the English messages", () => {
-    for (const messages of [storyMessages.en, furnitureMessages.en, simulatorMessages.en]) {
+    for (const messages of [
+      storyMessages.en,
+      furnitureMessages.en,
+      simulatorMessages.en,
+      boxGachaMessages.en,
+      cardFlipMessages.en,
+      cardGameMessages.en,
+      jankenMessages.en,
+      roadPuzzleMessages.en,
+      treasureHuntMessages.en,
+    ]) {
       for (const text of texts(messages)) expect(text).not.toMatch(HANGUL);
     }
     for (const content of [

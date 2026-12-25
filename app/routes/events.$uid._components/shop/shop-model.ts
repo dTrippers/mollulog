@@ -1,6 +1,48 @@
 import { isSweepableStage } from "~/domain/event-shop";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
-import { cardGameLocale, jankenLocale, roadPuzzleLocale, treasureHuntLocale } from "~/locales/ko";
+import { defineMessages } from "~/lib/messages";
+import type { SiteLanguage } from "~/lib/site-language";
+import {
+  cardGameMessages,
+  jankenMessages,
+  roadPuzzleMessages,
+  treasureHuntMessages,
+} from "~/locales/event-shop-messages";
+
+const messages = defineMessages({
+  ko: {
+    failed: "계산하지 못했어요",
+    recalculate: "다시 계산",
+    waitingRoadPuzzle: "철도 연결 계산을 기다리는 중",
+    waitingTreasureHunt: "보물찾기 계산을 기다리는 중",
+    calculating: "계산 중",
+    minigame: "미니게임",
+    titles: {
+      clue_search: "단서 찾기",
+      dice: "주사위",
+      card_flip: "카드 뒤집기",
+      treasure_hunt: "보물찾기",
+      box_gacha: "상자 뽑기",
+      fortune_gacha: "운세 뽑기",
+    },
+  },
+  en: {
+    failed: "Couldn't calculate",
+    recalculate: "Calculate again",
+    waitingRoadPuzzle: "Waiting for the Railroad Puzzle calculation",
+    waitingTreasureHunt: "Waiting for the Treasure Hunt calculation",
+    calculating: "Calculating",
+    minigame: "Minigame",
+    titles: {
+      clue_search: "Clue Search",
+      dice: "Dice",
+      card_flip: "Card Shop",
+      treasure_hunt: "Treasure Hunt",
+      box_gacha: "Box Gacha",
+      fortune_gacha: "Fortune Gacha",
+    },
+  },
+});
 
 export type StageRunRow = {
   stage: EventShopPlanContext["stages"][number];
@@ -52,62 +94,60 @@ export type ResultSlotState =
   | { kind: "failed"; text: string; retryLabel: string; retry: () => void };
 
 // What the AP slot shows. Waiting and failure replace the AP number; recalculation keeps the previous values dimmed.
-export function resultSlotState(plan: EventShopPlanContext): ResultSlotState {
+export function resultSlotState(plan: EventShopPlanContext, language: SiteLanguage): ResultSlotState {
+  const text = messages[language];
+  const roadPuzzle = roadPuzzleMessages[language];
+  const treasureHunt = treasureHuntMessages[language];
   if (plan.calculationFailed) {
-    return { kind: "failed", text: "계산하지 못했어요", retryLabel: "다시 계산", retry: plan.retryCalculation };
+    return { kind: "failed", text: text.failed, retryLabel: text.recalculate, retry: plan.retryCalculation };
   }
   if (plan.roadPuzzlePlannerStatus === "missing") {
     return {
       kind: "failed",
-      text: roadPuzzleLocale.noData,
-      retryLabel: roadPuzzleLocale.retry,
+      text: roadPuzzle.noData,
+      retryLabel: roadPuzzle.retry,
       retry: plan.roadPuzzleCalculation.retry,
     };
   }
   if (plan.roadPuzzlePlannerStatus === "failed") {
     return {
       kind: "failed",
-      text: roadPuzzleLocale.plannerFailed,
-      retryLabel: roadPuzzleLocale.retry,
+      text: roadPuzzle.plannerFailed,
+      retryLabel: roadPuzzle.retry,
       retry: plan.roadPuzzleCalculation.retry,
     };
   }
   if (plan.resultTreasureHuntStatus === "failed") {
     return {
       kind: "failed",
-      text: treasureHuntLocale.failedResult,
-      retryLabel: treasureHuntLocale.retry,
+      text: treasureHunt.failedResult,
+      retryLabel: treasureHunt.retry,
       retry: plan.treasureHuntCalculation.retry,
     };
   }
-  if (plan.resultTreasureHuntStatus === "round-limit")
-    return { kind: "blocked", text: treasureHuntLocale.roundLimitResult };
-  if (plan.roadPuzzlePlannerStatus === "pending") return { kind: "waiting", text: "철도 연결 계산을 기다리는 중" };
+  if (plan.resultTreasureHuntStatus === "round-limit") return { kind: "blocked", text: treasureHunt.roundLimitResult };
+  if (plan.roadPuzzlePlannerStatus === "pending") return { kind: "waiting", text: text.waitingRoadPuzzle };
   if (plan.holdTreasureHuntCalculations || plan.resultTreasureHuntStatus === "pending") {
-    return { kind: "waiting", text: "보물찾기 계산을 기다리는 중" };
+    return { kind: "waiting", text: text.waitingTreasureHunt };
   }
   if (!hasShopSelection(plan) && plan.stageCalculations.totalApWithExtras <= 0 && !plan.isCalculating) {
     return { kind: "empty" };
   }
   // Before the first calculation lands, the empty result would read as 0 AP and every currency as enough.
-  if (!plan.hasCalculationResult) return { kind: "waiting", text: "계산 중" };
+  if (!plan.hasCalculationResult) return { kind: "waiting", text: text.calculating };
   return { kind: "ready" };
 }
 
-export function minigameTitle(type: string) {
+export function minigameTitle(type: string, language: SiteLanguage) {
+  const text = messages[language];
   return (
     (
       {
-        clue_search: "단서 찾기",
-        dice: "주사위",
-        card_flip: "카드 뒤집기",
-        card_game: cardGameLocale.menuTitle,
-        treasure_hunt: "보물찾기",
-        box_gacha: "상자 뽑기",
-        fortune_gacha: "운세 뽑기",
-        road_puzzle: roadPuzzleLocale.title,
-        janken: jankenLocale.gameTitle,
+        ...text.titles,
+        card_game: cardGameMessages[language].menuTitle,
+        road_puzzle: roadPuzzleMessages[language].title,
+        janken: jankenMessages[language].gameTitle,
       } as Record<string, string>
-    )[type] ?? "미니게임"
+    )[type] ?? text.minigame
   );
 }

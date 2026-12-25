@@ -258,6 +258,23 @@ function withEnglishNames(
   });
 }
 
+/** The page of each event that runs now or is next, whose shop content is read before a visitor asks for it. */
+function activeUpcomingEvents(events: Awaited<ReturnType<typeof getEventList>>) {
+  return events.filter((event) =>
+    Object.values(event.schedules).some(
+      (schedule): schedule is EventListSchedule => schedule.status === "current" || schedule.status === "upcoming",
+    ),
+  );
+}
+
+/** The English shop content of the events that run now or are next, for the hourly refresh of the English sources. */
+export async function refreshEnglishEventShopContent(env: Env, ctx?: ExecutionContext): Promise<void> {
+  const events = await getEventList(env, nowUtcIso(), false, ctx);
+  await mapWithConcurrencyLimit(activeUpcomingEvents(events), EVENT_CONTENT_WARM_CONCURRENCY, (event) =>
+    getEventShopContent(env, event.latestTimelineUid, true, ctx, "en"),
+  );
+}
+
 export async function warmActiveUpcomingEventContent(
   env: Env,
   forceRefresh = false,
@@ -278,14 +295,7 @@ export async function warmActiveUpcomingEventContent(
   const scheduleEventUids = new Set<string>();
   const shopTimelineUids = new Set<string>();
 
-  for (const event of events) {
-    const activeUpcomingSchedules = Object.values(event.schedules).filter(
-      (schedule): schedule is EventListSchedule => schedule.status === "current" || schedule.status === "upcoming",
-    );
-    if (activeUpcomingSchedules.length === 0) {
-      continue;
-    }
-
+  for (const event of activeUpcomingEvents(events)) {
     shopTimelineUids.add(event.latestTimelineUid);
     scheduleEventUids.add(event.uid);
   }

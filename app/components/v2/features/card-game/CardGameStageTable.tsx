@@ -1,22 +1,25 @@
 import { Fragment } from "react";
-import { resourceCountLabel } from "~/domain/event-shop/utils";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   type CardGameConfig,
   type CardGameDisplay,
   buildStageRewardTable,
   cardGameResourceKey,
 } from "~/domain/event-shop/card-game";
-import { cardGameLocale } from "~/locales/ko";
+import { gameNameLang } from "~/domain/event-shop/game-name";
+import { resourceCountLabel } from "~/domain/event-shop/utils";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { cardGameMessages } from "~/locales/event-shop-messages";
 import { CardGameResourceThumb } from "./CardGameResource";
 import { CardGameSection } from "./CardGameSection";
-
-const fmt = (n: number) => n.toLocaleString("ko-KR");
 
 // S4: one table for stages 1-1 to 3-7 with the cumulative reward at each. The rewards that only change when a floor
 // starts sit in one row of icons under that floor's first stage. The plan is not marked here.
 export function CardGameStageTable({ config, display }: { config: CardGameConfig; display: CardGameDisplay }) {
-  const t = cardGameLocale.stages;
+  const language = useSiteLanguage();
+  const t = cardGameMessages[language].stages;
+  const fmt = (n: number) => n.toLocaleString(NUMBER_LOCALES[language]);
   const table = buildStageRewardTable(config, display);
   const columnCount = table.columns.length + 1;
   return (
@@ -69,6 +72,7 @@ export function CardGameStageTable({ config, display }: { config: CardGameConfig
                         <td
                           key={cardGameResourceKey(resource)}
                           title={`${resource.resourceName ?? ""} ${fmt(value)}${same ? ` (${t.same})` : ""}`}
+                          lang={gameNameLang(resource.resourceName, language)}
                           className={cn(
                             "px-px py-[5px] text-center text-[0.78125rem]",
                             same ? "font-normal text-v2-fg-secondary" : "font-medium text-v2-fg",

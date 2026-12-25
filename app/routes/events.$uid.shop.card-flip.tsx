@@ -1,10 +1,15 @@
-import { redirect, type LoaderFunctionArgs, type MetaFunction, type ShouldRevalidateFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import {
+  type LoaderFunctionArgs,
+  type MetaFunction,
+  redirect,
+  type ShouldRevalidateFunction,
+  useLoaderData,
+} from "react-router";
 import { isEventShopStateSubmission } from "~/lib/revalidation";
-import CardFlipScreen from "./events.$uid._components/CardFlipScreen";
-import { cardFlipLocale } from "~/locales/ko";
+import { cardFlipMessages } from "~/locales/event-shop-messages";
 import { getEventMetadata, getEventMinigameType } from "~/models/event-content";
-import { socialMeta } from "~/lib/seo";
+import CardFlipScreen from "./events.$uid._components/CardFlipScreen";
+import { eventScreenMeta } from "./events.$uid._components/event-screen-meta";
 
 export const loader = async ({ params, context, request }: LoaderFunctionArgs) => {
   const eventUid = params.uid;
@@ -23,10 +28,13 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
   !isEventShopStateSubmission(args) && args.defaultShouldRevalidate;
 
-export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
-  const title = `${data?.eventName ?? "이벤트"} - ${cardFlipLocale.menuTitle}`;
-  return [{ title: `${title} | 몰루로그` }, ...socialMeta({ title, pathname: location.pathname })];
-};
+export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) =>
+  eventScreenMeta({
+    matches,
+    pathname: location.pathname,
+    koreanEventName: data?.eventName,
+    titles: { ko: cardFlipMessages.ko.menuTitle, en: cardFlipMessages.en.menuTitle },
+  });
 
 export default function EventCardFlipDetailRoute() {
   useLoaderData<typeof loader>();

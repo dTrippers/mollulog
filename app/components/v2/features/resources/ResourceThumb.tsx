@@ -1,5 +1,6 @@
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { gameNameLang } from "~/domain/event-shop/game-name";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { resourceCountLabel } from "~/domain/event-shop/utils";
 import { defineMessages } from "~/lib/messages";
@@ -74,6 +75,7 @@ export function ResourceThumb({
 }: ResourceThumbProps) {
   const language = useSiteLanguage();
   const t = messages[language];
+  const nameLang = gameNameLang(name, language);
   const [nameTooltipOpen, setNameTooltipOpen] = useState(false);
   const lastPointerType = useRef<string | null>(null);
   const nameTooltipId = useId();
@@ -84,7 +86,7 @@ export function ResourceThumb({
   const tooltipText =
     name && exactQuantity && labelProp == null && exactQuantity !== label ? `${name} ×${exactQuantity}` : name;
   const image = src ? (
-    <img alt={name ?? ""} src={src} loading="lazy" className="size-full object-contain" />
+    <img alt={name ?? ""} lang={nameLang} src={src} loading="lazy" className="size-full object-contain" />
   ) : (
     <span
       role="img"
@@ -141,6 +143,7 @@ export function ResourceThumb({
           aria-expanded={nameTooltipOpen}
           aria-describedby={nameTooltipOpen ? nameTooltipId : undefined}
           title={tooltip ? tooltipText : undefined}
+          lang={tooltip ? nameLang : undefined}
           onClick={() => {
             lastPointerType.current = null;
             setNameTooltipOpen((open) => !open);
@@ -182,6 +185,7 @@ export function ResourceThumb({
             <span
               id={nameTooltipId}
               role="tooltip"
+              lang={nameLang}
               className="absolute bottom-full left-0 z-10 mb-2 w-max max-w-[calc(100vw-2rem)] break-words whitespace-normal rounded-md bg-v2-scrim px-2 py-1 text-xs font-normal text-v2-on-media shadow-md backdrop-blur-md"
             >
               {tooltipText}
@@ -191,6 +195,7 @@ export function ResourceThumb({
       ) : (
         <span
           title={tooltip ? tooltipText : undefined}
+          lang={tooltip ? nameLang : undefined}
           className={cn(
             "flex shrink-0 items-center justify-center overflow-hidden",
             !bare && "rounded-md",

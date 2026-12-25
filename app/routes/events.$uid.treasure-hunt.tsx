@@ -1,9 +1,9 @@
-import { redirect, type LoaderFunctionArgs, type MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
-import { TreasureHuntScreen } from "./events.$uid._components/TreasureHuntScreen";
-import { treasureHuntLocale } from "~/locales/ko";
+import { type LoaderFunctionArgs, type MetaFunction, redirect, useLoaderData } from "react-router";
+import { parseSiteAddress } from "~/lib/site-language";
+import { treasureHuntMessages } from "~/locales/event-shop-messages";
 import { getEventMetadata, getEventShopContentForMetadata } from "~/models/event-content";
-import { socialMeta } from "~/lib/seo";
+import { eventScreenMeta } from "./events.$uid._components/event-screen-meta";
+import { TreasureHuntScreen } from "./events.$uid._components/TreasureHuntScreen";
 
 export const loader = async ({ params, context, request }: LoaderFunctionArgs) => {
   const timelineUid = params.uid;
@@ -15,7 +15,8 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     return redirect(`/lives/${timelineUid}${new URL(request.url).search}`, { status: 301 });
   if (!metadata) throw new Response("Not Found", { status: 404 });
 
-  const eventContent = await getEventShopContentForMetadata(env, metadata);
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const eventContent = await getEventShopContentForMetadata(env, metadata, false, language);
   const minigameConfig = eventContent?.minigameConfig;
   if (minigameConfig?.minigameType !== "treasure_hunt") throw new Response("Not Found", { status: 404 });
 
@@ -26,15 +27,17 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   };
 };
 
-export const meta: MetaFunction<typeof loader> = ({ loaderData, location }) => {
-  const title = `${loaderData?.eventName ?? "이벤트"} - ${treasureHuntLocale.simulatorTitle}`;
-  const description = treasureHuntLocale.simulatorDescription;
-  return [
-    { title: `${title} | 몰루로그` },
-    { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
-  ];
-};
+export const meta: MetaFunction<typeof loader> = ({ loaderData, location, matches }) =>
+  eventScreenMeta({
+    matches,
+    pathname: location.pathname,
+    koreanEventName: loaderData?.eventName,
+    titles: { ko: treasureHuntMessages.ko.simulatorTitle, en: treasureHuntMessages.en.simulatorTitle },
+    descriptions: {
+      ko: treasureHuntMessages.ko.simulatorDescription,
+      en: treasureHuntMessages.en.simulatorDescription,
+    },
+  });
 
 export default function EventTreasureHuntSimulatorRoute() {
   const { eventUid, treasureHunt } = useLoaderData<typeof loader>();

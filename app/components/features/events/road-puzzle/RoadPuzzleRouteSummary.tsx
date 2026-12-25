@@ -3,9 +3,12 @@ import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb";
 import { Button } from "~/components/v2/primitives/Button";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { MinigamePayment, RoadPuzzleMap } from "~/domain/event-shop";
+import { gameNameLang } from "~/domain/event-shop/game-name";
 import type { RailCounts, RoadPuzzleInteractiveAnalysis, RoadPuzzleSolution } from "~/domain/road-puzzle/solver";
-import { roadPuzzleLocale } from "~/locales/ko";
+import { NUMBER_LOCALES } from "~/lib/site-language";
+import { roadPuzzleMessages } from "~/locales/event-shop-messages";
 
 type RailKind = keyof RailCounts;
 
@@ -75,6 +78,8 @@ export function RoadPuzzleRouteSummary({
   onReset,
   onSelectRailKind,
 }: RoadPuzzleRouteSummaryProps) {
+  const language = useSiteLanguage();
+  const t = roadPuzzleMessages[language];
   const noRoute = analysis?.status === "no-route";
   const completable = analysis?.status === "completable";
   const required = analysis ? analysis.requiredVector : solution?.minimumVector;
@@ -94,36 +99,34 @@ export function RoadPuzzleRouteSummary({
       }
     : null;
   const stickerValues = [
-    { label: roadPuzzleLocale.minimum, value: noRoute ? undefined : minimum },
+    { label: t.minimum, value: noRoute ? undefined : minimum },
     {
-      label: roadPuzzleLocale.expected,
+      label: t.expected,
       value: noRoute ? undefined : expected,
       expected: true,
     },
-    { label: roadPuzzleLocale.maximum, value: noRoute ? undefined : maximum },
+    { label: t.maximum, value: noRoute ? undefined : maximum },
   ];
   const resetButton = hasState ? (
     <Button size="sm" onClick={onReset} className="ml-auto">
-      {roadPuzzleLocale.reset}
+      {t.reset}
     </Button>
   ) : null;
 
   return (
     <div className="rounded-md bg-v2-surface p-v2-tile-p">
       <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">
-          {isProgress ? roadPuzzleLocale.progressTableCaption : roadPuzzleLocale.planTableCaption}
-        </caption>
+        <caption className="sr-only">{isProgress ? t.progressTableCaption : t.planTableCaption}</caption>
         <thead>
           <tr className="border-b border-v2-divider text-v2-fg-secondary">
             <th className="whitespace-nowrap py-2 text-left font-medium" scope="col">
-              <span className="sr-only">레일 종류</span>
+              <span className="sr-only">{t.railColumn}</span>
             </th>
             <th className="w-[1%] whitespace-nowrap py-2 pl-1.5 text-right font-medium" scope="col">
-              {isProgress ? roadPuzzleLocale.drawnRequired : roadPuzzleLocale.routeCount}
+              {isProgress ? t.drawnRequired : t.routeCount}
             </th>
             <th className="w-[4.5rem] whitespace-nowrap py-2 pl-1.5 text-right font-medium" scope="col">
-              {roadPuzzleLocale.remainingCount}
+              {t.remainingCount}
             </th>
           </tr>
         </thead>
@@ -136,12 +139,12 @@ export function RoadPuzzleRouteSummary({
                   <button
                     type="button"
                     aria-pressed={selected}
-                    aria-label={`${roadPuzzleLocale.railTypes[kind]} 레일 강조`}
+                    aria-label={t.highlightRail(t.railTypes[kind])}
                     className="flex w-full items-center gap-1 rounded-sm py-2 text-left text-v2-fg focus-visible:outline-2 focus-visible:outline-v2-focus"
                     onClick={() => onSelectRailKind(kind)}
                   >
                     <RailGlyph kind={kind} />
-                    <span className="whitespace-nowrap">{roadPuzzleLocale.railTypes[kind]}</span>
+                    <span className="whitespace-nowrap">{t.railTypes[kind]}</span>
                   </button>
                 </th>
                 <td
@@ -151,7 +154,7 @@ export function RoadPuzzleRouteSummary({
                     <ArrowPathIcon
                       className="ml-auto size-4 animate-spin motion-reduce:animate-none"
                       role="img"
-                      aria-label={roadPuzzleLocale.computingRoute}
+                      aria-label={t.computingRoute}
                     />
                   ) : noRoute || !required ? (
                     "–"
@@ -160,9 +163,7 @@ export function RoadPuzzleRouteSummary({
                       <span aria-hidden="true">
                         {drawn[kind]}/{required[kind]}
                       </span>
-                      <span className="sr-only">
-                        {roadPuzzleLocale.drawnRequiredLabel(required[kind], drawn[kind])}
-                      </span>
+                      <span className="sr-only">{t.drawnRequiredLabel(required[kind], drawn[kind])}</span>
                     </>
                   ) : (
                     required[kind]
@@ -176,7 +177,7 @@ export function RoadPuzzleRouteSummary({
                     min={0}
                     max={map.deck[kind]}
                     value={remaining?.[kind] ?? map.deck[kind]}
-                    aria-label={`${roadPuzzleLocale.railTypes[kind]} ${roadPuzzleLocale.remainingCount}`}
+                    aria-label={t.remainingInput(t.railTypes[kind])}
                     className="ml-auto w-16"
                     onValueChange={(value) => onRemainingChange(kind, value)}
                   />
@@ -190,15 +191,15 @@ export function RoadPuzzleRouteSummary({
       {completable ? (
         <div className="mt-3 flex min-h-7 items-center gap-1.5">
           <CheckCircleIcon className={`size-5 text-v2-accent ${isStale ? "opacity-50" : ""}`} aria-hidden="true" />
-          <span className={`text-sm font-semibold ${isStale ? "opacity-50" : ""}`}>
-            {roadPuzzleLocale.canCompleteNow}
-          </span>
+          <span className={`text-sm font-semibold ${isStale ? "opacity-50" : ""}`}>{t.canCompleteNow}</span>
           {resetButton}
         </div>
       ) : (
         <>
           <div className="mt-3 flex min-h-7 items-center gap-1">
-            <span className="sr-only">{payment.resourceName}</span>
+            <span className="sr-only" lang={gameNameLang(payment.resourceName, language)}>
+              {payment.resourceName}
+            </span>
             <div className="relative top-0.5 -mr-1 shrink-0">
               <ResourceThumb
                 resourceType={payment.resourceType}
@@ -210,9 +211,7 @@ export function RoadPuzzleRouteSummary({
               />
             </div>
             <span className="text-sm font-medium">
-              {isProgress
-                ? roadPuzzleLocale.viewerAdditionalRequiredResources
-                : roadPuzzleLocale.viewerRequiredResources}
+              {isProgress ? t.viewerAdditionalRequiredResources : t.viewerRequiredResources}
             </span>
             {resetButton}
           </div>
@@ -227,20 +226,20 @@ export function RoadPuzzleRouteSummary({
                       <ArrowPathIcon
                         className="mx-auto size-4 animate-spin motion-reduce:animate-none"
                         role="img"
-                        aria-label={roadPuzzleLocale.computingRoute}
+                        aria-label={t.computingRoute}
                       />
                     ) : value === undefined ? (
                       "–"
                     ) : (
-                      `${expected ? "≈" : ""}${value.toLocaleString()}`
+                      `${expected ? "≈" : ""}${value.toLocaleString(NUMBER_LOCALES[language])}`
                     )}
                     {deltaValue !== undefined && !isCalculating && (
                       <span className="mt-0.5 block font-normal text-v2-fg-secondary">
                         <span aria-hidden="true">
                           {expected ? "≈+" : "+"}
-                          {deltaValue.toLocaleString()}
+                          {deltaValue.toLocaleString(NUMBER_LOCALES[language])}
                         </span>
-                        <span className="sr-only">{roadPuzzleLocale.shortestDelta(deltaValue, expected ?? false)}</span>
+                        <span className="sr-only">{t.shortestDelta(deltaValue, expected ?? false)}</span>
                       </span>
                     )}
                   </dd>
@@ -248,9 +247,7 @@ export function RoadPuzzleRouteSummary({
               );
             })}
           </dl>
-          <p className="mt-2 text-xs text-v2-fg-secondary">
-            {isProgress ? roadPuzzleLocale.progressCostHelp : roadPuzzleLocale.viewerCostHelp}
-          </p>
+          <p className="mt-2 text-xs text-v2-fg-secondary">{isProgress ? t.progressCostHelp : t.viewerCostHelp}</p>
         </>
       )}
     </div>

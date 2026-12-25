@@ -25,7 +25,7 @@ import { syncTimelineContentsFromSources } from "~/models/timeline-auto-sync.ser
 import { syncAllTimelineContentsMeta } from "~/models/timeline-content.server";
 import { getEnglishTimelineContentNames } from "~/models/timeline-content-names";
 import { syncYoutubeCommunityPosts } from "~/models/youtube";
-import { warmActiveUpcomingEventContent } from "~/views/events";
+import { refreshEnglishEventShopContent, warmActiveUpcomingEventContent } from "~/views/events";
 
 type ScheduledJobName =
   | "maintainOcrJobs"
@@ -63,8 +63,8 @@ const SOURCE_FORCED_REFRESH_MARKER_KEY = cacheKey(
 const ENGLISH_SOURCE_REFRESH_MARKER_KEY = cacheKey(
   "source",
   "cron-source-refresh",
-  // Version 2: the English sources have new keys, which the first run after a deploy fills.
-  2,
+  // Version 3: the English sources have new keys, which the first run after a deploy fills.
+  3,
   cacheQuery({ name: "baql-sources", language: "en" }),
 );
 const TIMELINE_AUTO_SYNC_WINDOW_SECONDS = 60 * 60;
@@ -156,7 +156,7 @@ async function refreshForcedSourceCaches(env: Env, ctx?: ExecutionContext): Prom
 
 // The sources of the English site have their own hourly window, so that a failed or slow one neither delays the Korean
 // sources nor makes them refresh again.
-async function refreshEnglishSourceCaches(env: Env): Promise<void> {
+async function refreshEnglishSourceCaches(env: Env, ctx?: ExecutionContext): Promise<void> {
   if (await isKvCacheWindowFresh(env, ENGLISH_SOURCE_REFRESH_MARKER_KEY, SOURCE_FORCED_REFRESH_WINDOW_SECONDS)) {
     return;
   }
@@ -168,6 +168,7 @@ async function refreshEnglishSourceCaches(env: Env): Promise<void> {
       () => getEnglishFurnitureCatalogSource(env, true),
       () => getEnglishRaidBossNames(env, true),
       () => getEnglishTimelineContentNames(env, true),
+      () => refreshEnglishEventShopContent(env, ctx),
     ],
     "One or more hourly English source refresh tasks failed",
   );
@@ -229,7 +230,7 @@ export async function runScheduledJobs(
             softFailure: true,
           },
           { name: "refreshSourceCaches", run: () => refreshSourceCaches(env, ctx) },
-          { name: "refreshEnglishSourceCaches", run: () => refreshEnglishSourceCaches(env) },
+          { name: "refreshEnglishSourceCaches", run: () => refreshEnglishSourceCaches(env, ctx) },
           { name: "syncTimelineContents", run: () => syncTimelineContentsHourly(env, ctx) },
           // Every 10 minutes, as fresh as the forecast banners a page reads: a name BAQL links to a student keeps its
           // favorites. Favorites no single student takes over fail the job, so the cron failure alert fires.

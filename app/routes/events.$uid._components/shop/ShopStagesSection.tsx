@@ -5,18 +5,65 @@ import { Button } from "~/components/v2/primitives/Button";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { Switch } from "~/components/v2/primitives/Switch";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { resourceCountLabel } from "~/domain/event-shop/utils";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
+import { defineMessages } from "~/lib/messages";
 import { cn } from "~/lib/utils";
-import { roadPuzzleLocale } from "~/locales/ko";
+import { roadPuzzleMessages } from "~/locales/event-shop-messages";
 import { normalStages } from "./shop-model";
 import { formatCount, ShopSection, ShopSectionHeader } from "./shop-ui";
 
 type Stage = EventShopPlanContext["stages"][number];
 
+const sweeps = (count: number) => `${formatCount(count)} ${count === 1 ? "Sweep" : "Sweeps"}`;
+
+const messages = defineMessages({
+  ko: {
+    title: "스테이지 소탕",
+    firstClear: "초회 보상",
+    includeFirstClear: "초회 보상 포함",
+    stage: (index: string) => `스테이지 ${index}`,
+    requiredSweeps: "필요 소탕",
+    extraSweeps: "추가 소탕",
+    runs: (count: number) => `${formatCount(count)}회`,
+    total: (runs: string) => `합계 ${runs}`,
+    totalRuns: (count: number) => `${formatCount(count)}회`,
+    disabledStages: (count: number) => `대상이 아닌 스테이지 ${formatCount(count)}개`,
+    useColumn: "대상",
+    stageColumn: "스테이지",
+    dropColumn: "드롭",
+    totalLabel: "합계",
+    enabledStages: (count: number) => `대상 스테이지 ${formatCount(count)}개`,
+    extraLabel: (index: string) => `스테이지 ${index} 추가 소탕`,
+    bonusName: (name: string) => `${name} 보너스`,
+  },
+  en: {
+    title: "Stage Sweeps",
+    firstClear: "First Clear",
+    includeFirstClear: "Include First-Clear Rewards",
+    stage: (index: string) => `Stage ${index}`,
+    requiredSweeps: "Required Sweeps",
+    extraSweeps: "Extra Sweeps",
+    // The label beside each number already says Sweeps.
+    runs: (count: number) => formatCount(count),
+    total: (runs: string) => `Total ${runs}`,
+    totalRuns: (count: number) => sweeps(count),
+    disabledStages: (count: number) => `${formatCount(count)} ${count === 1 ? "stage" : "stages"} not included`,
+    useColumn: "Use",
+    stageColumn: "Stage",
+    dropColumn: "Drops",
+    totalLabel: "Total",
+    enabledStages: (count: number) => `${formatCount(count)} ${count === 1 ? "stage" : "stages"} included`,
+    extraLabel: (index: string) => `Stage ${index} extra Sweeps`,
+    bonusName: (name: string) => `${name} (bonus)`,
+  },
+});
+
 export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
   const { stacked } = useV2Page();
+  const t = messages[useSiteLanguage()];
   const stages = normalStages(plan);
   const enabled = stages.filter((stage) => plan.state.enabledStages[stage.uid]);
   const disabled = stages.filter((stage) => !plan.state.enabledStages[stage.uid]);
@@ -36,13 +83,13 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
     <ShopSection id="stage-plan-title" region="stage-plan">
       <ShopSectionHeader
         id="stage-plan-title"
-        title="스테이지 소탕"
+        title={t.title}
         actions={
           <Switch
             id="event-shop-first-clear"
             checked={plan.state.includeFirstClear}
             onCheckedChange={plan.actions.setIncludeFirstClear}
-            label={stacked ? "초회 보상" : "초회 보상 포함"}
+            label={stacked ? t.firstClear : t.includeFirstClear}
             layout="inline"
           />
         }
@@ -53,7 +100,7 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
           {enabled.map((stage) => (
             <article
               key={stage.uid}
-              aria-label={`스테이지 ${stage.index}`}
+              aria-label={t.stage(stage.index)}
               className="flex flex-col gap-3 rounded-lg bg-v2-surface p-3"
             >
               <div className="flex items-center justify-between gap-2">
@@ -63,8 +110,7 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
               <StageDrops plan={plan} stage={stage} />
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[0.8125rem] text-v2-fg-secondary tabular-nums">
-                  필요 소탕{" "}
-                  <b className="font-bold text-v2-fg">{runsKnown ? `${formatCount(runsOf(stage))}회` : "—"}</b>
+                  {t.requiredSweeps} <b className="font-bold text-v2-fg">{runsKnown ? t.runs(runsOf(stage)) : "—"}</b>
                   {runsKnown ? ` · ${formatCount((runsOf(stage) + extraOf(stage)) * stage.entryAp)} AP` : null}
                 </p>
                 <ExtraRunsInput plan={plan} stage={stage} />
@@ -73,13 +119,13 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
           ))}
           {enabled.length > 0 ? (
             <div className="flex items-center justify-between px-0.5 text-[0.8125rem] font-semibold tabular-nums">
-              <span className="text-v2-fg">합계 {runsKnown ? `${formatCount(totalRuns + totalExtra)}회` : "—"}</span>
+              <span className="text-v2-fg">{t.total(runsKnown ? t.totalRuns(totalRuns + totalExtra) : "—")}</span>
               <span className="text-v2-ap">{runsKnown ? `${formatCount(totalAp)} AP` : "—"}</span>
             </div>
           ) : null}
           {disabled.length > 0 ? (
             <div className="rounded-lg bg-v2-surface p-3">
-              <p className="mb-1 text-xs text-v2-fg-tertiary">대상이 아닌 스테이지 {formatCount(disabled.length)}개</p>
+              <p className="mb-1 text-xs text-v2-fg-tertiary">{t.disabledStages(disabled.length)}</p>
               <ul className="flex flex-col">
                 {disabled.map((stage) => (
                   <li key={stage.uid} className="flex min-h-11 items-center justify-between gap-2">
@@ -100,19 +146,19 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
             <thead>
               <tr className="h-9 text-left text-xs text-v2-fg-tertiary">
                 <th scope="col" className="w-[3.25rem] pl-3 font-normal">
-                  대상
+                  {t.useColumn}
                 </th>
                 <th scope="col" className="w-[5.75rem] font-normal">
-                  스테이지
+                  {t.stageColumn}
                 </th>
                 <th scope="col" className="font-normal">
-                  드롭
+                  {t.dropColumn}
                 </th>
                 <th scope="col" className="w-[5.25rem] text-right font-normal">
-                  필요 소탕
+                  {t.requiredSweeps}
                 </th>
                 <th scope="col" className="w-32 pl-4 font-normal">
-                  추가 소탕
+                  {t.extraSweeps}
                 </th>
                 <th scope="col" className="w-[5.5rem] pr-3.5 text-right font-normal">
                   AP
@@ -135,11 +181,7 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
                       <StageDrops plan={plan} stage={stage} />
                     </td>
                     <td className="text-right font-bold tabular-nums text-v2-fg">
-                      {on && runsKnown ? (
-                        `${formatCount(runs)}회`
-                      ) : (
-                        <span className="font-normal text-v2-fg-tertiary">—</span>
-                      )}
+                      {on && runsKnown ? t.runs(runs) : <span className="font-normal text-v2-fg-tertiary">—</span>}
                     </td>
                     <td className="pl-4">{on ? <ExtraRunsInput plan={plan} stage={stage} /> : null}</td>
                     <td className="pr-3.5 text-right font-semibold tabular-nums text-v2-fg">
@@ -156,12 +198,10 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
             <tfoot>
               <tr className="h-[3.25rem] bg-v2-inset">
                 <td colSpan={3} className="rounded-bl-lg pl-3 text-v2-fg-tertiary">
-                  <b className="font-semibold text-v2-fg">합계</b> · 대상 스테이지 {formatCount(enabled.length)}개
+                  <b className="font-semibold text-v2-fg">{t.totalLabel}</b> · {t.enabledStages(enabled.length)}
                 </td>
-                <td className="text-right font-bold tabular-nums text-v2-fg">
-                  {runsKnown ? `${formatCount(totalRuns)}회` : "—"}
-                </td>
-                <td className="pl-4 text-v2-fg-tertiary tabular-nums">{formatCount(totalExtra)}회</td>
+                <td className="text-right font-bold tabular-nums text-v2-fg">{runsKnown ? t.runs(totalRuns) : "—"}</td>
+                <td className="pl-4 text-v2-fg-tertiary tabular-nums">{t.runs(totalExtra)}</td>
                 <td className="rounded-br-lg pr-3.5 text-right font-bold tabular-nums text-v2-ap">
                   {runsKnown ? formatCount(totalAp) : "—"}
                 </td>
@@ -196,12 +236,13 @@ function StageLabel({ stage, compact = false }: { stage: Stage; compact?: boolea
 }
 
 function StageSwitch({ plan, stage }: { plan: EventShopPlanContext; stage: Stage }) {
+  const t = messages[useSiteLanguage()];
   return (
     <Switch
       id={`stage-${stage.uid}`}
       checked={!!plan.state.enabledStages[stage.uid]}
       onCheckedChange={(checked) => plan.actions.toggleStage(stage.uid, checked)}
-      label={`스테이지 ${stage.index}`}
+      label={t.stage(stage.index)}
       layout="inline"
       hideLabel
     />
@@ -209,11 +250,12 @@ function StageSwitch({ plan, stage }: { plan: EventShopPlanContext; stage: Stage
 }
 
 function ExtraRunsInput({ plan, stage }: { plan: EventShopPlanContext; stage: Stage }) {
+  const t = messages[useSiteLanguage()];
   const value = plan.state.extraStageRuns[stage.uid] ?? 0;
   return (
     <NumberInput
       grouped
-      aria-label={`스테이지 ${stage.index} 추가 소탕`}
+      aria-label={t.extraLabel(stage.index)}
       value={value}
       min={0}
       showMin={false}
@@ -226,6 +268,7 @@ function ExtraRunsInput({ plan, stage }: { plan: EventShopPlanContext; stage: St
 
 // The repeat drops of a stage: event currencies first, then the student bonus on them, then other items.
 function StageDrops({ plan, stage, compact = false }: { plan: EventShopPlanContext; stage: Stage; compact?: boolean }) {
+  const t = messages[useSiteLanguage()];
   const rewards = stage.rewards.filter(
     ({ item, rewardRequirement, amount }) => item && rewardRequirement === null && amount > 0,
   );
@@ -257,7 +300,7 @@ function StageDrops({ plan, stage, compact = false }: { plan: EventShopPlanConte
           key={`bonus:${item.uid}:${amount}`}
           itemUid={item.uid}
           resourceType={item.resourceType ?? ResourceTypeEnum.Item}
-          name={`${item.name} 보너스`}
+          name={t.bonusName(item.name)}
           imageUrl={item.imageUrl ?? undefined}
           rarity={item.rarity}
           size={size}
@@ -288,20 +331,21 @@ function StageDrops({ plan, stage, compact = false }: { plan: EventShopPlanConte
 }
 
 function RoadPuzzlePlannerStatus({ plan }: { plan: EventShopPlanContext }) {
+  const roadPuzzle = roadPuzzleMessages[useSiteLanguage()];
   const status = plan.roadPuzzlePlannerStatus;
-  if (status === "pending") return <StatusNotice tone="neutral">{roadPuzzleLocale.plannerPending}</StatusNotice>;
-  if (status === "missing") return <StatusNotice tone="warning">{roadPuzzleLocale.noData}</StatusNotice>;
+  if (status === "pending") return <StatusNotice tone="neutral">{roadPuzzle.plannerPending}</StatusNotice>;
+  if (status === "missing") return <StatusNotice tone="warning">{roadPuzzle.noData}</StatusNotice>;
   if (status === "failed") {
     return (
       <StatusNotice
         tone="danger"
         action={
           <Button size="sm" onClick={plan.roadPuzzleCalculation.retry}>
-            {roadPuzzleLocale.retry}
+            {roadPuzzle.retry}
           </Button>
         }
       >
-        {roadPuzzleLocale.plannerFailed}
+        {roadPuzzle.plannerFailed}
       </StatusNotice>
     );
   }
