@@ -176,6 +176,7 @@ export const campaignCategoryLocale: Record<string, string> = {
   mission_normal: "Normal Missions",
   schedule: "Lessons",
   scrimmage: "Scrimmage",
+  virtual_aptitude_test: "Virtual Aptitude Test",
 };
 
 export const drillTypeLocale: Record<string, string> = {

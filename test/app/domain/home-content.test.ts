@@ -87,6 +87,9 @@ describe("selectHomeCampaigns", () => {
       status: "success",
       campaigns: [{ categoryLabel: "임무(Normal) · 가상적성시험" }],
     });
+    expect(
+      selectHomeCampaigns([campaign({ uid: "aptitude", category: ["virtual_aptitude_test"] })], now, "en"),
+    ).toMatchObject({ status: "success", campaigns: [{ categoryLabel: "Virtual Aptitude Test" }] });
   });
 
   it("returns an error for an ongoing campaign with an unmapped category", () => {
