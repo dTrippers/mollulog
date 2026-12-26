@@ -4,12 +4,11 @@ import { type GameTextLanguage, gameTextLang, gameTextValue, toGameText } from "
 import type { SiteLanguage } from "~/lib/site-language";
 
 /**
- * A student's 심층상담 (the client's Engrave): the steps the student can take, each with what it adds and what it costs,
- * and the cost of the EX skill's level 6 unlock when the student has one. The numbers are the ones the client stores.
+ * A student's 심층상담 (the client's Engrave): the steps the student can take, each with what it adds and what it costs.
+ * The numbers are the ones the client stores.
  */
 export type StudentDeepCounsel = {
   steps: DeepCounselStep[];
-  exSkillUnlock: { cost: DeepCounselCostEntry[] } | null;
 };
 
 export type DeepCounselStep = {
@@ -17,6 +16,8 @@ export type DeepCounselStep = {
   step: number;
   modifiers: DeepCounselModifier[];
   cost: DeepCounselCostEntry[];
+  /** Set on the step after the stat steps, which unlocks the EX skill's level 6 and adds no stat. Few students have it. */
+  unlocksExSkill?: true;
 };
 
 /** What a step adds, as the client stores it: a COEFFICIENT value of 500 is 5 %. */
@@ -139,10 +140,11 @@ export type DeepCounselRaw = {
  * The tree as the screen uses it, from BAQL's rows. Items are named in the language of the page: the Korean name, or on
  * the English site the English one, else the Japanese one with its language. Throws on a stat or kind the screen does
  * not know, and on steps that are not numbered 1 to the last, so the screen shows a failed read and never a part.
+ * BAQL gives the EX skill unlock apart from the steps; in the game it is the step after the last of them.
  */
 export function buildStudentDeepCounsel(raw: DeepCounselRaw, language: SiteLanguage): StudentDeepCounsel {
   if (raw.steps.length === 0) throw new Error("deep counsel has no steps");
-  const steps = raw.steps.map((step, index) => {
+  const steps: DeepCounselStep[] = raw.steps.map((step, index) => {
     if (step.step !== index + 1) throw new Error(`deep counsel step ${step.step} is out of order at position ${index + 1}`);
     const modifiers = step.modifiers.map(({ stat, kind, value }) => {
       const modifier = { stat, kind, value };
@@ -151,10 +153,15 @@ export function buildStudentDeepCounsel(raw: DeepCounselRaw, language: SiteLangu
     });
     return { step: step.step, modifiers, cost: buildCost(step.cost, language) };
   });
-  return {
-    steps,
-    exSkillUnlock: raw.exSkillUnlock ? { cost: buildCost(raw.exSkillUnlock.cost, language) } : null,
-  };
+  if (raw.exSkillUnlock) {
+    steps.push({
+      step: steps.length + 1,
+      modifiers: [],
+      cost: buildCost(raw.exSkillUnlock.cost, language),
+      unlocksExSkill: true,
+    });
+  }
+  return { steps };
 }
 
 function resourceName(name: RawName, language: SiteLanguage): Pick<DeepCounselCostEntry, "name" | "nameLanguage"> {
@@ -216,6 +223,8 @@ export type DeepCounselRangeView = {
   toStep: number;
   /** Only the stats the range adds, in the order of `deepCounselStatOrder`. */
   gains: DeepCounselStatGain[];
+  /** Whether the range has the step that unlocks the EX skill's level 6. */
+  unlocksExSkill: boolean;
   cost: DeepCounselCostEntry[];
 };
 
@@ -239,7 +248,13 @@ export function selectDeepCounselRange(deepCounsel: StudentDeepCounsel, step: nu
     );
     return own.length > 0 ? [{ stat, key: deepCounselStatKey(stat), effects: own }] : [];
   });
-  return { fromStep, toStep, gains, cost: sortCost([...cost.values()]) };
+  return {
+    fromStep,
+    toStep,
+    gains,
+    unlocksExSkill: taken.some((candidate) => candidate.unlocksExSkill),
+    cost: sortCost([...cost.values()]),
+  };
 }
 
 function sumEffects(modifiers: readonly DeepCounselModifier[]): DeepCounselEffect[] {

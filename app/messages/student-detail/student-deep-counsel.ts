@@ -7,10 +7,8 @@ export const messages = defineMessages({
     step: "단계",
     stepValue: ({ step }: { step: string | number }) => `${step}단계`,
     range: ({ from, to }: { from: string | number; to: string | number }) => `${from} → ${to}단계`,
-    exUnlock: ({ level }: { level: string | number }) => `EX 스킬 Lv.${level}`,
-    exLocked: "잠김",
+    exSkillLevel: ({ level }: { level: string | number }) => `Lv.${level}`,
     rangeCost: ({ range }: { range: string | number }) => `${range} 비용`,
-    exCost: ({ level }: { level: string | number }) => `EX 스킬 Lv.${level} 개방 비용`,
     failed: "심층상담 정보를 불러오지 못했어요.",
     stats: {
       maxHp: "최대 체력",
@@ -38,10 +36,8 @@ export const messages = defineMessages({
     step: "Step",
     stepValue: ({ step }: { step: string | number }) => `Step ${step}`,
     range: ({ from, to }: { from: string | number; to: string | number }) => `Step ${from} → ${to}`,
-    exUnlock: ({ level }: { level: string | number }) => `EX Skill Lv. ${level}`,
-    exLocked: "Locked",
+    exSkillLevel: ({ level }: { level: string | number }) => `Lv. ${level}`,
     rangeCost: ({ range }: { range: string | number }) => `${range} cost`,
-    exCost: ({ level }: { level: string | number }) => `EX Skill Lv. ${level} unlock cost`,
     failed: "Couldn't load this section.",
     stats: {
       maxHp: "Max HP",

@@ -253,10 +253,8 @@
     "step": "Step",
     "stepValue": "Step {step}",
     "range": "Step {from} → {to}",
-    "exUnlock": "EX Skill Lv. {level}",
-    "exLocked": "Locked",
+    "exSkillLevel": "Lv. {level}",
     "rangeCost": "{range} cost",
-    "exCost": "EX Skill Lv. {level} unlock cost",
     "failed": "Couldn't load this section.",
     "stats": {
       "maxHp": "Max HP",

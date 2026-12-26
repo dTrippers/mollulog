@@ -642,7 +642,7 @@ describe("student detail loader skill materials", () => {
 });
 
 describe("student detail loader deep counsel", () => {
-  const deepCounsel = { steps: [{ step: 1, modifiers: [], cost: [] }], exSkillUnlock: null };
+  const deepCounsel = { steps: [{ step: 1, modifiers: [], cost: [] }] };
 
   it("reads the page student's tree in the language of the page, for every visitor", async () => {
     mockGetActiveSensei.mockResolvedValue(null);

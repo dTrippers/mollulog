@@ -85,9 +85,8 @@ const eleph = { uid: "10010", resourceType: ResourceTypeEnum.Item, rarity: 1, na
  * 45 steps. Step n adds n 최대 체력 and costs n notes and n thousand credits. Step 2 also adds 0.29 % 공격력, step 4 10
  * 공격력, and step 15 4.86 % 시가전 지형전투력, so that a stat can start late and have both units.
  */
-function tree(exSkillUnlock: StudentDeepCounsel["exSkillUnlock"] = null): StudentDeepCounsel {
-  return {
-    steps: Array.from({ length: 45 }, (_, index) => {
+function tree(exSkillCost: StudentDeepCounsel["steps"][number]["cost"] | null = null): StudentDeepCounsel {
+  const steps: StudentDeepCounsel["steps"] = Array.from({ length: 45 }, (_, index) => {
       const step = index + 1;
       const modifiers = [{ stat: StudentCatalogStat.MaxHp, kind: Base, value: step }];
       if (step === 2) modifiers.push({ stat: StudentCatalogStat.AttackPower, kind: Coefficient, value: 29 });
@@ -101,9 +100,9 @@ function tree(exSkillUnlock: StudentDeepCounsel["exSkillUnlock"] = null): Studen
           { ...credit, amount: step * 1000 },
         ],
       };
-    }),
-    exSkillUnlock,
-  };
+    });
+  if (exSkillCost) steps.push({ step: 46, modifiers: [], cost: exSkillCost, unlocksExSkill: true });
+  return { steps };
 }
 
 function studentWithStats(uid: string) {
@@ -257,35 +256,41 @@ describe("the 심층상담 section of the student page", () => {
     expect(Number(statsCardValue("최대 체력").replace(/,/g, ""))).toBe(before);
   });
 
-  it("shows the EX skill unlock only for a student that has it, locked until the last step", async () => {
-    mockGetStudentDeepCounsel.mockResolvedValue(tree({ cost: [{ ...eleph, amount: 120 }, { ...credit, amount: 5_000_000 }] }));
+  it("has the EX skill unlock as step 46 for a student that has it", async () => {
+    mockGetStudentDeepCounsel.mockResolvedValue(tree([{ ...eleph, amount: 120 }, { ...credit, amount: 5_000_000 }]));
     renderPage();
     const root = await section();
+    expect((await slider()).getAttribute("max")).toBe("46");
 
-    expect(within(root).getByText("EX 스킬 Lv.6")).toBeTruthy();
-    expect(within(root).getByText("잠김")).toBeTruthy();
-    expect(cardNames(within(root).getByRole("list", { name: "EX 스킬 Lv.6 개방 비용" }))).toEqual([
+    await setStep(45);
+    expect(statNames(root)).not.toContain("EX 스킬");
+
+    await setStep(46);
+    expect(within(root).getByText("45 → 46단계")).toBeTruthy();
+    expect(cardNames(within(root).getByRole("list", { name: "45 → 46단계 비용" }))).toEqual([
       "시로코 엘레프 120개 이름 표시",
       "크레딧 포인트 5,000,000개 이름 표시",
     ]);
+    expect(statNames(root)).toEqual(["EX 스킬"]);
+    expect(totalCell(root, "EX 스킬").textContent).toBe("Lv.6");
 
-    await setStep(44);
-    expect(within(root).getByText("잠김")).toBeTruthy();
-    await setStep(45);
-    expect(within(root).queryByText("잠김")).toBeNull();
-    // It is not part of the steps' cost.
     fireEvent.click(cumulativeSwitch(root));
-    expect(cardNames(within(root).getByRole("list", { name: "0 → 45단계 비용" }))).not.toContain(
+    expect(statNames(root)).toEqual(["최대 체력", "공격력", "시가전 지형전투력", "EX 스킬"]);
+    expect(cardNames(within(root).getByRole("list", { name: "0 → 46단계 비용" }))).toEqual([
       "시로코 엘레프 120개 이름 표시",
-    );
+      "고민 쪽지 1,035개 이름 표시",
+      "크레딧 포인트 6,035,000개 이름 표시",
+    ]);
   });
 
-  it("has no EX skill row for a student without the unlock", async () => {
+  it("ends at step 45 for a student without the unlock", async () => {
     renderPage();
     const root = await section();
+    expect((await slider()).getAttribute("max")).toBe("45");
 
-    expect(within(root).queryByText(/EX 스킬 Lv/)).toBeNull();
-    expect(within(root).queryByRole("list", { name: /EX 스킬/ })).toBeNull();
+    fireEvent.click(cumulativeSwitch(root));
+    await setStep(45);
+    expect(statNames(root)).not.toContain("EX 스킬");
   });
 
   it("keeps the step out of what a save sends and out of the growth draft", async () => {

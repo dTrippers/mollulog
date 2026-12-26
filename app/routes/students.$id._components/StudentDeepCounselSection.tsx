@@ -1,5 +1,4 @@
-import { LockClosedIcon } from "@heroicons/react/24/outline";
-import { useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb";
 import { RangeSlider } from "~/components/v2/primitives/RangeSlider";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
@@ -25,7 +24,7 @@ import { messages } from "~/messages/student-detail/student-deep-counsel";
 
 /**
  * The body of the 심층상담 section: the slider of steps, what the step into the chosen one adds and costs or, with
- * 누적 as in the skill materials, all of them from the start, and the EX skill unlock. The chosen step is the page's view state, never part of what is saved. Nothing is drawn for a
+ * 누적 as in the skill materials, all of them from the start. The chosen step is the page's view state, never part of what is saved. Nothing is drawn for a
  * student without a tree; a failed read is a notice in the section's place.
  */
 export function StudentDeepCounselSection({
@@ -65,8 +64,6 @@ function DeepCounselCard({
   const switchId = useId();
   const view = useMemo(() => selectDeepCounselRange(deepCounsel, step, cumulative), [deepCounsel, step, cumulative]);
   const range = t.range({ from: view.fromStep, to: view.toStep });
-  const unlock = deepCounsel.exSkillUnlock;
-  const unlockOpen = step >= maxStep;
 
   return (
     <div className="@container/deep-counsel">
@@ -105,47 +102,42 @@ function DeepCounselCard({
           className="mt-3 mb-0 grid grid-cols-4 gap-3 @max-[559px]/deep-counsel:grid-cols-2 @max-[559px]/deep-counsel:gap-y-[10px]"
         >
           {view.gains.map((gain) => (
-            <StatCell key={gain.stat} gain={gain} language={language} />
+            <GainCell key={gain.stat} label={t.stats[gain.key]}>
+              <StatEffects gain={gain} language={language} />
+            </GainCell>
           ))}
+          {view.unlocksExSkill ? (
+            <GainCell label={studentMessages[language].skillSlots.ex}>{t.exSkillLevel({ level: EX_SKILL_MAX_LEVEL })}</GainCell>
+          ) : null}
         </dl>
-
-        {unlock ? (
-          <div className="mt-4 flex items-center gap-2">
-            <span className="flex items-center gap-1 text-xs leading-[1.43] whitespace-nowrap text-v2-fg-tertiary">
-              {unlockOpen ? null : (
-                <>
-                  <LockClosedIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="sr-only">{t.exLocked}</span>
-                </>
-              )}
-              <span>{t.exUnlock({ level: EX_SKILL_MAX_LEVEL })}</span>
-            </span>
-            <CostCards label={t.exCost({ level: EX_SKILL_MAX_LEVEL })} entries={unlock.cost} />
-          </div>
-        ) : null}
       </div>
     </div>
   );
 }
 
-/** One stat the range adds. A percentage beside a plain amount is secondary text; one that stands alone is the value. */
-function StatCell({ gain, language }: { gain: DeepCounselStatGain; language: SiteLanguage }) {
-  const both = gain.effects.length === 2;
+/** One thing the range adds: its name over its value. */
+function GainCell({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0">
-      <dt className="text-xs leading-[1.43] [overflow-wrap:anywhere] text-v2-fg-tertiary">{messages[language].stats[gain.key]}</dt>
+      <dt className="text-xs leading-[1.43] [overflow-wrap:anywhere] text-v2-fg-tertiary">{label}</dt>
       <dd className="m-0 flex min-w-0 items-baseline gap-x-1.5 text-lg leading-[1.4] font-semibold whitespace-nowrap text-v2-fg tabular-nums @max-[559px]/deep-counsel:text-base">
-        {gain.effects.map((effect) => (
-          <span
-            key={effect.unit}
-            className={both && effect.unit === "percent" ? "text-xs font-normal text-v2-fg-tertiary" : undefined}
-          >
-            {formatEffect(effect, language)}
-          </span>
-        ))}
+        {children}
       </dd>
     </div>
   );
+}
+
+/** A percentage beside a plain amount is secondary text; one that stands alone is the value. */
+function StatEffects({ gain, language }: { gain: DeepCounselStatGain; language: SiteLanguage }) {
+  const both = gain.effects.length === 2;
+  return gain.effects.map((effect) => (
+    <span
+      key={effect.unit}
+      className={both && effect.unit === "percent" ? "text-xs font-normal text-v2-fg-tertiary" : undefined}
+    >
+      {formatEffect(effect, language)}
+    </span>
+  ));
 }
 
 function formatEffect({ unit, raw }: Pick<DeepCounselEffect, "unit" | "raw">, language: SiteLanguage): string {

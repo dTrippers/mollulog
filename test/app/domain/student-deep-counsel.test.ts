@@ -220,18 +220,29 @@ describe("deep counsel costs", () => {
     expect(currency).toMatchObject({ resourceType: ResourceTypeEnum.Currency, rarity: null });
   });
 
-  it("keeps the EX skill unlock apart from the steps", () => {
+  it("puts the EX skill unlock as the step after the last, with its cost and no stat", () => {
     const deepCounsel = build({
       steps: [step(1, [])],
       exSkillUnlock: {
         cost: { items: [{ amount: 120, item: note }], currencies: [{ amount: 5_000_000, currency: credit }] },
       },
     });
-    expect(deepCounsel.exSkillUnlock?.cost.map(({ uid, amount }) => [uid, amount])).toEqual([
+    expect(deepCounselMaxStep(deepCounsel)).toBe(2);
+    const unlock = selectDeepCounselRange(deepCounsel, 2, false);
+    expect(unlock).toMatchObject({ fromStep: 1, toStep: 2, gains: [], unlocksExSkill: true });
+    expect(deepCounselModifiersUpTo(deepCounsel, 2)).toEqual([]);
+    expect(unlock.cost.map(({ uid, amount }) => [uid, amount])).toEqual([
       ["n1", 120],
       ["1", 5_000_000],
     ]);
-    expect(selectDeepCounselRange(deepCounsel, 1, true).cost.map(({ amount }) => amount)).toEqual([1, 1000]);
+    expect(selectDeepCounselRange(deepCounsel, 1, true)).toMatchObject({
+      unlocksExSkill: false,
+      cost: [{ amount: 1 }, { amount: 1000 }],
+    });
+    expect(selectDeepCounselRange(deepCounsel, 2, true)).toMatchObject({
+      unlocksExSkill: true,
+      cost: [{ amount: 121 }, { amount: 5_001_000 }],
+    });
   });
 });
 
