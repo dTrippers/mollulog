@@ -630,11 +630,11 @@ function SkillRow({
         <div className="flex md:order-3">
           <SkillMaterialsChip panelId={materialsId} view={materialsView} open={materialsOpen} onToggle={onToggleMaterials} />
         </div>
-        {/* Below the slider, so a panel that grows with the level never moves the slider under the finger. */}
-        {materialsOpen ? (
-          <SkillMaterialsPanel id={materialsId} skillName={skill.name} view={materialsView} cumulative={cumulative} onCumulativeChange={onCumulativeChange} />
-        ) : null}
       </div>
+      {/* Below the slider, so a panel that grows with the level never moves the slider under the finger. */}
+      {materialsOpen ? (
+        <SkillMaterialsPanel id={materialsId} skillName={skill.name} view={materialsView} cumulative={cumulative} onCumulativeChange={onCumulativeChange} />
+      ) : null}
     </div>
   );
 }
@@ -706,7 +706,8 @@ function SkillMaterialsChip({ panelId, view, open, onToggle }: {
 
 /**
  * The opened 재료 of a skill row: the level-up into the selected level (at level 1, the first one), or with 누적 all
- * from level 1.
+ * from level 1. The items are beside the range, below it on a phone. A long description can put the panel off the screen
+ * from its chip, so opening it scrolls just far enough to show it.
  */
 function SkillMaterialsPanel({ id, skillName, view, cumulative, onCumulativeChange }: {
   id: string;
@@ -717,14 +718,16 @@ function SkillMaterialsPanel({ id, skillName, view, cumulative, onCumulativeChan
 }) {
   const t = messages[useSiteLanguage()];
   const range = t.materialsRange({ from: view.fromLevel, to: view.toLevel });
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    panelRef.current?.scrollIntoView?.({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+  }, []);
   return (
-    <div id={id} className="flex w-full flex-col gap-1.5 md:order-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <span className="text-xs leading-[1.43] whitespace-nowrap text-v2-fg-tertiary tabular-nums">{range}</span>
-        <Switch id={`${id}-cumulative`} label={t.cumulative} size="sm" layout="inline" checked={cumulative} onCheckedChange={onCumulativeChange} />
-      </div>
+    <div ref={panelRef} id={id} className="scroll-mb-[calc(var(--mobile-nav-height)+4.75rem)] lg:scroll-mb-4 col-span-2 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 md:col-start-2 md:flex-nowrap md:items-start">
+      <span className="text-xs whitespace-nowrap text-v2-fg-tertiary tabular-nums md:leading-8">{range}</span>
       {view.kind === "items" ? (
-        <ul aria-label={t.materialsOf({ skill: skillName, range })} className="flex flex-wrap gap-1">
+        <ul aria-label={t.materialsOf({ skill: skillName, range })} className="flex min-w-0 flex-1 flex-wrap gap-1 max-md:order-last max-md:basis-full">
           {view.items.map((item) => (
             <li key={`${item.type}:${item.uid}`} className="flex">
               <ResourceThumb
@@ -742,8 +745,11 @@ function SkillMaterialsPanel({ id, skillName, view, cumulative, onCumulativeChan
           ))}
         </ul>
       ) : (
-        <p className="text-xs leading-[1.43] text-v2-danger">{t.materialsFailed}</p>
+        <p className="min-w-0 flex-1 text-xs text-v2-danger max-md:order-last max-md:basis-full md:leading-8">{t.materialsFailed}</p>
       )}
+      <div className="ml-auto flex shrink-0">
+        <Switch id={`${id}-cumulative`} label={t.cumulative} size="sm" layout="inline" checked={cumulative} onCheckedChange={onCumulativeChange} />
+      </div>
     </div>
   );
 }
