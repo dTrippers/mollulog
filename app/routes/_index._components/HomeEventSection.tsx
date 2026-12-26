@@ -87,7 +87,7 @@ function EntryPoints({ points }: { points: HomeEntryPoint[] }) {
           <li key={point.key} className="flex min-w-0">
             <Link to={point.href} aria-label={point.label} className={v2ButtonClassName({ className: "min-w-0" })}>
               <Icon aria-hidden="true" className="size-4 shrink-0" />
-              <span className="max-w-40 truncate">{shortLabels[point.key]}</span>
+              <span className="max-w-40 truncate @max-[36rem]/home-main:[&:lang(en)]:text-xs">{shortLabels[point.key]}</span>
             </Link>
           </li>
         );
