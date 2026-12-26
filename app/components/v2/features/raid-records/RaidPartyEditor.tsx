@@ -105,7 +105,7 @@ export function RaidPartyCard({
         <Button
           variant="text"
           size="sm"
-          className="@max-[23rem]/party:[&:lang(en)]:order-last @max-[23rem]/party:[&:lang(en)]:basis-full"
+          className="@max-[23rem]/party:[&:lang(en)]:order-last @max-[23rem]/party:[&:lang(en)]:basis-full @max-[23rem]/party:[&:lang(en)]:justify-start @max-[23rem]/party:[&:lang(en)]:px-0"
           disabled={!hasFilledSlot}
           onClick={() => onChange(refillRaidFormParty(party, context.recruited))}
         >
