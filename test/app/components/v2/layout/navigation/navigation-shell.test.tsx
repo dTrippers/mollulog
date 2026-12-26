@@ -246,6 +246,10 @@ describe("desktop navigation shell rendering", () => {
     const html = renderNavigation("/students");
 
     expect(html).toContain('data-desktop-navigation-mode="auto"');
+    // `100vh` is taller than the visible page in Safari and puts the account row below the screen.
+    const shellClass = html.match(/class="(mllg-navigation-shell[^"]*)"/)?.[1].split(" ");
+    expect(shellClass).toContain("h-full");
+    expect(shellClass).not.toContain("h-screen");
     expect(html).toContain('data-navigation-variant="expanded"');
     expect(html).toContain('data-navigation-variant="rail"');
     expect(html).toContain("게임 정보");

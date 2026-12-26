@@ -610,9 +610,11 @@ export default function NavigationBar({
 
   return (
     <>
+      {/* As tall as the page's own row (`h-dvh`). With `h-screen`, Safari made it taller than the visible page: the account
+          row fell below the screen and the page scrolled past its content. */}
       <aside
         data-desktop-navigation-mode={navigationMode}
-        className="mllg-navigation-shell hidden h-screen shrink-0 flex-col overflow-visible bg-v2-nav lg:relative lg:z-layer-navigation lg:flex"
+        className="mllg-navigation-shell hidden h-full shrink-0 flex-col overflow-visible bg-v2-nav lg:relative lg:z-layer-navigation lg:flex"
       >
         <div
           data-navigation-variant="expanded"
