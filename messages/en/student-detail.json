@@ -221,7 +221,7 @@
     "bond": "Relationship",
     "abilityRelease": "Talent Unlock",
     "abilityHp": "HP",
-    "deepCounsel": "深層相談"
+    "deepCounsel": "Mindscape Bloom"
   },
   "studentAiSummaryCard": {
     "title": "AI Summary",
@@ -250,13 +250,13 @@
     "write": "Write a review"
   },
   "studentDeepCounsel": {
-    "sliderName": "Step",
+    "sliderName": "Mindscape Bloom step",
     "step": "Step",
     "stepValue": "Step {step}",
     "range": "Step {from} → {to}",
     "exSkillLevel": "Lv. {level}",
     "rangeCost": "{range} cost",
-    "failed": "Couldn't load this section.",
+    "failed": "Couldn't load Mindscape Bloom.",
     "stats": {
       "maxHp": "Max HP",
       "attack": "ATK",
@@ -264,18 +264,18 @@
       "heal": "Healing",
       "dodge": "Evasion",
       "costRecovery": "Cost Recovery",
-      "healRate": "Healing Given Bonus",
-      "exDamage": "EX Skill Damage Bonus",
-      "basicsMastery": "Basics Mastery",
-      "sameAttackTypeDamage": "Same Attack Type Ally Damage",
-      "streetTerrain": "Urban Terrain Power",
-      "outdoorTerrain": "Field Terrain Power",
-      "indoorTerrain": "Indoor Terrain Power",
-      "halfDamageReduction": "Resisted Damage Taken Reduction",
-      "buffDuration": "Buff Duration",
-      "debuffDuration": "Debuff Duration",
-      "crowdControlDuration": "Crowd Control Duration",
-      "obstacleDamageReduction": "Summoned Obstacle Damage Taken Reduction"
+      "healRate": "Healing Boost",
+      "exDamage": "EX Skill DMG Dealt",
+      "basicsMastery": "Strong Fundamentals",
+      "sameAttackTypeDamage": "DMG dealt by allies with the same Attack Type",
+      "streetTerrain": "Urban Strength",
+      "outdoorTerrain": "Field Strength",
+      "indoorTerrain": "Indoor Strength",
+      "halfDamageReduction": "Resisted DMG Reduction",
+      "buffDuration": "Buff Retention",
+      "debuffDuration": "Debuff Retention",
+      "crowdControlDuration": "Crowd Control Retention",
+      "obstacleDamageReduction": "Summoned Cover DMG Reduction"
     }
   },
   "overview": {
