@@ -1370,9 +1370,9 @@ function clearLegacyConflictSections(
         if (pyroxene) pyroxene = { ...pyroxene, data: { ...pyroxene.data, collectedSourceKeys: [] } };
       }
       if (source === "eventShops" && sections.has("eventShops")) {
-        keys.eventShopUids = [];
+        // Imported plans are cleared one by one. What is left here was not cleared on purpose, such as a plan that could
+        // not be compared with the account's.
         keys.removed.eventShopUids = [];
-        if (eventShops) eventShops = { ...eventShops, data: { plans: {} } };
       }
       const hasRemainingPyroxeneKeys =
         keys.pyroxene.resources ||

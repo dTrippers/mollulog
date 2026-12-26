@@ -3,7 +3,7 @@ import { splitVisibleStudentName } from "~/components/v2/features/students/split
 import type { SimulationStudent } from "~/domain/recruitment-simulator";
 
 type SimulatorStudentThumbProps = Omit<StudentThumbProps, "studentUid" | "name" | "variant"> & {
-  student: Pick<SimulationStudent, "uid" | "name">;
+  student: Pick<SimulationStudent, "uid" | "name" | "nameLanguage">;
 };
 
 /** `StudentThumb` of a simulated student: the name over the portrait at the left, the variant above it. */
@@ -14,6 +14,7 @@ export function SimulatorStudentThumb({ student, ...props }: SimulatorStudentThu
       studentUid={student.uid}
       name={name}
       variant={variant}
+      nameLanguage={student.nameLanguage}
       showRecruitmentLabel={false}
       captionPlacement="overlay"
       fluid

@@ -1,12 +1,7 @@
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { Attack, Defense } from "~/graphql/graphql";
-import {
-  attackTypeColor,
-  attackTypeLocale,
-  defenseTypeColor,
-  defenseTypeLocale,
-  roleColor,
-  roleLocale,
-} from "~/locales/ko";
+import { gameTerms } from "~/locales";
+import { attackTypeColor, defenseTypeColor, roleColor } from "~/locales/ko";
 import type { Role } from "~/models/content.d";
 
 type AttributeColor = "red" | "yellow" | "green" | "blue" | "purple" | "grey";
@@ -35,15 +30,16 @@ export function AttributeStripes({
   compact?: boolean;
   className?: string;
 }) {
+  const terms = gameTerms[useSiteLanguage()];
   const items: { key: string; color: AttributeColor; text: string }[] = [];
   if (attackType) {
-    items.push({ key: "attack", color: attackTypeColor[attackType], text: attackTypeLocale[attackType] });
+    items.push({ key: "attack", color: attackTypeColor[attackType], text: terms.attackType[attackType] });
   }
   if (defenseType) {
-    items.push({ key: "defense", color: defenseTypeColor[defenseType], text: defenseTypeLocale[defenseType] });
+    items.push({ key: "defense", color: defenseTypeColor[defenseType], text: terms.defenseType[defenseType] });
   }
   if (role) {
-    items.push({ key: "role", color: roleColor[role], text: roleLocale[role] });
+    items.push({ key: "role", color: roleColor[role], text: terms.role[role] });
   }
   if (items.length === 0) {
     return null;

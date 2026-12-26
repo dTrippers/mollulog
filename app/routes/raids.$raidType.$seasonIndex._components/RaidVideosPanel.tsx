@@ -1,7 +1,9 @@
 import { difficultyColor } from "~/components/v2/features/raids/DifficultyDot";
 import { Switch } from "~/components/v2/primitives/Switch";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { Difficulty } from "~/domain/raid-score";
-import { difficultyLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-season/raid-videos-panel";
 import type { VideoSort } from "~/models/raid-videos";
 import { ChoiceStripe, FilterChoiceRow } from "./FilterChoiceRow";
 
@@ -31,16 +33,18 @@ export default function RaidVideosPanel({
   onShowUnrecruitedStudentsChange,
   canShowUnrecruitedStudents,
 }: RaidVideosPanelProps) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   return (
     <div className="flex flex-col gap-v2-block-gap">
       {filterableDifficulties.length > 1 ? (
         <FilterChoiceRow
-          title="난이도"
+          title={text.difficulty}
           choices={[
-            { value: "all", label: "전체" },
+            { value: "all", label: text.all },
             ...filterableDifficulties.map((item) => ({
               value: item,
-              label: difficultyLocale[item] ?? item,
+              label: gameTerms[language].difficulty[item] ?? item,
               mark: <ChoiceStripe color={difficultyColor(item)} />,
             })),
           ]}
@@ -51,10 +55,10 @@ export default function RaidVideosPanel({
         />
       ) : null}
       <FilterChoiceRow
-        title="정렬"
+        title={text.sort}
         choices={[
-          { value: "score_desc", label: "점수순" },
-          { value: "published_at_desc", label: "최신순" },
+          { value: "score_desc", label: text.byScore },
+          { value: "published_at_desc", label: text.byDate },
         ]}
         value={sort}
         onChange={(value) => onSortChange(value === "published_at_desc" ? "published_at_desc" : "score_desc")}
@@ -65,7 +69,7 @@ export default function RaidVideosPanel({
           size="sm"
           checked={onlyWithParty}
           onCheckedChange={onOnlyWithPartyChange}
-          label="편성 정보가 있는 영상만 보기"
+          label={text.onlyWithTeams}
         />
         {canShowUnrecruitedStudents ? (
           <Switch
@@ -73,7 +77,7 @@ export default function RaidVideosPanel({
             size="sm"
             checked={showUnrecruitedStudents}
             onCheckedChange={onShowUnrecruitedStudentsChange}
-            label="미모집 학생 표시"
+            label={text.showUnrecruited}
           />
         ) : null}
       </div>

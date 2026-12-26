@@ -1,7 +1,8 @@
 import { ArrowTopRightOnSquareIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
 import type { ElementType } from "react";
-import { withObjectParticle } from "~/lib/korean";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/layout/aside-links";
 import { HintChip } from "../primitives/HintChip";
 import { isExternalHref, LinkTarget } from "./LinkTarget";
 import type { V2TransitionKind } from "./screen-transition";
@@ -24,6 +25,7 @@ export type AsideLinkItem = {
 // One block of links. Use one AsideLinks per group inside PageAside. Rows sit on the page without a container; each icon
 // sits in a small tile. A disabled row is dimmed and explains itself behind an ⓘ button.
 export function AsideLinks({ items }: { items: AsideLinkItem[] }) {
+  const t = messages[useSiteLanguage()];
   return (
     <div className="flex flex-col gap-v2-list-gap">
       {items.map((item) => {
@@ -49,7 +51,7 @@ export function AsideLinks({ items }: { items: AsideLinkItem[] }) {
               external ? (
                 <>
                   <ArrowTopRightOnSquareIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-                  <span className="sr-only">새 창에서 열림</span>
+                  <span className="sr-only">{t.newWindow}</span>
                 </>
               ) : (
                 <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
@@ -67,7 +69,7 @@ export function AsideLinks({ items }: { items: AsideLinkItem[] }) {
               {content}
               <HintChip
                 variant="info"
-                label={`${withObjectParticle(item.title)} 쓸 수 없어요`}
+                label={t.unavailable({ title: item.title })}
                 description={item.disabledReason ?? ""}
               />
             </div>

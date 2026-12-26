@@ -1,4 +1,5 @@
 import { type KoreanEventSchedule, toKoreanEventSchedules } from "@dtrippers/mollulog-sdk";
+import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import { eventImage } from "~/domain/event-image";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
@@ -10,10 +11,13 @@ import {
   toUtcIso,
   type UtcIsoString,
 } from "~/lib/date-time";
+import { type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
+import type { SiteLanguage } from "~/lib/site-language";
 import { eventLogoImageUrls } from "~/models/assets";
 import { getEventContentGlSchedules, getEventContentsList, getEventShopContent } from "~/models/event-content";
 import type { RunType } from "~/models/timeline-content";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
+import { getEnglishTimelineContentNames } from "~/models/timeline-content-names";
 import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 
 const EVENT_CONTENT_WARM_CONCURRENCY = 6;
@@ -28,12 +32,19 @@ export type EventListSchedule = {
   status: EventListScheduleStatus;
 };
 export type CachedEventListSchedule = Omit<EventListSchedule, "status">;
-export type CachedEventListItem = Omit<EventListItem, "schedules" | "imageUrl" | "fallbackImageUrl"> & {
+export type CachedEventListItem = Omit<
+  EventListItem,
+  "nameLanguage" | "searchNames" | "schedules" | "imageUrl" | "fallbackImageUrl"
+> & {
   schedules: Partial<Record<RunType, CachedEventListSchedule>>;
 };
 export type EventListItem = {
   uid: string;
   name: string;
+  // Set on the English site for a name that is not in English.
+  nameLanguage?: GameTextLanguage;
+  // Set on the English site: the titles a search matches, the English and the Japanese one, whichever is shown.
+  searchNames?: string[];
   imageUrl: string | null;
   fallbackImageUrl: string | null;
   timelineImageUrl: string | null;
@@ -99,7 +110,11 @@ function compareEventContentUidAsc(a: string, b: string): number {
   return a.localeCompare(b);
 }
 
-function addEventListScheduleStatuses(event: CachedEventListItem, now: UtcIsoString): EventListItem {
+function addEventListScheduleStatuses(
+  event: CachedEventListItem,
+  now: UtcIsoString,
+  language: SiteLanguage,
+): EventListItem {
   const schedules = Object.fromEntries(
     Object.entries(event.schedules).map(([runType, schedule]) => [
       runType,
@@ -110,12 +125,12 @@ function addEventListScheduleStatuses(event: CachedEventListItem, now: UtcIsoStr
     ]),
   ) as EventListItem["schedules"];
   // The Korean logo is published once a Korean run has started; an event whose every run is still upcoming has the
-  // Japanese one only.
+  // Japanese one only. The logo is the title as an image, so the English site, with no English logo, takes the Japanese one.
   const koreanRunStarted = Object.values(schedules).some((schedule) => schedule.status !== "upcoming");
 
   return {
     ...event,
-    ...eventLogoImageUrls(eventImage(event.uid, koreanRunStarted)),
+    ...eventLogoImageUrls(eventImage(event.uid, language === "ko" && koreanRunStarted)),
     schedules,
   };
 }
@@ -217,9 +232,47 @@ export async function getEventList(
   now: UtcIsoString = nowUtcIso(),
   forceRefresh = false,
   ctx?: ExecutionContext,
+  language: SiteLanguage = "ko",
 ): Promise<EventListItem[]> {
-  const cachedEvents = await getEventListCachedItems(env, forceRefresh, ctx);
-  return cachedEvents.map((event) => addEventListScheduleStatuses(event, now));
+  // The names are read beside the list, so a cold cache does not wait for one after the other.
+  const [cachedEvents, names] = await Promise.all([
+    getEventListCachedItems(env, forceRefresh, ctx),
+    language === "en" ? getEnglishTimelineContentNames(env) : null,
+  ]);
+  const events = cachedEvents.map((event) => addEventListScheduleStatuses(event, now, language));
+  return names ? withEnglishNames(events, names.events) : events;
+}
+
+// The game data's English name of each event, else its Japanese one.
+function withEnglishNames(
+  events: EventListItem[],
+  names: Awaited<ReturnType<typeof getEnglishTimelineContentNames>>["events"],
+): EventListItem[] {
+  const byUid = new Map(names.map((event) => [event.uid, event]));
+  return events.map((event) => {
+    const { name: gameName, japaneseName } = byUid.get(event.uid) ?? { name: null, japaneseName: null };
+    const name = gameName ?? NAME_UNAVAILABLE;
+    const nameLanguage = gameTextLang(name);
+    const searchNames = [...new Set([gameTextValue(gameName), japaneseName].filter((value) => value !== null))];
+    return { ...event, name: gameTextValue(name), ...(nameLanguage ? { nameLanguage } : {}), searchNames };
+  });
+}
+
+/** The page of each event that runs now or is next, whose shop content is read before a visitor asks for it. */
+function activeUpcomingEvents(events: Awaited<ReturnType<typeof getEventList>>) {
+  return events.filter((event) =>
+    Object.values(event.schedules).some(
+      (schedule): schedule is EventListSchedule => schedule.status === "current" || schedule.status === "upcoming",
+    ),
+  );
+}
+
+/** The English shop content of the events that run now or are next, for the hourly refresh of the English sources. */
+export async function refreshEnglishEventShopContent(env: Env, ctx?: ExecutionContext): Promise<void> {
+  const events = await getEventList(env, nowUtcIso(), false, ctx);
+  await mapWithConcurrencyLimit(activeUpcomingEvents(events), EVENT_CONTENT_WARM_CONCURRENCY, (event) =>
+    getEventShopContent(env, event.latestTimelineUid, true, ctx, "en"),
+  );
 }
 
 export async function warmActiveUpcomingEventContent(
@@ -242,14 +295,7 @@ export async function warmActiveUpcomingEventContent(
   const scheduleEventUids = new Set<string>();
   const shopTimelineUids = new Set<string>();
 
-  for (const event of events) {
-    const activeUpcomingSchedules = Object.values(event.schedules).filter(
-      (schedule): schedule is EventListSchedule => schedule.status === "current" || schedule.status === "upcoming",
-    );
-    if (activeUpcomingSchedules.length === 0) {
-      continue;
-    }
-
+  for (const event of activeUpcomingEvents(events)) {
     shopTimelineUids.add(event.latestTimelineUid);
     scheduleEventUids.add(event.uid);
   }

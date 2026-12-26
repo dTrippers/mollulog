@@ -2,8 +2,9 @@ import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { BookOpenIcon, MegaphoneIcon, ViewfinderCircleIcon } from "@heroicons/react/24/outline";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { ContentNameWithIcon } from "~/components/v2/features/futures/ContentName";
 import { RaidSummary } from "~/components/v2/features/futures/FutureTimeline";
-import { TrailingIconText } from "~/components/v2/primitives/TrailingIconText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   homeJointFiringDrillName,
   selectHomeCampaigns,
@@ -17,13 +18,14 @@ import {
   type HomeTimeChip as HomeTimeChipValue,
 } from "~/domain/home-portal";
 import type { UtcIsoString } from "~/lib/date-time";
-import type { HomeOverviewSources, HomeSourceResult } from "~/views/home";
+import { messages } from "~/messages/home/home-content-section";
+import type { HomeOverviewSources, HomeSourceResult, HomeTimelineContent } from "~/views/home";
 import { HomeFailure, HomeSection, HomeTile, HomeTileEmpty } from "./HomePrimitives";
 
 function FailureTile({
   label,
   icon,
-  message = "일정을 불러오지 못했어요",
+  message,
   onRetry,
 }: {
   label: string;
@@ -31,8 +33,13 @@ function FailureTile({
   message?: string;
   onRetry: () => void;
 }) {
+  const t = messages[useSiteLanguage()];
   return (
-    <HomeTile label={label} icon={icon} status={<HomeFailure className="mt-1" message={message} onRetry={onRetry} />} />
+    <HomeTile
+      label={label}
+      icon={icon}
+      status={<HomeFailure className="mt-1" message={message ?? t.failed} onRetry={onRetry} />}
+    />
   );
 }
 
@@ -51,20 +58,22 @@ function JointFiringDrillTile({
   timeZone: string;
   onRetry: () => void;
 }) {
-  const label = "종합전술시험";
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const label = t.drill;
   const icon = iconFor(ViewfinderCircleIcon);
   if (result.status === "error") {
     return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
-  const selection = selectHomeJointFiringDrill(result.data, now);
+  const selection = selectHomeJointFiringDrill(result.data, now, language);
   if (selection.kind === "error") {
     return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
   if (selection.kind === "none") {
-    return <HomeTile label={label} icon={icon} status={<HomeTileEmpty>예정된 시즌이 없어요</HomeTileEmpty>} />;
+    return <HomeTile label={label} icon={icon} status={<HomeTileEmpty>{t.noDrill}</HomeTileEmpty>} />;
   }
   // A drill without a name to show (a forecast row without a Korean title) shows the failure state; no name is made up.
-  const name = homeJointFiringDrillName(selection);
+  const name = homeJointFiringDrillName(selection, language);
   if (name === null) {
     return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
@@ -107,18 +116,20 @@ function CampaignTile({
   timeZone: string;
   onRetry: () => void;
 }) {
-  const label = "캠페인";
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const label = t.campaign;
   const icon = iconFor(MegaphoneIcon);
   if (result.status === "error") {
     return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
-  const selection = selectHomeCampaigns(result.data, now);
+  const selection = selectHomeCampaigns(result.data, now, language);
   if (selection.status === "error") {
     return <FailureTile label={label} icon={icon} onRetry={onRetry} />;
   }
   const [first] = selection.campaigns;
   if (!first) {
-    return <HomeTile label={label} icon={icon} status={<HomeTileEmpty>예정된 캠페인이 없어요</HomeTileEmpty>} />;
+    return <HomeTile label={label} icon={icon} status={<HomeTileEmpty>{t.noCampaign}</HomeTileEmpty>} />;
   }
   return (
     <HomeTile
@@ -127,7 +138,7 @@ function CampaignTile({
       chip={getHomeOngoingChip(first.endAt, now, timeZone)}
       name={selection.campaigns.map((campaign) => (
         <span key={campaign.uid} className="block">
-          {campaign.categoryLabel} {campaign.multiplier}배
+          {t.campaignName({ category: campaign.categoryLabel, multiplier: campaign.multiplier })}
         </span>
       ))}
     />
@@ -140,19 +151,20 @@ function MainStoryTile({
   timeZone,
   onRetry,
 }: {
-  result: HomeSourceResult<Parameters<typeof selectHomeMainStory>[0]>;
+  result: HomeSourceResult<HomeTimelineContent | null>;
   now: UtcIsoString;
   timeZone: string;
   onRetry: () => void;
 }) {
-  const label = "메인 스토리";
+  const t = messages[useSiteLanguage()];
+  const label = t.mainStory;
   const icon = iconFor(BookOpenIcon);
   if (result.status === "error") {
-    return <FailureTile label={label} icon={icon} message="메인 스토리를 불러오지 못했어요" onRetry={onRetry} />;
+    return <FailureTile label={label} icon={icon} message={t.mainStoryFailed} onRetry={onRetry} />;
   }
   const story = selectHomeMainStory(result.data, now);
   if (!story) {
-    return <HomeTile label={label} icon={icon} status={<HomeTileEmpty>공개된 메인 스토리가 없어요</HomeTileEmpty>} />;
+    return <HomeTile label={label} icon={icon} status={<HomeTileEmpty>{t.noMainStory}</HomeTileEmpty>} />;
   }
   return (
     <HomeTile
@@ -164,12 +176,12 @@ function MainStoryTile({
           to="/story/main"
           className="-mx-1 rounded-md px-1 whitespace-pre-line hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
         >
-          <TrailingIconText text={story.name}>
+          <ContentNameWithIcon name={story.name} segments={story.nameSegments}>
             <ChevronRightIcon
               aria-hidden="true"
               className="ml-0.5 inline-block size-4 align-middle text-v2-fg-tertiary"
             />
-          </TrailingIconText>
+          </ContentNameWithIcon>
         </Link>
       }
     />
@@ -188,8 +200,9 @@ export function HomeContentSection({
   timeZone: string;
   onRetry: () => void;
 }) {
+  const t = messages[useSiteLanguage()];
   return (
-    <HomeSection id="home-content" title="그 외 컨텐츠">
+    <HomeSection id="home-content" title={t.otherContent}>
       <div className="grid gap-2 md:grid-cols-3">
         <JointFiringDrillTile result={overview.jointFiringDrills} now={now} timeZone={timeZone} onRetry={onRetry} />
         <CampaignTile result={overview.campaigns} now={now} timeZone={timeZone} onRetry={onRetry} />

@@ -1,8 +1,11 @@
 import { CheckIcon } from "@heroicons/react/16/solid";
 import { forwardRef, type ReactNode } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { FavoriteLabelState } from "~/domain/futures/futures-view-model";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/student-thumb";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { AiRecommendedMark } from "../ai/AiMarks";
 import { FavoriteLabel } from "./FavoriteLabel";
@@ -13,6 +16,8 @@ export type StudentThumbProps = {
   studentUid: string | null;
   name: string;
   variant: string | null;
+  // The language of the name and variant, when it is not the language of the page.
+  nameLanguage?: GameTextLanguage;
   recruitmentLabel?: string;
   // True for a new (non-rerun) recruitment, which the label marks in the accent color.
   isNew?: boolean;
@@ -86,13 +91,14 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
     studentUid,
     name,
     variant,
+    nameLanguage,
     recruitmentLabel,
     isNew,
     favorite,
     personalStatePending = false,
     favoriteControl,
     onOpen,
-    openActionLabel = "상세",
+    openActionLabel,
     onSelect,
     selected = false,
     selectionActionLabel,
@@ -122,17 +128,18 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
   },
   ref,
 ) {
+  const t = messages[useSiteLanguage()];
   // The button's aria-label replaces the names of its children, so the favorite label's count and own state join the
   // button's own name. A hidden label (no count, no own state) adds nothing.
-  const actionLabel = onSelect ? (selectionActionLabel ?? "상세") : openActionLabel;
-  const detailName = `${name}${variant ? `(${variant})` : ""} ${actionLabel}`;
-  const selectionName = onSelect ? (selected ? "선택됨" : "선택 안 됨") : null;
+  const actionLabel = onSelect ? (selectionActionLabel ?? t.details) : (openActionLabel ?? t.details);
+  const detailName = `${variant ? t.fullName({ name, variant }) : name} ${actionLabel}`;
+  const selectionName = onSelect ? (selected ? t.selected : t.notSelected) : null;
   const showAiMark = aiRecommended && showCaption && captionPlacement === "below";
   const accessibleName = [
     detailName,
     scrimAriaLabel,
     favorite?.visible ? favorite.accessibleName : null,
-    showAiMark ? "AI 추천" : null,
+    showAiMark ? t.aiRecommended : null,
     selectionName,
   ]
     .filter(Boolean)
@@ -171,9 +178,9 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
           )}
         >
           {variant ? (
-            <span className="block truncate text-[0.5625rem] leading-none font-bold tracking-tighter">{variant}</span>
+            <span lang={nameLanguage} className="block truncate text-[0.5625rem] leading-none font-bold tracking-tighter">{variant}</span>
           ) : null}
-          <span className="block truncate text-[0.6875rem] leading-tight font-bold tracking-tighter">{name}</span>
+          <span lang={nameLanguage} className="block truncate text-[0.6875rem] leading-tight font-bold tracking-tighter">{name}</span>
         </span>
       ) : null}
       {overlayCaption && (scrimLabel != null || (showRecruitmentLabel && recruitmentLabel)) ? (
@@ -215,6 +222,7 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
     showCaption && !overlayCaption ? (
       <>
         <span
+          lang={nameLanguage}
           className={cn(
             "block w-full truncate text-center text-xs leading-4 text-v2-fg",
             large ? "mt-0.5 md:mt-1" : "mt-1",
@@ -223,7 +231,10 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
           {name}
         </span>
         {variant ? (
-          <span className="block w-full truncate text-center text-[0.6875rem] leading-4 text-v2-fg-tertiary">
+          <span
+            lang={nameLanguage}
+            className="block w-full truncate text-center text-[0.6875rem] leading-4 text-v2-fg-tertiary"
+          >
             {variant}
           </span>
         ) : showAiMark && reserveVariantLine ? (
@@ -238,6 +249,7 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
       to={linkTo}
       prefetch="intent"
       aria-label={accessibleName}
+      lang={nameLanguage}
       {...getV2LinkTransitionProps("forward")}
       className={cn(
         "block w-full rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus",
@@ -255,6 +267,7 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
       aria-expanded={onOpen ? expanded : undefined}
       aria-pressed={onSelect ? selected : undefined}
       aria-label={accessibleName}
+      lang={nameLanguage}
       onClick={onSelect ?? onOpen}
       className={cn(
         frameClassName,

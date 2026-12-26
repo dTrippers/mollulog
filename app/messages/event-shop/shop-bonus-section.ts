@@ -1,0 +1,46 @@
+// Written by scripts/build-messages.mjs from "shopBonusSection" in messages/*/event-shop.json. Do not edit.
+import { formatNumber } from "~/lib/message-format";
+import { defineMessages } from "~/lib/messages";
+
+export const messages = defineMessages({
+  ko: {
+    favorite: "관심 학생",
+    title: "학생 보너스",
+    description: "재화마다 보너스가 높은 학생부터 스트라이커 4명, 스페셜 2명까지 적용돼요.",
+    selectStudents: ({ selected, total }: { selected: number; total: number }) => `학생 선택 · ${formatNumber(selected)} / ${formatNumber(total)}`,
+    applyRecruited: "모집한 학생 반영",
+    selectAll: "모두 선택",
+    reset: "초기화",
+    viewLabel: "학생 보너스 보기",
+    byStudent: "학생별",
+    byCurrency: "재화별",
+    perItemNotice: "재화마다 서로 다른 보너스 학생을 선택했어요. 재화별 탭에서 확인해주세요.",
+    maximum: ({ ratio }: { ratio: string | number }) => `최대 ${ratio}`,
+    applied: ({ ratio }: { ratio: string | number }) => `적용 ${ratio}`,
+    shared: "모든 재화 동일",
+    perItem: "재화마다 다르게",
+    striker: "스트라이커",
+    special: "스페셜",
+    recruited: "모집",
+  },
+  en: {
+    favorite: "Favorite",
+    title: "Student Bonuses",
+    description: "For each currency, up to 4 Strikers and 2 Specials apply, highest bonus first.",
+    selectStudents: ({ selected, total }: { selected: number; total: number }) => `Select students · ${formatNumber(selected)} / ${formatNumber(total)}`,
+    applyRecruited: "Use recruited students",
+    selectAll: "Select all",
+    reset: "Reset",
+    viewLabel: "Student bonus view",
+    byStudent: "By Student",
+    byCurrency: "By Currency",
+    perItemNotice: "You picked different bonus students for each currency. Check the By Currency tab.",
+    maximum: ({ ratio }: { ratio: string | number }) => `Max ${ratio}`,
+    applied: ({ ratio }: { ratio: string | number }) => `Applied ${ratio}`,
+    shared: "Same for All",
+    perItem: "Per Currency",
+    striker: "Striker",
+    special: "Special",
+    recruited: "Recruited",
+  },
+});

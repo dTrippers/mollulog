@@ -111,6 +111,7 @@ describe("mobile header banner height", () => {
           displayTimeZone="Asia/Seoul"
           siteBanner={siteBanner}
           onDismissSiteBanner={() => setState(null)}
+          siteLanguageSettled={false}
         />
       );
     }

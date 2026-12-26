@@ -522,6 +522,29 @@ describe("stored raid record values", () => {
   });
 });
 
+describe("errors for the English site", () => {
+  it("carry an English message next to the Korean one", () => {
+    const failures = [
+      () => parseRaidRecordRank("abc"),
+      () => parseRaidRecordTotalScore(0),
+      () => parseRaidRecordScoreMode("total", "total_assault"),
+    ].map((run) => {
+      try {
+        run();
+      } catch (error) {
+        return error;
+      }
+      return null;
+    });
+    for (const failure of failures) {
+      expect(failure).toBeInstanceOf(InvalidRaidRecordError);
+      const error = failure as InvalidRaidRecordError;
+      expect(error.messageFor("ko")).toBe(error.message);
+      expect(error.messageFor("en")).not.toMatch(/[가-힣]/);
+    }
+  });
+});
+
 describe("raid record total score", () => {
   it("starts a new 대결전 record of an ended season with the total alone", () => {
     expect(defaultRaidRecordScoreMode("elimination", false)).toBe("total");

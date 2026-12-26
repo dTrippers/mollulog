@@ -16,6 +16,8 @@ import {
 } from "~/domain/raid-record";
 import { nowUtcIso } from "~/lib/date-time";
 import { getLogger } from "~/lib/observability.server";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/raid-records/table-errors";
 import {
   getRaidRecordSeasons,
   listRaidRecords,
@@ -28,7 +30,6 @@ import { raidRecordListPath } from "./raid-record-form.server";
 
 // More rows than there are started seasons of one raid type is never a real table.
 const MAX_ROWS = 300;
-const STALE_MESSAGE = "다른 곳에서 기록이 바뀌었어요. 새로고침한 뒤 다시 입력해 주세요.";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -53,22 +54,27 @@ export async function handleRaidRecordTableAction({
   username: string;
 }) {
   const logger = getLogger(env, ctx, { route: "$username.raids.table" });
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const text = messages[language];
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return failure("요청을 확인하지 못했어요.");
+    return failure(text.invalidRequest);
   }
-  if (!isObject(body)) return failure("요청을 확인하지 못했어요.");
+  if (!isObject(body)) return failure(text.invalidRequest);
   const { server, raidType, rows } = body;
   if (!isRaidRecordServer(server) || !isRaidRecordRaidType(raidType) || !Array.isArray(rows)) {
-    return failure("요청을 확인하지 못했어요.");
+    return failure(text.invalidRequest);
   }
-  if (rows.length === 0) return failure("저장할 기록이 없어요.");
-  if (rows.length > MAX_ROWS) return failure("한 번에 저장할 수 있는 기록 수를 넘었어요.");
+  if (rows.length === 0) return failure(text.nothingToSave);
+  if (rows.length > MAX_ROWS) return failure(text.tooMany);
 
   const now = nowUtcIso();
-  const [seasons, records] = await Promise.all([getRaidRecordSeasons(env, server), listRaidRecords(env, userId, { ctx })]);
+  const [seasons, records] = await Promise.all([
+    getRaidRecordSeasons(env, server),
+    listRaidRecords(env, userId, { ctx }),
+  ]);
   const seasonByIndex = new Map(
     seasons
       .filter((season) => season.raidType === raidType && isRaidSeasonStarted(season, now))
@@ -85,18 +91,18 @@ export async function handleRaidRecordTableAction({
   const seen = new Set<number>();
   for (const row of rows) {
     if (!isObject(row) || typeof row.seasonIndex !== "number" || seen.has(row.seasonIndex)) {
-      return failure("요청을 확인하지 못했어요.");
+      return failure(text.invalidRequest);
     }
     seen.add(row.seasonIndex);
     const seasonIndex = row.seasonIndex;
     const season = seasonByIndex.get(seasonIndex);
-    if (!season) return failure(`#${seasonIndex}은 기록할 수 있는 시즌이 아니에요.`);
+    if (!season) return failure(text.seasonClosed({ season: seasonIndex }));
     const current = recordBySeasonIndex.get(seasonIndex) ?? null;
     const recordUid = typeof row.recordUid === "string" ? row.recordUid : null;
     const recordUpdatedAt = typeof row.recordUpdatedAt === "string" ? row.recordUpdatedAt : null;
     // A record deleted, created, or changed elsewhere (such as the season chart in another tab) since the table read it.
     if ((current?.uid ?? null) !== recordUid || (current?.updatedAt ?? null) !== recordUpdatedAt) {
-      return failure(STALE_MESSAGE, [], 409);
+      return failure(text.stale, [], 409);
     }
 
     let scoreMode: RaidRecordTableRowInput["scoreMode"];
@@ -104,7 +110,7 @@ export async function handleRaidRecordTableAction({
       scoreMode = parseRaidRecordScoreMode(row.scoreMode, raidType);
     } catch (error) {
       if (!(error instanceof InvalidRaidRecordError)) throw error;
-      return failure("요청을 확인하지 못했어요.");
+      return failure(text.invalidRequest);
     }
     // The scores and the total are both kept, whichever the row shows; only the shown one is required.
     let scores: RaidRecordTableRowInput["scores"] = [];
@@ -119,48 +125,49 @@ export async function handleRaidRecordTableAction({
         rowErrors.push({
           seasonIndex,
           field: "score",
-          message: raidType === "elimination" ? "방어 타입 점수를 하나 이상 입력해 주세요." : "점수를 입력해 주세요.",
+          message: raidType === "elimination" ? text.anyScoreRequired : text.scoreRequired,
         });
       }
     } catch (error) {
       if (!(error instanceof InvalidRaidRecordError)) throw error;
       scoresValid = false;
-      rowErrors.push({ seasonIndex, field: "score", message: error.message });
+      rowErrors.push({ seasonIndex, field: "score", message: error.messageFor(language) });
     }
     let totalScore: number | null = null;
     let totalValid = true;
     try {
       totalScore = parseRaidRecordTotalScore(row.totalScore);
       if (raidType !== "elimination" && totalScore !== null) {
-        return failure("요청을 확인하지 못했어요.");
+        return failure(text.invalidRequest);
       }
       if (scoreMode === "total" && totalScore === null) {
         totalValid = false;
-        rowErrors.push({ seasonIndex, field: "totalScore", message: "합산 점수를 입력해 주세요." });
+        rowErrors.push({ seasonIndex, field: "totalScore", message: text.totalScoreRequired });
       }
     } catch (error) {
       if (!(error instanceof InvalidRaidRecordError)) throw error;
       totalValid = false;
-      rowErrors.push({ seasonIndex, field: "totalScore", message: error.message });
+      rowErrors.push({ seasonIndex, field: "totalScore", message: error.messageFor(language) });
     }
     let rank: number | null = null;
     try {
       rank = parseRaidRecordRank(row.rank);
-      if (rank === null) rowErrors.push({ seasonIndex, field: "rank", message: "순위를 입력해 주세요." });
+      if (rank === null) rowErrors.push({ seasonIndex, field: "rank", message: text.rankRequired });
     } catch (error) {
       if (!(error instanceof InvalidRaidRecordError)) throw error;
-      rowErrors.push({ seasonIndex, field: "rank", message: error.message });
+      rowErrors.push({ seasonIndex, field: "rank", message: error.messageFor(language) });
     }
-    if (rank !== null && scoresValid && totalValid) inputs.push({ season, current, scoreMode, scores, totalScore, rank });
+    if (rank !== null && scoresValid && totalValid)
+      inputs.push({ season, current, scoreMode, scores, totalScore, rank });
   }
   if (rowErrors.length > 0) return failure(null, rowErrors);
 
   try {
     await saveRaidRecordTable(env, userId, inputs, { ctx });
   } catch (error) {
-    if (error instanceof RaidRecordBatchStaleError) return failure(STALE_MESSAGE, [], 409);
+    if (error instanceof RaidRecordBatchStaleError) return failure(text.stale, [], 409);
     logger.error("Raid record table save failed", error, { server, raidType, rows: inputs.length });
-    return failure("저장하지 못했어요. 잠시 후 다시 시도해 주세요.", [], 500);
+    return failure(text.saveFailed, [], 500);
   }
   // Data rather than a redirect: the table forgets the rows it kept in the browser before it leaves.
   return data({ ok: true, redirectTo: raidRecordListPath(username, { server }) } satisfies RaidRecordTableActionData);

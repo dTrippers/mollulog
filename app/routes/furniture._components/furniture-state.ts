@@ -1,4 +1,7 @@
 import type { FurnitureCategory, FurnitureRarity } from "~/domain/furniture-catalog";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { messages as furnitureInputErrors } from "~/messages/furniture/furniture-input-errors";
+import { messages as furnitureMessages } from "~/messages/furniture/furniture";
 
 export type FurnitureCatalogMode = "themes" | "all";
 
@@ -33,18 +36,20 @@ export function isValidFurnitureInventoryQuantityInput(value: string): boolean {
 export function getFurnitureQuantityInputError(
   value: string,
   { hasStoredQuantity }: { hasStoredQuantity: boolean },
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
 ): string | null {
+  const t = furnitureInputErrors[language];
   const normalizedValue = value.trim();
   if (normalizedValue.length === 0) {
-    return hasStoredQuantity ? FURNITURE_INPUT_ERROR_MESSAGES.emptyRecorded : null;
+    return hasStoredQuantity ? t.emptyRecorded : null;
   }
   const digitsOnly = [...normalizedValue].every((character) => character >= "0" && character <= "9");
   if (!digitsOnly) {
-    return FURNITURE_INPUT_ERROR_MESSAGES.notNonNegativeInteger;
+    return t.notNonNegativeInteger;
   }
   const quantity = Number(normalizedValue);
   if (!Number.isSafeInteger(quantity) || quantity > MAX_FURNITURE_INVENTORY_QUANTITY) {
-    return FURNITURE_INPUT_ERROR_MESSAGES.exceedsMax;
+    return t.exceedsMax;
   }
   return null;
 }
@@ -52,21 +57,24 @@ export function getFurnitureQuantityInputError(
 export function getFurnitureQuantityAriaDescription({
   draftValue,
   errorMessage,
+  language = DEFAULT_SITE_LANGUAGE,
 }: {
   draftValue: string;
   errorMessage: string | null;
+  language?: SiteLanguage;
 }): string {
+  const t = furnitureMessages[language];
   if (errorMessage) {
     return errorMessage;
   }
   const normalizedValue = draftValue.trim();
   if (normalizedValue === "") {
-    return "미등록 상태예요. 수량을 확인한 뒤 0 이상으로 입력해 주세요.";
+    return t.unregistered;
   }
   if (normalizedValue === "0") {
-    return "확인된 미보유 상태예요.";
+    return t.confirmedNotOwned;
   }
-  return "보유 상태예요.";
+  return t.confirmedOwned;
 }
 
 export function isImageAlreadyBroken(image: Pick<HTMLImageElement, "complete" | "naturalWidth"> | null): boolean {
@@ -100,7 +108,8 @@ export function readStoredFurnitureCatalogState(
       ? Array.from(
           new Set(
             record.categories.filter(
-              (item): item is FurnitureCategory => typeof item === "string" && VALID_CATEGORIES.has(item as FurnitureCategory),
+              (item): item is FurnitureCategory =>
+                typeof item === "string" && VALID_CATEGORIES.has(item as FurnitureCategory),
             ),
           ),
         )
@@ -109,7 +118,8 @@ export function readStoredFurnitureCatalogState(
       ? Array.from(
           new Set(
             record.rarities.filter(
-              (item): item is FurnitureRarity => typeof item === "number" && VALID_RARITIES.has(item as FurnitureRarity),
+              (item): item is FurnitureRarity =>
+                typeof item === "number" && VALID_RARITIES.has(item as FurnitureRarity),
             ),
           ),
         )

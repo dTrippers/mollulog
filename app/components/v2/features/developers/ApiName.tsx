@@ -1,15 +1,24 @@
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages } from "~/messages/developers/api-name";
+
 export function ApiName() {
+  const t = messages[useSiteLanguage()];
   return (
     <span className="whitespace-nowrap">
-      몰루로그 API<sup className="ml-1 text-xs font-medium text-v2-fg-tertiary">베타</sup>
+      {t.api}
+      <sup className="ml-1 text-xs font-medium text-v2-fg-tertiary">{t.beta}</sup>
     </span>
   );
 }
 
 export function DeveloperCenterName() {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
-    <span className="whitespace-nowrap">
-      몰루로그 개발자 센터<sup className="ml-1 text-xs font-medium text-v2-fg-tertiary">베타</sup>
+    // The English name is too long for one line on a narrow phone, so it may wrap between words.
+    <span className={language === "ko" ? "whitespace-nowrap" : undefined}>
+      {t.center}
+      <sup className="ml-1 text-xs font-medium text-v2-fg-tertiary">{t.beta}</sup>
     </span>
   );
 }

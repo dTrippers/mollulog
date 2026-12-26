@@ -1,6 +1,10 @@
 import { type FocusEvent, forwardRef, type KeyboardEvent, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { ResourceTypeEnum } from "~/graphql/graphql";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/resource-planner/inventory-tile";
 import { NumberInput } from "../../primitives/NumberInput";
 import type { NumberInputFlowNavigationInputProps } from "../../primitives/use-number-input-flow-navigation";
 import { NeedCompositionBar, type NeedCompositionSegment } from "./NeedCompositionBar";
@@ -9,8 +13,8 @@ import { ResourceThumb, resourceThumbImageSrc } from "./ResourceThumb";
 /** The largest quantity the inventory stores (PostgreSQL integer). */
 export const INVENTORY_QUANTITY_MAX = 2_147_483_647;
 
-export function formatInventoryCount(value: number): string {
-  return value.toLocaleString("ko-KR");
+export function formatInventoryCount(value: number, language: SiteLanguage = "ko"): string {
+  return value.toLocaleString(NUMBER_LOCALES[language]);
 }
 
 /** Digits typed into a quantity field, clamped to the stored range. Empty is 0, as the field shows after it is left. */
@@ -36,6 +40,8 @@ export type InventoryTileProps = {
   itemUid: string;
   resourceType: ResourceTypeEnum;
   name: string;
+  /** Set when the name is not in the language of the page. */
+  nameLanguage?: GameTextLanguage;
   rarity: number;
   /** T{n} on blueprints and blueprint choice boxes, 만능 on universal blueprints. */
   badge?: string | null;
@@ -80,6 +86,7 @@ export const InventoryTile = forwardRef<HTMLDivElement, InventoryTileProps>(func
     itemUid,
     resourceType,
     name,
+    nameLanguage,
     rarity,
     badge,
     metrics,
@@ -94,9 +101,11 @@ export const InventoryTile = forwardRef<HTMLDivElement, InventoryTileProps>(func
   },
   ref,
 ) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const hasImage = resourceThumbImageSrc(itemUid, resourceType) !== null;
-  const resultCount = metrics?.result ? formatInventoryCount(metrics.result.amount) : "";
-  const resultSuffix = metrics?.result ? `개 ${metrics.result.tone === "shortage" ? "부족" : "여유"}` : "";
+  const resultCount = metrics?.result ? formatInventoryCount(metrics.result.amount, language) : "";
+  const resultSuffix = metrics?.result ? (metrics.result.tone === "shortage" ? t.shortageSuffix : t.surplusSuffix) : "";
   const resultWraps = resultCount.length + resultSuffix.length > RESULT_SINGLE_LINE_MAX;
   // A tile with nothing to show under the 보유 input ends there. One with any of the rows keeps the bar's place even
   // when it has no bar, so the 필요 lines of the tiles in a row line up; the 필요 and 부족·여유 lines show only with a value.
@@ -116,13 +125,17 @@ export const InventoryTile = forwardRef<HTMLDivElement, InventoryTileProps>(func
           itemUid={itemUid}
           resourceType={resourceType}
           name={name}
+          nameLanguage={nameLanguage}
           rarity={rarity}
           size="lg"
           label={badge ?? undefined}
         />
       </span>
       {hasImage ? null : (
-        <p className="line-clamp-2 text-center text-[0.6875rem] leading-[1.3] break-keep text-v2-fg-secondary">
+        <p
+          className="line-clamp-2 text-center text-[0.6875rem] leading-[1.3] break-keep text-v2-fg-secondary"
+          lang={nameLanguage}
+        >
           {name}
         </p>
       )}
@@ -171,13 +184,14 @@ function RequiredLine({
   required: number | null;
   trigger: { key: string; open: boolean } | null;
 }) {
+  const language = useSiteLanguage();
   if (required === null) {
     return null;
   }
-  const count = formatInventoryCount(required);
+  const count = formatInventoryCount(required, language);
   const content = (
     <>
-      <span>필요</span>
+      <span>{messages[language].required}</span>
       <span
         className={cn(
           "font-medium text-v2-fg-secondary tabular-nums",
@@ -229,20 +243,22 @@ function InventoryQuantityInput({
   inputProps: NumberInputFlowNavigationInputProps;
   onQuantityChange: (quantity: number) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? formatInventoryCount(owned);
+  const shown = draft ?? formatInventoryCount(owned, language);
   const digitCount = shown.replace(/\D/g, "").length;
   return (
     <span className="block">
       <span aria-hidden="true" className="mb-0.5 block px-0.5 text-xs leading-tight font-medium text-v2-fg-tertiary">
-        보유
+        {t.owned}
       </span>
       <NumberInput
         {...inputProps}
         type="text"
         inputMode="numeric"
         autoComplete="off"
-        aria-label={`${name} 보유 수량`}
+        aria-label={t.quantityLabel({ name })}
         aria-describedby={describedBy}
         value={shown}
         onFocus={(event: FocusEvent<HTMLInputElement>) => {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   GUIDE_RATE_SAMPLE_PULLS,
   type GuideRateGroup,
@@ -8,12 +9,8 @@ import {
   getGuideRateGroups,
 } from "~/domain/recruitment-guide";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/guide/rate-question";
 import { GuideQuestion, guidePanelClassName, guideProseClassName } from "./GuideQuestion";
-
-const RATE_KIND_OPTIONS = [
-  { value: "pickup", label: "픽업 · 특별 픽업" },
-  { value: "fes", label: "페스" },
-] as const;
 
 // ★2 and ★3 take the recruitment tiers' colors the simulator uses, ★1 stays neutral, and the pickup student is the
 // accent. ★2 is toned down so its 185 dots do not outshine the 7 of the pickup student. A 페스's other ★3 students come in two shades: those only a 페스 offers, and the rest.
@@ -25,15 +22,21 @@ const toneClassName = (kind: GuideRateKind): Record<GuideRateTone, string> => ({
   tier1: "bg-v2-fg-tertiary/50",
 });
 
-function dotsDescription(groups: readonly GuideRateGroup[]): string {
-  const counts = groups.map(({ label, count }) => `${label} ${count.toLocaleString("ko-KR")}명`).join(", ");
-  return `모집 ${GUIDE_RATE_SAMPLE_PULLS.toLocaleString("ko-KR")}회의 결과 분포: ${counts}`;
+function dotsDescription(t: (typeof messages)["ko"], groups: readonly GuideRateGroup[]): string {
+  const counts = groups.map(({ label, count }) => t.groupCount({ label, count })).join(", ");
+  return t.distribution({ pulls: GUIDE_RATE_SAMPLE_PULLS, counts });
 }
 
 // Interactive: one toggle, and the picture, counts and shares follow it. It reads no other question's state.
 export function RateQuestion({ id, title }: { id: string; title: string }) {
   const [kind, setKind] = useState<GuideRateKind>("pickup");
-  const groups = useMemo(() => getGuideRateGroups(kind), [kind]);
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const groups = useMemo(() => getGuideRateGroups(kind, language), [kind, language]);
+  const options = [
+    { value: "pickup", label: t.kinds.pickup },
+    { value: "fes", label: t.kinds.fes },
+  ] as const;
   const classNames = toneClassName(kind);
   const dots = useMemo(
     () =>
@@ -44,18 +47,13 @@ export function RateQuestion({ id, title }: { id: string; title: string }) {
   );
   return (
     <GuideQuestion id={id} title={title}>
-      <p className={guideProseClassName}>
-        1,000회 모집했을 때 나오는 학생 수의 평균입니다. 페스 모집은 ★3 확률이 2배지만, 픽업 학생 한 명의 확률은
-        같습니다.
-      </p>
-      <p className="mt-1 max-w-prose text-[0.8125rem] leading-normal break-keep text-v2-fg-tertiary">
-        ★3 픽업 학생 기준이며, 스택과 10회 모집의 ★2 이상 보장은 제외한 수치입니다.
-      </p>
+      <p className={guideProseClassName}>{t.intro}</p>
+      <p className="mt-1 max-w-prose text-[0.8125rem] leading-normal break-keep text-v2-fg-tertiary">{t.assumptions}</p>
       <div className={cn(guidePanelClassName, "mt-4 p-4 @min-[34rem]/guide:p-5")}>
-        <SegmentedControl label="모집 종류" options={RATE_KIND_OPTIONS} value={kind} onChange={setKind} />
+        <SegmentedControl label={t.kindLabel} options={options} value={kind} onChange={setKind} />
         <div
           role="img"
-          aria-label={dotsDescription(groups)}
+          aria-label={dotsDescription(t, groups)}
           className="mt-4 grid grid-cols-[repeat(40,minmax(0,1fr))] gap-0.5 @min-[34rem]/guide:grid-cols-[repeat(50,minmax(0,1fr))] @min-[34rem]/guide:gap-[3px]"
         >
           {dots.map((dot) => (
@@ -66,7 +64,7 @@ export function RateQuestion({ id, title }: { id: string; title: string }) {
           {groups.map((group) => (
             <li key={group.tone} className="text-[0.8125rem] leading-snug text-v2-fg-secondary">
               <span className="block text-xl leading-tight font-semibold text-v2-fg">
-                {group.count.toLocaleString("ko-KR")}명
+                {t.studentCount({ count: group.count })}
                 <small className="ml-1.5 text-[0.8125rem] font-normal text-v2-fg-secondary">{group.percent}%</small>
               </span>
               <span className="mt-0.5 flex items-center gap-1.5">

@@ -3,17 +3,21 @@ import { HeartIcon as HeartSolidIcon } from "@heroicons/react/24/solid";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { Attack, Defense } from "~/graphql/graphql";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/recruitment-student-card";
 import type { Role } from "~/models/content.d";
 import { AttributeStripes } from "./AttributeStripes";
-import { splitVisibleStudentName } from "./split-student-name";
 import StudentPortrait from "./StudentPortrait";
+import { splitVisibleStudentName } from "./split-student-name";
 
 export function RecruitmentStudentCard({
   studentUid,
   favoriteKey,
   studentName,
+  nameLanguage,
   label,
   attackType,
   defenseType,
@@ -28,6 +32,8 @@ export function RecruitmentStudentCard({
   studentUid: string | null;
   favoriteKey: string | null;
   studentName: string;
+  // Set on the English site for a name that is not in English.
+  nameLanguage?: GameTextLanguage;
   label: string;
   attackType?: Attack | null;
   defenseType?: Defense | null;
@@ -39,6 +45,7 @@ export function RecruitmentStudentCard({
   favoriteDisabled?: boolean;
   onToggleFavorite: (favoriteKey: string, favorited: boolean) => void;
 }) {
+  const t = messages[useSiteLanguage()];
   const { showSignIn } = useSignIn();
   const [currentFavorited, setCurrentFavorited] = useState(favorited);
   const [currentCount, setCurrentCount] = useState(favoritedCount);
@@ -59,6 +66,7 @@ export function RecruitmentStudentCard({
         <StudentPortrait
           uid={studentUid ?? "unlisted"}
           alt={studentName}
+          lang={nameLanguage}
           className="size-full object-cover object-top"
           haloScale="72%"
         />
@@ -71,8 +79,14 @@ export function RecruitmentStudentCard({
             tone === "raised" ? "from-v2-inset via-v2-inset/75" : "from-v2-surface via-v2-surface/75",
           )}
         >
-          {variant ? <p className="truncate text-xs leading-tight text-v2-fg-secondary">{variant}</p> : null}
-          <p className="line-clamp-1 text-base leading-tight font-bold text-v2-fg">{name}</p>
+          {variant ? (
+            <p lang={nameLanguage} className="truncate text-xs leading-tight text-v2-fg-secondary">
+              {variant}
+            </p>
+          ) : null}
+          <p lang={nameLanguage} className="line-clamp-1 text-base leading-tight font-bold text-v2-fg">
+            {name}
+          </p>
         </div>
       </div>
 
@@ -89,14 +103,14 @@ export function RecruitmentStudentCard({
               controlSurface,
             )}
           >
-            평가/통계
+            {t.profile}
           </Link>
         ) : null}
 
         {favoriteKey ? (
           <button
             type="button"
-            aria-label={currentCount === null ? "관심" : `관심 ${currentCount}명`}
+            aria-label={currentCount === null ? t.favorite : t.favoriteCount({ count: currentCount })}
             aria-pressed={currentFavorited}
             disabled={favoriteDisabled}
             className={cn(

@@ -16,6 +16,8 @@ jest.mock("~/views/more", () => ({ getMoreViewData: jest.fn() }));
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, useLoaderData, useOutletContext, useSubmit } from "react-router";
+import { SiteLanguageProvider } from "~/contexts/SiteLanguageContext";
+import type { SiteLanguage } from "~/lib/site-language";
 import type { NavigationBarContents } from "~/views/navigation";
 import type { MoreAccount, MoreSummary } from "~/views/more";
 import MoreIndexPage from "~/routes/more._index";
@@ -52,20 +54,20 @@ function createSummary(): MoreSummary {
 function renderMore(
   data: { account: MoreAccount | null; summary: MoreSummary | null },
   contents: Partial<NavigationBarContents> = {},
+  language: SiteLanguage = "ko",
 ): string {
   mockUseLoaderData.mockReturnValue(data);
   mockUseOutletContext.mockReturnValue({
     currentUsername: data.account?.username ?? null,
     isAdmin: false,
-    darkMode: false,
-    setDarkMode: jest.fn(),
     mobileNavigationIds: ["feed", "students"],
     setMobileNavigationIds: jest.fn(),
     navigationBarContents: { ...navigationBarContents, ...contents },
   });
   mockUseSubmit.mockReturnValue(jest.fn());
 
-  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(MoreIndexPage)));
+  const page = createElement(SiteLanguageProvider, { value: language }, createElement(MoreIndexPage));
+  return renderToStaticMarkup(createElement(MemoryRouter, null, page));
 }
 
 // The first link whose opening tag has every given attribute fragment, in any order. It fails the test when none does,
@@ -105,6 +107,9 @@ describe("MoreIndexPage SSR rendering", () => {
     const markup = renderMore(data);
 
     expect(markup).toContain("모든 메뉴");
+    // The display modes live in the navigation's settings popover.
+    expect(markup).not.toContain("다크 모드");
+    expect(markup).not.toContain("헤일로 모드");
     expect(markup).toContain("게임 정보");
     expect(markup).toContain('id="mobile-navigation-settings"');
     expect(markup.indexOf("플래너·계산기")).toBeLessThan(markup.indexOf("게임 정보"));
@@ -112,10 +117,12 @@ describe("MoreIndexPage SSR rendering", () => {
       expect(markup).toContain("모집한 학생");
       expect(markup).toContain('href="/@sensei"');
       expect(markup).toContain('href="/signout"');
+      expect(markup).toMatch(/<h2 id="more-account"[^>]*>계정<\/h2>/);
       expect(markup.indexOf("커뮤니티")).toBeLessThan(markup.indexOf("나의 데이터"));
     } else {
       expect(markup).toContain("로그인 후 이용해 보세요");
       expect(markup).not.toContain('href="/signout"');
+      expect(markup).not.toContain("more-account");
       expect(markup).not.toContain("내 계획");
     }
   });
@@ -191,6 +198,29 @@ describe("MoreIndexPage SSR rendering", () => {
       : null;
 
     expect(renderMore({ account, summary })).toContain(text);
+  });
+
+  it.each([
+    ["ko", "D-3", "D-3"],
+    ["ko", "D-1", "D-1"],
+    ["ko", "D-0", "D-0"],
+    ["en", "D-3", "In 3 days"],
+    ["en", "D-1", "Within 24 hours"],
+    ["en", "D-0", "Today"],
+  ] as const)("labels the %s schedule badge of %s as %s", (language, nextTimelineLabel, text) => {
+    const summary = createSummary();
+    summary.pyroxene = {
+      pyroxene: 12340,
+      oneTimeTicket: 0,
+      tenTimeTicket: 0,
+      favoritedRecruitmentCount: 0,
+      nextStudents: [],
+      nextTimelineLabel,
+      expectedPyroxene: null,
+      expectedTicketTrialCount: null,
+    };
+
+    expect(renderMore({ account, summary }, {}, language)).toContain(`>${text}<`);
   });
 
   it("shows a pickup student who is not in the catalog yet with the unlisted image and its name", () => {

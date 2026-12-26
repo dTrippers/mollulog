@@ -1,0 +1,77 @@
+{
+  "@discordNotificationView": "The status words are shared by the notification settings screen and the link on the profile screen.",
+  "discordNotificationView": {
+    "status": {
+      "none": "연결되지 않음",
+      "pending": "연결 확인 중",
+      "active": "연결됨",
+      "failed": "연결 실패"
+    },
+    "notice": {
+      "unlinked": "Discord 알림 연결을 해제했어요.",
+      "identity_in_use": "이미 다른 선생님 계정에 연결된 Discord 계정이에요.",
+      "signin_required": "로그인 후 다시 시도해주세요.",
+      "cancelled": "Discord 알림 연결을 취소했어요. 다시 시도해주세요.",
+      "failed": "Discord 알림 연결에 실패했어요. 다시 시도해주세요."
+    }
+  },
+  "notificationGroups": {
+    "gameContent": "게임 컨텐츠 알림",
+    "mollulog": "몰루로그 알림",
+    "timing": "알림 시점",
+    "timingHint": "알림은 기준 시점부터 수 분 정도 걸릴 수 있어요",
+    "hoursBefore": "{hours}시간 전",
+    "rows": {
+      "eventStartEnabled": {
+        "title": "이벤트 시작",
+        "description": "새로운 이벤트 시작 알림"
+      },
+      "eventEndEnabled": {
+        "title": "이벤트 종료",
+        "description": "이벤트 플레이 종료 시점 알림"
+      },
+      "rewardExchangeEndEnabled": {
+        "title": "이벤트 보상 교환 종료",
+        "description": "상점, 미션 등 이벤트 보상 획득 종료 시점 알림"
+      },
+      "recruitmentStartEnabled": {
+        "title": "학생 모집 시작",
+        "description": "관심 학생의 모집 시작 시점 알림"
+      },
+      "shopResetEnabled": {
+        "title": "상점 초기화 알림",
+        "description": "매월 1일 상점 초기화 알림"
+      },
+      "couponExpiryEnabled": {
+        "title": "쿠폰 만료",
+        "description": "사용 완료로 기록하지 않은 쿠폰의 만료 시점 알림"
+      },
+      "feedbackReplyEnabled": {
+        "title": "제안/문의 답글",
+        "description": "제안/문의에 답변이 작성되면 알림"
+      },
+      "eventOpinionReplyEnabled": {
+        "title": "이벤트 의견 답글",
+        "description": "내 이벤트 의견에 답글이 작성되면 알림"
+      }
+    }
+  },
+  "notificationConnectionPanel": {
+    "unlinkConfirmation": "연결을 끊으면 모든 알림을 받을 수 없어요. 정말 연결을 끊을까요?",
+    "heading": "알림 수단",
+    "cancelConnection": "연결 취소",
+    "disconnect": "연결 해제",
+    "retry": "다시 시도",
+    "connect": "연결",
+    "messageLanguage": ""
+  },
+  "page": {
+    "title": "알림 설정",
+    "description": "컨텐츠 일정을 잊지 않도록 알림으로 받아보세요",
+    "methodRequired": "알림 수단 등록 필요",
+    "nothingEnabled": "켜진 알림이 없어요",
+    "saveFailed": "알림 설정을 저장하지 못했어요.",
+    "unlinkFailed": "Discord 알림 연결을 해제하지 못했어요.",
+    "badRequest": "잘못된 요청이에요."
+  }
+}

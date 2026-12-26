@@ -2,15 +2,23 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 import { useLoaderData } from "react-router";
 import { RaidRecordForm } from "~/components/v2/features/raid-records/RaidRecordForm";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import { loadRaidRecordFormData } from "~/views/raid-records";
-import { parseRaidRecordListQuery, raidRecordListTo } from "./$username.raids._components/raid-record-list-query";
-import { handleRaidRecordFormAction } from "./$username.raids._components/raid-record-form.server";
-import { requireRaidRecordOwner } from "./$username.raids._components/raid-record-owner.server";
-import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/raid-records/create";
+import { loadRaidRecordFormData } from "~/views/raid-records";
+import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
+import { handleRaidRecordFormAction } from "./$username.raids._components/raid-record-form.server";
+import { parseRaidRecordListQuery, raidRecordListTo } from "./$username.raids._components/raid-record-list-query";
+import { requireRaidRecordOwner } from "./$username.raids._components/raid-record-owner.server";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
-export const meta: MetaFunction = () => [{ title: "총력전·대결전 기록 추가 | 몰루로그" }];
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${messages[language].documentTitle} | ${SITE_NAMES[language]}` }];
+};
 
 // An editor of the signed-in person's own records; anyone else is sent elsewhere.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
@@ -20,28 +28,39 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const url = new URL(request.url);
   const sensei = await requireRaidRecordOwner(env, ctx, request, params, `raids/new${url.search}`);
   const query = parseRaidRecordListQuery(url.searchParams);
-  const form = await loadRaidRecordFormData(env, sensei.id, undefined, ctx);
+  const { language } = parseSiteAddress(url.pathname);
+  const form = await loadRaidRecordFormData(env, sensei.id, undefined, ctx, language);
   return { username: sensei.username, ...query, ...form };
 };
 
 export const action = async ({ context, request, params }: ActionFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const sensei = await requireRaidRecordOwner(env, ctx, request, params, "raids/new");
-  return handleRaidRecordFormAction({ env, ctx, request, userId: sensei.id, username: sensei.username, existing: null });
+  return handleRaidRecordFormAction({
+    env,
+    ctx,
+    request,
+    userId: sensei.id,
+    username: sensei.username,
+    existing: null,
+  });
 };
 
 export function ErrorBoundary() {
-  return <RaidRecordPageError title="기록 추가" />;
+  return <RaidRecordPageError title={messages[useSiteLanguage()].title} />;
 }
 
 export default function NewRaidRecord() {
-  const { username, server, raidType, seasonsByServer, students, recruited, now } = useLoaderData<typeof loader>();
+  const { username, server, raidType, seasonsByServer, students, recruited, now, namesUnavailable } =
+    useLoaderData<typeof loader>();
+  const text = messages[useSiteLanguage()];
   const timeZone = useDisplayTimeZone();
   const listTo = raidRecordListTo(username, server);
   return (
     <V2Page width="wide">
-      <PageHeader back={{ title: "총력전·대결전 기록", to: listTo }} title="기록 추가" />
+      <PageHeader back={{ title: text.list, to: listTo }} title={text.title} />
       <PageMain>
+        {namesUnavailable ? <NamesUnavailableNotice className="mb-3" /> : null}
         <RaidRecordForm
           mode={{ kind: "new", seasonsByServer, initialServer: server, initialRaidType: raidType }}
           students={students}

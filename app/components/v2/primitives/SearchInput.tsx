@@ -1,14 +1,16 @@
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { useEffect, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/common/search-input";
 
 export function SearchInput({
   value,
   onChange,
   disabled = false,
   className,
-  "aria-label": ariaLabel = "이름 검색",
-  placeholder = "학생 이름",
+  "aria-label": ariaLabel,
+  placeholder,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -17,6 +19,7 @@ export function SearchInput({
   "aria-label"?: string;
   placeholder?: string;
 }) {
+  const t = messages[useSiteLanguage()];
   const [draft, setDraft] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => setDraft(value), [value]);
@@ -38,8 +41,8 @@ export function SearchInput({
       <input
         ref={inputRef}
         type="search"
-        aria-label={ariaLabel}
-        placeholder={placeholder}
+        aria-label={ariaLabel ?? t.label}
+        placeholder={placeholder ?? t.placeholder}
         value={draft}
         disabled={disabled}
         onChange={(event) => setDraft(event.currentTarget.value)}
@@ -48,7 +51,7 @@ export function SearchInput({
       {draft ? (
         <button
           type="button"
-          aria-label="검색어 지우기"
+          aria-label={t.clear}
           disabled={disabled}
           onClick={() => {
             setDraft("");

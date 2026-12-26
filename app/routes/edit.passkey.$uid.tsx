@@ -10,7 +10,10 @@ import {
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button } from "~/components/v2/primitives/Button";
+import { foreignTextLang } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages } from "~/messages/account/passkey-edit";
 import { deletePasskey, getPasskeysBySensei, updatePasskeyMemo } from "~/models/passkey";
 import { PasskeyDeleteConfirmation } from "./edit.passkey._components/PasskeyDeleteConfirmation";
 
@@ -61,6 +64,8 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
 export default function EditPasskey() {
   const { passkey } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
+  const language = useSiteLanguage();
+  const text = messages[language];
   const navigation = useNavigation();
   // The form method stays set until the page after the action has loaded, so a form cannot be sent twice.
   const isSubmitting = navigation.formMethod !== undefined;
@@ -71,22 +76,21 @@ export default function EditPasskey() {
     <section className="rounded-lg bg-v2-surface p-v2-block-p">
       <Form id="passkey-rename" method="patch" className="flex flex-col gap-1.5">
         <label htmlFor="passkey-memo" className="text-sm font-medium text-v2-fg">
-          이름
+          {text.name}
         </label>
         <input
           id="passkey-memo"
           type="text"
           name="memo"
           defaultValue={passkey.memo}
+          lang={foreignTextLang(passkey.memo, language)}
           className={`${v2FocusRing} min-h-v2-input-min w-full rounded-md border border-v2-control-border bg-v2-surface px-3 py-2 text-sm text-v2-fg focus:border-v2-control-border-strong`}
         />
       </Form>
       <div className="mt-v2-group-gap flex flex-wrap items-center justify-end gap-2">
-        <div className="mr-auto">
-          {saved ? <StatusNotice tone="success">Passkey 이름을 저장했어요.</StatusNotice> : null}
-        </div>
+        <div className="mr-auto">{saved ? <StatusNotice tone="success">{text.saved}</StatusNotice> : null}</div>
         <Button type="submit" form="passkey-rename" variant="primary" disabled={isSubmitting}>
-          {isSaving ? "저장 중..." : "이름 저장"}
+          {isSaving ? text.saving : text.save}
         </Button>
         <PasskeyDeleteConfirmation />
       </div>

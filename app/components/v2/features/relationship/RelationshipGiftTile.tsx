@@ -1,6 +1,8 @@
 import { type ReactNode, useId } from "react";
 import type { StudentFavoriteGift } from "~/domain/relationship-gifts";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/relationship/relationship-gift-tile";
 import type { NumberInputFlowNavigationInputProps } from "../../primitives/use-number-input-flow-navigation";
 import { ResourceThumb } from "../resources/ResourceThumb";
 import { GiftPlanBreakdownTrigger, type GiftPlanBreakdownEntry } from "./GiftPlanBreakdown";
@@ -52,6 +54,7 @@ export function RelationshipGiftTile({
   disabled?: boolean;
   onQuantityChange?: (quantity: number) => void;
 }) {
+  const t = messages[useSiteLanguage()];
   const quantityInputId = useId();
   const insufficient = requiredQuantity > ownedQuantity;
   const unneeded = requiredQuantity === 0;
@@ -59,10 +62,17 @@ export function RelationshipGiftTile({
   return (
     <div className="flex min-w-0 flex-col items-center gap-1">
       <span className="relative inline-flex">
-        <ResourceThumb itemUid={gift.item.uid} name={gift.item.name} rarity={gift.item.rarity} size="xl" nameTooltip />
+        <ResourceThumb
+          itemUid={gift.item.uid}
+          name={gift.item.name}
+          nameLanguage={gift.item.nameLanguage}
+          rarity={gift.item.rarity}
+          size="xl"
+          nameTooltip
+        />
         <img
           src={giftReactionImageUrl(gift.favoriteLevel)}
-          alt={`선호 ${gift.favoriteLevel}단계`}
+          alt={t.preferenceLevel({ level: gift.favoriteLevel })}
           loading="lazy"
           className="pointer-events-none absolute -right-1.5 -bottom-1 size-6 object-contain"
         />
@@ -71,7 +81,7 @@ export function RelationshipGiftTile({
         {ownedMode ? null : (
           <div className="grid gap-0.5">
             <label htmlFor={quantityInputId} className="text-v2-fg-secondary">
-              목표
+              {t.target}
             </label>
             <RelationshipNumberInput
               {...inputProps}
@@ -79,7 +89,7 @@ export function RelationshipGiftTile({
               minValue={0}
               value={quantity}
               disabled={disabled}
-              aria-label={`${gift.item.name} 수량`}
+              aria-label={t.quantityLabel({ name: gift.item.name })}
               onChange={(next) => onQuantityChange?.(next ?? 0)}
             />
           </div>
@@ -88,11 +98,11 @@ export function RelationshipGiftTile({
           <TileRow label="EXP">{formatNumber(gift.exp)}</TileRow>
           {ownedMode ? (
             <>
-              <TileRow label="사용">{formatNumber(quantity)}</TileRow>
+              <TileRow label={t.used}>{formatNumber(quantity)}</TileRow>
               {excludeOtherStudents ? (
                 <>
-                  <TileRow label="보유">{formatNumber(ownedQuantity)}</TileRow>
-                  <TileRow label="다른 학생">{formatNumber(allocatedQuantity)}</TileRow>
+                  <TileRow label={t.owned}>{formatNumber(ownedQuantity)}</TileRow>
+                  <TileRow label={t.otherStudents}>{formatNumber(allocatedQuantity)}</TileRow>
                 </>
               ) : null}
             </>
@@ -100,14 +110,14 @@ export function RelationshipGiftTile({
             <>
               <TileRow
                 dimmed={unneeded}
-                label={<GiftPlanBreakdownTrigger breakdown={breakdown}>필요</GiftPlanBreakdownTrigger>}
+                label={<GiftPlanBreakdownTrigger breakdown={breakdown}>{t.required}</GiftPlanBreakdownTrigger>}
               >
                 {formatNumber(requiredQuantity)}
               </TileRow>
-              <TileRow dimmed={unneeded} label="보유">
+              <TileRow dimmed={unneeded} label={t.owned}>
                 <span className={cn(insufficient && "text-v2-danger")}>
                   {formatNumber(ownedQuantity)}
-                  {insufficient ? <span className="sr-only"> 부족</span> : null}
+                  {insufficient ? <span className="sr-only">{t.short}</span> : null}
                 </span>
               </TileRow>
             </>

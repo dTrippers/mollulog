@@ -8,25 +8,28 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button } from "~/components/v2/primitives/Button";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { Popover } from "~/components/v2/primitives/Popover";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   calculateEffectiveShopPurchaseCount,
   getShopResourcePurchaseDaysLimit,
   isDailyResetShopResource,
 } from "~/domain/event-shop/calculations";
+import { gameNameLang } from "~/domain/event-shop/game-name";
 import { resourceCountLabel } from "~/domain/event-shop/utils";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/event-shop/shop-items-section";
 import { CurrencyIcon, formatCount, ShopSection, ShopSectionHeader } from "./shop-ui";
 
 type ShopItem = EventShopPlanContext["shopResources"][number];
-
-const noFavorite = { visible: false, icon: "unfavorited" as const, countText: null, accessibleName: "관심 학생" };
 
 // Under 40rem of section width (the `items` container), tiles use the compact layout: a centered icon and a stepper
 // without the min and max ends.
 
 export function ShopItemsSection({ plan }: { plan: EventShopPlanContext }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const paymentResources = plan.collectableResources.filter(({ forPayment }) => forPayment);
   const [currencyUid, setCurrencyUid] = useState(paymentResources[0]?.uid ?? "");
   const activeCurrencyUid = paymentResources.some(({ uid }) => uid === currencyUid)
@@ -45,11 +48,11 @@ export function ShopItemsSection({ plan }: { plan: EventShopPlanContext }) {
     <ShopSection id="shop-items-title" region="shop-items">
       <ShopSectionHeader
         id="shop-items-title"
-        title="상점 아이템"
+        title={t.title}
         actions={
           <>
             <Button size="sm" onClick={() => setVisibleShopResources(visibleItems, true, plan)}>
-              모두 최대
+              {t.maxAll}
             </Button>
             <Button
               size="sm"
@@ -57,7 +60,7 @@ export function ShopItemsSection({ plan }: { plan: EventShopPlanContext }) {
               disabled={!hasSelection}
               onClick={() => resetVisibleShopResources(visibleItems, plan)}
             >
-              초기화
+              {t.reset}
             </Button>
           </>
         }
@@ -66,7 +69,7 @@ export function ShopItemsSection({ plan }: { plan: EventShopPlanContext }) {
         {paymentResources.length > 1 ? (
           <div
             role="tablist"
-            aria-label="상점 결제 재화"
+            aria-label={t.currencies}
             className="relative flex gap-6 overflow-x-auto border-b border-v2-divider [scrollbar-width:none]"
           >
             {paymentResources.map((resource) => {
@@ -87,7 +90,12 @@ export function ShopItemsSection({ plan }: { plan: EventShopPlanContext }) {
                   )}
                 >
                   <CurrencyIcon uid={resource.uid} type={resource.type} imageUrl={resource.imageUrl} />
-                  <span className={cn("text-sm", selected ? "font-semibold" : "font-medium")}>{resource.name}</span>
+                  <span
+                    className={cn("text-sm", selected ? "font-semibold" : "font-medium")}
+                    lang={gameNameLang(resource.name, language)}
+                  >
+                    {resource.name}
+                  </span>
                 </button>
               );
             })}
@@ -104,6 +112,8 @@ export function ShopItemsSection({ plan }: { plan: EventShopPlanContext }) {
 }
 
 function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanContext }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const daily = isDailyResetShopResource(item);
   const quantity = plan.state.itemQuantities[item.uid] ?? 0;
   const days = plan.state.itemPurchaseDays[item.uid] ?? 0;
@@ -138,7 +148,7 @@ function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanConte
       />
     );
   const ownedLine =
-    owned !== undefined && owned !== 0 ? <span className="tabular-nums">보유 {formatCount(owned)}</span> : null;
+    owned !== undefined && owned !== 0 ? <span className="tabular-nums">{t.owned({ count: owned })}</span> : null;
 
   return (
     <article
@@ -163,16 +173,14 @@ function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanConte
         >
           <ItemPrice item={item} />
           {daily ? (
-            <span>
-              매일 초기화 · 하루 {item.shopAmount === null ? "제한 없음" : `${formatCount(item.shopAmount)}회`}
-            </span>
+            <span>{item.shopAmount === null ? t.dailyResetUnlimited : t.dailyReset({ limit: item.shopAmount })}</span>
           ) : item.shopAmount === null ? (
             <span>
-              <span className={`@min-[40rem]/items:hidden`}>제한 없음</span>
-              <span className={`hidden @min-[40rem]/items:inline`}>구매 제한 없음</span>
+              <span className={`@min-[40rem]/items:hidden`}>{t.noLimitShort}</span>
+              <span className={`hidden @min-[40rem]/items:inline`}>{t.noLimit}</span>
             </span>
           ) : (
-            <span className="tabular-nums">최대 {formatCount(item.shopAmount)}회</span>
+            <span className="tabular-nums">{t.limit({ count: item.shopAmount })}</span>
           )}
           {ownedLine}
         </div>
@@ -180,15 +188,15 @@ function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanConte
       {daily ? (
         <div className="mt-auto flex flex-col gap-1.5 text-xs text-v2-fg-secondary">
           <DailyStepper
-            label="하루 구매량"
-            ariaLabel={`${name} 하루 구매량`}
+            label={t.dailyQuantity}
+            ariaLabel={t.dailyQuantityLabel({ name })}
             value={quantity}
             max={maxQuantity}
             onChange={(value) => plan.actions.updateItemQuantity(item.uid, value)}
           />
           <DailyStepper
-            label="구매 일수"
-            ariaLabel={`${name} 구매 일수`}
+            label={t.days}
+            ariaLabel={t.daysLabel({ name })}
             value={days}
             max={maxDays}
             onChange={(value) => plan.actions.updateItemPurchaseDay(item.uid, value)}
@@ -199,7 +207,7 @@ function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanConte
         <div className="mt-auto flex flex-col gap-1.5">
           <NumberInput
             grouped
-            aria-label={`${name} 구매량`}
+            aria-label={t.quantityLabel({ name })}
             value={quantity}
             min={0}
             max={maxQuantity}
@@ -257,6 +265,7 @@ function DailyStepper({
 
 // Price: one amount, or the tier amounts with their currencies when the price steps up.
 function ItemPrice({ item }: { item: ShopItem }) {
+  const t = messages[useSiteLanguage()];
   const tiers = [...item.purchaseTiers].sort((a, b) => a.startQuantity - b.startQuantity || a.tierIndex - b.tierIndex);
   const uniform = tiers.every(
     (tier) => tier.unitPrice === tiers[0]?.unitPrice && tier.paymentResource.uid === tiers[0]?.paymentResource.uid,
@@ -266,7 +275,7 @@ function ItemPrice({ item }: { item: ShopItem }) {
     `@min-[40rem]/items:gap-1 @min-[40rem]/items:text-[0.9375rem] @min-[40rem]/items:leading-5`,
   );
   if (tiers.length === 0) {
-    return <span className="text-v2-danger">가격 정보 없음</span>;
+    return <span className="text-v2-danger">{t.noPrice}</span>;
   }
   if (uniform) {
     const tier = tiers[0];
@@ -286,7 +295,7 @@ function ItemPrice({ item }: { item: ShopItem }) {
     <span className={cn(priceClassName, "flex-wrap justify-center")}>
       {tiers.map((tier, index) => (
         <span key={tier.tierIndex} className="inline-flex items-center gap-0.5">
-          {index > 0 ? <ArrowRightIcon className="size-3.5 text-v2-fg-secondary" aria-label="다음 단계" /> : null}
+          {index > 0 ? <ArrowRightIcon className="size-3.5 text-v2-fg-secondary" aria-label={t.nextTier} /> : null}
           <CurrencyIcon
             uid={tier.paymentResource.uid}
             type={tier.paymentResource.type}
@@ -302,6 +311,7 @@ function ItemPrice({ item }: { item: ShopItem }) {
 
 // The daily total, and the purchase number where each price tier applies.
 function TierSummary({ item, total }: { item: ShopItem; total: number }) {
+  const t = messages[useSiteLanguage()];
   const tiers = [...item.purchaseTiers].sort((a, b) => a.startQuantity - b.startQuantity || a.tierIndex - b.tierIndex);
   const parts: ReactNode[] = tiers.map((tier, index) => {
     const start = Math.max(1, tier.startQuantity);
@@ -317,10 +327,10 @@ function TierSummary({ item, total }: { item: ShopItem; total: number }) {
     );
     const range =
       index === 0 && end !== null
-        ? `${formatCount(end)}회째까지`
+        ? t.upTo({ count: end })
         : end === null || index === tiers.length - 1
-          ? `${formatCount(start)}회째부터`
-          : `${formatCount(start)}~${formatCount(end)}회째`;
+          ? t.from({ count: start })
+          : t.between({ start, end });
     return (
       <span key={tier.tierIndex} className="inline-flex items-center gap-1 whitespace-nowrap">
         ·{icon}
@@ -330,7 +340,7 @@ function TierSummary({ item, total }: { item: ShopItem; total: number }) {
   });
   return (
     <p className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs leading-4 text-v2-fg-tertiary tabular-nums">
-      <span>합계 {formatCount(total)}회</span>
+      <span>{t.total({ count: total })}</span>
       {parts}
     </p>
   );
@@ -345,6 +355,8 @@ function FurnitureThumb({
   students: NonNullable<ShopItem["resource"]["interactionStudents"]>;
   label: ReactNode;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
@@ -352,7 +364,7 @@ function FurnitureThumb({
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`${item.resource.name} 상호작용 학생 보기`}
+        aria-label={t.showStudents({ name: item.resource.name })}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -371,22 +383,23 @@ function FurnitureThumb({
       </button>
       <Popover
         open={open}
-        label={`${item.resource.name} 상호작용 학생`}
+        label={t.studentsOf({ name: item.resource.name })}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
         anchorRef={triggerRef}
         className="w-72 p-3"
       >
-        <p className="mb-2 text-sm font-medium text-v2-fg">상호작용 학생</p>
+        <p className="mb-2 text-sm font-medium text-v2-fg">{t.students}</p>
         <div className="grid grid-cols-4 gap-v2-block-gap">
           {students.map((student) => (
             <StudentThumb
               key={student.uid}
               studentUid={student.uid}
               {...splitVisibleStudentName(student.name)}
+              nameLanguage={gameNameLang(student.name, language)}
               recruitmentLabel=""
               isNew={false}
-              favorite={noFavorite}
+              favorite={{ visible: false, icon: "unfavorited", countText: null, accessibleName: t.favorite }}
               small
               showRecruitmentLabel={false}
             />

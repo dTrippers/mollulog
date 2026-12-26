@@ -1,3 +1,6 @@
+import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/student-detail/student-raid-summary-model";
+
 export type StudentRaidSummaryStat = {
   slotsCount: number;
   slotsByTier: { tier: number; count: number }[];
@@ -36,7 +39,13 @@ const TIERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 // so weak samples do not produce confident advice.
 const MIN_TOTAL_SAMPLE_SIZE = 100;
 
-export function buildStudentRaidSummary({ statistics }: { statistics: StudentRaidSummaryStat[] }): StudentRaidSummary {
+export function buildStudentRaidSummary({
+  statistics,
+  language = "ko",
+}: {
+  statistics: StudentRaidSummaryStat[];
+  language?: SiteLanguage;
+}): StudentRaidSummary {
   let ownCount = 0;
   let assistCount = 0;
 
@@ -55,7 +64,7 @@ export function buildStudentRaidSummary({ statistics }: { statistics: StudentRai
     totalCount,
     assistRatio,
     sampleInsufficient,
-    decision: getRaidDecision({ assistRatio, sampleInsufficient }),
+    decision: getRaidDecision({ assistRatio, sampleInsufficient, language }),
   };
 }
 
@@ -121,33 +130,24 @@ function buildInvestmentFromCounts({
 function getRaidDecision({
   assistRatio,
   sampleInsufficient,
+  language,
 }: {
   assistRatio: number | null;
   sampleInsufficient: boolean;
+  language: SiteLanguage;
 }): StudentRaidDecision {
+  const decisions = messages[language];
   if (sampleInsufficient || assistRatio == null) {
-    return {
-      value: "지표 부족",
-      description: "판단을 위한 정보가 부족해요",
-    };
+    return decisions.insufficient;
   }
 
   if (assistRatio >= 0.65) {
-    return {
-      value: "조력 학생 위주",
-      description: "조력 학생으로 클리어 한 비율이 높아요",
-    };
+    return decisions.assist;
   }
 
   if (assistRatio >= 0.35) {
-    return {
-      value: "모집/조력 비슷",
-      description: "모집 학생과 조력 학생이 비슷하게 쓰였어요",
-    };
+    return decisions.even;
   }
 
-  return {
-    value: "모집 학생 위주",
-    description: "직접 모집한 학생의 출전 비율이 높아요",
-  };
+  return decisions.own;
 }

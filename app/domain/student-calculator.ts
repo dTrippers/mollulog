@@ -1,3 +1,4 @@
+import type { StudentTextLanguages } from "~/domain/student-english-texts";
 import { EQUIPMENT_LEVEL_MAX_LEVEL } from "~/domain/student-growth-state";
 import {
   EX_SKILL_MAX_LEVEL,
@@ -13,11 +14,26 @@ import type {
 } from "~/graphql/graphql";
 import { StudentSkillModifierActivation, StudentSkillModifierPersistence } from "~/graphql/graphql";
 
+type DetailStudent = NonNullable<StudentDetailQuery["student"]>;
+type DetailStudentCatalog = NonNullable<DetailStudent["catalog"]>;
+type DetailCatalog = NonNullable<StudentDetailQuery["studentCatalog"]>;
+
+/** The texts the English site shows in another language carry that language beside them. */
 export type StudentCalculatorSource = Pick<
-  NonNullable<StudentDetailQuery["student"]>,
-  "uid" | "name" | "initialTier" | "attackType" | "equipments" | "catalog" | "skills" | "character" | "studentVariant"
->;
-export type StudentCalculatorCatalog = NonNullable<StudentDetailQuery["studentCatalog"]>;
+  DetailStudent,
+  "uid" | "name" | "initialTier" | "attackType" | "equipments" | "character" | "studentVariant"
+> & {
+  catalog?:
+    | (Omit<DetailStudentCatalog, "weapon" | "gear"> & {
+        weapon: DetailStudentCatalog["weapon"] & StudentTextLanguages;
+        gear?: (NonNullable<DetailStudentCatalog["gear"]> & StudentTextLanguages) | null;
+      })
+    | null;
+  skills: Array<DetailStudent["skills"][number] & StudentTextLanguages>;
+};
+export type StudentCalculatorCatalog = Omit<DetailCatalog, "equipment"> & {
+  equipment: Array<DetailCatalog["equipment"][number] & StudentTextLanguages>;
+};
 
 export const EQUIPMENT_SLOT_UNLOCK_LEVELS = [1, 10, 20] as const;
 
@@ -87,7 +103,7 @@ export type SelectedStudentSkill = StudentCalculatorSource["skills"][number] & {
   selectedLevel: number;
 };
 
-type StatModifier = {
+export type StatModifier = {
   stat: StudentCatalogStat;
   kind: StudentCatalogStatModifierKind;
   value: number;
@@ -148,6 +164,8 @@ export function calculateStudentStats(
   input: StudentCalculatorState,
   relatedFavorStates: readonly RelatedStudentFavorState[] = [],
   includeSkillEffects = false,
+  /** What the 심층상담 steps Sensei chose add, as the client stores them. */
+  deepCounselModifiers: readonly StatModifier[] = [],
 ): StudentCalculatedStat[] {
   if (!student.catalog) return [];
 
@@ -266,6 +284,8 @@ export function calculateStudentStats(
         .flatMap((stage) => stage.modifiers),
     );
   }
+
+  applyModifiers(stats, coefficientRates, deepCounselModifiers);
 
   if (includeSkillEffects) {
     const permanentSkillModifiers = selectStudentSkills(student, input).flatMap((skill) =>

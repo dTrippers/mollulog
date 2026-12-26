@@ -8,12 +8,14 @@ import {
   type StudentGrowthEquipmentLimit,
   validateStudentGrowthEdit,
 } from "~/domain/student-growth-edit";
+import type { SiteLanguage } from "~/lib/site-language";
 import type { UserStudent } from "~/views/user-students.server";
 
 // One recruited student in the growth table: the values loaded from the server and what the catalog allows.
 export type GrowthRow = {
   uid: string;
   name: string;
+  nameLanguage?: UserStudent["nameLanguage"];
   attackType: UserStudent["attackType"];
   tier: number;
   student: StudentGrowthEditStudent;
@@ -53,6 +55,7 @@ export function toGrowthRow(student: UserStudent): GrowthRow | null {
   return {
     uid: student.uid,
     name: student.name,
+    ...(student.nameLanguage ? { nameLanguage: student.nameLanguage } : {}),
     attackType: student.attackType,
     tier,
     student: {
@@ -111,13 +114,14 @@ export function validateGrowthDraft(
   draft: GrowthDraft,
   baseline: GrowthBaseline,
   equipmentLimits: readonly StudentGrowthEquipmentLimit[],
+  language: SiteLanguage = "ko",
 ): Record<string, GrowthRowErrors> {
   const result: Record<string, GrowthRowErrors> = {};
   for (const row of rows) {
     const changes = draft[row.uid];
     if (!changes) continue;
     const values = { ...getEffectiveValues(row, draft, baseline), skillEx: changes.skillEx ?? null };
-    const errors = validateStudentGrowthEdit(values, row.student, equipmentLimits);
+    const errors = validateStudentGrowthEdit(values, row.student, equipmentLimits, language);
     if (errors.length === 0) continue;
     const byField: GrowthRowErrors = {};
     for (const error of errors) byField[error.field] ??= error;

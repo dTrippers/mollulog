@@ -1,16 +1,15 @@
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/resource-planner/need-composition-bar";
 
 export type NeedCompositionSegmentKind = "own" | "choiceBox" | "universal" | "shortage";
 
 export type NeedCompositionSegment = { kind: NeedCompositionSegmentKind; amount: number };
 
-// What each segment of a requirement stands for, in the bar's order. The detail lists the same names with the counts.
-export const NEED_SEGMENT_LABELS: Record<NeedCompositionSegmentKind, string> = {
-  own: "보유",
-  choiceBox: "선택 상자 사용",
-  universal: "만능 설계도로 대체",
-  shortage: "부족",
-};
+/** What each segment of a requirement stands for, in the bar's order. The detail lists the same names with the counts. */
+export function getNeedSegmentLabel(kind: NeedCompositionSegmentKind, language: SiteLanguage): string {
+  return messages[language][kind];
+}
 
 export const needSegmentFillClassName: Record<NeedCompositionSegmentKind, string> = {
   own: "bg-v2-fg/40",

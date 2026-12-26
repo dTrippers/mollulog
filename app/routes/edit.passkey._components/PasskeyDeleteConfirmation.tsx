@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Form, useNavigation } from "react-router";
 import { Button } from "~/components/v2/primitives/Button";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages } from "~/messages/account/passkey-delete-confirmation";
 
 // The delete button and its inline confirmation. The confirmation is a DELETE form of its own, so it sits outside the rename form.
 export function PasskeyDeleteConfirmation() {
@@ -9,6 +11,7 @@ export function PasskeyDeleteConfirmation() {
   const restoreTriggerFocusRef = useRef(false);
   const [confirming, setConfirming] = useState(false);
   const navigation = useNavigation();
+  const text = messages[useSiteLanguage()];
   // The form method stays set until the list has loaded, so the open confirmation cannot delete twice.
   const isSubmitting = navigation.formMethod !== undefined;
   const isDeleting = isSubmitting && navigation.formMethod?.toLowerCase() === "delete";
@@ -36,7 +39,7 @@ export function PasskeyDeleteConfirmation() {
         disabled={isSubmitting || confirming}
         onClick={() => setConfirming(true)}
       >
-        이 Passkey 삭제
+        {text.trigger}
       </Button>
       {confirming ? (
         <fieldset
@@ -44,15 +47,15 @@ export function PasskeyDeleteConfirmation() {
           tabIndex={-1}
           className="mt-v2-group-gap w-full space-y-4 rounded-md bg-v2-inset p-4"
         >
-          <legend className="sr-only">Passkey 삭제 확인</legend>
-          <p className="break-keep text-sm">정말 삭제할까요? 삭제된 Passkey는 복구할 수 없어요.</p>
+          <legend className="sr-only">{text.legend}</legend>
+          <p className="break-keep text-sm">{text.notice}</p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="text" disabled={isSubmitting} onClick={cancelConfirmation}>
-              취소
+              {text.cancel}
             </Button>
             <Form method="delete">
               <Button type="submit" variant="danger" disabled={isSubmitting}>
-                {isDeleting ? "삭제 중..." : "삭제"}
+                {isDeleting ? text.deleting : text.confirm}
               </Button>
             </Form>
           </div>

@@ -11,6 +11,14 @@ describe("ResourceCard image accessible name", () => {
     expect(markup).toContain('<img alt="아이템 이미지" src="/existing-resource.webp"');
   });
 
+  it("says which item has no image, or that an unnamed item has none", () => {
+    const named = renderToStaticMarkup(<ResourceCard imageUrl="" name="기존 아이템 이름" />);
+    const unnamed = renderToStaticMarkup(<ResourceCard imageUrl="" />);
+
+    expect(named).toContain('aria-label="기존 아이템 이름 이미지 없음"');
+    expect(unnamed).toContain('aria-label="아이템 이미지 없음"');
+  });
+
   it("allows road-puzzle callers to use the resource name as the image name", () => {
     const markup = renderToStaticMarkup(
       <ResourceCard

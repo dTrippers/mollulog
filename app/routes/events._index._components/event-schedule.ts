@@ -4,12 +4,6 @@ import type { EventListSchedule } from "~/views/events";
 
 const GL_TIME_ZONE = "Asia/Seoul";
 
-export const runTypeLabels: Record<RunType, string> = {
-  first: "개최",
-  rerun: "복각",
-  permanent: "상설",
-};
-
 // The rows of a card always follow this order, so the same run lines up across cards.
 export const scheduleOrder: RunType[] = ["first", "rerun", "permanent"];
 

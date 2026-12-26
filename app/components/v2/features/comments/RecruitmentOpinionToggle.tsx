@@ -1,3 +1,5 @@
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as commentMessages } from "~/messages/comments/comment";
 import { Switch } from "../../primitives/Switch";
 
 // The saved opinion setting as the filter panel shows it. The route owns the save (see
@@ -14,29 +16,32 @@ export type RecruitmentOpinionSettingView = {
 
 // 모집 결과 숨기기 switch for the filter panel.
 export function RecruitmentOpinionToggle({ id, setting }: { id: string; setting: RecruitmentOpinionSettingView }) {
+  const language = useSiteLanguage();
+  const t = commentMessages[language];
   return (
     <div className="space-y-1">
       <Switch
         id={id}
-        label="모집 결과 숨기기"
-        description="모집 결과에 대한 의견글을 숨겨요."
+        label={t.hideResults}
+        description={t.hideResultsDescription}
         checked={setting.value}
         disabled={setting.saving}
         onCheckedChange={setting.toggle}
       />
       {setting.saving ? (
         <p role="status" aria-live="polite" className="text-xs text-v2-fg-tertiary">
-          저장 중...
+          {t.saving}
         </p>
       ) : null}
       {!setting.saving && setting.saved ? (
         <p role="status" aria-live="polite" className="text-xs text-v2-success">
-          설정이 저장됐어요.
+          {t.saved}
         </p>
       ) : null}
       {setting.error ? (
         <p role="alert" className="text-xs text-v2-danger">
-          {setting.error}
+          {/* The server writes its reason in Korean. */}
+          {language === "ko" ? setting.error : t.saveFailed}
         </p>
       ) : null}
     </div>

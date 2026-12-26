@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { StudentFavoriteGift } from "~/domain/relationship-gifts";
 
 type StudentItemsResponse = { uid: string; name: string; favoriteItems: StudentFavoriteGift[] };
@@ -16,12 +17,14 @@ function isStudentItemsResponse(value: unknown, uid: string): value is StudentIt
 export function useRelationshipStudentItems(uid: string) {
   const [state, setState] = useState<LoadState | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const language = useSiteLanguage();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter intentionally reissues the same student request.
   useEffect(() => {
     const controller = new AbortController();
     setState({ uid, status: "loading" });
-    void fetch(`/api/students/${encodeURIComponent(uid)}/items`, { signal: controller.signal })
+    const query = language === "en" ? "?language=en" : "";
+    void fetch(`/api/students/${encodeURIComponent(uid)}/items${query}`, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error("Student gift request failed");
         return response.json() as Promise<unknown>;
@@ -34,7 +37,7 @@ export function useRelationshipStudentItems(uid: string) {
         if (!controller.signal.aborted) setState({ uid, status: "error" });
       });
     return () => controller.abort();
-  }, [uid, retryKey]);
+  }, [uid, retryKey, language]);
 
   const retry = useCallback(() => setRetryKey((key) => key + 1), []);
   const currentState = state?.uid === uid ? state : { uid, status: "loading" as const };

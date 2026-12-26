@@ -1,0 +1,49 @@
+{
+  "contact": {
+    "newInquiry": "New Inquiry",
+    "title": "Title",
+    "content": "Message",
+    "privacy": "We use what you submit only for purposes such as improving the service, and delete personal information as soon as that purpose is met.",
+    "submitting": "Submitting...",
+    "submit": "Submit",
+    "empty": "You haven't sent any inquiries yet.",
+    "replyNotifications": "Reply Notifications",
+    "replyHeading": "Reply or Ask a Follow-Up",
+    "replyPlaceholder": "Write anything else you'd like to tell us",
+    "replying": "Posting...",
+    "reply": "Post reply",
+    "home": "Back to home",
+    "backToContact": "Back to Feedback & Contact",
+    "refresh": "Refresh",
+    "notFound": "We couldn't find that inquiry.",
+    "status": {
+      "waiting": "Awaiting Reply",
+      "in_progress": "In Progress",
+      "resolved": "Answered"
+    },
+    "inquiry": "Your Inquiry",
+    "thread": "Conversation",
+    "replyCount": "{count} {count, plural, one {reply} other {replies}}",
+    "noReplies": "No replies yet.",
+    "answer": "Reply",
+    "mine": "You"
+  },
+  "list": {
+    "title": "Feedback & Contact",
+    "metaDescription": "Suggest content or features, report bugs, send inquiries and check replies.",
+    "description": "Share ideas to improve the service, request new features, or report problems you've found.",
+    "titleRequired": "Enter a title.",
+    "contentRequired": "Enter a message.",
+    "signInRequired": "Please sign in to send an inquiry.",
+    "mailAlternative": "If you don't have an account, you can also contact us by email.",
+    "history": "My Inquiries",
+    "historyShort": "Inquiries"
+  },
+  "detail": {
+    "contact": "Feedback & Contact",
+    "detail": "Inquiry",
+    "description": "Check the status and replies of your inquiry \"{title}\".",
+    "genericDescription": "Check the status and replies of your inquiry.",
+    "contentRequired": "Enter a message."
+  }
+}

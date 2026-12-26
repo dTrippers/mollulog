@@ -5,9 +5,12 @@ import { Await, Outlet, redirect, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { AsideLinks, LinkTarget, MobileActionBar, PageAside, PageHeader, V2Page } from "~/components/v2/layout";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getLogger } from "~/lib/observability.server";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
-import { socialMeta } from "~/lib/seo";
+import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/growth-planner/page";
 import { loadDeferredGrowthPlannerData } from "./utils.growth._components/growth-data.server";
 import { mergeGrowthStudentUpdate } from "./utils.growth._components/growth-student-update";
 import type {
@@ -16,14 +19,23 @@ import type {
   GrowthStudent,
 } from "./utils.growth._components/types";
 import { getGrowthPlannerPageLinks } from "./utils.resources._components/resource-page-links";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
-export const meta: MetaFunction = ({ location }) => {
-  const title = "학생 성장 플래너 | 몰루로그";
-  const description = "<블루 아카이브> 학생들의 현재 성장 상태와 목표를 입력하고 필요한 재화량을 계산해보세요.";
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const t = messages[language];
+  const title = `${t.title} | ${SITE_NAMES[language]}`;
   return [
     { title },
-    { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    { name: "description", content: t.metaDescription },
+    // The Korean card has always carried the site name in its title.
+    ...socialMeta({
+      title: language === "ko" ? title : t.title,
+      description: t.metaDescription,
+      pathname: location.pathname,
+      language,
+    }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
@@ -57,7 +69,8 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     return redirect("/unauthorized");
   }
 
-  return loadDeferredGrowthPlannerData(env, currentUser.id, { logger });
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  return loadDeferredGrowthPlannerData(env, currentUser.id, { logger, language });
 };
 
 function GrowthResourceRequirementsSync({
@@ -78,7 +91,8 @@ export default function GrowthLayout() {
   const loaderData = useLoaderData<typeof loader>();
 
   const [managedStudents, setManagedStudents] = useState(loaderData.managedStudents);
-  const managedStudentListKey = loaderData.managedStudents.map((student) => student.uid).join(":");
+  // The names are part of the list, so reading them again after a failure replaces "Name unavailable".
+  const managedStudentListKey = loaderData.managedStudents.map((student) => `${student.uid}=${student.name}`).join(":");
   const syncedManagedStudentListKeyRef = useRef(managedStudentListKey);
   const managedStudentPositionsKey = loaderData.managedStudents
     .map((student) => `${student.uid}=${student.plannerPosition ?? ""}`)
@@ -123,6 +137,8 @@ export default function GrowthLayout() {
     setManagedStudents((prev) =>
       prev.map((student) => ({
         ...student,
+        // These come from a new read of the whole planner, which reports its own failure.
+        namesUnavailable: undefined,
         resourceRequirements: resourceRequirements[student.uid] ?? student.resourceRequirements,
       })),
     );
@@ -139,7 +155,10 @@ export default function GrowthLayout() {
   }, []);
 
   const [stacked, setStacked] = useState(true);
-  const links = getGrowthPlannerPageLinks();
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const namesUnavailable = loaderData.namesUnavailable || managedStudents.some((student) => student.namesUnavailable);
+  const links = getGrowthPlannerPageLinks(language);
 
   const contextValue: GrowthLayoutContext = {
     managedStudents,
@@ -154,8 +173,8 @@ export default function GrowthLayout() {
   return (
     <V2Page width="full" onStackedChange={setStacked}>
       <PageHeader
-        title="학생 성장 플래너"
-        description="학생들의 현재 성장 상태와 목표를 입력하고 필요한 재화량을 계산해보세요."
+        title={t.title}
+        description={t.description}
         trailing={
           <div className="flex flex-wrap gap-2">
             {links.map(({ to, title, Icon }) => (
@@ -171,6 +190,7 @@ export default function GrowthLayout() {
         trailingInline
         trailingClassName="hidden @min-[48rem]/page-available:block @min-[96rem]/page-available:hidden"
       />
+      {namesUnavailable ? <NamesUnavailableNotice className="mb-4" /> : null}
       <Suspense fallback={null}>
         <Await resolve={loaderData.resourceRequirements}>
           {(resourceRequirements) => (

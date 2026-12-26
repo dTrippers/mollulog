@@ -325,6 +325,19 @@ describe("useRaidChartMyScore with a record", () => {
     expect(result.current.value).toBe("37,000,000");
   });
 
+  it("tells a session that ended apart from a rejected score", async () => {
+    respond = async () => jsonResponse(401, { ok: false, message: "로그인이 필요해요." });
+    const { result } = renderMyScore({ context: context() });
+    act(() => result.current.onChange("50000000"));
+    await advance(1000);
+    expect(result.current.status).toEqual({
+      kind: "failed",
+      message: "로그인이 필요해요.",
+      retryable: false,
+      signedOut: true,
+    });
+  });
+
   it("shows the server's message for a rejected score and offers a retry for a failed save", async () => {
     respond = async () => jsonResponse(400, { ok: false, message: "이 시즌에 없는 방어 타입의 점수예요." });
     const { result } = renderMyScore({ context: context() });

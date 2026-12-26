@@ -1,13 +1,18 @@
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ContentMedia } from "~/components/v2/features/futures/ContentMedia";
+import { ContentName } from "~/components/v2/features/futures/ContentName";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Dialog } from "~/components/v2/primitives/Dialog";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import type { ContentNameSegments } from "~/domain/english-content-name";
 import type { EventImage } from "~/domain/event-image";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/pickup-records/pickup-history-view";
 import PickupStudentList from "./PickupStudentList";
 import { DELETE_FAILED, formatCount, formatRate, getPickupTypeLabel, type PickupStudent } from "./pickup-record";
 
@@ -15,7 +20,7 @@ export type PickupHistoryViewProps = {
   username: string;
   uid: string;
   event: {
-    events: { uid: string; name: string }[];
+    events: { uid: string; name: string; nameSegments?: ContentNameSegments }[];
     // The BAQL event image of the record's first timeline entry (`timelineContentEventImage`).
     eventImage: EventImage | null;
     type: string;
@@ -42,12 +47,14 @@ export default function PickupHistoryView({
   comment,
   editable,
 }: PickupHistoryViewProps) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const tier3Students = recruitedStudents.filter(({ tier }) => tier === 3);
   const tier3ExchangedStudents = exchangedStudents.filter(({ tier }) => tier === 3);
   // The ★3 count is known but no student was recorded, so the list says it was not entered.
   const tier3StudentListMissing = stats.tier3Count > 0 && tier3Students.length === 0;
   const opinion = comment?.body.trim() ? comment.body : null;
-  const typeLabel = getPickupTypeLabel(event.type);
+  const typeLabel = getPickupTypeLabel(event.type, language);
 
   return (
     <article className="rounded-lg bg-v2-surface p-v2-block-p">
@@ -59,22 +66,22 @@ export default function PickupHistoryView({
         <div className="flex min-w-0 flex-col gap-v2-group-gap md:col-start-1">
           {tier3Students.length > 0 || tier3StudentListMissing ? (
             <PickupStudentList
-              title="모집한 ★3 학생"
+              title={text.tier3Students}
               students={tier3Students}
-              labelFor={({ pickup }) => (pickup ? "픽업" : undefined)}
-              emptyText="학생 목록 미입력"
+              labelFor={({ pickup }) => (pickup ? text.pickup : undefined)}
+              emptyText={text.studentListMissing}
             />
           ) : null}
           {tier3ExchangedStudents.length > 0 ? (
             <PickupStudentList
-              title="모집 포인트 교환 학생"
+              title={text.exchangedStudents}
               students={tier3ExchangedStudents}
-              labelFor={() => "교환"}
+              labelFor={() => text.exchange}
             />
           ) : null}
           {opinion ? (
             <p className="rounded-md bg-v2-inset px-3 py-2 text-sm whitespace-pre-line text-v2-fg-secondary">
-              {opinion}
+              <ForeignText>{opinion}</ForeignText>
             </p>
           ) : null}
         </div>
@@ -105,7 +112,7 @@ function PickupHeader({ event, typeLabel }: { event: PickupHistoryViewProps["eve
               to={`/events/${eventItem.uid}`}
               className="block whitespace-pre-line underline decoration-transparent hover:decoration-current v2-interaction-transition"
             >
-              {eventItem.name}
+              <ContentName name={eventItem.name} segments={eventItem.nameSegments} />
             </Link>
           ))}
         </h3>
@@ -143,10 +150,11 @@ function StatCell({
 // that count as "미입력" and leaves the ★3 figures out, since they have nothing to be compared with.
 function PickupStatBlock({ stats }: { stats: PickupHistoryViewProps["stats"] }) {
   const { totalTrial } = stats;
+  const text = messages[useSiteLanguage()];
   if (totalTrial === null) {
     return (
       <div className="overflow-hidden rounded-md bg-v2-inset">
-        <StatCell label="총 모집 횟수" value="미입력" />
+        <StatCell label={text.totalPulls} value={text.notEntered} />
       </div>
     );
   }
@@ -154,15 +162,15 @@ function PickupStatBlock({ stats }: { stats: PickupHistoryViewProps["stats"] }) 
   const hasRate = totalTrial > 0;
   return (
     <div className="grid grid-cols-3 divide-x divide-v2-divider overflow-hidden rounded-md bg-v2-inset md:grid-cols-1 md:divide-x-0 md:divide-y">
-      <StatCell label="총 모집 횟수" value={`${formatCount(totalTrial)}회`} />
+      <StatCell label={text.totalPulls} value={text.count({ value: formatCount(totalTrial) })} />
       <StatCell
-        label="★3 학생"
-        value={`${formatCount(stats.tier3Count)}회`}
+        label={text.tier3Stat}
+        value={text.count({ value: formatCount(stats.tier3Count) })}
         rate={hasRate ? formatRate(stats.tier3Count, totalTrial) : undefined}
       />
       <StatCell
-        label="픽업 학생"
-        value={`${formatCount(stats.pickupCount)}회`}
+        label={text.pickupStat}
+        value={text.count({ value: formatCount(stats.pickupCount) })}
         rate={hasRate ? formatRate(stats.pickupCount, totalTrial) : undefined}
       />
     </div>
@@ -170,6 +178,7 @@ function PickupStatBlock({ stats }: { stats: PickupHistoryViewProps["stats"] }) 
 }
 
 function PickupActions({ username, uid }: { username: string; uid: string }) {
+  const text = messages[useSiteLanguage()];
   const fetcher = useFetcher<{ error?: string }>();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const deleting = fetcher.state !== "idle";
@@ -184,14 +193,14 @@ function PickupActions({ username, uid }: { username: string; uid: string }) {
     <div className="mt-v2-group-gap flex flex-wrap items-center justify-end gap-2">
       {deleteFailed ? (
         <StatusNotice tone="danger" className="mr-auto">
-          모집 기록을 삭제하지 못했어요. 다시 시도해주세요.
+          {text.deleteFailed}
         </StatusNotice>
       ) : null}
       <Link
         to={`/@${username}/pickups/edit/${uid}`}
         className={v2ButtonClassName({ variant: "secondary", size: "sm", className: "min-w-14" })}
       >
-        편집
+        {text.edit}
       </Link>
       <Button
         variant="danger-subtle"
@@ -200,21 +209,14 @@ function PickupActions({ username, uid }: { username: string; uid: string }) {
         disabled={deleting}
         onClick={() => setConfirmOpen(true)}
       >
-        삭제
+        {text.delete}
       </Button>
-      <Dialog
-        open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        title="정말로 이 모집 기록을 삭제할까요?"
-        size="sm"
-      >
-        <p className="text-sm text-v2-fg-secondary">
-          남긴 의견도 함께 삭제돼요. 모집한 학생에 추가된 학생은 그대로 남아요.
-        </p>
+      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} title={text.deleteTitle} size="sm">
+        <p className="text-sm text-v2-fg-secondary">{text.deleteDescription}</p>
         <div className="flex justify-end gap-2">
-          <Button onClick={() => setConfirmOpen(false)}>취소</Button>
+          <Button onClick={() => setConfirmOpen(false)}>{text.cancel}</Button>
           <Button variant="danger" onClick={handleDelete}>
-            삭제
+            {text.delete}
           </Button>
         </div>
       </Dialog>

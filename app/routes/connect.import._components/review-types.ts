@@ -1,7 +1,10 @@
+import type { GameTextLanguage } from "~/lib/game-text";
 import type { ItemCatalogResource } from "~/models/item-catalog";
 
 export type SyncDraftDisplayMetadata = {
   label: string;
+  /** Set when the name is not in the language of the page. */
+  nameLang?: GameTextLanguage;
   item?: ItemCatalogResource;
   studentUid?: string;
   equipments?: string[];

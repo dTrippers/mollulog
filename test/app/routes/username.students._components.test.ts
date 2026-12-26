@@ -45,7 +45,9 @@ describe("student growth sharing", () => {
     >;
     share.mockResolvedValue(undefined);
 
-    await expect(shareStudentGrowthUrl("https://mollulog.test/@teacher/students?view=growth")).resolves.toBe("shared");
+    await expect(
+      shareStudentGrowthUrl("https://mollulog.test/@teacher/students?view=growth", "학생 성장 상태"),
+    ).resolves.toBe("shared");
     expect(share).toHaveBeenCalledWith({
       title: "학생 성장 상태",
       url: "https://mollulog.test/@teacher/students?view=growth",
@@ -57,7 +59,7 @@ describe("student growth sharing", () => {
     const clipboard = { writeText: jest.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined) };
     setNavigator({ clipboard });
 
-    await expect(shareStudentGrowthUrl("https://mollulog.test/growth")).resolves.toBe("copied");
+    await expect(shareStudentGrowthUrl("https://mollulog.test/growth", "학생 성장 상태")).resolves.toBe("copied");
     expect(clipboard.writeText).toHaveBeenCalledWith("https://mollulog.test/growth");
   });
 
@@ -67,7 +69,7 @@ describe("student growth sharing", () => {
     >;
     share.mockRejectedValue(Object.assign(new Error("cancelled"), { name: "AbortError" }));
 
-    await expect(shareStudentGrowthUrl("https://mollulog.test/growth")).resolves.toBe("cancelled");
+    await expect(shareStudentGrowthUrl("https://mollulog.test/growth", "학생 성장 상태")).resolves.toBe("cancelled");
     expect((navigator as unknown as TestNavigator).clipboard?.writeText).not.toHaveBeenCalled();
   });
 
@@ -89,7 +91,9 @@ describe("student growth sharing", () => {
       execCommand,
     });
 
-    await expect(shareStudentGrowthUrl("https://mollulog.test/growth")).rejects.toThrow("clipboard unavailable");
+    await expect(shareStudentGrowthUrl("https://mollulog.test/growth", "학생 성장 상태")).rejects.toThrow(
+      "clipboard unavailable",
+    );
     expect(share).toHaveBeenCalledTimes(1);
     expect(writeText).toHaveBeenCalledWith("https://mollulog.test/growth");
     expect(execCommand).toHaveBeenCalledWith("copy");

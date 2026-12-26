@@ -29,6 +29,7 @@ import {
   V2Page,
   type V2PanelRequest,
 } from "~/components/v2/layout";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useSignIn } from "~/contexts/SignInProvider";
 import {
   getSavedGiftPlanSnapshot,
@@ -44,12 +45,15 @@ import {
   isStaleStudentStateActionResult,
   isStaleStudentStateRequestError,
   STUDENT_STATE_STALE_CODE,
-  STUDENT_STATE_STALE_MESSAGE,
+  staleStudentStateMessage,
 } from "~/domain/student-state-errors";
 import { ActionValidationError } from "~/lib/action-errors";
 import { trackGoogleAnalyticsEvent, trackGoogleAnalyticsEventOncePerPage } from "~/lib/google-analytics-events.client";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
-import { canonicalLink, socialMeta } from "~/lib/seo";
+import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/relationship/page";
 import {
   getRelationshipLevels,
   getStudentStateWriteMode,
@@ -61,11 +65,13 @@ import { COMMON_FAVORITE_ITEM_UIDS, getAllStudentsFavoriteItems } from "~/models
 import { getAllStudents } from "~/models/student";
 import { formatVisibleName } from "~/models/student-name";
 import { getUserResourceInventoryMap } from "~/models/user-resource-inventory";
+import { loadEnglishResourceNaming, loadEnglishStudentNaming } from "~/views/planner-names";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 import {
   RELATIONSHIP_STUDENT_PATH,
   RelationshipAside,
-  RESOURCE_PLANNER_ITEM,
   getRelationshipScreens,
+  getResourcePlannerItem,
 } from "./utils.relationship._components/RelationshipShell";
 import {
   RELATIONSHIP_GIFT_PANEL_ID,
@@ -76,17 +82,23 @@ import type {
   AllFavoriteItemsLoad,
   RelationshipGiftCalculationMode,
   RelationshipGiftSaveRequest,
-  RelationshipSaveResult,
 } from "./utils.relationship._components/relationship-types";
 
-export const meta: MetaFunction = ({ location }) => {
-  const title = "인연 랭크 계산기 | 몰루로그";
-  const description = "블루 아카이브 학생들의 인연 랭크를 계산하고 관리해보세요";
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const t = messages[language];
+  const title = `${t.title} | ${SITE_NAMES[language]}`;
   return [
     { title },
-    { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
-    canonicalLink(location.pathname),
+    { name: "description", content: t.metaDescription },
+    // The Korean card has always carried the site name in its title.
+    ...socialMeta({
+      title: language === "ko" ? title : t.title,
+      description: t.metaDescription,
+      pathname: location.pathname,
+      language,
+    }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
@@ -113,6 +125,18 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const [allStudents, currentUser] = await Promise.all([getAllStudents(env, true), getActiveSensei(env, request)]);
   const writeMode = currentUser ? await getStudentStateWriteMode(env) : "legacy";
 
+  // The English page's student and gift names. A Korean page reads its names with the data itself.
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  let namesUnavailable = false;
+  const onNameError = (error: unknown) => {
+    namesUnavailable = true;
+    logger.error("Failed to load English relationship names", error);
+  };
+  const [studentNaming, resourceNaming] =
+    language === "en"
+      ? await Promise.all([loadEnglishStudentNaming(env, onNameError), loadEnglishResourceNaming(env, onNameError)])
+      : [null, null];
+
   let savedRelationships: Record<string, RelationshipLevel> = {};
   let ownedQuantities: Record<string, number> | null = null;
   if (currentUser) {
@@ -133,9 +157,10 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   // Merge students with their relationship levels (only for authenticated users)
   const studentsWithRelationships = allStudents.map((student) => {
     const savedLevel = savedRelationships[student.uid];
+    const koreanName = formatVisibleName(student.name);
     return {
       uid: student.uid,
-      name: formatVisibleName(student.name),
+      ...(studentNaming ? studentNaming(student.uid, [koreanName]) : { name: koreanName }),
       order: student.order,
       currentLevel: savedLevel?.currentLevel ?? null,
       currentExp: savedLevel?.currentExp ?? null,
@@ -153,21 +178,29 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const allStudentsFavoriteItems: Promise<AllFavoriteItemsLoad> = getAllStudentsFavoriteItems(env).then(
     (items) => ({
       status: "ready" as const,
-      items: items.map((item) => ({
-        ...item,
-        favoriteLevels: Object.fromEntries(
-          Object.entries(item.favoriteLevels).map(([level, favoriteLevel]) => [
-            level,
-            {
-              ...favoriteLevel,
-              students: favoriteLevel.students.map((student) => ({
-                ...student,
-                name: formatVisibleName(student.name),
-              })),
-            },
-          ]),
-        ),
-      })),
+      items: items.map((item) => {
+        const gift = resourceNaming?.({ uid: item.itemUid, type: "item", name: item.itemName });
+        return {
+          ...item,
+          ...(gift ? { itemName: gift.name } : {}),
+          ...(gift?.nameLanguage ? { itemNameLanguage: gift.nameLanguage } : {}),
+          favoriteLevels: Object.fromEntries(
+            Object.entries(item.favoriteLevels).map(([level, favoriteLevel]) => [
+              level,
+              {
+                ...favoriteLevel,
+                students: favoriteLevel.students.map((student) => {
+                  const koreanName = formatVisibleName(student.name);
+                  return {
+                    ...student,
+                    ...(studentNaming ? studentNaming(student.uid, [koreanName]) : { name: koreanName }),
+                  };
+                }),
+              },
+            ]),
+          ),
+        };
+      }),
     }),
     (error: unknown) => {
       logger.error("Failed to load relationship favorite items", error, { operation: "all_students_favorite_items" });
@@ -188,6 +221,7 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     writeMode,
     isAuthenticated: !!currentUser,
     ownedQuantities,
+    ...(namesUnavailable ? { namesUnavailable: true } : {}),
   };
 };
 
@@ -210,6 +244,8 @@ type Relationship = {
 type RelationshipStudentState = {
   uid: string;
   name: string;
+  nameLanguage?: GameTextLanguage;
+  searchNames?: string[];
   order: number;
   hasSavedState: boolean;
   currentLevel: number | null;
@@ -295,15 +331,14 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
   if (!currentUser) {
     return redirect("/unauthorized");
   }
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const t = messages[language];
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return data(
-      { success: false, code: "INVALID_INPUT", error: "요청 형식이 올바르지 않아요", retryable: false },
-      { status: 400 },
-    );
+    return data({ success: false, code: "INVALID_INPUT", error: t.invalidRequest, retryable: false }, { status: 400 });
   }
 
   try {
@@ -320,13 +355,13 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
           actionData.stateFormat !== "nullable"
         ) {
           return data(
-            { success: false, code: "INVALID_INPUT", error: "저장 형식이 올바르지 않아요", retryable: false },
+            { success: false, code: "INVALID_INPUT", error: t.invalidStateFormat, retryable: false },
             { status: 400 },
           );
         }
         if (typeof actionData.studentId !== "string" || actionData.studentId.trim() === "") {
           return data(
-            { success: false, code: "INVALID_INPUT", error: "학생 정보가 필요해요", retryable: false },
+            { success: false, code: "INVALID_INPUT", error: t.studentRequired, retryable: false },
             { status: 400 },
           );
         }
@@ -334,7 +369,8 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
           getRelationshipLevelValidationError(
             { currentLevel: actionData.currentLevel ?? null, targetLevel: actionData.targetLevel ?? null },
             actionData.stateFormat === "nullable",
-          ) ?? (actionData.items == null ? null : getRelationshipGiftPlanValidationError(actionData.items));
+            language,
+          ) ?? (actionData.items == null ? null : getRelationshipGiftPlanValidationError(actionData.items, language));
         if (validationError) {
           return data(
             { success: false, code: "INVALID_INPUT", error: validationError, retryable: false },
@@ -363,10 +399,11 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       return data({ success: false, code: STUDENT_STATE_STALE_CODE }, { status: 409 });
     }
     if (error instanceof ActionValidationError) {
-      return data({ success: false, code: "INVALID_INPUT", error: error.message, retryable: false }, { status: 400 });
+      const message = language === "ko" ? error.message : t.rejectedInput;
+      return data({ success: false, code: "INVALID_INPUT", error: message, retryable: false }, { status: 400 });
     }
     logger.error("Relationship level save failed", error, { userId: currentUser.id });
-    return data({ success: false, code: "SAVE_FAILED", error: "저장하지 못했어요", retryable: true }, { status: 500 });
+    return data({ success: false, code: "SAVE_FAILED", error: t.saveFailed, retryable: true }, { status: 500 });
   }
 
   return { success: true };
@@ -378,13 +415,14 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
 // failure answers do: React Router then reads no loader again, and without a connection that read would fail and replace
 // the page with the error screen. A real answer that is an error response or a redirect is not a lost connection and goes
 // on as it was.
-export const clientAction = async ({ serverAction }: ClientActionFunctionArgs) => {
+export const clientAction = async ({ request, serverAction }: ClientActionFunctionArgs) => {
   try {
     return await serverAction();
   } catch (error) {
     if (error instanceof Response || isRouteErrorResponse(error)) throw error;
+    const { language } = parseSiteAddress(new URL(request.url).pathname);
     return data(
-      { success: false as const, code: "SAVE_FAILED", error: "저장하지 못했어요", retryable: true },
+      { success: false as const, code: "SAVE_FAILED", error: messages[language].saveFailed, retryable: true },
       { status: 503 },
     );
   }
@@ -401,7 +439,10 @@ export default function RelationshipUtil() {
     isAuthenticated,
     ownedQuantities,
     writeMode: loadedWriteMode,
+    namesUnavailable,
   } = useLoaderData<typeof loader>();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [writeMode] = useState(loadedWriteMode);
   const [emptyRelationship] = useState<Relationship>(() =>
     writeMode === "nullable"
@@ -429,7 +470,7 @@ export default function RelationshipUtil() {
   const studentListKey = students
     .map(
       (student) =>
-        `${student.uid}:${student.currentLevel ?? ""}:${student.currentExp ?? ""}:${student.targetLevel ?? ""}:${JSON.stringify(student.items)}`,
+        `${student.uid}:${student.name}:${student.currentLevel ?? ""}:${student.currentExp ?? ""}:${student.targetLevel ?? ""}:${JSON.stringify(student.items)}`,
     )
     .join("|");
   const syncedStudentListKeyRef = useRef(studentListKey);
@@ -542,9 +583,10 @@ export default function RelationshipUtil() {
           targetLevel: relationship.targetLevel,
         },
         writeMode === "nullable",
+        language,
       );
     },
-    [writeMode],
+    [writeMode, language],
   );
 
   const handleSavedGiftPlans = useCallback(
@@ -714,7 +756,7 @@ export default function RelationshipUtil() {
     if (isStaleStudentStateActionResult(result)) {
       staleWriteBlockedRef.current = true;
       setStaleWriteBlocked(true);
-      setSaveError(STUDENT_STATE_STALE_MESSAGE);
+      setSaveError(staleStudentStateMessage(language));
       setSaveSuccess(false);
       setRetryAvailable(false);
       setSavePending(false);
@@ -754,7 +796,7 @@ export default function RelationshipUtil() {
         : failedDelete
           ? { kind: "delete", studentUid: failedDelete }
           : null;
-      setSaveError("error" in result && typeof result.error === "string" ? result.error : "저장하지 못했어요");
+      setSaveError("error" in result && typeof result.error === "string" ? result.error : t.saveFailed);
       setSaveSuccess(false);
       setRetryAvailable(retryOperationRef.current !== null && "retryable" in result && result.retryable === true);
       setSavePending(false);
@@ -838,7 +880,15 @@ export default function RelationshipUtil() {
       );
     }
     pumpSavesRef.current();
-  }, [saveFetcher.state, saveFetcher.data, emptyRelationship, handleSavedGiftPlans, updateManagedStudents]);
+  }, [
+    saveFetcher.state,
+    saveFetcher.data,
+    emptyRelationship,
+    handleSavedGiftPlans,
+    updateManagedStudents,
+    language,
+    t,
+  ]);
 
   const updateCurrentRelationship: Dispatch<SetStateAction<Relationship>> = useCallback(
     (nextValue) => {
@@ -1006,7 +1056,7 @@ export default function RelationshipUtil() {
       showSignIn();
       return;
     }
-    if (!window.confirm("선택한 학생의 저장된 인연 랭크 정보를 초기화할까요?")) {
+    if (!window.confirm(t.resetConfirm)) {
       return;
     }
     if (saveTimerRef.current) {
@@ -1052,7 +1102,7 @@ export default function RelationshipUtil() {
     panelRequestCounterRef.current += 1;
     setPanelCloseRequest(panelRequestCounterRef.current);
   }, []);
-  const screens = getRelationshipScreens(isItemScreen);
+  const screens = getRelationshipScreens(isItemScreen, language);
   const canReset =
     selectedStudent !== null &&
     (selectedStudent.hasSavedState || !relationshipEquals(currentRelationship, savedRelationship));
@@ -1065,10 +1115,8 @@ export default function RelationshipUtil() {
       onPanelCloseRequestHandled={() => setPanelCloseRequest(null)}
       onStackedChange={setStacked}
     >
-      <PageHeader
-        title="인연 랭크 계산기"
-        description="학생들의 목표 인연 랭크까지 필요한 선물 개수를 계산할 수 있어요."
-      />
+      <PageHeader title={t.title} description={t.description} />
+      {namesUnavailable ? <NamesUnavailableNotice className="mb-4" /> : null}
       <ScreenNavigationFocusScope>
         <ScreenNavigationToolbar items={screens} />
         {isItemScreen ? (
@@ -1089,7 +1137,7 @@ export default function RelationshipUtil() {
         ) : (
           <>
             <RelationshipAside screens={screens}>
-              <PanelSheet panelId={STUDENT_PANEL_ID} title="학생 찾기" Icon={UserIcon} defaultExpanded>
+              <PanelSheet panelId={STUDENT_PANEL_ID} title={t.findStudent} Icon={UserIcon} defaultExpanded>
                 <RelationshipStudentPicker
                   students={managedStudents}
                   selectedStudentUid={selectedStudentUid}
@@ -1127,9 +1175,7 @@ export default function RelationshipUtil() {
                 />
               ) : stacked ? (
                 <div className="rounded-lg bg-v2-surface p-v2-block-p">
-                  <p className="mb-3 text-sm text-v2-fg-secondary">
-                    저장된 학생을 고르거나 이름으로 검색하면 계산을 시작할 수 있어요.
-                  </p>
+                  <p className="mb-3 text-sm text-v2-fg-secondary">{t.startBySearching}</p>
                   <RelationshipStudentPicker
                     students={managedStudents}
                     selectedStudentUid={selectedStudentUid}
@@ -1140,16 +1186,14 @@ export default function RelationshipUtil() {
                 </div>
               ) : (
                 <div className="py-8">
-                  <p className="text-sm font-semibold text-v2-fg">학생을 선택해 주세요</p>
-                  <p className="mt-1 text-sm text-v2-fg-secondary">
-                    학생 찾기에서 저장된 학생을 고르거나 이름으로 검색하면 계산을 시작할 수 있어요.
-                  </p>
+                  <p className="text-sm font-semibold text-v2-fg">{t.chooseStudent}</p>
+                  <p className="mt-1 text-sm text-v2-fg-secondary">{t.startFromFinder}</p>
                 </div>
               )}
             </PageMain>
             <MobileActionBar
-              links={[{ ...RESOURCE_PLANNER_ITEM, shortTitle: "재화 플래너" }]}
-              panels={[{ panelId: STUDENT_PANEL_ID, title: "학생 찾기", shortTitle: "학생", Icon: UserIcon }]}
+              links={[{ ...getResourcePlannerItem(language), shortTitle: t.resourcePlannerShort }]}
+              panels={[{ panelId: STUDENT_PANEL_ID, title: t.findStudent, shortTitle: t.studentShort, Icon: UserIcon }]}
             />
           </>
         )}

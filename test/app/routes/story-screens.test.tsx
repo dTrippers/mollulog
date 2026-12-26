@@ -143,7 +143,10 @@ describe("main story screen", () => {
   it("reads the parts with their Korean-server release dates, and fails without throwing", async () => {
     const env = {} as Env;
     const ctx = {} as ExecutionContext;
-    const args = { context: { cloudflare: { env, ctx } } } as unknown as LoaderFunctionArgs;
+    const args = {
+      context: { cloudflare: { env, ctx } },
+      request: new Request("https://mollulog.net/story/main"),
+    } as unknown as LoaderFunctionArgs;
 
     jest.mocked(getKoreanMainStories).mockResolvedValue(volumes);
     await expect(mainStoryLoader(args)).resolves.toMatchObject({ status: "loaded", mainStories: volumes });

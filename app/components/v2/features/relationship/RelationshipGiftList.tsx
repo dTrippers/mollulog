@@ -1,5 +1,7 @@
 import type { AllStudentsFavoriteItems } from "~/models/resource";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/relationship/relationship-gift-list";
 import { v2FocusRing } from "../../layout/styles";
 import { ResourceThumb } from "../resources/ResourceThumb";
 
@@ -22,6 +24,7 @@ export function RelationshipGiftList({
   onSelect: (itemUid: string) => void;
   className?: string;
 }) {
+  const t = messages[useSiteLanguage()];
   return (
     <ul className={cn("grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-x-1 gap-y-2", className)}>
       {items.map((item) => {
@@ -34,10 +37,13 @@ export function RelationshipGiftList({
             <button
               type="button"
               aria-pressed={selected}
-              aria-label={`${item.itemName}, 희귀도 ${item.itemRarity}${
-                ownedQuantities !== null ? `, 필요 ${required}, 보유 ${owned}${insufficient ? ", 부족" : ""}` : ""
+              aria-label={`${t.label({ name: item.itemName, rarity: item.itemRarity })}${
+                ownedQuantities !== null
+                  ? `${t.quantities({ required, owned })}${insufficient ? t.shortSuffix : ""}`
+                  : ""
               }`}
               title={item.itemName}
+              lang={item.itemNameLanguage}
               onClick={() => onSelect(item.itemUid)}
               className={cn(
                 "flex w-full min-w-0 cursor-pointer flex-col items-center gap-1 rounded-md px-0.5 py-1.5 text-center v2-interaction-transition",
@@ -49,18 +55,18 @@ export function RelationshipGiftList({
               {ownedQuantities !== null ? (
                 <span className="grid w-full min-w-0 gap-0.5 text-xs leading-tight tabular-nums text-v2-fg-secondary">
                   <span className="flex min-w-0 items-baseline justify-between gap-x-1">
-                    <span>필요</span>
+                    <span>{t.required}</span>
                     <span className="min-w-0 text-right [overflow-wrap:anywhere]">{formatNumber(required)}</span>
                   </span>
                   <span className="flex min-w-0 items-baseline justify-between gap-x-1">
-                    <span>보유</span>
+                    <span>{t.owned}</span>
                     <span
                       className={cn("min-w-0 text-right [overflow-wrap:anywhere]", insufficient && "text-v2-danger")}
                     >
                       {formatNumber(owned)}
                     </span>
                   </span>
-                  {insufficient ? <span className="text-center font-semibold text-v2-danger">부족</span> : null}
+                  {insufficient ? <span className="text-center font-semibold text-v2-danger">{t.short}</span> : null}
                 </span>
               ) : null}
             </button>

@@ -11,7 +11,8 @@ import {
   updateStudentGiftPlanQuantity,
 } from "~/domain/relationship-gift-plan";
 import { getRelationshipGiftQuantityBreakdown } from "~/domain/relationship-gifts";
-import { isStaleStudentStateActionResult, STUDENT_STATE_STALE_MESSAGE } from "~/domain/student-state-errors";
+import { isStaleStudentStateActionResult, staleStudentStateMessage } from "~/domain/student-state-errors";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   RelationshipGiftDetails,
   type RelationshipGiftSaveStatus,
@@ -22,9 +23,10 @@ import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb"
 import { MobileActionBar, PageMain, PanelSheet, type ScreenTabItem } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
+import { messages } from "~/messages/relationship/relationship-gift-screen";
 import type { AllStudentsFavoriteItems } from "~/models/resource";
 import type { AllFavoriteItemsLoad, RelationshipGiftSaveRequest } from "./relationship-types";
-import { RelationshipAside, RESOURCE_PLANNER_ITEM } from "./RelationshipShell";
+import { getResourcePlannerItem, RelationshipAside } from "./RelationshipShell";
 
 export const RELATIONSHIP_GIFT_PANEL_ID = "relationship-gifts";
 
@@ -32,10 +34,12 @@ type GiftSaveTarget = { itemUid: string; favoriteLevel: number; studentUids: str
 const giftSaveKey = (itemUid: string, favoriteLevel: number) => `${itemUid}:${favoriteLevel}`;
 
 function GiftMobileActionBar() {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
     <MobileActionBar
-      links={[{ ...RESOURCE_PLANNER_ITEM, shortTitle: "재화 플래너" }]}
-      panels={[{ panelId: RELATIONSHIP_GIFT_PANEL_ID, title: "선물 목록", shortTitle: "선물", Icon: GiftIcon }]}
+      links={[{ ...getResourcePlannerItem(language), shortTitle: t.resourcePlannerShort }]}
+      panels={[{ panelId: RELATIONSHIP_GIFT_PANEL_ID, title: t.giftList, shortTitle: t.giftShort, Icon: GiftIcon }]}
     />
   );
 }
@@ -69,6 +73,8 @@ export function RelationshipGiftScreen({
   onClosePanel: () => void;
 }) {
   const revalidator = useRevalidator();
+  const language = useSiteLanguage();
+  const t = messages[language];
   // Only failed-load recovery resets Await; ordinary save revalidation retains the editor.
   const awaitKeyRef = useRef({ items, key: 0 });
   const retryRequestedRef = useRef(false);
@@ -164,11 +170,11 @@ export function RelationshipGiftScreen({
           if (result === null) {
             setSaveStatus(key, null);
           } else if (isStaleStudentStateActionResult(result)) {
-            setSaveStatus(key, { phase: "failed", message: STUDENT_STATE_STALE_MESSAGE, retryable: false });
+            setSaveStatus(key, { phase: "failed", message: staleStudentStateMessage(language), retryable: false });
           } else if (!result.success) {
             setSaveStatus(key, {
               phase: "failed",
-              message: result.error ?? "저장하지 못했어요",
+              message: result.error ?? t.saveFailed,
               retryable: result.retryable === true,
             });
           } else {
@@ -184,7 +190,7 @@ export function RelationshipGiftScreen({
         },
       });
     },
-    [onSaveGiftPlans, revalidator, setSaveStatus],
+    [onSaveGiftPlans, revalidator, setSaveStatus, language, t],
   );
   const retryGiftSave = useCallback(
     (itemUid: string, favoriteLevel: number) => {
@@ -208,7 +214,7 @@ export function RelationshipGiftScreen({
     return (
       <>
         <RelationshipAside screens={screens}>
-          <PanelSheet panelId={RELATIONSHIP_GIFT_PANEL_ID} title="선물 목록" Icon={GiftIcon} defaultExpanded>
+          <PanelSheet panelId={RELATIONSHIP_GIFT_PANEL_ID} title={t.giftList} Icon={GiftIcon} defaultExpanded>
             <div className="@min-[48rem]/page-available:max-h-[28rem] @min-[48rem]/page-available:overflow-y-auto">
               {giftList}
             </div>
@@ -221,12 +227,18 @@ export function RelationshipGiftScreen({
                 <ResourceThumb
                   itemUid={selectedItem.itemUid}
                   name={selectedItem.itemName}
+                  nameLanguage={selectedItem.itemNameLanguage}
                   rarity={selectedItem.itemRarity}
                   size="md"
                 />
-                <h2 className="min-w-0 flex-1 truncate text-lg font-semibold text-v2-fg">{selectedItem.itemName}</h2>
+                <h2
+                  className="min-w-0 flex-1 truncate text-lg font-semibold text-v2-fg"
+                  lang={selectedItem.itemNameLanguage}
+                >
+                  {selectedItem.itemName}
+                </h2>
                 <Button onClick={onChooseAnotherGift} className="v2-stacked-only shrink-0">
-                  다른 선물
+                  {t.anotherGift}
                 </Button>
               </header>
               <RelationshipGiftDetails
@@ -257,15 +269,13 @@ export function RelationshipGiftScreen({
             </div>
           ) : stacked ? (
             <div className="rounded-lg bg-v2-surface p-v2-block-p">
-              <p className="mb-3 text-sm text-v2-fg-secondary">
-                선물을 선호하는 학생을 확인하고 필요한 개수를 계산할 수 있어요
-              </p>
+              <p className="mb-3 text-sm text-v2-fg-secondary">{t.intro}</p>
               {giftList}
             </div>
           ) : (
             <div className="py-8">
-              <p className="text-sm font-semibold text-v2-fg">선물을 선택해 주세요</p>
-              <p className="mt-1 text-sm text-v2-fg-secondary">선호 학생과 입력 수량을 여기에서 확인할 수 있어요.</p>
+              <p className="text-sm font-semibold text-v2-fg">{t.chooseGift}</p>
+              <p className="mt-1 text-sm text-v2-fg-secondary">{t.chooseGiftDescription}</p>
             </div>
           )}
         </PageMain>
@@ -294,11 +304,12 @@ export function RelationshipGiftScreen({
 }
 
 function GiftScreenLoading({ screens }: { screens: ScreenTabItem[] }) {
+  const t = messages[useSiteLanguage()];
   return (
     <>
       <RelationshipAside screens={screens}>
-        <PanelSheet panelId={RELATIONSHIP_GIFT_PANEL_ID} title="선물 목록" Icon={GiftIcon} defaultExpanded>
-          <section aria-label="선물 목록 불러오는 중" className="grid grid-cols-3 gap-2">
+        <PanelSheet panelId={RELATIONSHIP_GIFT_PANEL_ID} title={t.giftList} Icon={GiftIcon} defaultExpanded>
+          <section aria-label={t.loadingGifts} className="grid grid-cols-3 gap-2">
             {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => (
               <Skeleton key={slot} className="size-14" />
             ))}
@@ -306,7 +317,7 @@ function GiftScreenLoading({ screens }: { screens: ScreenTabItem[] }) {
         </PanelSheet>
       </RelationshipAside>
       <PageMain>
-        <section aria-label="선물 정보 불러오는 중" className="@container rounded-lg bg-v2-surface p-v2-block-p">
+        <section aria-label={t.loadingGiftData} className="@container rounded-lg bg-v2-surface p-v2-block-p">
           <div className="grid grid-cols-4 gap-2 @min-[40rem]:grid-cols-8">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((slot) => (
               <Skeleton key={slot} className="aspect-square" />
@@ -320,11 +331,12 @@ function GiftScreenLoading({ screens }: { screens: ScreenTabItem[] }) {
 }
 
 function GiftScreenFailure({ screens, onRetry }: { screens: ScreenTabItem[]; onRetry: () => void }) {
+  const t = messages[useSiteLanguage()];
   return (
     <>
       <RelationshipAside screens={screens}>
-        <PanelSheet panelId={RELATIONSHIP_GIFT_PANEL_ID} title="선물 목록" Icon={GiftIcon} defaultExpanded>
-          <p className="text-sm text-v2-fg-secondary">선물 정보를 불러오지 못했어요.</p>
+        <PanelSheet panelId={RELATIONSHIP_GIFT_PANEL_ID} title={t.giftList} Icon={GiftIcon} defaultExpanded>
+          <p className="text-sm text-v2-fg-secondary">{t.failed}</p>
         </PanelSheet>
       </RelationshipAside>
       <PageMain>
@@ -332,8 +344,8 @@ function GiftScreenFailure({ screens, onRetry }: { screens: ScreenTabItem[]; onR
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-v2-surface p-v2-block-p"
         >
-          <p className="text-sm text-v2-fg-secondary">선물 정보를 불러오지 못했어요.</p>
-          <Button onClick={onRetry}>다시 시도</Button>
+          <p className="text-sm text-v2-fg-secondary">{t.failed}</p>
+          <Button onClick={onRetry}>{t.retry}</Button>
         </div>
       </PageMain>
       <GiftMobileActionBar />

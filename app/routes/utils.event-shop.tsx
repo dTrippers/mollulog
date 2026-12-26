@@ -1,9 +1,11 @@
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { redirect } from "react-router";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getEventShopDestinationPath, selectEventShopDestination } from "~/domain/event-shop-destination";
 import { nowUtcIso } from "~/lib/date-time";
-import { socialMeta } from "~/lib/seo";
+import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { messages } from "~/messages/event-shop/page";
 import { getShopAvailableEvents } from "~/models/event-content";
 import { EventShopEmptyState } from "./utils.event-shop._components/EventShopEmptyState";
 
@@ -19,15 +21,21 @@ export const loader = async ({ context }: LoaderFunctionArgs) => {
 };
 
 // Reached only when no event shop is open or upcoming; otherwise the loader redirects to that event's shop.
-export const meta: MetaFunction = ({ location }) => {
-  const title = "이벤트 상점 계산기";
-  return [{ title: `${title} | 몰루로그` }, ...socialMeta({ title, pathname: location.pathname })];
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const { title } = messages[language];
+  return [
+    { title: `${title} | ${SITE_NAMES[language]}` },
+    ...socialMeta({ title, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
+  ];
 };
 
 export default function EventShopUtility() {
+  const { title } = messages[useSiteLanguage()];
   return (
     <V2Page width="reading">
-      <PageHeader title="이벤트 상점 계산기" titleHidden />
+      <PageHeader title={title} titleHidden />
       <PageMain>
         <EventShopEmptyState />
       </PageMain>

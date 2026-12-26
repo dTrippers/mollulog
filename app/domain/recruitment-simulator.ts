@@ -1,15 +1,15 @@
-import type {
-  Attack,
-  Defense,
-  RecruitmentTypeEnum,
-  StudentAcquisitionType,
-} from "~/graphql/graphql";
+import type { Attack, Defense, RecruitmentTypeEnum, StudentAcquisitionType } from "~/graphql/graphql";
+import type { GameTextLanguage } from "~/lib/game-text";
 import type { Role } from "~/models/content.d";
 import type { RecruitmentPoolStudent as BaqlRecruitmentPoolStudent, ShownRecruitmentGroup } from "~/models/recruitment";
 
 export type SimulationStudent = {
   uid: string;
   name: string;
+  /** The language of the name, when it is not the language of the page. */
+  nameLanguage?: GameTextLanguage;
+  /** Other names the student is found by, on the English site. */
+  searchNames?: string[];
   initialTier: number;
   attackType: Attack;
   defenseType: Defense;

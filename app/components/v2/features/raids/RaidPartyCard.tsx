@@ -2,8 +2,10 @@ import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { MinusCircleIcon, PlusCircleIcon } from "@heroicons/react/24/outline";
 import { type ElementType, type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { PartySlotView } from "~/domain/raid-party";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raids/raid-party-card";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { useV2Page } from "../../layout/V2Page";
 import { EmptyPartySlot } from "../raid-records/PartySlotGroups";
@@ -51,6 +53,8 @@ function PartySlot({
   reserveTierLine: boolean;
 }) {
   const { stacked } = useV2Page();
+  const language = useSiteLanguage();
+  const text = messages[language];
   const anchorRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -58,14 +62,16 @@ function PartySlot({
     // An empty slot is a list item of its own; the grid aligns it to the top beside portraits with a growth line.
     return <EmptyPartySlot className="min-w-0 self-start" square />;
   }
-  const { name, variant } = splitVisibleStudentName(slot.name ?? "알 수 없는 학생");
+  const fullName = slot.name || text.unknownStudent;
+  const { name, variant } = splitVisibleStudentName(fullName);
+  const nameLanguage = slot.name ? slot.nameLanguage : undefined;
   const actions = getActions?.(slot) ?? [];
   const accessibleName = [
-    slot.name ?? "알 수 없는 학생",
-    slot.tier ? tierMeaning(slot.tier) : null,
-    slot.startingSkillOrder != null ? `시작 스킬 ${slot.startingSkillOrder}번` : null,
-    slot.isAssist ? "조력자" : null,
-    slot.unrecruited ? "미모집" : null,
+    fullName,
+    slot.tier ? tierMeaning(slot.tier, language) : null,
+    slot.startingSkillOrder != null ? text.startingSkill({ order: slot.startingSkillOrder }) : null,
+    slot.isAssist ? text.assist : null,
+    slot.unrecruited ? text.unrecruited : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -77,6 +83,7 @@ function PartySlot({
           studentUid={slot.uid}
           name={name}
           variant={variant}
+          nameLanguage={nameLanguage}
           fluid
           square
           showCaption={false}
@@ -103,6 +110,7 @@ function PartySlot({
         anchorRef={anchorRef}
         name={name}
         variant={variant}
+        nameLanguage={nameLanguage}
         attackType={slot.attackType}
         defenseType={slot.defenseType}
         role={slot.role}
@@ -190,6 +198,7 @@ export function RaidPartyCard({
   getStudentActions?: (slot: PartySlotView) => RaidPartyStudentAction[];
   className?: string;
 }) {
+  const text = messages[useSiteLanguage()];
   return (
     <article className={cn("@container flex min-w-0 flex-col gap-3 rounded-lg bg-v2-surface p-v2-block-p", className)}>
       <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
@@ -206,14 +215,18 @@ export function RaidPartyCard({
                 <span aria-hidden="true" className="text-xs font-semibold text-v2-fg-tertiary tabular-nums">
                   {index + 1}
                 </span>
-                <RaidPartySlots slots={slots} label={`${index + 1}파티`} getActions={getStudentActions} />
+                <RaidPartySlots
+                  slots={slots}
+                  label={text.party({ number: index + 1 })}
+                  getActions={getStudentActions}
+                />
               </div>
             ) : (
               <RaidPartySlots
                 // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
                 key={index}
                 slots={slots}
-                label={`${index + 1}파티`}
+                label={text.party({ number: index + 1 })}
                 getActions={getStudentActions}
               />
             ),

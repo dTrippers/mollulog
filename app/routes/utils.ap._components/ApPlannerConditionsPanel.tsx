@@ -4,6 +4,9 @@ import { PanelActionRow, PanelBody } from "~/components/primitives";
 import { calculateDailyApChargePyroxene } from "~/domain/pyroxene-sources";
 import type { PyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { NUMBER_LOCALES } from "~/lib/site-language";
+import { messages } from "~/messages/ap-planner/ap-planner-conditions-panel";
 
 type Props = {
   state: ApPlannerState;
@@ -12,58 +15,72 @@ type Props = {
 };
 
 export default function ApPlannerConditionsPanel({ state, options, apPackageSummary }: Props) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const formatNumber = (value: number) => value.toLocaleString(NUMBER_LOCALES[language]);
   const tacticalApShopCount = state.tacticalApShopCount ?? 0;
   const cafeSummary =
     state.cafeRank === null
-      ? "입력해주세요"
-      : `랭크 ${state.cafeRank} · 보관 최대 ${cafeProduction(state.cafeRank, state.comfort).storageMax}`;
+      ? t.missing
+      : t.cafeSummary({
+          rank: state.cafeRank,
+          storage: String(cafeProduction(state.cafeRank, state.comfort).storageMax),
+        });
   const effectiveComfort = state.cafeRank === null ? null : (state.comfort ?? comfortMaximum(state.cafeRank));
   const comfortSummary =
     state.cafeRank === null || effectiveComfort === null
-      ? "카페 랭크를 입력해주세요"
-      : `${effectiveComfort.toLocaleString()} / ${comfortMaximum(state.cafeRank).toLocaleString()} · 시간당 약 ${formatCafeApPerHour(state.cafeRank, effectiveComfort)} AP`;
+      ? t.cafeRankNeeded
+      : t.comfortSummary({
+          comfort: formatNumber(effectiveComfort),
+          max: formatNumber(comfortMaximum(state.cafeRank)),
+          perHour: String(formatCafeApPerHour(state.cafeRank, effectiveComfort)),
+        });
 
   return (
     <PanelBody>
       <div className="space-y-0.5">
         <PanelActionRow
-          title="계정 레벨"
+          title={t.accountLevel}
           description={
             state.accountLevel === null
-              ? "입력해주세요"
-              : `${state.accountLevel} · 최대 AP ${maxApForAccountLevel(state.accountLevel)}`
+              ? t.missing
+              : t.accountSummary({ level: state.accountLevel, maxAp: maxApForAccountLevel(state.accountLevel) })
           }
           actions={null}
           className="rounded-md px-1.5"
         />
-        <PanelActionRow title="카페 랭크" description={cafeSummary} actions={null} className="rounded-md px-1.5" />
-        <PanelActionRow title="카페 쾌적도" description={comfortSummary} actions={null} className="rounded-md px-1.5" />
+        <PanelActionRow title={t.cafeRank} description={cafeSummary} actions={null} className="rounded-md px-1.5" />
+        <PanelActionRow title={t.comfort} description={comfortSummary} actions={null} className="rounded-md px-1.5" />
         <PanelActionRow
-          title="전술 대회 AP 구매"
+          title={t.tactical}
           description={
             tacticalApShopCount === 0
-              ? "구매 안 함"
-              : `하루 ${tacticalApShopCount}회 · ${tacticalApShopCount * 90} AP`
+              ? t.noPurchase
+              : t.tacticalSummary({ count: tacticalApShopCount, ap: tacticalApShopCount * 90 })
           }
           actions={null}
           className="rounded-md px-1.5"
         />
         <PanelActionRow
-          title="2주 AP 패키지"
+          title={t.apPackage}
           description={apPackageSummary}
           actions={
             <Link
               className="shrink-0 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
               to="/utils/pyroxene"
             >
-              청휘석 플래너
+              {t.pyroxenePlanner}
             </Link>
           }
           className="rounded-md px-1.5"
         />
         <PanelActionRow
-          title="매일 AP 충전"
-          description={`${options.consumption.apChargeCount}회 · 청휘석 하루 ${calculateDailyApChargePyroxene(options.consumption.apChargeCount).toLocaleString()}개${options.consumption.apChargeExceptions.length > 0 ? ` · 예외 ${options.consumption.apChargeExceptions.length}건` : ""}`}
+          title={t.dailyRefill}
+          description={t.refillSummary({
+            count: options.consumption.apChargeCount,
+            pyroxene: formatNumber(calculateDailyApChargePyroxene(options.consumption.apChargeCount)),
+            exceptions: options.consumption.apChargeExceptions.length,
+          })}
           actions={null}
           className="rounded-md px-1.5"
         />
@@ -77,11 +94,12 @@ export function ApPlannerConditionsPanelContent({
   loading,
   ...panelProps
 }: Props & { ready: boolean; loading: boolean }) {
+  const t = messages[useSiteLanguage()];
   if (ready) return <ApPlannerConditionsPanel {...panelProps} />;
   if (loading) {
     return (
-      <div role="status" aria-label="플레이 조건을 불러오고 있어요">
-        <span className="sr-only">플레이 조건을 불러오고 있어요</span>
+      <div role="status" aria-label={t.loading}>
+        <span className="sr-only">{t.loading}</span>
         <PanelBody>
           <div className="space-y-0.5">
             {[0, 1, 2, 3, 4, 5].map((row) => (
@@ -103,7 +121,7 @@ export function ApPlannerConditionsPanelContent({
   }
   return (
     <p role="status" className="text-sm text-destructive">
-      플레이 조건을 불러오지 못했어요.
+      {t.loadFailed}
     </p>
   );
 }

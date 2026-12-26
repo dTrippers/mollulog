@@ -1,0 +1,46 @@
+// Written by scripts/build-messages.mjs from "raidSeasonDetail" in messages/*/raid-season.json. Do not edit.
+import { formatNumber, pluralForm } from "~/lib/message-format";
+import { defineMessages } from "~/lib/messages";
+
+export const messages = defineMessages({
+  ko: {
+    platinumCutline: "플래티넘 컷",
+    difficultyCutline: ({ difficulty }: { difficulty: string | number }) => `${difficulty} 컷`,
+    rank: ({ rank }: { rank: number }) => `${formatNumber(rank)}위`,
+    parties: ({ count }: { count: number }) => `${count}파티`,
+    partiesFrom: ({ count }: { count: string | number }) => `${count}파티+`,
+    allParties: "전체",
+    scoreBetween: ({ from, to }: { from: number; to: number }) => `${formatNumber(from)}점 ~ ${formatNumber(to)}점`,
+    scoreFrom: ({ from }: { from: number }) => `${formatNumber(from)}점 이상`,
+    scoreUnder: ({ to }: { to: number }) => `${formatNumber(to)}점 미만`,
+    seconds: ({ seconds }: { seconds: string | number }) => `${seconds}초`,
+    minutes: ({ minutes }: { minutes: string | number }) => `${minutes}분`,
+    minutesSeconds: ({ minutes, seconds }: { minutes: string | number; seconds: string | number }) => `${minutes}분 ${seconds}초`,
+    similarTime: "시간 비슷",
+    faster: ({ amount }: { amount: string | number }) => `${amount} 빠름`,
+    slower: ({ amount }: { amount: string | number }) => `${amount} 느림`,
+    similarPartyCount: "파티 수 비슷",
+    fewerParties: ({ amount }: { amount: string | number }) => `평균 ${amount}파티 적음`,
+    moreParties: ({ amount }: { amount: string | number }) => `평균 ${amount}파티 많음`,
+  },
+  en: {
+    platinumCutline: "Platinum Cutoff",
+    difficultyCutline: ({ difficulty }: { difficulty: string | number }) => `${difficulty} Cutoff`,
+    rank: ({ rank }: { rank: number }) => `#${formatNumber(rank)}`,
+    parties: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? `1 team` : `${count} teams`}`,
+    partiesFrom: ({ count }: { count: string | number }) => `${count}+ teams`,
+    allParties: "All",
+    scoreBetween: ({ from, to }: { from: number; to: number }) => `${formatNumber(from)}–${formatNumber(to)} pts`,
+    scoreFrom: ({ from }: { from: number }) => `${formatNumber(from)}+ pts`,
+    scoreUnder: ({ to }: { to: number }) => `Under ${formatNumber(to)} pts`,
+    seconds: ({ seconds }: { seconds: string | number }) => `${seconds}s`,
+    minutes: ({ minutes }: { minutes: string | number }) => `${minutes}m`,
+    minutesSeconds: ({ minutes, seconds }: { minutes: string | number; seconds: string | number }) => `${minutes}m ${seconds}s`,
+    similarTime: "Similar time",
+    faster: ({ amount }: { amount: string | number }) => `${amount} faster`,
+    slower: ({ amount }: { amount: string | number }) => `${amount} slower`,
+    similarPartyCount: "Similar team count",
+    fewerParties: ({ amount }: { amount: string | number }) => `${amount} fewer teams on average`,
+    moreParties: ({ amount }: { amount: string | number }) => `${amount} more teams on average`,
+  },
+});

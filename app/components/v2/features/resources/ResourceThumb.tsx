@@ -1,7 +1,12 @@
 import { type ReactNode, useId, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { gameNameLang } from "~/domain/event-shop/game-name";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { resourceCountLabel } from "~/domain/event-shop/utils";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/resource-planner/resource-thumb";
 import { type ResourceImageType, resourceImageUrl } from "~/models/assets";
 
 // drop (32px) and tile (48px) are the shop calculator's stage drop and item tile sizes. card is a card's leading icon:
@@ -13,6 +18,8 @@ export type ResourceThumbProps = {
   itemUid: string;
   resourceType?: ResourceTypeEnum;
   name?: string;
+  /** Set when the name is not in the language of the page. */
+  nameLanguage?: GameTextLanguage;
   size?: ResourceThumbSize;
   imageUrl?: string;
   label?: ReactNode;
@@ -38,11 +45,19 @@ const sizeClassName = {
   xl: "size-15",
 } as const;
 
+// A name tooltip opens rightwards from its thumbnail, so one near the right edge is moved back inside the screen.
+function keepInViewport(tooltip: HTMLElement | null) {
+  if (!tooltip) return;
+  const overflow = tooltip.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+  if (overflow > 0) tooltip.style.marginLeft = `${-overflow}px`;
+}
+
 // Item image thumbnail. Without a known image type or image, a labeled neutral placeholder is shown instead of a guess.
 export function ResourceThumb({
   itemUid,
   resourceType = ResourceTypeEnum.Item,
   name,
+  nameLanguage,
   size = "md",
   imageUrl,
   label: labelProp,
@@ -54,30 +69,34 @@ export function ResourceThumb({
   labelPlacement = "corner",
   tag,
 }: ResourceThumbProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const nameLang = nameLanguage ?? gameNameLang(name, language);
   const [nameTooltipOpen, setNameTooltipOpen] = useState(false);
   const lastPointerType = useRef<string | null>(null);
   const nameTooltipId = useId();
   const src = resourceThumbImageSrc(itemUid, resourceType, imageUrl);
   const rarityClassName = rarityClass(rarity);
   const label = labelProp ?? (quantity == null ? undefined : resourceCountLabel(quantity));
-  const exactQuantity = quantity == null ? null : quantity.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const exactQuantity =
+    quantity == null ? null : quantity.toLocaleString(NUMBER_LOCALES[language], { maximumFractionDigits: 2 });
   const tooltipText =
     name && exactQuantity && labelProp == null && exactQuantity !== label ? `${name} ×${exactQuantity}` : name;
   const image = src ? (
-    <img alt={name ?? ""} src={src} loading="lazy" className="size-full object-contain" />
+    <img alt={name ?? ""} lang={nameLang} src={src} loading="lazy" className="size-full object-contain" />
   ) : (
     <span
       role="img"
-      aria-label={`${name ?? "아이템"} 이미지 없음`}
+      aria-label={t.noImageOf({ name: name ?? t.item })}
       className="px-1 text-center text-[8px] leading-tight text-v2-fg-tertiary"
     >
-      이미지 없음
+      {t.noImage}
     </span>
   );
   const inset = labelPlacement === "inset";
   const labelBadge =
     label == null ? null : inset ? (
-      <span className="absolute right-0 bottom-0 rounded-tl-[5px] bg-v2-scrim px-[3px] text-[0.625rem] leading-[0.8125rem] font-semibold tabular-nums text-v2-on-media">
+      <span className="absolute right-0 bottom-0 rounded-tl-[5px] rounded-br-md bg-v2-scrim px-[3px] text-[0.625rem] leading-[0.8125rem] font-semibold tabular-nums text-v2-on-media">
         {label}
       </span>
     ) : (
@@ -110,17 +129,21 @@ export function ResourceThumb({
     <span
       className={cn(
         "relative inline-flex shrink-0",
-        inset && "overflow-hidden rounded-md",
+        inset && "rounded-md",
         label != null && !bare && !inset && (!nameTooltip || !name) && "pr-1 pb-1",
       )}
     >
       {nameTooltip && name ? (
         <button
           type="button"
-          aria-label={`${name} 이름 표시`}
+          // The label hides the quantity chip from assistive technology, so the name carries the exact count.
+          aria-label={
+            exactQuantity && labelProp == null ? t.showNameWithCount({ name, count: exactQuantity }) : t.showName({ name })
+          }
           aria-expanded={nameTooltipOpen}
           aria-describedby={nameTooltipOpen ? nameTooltipId : undefined}
           title={tooltip ? tooltipText : undefined}
+          lang={tooltip ? nameLang : undefined}
           onClick={() => {
             lastPointerType.current = null;
             setNameTooltipOpen((open) => !open);
@@ -160,8 +183,10 @@ export function ResourceThumb({
           {labelBadge}
           {nameTooltipOpen ? (
             <span
+              ref={keepInViewport}
               id={nameTooltipId}
               role="tooltip"
+              lang={nameLang}
               className="absolute bottom-full left-0 z-10 mb-2 w-max max-w-[calc(100vw-2rem)] break-words whitespace-normal rounded-md bg-v2-scrim px-2 py-1 text-xs font-normal text-v2-on-media shadow-md backdrop-blur-md"
             >
               {tooltipText}
@@ -171,6 +196,7 @@ export function ResourceThumb({
       ) : (
         <span
           title={tooltip ? tooltipText : undefined}
+          lang={tooltip ? nameLang : undefined}
           className={cn(
             "flex shrink-0 items-center justify-center overflow-hidden",
             !bare && "rounded-md",

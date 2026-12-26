@@ -6,12 +6,15 @@ import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import { getHomeOngoingChip, getHomeUpcomingChip } from "~/domain/home-portal";
 import { raidTypeToParam } from "~/domain/raid";
 import { type RaidPortalSeason, raidPortalSeasonState } from "~/domain/raid-portal";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatInstant } from "~/lib/date-time";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { defenseTypeLocale, difficultyLocale, terrainLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
+import { defenseTypeLocale } from "~/locales/ko";
+import { messages } from "~/messages/raids/raid-portal-parts";
 import { bossImageUrl } from "~/models/assets";
-
-export const RAID_TYPE_LABEL = { total_assault: "총력전", elimination: "대결전" } as const;
+import { formatHomeTimeChip } from "~/routes/_index._components/home-format";
 
 type KnownDefense = keyof typeof defenseTypeLocale;
 
@@ -42,12 +45,12 @@ export function seasonGuidesPath(season: Pick<RaidPortalSeason, "bossUid" | "ter
   return `/timelines?${params.toString()}`;
 }
 
-export function seasonName(season: Pick<RaidPortalSeason, "raidType" | "seasonIndex">) {
-  return `${RAID_TYPE_LABEL[season.raidType]} #${season.seasonIndex}`;
+export function seasonName(season: Pick<RaidPortalSeason, "raidType" | "seasonIndex">, language: SiteLanguage) {
+  return `${gameTerms[language].raidType[season.raidType]} #${season.seasonIndex}`;
 }
 
-export function bossLabel(season: Pick<RaidPortalSeason, "bossName">) {
-  return season.bossName ?? "보스 정보 확인 불가";
+export function bossLabel(season: Pick<RaidPortalSeason, "bossName">, language: SiteLanguage) {
+  return season.bossName ?? messages[language].unknownBoss;
 }
 
 // "12/15", the season's start in the display time zone.
@@ -58,34 +61,32 @@ export function formatMonthDay(instant: string, timeZone: string) {
 // The season's time: what is left of a running one, how far an upcoming one is, or a past one's period. A forecast
 // season's start is marked 예상, as its date may still move.
 export function SeasonTimeChip({ season, now, timeZone }: { season: RaidPortalSeason; now: string; timeZone: string }) {
+  const language = useSiteLanguage();
   const state = raidPortalSeasonState(season, now);
   if (state === "ongoing" && season.endAt) {
-    const chip = getHomeOngoingChip(season.endAt, now, timeZone);
-    const urgent = chip.kind === "ongoing-hours";
+    const chip = formatHomeTimeChip(getHomeOngoingChip(season.endAt, now, timeZone), language);
     return (
       <span
         className={cn(
           "inline-flex h-5.5 shrink-0 items-center gap-1 rounded-full bg-v2-inset px-2 text-xs font-medium whitespace-nowrap tabular-nums",
-          urgent ? "text-v2-warning" : "text-v2-fg",
+          chip.urgent ? "text-v2-warning" : "text-v2-fg",
         )}
       >
-        {urgent ? <ClockIcon className="size-3.5" aria-hidden="true" /> : <LiveDot />}
-        <span className="sr-only">진행 중, </span>
-        {chip.kind === "ongoing-hours"
-          ? `${chip.hours}시간 남음`
-          : chip.kind === "ongoing-days"
-            ? `${chip.days}일 남음`
-            : null}
+        {chip.urgent ? <ClockIcon className="size-3.5" aria-hidden="true" /> : <LiveDot />}
+        <span className="sr-only">{chip.srPrefix}</span>
+        {chip.text}
       </span>
     );
   }
   if (state === "upcoming") {
-    const chip = getHomeUpcomingChip(season.startAt, now, timeZone);
+    const chip = formatHomeTimeChip(getHomeUpcomingChip(season.startAt, now, timeZone), language);
     return (
       <span className="inline-flex h-5.5 shrink-0 items-center gap-1 rounded-full bg-v2-inset px-2 text-xs font-medium whitespace-nowrap text-v2-fg-secondary tabular-nums">
-        <span className="sr-only">예정, </span>
-        {chip.kind === "upcoming-days" ? `${chip.days}일 후 시작` : "오늘 시작"}
-        {season.isForecast ? <span className="font-normal text-v2-fg-tertiary">예상</span> : null}
+        <span className="sr-only">{chip.srPrefix}</span>
+        {chip.text}
+        {season.isForecast ? (
+          <span className="font-normal text-v2-fg-tertiary">{messages[language].forecast}</span>
+        ) : null}
       </span>
     );
   }
@@ -106,7 +107,8 @@ export function SeasonMetaLine({
   withDifficulty?: boolean;
   className?: string;
 }) {
-  const terrain = season.terrain ? (terrainLocale as Record<string, string>)[season.terrain] : null;
+  const terms = gameTerms[useSiteLanguage()];
+  const terrain = season.terrain ? (terms.terrain as Record<string, string>)[season.terrain] : null;
   return (
     <span className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-v2-fg-secondary", className)}>
       {terrain ? <span>{terrain}</span> : null}
@@ -115,7 +117,7 @@ export function SeasonMetaLine({
           <span key={`${defenseType}:${difficulty ?? ""}`} className="inline-flex items-center gap-1 whitespace-nowrap">
             <DefenseTypeLabel defenseType={defenseType} />
             {withDifficulty && difficulty ? (
-              <span className="text-v2-fg-tertiary">{difficultyLocale[difficulty] ?? difficulty}</span>
+              <span className="text-v2-fg-tertiary">{terms.difficulty[difficulty] ?? difficulty}</span>
             ) : null}
           </span>
         ) : null,
@@ -178,6 +180,6 @@ export function ClearLevelSwatch({ level }: { level: keyof typeof CLEAR_LEVEL_FI
   );
 }
 
-export function defenseName(defenseType: string) {
-  return isKnownDefense(defenseType) ? defenseTypeLocale[defenseType] : defenseType;
+export function defenseName(defenseType: string, language: SiteLanguage) {
+  return isKnownDefense(defenseType) ? gameTerms[language].defenseType[defenseType] : defenseType;
 }

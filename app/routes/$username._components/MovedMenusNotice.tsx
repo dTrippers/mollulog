@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { IconButton } from "~/components/v2/primitives/IconButton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as userLayoutMessages } from "~/messages/profile/user-layout";
 
 export const MOVED_MENUS_NOTICE_STORAGE_KEY = "mollulog:user-moved-menus-notice-dismissed";
 // The notice runs through the end of November 2026 (KST). Remove this component after that date.
@@ -41,18 +43,19 @@ export function useMovedMenusNotice(now: () => number = Date.now) {
 }
 
 export function MovedMenusNotice({ onDismiss, className }: { onDismiss: () => void; className?: string }) {
+  const t = userLayoutMessages[useSiteLanguage()];
   return (
     <StatusNotice
       tone="neutral"
       boxed
       Icon={InformationCircleIcon}
       className={className}
-      action={<IconButton icon={XMarkIcon} label="안내 닫기" onClick={onDismiss} className="-my-1.5 -mr-1.5" />}
+      action={<IconButton icon={XMarkIcon} label={t.closeNotice} onClick={onDismiss} className="-my-1.5 -mr-1.5" />}
     >
-      <p className="break-keep">공략/타임라인과 편성은 커뮤니티에서 확인해 주세요.</p>
+      <p className="break-keep">{t.movedMenus}</p>
       <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
         <Link to="/timelines?mine=1" className={linkClassName}>
-          내 공략/타임라인
+          {t.myStrategies}
         </Link>
       </p>
     </StatusNotice>

@@ -1,8 +1,10 @@
-import hangul from "hangul-js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { hasStudentGiftPlanChanges, type StudentItemsMap } from "~/domain/relationship-gift-plan";
-import { STUDENT_STATE_STALE_MESSAGE } from "~/domain/student-state-errors";
+import { staleStudentStateMessage } from "~/domain/student-state-errors";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/relationship/relationship-gift-details";
 import type { AllStudentsFavoriteItems } from "~/models/resource";
 import { useV2Page } from "../../layout/V2Page";
 import { Button } from "../../primitives/Button";
@@ -13,12 +15,15 @@ import { StudentThumb } from "../students/StudentThumb";
 import { type GiftPlanBreakdownEntry, GiftPlanBreakdownTrigger } from "./GiftPlanBreakdown";
 import { giftReactionImageUrl } from "./RelationshipGiftTile";
 import { RelationshipNumberInput } from "./RelationshipNumberInput";
+import { matchesStudentName } from "./RelationshipStudentPicker";
 
 const formatNumber = (value: number) => value.toLocaleString("en-US");
 
 export type RelationshipGiftStudent = {
   uid: string;
   name: string;
+  nameLanguage?: GameTextLanguage;
+  searchNames?: string[];
   currentLevel: number | null;
   currentExp: number | null;
   targetLevel: number | null;
@@ -68,6 +73,7 @@ export function RelationshipGiftDetails({
   onRetrySave: (favoriteLevel: number) => void;
   onDismissSaveStatus: (favoriteLevel: number) => void;
 }) {
+  const t = messages[useSiteLanguage()];
   const favoriteLevelEntries = Object.entries(item.favoriteLevels).sort((a, b) => Number(b[0]) - Number(a[0]));
   const insufficient = ownedQuantity !== null && ownedQuantity < requiredQuantity;
   const isCommonGift = commonItemUids.includes(item.itemUid);
@@ -77,11 +83,13 @@ export function RelationshipGiftDetails({
       {ownedQuantity !== null ? (
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums text-v2-fg-secondary">
           <GiftPlanBreakdownTrigger breakdown={breakdown}>
-            필요 {formatNumber(requiredQuantity)}
+            {t.required({ count: formatNumber(requiredQuantity) })}
           </GiftPlanBreakdownTrigger>
           <span aria-hidden="true">·</span>
-          <span className={cn(insufficient && "text-v2-danger")}>보유 {formatNumber(ownedQuantity)}</span>
-          {insufficient ? <span className="font-semibold text-v2-danger">부족</span> : null}
+          <span className={cn(insufficient && "text-v2-danger")}>
+            {t.owned({ count: formatNumber(ownedQuantity) })}
+          </span>
+          {insufficient ? <span className="font-semibold text-v2-danger">{t.short}</span> : null}
         </p>
       ) : null}
       <div className={cn("space-y-5", ownedQuantity !== null && "mt-3")}>
@@ -109,7 +117,12 @@ export function RelationshipGiftDetails({
   );
 }
 
-type StudentInFavoriteLevel = { uid: string; name: string };
+type StudentInFavoriteLevel = {
+  uid: string;
+  name: string;
+  nameLanguage?: GameTextLanguage;
+  searchNames?: string[];
+};
 
 function RelationshipGiftLevel({
   favoriteLevel,
@@ -143,13 +156,15 @@ function RelationshipGiftLevel({
   onDismissSaveStatus: (favoriteLevel: number) => void;
 }) {
   const { stacked } = useV2Page();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [editing, setEditing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [manuallyAddedStudentUids, setManuallyAddedStudentUids] = useState<Set<string>>(new Set());
   const saveBarRef = useRef<HTMLDivElement>(null);
   const isSaving = saveStatus?.phase === "saving";
   const failure = saveStatus?.phase === "failed" ? saveStatus : null;
-  const visibleSaveError = staleWriteBlocked ? STUDENT_STATE_STALE_MESSAGE : (failure?.message ?? null);
+  const visibleSaveError = staleWriteBlocked ? staleStudentStateMessage(language) : (failure?.message ?? null);
   const retryAvailable = failure?.retryable === true;
   // A save that is still running or has failed keeps the editor open, so the user sees it when coming back to the gift.
   const showEditor = editing || isSaving || failure !== null;
@@ -176,7 +191,7 @@ function RelationshipGiftLevel({
     if (!query) return [];
     const visibleUids = new Set(visibleStudents.map((student) => student.uid));
     return levelStudents
-      .filter((student) => !visibleUids.has(student.uid) && hangul.search(student.name, query) >= 0)
+      .filter((student) => !visibleUids.has(student.uid) && matchesStudentName(student, query))
       .slice(0, 8);
   }, [levelStudents, searchQuery, visibleStudents]);
   const totalCount = levelStudents.reduce(
@@ -219,21 +234,23 @@ function RelationshipGiftLevel({
         <p className="flex min-h-7 items-center gap-2 text-sm font-semibold text-v2-fg tabular-nums">
           <img
             src={giftReactionImageUrl(favoriteLevel)}
-            alt={`선호 ${favoriteLevel}단계`}
+            alt={t.preferenceLevel({ level: favoriteLevel })}
             className="size-6 object-contain"
           />
           +{formatNumber(exp)} EXP
         </p>
-        <span className="shrink-0 text-sm tabular-nums text-v2-fg-secondary">{formatNumber(totalCount)}개</span>
+        <span className="shrink-0 text-sm tabular-nums text-v2-fg-secondary">
+          {t.count({ count: formatNumber(totalCount) })}
+        </span>
       </div>
-      {isCommonGift ? <p className="mt-2 text-xs text-v2-fg-tertiary">모든 학생이 선호해요</p> : null}
+      {isCommonGift ? <p className="mt-2 text-xs text-v2-fg-tertiary">{t.everyStudentLikes}</p> : null}
       {showEditor ? (
         <div className="mt-3 space-y-3">
           <SearchInput
             value={searchQuery}
             onChange={setSearchQuery}
-            aria-label="학생 이름으로 찾기"
-            placeholder="학생 이름으로 찾기"
+            aria-label={t.findStudent}
+            placeholder={t.findStudent}
           />
           {searchQuery.trim() ? (
             <div className="rounded-md bg-v2-inset">
@@ -250,20 +267,29 @@ function RelationshipGiftLevel({
                       }}
                       className="flex min-h-v2-row-min w-full cursor-pointer items-center gap-2 rounded-md px-v2-row-x text-left text-sm text-v2-fg hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
                     >
-                      <StudentThumb studentUid={student.uid} name={name} variant={variant} small showCaption={false} />
-                      <span className="min-w-0 flex-1 truncate">{student.name}</span>
-                      <span className="text-xs text-v2-fg-tertiary">추가</span>
+                      <StudentThumb
+                        studentUid={student.uid}
+                        name={name}
+                        nameLanguage={student.nameLanguage}
+                        variant={variant}
+                        small
+                        showCaption={false}
+                      />
+                      <span className="min-w-0 flex-1 truncate" lang={student.nameLanguage}>
+                        {student.name}
+                      </span>
+                      <span className="text-xs text-v2-fg-tertiary">{t.add}</span>
                     </button>
                   );
                 })
               ) : (
-                <p className="px-3 py-4 text-center text-xs text-v2-fg-tertiary">검색 결과가 없어요</p>
+                <p className="px-3 py-4 text-center text-xs text-v2-fg-tertiary">{t.noResults}</p>
               )}
             </div>
           ) : null}
           {visibleStudents.length > 0 ? (
             <fieldset
-              aria-label="학생별 선물 수량"
+              aria-label={t.quantitiesByStudent}
               className="min-w-0 space-y-1 border-0 p-0"
               onFocus={(event) => {
                 const row = (event.target as HTMLElement).closest("[data-gift-edit-row]");
@@ -279,13 +305,22 @@ function RelationshipGiftLevel({
                 const { name, variant } = splitVisibleStudentName(student.name);
                 return (
                   <div key={student.uid} data-gift-edit-row className="flex min-h-10 items-center gap-2">
-                    <StudentThumb studentUid={student.uid} name={name} variant={variant} small showCaption={false} />
-                    <span className="min-w-0 flex-1 truncate text-sm text-v2-fg">{student.name}</span>
+                    <StudentThumb
+                      studentUid={student.uid}
+                      name={name}
+                      nameLanguage={student.nameLanguage}
+                      variant={variant}
+                      small
+                      showCaption={false}
+                    />
+                    <span className="min-w-0 flex-1 truncate text-sm text-v2-fg" lang={student.nameLanguage}>
+                      {student.name}
+                    </span>
                     <div className="w-28 shrink-0">
                       <RelationshipNumberInput
                         minValue={0}
                         value={studentItemsMap.get(student.uid)?.items[item.itemUid] ?? 0}
-                        aria-label={`${student.name} ${item.itemName} 수량`}
+                        aria-label={t.quantityLabel({ student: student.name, item: item.itemName })}
                         onChange={(quantity) => {
                           setManuallyAddedStudentUids((current) => new Set(current).add(student.uid));
                           onQuantityChange(student.uid, item.itemUid, quantity ?? 0);
@@ -298,8 +333,8 @@ function RelationshipGiftLevel({
             </fieldset>
           ) : (
             <div className="rounded-md bg-v2-inset px-3 py-6 text-center">
-              <p className="text-sm font-medium text-v2-fg">입력된 학생이 없어요</p>
-              <p className="mt-1 text-xs text-v2-fg-tertiary">학생 이름을 검색해서 추가해 주세요.</p>
+              <p className="text-sm font-medium text-v2-fg">{t.noStudents}</p>
+              <p className="mt-1 text-xs text-v2-fg-tertiary">{t.addByName}</p>
             </div>
           )}
           <div
@@ -318,11 +353,11 @@ function RelationshipGiftLevel({
                   action={
                     staleWriteBlocked ? (
                       <Button size="sm" onClick={() => window.location.reload()}>
-                        새로고침
+                        {t.reload}
                       </Button>
                     ) : retryAvailable ? (
                       <Button size="sm" onClick={handleRetry}>
-                        다시 시도
+                        {t.retry}
                       </Button>
                     ) : undefined
                   }
@@ -331,26 +366,26 @@ function RelationshipGiftLevel({
                 </StatusNotice>
               ) : saveSuccess ? (
                 <p role="status" className="text-xs text-v2-success">
-                  저장 완료
+                  {t.saved}
                 </p>
               ) : isSaving ? (
                 <p role="status" className="text-xs text-v2-fg-secondary">
-                  저장 중...
+                  {t.saving}
                 </p>
               ) : (
-                <p className="text-xs text-v2-fg-tertiary">{changedStudents.length}명 변경됨</p>
+                <p className="text-xs text-v2-fg-tertiary">{t.changed({ count: changedStudents.length })}</p>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <Button variant="secondary" onClick={handleCancel}>
-                취소
+                {t.cancel}
               </Button>
               <Button
                 variant="primary"
                 onClick={handleSave}
                 disabled={changedStudents.length === 0 || isSaving || staleWriteBlocked}
               >
-                변경 사항 저장
+                {t.save}
               </Button>
             </div>
           </div>
@@ -367,15 +402,16 @@ function RelationshipGiftLevel({
                   key={student.uid}
                   studentUid={student.uid}
                   name={name}
+                  nameLanguage={student.nameLanguage}
                   variant={variant}
-                  scrimLabel={quantity > 0 ? `${formatNumber(quantity)}개` : undefined}
+                  scrimLabel={quantity > 0 ? t.count({ count: formatNumber(quantity) }) : undefined}
                 />
               );
             })}
           </div>
           {isAuthenticated ? (
             <div className="mt-3 flex justify-end">
-              <Button onClick={() => setEditing(true)}>선물 개수 입력</Button>
+              <Button onClick={() => setEditing(true)}>{t.enterQuantities}</Button>
             </div>
           ) : null}
         </>

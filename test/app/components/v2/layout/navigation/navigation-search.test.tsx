@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { NavigationSearch } from "~/components/v2/layout/navigation/NavigationBar";
+import { SiteLanguageProvider } from "~/contexts/SiteLanguageContext";
 
 jest.mock("react-router", () => {
   const { createElement } = jest.requireActual<typeof import("react")>("react");
@@ -172,5 +173,35 @@ describe("navigation search", () => {
     expect(screen.getByText("새 검색 결과")).toBeTruthy();
     expect(screen.queryByText("첫 검색 결과")).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("marks the names that are not English on an English page", async () => {
+    mockFetch().mockResolvedValue(
+      searchResponse([
+        { type: "student", name: "Hina", uid: "1", to: "/students/1" },
+        { type: "student", name: { value: "ミサキ", language: "ja" }, uid: "2", to: "/students/2" },
+        { type: "student", name: null, uid: "3", to: "/students/3" },
+        {
+          type: "event",
+          name: { value: "여름 하늘", language: "ko" },
+          uid: "e",
+          to: "/events/e",
+          contentType: "event",
+          startAt: "2026-01-01T00:00:00.000Z",
+        },
+      ]),
+    );
+    render(
+      <SiteLanguageProvider value="en">
+        <NavigationSearch variant="desktop" />
+      </SiteLanguageProvider>,
+    );
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "a" } });
+    await advanceDebounce();
+
+    expect(screen.getByText("Hina").closest("[lang]")).toBeNull();
+    expect(screen.getByText("ミサキ").getAttribute("lang")).toBe("ja");
+    expect(screen.getByText("Name unavailable")).toBeTruthy();
+    expect(screen.getByText("여름 하늘").getAttribute("lang")).toBe("ko");
   });
 });

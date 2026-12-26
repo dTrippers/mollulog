@@ -21,7 +21,8 @@
     "test": "jest",
     "test:slow": "jest --config jest.slow.config.mjs",
     "typecheck": "pnpm run cf-typegen && react-router typegen && tsc",
-    "lint": "pnpm run lint:postgres-migrations && biome lint app test && biome check test",
+    "messages": "node scripts/build-messages.mjs",
+    "lint": "node scripts/build-messages.mjs --check && pnpm run lint:postgres-migrations && biome lint app test && biome check test",
     "lint:fix": "pnpm run lint:postgres-migrations && biome lint --write app test && biome check --write test",
     "lint:postgres-migrations": "node scripts/lint-postgres-migrations.mjs",
     "dev:doctor": "node scripts/local-dev.mjs doctor",
@@ -31,7 +32,7 @@
     "student-state:migration": "node scripts/student-state-migration.mjs"
   },
   "dependencies": {
-    "@dtrippers/mollulog-sdk": "0.11.0",
+    "@dtrippers/mollulog-sdk": "0.12.0",
     "@graphql-typed-document-node/core": "^3.2.0",
     "@headlessui/react": "^2.2.10",
     "@heroicons/react": "^2.2.0",
@@ -79,6 +80,7 @@
     "@biomejs/biome": "2.5.2",
     "@cloudflare/vite-plugin": "^1.72.2",
     "@cloudflare/workers-types": "^4.20260702.1",
+    "@formatjs/icu-messageformat-parser": "3.5.23",
     "@graphql-codegen/cli": "^7.4.6",
     "@jest/globals": "^30.5.2",
     "@react-router/dev": "^7.18.7",

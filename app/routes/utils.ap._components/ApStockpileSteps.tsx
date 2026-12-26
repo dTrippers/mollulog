@@ -1,8 +1,12 @@
 import { useEffect, useId, useState } from "react";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { Button } from "~/components/primitives";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { ApPlannerCalculation } from "~/domain/ap-planner";
 import { formatApDate, formatApShortDate } from "~/domain/ap-planner";
 import dayjs from "~/lib/dayjs";
+import { NUMBER_LOCALES } from "~/lib/site-language";
+import { messages } from "~/messages/ap-planner/ap-stockpile-steps";
 import ApDisclosureButton from "./ApDisclosureButton";
 
 const KST = "Asia/Seoul";
@@ -26,6 +30,10 @@ export default function ApStockpileSteps({
   initialExpanded?: boolean;
   onChangeAccessAt: () => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const formatNumber = (value: number) => value.toLocaleString(NUMBER_LOCALES[language]);
+  const formatDay = (date: dayjs.Dayjs) => formatApDate(date.toISOString(), language);
   const [expanded, setExpanded] = useState(initialExpanded);
   const listId = useId();
   useEffect(() => setExpanded(initialExpanded), [initialExpanded]);
@@ -33,8 +41,8 @@ export default function ApStockpileSteps({
   const accessStep = calculation.stockpileSteps.find((step) => step.kind === "access");
   const pendingNote = accessStep
     ? [
-        accessStep.mailboxAp ? `우편함 ${accessStep.mailboxAp.toLocaleString()} AP` : null,
-        accessStep.unclaimedCafeAp ? `카페 ${accessStep.unclaimedCafeAp.toLocaleString()} AP` : null,
+        accessStep.mailboxAp ? t.mailboxAp({ ap: formatNumber(accessStep.mailboxAp) }) : null,
+        accessStep.unclaimedCafeAp ? t.cafeAp({ ap: formatNumber(accessStep.unclaimedCafeAp) }) : null,
       ]
         .filter(Boolean)
         .join(" · ")
@@ -54,38 +62,38 @@ export default function ApStockpileSteps({
     startDaysBeforeAccess === null
       ? null
       : startDaysBeforeAccess === 1
-        ? "하루 전"
+        ? t.dayBefore
         : startDaysBeforeAccess === 0
           ? accessDateKey === eventDateKey
-            ? "개최일"
-            : "접속일"
-          : `${startDaysBeforeAccess}일 전`;
+            ? t.openingDay
+            : t.loginDay
+          : t.daysBefore({ days: startDaysBeforeAccess });
   const startValue =
     stockpileStart && startLabel
-      ? `${startLabel} ${formatApDate(stockpileStart)} ${dayjs(stockpileStart).tz(KST).format("HH:mm")}`
-      : "모을 수 없어요";
+      ? `${startLabel}${language === "en" ? "," : ""} ${formatApDate(stockpileStart, language)} ${dayjs(stockpileStart).tz(KST).format("HH:mm")}`
+      : t.cannotStockpile;
 
   return (
     <section className="space-y-3 break-keep">
-      <h4 className="text-sm font-semibold">AP 모으기</h4>
+      <h4 className="text-sm font-semibold">{t.heading}</h4>
       <dl className="space-y-2 text-sm sm:max-w-xl">
         <div className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-3">
-          <dt className="text-muted-foreground">모으기 시작</dt>
+          <dt className="text-muted-foreground">{t.start}</dt>
           <dd className="font-medium tabular-nums">{startValue}</dd>
         </div>
         <div className="grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-3">
-          <dt className="text-muted-foreground">접속할 시각</dt>
+          <dt className="text-muted-foreground">{t.accessTime}</dt>
           <dd className="flex min-w-0 flex-wrap items-center gap-2 font-medium tabular-nums">
-            <span>{formatApShortDate(accessAt)}</span>
-            <Button text="변경" size="xs" variant="default" disabled={disabled} onClick={onChangeAccessAt} />
+            <span>{formatApShortDate(accessAt, language)}</span>
+            <Button text={t.change} size="xs" variant="default" disabled={disabled} onClick={onChangeAccessAt} />
           </dd>
         </div>
         {accessStep ? (
           <div className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-3">
-            <dt className="text-muted-foreground">접속 시</dt>
+            <dt className="text-muted-foreground">{t.atLogin}</dt>
             <dd className="tabular-nums">
-              <span className="font-semibold">약 {accessStep.ap.toLocaleString()} AP 보유</span>
-              {pendingNote ? <span className="text-muted-foreground"> ({pendingNote} 포함)</span> : null}
+              <span className="font-semibold">{t.holding({ ap: formatNumber(accessStep.ap) })}</span>
+              {pendingNote ? <span className="text-muted-foreground">{t.included({ note: pendingNote })}</span> : null}
             </dd>
           </div>
         ) : null}
@@ -93,19 +101,19 @@ export default function ApStockpileSteps({
 
       {calculation.overlapEventName ? (
         <p className="text-xs text-muted-foreground">
-          {calculation.stockpileStartsAt
-            ? `앞 이벤트(${calculation.overlapEventName})가 끝난 뒤부터 모아요.`
-            : `앞 이벤트(${calculation.overlapEventName})가 접속할 시각 뒤에 끝나서 미리 모을 AP가 없어요.`}
+          {t.afterPrevious}
+          {language === "en" ? " " : ""}(<ForeignText>{calculation.overlapEventName}</ForeignText>)
+          {calculation.stockpileStartsAt ? t.startsAfter : t.endsAfter}
         </p>
       ) : null}
       {calculation.stockpileStartPassed && calculation.stockpileStartsAt ? (
-        <p className="text-xs text-muted-foreground">모으기 시작 시각이 지났어요. 그 뒤 AP를 쓰지 않았다고 가정해요.</p>
+        <p className="text-xs text-muted-foreground">{t.startPassed}</p>
       ) : null}
 
       {calculation.stockpileSteps.length > 0 ? (
         <>
           <ApDisclosureButton expanded={expanded} controls={listId} onClick={() => setExpanded((value) => !value)}>
-            모으기 순서 보기
+            {t.showSteps}
           </ApDisclosureButton>
           <div id={listId} hidden={!expanded} className="space-y-4">
             <ol className="space-y-4">
@@ -115,19 +123,19 @@ export default function ApStockpileSteps({
                 const dayLabel =
                   dateKey === accessDateKey
                     ? accessDateKey === eventDateKey
-                      ? "개최일"
-                      : "접속일"
+                      ? t.openingDay
+                      : t.loginDay
                     : daysBeforeAccess === 1
-                      ? "하루 전"
-                      : `${Math.max(1, daysBeforeAccess)}일 전`;
+                      ? t.dayBefore
+                      : t.daysBefore({ days: Math.max(1, daysBeforeAccess) });
                 return (
                   <li key={dateKey} className="grid min-w-0 gap-1 md:grid-cols-[4.25rem_minmax(0,1fr)] md:gap-4">
                     <div className="md:pt-1">
                       <p className="whitespace-nowrap text-sm font-semibold text-foreground md:hidden">
-                        {dayLabel} · {date.format("M/D(ddd)")}
+                        {dayLabel} · {formatDay(date)}
                       </p>
                       <p className="hidden text-sm font-semibold text-foreground md:block">{dayLabel}</p>
-                      <p className="hidden text-xs text-muted-foreground md:block">{date.format("M/D(ddd)")}</p>
+                      <p className="hidden text-xs text-muted-foreground md:block">{formatDay(date)}</p>
                     </div>
                     <ul className="min-w-0 space-y-1">
                       {steps.map((step) => (
@@ -145,14 +153,14 @@ export default function ApStockpileSteps({
                             }
                           >
                             {step.kind === "access"
-                              ? `사용 가능 약 ${step.ap.toLocaleString()} AP`
+                              ? t.usable({ ap: formatNumber(step.ap) })
                               : step.kind === "after-access"
-                                ? `+${(step.receivedAp ?? 0).toLocaleString()} AP`
+                                ? `+${formatNumber(step.receivedAp ?? 0)} AP`
                                 : step.kind === "mailbox"
-                                ? `우편함 ${(step.mailboxAp ?? 0).toLocaleString()}`
-                                : step.mailboxAp
-                                  ? `보유 ${step.ap.toLocaleString()} · 우편함 ${step.mailboxAp.toLocaleString()}`
-                                  : `보유 ${step.ap.toLocaleString()}`}
+                                  ? t.mailbox({ ap: formatNumber(step.mailboxAp ?? 0) })
+                                  : step.mailboxAp
+                                    ? `${t.held({ ap: formatNumber(step.ap) })} · ${t.mailbox({ ap: formatNumber(step.mailboxAp) })}`
+                                    : t.held({ ap: formatNumber(step.ap) })}
                           </span>
                         </li>
                       ))}

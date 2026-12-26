@@ -45,7 +45,12 @@ describe("standalone data history loader", () => {
 
   it("forwards the selected filter and cursor for the signed-in user", async () => {
     const result = await loader(args("/data-history?filter=api&cursor=next-page"));
-    expect(mockView.getDataHistoryView).toHaveBeenCalledWith({}, 5, { ctx: {}, filter: "api", cursor: "next-page" });
+    expect(mockView.getDataHistoryView).toHaveBeenCalledWith({}, 5, {
+      ctx: {},
+      filter: "api",
+      cursor: "next-page",
+      language: "ko",
+    });
     expect(result).toMatchObject({
       data: { ...history, loadError: false },
       init: { headers: { "Cache-Control": "private, no-store" } },
@@ -54,7 +59,22 @@ describe("standalone data history loader", () => {
 
   it("resets unknown filters to all", async () => {
     await loader(args("/data-history?filter=unknown"));
-    expect(mockView.getDataHistoryView).toHaveBeenCalledWith({}, 5, { ctx: {}, filter: "all", cursor: null });
+    expect(mockView.getDataHistoryView).toHaveBeenCalledWith({}, 5, {
+      ctx: {},
+      filter: "all",
+      cursor: null,
+      language: "ko",
+    });
+  });
+
+  it("asks for the history of an English page in English", async () => {
+    await loader(args("/en/data-history"));
+    expect(mockView.getDataHistoryView).toHaveBeenCalledWith({}, 5, {
+      ctx: {},
+      filter: "all",
+      cursor: null,
+      language: "en",
+    });
   });
 
   it("keeps load failures distinct from an empty history", async () => {

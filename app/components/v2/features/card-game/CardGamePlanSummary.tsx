@@ -1,5 +1,6 @@
 import { CheckIcon, PencilSquareIcon } from "@heroicons/react/16/solid";
 import { Button } from "~/components/v2/primitives/Button";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   type CardGameFloor,
   type CardGamePlan,
@@ -9,7 +10,7 @@ import {
 } from "~/domain/event-shop/card-game";
 import { sweepsDoneOf } from "~/domain/event-shop/card-game-plan";
 import { cn } from "~/lib/utils";
-import { cardGameLocale } from "~/locales/ko";
+import { cardGameMessages } from "~/locales/event-shop-messages";
 import { CardGameProgressBar } from "./CardGameProgressBar";
 import { CardGameSection } from "./CardGameSection";
 import { cardGameProgressLabel } from "./card-game-labels";
@@ -26,7 +27,8 @@ export function CardGamePlanSummary({
   onEdit: () => void;
   editButtonRef?: React.Ref<HTMLButtonElement>;
 }) {
-  const t = cardGameLocale.plan;
+  const language = useSiteLanguage();
+  const t = cardGameMessages[language].plan;
   const total = cardGameTotalProgress(floors);
   const full = firstFullClearIndex(plan.games, total) >= 0;
   return (
@@ -43,7 +45,7 @@ export function CardGamePlanSummary({
         {plan.games.map((game, index) => {
           const after = isAfterFullClear(plan.games, total, index);
           const label = t.game(index + 1);
-          const valueText = after ? t.afterFullClear : cardGameProgressLabel(floors, total, game.progress);
+          const valueText = after ? t.afterFullClear : cardGameProgressLabel(floors, total, game.progress, language);
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: a game has no identity beyond its place in the plan
             <div key={index} className="col-span-full grid grid-cols-subgrid items-center">

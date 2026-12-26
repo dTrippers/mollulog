@@ -6,10 +6,16 @@ import { ContactRouteError } from "~/components/v2/features/feedback/ContactRout
 import { ContactStatus } from "~/components/v2/features/feedback/ContactStatus";
 import { ContactThread } from "~/components/v2/features/feedback/ContactThread";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
-import { formatInstant } from "~/lib/date-time";
+import { ForeignText, foreignTextLang } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { formatInstant } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/contact/detail";
 import {
   createFeedbackReply,
   getFeedbackThreadByUidForUser,
@@ -17,7 +23,6 @@ import {
   getLatestAdminFeedbackReplyId,
   markFeedbackTicketAdminRepliesSeen,
 } from "~/models/feedback";
-import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
 type ContactDetailActionData = {
   success?: boolean;
@@ -83,7 +88,7 @@ export const action = async ({ request, context, params }: ActionFunctionArgs) =
     return data<ContactDetailActionData>(
       {
         error: {
-          content: "내용을 입력해주세요.",
+          content: messages[parseSiteAddress(new URL(request.url).pathname).language].contentRequired,
         },
       },
       { status: 400 },
@@ -103,15 +108,17 @@ export const action = async ({ request, context, params }: ActionFunctionArgs) =
   }
 };
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => {
-  const title = data ? `${data.ticket.title} | 제안/문의` : "문의 상세";
+export const meta: MetaFunction<typeof loader> = ({ data, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const text = messages[language];
+  // A title written in another script than the page's stays out of the document title, which cannot mark its language.
+  const ticketTitle = data && !foreignTextLang(data.ticket.title, language) ? data.ticket.title : null;
+  const title = ticketTitle ? `${ticketTitle} | ${text.contact}` : text.detail;
   return [
-    { title: `${title} | 몰루로그` },
+    { title: `${title} | ${SITE_NAMES[language]}` },
     {
       name: "description",
-      content: data
-        ? `${data.ticket.title} 문의의 상태와 대화 내역을 확인해보세요.`
-        : "문의 상태와 대화 내역을 확인해보세요.",
+      content: ticketTitle ? text.description({ title: ticketTitle }) : text.genericDescription,
     },
   ];
 };
@@ -121,12 +128,13 @@ export const ErrorBoundary = ContactRouteError;
 export default function ContactDetail() {
   const { ticket, replies } = useLoaderData<typeof loader>();
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
 
   return (
     <V2Page width="reading">
       <PageHeader
-        back={{ title: "제안/문의", to: "/contact" }}
-        title={ticket.title}
+        back={{ title: messages[language].contact, to: "/contact" }}
+        title={<ForeignText>{ticket.title}</ForeignText>}
         meta={
           <div className="flex flex-wrap items-center gap-2">
             <time dateTime={ticket.createdAt} className="tabular-nums">

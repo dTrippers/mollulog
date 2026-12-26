@@ -1,4 +1,5 @@
 import type { StudentGrowthEditField } from "~/domain/student-growth-edit";
+import type { SiteLanguage } from "~/lib/site-language";
 
 // One cell of the growth table. A field cell is one stored value; an equipment cell (read-only table) shows one
 // slot's image, tier and level together.
@@ -132,6 +133,49 @@ export const EDIT_TABS: GrowthTab[] = [
     groups: [{ key: "ability", label: "능력 개방", headers: ["체력", "공격력", "치유력"], rows: [abilities] }],
   },
 ];
+
+// The English names of the groups, columns and tabs, by their Korean label, which stays their key. The columns use the
+// short words of the growth planner.
+const ENGLISH_GROUP_LABELS: Record<string, string> = {
+  "기본 정보": "Basics",
+  스킬: "Skills",
+  장비: "Equipment",
+  "장비 티어": "Equipment Tier",
+  "장비 Lv": "Equipment Lv",
+  애용품: "Unique Item",
+  "능력 개방": "Talent Unlock",
+};
+const ENGLISH_HEADERS: Record<string, string> = {
+  성급: "Star",
+  고유무기: "Wpn",
+  인연: "Bond",
+  기본: "Basic",
+  강화: "Enh.",
+  서브: "Sub",
+  애용품: "Unique Item",
+  체력: "HP",
+  공격력: "ATK",
+  치유력: "Heal",
+};
+// Four tabs share a phone's width.
+const ENGLISH_TAB_LABELS: Record<string, string> = {
+  basic: "Basics",
+  skill: "Skills",
+  equipment: "Equipment",
+  ability: "Talents",
+};
+
+export function getGrowthGroupLabel(label: string, language: SiteLanguage): string {
+  return language === "en" ? (ENGLISH_GROUP_LABELS[label] ?? label) : label;
+}
+
+export function getGrowthHeaderLabel(header: string, language: SiteLanguage): string {
+  return language === "en" ? (ENGLISH_HEADERS[header] ?? header) : header;
+}
+
+export function getGrowthTabLabel(tab: GrowthTab, language: SiteLanguage): string {
+  return language === "en" ? (ENGLISH_TAB_LABELS[tab.key] ?? tab.label) : tab.label;
+}
 
 export function getGrowthFieldLabel(group: GrowthGroup, columnIndex: number): string {
   return group.headers[columnIndex] ?? "";

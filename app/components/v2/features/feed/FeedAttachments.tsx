@@ -1,16 +1,24 @@
 import { CalendarDaysIcon, PlayCircleIcon, PlayIcon, TvIcon } from "@heroicons/react/16/solid";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { ContentNameSegments } from "~/domain/english-content-name";
 import { cn } from "~/lib/utils";
-import { defenseTypeColor, defenseTypeLocale, difficultyLocale, terrainLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
+import { defenseTypeColor } from "~/locales/ko";
+import { messages as feedMessages } from "~/messages/feed/feed";
 import { bossImageUrl } from "~/models/assets";
 import type { WalkthroughTimelineCommunityPostBlock } from "~/models/community";
+import { ContentName } from "../futures/ContentName";
 import { RoundStudentImage } from "../students/RoundStudentImage";
 import { getFeedPickupSummary, getPickupAvatarSummary } from "./feed-model";
 
 // "profile" is the compact post of a person's profile. "feed" is the community feed's post: pickup students are linked,
 // a video shows its thumbnail, and a walkthrough shows its boss.
 export type FeedPostVariant = "profile" | "feed";
+
+// A name the game has only in another language than the page carries that language.
+export type FeedStudentName = { uid: string; name: string; nameLanguage?: "ko" | "en" | "ja" };
 
 const attachmentClassName =
   "mt-2 flex w-fit max-w-full min-w-0 items-center gap-2 rounded-lg border border-v2-divider py-1.5 pr-2.5 pl-1.5";
@@ -22,13 +30,14 @@ function PickupAvatars({
   remainingCount,
   linked = false,
 }: {
-  students: { uid: string; name: string }[];
+  students: FeedStudentName[];
   remainingCount: number;
   linked?: boolean;
 }) {
+  const t = feedMessages[useSiteLanguage()];
   return (
     <span className="flex items-center gap-1">
-      <span className="mr-0.5">픽업 대상</span>
+      <span className="mr-0.5">{t.pickupTargets}</span>
       {students.map((student) =>
         linked ? (
           <Link
@@ -36,17 +45,18 @@ function PickupAvatars({
             to={`/students/${student.uid}`}
             title={student.name}
             aria-label={student.name}
+            lang={student.nameLanguage}
             className="inline-flex rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
           >
             <RoundStudentImage studentUid={student.uid} size="sm" className="size-[1.375rem]" />
           </Link>
         ) : (
-          <span key={student.uid} title={student.name} className="inline-flex">
+          <span key={student.uid} title={student.name} lang={student.nameLanguage} className="inline-flex">
             <RoundStudentImage studentUid={student.uid} alt={student.name} size={6} />
           </span>
         ),
       )}
-      {remainingCount > 0 ? <span className="ml-0.5">외 {remainingCount}명</span> : null}
+      {remainingCount > 0 ? <span className="ml-0.5">{t.morePickups({ count: remainingCount })}</span> : null}
     </span>
   );
 }
@@ -65,6 +75,7 @@ export function EventAttachment({
   contentUid,
   contentType,
   name,
+  nameSegments,
   pickupStudents,
   variant = "profile",
   trailing,
@@ -72,7 +83,8 @@ export function EventAttachment({
   contentUid: string;
   contentType: string | null;
   name: string | null;
-  pickupStudents: { uid: string; name: string }[];
+  nameSegments?: ContentNameSegments;
+  pickupStudents: FeedStudentName[];
   variant?: FeedPostVariant;
   trailing?: ReactNode;
 }) {
@@ -82,7 +94,8 @@ export function EventAttachment({
     : getPickupAvatarSummary(pickupStudents);
   const live = contentType === "live";
   const Icon = live ? TvIcon : CalendarDaysIcon;
-  const shownName = name ?? "이벤트 보기";
+  const t = feedMessages[useSiteLanguage()];
+  const shownName = name ?? t.viewEvent;
   const link = (
     <Link
       to={live ? `/lives/${contentUid}` : `/events/${contentUid}`}
@@ -90,7 +103,9 @@ export function EventAttachment({
       className={subjectLinkClassName}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 truncate">{shownName}</span>
+      <span className="min-w-0 truncate">
+        {name && nameSegments ? <ContentName name={name} segments={nameSegments} singleLine /> : shownName}
+      </span>
     </Link>
   );
   if (feed) {
@@ -114,11 +129,13 @@ export function EventAttachment({
 export function StudentAttachment({
   uid,
   name,
+  nameLanguage,
   variant = "profile",
   trailing,
 }: {
   uid: string;
   name: string;
+  nameLanguage?: FeedStudentName["nameLanguage"];
   variant?: FeedPostVariant;
   trailing?: ReactNode;
 }) {
@@ -127,7 +144,9 @@ export function StudentAttachment({
       <div className={feedSubjectRowClassName}>
         <Link to={`/students/${uid}`} title={name} className={subjectLinkClassName}>
           <RoundStudentImage studentUid={uid} size="sm" className="size-[1.375rem]" />
-          <span className="min-w-0 truncate">{name}</span>
+          <span className="min-w-0 truncate" lang={nameLanguage}>
+            {name}
+          </span>
         </Link>
         {trailing}
       </div>
@@ -137,7 +156,9 @@ export function StudentAttachment({
     <div className="mt-1 flex min-w-0 text-xs text-v2-fg-tertiary">
       <Link to={`/students/${uid}`} title={name} className={subjectLinkClassName}>
         <RoundStudentImage studentUid={uid} size={6} />
-        <span className="min-w-0 truncate">{name}</span>
+        <span className="min-w-0 truncate" lang={nameLanguage}>
+          {name}
+        </span>
       </Link>
     </div>
   );
@@ -175,6 +196,9 @@ export function WalkthroughAttachment({
   variant?: FeedPostVariant;
 }) {
   const students = block.usedStudentUids.slice(0, block.partySize ?? 6);
+  const language = useSiteLanguage();
+  const t = feedMessages[language];
+  const terms = gameTerms[language];
   if (variant === "feed") {
     return (
       <Link
@@ -189,31 +213,33 @@ export function WalkthroughAttachment({
           className="pointer-events-none absolute top-0 -right-5 h-full w-[70%] [mask-image:linear-gradient(to_right,transparent,black_70%)] object-cover object-right opacity-45"
         />
         <span className="relative flex flex-wrap items-center gap-1.5">
-          <WalkthroughBadge>{terrainLocale[block.terrain]}</WalkthroughBadge>
+          <WalkthroughBadge>{terms.terrain[block.terrain]}</WalkthroughBadge>
           <WalkthroughBadge
             className={cn(
               "border-l-[3px] pl-1.5 text-v2-fg",
               defenseBorderClassName[defenseTypeColor[block.defenseType]],
             )}
           >
-            {defenseTypeLocale[block.defenseType]}
+            {terms.defenseType[block.defenseType]}
           </WalkthroughBadge>
-          <WalkthroughBadge>{difficultyLocale[block.maxDifficulty]}</WalkthroughBadge>
+          <WalkthroughBadge>{terms.difficulty[block.maxDifficulty]}</WalkthroughBadge>
         </span>
         {students.length > 0 ? (
           <span className="relative block">
-            <span className="mb-1.5 block text-xs text-v2-fg-tertiary">사용 학생</span>
+            <span className="mb-1.5 block text-xs text-v2-fg-tertiary">{t.studentsUsed}</span>
             <span className="flex flex-wrap items-center gap-1.5">
               {students.map((uid) => (
                 <RoundStudentImage key={uid} studentUid={uid} size={8} className="bg-v2-surface" />
               ))}
               {block.partyCount > 1 ? (
-                <span className="ml-0.5 text-xs text-v2-fg-tertiary">외 {block.partyCount - 1}편성</span>
+                <span className="ml-0.5 text-xs text-v2-fg-tertiary">
+                  {t.moreParties({ count: block.partyCount - 1 })}
+                </span>
               ) : null}
             </span>
           </span>
         ) : null}
-        <span className="relative text-[0.78125rem] font-semibold text-v2-link">공략/타임라인 자세히 보기</span>
+        <span className="relative text-[0.78125rem] font-semibold text-v2-link">{t.openTimeline}</span>
       </Link>
     );
   }
@@ -224,9 +250,9 @@ export function WalkthroughAttachment({
     >
       <span className="flex flex-wrap items-center gap-1.5">
         {[
-          terrainLocale[block.terrain],
-          defenseTypeLocale[block.defenseType],
-          difficultyLocale[block.maxDifficulty],
+          terms.terrain[block.terrain],
+          terms.defenseType[block.defenseType],
+          terms.difficulty[block.maxDifficulty],
         ].map((text) => (
           <span
             key={text}
@@ -248,10 +274,10 @@ export function WalkthroughAttachment({
             </span>
           ) : null}
           {block.partyCount > 1 ? (
-            <span className="text-xs text-v2-fg-tertiary">외 {block.partyCount - 1}편성</span>
+            <span className="text-xs text-v2-fg-tertiary">{t.moreParties({ count: block.partyCount - 1 })}</span>
           ) : null}
         </span>
-        <span className="ml-auto text-xs font-medium text-v2-link">공략/타임라인 자세히 보기</span>
+        <span className="ml-auto text-xs font-medium text-v2-link">{t.openTimeline}</span>
       </span>
     </Link>
   );
@@ -270,13 +296,14 @@ export function VideoAttachment({
   thumbnailUrl?: string | null;
   variant?: FeedPostVariant;
 }) {
+  const t = feedMessages[useSiteLanguage()];
   if (variant === "feed") {
     return (
       <a
         href={href}
         target="_blank"
         rel="noreferrer"
-        aria-label={`YouTube에서 동영상 보기: ${title}`}
+        aria-label={t.watchVideoOnYoutube({ title })}
         className="relative mt-3 block aspect-video overflow-hidden rounded-lg bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
       >
         {thumbnailUrl ? <img src={thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" /> : null}

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { Link, useNavigate } from "react-router";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { formatInstant } from "~/lib/date-time";
-import { defenseTypeLocale, raidTypeLocale } from "~/locales/ko";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
+import { messages } from "~/messages/student-detail/student-raid-usage-bar-chart";
 import { formatTierLabel, TIER_COLORS } from "./raidTierVisual";
 import {
   getRaidDetailPath,
@@ -17,8 +20,8 @@ import {
 
 // Split from StudentRaidUsageChart and loaded lazily so recharts is not part of the route's initial bundle.
 // Chart axes show full digits with a thousands separator ("32,000"), not K or M (design-system-v2.md).
-function formatCount(value: number) {
-  return value.toLocaleString("ko-KR");
+function formatCount(value: number, language: SiteLanguage) {
+  return value.toLocaleString(NUMBER_LOCALES[language]);
 }
 
 function getTooltipPayload(payload: unknown): StudentRaidUsageChartRow | null {
@@ -42,6 +45,9 @@ type StudentRaidUsageBarChartProps = {
 
 export default function StudentRaidUsageBarChart({ chartData, tierKeys, yAxisMax, yAxisTicks, chartRootRef }: StudentRaidUsageBarChartProps) {
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const terms = gameTerms[language];
   const navigate = useNavigate();
   const chartFrameRef = useRef<HTMLDivElement>(null);
   const [chartFrameWidth, setChartFrameWidth] = useState(0);
@@ -111,7 +117,7 @@ export default function StudentRaidUsageBarChart({ chartData, tierKeys, yAxisMax
             orientation="right"
             domain={[0, yAxisMax]}
             ticks={yAxisTicks}
-            tickFormatter={(value) => formatCount(Number(value))}
+            tickFormatter={(value) => formatCount(Number(value), language)}
             tick={{ fontSize: 11, fill: "var(--v2-fg-tertiary)", dy: -8 }}
             axisLine={false}
             tickLine={false}
@@ -126,16 +132,16 @@ export default function StudentRaidUsageBarChart({ chartData, tierKeys, yAxisMax
               return row ? (
                 <Link to={getRaidDetailPath(row)} className="block w-[min(15rem,calc(100vw-2rem))] break-words rounded-lg bg-v2-popover-surface p-3 text-v2-fg shadow-v2-popover backdrop-blur-md hover:bg-v2-surface">
                   <p className="text-xs leading-[1.43] text-v2-fg-tertiary tabular-nums">{formatInstant(row.startAt, { timeZone, format: "YYYY/MM/DD" })}</p>
-                  <p className="mt-0.5 text-[13px] leading-[1.43] font-semibold">{raidTypeLocale[row.raidType]} #{row.seasonIndex} · {row.bossName === null ? null : `${row.bossName} · `}{defenseTypeLocale[row.defenseType]}</p>
+                  <p className="mt-0.5 text-[13px] leading-[1.43] font-semibold">{terms.raidType[row.raidType]} #{row.seasonIndex} · {row.bossName === null ? null : <>{row.bossNameLang ? <span lang={row.bossNameLang}>{row.bossName}</span> : row.bossName} · </>}{terms.defenseType[row.defenseType]}</p>
                   <div className="mt-2 grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-xs leading-[1.43] text-v2-fg-secondary">
-                    <span>전체</span><span className="text-right font-medium text-v2-fg tabular-nums">{row.totalCount.toLocaleString()}회</span>
-                    <span>모집</span><span className="text-right font-medium text-v2-fg tabular-nums">{row.slotCount.toLocaleString()}회</span>
-                    <span>조력</span><span className="text-right font-medium text-v2-fg tabular-nums">{row.assistCount.toLocaleString()}회</span>
+                    <span>{t.all}</span><span className="text-right font-medium text-v2-fg tabular-nums">{t.times({ count: row.totalCount.toLocaleString(NUMBER_LOCALES[language]) })}</span>
+                    <span>{t.own}</span><span className="text-right font-medium text-v2-fg tabular-nums">{t.times({ count: row.slotCount.toLocaleString(NUMBER_LOCALES[language]) })}</span>
+                    <span>{t.assist}</span><span className="text-right font-medium text-v2-fg tabular-nums">{t.times({ count: row.assistCount.toLocaleString(NUMBER_LOCALES[language]) })}</span>
                     <span className="col-span-2 my-1 border-t border-v2-popover-divider" aria-hidden="true" />
                     {tierKeys.filter((key) => row[key as `tier${number}`] > 0).map((key) => (
                       <div key={key} className="col-span-2 grid grid-cols-[auto_auto] gap-x-4">
-                        <span className="flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ backgroundColor: TIER_COLORS[key] }} />{formatTierLabel(key)}</span>
-                        <span className="text-right font-medium text-v2-fg tabular-nums">{row[key as `tier${number}`].toLocaleString()}회</span>
+                        <span className="flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ backgroundColor: TIER_COLORS[key] }} />{formatTierLabel(key, language)}</span>
+                        <span className="text-right font-medium text-v2-fg tabular-nums">{t.times({ count: row[key as `tier${number}`].toLocaleString(NUMBER_LOCALES[language]) })}</span>
                       </div>
                     ))}
                   </div>

@@ -1,4 +1,5 @@
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   RAID_RANK_TIERS,
   type RaidRankTier,
@@ -9,16 +10,14 @@ import {
   type RaidRecordServer,
   raidRankTier,
 } from "~/domain/raid-record";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { defenseTypeLocale, terrainLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-records/raid-record-bits";
 import { bossImageUrl } from "~/models/assets";
 import type { Terrain } from "~/models/content.d";
 import { LiveDot } from "../../primitives/LiveDot";
-import {
-  formatRaidSeasonPeriod,
-  RAID_RECORD_RAID_TYPE_LABEL,
-  RAID_RECORD_SERVER_SHORT_LABEL,
-} from "./raid-record-format";
+import { formatRaidSeasonPeriod, raidRecordServerShortLabel, raidRecordTypeLabel } from "./raid-record-format";
 
 // Spelled out so Tailwind sees every class.
 const DEFENSE_STRIPE_CLASS: Record<RaidRecordDefenseType, string> = {
@@ -50,16 +49,22 @@ export function DefenseTypeLabel({
   return (
     <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", className)}>
       <DefenseStripe defenseType={defenseType} />
-      {defenseTypeLocale[defenseType]}
+      {gameTerms[useSiteLanguage()].defenseType[defenseType]}
     </span>
   );
 }
 
+// A boss name, marked where it is not in the language of the page.
+export function RaidBossName({ boss }: { boss: { name: string | null; nameLanguage?: string } }) {
+  return boss.nameLanguage ? <span lang={boss.nameLanguage}>{boss.name}</span> : boss.name;
+}
+
 export function LiveLabel() {
+  const language = useSiteLanguage();
   return (
     <span className="inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap text-v2-live">
       <LiveDot />
-      진행 중
+      {messages[language].ongoing}
     </span>
   );
 }
@@ -71,6 +76,7 @@ export function RaidSeasonTitle({
   seasonIndex,
   counterpartSeasonIndex,
   bossName,
+  bossNameLang,
   ongoing,
   className,
 }: {
@@ -80,18 +86,22 @@ export function RaidSeasonTitle({
   seasonIndex: number;
   counterpartSeasonIndex: number | null;
   bossName: string | null;
+  // Set where the boss name is not in the page's language.
+  bossNameLang?: string;
   ongoing: boolean;
   className?: string;
 }) {
+  const language = useSiteLanguage();
   return (
     <span className={cn("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5", className)}>
-      <span className="min-w-0 truncate">
-        {raidType ? `${RAID_RECORD_RAID_TYPE_LABEL[raidType]} ` : null}
-        <span className="tabular-nums">#{seasonIndex}</span> {bossName}
+      <span className="min-w-0">
+        {raidType ? `${raidRecordTypeLabel(raidType, language)} ` : null}
+        <span className="tabular-nums">#{seasonIndex}</span>{" "}
+        {bossNameLang ? <span lang={bossNameLang}>{bossName}</span> : bossName}
       </span>
       {server === "jp" && counterpartSeasonIndex !== null ? (
         <span className="text-xs font-normal whitespace-nowrap text-v2-fg-tertiary tabular-nums">
-          {RAID_RECORD_SERVER_SHORT_LABEL.kr} #{counterpartSeasonIndex}
+          {raidRecordServerShortLabel("kr", language)} #{counterpartSeasonIndex}
         </span>
       ) : null}
       {ongoing ? <LiveLabel /> : null}
@@ -115,9 +125,10 @@ export function RaidSeasonMeta({
   timeZone: string;
   className?: string;
 }) {
+  const language = useSiteLanguage();
   return (
     <span className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-v2-fg-secondary", className)}>
-      {terrain ? <span>{terrainLocale[terrain]}</span> : null}
+      {terrain ? <span>{gameTerms[language].terrain[terrain]}</span> : null}
       {defenseTypes.map((defenseType) => (
         <DefenseTypeLabel key={defenseType} defenseType={defenseType} />
       ))}
@@ -126,13 +137,24 @@ export function RaidSeasonMeta({
   );
 }
 
-export const RANK_STATUS_LABEL: Record<RaidRecordRankStatus, string> = {
+export function rankStatusLabel(status: RaidRecordRankStatus, language: SiteLanguage): string {
+  return (language === "ko" ? RANK_STATUS_LABEL : ENGLISH_RANK_STATUS_LABEL)[status];
+}
+
+const RANK_STATUS_LABEL: Record<RaidRecordRankStatus, string> = {
   provisional: "잠정",
   confirmed: "확정",
   missing: "순위 미입력",
 };
 
+const ENGLISH_RANK_STATUS_LABEL: Record<RaidRecordRankStatus, string> = {
+  provisional: "Provisional",
+  confirmed: "Confirmed",
+  missing: "No rank",
+};
+
 export function RankStatusPill({ status, className }: { status: RaidRecordRankStatus; className?: string }) {
+  const language = useSiteLanguage();
   return (
     <span
       className={cn(
@@ -143,16 +165,14 @@ export function RankStatusPill({ status, className }: { status: RaidRecordRankSt
         className,
       )}
     >
-      {RANK_STATUS_LABEL[status]}
+      {rankStatusLabel(status, language)}
     </span>
   );
 }
 
-export const RAID_RANK_TIER_LABEL: Record<RaidRankTier, string> = {
-  platinum: "플래티넘",
-  gold: "골드",
-  silver: "실버",
-  bronze: "브론즈",
+export const RAID_RANK_TIER_LABEL: Record<SiteLanguage, Record<RaidRankTier, string>> = {
+  ko: { platinum: "플래티넘", gold: "골드", silver: "실버", bronze: "브론즈" },
+  en: { platinum: "Platinum", gold: "Gold", silver: "Silver", bronze: "Bronze" },
 };
 
 // The in-game badge of the reward tier the rank falls in, shown beside the rank. Nothing for a rank without a tier.
@@ -169,13 +189,14 @@ export function RaidRankTierBadge({
   rank: number | null;
   className?: string;
 }) {
+  const language = useSiteLanguage();
   const tier = rank === null ? null : raidRankTier(server, raidType, seasonIndex, rank);
   if (!tier) return null;
   return (
     <img
       src={`/icons/raid-tier-${tier}.png`}
-      alt={RAID_RANK_TIER_LABEL[tier]}
-      title={RAID_RANK_TIER_LABEL[tier]}
+      alt={RAID_RANK_TIER_LABEL[language][tier]}
+      title={RAID_RANK_TIER_LABEL[language][tier]}
       width={96}
       height={73}
       className={cn("h-5 w-auto shrink-0", className)}
@@ -187,10 +208,11 @@ export function RaidRankTierBadge({
 // the tier name for assistive technology and on hover. A tier no record reached stays in place, dimmed, so the four
 // tiers always line up.
 export function RaidRankTierSummary({ counts }: { counts: RaidRankTierCounts }) {
+  const language = useSiteLanguage();
   return (
     <section aria-labelledby="raid-rank-tier-summary-title" className="rounded-lg bg-v2-surface px-4 py-3">
       <h3 id="raid-rank-tier-summary-title" className="text-sm font-semibold text-v2-fg">
-        트로피
+        {messages[language].trophies}
       </h3>
       <dl className="mt-2 grid grid-cols-4 gap-2">
         {RAID_RANK_TIERS.map((tier) => (
@@ -198,8 +220,8 @@ export function RaidRankTierSummary({ counts }: { counts: RaidRankTierCounts }) 
             <dt>
               <img
                 src={`/icons/raid-tier-${tier}.png`}
-                alt={RAID_RANK_TIER_LABEL[tier]}
-                title={RAID_RANK_TIER_LABEL[tier]}
+                alt={RAID_RANK_TIER_LABEL[language][tier]}
+                title={RAID_RANK_TIER_LABEL[language][tier]}
                 width={96}
                 height={73}
                 className={cn("h-8 w-auto", counts[tier] === 0 && "opacity-40")}
@@ -211,7 +233,7 @@ export function RaidRankTierSummary({ counts }: { counts: RaidRankTierCounts }) 
                 counts[tier] === 0 ? "text-v2-fg-tertiary" : "text-v2-fg",
               )}
             >
-              {counts[tier].toLocaleString("ko-KR")}
+              {counts[tier].toLocaleString(NUMBER_LOCALES[language])}
             </dd>
           </div>
         ))}

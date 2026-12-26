@@ -53,6 +53,16 @@ describe("ResourceThumb shop options", () => {
     expect(markup).not.toContain("pr-1 pb-1");
   });
 
+  it("names the exact quantity of a thumbnail whose name tooltip is on", () => {
+    const { rerender } = render(
+      createElement(ResourceThumb, { itemUid: "item-1", name: "이벤트 아이템", quantity: 12, nameTooltip: true }),
+    );
+    expect(screen.getByRole("button", { name: "이벤트 아이템 12개 이름 표시" })).toBeTruthy();
+
+    rerender(createElement(ResourceThumb, { itemUid: "item-1", name: "이벤트 아이템", quantity: 12500, nameTooltip: true }));
+    expect(screen.getByRole("button", { name: "이벤트 아이템 12,500개 이름 표시" })).toBeTruthy();
+  });
+
   it("shows the opt-in name tooltip on hover, focus, and tap, with tap toggling it", () => {
     render(
       createElement(ResourceThumb, {

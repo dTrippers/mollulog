@@ -9,9 +9,11 @@ import {
 import type { ScreenTabItem } from "~/components/v2/layout";
 import { calendarDayDifference } from "~/domain/home-portal";
 import { formatInstant, isInstantAfter, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
-import { cardFlipLocale, cardGameLocale, jankenLocale, roadPuzzleLocale, treasureHuntLocale } from "~/locales/ko";
-import type { ShopAvailableEvent } from "~/models/event-content";
+import type { SiteLanguage } from "~/lib/site-language";
+import { messages as entryPointLabels } from "~/messages/home/entry-point-labels";
+import { messages } from "~/messages/event-detail/event-screens";
 import type { PageSimulationAvailability } from "~/models/recruitment-pages.server";
+import type { EventPickerEvent } from "~/views/event-detail-english";
 import type { EventShopAvailability } from "./event-shop-availability";
 
 export type EventDetailTabKey =
@@ -26,8 +28,6 @@ export type EventDetailTabKey =
 
 // A screen of the event detail. The other tabs show it as a tab; the overview lists it in its aside with the description.
 export type EventScreen = ScreenTabItem & { key: EventDetailTabKey; description?: string };
-
-const MINIGAME_DESCRIPTION = "미니게임 정보 확인과 결과 시뮬레이션";
 
 export function getActiveEventDetailTab(pathname: string, uid: string): EventDetailTabKey | null {
   if (pathname === `/events/${uid}`) return "overview";
@@ -44,13 +44,6 @@ export function getActiveEventDetailTab(pathname: string, uid: string): EventDet
 /** Whether the simulator runs on the page (`PageSimulationAvailability`), or that it could not be read. */
 export type EventSimulatorAvailability = PageSimulationAvailability | "unavailable";
 
-const UNAVAILABLE_REASON = "정보를 불러오지 못했어요";
-const SIMULATOR_DISABLED_REASONS: Record<Exclude<EventSimulatorAvailability, "available">, string> = {
-  none: "모집 시뮬레이션은 픽업이 있는 이벤트에서만 쓸 수 있어요.",
-  "unresolved-students": "아직 정보가 없는 픽업 학생이 있어요. 정보가 들어오면 바로 열려요.",
-  unavailable: UNAVAILABLE_REASON,
-};
-
 export function buildEventScreens({
   uid,
   simulatorAvailability,
@@ -58,6 +51,7 @@ export function buildEventScreens({
   shopAvailability,
   activeTab,
   linkState,
+  language = "ko",
 }: {
   uid: string;
   simulatorAvailability: EventSimulatorAvailability;
@@ -65,23 +59,28 @@ export function buildEventScreens({
   shopAvailability: EventShopAvailability;
   activeTab: EventDetailTabKey | null;
   linkState: unknown;
+  language?: SiteLanguage;
 }): EventScreen[] {
+  const text = messages[language];
+  const entryPoints = entryPointLabels[language];
   const shopDisabled = shopAvailability === "no-data" || shopAvailability === "unavailable";
-  const shopDisabledReason =
-    shopAvailability === "unavailable"
-      ? UNAVAILABLE_REASON
-      : "이 이벤트에는 상점 정보가 아직 없어요. 정보가 들어오면 바로 열려요.";
+  const shopDisabledReason = shopAvailability === "unavailable" ? text.unavailable : text.noShopData;
+  const simulatorDisabledReasons: Record<Exclude<EventSimulatorAvailability, "available">, string> = {
+    none: text.noPickup,
+    "unresolved-students": text.unresolvedStudents,
+    unavailable: text.unavailable,
+  };
   const screens: EventScreen[] = [
     {
       key: "overview",
-      text: "개요",
+      text: text.overview,
       Icon: InformationCircleIcon,
       link: `/events/${uid}`,
     },
     {
       key: "shop",
-      text: "상점 계산기",
-      description: "아이템 구매에 필요한 AP 계산",
+      text: entryPoints.shop,
+      description: text.shopDescription,
       Icon: ShoppingCartIcon,
       link: `/events/${uid}/shop`,
       disabled: shopDisabled,
@@ -89,20 +88,20 @@ export function buildEventScreens({
     },
     {
       key: "simulator",
-      text: "모집 시뮬레이션",
-      description: "픽업 모집 결과 미리 확인",
+      text: entryPoints.simulator,
+      description: text.simulatorDescription,
       Icon: SparklesIcon,
       link: `/events/${uid}/recruitment-simulator`,
       disabled: simulatorAvailability !== "available",
       disabledReason:
-        simulatorAvailability === "available" ? undefined : SIMULATOR_DISABLED_REASONS[simulatorAvailability],
+        simulatorAvailability === "available" ? undefined : simulatorDisabledReasons[simulatorAvailability],
     },
   ];
   if (minigameType === "card_flip") {
     screens.push({
       key: "card-flip",
-      text: cardFlipLocale.menuTitle,
-      description: MINIGAME_DESCRIPTION,
+      text: entryPoints["card-flip"],
+      description: text.minigameDescription,
       Icon: RectangleStackIcon,
       link: `/events/${uid}/shop/card-flip`,
       disabled: shopDisabled,
@@ -112,8 +111,8 @@ export function buildEventScreens({
   if (minigameType === "card_game") {
     screens.push({
       key: "card-game",
-      text: cardGameLocale.menuTitle,
-      description: MINIGAME_DESCRIPTION,
+      text: entryPoints["card-game"],
+      description: text.minigameDescription,
       Icon: RectangleStackIcon,
       link: `/events/${uid}/shop/card-game`,
       disabled: shopDisabled,
@@ -123,8 +122,8 @@ export function buildEventScreens({
   if (minigameType === "janken") {
     screens.push({
       key: "janken",
-      text: jankenLocale.menuTitle,
-      description: MINIGAME_DESCRIPTION,
+      text: entryPoints.janken,
+      description: text.minigameDescription,
       Icon: RectangleStackIcon,
       link: `/events/${uid}/shop/janken`,
       disabled: shopDisabled,
@@ -134,8 +133,8 @@ export function buildEventScreens({
   if (minigameType === "treasure_hunt") {
     screens.push({
       key: "treasure-hunt",
-      text: treasureHuntLocale.simulatorTitle,
-      description: MINIGAME_DESCRIPTION,
+      text: text.treasureHunt,
+      description: text.minigameDescription,
       Icon: Squares2X2Icon,
       link: `/events/${uid}/treasure-hunt`,
     });
@@ -143,8 +142,8 @@ export function buildEventScreens({
   if (minigameType === "road_puzzle") {
     screens.push({
       key: "road-puzzle",
-      text: roadPuzzleLocale.menuTitle,
-      description: MINIGAME_DESCRIPTION,
+      text: entryPoints["road-puzzle"],
+      description: text.minigameDescription,
       Icon: MapIcon,
       link: `/events/${uid}/road-puzzle`,
     });
@@ -153,7 +152,7 @@ export function buildEventScreens({
 }
 
 export type EventPeriod = {
-  runType: "복각" | "상설" | null;
+  runType: string | null;
   period: string;
   status: { kind: "ended" | "upcoming" | "ongoing"; text: string };
 };
@@ -162,21 +161,25 @@ export type EventPeriod = {
 export function describeEventPeriod(
   event: { runType: string; since: UtcIsoString; until: UtcIsoString | null },
   timeZone: string,
+  language: SiteLanguage = "ko",
 ): EventPeriod {
+  const labels = messages[language];
   const now = nowUtcIso();
   const since = formatInstant(event.since, { timeZone, format: "MM/DD" });
   const period = event.until
     ? `${since} ~ ${formatInstant(event.until, { timeZone, format: "MM/DD" })}`
-    : `${since}부터`;
-  const runType = event.runType === "rerun" ? "복각" : event.runType === "permanent" ? "상설" : null;
+    : labels.since({ date: since });
+  const runType = event.runType === "rerun" ? labels.rerun : event.runType === "permanent" ? labels.permanent : null;
   if (event.until && !isInstantAfter(event.until, now)) {
-    return { runType, period, status: { kind: "ended", text: "종료" } };
+    return { runType, period, status: { kind: "ended", text: labels.ended } };
   }
   if (isInstantAfter(event.since, now)) {
     const days = Math.max(1, calendarDayDifference(now, event.since, timeZone));
-    return { runType, period, status: { kind: "upcoming", text: `${days}일 후 시작` } };
+    return { runType, period, status: { kind: "upcoming", text: labels.startsIn({ days }) } };
   }
-  const text = event.until ? `${Math.max(1, calendarDayDifference(now, event.until, timeZone))}일 남음` : "진행 중";
+  const text = event.until
+    ? labels.daysLeft({ days: Math.max(1, calendarDayDifference(now, event.until, timeZone)) })
+    : labels.ongoing;
   return { runType, period, status: { kind: "ongoing", text } };
 }
 
@@ -184,6 +187,6 @@ export function describeEventPeriod(
 // period the artwork shows in place of the hidden header.
 export type EventLayoutContext = {
   screens: EventScreen[];
-  events: ShopAvailableEvent[];
+  events: EventPickerEvent[];
   period: EventPeriod;
 };

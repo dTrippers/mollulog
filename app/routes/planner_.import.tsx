@@ -12,8 +12,10 @@ import {
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { GuestPlannerLegacyConflictCallout, useGuestPlanner } from "~/components/features/futures";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import Page from "~/components/features/layout/Page";
 import { Button, Callout, Checkbox, ResourceCard, SectionCard } from "~/components/primitives";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { ApPlannerState } from "~/domain/ap-planner";
 import { apPlannerStateHasData, formatApShortDate } from "~/domain/ap-planner";
 import { type EventShopState, eventShopStatesEqual } from "~/domain/event-shop-state";
@@ -50,6 +52,11 @@ import { ResourceTypeEnum } from "~/graphql/graphql";
 import dayjs from "~/lib/dayjs";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { cn } from "~/lib/utils";
+import { getLogger } from "~/lib/observability.server";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { NUMBER_LOCALES, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { loadPlannerNamer } from "~/views/planner-namer";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 import { favoriteStudent, getUserFavoritedStudents } from "~/models/favorite-students";
 import { type GuestPlannerImportPlan, importGuestPlannerState } from "~/models/guest-pyroxene-import";
 import { getPlannerState } from "~/models/planner-state";
@@ -59,6 +66,7 @@ import { nowUtcIso } from "~/lib/date-time";
 import type { EventShopPlanDisplayCatalog, EventShopStateLookupResponse } from "~/routes/api.planner.event-shop-states";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { messages } from "~/messages/planner-import/page";
 
 type GuestPlannerSelection = {
   resources: boolean;
@@ -80,6 +88,8 @@ type GuestImportSource = {
   conflictSource?: "pyroxene" | "eventShops";
   conflictBaseEnvelope?: GuestPlannerEnvelope;
   conflictResolutionSections?: GuestPlannerSection[];
+  /** Event shops whose account plan was not read. They could not be chosen, so an import never removes them. */
+  uncomparedEventShopUids?: ReadonlySet<string>;
   conflictDeletionCount?: number;
   conflictDeletionLabels?: string[];
 };
@@ -133,34 +143,42 @@ export type GuestPlannerCleanupOutcome = {
   hasRemainingItems: boolean;
 };
 
-export function describeImportSelectionSummary(selectedCount: number, unselectedCleanupCount: number): string {
-  return `${selectedCount}개 항목 선택${unselectedCleanupCount > 0 ? ` · 저장에 성공하면 삭제할 미선택 항목 ${unselectedCleanupCount}개` : ""}`;
+export function describeImportSelectionSummary(
+  selectedCount: number,
+  unselectedCleanupCount: number,
+  language: SiteLanguage = "ko",
+): string {
+  return messages[language].selectionSummary({ selected: selectedCount, cleanup: unselectedCleanupCount });
 }
 
-export function describeImportCleanup(outcome: GuestPlannerCleanupOutcome): string {
+export function describeImportCleanup(outcome: GuestPlannerCleanupOutcome, language: SiteLanguage = "ko"): string {
+  const t = messages[language];
   const deletion =
     outcome.deletedCount > 0
-      ? `이 브라우저에서 항목 ${outcome.deletedCount}개를 삭제했어요.`
+      ? t.cleanupDeleted({ count: outcome.deletedCount })
       : outcome.hasRemainingItems
         ? ""
-        : "가져온 항목을 이 브라우저에서 정리했어요.";
-  const remaining = outcome.hasRemainingItems ? "가져오지 않은 항목은 이 브라우저에 남아 있어요." : "";
+        : t.cleanupTidied;
+  const remaining = outcome.hasRemainingItems ? t.cleanupRemaining : "";
   return [deletion, remaining].filter(Boolean).join(" ");
 }
 
 export function describeImportFailure(
   failedLabels: readonly string[],
   cleanupOutcome: GuestPlannerCleanupOutcome | null = null,
+  language: SiteLanguage = "ko",
 ): string {
-  const failure = `가져오지 못한 항목은 이 브라우저에 남겨뒀어요: ${failedLabels.join(", ")}. 다시 시도할 수 있어요.`;
-  const cleanup = cleanupOutcome ? describeImportCleanup(cleanupOutcome) : "브라우저 계획 정리를 확인하고 있어요.";
+  const t = messages[language];
+  const failure = t.failure({ labels: failedLabels.join(", ") });
+  const cleanup = cleanupOutcome ? describeImportCleanup(cleanupOutcome, language) : t.checkingCleanup;
   return [failure, cleanup].filter(Boolean).join(" ");
 }
 
-export function describeImportSuccess(cleanupOutcome: GuestPlannerCleanupOutcome | null): string {
-  return cleanupOutcome
-    ? describeImportCleanup(cleanupOutcome)
-    : "계정에 저장했고, 브라우저 계획 정리를 확인하고 있어요.";
+export function describeImportSuccess(
+  cleanupOutcome: GuestPlannerCleanupOutcome | null,
+  language: SiteLanguage = "ko",
+): string {
+  return cleanupOutcome ? describeImportCleanup(cleanupOutcome, language) : messages[language].savedCheckingCleanup;
 }
 
 export function getGuestPlannerImportDisplayState({
@@ -198,7 +216,10 @@ const emptySelection = (): GuestPlannerSelection => ({
   favorites: [],
 });
 
-export const meta: MetaFunction = () => [{ title: "데이터 가져오기 | 몰루로그" }];
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${messages[language].title} | ${SITE_NAMES[language]}` }];
+};
 
 // Imports guest data into the signed-in person's account.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
@@ -208,8 +229,13 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const user = await getActiveSensei(env, request);
   if (!user) return redirect("/unauthorized");
 
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const logger = getLogger(env, ctx, { route: "planner.import.loader" });
+  const { namer, namesUnavailable } = await loadPlannerNamer(env, language, (error) =>
+    logger.error("Failed to read planner names", error),
+  );
   const [contents, pyroxeneState, plannerState, timelineEvents, favorites] = await Promise.all([
-    getPyroxenePlannerContents(env, false, ctx),
+    getPyroxenePlannerContents(env, false, ctx, namer),
     getPyroxeneUserState(env, user.id, { ctx }),
     getPlannerState(env, user.id, { ctx }),
     getTimelineContents(env, nowUtcIso(), { ctx }),
@@ -226,7 +252,8 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     apPlanner: plannerState.ap,
     timelineEvents: timelineEvents
       .filter((event) => event.contentType === "event")
-      .map(({ uid, name }) => ({ uid, name })),
+      .map((event) => ({ uid: event.uid, name: namer.content(event) })),
+    namesUnavailable,
   };
 };
 
@@ -326,37 +353,43 @@ export function guestTimelineRecordGroupsById(
 export function describeTimelineGroup(
   records: readonly PlannerStateTimelineRecord[],
   guestRecordsById: ReadonlyMap<string, GuestPyroxeneRecord>,
+  language: SiteLanguage = "ko",
 ): string {
+  const t = messages[language];
   const first = records[0];
-  if (!first) throw new Error("미로그인 상태의 수급/소비 계획을 확인하지 못했어요.");
+  if (!first) throw new Error(t.recordUnverified);
   const guestRecord = guestRecordsById.get(extractPyroxeneTimelineBaseUid(first.uid));
-  if (!guestRecord) throw new Error("미로그인 상태의 수급/소비 계획을 확인하지 못했어요.");
+  if (!guestRecord) throw new Error(t.recordUnverified);
   const name = (() => {
     switch (guestRecord.kind) {
       case "buy":
-        return "청휘석 구매";
+        return t.buyRecord;
       case "monthlyPackage":
-        return guestRecord.packageType === "full" ? "월정액" : "반정액";
+        return guestRecord.packageType === "full" ? t.monthlyFull : t.monthlyHalf;
       case "apPackage":
-        return "AP 패키지";
+        return t.apPackage;
       case "attendance":
-        return "출석 시작일";
+        return t.attendanceStart;
       case "other":
-        return guestRecord.description || "기타 수급";
+        return guestRecord.description || t.otherIncome;
     }
   })();
   const date = guestRecord.kind === "buy" || guestRecord.kind === "other" ? guestRecord.date : guestRecord.startDate;
   return `${name} · ${dayjs(date).format("MM/DD")}`;
 }
 
-export function buildSources(snapshot: ReturnType<typeof useGuestPlanner>["snapshot"]): GuestImportSource[] {
+export function buildSources(
+  snapshot: ReturnType<typeof useGuestPlanner>["snapshot"],
+  language: SiteLanguage = "ko",
+): GuestImportSource[] {
+  const t = messages[language];
   if (!snapshot) return [];
   const sources: GuestImportSource[] = [];
   if (snapshot.status === "ready" || snapshot.status === "memory" || snapshot.status === "conflict") {
     if (guestPlannerHasPrimaryData(snapshot.envelope)) {
       sources.push({
         id: "current",
-        label: IMPORT_SOURCE_LABELS.guest,
+        label: t.guestSource,
         kind: "current",
         envelope: snapshot.envelope,
       });
@@ -386,32 +419,32 @@ export function buildSources(snapshot: ReturnType<typeof useGuestPlanner>["snaps
         if (conflictSource === "pyroxene") {
           if (removed.resources) {
             resolutionSections.push("resources");
-            deletionLabels.push("현재 보유 재화");
+            deletionLabels.push(t.currentResources);
             deletionCount += 1;
           }
           if (removed.records.length > 0) {
             resolutionSections.push("records");
-            deletionLabels.push(`수급/소비 계획 ${removed.records.length}건`);
+            deletionLabels.push(t.deletedRecords({ count: removed.records.length }));
             deletionCount += removed.records.length;
           }
           if (removed.eventTrials.length + removed.favorites.length > 0) {
             resolutionSections.push("recruitment");
-            deletionLabels.push(`관심 학생과 모집 설정 ${removed.eventTrials.length + removed.favorites.length}건`);
+            deletionLabels.push(t.deletedRecruitment({ count: removed.eventTrials.length + removed.favorites.length }));
             deletionCount += removed.eventTrials.length + removed.favorites.length;
           }
           if (removed.collectedSourceKeys.length > 0) {
             resolutionSections.push("collectedSourceKeys");
-            deletionLabels.push(`수령한 보상 ${removed.collectedSourceKeys.length}건`);
+            deletionLabels.push(t.deletedRewards({ count: removed.collectedSourceKeys.length }));
             deletionCount += removed.collectedSourceKeys.length;
           }
         } else if (removed.eventShopUids.length > 0) {
           resolutionSections.push("eventShops");
-          deletionLabels.push(`이벤트 상점 계획 ${removed.eventShopUids.length}건`);
+          deletionLabels.push(t.deletedShopPlans({ count: removed.eventShopUids.length }));
           deletionCount += removed.eventShopUids.length;
         }
         sources.push({
           id: `legacy-conflict-${conflict.id}-${conflictSource}`,
-          label: "이전 버전 화면에서 저장한 값",
+          label: t.legacySource,
           kind: "legacyConflict",
           envelope,
           legacyConflict: conflict,
@@ -487,6 +520,23 @@ export function withComparedEventShopSelections(
   );
 }
 
+/** Marks the event shops of each source whose account plan has not been compared, so that an import keeps them. */
+export function withUncomparedEventShops<T extends GuestImportSource>(
+  sources: readonly T[],
+  comparedShopStateUids: ReadonlySet<string>,
+): T[] {
+  return sources.map((source) => ({
+    ...source,
+    uncomparedEventShopUids: new Set(
+      Object.keys(source.envelope.document.eventShops).filter((uid) => !comparedShopStateUids.has(uid)),
+    ),
+  }));
+}
+
+function isKeptByImport(source: GuestImportSource, item: GuestPlannerItemReference): boolean {
+  return item.type === "eventShop" && source.uncomparedEventShopUids?.has(item.key) === true;
+}
+
 function initialSelections(
   sources: readonly GuestImportSource[],
   account: Parameters<typeof initialSelection>[1],
@@ -559,7 +609,9 @@ export function countUnselectedItemsToCleanup(
       const selected = selectedBySection[section];
       if (selected.length === 0) continue;
       const selectedKeys = new Set(selected.map(({ type, key }) => `${type}\u0000${key}`));
-      count += allBySection[section].filter(({ type, key }) => !selectedKeys.has(`${type}\u0000${key}`)).length;
+      count += allBySection[section].filter(
+        (item) => !selectedKeys.has(`${item.type}\u0000${item.key}`) && !isKeptByImport(source, item),
+      ).length;
     }
     // Conflict tombstones are explicitly shown as items that are removed after a successful save.
     count += source.conflictDeletionCount ?? 0;
@@ -615,10 +667,11 @@ type GuestEventPlan = GuestPlannerEnvelope["document"]["pyroxene"]["eventData"][
 
 // Every non-default event entry is listed (completion, expected pulls, calculation basis, or target
 // tiers): an unlisted entry cannot be chosen, and a successful import of its section clears it.
-function guestEventPlanLabel(state: GuestEventPlan): string {
-  if (state.completed) return "모집 완료";
-  if (state.expectedTrials !== null) return `${state.expectedTrials}회`;
-  return "모집 설정";
+function guestEventPlanLabel(state: GuestEventPlan, language: SiteLanguage): string {
+  const t = messages[language];
+  if (state.completed) return t.recruitmentDone;
+  if (state.expectedTrials !== null) return t.pulls({ count: state.expectedTrials });
+  return t.recruitmentSettings;
 }
 
 function getSourceCleanupItems(
@@ -710,7 +763,7 @@ export function applyGuestPlannerImportCleanup(
   let envelope = current;
   let deletedCount = 0;
   for (const source of submitted) {
-    const items = cleanupItems[source.id] ?? [];
+    const items = (cleanupItems[source.id] ?? []).filter((item) => !isKeptByImport(source, item));
     if (source.kind === "current") {
       const before = envelope;
       envelope = clearGuestPlannerItemsIfUnchanged(envelope, source.envelope, items);
@@ -770,13 +823,15 @@ function accountPyroxeneItems(contents: Awaited<ReturnType<typeof getPyroxenePla
 
 export const action = async ({ context, request }: ActionFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const t = messages[language];
   const user = await getActiveSensei(env, request);
   if (!user) {
     return data<ImportActionResult>(
       {
         success: false,
         verified: 0,
-        failedLabels: ["로그인이 필요해요"],
+        failedLabels: [t.signInRequired],
         revisionConflict: false,
       },
       { status: 401 },
@@ -791,7 +846,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
       {
         success: false,
         verified: 0,
-        failedLabels: ["가져올 데이터를 확인하지 못했어요"],
+        failedLabels: [t.unreadableData],
         revisionConflict: false,
       },
       { status: 400 },
@@ -802,7 +857,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
       {
         success: false,
         verified: 0,
-        failedLabels: ["가져올 데이터를 확인하지 못했어요"],
+        failedLabels: [t.unreadableData],
         revisionConflict: false,
       },
       { status: 400 },
@@ -830,7 +885,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
         {
           success: false,
           verified: 0,
-          failedLabels: ["가져올 데이터를 확인하지 못했어요"],
+          failedLabels: [t.unreadableData],
           revisionConflict: false,
         },
         { status: 400 },
@@ -843,7 +898,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
         {
           success: false,
           verified: 0,
-          failedLabels: ["가져올 데이터를 확인하지 못했어요"],
+          failedLabels: [t.unreadableData],
           revisionConflict: false,
         },
         { status: 400 },
@@ -864,7 +919,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
         {
           success: false,
           verified: 0,
-          failedLabels: ["선택한 항목이 원본 데이터와 일치하지 않아요"],
+          failedLabels: [t.mismatchedSelection],
           revisionConflict: false,
         },
         { status: 400 },
@@ -885,7 +940,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
         {
           success: false,
           verified: 0,
-          failedLabels: ["같은 항목을 둘 이상의 계획에서 선택했어요"],
+          failedLabels: [t.duplicateSelection],
           revisionConflict: false,
         },
         { status: 400 },
@@ -897,7 +952,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
         {
           success: false,
           verified: 0,
-          failedLabels: ["가져올 데이터를 확인하지 못했어요"],
+          failedLabels: [t.unreadableData],
           revisionConflict: false,
         },
         { status: 400 },
@@ -923,15 +978,15 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     const guestRecordsById = guestPyroxeneRecordsById(validEnvelope);
     const addLabel = (type: string, key: string, label: string) =>
       labels.set(`${rawSource.id}\u0000${type}\u0000${key}`, label);
-    if (selection.resources) addLabel("resources", "current", "현재 보유 재화");
-    if (selection.options) addLabel("options", "current", "플래너 설정");
-    if (selection.ap) addLabel("ap", "current", "AP 플래너");
+    if (selection.resources) addLabel("resources", "current", t.currentResources);
+    if (selection.options) addLabel("options", "current", t.plannerSettings);
+    if (selection.ap) addLabel("ap", "current", t.apPlanner);
     for (const key of selection.recordUids) {
-      addLabel("record", key, describeTimelineGroup(recordGroups.get(key) ?? [], guestRecordsById));
+      addLabel("record", key, describeTimelineGroup(recordGroups.get(key) ?? [], guestRecordsById, language));
     }
-    for (const key of selection.sourceKeys) addLabel("source", key, "수령한 보상");
-    for (const key of selection.eventUids) addLabel("event", key, "관심 학생과 모집 설정");
-    for (const key of selection.eventShopUids) addLabel("eventShop", key, "이벤트 상점 계획");
+    for (const key of selection.sourceKeys) addLabel("source", key, t.collectedRewards);
+    for (const key of selection.eventUids) addLabel("event", key, t.favoritesAndSettings);
+    for (const key of selection.eventShopUids) addLabel("eventShop", key, t.eventShopPlan);
     for (const favorite of selection.favorites) {
       const key = favoriteKey(favorite);
       favorites.push({
@@ -940,7 +995,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
         itemKey: key,
         run: () => favoriteStudent(env, user.id, favorite.studentUid, favorite.contentUid, { ctx }),
       });
-      addLabel("favorite", key, "관심 학생");
+      addLabel("favorite", key, t.favoriteStudent);
     }
   }
 
@@ -951,7 +1006,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     return {
       success: false,
       verified: 0,
-      failedLabels: ["선택한 항목을 가져오지 못했어요"],
+      failedLabels: [t.importFailed],
       revisionConflict: false,
       cleanupItems: {},
     } satisfies ImportActionResult;
@@ -962,7 +1017,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     cleanupItems[source.id] = getSourceCleanupItems(source, result.verified, result.failed);
   }
   const failedLabels = result.failed.map(
-    (item) => labels.get(`${item.sourceId}\u0000${item.type}\u0000${item.key}`) ?? "플래너 항목",
+    (item) => labels.get(`${item.sourceId}\u0000${item.type}\u0000${item.key}`) ?? t.plannerItem,
   );
   return {
     success: failedLabels.length === 0,
@@ -975,6 +1030,8 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
 
 export default function UnifiedGuestPlannerImportPage() {
   const account = useLoaderData<typeof loader>();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const guestPlanner = useGuestPlanner();
   const fetcher = useFetcher<ImportActionResult>();
   const location = useLocation();
@@ -992,7 +1049,7 @@ export default function UnifiedGuestPlannerImportPage() {
   const processedResult = useRef<ImportActionResult | null>(null);
   const submittedSources = useRef<GuestImportSource[]>([]);
 
-  const sources = useMemo(() => buildSources(guestPlanner.snapshot), [guestPlanner.snapshot]);
+  const sources = useMemo(() => buildSources(guestPlanner.snapshot, language), [guestPlanner.snapshot, language]);
   const sourcesSignature = JSON.stringify(
     sources.map(({ id, envelope }) => [id, envelope.datasetId, envelope.revision]),
   );
@@ -1035,6 +1092,9 @@ export default function UnifiedGuestPlannerImportPage() {
     () => sources.flatMap((source) => guestPlannerEventShopPlans(source.envelope).map((plan) => ({ source, plan }))),
     [sources],
   );
+  const shopNamesUnavailable = Boolean(
+    comparisonResponse?.states.some((row) => row.status === "available" && row.displayCatalog?.namesUnavailable),
+  );
   const defaultShopPlanKeys = useMemo(() => {
     if (!comparisonResponse?.success) return new Set<string>();
     return new Set(
@@ -1070,6 +1130,7 @@ export default function UnifiedGuestPlannerImportPage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               requestId,
+              language,
               events: uniquePlans
                 .slice(start, start + 500)
                 .map(({ timelineUid, shopStateUid }) => ({ timelineUid, shopStateUid })),
@@ -1078,21 +1139,20 @@ export default function UnifiedGuestPlannerImportPage() {
           });
           const result = (await response.json()) as EventShopStateLookupResponse;
           if (!response.ok || !result.success || result.requestId !== requestId) {
-            throw new Error("계정 계획을 확인하지 못했어요. 다시 시도해주세요.");
+            throw new Error(t.compareFailed);
           }
           states.push(...result.states);
         }
         if (!controller.signal.aborted) setComparisonResponse({ success: true, requestId, states });
       } catch (error) {
-        if (!controller.signal.aborted)
-          setCompareError(error instanceof Error ? error.message : "계정 계획을 확인하지 못했어요. 다시 시도해주세요.");
+        if (!controller.signal.aborted) setCompareError(error instanceof Error ? error.message : t.compareFailed);
       } finally {
         if (!controller.signal.aborted) setIsComparing(false);
       }
     };
     void compare();
     return () => controller.abort();
-  }, [eventShopPlans, compareAttempt]);
+  }, [eventShopPlans, compareAttempt, language, t]);
 
   useEffect(() => {
     if (!comparisonResponse?.success || defaultShopPlanKeys.size === 0) return;
@@ -1172,7 +1232,9 @@ export default function UnifiedGuestPlannerImportPage() {
 
   const from = new URLSearchParams(location.search).get("from");
   const back =
-    from === "pyroxene" ? { title: "청휘석 플래너", to: "/utils/pyroxene" } : { title: "통합 플래너", to: "/planner" };
+    from === "pyroxene"
+      ? { title: t.pyroxenePlanner, to: "/utils/pyroxene" }
+      : { title: t.fullPlanner, to: "/planner" };
   const comparedShopStateUids = comparedEventShopStateUids(comparisonResponse);
   const uncomparedShopPlanCount = comparisonResponse?.success
     ? new Set(eventShopPlans.map(({ plan }) => plan.shopStateUid).filter((uid) => !comparedShopStateUids.has(uid))).size
@@ -1195,8 +1257,12 @@ export default function UnifiedGuestPlannerImportPage() {
     (count, source) => count + countSelection(effectiveSelectionBySource[source.id] ?? emptySelection()),
     0,
   );
+  const importSources = withUncomparedEventShops(sources, comparedShopStateUids);
   const unselectedCleanupCount = countUnselectedItemsToCleanup(
-    sources.map((source) => ({ ...source, selection: effectiveSelectionBySource[source.id] ?? emptySelection() })),
+    importSources.map((source) => ({
+      ...source,
+      selection: effectiveSelectionBySource[source.id] ?? emptySelection(),
+    })),
   );
   const isSubmitting = fetcher.state !== "idle";
   const failedLabels = fetcher.data?.failedLabels ?? [];
@@ -1239,7 +1305,7 @@ export default function UnifiedGuestPlannerImportPage() {
   };
 
   const submit = () => {
-    submittedSources.current = sources;
+    submittedSources.current = importSources;
     setCleanupOutcome(null);
     const bodySources = sources.map((source) => ({
       id: source.id,
@@ -1270,44 +1336,47 @@ export default function UnifiedGuestPlannerImportPage() {
   const importFooter = (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-muted-foreground">
-        {describeImportSelectionSummary(selectedCount, unselectedCleanupCount)}
+        {describeImportSelectionSummary(selectedCount, unselectedCleanupCount, language)}
       </p>
       <div className="flex flex-col-reverse gap-2 sm:flex-row">
-        <Button text={`${back.title}로 돌아가기`} to={back.to} variant="secondary" />
+        <Button text={t.backTo({ title: back.title })} to={back.to} variant="secondary" />
         <Button
           variant="primary"
           disabled={isSubmitting || isComparing || (selectedCount === 0 && unselectedCleanupCount === 0)}
           onClick={submit}
         >
           {isSubmitting && <ArrowPathIcon className="size-4 animate-spin" />}
-          {isSubmitting ? "저장하는 중..." : "선택 내용 저장"}
+          {isSubmitting ? t.saving : t.save}
         </Button>
       </div>
     </div>
   );
 
   return (
-    <Page
-      title="데이터 가져오기"
-      description="비로그인 시 등록한 데이터와 계정에 저장된 데이터를 비교해 저장할 내용을 선택해주세요."
-      backward={back}
-      contentWidth="full"
-    >
+    <Page title={t.title} description={t.description} backward={back} contentWidth="full">
       <div className="space-y-5 lg:max-w-4xl">
+        {account.namesUnavailable ? (
+          <NamesUnavailableNotice />
+        ) : shopNamesUnavailable ? (
+          <NamesUnavailableNotice
+            retrying={isComparing}
+            onRetry={() => setCompareAttempt((attempt) => attempt + 1)}
+          />
+        ) : null}
         {snapshotStatus === "memory" && (
           <Callout
             tone="warning"
             Icon={ExclamationCircleIcon}
-            title="브라우저에 저장되지 않은 임시 계획이 있어요"
-            description="현재 탭에는 남아 있지만 새로고침 후 사라질 수 있어요. 계획을 가져오거나 유지하기 전에 브라우저 저장 상태를 확인해주세요."
+            title={t.memoryTitle}
+            description={t.memoryDescription}
           />
         )}
         {snapshotStatus === "conflict" && (
           <Callout
             tone="warning"
             Icon={ExclamationCircleIcon}
-            title="다른 탭에서 플래너가 바뀌었어요"
-            description="동시에 변경된 계획은 덮어쓰지 않았어요. 최신 계획을 다시 읽은 뒤 비교해주세요."
+            title={t.tabConflictTitle}
+            description={t.tabConflictDescription}
           />
         )}
         {legacyConflicts.length > 0 && <GuestPlannerLegacyConflictCallout />}
@@ -1315,16 +1384,16 @@ export default function UnifiedGuestPlannerImportPage() {
           <Callout
             tone="destructive"
             Icon={ExclamationCircleIcon}
-            title="미로그인 상태의 플래너 계획을 읽을 수 없어요"
-            description="저장된 데이터가 손상되어 계획을 읽지 못했어요. 원본 데이터는 브라우저에 그대로 남아 있어요."
+            title={t.corruptTitle}
+            description={t.corruptDescription}
           />
         )}
         {snapshotStatus === "unavailable" && (
           <Callout
             tone="destructive"
             Icon={ExclamationCircleIcon}
-            title="브라우저 플래너 저장소를 사용할 수 없어요"
-            description="저장 공간에 접근할 수 없어 미로그인 상태의 계획을 확인하지 못했어요."
+            title={t.storageTitle}
+            description={t.storageDescription}
           />
         )}
         {hasLegacyError && guestPlanner.snapshot && "legacySources" in guestPlanner.snapshot && (
@@ -1333,16 +1402,16 @@ export default function UnifiedGuestPlannerImportPage() {
               <Callout
                 tone="destructive"
                 Icon={ExclamationCircleIcon}
-                title="미로그인 상태의 청휘석 계획을 읽을 수 없어요"
-                description="저장된 데이터가 손상되어 계획을 읽지 못했어요. 원본 데이터는 브라우저에 그대로 남아 있어요."
+                title={t.pyroxeneCorruptTitle}
+                description={t.corruptDescription}
               />
             )}
             {guestPlanner.snapshot.legacySources.eventShopsCorrupt && (
               <Callout
                 tone="destructive"
                 Icon={ExclamationCircleIcon}
-                title="미로그인 상태의 상점 계획을 읽을 수 없어요"
-                description="저장된 데이터가 손상되어 계획을 읽지 못했어요. 원본 데이터는 브라우저에 그대로 남아 있어요."
+                title={t.shopCorruptTitle}
+                description={t.corruptDescription}
               />
             )}
           </>
@@ -1351,11 +1420,11 @@ export default function UnifiedGuestPlannerImportPage() {
           <Callout
             tone="warning"
             Icon={ExclamationCircleIcon}
-            title="계정 상점 계획을 확인하지 못했어요"
-            description={`${compareError} 확인하기 전까지 이벤트 상점 계획은 선택할 수 없어요.`}
+            title={t.compareErrorTitle}
+            description={t.compareErrorDescription({ error: compareError })}
           >
             <Button
-              text="다시 확인"
+              text={t.checkAgain}
               icon={ArrowPathIcon}
               size="sm"
               variant="secondary"
@@ -1367,11 +1436,11 @@ export default function UnifiedGuestPlannerImportPage() {
           <Callout
             tone="warning"
             Icon={ExclamationCircleIcon}
-            title={`이벤트 상점 계획 ${uncomparedShopPlanCount}건의 계정 계획을 확인하지 못했어요`}
-            description="확인하기 전까지 해당 이벤트 상점 계획은 선택할 수 없어요. 이 브라우저 계획은 그대로 남아 있어요."
+            title={t.uncomparedTitle({ count: uncomparedShopPlanCount })}
+            description={t.uncomparedDescription}
           >
             <Button
-              text="다시 확인"
+              text={t.checkAgain}
               icon={ArrowPathIcon}
               size="sm"
               variant="secondary"
@@ -1384,35 +1453,28 @@ export default function UnifiedGuestPlannerImportPage() {
             tone={fetcher.data.revisionConflict ? "destructive" : failedLabels.length > 0 ? "warning" : "success"}
             Icon={fetcher.data.revisionConflict ? undefined : CheckCircleIcon}
             title={
-              fetcher.data.revisionConflict
-                ? "다른 탭이나 기기에서 플래너가 바뀌었어요"
-                : failedLabels.length > 0
-                  ? "일부 항목을 가져오지 못했어요"
-                  : "선택한 내용을 저장했어요"
+              fetcher.data.revisionConflict ? t.revisionTitle : failedLabels.length > 0 ? t.partialTitle : t.savedTitle
             }
             description={
               failedLabels.length > 0
-                ? describeImportFailure(failedLabels, cleanupOutcome)
+                ? describeImportFailure(failedLabels, cleanupOutcome, language)
                 : fetcher.data.revisionConflict
-                  ? describeImportFailure(["선택한 항목"], cleanupOutcome)
-                  : describeImportSuccess(cleanupOutcome)
+                  ? describeImportFailure([t.selectedItems], cleanupOutcome, language)
+                  : describeImportSuccess(cleanupOutcome, language)
             }
           />
         )}
 
         {guestPlanner.snapshot === null ? (
           <div aria-busy="true" className="text-sm text-muted-foreground" role="status">
-            미로그인 상태의 계획을 불러오고 있어요…
+            {t.loadingGuest}
           </div>
         ) : displayState.showNoDataCallout ? (
-          <Callout
-            title="가져올 데이터를 찾지 못했어요"
-            description="이 브라우저에서 비로그인 시 플래너에 등록한 데이터가 없어요."
-          />
+          <Callout title={t.noDataTitle} description={t.noDataDescription} />
         ) : (
           <>
             {hasResourceConflict && legacyResourceSource && (
-              <SectionCard title="현재 보유 재화" description="앞으로 사용할 값을 선택해주세요.">
+              <SectionCard title={t.currentResources} description={t.chooseValue}>
                 <ResourceConflictComparison
                   selected={selectedResourceConflictChoice ?? "account"}
                   guestResources={currentResourceConflictValue}
@@ -1446,10 +1508,7 @@ export default function UnifiedGuestPlannerImportPage() {
               return (
                 <div className="space-y-4" key={source.id}>
                   {source.conflictDeletionLabels && source.conflictDeletionLabels.length > 0 && (
-                    <SectionCard
-                      title="이전 버전에서 삭제한 항목"
-                      description="저장을 확인하면 이 충돌 항목을 브라우저 계획에서 정리해요. 계정에 저장된 내용은 바뀌지 않아요."
-                    >
+                    <SectionCard title={t.removedTitle} description={t.removedDescription}>
                       {sourceMarker}
                       <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
                         {source.conflictDeletionLabels.map((label) => (
@@ -1464,10 +1523,8 @@ export default function UnifiedGuestPlannerImportPage() {
                       (source.id === currentResourceSource?.id || source.id === legacyResourceSource?.id)
                     ) && (
                       <SectionCard
-                        title="현재 보유 재화"
-                        description={
-                          account.resources ? "앞으로 사용할 값을 선택해주세요." : "계정에 저장된 보유 재화가 없어요."
-                        }
+                        title={t.currentResources}
+                        description={account.resources ? t.chooseValue : t.noAccountResources}
                       >
                         {sourceMarker}
                         <ImportSourceComparison
@@ -1488,7 +1545,7 @@ export default function UnifiedGuestPlannerImportPage() {
                                 inputAt={account.resources.inputAt}
                               />
                             ) : (
-                              <p className="text-sm text-muted-foreground">저장된 보유 재화가 없어요.</p>
+                              <p className="text-sm text-muted-foreground">{t.noStoredResources}</p>
                             )
                           }
                         />
@@ -1496,10 +1553,7 @@ export default function UnifiedGuestPlannerImportPage() {
                     )}
 
                   {recordGroups.size > 0 && (
-                    <SectionCard
-                      title="수급/소비 계획"
-                      description="계정에 추가할 계획을 선택해주세요. 일부만 선택하면 선택하지 않은 계획은 저장할 때 이 브라우저에서 삭제해요."
-                    >
+                    <SectionCard title={t.recordsTitle} description={t.recordsDescription}>
                       {sourceMarker}
                       <div className="space-y-3">
                         {[...recordGroups.entries()].map(([uid, records]) => {
@@ -1513,13 +1567,9 @@ export default function UnifiedGuestPlannerImportPage() {
                               key={uid}
                               checked={selection.recordUids.includes(uid)}
                               onChange={(checked) => toggleUnique(source.id, "recordUids", uid, checked)}
-                              title={describeTimelineGroup(records, guestRecordsById)}
+                              title={describeTimelineGroup(records, guestRecordsById, language)}
                               description={
-                                exact
-                                  ? "같은 내용이 계정에 저장되어 있어요. 한 번 더 추가하려면 선택해주세요."
-                                  : attendanceConflict
-                                    ? "선택하면 계정에 저장된 출석 계획이 이 날짜로 바뀌어요."
-                                    : "계정에 추가"
+                                exact ? t.sameRecord : attendanceConflict ? t.replacesAttendance : t.addToAccount
                               }
                             />
                           );
@@ -1529,7 +1579,7 @@ export default function UnifiedGuestPlannerImportPage() {
                   )}
 
                   {guest.pyroxeneOptionsChanged && (
-                    <SectionCard title="플래너 설정" description="앞으로 사용할 설정을 선택해주세요.">
+                    <SectionCard title={t.plannerSettings} description={t.chooseSettings}>
                       {sourceMarker}
                       <ImportSourceComparison
                         name={`options-${source.id}`}
@@ -1543,7 +1593,7 @@ export default function UnifiedGuestPlannerImportPage() {
                   )}
 
                   {(guest.favorites.length > 0 || Object.keys(guest.document.pyroxene.eventData).length > 0) && (
-                    <SectionCard title="관심 학생과 모집 설정" description="계정에 없는 항목은 기본으로 선택했어요.">
+                    <SectionCard title={t.favoritesAndSettings} description={t.missingSelected}>
                       {sourceMarker}
                       <div className="space-y-3">
                         {guest.favorites.map((favorite) => {
@@ -1553,12 +1603,8 @@ export default function UnifiedGuestPlannerImportPage() {
                               key={key}
                               checked={selection.favorites.some((item) => favoriteKey(item) === key)}
                               onChange={(checked) => toggleUnique(source.id, "favorites", key, checked, favorite)}
-                              title={accountNames.get(key) ?? "관심 학생"}
-                              description={
-                                accountFavorites.has(key)
-                                  ? "이미 계정의 관심 학생으로 저장되어 있어요."
-                                  : "계정의 관심 학생에 추가"
-                              }
+                              title={accountNames.get(key) ?? t.favoriteStudent}
+                              description={accountFavorites.has(key) ? t.alreadyFavorite : t.addFavorite}
                             />
                           );
                         })}
@@ -1569,11 +1615,11 @@ export default function UnifiedGuestPlannerImportPage() {
                               key={eventUid}
                               checked={selection.eventUids.includes(eventUid)}
                               onChange={(checked) => toggleUnique(source.id, "eventUids", eventUid, checked)}
-                              title={`${accountNames.get(eventUid) ?? "모집"} · ${guestEventPlanLabel(state)}`}
+                              title={`${accountNames.get(eventUid) ?? t.recruitment} · ${guestEventPlanLabel(state, language)}`}
                               description={
                                 account.eventData.some((item) => item.eventUid === eventUid)
-                                  ? "계정에 모집 목표가 저장되어 있어요. 선택하면 비로그인 시 등록한 값으로 바뀌어요."
-                                  : "계정에 추가"
+                                  ? t.replacesTarget
+                                  : t.addToAccount
                               }
                             />
                           ))}
@@ -1582,7 +1628,7 @@ export default function UnifiedGuestPlannerImportPage() {
                   )}
 
                   {missingSourceKeys.length > 0 && (
-                    <SectionCard title="수령한 보상" description="계정에 없는 기록은 기본으로 선택했어요.">
+                    <SectionCard title={t.collectedRewards} description={t.missingRecordsSelected}>
                       {sourceMarker}
                       <div className="space-y-3">
                         {missingSourceKeys.length > 0 && (
@@ -1591,8 +1637,8 @@ export default function UnifiedGuestPlannerImportPage() {
                             onChange={(checked) => {
                               for (const key of missingSourceKeys) toggleUnique(source.id, "sourceKeys", key, checked);
                             }}
-                            title={`새로 가져올 수령 기록 ${missingSourceKeys.length}건`}
-                            description="계정의 수령 기록에 추가"
+                            title={t.newCollected({ count: missingSourceKeys.length })}
+                            description={t.addCollected}
                           />
                         )}
                         {existingSourceKeys.length > 0 && (
@@ -1601,8 +1647,8 @@ export default function UnifiedGuestPlannerImportPage() {
                             onChange={(checked) => {
                               for (const key of existingSourceKeys) toggleUnique(source.id, "sourceKeys", key, checked);
                             }}
-                            title={`계정에 이미 저장된 수령 기록 ${existingSourceKeys.length}건`}
-                            description="이미 계정에 저장되어 있어요."
+                            title={t.existingCollected({ count: existingSourceKeys.length })}
+                            description={t.alreadySaved}
                           />
                         )}
                       </div>
@@ -1611,10 +1657,7 @@ export default function UnifiedGuestPlannerImportPage() {
 
                   {(guestShopPlans.length > 0 ||
                     (isComparing && Object.keys(guest.document.eventShops).length > 0)) && (
-                    <SectionCard
-                      title="이벤트 상점 계획"
-                      description="이벤트별 미로그인 상태의 계획과 계정 계획을 비교해 가져올 내용을 선택해주세요."
-                    >
+                    <SectionCard title={t.eventShopPlan} description={t.shopPlansDescription}>
                       {sourceMarker}
                       {isComparing && (
                         <div
@@ -1622,7 +1665,7 @@ export default function UnifiedGuestPlannerImportPage() {
                           className="flex items-center gap-2 text-sm text-muted-foreground"
                           role="status"
                         >
-                          <ArrowPathIcon className="size-4 animate-spin" /> 계정 계획을 확인하고 있어요…
+                          <ArrowPathIcon className="size-4 animate-spin" /> {t.checkingAccountPlan}
                         </div>
                       )}
                       <div className="space-y-3">
@@ -1631,15 +1674,15 @@ export default function UnifiedGuestPlannerImportPage() {
                             (item) => item.shopStateUid === plan.shopStateUid,
                           );
                           const accountState = row?.status === "available" ? row.state : null;
-                          const eventName = row?.eventName?.trim() || "이벤트 정보를 확인할 수 없어요";
+                          const eventName = row?.eventName?.trim() || t.unknownEvent;
                           const comparisonStatus =
                             row?.status !== "available"
-                              ? "계정 계획을 확인할 수 없어요"
+                              ? t.planUnchecked
                               : !row.state
-                                ? "계정에 계획이 없어요"
+                                ? t.planMissing
                                 : eventShopStatesEqual(row.state, plan.state)
-                                  ? "계정 계획과 같아요"
-                                  : "계정 계획과 내용이 달라요";
+                                  ? t.planSame
+                                  : t.planDifferent;
                           return (
                             <article key={plan.shopStateUid} className="space-y-3 rounded-lg border border-border p-4">
                               <h3 className="sr-only">{eventName}</h3>
@@ -1652,22 +1695,22 @@ export default function UnifiedGuestPlannerImportPage() {
                                 title={`${eventName} · ${comparisonStatus}`}
                                 description={
                                   !comparedShopStateUids.has(plan.shopStateUid)
-                                    ? "계정 계획을 확인한 뒤 선택할 수 있어요. 이 브라우저 계획은 그대로 남아 있어요."
-                                    : comparisonStatus === "계정 계획과 같아요"
-                                      ? "같은 계획이 계정에 저장되어 있어요."
-                                      : "선택하면 이 브라우저 계획을 계정에 저장해요."
+                                    ? t.selectableAfterCheck
+                                    : comparisonStatus === t.planSame
+                                      ? t.samePlanSaved
+                                      : t.savesBrowserPlan
                                 }
                               />
                               <div className="grid gap-2 md:grid-cols-2">
                                 {accountState && (
                                   <EventShopPlanSummary
-                                    title="계정 계획"
+                                    title={t.accountPlan}
                                     state={accountState}
                                     catalog={row?.status === "available" ? row.displayCatalog : null}
                                   />
                                 )}
                                 <EventShopPlanSummary
-                                  title="이 브라우저 계획"
+                                  title={t.browserPlan}
                                   state={plan.state}
                                   catalog={row?.status === "available" ? row.displayCatalog : null}
                                 />
@@ -1680,15 +1723,12 @@ export default function UnifiedGuestPlannerImportPage() {
                   )}
 
                   {apPlannerStateHasData(guest.document.ap) && (
-                    <SectionCard
-                      title="AP 플래너"
-                      description="플레이 조건과 이벤트별 AP 모으기 계산·접속할 시각을 비교해 가져올 내용을 선택해주세요."
-                    >
+                    <SectionCard title={t.apPlanner} description={t.apDescription}>
                       {sourceMarker}
                       <p className="mb-3 text-sm text-muted-foreground">
                         {JSON.stringify(guest.document.ap) === JSON.stringify(account.apPlanner)
-                          ? "계정 AP 플래너와 같은 내용이에요."
-                          : "선택하면 이 브라우저의 AP 플래너 상태가 계정에 저장돼요."}
+                          ? t.apSame
+                          : t.apReplaces}
                       </p>
                       <ImportSourceComparison
                         name={`ap-${source.id}`}
@@ -1712,15 +1752,13 @@ export default function UnifiedGuestPlannerImportPage() {
   );
 }
 
-const IMPORT_SOURCE_LABELS = { guest: "비로그인 시 등록한 값", account: "계정에 저장된 값" } as const;
-
 function ImportSourceComparison({
   name,
   selected,
   onChange,
   guest,
   account,
-  guestLabel = IMPORT_SOURCE_LABELS.guest,
+  guestLabel,
 }: {
   name: string;
   selected: "guest" | "account";
@@ -1729,9 +1767,12 @@ function ImportSourceComparison({
   account: ReactNode;
   guestLabel?: string;
 }) {
+  const t = messages[useSiteLanguage()];
   return (
     <fieldset>
-      <legend className="sr-only">{name.startsWith("resources") ? "현재 보유 재화" : "플래너 설정"} 선택</legend>
+      <legend className="sr-only">
+        {t.chooseLegend({ name: name.startsWith("resources") ? t.currentResources : t.plannerSettings })}
+      </legend>
       <div className="grid gap-3 md:grid-cols-2">
         {(["guest", "account"] as const).map((source) => (
           <label
@@ -1751,7 +1792,7 @@ function ImportSourceComparison({
                 onChange={() => onChange(source)}
                 className="size-4 border-input text-primary focus:ring-2 focus:ring-ring/30"
               />
-              {source === "guest" ? guestLabel : IMPORT_SOURCE_LABELS.account}
+              {source === "guest" ? (guestLabel ?? t.guestSource) : t.accountSource}
             </span>
             {source === "guest" ? guest : account}
           </label>
@@ -1774,6 +1815,7 @@ export function ResourceConflictComparison({
   accountResources: (PickupResources & { inputAt: Date | string }) | null;
   onChange: (source: "current" | "legacy" | "account") => void;
 }) {
+  const t = messages[useSiteLanguage()];
   const resourceNote = (candidate: (PickupResources & { inputAt: string }) | null) => {
     if (!candidate || !accountResources) return undefined;
     const sameAmounts =
@@ -1782,42 +1824,42 @@ export function ResourceConflictComparison({
       candidate.tenTimeTicket === accountResources.tenTimeTicket;
     const candidateTime = new Date(candidate.inputAt).getTime();
     const accountTime = new Date(accountResources.inputAt).getTime();
-    return !sameAmounts && candidateTime < accountTime ? "가져온 시각 기준 보유량으로 저장돼요" : undefined;
+    return !sameAmounts && candidateTime < accountTime ? t.olderResources : undefined;
   };
   const choices = [
     {
       id: "current" as const,
-      label: "비로그인 시 등록한 값",
+      label: t.guestSource,
       note: resourceNote(guestResources),
       content: guestResources ? (
         <ResourceSourceSummary resources={guestResources} inputAt={guestResources.inputAt} />
       ) : (
-        <p className="text-sm text-muted-foreground">새 미로그인 상태의 계획에는 보유 재화가 없어요.</p>
+        <p className="text-sm text-muted-foreground">{t.noGuestResources}</p>
       ),
     },
     {
       id: "legacy" as const,
-      label: "이전 버전 화면에서 저장한 값",
+      label: t.legacySource,
       note: resourceNote(legacyResources),
       content: legacyResources ? (
         <ResourceSourceSummary resources={legacyResources} inputAt={legacyResources.inputAt} />
       ) : (
-        <p className="text-sm text-muted-foreground">이전 버전 화면에는 보유 재화가 저장되어 있지 않아요.</p>
+        <p className="text-sm text-muted-foreground">{t.noLegacyResources}</p>
       ),
     },
     {
       id: "account" as const,
-      label: "계정에 저장된 값",
+      label: t.accountSource,
       content: accountResources ? (
         <ResourceSourceSummary resources={accountResources} inputAt={accountResources.inputAt} />
       ) : (
-        <p className="text-sm text-muted-foreground">계정에 저장된 보유 재화가 없어요.</p>
+        <p className="text-sm text-muted-foreground">{t.noAccountResources}</p>
       ),
     },
   ];
   return (
     <fieldset>
-      <legend className="sr-only">현재 보유 재화로 사용할 값</legend>
+      <legend className="sr-only">{t.resourceLegend}</legend>
       <div className="grid gap-3 md:grid-cols-3">
         {choices.map((choice) => (
           <label
@@ -1853,27 +1895,29 @@ export function ResourceConflictComparison({
 }
 
 function ResourceSourceSummary({ resources, inputAt }: { resources: PickupResources; inputAt: Date | string }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const items = [
     {
       resourceType: ResourceTypeEnum.Currency,
       itemUid: PYROXENE_RESOURCE_UIDS.pyroxene,
-      label: "청휘석",
+      label: t.pyroxene,
       value: resources.pyroxene,
-      unit: "개",
+      amount: (value: string) => t.pyroxeneAmount({ value }),
     },
     {
       resourceType: ResourceTypeEnum.Item,
       itemUid: PYROXENE_RESOURCE_UIDS.tenTimeTicket,
-      label: "10회 모집 티켓",
+      label: t.tenTicket,
       value: resources.tenTimeTicket,
-      unit: "장",
+      amount: (value: string) => t.ticketAmount({ value }),
     },
     {
       resourceType: ResourceTypeEnum.Item,
       itemUid: PYROXENE_RESOURCE_UIDS.oneTimeTicket,
-      label: "1회 모집 티켓",
+      label: t.oneTicket,
       value: resources.oneTimeTicket,
-      unit: "장",
+      amount: (value: string) => t.ticketAmount({ value }),
     },
   ];
   return (
@@ -1884,42 +1928,38 @@ function ResourceSourceSummary({ resources, inputAt }: { resources: PickupResour
             <ResourceCard resourceType={item.resourceType} itemUid={item.itemUid} name={item.label} size="sm" />
             <span className="min-w-0 flex-1 text-sm text-muted-foreground">{item.label}</span>
             <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-              {item.value.toLocaleString()}
-              {item.unit}
+              {item.amount(item.value.toLocaleString(NUMBER_LOCALES[language]))}
             </span>
           </span>
         ))}
       </span>
-      <span className="mt-2 block text-sm text-muted-foreground">{dayjs(inputAt).format("MM/DD HH:mm")} 입력</span>
+      <span className="mt-2 block text-sm text-muted-foreground">
+        {t.enteredAt({ time: dayjs(inputAt).format("MM/DD HH:mm") })}
+      </span>
     </span>
   );
 }
 
 function PlannerOptionsSummary({ options }: { options: PyroxenePlannerOptions }) {
-  const pickupChance = { average: "평균 (천장 미반영)", average_pity: "평균", ceil: "천장" }[
-    options.event.pickupChance
-  ];
-  const raidTier = { platinum: "플래티넘", gold: "골드", silver: "실버", bronze: "브론즈" }[options.raid.tier];
-  const tacticalLevel = { in10: "10위 내", in100: "100위 내", in200: "200위 내", over200: "200위 밖" }[
-    options.tactical.level
-  ];
+  const t = messages[useSiteLanguage()];
+  const pickupChance = t.pickupChances[options.event.pickupChance];
+  const raidTier = t.raidTiers[options.raid.tier];
+  const tacticalLevel = t.tacticalLevels[options.tactical.level];
   return (
     <span className="space-y-1 text-sm">
-      <span className="block font-medium text-foreground">모집 목표 · {pickupChance}</span>
+      <span className="block font-medium text-foreground">{t.recruitmentGoal({ chance: pickupChance })}</span>
+      <span className="block text-muted-foreground">{t.rankSummary({ raid: raidTier, tactical: tacticalLevel })}</span>
       <span className="block text-muted-foreground">
-        총력전 {raidTier} · 전술대회 {tacticalLevel}
+        {t.chargeSummary({ charges: options.consumption.apChargeCount, timeline: options.timeline.display.length })}
       </span>
       <span className="block text-muted-foreground">
-        AP 충전 {options.consumption.apChargeCount}회 · 타임라인 {options.timeline.display.length}개 표시
-      </span>
-      <span className="block text-muted-foreground">
-        기간별 AP 충전 예외 {options.consumption.apChargeExceptions.length}건
+        {t.chargeExceptions({ count: options.consumption.apChargeExceptions.length })}
       </span>
       {options.consumption.apChargeExceptions.length > 0 ? (
         <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
           {options.consumption.apChargeExceptions.map((exception) => (
             <li key={exception.uid}>
-              {exception.startDate} ~ {exception.endDate} · 매일 {exception.count}회
+              {exception.startDate} ~ {exception.endDate} · {t.chargesPerDay({ count: exception.count })}
             </li>
           ))}
         </ul>
@@ -1935,8 +1975,10 @@ function ApPlannerSummary({
   state: ApPlannerState | null;
   timelineEvents: readonly { uid: string; name: string }[];
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   if (!state || !apPlannerStateHasData(state)) {
-    return <p className="text-sm text-muted-foreground">저장된 AP 플래너 상태가 없어요.</p>;
+    return <p className="text-sm text-muted-foreground">{t.noApState}</p>;
   }
   const names = new Map(timelineEvents.map(({ uid, name }) => [uid, name]));
   const plans = Object.entries(state.eventPlans).sort(([left], [right]) => {
@@ -1946,19 +1988,19 @@ function ApPlannerSummary({
   });
   return (
     <div className="space-y-2 text-sm">
-      <p className="font-medium">플레이 조건</p>
+      <p className="font-medium">{t.playConditions}</p>
       <p className="text-muted-foreground">
-        {state.accountLevel === null ? "계정 레벨 미입력" : `계정 레벨 Lv.${state.accountLevel}`} ·{" "}
-        {state.cafeRank === null ? "카페 랭크 미입력" : `카페 랭크 ${state.cafeRank}`} ·{" "}
-        {state.comfort === null ? "쾌적도 랭크 최대" : `쾌적도 ${state.comfort.toLocaleString()}`}
+        {state.accountLevel === null ? t.noAccountLevel : t.accountLevel({ level: state.accountLevel })} ·{" "}
+        {state.cafeRank === null ? t.noCafeRank : t.cafeRank({ rank: state.cafeRank })} ·{" "}
+        {state.comfort === null ? t.comfortAtMax : t.comfort({ value: state.comfort.toLocaleString(NUMBER_LOCALES[language]) })}
       </p>
-      <p className="font-medium">AP 모으기 계산 {plans.length}건</p>
+      <p className="font-medium">{t.apPlanCount({ count: plans.length })}</p>
       {plans.length > 0 ? (
         <ul className="space-y-1 text-muted-foreground">
           {plans.map(([eventUid, plan]) => (
             <li key={eventUid}>
-              {names.get(eventUid) ?? "이벤트 일정 확인 중"} ·{" "}
-              {plan.accessAt ? formatApShortDate(plan.accessAt) : "접속할 시각 미입력"}
+              <ForeignText>{names.get(eventUid) ?? t.eventSchedulePending}</ForeignText> ·{" "}
+              {plan.accessAt ? formatApShortDate(plan.accessAt, language) : t.noAccessTime}
             </li>
           ))}
         </ul>
@@ -1966,7 +2008,7 @@ function ApPlannerSummary({
       {Object.keys(state).some(
         (key) => !["accountLevel", "cafeRank", "comfort", "tacticalApShopCount", "eventPlans"].includes(key),
       ) ? (
-        <p className="text-xs text-muted-foreground">현재 화면에서 편집할 수 없는 이전 버전 정보도 함께 유지해요.</p>
+        <p className="text-xs text-muted-foreground">{t.olderInfoKept}</p>
       ) : null}
     </div>
   );
@@ -1997,7 +2039,9 @@ function ImportCheckbox({
       aria-label={title}
       label={
         <span className="min-w-0">
-          <span className="block text-sm font-medium text-foreground">{title}</span>
+          <span className="block text-sm font-medium text-foreground">
+            <ForeignText>{title}</ForeignText>
+          </span>
           <span className="mt-0.5 block text-sm text-muted-foreground">{description}</span>
         </span>
       }
@@ -2010,22 +2054,27 @@ type PlanReviewSection = { title: string; lines: string[] };
 export function formatMinigamePlanSummary(
   state: Pick<EventShopState, "minigamePaymentQuantityMode" | "minigamePlayCount" | "minigameStartRound">,
   minigameType: EventShopPlanDisplayCatalog["minigameType"],
+  language: SiteLanguage = "ko",
 ): string {
-  const paymentMode =
-    minigameType === "treasure_hunt"
-      ? { expected: "보통 비용", min: "상위 10% 비용", max: "하위 10% 비용" }[state.minigamePaymentQuantityMode]
-      : { expected: "기대 비용", min: "최소 비용", max: "최대 비용" }[state.minigamePaymentQuantityMode];
-  const roundUnit = minigameType === "treasure_hunt" ? "회차" : "라운드";
-  return `${state.minigamePlayCount.toLocaleString()}회 · ${state.minigameStartRound.toLocaleString()}${roundUnit}부터 · ${paymentMode}`;
+  const t = messages[language];
+  const treasureHunt = minigameType === "treasure_hunt";
+  const paymentMode = (treasureHunt ? t.treasureCosts : t.minigameCosts)[state.minigamePaymentQuantityMode];
+  return t.minigameSummary({ plays: state.minigamePlayCount.toLocaleString(NUMBER_LOCALES[language]), startRound: state.minigameStartRound.toLocaleString(NUMBER_LOCALES[language]), treasureHunt, cost: paymentMode }
+  );
 }
 
 function visibleName(names: Record<string, string> | undefined, uid: string, fallback: string): string {
   return names?.[uid]?.trim() || fallback;
 }
 
-export function formatStudents(uids: readonly string[], catalog: EventShopPlanDisplayCatalog | null): string {
-  if (uids.length === 0) return "선택한 학생 없음";
-  if (!catalog) return "이벤트 상점 학생 정보를 확인할 수 없어요.";
+export function formatStudents(
+  uids: readonly string[],
+  catalog: EventShopPlanDisplayCatalog | null,
+  language: SiteLanguage = "ko",
+): string {
+  const t = messages[language];
+  if (uids.length === 0) return t.noStudentSelected;
+  if (!catalog) return t.shopStudentsUnavailable;
 
   const names: string[] = [];
   let nonBonusStudentCount = 0;
@@ -2034,88 +2083,87 @@ export function formatStudents(uids: readonly string[], catalog: EventShopPlanDi
     if (name) names.push(name);
     else nonBonusStudentCount += 1;
   }
-  if (names.length === 0) return `이벤트 보너스 학생 없음 · 대상 외 선택 ${nonBonusStudentCount}명`;
-  return [
-    names.join(" · "),
-    ...(nonBonusStudentCount > 0 ? [`이벤트 보너스 대상이 아닌 선택 ${nonBonusStudentCount}명`] : []),
-  ].join(" · ");
+  if (names.length === 0) return t.onlyOtherStudents({ count: nonBonusStudentCount });
+  return [names.join(" · "), ...(nonBonusStudentCount > 0 ? [t.otherStudents({ count: nonBonusStudentCount })] : [])].join(" · ");
 }
 
 function getPlanReviewSections(
   state: EventShopState,
   catalog: EventShopPlanDisplayCatalog | null,
+  language: SiteLanguage,
 ): PlanReviewSection[] {
+  const t = messages[language];
+  const format = (value: number) => value.toLocaleString(NUMBER_LOCALES[language]);
   const itemUids = new Set([...Object.keys(state.itemQuantities), ...Object.keys(state.itemPurchaseDays)]);
   const purchases = [...itemUids]
     .filter((uid) => (state.itemQuantities[uid] ?? 0) > 0 || (state.itemPurchaseDays[uid] ?? 0) > 0)
     .map((uid) => {
-      const name = visibleName(catalog?.shopItemNamesByUid, uid, "상점 아이템 이름을 확인할 수 없어요");
+      const name = visibleName(catalog?.shopItemNamesByUid, uid, t.unknownShopItem);
       const quantity = state.itemQuantities[uid] ?? 0;
       const days = state.itemPurchaseDays[uid] ?? 0;
-      return `${name}: ${days > 0 ? `하루 ${quantity.toLocaleString()}회 · ${days.toLocaleString()}일` : `${quantity.toLocaleString()}회`}`;
+      return `${name}: ${days > 0 ? t.dailyPurchase({ quantity: format(quantity), days: format(days) }) : t.purchaseCount({ quantity: format(quantity) })}`;
     });
   const owned = Object.entries(state.existingPaymentItemQuantities)
     .filter(([, quantity]) => quantity > 0)
     .map(
       ([uid, quantity]) =>
-        `${visibleName(catalog?.resourceNamesByUid, uid, "재화 이름을 확인할 수 없어요")}: ${quantity.toLocaleString()}개`,
+        `${visibleName(catalog?.resourceNamesByUid, uid, t.unknownResource)}: ${t.resourceCount({ quantity: format(quantity) })}`,
     );
   const overrides = Object.entries(state.overriddenRequiredQuantities).map(
     ([uid, quantity]) =>
-      `${visibleName(catalog?.resourceNamesByUid, uid, "목표 재화 이름을 확인할 수 없어요")}: ${quantity.toLocaleString()}개`,
+      `${visibleName(catalog?.resourceNamesByUid, uid, t.unknownTargetResource)}: ${t.resourceCount({ quantity: format(quantity) })}`,
   );
   const bonusItems = [
     ...new Set([
-      ...Object.keys(catalog?.bonusResourceNamesByUid ?? {}),
+      ...(catalog?.bonusResourceUids ?? []),
       ...Object.keys(state.selectedBonusStudentUidsByItem),
     ]),
   ];
   const bonuses =
     state.bonusStudentSelectionMode === "shared" || bonusItems.length === 0
-      ? [formatStudents(state.selectedBonusStudentUids, catalog)]
+      ? [formatStudents(state.selectedBonusStudentUids, catalog, language)]
       : bonusItems.map(
           (uid) =>
-            `${visibleName(catalog?.bonusResourceNamesByUid, uid, "보너스 재화 이름을 확인할 수 없어요")}: ${formatStudents(state.selectedBonusStudentUidsByItem[uid] ?? state.selectedBonusStudentUids, catalog)}`,
+            `${visibleName(catalog?.bonusResourceNamesByUid, uid, t.unknownBonusResource)}: ${formatStudents(state.selectedBonusStudentUidsByItem[uid] ?? state.selectedBonusStudentUids, catalog, language)}`,
         );
   const stages = (catalog?.sweepStageUids ?? []).map(
     (uid) =>
-      `${visibleName(catalog?.stageLabelsByUid, uid, "스테이지 정보를 확인할 수 없어요")}: ${state.enabledStages[uid] ? "선택" : "해제"}`,
+      `${visibleName(catalog?.stageLabelsByUid, uid, t.unknownStage)}: ${state.enabledStages[uid] ? t.stageOn : t.stageOff}`,
   );
   const unknownStageCount = Object.keys(state.enabledStages).filter((uid) => !catalog?.stageLabelsByUid[uid]).length;
-  if (unknownStageCount > 0) stages.push(`${unknownStageCount}개 스테이지의 선택 상태를 확인할 수 없어요`);
+  if (unknownStageCount > 0) stages.push(t.unknownStages({ count: unknownStageCount }));
   const extraRuns = Object.entries(state.extraStageRuns)
     .filter(([, runs]) => runs > 0)
     .map(
-      ([uid, runs]) =>
-        `${visibleName(catalog?.stageLabelsByUid, uid, "스테이지 정보를 확인할 수 없어요")}: 추가 ${runs.toLocaleString()}회`,
+      ([uid, runs]) => `${visibleName(catalog?.stageLabelsByUid, uid, t.unknownStage)}: ${t.extraRuns({ runs: format(runs) })}`,
     );
   const minigame =
     catalog && !catalog.hasMinigame
       ? state.minigamePlayCount > 0
-        ? `미니게임 정보를 확인할 수 없어요 · ${state.minigamePlayCount.toLocaleString()}회`
-        : "미니게임 계획 없음"
-      : formatMinigamePlanSummary(state, catalog?.minigameType);
+        ? t.unknownMinigame({ plays: format(state.minigamePlayCount) })
+        : t.noMinigame
+      : formatMinigamePlanSummary(state, catalog?.minigameType, language);
   return [
-    { title: "상점 구매 목표", lines: purchases.length ? purchases : ["구매 목표 없음"] },
-    { title: "현재 보유 재화", lines: owned.length ? owned : ["보유 재화 입력 없음"] },
-    { title: "직접 입력한 목표 수량", lines: overrides.length ? overrides : ["직접 입력한 목표 없음"] },
+    { title: t.purchaseTargetsTitle, lines: purchases.length ? purchases : [t.noPurchaseTargets] },
+    { title: t.currentResources, lines: owned.length ? owned : [t.noOwnedResources] },
+    { title: t.overridesTitle, lines: overrides.length ? overrides : [t.noOverrides] },
     {
-      title: "보너스 학생",
+      title: t.bonusStudentsTitle,
       lines: [
-        `선택 방식: ${state.bonusStudentSelectionMode === "shared" ? "공통 선택" : "재화별 선택"}`,
-        `모집한 학생 반영: ${state.includeRecruitedStudents ? "포함" : "미포함"}`,
+        t.selectionMode({ shared: state.bonusStudentSelectionMode === "shared" }),
+        t.recruitedApplied({ applied: state.includeRecruitedStudents }),
         ...bonuses,
       ],
     },
     {
-      title: "스테이지 계획",
+      title: t.stagePlanTitle,
       lines: [
-        `스토리 / 초회 보상: ${state.includeFirstClear ? "포함" : "미포함"}`,
-        ...(stages.length ? stages : ["퀘스트 스테이지 정보가 없어요"]),
-        ...(extraRuns.length ? extraRuns : ["추가 소탕 입력 없음"]),
+        t.firstClear({ included: state.includeFirstClear }),
+        ...(stages.length ? stages : [t.noQuestStages]),
+        ...(extraRuns.length ? extraRuns : [t.noExtraRuns]),
       ],
     },
-    { title: "미니게임", lines: [minigame] },
+    { title: t.minigameTitle, lines: [minigame] },
   ];
 }
 
@@ -2128,7 +2176,9 @@ function EventShopPlanSummary({
   state: EventShopState;
   catalog: EventShopPlanDisplayCatalog | null;
 }) {
-  const sections = getPlanReviewSections(state, catalog);
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const sections = getPlanReviewSections(state, catalog, language);
   const itemCount = Object.values(state.itemQuantities).filter((quantity) => quantity > 0).length;
   const stageCount = Object.values(state.enabledStages).filter(Boolean).length;
   const currencyCount = Object.values(state.existingPaymentItemQuantities).filter((quantity) => quantity > 0).length;
@@ -2136,18 +2186,12 @@ function EventShopPlanSummary({
     <details open className="rounded-md bg-muted/40 p-3">
       <summary className="cursor-pointer list-inside list-disc">
         <span className="font-medium text-foreground">{title}</span>
-        <span className="ml-2 text-xs text-muted-foreground">
-          {itemCount}개 구매 목표 · {stageCount}개 선택 스테이지 · {currencyCount}개 보유 재화 입력
-        </span>
+        <span className="ml-2 text-xs text-muted-foreground">{t.planCounts({ items: itemCount, stages: stageCount, currencies: currencyCount })}</span>
       </summary>
-      {!catalog && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          이벤트 상점 이름 정보를 확인할 수 없어 일부 항목을 이름 확인 불가로 표시했어요.
-        </p>
-      )}
+      {(!catalog || catalog.namesUnavailable) && <p className="mt-2 text-xs text-muted-foreground">{t.catalogUnavailable}</p>}
       <div className="mt-3 space-y-3 text-sm">
         {sections.map((section) => (
-          <SummaryList key={section.title} title={section.title} lines={section.lines} empty="입력 없음" />
+          <SummaryList key={section.title} title={section.title} lines={section.lines} empty={t.nothingEntered} />
         ))}
       </div>
     </details>
@@ -2167,7 +2211,7 @@ function SummaryList({ title, lines, empty }: { title: string; lines: string[]; 
       <ul className="mt-1 space-y-1 text-sm text-foreground">
         {keyedLines.map(({ line, occurrence }) => (
           <li key={`${title}:${line}:${occurrence}`} className="break-words">
-            {line}
+            <ForeignText>{line}</ForeignText>
           </li>
         ))}
       </ul>

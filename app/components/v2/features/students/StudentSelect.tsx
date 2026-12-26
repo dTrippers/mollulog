@@ -1,8 +1,11 @@
 import { CheckIcon, ChevronDownIcon } from "@heroicons/react/16/solid";
 import { type KeyboardEvent, useCallback, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { filterStudentByName } from "~/filters/student";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/student-select";
 import { formatVisibleName } from "~/models/student-name";
 import { v2FocusRing } from "../../layout/styles";
 import { v2FieldControlClassName } from "../../primitives/field-control-style";
@@ -15,6 +18,8 @@ export type StudentSelectStudent = {
   uid: string;
   // The full name, with the variant in parentheses as BAQL writes it.
   name: string;
+  // The language of the name where it is not the page's.
+  nameLang?: GameTextLanguage;
   // Other names the search finds the student by.
   altNames?: string[];
 };
@@ -34,10 +39,10 @@ export type StudentSelectProps = {
   onChange?: (uid: string) => void;
 };
 
-function StudentName({ name, className }: { name: string; className?: string }) {
+function StudentName({ name, lang, className }: { name: string; lang?: string; className?: string }) {
   const { name: main, variant } = splitVisibleStudentName(name);
   return (
-    <span className={cn("min-w-0 truncate", className)}>
+    <span className={cn("min-w-0 truncate", className)} lang={lang}>
       {main}
       {variant ? <span className="ml-1.5 text-xs text-v2-fg-tertiary">{variant}</span> : null}
     </span>
@@ -52,13 +57,15 @@ export function StudentSelect({
   students,
   defaultValue,
   placeholder,
-  searchPlaceholder = "학생 이름으로 검색",
+  searchPlaceholder,
   id,
   "aria-labelledby": labelledBy,
   "aria-describedby": describedBy,
   "aria-invalid": invalid,
   onChange,
 }: StudentSelectProps) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const triggerRef = useRef<HTMLButtonElement>(null);
   const valueId = useId();
   const [open, setOpen] = useState(false);
@@ -78,8 +85,8 @@ export function StudentSelect({
   );
   const matches = useMemo(() => {
     const trimmed = query.trim();
-    return trimmed ? filterStudentByName(trimmed, searchable) : searchable;
-  }, [searchable, query]);
+    return trimmed ? filterStudentByName(trimmed, searchable, undefined, language) : searchable;
+  }, [searchable, query, language]);
   const selectedIsListed = matches.some((student) => student.uid === selectedUid);
   // The search field takes focus once, when the panel mounts. The popover leaves focus to its own content.
   const focusSearch = useCallback((node: HTMLDivElement | null) => {
@@ -153,7 +160,7 @@ export function StudentSelect({
           {selected ? (
             <>
               <RoundStudentImage studentUid={selected.uid} size="sm" />
-              <StudentName name={selected.name} className="text-v2-fg" />
+              <StudentName name={selected.name} lang={selected.nameLang} className="text-v2-fg" />
             </>
           ) : (
             <span className="truncate text-v2-fg-tertiary">{placeholder}</span>
@@ -164,7 +171,7 @@ export function StudentSelect({
       <input type="hidden" name={name} value={selectedUid ?? ""} />
       <Popover
         open={open}
-        label="학생 선택"
+        label={text.dialog}
         onClose={close}
         returnFocusRef={triggerRef}
         anchorRef={triggerRef}
@@ -173,9 +180,14 @@ export function StudentSelect({
       >
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the handler only moves focus between the controls inside. */}
         <div ref={focusSearch} onKeyDown={handleKeyDown}>
-          <SearchInput aria-label="학생 이름 검색" placeholder={searchPlaceholder} value={query} onChange={setQuery} />
+          <SearchInput
+            aria-label={text.search}
+            placeholder={searchPlaceholder ?? text.searchPlaceholder}
+            value={query}
+            onChange={setQuery}
+          />
           {matches.length > 0 ? (
-            <div role="listbox" aria-label="학생" className="mt-2 flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+            <div role="listbox" aria-label={text.list} className="mt-2 flex max-h-72 flex-col gap-0.5 overflow-y-auto">
               {matches.map((student, index) => {
                 const isSelected = student.uid === selectedUid;
                 // One option is in the tab order: the chosen student, or the first one when it is not listed.
@@ -186,7 +198,9 @@ export function StudentSelect({
                     type="button"
                     role="option"
                     aria-selected={isSelected}
-                    aria-label={formatVisibleName(student.name)}
+                    // Korean has no space before the bracket of a variant; other languages keep the name as written.
+                    aria-label={language === "ko" ? formatVisibleName(student.name) : student.name}
+                    lang={student.nameLang}
                     tabIndex={tabbable ? 0 : -1}
                     onClick={() => choose(student.uid)}
                     className={cn(
@@ -196,7 +210,7 @@ export function StudentSelect({
                     )}
                   >
                     <RoundStudentImage studentUid={student.uid} size="md" />
-                    <StudentName name={student.name} className="flex-1" />
+                    <StudentName name={student.name} lang={student.nameLang} className="flex-1" />
                     {isSelected ? (
                       <CheckIcon className="size-4 shrink-0 text-v2-fg-secondary" aria-hidden="true" />
                     ) : null}
@@ -206,7 +220,7 @@ export function StudentSelect({
             </div>
           ) : (
             <p role="status" className="px-3 py-4 text-center text-sm text-v2-fg-tertiary">
-              검색 결과가 없어요
+              {text.noResults}
             </p>
           )}
         </div>

@@ -1,0 +1,286 @@
+{
+  "validation": {
+    "integer": "{label} must be a whole number.",
+    "tierRange": "Choose a Star Level from ★{initialTier} to Exclusive Weapon {maxWeaponTier}.",
+    "weaponBeforeEquip": "You can enter Exclusive Weapon Level after the Exclusive Weapon is equipped.",
+    "weaponMax": "At Exclusive Weapon {weaponTier}, Exclusive Weapon Level can be up to {max}.",
+    "abilityBeforeEquip": "You can enter Talent Unlock after the Exclusive Weapon is equipped.",
+    "notApplicable": "{label} can't be entered for this student.",
+    "equipmentUnknown": "Couldn't check Equipment Slot {slot}.",
+    "equipmentRange": "Enter Equipment Slot {slot} Level from {min} to {max}.",
+    "range": "Enter {label} from {min} to {max}."
+  },
+  "studentGradingTagLabels": {
+    "performance": "Strong Performance",
+    "universal": "Versatile",
+    "growth": "Fine at Low Stars",
+    "love": "Favorite"
+  },
+  "batchRow": {
+    "notRecruited": "Couldn't save because this student isn't recruited.",
+    "invalidValue": "The value to save isn't valid.",
+    "bondRequired": "Relationship Rank can't be empty."
+  },
+  "studentRaidSummaryModel": {
+    "insufficient": {
+      "value": "Not Enough Data",
+      "description": "There isn't enough data to tell."
+    },
+    "assist": {
+      "value": "Mostly Assist",
+      "description": "A high share of entries used an Assist copy."
+    },
+    "even": {
+      "value": "Balanced Own and Assist",
+      "description": "Owned and Assist copies were used about equally."
+    },
+    "own": {
+      "value": "Mostly Own",
+      "description": "A high share of entries used an owned copy."
+    }
+  },
+  "studentDetailErrorBoundary": {
+    "list": "Students",
+    "heading": "Student",
+    "notFound": "This student doesn't exist.",
+    "failed": "Couldn't load the student info."
+  },
+  "page": {
+    "list": "Students",
+    "scanner": "Game Screen Scanner",
+    "scannerShort": "Scanner",
+    "info": "Info",
+    "statistics": "Usage Stats",
+    "gradings": "Reviews",
+    "fallbackTitle": "Student Info",
+    "title": "{fullName} - Blue Archive Student Skills, Reviews & Stats",
+    "description": "Check {name}'s Blue Archive profile, skills, stats by growth level, reviews, and Total Assault and Grand Assault usage on the Japanese server."
+  },
+  "studentRaidRecordList": {
+    "title": "Total Assault and Grand Assault Records",
+    "empty": "No Total Assault or Grand Assault seasons with more than 100 entries.",
+    "collapse": "Show less",
+    "showMore": "Show more",
+    "form": "Form",
+    "formNumber": "Form {number}",
+    "currentForm": ", current form",
+    "mode": "Entries counted",
+    "all": "All",
+    "own": "Own",
+    "assist": "Assist",
+    "weapon": "Exclusive Weapon {level}",
+    "people": "{count}"
+  },
+  "usageBarChart": {
+    "empty": "Not enough entries to show.",
+    "failed": "Couldn't load the analysis.",
+    "retry": "Try again"
+  },
+  "studentBossUsageChart": {
+    "title": "Entries by Boss",
+    "empty": "Not enough entries yet.",
+    "times": "{count}",
+    "collapse": "Show less",
+    "showMore": "Show {count} more"
+  },
+  "studentDifficultyUsageChart": {
+    "title": "Usage by Difficulty",
+    "empty": "Not enough entries yet."
+  },
+  "studentRaidInvestmentChart": {
+    "title": "Usage by Growth",
+    "empty": "No entries with an owned copy.",
+    "includesFive": "incl. 5★",
+    "orLower": "or lower",
+    "myStudent": "My student",
+    "myGrowth": "My student's growth",
+    "times": "{count}",
+    "weapon": "Exclusive Weapon",
+    "mostCommon": "Most used at {label}",
+    "fiveOrWeapon": "Exclusive Weapon 1",
+    "threeOrLower": "★3 or lower",
+    "needsHigh": "Needs high growth",
+    "needsSome": "Needs moderate growth",
+    "needsLittle": "Low growth is enough"
+  },
+  "studentRaidSummaryCard": {
+    "title": "Own vs Assist",
+    "ratio": "Own {own}, Assist {assist}",
+    "own": "Own",
+    "assist": "Assist",
+    "times": "{count}"
+  },
+  "studentRaidUsageBarChart": {
+    "all": "All",
+    "own": "Own",
+    "assist": "Assist",
+    "times": "{count}"
+  },
+  "studentRaidUsageChart": {
+    "all": "All",
+    "title": "Entries by Season",
+    "empty": "No Total Assault or Grand Assault stats to show.",
+    "label": "Usage History",
+    "defenseType": "Defense Type",
+    "chartLabel": "Chart of entries in each Total Assault and Grand Assault season",
+    "legend": "Star level legend",
+    "caption": "Entries in each Total Assault and Grand Assault season",
+    "season": "Season",
+    "own": "Own",
+    "assist": "Assist"
+  },
+  "studentSynergyPartners": {
+    "title": "Used Together",
+    "retry": "Try again",
+    "failed": "Couldn't load the analysis.",
+    "together": "{count, number} {count, plural, one {time} other {times}}",
+    "myStudent": "My student:",
+    "notRecruited": "not recruited"
+  },
+  "statistics": {
+    "fallbackTitle": "Student Stats",
+    "title": "{fullName} - Total Assault and Grand Assault Stats",
+    "description": "See {name}'s usage trend, growth, bosses and students used together in Blue Archive Total Assault and Grand Assault. Stats are from the Japanese server, and dates follow the Korean server.",
+    "scope": "Japanese server Total Assault and Grand Assault stats only",
+    "scopeLabel": "About these stats",
+    "scopeDetail": "Students who shine in other content, such as Final Restriction Release, can look weaker here. Dates follow the Korean server.",
+    "mergedForms": "These stats combine the records of every form."
+  },
+  "growthEditorSheet": {
+    "saving": "Saving",
+    "reload": "Reload",
+    "retry": "Try again",
+    "signInToUse": "Sign in to save",
+    "saved": "Saved",
+    "title": "Growth",
+    "close": "Close",
+    "settings": "Growth settings",
+    "star": "Star Level",
+    "level": "Level",
+    "bond": "Relationship Rank",
+    "abilityRelease": "Talent Unlock",
+    "maxHp": "Max HP",
+    "attack": "ATK",
+    "heal": "Healing",
+    "max": "Maximum {value}"
+  },
+  "studentBasicInfo": {
+    "skillSlots": {
+      "ex": "EX Skill",
+      "public": "Basic Skill",
+      "passive": "Enhanced Skill",
+      "extra_passive": "Sub Skill"
+    },
+    "conditions": {
+      "enemy": "When used on an enemy",
+      "self": "When used on self"
+    },
+    "stats": {
+      "maxHp": "Max HP",
+      "attack": "ATK",
+      "defense": "DEF",
+      "heal": "Healing"
+    },
+    "abilityNeedsWeapon": "Talent Unlock requires Exclusive Weapon 1★.",
+    "abilityNeedsLevel": "Talent Unlock requires student level 90.",
+    "save": "Save to my profile",
+    "saving": "Saving",
+    "saved": "Saved",
+    "signInToUse": "Sign in to save",
+    "stale": "This page is out of date. Reload it and try again.",
+    "statsTitle": "Stats",
+    "skillEffects": "Apply skill effects",
+    "editGrowth": "Edit growth",
+    "reload": "Reload",
+    "retry": "Try again",
+    "knowledgeFailed": "Couldn't load term explanations.",
+    "skills": "Skills",
+    "skillsUnavailable": "Couldn't load the skills for this growth level.",
+    "skillLevel": "{skill} level",
+    "materials": "Materials",
+    "materialsRange": "Lv. {from} → {to}",
+    "materialsOf": "{skill} materials, {range}",
+    "cumulative": "Cumulative",
+    "materialsFailed": "Couldn't load the materials.",
+    "weaponEnhancement": "{stage}★ upgrade",
+    "weaponEnhancementLabel": "Exclusive Weapon {stage}★ upgrade",
+    "weapon": "Exclusive Weapon",
+    "weaponStars": "{stars}-star",
+    "weaponLocked": "Locked",
+    "level": "Level",
+    "equipment": "Equipment",
+    "equipmentLocked": "Requires Lv. {level}",
+    "tier": "Tier",
+    "equipmentTier": "{name} tier",
+    "equipmentLevel": "{name} level",
+    "gearApplies": "Active from Relationship Rank {rank}",
+    "reviewSummary": "Review Summary",
+    "allReviews": "View all reviews",
+    "additionalSkill": "Additional",
+    "bond": "Relationship",
+    "abilityRelease": "Talent Unlock",
+    "abilityHp": "HP",
+    "deepCounsel": "深層相談"
+  },
+  "studentAiSummaryCard": {
+    "title": "AI Summary",
+    "disclaimer": "Generated by AI in Korean, and it may be inaccurate."
+  },
+  "studentRelationshipStoryList": {
+    "unlock": {
+      "neutral": "Relationship Rank {rank}",
+      "met": "Relationship Rank {rank}, reached",
+      "unmet": "Relationship Rank {rank}, required"
+    },
+    "title": "Relationship Stories",
+    "failed": "Couldn't load the relationship stories.",
+    "episode": "Ep. {episode}",
+    "memoryLobby": "Recollection Lobby",
+    "pyroxene": "Pyroxene"
+  },
+  "studentGradingChart": {
+    "recent": "Latest review",
+    "mine": "My review",
+    "edit": "Edit my review",
+    "nobody": "No one has left a review yet.",
+    "notYet": "You haven't written a review yet.",
+    "signIn": "Sign in to share your review.",
+    "first": "Write the first review",
+    "write": "Write a review"
+  },
+  "studentDeepCounsel": {
+    "sliderName": "Step",
+    "step": "Step",
+    "stepValue": "Step {step}",
+    "range": "Step {from} → {to}",
+    "exSkillLevel": "Lv. {level}",
+    "rangeCost": "{range} cost",
+    "failed": "Couldn't load this section.",
+    "stats": {
+      "maxHp": "Max HP",
+      "attack": "ATK",
+      "defense": "DEF",
+      "heal": "Healing",
+      "dodge": "Evasion",
+      "costRecovery": "Cost Recovery",
+      "healRate": "Healing Given Bonus",
+      "exDamage": "EX Skill Damage Bonus",
+      "basicsMastery": "Basics Mastery",
+      "sameAttackTypeDamage": "Same Attack Type Ally Damage",
+      "streetTerrain": "Urban Terrain Power",
+      "outdoorTerrain": "Field Terrain Power",
+      "indoorTerrain": "Indoor Terrain Power",
+      "halfDamageReduction": "Resisted Damage Taken Reduction",
+      "buffDuration": "Buff Duration",
+      "debuffDuration": "Debuff Duration",
+      "crowdControlDuration": "Crowd Control Duration",
+      "obstacleDamageReduction": "Summoned Obstacle Damage Taken Reduction"
+    }
+  },
+  "overview": {
+    "reviewSummary": "Review Summary",
+    "allReviews": "View all reviews",
+    "history": "Usage History (JP Server)",
+    "details": "View detailed stats"
+  }
+}

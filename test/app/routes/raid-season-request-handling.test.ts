@@ -172,6 +172,15 @@ describe("raid season request handling", () => {
     expect(response.body).toContain("raid.not_found");
   });
 
+  it.each([
+    ["/raids/total-assault/80/statistics?x=1", "/raids/total-assault/80?x=1", ""],
+    ["/en/raids/total-assault/80/statistics?x=1", "/en/raids/total-assault/80?x=1", "/en"],
+  ])("sends the old statistics address %s to %s", async (path, location, basename) => {
+    const respond = basename ? createRequestHandler({ ...build, basename }, "production") : handler;
+    const response = await respond(new Request(`https://mollulog.net${path}`), loadContext as never);
+    expect(response.headers.get("Location")).toBe(location);
+  });
+
   it("keeps a supported season working", async () => {
     await expect(request("/raids/total-assault/80")).resolves.toMatchObject({ status: 200 });
     expect(lastDocumentErrors).toBeNull();

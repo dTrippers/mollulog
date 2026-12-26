@@ -1,6 +1,7 @@
 import { BookOpenIcon, ChevronDownIcon, ChevronUpIcon, PlayCircleIcon } from "@heroicons/react/16/solid";
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import type { RaidFormationCard, RaidFormationCardGuide, RaidFormationCardVideo } from "~/domain/raid-formation";
@@ -32,6 +33,7 @@ const TIER_BADGE_LABEL = "내 학생 성장도로 가능";
 // text-xs, so it sits after a guide's title without raising the line, and a video carries it as a strip along its
 // thumbnail's bottom, in smaller type to fit the thumbnail's width: a row with it keeps the height of a row without it.
 export function FormationTierBadge({ className }: { className?: string }) {
+  const language = useSiteLanguage();
   return (
     <span
       className={cn(
@@ -39,7 +41,7 @@ export function FormationTierBadge({ className }: { className?: string }) {
         className,
       )}
     >
-      {TIER_BADGE_LABEL}
+      {language === "ko" ? TIER_BADGE_LABEL : "Clearable for you"}
     </span>
   );
 }

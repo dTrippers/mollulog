@@ -1,39 +1,56 @@
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { redirect, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import {
-  formatRaidClearResult,
-  formatRaidRank,
-  formatRaidScore,
-  RAID_RECORD_RAID_TYPE_LABEL,
-  RAID_RECORD_SERVER_LABEL,
-} from "~/components/v2/features/raid-records/raid-record-format";
+import { RaidPartyView } from "~/components/v2/features/raid-records/RaidPartyView";
 import {
   DefenseTypeLabel,
   RaidBossBackdrop,
+  RaidBossName,
   RaidRankTierBadge,
   RaidSeasonMeta,
   RankStatusPill,
 } from "~/components/v2/features/raid-records/RaidRecordBits";
-import { RaidPartyView } from "~/components/v2/features/raid-records/RaidPartyView";
+import {
+  formatRaidClearResult,
+  formatRaidRank,
+  formatRaidScore,
+  raidRecordServerLabel,
+  raidRecordTypeLabel,
+} from "~/components/v2/features/raid-records/raid-record-format";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import { nowUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
-import { socialMeta } from "~/lib/seo";
-import { defenseTypeLocale } from "~/locales/ko";
+import { metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-records/detail";
 import { getRaidRecord, getRaidRecordSeasons } from "~/models/raid-record";
 import { getAllStudents } from "~/models/student";
-import { toRaidRecordRowView } from "~/views/raid-records";
+import { loadRaidRecordBossNaming, loadRaidRecordStudentNaming, toRaidRecordRowView } from "~/views/raid-records";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
-import { raidRecordListTo } from "./$username.raids._components/raid-record-list-query";
 import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
+import { raidRecordListTo } from "./$username.raids._components/raid-record-list-query";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
-export const meta: MetaFunction<typeof loader> = ({ data, params, location }) => {
-  const title = data
-    ? `${params.username} - ${[RAID_RECORD_RAID_TYPE_LABEL[data.row.season.raidType], `#${data.row.season.seasonIndex}`, data.row.season.boss.name].filter(Boolean).join(" ")} 기록 | 몰루로그`
-    : "총력전·대결전 기록 | 몰루로그";
-  return [{ title }, ...socialMeta({ title, pathname: location.pathname })];
+export const meta: MetaFunction<typeof loader> = ({ data, params, location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const text = messages[language];
+  let pageTitle = text.title;
+  if (data) {
+    const { season } = data.row;
+    // A title can't mark another language, so only a boss name in the page's language goes in it.
+    const boss = season.boss.nameLanguage || season.boss.name === NAME_UNAVAILABLE ? null : season.boss.name;
+    const name = [raidRecordTypeLabel(season.raidType, language), `#${season.seasonIndex}`, boss]
+      .filter(Boolean)
+      .join(" ");
+    pageTitle = `${params.username} - ${text.seasonTitle({ season: name })}`;
+  }
+  const title = `${pageTitle} | ${SITE_NAMES[language]}`;
+  return [{ title }, ...socialMeta({ title, pathname: location.pathname, language })];
 };
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
@@ -45,9 +62,12 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   // The owner reads and changes a record on the edit screen.
   if (currentUser?.id === sensei.id) throw redirect(`/@${sensei.username}/raids/${record.uid}/edit`);
 
-  const [seasons, students] = await Promise.all([
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const [seasons, students, bossNaming, studentNaming] = await Promise.all([
     getRaidRecordSeasons(env, record.server, { forecastCounterparts: true }),
     getAllStudents(env, true),
+    loadRaidRecordBossNaming(env, language, ctx),
+    loadRaidRecordStudentNaming(env, language, ctx),
   ]);
   const season = seasons.find(
     (candidate) => candidate.raidType === record.raidType && candidate.seasonIndex === record.seasonIndex,
@@ -57,22 +77,28 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const partyStudentUids = new Set(record.parties.flatMap((party) => party.units.map((unit) => unit.studentUid)));
   return {
     username: sensei.username,
-    row,
+    row: { ...row, season: bossNaming.name(row.season) },
     memo: record.memo,
     parties: record.parties,
     // Only the catalog entries the parties need.
     studentNames: students
       .filter((student) => partyStudentUids.has(student.uid))
-      .map(({ uid, name, exSkillMaxLevel }) => ({ uid, name, exSkillMaxLevel })),
+      .map((student) => {
+        const { name, nameLanguage } = studentNaming.name(student);
+        return { uid: student.uid, name, nameLanguage, exSkillMaxLevel: student.exSkillMaxLevel };
+      }),
+    namesUnavailable: bossNaming.unavailable || studentNaming.unavailable,
   };
 };
 
 export function ErrorBoundary() {
-  return <RaidRecordPageError title="총력전·대결전 기록" />;
+  return <RaidRecordPageError title={messages[useSiteLanguage()].title} />;
 }
 
 export default function RaidRecordDetail() {
-  const { username, row, memo, parties, studentNames } = useLoaderData<typeof loader>();
+  const { username, row, memo, parties, studentNames, namesUnavailable } = useLoaderData<typeof loader>();
+  const language = useSiteLanguage();
+  const text = messages[language];
   const timeZone = useDisplayTimeZone();
   const { season } = row;
   const studentsByUid = new Map(studentNames.map((student) => [student.uid, student] as const));
@@ -82,12 +108,20 @@ export default function RaidRecordDetail() {
   return (
     <V2Page width="wide">
       <PageHeader
-        back={{ title: `@${username}의 총력전·대결전 기록`, to: listTo }}
-        title={[`#${season.seasonIndex}`, season.boss.name].filter(Boolean).join(" ")}
+        back={{ title: text.back({ username }), to: listTo }}
+        title={
+          season.boss.nameLanguage ? (
+            <>
+              #{season.seasonIndex} <RaidBossName boss={season.boss} />
+            </>
+          ) : (
+            [`#${season.seasonIndex}`, season.boss.name].filter(Boolean).join(" ")
+          )
+        }
         details={
           <span className="flex flex-col gap-0.5">
             <span className="text-xs text-v2-fg-secondary">
-              {RAID_RECORD_RAID_TYPE_LABEL[season.raidType]} · {RAID_RECORD_SERVER_LABEL[season.server]}
+              {raidRecordTypeLabel(season.raidType, language)} · {raidRecordServerLabel(season.server, language)}
             </span>
             <RaidSeasonMeta
               terrain={season.terrain}
@@ -101,26 +135,41 @@ export default function RaidRecordDetail() {
       />
       <PageMain>
         <div className="flex min-w-0 max-w-[62.5rem] flex-col gap-v2-group-gap">
+          {namesUnavailable ? <NamesUnavailableNotice /> : null}
           <section
-            aria-label="결과"
+            aria-label={text.result}
             className="relative flex flex-col gap-3 overflow-hidden rounded-lg bg-v2-surface p-v2-block-p [&>*:not(img)]:relative"
           >
             <RaidBossBackdrop bossUid={season.boss.uid} />
-            <DetailRow label="점수">
+            <DetailRow label={text.score}>
               {season.raidType === "total_assault" ? (
                 <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-base font-semibold text-v2-fg tabular-nums">{formatRaidScore(row.totalScore)}</span>
-                  <ClearResult difficulty={row.scores[0]?.difficulty ?? null} clearTimeMs={row.scores[0]?.clearTimeMs ?? null} />
+                  <span className="text-base font-semibold text-v2-fg tabular-nums">
+                    {formatRaidScore(row.totalScore, language)}
+                  </span>
+                  <ClearResult
+                    difficulty={row.scores[0]?.difficulty ?? null}
+                    clearTimeMs={row.scores[0]?.clearTimeMs ?? null}
+                  />
                 </span>
               ) : row.scoreMode === "total" ? (
-                <span className="text-base font-semibold text-v2-fg tabular-nums">{formatRaidScore(row.totalScore)}</span>
+                <span className="text-base font-semibold text-v2-fg tabular-nums">
+                  {formatRaidScore(row.totalScore, language)}
+                </span>
               ) : (
                 <span className="flex flex-col gap-1">
                   {row.scores.map((entry) => (
-                    <span key={entry.defenseType} className="grid grid-cols-[6.5rem_auto] items-baseline gap-x-3 sm:grid-cols-[7.5rem_10rem_auto]">
+                    <span
+                      key={entry.defenseType}
+                      className="grid grid-cols-[6.5rem_auto] items-baseline gap-x-3 sm:grid-cols-[7.5rem_10rem_auto]"
+                    >
                       <DefenseTypeLabel defenseType={entry.defenseType} className="text-sm text-v2-fg" />
                       <span className="text-right text-sm font-semibold text-v2-fg tabular-nums">
-                        {entry.score === null ? <span className="font-normal text-v2-fg-tertiary">입력 안 함</span> : formatRaidScore(entry.score)}
+                        {entry.score === null ? (
+                          <span className="font-normal text-v2-fg-tertiary">{text.notEntered}</span>
+                        ) : (
+                          formatRaidScore(entry.score, language)
+                        )}
                       </span>
                       <span className="col-start-2 sm:col-start-auto">
                         <ClearResult difficulty={entry.difficulty} clearTimeMs={entry.clearTimeMs} />
@@ -128,15 +177,17 @@ export default function RaidRecordDetail() {
                     </span>
                   ))}
                   <span className="grid grid-cols-[6.5rem_auto] items-baseline gap-x-3 border-t border-v2-divider pt-1.5 sm:grid-cols-[7.5rem_10rem_auto]">
-                    <span className="text-sm font-semibold text-v2-fg">합산</span>
-                    <span className="text-right text-base font-semibold text-v2-fg tabular-nums">{formatRaidScore(row.totalScore)}</span>
+                    <span className="text-sm font-semibold text-v2-fg">{text.total}</span>
+                    <span className="text-right text-base font-semibold text-v2-fg tabular-nums">
+                      {formatRaidScore(row.totalScore, language)}
+                    </span>
                   </span>
                 </span>
               )}
             </DetailRow>
-            <DetailRow label="순위">
+            <DetailRow label={text.rank}>
               {row.rank === null ? (
-                <span className="text-sm text-v2-fg-tertiary">순위 없음</span>
+                <span className="text-sm text-v2-fg-tertiary">{text.noRank}</span>
               ) : (
                 <span className="flex items-center gap-2">
                   <RaidRankTierBadge
@@ -145,32 +196,40 @@ export default function RaidRecordDetail() {
                     seasonIndex={season.seasonIndex}
                     rank={row.rank}
                   />
-                  <span className="text-base font-semibold text-v2-fg tabular-nums">{formatRaidRank(row.rank)}</span>
+                  <span className="text-base font-semibold text-v2-fg tabular-nums">
+                    {formatRaidRank(row.rank, language)}
+                  </span>
                   <RankStatusPill status={row.rankStatus} />
                 </span>
               )}
             </DetailRow>
             {memo ? (
-              <DetailRow label="메모">
-                <p className="text-sm whitespace-pre-wrap text-v2-fg">{memo}</p>
+              <DetailRow label={text.memo}>
+                <p className="text-sm whitespace-pre-wrap text-v2-fg">
+                  <ForeignText>{memo}</ForeignText>
+                </p>
               </DetailRow>
             ) : null}
           </section>
           {parties.length > 0 ? (
-            <section aria-labelledby="raid-record-parties" className="flex flex-col gap-3 rounded-lg bg-v2-surface p-v2-block-p">
+            <section
+              aria-labelledby="raid-record-parties"
+              className="flex flex-col gap-3 rounded-lg bg-v2-surface p-v2-block-p"
+            >
               <h2 id="raid-record-parties" className="text-base font-semibold text-v2-fg">
-                편성
+                {text.teams}
               </h2>
               {defenseTypes.map((defenseType) => {
                 const typeParties = parties.filter((party) => party.defenseType === defenseType);
                 if (typeParties.length === 0) return null;
-                const prefix = season.raidType === "elimination" ? `${defenseTypeLocale[defenseType]} ` : "";
+                const prefix =
+                  season.raidType === "elimination" ? `${gameTerms[language].defenseType[defenseType]} ` : "";
                 return typeParties.map((party, index) => (
                   <RaidPartyView
                     // biome-ignore lint/suspicious/noArrayIndexKey: saved parties have no id and keep their order
                     key={`${defenseType}-${index}`}
                     party={party}
-                    title={`${prefix}${index + 1}파티`}
+                    title={`${prefix}${text.teamTitle({ number: index + 1 })}`}
                     studentsByUid={studentsByUid}
                   />
                 ));
@@ -193,7 +252,7 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
 }
 
 function ClearResult({ difficulty, clearTimeMs }: { difficulty: string | null; clearTimeMs: number | null }) {
-  const text = formatRaidClearResult(difficulty, clearTimeMs);
+  const text = formatRaidClearResult(difficulty, clearTimeMs, useSiteLanguage());
   if (!text) return null;
   const [label, time] = text.split(" · ");
   return (

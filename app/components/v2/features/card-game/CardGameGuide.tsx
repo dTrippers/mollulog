@@ -1,10 +1,12 @@
 import { ChevronDownIcon } from "@heroicons/react/16/solid";
 import { Fragment, useId, useState } from "react";
-import type { CardGameGuideBlock, CardGameGuideFacts, CardGameRichText } from "~/locales/ko";
-import { cardGameLocale } from "~/locales/ko";
-import type { CardGameResource } from "~/domain/event-shop/card-game";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { CardGameResource } from "~/domain/event-shop/card-game";
+import { gameNameLang } from "~/domain/event-shop/game-name";
 import { cn } from "~/lib/utils";
+import { cardGameMessages } from "~/locales/event-shop-messages";
+import type { CardGameGuideBlock, CardGameGuideFacts, CardGameRichText } from "~/locales/ko";
 import { CardGameResourceThumb } from "./CardGameResource";
 import { CardGameSection } from "./CardGameSection";
 
@@ -20,7 +22,8 @@ export function CardGameGuide({
 }) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
-  const { guide } = cardGameLocale;
+  const language = useSiteLanguage();
+  const { guide } = cardGameMessages[language];
   const parts = guide.parts(facts);
   const text = (rich: CardGameRichText) =>
     rich.map((part, index) => {
@@ -28,9 +31,16 @@ export function CardGameGuide({
       if (typeof part === "string") return <Fragment key={key}>{part}</Fragment>;
       if ("b" in part) {
         return (
-          <b key={key} className="font-semibold text-v2-fg">
+          <b key={key} lang={gameNameLang(part.b, language)} className="font-semibold text-v2-fg">
             {part.b}
           </b>
+        );
+      }
+      if ("name" in part) {
+        return (
+          <span key={key} lang={gameNameLang(part.name, language)}>
+            {part.name}
+          </span>
         );
       }
       const resource = part.icon === "entry" ? entryResource : perkResource;

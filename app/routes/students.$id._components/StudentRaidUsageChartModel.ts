@@ -1,4 +1,5 @@
 import { Attack, Defense } from "~/graphql/graphql";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { raidTypeToParam } from "~/domain/raid";
 import { compareInstantAsc, getInstantTime, isInstantAfter, type UtcIsoString } from "~/lib/date-time";
 import type { RaidType } from "~/models/content.d";
@@ -17,7 +18,7 @@ export type StudentRaidUsageStat = {
 export type StudentRaidUsageRaid = {
   raidType: string;
   seasonIndex: number;
-  raidBoss: { uid?: string; name: string | null };
+  raidBoss: { uid?: string; name: string | null; nameLanguage?: GameTextLanguage };
   startAt: UtcIsoString | null;
   jpSchedule: { seasonIndex: number; startAt: UtcIsoString | null } | null;
   defenseTypeSets?: { primaryDefenseType: Defense; difficulty?: string | null }[];
@@ -32,6 +33,8 @@ export type StudentRaidUsageChartRow = {
   defenseType: Defense;
   startAt: UtcIsoString;
   bossName: string | null;
+  /** Set when the boss name is not in the language of the page. */
+  bossNameLang?: GameTextLanguage;
   totalCount: number;
   slotCount: number;
   assistCount: number;
@@ -212,6 +215,7 @@ export function buildStudentRaidUsageChartData({
           bossName: raid.raidBoss.name,
           xAxisLabel: year !== previousYear && defenseIndex === 0 ? year : "",
         });
+        if (raid.raidBoss.nameLanguage) row.bossNameLang = raid.raidBoss.nameLanguage;
         applyStatistics(
           row,
           statsByKey.get(

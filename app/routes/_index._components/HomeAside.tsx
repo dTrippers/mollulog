@@ -3,39 +3,28 @@ import { ArrowTopRightOnSquareIcon, UserGroupIcon } from "@heroicons/react/24/ou
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { SenseiAvatar } from "~/components/v2/features/comments/SenseiAvatar";
+import { ContentName } from "~/components/v2/features/futures/ContentName";
 import { GradingTagIcon } from "~/components/v2/features/students/GradingTagIcon";
 import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
-import { defenseTypeLocale, difficultyLocale, terrainLocale } from "~/locales/ko";
-import {
-  STUDENT_GRADING_TAG_DISPLAY,
-  type StudentGradingTagValue,
-  sortStudentGradingTags,
-} from "~/models/student-grading-tag";
+import type { SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
+import { messages } from "~/messages/home/home-aside";
+import { type StudentGradingTagValue, sortStudentGradingTags } from "~/models/student-grading-tag";
 import type { HomeYoutubeChannelSection, YoutubeChannelKey } from "~/models/youtube";
-import type { EnrichedCommunityFeedPost } from "~/views/community";
+import type { EnglishHomeFeedPost } from "~/views/home-english";
 import { HomeEmpty, HomeFailureBlock, HomeSection } from "./HomePrimitives";
 
-export type HomeFeedState = { status: "success"; posts: EnrichedCommunityFeedPost[] } | { status: "error" };
+export type HomeFeedState = { status: "success"; posts: EnglishHomeFeedPost[] } | { status: "error" };
 
 export type HomeYoutubeState = { status: "success"; sections: HomeYoutubeChannelSection[] } | { status: "error" };
 
 export type HomeYoutubeChannelLink = { key: YoutubeChannelKey; url: string };
 
-const CHANNEL_TITLES: Record<YoutubeChannelKey, string> = {
-  kr: "한국 공식 채널",
-  jp: "일본 공식 채널",
-};
-
-const POST_TYPE_LABELS: Record<string, string> = {
-  student_review: "학생 평가",
-  event_opinion: "이벤트 의견",
-  walkthrough_timeline: "공략/타임라인",
-};
-
 // The item's target follows the existing community feed: an event opinion opens its event, a student review opens its
 // student, and a walkthrough opens its timeline. The item has no link when the post has no such target.
-function feedItemHref(post: EnrichedCommunityFeedPost): string | null {
+function feedItemHref(post: EnglishHomeFeedPost): string | null {
   if (post.postType === "event_opinion" && post.subjectContentUid) {
     return post.subjectContentType === "live"
       ? `/lives/${post.subjectContentUid}`
@@ -51,11 +40,23 @@ function feedItemHref(post: EnrichedCommunityFeedPost): string | null {
   return null;
 }
 
-function FeedStudentImage({ uid, name, showName = false }: { uid: string; name: string; showName?: boolean }) {
+function FeedStudentImage({
+  uid,
+  name,
+  nameLanguage,
+  showName = false,
+}: {
+  uid: string;
+  name: string;
+  nameLanguage?: string;
+  showName?: boolean;
+}) {
+  const t = messages[useSiteLanguage()];
   return (
     <Link
       to={`/students/${uid}`}
-      aria-label={`${name} 정보`}
+      aria-label={t.studentInfo({ name })}
+      lang={nameLanguage}
       title={name}
       className="inline-flex min-w-0 items-center gap-1.5 rounded-sm hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
     >
@@ -66,10 +67,16 @@ function FeedStudentImage({ uid, name, showName = false }: { uid: string; name: 
 }
 
 // The subject follows the existing feed: a student portrait and name, or an event line followed by pickup portraits.
-function feedContext(post: EnrichedCommunityFeedPost): ReactNode {
+function feedContext(post: EnglishHomeFeedPost, language: SiteLanguage): ReactNode {
+  const t = messages[language];
   if (post.postType === "student_review") {
     return post.subjectStudentUid && post.subjectStudentName ? (
-      <FeedStudentImage uid={post.subjectStudentUid} name={post.subjectStudentName} showName />
+      <FeedStudentImage
+        uid={post.subjectStudentUid}
+        name={post.subjectStudentName}
+        nameLanguage={post.subjectStudentNameLanguage}
+        showName
+      />
     ) : null;
   }
   if (post.postType === "event_opinion" || post.postType === "recruitment_result") {
@@ -89,19 +96,28 @@ function feedContext(post: EnrichedCommunityFeedPost): ReactNode {
               className="inline-flex min-w-0 items-center gap-1.5 hover:text-v2-fg v2-interaction-transition"
             >
               <UserGroupIcon aria-hidden="true" className="size-3.5 shrink-0" />
-              <span className="truncate">{post.subjectContentName}</span>
+              <span className="truncate">
+                <ContentName name={post.subjectContentName} segments={post.subjectContentNameSegments} />
+              </span>
             </Link>
           ) : (
-            <span className="truncate">{post.subjectContentName}</span>
+            <span className="truncate">
+              <ContentName name={post.subjectContentName} segments={post.subjectContentNameSegments} />
+            </span>
           )
         ) : null}
         {visibleStudents.length > 0 ? (
           <span className="flex flex-wrap items-center gap-1">
-            <span>픽업 대상</span>
+            <span>{t.pickupTargets}</span>
             {visibleStudents.map((student) => (
-              <FeedStudentImage key={student.uid} uid={student.uid} name={student.name} />
+              <FeedStudentImage
+                key={student.uid}
+                uid={student.uid}
+                name={student.name}
+                nameLanguage={student.nameLanguage}
+              />
             ))}
-            {remainingCount > 0 ? <span>외 {remainingCount}명</span> : null}
+            {remainingCount > 0 ? <span>{t.others({ count: remainingCount })}</span> : null}
           </span>
         ) : null}
       </div>
@@ -112,10 +128,11 @@ function feedContext(post: EnrichedCommunityFeedPost): ReactNode {
     if (timeline?.type !== "walkthrough_timeline") {
       return null;
     }
+    const terms = gameTerms[language];
     return [
-      terrainLocale[timeline.terrain],
-      `${defenseTypeLocale[timeline.defenseType]} ${difficultyLocale[timeline.maxDifficulty]}`,
-      `학생 ${timeline.usedStudentUids.length}명`,
+      terms.terrain[timeline.terrain],
+      `${terms.defenseType[timeline.defenseType]} ${terms.difficulty[timeline.maxDifficulty]}`,
+      t.usedStudents({ count: timeline.usedStudentUids.length }),
     ].join(" · ");
   }
   return null;
@@ -133,7 +150,7 @@ export function markdownToPlainText(markdown: string): string {
 }
 
 // The body is the first text block: plaintext as written, markdown as plain text. Other blocks are not previewed.
-function feedBody(post: EnrichedCommunityFeedPost): string | null {
+function feedBody(post: EnglishHomeFeedPost): string | null {
   for (const block of post.blocks) {
     if (block.type === "plaintext" && block.text.trim().length > 0) {
       return block.text.trim();
@@ -149,12 +166,13 @@ function feedBody(post: EnrichedCommunityFeedPost): string | null {
 // A student review's grading tags, each with its icon, as on the feed page. They follow the body, or stand alone when the
 // review has no text.
 function FeedGradingTags({ tags }: { tags: StudentGradingTagValue[] }) {
+  const t = messages[useSiteLanguage()];
   return (
     <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
       {sortStudentGradingTags(tags).map((tag) => (
         <li key={tag} className="inline-flex items-center gap-1 text-xs leading-4 text-v2-fg-tertiary">
           <GradingTagIcon tag={tag} size="xs" />
-          {STUDENT_GRADING_TAG_DISPLAY[tag]}
+          {t.tags[tag]}
         </li>
       ))}
     </ul>
@@ -162,16 +180,20 @@ function FeedGradingTags({ tags }: { tags: StudentGradingTagValue[] }) {
 }
 
 // As in the existing feed preview, the author avatar stays beside the author, subject, and body column.
-function FeedItem({ post, timeZone }: { post: EnrichedCommunityFeedPost; timeZone: string }) {
+function FeedItem({ post, timeZone }: { post: EnglishHomeFeedPost; timeZone: string }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  // What users write stays as written, which on this site is Korean.
+  const writtenLang = language === "en" ? "ko" : undefined;
   const href = feedItemHref(post);
-  const context = feedContext(post);
+  const context = feedContext(post, language);
   const body = feedBody(post);
   return (
     <li className="flex min-w-0 items-start gap-2.5 rounded-md px-2 py-2.5 hover:bg-v2-hover v2-interaction-transition">
       {post.author ? (
         <Link
           to={`/@${post.author.username}`}
-          aria-label={`@${post.author.username} 프로필`}
+          aria-label={t.profile({ username: post.author.username })}
           className="shrink-0 hover:opacity-80 v2-interaction-transition"
         >
           <SenseiAvatar profileStudentId={post.author.profileStudentId} labels={post.author.labels} />
@@ -189,9 +211,11 @@ function FeedItem({ post, timeZone }: { post: EnrichedCommunityFeedPost; timeZon
               @{post.author.username}
             </Link>
           ) : (
-            <span className="min-w-0 truncate text-xs font-semibold text-v2-fg">알 수 없음</span>
+            <span className="min-w-0 truncate text-xs font-semibold text-v2-fg">{t.unknownAuthor}</span>
           )}
-          <span className="text-v2-fg-tertiary">{POST_TYPE_LABELS[post.postType] ?? "공략"}</span>
+          <span className="text-v2-fg-tertiary">
+            {(t.postTypes as Record<string, string>)[post.postType] ?? t.otherPostType}
+          </span>
           <span aria-hidden="true" className="text-v2-fg-tertiary">
             ·
           </span>
@@ -201,7 +225,7 @@ function FeedItem({ post, timeZone }: { post: EnrichedCommunityFeedPost; timeZon
         </div>
         {context ? <div className="mt-1 text-xs leading-4 text-v2-fg-tertiary">{context}</div> : null}
         {post.title || body ? (
-          <div className="mt-2 flex min-w-0 flex-col gap-0.5">
+          <div lang={writtenLang} className="mt-2 flex min-w-0 flex-col gap-0.5">
             {post.title ? (
               href ? (
                 <Link
@@ -245,12 +269,13 @@ export function HomeFeedBlock({
   timeZone: string;
   onRetry: () => void;
 }) {
+  const t = messages[useSiteLanguage()];
   return (
-    <HomeSection id="home-feed" title="최근 피드">
+    <HomeSection id="home-feed" title={t.feed}>
       {feed.status === "error" ? (
-        <HomeFailureBlock message="최근 피드를 불러오지 못했어요" onRetry={onRetry} />
+        <HomeFailureBlock message={t.feedFailed} onRetry={onRetry} />
       ) : feed.posts.length === 0 ? (
-        <HomeEmpty>최근 피드가 없어요</HomeEmpty>
+        <HomeEmpty>{t.noFeed}</HomeEmpty>
       ) : (
         <div className="rounded-lg bg-v2-surface p-2">
           <ul className="flex flex-col gap-0.5">
@@ -262,7 +287,7 @@ export function HomeFeedBlock({
             to="/community"
             className="mt-1 flex min-h-v2-row-min items-center justify-center gap-0.5 rounded-md text-sm text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
           >
-            더 보기
+            {t.more}
             <ChevronRightIcon aria-hidden="true" className="size-4" />
           </Link>
         </div>
@@ -280,6 +305,8 @@ export function HomeYoutubeBlock({
   timeZone: string;
   onRetry: () => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const videos =
     youtube.status === "success"
       ? youtube.sections
@@ -288,11 +315,11 @@ export function HomeYoutubeBlock({
           .slice(0, 3)
       : [];
   return (
-    <HomeSection id="home-youtube" title="공식 유튜브 최근 영상">
+    <HomeSection id="home-youtube" title={t.videos}>
       {youtube.status === "error" ? (
-        <HomeFailureBlock message="최근 영상을 불러오지 못했어요" onRetry={onRetry} />
+        <HomeFailureBlock message={t.videosFailed} onRetry={onRetry} />
       ) : videos.length === 0 ? (
-        <HomeEmpty>최근 영상이 없어요</HomeEmpty>
+        <HomeEmpty>{t.noVideos}</HomeEmpty>
       ) : (
         <ul className="flex flex-col rounded-lg bg-v2-surface p-1.5">
           {videos.map((video) => (
@@ -310,11 +337,16 @@ export function HomeYoutubeBlock({
                   className="aspect-video w-24 shrink-0 self-start rounded-md bg-v2-inset object-cover"
                 />
                 <div className="flex min-w-0 flex-col gap-1">
-                  <p className="text-sm leading-5 font-semibold text-v2-fg line-clamp-2">{video.title}</p>
+                  <p
+                    lang={language === "en" ? (video.channelKey === "jp" ? "ja" : "ko") : undefined}
+                    className="text-sm leading-5 font-semibold text-v2-fg line-clamp-2"
+                  >
+                    {video.title}
+                  </p>
                   <p className="text-xs leading-4 text-v2-fg-tertiary tabular-nums">
                     {formatInstant(video.publishedAt as UtcIsoString, { timeZone, format: "YYYY/MM/DD" })}
                     {" · "}
-                    {video.channelKey === "jp" ? "일본 서버" : "한국 서버"}
+                    {video.channelKey === "jp" ? t.jpServer : t.krServer}
                     {video.isShorts ? " · Shorts" : null}
                   </p>
                 </div>
@@ -330,6 +362,7 @@ export function HomeYoutubeBlock({
 // The official channel links are always shown: they come from the static channel configuration, not from the videos. Each
 // opens in a new window, which the hidden 새 창 text tells screen reader users.
 export function HomeChannelLinks({ channels }: { channels: HomeYoutubeChannelLink[] }) {
+  const t = messages[useSiteLanguage()];
   return (
     <ul className="flex flex-wrap gap-x-3 gap-y-2 px-1 text-xs text-v2-fg-tertiary">
       {channels.map((channel) => (
@@ -341,8 +374,8 @@ export function HomeChannelLinks({ channels }: { channels: HomeYoutubeChannelLin
             className="inline-flex items-center gap-0.5 rounded-sm hover:text-v2-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
           >
             <ArrowTopRightOnSquareIcon aria-hidden="true" className="size-3" />
-            {CHANNEL_TITLES[channel.key]}
-            <span className="sr-only">새 창</span>
+            {t.channels[channel.key]}
+            <span className="sr-only">{t.newWindow}</span>
           </a>
         </li>
       ))}

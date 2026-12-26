@@ -2,7 +2,11 @@ import { useState } from "react";
 import { uploadedImageProps } from "~/models/assets";
 import type { EventListItem } from "~/views/events";
 
-export function EventBanner({ event }: { event: Pick<EventListItem, "name" | "imageUrl" | "fallbackImageUrl"> }) {
+export function EventBanner({
+  event,
+}: {
+  event: Pick<EventListItem, "name" | "nameLanguage" | "imageUrl" | "fallbackImageUrl">;
+}) {
   // The shown file belongs to the loader's pair of URLs. When a revalidation brings a new pair, such as the Korean logo
   // once the event opens, the banner starts again from its first file.
   const sourceKey = `${event.imageUrl ?? ""}\u0000${event.fallbackImageUrl ?? ""}`;
@@ -14,6 +18,7 @@ export function EventBanner({ event }: { event: Pick<EventListItem, "name" | "im
       <img
         {...uploadedImageProps(imageUrl, "(min-width: 768px) 128px, 112px")}
         alt={event.name}
+        lang={event.nameLanguage}
         loading="lazy"
         onError={() => {
           setShown({

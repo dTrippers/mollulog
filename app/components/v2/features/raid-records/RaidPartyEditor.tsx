@@ -8,9 +8,11 @@ import {
   UserMinusIcon,
 } from "@heroicons/react/16/solid";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { RaidRecordSnapshotField } from "~/domain/raid-record";
 import { filterStudentByName } from "~/filters/student";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-records/raid-party-editor";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
 import { IconButton } from "../../primitives/IconButton";
@@ -70,12 +72,13 @@ export function RaidPartyCard({
   onChange: (party: RaidFormParty) => void;
   onRemove: () => void;
 }) {
+  const text = messages[useSiteLanguage()];
   if (!expanded) {
     return (
       <button
         type="button"
         onClick={onExpand}
-        aria-label={`${title} 펼치기`}
+        aria-label={text.expand({ title })}
         className={cn(
           "flex w-full cursor-pointer items-center gap-3 rounded-lg border border-v2-divider px-3.5 py-2.5 text-left hover:bg-v2-hover v2-interaction-transition",
           v2FocusRing,
@@ -83,7 +86,9 @@ export function RaidPartyCard({
       >
         <span className="w-12 shrink-0 text-sm font-semibold text-v2-fg">{title}</span>
         <PartyMiniRow party={party} studentsByUid={context.studentsByUid} />
-        <span className="text-xs text-v2-fg-tertiary tabular-nums">{raidFormPartyStudentCount(party)}명</span>
+        <span className="text-xs text-v2-fg-tertiary tabular-nums">
+          {text.studentCount({ count: raidFormPartyStudentCount(party) })}
+        </span>
         <ChevronDownIcon className="ml-auto size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
       </button>
     );
@@ -101,9 +106,9 @@ export function RaidPartyCard({
           onClick={() => onChange(refillRaidFormParty(party, context.recruited))}
         >
           <ArrowPathIcon className="size-3.5" aria-hidden="true" />
-          모집한 학생 정보로 다시 채우기
+          {text.refill}
         </Button>
-        <IconButton icon={TrashIcon} label={`${title} 삭제`} danger onClick={onRemove} />
+        <IconButton icon={TrashIcon} label={text.remove({ title })} danger onClick={onRemove} />
       </div>
       <PartySlots
         party={party}
@@ -134,6 +139,7 @@ export function PartyMiniRow({
   party: Pick<RaidFormParty, "slots">;
   studentsByUid: ReadonlyMap<string, Pick<RaidPartyStudent, "name" | "exSkillMaxLevel">>;
 }) {
+  const language = useSiteLanguage();
   return (
     <span className="flex min-w-0 items-center gap-1">
       {party.slots.map((unit, slot) => (
@@ -142,7 +148,7 @@ export function PartyMiniRow({
           {unit ? (
             <RoundStudentImage
               studentUid={unit.studentUid}
-              alt={formatRaidStudentName(studentsByUid.get(unit.studentUid)?.name ?? "")}
+              alt={formatRaidStudentName(studentsByUid.get(unit.studentUid)?.name ?? "", language)}
               size="sm"
             />
           ) : (
@@ -216,6 +222,8 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
   onAutoFocused: () => void;
   onChange: (party: P) => void;
 } & PartySlotsOptions) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -238,8 +246,8 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
     const candidates = context.pickableStudents.filter(
       (student) => student.role === role && !usedUids.has(student.uid),
     );
-    return filterStudentByName(trimmed, candidates, MAX_LISTED_STUDENTS);
-  }, [context.pickableStudents, role, party.slots, trimmed]);
+    return filterStudentByName(trimmed, candidates, MAX_LISTED_STUDENTS, language);
+  }, [context.pickableStudents, role, party.slots, trimmed, language]);
   const activePosition = Math.min(activeIndex, matches.length - 1);
   const active = matches[activePosition] ?? null;
 
@@ -287,10 +295,7 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
     const modified = event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
     if (
       !modified &&
-      (event.key === "ArrowLeft" ||
-        event.key === "ArrowRight" ||
-        event.key === "ArrowUp" ||
-        event.key === "ArrowDown")
+      (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "ArrowUp" || event.key === "ArrowDown")
     ) {
       if (matches.length === 0) return;
       event.preventDefault();
@@ -351,7 +356,7 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
     const student = unit ? context.studentsByUid.get(unit.studentUid) : undefined;
     const { name, variant } = splitVisibleStudentName(student?.name ?? "");
     const isSelected = slot === selectedSlot;
-    const studentName = unit ? (student ? formatRaidStudentName(student.name) : "알 수 없는 학생") : null;
+    const studentName = unit ? (student ? formatRaidStudentName(student.name, language) : text.unknownStudent) : null;
     return (
       // Narrower portraits on a phone, so a six-student party fits one row inside a card.
       <li key={slot} className={cn("relative flex flex-col", partySlotWidthClassName)}>
@@ -361,7 +366,7 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
           }}
           type="button"
           aria-pressed={isSelected}
-          aria-label={`${title} ${slotLabel(slot, strikerSlots)}, ${studentName ? `${studentName}${unit?.assist ? " 조력자" : ""}` : "비어 있음"}`}
+          aria-label={`${title} ${slotLabel(slot, strikerSlots)}, ${studentName ? `${studentName}${unit?.assist ? ` ${text.assist}` : ""}` : text.empty}`}
           aria-keyshortcuts={unit ? "Delete" : undefined}
           onClick={() => {
             selectSlot(slot);
@@ -373,10 +378,11 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
           {unit ? (
             <StudentThumb
               studentUid={unit.studentUid}
-              name={student ? name : "알 수 없는 학생"}
+              name={student ? name : text.unknownStudent}
               variant={student ? variant : null}
+              nameLanguage={student?.nameLanguage}
               fluid
-              recruitmentLabel={unit.assist ? "조력자" : undefined}
+              recruitmentLabel={unit.assist ? text.assist : undefined}
               scrimLabel={slotScrimLabel?.(unit, slot)}
               scrimAriaLabel={slotScrimAriaLabel?.(unit, slot)}
             />
@@ -395,7 +401,7 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
                 aria-hidden="true"
                 className="mt-1 hidden text-center text-xs leading-4 text-v2-fg-tertiary sm:block"
               >
-                비어 있음
+                {text.empty}
               </span>
             </>
           )}
@@ -433,15 +439,13 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
             ref={searchRef}
             type="text"
             role="combobox"
-            aria-label={slotName ? `${slotName} 학생 찾기` : `${title} 학생 찾기`}
+            aria-label={text.findStudent({ slot: slotName ?? title })}
             aria-autocomplete="list"
             aria-expanded={matches.length > 0}
             aria-controls={listId}
             aria-activedescendant={active ? `${id}-${active.uid}` : undefined}
             placeholder={
-              selectedSlot === null
-                ? "학생을 넣을 슬롯을 고르세요"
-                : `${role === "striker" ? "스트라이커" : "스페셜"} 이름으로 찾기`
+              selectedSlot === null ? text.chooseSlot : role === "striker" ? text.searchStrikers : text.searchSpecials
             }
             disabled={selectedSlot === null}
             value={query}
@@ -456,27 +460,27 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
         {selectedUnit && selectedSlot !== null ? (
           <span className="flex items-center gap-1">
             {allowAssist ? (
-            <Button
-              variant="text"
-              size="sm"
-              aria-pressed={selectedUnit.assist}
-              onClick={() =>
-                onChange({
-                  ...party,
-                  slots: setSlot(
-                    selectedSlot,
-                    fillRaidFormUnit(selectedUnit.studentUid, !selectedUnit.assist, context.recruited),
-                  ),
-                })
-              }
-            >
-              <HandRaisedIcon className="size-3.5" aria-hidden="true" />
-              {selectedUnit.assist ? "조력자 해제" : "조력자로 표시"}
-            </Button>
+              <Button
+                variant="text"
+                size="sm"
+                aria-pressed={selectedUnit.assist}
+                onClick={() =>
+                  onChange({
+                    ...party,
+                    slots: setSlot(
+                      selectedSlot,
+                      fillRaidFormUnit(selectedUnit.studentUid, !selectedUnit.assist, context.recruited),
+                    ),
+                  })
+                }
+              >
+                <HandRaisedIcon className="size-3.5" aria-hidden="true" />
+                {selectedUnit.assist ? text.unmarkAssist : text.markAssist}
+              </Button>
             ) : null}
             <Button variant="text" size="sm" onClick={() => clearSlot(selectedSlot)}>
               <UserMinusIcon className="size-3.5" aria-hidden="true" />
-              슬롯 비우기
+              {text.clearSlot}
             </Button>
           </span>
         ) : null}
@@ -485,7 +489,7 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
         ref={listRef}
         id={listId}
         role="listbox"
-        aria-label="학생 검색 결과"
+        aria-label={text.results}
         className={cn(
           "grid grid-cols-[repeat(auto-fill,3.5rem)] gap-2 sm:grid-cols-[repeat(auto-fill,4rem)]",
           (!trimmed || !showSearch) && "hidden",
@@ -502,7 +506,7 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
               type="button"
               role="option"
               aria-selected={isActive}
-              aria-label={`${formatRaidStudentName(student.name)}${recruited ? "" : ", 미모집"}`}
+              aria-label={`${formatRaidStudentName(student.name, language)}${recruited ? "" : text.notRecruitedSuffix}`}
               // The keyboard stays in the search field, which moves the active option with the arrow keys.
               tabIndex={-1}
               onMouseDown={(event) => event.preventDefault()}
@@ -525,7 +529,8 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
                 studentUid={student.uid}
                 name={name}
                 variant={variant}
-                recruitmentLabel={recruited ? undefined : "미모집"}
+                nameLanguage={student.nameLanguage}
+                recruitmentLabel={recruited ? undefined : text.notRecruited}
                 captionPlacement="overlay"
               />
               {isActive ? (
@@ -539,7 +544,7 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
           );
         })}
         {trimmed && matches.length === 0 ? (
-          <p className="col-span-full py-1 text-sm text-v2-fg-secondary">검색 결과가 없어요</p>
+          <p className="col-span-full py-1 text-sm text-v2-fg-secondary">{text.noResults}</p>
         ) : null}
       </div>
     </div>

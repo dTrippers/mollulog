@@ -6,6 +6,8 @@ export type TooltipButtonProps = {
   label: string;
   // The short text the tooltip shows, such as an item's name.
   tooltip: string;
+  // The language of the tooltip when it is not the page's. The tooltip renders on the body, so it inherits none.
+  tooltipLang?: string;
   className?: string;
   children: ReactNode;
 };
@@ -13,7 +15,7 @@ export type TooltipButtonProps = {
 // A button that shows a short text in a tooltip, for an image whose name is not written beside it. A mouse opens the
 // tooltip on hover, a touch toggles it on tap, and the keyboard opens it on focus and toggles it with Enter or Space.
 // Escape, an outside press, and losing focus close it. The tooltip is a `TooltipBubble`.
-export function TooltipButton({ label, tooltip, className, children }: TooltipButtonProps) {
+export function TooltipButton({ label, tooltip, tooltipLang, className, children }: TooltipButtonProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const lastPointerTypeRef = useRef<string | null>(null);
@@ -84,7 +86,7 @@ export function TooltipButton({ label, tooltip, className, children }: TooltipBu
         {children}
       </button>
       <TooltipBubble open={open} anchorRef={triggerRef} id={tooltipId}>
-        {tooltip}
+        {tooltipLang ? <span lang={tooltipLang}>{tooltip}</span> : tooltip}
       </TooltipBubble>
     </>
   );

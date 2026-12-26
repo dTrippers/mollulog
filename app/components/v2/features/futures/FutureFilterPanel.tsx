@@ -1,5 +1,7 @@
 import { useEffect } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { ContentFilterState } from "~/domain/futures/content-filter-state";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import type { EventType, RaidType } from "~/models/content.d";
 import { Skeleton } from "../../primitives/Skeleton";
 import { Switch } from "../../primitives/Switch";
@@ -27,6 +29,9 @@ export function FutureFilterPanel({
   opinionSetting,
   opinionSettingFocusRequest,
 }: FutureFilterPanelProps) {
+  const language = useSiteLanguage();
+  const t = futuresMessages[language];
+
   useEffect(() => {
     if (opinionSettingFocusRequest === 0) return;
     const frame = window.requestAnimationFrame(() => document.getElementById(futureOpinionSwitchId)?.focus());
@@ -45,18 +50,28 @@ export function FutureFilterPanel({
 
   return (
     <div className="space-y-4">
-      <ChipGroup title="이벤트" options={eventFilterOptions} isPressed={isPressed} onToggle={toggleGroup} />
-      <ChipGroup title="레이드" options={raidFilterOptions} isPressed={isPressed} onToggle={toggleGroup} />
+      <ChipGroup
+        title={t.filterEvents}
+        options={eventFilterOptions(language)}
+        isPressed={isPressed}
+        onToggle={toggleGroup}
+      />
+      <ChipGroup
+        title={t.filterRaids}
+        options={raidFilterOptions(language)}
+        isPressed={isPressed}
+        onToggle={toggleGroup}
+      />
       <div className="space-y-1">
         <Switch
           id={pickupSwitchId}
-          label="학생 모집 컨텐츠만 보기"
+          label={t.onlyRecruitments}
           checked={filter.onlyPickups}
           onCheckedChange={(checked) => onFilterChange({ ...filter, onlyPickups: checked })}
         />
         {opinionSetting === null ? (
           <div aria-busy="true" className="flex min-h-v2-row-min items-center justify-between gap-3">
-            <p className="text-sm text-v2-fg">모집 결과 숨기기</p>
+            <p className="text-sm text-v2-fg">{t.hideResults}</p>
             <Skeleton className="h-6 w-10 rounded-full" />
           </div>
         ) : (

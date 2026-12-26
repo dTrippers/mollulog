@@ -1,10 +1,13 @@
 import { StarIcon as StarOutlineIcon } from "@heroicons/react/24/outline";
 import { StarIcon as StarSolidIcon } from "@heroicons/react/24/solid";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type NavMenuClickSurface, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { cn } from "~/lib/utils";
+import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
+import { messages } from "~/messages/layout/navigation-menu-row";
 import { v2FocusRing } from "../styles";
-import { NAVIGATION_DOT_LABELS, NavigationDotMark } from "./NavigationDotMark";
+import { NavigationDotMark  } from "./NavigationDotMark";
 import type { NavigationItem } from "./navigation-menu";
 
 type NavigationMenuRowProps = NavigationItem & {
@@ -34,11 +37,13 @@ export function NavigationMenuRow({
   twoColumn = false,
   surface = "menu",
 }: NavigationMenuRowProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const Icon = isActive ? SolidIcon : OutlineIcon;
   const favoriteAction = favoriteId && onFavoriteToggle && !disabled ? { favoriteId, onFavoriteToggle } : null;
   const hasFavoriteStar = favoriteAction !== null;
   // The label is not shown beside the name; it stays in the accessible name and in the hover title.
-  const accessibleName = [name, badgeLabel, dot ? NAVIGATION_DOT_LABELS[dot] : null].filter(Boolean).join(", ");
+  const accessibleName = [name, badgeLabel, dot ? navigationDotMessages[language][dot] : null].filter(Boolean).join(", ");
   const rowClassName = cn(
     "group relative flex min-h-6.5 min-w-0 items-center rounded-md text-xs v2-interaction-transition",
     twoColumn ? "pr-0.5 pl-2" : "px-2",
@@ -102,9 +107,9 @@ export function NavigationMenuRow({
             event.stopPropagation();
             favoriteAction?.onFavoriteToggle(favoriteAction.favoriteId);
           }}
-          aria-label={isFavorite ? `${name} 즐겨찾기에서 제거` : `${name} 즐겨찾기에 추가`}
+          aria-label={isFavorite ? t.removeMenuFavorite({ menu: name }) : t.addMenuFavorite({ menu: name })}
           aria-pressed={isFavorite}
-          title={isFavorite ? "즐겨찾기에서 제거" : "즐겨찾기에 추가"}
+          title={isFavorite ? t.removeFavorite : t.addFavorite}
         >
           {isFavorite ? (
             <StarSolidIcon className="size-4" aria-hidden="true" />

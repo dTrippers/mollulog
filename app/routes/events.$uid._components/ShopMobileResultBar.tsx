@@ -7,10 +7,12 @@ import {
 } from "@heroicons/react/16/solid";
 import { MobileActionBar, useV2Page } from "~/components/v2/layout";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/event-shop/shop-mobile-result-bar";
 import { resourceShortfalls, resultSlotState, stageRunRows } from "./shop/shop-model";
-import { formatCount, Pill } from "./shop/shop-ui";
+import { formatCount, NamedText, Pill } from "./shop/shop-ui";
 
 // Stacked layouts float the result summary above the bottom navigation. Tapping it opens the result sheet; the event
 // selector beside it opens the "events" sheet when another event's shop is available.
@@ -22,8 +24,10 @@ export function ShopMobileResultBar({
   eventPicker?: boolean;
 }) {
   const { stacked, openSheet, sheetPanelId } = useV2Page();
+  const language = useSiteLanguage();
   if (!stacked) return null;
-  const slot = resultSlotState(plan);
+  const t = messages[language];
+  const slot = resultSlotState(plan, language);
   const recalculating = slot.kind === "ready" && plan.isCalculating;
   const ap = plan.stageCalculations.totalApWithExtras;
   const shortfalls = resourceShortfalls(plan);
@@ -33,14 +37,14 @@ export function ShopMobileResultBar({
   return (
     <MobileActionBar
       panels={
-        eventPicker ? [{ panelId: "events", title: "이벤트 선택", shortTitle: "이벤트", Icon: ListBulletIcon }] : []
+        eventPicker ? [{ panelId: "events", title: t.selectEvent, shortTitle: t.event, Icon: ListBulletIcon }] : []
       }
       leading={
         <button
           type="button"
           aria-haspopup="dialog"
           aria-expanded={sheetPanelId === "result"}
-          aria-label="계산 결과 열기"
+          aria-label={t.openResult}
           onClick={() => openSheet("result")}
           className={cn(
             "flex w-full items-center gap-3 rounded-[14px] bg-v2-popover-surface px-3.5 py-3 text-left shadow-lg backdrop-blur-md",
@@ -62,23 +66,26 @@ export function ShopMobileResultBar({
                   {short.length === 1 ? (
                     <Pill tone="danger" className="min-w-0">
                       <span className="truncate">
-                        {short[0]?.name} {formatCount(shortfalls[short[0]?.uid ?? ""] ?? 0)} 부족
+                        <NamedText
+                          text={t.short({ name: short[0]?.name ?? "", amount: shortfalls[short[0]?.uid ?? ""] ?? 0 })}
+                          name={short[0]?.name}
+                        />
                       </span>
                     </Pill>
                   ) : short.length > 1 ? (
-                    <Pill tone="danger">재화 {formatCount(short.length)}종 부족</Pill>
+                    <Pill tone="danger">{t.shortCurrencies({ count: short.length })}</Pill>
                   ) : plan.collectableResources.length > 0 ? (
-                    <Pill tone="success">재화 모두 충분</Pill>
+                    <Pill tone="success">{t.allEnough}</Pill>
                   ) : null}
                 </span>
                 <span className="mt-0.5 block text-xs text-v2-fg-tertiary">
-                  {recalculating ? "계산 중..." : `필요 AP · 스테이지 ${formatCount(stageCount)}곳`}
+                  {recalculating ? t.calculating : t.requiredAp({ stages: stageCount })}
                 </span>
               </>
             ) : slot.kind === "empty" ? (
               <>
                 <span className="block text-lg leading-[1.2] font-bold text-v2-fg-tertiary">—</span>
-                <span className="mt-0.5 block text-xs text-v2-fg-tertiary">살 아이템을 고르면 계산해요</span>
+                <span className="mt-0.5 block text-xs text-v2-fg-tertiary">{t.chooseItems}</span>
               </>
             ) : slot.kind === "blocked" ? (
               <span className="flex items-center gap-1.5 text-sm text-v2-warning">

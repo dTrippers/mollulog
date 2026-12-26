@@ -16,18 +16,16 @@ import {
   useRevalidator,
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import {
-  PageAside,
-  PageHeader,
-  PageMain,
-  PageStackedSummary,
-  V2Page,
-} from "~/components/v2/layout";
+import { PageAside, PageHeader, PageMain, PageStackedSummary, V2Page } from "~/components/v2/layout";
 import { SaveToast } from "~/components/v2/primitives/SaveToast";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { discordConnectionStatusLabel, getDiscordNotificationNotice } from "~/domain/discord-notification-view";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/notifications/page";
 import {
   DiscordNotificationValidationError,
   DiscordSettingsUnavailableError,
@@ -40,7 +38,26 @@ import { ENABLED_SETTING_KEYS, NotificationGroups } from "./notifications._compo
 import { NotificationConnectionPanel } from "./notifications._components/NotificationConnectionPanel";
 import { useNotificationAutosave } from "./notifications._components/useNotificationAutosave";
 
-export const meta: MetaFunction = () => [{ title: "알림 설정 | 몰루로그" }];
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${messages[language].title} | ${SITE_NAMES[language]}` }];
+};
+
+function requestLanguage(request: Request): SiteLanguage {
+  return parseSiteAddress(new URL(request.url).pathname).language;
+}
+
+// The reasons a save is refused carry Korean messages, so the English page says its own for each kind.
+function refusedSaveMessage(
+  error: DiscordSettingsUnavailableError | DiscordNotificationValidationError,
+  language: SiteLanguage,
+): string {
+  if (language === "ko") return error.message;
+  if (error instanceof DiscordSettingsUnavailableError) return "Connect Discord before saving notification settings.";
+  return error.message === "알림 시점은 1시간 전부터 24시간 전까지 선택할 수 있어요."
+    ? "Choose a notification time from 1 to 24 hours before."
+    : messages.en.saveFailed;
+}
 
 // The signed-in person's notification settings.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
@@ -51,7 +68,11 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   if (!sensei) return redirect("/unauthorized");
 
   const state = await getDiscordNotificationState(env, sensei.id, { ctx });
-  const notice = getDiscordNotificationNotice(new URL(request.url).searchParams, state.connection?.status ?? null);
+  const notice = getDiscordNotificationNotice(
+    new URL(request.url).searchParams,
+    state.connection?.status ?? null,
+    requestLanguage(request),
+  );
   return { state, notice };
 };
 
@@ -63,14 +84,13 @@ type ActionData = {
   connectionUnavailable?: boolean;
 };
 
-const SAVE_FAILED_MESSAGE = "알림 설정을 저장하지 못했어요.";
-const UNLINK_FAILED_MESSAGE = "Discord 알림 연결을 해제하지 못했어요.";
-
 export const action = async ({ request, context }: ActionFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const sensei = await getActiveSensei(env, request, ctx);
   if (!sensei) return redirect("/unauthorized");
 
+  const language = requestLanguage(request);
+  const text = messages[language];
   const formData = await request.formData();
   const intent = formData.get("intent");
 
@@ -80,12 +100,12 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       return redirect("/notifications?discord_notice=unlinked");
     } catch (error) {
       console.error("[notifications] failed to unlink Discord notification connection", sanitizeErrorForLogging(error));
-      return data<ActionData>({ intent, error: UNLINK_FAILED_MESSAGE }, { status: 500 });
+      return data<ActionData>({ intent, error: text.unlinkFailed }, { status: 500 });
     }
   }
 
   if (intent !== "save") {
-    return data<ActionData>({ error: "잘못된 요청이에요." }, { status: 400 });
+    return data<ActionData>({ error: text.badRequest }, { status: 400 });
   }
 
   try {
@@ -101,7 +121,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
     return data<ActionData>(
       {
         intent,
-        error: expectedError && error instanceof Error ? error.message : SAVE_FAILED_MESSAGE,
+        error: expectedError ? refusedSaveMessage(error, language) : text.saveFailed,
         ...(error instanceof DiscordSettingsUnavailableError ? { connectionUnavailable: true } : {}),
       },
       { status: expectedError ? 400 : 500 },
@@ -124,10 +144,9 @@ export const clientAction = async ({ request, serverAction }: ClientActionFuncti
     return await serverAction();
   } catch (error) {
     if (error instanceof Response || isRouteErrorResponse(error)) throw error;
+    const text = messages[requestLanguage(request)];
     return data<ActionData>(
-      intent === "discord-unlink"
-        ? { intent, error: UNLINK_FAILED_MESSAGE }
-        : { intent: "save", error: SAVE_FAILED_MESSAGE },
+      intent === "discord-unlink" ? { intent, error: text.unlinkFailed } : { intent: "save", error: text.saveFailed },
       { status: 503 },
     );
   }
@@ -157,6 +176,8 @@ export default function Notifications() {
   const actionData = useActionData<ActionData>();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
+  const language = useSiteLanguage();
+  const text = messages[language];
   const status = state.connection?.status ?? null;
   const autosave = useNotificationAutosave(state.settings);
   const connectionIntent = navigation.state !== "idle" ? navigation.formData?.get("intent") : null;
@@ -177,8 +198,8 @@ export default function Notifications() {
   const unavailableReason = active
     ? null
     : status === null
-      ? "알림 수단 등록 필요"
-      : discordConnectionStatusLabel(status);
+      ? text.methodRequired
+      : discordConnectionStatusLabel(status, language);
   const nothingEnabled = active && ENABLED_SETTING_KEYS.every((key) => !autosave.value[key]);
   const connectionPanel = (
     <NotificationConnectionPanel status={status} notice={notice} error={unlinkError} busy={connectionBusy} />
@@ -186,13 +207,13 @@ export default function Notifications() {
 
   return (
     <V2Page width="reading">
-      <PageHeader title="알림 설정" description="컨텐츠 일정을 잊지 않도록 알림으로 받아보세요" />
+      <PageHeader title={text.title} description={text.description} />
       <PageStackedSummary>{connectionPanel}</PageStackedSummary>
       <PageMain>
         <div className="flex flex-col gap-v2-block-gap">
           {nothingEnabled ? (
             <StatusNotice tone="neutral" boxed>
-              켜진 알림이 없어요
+              {text.nothingEnabled}
             </StatusNotice>
           ) : null}
           <NotificationGroups

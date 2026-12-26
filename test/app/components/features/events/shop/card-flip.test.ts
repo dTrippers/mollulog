@@ -130,6 +130,12 @@ describe("card flip plan domain", () => {
     expect(cardFlipCardAccessibleName({ ...card, name: null, rarity: null })).toBe("선물용 특산 계화과 2개");
   });
 
+  it("reads a reward without a resource name as its quantity alone", () => {
+    const card = cardFlip.cards[0];
+    const rewards = card.rewards.map((reward) => ({ ...reward, resourceName: undefined }));
+    expect(cardFlipCardAccessibleName({ ...card, name: null, rarity: null, rewards })).toBe("2개");
+  });
+
   it("does not expose a Latin source label when a Korean student name is unavailable", () => {
     const card = cardFlip.cards[0];
     expect(cardFlipCardAccessibleName({ ...card, name: "KISAKI(SWIMSUIT)" })).toBe(

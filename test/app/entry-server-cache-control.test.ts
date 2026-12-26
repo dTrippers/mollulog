@@ -22,7 +22,7 @@ jest.mock("~/lib/request-diagnostics", () => ({
 }));
 jest.mock("~/lib/seo-crawler", () => ({
   isGoogleSearchCrawler: () => false,
-  isSenseiProfilePath: () => false,
+  isNoindexPage: () => false,
   materializeReactSuspenseBoundaries: jest.fn(),
   requiresSelfCanonical: jest.fn(),
   stripExecutableScripts: jest.fn(),

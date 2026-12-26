@@ -1,6 +1,7 @@
 import { StarIcon } from "@heroicons/react/16/solid";
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon } from "@heroicons/react/16/solid";
 import { useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type {
   StudentDirectoryPersonalState,
   StudentDirectorySort,
@@ -13,6 +14,7 @@ import {
   STUDENT_DIRECTORY_SORTS,
 } from "~/domain/student-directory";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/common/sort-control";
 import { v2FocusRing } from "../layout/styles";
 import { Popover } from "./Popover";
 
@@ -37,15 +39,17 @@ type DirectionSortControlProps = {
 };
 
 export function SortControl(props: DirectorySortControlProps | DirectionSortControlProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   if (props.mode === "direction") {
     const { direction: currentDirection, onDirectionChange, disabled: directionDisabled = false } = props;
-    const label = currentDirection === "recent" ? "최신순" : "과거순";
+    const label = getStudentDirectorySortLabel("release", currentDirection === "recent" ? "desc" : "asc", language);
     return (
       <button
         type="button"
-        aria-label={`정렬 방향: ${label}`}
+        aria-label={t.direction({ label })}
         disabled={directionDisabled}
         onClick={() => onDirectionChange(currentDirection === "recent" ? "old" : "recent")}
         className={cn(
@@ -64,7 +68,7 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
   }
 
   const { sort, direction, personalStatus, onChange, onRequestSignIn, disabled = false } = props;
-  const directionLabel = getStudentDirectorySortLabel(sort, direction);
+  const directionLabel = getStudentDirectorySortLabel(sort, direction, language);
   const toggleDirection = () => onChange(sort, direction === "desc" ? "asc" : "desc");
   const chooseSort = (nextSort: StudentDirectorySort) => {
     if (personalStatus !== "loaded" && nextSort.startsWith("my")) return;
@@ -81,7 +85,7 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`정렬 기준: ${getStudentDirectorySortTitle(sort)}`}
+        aria-label={t.sort({ title: getStudentDirectorySortTitle(sort, language) })}
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled}
@@ -96,7 +100,7 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
       </button>
       <button
         type="button"
-        aria-label={`정렬 방향: ${directionLabel}`}
+        aria-label={t.direction({ label: directionLabel })}
         disabled={disabled}
         onClick={toggleDirection}
         className={cn(
@@ -113,7 +117,7 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
       </button>
       <Popover
         open={open && !disabled}
-        label="정렬 기준 선택"
+        label={t.chooseSort}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
         className="w-64 p-1.5"
@@ -123,7 +127,7 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
             <SortOption
               key={item}
               selected={sort === item}
-              title={getStudentDirectorySortTitle(item)}
+              title={getStudentDirectorySortTitle(item, language)}
               sort={item}
               direction={direction}
               onClick={() => chooseSort(item)}
@@ -131,15 +135,15 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
           ))}
           <div className="my-1 border-t border-v2-divider" />
           <div className="flex min-h-v2-row-min items-center justify-between px-3 text-xs font-semibold text-v2-fg-tertiary">
-            <span>내 기록</span>
+            <span>{t.myRecords}</span>
             {personalStatus === "signed-out" ? (
               <button
                 type="button"
-                aria-label="로그인 후 사용 가능: 로그인하고 내 기록으로 정렬·필터하기"
+                aria-label={t.signInDescription}
                 onClick={onRequestSignIn}
                 className={cn("cursor-pointer rounded-md px-1 text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg active:bg-v2-filled-hover active:text-v2-fg v2-interaction-transition", v2FocusRing)}
               >
-                로그인 후 사용 가능
+                {t.signIn}
               </button>
             ) : null}
           </div>
@@ -147,7 +151,7 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
             <SortOption
               key={item}
               selected={sort === item}
-              title={getStudentDirectorySortTitle(item)}
+              title={getStudentDirectorySortTitle(item, language)}
               sort={item}
               direction={direction}
               onClick={() => chooseSort(item)}
@@ -175,6 +179,7 @@ function SortOption({
   onClick: () => void;
   disabled?: boolean;
 }) {
+  const language = useSiteLanguage();
   return (
     <button
       type="button"
@@ -191,7 +196,7 @@ function SortOption({
       {selected ? (
         <span className="ml-3 inline-flex items-center gap-1 text-xs tabular-nums text-v2-fg-secondary">
           <span aria-hidden="true">{direction === "desc" ? "↓" : "↑"}</span>
-          {getStudentDirectorySortLabel(sort, direction)}
+          {getStudentDirectorySortLabel(sort, direction, language)}
         </span>
       ) : null}
     </button>
@@ -200,10 +205,14 @@ function SortOption({
 
 // "내 등급" shows a star before 등급, as the star tier labels do.
 function SortTitle({ sort, fallback }: { sort: StudentDirectorySort; fallback?: string }) {
-  if (sort !== "myTier") return <span>{fallback ?? getStudentDirectorySortTitle(sort)}</span>;
+  const language = useSiteLanguage();
+  const t = messages[language];
+  if (sort !== "myTier") return <span>{fallback ?? getStudentDirectorySortTitle(sort, language)}</span>;
   return (
     <span className="inline-flex items-center">
-      내&nbsp;<StarIcon className="size-3.5 shrink-0" aria-hidden="true" />등급
+      {t.myTier.before}
+      <StarIcon className="size-3.5 shrink-0" aria-hidden="true" />
+      {t.myTier.after}
     </span>
   );
 }

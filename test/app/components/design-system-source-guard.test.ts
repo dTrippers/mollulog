@@ -91,6 +91,7 @@ const migratedRouteFiles: string[] = [
   "routes/students.$id.grade.tsx",
   "routes/students.$id._components/StudentDetailErrorBoundary.tsx",
   "routes/students.$id._components/StudentBasicInfo.tsx",
+  "routes/students.$id._components/StudentDeepCounselSection.tsx",
   "routes/students.$id._components/GrowthEditorSheet.tsx",
   "routes/students.$id._components/StudentAiSummaryCard.tsx",
   "routes/students.$id._components/StudentGradingChart.tsx",

@@ -1,10 +1,14 @@
 import { StarIcon as StarIconOutline } from "@heroicons/react/24/outline";
 import { StarIcon as StarIconSolid } from "@heroicons/react/24/solid";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/tier-star-picker";
+import { tierMeaning } from "./TierFace";
 
 // The meaning a screen reader announces: "5성" for a star tier, "고유무기 2" for an exclusive weapon level.
-export function getTierMeaning(tier: number): string {
-  return tier <= 5 ? `${tier}성` : `고유무기 ${tier - 5}`;
+export function getTierMeaning(tier: number, language: SiteLanguage = "ko"): string {
+  return tierMeaning(tier, language);
 }
 
 /**
@@ -26,8 +30,9 @@ export function TierStarPicker({
   disabled?: boolean;
   onPick: (tier: number) => void;
 }) {
+  const language = useSiteLanguage();
   return (
-    <fieldset className="flex items-center" aria-label="성급 선택">
+    <fieldset className="flex items-center" aria-label={messages[language].picker}>
       {Array.from({ length: max - min + 1 }, (_, index) => min + index).map((tier) => {
         const Icon = value !== null && tier <= value ? StarIconSolid : StarIconOutline;
         const selectable = tier >= initialTier;
@@ -35,7 +40,7 @@ export function TierStarPicker({
           <button
             key={tier}
             type="button"
-            aria-label={getTierMeaning(tier)}
+            aria-label={getTierMeaning(tier, language)}
             aria-pressed={value === tier}
             disabled={disabled || !selectable}
             onClick={() => onPick(tier)}

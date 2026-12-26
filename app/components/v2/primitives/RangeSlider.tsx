@@ -49,7 +49,12 @@ export function RangeSlider({
       {...props}
       id={inputId}
       type="range"
-      aria-label={`${accessibleLabel ?? label} ${valuePrefix ?? ""}${safeValue}${valueSuffix ?? ""}`}
+      // A caller's aria-valuetext already says the value, so the name leaves it out.
+      aria-label={
+        props["aria-valuetext"]
+          ? (accessibleLabel ?? label)
+          : `${accessibleLabel ?? label} ${valuePrefix ?? ""}${safeValue}${valueSuffix ?? ""}`
+      }
       min={min}
       max={safeMax}
       value={safeValue}

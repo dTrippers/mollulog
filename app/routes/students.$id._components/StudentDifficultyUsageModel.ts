@@ -1,10 +1,13 @@
 import type { Difficulty } from "~/domain/raid-score";
 import type { Defense } from "~/graphql/graphql";
+import type { GameTextLanguage } from "~/lib/game-text";
 import type { StudentAnalysisResponse } from "~/lib/ranks/student-analysis";
 import type { RaidType, Terrain } from "~/models/content.d";
 
 export type StudentAnalysisScopeMetadata = {
   bossName: string | null;
+  /** Set when the boss name is not in the language of the page. */
+  bossNameLang?: GameTextLanguage;
   terrain: Terrain;
   defenseType: Defense;
   defenseTypes: Defense[];
@@ -19,6 +22,7 @@ export type StudentAnalysisRaidMetadataSource = {
   raidBoss: {
     uid: string;
     name: string | null;
+    nameLanguage?: GameTextLanguage;
   };
   jpSchedule: {
     seasonIndex: number;
@@ -41,6 +45,7 @@ export type StudentDifficultyUsage = {
 export type StudentBossUsage = {
   key: string;
   bossName: string | null;
+  bossNameLang?: GameTextLanguage;
   terrain: Terrain;
   defenseType: Defense;
   defenseTypes: Defense[];
@@ -103,6 +108,7 @@ export function buildStudentAnalysisScopeLookup({
 
       lookup.set(key, {
         bossName: raid.raidBoss.name,
+        ...(raid.raidBoss.nameLanguage ? { bossNameLang: raid.raidBoss.nameLanguage } : {}),
         terrain: raid.terrain as Terrain,
         defenseType,
         defenseTypes: defenseTypes.length > 0 ? [...defenseTypes] : [defenseType],
@@ -203,6 +209,7 @@ export function aggregateBossUsage({
     string,
     {
       bossName: string | null;
+      bossNameLang?: GameTextLanguage;
       terrain: Terrain;
       defenseType: Defense;
       defenseTypes: Defense[];
@@ -241,6 +248,7 @@ export function aggregateBossUsage({
 
     const current = aggregate.get(metadata.environmentKey) ?? {
       bossName: metadata.bossName,
+      ...(metadata.bossNameLang ? { bossNameLang: metadata.bossNameLang } : {}),
       terrain: metadata.terrain,
       defenseType: metadata.defenseType,
       defenseTypes: metadata.defenseTypes,
@@ -262,6 +270,7 @@ export function aggregateBossUsage({
         {
           key,
           bossName: item.bossName,
+          ...(item.bossNameLang ? { bossNameLang: item.bossNameLang } : {}),
           terrain: item.terrain,
           defenseType: item.defenseType,
           defenseTypes: item.defenseTypes,

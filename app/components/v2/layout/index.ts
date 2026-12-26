@@ -17,8 +17,8 @@ export { PanelAction, type PanelActionProps } from "./PanelAction";
 export { PanelSheet, type PanelSheetProps } from "./PanelSheet";
 export { PLAN_SHEET_PANEL_ID, PlanSheet } from "./PlanSheet";
 export { ScreenNavigation, ScreenNavigationToolbar } from "./ScreenNavigation";
-export { ScreenNavigationFocusScope } from "./screen-navigation-focus";
 export { type ScreenTabItem, ScreenTabs, type ScreenTabsProps } from "./ScreenTabs";
+export { ScreenNavigationFocusScope } from "./screen-navigation-focus";
 export {
   canUseV2ViewTransition,
   getV2LinkTransitionProps,
@@ -27,4 +27,6 @@ export {
   type V2TransitionKind,
   v2TransitionAttribute,
 } from "./screen-transition";
+export { UntranslatedPageNotice } from "./UntranslatedPageNotice";
+export { PageTitleText } from "./untranslated-page-title";
 export { useV2Page, V2Page, type V2PageProps, type V2PageWidth, type V2PanelRequest } from "./V2Page";

@@ -2,7 +2,10 @@ import { CheckCircleIcon } from "@heroicons/react/16/solid";
 import { HeartIcon } from "@heroicons/react/24/solid";
 import { useEffect, useState } from "react";
 import type { RelationshipRequiredGift, RelationshipShortfallSummary } from "~/domain/relationship-gifts";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/relationship/relationship-result-block";
 import { Button } from "../../primitives/Button";
 import { ProgressBar } from "../../primitives/ProgressBar";
 import { Skeleton } from "../../primitives/Skeleton";
@@ -17,6 +20,14 @@ const SCHEDULE_ICON_URL = "https://assets.mollulog.net/assets/images/ui/menu-sch
 function requiredGiftImageUrl(gift: RelationshipRequiredGift): string {
   if (gift.favoriteLevel != null) return giftReactionImageUrl(gift.favoriteLevel);
   return gift.type === "schedule" ? SCHEDULE_ICON_URL : CAFE_ICON_URL;
+}
+
+// The eight fixed ways to fill EXP are named in Korean in the game constants, which also key the cells.
+function requiredGiftName(gift: RelationshipRequiredGift, language: SiteLanguage): string {
+  if (language === "ko") return gift.name;
+  if (gift.type === "cafe") return "Cafe";
+  if (gift.type === "schedule") return "Lessons";
+  return gift.rarity === 4 ? "3★ Gift" : "2★ Gift";
 }
 
 export type RelationshipResultState = "loading" | "error" | "ready";
@@ -39,12 +50,22 @@ export function RelationshipResultBlock({
   holdMessage: string;
   onRetry: () => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const summary = result
     ? result.reached
-      ? `도달 랭크 ${result.expectedLevel}, 목표 ${targetLevel}랭크 도달 완료, ${formatNumber(result.excessExp)} EXP 초과`
-      : `도달 랭크 ${result.expectedLevel}, ${
-          result.nextRankExp == null ? "최고 랭크" : `다음 랭크까지 ${formatNumber(result.nextRankExp)} EXP`
-        }, 목표 ${targetLevel}랭크까지 ${formatNumber(result.remainingExp)} EXP 남음`
+      ? t.reachedSummary({
+          rank: result.expectedLevel,
+          target: targetLevel ?? 0,
+          excess: formatNumber(result.excessExp),
+        })
+      : t.shortSummary({
+          rank: result.expectedLevel,
+          next:
+            result.nextRankExp == null ? t.highestRank : t.nextRankSummary({ exp: formatNumber(result.nextRankExp) }),
+          target: targetLevel ?? 0,
+          remaining: formatNumber(result.remainingExp),
+        })
     : "";
   const [liveSummary, setLiveSummary] = useState("");
   useEffect(() => {
@@ -58,7 +79,7 @@ export function RelationshipResultBlock({
 
   if (state === "loading") {
     return (
-      <section aria-label="계산 결과 불러오는 중" className="space-y-4 rounded-lg bg-v2-surface p-v2-block-p">
+      <section aria-label={t.loading} className="space-y-4 rounded-lg bg-v2-surface p-v2-block-p">
         <div className="grid grid-cols-2 gap-3">
           {[0, 1].map((column) => (
             <div key={column} className="space-y-3">
@@ -80,10 +101,10 @@ export function RelationshipResultBlock({
 
   if (state === "error") {
     return (
-      <section aria-label="계산 결과" className="@container rounded-lg bg-v2-surface p-v2-block-p">
+      <section aria-label={t.result} className="@container rounded-lg bg-v2-surface p-v2-block-p">
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm font-medium text-v2-fg">선물 정보를 불러오지 못해 계산할 수 없어요.</p>
-          <Button onClick={onRetry}>다시 시도</Button>
+          <p className="text-sm font-medium text-v2-fg">{t.failed}</p>
+          <Button onClick={onRetry}>{t.retry}</Button>
         </div>
       </section>
     );
@@ -93,40 +114,44 @@ export function RelationshipResultBlock({
   // cells above it a bottom margin, so the card would end with more space than the others.
   return (
     <section
-      aria-label="계산 결과"
+      aria-label={t.result}
       className="@container flex flex-col gap-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p"
     >
       {result ? (
         <>
           <div className="grid min-w-0 grid-cols-2 gap-3">
             <div className="min-w-0">
-              <p className="text-sm text-v2-fg-secondary">도달 랭크</p>
+              <p className="text-sm text-v2-fg-secondary">{t.reachedRank}</p>
               <p className="mt-1 flex items-center gap-2 text-3xl leading-none font-bold tabular-nums text-v2-fg">
-                <span role="img" aria-label="인연 하트" className="inline-flex">
+                <span role="img" aria-label={t.heart} className="inline-flex">
                   <HeartIcon aria-hidden="true" className="size-7 shrink-0 text-v2-relationship" />
                 </span>
                 {result.expectedLevel}
               </p>
               <p className="mt-2 text-sm tabular-nums text-v2-fg-secondary">
                 {result.nextRankExp == null ? (
-                  "최고 랭크"
+                  t.highestRank
                 ) : (
                   <>
-                    다음 랭크까지 <span className="whitespace-nowrap">{formatNumber(result.nextRankExp)} EXP</span>
+                    {t.beforeNextRankExp}
+                    <span className="whitespace-nowrap">{formatNumber(result.nextRankExp)} EXP</span>
+                    {t.afterNextRankExp}
                   </>
                 )}
               </p>
             </div>
             <div className="min-w-0">
-              <p className="text-sm text-v2-fg-secondary">목표 {targetLevel}랭크까지</p>
+              <p className="text-sm text-v2-fg-secondary">
+                {t.toTarget({ target: targetLevel === null ? "-" : String(targetLevel) })}
+              </p>
               {result.reached ? (
                 <>
                   <p className="mt-1 flex items-center gap-1.5 text-2xl leading-none font-semibold text-v2-success">
                     <CheckCircleIcon aria-hidden="true" className="size-6 shrink-0" />
-                    도달 완료
+                    {t.reached}
                   </p>
                   <p className="mt-2 text-sm tabular-nums text-v2-fg-secondary">
-                    {formatNumber(result.excessExp)} EXP 초과
+                    {t.excess({ exp: formatNumber(result.excessExp) })}
                   </p>
                 </>
               ) : (
@@ -134,7 +159,7 @@ export function RelationshipResultBlock({
                   <p className="mt-1 text-3xl leading-none font-bold tabular-nums text-v2-fg">
                     {formatNumber(result.remainingExp)}
                   </p>
-                  <p className="mt-2 text-sm text-v2-fg-secondary">EXP 남음</p>
+                  <p className="mt-2 text-sm text-v2-fg-secondary">{t.expLeft}</p>
                 </>
               )}
             </div>
@@ -142,7 +167,7 @@ export function RelationshipResultBlock({
           <ProgressBar
             value={result.reached ? 1 : result.coveredExp}
             max={result.reached ? 1 : result.totalExp}
-            label="선물로 채운 EXP"
+            label={t.coveredLabel}
             tone="relationship"
             className="h-2"
           />
@@ -151,10 +176,10 @@ export function RelationshipResultBlock({
         <p className="py-1 text-sm text-v2-fg-secondary">{holdMessage}</p>
       )}
       <div>
-        <h2 className="text-sm font-semibold text-v2-fg">필요 선물</h2>
+        <h2 className="text-sm font-semibold text-v2-fg">{t.requiredGifts}</h2>
         {/* The gifts do not fill the target while the calculation holds, so the cells keep a dash instead of a count. */}
         <ul
-          aria-label={result ? undefined : "계산 보류"}
+          aria-label={result ? undefined : t.onHold}
           className="mt-3 grid grid-cols-4 gap-x-1.5 gap-y-3 @min-[40rem]:grid-cols-8"
         >
           {requiredGifts.map((gift) => (
@@ -169,12 +194,16 @@ export function RelationshipResultBlock({
                 size="md"
               />
               <span className="text-xs text-v2-fg-secondary">
-                {gift.name}
-                {gift.favoriteLevel != null ? <span className="sr-only"> 선호 {gift.favoriteLevel}단계</span> : null}
+                {requiredGiftName(gift, language)}
+                {gift.favoriteLevel != null ? (
+                  <span className="sr-only">{t.preferenceLevel({ level: gift.favoriteLevel })}</span>
+                ) : null}
               </span>
               <span className="text-sm font-semibold tabular-nums text-v2-fg">
                 {result ? (
-                  `${formatNumber(result.reached ? 0 : gift.quantity)}${gift.type === "item" ? "개" : "번"}`
+                  (gift.type === "item" ? t.giftCount : t.visitCount)({
+                    count: formatNumber(result.reached ? 0 : gift.quantity),
+                  })
                 ) : (
                   <span aria-hidden="true">-</span>
                 )}

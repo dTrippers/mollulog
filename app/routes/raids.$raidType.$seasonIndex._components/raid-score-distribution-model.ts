@@ -1,3 +1,4 @@
+import type { SiteLanguage } from "~/lib/site-language";
 import type { ClearTimeDistribution } from "~/lib/ranks/clear-time-distribution";
 
 // The season card's 점수 · 클리어 시간 분포: pure layout and selection math, kept apart from React so it can be tested.
@@ -344,8 +345,9 @@ export function formatClockMilliseconds(seconds: number): string {
 }
 
 // P1: "0.5초", "1분".
-export function formatBinStep(binTenths: number): string {
-  return binTenths < 600 ? `${binTenths / 10}초` : `${binTenths / 600}분`;
+export function formatBinStep(binTenths: number, language: SiteLanguage = "ko"): string {
+  const units = language === "ko" ? { second: "초", minute: "분" } : { second: "s", minute: "m" };
+  return binTenths < 600 ? `${binTenths / 10}${units.second}` : `${binTenths / 600}${units.minute}`;
 }
 
 // A bar's clear times, with tenths when the bar or its edges are finer than a second.

@@ -49,4 +49,18 @@ describe("getPickupRecordIssues", () => {
     });
     expect(getPickupRecordIssues({ ...valid, totalCount: 200, exchangedStudentCount: 1 })).toEqual([]);
   });
+
+  it("writes each issue in English on the English site", () => {
+    const cases = [
+      { eventUid: null, totalCount: undefined, tier3Count: undefined },
+      { totalCount: 10, tier3Count: 11 },
+      { tier3StudentCount: 1 },
+      { totalCount: 199, exchangedStudentCount: 1 },
+    ];
+    const messages = cases.flatMap((overrides) =>
+      getPickupRecordIssues({ ...valid, ...overrides, language: "en" }).map((issue) => issue.message),
+    );
+    expect(messages).toHaveLength(6);
+    for (const message of messages) expect(message).not.toMatch(/[가-힣]/);
+  });
 });

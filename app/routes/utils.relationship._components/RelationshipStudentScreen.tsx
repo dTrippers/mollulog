@@ -11,6 +11,7 @@ import { Switch } from "~/components/v2/primitives/Switch";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import { useNumberInputFlowNavigation } from "~/components/v2/primitives/use-number-input-flow-navigation";
 import { useV2Page } from "~/components/v2/layout";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   getAvailableOwnedGiftQuantities,
   getOwnedGiftPlanQuantities,
@@ -20,7 +21,9 @@ import {
   type RelationshipGiftQuantityBreakdown,
 } from "~/domain/relationship-gifts";
 import { getAccumulatedRelationshipExpForLevel } from "~/domain/relationship-level";
-import { STUDENT_STATE_STALE_MESSAGE } from "~/domain/student-state-errors";
+import { staleStudentStateMessage } from "~/domain/student-state-errors";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { messages } from "~/messages/relationship/relationship-student-screen";
 import type { RelationshipGiftCalculationMode } from "./relationship-types";
 import { useRelationshipStudentItems } from "./use-relationship-student-items";
 
@@ -31,7 +34,7 @@ export type RelationshipState = {
   items: Record<string, number>;
 };
 
-export type RelationshipScreenStudent = { uid: string; name: string };
+export type RelationshipScreenStudent = { uid: string; name: string; nameLanguage?: GameTextLanguage };
 
 export type RelationshipSaveState = "idle" | "pending" | "submitting" | "loading";
 
@@ -85,6 +88,8 @@ export function RelationshipStudentScreen({
   onSignIn: () => void;
   onChooseAnotherStudent: () => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const favoriteItemsState = useRelationshipStudentItems(student.uid);
   const [excludeOtherStudents, setExcludeOtherStudents] = useState(false);
   const [filterFavorited, setFilterFavorited] = useState(true);
@@ -157,16 +162,14 @@ export function RelationshipStudentScreen({
     [favoriteItems, filterFavorited, ownedMode, ownedQuantities],
   );
 
-  const missingInputNames = [
-    relationship.currentLevel == null ? "현재 랭크" : null,
-    relationship.targetLevel == null ? "목표 랭크" : null,
-  ].filter((name): name is string => name !== null);
   const holdMessage =
-    missingInputNames.length > 1
-      ? `${missingInputNames[0]}와 ${missingInputNames[1]}를 입력하면 계산할 수 있어요.`
-      : missingInputNames.length === 1
-        ? `${missingInputNames[0]}를 입력하면 계산할 수 있어요.`
-        : "계산할 수 없어요.";
+    relationship.currentLevel == null
+      ? relationship.targetLevel == null
+        ? t.holdBoth
+        : t.holdCurrent
+      : relationship.targetLevel == null
+        ? t.holdTarget
+        : t.holdOther;
   const hasGiftPlan = Object.values(relationship.items).some((quantity) => quantity > 0);
 
   const chooseGiftMode = (mode: RelationshipGiftCalculationMode) => {
@@ -179,7 +182,7 @@ export function RelationshipStudentScreen({
 
   const handleSaveOwnedPlan = () => {
     if (giftCount <= 0) return;
-    if (hasGiftPlan && !window.confirm("현재 학생의 기존 선물 계획을 보유 선물 수량으로 변경할까요?")) return;
+    if (hasGiftPlan && !window.confirm(t.replacePlanConfirm)) return;
     onRelationshipChange((previous) => ({ ...previous, items: availableOwnedQuantities }));
     onGiftCalculationModeChange("manual");
   };
@@ -197,16 +200,24 @@ export function RelationshipStudentScreen({
   };
 
   const isSaving = saveState !== "idle";
-  const visibleSaveError = staleWriteBlocked ? STUDENT_STATE_STALE_MESSAGE : saveError;
+  const visibleSaveError = staleWriteBlocked ? staleStudentStateMessage(language) : saveError;
   const { stacked } = useV2Page();
 
   return (
     <div className="min-w-0 space-y-v2-block-gap">
       <header className="flex min-w-0 items-center gap-3">
-        <RoundStudentImage studentUid={student.uid} alt={student.name} size={10} className="size-11" />
-        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold text-v2-fg">{student.name}</h2>
+        <RoundStudentImage
+          studentUid={student.uid}
+          alt={student.name}
+          altLang={student.nameLanguage}
+          size={10}
+          className="size-11"
+        />
+        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold text-v2-fg" lang={student.nameLanguage}>
+          {student.name}
+        </h2>
         <Button onClick={onChooseAnotherStudent} className="v2-stacked-only shrink-0">
-          다른 학생
+          {t.anotherStudent}
         </Button>
       </header>
 
@@ -216,11 +227,11 @@ export function RelationshipStudentScreen({
           action={
             staleWriteBlocked ? (
               <Button size="sm" onClick={() => window.location.reload()}>
-                새로고침
+                {t.reload}
               </Button>
             ) : onRetry ? (
               <Button size="sm" onClick={onRetry}>
-                다시 시도
+                {t.retry}
               </Button>
             ) : undefined
           }
@@ -231,47 +242,47 @@ export function RelationshipStudentScreen({
 
       <div className="space-y-2">
         <fieldset className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0">
-          <legend className="sr-only">선물 계산 방식</legend>
+          <legend className="sr-only">{t.calculationMode}</legend>
           <ToggleChip pressed={!ownedMode} onPressedChange={() => chooseGiftMode("manual")}>
-            선물 수량 입력
+            {t.enterQuantities}
           </ToggleChip>
           <ToggleChip pressed={ownedMode} onPressedChange={() => chooseGiftMode("owned")}>
-            보유한 모든 선물 주기
+            {t.giveAllOwned}
           </ToggleChip>
         </fieldset>
         {ownedMode ? (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <fieldset className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0">
-              <legend className="sr-only">보유 선물 범위</legend>
+              <legend className="sr-only">{t.ownedScope}</legend>
               <ToggleChip pressed={!excludeOtherStudents} onPressedChange={() => setExcludeOtherStudents(false)}>
-                전체 보유
+                {t.allOwned}
               </ToggleChip>
               <ToggleChip pressed={excludeOtherStudents} onPressedChange={() => setExcludeOtherStudents(true)}>
-                다른 학생 배정분 제외
+                {t.excludeAllocated}
               </ToggleChip>
             </fieldset>
             <Button variant="primary" onClick={handleSaveOwnedPlan} disabled={giftCount <= 0 || staleWriteBlocked}>
-              선물 계획으로 저장
+              {t.saveAsPlan}
             </Button>
           </div>
         ) : null}
       </div>
 
-      <section aria-label="인연 랭크" className="rounded-lg bg-v2-surface p-v2-block-p">
+      <section aria-label={t.rankTitle} className="rounded-lg bg-v2-surface p-v2-block-p">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-v2-fg">인연 랭크</h2>
+          <h2 className="text-base font-semibold text-v2-fg">{t.rankTitle}</h2>
           <Switch
             id="relationship-current-exp"
             layout="inline"
             checked={useCurrentExp}
             onCheckedChange={setUseCurrentExp}
-            label="EXP 입력"
+            label={t.enterExp}
           />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="grid min-w-0 gap-1.5">
             <label htmlFor={currentInputId} className="text-sm font-semibold text-v2-fg">
-              {useCurrentExp ? "현재 경험치" : "현재 랭크"}
+              {useCurrentExp ? t.currentExp : t.currentRank}
             </label>
             {useCurrentExp ? (
               <RelationshipNumberInput
@@ -279,7 +290,7 @@ export function RelationshipStudentScreen({
                 nullable={nullableSemantics}
                 minValue={0}
                 id={currentInputId}
-                aria-label={`${student.name} 현재 경험치`}
+                aria-label={t.currentExpOf({ name: student.name })}
                 onChange={handleCurrentExpChange}
               />
             ) : (
@@ -289,7 +300,7 @@ export function RelationshipStudentScreen({
                 minValue={1}
                 maxValue={100}
                 id={currentInputId}
-                aria-label={`${student.name} 현재 랭크`}
+                aria-label={t.currentRankOf({ name: student.name })}
                 onChange={(value) =>
                   onRelationshipChange((previous) => ({ ...previous, currentLevel: value, currentExp: null }))
                 }
@@ -298,7 +309,7 @@ export function RelationshipStudentScreen({
           </div>
           <div className="grid min-w-0 gap-1.5">
             <label htmlFor={targetInputId} className="text-sm font-semibold text-v2-fg">
-              목표 랭크
+              {t.targetRank}
             </label>
             <RelationshipNumberInput
               value={nullableSemantics ? relationship.targetLevel : (relationship.targetLevel ?? 50)}
@@ -306,7 +317,7 @@ export function RelationshipStudentScreen({
               minValue={1}
               maxValue={100}
               id={targetInputId}
-              aria-label={`${student.name} 목표 랭크`}
+              aria-label={t.targetRankOf({ name: student.name })}
               onChange={(value) => onRelationshipChange((previous) => ({ ...previous, targetLevel: value }))}
             />
           </div>
@@ -322,15 +333,11 @@ export function RelationshipStudentScreen({
         onRetry={favoriteItemsState.retry}
       />
 
-      <section aria-label="선물 목록" className="@container rounded-lg bg-v2-surface p-v2-block-p">
+      <section aria-label={t.giftList} className="@container rounded-lg bg-v2-surface p-v2-block-p">
         <div className="flex flex-col gap-3 @min-[40rem]:flex-row @min-[40rem]:items-start @min-[40rem]:justify-between">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-v2-fg">선물 목록</h2>
-            <p className="mt-1 text-sm text-v2-fg-secondary">
-              {ownedMode
-                ? "현재 보유한 모든 선물을 주었을 때의 결과예요"
-                : "선물할 개수를 입력하고 예상 도달 랭크를 계산해보세요"}
-            </p>
+            <h2 className="text-base font-semibold text-v2-fg">{t.giftList}</h2>
+            <p className="mt-1 text-sm text-v2-fg-secondary">{ownedMode ? t.ownedDescription : t.manualDescription}</p>
           </div>
           {ownedMode ? null : (
             <Switch
@@ -338,25 +345,25 @@ export function RelationshipStudentScreen({
               layout="inline"
               checked={filterFavorited}
               onCheckedChange={setFilterFavorited}
-              label="좋아하는 선물만 보기"
+              label={t.favoriteOnly}
             />
           )}
         </div>
         {ownedMode ? (
           giftCount > 0 ? (
             <p className="mt-3 text-sm tabular-nums text-v2-fg-secondary">
-              총 {formatNumber(giftCount)}개로 {formatNumber(giftExp)} EXP를 얻을 수 있어요.
+              {t.ownedTotal({ count: formatNumber(giftCount), exp: formatNumber(giftExp), total: giftCount })}
               {excludeOtherStudents && excludedCount > 0
-                ? ` 다른 학생 배정분 ${formatNumber(excludedCount)}개는 제외했어요.`
+                ? t.excludedNote({ count: formatNumber(excludedCount), total: excludedCount })
                 : ""}
             </p>
           ) : noAvailableGiftsAfterExclusion ? (
-            <p className="mt-3 text-sm text-v2-fg-secondary">다른 학생 배정분을 제외하면 남은 선물이 없어요.</p>
+            <p className="mt-3 text-sm text-v2-fg-secondary">{t.nothingAfterExclusion}</p>
           ) : null
         ) : null}
         <div className="mt-4">
           {isLoading ? (
-            <section aria-label="선물 목록 불러오는 중" className={TILE_GRID_CLASS}>
+            <section aria-label={t.loadingGifts} className={TILE_GRID_CLASS}>
               {[1, 2, 3, 4, 5, 6, 7, 8].map((slot) => (
                 <div key={slot} className="flex min-w-0 flex-col items-center gap-1.5">
                   <Skeleton className="size-15" />
@@ -366,14 +373,14 @@ export function RelationshipStudentScreen({
             </section>
           ) : hasGiftError ? (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-v2-fg-secondary">선물 목록을 불러오지 못했어요.</p>
-              <Button onClick={favoriteItemsState.retry}>다시 시도</Button>
+              <p className="text-sm text-v2-fg-secondary">{t.giftsFailed}</p>
+              <Button onClick={favoriteItemsState.retry}>{t.retry}</Button>
             </div>
           ) : favoriteItems.length === 0 ? (
-            <p className="py-6 text-center text-sm text-v2-fg-secondary">선물 정보가 없어요.</p>
+            <p className="py-6 text-center text-sm text-v2-fg-secondary">{t.noGiftData}</p>
           ) : visibleGifts.length === 0 ? (
             <p className="py-6 text-center text-sm text-v2-fg-secondary">
-              {ownedMode ? "재화 플래너에 등록된 보유 선물이 없어요." : "표시할 선물이 없어요."}
+              {ownedMode ? t.noOwnedGifts : t.noGiftsToShow}
             </p>
           ) : (
             <div className={TILE_GRID_CLASS}>
@@ -406,7 +413,7 @@ export function RelationshipStudentScreen({
         {canReset ? (
           <div className="mt-4 flex justify-end">
             <Button variant="danger-subtle" onClick={onDelete}>
-              초기화
+              {t.reset}
             </Button>
           </div>
         ) : null}

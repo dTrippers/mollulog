@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import type { Defense } from "~/graphql/graphql";
 import { formatInstantDateKey } from "~/lib/date-time";
 import type { ParsedRaidRankDocument } from "~/lib/ranks/ranks";
+import type { SiteLanguage } from "~/lib/site-language";
 import { getRaidSchedule } from "~/models/raid";
 
 type RaidSchedule = NonNullable<Awaited<ReturnType<typeof getRaidSchedule>>>;
@@ -74,27 +75,34 @@ export function parseVideoSort(value: string | null | undefined): VideoSort {
  * The score a video card shows: the exact score in full ("26,097,123점"), or the approximate score in 만 as the title
  * states it, marked as approximate ("약 2,609.7만 점").
  */
-export function raidVideoScoreLabel({
-  score,
-  approximateScore,
-}: {
-  score?: number | null;
-  approximateScore?: number | null;
-}): string | null {
-  if (typeof score === "number") return scoreWithUnit(score, false);
-  if (typeof approximateScore === "number") return scoreWithUnit(approximateScore, true);
+export function raidVideoScoreLabel(
+  {
+    score,
+    approximateScore,
+  }: {
+    score?: number | null;
+    approximateScore?: number | null;
+  },
+  language: SiteLanguage = "ko",
+): string | null {
+  if (typeof score === "number") return scoreWithUnit(score, false, language);
+  if (typeof approximateScore === "number") return scoreWithUnit(approximateScore, true, language);
   return null;
 }
 
 // A score's number as `raidVideoScoreLabel` writes it, without the unit: in full, or in 만 marked as approximate.
-function scoreNumber(value: number, approximate: boolean): string {
+function scoreNumber(value: number, approximate: boolean, language: SiteLanguage): string {
+  // English has no unit of ten thousand, so an approximate score is written out after a tilde.
+  if (language === "en") return `${approximate ? "~" : ""}${value.toLocaleString("en-US")}`;
   return approximate
     ? `약 ${(value / 10_000).toLocaleString("ko-KR", { maximumFractionDigits: 4 })}만`
     : value.toLocaleString();
 }
 
-function scoreWithUnit(value: number, approximate: boolean): string {
-  return `${scoreNumber(value, approximate)}${approximate ? " 점" : "점"}`;
+function scoreWithUnit(value: number, approximate: boolean, language: SiteLanguage): string {
+  const number = scoreNumber(value, approximate, language);
+  if (language === "en") return `${number} pts`;
+  return `${number}${approximate ? " 점" : "점"}`;
 }
 
 /**
@@ -102,13 +110,16 @@ function scoreWithUnit(value: number, approximate: boolean): string {
  * unit once at the end ("25,912,345 ~ 26,097,123점", "약 2,591.2만 ~ 26,097,123점"); one score when both ends are the
  * same ("26,097,123점").
  */
-export function raidVideoScoreRangeLabel(range: {
-  min: { value: number; approximate: boolean };
-  max: { value: number; approximate: boolean };
-}): string {
-  const max = scoreWithUnit(range.max.value, range.max.approximate);
+export function raidVideoScoreRangeLabel(
+  range: {
+    min: { value: number; approximate: boolean };
+    max: { value: number; approximate: boolean };
+  },
+  language: SiteLanguage = "ko",
+): string {
+  const max = scoreWithUnit(range.max.value, range.max.approximate, language);
   if (range.min.value === range.max.value && range.min.approximate === range.max.approximate) return max;
-  return `${scoreNumber(range.min.value, range.min.approximate)} ~ ${max}`;
+  return `${scoreNumber(range.min.value, range.min.approximate, language)} ~ ${max}`;
 }
 
 export function getRaidVideoParties(

@@ -27,6 +27,7 @@ import { OCR_ALLOWED_CONTENT_TYPES } from "~/domain/ocr";
 import { OCR_INVENTORY_REVIEW_RULE_VERSION, OCR_REVIEW_RULE_VERSION_STALE_CODE } from "~/domain/ocr-inventory-review";
 import type { ResourceTypeEnum } from "~/graphql/graphql";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
+import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import type { ScannerOutletContext } from "../scanner";
 import ScannerFileList from "../scanner._components/ScannerFileList";
@@ -492,7 +493,8 @@ export default function ResourceScanner({ liveScanEnabled = false }: { liveScanE
   const navigationPendingRef = useRef(false);
   navigationPendingRef.current =
     navigation.location !== undefined &&
-    (navigation.location.pathname !== location.pathname || navigation.location.search !== location.search);
+    (parseSiteAddress(navigation.location.pathname).sitePath !== location.pathname ||
+      navigation.location.search !== location.search);
 
   const unknownCount = useMemo(() => (job?.cells ?? []).filter((cell) => cell.status !== "recognized").length, [job]);
 

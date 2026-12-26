@@ -1,41 +1,41 @@
-import { parseUtcTimestamp } from "~/lib/date-time";
-import dayjs from "~/lib/dayjs";
+import { formatInstant, parseUtcTimestamp, type TimeZoneId } from "~/lib/date-time";
+import { type SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/data-connection/sync-draft-labels";
 import type { SyncDraftStatus, SyncDraftType } from "~/models/sync-draft";
 
+// The names a draft is saved with, which stay as stored. The screens that make drafts write these.
+const ENGLISH_TOOL_NAMES: Readonly<Record<string, string>> = {
+  "SchaleDB 데이터 가져오기": "SchaleDB Import",
+  "Justin163 데이터 가져오기": "Justin163 Import",
+  "학생 성장도 영상 인식": "Student Growth Video Scan",
+  "학생 성장도 이미지 인식": "Student Growth Image Scan",
+  "화면 공유로 아이템 인식": "Item Scan by Screen Sharing",
+  "아이템 스크린샷 인식": "Item Screenshot Scan",
+};
+
+/** The saved name of the tool that made a draft, in the language of the page when it is one of the site's own. */
+export function syncDraftToolName(toolName: string, language: SiteLanguage = "ko"): string {
+  return language === "ko" ? toolName : (ENGLISH_TOOL_NAMES[toolName] ?? toolName);
+}
+
 /** What a draft of this type contains, as the review list and the review header name it. */
-export function syncDraftTypeLabel(type: SyncDraftType): string {
-  switch (type) {
-    case "student_state":
-      return "학생 현재 상태, 육성 목표";
-    case "student_tier":
-      return "학생 보유 등급";
-    case "item_inventory":
-      return "아이템 보유 수량";
-  }
+export function syncDraftTypeLabel(type: SyncDraftType, language: SiteLanguage = "ko"): string {
+  return messages[language].type[type];
 }
 
-export function syncDraftCountLabel(type: SyncDraftType, count: number): string {
-  const formatted = count.toLocaleString("ko-KR");
-  return type === "item_inventory" ? `아이템 ${formatted}개` : `학생 ${formatted}명`;
+export function syncDraftCountLabel(type: SyncDraftType, count: number, language: SiteLanguage = "ko"): string {
+  const text = messages[language];
+  return type === "item_inventory" ? text.itemCount({ count }) : text.studentCount({ count });
 }
 
-export function draftStatusLabel(status: SyncDraftStatus): string {
-  switch (status) {
-    case "applied":
-      return "반영됨";
-    case "discarded":
-      return "삭제됨";
-    case "expired":
-      return "만료됨";
-    case "pending":
-      return "대기 중";
-  }
+export function draftStatusLabel(status: SyncDraftStatus, language: SiteLanguage = "ko"): string {
+  return messages[language].status[status];
 }
 
-/** "2026/11/09 14:20" in Korean standard time, so the server and the browser render the same text. */
-export function formatDraftTimestamp(value: string): string {
+/** "2026/11/09 14:20", in Korean standard time unless the page shows times in the viewer's time zone. */
+export function formatDraftTimestamp(value: string, timeZone: TimeZoneId = "Asia/Seoul"): string {
   const at = parseUtcTimestamp(value);
-  return at.isValid() ? dayjs(at).tz("Asia/Seoul").format("YYYY/MM/DD HH:mm") : "";
+  return at.isValid() ? formatInstant(value, { timeZone, format: "YYYY/MM/DD HH:mm" }) : "";
 }
 
 /** The entry's recognition confidence from its meta JSON, or null when it has none. */

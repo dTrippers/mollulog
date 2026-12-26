@@ -6,6 +6,7 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { useGuestPlanner, usePyroxeneScheduleItems } from "~/components/features/futures";
 import { usePyroxeneTimeline } from "~/components/features/futures/usePyroxeneTimeline";
 import Page from "~/components/features/layout/Page";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { timelineContentEventImage } from "~/domain/event-image";
 import { createDefaultEventShopState, type EventShopState } from "~/domain/event-shop-state";
@@ -37,7 +38,7 @@ import {
   projectPlannerCalendarResources,
   summarizePyroxeneTimeline,
 } from "~/domain/integrated-planner";
-import type { PlannerStateDocumentV1 } from "~/domain/planner-state";
+import { type PlannerStateDocumentV1 } from "~/domain/planner-state";
 import { buildPyroxeneCalculationAssumptions } from "~/domain/pyroxene-assumptions";
 import {
   defaultPyroxenePlannerOptions,
@@ -50,7 +51,7 @@ import type { PyroxeneTimelineEventData } from "~/domain/pyroxene-timeline";
 import type { GuestPlannerSnapshot } from "~/lib/guest-planner.client";
 import { eventIconImageUrls } from "~/models/assets";
 import { saveIntegratedPlannerRecruitmentPlan } from "~/models/integrated-planner";
-import { isPlannerStateRevisionConflictError, PLANNER_STATE_REVISION_CONFLICT_MESSAGE } from "~/models/planner-state";
+import { isPlannerStateRevisionConflictError } from "~/models/planner-state";
 import {
   createBuyPyroxene,
   createOtherPyroxeneGain,
@@ -69,26 +70,37 @@ import type {
   PlannerRecruitmentSaveInput,
   PlannerRecruitmentSaveResult,
 } from "./planner._components/PlannerRecruitmentEditor";
-import { socialMeta } from "~/lib/seo";
+import { getLogger } from "~/lib/observability.server";
+import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/planner/page";
+import { loadPlannerNamer } from "~/views/planner-namer";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
 export const PLANNER_GUEST_PYROXENE_IMPORT_HREF = "/planner/import?from=planner";
 export const PLANNER_GUEST_EVENT_SHOP_IMPORT_HREF = "/planner/import?from=planner";
 
-export const meta: MetaFunction = ({ location }) => {
-  const title = "통합 플래너";
-  const description = "모집·청휘석·이벤트 상점 계획을 날짜별로 확인하고 관리해보세요.";
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const { title, metaDescription: description } = messages[language];
   return [
-    { title: `${title} | 몰루로그` },
+    { title: `${title} | ${SITE_NAMES[language]}` },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
 export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
-  const user = await getActiveSensei(env, request);
-  const data = await getIntegratedPlannerData(env, user?.id ?? null, ctx);
-  return { ...data, signedIn: user !== null, now: new Date().toISOString() };
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const logger = getLogger(env, ctx, { route: "planner.loader" });
+  const [user, { namer, namesUnavailable }] = await Promise.all([
+    getActiveSensei(env, request),
+    loadPlannerNamer(env, language, (error) => logger.error("Failed to read planner names", error)),
+  ]);
+  const data = await getIntegratedPlannerData(env, user?.id ?? null, ctx, namer);
+  return { ...data, namesUnavailable, signedIn: user !== null, now: new Date().toISOString() };
 };
 
 function integerField(formData: FormData, name: string, minimum: number, maximum = 10_000_000): number | null {
@@ -100,6 +112,7 @@ function integerField(formData: FormData, name: string, minimum: number, maximum
 
 export const action = async ({ request, context }: ActionFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
+  const t = messages[parseSiteAddress(new URL(request.url).pathname).language];
   const currentUser = await getActiveSensei(env, request);
   const formData = await request.formData();
   const submissionId = formData.get("submissionId");
@@ -114,7 +127,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       { status },
     );
 
-  if (!currentUser) return response(false, "로그인이 필요해요.", 401);
+  if (!currentUser) return response(false, t.signInRequired, 401);
 
   const intent = formData.get("intent");
   const kind = formData.get("kind");
@@ -129,7 +142,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       !rawStudentUids.every((value) => typeof value === "string" && value.length > 0 && value.length <= 512) ||
       new Set(rawStudentUids).size !== rawStudentUids.length
     ) {
-      return response(false, "모집 계획을 확인해주세요.", 400);
+      return response(false, t.checkRecruitmentPlan, 400);
     }
     const studentUids = rawStudentUids as string[];
     try {
@@ -140,7 +153,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       );
       // A content with a BAQL group, or with a recruitment of its own (a forecast period or a handed-out student).
       if (!event || (!event.recruitmentGroupUid && event.recruitments.length === 0)) {
-        return response(false, "선택한 모집 일정을 확인할 수 없어요.", 404);
+        return response(false, t.recruitmentNotFound, 404);
       }
       const availableStudentUids = new Set(
         contents.flatMap((content) =>
@@ -154,27 +167,27 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
         ),
       );
       if (studentUids.some((studentUid) => !availableStudentUids.has(studentUid))) {
-        return response(false, "선택한 학생을 해당 모집 일정에서 찾을 수 없어요.", 400);
+        return response(false, t.studentNotFound, 400);
       }
 
       await saveIntegratedPlannerRecruitmentPlan(env, currentUser.id, eventUid, studentUids, ctx);
       return response(true);
     } catch (error) {
       if (isPlannerStateRevisionConflictError(error)) {
-        return response(false, PLANNER_STATE_REVISION_CONFLICT_MESSAGE, 409, true);
+        return response(false, t.revisionConflict, 409, true);
       }
-      return response(false, "모집 계획을 저장하지 못했어요. 입력을 보존했으니 다시 시도해주세요.", 500);
+      return response(false, t.recruitmentSaveFailed, 500);
     }
   }
 
   if (typeof date !== "string" || !Number.isFinite(Date.parse(date))) {
-    return response(false, "입력한 날짜나 요청을 확인해주세요.", 400);
+    return response(false, t.checkRequest, 400);
   }
 
   if (intent === "create-package" && kind === "package") {
     const packageType = formData.get("packageType");
     if (packageType !== "half" && packageType !== "full" && packageType !== "ap") {
-      return response(false, "패키지 종류를 확인해주세요.", 400);
+      return response(false, t.checkPackageType, 400);
     }
     try {
       if (packageType === "ap") {
@@ -185,19 +198,19 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       return response(true);
     } catch (error) {
       if (isPlannerStateRevisionConflictError(error)) {
-        return response(false, PLANNER_STATE_REVISION_CONFLICT_MESSAGE, 409, true);
+        return response(false, t.revisionConflict, 409, true);
       }
-      return response(false, "패키지 계획을 저장하지 못했어요. 다시 시도해주세요.", 500);
+      return response(false, t.packageSaveFailed, 500);
     }
   }
 
   if ((intent !== "create" && intent !== "update") || (kind !== "buy" && kind !== "other")) {
-    return response(false, "입력한 날짜나 요청을 확인해주세요.", 400);
+    return response(false, t.checkRequest, 400);
   }
 
   const uid = formData.get("uid");
   if (intent === "update" && (typeof uid !== "string" || uid.length === 0 || uid.length > 200)) {
-    return response(false, "수정할 항목을 확인할 수 없어요.", 400);
+    return response(false, t.unknownEntry, 400);
   }
 
   const pyroxene = kind === "buy" ? integerField(formData, "quantity", 1) : integerField(formData, "pyroxene", 0);
@@ -205,7 +218,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
   const tenTimeTicket = kind === "other" ? integerField(formData, "tenTimeTicket", 0) : 0;
   const description = formData.get("description");
   if (pyroxene === null || oneTimeTicket === null || tenTimeTicket === null) {
-    return response(false, kind === "buy" ? "구매 수량을 확인해주세요." : "재화 수량을 확인해주세요.", 400);
+    return response(false, kind === "buy" ? t.checkQuantity : t.checkResources, 400);
   }
   if (
     kind === "other" &&
@@ -214,7 +227,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       description.trim().length > 200 ||
       (pyroxene === 0 && oneTimeTicket === 0 && tenTimeTicket === 0))
   ) {
-    return response(false, "이름과 입력할 재화 수량을 확인해주세요.", 400);
+    return response(false, t.checkNameAndResources, 400);
   }
 
   try {
@@ -249,18 +262,12 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       },
       { ctx },
     );
-    return updated
-      ? response(true)
-      : response(
-          false,
-          "반복 계획이나 이미 변경된 항목은 이 화면에서 수정할 수 없어요. 상세 플래너에서 확인해주세요.",
-          409,
-        );
+    return updated ? response(true) : response(false, t.notEditable, 409);
   } catch (error) {
     if (isPlannerStateRevisionConflictError(error)) {
-      return response(false, PLANNER_STATE_REVISION_CONFLICT_MESSAGE, 409, true);
+      return response(false, t.revisionConflict, 409, true);
     }
-    return response(false, "청휘석 계획을 저장하지 못했어요. 입력을 보존했으니 다시 시도해주세요.", 500);
+    return response(false, t.planSaveFailed, 500);
   }
 };
 
@@ -324,6 +331,8 @@ function getShopDefaultsByStateUid(
 
 export default function IntegratedPlannerRoute() {
   const loaderData = useLoaderData<typeof loader>();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const displayTimeZone = useDisplayTimeZone();
   const pyroxeneGuestPlanner = usePyroxeneScheduleGuestState();
   const recruitmentFetcher = useFetcher<typeof action>();
@@ -778,12 +787,12 @@ export default function IntegratedPlannerRoute() {
       if (pyroxeneGuestPlanner.status !== "ready") {
         const error =
           pyroxeneGuestPlanner.status === "corrupt"
-            ? "미로그인 상태의 계획을 읽을 수 없어 모집 계획을 저장하지 못했어요."
+            ? t.guestCorrupt
             : pyroxeneGuestPlanner.status === "memory"
-              ? "브라우저 저장을 사용할 수 없어 모집 계획을 저장하지 못했어요."
+              ? t.guestMemory
               : pyroxeneGuestPlanner.status === "unavailable"
-                ? "브라우저 플래너 저장소를 사용할 수 없어 모집 계획을 저장하지 못했어요."
-                : "미로그인 상태의 계획을 불러오는 중이에요. 잠시 후 다시 시도해주세요.";
+                ? t.guestUnavailable
+                : t.guestLoading;
         setGuestRecruitmentSaveResult({ submissionId, success: false, error });
         return;
       }
@@ -809,10 +818,10 @@ export default function IntegratedPlannerRoute() {
                   success: false,
                   error:
                     snapshot.status === "corrupt"
-                      ? "미로그인 상태의 계획을 읽을 수 없어 모집 계획을 저장하지 못했어요."
+                      ? t.guestCorrupt
                       : snapshot.status === "conflict"
-                        ? "다른 탭에서 플래너가 바뀌었어요. 새로고침 후 다시 시도해주세요."
-                        : "브라우저 저장에 실패했어요. 입력은 유지했으니 다시 시도해주세요.",
+                        ? t.otherTab
+                        : t.browserSaveFailed,
                 },
           );
         })
@@ -820,12 +829,12 @@ export default function IntegratedPlannerRoute() {
           setGuestRecruitmentSaveResult({
             submissionId,
             success: false,
-            error: "모집 계획을 저장하지 못했어요. 입력은 유지했으니 다시 시도해주세요.",
+            error: t.recruitmentSaveKept,
           });
         })
         .finally(() => setGuestRecruitmentIsSaving(false));
     },
-    [isSignedIn, pyroxeneGuestPlanner.status, pyroxeneGuestPlanner.update, recruitmentFetcher.submit],
+    [isSignedIn, pyroxeneGuestPlanner.status, pyroxeneGuestPlanner.update, recruitmentFetcher.submit, t],
   );
   const calculation = usePyroxeneTimeline({
     initialResources,
@@ -863,8 +872,8 @@ export default function IntegratedPlannerRoute() {
     pyroxeneInputAvailable,
   ]);
   const timelineResources = useMemo(
-    () => summarizePyroxeneTimeline(calculation.timeline, displayTimeZone),
-    [calculation.timeline, displayTimeZone],
+    () => summarizePyroxeneTimeline(calculation.timeline, displayTimeZone, language),
+    [calculation.timeline, displayTimeZone, language],
   );
   const readyCalendarResources = useMemo(() => projectPlannerCalendarResources(timelineResources), [timelineResources]);
   const previousReadyCalendarResourcesRef = useRef<Record<
@@ -1003,56 +1012,29 @@ export default function IntegratedPlannerRoute() {
   ]);
 
   const statusMessages = useMemo(() => {
-    const messages: string[] = [];
-    if (loaderData.pyroxeneSchedulesStatus === "unavailable")
-      messages.push("모집과 공개 일정 일부를 확인할 수 없어요.");
-    if (loaderData.timelineEventsStatus === "unavailable") messages.push("이벤트 원본 일정 정보를 확인할 수 없어요.");
-    if (loaderData.recruitmentGroupsStatus === "unavailable") messages.push("모집 기간을 확인할 수 없어요.");
-    if (loaderData.shopEventsStatus === "unavailable") messages.push("이벤트 상점 일정을 확인할 수 없어요.");
+    const notices: string[] = [];
+    if (loaderData.pyroxeneSchedulesStatus === "unavailable") notices.push(t.schedulesUnavailable);
+    if (loaderData.timelineEventsStatus === "unavailable") notices.push(t.eventsUnavailable);
+    if (loaderData.recruitmentGroupsStatus === "unavailable") notices.push(t.periodsUnavailable);
+    if (loaderData.shopEventsStatus === "unavailable") notices.push(t.shopsUnavailable);
     else if (loaderData.shopEvents.some((event) => event.status === "unavailable")) {
-      messages.push("일부 이벤트 상점 정보나 교환 기간을 확인할 수 없어요.");
+      notices.push(t.someShopsUnavailable);
     }
     if (isSignedIn && loaderData.shopEvents.some((event) => event.accountStateStatus === "unavailable")) {
-      messages.push("일부 계정 이벤트 상점 계획을 확인할 수 없어요.");
+      notices.push(t.accountShopsUnavailable);
     }
-    if (isSignedIn && loaderData.accountStateStatus === "unavailable") {
-      messages.push("계정의 청휘석 계획을 확인할 수 없어요.");
-    }
-    if (isSignedIn && accountState?.recruitedStudentUids === null) {
-      messages.push("계정 모집 정보가 없어 기본 이벤트 상점 계획을 확인할 수 없어요.");
-    }
-    if (isSignedIn && pyroxeneGuestPlanner.status === "corrupt") {
-      messages.push("미로그인 상태의 청휘석 계획을 읽지 못해 가져오기 항목을 확인할 수 없어요.");
-    }
-    if (isSignedIn && pyroxeneGuestPlanner.status === "memory") {
-      messages.push("미로그인 상태의 청휘석 계획은 브라우저 저장소에 기록되지 않은 임시 상태예요.");
-    }
-    if (isSignedIn && hasUnavailableGuestShopComparison) {
-      messages.push("미로그인 상태의 일부 상점 계획을 계정 계획과 비교할 수 없어요.");
-    }
-    if (!isSignedIn && pyroxeneGuestPlanner.status === "corrupt") {
-      messages.push("이 브라우저의 청휘석 계획을 읽지 못했어요. 저장 내용을 확인해주세요.");
-    }
-    if (!isSignedIn && pyroxeneGuestPlanner.status === "memory") {
-      messages.push("청휘석 계획을 브라우저에 저장하지 못했어요. 현재 입력은 이 화면을 벗어나면 사라질 수 있어요.");
-    }
-    if (guestShopSnapshot?.status === "corrupt") {
-      messages.push("이 브라우저의 이벤트 상점 계획을 읽지 못했어요. 저장 내용을 확인해주세요.");
-    }
-    if (guestShopSnapshot?.status === "unavailable") {
-      messages.push("이 브라우저의 이벤트 상점 계획 저장소를 사용할 수 없어요.");
-    }
-    if (guestShopSnapshot?.status === "memory") {
-      messages.push(
-        "이벤트 상점 계획을 브라우저에 저장하지 못했어요. 현재 입력은 이 화면을 벗어나면 사라질 수 있어요.",
-      );
-    }
-    if (guestShopSnapshot?.status === "conflict") {
-      messages.push(
-        "여러 탭에서 수정한 이벤트 상점 계획을 안전하게 저장하지 못했어요. 비교 화면에서 계획을 확인해주세요.",
-      );
-    }
-    return messages;
+    if (isSignedIn && loaderData.accountStateStatus === "unavailable") notices.push(t.accountPlanUnavailable);
+    if (isSignedIn && accountState?.recruitedStudentUids === null) notices.push(t.noRecruitmentRecord);
+    if (isSignedIn && pyroxeneGuestPlanner.status === "corrupt") notices.push(t.importCorrupt);
+    if (isSignedIn && pyroxeneGuestPlanner.status === "memory") notices.push(t.importMemory);
+    if (isSignedIn && hasUnavailableGuestShopComparison) notices.push(t.importShopsUnavailable);
+    if (!isSignedIn && pyroxeneGuestPlanner.status === "corrupt") notices.push(t.localCorrupt);
+    if (!isSignedIn && pyroxeneGuestPlanner.status === "memory") notices.push(t.localMemory);
+    if (guestShopSnapshot?.status === "corrupt") notices.push(t.localShopsCorrupt);
+    if (guestShopSnapshot?.status === "unavailable") notices.push(t.localShopsUnavailable);
+    if (guestShopSnapshot?.status === "memory") notices.push(t.localShopsMemory);
+    if (guestShopSnapshot?.status === "conflict") notices.push(t.localShopsConflict);
+    return notices;
   }, [
     guestShopSnapshot?.status,
     hasUnavailableGuestShopComparison,
@@ -1060,22 +1042,20 @@ export default function IntegratedPlannerRoute() {
     loaderData,
     accountState?.recruitedStudentUids,
     pyroxeneGuestPlanner.status,
+    t,
   ]);
 
   const progressMessages = useMemo(() => {
-    const messages: string[] = [];
-    if (isSignedIn && pyroxeneGuestPlanner.status === "loading") {
-      messages.push("미로그인 상태의 청휘석 계획을 확인하고 있어요.");
-    }
-    if (isSignedIn && guestShopComparisonPending)
-      messages.push("미로그인 상태의 상점 계획을 계정 계획과 비교하고 있어요.");
-    return messages;
-  }, [guestShopComparisonPending, isSignedIn, pyroxeneGuestPlanner.status]);
+    const notices: string[] = [];
+    if (isSignedIn && pyroxeneGuestPlanner.status === "loading") notices.push(t.checkingGuestPlan);
+    if (isSignedIn && guestShopComparisonPending) notices.push(t.comparingShops);
+    return notices;
+  }, [guestShopComparisonPending, isSignedIn, pyroxeneGuestPlanner.status, t]);
 
   return (
     <Page
-      title="통합 플래너"
-      description="모집·청휘석·이벤트 상점 계획을 날짜별로 확인해보세요."
+      title={t.title}
+      description={t.description}
       contentWidth="full"
       maxWidth="full"
       layout="vertical"
@@ -1083,15 +1063,15 @@ export default function IntegratedPlannerRoute() {
         ...(isSignedIn && unresolvedGuestPyroxeneUnitCount > 0
           ? [
               {
-                title: `미로그인 상태의 청휘석 계획 확인 · ${unresolvedGuestPyroxeneUnitCount}개`,
-                description: "계정에 반영되지 않았거나 내용이 다른 청휘석 계획을 확인할 수 있어요.",
+                title: t.guestPyroxenePanel({ total: unresolvedGuestPyroxeneUnitCount }),
+                description: t.guestPyroxeneDescription,
                 Icon: CreditCardIcon,
                 children: (
                   <Link
                     className="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted"
                     to={PLANNER_GUEST_PYROXENE_IMPORT_HREF}
                   >
-                    미로그인 상태의 계획 비교·가져오기
+                    {t.compareAndImport}
                   </Link>
                 ),
               },
@@ -1102,9 +1082,9 @@ export default function IntegratedPlannerRoute() {
         isSignedIn && unresolvedGuestShopPlanCount !== null && unresolvedGuestShopPlanCount > 0
           ? [
               {
-                title: `로그인 전 상점 계획 차이 · ${unresolvedGuestShopPlanCount}개`,
-                shortTitle: "상점 비교",
-                description: "로그인 전에 입력한 계획이 계정에 없거나 내용이 달라요.",
+                title: t.shopDifference({ total: unresolvedGuestShopPlanCount }),
+                shortTitle: t.shopCompare,
+                description: t.shopDifferenceDescription,
                 Icon: ShoppingBagIcon,
                 to: PLANNER_GUEST_EVENT_SHOP_IMPORT_HREF,
               },
@@ -1113,6 +1093,7 @@ export default function IntegratedPlannerRoute() {
       }
     >
       <div className="-mt-2 lg:-mt-3">
+        {loaderData.namesUnavailable ? <NamesUnavailableNotice className="mb-3" /> : null}
         <PlannerCalendar
           month={displayedMonth}
           onMonthChange={setDisplayedMonth}

@@ -54,6 +54,9 @@ const mockGetTimelineContentsByUids = jest.fn<
   (env: Env, uids: string[], options: { ctx?: unknown }) => Promise<unknown[]>
 >(async () => []);
 const mockGetStudentRecruitmentGroupUids = jest.fn<(env: Env, studentUid: string) => Promise<string[]>>(async () => []);
+const mockGetStudentSkillStepMaterials =
+  jest.fn<(env: Env, studentUid: string, exSkillMaxLevel: number | null) => Promise<unknown>>();
+const mockGetStudentDeepCounsel = jest.fn<(uid: string, language: string) => Promise<unknown>>();
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const mockGetEventContentsList = jest.fn<(env: Env) => Promise<unknown[]>>(async () => []);
 
@@ -114,6 +117,35 @@ jest.mock("~/models/event-content", () => ({
   getEventContentsList: mockGetEventContentsList,
 }));
 
+jest.mock("~/models/growth-resource", () => ({
+  getStudentSkillStepMaterials: mockGetStudentSkillStepMaterials,
+}));
+
+jest.mock("~/models/student-deep-counsel", () => ({ getStudentDeepCounsel: mockGetStudentDeepCounsel }));
+
+const mockGetEnglishStudentDetailTexts = jest.fn<() => Promise<unknown>>();
+jest.mock("~/models/student-english.server", () => ({
+  getEnglishStudentDetailTexts: mockGetEnglishStudentDetailTexts,
+  getEnglishStudentRelationshipStoryRows: jest.fn(async () => []),
+}));
+
+const mockLoadEnglishResourceNaming =
+  jest.fn<(env: Env, onError: (error: unknown) => void) => Promise<(resource: { uid: string }) => unknown>>();
+jest.mock("~/views/planner-names", () => ({ loadEnglishResourceNaming: mockLoadEnglishResourceNaming }));
+
+const mockContentNamer = jest.fn<() => Promise<(row: unknown) => string[]>>();
+jest.mock("~/models/english-content-namer", () => ({
+  createEnglishNameReader: () => ({ namer: mockContentNamer }),
+}));
+
+const mockLoadRaidBossNaming = jest.fn<(onError: (error: unknown) => void) => void>();
+jest.mock("~/views/raid-names", () => ({
+  loadRaidBossNamingOrUnavailable: async (_env: Env, _language: string, onError: (error: unknown) => void) => {
+    mockLoadRaidBossNaming(onError);
+    return (raid: unknown) => raid;
+  },
+}));
+
 jest.mock("~/lib/observability.server", () => ({
   getLogger: () => logger,
 }));
@@ -138,6 +170,7 @@ beforeEach(() => {
     student: {
       uid: "student-a",
       released: true,
+      skills: [],
       studentVariant: { primaryStudent: { uid: "student-a" } },
       character: { studentVariants: [{ primaryStudent: { uid: "student-a" } }] },
     },
@@ -151,6 +184,8 @@ beforeEach(() => {
   mockGetTagCountsByStudent.mockResolvedValue([]);
   mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([]);
   mockGetRowsListingStudent.mockResolvedValue([]);
+  mockGetStudentSkillStepMaterials.mockResolvedValue({});
+  mockGetStudentDeepCounsel.mockResolvedValue(null);
   mockGetStudentDetailContent.mockResolvedValue({
     publishedSummary: null,
     publishedSummaryError: null,
@@ -168,6 +203,7 @@ describe("student detail loader for a multiclass form", () => {
         uid: "form-2",
         name: "폼 2",
         released: true,
+        skills: [],
         studentVariant: {
           primaryStudent: { uid: "form-1" },
         },
@@ -323,6 +359,7 @@ describe("student detail loader 모집 일정 of a 픽업 외 모집 가능 stud
         uid: "10135",
         name: "케이",
         released: true,
+        skills: [],
         studentVariant: { primaryStudent: { uid: "10135" } },
         character: { studentVariants: [{ primaryStudent: { uid: "10135" } }] },
       },
@@ -454,6 +491,7 @@ describe("student detail loader 인연 스토리", () => {
       student: {
         uid: "student-a",
         released,
+        skills: [],
         studentVariant: { primaryStudent: { uid: "student-a" } },
         character: { studentVariants: [{ primaryStudent: { uid: "student-a" } }] },
       },
@@ -575,5 +613,168 @@ describe("student detail loader 인연 스토리", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+});
+
+describe("student detail loader skill materials", () => {
+  const step = { uid: "9999", type: "item", rarity: 4, subCategory: "book_item", amount: 1, name: "비의서" };
+
+  it("reads the page student's level-up materials, for every visitor", async () => {
+    mockGetActiveSensei.mockResolvedValue(null);
+    mockGetStudentSkillStepMaterials.mockResolvedValueOnce({ normal10: [step] });
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockGetStudentSkillStepMaterials).toHaveBeenCalledWith(env, "student-a", null);
+    expect(result.skillStepMaterials).toEqual({ status: "available", steps: { normal10: [step] } });
+  });
+
+  it("keeps the page and marks only the materials failed when they cannot be read", async () => {
+    mockGetStudentSkillStepMaterials.mockRejectedValueOnce(new TypeError("fetch failed"));
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.skillStepMaterials).toEqual({ status: "failed" });
+    expect(result.student.uid).toBe("student-a");
+    expect(result.relationshipStoriesStatus).toBe("available");
+    expect(logger.error).toHaveBeenCalledWith("Failed to load student skill materials", expect.any(TypeError));
+  });
+});
+
+describe("student detail loader deep counsel", () => {
+  const deepCounsel = { steps: [{ step: 1, modifiers: [], cost: [] }] };
+
+  it("reads the page student's tree in the language of the page, for every visitor", async () => {
+    mockGetActiveSensei.mockResolvedValue(null);
+    mockGetStudentDeepCounsel.mockResolvedValueOnce(deepCounsel);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("student-a", "ko");
+    expect(result.deepCounsel).toEqual({ status: "available", deepCounsel });
+  });
+
+  it("marks a student without a tree as having no data, not as failed", async () => {
+    mockGetStudentDeepCounsel.mockResolvedValueOnce(null);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.deepCounsel).toEqual({ status: "none" });
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page and marks only the section failed when the tree cannot be read", async () => {
+    mockGetStudentDeepCounsel.mockRejectedValueOnce(
+      new Error("Field 'deepCounsel' doesn't exist on type 'StudentCatalogData'"),
+    );
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.deepCounsel).toEqual({ status: "failed" });
+    expect(result.student.uid).toBe("student-a");
+    expect(result.skillStepMaterials).toEqual({ status: "available", steps: {} });
+    expect(result.relationshipStoriesStatus).toBe("available");
+    expect(logger.error).toHaveBeenCalledWith("Failed to load student deep counsel", expect.any(Error));
+  });
+});
+
+describe("student detail loader on the English site", () => {
+  const englishArgs = {
+    params: { id: "student-a" },
+    context: { cloudflare: { env, ctx: undefined } },
+    request: new Request("https://mollulog.test/en/students/student-a"),
+  } as never;
+
+  beforeEach(() => {
+    mockGetStudentDetailData.mockResolvedValue({
+      studentCatalog: null,
+      student: {
+        uid: "student-a",
+        name: "학생",
+        released: true,
+        skills: [],
+        studentVariant: { primaryStudent: { uid: "student-a" } },
+        character: { studentVariants: [{ primaryStudent: { uid: "student-a" } }] },
+      },
+    });
+    mockGetEnglishStudentDetailTexts.mockResolvedValue({
+      name: "Student",
+      equipmentNames: new Map(),
+      skills: new Map(),
+    });
+    mockContentNamer.mockResolvedValue(() => ["Pick-Up Recruitment"]);
+    mockLoadEnglishResourceNaming.mockResolvedValue(({ uid }) => ({ name: `Item ${uid}`, searchNames: [] }));
+    mockGetStudentRecruitmentGroupUids.mockResolvedValueOnce(["group-1"]);
+    mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
+      {
+        uid: "pickup-1",
+        name: "픽업",
+        startAt: "2026-10-13T02:00:00.000Z",
+        endAt: "2026-10-27T02:00:00.000Z",
+        imageUrl: null,
+        recruitmentGroupUid: "group-1",
+        recruitmentGroupStudentUids: ["student-a"],
+      },
+    ]);
+  });
+
+  it("reads the tree with the English names", async () => {
+    await loader(englishArgs);
+
+    expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("student-a", "en");
+  });
+
+  it("names the student and the recruitments in English", async () => {
+    const result = await loader(englishArgs);
+
+    expect(result.student.name).toBe("Student");
+    expect(result.recruitments).toMatchObject([{ uid: "pickup-1", nameSegments: ["Pick-Up Recruitment"] }]);
+    expect(result.namesUnavailable).toBe(false);
+  });
+
+  it("names the skill materials in English, marking a name in another language", async () => {
+    const step = { type: "item", rarity: 4, subCategory: "book_item", amount: 1, name: "비의서" };
+    mockGetStudentSkillStepMaterials.mockResolvedValueOnce({
+      normal10: [
+        { ...step, uid: "9999" },
+        { ...step, uid: "1" },
+      ],
+    });
+    mockLoadEnglishResourceNaming.mockResolvedValue(({ uid }) =>
+      uid === "1"
+        ? { name: "秘伝", nameLanguage: "ja", searchNames: [] }
+        : { name: "Secret Tech Notes", searchNames: [] },
+    );
+
+    expect((await loader(englishArgs)).skillStepMaterials).toEqual({
+      status: "available",
+      steps: {
+        normal10: [
+          { ...step, uid: "9999", name: "Secret Tech Notes" },
+          { ...step, uid: "1", name: "秘伝", nameLanguage: "ja" },
+        ],
+      },
+    });
+  });
+
+  it("says that names are missing when the item names cannot be read", async () => {
+    mockLoadEnglishResourceNaming.mockImplementationOnce(async (_env, onError) => {
+      onError(new Error("BAQL unavailable"));
+      return () => ({ name: "Name unavailable" });
+    });
+
+    expect((await loader(englishArgs)).namesUnavailable).toBe(true);
+  });
+
+  it("says that names are missing when the recruitment names cannot be read", async () => {
+    mockContentNamer.mockRejectedValue(new Error("BAQL unavailable"));
+
+    expect((await loader(englishArgs)).namesUnavailable).toBe(true);
+  });
+
+  it("says that names are missing when the boss names cannot be read", async () => {
+    mockLoadRaidBossNaming.mockImplementationOnce((onError) => onError(new Error("BAQL unavailable")));
+
+    expect((await loader(englishArgs)).namesUnavailable).toBe(true);
   });
 });

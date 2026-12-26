@@ -1,4 +1,4 @@
-import { and, asc, gt, lte } from "drizzle-orm";
+import { and, asc, eq, gt, lte } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { pgSiteBannersTable } from "~/db/postgres/schema";
 import {
@@ -10,6 +10,7 @@ import {
 } from "~/domain/site-banner";
 import { normalizeInstant, type UtcIsoString } from "~/lib/date-time";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
+import { isSiteLanguage, type SiteLanguage } from "~/lib/site-language";
 
 type PostgresSiteBannerRow = typeof pgSiteBannersTable.$inferSelect;
 
@@ -25,7 +26,7 @@ function normalizePostgresInstant(value: string | Date): UtcIsoString {
 function toSiteBanner(row: PostgresSiteBannerRow): SiteBanner {
   const colorPreset = row.colorPreset;
   const screens = row.screens;
-  if (!isSiteBannerPreset(colorPreset) || !screens.every(isSiteBannerScreen)) {
+  if (!isSiteBannerPreset(colorPreset) || !screens.every(isSiteBannerScreen) || !isSiteLanguage(row.language)) {
     throw new Error(`Invalid site banner enum value for ${row.uid}`);
   }
 
@@ -44,6 +45,7 @@ function toSiteBanner(row: PostgresSiteBannerRow): SiteBanner {
 
 async function selectActive(
   env: Pick<Env, "HYPERDRIVE">,
+  language: SiteLanguage,
   now: Date,
   options: PostgresSiteBannerOptions,
 ): Promise<SiteBanner | null> {
@@ -58,7 +60,13 @@ async function selectActive(
         const rows = await drizzle(client)
           .select()
           .from(pgSiteBannersTable)
-          .where(and(lte(pgSiteBannersTable.startsAt, now), gt(pgSiteBannersTable.endsAt, now)))
+          .where(
+            and(
+              eq(pgSiteBannersTable.language, language),
+              lte(pgSiteBannersTable.startsAt, now),
+              gt(pgSiteBannersTable.endsAt, now),
+            ),
+          )
           .orderBy(asc(pgSiteBannersTable.endsAt), asc(pgSiteBannersTable.uid))
           .limit(1);
         span?.setAttribute("db.response.returned_rows", rows.length);
@@ -73,6 +81,7 @@ async function selectActive(
 
 export async function getPostgresActiveSiteBanner(
   env: Pick<Env, "HYPERDRIVE">,
+  language: SiteLanguage,
   now: UtcIsoString | Date = new Date(),
   options: PostgresSiteBannerOptions = {},
 ): Promise<SiteBanner | null> {
@@ -80,5 +89,5 @@ export async function getPostgresActiveSiteBanner(
   if (Number.isNaN(instant.getTime())) {
     throw new Error(`Invalid site banner time: ${String(now)}`);
   }
-  return selectActive(env, instant, options);
+  return selectActive(env, language, instant, options);
 }

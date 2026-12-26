@@ -27,6 +27,27 @@ describe("Google Analytics", () => {
     });
   });
 
+  it("reports an English page under its own address", () => {
+    const gtag = jest.fn();
+    trackGoogleAnalyticsPageView(gtag, {
+      routePattern: "/students",
+      contentGroup: "students",
+      previousRoutePattern: "/students",
+      language: "en",
+      loggedIn: false,
+    });
+
+    expect(gtag).toHaveBeenCalledWith(
+      "event",
+      "page_view",
+      expect.objectContaining({
+        page_location: "https://mollulog.net/en/students",
+        page_title: "/en/students",
+        page_referrer: "https://mollulog.net/en/students",
+      }),
+    );
+  });
+
   it("queues commands using the Arguments object expected by gtag.js", () => {
     const dataLayer: unknown[] = [];
     const gtag = createGoogleAnalyticsCommandQueue(dataLayer);

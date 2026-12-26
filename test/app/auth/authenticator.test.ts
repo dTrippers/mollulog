@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import { describe, expect, it } from "@jest/globals";
 
 import { getAuthenticator, redirectTo, sessionStorage } from "~/auth/authenticator.server";
 
@@ -15,6 +15,8 @@ describe("redirectTo", () => {
     "https%3A%2F%2Fevil.example%2F",
     "%2F%2Fevil.example%2F",
     "%2F%5C%5Cevil.example%2F",
+    "%2Fen%2F%2Fevil.example%2F",
+    "%2Fen%2F%5Cevil.example%2F",
   ])("rejects a non-local redirect target", (encodedTarget) => {
     const request = new Request("https://mollulog.net/", {
       headers: { Cookie: `redirectTo=${encodedTarget}` },

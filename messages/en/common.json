@@ -1,0 +1,92 @@
+{
+  "bottomSheet": {
+    "close": "Close"
+  },
+  "numberInput": {
+    "setMin": "Set to minimum",
+    "min": "Min",
+    "decrease": "Decrease",
+    "increase": "Increase",
+    "setMax": "Set to maximum",
+    "max": "Max"
+  },
+  "resourceCard": {
+    "imageAlt": "Item image",
+    "noImage": "No image",
+    "noImageOf": "No image for {name}",
+    "noItemImage": "No image for item",
+    "favoriteLevel": "Gift reaction level {level}"
+  },
+  "title": {
+    "back": "Go back"
+  },
+  "studentSelectForm": {
+    "search": "Search...",
+    "selected": "Selected",
+    "noResults": "No results."
+  },
+  "likeFailure": {
+    "likeFailed": "Couldn't save your like."
+  },
+  "sheet": {
+    "close": "Close"
+  },
+  "searchInput": {
+    "label": "Search by name",
+    "placeholder": "Name",
+    "clear": "Clear search"
+  },
+  "dialog": {
+    "close": "Close"
+  },
+  "temporaryUnavailable": {
+    "title": "This page is temporarily unavailable",
+    "description": "Please try again in a moment."
+  },
+  "v2NumberInput": {
+    "quantity": "Quantity",
+    "minimum": "Min",
+    "maximum": "Max",
+    "minimumLabel": "{label}: minimum",
+    "decreaseLabel": "{label}: decrease",
+    "increaseLabel": "{label}: increase",
+    "maximumLabel": "{label}: maximum"
+  },
+  "pagination": {
+    "nav": "Pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "page": "Page {page}",
+    "jumpLabel": "Page to go to (1–{total})",
+    "jump": "Go"
+  },
+  "saveToast": {
+    "saving": "Saving...",
+    "failed": "Couldn't save",
+    "retry": "Try again",
+    "close": "Close",
+    "saved": "Saved"
+  },
+  "formField": {
+    "required": "Required"
+  },
+  "haloModeNotice": {
+    "notice": "Halo mode is on"
+  },
+  "sortControl": {
+    "direction": "Sort order: {label}",
+    "sort": "Sort by: {title}",
+    "chooseSort": "Choose how to sort",
+    "myRecords": "My Records",
+    "signIn": "Sign in to use",
+    "signInDescription": "Sign in to use: sort and filter by your own records",
+    "myTier": {
+      "before": "My ",
+      "after": " Level"
+    }
+  },
+  "removableChip": {
+    "filter": "filter",
+    "remove": "Remove {label}"
+  }
+}

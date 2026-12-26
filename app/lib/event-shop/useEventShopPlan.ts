@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { calculateCardFlipStrategyComparison } from "~/domain/card-flip-strategy";
 import type { MinigameConfig, RoadPuzzleMap } from "~/domain/event-shop";
+import { buildCollectableResources } from "~/domain/event-shop/calculations/collectable-resources";
 import { calculateResourceLedger } from "~/domain/event-shop/calculations/ledger";
 import { type CardGamePlan, cardGameRemaining, deriveCardGameDisplay } from "~/domain/event-shop/card-game";
-import { buildCollectableResources } from "~/domain/event-shop/calculations/collectable-resources";
 import {
   convertClueSearchCostsToPoints,
   filterClueSearchShopResources,
   resolveClueSearchExchange,
 } from "~/domain/event-shop/clue-search";
+import { deriveJankenPlan, getJankenResourceRoles } from "~/domain/event-shop/janken";
 import {
   calculateTreasureHuntEstimate,
   getTreasureHuntRoundSelection,
@@ -16,9 +18,8 @@ import {
   type TreasureHuntEstimate,
 } from "~/domain/event-shop/treasure-hunt";
 import { calculateMinigamePaymentCosts } from "~/domain/event-shop/utils";
-import { deriveJankenPlan, getJankenResourceRoles } from "~/domain/event-shop/janken";
-import type { JankenPlannerEntry } from "~/domain/planner-state";
 import type { SavedShopStateSource } from "~/domain/event-shop-state-key";
+import type { JankenPlannerEntry } from "~/domain/planner-state";
 import { getRoadPuzzleTotalCost, getRoadPuzzleTotalRewards } from "~/domain/road-puzzle/calculator";
 import type { GuestPlannerStatus } from "~/lib/event-shop/hooks";
 import { useAutoSave, useBonusCalculation, useShopCalculations, useShopState } from "~/lib/event-shop/hooks";
@@ -64,6 +65,7 @@ export type EventShopControllerInput = {
 };
 
 export function useEventShopPlan(input: EventShopControllerInput) {
+  const language = useSiteLanguage();
   const {
     stages,
     shopResources,
@@ -102,8 +104,14 @@ export function useEventShopPlan(input: EventShopControllerInput) {
 
   const collectableResources = useMemo(
     () =>
-      buildCollectableResources({ shopResources: visibleShopResources, stages, minigameConfig, clueSearchExchange }),
-    [clueSearchExchange, minigameConfig, stages, visibleShopResources],
+      buildCollectableResources({
+        shopResources: visibleShopResources,
+        stages,
+        minigameConfig,
+        clueSearchExchange,
+        language,
+      }),
+    [clueSearchExchange, language, minigameConfig, stages, visibleShopResources],
   );
 
   const { state, actions } = useShopState({

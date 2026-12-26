@@ -8,14 +8,16 @@ import {
   MagnifyingGlassIcon,
   RectangleGroupIcon as RectangleGroupIconOutline,
 } from "@heroicons/react/24/outline";
-import { type ComponentProps, type ComponentType, useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ComponentType, type MouseEvent as ReactMouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useMatches, useNavigate } from "react-router";
 import { SenseiAvatar } from "~/components/v2/features/comments/SenseiAvatar";
 import { FeatureHint } from "~/components/v2/features/feature-hint";
 import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
+import { GameTextSpan } from "~/components/v2/primitives/GameTextSpan";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   type DesktopNavigationExpandedGroups,
   type DesktopNavigationPreferenceGroupId,
@@ -33,8 +35,11 @@ import type { SiteBanner as SiteBannerData } from "~/domain/site-banner";
 import { parseUtcTimestamp, type UtcIsoString } from "~/lib/date-time";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { submitPreference } from "~/lib/preference-submission.client";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { timelineContentTypeLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
+import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
+import { messages } from "~/messages/layout/navigation-bar";
 import type { SearchResponse, SearchResult } from "~/routes/api.search";
 import { v2FocusRing } from "../styles";
 import { MobilePageShareButton } from "./MobilePageShareButton";
@@ -44,11 +49,12 @@ import {
   useMobileNavigationSettingsArrival,
 } from "./mobile-navigation-tutorial";
 import { NavigationAccountPopover } from "./NavigationAccountPopover";
-import { NAVIGATION_DOT_LABELS, NavigationDotMark } from "./NavigationDotMark";
+import { NavigationDotMark  } from "./NavigationDotMark";
 import { NavigationFlyout } from "./NavigationFlyout";
 import { NavigationFavoriteMenuRow, NavigationMenuRow } from "./NavigationMenuRow";
 import { NavigationNowCardView } from "./NavigationNowCard";
 import { NavigationRail, type NavigationRailGroup } from "./NavigationRail";
+import { NavigationSettingsPopover } from "./NavigationSettingsPopover";
 import NotificationHistoryPopover from "./NotificationHistoryPopover";
 import {
   getAccountNavigationActions,
@@ -56,12 +62,15 @@ import {
   getMobileNavigationItems,
   getNavigationFavoriteItems,
   getNavigationGroupBadgeSummary,
+  getNavigationGroups,
   isAccountNavigationActive,
-  NAVIGATION_GROUPS,
+  type NavigationGroup,
   type NavigationItem,
 } from "./navigation-menu";
 import { OverlayScrollArea } from "./OverlayScrollArea";
 import { SiteBanner, shouldRenderGlobalSiteBanner } from "./SiteBanner";
+import { SiteLanguageHint } from "./SiteLanguageHint";
+import { useSiteLanguageChoice } from "./use-site-language-choice";
 
 type NavigationBarProps = {
   currentUsername: string | null;
@@ -85,17 +94,36 @@ type NavigationBarProps = {
   displayTimeZone: string;
   siteBanner: SiteBannerData | null;
   onDismissSiteBanner: (uid: string) => void;
+  // Whether the visitor has chosen a site language or closed the English hint before.
+  siteLanguageSettled: boolean;
+};
+
+// One popover of the desktop navigation is open at a time. The expanded sidebar and the rail are both in the document,
+// so each has its own name.
+type DesktopNavigationPopover = `${"expanded" | "rail"}-${"notifications" | "account" | "settings"}`;
+
+type NavigationSettingsProps = {
+  darkMode: boolean;
+  onDarkModeChange: (darkMode: boolean) => void;
+  onLanguageLinkClick: (event: ReactMouseEvent<HTMLAnchorElement>) => void;
 };
 
 type NavigationSearchVariant = "desktop" | "mobile" | "rail";
 
-const FAVORITES_EMPTY_HINT = "☆를 눌러 즐겨찾기에 추가";
-
 export function NavigationFavoriteEmptyHint() {
-  return <p className="px-v2-row-x py-v2-row-y text-xs text-v2-fg-secondary">{FAVORITES_EMPTY_HINT}</p>;
+  const t = messages[useSiteLanguage()];
+  return <p className="px-v2-row-x py-v2-row-y text-xs text-v2-fg-secondary">{t.favoritesEmpty}</p>;
+}
+
+// The endpoint has one address for every language, so another language than Korean is named in the request.
+function searchAddress(query: string, language: SiteLanguage): string {
+  const languageParameter = language === DEFAULT_SITE_LANGUAGE ? "" : `&language=${language}`;
+  return `/api/search?q=${encodeURIComponent(query)}${languageParameter}`;
 }
 
 export function NavigationSearch({ variant }: { variant: NavigationSearchVariant }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
@@ -133,7 +161,7 @@ export function NavigationSearch({ variant }: { variant: NavigationSearchVariant
     const controller = new AbortController();
     setSearchResult({ query: debouncedQuery, state: "loading", results: [] });
 
-    void fetch(`/api/search?q=${encodeURIComponent(debouncedQuery)}`, { signal: controller.signal })
+    void fetch(searchAddress(debouncedQuery, language), { signal: controller.signal })
       .then(async (response) => {
         const body: unknown = await response.json().catch(() => null);
         if (!response.ok || !isSearchResponse(body)) {
@@ -154,7 +182,7 @@ export function NavigationSearch({ variant }: { variant: NavigationSearchVariant
       });
 
     return () => controller.abort();
-  }, [debouncedQuery]);
+  }, [debouncedQuery, language]);
 
   useEffect(() => {
     if (!isPopupOpen) {
@@ -201,7 +229,7 @@ export function NavigationSearch({ variant }: { variant: NavigationSearchVariant
         ref={inputRef}
         type="search"
         value={query}
-        placeholder="검색"
+        placeholder={t.search}
         className={inputClassName}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -210,7 +238,7 @@ export function NavigationSearch({ variant }: { variant: NavigationSearchVariant
         onFocus={() => {
           setIsPopupOpen(true);
         }}
-        aria-label="전역 검색"
+        aria-label={t.siteSearch}
       />
 
       {isPopupOpen && hasQuery && matchingSearchResult && (
@@ -242,13 +270,15 @@ function SearchResultPopup({
   onResultClick: () => void;
   className: string;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
     <div className={className}>
       {state === "loading" ? (
         <SearchLoadingView />
       ) : state === "error" ? (
         <StatusNotice tone="danger" className="p-v2-row-y px-v2-block-p">
-          검색하지 못했어요
+          {t.searchFailed}
         </StatusNotice>
       ) : results.length > 0 ? (
         results.map((result) => (
@@ -264,22 +294,25 @@ function SearchResultPopup({
             <SearchResultBadge result={result} />
             <div className="min-w-0 flex-1">
               {result.type === "event" ? (
-                <div className="text-xs text-v2-fg-tertiary">{getSearchResultLabel(result)}</div>
+                <div className="text-xs text-v2-fg-tertiary">{getSearchResultLabel(result, language)}</div>
               ) : null}
-              <div className="whitespace-pre-line">{result.name}</div>
+              <div className="whitespace-pre-line">
+                {result.name === null ? t.nameUnavailable : <GameTextSpan text={result.name} />}
+              </div>
             </div>
           </Link>
         ))
       ) : (
-        <p className="px-v2-block-p py-v2-row-y text-sm text-v2-fg-secondary">결과가 없어요</p>
+        <p className="px-v2-block-p py-v2-row-y text-sm text-v2-fg-secondary">{t.searchEmpty}</p>
       )}
     </div>
   );
 }
 
 function SearchLoadingView() {
+  const t = messages[useSiteLanguage()];
   return (
-    <div className="space-y-v2-list-gap p-v2-row-x" role="status" aria-label="검색 중">
+    <div className="space-y-v2-list-gap p-v2-row-x" role="status" aria-label={t.searching}>
       <Skeleton className="h-4 w-4/5" />
       <Skeleton className="h-3 w-2/5" />
     </div>
@@ -308,8 +341,8 @@ function SearchResultBadge({ result }: { result: SearchResult }) {
   );
 }
 
-function getSearchResultLabel(result: Extract<SearchResult, { type: "event" }>): string {
-  return `${timelineContentTypeLocale[result.contentType]} · ${parseUtcTimestamp(result.startAt).format("YYYY-MM-DD")}`;
+function getSearchResultLabel(result: Extract<SearchResult, { type: "event" }>, language: SiteLanguage): string {
+  return `${gameTerms[language].timelineContentType[result.contentType]} · ${parseUtcTimestamp(result.startAt).format("YYYY-MM-DD")}`;
 }
 
 function isSearchResponse(value: unknown): value is SearchResponse {
@@ -377,7 +410,10 @@ export default function NavigationBar({
   displayTimeZone,
   siteBanner,
   onDismissSiteBanner,
+  siteLanguageSettled,
 }: NavigationBarProps) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const matches = useMatches();
   const location = useLocation();
   const pathname = matches[matches.length - 1]?.pathname ?? location.pathname;
@@ -395,6 +431,7 @@ export default function NavigationBar({
     hasRecentNews,
     hasUnreadFeedbackReplies,
     menuBadgeOverrides,
+    language,
   };
   const desktopNavigation = getDesktopNavigation(navigationOptions);
   const accountActions = getAccountNavigationActions(navigationOptions);
@@ -412,10 +449,8 @@ export default function NavigationBar({
     anchorEl: HTMLElement;
     group?: NavigationRailGroup;
   } | null>(null);
-  const [railNotificationOpen, setRailNotificationOpen] = useState(false);
-  const [expandedAccountOpen, setExpandedAccountOpen] = useState(false);
-  const [expandedNotificationOpen, setExpandedNotificationOpen] = useState(false);
-  const [railAccountOpen, setRailAccountOpen] = useState(false);
+  const [openPopover, setOpenPopover] = useState<DesktopNavigationPopover | null>(null);
+  const { showHint, closeHint, handleLanguageLinkClick } = useSiteLanguageChoice(siteLanguageSettled);
 
   useEffect(() => {
     setLocalUnreadNotificationCount(unreadNotificationCount);
@@ -424,10 +459,10 @@ export default function NavigationBar({
   const navigationMode = collapsedPreference === undefined ? "auto" : collapsedPreference ? "collapsed" : "expanded";
   const allFavoriteItems = getAvailableNavigationFavorites(localFavoriteNavigationIds, favoriteNavigationItems);
   const favoriteIdSet = new Set(localFavoriteNavigationIds);
-  const groupById = new Map(NAVIGATION_GROUPS.map((group) => [group.id, group]));
+  const groupById = new Map(getNavigationGroups(language).map((group) => [group.id, group]));
   // The rail and its flyouts follow the desktop order of groups and menus.
   const railGroups: NavigationRailGroup[] = desktopNavigation.groups.flatMap((section) => {
-    const group = groupById.get(section.id as (typeof NAVIGATION_GROUPS)[number]["id"]);
+    const group = groupById.get(section.id as NavigationGroup["id"]);
     return group ? [{ ...group, items: section.items }] : [];
   });
   const railNewsGroup = railGroups.find((group) => group.id === "news") ?? null;
@@ -436,10 +471,7 @@ export default function NavigationBar({
     siteBanner !== null && shouldRenderGlobalSiteBanner(siteBanner, "desktop_navigation", pathname);
 
   const openFlyout = useCallback((flyout: NonNullable<typeof activeFlyout>) => {
-    setRailNotificationOpen(false);
-    setRailAccountOpen(false);
-    setExpandedAccountOpen(false);
-    setExpandedNotificationOpen(false);
+    setOpenPopover(null);
     setActiveFlyout((current) => (current?.id === flyout.id ? null : flyout));
   }, []);
   const closeFlyout = useCallback(
@@ -456,12 +488,12 @@ export default function NavigationBar({
     [openFlyout],
   );
   const handleOpenSearch = useCallback(
-    (anchorEl: HTMLButtonElement) => openFlyout({ id: "search", title: "검색", kind: "search", anchorEl }),
-    [openFlyout],
+    (anchorEl: HTMLButtonElement) => openFlyout({ id: "search", title: t.search, kind: "search", anchorEl }),
+    [openFlyout, t],
   );
   const handleOpenBanner = useCallback(
-    (anchorEl: HTMLButtonElement) => openFlyout({ id: "site-banner", title: "사이트 배너", kind: "banner", anchorEl }),
-    [openFlyout],
+    (anchorEl: HTMLButtonElement) => openFlyout({ id: "site-banner", title: t.siteBanner, kind: "banner", anchorEl }),
+    [openFlyout, t],
   );
   const handleDismissSiteBanner = useCallback(
     (uid: string) => {
@@ -471,42 +503,14 @@ export default function NavigationBar({
     },
     [onDismissSiteBanner],
   );
-  const handleRailNotificationChange = useCallback((isOpen: boolean) => {
-    setRailNotificationOpen(isOpen);
-    if (isOpen) {
-      setActiveFlyout(null);
-      setRailAccountOpen(false);
-      setExpandedAccountOpen(false);
-      setExpandedNotificationOpen(false);
-    }
-  }, []);
-  const handleExpandedNotificationChange = useCallback((isOpen: boolean) => {
-    setExpandedNotificationOpen(isOpen);
-    if (isOpen) {
-      setRailNotificationOpen(false);
-      setRailAccountOpen(false);
-      setExpandedAccountOpen(false);
-      setActiveFlyout(null);
-    }
-  }, []);
-  const handleRailAccountChange = useCallback((isOpen: boolean) => {
-    setRailAccountOpen(isOpen);
-    if (isOpen) {
-      setActiveFlyout(null);
-      setRailNotificationOpen(false);
-      setExpandedAccountOpen(false);
-      setExpandedNotificationOpen(false);
-    }
-  }, []);
-  const handleExpandedAccountChange = useCallback((isOpen: boolean) => {
-    setExpandedAccountOpen(isOpen);
-    if (isOpen) {
-      setRailNotificationOpen(false);
-      setRailAccountOpen(false);
-      setExpandedNotificationOpen(false);
-      setActiveFlyout(null);
-    }
-  }, []);
+  const popoverState = (popover: DesktopNavigationPopover) => ({
+    isOpen: openPopover === popover,
+    onOpenChange: (isOpen: boolean) => {
+      // A popover that closes because another one opened must not close the new one.
+      setOpenPopover((current) => (isOpen ? popover : current === popover ? null : current));
+      if (isOpen) setActiveFlyout(null);
+    },
+  });
 
   const expandedToggleCollapsed = navigationMode === "auto" ? false : Boolean(collapsedPreference);
   const railToggleCollapsed = navigationMode === "auto" ? true : Boolean(collapsedPreference);
@@ -515,10 +519,7 @@ export default function NavigationBar({
     const nextCollapsed = !displayedCollapsed;
     setCollapsedPreference(nextCollapsed);
     setActiveFlyout(null);
-    setRailNotificationOpen(false);
-    setRailAccountOpen(false);
-    setExpandedAccountOpen(false);
-    setExpandedNotificationOpen(false);
+    setOpenPopover(null);
     void submitPreference({ desktopNavigationCollapsed: nextCollapsed }).catch(() => undefined);
   };
 
@@ -533,6 +534,12 @@ export default function NavigationBar({
   const favoriteRows = allFavoriteItems;
   const FlyoutNavigationRow = activeFlyout?.group?.id === "favorites" ? NavigationFavoriteMenuRow : NavigationMenuRow;
 
+  const settingsProps: NavigationSettingsProps = {
+    darkMode,
+    onDarkModeChange: (next) => setDarkMode(() => next),
+    onLanguageLinkClick: handleLanguageLinkClick,
+  };
+
   const accountFooter = (
     <>
       <div className="min-w-0 flex-1">
@@ -540,24 +547,22 @@ export default function NavigationBar({
           variant="expanded"
           username={currentUsername}
           profileStudentId={currentProfileStudentId}
-          darkMode={darkMode}
           isActive={isAccountNavigationActive(pathname, currentUsername)}
           actions={accountActions}
-          isOpen={expandedAccountOpen}
-          onOpenChange={handleExpandedAccountChange}
-          onDarkModeChange={(next) => setDarkMode(() => next)}
+          {...popoverState("expanded-account")}
           onShowSignIn={showSignIn}
         />
       </div>
+      <NavigationSettingsPopover placement="expanded" {...settingsProps} {...popoverState("expanded-settings")} />
       <button
         type="button"
         className={cn(
           "inline-flex size-6 shrink-0 items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
           v2FocusRing,
         )}
-        aria-label="메뉴 접기/펼치기"
+        aria-label={t.toggleMenu}
         aria-expanded={!expandedToggleCollapsed}
-        title={expandedToggleCollapsed ? "메뉴 펼치기" : "메뉴 접기"}
+        title={expandedToggleCollapsed ? t.expandMenu : t.collapseMenu}
         data-navigation-toggle-variant="expanded"
         onClick={() => handleCollapseToggle(expandedToggleCollapsed)}
       >
@@ -576,23 +581,21 @@ export default function NavigationBar({
         variant="rail"
         username={currentUsername}
         profileStudentId={currentProfileStudentId}
-        darkMode={darkMode}
         isActive={isAccountNavigationActive(pathname, currentUsername)}
         actions={accountActions}
-        isOpen={railAccountOpen}
-        onOpenChange={handleRailAccountChange}
-        onDarkModeChange={(next) => setDarkMode(() => next)}
+        {...popoverState("rail-account")}
         onShowSignIn={showSignIn}
       />
+      <NavigationSettingsPopover placement="rail" {...settingsProps} {...popoverState("rail-settings")} />
       <button
         type="button"
         className={cn(
           "flex min-h-11 w-[60px] flex-col items-center justify-center gap-0.5 rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
           v2FocusRing,
         )}
-        aria-label="메뉴 접기/펼치기"
+        aria-label={t.toggleMenu}
         aria-expanded={!railToggleCollapsed}
-        title={railToggleCollapsed ? "메뉴 펼치기" : "메뉴 접기"}
+        title={railToggleCollapsed ? t.expandMenu : t.collapseMenu}
         data-navigation-toggle-variant="rail"
         onClick={() => handleCollapseToggle(railToggleCollapsed)}
       >
@@ -621,14 +624,17 @@ export default function NavigationBar({
               "flex h-14 shrink-0 items-center gap-1 px-3 hover:opacity-80 v2-interaction-transition",
               v2FocusRing,
             )}
-            aria-label="몰루로그 홈으로 이동"
+            aria-label={t.goHome}
           >
             <img
               src={darkMode ? "/mollulog-full-dark.png" : "/mollulog-full-light.png"}
-              alt="몰루로그 로고"
+              alt={t.logo}
               className="h-9 object-cover"
             />
-            <span className="pt-1 font-ingame text-sm font-light text-v2-fg">몰루로그</span>
+            {/* The logo image already reads "MolluLog", so only the Korean site shows its name beside it. */}
+            {language === "ko" ? (
+              <span className="pt-1 font-ingame text-sm font-light text-v2-fg">몰루로그</span>
+            ) : null}
           </Link>
 
           <div className="flex shrink-0 items-center gap-2 px-3 pt-3 pb-2">
@@ -640,8 +646,7 @@ export default function NavigationBar({
                 placement="desktop"
                 unreadCount={localUnreadNotificationCount}
                 onUnreadCountChange={setLocalUnreadNotificationCount}
-                isOpen={expandedNotificationOpen}
-                onOpenChange={handleExpandedNotificationChange}
+                {...popoverState("expanded-notifications")}
               />
             ) : null}
           </div>
@@ -652,13 +657,13 @@ export default function NavigationBar({
             </div>
           ) : null}
 
-          <OverlayScrollArea aria-label="데스크톱 주요 메뉴" className="flex-1" contentClassName="px-3 py-2">
+          <OverlayScrollArea aria-label={t.desktopMenu} className="flex-1" contentClassName="px-3 py-2">
             <NavigationNowCardView card={nowCard} timeZone={displayTimeZone} />
             <div className="space-y-0.5">
               <NavigationMenuRow {...desktopNavigation.homeItem} />
               <NavigationMenuRow {...desktopNavigation.guideItem} />
               {favoriteRows.length > 0 ? (
-                <ul aria-label="즐겨찾기" className="m-0 list-none space-y-0.5 p-0">
+                <ul aria-label={t.favorites} className="m-0 list-none space-y-0.5 p-0">
                   {favoriteRows.map((item) => (
                     <li key={`${item.menuId ?? item.to}:${item.favoriteId ?? ""}`} className="list-none">
                       <NavigationFavoriteMenuRow
@@ -713,8 +718,7 @@ export default function NavigationBar({
                   placement="rail"
                   unreadCount={localUnreadNotificationCount}
                   onUnreadCountChange={setLocalUnreadNotificationCount}
-                  isOpen={railNotificationOpen}
-                  onOpenChange={handleRailNotificationChange}
+                  {...popoverState("rail-notifications")}
                 />
               ) : null
             }
@@ -755,6 +759,13 @@ export default function NavigationBar({
             </NavigationFlyout>
           ) : null}
         </div>
+        {showHint ? (
+          <SiteLanguageHint
+            onSwitch={handleLanguageLinkClick}
+            onClose={closeHint}
+            className="bottom-3 left-full ml-3"
+          />
+        ) : null}
       </aside>
 
       <MobileBrandHeader
@@ -765,6 +776,9 @@ export default function NavigationBar({
         pathname={pathname}
         siteBanner={siteBanner}
         onDismissSiteBanner={onDismissSiteBanner}
+        settingsProps={settingsProps}
+        showLanguageHint={showHint}
+        onCloseLanguageHint={closeHint}
       />
 
       <MobileBottomNavigation
@@ -809,6 +823,8 @@ function DesktopNavigationGroup({
   onFavoriteToggle: (favoriteId: string) => void;
   onToggle?: (expanded: boolean) => void;
 }) {
+  const language = useSiteLanguage();
+  const dotLabels = navigationDotMessages[language];
   const controlsId = `desktop-navigation-group-${id}`;
   const renderRow = (item: NavigationItem, twoColumn: boolean) => (
     <NavigationMenuRow
@@ -838,7 +854,7 @@ function DesktopNavigationGroup({
       >
         {TitleMark ? <TitleMark className="size-4" aria-hidden="true" /> : null}
         <span className="min-w-0 flex-1 truncate">{title}</span>
-        {!expanded && dot ? <span className="sr-only">, {NAVIGATION_DOT_LABELS[dot]}</span> : null}
+        {!expanded && dot ? <span className="sr-only">, {dotLabels[dot]}</span> : null}
         {!expanded && dot ? <NavigationDotMark dot={dot} className="shrink-0" /> : null}
         {expanded ? (
           <ChevronDownIcon className="size-3 shrink-0" aria-hidden="true" />
@@ -850,7 +866,13 @@ function DesktopNavigationGroup({
         <div className="space-y-0.5">{items.slice(0, primaryCount).map((item) => renderRow(item, false))}</div>
         {secondaryItems.length > 0 ? (
           // Two columns in reading order: the DOM and the keyboard order are the same as the order on screen.
-          <div className="mt-0.5 grid grid-cols-[5.25rem_minmax(0,1fr)] gap-y-0.5 pl-7">
+          // English names are longer, so the first column is wider there.
+          <div
+            className={cn(
+              "mt-0.5 grid gap-y-0.5 pl-7",
+              language === "en" ? "grid-cols-[6.25rem_minmax(0,1fr)]" : "grid-cols-[5.25rem_minmax(0,1fr)]",
+            )}
+          >
             {secondaryItems.map((item) => renderRow(item, true))}
           </div>
         ) : null}
@@ -866,6 +888,7 @@ function MobileNavigationPersonalizationTutorial({
   mobileNavigationIds: MobileNavigationPair;
   isSignedIn: boolean;
 }) {
+  const t = messages[useSiteLanguage()].tabTip;
   const [isVisible, setIsVisible] = useState(false);
   const tipRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -965,13 +988,13 @@ function MobileNavigationPersonalizationTutorial({
         <div role="status" aria-live="polite">
           <FeatureHint
             Icon={InformationCircleIcon}
-            message="하단 탭을 자주 쓰는 메뉴로 변경할 수 있어요"
-            actionLabel="바꾸기"
+            message={t.message}
+            actionLabel={t.action}
             onAction={() => {
               close();
               navigate(mobileNavigationSettingsPath);
             }}
-            closeLabel="탭 설정 안내 닫기"
+            closeLabel={t.close}
             onClose={close}
             fullWidth
           />
@@ -1005,6 +1028,9 @@ function MobileBrandHeader({
   pathname,
   siteBanner,
   onDismissSiteBanner,
+  settingsProps,
+  showLanguageHint,
+  onCloseLanguageHint,
 }: {
   currentUsername: string | null;
   unreadNotificationCount: number;
@@ -1013,9 +1039,14 @@ function MobileBrandHeader({
   pathname: string;
   siteBanner: SiteBannerData | null;
   onDismissSiteBanner: (uid: string) => void;
+  settingsProps: NavigationSettingsProps;
+  showLanguageHint: boolean;
+  onCloseLanguageHint: () => void;
 }) {
+  const t = messages[useSiteLanguage()];
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const bannerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1054,6 +1085,7 @@ function MobileBrandHeader({
     void searchResetKey;
     setIsSearchOpen(false);
     setIsNotificationOpen(false);
+    setIsSettingsOpen(false);
   }, [searchResetKey]);
 
   return (
@@ -1065,9 +1097,9 @@ function MobileBrandHeader({
         <Link
           to="/"
           className={cn("-ml-1 flex w-fit items-center rounded-md px-1 py-1", v2FocusRing)}
-          aria-label="몰루로그 홈으로 이동"
+          aria-label={t.goHome}
         >
-          <img src="/mollulog-full-light.png" alt="몰루로그 로고" className="mr-1 h-7 dark:hidden" />
+          <img src="/mollulog-full-light.png" alt={t.logo} className="mr-1 h-7 dark:hidden" />
           <img src="/mollulog-full-dark.png" alt="" aria-hidden="true" className="mr-1 hidden h-7 dark:block" />
         </Link>
 
@@ -1082,8 +1114,9 @@ function MobileBrandHeader({
             onClick={() => {
               setIsSearchOpen((prev) => !prev);
               setIsNotificationOpen(false);
+              setIsSettingsOpen(false);
             }}
-            aria-label={isSearchOpen ? "검색 닫기" : "검색 열기"}
+            aria-label={isSearchOpen ? t.closeSearch : t.openSearch}
             aria-expanded={isSearchOpen}
           >
             <MagnifyingGlassIcon className="size-5" strokeWidth={2} />
@@ -1098,10 +1131,23 @@ function MobileBrandHeader({
                 setIsNotificationOpen(nextIsOpen);
                 if (nextIsOpen) {
                   setIsSearchOpen(false);
+                  setIsSettingsOpen(false);
                 }
               }}
             />
           ) : null}
+          <NavigationSettingsPopover
+            placement="mobile"
+            {...settingsProps}
+            isOpen={isSettingsOpen}
+            onOpenChange={(nextIsOpen) => {
+              setIsSettingsOpen(nextIsOpen);
+              if (nextIsOpen) {
+                setIsSearchOpen(false);
+                setIsNotificationOpen(false);
+              }
+            }}
+          />
         </div>
       </div>
 
@@ -1115,6 +1161,14 @@ function MobileBrandHeader({
         <div ref={bannerRef}>
           <SiteBanner banner={siteBanner} slot="mobile_header" onDismiss={onDismissSiteBanner} />
         </div>
+      ) : null}
+
+      {showLanguageHint && !isSearchOpen ? (
+        <SiteLanguageHint
+          onSwitch={settingsProps.onLanguageLinkClick}
+          onClose={onCloseLanguageHint}
+          className="top-full right-3 mt-1"
+        />
       ) : null}
     </header>
   );
@@ -1135,12 +1189,14 @@ function MobileBottomNavigation({
   mobileNavigationIds: MobileNavigationPair;
   menuBadgeOverrides: NavigationBarProps["menuBadgeOverrides"];
 }) {
+  const language = useSiteLanguage();
   const items = getMobileNavigationItems({
     pathname,
     upcomingEvent,
     currentUsername,
     mobileNavigationIds,
     menuBadgeOverrides,
+    language,
   });
   const settingsArrival = useMobileNavigationSettingsArrival();
 
@@ -1148,7 +1204,7 @@ function MobileBottomNavigation({
     <nav
       data-v2-fixed-bar="bottom"
       className="lg:hidden fixed inset-x-0 bottom-0 z-layer-navigation h-[var(--mobile-nav-height)] bg-v2-nav pb-[max(env(safe-area-inset-bottom),0.375rem)] pt-1"
-      aria-label="주요 메뉴"
+      aria-label={messages[language].mainMenu}
     >
       {settingsArrival > 0 ? (
         // Arriving at 하단 탭 고정 highlights the 3rd and 4th tabs, the ones that section changes. The layer sits apart
@@ -1173,7 +1229,7 @@ function MobileBottomNavigation({
           const content = (
             <>
               <span className="flex h-6 shrink-0 items-center justify-center">
-                {currentUsername && item.name === "더보기" ? (
+                {currentUsername && item.to === "/more" ? (
                   <SenseiAvatar profileStudentId={currentProfileStudentId} size="compact" />
                 ) : (
                   <Icon className="size-5 shrink-0" strokeWidth={2} />

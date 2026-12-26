@@ -18,6 +18,9 @@ import {
   type SimulationStudent,
 } from "~/domain/recruitment-simulator";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { messages as carryOverMessages } from "~/messages/guide/carry-over";
+import { messages as rateGroupMessages } from "~/messages/guide/rate-group";
 
 // The day the text of the guide (/guide and /guide/recruitment) last changed, which the sitemap gives as `lastmod`. Set
 // it to the release day when that text changes: a date that moves on its own makes search engines ignore it.
@@ -100,7 +103,12 @@ const toGroup = (tone: GuideRateTone, label: string, rate: number): GuideRateGro
  * those only a 페스 offers and the rest (`GUIDE_FES_OTHER_FES_TIER3_RATE`). Stacks and the ten-pull's ★2 guarantee are not
  * counted.
  */
-export function getGuideRateGroups(kind: GuideRateKind): GuideRateGroup[] {
+
+export function getGuideRateGroups(
+  kind: GuideRateKind,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): GuideRateGroup[] {
+  const t = rateGroupMessages[language];
   const table = createDefaultRecruitmentRateTable(
     exampleSnapshot(kind === "fes" ? "fes" : "usual"),
     EXAMPLE_PICKUP_UID,
@@ -110,16 +118,16 @@ export function getGuideRateGroups(kind: GuideRateKind): GuideRateGroup[] {
   const otherTier3 = slot.tier3 - pickupRate;
   if (kind === "fes") {
     return [
-      toGroup("pickup", "픽업 학생", pickupRate),
-      toGroup("fesTier3", "다른 페스 ★3", GUIDE_FES_OTHER_FES_TIER3_RATE),
-      toGroup("tier3", "그 밖의 ★3", otherTier3 - GUIDE_FES_OTHER_FES_TIER3_RATE),
+      toGroup("pickup", t.pickup, pickupRate),
+      toGroup("fesTier3", t.fesTier3, GUIDE_FES_OTHER_FES_TIER3_RATE),
+      toGroup("tier3", t.remainingTier3, otherTier3 - GUIDE_FES_OTHER_FES_TIER3_RATE),
       toGroup("tier2", "★2", slot.tier2),
       toGroup("tier1", "★1", slot.tier1),
     ];
   }
   return [
-    toGroup("pickup", "픽업 학생", pickupRate),
-    toGroup("tier3", "다른 ★3", otherTier3),
+    toGroup("pickup", t.pickup, pickupRate),
+    toGroup("tier3", t.otherTier3, otherTier3),
     toGroup("tier2", "★2", slot.tier2),
     toGroup("tier1", "★1", slot.tier1),
   ];
@@ -233,6 +241,20 @@ export const GUIDE_CARRY_OVER_ROWS: readonly GuideCarryOverRow[] = [
     ],
   },
 ];
+
+/** The carry-over example with its labels in the page's language; student names stay as recorded above. */
+export function getGuideCarryOverRows(language: SiteLanguage = DEFAULT_SITE_LANGUAGE): GuideCarryOverRow[] {
+  return GUIDE_CARRY_OVER_ROWS.map((row) => {
+    const t = carryOverMessages[language][row.id];
+    return {
+      ...row,
+      label: t.label,
+      stackLabel: t.stackLabel,
+      // The languages list a row's recruitments in the order the row does.
+      next: Object.values(t.next).map((label, index) => ({ label, students: row.next[index]?.students ?? [] })),
+    };
+  });
+}
 
 /** The stack a row ends with: the pulls of all its pickup students together. */
 export function getGuideCarryOverStack(row: GuideCarryOverRow): number {

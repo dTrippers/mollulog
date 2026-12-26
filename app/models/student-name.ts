@@ -11,9 +11,22 @@ export function parseVisibleNames(name: string): string[] {
     visibleNames.push("사텐");
   } else if (name === "시로코*테러") {
     visibleNames.push("시로코", "테러");
-  } else if (name?.includes("(")) {
-    const splits = name.split("(");
-    visibleNames.push(splits[0], splits[1].replace(")", ""));
+  } else if (name === "Hatsune Miku") {
+    visibleNames.push("Miku");
+  } else if (name === "Misaka Mikoto") {
+    visibleNames.push("Misaka");
+  } else if (name === "Shokuhou Misaki") {
+    visibleNames.push("Shokuhou");
+  } else if (name === "Saten Ruiko") {
+    visibleNames.push("Saten");
+  } else if (name === "Shiroko*Terror") {
+    visibleNames.push("Shiroko", "Terror");
+  } else if (name === "シロコ＊テラー") {
+    visibleNames.push("シロコ", "テラー");
+  } else if (/[(（]/.test(name ?? "")) {
+    // Korean has no space before the bracket, English has one, and Japanese uses full-width brackets.
+    const splits = name.split(/ ?[(（]/);
+    visibleNames.push(splits[0], splits[1].replace(/[)）]/, ""));
   } else if (name) {
     visibleNames.push(name);
   }

@@ -1,4 +1,6 @@
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { RAID_RECORD_LIMITS, type RaidRecordParty } from "~/domain/raid-record";
+import { messages } from "~/messages/raid-records/raid-party-view";
 import { StudentThumb } from "../students/StudentThumb";
 import { splitVisibleStudentName } from "../students/split-student-name";
 import { PartyGrowthReadOnlyTable } from "./PartyGrowthTable";
@@ -13,21 +15,23 @@ export function RaidPartyView({
 }: {
   party: RaidRecordParty;
   title: string;
-  studentsByUid: ReadonlyMap<string, Pick<RaidPartyStudent, "name" | "exSkillMaxLevel">>;
+  studentsByUid: ReadonlyMap<string, Pick<RaidPartyStudent, "name" | "nameLanguage" | "exSkillMaxLevel">>;
 }) {
+  const text = messages[useSiteLanguage()];
   const slots = Array.from({ length: RAID_RECORD_LIMITS.partySize }, (_, slot) => slot);
   const unitsBySlot = new Map(party.units.map((unit) => [unit.slot, unit]));
   const renderThumb = (unit: RaidRecordParty["units"][number]) => {
     const student = studentsByUid.get(unit.studentUid);
-    const { name, variant } = splitVisibleStudentName(student?.name ?? "알 수 없는 학생");
+    const { name, variant } = splitVisibleStudentName(student?.name ?? text.unknownStudent);
     return (
       <li key={unit.slot} className={partySlotWidthClassName}>
         <StudentThumb
           studentUid={unit.studentUid}
           name={name}
           variant={variant}
+          nameLanguage={student?.nameLanguage}
           fluid
-          recruitmentLabel={unit.assist ? "조력자" : undefined}
+          recruitmentLabel={unit.assist ? text.assist : undefined}
         />
       </li>
     );

@@ -1,6 +1,8 @@
 import hangul from "hangul-js";
 import { Attack, Defense } from "~/graphql/graphql";
-import { attackTypeColor, attackTypeLocale, defenseTypeColor, defenseTypeShortLocale } from "~/locales/ko";
+import { matchesStudentName } from "~/components/v2/features/relationship/RelationshipStudentPicker";
+import type { SiteLanguage } from "~/lib/site-language";
+import { attackTypeColor, defenseTypeColor } from "~/locales/ko";
 import type { Position, Role, TacticRole } from "~/models/content.d";
 
 export type StudentsSort = "recent" | "old" | "name" | "tier";
@@ -23,34 +25,23 @@ const MAX_COOKIE_SIZE = 2048;
 const COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 
 export const ATTACK_OPTIONS = [Attack.Explosive, Attack.Piercing, Attack.Mystic, Attack.Sonic, Attack.Chemical].map(
-  (value) => ({ value, label: attackTypeLocale[value], color: attackTypeColor[value] }),
+  (value) => ({ value, color: attackTypeColor[value] }),
 );
 export const DEFENSE_OPTIONS = [Defense.Light, Defense.Heavy, Defense.Special, Defense.Elastic, Defense.Composite].map(
-  (value) => ({ value, label: defenseTypeShortLocale[value], color: defenseTypeColor[value] }),
+  (value) => ({ value, color: defenseTypeColor[value] }),
 );
 export const ROLE_OPTIONS = [
-  { value: "striker" as const, label: "스트라이커", color: "red" as const },
-  { value: "special" as const, label: "스페셜", color: "blue" as const },
+  { value: "striker" as const, color: "red" as const },
+  { value: "special" as const, color: "blue" as const },
 ];
-export const POSITION_OPTIONS = [
-  { value: "front" as const, label: "FRONT" },
-  { value: "middle" as const, label: "MIDDLE" },
-  { value: "back" as const, label: "BACK" },
-];
+export const POSITION_OPTIONS = [{ value: "front" as const }, { value: "middle" as const }, { value: "back" as const }];
 export const TACTIC_ROLE_OPTIONS = [
-  { value: "attacker" as const, label: "딜러" },
-  { value: "tank" as const, label: "탱커" },
-  { value: "healer" as const, label: "힐러" },
-  { value: "support" as const, label: "서포터" },
-  { value: "tactical_support" as const, label: "T.S." },
+  { value: "attacker" as const },
+  { value: "tank" as const },
+  { value: "healer" as const },
+  { value: "support" as const },
+  { value: "tactical_support" as const },
 ];
-export const SORT_LABELS: Record<StudentsSort, string> = {
-  recent: "최신순",
-  old: "과거순",
-  name: "이름순",
-  tier: "★ 순",
-};
-
 export function createStudentsFilterState(sort: StudentsSort = DEFAULT_SORT): StudentsFilterState {
   return { attackTypes: [], defenseTypes: [], roles: [], tacticRoles: [], positions: [], sort, search: "" };
 }
@@ -73,6 +64,7 @@ export function clearStudentsFilters(state: StudentsFilterState): StudentsFilter
 export type FilterableStudent = {
   uid: string;
   name: string;
+  searchNames?: string[];
   attackType: Attack;
   defenseType: Defense;
   role: Role;
@@ -83,8 +75,14 @@ export type FilterableStudent = {
   tier: number | null;
 };
 
-function compareStudents(a: FilterableStudent, b: FilterableStudent, sort: StudentsSort): number {
-  const byName = a.name.localeCompare(b.name, "ko");
+function compareStudents(
+  a: FilterableStudent,
+  b: FilterableStudent,
+  sort: StudentsSort,
+  language: SiteLanguage,
+): number {
+  // Each page sorts by the names it shows. The sort key stored in the cookie is the same in both languages.
+  const byName = a.name.localeCompare(b.name, language);
   if (sort === "name") return byName || a.order - b.order || a.uid.localeCompare(b.uid);
   if (sort === "tier") {
     return (
@@ -98,6 +96,7 @@ function compareStudents(a: FilterableStudent, b: FilterableStudent, sort: Stude
 export function applyStudentsFilter<T extends FilterableStudent>(
   students: readonly T[],
   state: StudentsFilterState,
+  language: SiteLanguage = "ko",
 ): T[] {
   return students
     .filter((student) => {
@@ -106,10 +105,12 @@ export function applyStudentsFilter<T extends FilterableStudent>(
       if (state.roles.length && !state.roles.includes(student.role)) return false;
       if (state.positions.length && !state.positions.includes(student.position)) return false;
       if (state.tacticRoles.length && !state.tacticRoles.includes(student.tacticRole)) return false;
-      if (state.search && hangul.search(student.name, state.search) < 0) return false;
+      // The English page finds a student by the English and Japanese names and by what the Korean page's search finds.
+      if (state.search && language === "en" && !matchesStudentName(student, state.search)) return false;
+      if (state.search && language === "ko" && hangul.search(student.name, state.search) < 0) return false;
       return true;
     })
-    .sort((a, b) => compareStudents(a, b, state.sort));
+    .sort((a, b) => compareStudents(a, b, state.sort, language));
 }
 
 function knownValues<T extends string>(value: unknown, allowed: readonly T[]): T[] {

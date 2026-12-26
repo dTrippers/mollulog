@@ -2,43 +2,32 @@ import { LockClosedIcon } from "@heroicons/react/16/solid";
 import { type ReactNode, useId } from "react";
 import { Select } from "~/components/v2/primitives/Select";
 import { Switch } from "~/components/v2/primitives/Switch";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { DiscordNotificationSettingsInput } from "~/domain/discord-notifications";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/notifications/notification-groups";
 
 type BooleanSettingKey = Exclude<keyof DiscordNotificationSettingsInput, "leadHours">;
 
 type NotificationRow = { key: BooleanSettingKey; title: string; description: string };
 
-const GAME_CONTENT_ROWS: readonly NotificationRow[] = [
-  { key: "eventStartEnabled", title: "이벤트 시작", description: "새로운 이벤트 시작 알림" },
-  { key: "eventEndEnabled", title: "이벤트 종료", description: "이벤트 플레이 종료 시점 알림" },
-  {
-    key: "rewardExchangeEndEnabled",
-    title: "이벤트 보상 교환 종료",
-    description: "상점, 미션 등 이벤트 보상 획득 종료 시점 알림",
-  },
-  { key: "recruitmentStartEnabled", title: "학생 모집 시작", description: "관심 학생의 모집 시작 시점 알림" },
-  { key: "shopResetEnabled", title: "상점 초기화 알림", description: "매월 1일 상점 초기화 알림" },
-  {
-    key: "couponExpiryEnabled",
-    title: "쿠폰 만료",
-    description: "사용 완료로 기록하지 않은 쿠폰의 만료 시점 알림",
-  },
-];
+const GAME_CONTENT_KEYS = [
+  "eventStartEnabled",
+  "eventEndEnabled",
+  "rewardExchangeEndEnabled",
+  "recruitmentStartEnabled",
+  "shopResetEnabled",
+  "couponExpiryEnabled",
+] as const satisfies readonly BooleanSettingKey[];
 
-const MOLLULOG_ROWS: readonly NotificationRow[] = [
-  { key: "feedbackReplyEnabled", title: "제안/문의 답글", description: "제안/문의에 답변이 작성되면 알림" },
-  { key: "eventOpinionReplyEnabled", title: "이벤트 의견 답글", description: "내 이벤트 의견에 답글이 작성되면 알림" },
-];
+const MOLLULOG_KEYS = [
+  "feedbackReplyEnabled",
+  "eventOpinionReplyEnabled",
+] as const satisfies readonly BooleanSettingKey[];
 
-const LEAD_HOUR_OPTIONS = Array.from({ length: 24 }, (_, index) => ({
-  value: String(index + 1),
-  label: `${index + 1}시간 전`,
-}));
+const LEAD_HOURS = Array.from({ length: 24 }, (_, index) => index + 1);
 
-export const ENABLED_SETTING_KEYS: readonly BooleanSettingKey[] = [...GAME_CONTENT_ROWS, ...MOLLULOG_ROWS].map(
-  (row) => row.key,
-);
+export const ENABLED_SETTING_KEYS: readonly BooleanSettingKey[] = [...GAME_CONTENT_KEYS, ...MOLLULOG_KEYS];
 
 // The 2.0 Switch row has its own text sizes. This wrapper only gives its name the medium weight and its description
 // the line height of the approved screen, without changing the Switch for other screens.
@@ -103,7 +92,10 @@ function GroupCard({
           {title}
         </h2>
         {unavailableReason ? (
-          <span id={reasonId} className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap text-v2-fg-secondary">
+          <span
+            id={reasonId}
+            className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap text-v2-fg-secondary"
+          >
             <LockClosedIcon className="size-4 shrink-0" aria-hidden="true" />
             {unavailableReason}
           </span>
@@ -123,8 +115,10 @@ export type NotificationGroupsProps = {
 
 export function NotificationGroups({ settings, unavailableReason, onChange }: NotificationGroupsProps) {
   const available = unavailableReason === null;
-  const renderRow = (row: NotificationRow) =>
-    available ? (
+  const text = messages[useSiteLanguage()];
+  const renderRow = (key: BooleanSettingKey) => {
+    const row: NotificationRow = { key, ...text.rows[key] };
+    return available ? (
       <SwitchRow
         key={row.key}
         row={row}
@@ -134,30 +128,33 @@ export function NotificationGroups({ settings, unavailableReason, onChange }: No
     ) : (
       <UnavailableRow key={row.key} row={row} />
     );
+  };
 
   return (
     <>
-      <GroupCard title="게임 컨텐츠 알림" unavailableReason={unavailableReason}>
-        {GAME_CONTENT_ROWS.map(renderRow)}
+      <GroupCard title={text.gameContent} unavailableReason={unavailableReason}>
+        {GAME_CONTENT_KEYS.map(renderRow)}
         <div className={cn("min-w-0", !available && "text-v2-fg-disabled")}>
-          <p className={cn("text-sm font-medium", available ? "text-v2-fg" : "text-v2-fg-disabled")}>알림 시점</p>
-          <p className={cn("mt-[3px] text-xs leading-normal", available ? "text-v2-fg-tertiary" : "text-v2-fg-disabled")}>
-            알림은 기준 시점부터 수 분 정도 걸릴 수 있어요
+          <p className={cn("text-sm font-medium", available ? "text-v2-fg" : "text-v2-fg-disabled")}>{text.timing}</p>
+          <p
+            className={cn("mt-[3px] text-xs leading-normal", available ? "text-v2-fg-tertiary" : "text-v2-fg-disabled")}
+          >
+            {text.timingHint}
           </p>
           {/* The group's fieldset disables this select, so it cannot be operated or focused. */}
           <div className={cn("mt-3", !available && "opacity-50")}>
             <Select
-              label="알림 시점"
+              label={text.timing}
               value={String(settings.leadHours)}
-              options={LEAD_HOUR_OPTIONS}
+              options={LEAD_HOURS.map((hours) => ({ value: String(hours), label: text.hoursBefore({ hours }) }))}
               onChange={(value) => onChange({ ...settings, leadHours: Number(value) })}
               className="w-full sm:max-w-60 [&>select]:w-full"
             />
           </div>
         </div>
       </GroupCard>
-      <GroupCard title="몰루로그 알림" unavailableReason={unavailableReason}>
-        {MOLLULOG_ROWS.map(renderRow)}
+      <GroupCard title={text.mollulog} unavailableReason={unavailableReason}>
+        {MOLLULOG_KEYS.map(renderRow)}
       </GroupCard>
     </>
   );

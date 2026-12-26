@@ -19,8 +19,33 @@ import { graphql } from "~/graphql";
 import type { ResourceTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
+import { type GameText, toGameText } from "~/lib/game-text";
 
 const ITEM_CATALOG_RESOURCES_CACHE_KEY = cacheKey("source", "item-catalog", 1, "user-resource-inventory");
+const ENGLISH_ITEM_CATALOG_NAMES_CACHE_KEY = cacheKey("source", "item-catalog", 1, "user-resource-inventory:en");
+
+const englishItemCatalogNamesQuery = graphql(`
+  query EnglishItemCatalogNames {
+    items {
+      uid type
+      localizedName(languages: [en, ja]) { language value }
+      japaneseName: localizedName(languages: [ja]) { language value }
+    }
+    equipments {
+      uid type
+      localizedName(languages: [en, ja]) { language value }
+      japaneseName: localizedName(languages: [ja]) { language value }
+    }
+  }
+`);
+
+/** The names of one item or equipment for the English site. */
+export type EnglishItemCatalogName = {
+  /** The official English name, else the Japanese one, else null. */
+  name: GameText | null;
+  /** Read by search only. */
+  japaneseName: string | null;
+};
 
 const itemCatalogQuery = graphql(`
   query UserResourceInventoryCatalog {
@@ -88,6 +113,37 @@ export async function getItemCatalogResources(env: Env, forceRefresh = false): P
       ].sort((a, b) => Number(a.uid) - Number(b.uid));
     },
     forceRefresh,
+  );
+}
+
+/** The English names of every item and equipment, by `type:uid`. An item and an equipment can have the same uid. */
+export async function getEnglishItemCatalogNames(
+  env: Env,
+  forceRefresh = false,
+): Promise<Record<string, EnglishItemCatalogName>> {
+  return fetchSourceCached(
+    env,
+    ENGLISH_ITEM_CATALOG_NAMES_CACHE_KEY,
+    async () => {
+      const { data, error } = await runQuery(englishItemCatalogNamesQuery, {});
+      if (error || !data) {
+        throw error ?? new Error("BAQL returned no item names");
+      }
+      return Object.fromEntries(
+        [...data.items, ...data.equipments].map((resource) => {
+          const name = toGameText(resource.localizedName, "en");
+          return [
+            `${resource.type}:${resource.uid}`,
+            {
+              name: typeof name === "string" ? name.replaceAll("\n", " ") : name,
+              japaneseName: resource.japaneseName?.value.replaceAll("\n", " ").trim() || null,
+            },
+          ];
+        }),
+      );
+    },
+    forceRefresh,
+    { rejectOnForcedRefresh: true },
   );
 }
 

@@ -142,7 +142,12 @@ describe("api.raid-records.chart-score", () => {
   });
 
   it("returns a validation message as a 400 and hides other failures behind a 500", async () => {
-    mockApplyChartScore.mockRejectedValueOnce(new InvalidRaidRecordError("이 시즌에 없는 방어 타입의 점수예요."));
+    mockApplyChartScore.mockRejectedValueOnce(
+      new InvalidRaidRecordError(
+        "이 시즌에 없는 방어 타입의 점수예요.",
+        "This season does not have that defense type.",
+      ),
+    );
     await expect(callAction(validBody)).resolves.toEqual({
       status: 400,
       body: { ok: false, message: "이 시즌에 없는 방어 타입의 점수예요." },

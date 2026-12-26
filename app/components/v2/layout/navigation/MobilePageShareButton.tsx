@@ -2,26 +2,27 @@ import { ShareIcon } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useMatches } from "react-router";
 import { TooltipBubble } from "~/components/v2/primitives/Tooltip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { isPageShareHidden } from "~/lib/page-share";
 import { sharePage } from "~/lib/page-share.client";
+import { shareableAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/layout/mobile-page-share-button";
 import { v2FocusRing } from "../styles";
 
-const COPY_RESULT_MESSAGES = {
-  copied: "링크를 복사했어요",
-  copy_failed: "링크를 복사하지 못했어요",
-} as const;
+type CopyResult = keyof typeof messages.ko.copyResult;
 
 const COPY_RESULT_DURATION_MS = 2000;
 
 // Shares the page being viewed through the system share sheet, or copies its link where there is none. Routes that a
 // link would not open the same way for someone else hide it through `handle.pageShare`.
 export function MobilePageShareButton() {
+  const t = messages[useSiteLanguage()];
   const matches = useMatches();
   const { search } = useLocation();
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const [copyResult, setCopyResult] = useState<keyof typeof COPY_RESULT_MESSAGES | null>(null);
+  const [copyResult, setCopyResult] = useState<CopyResult | null>(null);
   const timerRef = useRef<number | null>(null);
 
   useEffect(
@@ -35,14 +36,14 @@ export function MobilePageShareButton() {
     return null;
   }
 
-  const showCopyResult = (result: keyof typeof COPY_RESULT_MESSAGES) => {
+  const showCopyResult = (result: CopyResult) => {
     setCopyResult(result);
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => setCopyResult(null), COPY_RESULT_DURATION_MS);
   };
 
   const share = async () => {
-    const result = await sharePage({ title: document.title, url: window.location.href });
+    const result = await sharePage({ title: document.title, url: shareableAddress(window.location.href) });
     if (result === "shared") {
       trackGoogleAnalyticsEvent("share", { content_type: "page", method: "native" });
     } else if (result === "copied") {
@@ -53,7 +54,7 @@ export function MobilePageShareButton() {
     }
   };
 
-  const message = copyResult ? COPY_RESULT_MESSAGES[copyResult] : "";
+  const message = copyResult ? t.copyResult[copyResult] : "";
   return (
     <>
       <button
@@ -64,7 +65,7 @@ export function MobilePageShareButton() {
           v2FocusRing,
         )}
         onClick={() => void share()}
-        aria-label="공유하기"
+        aria-label={t.share}
       >
         <ShareIcon className="size-5" strokeWidth={2} aria-hidden="true" />
       </button>

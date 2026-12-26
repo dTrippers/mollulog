@@ -4,8 +4,10 @@ import {
   filterAndSortStudentDirectory,
   getStudentCostumeName,
   getStudentDirectoryAppliedFilters,
+  getStudentDirectoryDisplayOptions,
   getStudentDirectoryFilterOptions,
   getStudentDirectoryLabel,
+  getStudentDirectorySortTitle,
   getStudentDirectoryVisibleState,
   groupStudentDirectoryStudents,
   STUDENT_DIRECTORY_SORTS,
@@ -96,7 +98,7 @@ describe("student directory filters and sorting", () => {
       terrain: { street: ["SS", "S"], outdoor: [], indoor: ["A"] },
     };
 
-    expect(filterAndSortStudentDirectory(students, state, signedOut).map(({ uid }) => uid)).toEqual(["match"]);
+    expect(filterAndSortStudentDirectory(students, state, signedOut, "ko").map(({ uid }) => uid)).toEqual(["match"]);
   });
 
   it("searches Korean names, family names, and aliases", () => {
@@ -108,10 +110,10 @@ describe("student directory filters and sorting", () => {
     ];
     const state = { ...defaultStudentDirectoryFilterState, search: "아루" };
 
-    expect(filterAndSortStudentDirectory(students, state, signedOut).map(({ uid }) => uid)).toEqual(
+    expect(filterAndSortStudentDirectory(students, state, signedOut, "ko").map(({ uid }) => uid)).toEqual(
       expect.arrayContaining(["name", "family", "alias"]),
     );
-    expect(filterAndSortStudentDirectory(students, state, signedOut)).toHaveLength(3);
+    expect(filterAndSortStudentDirectory(students, state, signedOut, "ko")).toHaveLength(3);
   });
 
   it("does not match unknown/null values to chips and distinguishes empty skill tags from null", () => {
@@ -149,12 +151,18 @@ describe("student directory filters and sorting", () => {
     };
     const weaponFilter: StudentDirectoryFilterState = { ...defaultStudentDirectoryFilterState, weaponTypes: ["sg"] };
 
-    expect(filterAndSortStudentDirectory(students, skillFilter, signedOut).map(({ uid }) => uid)).toEqual(["known"]);
-    expect(filterAndSortStudentDirectory(students, coverFilter, signedOut).map(({ uid }) => uid)).toEqual(["known"]);
-    expect(filterAndSortStudentDirectory(students, acquisitionFilter, signedOut).map(({ uid }) => uid)).toEqual([
+    expect(filterAndSortStudentDirectory(students, skillFilter, signedOut, "ko").map(({ uid }) => uid)).toEqual([
       "known",
     ]);
-    expect(filterAndSortStudentDirectory(students, weaponFilter, signedOut).map(({ uid }) => uid)).toEqual(["known"]);
+    expect(filterAndSortStudentDirectory(students, coverFilter, signedOut, "ko").map(({ uid }) => uid)).toEqual([
+      "known",
+    ]);
+    expect(filterAndSortStudentDirectory(students, acquisitionFilter, signedOut, "ko").map(({ uid }) => uid)).toEqual([
+      "known",
+    ]);
+    expect(filterAndSortStudentDirectory(students, weaponFilter, signedOut, "ko").map(({ uid }) => uid)).toEqual([
+      "known",
+    ]);
   });
 
   it("filters clubs by uid and treats a null club as the explicit unaffiliated option", () => {
@@ -166,8 +174,12 @@ describe("student directory filters and sorting", () => {
     const byUid = { ...defaultStudentDirectoryFilterState, clubUids: ["club-1"] };
     const byNone = { ...defaultStudentDirectoryFilterState, unaffiliatedClub: true };
 
-    expect(filterAndSortStudentDirectory(students, byUid, signedOut).map(({ uid }) => uid)).toEqual(["club-match"]);
-    expect(filterAndSortStudentDirectory(students, byNone, signedOut).map(({ uid }) => uid)).toEqual(["unaffiliated"]);
+    expect(filterAndSortStudentDirectory(students, byUid, signedOut, "ko").map(({ uid }) => uid)).toEqual([
+      "club-match",
+    ]);
+    expect(filterAndSortStudentDirectory(students, byNone, signedOut, "ko").map(({ uid }) => uid)).toEqual([
+      "unaffiliated",
+    ]);
   });
 
   it("reads the costume from the name's parenthesized suffix", () => {
@@ -183,20 +195,24 @@ describe("student directory filters and sorting", () => {
       student({ uid: "base", name: "히나" }),
     ];
     const filter = (state: Partial<StudentDirectoryFilterState>) =>
-      filterAndSortStudentDirectory(students, { ...defaultStudentDirectoryFilterState, ...state }, signedOut).map(
+      filterAndSortStudentDirectory(students, { ...defaultStudentDirectoryFilterState, ...state }, signedOut, "ko").map(
         ({ uid }) => uid,
       );
 
-    expect(getStudentDirectoryFilterOptions(students).costumes).toEqual(["드레스", "수영복"]);
+    expect(getStudentDirectoryFilterOptions(students, "ko").costumes).toEqual(["드레스", "수영복"]);
     expect(filter({ costumes: ["수영복"] })).toEqual(["swimsuit"]);
     expect(filter({ baseCostume: true })).toEqual(["base"]);
     expect(filter({ costumes: ["드레스"], baseCostume: true }).sort()).toEqual(["base", "dress"]);
     expect(
-      getStudentDirectoryAppliedFilters(students, {
-        ...defaultStudentDirectoryFilterState,
-        costumes: ["수영복", "없는 이격"],
-        baseCostume: true,
-      }).map(({ key, label }) => [key, label]),
+      getStudentDirectoryAppliedFilters(
+        students,
+        {
+          ...defaultStudentDirectoryFilterState,
+          costumes: ["수영복", "없는 이격"],
+          baseCostume: true,
+        },
+        "ko",
+      ).map(({ key, label }) => [key, label]),
     ).toEqual([
       ["costume:base", "기본"],
       ["costume:수영복", "수영복"],
@@ -212,14 +228,18 @@ describe("student directory filters and sorting", () => {
       skillEffects: ["unknown-effect"],
       acquisitionTypes: ["unknown"],
     };
-    expect(getStudentDirectoryAppliedFilters([student()], invalid)).toEqual([]);
+    expect(getStudentDirectoryAppliedFilters([student()], invalid, "ko")).toEqual([]);
   });
 
   it("keeps the terrain rank in applied-filter accessibility data while separating its visible label", () => {
-    const chips = getStudentDirectoryAppliedFilters([student()], {
-      ...defaultStudentDirectoryFilterState,
-      terrain: { street: [StudentTerrainAdaptationRank.Ss], outdoor: [], indoor: [] },
-    });
+    const chips = getStudentDirectoryAppliedFilters(
+      [student()],
+      {
+        ...defaultStudentDirectoryFilterState,
+        terrain: { street: [StudentTerrainAdaptationRank.Ss], outdoor: [], indoor: [] },
+      },
+      "ko",
+    );
 
     expect(chips).toContainEqual(
       expect.objectContaining({
@@ -242,6 +262,7 @@ describe("student directory filters and sorting", () => {
         students,
         { ...defaultStudentDirectoryFilterState, sort: "release", direction },
         signedOut,
+        "ko",
       ).map(({ uid }) => uid);
 
     expect(sort("desc")).toEqual(["third", "second", "first"]);
@@ -258,16 +279,19 @@ describe("student directory filters and sorting", () => {
       students,
       { ...defaultStudentDirectoryFilterState, sort: "school", direction: "asc" },
       signedOut,
+      "ko",
     );
     const desc = filterAndSortStudentDirectory(
       students,
       { ...defaultStudentDirectoryFilterState, sort: "school", direction: "desc" },
       signedOut,
+      "ko",
     );
     const releaseTie = filterAndSortStudentDirectory(
       [students[1], students[2]],
       { ...defaultStudentDirectoryFilterState, sort: "initialTier", direction: "desc" },
       signedOut,
+      "ko",
     );
 
     expect(asc.map(({ uid }) => uid).at(-1)).toBe("unknown");
@@ -285,6 +309,7 @@ describe("student directory filters and sorting", () => {
       schoolStudents,
       { ...defaultStudentDirectoryFilterState, sort: "school", direction: "asc" },
       signedOut,
+      "ko",
     );
     const clubStudents = [
       student({ uid: "da", club: { uid: "da", name: "다부" } }),
@@ -295,6 +320,7 @@ describe("student directory filters and sorting", () => {
       clubStudents,
       { ...defaultStudentDirectoryFilterState, sort: "club", direction: "asc" },
       signedOut,
+      "ko",
     );
 
     expect(schoolSort.map(({ uid }) => uid)).toEqual(["gehenna", "millennium", "abydos"]);
@@ -316,16 +342,19 @@ describe("student directory filters and sorting", () => {
       terrain: { street: ["A"], outdoor: [], indoor: [] },
     };
 
-    expect(filterAndSortStudentDirectory([missing, known], terrainFilter, signedOut).map(({ uid }) => uid)).toEqual([
-      "known",
-    ]);
-    expect(getStudentDirectoryLabel(missing, "sortValue", "street", signedOut)?.value).toBe("알 수 없음");
+    expect(
+      filterAndSortStudentDirectory([missing, known], terrainFilter, signedOut, "ko").map(({ uid }) => uid),
+    ).toEqual(["known"]);
+    expect(getStudentDirectoryLabel(missing, "sortValue", "street", signedOut, undefined, "ko")?.value).toBe(
+      "알 수 없음",
+    );
     for (const direction of ["asc", "desc"] as const) {
       expect(
         filterAndSortStudentDirectory(
           [missing, known],
           { ...defaultStudentDirectoryFilterState, sort: "street", direction },
           signedOut,
+          "ko",
         ).map(({ uid }) => uid),
       ).toEqual(["known", "missing"]);
     }
@@ -340,12 +369,12 @@ describe("student directory filters and sorting", () => {
       }),
     });
 
-    expect(getStudentDirectoryLabel(known, "sortValue", "street", signedOut)).toMatchObject({
+    expect(getStudentDirectoryLabel(known, "sortValue", "street", signedOut, undefined, "ko")).toMatchObject({
       kind: "terrain",
       value: "SS",
       ariaLabel: "시가지 적성 SS",
     });
-    expect(getStudentDirectoryLabel(known, "street", "release", signedOut)).toMatchObject({
+    expect(getStudentDirectoryLabel(known, "street", "release", signedOut, undefined, "ko")).toMatchObject({
       kind: "terrain",
       value: "SS",
       ariaLabel: "시가지 적성 SS",
@@ -369,11 +398,14 @@ describe("student directory filters and sorting", () => {
         [unrecruited, unknown, missing, recruited],
         { ...defaultStudentDirectoryFilterState, sort: "myLevel", direction },
         personal,
+        "ko",
       ).map(({ uid }) => uid);
 
     expect(sort("desc")).toEqual(["recruited", "missing", "unrecruited", "unknown"]);
     expect(sort("asc")).toEqual(["recruited", "missing", "unrecruited", "unknown"]);
-    expect(getStudentDirectoryLabel(unknown, "sortValue", "myLevel", personal)?.value).toBe("알 수 없음");
+    expect(getStudentDirectoryLabel(unknown, "sortValue", "myLevel", personal, undefined, "ko")?.value).toBe(
+      "알 수 없음",
+    );
   });
 
   it("masks saved personal criteria until records are loaded", () => {
@@ -422,19 +454,19 @@ describe("student directory filters and sorting", () => {
       releaseAt: "2025-03-07T00:00:00.000Z",
     });
     const unknown = student({ uid: "unknown", school: "not-mapped" });
-    expect(groupStudentDirectoryStudents([unknown, known], "school").map(({ label }) => label)).toEqual([
+    expect(groupStudentDirectoryStudents([unknown, known], "school", "ko").map(({ label }) => label)).toEqual([
       "밀레니엄",
       "알 수 없음",
     ]);
-    expect(getStudentDirectoryLabel(known, "sortValue", "release", signedOut)).toMatchObject({
+    expect(getStudentDirectoryLabel(known, "sortValue", "release", signedOut, undefined, "ko")).toMatchObject({
       value: "예정",
       narrowValue: "예정",
       ariaLabel: "2025/03/07 출시 예정",
     });
-    expect(getStudentDirectoryLabel(known, "sortValue", "name", signedOut)).toBeNull();
-    expect(getStudentDirectoryLabel(student({ releaseAt: null }), "sortValue", "release", signedOut)?.value).toBe(
-      "알 수 없음",
-    );
+    expect(getStudentDirectoryLabel(known, "sortValue", "name", signedOut, undefined, "ko")).toBeNull();
+    expect(
+      getStudentDirectoryLabel(student({ releaseAt: null }), "sortValue", "release", signedOut, undefined, "ko")?.value,
+    ).toBe("알 수 없음");
 
     const personal: StudentDirectoryPersonalState = {
       status: "loaded",
@@ -446,6 +478,8 @@ describe("student directory filters and sorting", () => {
         "sortValue",
         "myLevel",
         personal,
+        undefined,
+        "ko",
       )?.value,
     ).toBe("미입력");
     expect(
@@ -454,6 +488,8 @@ describe("student directory filters and sorting", () => {
         "sortValue",
         "myLevel",
         personal,
+        undefined,
+        "ko",
       )?.value,
     ).toBe("미모집");
   });
@@ -462,27 +498,132 @@ describe("student directory filters and sorting", () => {
     const released = student({ releaseAt: "2025-03-07T00:00:00.000Z" });
     expect(defaultStudentDirectoryFilterState.displayBy).toBe("none");
     for (const sort of STUDENT_DIRECTORY_SORTS) {
-      expect(getStudentDirectoryLabel(released, "none", sort, signedOut)).toBeNull();
+      expect(getStudentDirectoryLabel(released, "none", sort, signedOut, undefined, "ko")).toBeNull();
     }
-    expect(getStudentDirectoryLabel(released, "sortValue", "release", signedOut)?.value).toBe("2025/03/07");
+    expect(getStudentDirectoryLabel(released, "sortValue", "release", signedOut, undefined, "ko")?.value).toBe(
+      "2025/03/07",
+    );
   });
 
   it("formats release labels in the supplied display timezone", () => {
     const studentAtUtcAfternoon = student({ releaseAt: "2025-03-07T15:30:00.000Z" });
     const laterInstantSameLocalDate = student({ uid: "later", releaseAt: "2025-03-07T16:30:00.000Z" });
 
-    expect(getStudentDirectoryLabel(studentAtUtcAfternoon, "sortValue", "release", signedOut, "UTC")?.value).toBe(
+    expect(getStudentDirectoryLabel(studentAtUtcAfternoon, "sortValue", "release", signedOut, "UTC", "ko")?.value).toBe(
       "2025/03/07",
     );
     expect(
-      getStudentDirectoryLabel(studentAtUtcAfternoon, "sortValue", "release", signedOut, "Asia/Seoul"),
+      getStudentDirectoryLabel(studentAtUtcAfternoon, "sortValue", "release", signedOut, "Asia/Seoul", "ko"),
     ).toMatchObject({
       value: "2025/03/08",
       narrowValue: "25/03/08",
       ariaLabel: "2025/03/08",
     });
     expect(
-      getStudentDirectoryLabel(laterInstantSameLocalDate, "sortValue", "release", signedOut, "Asia/Seoul")?.value,
+      getStudentDirectoryLabel(laterInstantSameLocalDate, "sortValue", "release", signedOut, "Asia/Seoul", "ko")?.value,
     ).toBe("2025/03/08");
+  });
+});
+
+describe("English student directory", () => {
+  it("labels fields, sorts, groups and filters in English", () => {
+    const korean = /[가-힣]/;
+    const fields = getStudentDirectoryDisplayOptions("en").map(({ value }) => value);
+    for (const field of fields) {
+      // The profile values come from the game data; the model reads them for the language of the site.
+      if (["age", "schoolYear", "height"].includes(field)) continue;
+      const label = getStudentDirectoryLabel(student(), field, "initialTier", signedOut, null, "en");
+      expect(`${label?.value ?? ""}${label?.ariaLabel ?? ""}`).not.toMatch(korean);
+    }
+    for (const sort of STUDENT_DIRECTORY_SORTS) {
+      expect(getStudentDirectorySortTitle(sort, "en")).not.toMatch(korean);
+    }
+    for (const groupBy of ["school", "attackType", "defenseType", "role", "position"] as const) {
+      const [group] = groupStudentDirectoryStudents([student()], groupBy, "en");
+      expect(group.label).toMatch(/\S/);
+      expect(group.label).not.toMatch(korean);
+    }
+    const applied = getStudentDirectoryAppliedFilters(
+      [student()],
+      { ...defaultStudentDirectoryFilterState, attackTypes: [Attack.Explosive], schools: ["millennium"] },
+      "en",
+    );
+    expect(applied).toHaveLength(2);
+    expect(applied.map(({ label }) => label).join()).not.toMatch(korean);
+  });
+
+  const ja = (value: string) => ({ value, language: "ja" as const });
+  const uids = (students: StudentDirectoryStudent[], state: Partial<StudentDirectoryFilterState>) =>
+    filterAndSortStudentDirectory(students, { ...defaultStudentDirectoryFilterState, ...state }, signedOut, "en").map(
+      ({ uid }) => uid,
+    );
+  const directory = [
+    student({
+      uid: "satsuki",
+      order: 4,
+      name: ja("サツキ（水着）"),
+      club: { uid: "pandemonium", name: ja("パンデモニウム") },
+    }),
+    student({
+      uid: "kisaki",
+      order: 3,
+      name: "Kisaki (Swimsuit)",
+      altNames: ["キサキ（水着）"],
+      club: { uid: "c-and-c", name: "C&C" },
+    }),
+    student({ uid: "aru", order: 2, name: "Aru", familyName: "陸八魔", altNames: ["アル"], club: null }),
+    student({ uid: "nameless", order: 1, name: null, club: { uid: "nameless-club", name: null } }),
+  ];
+
+  it("finds a student by English and Japanese name, without Korean syllable matching", () => {
+    expect(uids(directory, { search: "KISAKI" })).toEqual(["kisaki"]);
+    expect(uids(directory, { search: " キサキ " })).toEqual(["kisaki"]);
+    expect(uids(directory, { search: "サツキ（水" })).toEqual(["satsuki"]);
+    expect(uids(directory, { search: "サツキ(水" })).toEqual(["satsuki"]);
+    expect(uids(directory, { search: "陸八魔" })).toEqual(["aru"]);
+    expect(uids([student({ name: "아루" })], { search: "ㅇㅏㄹ" })).toEqual([]);
+    expect(
+      filterAndSortStudentDirectory(
+        [student({ name: "아루" })],
+        { ...defaultStudentDirectoryFilterState, search: "ㅇㅏㄹ" },
+        signedOut,
+        "ko",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("sorts names in the order of the page's language, with a missing name last in both directions", () => {
+    expect(uids(directory, { sort: "name", direction: "asc" })).toEqual(["aru", "kisaki", "satsuki", "nameless"]);
+    expect(uids(directory, { sort: "name", direction: "desc" })).toEqual(["satsuki", "kisaki", "aru", "nameless"]);
+    expect(uids(directory, {})).toEqual(["satsuki", "kisaki", "aru", "nameless"]);
+  });
+
+  it("keeps the language of clubs and outfits in options, chips and card labels", () => {
+    const options = getStudentDirectoryFilterOptions(directory, "en");
+    expect(options.costumes).toEqual(["Swimsuit", ja("水着")]);
+    expect(options.clubGroups[0].clubs).toEqual([
+      { uid: "c-and-c", label: "C&C" },
+      { uid: "pandemonium", label: ja("パンデモニウム") },
+    ]);
+    expect(uids(directory, { costumes: ["水着"] })).toEqual(["satsuki"]);
+    expect(uids(directory, { baseCostume: true })).toEqual(["aru", "nameless"]);
+    const applied = getStudentDirectoryAppliedFilters(
+      directory,
+      { ...defaultStudentDirectoryFilterState, clubUids: ["pandemonium"], costumes: ["Swimsuit", "水着"] },
+      "en",
+    );
+    expect(applied.map(({ label }) => label)).toEqual([ja("パンデモニウム"), "Swimsuit", ja("水着")]);
+
+    const clubLabel = (value: StudentDirectoryStudent) =>
+      getStudentDirectoryLabel(value, "sortValue", "club", signedOut, null, "en");
+    expect(clubLabel(directory[0])).toEqual({
+      kind: "text",
+      value: "パンデモニウム",
+      ariaLabel: "パンデモニウム",
+      language: "ja",
+    });
+    expect(clubLabel(directory[1])).toEqual({ kind: "text", value: "C&C", ariaLabel: "C&C" });
+    expect(clubLabel(directory[2])?.value).toBe("None");
+    expect(clubLabel(directory[3])?.value).toBe("Unknown");
   });
 });

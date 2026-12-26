@@ -1,29 +1,26 @@
 import type { DiscordConnectionStatus } from "~/db/postgres/schema";
+import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/notifications/discord-notification-view";
 
 export type DiscordConnectionState = DiscordConnectionStatus | "none";
 
-// The status words are shared by the notification settings screen and the link on the profile screen.
-const STATUS_LABELS: Record<DiscordConnectionState, string> = {
-  none: "연결되지 않음",
-  pending: "연결 확인 중",
-  active: "연결됨",
-  failed: "연결 실패",
-};
-
-export function discordConnectionStatusLabel(status: DiscordConnectionStatus | null | undefined): string {
-  return STATUS_LABELS[status ?? "none"];
+export function discordConnectionStatusLabel(
+  status: DiscordConnectionStatus | null | undefined,
+  language: SiteLanguage = "ko",
+): string {
+  return messages[language].status[status ?? "none"];
 }
 
 export type DiscordNotificationNotice = { tone: "success" | "error"; text: string };
 
 type NoticeCode = "unlinked" | "identity_in_use" | "signin_required" | "cancelled" | "failed";
 
-const NOTICES: Record<NoticeCode, DiscordNotificationNotice> = {
-  unlinked: { tone: "success", text: "Discord 알림 연결을 해제했어요." },
-  identity_in_use: { tone: "error", text: "이미 다른 선생님 계정에 연결된 Discord 계정이에요." },
-  signin_required: { tone: "error", text: "로그인 후 다시 시도해주세요." },
-  cancelled: { tone: "error", text: "Discord 알림 연결을 취소했어요. 다시 시도해주세요." },
-  failed: { tone: "error", text: "Discord 알림 연결에 실패했어요. 다시 시도해주세요." },
+const NOTICE_TONES: Record<NoticeCode, DiscordNotificationNotice["tone"]> = {
+  unlinked: "success",
+  identity_in_use: "error",
+  signin_required: "error",
+  cancelled: "error",
+  failed: "error",
 };
 
 /**
@@ -35,10 +32,11 @@ const NOTICES: Record<NoticeCode, DiscordNotificationNotice> = {
 export function getDiscordNotificationNotice(
   params: URLSearchParams,
   status: DiscordConnectionStatus | null,
+  language: SiteLanguage = "ko",
 ): DiscordNotificationNotice | null {
   const code = params.get("discord_notice");
-  if (!code || !Object.hasOwn(NOTICES, code)) return null;
-  const notice = NOTICES[code as NoticeCode];
+  if (!code || !Object.hasOwn(NOTICE_TONES, code)) return null;
+  const notice = { tone: NOTICE_TONES[code as NoticeCode], text: messages[language].notice[code as NoticeCode] };
   if (code === "unlinked") return status === null ? notice : null;
   return status === "pending" || status === "active" ? null : notice;
 }

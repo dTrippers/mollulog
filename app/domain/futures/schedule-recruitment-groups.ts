@@ -1,7 +1,13 @@
 import { compareInstantAsc, formatInstantDateKey, type UtcIsoString } from "~/lib/date-time";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
 
 export const SCHEDULE_PICKUP_SECTION_TITLE = "픽업 대상 학생";
 export const SCHEDULE_OTHERS_SECTION_TITLE = "픽업 대상 외 모집 가능 학생";
+
+const sectionTitles: Record<SiteLanguage, { pickup: string; others: string }> = {
+  ko: { pickup: SCHEDULE_PICKUP_SECTION_TITLE, others: SCHEDULE_OTHERS_SECTION_TITLE },
+  en: { pickup: "Pick-Up Students", others: "Other Available Students" },
+};
 
 export type ScheduleRecruitment = {
   since: UtcIsoString;
@@ -48,6 +54,7 @@ export function buildScheduleGroups<T extends ScheduleRecruitment>(
   groups: ScheduleGroupInput<T>[],
   row: { since: UtcIsoString; until: UtcIsoString | null },
   timeZone: string,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
 ): ScheduleGroup<T>[] {
   const rowSinceDay = displayedDay(row.since, timeZone);
   const rowUntilDay = displayedDay(row.until, timeZone);
@@ -65,8 +72,8 @@ export function buildScheduleGroups<T extends ScheduleRecruitment>(
     const split = pickups.length > 0 && others.length > 0;
     const sections: ScheduleSection<T>[] = split
       ? [
-          { key: "pickup", title: SCHEDULE_PICKUP_SECTION_TITLE, entries: pickups },
-          { key: "others", title: SCHEDULE_OTHERS_SECTION_TITLE, entries: others },
+          { key: "pickup", title: sectionTitles[language].pickup, entries: pickups },
+          { key: "others", title: sectionTitles[language].others, entries: others },
         ]
       : [{ key: "all", title: null, entries: group.entries }];
 

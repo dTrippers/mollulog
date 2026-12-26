@@ -14,6 +14,7 @@ import {
 } from "~/auth/oauth-client.server";
 import { linkAuthIdentity } from "~/models/auth-identity";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
+import { DEFAULT_SITE_LANGUAGE, localizedPath, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import {
   DiscordIdentityAlreadyLinkedError,
   type PendingDiscordConnection,
@@ -30,6 +31,8 @@ export type DiscordOAuthState = {
   codeVerifier: string;
   intent: DiscordOAuthIntent;
   userId?: number;
+  /** The language of the page that started it. Discord answers at a Korean address, so the way back needs it. */
+  language?: SiteLanguage;
   createdAt: number;
 };
 
@@ -49,7 +52,10 @@ function queueDiscordConnectionVerification(
       connectionUid: connection.connectionUid,
       connectionVersion: connection.connectionVersion,
     }).catch((error) => {
-      console.error("[discord-oauth] failed to queue immediate connection verification", sanitizeErrorForLogging(error));
+      console.error(
+        "[discord-oauth] failed to queue immediate connection verification",
+        sanitizeErrorForLogging(error),
+      );
     }),
   );
 }
@@ -126,11 +132,13 @@ export async function startDiscordOAuth(
       ...(intent === "notification-connect" ? { integration_type: "1" } : {}),
     },
   );
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
   const state: DiscordOAuthState = {
     state: checks.state,
     codeVerifier: checks.codeVerifier,
     intent,
     ...(intent !== "signin" ? { userId } : {}),
+    ...(language !== DEFAULT_SITE_LANGUAGE ? { language } : {}),
     createdAt: Date.now(),
   };
   const storage = sessionStorage(env);
@@ -180,22 +188,25 @@ export async function handleDiscordOAuthCallback(
   if (!isDiscordOAuthStateValid(value, returnedState)) {
     return redirectWithCookies(errorLocation(stateIntent, "failed"), [await storage.commitSession(session)]);
   }
+  const inLanguage = (sitePath: string) => localizedPath(sitePath, value.language ?? DEFAULT_SITE_LANGUAGE);
 
   if (url.searchParams.has("error")) {
     const code = url.searchParams.get("error") === "access_denied" ? "cancelled" : "failed";
-    return redirectWithCookies(errorLocation(value.intent, code), [await storage.commitSession(session)]);
+    return redirectWithCookies(inLanguage(errorLocation(value.intent, code)), [await storage.commitSession(session)]);
   }
 
   const code = url.searchParams.get("code");
   if (!code) {
-    return redirectWithCookies(errorLocation(value.intent, "failed"), [await storage.commitSession(session)]);
+    return redirectWithCookies(inLanguage(errorLocation(value.intent, "failed")), [
+      await storage.commitSession(session),
+    ]);
   }
 
   try {
     if (value.intent === "link" || value.intent === "notification-connect") {
       const sensei = await getActiveSensei(env, request, ctx);
       if (!sensei || sensei.id !== value.userId) {
-        return redirectWithCookies(errorLocation(value.intent, "signin_required"), [
+        return redirectWithCookies(inLanguage(errorLocation(value.intent, "signin_required")), [
           await storage.commitSession(session),
         ]);
       }
@@ -210,9 +221,11 @@ export async function handleDiscordOAuthCallback(
     if (value.intent === "link") {
       const result = await linkAuthIdentity(env, value.userId as number, "discord", discordUserId, { ctx });
       if (!result.ok) {
-        return redirectWithCookies(errorLocation("link", "identity_in_use"), [await storage.commitSession(session)]);
+        return redirectWithCookies(inLanguage(errorLocation("link", "identity_in_use")), [
+          await storage.commitSession(session),
+        ]);
       }
-      return redirectWithCookies("/edit?discord_auth=linked#connected-services", [
+      return redirectWithCookies(inLanguage("/edit?discord_auth=linked#connected-services"), [
         await storage.commitSession(session),
       ]);
     }
@@ -220,7 +233,7 @@ export async function handleDiscordOAuthCallback(
     if (value.intent === "notification-connect") {
       const connection = await upsertPendingDiscordConnection(env, value.userId as number, discordUserId, { ctx });
       queueDiscordConnectionVerification(env, connection, ctx);
-      return redirectWithCookies("/notifications?discord_notice=pending", [
+      return redirectWithCookies(inLanguage("/notifications?discord_notice=pending"), [
         await storage.commitSession(session),
       ]);
     }
@@ -228,22 +241,24 @@ export async function handleDiscordOAuthCallback(
     const resolution = await resolveProviderAuthentication(env, "discord", discordUserId, ctx);
     if (resolution.kind === "authenticated") {
       setSignedInSession(session, resolution.sensei);
-      return redirectWithCookies(redirectTo(request) ?? `/@${resolution.sensei.username}`, [
+      return redirectWithCookies(redirectTo(request) ?? inLanguage(`/@${resolution.sensei.username}`), [
         await storage.commitSession(session),
       ]);
     }
 
     setPendingRegistrationSession(session, resolution.registration.uid);
-    return redirectWithCookies("/register", [await storage.commitSession(session)]);
+    return redirectWithCookies(inLanguage("/register"), [await storage.commitSession(session)]);
   } catch (error) {
     if (
       error instanceof DiscordIdentityAlreadyLinkedError ||
       (error instanceof Error && error.name === "DiscordOwnershipConflictError")
     ) {
-      return redirectWithCookies(errorLocation(value.intent, "identity_in_use"), [
+      return redirectWithCookies(inLanguage(errorLocation(value.intent, "identity_in_use")), [
         await storage.commitSession(session),
       ]);
     }
-    return redirectWithCookies(errorLocation(value.intent, "failed"), [await storage.commitSession(session)]);
+    return redirectWithCookies(inLanguage(errorLocation(value.intent, "failed")), [
+      await storage.commitSession(session),
+    ]);
   }
 }

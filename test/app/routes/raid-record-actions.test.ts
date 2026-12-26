@@ -375,7 +375,7 @@ describe("raid record form action", () => {
       status: 409,
       body: { ok: false, error: { field: "season", message: "이 시즌에는 이미 기록이 있어요." } },
     });
-    mockCreate.mockRejectedValueOnce(new InvalidRaidRecordError("점수를 확인해 주세요."));
+    mockCreate.mockRejectedValueOnce(new InvalidRaidRecordError("점수를 확인해 주세요.", "Check the score."));
     await expect(submit(saveBody())).resolves.toEqual({
       status: 400,
       body: { ok: false, error: { field: "form", message: "점수를 확인해 주세요." } },

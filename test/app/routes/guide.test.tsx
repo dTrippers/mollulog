@@ -20,7 +20,7 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import GuideLayout, { loader } from "~/routes/guide";
 import GuidePage, { meta } from "~/routes/guide._index";
 import { GUIDE_STAGES, getGuideStages } from "~/routes/guide._components/guide-content";
-import { RECRUITMENT_GUIDE_QUESTIONS } from "~/routes/guide._components/recruitment-guide-content";
+import { getRecruitmentGuideQuestions } from "~/routes/guide._components/recruitment-guide-content";
 
 const mockUseLoaderData = useLoaderData as unknown as jest.Mock;
 const mockGetActiveSensei = getActiveSensei as unknown as jest.Mock<(...args: unknown[]) => Promise<unknown>>;
@@ -131,7 +131,7 @@ describe("guide loader", () => {
 
 describe("GuidePage", () => {
   it("names the game in the search title and description", () => {
-    const tags = meta({ location: { pathname: "/guide" } } as Parameters<typeof meta>[0]);
+    const tags = meta({ location: { pathname: "/guide" }, matches: [] } as unknown as Parameters<typeof meta>[0]);
 
     expect(tags).toContainEqual({ title: "블루 아카이브 가이드 | 몰루로그" });
     expect(tags).toContainEqual({ name: "description", content: expect.stringContaining("블루 아카이브") });
@@ -146,7 +146,7 @@ describe("GuidePage", () => {
     const [topicLink, ...links] = within(topic).getAllByRole("link");
     expect(within(topicLink).getByRole("heading", { level: 3, name: "모집" })).not.toBeNull();
     expect(topicLink.getAttribute("href")).toBe("/guide/recruitment");
-    expect(links.map((link) => link.textContent)).toEqual(RECRUITMENT_GUIDE_QUESTIONS.map(({ title }) => title));
+    expect(links.map((link) => link.textContent)).toEqual(getRecruitmentGuideQuestions().map(({ title }) => title));
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/guide/recruitment#types",
       "/guide/recruitment#rate",

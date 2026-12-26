@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { composeEnglishContentName } from "~/domain/english-content-name";
 import { fetchRouteCached } from "~/lib/cache";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { getAllCoupons } from "~/models/coupon";
 import { getNavigationMenuBadges } from "~/models/navigation-menu-badges";
 import { getPersonalNavigationState } from "~/models/personal-navigation";
 import { getLatestPostTime } from "~/models/post";
-import { getAllRaidSchedules } from "~/models/raid";
+import { getAllRaidSchedules, getEnglishRaidBossNames } from "~/models/raid";
+import { getEnglishEventNamer } from "~/models/timeline-content-names";
 import { getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 import { getNavigationBarContents } from "~/views/navigation";
 import { getNavigationNowEventCandidates, getNavigationNowRaidCandidates } from "~/views/navigation-now";
@@ -25,11 +27,12 @@ jest.mock("~/views/navigation-now", () => ({
 jest.mock("~/models/coupon", () => ({ getAllCoupons: jest.fn() }));
 jest.mock("~/models/personal-navigation", () => ({ getPersonalNavigationState: jest.fn() }));
 jest.mock("~/models/post", () => ({ getLatestPostTime: jest.fn() }));
-jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn() }));
+jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn(), getEnglishRaidBossNames: jest.fn() }));
 jest.mock("~/models/navigation-menu-badges", () => ({ getNavigationMenuBadges: jest.fn() }));
 jest.mock("~/models/timeline-dates.server", () => ({
   getTimelineContentsByContentTypes: jest.fn(),
 }));
+jest.mock("~/models/timeline-content-names", () => ({ getEnglishEventNamer: jest.fn() }));
 jest.mock("~/models/timeline-content.server", () => ({
   // No raid row has a forecast season, so the Korean-server season list is BAQL's gl list.
   getAllRaidRows: jest.fn(async () => []),
@@ -47,6 +50,7 @@ const mockedGetPersonalNavigationState = getPersonalNavigationState as jest.Mock
 const mockedGetNavigationMenuBadges = getNavigationMenuBadges as jest.MockedFunction<typeof getNavigationMenuBadges>;
 const mockedGetLatestPostTime = getLatestPostTime as jest.MockedFunction<typeof getLatestPostTime>;
 const mockedGetAllRaidSchedules = getAllRaidSchedules as jest.MockedFunction<typeof getAllRaidSchedules>;
+const mockedGetEnglishRaidBossNames = getEnglishRaidBossNames as jest.MockedFunction<typeof getEnglishRaidBossNames>;
 const mockedGetAllCoupons = getAllCoupons as jest.MockedFunction<typeof getAllCoupons>;
 const mockedGetTimelineContents = getTimelineContentsByContentTypes as jest.MockedFunction<
   typeof getTimelineContentsByContentTypes
@@ -76,6 +80,7 @@ beforeEach(() => {
   mockedGetTimelineContents.mockResolvedValue([]);
   mockedNowEvents.mockResolvedValue([]);
   mockedNowRaids.mockResolvedValue([]);
+  mockedGetEnglishRaidBossNames.mockResolvedValue([]);
 });
 
 describe("navigation now card", () => {
@@ -112,6 +117,45 @@ describe("navigation now card", () => {
     }
   });
 
+  it("names the raid boss in English for an English page only, and fails the raid part when the names fail", async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date("2026-12-22T03:00:00.000Z"));
+      mockedNowRaids.mockResolvedValue([
+        {
+          uid: "r1",
+          raidType: "total_assault",
+          seasonIndex: 89,
+          bossUid: "boss",
+          bossName: "보스",
+          startAt: "2026-12-20T03:00:00.000Z",
+          endAt: "2026-12-27T03:00:00.000Z",
+        },
+      ]);
+      mockedGetEnglishRaidBossNames.mockResolvedValue([{ uid: "boss", name: "Boss", japaneseName: null }]);
+
+      const korean = await getNavigationBarContents(env, false, undefined, ctx);
+      expect(korean.nowCard.raid).toMatchObject({ data: { bossName: "보스" } });
+      expect(korean.nowCard.raid).not.toHaveProperty("data.englishBossName");
+      expect(mockedGetEnglishRaidBossNames).not.toHaveBeenCalled();
+
+      const english = await getNavigationBarContents(env, false, undefined, ctx, env, "en");
+      expect(english.nowCard.raid).toMatchObject({ data: { bossName: "보스", englishBossName: "Boss" } });
+
+      const error = new Error("names unavailable");
+      mockedGetEnglishRaidBossNames.mockRejectedValue(error);
+      const failed = await getNavigationBarContents(env, false, undefined, ctx, env, "en");
+      expect(failed.nowCard.raid).toEqual({ status: "error" });
+      expect(failed.nowCard.event).toEqual({ status: "success", data: null });
+      expect(mockedCaptureServerError).toHaveBeenCalledWith(error, {
+        view: "navigation_now_card",
+        part: "raid",
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("reports a failed source as a failure of its own part and keeps the rest of the navigation", async () => {
     const error = new Error("timeline unavailable");
     mockedNowEvents.mockRejectedValue(error);
@@ -123,6 +167,58 @@ describe("navigation now card", () => {
     expect(contents.hasUnconsumedCoupons).toBe(true);
     expect(logger.error).toHaveBeenCalledWith("Failed to load navigation now card", error, { part: "event" });
     expect(mockedCaptureServerError).toHaveBeenCalledWith(error, { view: "navigation_now_card", part: "event" });
+  });
+});
+
+describe("navigation now card on an English page", () => {
+  const event = {
+    uid: "e1",
+    contentType: "event",
+    contentUid: "700",
+    runType: "first",
+    name: "여름의 약속",
+    nameI18n: { ko: "여름의 약속" },
+    imageUrl: null,
+    imageBlurhash: null,
+    startAt: "2000-01-01T00:00:00.000Z",
+    endAt: "2999-01-01T00:00:00.000Z",
+  };
+  const mockedNamer = getEnglishEventNamer as jest.MockedFunction<typeof getEnglishEventNamer>;
+  const readEnglish = () => getNavigationBarContents(env, false, 1, ctx, env, "en");
+
+  beforeEach(() => {
+    mockedNowEvents.mockResolvedValue([event] as never);
+  });
+
+  it("fails the event part, not the Korean name, when the English names cannot be read", async () => {
+    const error = new Error("names unavailable");
+    mockedNamer.mockRejectedValue(error);
+
+    const contents = await readEnglish();
+
+    expect(contents.nowCard.event).toEqual({ status: "error" });
+    expect(contents.nowCard.raid).toEqual({ status: "success", data: null });
+    expect(contents.hasUnconsumedCoupons).toBe(true);
+    expect(mockedCaptureServerError).toHaveBeenCalledWith(error, { view: "navigation_now_card", part: "event" });
+  });
+
+  it("shows an event without an English or Japanese name as unnamed", async () => {
+    mockedNamer.mockResolvedValue((row) =>
+      composeEnglishContentName(row, {
+        events: new Map(),
+        miniEvents: new Map(),
+        miniStories: new Map(),
+        mainStoryParts: new Map(),
+        campaigns: new Map(),
+        drills: new Map(),
+        raidBosses: new Map(),
+        raidScheduleBosses: new Map(),
+      }),
+    );
+
+    const contents = await readEnglish();
+
+    expect(contents.nowCard.event).toMatchObject({ status: "success", data: { englishName: "Name unavailable" } });
   });
 });
 

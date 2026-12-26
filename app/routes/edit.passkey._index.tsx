@@ -8,7 +8,10 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { getV2LinkTransitionProps } from "~/components/v2/layout";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button } from "~/components/v2/primitives/Button";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages } from "~/messages/account/passkey-list";
 import { getPasskeysBySensei } from "~/models/passkey";
 
 export const loader = async ({ context, request }: LoaderFunctionArgs) => {
@@ -23,6 +26,7 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
 export default function EditPasskeyIndex() {
   const { passkeys } = useLoaderData<typeof loader>();
   const revalidator = useRevalidator();
+  const text = messages[useSiteLanguage()];
 
   const [error, setError] = useState<string | null>(null);
 
@@ -32,7 +36,7 @@ export default function EditPasskeyIndex() {
       const creationOptions = await fetch("/auth/passkey/register");
       const creationOptionsBody = await creationOptions.json<unknown>();
       if (!creationOptions.ok) {
-        setError("Passkey를 추가하는 중 오류가 발생했어요.");
+        setError(text.addFailed);
         return;
       }
       const creationResponse = await startRegistration({
@@ -46,19 +50,19 @@ export default function EditPasskeyIndex() {
       });
 
       if (!creationResult.ok) {
-        setError("Passkey를 추가하는 중 오류가 발생했어요.");
+        setError(text.addFailed);
         return;
       }
 
       const registrationResult = await creationResult.json<{ error?: unknown }>();
       if (registrationResult.error) {
-        setError("Passkey를 추가하는 중 오류가 발생했어요.");
+        setError(text.addFailed);
         return;
       }
 
       revalidator.revalidate();
     } catch {
-      setError("Passkey를 추가하는 중 오류가 발생했어요.");
+      setError(text.addFailed);
     }
   };
 
@@ -75,9 +79,11 @@ export default function EditPasskeyIndex() {
                   className={`${v2FocusRing} flex min-h-v2-row-min items-center gap-3 px-v2-block-p py-3 text-sm hover:bg-v2-hover v2-interaction-transition`}
                   {...getV2LinkTransitionProps("forward")}
                 >
-                  <span className="min-w-0 flex-1 truncate font-medium text-v2-fg">{passkey.memo}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium text-v2-fg">
+                    <ForeignText>{passkey.memo}</ForeignText>
+                  </span>
                   <span className="shrink-0 text-v2-fg-secondary tabular-nums">
-                    {daysDiff === 0 ? "오늘" : `${daysDiff}일 전`}
+                    {daysDiff === 0 ? text.today : text.daysAgo({ days: daysDiff })}
                   </span>
                   <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
                 </Link>
@@ -88,7 +94,7 @@ export default function EditPasskeyIndex() {
       ) : null}
       <div className="flex flex-col items-start gap-v2-block-gap">
         <Button type="button" variant="primary" onClick={addPasskey}>
-          Passkey 추가
+          {text.add}
         </Button>
         {error ? <StatusNotice tone="danger">{error}</StatusNotice> : null}
       </div>

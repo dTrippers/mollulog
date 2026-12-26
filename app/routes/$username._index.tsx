@@ -3,15 +3,20 @@ import type { LoaderFunctionArgs, MetaFunction, ShouldRevalidateFunction } from 
 import { useLoaderData, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { type FeedPageData, InfiniteFeed } from "~/components/v2/features/feed/InfiniteFeed";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { hasAccountLabel } from "~/domain/account-label";
 import { getLogger } from "~/lib/observability.server";
-import { socialMeta } from "~/lib/seo";
+import { metaSiteLanguage, socialMeta } from "~/lib/seo";
+import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { messages as profileMessages } from "~/messages/profile/profile";
 import { getCommunityFeedPage } from "~/models/community.server";
 import { isCommunityEngagementActionResult } from "~/models/community-engagement";
+import { createEnglishNameReader } from "~/models/english-content-namer";
 import { getRecruitedStudents } from "~/models/recruited-student";
 import { getAllStudents } from "~/models/student";
 import { COMMUNITY_FEED_PAGE_SIZE, COMMUNITY_VISIBLE_POST_TYPES } from "~/views/community";
 import { enrichCommunityFeedPosts } from "~/views/community.server";
+import { toEnglishHomeFeedPosts } from "~/views/home-english";
 import { getRecruitmentRecordSummary } from "~/views/recruitment-record-summary.server";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { useUserLayout } from "./$username._components/user-layout";
@@ -20,6 +25,7 @@ import {
   ProfileRecordSummary,
   type ProfileRecordSummaryData,
 } from "./$username._index._components/ProfileRecordSummary";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
 function parsePage(request: Request) {
   const url = new URL(request.url);
@@ -33,7 +39,7 @@ async function loadFeed(
   env: Env,
   ctx: ExecutionContext,
   logger: ReturnType<typeof getLogger>,
-  options: { currentUserId: number | undefined; authorUserId: number; page: number },
+  options: { currentUserId: number | undefined; authorUserId: number; page: number; language: SiteLanguage },
 ): Promise<FeedPageData> {
   const signedIn = options.currentUserId !== undefined;
   try {
@@ -46,13 +52,23 @@ async function loadFeed(
       ctx,
     });
     const enriched = await enrichCommunityFeedPosts(env, feedPage.items, { ctx, currentUserId: options.currentUserId });
+    // An English page shows the names of the game in English. The posts themselves stay as written.
+    let namesUnavailable = false;
+    const english =
+      options.language === "en"
+        ? await toEnglishHomeFeedPosts(env, enriched.posts, createEnglishNameReader(env), ctx, (error) => {
+            namesUnavailable = true;
+            logger.error("Profile feed names failed to load", error);
+          })
+        : null;
     return {
       page: feedPage.page,
       totalPages: feedPage.totalPages,
       signedIn,
-      studentsByUid: enriched.studentsByUid,
-      posts: enriched.posts,
+      studentsByUid: english ? {} : enriched.studentsByUid,
+      posts: english ?? enriched.posts,
       failed: false,
+      ...(namesUnavailable ? { namesUnavailable } : {}),
     };
   } catch (error) {
     logger.error("Profile feed failed to load", error);
@@ -78,12 +94,13 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const currentUser = await getActiveSensei(env, request, ctx);
   const sensei = await getRouteSensei(env, params, currentUser?.id, { ctx });
   const page = parsePage(request);
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
   const logger = getLogger(env, ctx, { route: "$username._index" });
 
   const [recruitedStudents, allReleasedStudents, feed, records] = await Promise.all([
     getRecruitedStudents(env, sensei.id),
     getAllStudents(env),
-    loadFeed(env, ctx, logger, { currentUserId: currentUser?.id, authorUserId: sensei.id, page }),
+    loadFeed(env, ctx, logger, { currentUserId: currentUser?.id, authorUserId: sensei.id, page, language }),
     loadRecordSummary(env, logger, sensei.id),
   ]);
 
@@ -112,13 +129,15 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({ actionResult, defau
   return defaultShouldRevalidate;
 };
 
-export const meta: MetaFunction = ({ params, location }) => {
-  const title = `${params.username || ""} - 프로필 | 몰루로그`.trim();
-  const description = `${params.username} 선생님의 프로필과 최근 활동을 확인해보세요.`;
+export const meta: MetaFunction = ({ params, location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const t = profileMessages[language];
+  const title = t.metaTitle({ username: params.username || "" });
+  const description = t.metaDescription({ username: params.username ?? "" });
   return [
     { title },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
   ];
 };
 
@@ -127,6 +146,7 @@ export default function UserIndex() {
     useLoaderData<typeof loader>();
   const { username } = useUserLayout();
   const [searchParams] = useSearchParams();
+  const t = profileMessages[useSiteLanguage()];
   const getPageUrl = useCallback(
     (nextPage: number) => {
       const nextSearchParams = new URLSearchParams(searchParams);
@@ -150,9 +170,15 @@ export default function UserIndex() {
       />
       <section aria-labelledby="profile-feed" className="flex flex-col gap-v2-block-gap">
         <h2 id="profile-feed" className="text-base font-bold text-v2-fg">
-          작성한 글
+          {t.posts}
         </h2>
-        <InfiniteFeed {...feed} emptyText="아직 작성한 글이 없어요" resetKey={username} getPageUrl={getPageUrl} />
+        <InfiniteFeed
+          {...feed}
+          emptyText={t.noPosts}
+          resetKey={username}
+          getPageUrl={getPageUrl}
+          namesNotice={<NamesUnavailableNotice />}
+        />
       </section>
     </div>
   );

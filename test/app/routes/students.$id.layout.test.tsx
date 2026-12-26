@@ -1,10 +1,10 @@
 /** @jest-environment jsdom */
 import "../components/v2/layout/layout-test-polyfills";
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "@jest/globals";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { installLayoutTestEnv } from "../components/v2/layout/layout-test-env";
-import StudentDetailPage, { loader } from "~/routes/students.$id";
+import StudentDetailPage, { type loader, shouldRevalidate } from "~/routes/students.$id";
 
 const student = {
   uid: "student-a",
@@ -62,4 +62,33 @@ describe("student detail layout", () => {
       expect(headings[1].closest(".v2-aside")).toBeTruthy();
     },
   );
+
+  it("reads the English texts again when an English tab is opened from the Korean reviews, and only then", async () => {
+    const read = jest.fn(() => null);
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/students/:id",
+          loader: read,
+          shouldRevalidate,
+          children: [
+            { index: true, element: null },
+            { path: "statistics", element: null },
+            { path: "gradings", element: null },
+          ],
+        },
+      ],
+      { basename: "/en", initialEntries: ["/en/students/student-a/gradings"] },
+    );
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(router.state.initialized).toBe(true));
+    expect(read).toHaveBeenCalledTimes(1);
+
+    await act(() => router.navigate("/students/student-a"));
+    expect(router.state.location.pathname).toBe("/en/students/student-a");
+    expect(read).toHaveBeenCalledTimes(2);
+    await act(() => router.navigate("/students/student-a/statistics"));
+    await act(() => router.navigate("/students/student-a/gradings"));
+    expect(read).toHaveBeenCalledTimes(2);
+  });
 });

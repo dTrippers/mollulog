@@ -25,6 +25,11 @@ import {
   getWeaponExpBonusFamily,
   type WeaponExpByBonusFamily,
 } from "~/domain/growth-material-exp";
+import {
+  buildSkillStepMaterials,
+  type SkillStepKey,
+  type SkillStepMaterial,
+} from "~/domain/student-skill-growth";
 import { graphql } from "~/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, cacheQuery, fetchLazySourceCachedBatch, SOURCE_CRON_REFRESH_TTL } from "~/lib/cache";
@@ -330,14 +335,9 @@ function applyResourceMetadata(
   items: Map<string, GrowthResourceItem>,
   metadataMap: Awaited<ReturnType<typeof getItemCatalogResourceMap>>,
 ) {
-  const metadataBySourceKey = new Map(
-    Object.values(metadataMap).map((resource) => [`${resource.type}:${resource.uid}`, resource]),
-  );
+  const findMetadata = createResourceMetadataLookup(metadataMap);
   for (const item of items.values()) {
-    const directMetadata = metadataMap[item.uid];
-    const metadata =
-      (directMetadata && directMetadata.type === item.type ? directMetadata : undefined) ??
-      metadataBySourceKey.get(`${item.type}:${item.uid}`);
+    const metadata = findMetadata(item);
     if (!metadata) {
       continue;
     }
@@ -348,4 +348,38 @@ function applyResourceMetadata(
     item.category = metadata.category ?? null;
     item.subCategory = metadata.subCategory ?? null;
   }
+}
+
+/** Finds a growth item's catalog entry by its uid and resource type. */
+function createResourceMetadataLookup(metadataMap: Awaited<ReturnType<typeof getItemCatalogResourceMap>>) {
+  const metadataBySourceKey = new Map(
+    Object.values(metadataMap).map((resource) => [`${resource.type}:${resource.uid}`, resource]),
+  );
+  return (item: Pick<GrowthResourceItem, "uid" | "type">) => {
+    const directMetadata = metadataMap[item.uid];
+    return (
+      (directMetadata && directMetadata.type === item.type ? directMetadata : undefined) ??
+      metadataBySourceKey.get(`${item.type}:${item.uid}`)
+    );
+  };
+}
+
+/**
+ * The materials of each skill level-up of one student, named from the item catalog, for the student page. Throws when
+ * the cost table or the catalog cannot be read, so the caller shows a failed read.
+ */
+export async function getStudentSkillStepMaterials(
+  env: Env,
+  studentUid: string,
+  exSkillMaxLevel: number | null,
+): Promise<Partial<Record<SkillStepKey, SkillStepMaterial[]>>> {
+  const [skillCosts, metadataMap] = await Promise.all([
+    getStudentSkillCosts(env, [studentUid], false, new Set(exSkillMaxLevel === EX_SKILL_MAX_LEVEL ? [studentUid] : [])),
+    getItemCatalogResourceMap(env),
+  ]);
+  const skillCost = skillCosts.get(studentUid);
+  if (!skillCost) {
+    throw new Error("skill cost read returned no student");
+  }
+  return buildSkillStepMaterials(skillCost, createResourceMetadataLookup(metadataMap));
 }

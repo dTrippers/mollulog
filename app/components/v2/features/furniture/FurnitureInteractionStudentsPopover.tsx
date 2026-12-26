@@ -11,15 +11,18 @@ import {
   useRef,
   useState,
 } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/furniture/furniture-interaction-students-popover";
 import { v2FocusRing } from "../../layout/styles";
 import { Popover } from "../../primitives/Popover";
-import { splitVisibleStudentName } from "../students/split-student-name";
 import { StudentThumb } from "../students/StudentThumb";
+import { splitVisibleStudentName } from "../students/split-student-name";
 
 export type FurnitureInteractionStudent = {
   uid: string;
-  name: string;
+  name: GameText | null;
 };
 
 type OpenReason = "hover" | "focus" | "click" | null;
@@ -62,6 +65,7 @@ export default function FurnitureInteractionStudentsPopover({
   students,
   children,
 }: FurnitureInteractionStudentsPopoverProps) {
+  const t = messages[useSiteLanguage()];
   const id = useId();
   const group = useContext(PopoverGroupContext);
   const [localOpen, setLocalOpen] = useState(false);
@@ -187,7 +191,7 @@ export default function FurnitureInteractionStudentsPopover({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`${furnitureName} 상호작용 학생 ${students.length}명 보기`}
+        aria-label={t.show({ furnitureName, count: students.length })}
         className={cn(
           "block cursor-pointer rounded-md [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 v2-interaction-transition",
           v2FocusRing,
@@ -229,7 +233,7 @@ export default function FurnitureInteractionStudentsPopover({
       </button>
       <Popover
         open={open}
-        label="상호작용 학생"
+        label={t.heading}
         onClose={handleClose}
         returnFocusRef={buttonRef}
         autoFocus={reason === "click"}
@@ -241,16 +245,19 @@ export default function FurnitureInteractionStudentsPopover({
         }}
         className="w-max max-w-[calc(100vw-1rem)] px-3 pt-2.5 pb-3"
       >
-        <p className="mb-2 text-xs font-medium text-v2-fg-secondary">상호작용 학생</p>
+        <p className="mb-2 text-xs font-medium text-v2-fg-secondary">{t.heading}</p>
         <div className="flex flex-wrap gap-2">
           {students.map((student) => {
-            const { name, variant } = splitVisibleStudentName(student.name);
+            const { name, variant } = splitVisibleStudentName(
+              student.name === null ? t.nameUnavailable : gameTextValue(student.name),
+            );
             return (
               <StudentThumb
                 key={student.uid}
                 studentUid={student.uid}
                 name={name}
                 variant={variant}
+                nameLanguage={gameTextLang(student.name)}
                 headerPortrait
                 captionPlacement="overlay"
                 showRecruitmentLabel={false}

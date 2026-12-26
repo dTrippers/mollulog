@@ -1,3 +1,5 @@
+import { useAddressLanguage } from "~/contexts/SiteLanguageContext";
+import { localizeSiteLinks } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 
 // Visual size follows the markdown level: `#` and `##` read as the section size, `###` and deeper as the body-strong size.
@@ -49,8 +51,9 @@ export type MarkdownContentProps = {
 };
 
 export function MarkdownContent({ html, headingLevel }: MarkdownContentProps) {
+  const content = localizeSiteLinks(shiftHeadings(html, headingLevel), useAddressLanguage());
   return (
     // biome-ignore lint/security/noDangerouslySetInnerHtml: rendered markdown is sanitized before injection
-    <div className={contentClassName} dangerouslySetInnerHTML={{ __html: shiftHeadings(html, headingLevel) }} />
+    <div className={contentClassName} dangerouslySetInnerHTML={{ __html: content }} />
   );
 }

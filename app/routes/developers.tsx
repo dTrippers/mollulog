@@ -15,36 +15,47 @@ import {
   V2Page,
 } from "~/components/v2/layout";
 import type { ScreenTabItem } from "~/components/v2/layout";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { SiteLanguage } from "~/lib/site-language";
+import { messages as developerNavigationMessages } from "~/messages/developers/developer-navigation";
 import { getSenseiById } from "~/models/sensei";
 import { ApiDocsAsideToc } from "./developers._components/ApiDocsToc";
 
-const developerScreens = (canManageApplications: boolean) => [
-  { key: "intro", text: "소개", Icon: CodeBracketIcon, path: "/developers" },
-  { key: "docs", text: "API 문서", Icon: BookOpenIcon, path: "/developers/docs" },
-  { key: "keys", text: "API 키", Icon: KeyIcon, path: "/developers/keys" },
-  {
-    key: "applications",
-    text: "애플리케이션",
-    Icon: Squares2X2Icon,
-    path: "/developers/applications",
-    disabled: !canManageApplications,
-    label: canManageApplications ? undefined : "준비중",
-  },
-];
+const developerScreens = (canManageApplications: boolean, language: SiteLanguage) => {
+  const t = developerNavigationMessages[language];
+  return [
+    { key: "intro", text: t.intro, Icon: CodeBracketIcon, path: "/developers" },
+    { key: "docs", text: t.docs, Icon: BookOpenIcon, path: "/developers/docs" },
+    { key: "keys", text: t.keys, Icon: KeyIcon, path: "/developers/keys" },
+    {
+      key: "applications",
+      text: t.applications,
+      Icon: Squares2X2Icon,
+      path: "/developers/applications",
+      disabled: !canManageApplications,
+      label: canManageApplications ? undefined : t.comingSoon,
+    },
+  ];
+};
 
-const historyLink = {
-  key: "history",
-  title: "데이터 변경 이력",
-  shortTitle: "변경 이력",
-  description: "API로 변경한 데이터 내역",
-  Icon: ClockIcon,
-  to: "/data-history?filter=api",
+const historyLinkFor = (language: SiteLanguage) => {
+  const t = developerNavigationMessages[language];
+  return {
+    key: "history",
+    title: t.historyTitle,
+    shortTitle: t.historyShortTitle,
+    description: t.historyDescription,
+    Icon: ClockIcon,
+    to: "/data-history?filter=api",
+  };
 };
 
 export default function DevelopersLayout() {
   const location = useLocation();
   const { canManageApplications } = useLoaderData<typeof loader>();
-  const items: ScreenTabItem[] = developerScreens(canManageApplications).map(({ path, ...screen }) => ({
+  const language = useSiteLanguage();
+  const historyLink = historyLinkFor(language);
+  const items: ScreenTabItem[] = developerScreens(canManageApplications, language).map(({ path, ...screen }) => ({
     ...screen,
     active: path === "/developers" ? location.pathname === path : location.pathname.startsWith(path),
     ...(screen.disabled ? {} : { link: path }),

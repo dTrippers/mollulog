@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as screenNavigationMessages } from "~/messages/layout/screen-navigation";
 import { PageToolbar } from "./PageToolbar";
 import { ScreenTabs } from "./ScreenTabs";
 import { useScreenNavigationFocus } from "./screen-navigation-focus";
@@ -10,13 +12,14 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 
 export function ScreenNavigation({ items }: { items: ScreenTabItem[] }) {
   const focus = useScreenNavigationFocus();
+  const { label } = screenNavigationMessages[useSiteLanguage()];
   if (!focus) {
     throw new Error("ScreenNavigation must render inside ScreenNavigationFocusScope.");
   }
   return (
     <nav
       ref={(element) => focus.registerNavigation("vertical", element)}
-      aria-label="화면 탐색"
+      aria-label={label}
       className="flex flex-col gap-v2-list-gap rounded-lg bg-v2-surface p-2"
       onBlurCapture={focus.onNavigationBlur}
       onFocusCapture={(event) => focus.onNavigationFocus("vertical", event)}

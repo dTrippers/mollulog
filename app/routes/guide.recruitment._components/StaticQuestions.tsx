@@ -2,18 +2,42 @@ import { ArrowDownIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import type { ReactNode } from "react";
 import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { StudentThumbList } from "~/components/v2/features/students/StudentThumbList";
+import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   GUIDE_CARRY_OVER_EXAMPLE_DATE,
-  GUIDE_CARRY_OVER_ROWS,
   GUIDE_MILEAGE_TICKET_THRESHOLDS,
   GUIDE_STACK_PICKUP_GUARANTEE,
   GUIDE_STACK_STAR3_GUARANTEE,
   type GuideCarryOverRow,
   type GuideCarryOverStudent,
+  getGuideCarryOverRows,
   getGuideCarryOverStack,
 } from "~/domain/recruitment-guide";
+import { type GameText, type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/guide/static-questions";
 import { GuideQuestion, guidePanelClassName, guideProseClassName } from "./GuideQuestion";
+
+function useMessages() {
+  return messages[useSiteLanguage()];
+}
+
+/** The example's students by uid in the page's language; null on the Korean page, which shows the recorded names. */
+export type GuideStudentNames = Record<string, GameText | null> | null;
+
+type ShownStudentName = { name: string; variant: string | null; nameLanguage?: GameTextLanguage };
+
+function shownStudentName(
+  student: GuideCarryOverStudent,
+  names: GuideStudentNames,
+  unavailable: string,
+): ShownStudentName {
+  if (!names) return { name: student.name, variant: student.variant };
+  const name = names[student.uid];
+  if (!name) return { name: unavailable, variant: null };
+  return { ...splitVisibleStudentName(gameTextValue(name)), nameLanguage: gameTextLang(name) };
+}
 
 const subheadingClassName = "mt-6 text-[0.9375rem] leading-snug font-semibold text-v2-fg";
 
@@ -39,50 +63,18 @@ function TermList({ rows }: { rows: readonly { term: string; gameTerm?: string; 
 
 // Text only: the kinds of recruitment and the terms that go with them.
 export function TypesQuestion({ id, title }: { id: string; title: string }) {
+  const t = useMessages();
   return (
     <GuideQuestion id={id} title={title}>
-      <p className={guideProseClassName}>
-        모집은 크게 픽업이 끝난 뒤 픽업 학생을 어디에서 모집할 수 있는지에 따라 통상, 한정, 페스로 나뉩니다. 통상과
-        한정은 커뮤니티에서 많이 쓰는 이름이고, 게임에서는 픽업 모집과 특별 픽업 모집이라고 합니다.
-      </p>
-      <TermList
-        rows={[
-          {
-            term: "통상",
-            gameTerm: "픽업 모집",
-            description: "픽업이 끝난 뒤에도 다른 모집에서 낮은 확률로 나옵니다.",
-          },
-          {
-            term: "한정",
-            gameTerm: "특별 픽업 모집",
-            description: "해당 학생의 픽업 기간에만 나옵니다. 기간이 끝나면 복각을 기다려야 합니다.",
-          },
-          { term: "페스", gameTerm: "페스 모집", description: "페스 모집에서만 나옵니다." },
-        ]}
-      />
-      <h3 className={subheadingClassName}>학생을 골라서 모집하는 경우</h3>
+      <p className={guideProseClassName}>{t.typesIntro}</p>
+      <TermList rows={[t.types.standard, t.types.limited, t.types.fest]} />
+      <h3 className={subheadingClassName}>{t.choiceHeading}</h3>
       <p className="mt-1 max-w-prose text-[0.9375rem] leading-relaxed break-keep text-v2-fg-secondary">
-        목록에서 원하는 학생 한 명을 골라 픽업으로 지정합니다.
+        {t.choiceIntro}
       </p>
-      <TermList
-        rows={[
-          {
-            term: "아카이브",
-            description:
-              "대상 학생은 이후 다른 모집에 나오지 않습니다. 스택 대신 아카이브 포인트가 쌓이고, 포인트는 사라지지 않습니다.",
-          },
-          {
-            term: "리콜렉트",
-            description: "지난 페스 학생이 대상입니다. 이후 페스 모집에는 나오지 않습니다. 특별 스택이 쌓입니다.",
-          },
-          {
-            term: "앙코르",
-            description: "지난 한정 학생이 대상입니다. 이후 별도의 한정 픽업이 열리지 않습니다. 특별 스택이 쌓입니다.",
-          },
-        ]}
-      />
+      <TermList rows={[t.choices.archive, t.choices.recollect, t.choices.encore]} />
       <p className="mt-4 max-w-prose text-[0.8125rem] leading-normal break-keep text-v2-fg-tertiary">
-        리콜렉트와 앙코르의 특별 스택은 일본 서버를 기준으로 한 예상입니다. 한국 서버의 공식 안내는 아직 없습니다.
+        {t.specialStackNote}
       </p>
     </GuideQuestion>
   );
@@ -90,38 +82,30 @@ export function TypesQuestion({ id, title }: { id: string; title: string }) {
 
 // Text only: what a stack and mileage are, side by side. The thresholds are the ones the simulator and the planner use.
 export function StackMileageQuestion({ id, title, footer }: { id: string; title: string; footer: ReactNode }) {
+  const t = useMessages();
   const proseClassName = "mt-2 text-[0.9375rem] leading-relaxed break-keep text-v2-fg-secondary";
   return (
     <GuideQuestion id={id} title={title}>
-      <p className={guideProseClassName}>
-        스택은 픽업 학생이 나오지 않을 때마다, 마일리지는 모집할 때마다 1씩 쌓입니다. 쓰임과 사라지는 때도 다릅니다.
-      </p>
+      <p className={guideProseClassName}>{t.stackMileageIntro}</p>
       <div className="mt-4 grid gap-6 @min-[34rem]/guide:grid-cols-2 @min-[34rem]/guide:gap-8">
         <div>
-          <h3 className="text-[0.9375rem] leading-snug font-semibold text-v2-fg">스택</h3>
+          <h3 className="text-[0.9375rem] leading-snug font-semibold text-v2-fg">{t.stack}</h3>
           <p className={proseClassName}>
-            픽업 학생을 확정으로 얻기 위한 값입니다. {GUIDE_STACK_STAR3_GUARANTEE}이 되면 ★3 학생이 확정되고, 그 학생이
-            픽업 학생일 확률은 50%입니다. {GUIDE_STACK_PICKUP_GUARANTEE}이 되면 픽업 학생이 확정됩니다. 흔히{" "}
-            {GUIDE_STACK_PICKUP_GUARANTEE} 스택을 천장이라고 부릅니다.
+            {t.stackRules({ star3: GUIDE_STACK_STAR3_GUARANTEE, pickup: GUIDE_STACK_PICKUP_GUARANTEE })}
           </p>
-          <p className={proseClassName}>
-            픽업 학생이 나오면 0으로 돌아갑니다. 모집 기간이 끝나도 사라지지 않고 같은 종류의 다음 모집으로 이어집니다.
-          </p>
+          <p className={proseClassName}>{t.stackReset}</p>
         </div>
         <div>
-          <h3 className="text-[0.9375rem] leading-snug font-semibold text-v2-fg">마일리지</h3>
+          <h3 className="text-[0.9375rem] leading-snug font-semibold text-v2-fg">{t.mileage}</h3>
+          <p className={proseClassName}>{t.mileageRewards}</p>
           <p className={proseClassName}>
-            모집한 횟수에 따라 보상을 받는 값입니다. 10이 되면 첫 보상을 받고, 그 뒤로 20이 쌓일 때마다 엘리그마, 선물
-            상자, 상급 기술 노트 선택 상자, 10회 모집 티켓 등을 받습니다.
+            {t.mileageTickets({ thresholds: GUIDE_MILEAGE_TICKET_THRESHOLDS.join(", ") })}
           </p>
-          <p className={proseClassName}>
-            10회 모집 티켓은 마일리지가 {GUIDE_MILEAGE_TICKET_THRESHOLDS.join(", ")}이 될 때 1장씩 받습니다.
-          </p>
-          <p className={proseClassName}>픽업 학생이 나와도 계속 쌓입니다. 모집 기간이 끝나면 사라집니다.</p>
+          <p className={proseClassName}>{t.mileageReset}</p>
         </div>
       </div>
       <p className="mt-6 max-w-prose text-[0.9375rem] leading-relaxed break-keep text-v2-fg-secondary">
-        예를 들어 60번째 모집에서 픽업 학생이 처음 나오면 스택은 0이 되지만, 마일리지는 60 그대로입니다.
+        {t.stackMileageExample}
       </p>
       {footer}
     </GuideQuestion>
@@ -129,13 +113,23 @@ export function StackMileageQuestion({ id, title, footer }: { id: string; title:
 }
 
 function ExampleDate() {
+  const language = useSiteLanguage();
   const [year, month, day] = GUIDE_CARRY_OVER_EXAMPLE_DATE.split("-");
-  return <time dateTime={GUIDE_CARRY_OVER_EXAMPLE_DATE}>{`${year}/${month}/${day}`}</time>;
+  const text =
+    language === "en"
+      ? new Date(`${GUIDE_CARRY_OVER_EXAMPLE_DATE}T00:00:00Z`).toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          timeZone: "UTC",
+        })
+      : `${year}/${month}/${day}`;
+  return <time dateTime={GUIDE_CARRY_OVER_EXAMPLE_DATE}>{text}</time>;
 }
 
-function StudentName({ student }: { student: GuideCarryOverStudent }) {
+function StudentName({ student }: { student: ShownStudentName }) {
   return (
-    <span className="min-w-0 text-xs leading-tight font-medium text-v2-fg">
+    <span lang={student.nameLanguage} className="min-w-0 text-xs leading-tight font-medium text-v2-fg">
       {student.name}
       {student.variant ? (
         <span className="block text-[0.6875rem] font-normal text-v2-fg-tertiary">{student.variant}</span>
@@ -164,7 +158,8 @@ function FlowArrow({ tone }: { tone: { text: string; line: string } }) {
   );
 }
 
-function CarryOverRow({ row }: { row: GuideCarryOverRow }) {
+function CarryOverRow({ row, studentNames }: { row: GuideCarryOverRow; studentNames: GuideStudentNames }) {
+  const t = useMessages();
   const tone = ROW_TONE[row.id];
   return (
     <li className="grid justify-items-start gap-3 @min-[40rem]/guide:col-span-5 @min-[40rem]/guide:grid-cols-subgrid @min-[40rem]/guide:items-center">
@@ -175,11 +170,10 @@ function CarryOverRow({ row }: { row: GuideCarryOverRow }) {
             <li key={student.uid} className="flex flex-col items-center">
               <StudentThumb
                 studentUid={student.uid}
-                name={student.name}
-                variant={student.variant}
+                {...shownStudentName(student, studentNames, t.nameUnavailable)}
                 showRecruitmentLabel={false}
               />
-              <span className={cn("mt-0.5 text-sm font-semibold", tone.text)}>{student.pulls}회</span>
+              <span className={cn("mt-0.5 text-sm font-semibold", tone.text)}>{t.pulls({ pulls: student.pulls })}</span>
             </li>
           ))}
         </StudentThumbList>
@@ -204,19 +198,21 @@ function CarryOverRow({ row }: { row: GuideCarryOverRow }) {
             {next.label}
             {next.students.length > 0 ? (
               <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-2">
-                {next.students.map((student) => (
-                  <li key={student.uid} className="flex items-center gap-1.5">
-                    <StudentThumb
-                      studentUid={student.uid}
-                      name={student.name}
-                      variant={student.variant}
-                      showCaption={false}
-                      showRecruitmentLabel={false}
-                      small
-                    />
-                    <StudentName student={student} />
-                  </li>
-                ))}
+                {next.students.map((student) => {
+                  const shown = shownStudentName(student, studentNames, t.nameUnavailable);
+                  return (
+                    <li key={student.uid} className="flex items-center gap-1.5">
+                      <StudentThumb
+                        studentUid={student.uid}
+                        {...shown}
+                        showCaption={false}
+                        showRecruitmentLabel={false}
+                        small
+                      />
+                      <StudentName student={shown} />
+                    </li>
+                  );
+                })}
               </ul>
             ) : null}
           </div>
@@ -227,12 +223,25 @@ function CarryOverRow({ row }: { row: GuideCarryOverRow }) {
 }
 
 // A static picture, dated: no control. The stacks are those of the pulls without a pickup, per row.
-export function CarryOverQuestion({ id, title, footer }: { id: string; title: string; footer: ReactNode }) {
+export function CarryOverQuestion({
+  id,
+  title,
+  footer,
+  studentNames,
+}: {
+  id: string;
+  title: string;
+  footer: ReactNode;
+  studentNames: GuideStudentNames;
+}) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
     <GuideQuestion id={id} title={title}>
       <p className={guideProseClassName}>
-        스택은 통상끼리, 한정끼리 함께 쌓이고, 같은 스택을 쓰는 다음 모집으로 이어집니다. <ExampleDate />에 시작한
-        모집을 예로 들면 다음과 같습니다.
+        {t.carryOverIntroBefore}
+        <ExampleDate />
+        {t.carryOverIntroAfter}
       </p>
       <div
         className={cn(
@@ -244,18 +253,17 @@ export function CarryOverQuestion({ id, title, footer }: { id: string; title: st
           aria-hidden="true"
           className="hidden pb-1 text-[0.8125rem] text-v2-fg-tertiary @min-[40rem]/guide:col-span-5 @min-[40rem]/guide:grid @min-[40rem]/guide:grid-cols-subgrid"
         >
-          <span>이번 모집</span>
-          <span className="col-start-3 text-center">쌓인 스택</span>
-          <span className="col-start-5">이어지는 모집</span>
+          <span>{t.currentColumn}</span>
+          <span className="col-start-3 text-center">{t.stackColumn}</span>
+          <span className="col-start-5">{t.nextColumn}</span>
         </div>
         <ul className="grid gap-8 @min-[40rem]/guide:col-span-5 @min-[40rem]/guide:mt-1 @min-[40rem]/guide:grid-cols-subgrid @min-[40rem]/guide:gap-y-6">
-          {GUIDE_CARRY_OVER_ROWS.map((row) => (
-            <CarryOverRow key={row.id} row={row} />
+          {getGuideCarryOverRows(language).map((row) => (
+            <CarryOverRow key={row.id} row={row} studentNames={studentNames} />
           ))}
         </ul>
         <p className="max-w-prose @min-[40rem]/guide:col-span-5 @min-[40rem]/guide:mt-3 text-[0.8125rem] leading-normal break-keep text-v2-fg-tertiary">
-          픽업 학생이 나오지 않은 모집 횟수를 예로 들었습니다. 두 스택은 서로 합쳐지지 않습니다. 다음 모집의 학생은
-          미래시의 예상 일정이고, 리콜렉트·앙코르 모집의 특별 스택은 일본 서버를 기준으로 한 예상입니다.
+          {t.carryOverNote}
         </p>
       </div>
       {footer}

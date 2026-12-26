@@ -1,12 +1,20 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/relationship/gift-plan-breakdown";
 import { v2FocusRing } from "../../layout/styles";
 import { Popover } from "../../primitives/Popover";
 import { isHoverPointer } from "../../primitives/Tooltip";
 import { splitVisibleStudentName } from "../students/split-student-name";
 import { StudentThumb } from "../students/StudentThumb";
 
-export type GiftPlanBreakdownEntry = { studentUid: string; name: string; quantity: number };
+export type GiftPlanBreakdownEntry = {
+  studentUid: string;
+  name: string;
+  nameLanguage?: GameTextLanguage;
+  quantity: number;
+};
 
 const formatNumber = (value: number) => value.toLocaleString("en-US");
 
@@ -21,6 +29,7 @@ export function GiftPlanBreakdownTrigger({
   children: ReactNode;
   className?: string;
 }) {
+  const t = messages[useSiteLanguage()];
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const pinnedRef = useRef(false);
@@ -94,7 +103,7 @@ export function GiftPlanBreakdownTrigger({
       </button>
       <Popover
         open={open}
-        label="필요한 학생별 선물 수량"
+        label={t.label}
         onClose={close}
         returnFocusRef={triggerRef}
         autoFocus={false}
@@ -105,17 +114,28 @@ export function GiftPlanBreakdownTrigger({
           if (isHoverPointer(event.pointerType)) scheduleClose();
         }}
       >
-        <p className="mb-2 text-sm font-semibold text-v2-fg">필요한 학생</p>
+        <p className="mb-2 text-sm font-semibold text-v2-fg">{t.heading}</p>
         <ul className="flex flex-col gap-1.5 text-sm">
           {breakdown.map((entry) => {
             const { name, variant } = splitVisibleStudentName(entry.name);
             return (
               <li key={entry.studentUid} className="flex items-center justify-between gap-4">
                 <span className="flex min-w-0 items-center gap-2">
-                  <StudentThumb studentUid={entry.studentUid} name={name} variant={variant} small showCaption={false} />
-                  <span className="min-w-0 truncate text-v2-fg-secondary">{entry.name}</span>
+                  <StudentThumb
+                    studentUid={entry.studentUid}
+                    name={name}
+                    nameLanguage={entry.nameLanguage}
+                    variant={variant}
+                    small
+                    showCaption={false}
+                  />
+                  <span className="min-w-0 truncate text-v2-fg-secondary" lang={entry.nameLanguage}>
+                    {entry.name}
+                  </span>
                 </span>
-                <span className="shrink-0 tabular-nums text-v2-fg">{formatNumber(entry.quantity)}개</span>
+                <span className="shrink-0 tabular-nums text-v2-fg">
+                  {t.count({ count: formatNumber(entry.quantity) })}
+                </span>
               </li>
             );
           })}
