@@ -221,7 +221,7 @@
     "bond": "Relationship",
     "abilityRelease": "Talent Unlock",
     "abilityHp": "HP",
-    "deepCounsel": "Mindscape Bloom"
+    "deepCounsel": "In-Depth Counseling"
   },
   "studentAiSummaryCard": {
     "title": "AI Summary",
@@ -250,13 +250,13 @@
     "write": "Write a review"
   },
   "studentDeepCounsel": {
-    "sliderName": "Mindscape Bloom step",
+    "sliderName": "In-Depth Counseling step",
     "step": "Step",
     "stepValue": "Step {step}",
     "range": "Step {from} → {to}",
     "exSkillLevel": "Lv. {level}",
     "rangeCost": "{range} cost",
-    "failed": "Couldn't load Mindscape Bloom.",
+    "failed": "Couldn't load In-Depth Counseling.",
     "stats": {
       "maxHp": "Max HP",
       "attack": "ATK",

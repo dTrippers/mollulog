@@ -118,6 +118,6 @@ export const messages = defineMessages({
     bond: "Relationship",
     abilityRelease: "Talent Unlock",
     abilityHp: "HP",
-    deepCounsel: "Mindscape Bloom",
+    deepCounsel: "In-Depth Counseling",
   },
 });

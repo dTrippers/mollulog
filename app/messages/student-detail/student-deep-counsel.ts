@@ -32,13 +32,13 @@ export const messages = defineMessages({
     },
   },
   en: {
-    sliderName: "Mindscape Bloom step",
+    sliderName: "In-Depth Counseling step",
     step: "Step",
     stepValue: ({ step }: { step: string | number }) => `Step ${step}`,
     range: ({ from, to }: { from: string | number; to: string | number }) => `Step ${from} → ${to}`,
     exSkillLevel: ({ level }: { level: string | number }) => `Lv. ${level}`,
     rangeCost: ({ range }: { range: string | number }) => `${range} cost`,
-    failed: "Couldn't load Mindscape Bloom.",
+    failed: "Couldn't load In-Depth Counseling.",
     stats: {
       maxHp: "Max HP",
       attack: "ATK",
