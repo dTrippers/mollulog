@@ -6,7 +6,6 @@ import {
   deepCounselMaxStep,
   deepCounselModifiersUpTo,
   deepCounselStatRows,
-  deepCounselStepEffects,
   deepCounselTotals,
   deepCounselUnit,
 } from "~/domain/student-deep-counsel";
@@ -153,25 +152,18 @@ describe("deep counsel stat order and first steps", () => {
     ]);
   });
 
-  it("gives each unit its own first step, the plain amount before the percentage", () => {
+  it("lists a stat's units, the plain amount before the percentage", () => {
     const attack = deepCounselStatRows(deepCounsel).find(({ stat: name }) => name === StudentCatalogStat.AttackPower);
-    expect(attack?.units).toEqual([
-      { unit: "amount", firstStep: 4 },
-      { unit: "percent", firstStep: 3 },
-    ]);
+    expect(attack?.units).toEqual(["amount", "percent"]);
   });
 
-  it("sums a stat's amount and percentage apart, and lists a step's effects in the rows' order", () => {
+  it("sums a stat's amount and percentage apart", () => {
     expect(deepCounselTotals(deepCounsel, 4).effects).toEqual(
       expect.arrayContaining([
         { stat: StudentCatalogStat.AttackPower, unit: "percent", raw: 29 },
         { stat: StudentCatalogStat.AttackPower, unit: "amount", raw: 10 },
       ]),
     );
-    expect(deepCounselStepEffects(deepCounsel, deepCounsel.steps[2]).map(({ stat: name }) => name)).toEqual([
-      StudentCatalogStat.AttackPower,
-      StudentCatalogStat.EnhanceExDamageRate,
-    ]);
   });
 });
 

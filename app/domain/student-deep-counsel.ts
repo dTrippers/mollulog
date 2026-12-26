@@ -199,12 +199,12 @@ export function deepCounselMaxStep(deepCounsel: StudentDeepCounsel): number {
   return deepCounsel.steps.length;
 }
 
-/** One stat the tree ever adds, with the units it adds it in and the first step of each. */
+/** One stat the tree ever adds, with the units it adds it in. */
 export type DeepCounselStatRow = {
   stat: StudentCatalogStat;
   key: DeepCounselStatKey;
   /** The plain amount before the percentage. */
-  units: Array<{ unit: DeepCounselUnit; firstStep: number }>;
+  units: DeepCounselUnit[];
 };
 
 /**
@@ -212,12 +212,11 @@ export type DeepCounselStatRow = {
  * the step they first appear in.
  */
 export function deepCounselStatRows(deepCounsel: StudentDeepCounsel): DeepCounselStatRow[] {
-  const rows = new Map<StudentCatalogStat, Map<DeepCounselUnit, number>>();
-  for (const { step, modifiers } of deepCounsel.steps) {
+  const rows = new Map<StudentCatalogStat, Set<DeepCounselUnit>>();
+  for (const { modifiers } of deepCounsel.steps) {
     for (const modifier of modifiers) {
-      const units = rows.get(modifier.stat) ?? new Map<DeepCounselUnit, number>();
-      const unit = deepCounselUnit(modifier);
-      if (!units.has(unit)) units.set(unit, step);
+      const units = rows.get(modifier.stat) ?? new Set<DeepCounselUnit>();
+      units.add(deepCounselUnit(modifier));
       rows.set(modifier.stat, units);
     }
   }
@@ -231,10 +230,7 @@ export function deepCounselStatRows(deepCounsel: StudentDeepCounsel): DeepCounse
     .map(({ stat, units }) => ({
       stat,
       key: deepCounselStatKey(stat),
-      units: (["amount", "percent"] as const).flatMap((unit) => {
-        const firstStep = units.get(unit);
-        return firstStep === undefined ? [] : [{ unit, firstStep }];
-      }),
+      units: (["amount", "percent"] as const).filter((unit) => units.has(unit)),
     }));
 }
 
@@ -252,15 +248,6 @@ export function deepCounselTotals(
     }
   }
   return { effects: sumEffects(taken.flatMap((candidate) => candidate.modifiers)), cost: sortCost([...cost.values()]) };
-}
-
-/** The effects of one step, in the order of the stat rows. */
-export function deepCounselStepEffects(deepCounsel: StudentDeepCounsel, step: DeepCounselStep): DeepCounselEffect[] {
-  const rank = new Map(deepCounselStatRows(deepCounsel).map((row, index) => [row.stat, index]));
-  return sumEffects(step.modifiers).sort(
-    (a, b) =>
-      (rank.get(a.stat) ?? 0) - (rank.get(b.stat) ?? 0) || Number(a.unit === "percent") - Number(b.unit === "percent"),
-  );
 }
 
 function sumEffects(modifiers: readonly DeepCounselModifier[]): DeepCounselEffect[] {

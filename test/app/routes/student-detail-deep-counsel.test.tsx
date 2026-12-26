@@ -181,39 +181,33 @@ const cardNames = (list: HTMLElement) =>
     .map((button) => button.getAttribute("aria-label"));
 
 describe("the 심층상담 section of the student page", () => {
-  it("opens at step 0 with the next step, step 1, and every stat the student ever gains", async () => {
+  it("opens at step 0 with every stat and material of the student at 0", async () => {
     renderPage();
     const root = await section();
 
     expect((await slider()).getAttribute("aria-valuetext")).toBe("0단계");
     expect((await slider() as HTMLInputElement).value).toBe("0");
-    expect(root.textContent).toContain("다음 1단계");
-    expect(within(root).getByRole("list", { name: "다음 1단계 비용" })).toBeTruthy();
-    expect(cardNames(within(root).getByRole("list", { name: "다음 1단계 비용" }))).toEqual([
-      "고민 쪽지 1개 이름 표시",
-      "크레딧 포인트 1,000개 이름 표시",
+    expect(cardNames(within(root).getByRole("list", { name: "0단계까지 합계 비용" }))).toEqual([
+      "고민 쪽지 0개 이름 표시",
+      "크레딧 포인트 0개 이름 표시",
     ]);
-    expect(within(root).getByText("시작 단계")).toBeTruthy();
-    expect(within(root).queryByRole("list", { name: /합계 비용/ })).toBeNull();
     expect(
       within(root)
         .getAllByText(/./, { selector: "dt" })
         .map((term) => term.textContent),
     ).toEqual(["최대 체력", "공격력", "시가전 지형전투력"]);
-    expect(totalCell(root, "최대 체력").textContent).toBe("1단계부터");
+    expect(totalCell(root, "최대 체력").textContent).toBe("+0");
+    expect(totalCell(root, "시가전 지형전투력").textContent).toBe("+0%");
   });
 
-  it("shows the chosen step and the total up to it, and a stat that has not started as 'n단계부터'", async () => {
+  it("shows only the total up to the chosen step, and a stat that has not started as 0", async () => {
     renderPage();
     const root = await section();
 
     await setStep(22);
 
     expect((await slider()).getAttribute("aria-valuetext")).toBe("22단계");
-    expect(root.textContent).toContain("22단계");
-    expect(within(root).getByText("22단계까지 합계")).toBeTruthy();
-    expect(within(root).getByRole("list", { name: "22단계 비용" })).toBeTruthy();
-    expect(within(root).getByRole("list", { name: "22단계까지 합계 비용" })).toBeTruthy();
+    expect(within(root).getAllByRole("list")).toHaveLength(1);
     expect(cardNames(within(root).getByRole("list", { name: "22단계까지 합계 비용" }))).toEqual([
       "고민 쪽지 253개 이름 표시",
       "크레딧 포인트 253,000개 이름 표시",
@@ -223,7 +217,7 @@ describe("the 심층상담 section of the student page", () => {
     expect(totalCell(root, "시가전 지형전투력").textContent).toBe("+4.86%");
 
     await setStep(10);
-    expect(totalCell(root, "시가전 지형전투력").textContent).toBe("15단계부터");
+    expect(totalCell(root, "시가전 지형전투력").textContent).toBe("+0%");
   });
 
   it("shows a percentage beside an amount as small secondary text, and alone as the value", async () => {
@@ -262,7 +256,7 @@ describe("the 심층상담 section of the student page", () => {
     renderPage();
     const root = await section();
 
-    expect(within(root).getByText("45단계 이후 EX 스킬 Lv.6 개방 비용")).toBeTruthy();
+    expect(within(root).getByText("EX 스킬 Lv.6")).toBeTruthy();
     expect(within(root).getByText("잠김")).toBeTruthy();
     expect(cardNames(within(root).getByRole("list", { name: "EX 스킬 Lv.6 개방 비용" }))).toEqual([
       "시로코 엘레프 120개 이름 표시",
