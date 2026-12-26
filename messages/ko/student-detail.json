@@ -251,6 +251,7 @@
     "write": "평가 작성"
   },
   "studentDeepCounsel": {
+    "sliderName": "심층상담 단계",
     "step": "단계",
     "stepValue": "{step}단계",
     "nextStep": "다음 {step}단계",

@@ -77,6 +77,7 @@ function DeepCounselCard({
         <RangeSlider
           layout="stacked"
           label={t.step}
+          accessibleLabel={t.sliderName}
           value={step}
           min={0}
           max={maxStep}
@@ -108,7 +109,10 @@ function DeepCounselCard({
         </div>
 
         <div className="mt-3 border-t border-v2-divider pt-3">
-          <div className="mb-2 flex items-center justify-between gap-x-3 gap-y-2 @max-[319px]/deep-counsel:flex-col @max-[319px]/deep-counsel:items-start">
+          {/* The cards stay together: where the longer English heading leaves no room for five, they go below it. */}
+          <div
+            className={`mb-2 flex items-center justify-between gap-x-3 gap-y-2 ${language === "en" ? "@max-[559px]/deep-counsel:flex-col @max-[559px]/deep-counsel:items-start" : "@max-[319px]/deep-counsel:flex-col @max-[319px]/deep-counsel:items-start"}`}
+          >
             <p id={totalCaptionId} className="text-xs leading-[1.43] whitespace-nowrap text-v2-fg-tertiary tabular-nums">
               {step === 0 ? t.startStep : t.totalThrough({ step })}
             </p>

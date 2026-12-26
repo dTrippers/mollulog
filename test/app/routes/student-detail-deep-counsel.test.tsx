@@ -159,7 +159,7 @@ function renderPage(path = "/students/student") {
   return router;
 }
 
-const slider = () => screen.findByRole("slider", { name: /^단계 / });
+const slider = () => screen.findByRole("slider", { name: "심층상담 단계" });
 const setStep = async (step: number) =>
   fireEvent.change(await slider(), { target: { value: String(step) } });
 const section = async () => {
@@ -328,7 +328,7 @@ describe("the 심층상담 section of the student page", () => {
 
     await screen.findByRole("heading", { name: "능력치" });
     expect(screen.queryByRole("heading", { name: "심층상담" })).toBeNull();
-    expect(screen.queryByRole("slider", { name: /^단계 / })).toBeNull();
+    expect(screen.queryByRole("slider", { name: "심층상담 단계" })).toBeNull();
   });
 
   it("shows a failure notice in the section's place only, and the rest of the page keeps working", async () => {
@@ -337,7 +337,7 @@ describe("the 심층상담 section of the student page", () => {
     const root = await section();
 
     expect(within(root).getByRole("alert").textContent).toContain("심층상담 정보를 불러오지 못했어요.");
-    expect(screen.queryByRole("slider", { name: /^단계 / })).toBeNull();
+    expect(screen.queryByRole("slider", { name: "심층상담 단계" })).toBeNull();
     expect(statsCardValue("최대 체력")).toBe("1,000");
     expect(screen.getAllByRole("button", { name: "내 프로필에 반영" })[0]).toBeTruthy();
   });

@@ -249,6 +249,7 @@
     "write": "Write a review"
   },
   "studentDeepCounsel": {
+    "sliderName": "Step",
     "step": "Step",
     "stepValue": "Step {step}",
     "nextStep": "Next: Step {step}",

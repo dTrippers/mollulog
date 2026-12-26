@@ -3,6 +3,7 @@ import { defineMessages } from "~/lib/messages";
 
 export const messages = defineMessages({
   ko: {
+    sliderName: "심층상담 단계",
     step: "단계",
     stepValue: ({ step }: { step: string | number }) => `${step}단계`,
     nextStep: ({ step }: { step: string | number }) => `다음 ${step}단계`,
@@ -38,6 +39,7 @@ export const messages = defineMessages({
     },
   },
   en: {
+    sliderName: "Step",
     step: "Step",
     stepValue: ({ step }: { step: string | number }) => `Step ${step}`,
     nextStep: ({ step }: { step: string | number }) => `Next: Step ${step}`,
