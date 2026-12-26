@@ -43,14 +43,26 @@ function displayDefenseTypeSets(raid: SelectableRaid) {
 // One season as the selector and its list show it: type and number with the terrain, the boss, the period, and each
 // defense type with its difficulty.
 export function RaidListItem({ raid, timeZone }: { raid: SelectableRaid; timeZone: string }) {
-  const terms = gameTerms[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const terms = gameTerms[language];
   const sets = displayDefenseTypeSets(raid);
+  const season = `${terms.raidType[raid.raidType as RaidType] ?? raid.raidType} #${raid.seasonIndex}`;
+  const terrain = terms.terrain[raid.terrain];
   return (
     <span className="relative flex min-w-0 flex-1 items-center gap-3">
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-xs text-v2-fg-tertiary">
-          {`${terms.raidType[raid.raidType as RaidType] ?? raid.raidType} #${raid.seasonIndex} · ${terms.terrain[raid.terrain]}`}
-        </span>
+        {language === "en" ? (
+          <span className="flex flex-wrap gap-x-2.5 overflow-hidden text-xs text-v2-fg-tertiary">
+            <span>{season}</span>
+            {/* The separator sits in the gap, outside the clipped line when terrain wraps. */}
+            <span className="relative">
+              <span className="absolute -left-1.5">·</span>
+              {terrain}
+            </span>
+          </span>
+        ) : (
+          <span className="text-xs text-v2-fg-tertiary">{`${season} · ${terrain}`}</span>
+        )}
         <span lang={raid.raidBoss.nameLanguage} className="truncate text-sm font-semibold text-v2-fg">
           {raid.raidBoss.name}
         </span>

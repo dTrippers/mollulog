@@ -202,10 +202,11 @@ export default function StudentsLayout() {
           disabled={listFailed}
         >
           <div className="space-y-2">
-            <div className="flex min-h-v2-row-min items-center justify-between gap-3">
+            <div className="flex min-h-v2-row-min flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <span className="text-sm text-v2-fg-secondary">{t.displayField}</span>
               <Select
                 label={t.displayFieldLabel}
+                className={language === "en" ? "shrink-0 [&>select]:field-sizing-content" : undefined}
                 value={visibleState.displayBy}
                 options={getStudentDirectoryDisplayOptions(language)}
                 onChange={(displayBy) => setFilterState((current) => ({ ...current, displayBy }))}

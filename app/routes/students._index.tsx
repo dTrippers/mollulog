@@ -63,17 +63,22 @@ export default function Students() {
       setFilterState((current) => ({ ...current, sort, direction })),
     [setFilterState],
   );
+  const wideLabels = language === "en" && (
+    filterState.displayBy === "school" ||
+    filterState.displayBy.startsWith("equipment") ||
+    (filterState.displayBy === "sortValue" && filterState.sort === "school")
+  );
   const listFailed = listStatus === "failed";
 
   return (
     <>
       <PageToolbar>
-        <div data-student-directory-toolbar className="flex min-w-0 items-center gap-2 px-[var(--v2-gutter)] @min-[48rem]/page-available:px-0">
+        <div data-student-directory-toolbar className="flex flex-wrap min-w-0 items-center gap-2 px-[var(--v2-gutter)] @min-[48rem]/page-available:px-0">
           <SearchInput
             value={filterState.search}
             onChange={updateSearch}
             disabled={listFailed}
-            className="min-w-0 flex-1 sm:w-72 sm:flex-none"
+            className={language === "en" ? "min-w-32 flex-1 sm:max-w-72" : "min-w-0 flex-1 sm:w-72 sm:flex-none"}
           />
           <div className="ml-auto shrink-0">
             <SortControl
@@ -103,7 +108,7 @@ export default function Students() {
                 groups.map((group) => (
                   <section key={group.key} aria-label={group.label ?? t.list} className="space-y-2">
                     {group.label ? <DirectoryGroupHeader title={group.label} count={group.students.length} /> : null}
-                    <div className="flex flex-wrap gap-x-1 gap-y-4 sm:gap-x-2">
+                    <div className={`flex flex-wrap gap-x-1 gap-y-4 sm:gap-x-2 ${wideLabels ? "max-sm:*:min-w-[4.25rem]" : ""}`}>
                       {group.students.map((student) => (
                         <DirectoryCard key={student.uid} student={student} state={filterState} personal={personalState} />
                       ))}

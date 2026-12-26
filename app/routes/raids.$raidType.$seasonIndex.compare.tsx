@@ -212,10 +212,20 @@ export default function RaidCompare() {
   );
 }
 
+function summaryGrid(language: SiteLanguage) {
+  return cn(
+    "grid grid-cols-1 gap-v2-block-gap",
+    language === "en"
+      ? "@min-[48rem]/comparison:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+      : "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
+  );
+}
+
 function SeasonComparisonSkeleton() {
+  const language = useSiteLanguage();
   return (
-    <div className="flex flex-col gap-v2-block-gap" aria-busy="true">
-      <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className="@container/comparison flex flex-col gap-v2-block-gap" aria-busy="true">
+      <div className={summaryGrid(language)}>
         <div className="flex flex-col gap-v2-block-gap">
           <Skeleton className="h-32 w-full rounded-lg" />
           <Skeleton className="h-32 w-full rounded-lg" />
@@ -372,11 +382,13 @@ function SeasonComparison({
     }
   }
 
+  const moverGrid = language === "en" ? "@min-[48rem]/comparison:grid-cols-2" : "lg:grid-cols-2";
+
   return (
-    <div className="flex flex-col gap-v2-group-gap">
+    <div className="@container/comparison flex flex-col gap-v2-group-gap">
       {/* The two short summaries stack on the left; the cutlines take the wider right column so each row stays on one
           line. */}
-      <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className={summaryGrid(language)}>
         <div className="flex min-w-0 flex-col gap-v2-block-gap">
           <CompareCard title={text.difficultyShare} subtitle={text.toCurrent({ season: fromShort })}>
             <DifficultyShareRows currentLevels={currentLevels} fromLevels={fromLevels} />
@@ -455,7 +467,7 @@ function SeasonComparison({
         {stats.status === "error" ? (
           <StatusNotice tone="danger">{text.loadFailed({ message: stats.message })}</StatusNotice>
         ) : !stats.data ? (
-          <div className="grid grid-cols-1 gap-v2-block-gap lg:grid-cols-2">
+          <div className={cn("grid grid-cols-1 gap-v2-block-gap", moverGrid)}>
             <Skeleton className="h-72 w-full rounded-lg" />
             <Skeleton className="h-72 w-full rounded-lg" />
           </div>
@@ -463,7 +475,8 @@ function SeasonComparison({
           <>
             <div
               className={cn(
-                "grid grid-cols-1 gap-v2-block-gap lg:grid-cols-2",
+                "grid grid-cols-1 gap-v2-block-gap",
+                moverGrid,
                 stats.status === "loading" && "opacity-60",
               )}
             >
@@ -583,17 +596,17 @@ function CutlineChangeRows({
   }
   const previousByKey = new Map(previous.map((cutline) => [cutlineMatchKey(cutline), cutline]));
   return (
-    <div className="relative overflow-x-auto">
-      <table className="w-full text-xs sm:text-[0.8125rem]">
+    <div className={cn("relative overflow-x-auto", language === "en" && "@container/cutlines")}>
+      <table className="w-full text-xs sm:text-[0.8125rem] @max-[25rem]/cutlines:[&_tr>:last-child]:hidden">
         <thead>
           <tr className="text-left text-[0.6875rem] text-v2-fg-tertiary">
             <th scope="col" className="pr-2 pb-1 font-medium whitespace-nowrap sm:pr-3">
               {text.rank}
             </th>
-            <th scope="col" className="pr-2 pb-1 text-right font-medium whitespace-nowrap sm:pr-3">
+            <th scope="col" className="pr-2 pb-1 text-right font-medium whitespace-nowrap sm:pr-3 @max-[25rem]/cutlines:whitespace-normal">
               {fromLabel}
             </th>
-            <th scope="col" className="pr-2 pb-1 text-right font-medium whitespace-nowrap sm:pr-3">
+            <th scope="col" className="pr-2 pb-1 text-right font-medium whitespace-nowrap sm:pr-3 @max-[25rem]/cutlines:whitespace-normal">
               {currentLabel}
             </th>
             <th scope="col" className="pb-1 pl-0.5 font-medium whitespace-nowrap sm:pl-1">
@@ -614,12 +627,17 @@ function CutlineChangeRows({
                 )}
               >
                 <th scope="row" className="py-1.5 pr-2 text-left font-semibold text-v2-fg sm:pr-3">
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap sm:gap-1.5">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap sm:gap-1.5 @max-[25rem]/cutlines:whitespace-normal">
                     {cutline.kind === "platinum_cut" ? (
                       <img src="/icons/raid-tier-platinum.png" alt="" className="h-3.5 w-4.5 shrink-0 object-contain" />
                     ) : null}
                     {cutline.label}
                   </span>
+                  {language === "en" ? (
+                    <span className="hidden font-normal @max-[25rem]/cutlines:block">
+                      <DifficultyName difficulty={cutline.difficulty} className="text-xs text-v2-fg-secondary" />
+                    </span>
+                  ) : null}
                 </th>
                 <td className="py-1.5 pr-2 text-right whitespace-nowrap text-v2-fg-secondary tabular-nums sm:pr-3">
                   {matched ? (

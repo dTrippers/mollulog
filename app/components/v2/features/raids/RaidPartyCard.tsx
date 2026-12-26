@@ -198,7 +198,8 @@ export function RaidPartyCard({
   getStudentActions?: (slot: PartySlotView) => RaidPartyStudentAction[];
   className?: string;
 }) {
-  const text = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const text = messages[language];
   return (
     <article className={cn("@container flex min-w-0 flex-col gap-3 rounded-lg bg-v2-surface p-v2-block-p", className)}>
       <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
@@ -241,7 +242,11 @@ export function RaidPartyCard({
           ))}
         </dl>
       </div>
-      {actions ? <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className={cn("flex flex-wrap items-center justify-end gap-2", language === "en" && "@max-[17.5rem]:*:not-only:w-full")}>
+          {actions}
+        </div>
+      ) : null}
     </article>
   );
 }

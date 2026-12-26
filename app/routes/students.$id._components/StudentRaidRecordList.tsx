@@ -120,7 +120,7 @@ export function StudentRaidRecordList({
 
   return (
     <section className="mt-6" aria-labelledby="student-raid-records-title">
-      <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
+      <div className="mb-2 flex min-h-7 flex-wrap items-center justify-between gap-2">
         <h2 id="student-raid-records-title" className="text-base leading-[1.4] font-semibold text-v2-fg">{t.title}</h2>
         <SortControl mode="direction" direction={sortDirection} onDirectionChange={onSortDirectionChange} />
       </div>
@@ -153,7 +153,7 @@ function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid
     formatRaidRecordDateRange(raid.startAt, raid.endAt, timeZone),
     terms.terrain[raid.terrain],
     terms.defenseType[raid.defenseType],
-  ].join(" · ");
+  ].join(language === "en" ? " ·\u00a0" : " · ");
   const totalCount = record.slotsCount + record.assistsCount;
   const tierCounts = new Map<number, number>();
   const selectedRows = mode === "assist" ? record.assistsByTier : mode === "own" ? record.slotsByTier : [...record.slotsByTier, ...record.assistsByTier];

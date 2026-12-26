@@ -467,7 +467,7 @@ export default function StudentBasicInfo({
         </div>
       </section>
 
-      <div className="mt-6 grid items-start gap-y-6 md:grid-cols-2 md:gap-x-4">
+      <div className="mt-6 grid items-start gap-y-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,20.5rem),1fr))] md:gap-x-4">
         <section className="flex min-w-0 flex-col">
           <SectionHeading title={t.weapon} />
           <div className="flex items-center rounded-lg bg-v2-surface px-v2-block-p py-3">

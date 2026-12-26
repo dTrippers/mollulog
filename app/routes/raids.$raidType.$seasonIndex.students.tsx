@@ -518,7 +518,10 @@ const ROW_GRID = cn(
   "@min-[48rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.5rem_minmax(0,1fr)_1.5rem] @min-[48rem]:gap-x-4",
   "@min-[60rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.75rem_minmax(0,1fr)_auto_1.5rem]",
 );
-const VIEW_CELL = "col-span-3 col-start-2 min-w-0 @min-[36rem]:col-span-1 @min-[36rem]:col-start-auto";
+// Each impact column needs space for the time and direction beside the usage column.
+function needsWideRow(view: ViewKey, impactColumns: ImpactColumn[], language: SiteLanguage) {
+  return view === "impact" && impactColumns.length > 1 && language === "en";
+}
 
 function summaryColumnsClassName(compare: boolean, language: SiteLanguage): string {
   return cn(
@@ -557,7 +560,8 @@ function MetaTableHeader({
       aria-hidden="true"
       className={cn(
         ROW_GRID,
-        "hidden items-end border-b border-v2-divider py-2.5 text-[0.6875rem] text-v2-fg-tertiary @min-[36rem]:grid",
+        "hidden items-end border-b border-v2-divider py-2.5 text-[0.6875rem] text-v2-fg-tertiary",
+        needsWideRow(view, impactColumns, language) ? "@min-[48rem]:grid" : "@min-[36rem]:grid",
       )}
     >
       <span className="text-center">#</span>
@@ -645,6 +649,7 @@ function StudentMetaRow({
   const studentName = student?.name || text.unknownStudent;
   const myBucket = myTier !== null ? tierBucketOf(myTier) : null;
 
+  const wideRow = needsWideRow(view, impactColumns, language);
   let viewCell: React.ReactNode;
   if (view === "growth") {
     viewCell = <TierHeatCells usage={row.usage} myBucket={myBucket} />;
@@ -661,7 +666,7 @@ function StudentMetaRow({
               : row.impact;
           return (
             <span key={column.key} className="flex min-w-0 flex-col">
-              <span className="text-xs text-v2-fg-tertiary @min-[36rem]:sr-only">
+              <span className={cn("text-xs text-v2-fg-tertiary", wideRow ? "@min-[48rem]:sr-only" : "@min-[36rem]:sr-only")}>
                 {impactColumnLabel(column, language)}
               </span>
               {compareDifficulties && !byDifficulty && !byDifficultyError ? (
@@ -725,13 +730,14 @@ function StudentMetaRow({
                 className={cn(
                   "flex items-center gap-x-1.5 text-xs text-v2-fg-tertiary",
                   // The English role and attack type wrap in the phone's narrow column.
-                  language === "ko" ? "whitespace-nowrap" : "flex-wrap",
+                  language === "ko" ? "whitespace-nowrap" : "flex-wrap gap-x-4 overflow-hidden",
                 )}
               >
                 {student.role ? <span>{terms.role[student.role]}</span> : null}
-                {student.role && student.attackType ? <span aria-hidden="true">·</span> : null}
+                {student.role && student.attackType && language === "ko" ? <span aria-hidden="true">·</span> : null}
                 {student.attackType ? (
-                  <span className="inline-flex items-center gap-1">
+                  <span className="relative inline-flex items-center gap-1">
+                    {student.role && language === "en" ? <span aria-hidden="true" className="absolute -left-2.5">·</span> : null}
                     <span
                       aria-hidden="true"
                       className="size-1.5 rounded-full"
@@ -745,7 +751,16 @@ function StudentMetaRow({
           </span>
         </span>
         <UsageCell ratio={row.ratio} usage={row.usage} sampleSize={sampleSize} entry={entry} />
-        <span className={VIEW_CELL}>{viewCell}</span>
+        <span
+          className={cn(
+            "col-span-3 col-start-2 min-w-0",
+            wideRow
+              ? "@min-[36rem]:col-span-4 @min-[48rem]:col-span-1 @min-[48rem]:col-start-auto"
+              : "@min-[36rem]:col-span-1 @min-[36rem]:col-start-auto",
+          )}
+        >
+          {viewCell}
+        </span>
         <span className="hidden justify-end @min-[60rem]:flex">
           <Link to={includePath} state={linkState} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
             {text.teamsWithStudent}

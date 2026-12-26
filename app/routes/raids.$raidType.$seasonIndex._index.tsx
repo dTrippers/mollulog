@@ -437,13 +437,13 @@ function CutlineTable({
   const rows = buildDisplayCutlines({ cutlines, bands, includePlatinumCut, language });
 
   return (
-    <SectionCard id="raid-cutlines" title={t.cutlines}>
+    <SectionCard id="raid-cutlines" title={t.cutlines} className={language === "en" ? "@container/cutlines" : undefined}>
       {!distribution && cutlines.length === 0 ? (
         <Skeleton className="h-40 w-full rounded-md" />
       ) : rows.length === 0 ? (
         <p className="text-sm text-v2-fg-secondary">{t.noCutlines}</p>
       ) : (
-        <table className="w-full text-[0.8125rem]">
+        <table className="w-full text-[0.8125rem] @max-[18rem]/cutlines:[&_tr>:not(:last-child)]:pr-1.5">
           <thead>
             <tr className="text-left text-[0.6875rem] text-v2-fg-tertiary">
               <th scope="col" className="pb-1 pr-3 font-medium">
