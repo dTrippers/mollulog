@@ -17,6 +17,18 @@ export function hasVariantName(entries: FutureStudentEntry[]): boolean {
   return entries.some((entry) => splitVisibleStudentName(entry.studentName).variant !== null);
 }
 
+// The whole wrapping list shares one width. Recollection needs 72px everywhere,
+// Fest Rerun needs it only below sm, where a normal slot is 56px.
+export function recruitmentSlotWidth(entries: FutureStudentEntry[]) {
+  if (entries.some(({ recruitmentType }) => recruitmentType === "recollect")) {
+    return "[&:lang(en)]:[--recruitment-slot:4.5rem]";
+  }
+  if (entries.some(({ recruitmentType, rerun }) => recruitmentType === "fes" && rerun)) {
+    return "max-sm:[&:lang(en)]:[--recruitment-slot:4.5rem]";
+  }
+  return undefined;
+}
+
 // One student thumbnail with its quick panel. On side-by-side it opens a popover anchored to the thumbnail. On stacked
 // it opens a sheet.
 export function StudentSlot({
@@ -105,7 +117,7 @@ export function StudentSlot({
         onClose={() => onOpenChange(false)}
         returnFocusRef={triggerRef}
         anchorRef={slotRef}
-        className="w-72"
+        className={language === "en" ? "w-80" : "w-72"}
       >
         <StudentQuickPanelBody
           entry={panelEntry}

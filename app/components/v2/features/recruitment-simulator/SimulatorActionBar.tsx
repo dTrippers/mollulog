@@ -20,7 +20,7 @@ export type PickupChoice = {
   name: string;
   nameLanguage?: GameTextLanguage;
   /** The stack kind of the pickup and its stack now; null when the rule has no stacks. */
-  stack: { label: string; value: number } | null;
+  stack: { label: string; shortLabel: string; value: number } | null;
   /** 1-based position among the targets; null when the pickup is not a target. */
   targetOrder: number | null;
 };
@@ -41,8 +41,8 @@ function PickupMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const active = choices.find((choice) => choice.uid === activeUid);
   if (!active) return null;
-  // On a phone the chip is only the portrait and "스택" over the number: the kind follows from the student shown.
-  const stackWord = active.stack?.label.split(" ").at(-1);
+  // The full Charge name stays in the accessible name and the open menu.
+  const stackWord = active.stack?.shortLabel.split(" ").at(-1);
   return (
     <>
       <button
@@ -72,7 +72,7 @@ function PickupMenu({
           </span>
           {active.stack ? (
             <small className="block text-center text-[0.625rem] font-medium text-v2-fg-tertiary tabular-nums sm:text-left">
-              <span className="hidden sm:inline">{active.stack.label} </span>
+              <span className="hidden sm:inline">{active.stack.shortLabel} </span>
               <span className="block sm:hidden">{stackWord}</span>
               <b className="font-medium">{active.stack.value}</b>
             </small>

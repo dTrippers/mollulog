@@ -766,7 +766,9 @@ function FurnitureCatalogPageInner({
     <PanelSheet
       panelId={SEARCH_PANEL_ID}
       title={panelTitle}
-      description={!searchPanelDisabled ? resultSummaryText : undefined}
+      description={
+        !searchPanelDisabled ? <span className="block [&:lang(en)]:text-balance">{resultSummaryText}</span> : undefined
+      }
       Icon={MagnifyingGlassIcon}
       disabled={searchPanelDisabled}
       headerAction={
@@ -1025,7 +1027,7 @@ function ThemeGrid({
                 </div>
               )}
             </div>
-            <div className="flex flex-1 flex-col gap-1.5 px-3 pt-2.5 pb-3">
+            <div className="flex flex-1 flex-col gap-1.5 px-3 pt-2.5 pb-3 [&:lang(en)>h2]:flex-1 [&:lang(en)>h2]:text-balance">
               <h2
                 lang={name.lang}
                 className="break-keep text-sm leading-snug font-semibold text-v2-fg [overflow-wrap:anywhere]"

@@ -233,7 +233,7 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
         {variant ? (
           <span
             lang={nameLanguage}
-            className="block w-full truncate text-center text-[0.6875rem] leading-4 text-v2-fg-tertiary"
+            className="block w-full text-center text-[0.6875rem] leading-4 text-v2-fg-tertiary [&:lang(en)]:text-balance [&:lang(en)]:[overflow-wrap:anywhere] [&:not(:lang(en))]:truncate"
           >
             {variant}
           </span>
@@ -299,6 +299,7 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
                   : headerPortrait
                     ? "w-[3.75rem]"
                     : "w-14 sm:w-16",
+        showBand && "min-w-[var(--recruitment-slot,0px)]",
       )}
     >
       {favoriteControl ? (

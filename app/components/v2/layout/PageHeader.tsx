@@ -21,8 +21,7 @@ export type PageHeaderProps = {
   media?: ReactNode;
   // Optional block beside the title on wide page-available widths, under the description otherwise.
   trailing?: ReactNode;
-  // Keeps `trailing` beside the heading at every width instead of stacking it below, for a short action such as a
-  // primary button. The heading truncates before the action wraps.
+  // Keep a short action beside the heading whenever both fit.
   trailingInline?: boolean;
   // Classes for the block around `trailing`, such as showing it only at the widths where the Aside that holds the same
   // links is hidden.
@@ -45,12 +44,12 @@ function HeaderBack({ back, titleHidden = false }: { back: PageHeaderBack; title
   return "to" in back ? (
     <Link to={back.to} className={backClassName} {...getV2LinkTransitionProps("reverse")}>
       <ArrowLeftIcon className="size-4" aria-hidden="true" />
-      <span>{back.title}</span>
+      <span className="[&:lang(en)]:text-balance">{back.title}</span>
     </Link>
   ) : (
     <button type="button" className={backClassName} onClick={() => runV2BackNavigation(back.onClick)}>
       <ArrowLeftIcon className="size-4" aria-hidden="true" />
-      <span>{back.title}</span>
+      <span className="[&:lang(en)]:text-balance">{back.title}</span>
     </button>
   );
 }
@@ -95,6 +94,8 @@ export function PageHeader({
   const untranslated = useUntranslatedPage() !== null;
   // A title alone beside the media, with its lines moved to `details`, sits in the middle of the row.
   const centered = Boolean(media && details && !meta && !description && !back);
+  // Only the title and back link determine whether the action fits. The description fills the resulting width.
+  const inlineText = trailing && trailingInline && !media;
   const heading = media ? (
     <div className={cn("min-w-0", trailing && trailingInline && "flex-1")}>
       {back ? <HeaderBack back={back} titleHidden={titleHidden} /> : null}
@@ -113,7 +114,7 @@ export function PageHeader({
     ? cn(
         "flex min-w-0 gap-v2-block-gap",
         trailingInline
-          ? cn("flex-row justify-between", centered ? "items-center" : "items-start")
+          ? cn("flex-row justify-between", inlineText && "flex-wrap", centered ? "items-center" : "items-start")
           : "flex-col @min-[60rem]/page-available:flex-row @min-[60rem]/page-available:items-start @min-[60rem]/page-available:justify-between",
       )
     : "min-w-0";
@@ -121,7 +122,9 @@ export function PageHeader({
     <>
       {heading ??
         (trailing ? (
-          <div className={cn("min-w-0", trailingInline && "flex-1")}>
+          <div
+            className={cn("min-w-0", inlineText && "flex-auto [&>p]:[contain:inline-size] [&>p:lang(en)]:text-balance")}
+          >
             <HeaderText title={title} description={description} back={back} meta={meta} titleHidden={titleHidden} />
           </div>
         ) : (

@@ -255,7 +255,7 @@ function RecruitmentSimulatorScreen({
           uid: student.uid,
           name: student.name,
           nameLanguage: student.nameLanguage,
-          stack: scope ? { label: t.stacks[scope], value: run.stacks[scope] } : null,
+          stack: scope ? { label: t.stacks[scope], shortLabel: t.shortStacks[scope], value: run.stacks[scope] } : null,
           targetOrder: order >= 0 ? order + 1 : null,
         };
       }),

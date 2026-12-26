@@ -91,7 +91,12 @@ export function PanelSheet({
   };
 
   const heading = (
-    <span className="flex min-w-0 flex-1 items-center gap-3 pl-1">
+    <span
+      className={cn(
+        "flex min-w-0 flex-1 items-center gap-3 pl-1",
+        headerAction && !description && "@max-[17rem]/panel:[&:lang(en)]:gap-1 @max-[17rem]/panel:[&:lang(en)]:pl-0",
+      )}
+    >
       <Icon className="size-5 shrink-0 text-v2-fg-secondary" aria-hidden="true" />
       <span className="min-w-0 flex-1">
         {/* Focus target for actions that hide themselves, such as the filter reset. */}
@@ -106,7 +111,9 @@ export function PanelSheet({
         >
           {title}
         </span>
-        {description ? <span className="block truncate text-xs text-v2-fg-tertiary">{description}</span> : null}
+        {description ? (
+          <span className="block text-xs text-v2-fg-tertiary [&:lang(ko)]:truncate">{description}</span>
+        ) : null}
       </span>
     </span>
   );
@@ -125,7 +132,7 @@ export function PanelSheet({
         aria-labelledby={titleId}
         data-v2-panel={panelId}
         className={cn(
-          "relative rounded-lg bg-v2-surface",
+          "@container/panel relative rounded-lg bg-v2-surface",
           // A toggle header keeps the compact top padding in both states, so the title stays put when the body opens.
           togglesBody ? cn("px-v2-block-p pt-2", phase === "collapsed" ? "pb-2" : "pb-v2-block-p") : "p-v2-block-p",
         )}

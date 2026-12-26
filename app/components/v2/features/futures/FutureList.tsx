@@ -214,7 +214,7 @@ function ListRow({
     >
       {media}
       <span className="hidden truncate text-xs text-v2-fg-tertiary lg:block">{typeLabel}</span>
-      <div className="min-w-0 flex-1 lg:flex lg:items-center lg:gap-3">
+      <div className="min-w-0 flex-1 lg:flex lg:items-center lg:gap-x-3 lg:[&:lang(en)]:flex-wrap">
         {hidden ? (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="text-sm font-semibold text-v2-fg">{t.spoilerNotice}</span>
@@ -225,8 +225,9 @@ function ListRow({
         ) : (
           <p
             className={cn(
-              "min-w-0 truncate text-sm font-semibold text-v2-fg",
-              hasLongNotes && "lg:flex-none lg:max-w-[40%]",
+              "min-w-0 text-sm font-semibold text-v2-fg",
+              language === "en" ? "text-pretty [overflow-wrap:anywhere]" : "truncate",
+              language === "ko" && hasLongNotes && "lg:flex-none lg:max-w-[40%]",
             )}
             title={name}
           >

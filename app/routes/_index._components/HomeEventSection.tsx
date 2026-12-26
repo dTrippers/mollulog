@@ -104,7 +104,7 @@ function EntryTiles({ points }: { points: HomeEntryPoint[] }) {
           <li key={point.key} className="flex min-w-0">
             <Link
               to={point.href}
-              className="flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg bg-v2-surface px-1 py-2.5 text-center text-[0.8125rem] leading-[1.125rem] font-medium break-keep text-v2-fg hover:bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
+              className="flex w-full min-w-0 flex-col items-center gap-1 rounded-lg bg-v2-surface px-1 py-2.5 text-center text-[0.8125rem] leading-[1.125rem] font-medium break-keep text-v2-fg hover:bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
             >
               <Icon aria-hidden="true" className="size-5 shrink-0" />
               <span>{point.label}</span>
@@ -136,7 +136,7 @@ function EventHero({
   const points = getHomeEntryPoints(content, minigameType, simulatorAvailable, useSiteLanguage());
   const hasImage = Boolean(content.imageUrl);
   const text = (
-    <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <div className="flex min-w-0 flex-1 flex-col gap-1 md:[&:lang(en)]:basis-48">
       <p className={cn("text-xs md:text-sm", hasImage ? "text-v2-on-media/85" : "text-v2-fg-tertiary")}>
         <EventKindLine content={content} minigameType={minigameType} />
       </p>
@@ -184,14 +184,14 @@ function EventHero({
         {hasImage ? (
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-linear-to-t from-v2-scrim via-v2-scrim/[43%] via-38% to-transparent to-62%"
+            className="absolute inset-0 bg-linear-to-t from-v2-scrim via-v2-scrim/[43%] via-38% to-transparent to-62% md:@max-[45rem]/home-main:[&:lang(en)]:to-85%"
           />
         ) : null}
         {content.imageUrl && haloMode ? <HaloModeNotice placement="top-start" /> : null}
         <div className="absolute top-2.5 right-2.5 flex md:top-3 md:right-3">
           <HomeTimeChip chip={chip} onMedia={hasImage} />
         </div>
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-3.5 py-3 md:p-4 md:pl-5">
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-3.5 py-3 md:p-4 md:pl-5 [&:lang(en)]:flex-wrap [&:lang(en)]:justify-end">
           {text}
           {points.length > 0 ? (
             <div className="hidden shrink-0 md:block">

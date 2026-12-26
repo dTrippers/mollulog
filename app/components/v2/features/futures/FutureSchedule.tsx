@@ -18,7 +18,7 @@ import { messages as futuresMessages } from "~/messages/futures/futures";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
-import { hasVariantName, StudentSlot } from "../students/StudentSlot";
+import { hasVariantName, recruitmentSlotWidth, StudentSlot } from "../students/StudentSlot";
 import { StudentThumbList } from "../students/StudentThumbList";
 import type { FutureStudentEntry } from "../students/types";
 import { ContentMedia } from "./ContentMedia";
@@ -235,7 +235,7 @@ function ScheduleRow({
                   {group.sections.map((section) => (
                     <div key={section.key} className={section.key === "others" ? "mt-3 space-y-2" : "space-y-2"}>
                       {section.title ? <p className="text-xs text-v2-fg-tertiary">{section.title}</p> : null}
-                      <StudentThumbList>
+                      <StudentThumbList className={recruitmentSlotWidth(section.entries)}>
                         {section.entries.map((entry) => (
                           <li key={entry.entryKey}>
                             <StudentSlot

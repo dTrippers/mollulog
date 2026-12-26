@@ -319,7 +319,10 @@ function SummaryTile({
     <Link
       to={to}
       className={cn(
-        "flex min-w-0 flex-col justify-between rounded-md bg-v2-inset px-2.5 pt-2 pb-2.5 hover:bg-v2-filled-hover v2-interaction-transition",
+        language === "ko"
+          ? "flex min-w-0 flex-col justify-between"
+          : "row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0 @max-[20rem]/more:px-1.5",
+        "rounded-md bg-v2-inset px-2.5 pt-2 pb-2.5 hover:bg-v2-filled-hover v2-interaction-transition",
         v2FocusRing,
       )}
     >
@@ -586,22 +589,26 @@ function AllMenus({ sections }: { sections: MoreNavigationSection[] }) {
   );
 }
 
-// Every cell is 36px high, whatever its label, dot, or name length. A long Korean name truncates, and the full name
-// stays in the title and the accessible name. English names are longer, so they take a second line instead.
+// The grid stretches each row to its longest menu name.
 function MenuCell({ item }: { item: MoreMenuItem }) {
   const language = useSiteLanguage();
   const Icon = item.OutlineIcon;
   const content = (
     <>
       <Icon className="size-5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-      <span className={cn("flex min-w-0 flex-1 items-center", language === "ko" ? "whitespace-nowrap" : "leading-4")}>
-        <span className={cn("min-w-0", language === "ko" ? "truncate" : "line-clamp-2")}>{item.name}</span>
+      <span
+        className={cn(
+          "flex min-w-0 flex-1 items-center",
+          language === "ko" ? "whitespace-nowrap" : "flex-wrap gap-x-1.5 leading-4",
+        )}
+      >
+        <span className={cn("min-w-0", language === "ko" ? "truncate" : "text-balance")}>{item.name}</span>
         {item.badgeLabel ? <MenuLabel label={item.badgeLabel} /> : null}
         {item.dot ? <NavigationDotMark dot={item.dot} className="ml-1 shrink-0" /> : null}
       </span>
     </>
   );
-  const className = "flex h-9 min-w-0 items-center gap-2 rounded-md px-2 text-sm";
+  const className = "flex min-h-9 min-w-0 items-center gap-2 rounded-md px-2 py-0.5 text-sm";
 
   // A disabled menu is not a link, as in the other v2 navigation. Its label is hidden in two columns, so a screen
   // reader gets it from a copy that is there only while the label is hidden.
@@ -638,7 +645,7 @@ function MenuCell({ item }: { item: MoreMenuItem }) {
 // truncates before the name does.
 function MenuLabel({ label }: { label: string }) {
   const { ongoing } = navigationMenuMessages[useSiteLanguage()].badges;
-  const placement = "ml-1.5 min-w-0 shrink-[1000] hidden @min-[34rem]/more:inline-flex";
+  const placement = "min-w-0 shrink-[1000] hidden @min-[34rem]/more:inline-flex [&:lang(ko)]:ml-1.5";
   if (label === ongoing) {
     return <LiveLabel className={cn(placement, "overflow-hidden")} />;
   }
@@ -812,13 +819,13 @@ function BottomTabPins({
                     setPendingItem(item);
                   }}
                   className={cn(
-                    "flex h-13 min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-v2-fg enabled:hover:bg-v2-hover enabled:active:bg-v2-filled-hover disabled:cursor-default disabled:text-v2-fg-tertiary v2-interaction-transition",
+                    "flex min-h-13 min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-v2-fg enabled:hover:bg-v2-hover enabled:active:bg-v2-filled-hover disabled:cursor-default disabled:text-v2-fg-tertiary v2-interaction-transition",
                     v2FocusRing,
                   )}
                 >
                   <Icon className="size-5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className={cn("block", language === "ko" ? "truncate" : "line-clamp-2 leading-4")}>
+                    <span className={cn("block", language === "ko" ? "truncate" : "text-balance leading-4")}>
                       {item.name}
                     </span>
                     {slot >= 0 ? <span className="block text-xs">{t.tab({ position: slot + 3 })}</span> : null}

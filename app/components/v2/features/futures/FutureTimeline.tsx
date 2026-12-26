@@ -42,7 +42,7 @@ import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
 import { HintChip } from "../../primitives/HintChip";
-import { hasVariantName, StudentSlot } from "../students/StudentSlot";
+import { hasVariantName, recruitmentSlotWidth, StudentSlot } from "../students/StudentSlot";
 import { StudentThumbList } from "../students/StudentThumbList";
 import { ContentMedia } from "./ContentMedia";
 import { ContentName, ContentNameWithIcon } from "./ContentName";
@@ -235,7 +235,7 @@ function TimelineItem({
           title
         )}
 
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-v2-fg-secondary">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-v2-fg-secondary [&:lang(en)]:gap-x-4 [&:lang(en)]:overflow-clip">
           <span>{typeLabel}</span>
           <MetaSeparatorAnd>
             <span className="tabular-nums">
@@ -358,6 +358,17 @@ function TimelineItem({
 }
 
 function MetaSeparatorAnd({ children }: { children: ReactNode }) {
+  // Keep the dot in the gap before its item. The row clips it at a line break.
+  if (useSiteLanguage() === "en") {
+    return (
+      <span className="relative inline-flex items-center">
+        <span aria-hidden="true" className="absolute -left-2.5 text-v2-fg-disabled">
+          ·
+        </span>
+        {children}
+      </span>
+    );
+  }
   return (
     <>
       <span aria-hidden="true" className="text-v2-fg-disabled">
@@ -560,7 +571,7 @@ function StudentBlock({
           {showPickupUnavailableNotice ? <HintChip {...getPickupUnavailableNotice(language)} /> : null}
         </div>
       ) : null}
-      <StudentThumbList>
+      <StudentThumbList className={recruitmentSlotWidth(entries)}>
         {entries.map((entry) => (
           <li key={entry.entryKey} className="shrink-0">
             <StudentSlot
