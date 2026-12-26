@@ -598,12 +598,15 @@ function SkillRow({
 }) {
   const t = messages[useSiteLanguage()];
   const { skill } = row;
+  const materialsId = `student-skill-materials-${id}`;
+  const materialsView = selectSkillMaterials(materials, skill.slot, skill.selectedLevel, cumulative);
   return (
     <div data-skill-row className="relative grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-x-[14px] gap-y-1 px-0 pt-[14px] pb-[15px] first:pt-0 last:pb-0 md:grid-cols-[2.5rem_minmax(0,1fr)_9.5rem]">
       <StudentSkillIcon attackType={attackType} iconUrl={skill.iconUrl} size="sm" plus={enhancement !== null && enhancement.state !== "available"} />
       <div className="min-w-0">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <span className="text-xs leading-[1.43] text-v2-fg-tertiary">{t.skillSlots[skill.slot]}</span>
+          <SkillMaterialsChip panelId={materialsId} view={materialsView} open={materialsOpen} onToggle={onToggleMaterials} />
           {enhancement ? <WeaponEnhancementChip enhancement={enhancement} onToggle={onTogglePreview} /> : null}
         </div>
         <SkillName
@@ -627,15 +630,9 @@ function SkillRow({
         </span>
       </div>
       {/* Below the slider, so a panel that grows with the level never moves the slider under the finger. */}
-      <SkillMaterials
-        id={`student-skill-materials-${id}`}
-        skillName={skill.name}
-        view={selectSkillMaterials(materials, skill.slot, skill.selectedLevel, cumulative)}
-        open={materialsOpen}
-        onToggle={onToggleMaterials}
-        cumulative={cumulative}
-        onCumulativeChange={onCumulativeChange}
-      />
+      {materialsOpen ? (
+        <SkillMaterialsPanel id={materialsId} skillName={skill.name} view={materialsView} cumulative={cumulative} onCumulativeChange={onCumulativeChange} />
+      ) : null}
     </div>
   );
 }
@@ -676,66 +673,82 @@ function WeaponEnhancementChip({ enhancement, onToggle }: { enhancement: SkillRo
   );
 }
 
+type SkillMaterialsView = ReturnType<typeof selectSkillMaterials>;
+
 /**
- * A skill row's 재료, folded behind a filled button with the picture of its first item: the level-up into the selected
- * level (at level 1, the first one), or with 누적 all from level 1. The materials open beside the button, below it on a
- * phone.
+ * Opens a skill row's 재료. It sits on the slot label's line with the picture of its first item, so the closed row is
+ * no taller than without it.
  */
-function SkillMaterials({ id, skillName, view, open, onToggle, cumulative, onCumulativeChange }: {
-  id: string;
-  skillName: string;
-  view: ReturnType<typeof selectSkillMaterials>;
+function SkillMaterialsChip({ panelId, view, open, onToggle }: {
+  panelId: string;
+  view: SkillMaterialsView;
   open: boolean;
   onToggle: () => void;
+}) {
+  const t = messages[useSiteLanguage()];
+  const firstItem = view.kind === "items" ? view.items[0] : undefined;
+  const iconUrl = firstItem ? resourceThumbImageSrc(firstItem.uid, firstItem.type) : null;
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={open ? panelId : undefined}
+      onClick={onToggle}
+      className={`relative -my-0.5 inline-flex h-5 cursor-pointer items-center gap-[3px] rounded-[5px] bg-v2-inset pr-[5px] pl-[5px] text-xs leading-[1.43] font-medium whitespace-nowrap text-v2-fg before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-[''] hover:bg-v2-hover v2-interaction-transition ${v2FocusRing}`}
+    >
+      {iconUrl ? <img src={iconUrl} alt="" className="size-4 shrink-0 object-contain" /> : null}
+      {t.materials}
+      <ChevronDownIcon className={`size-3 shrink-0 text-v2-fg-secondary ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+    </button>
+  );
+}
+
+/**
+ * The opened 재료 of a skill row: the level-up into the selected level (at level 1, the first one), or with 누적 all
+ * from level 1. The items are beside the range, below it on a phone. A long description can put the panel off the screen
+ * from its chip, so opening it scrolls just far enough to show it.
+ */
+function SkillMaterialsPanel({ id, skillName, view, cumulative, onCumulativeChange }: {
+  id: string;
+  skillName: string;
+  view: SkillMaterialsView;
   cumulative: boolean;
   onCumulativeChange: (cumulative: boolean) => void;
 }) {
   const t = messages[useSiteLanguage()];
   const range = t.materialsRange({ from: view.fromLevel, to: view.toLevel });
-  const firstItem = view.kind === "items" ? view.items[0] : undefined;
-  const iconUrl = firstItem ? resourceThumbImageSrc(firstItem.uid, firstItem.type) : null;
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    panelRef.current?.scrollIntoView?.({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+  }, []);
   return (
-    <div className="col-span-2 mt-1 flex flex-wrap items-start gap-x-3 gap-y-1.5 md:col-start-2 md:flex-nowrap">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={onToggle}
-        className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-v2-inset pr-2 pl-1.5 text-[0.8125rem] font-medium whitespace-nowrap text-v2-fg hover:bg-v2-hover v2-interaction-transition ${v2FocusRing}`}
-      >
-        {iconUrl ? <img src={iconUrl} alt="" className="size-5 object-contain" /> : null}
-        {t.materials}
-        <ChevronDownIcon className={`size-3.5 text-v2-fg-secondary ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-      </button>
-      {open ? (
-        <div id={id} className="contents">
-          <span className="text-xs leading-8 whitespace-nowrap text-v2-fg-tertiary tabular-nums">{range}</span>
-          {view.kind === "items" ? (
-            <ul aria-label={t.materialsOf({ skill: skillName, range })} className="flex min-w-0 flex-1 flex-wrap gap-1 max-md:order-last max-md:basis-full">
-              {view.items.map((item) => (
-                <li key={`${item.type}:${item.uid}`} className="flex">
-                  <ResourceThumb
-                    itemUid={item.uid}
-                    resourceType={item.type}
-                    name={item.name}
-                    nameLanguage={item.nameLanguage}
-                    rarity={item.rarity}
-                    quantity={item.amount}
-                    size="drop"
-                    labelPlacement="inset"
-                    nameTooltip
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="min-w-0 flex-1 text-xs leading-8 text-v2-danger max-md:order-last max-md:basis-full">{t.materialsFailed}</p>
-          )}
-          <div className="ml-auto flex shrink-0">
-            <Switch id={`${id}-cumulative`} label={t.cumulative} size="sm" layout="inline" checked={cumulative} onCheckedChange={onCumulativeChange} />
-          </div>
-        </div>
-      ) : null}
+    <div ref={panelRef} id={id} className="scroll-mb-[calc(var(--mobile-nav-height)+4.75rem)] lg:scroll-mb-4 col-span-2 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 md:col-start-2 md:flex-nowrap md:items-start">
+      <span className="text-xs whitespace-nowrap text-v2-fg-tertiary tabular-nums md:leading-8">{range}</span>
+      {view.kind === "items" ? (
+        <ul aria-label={t.materialsOf({ skill: skillName, range })} className="flex min-w-0 flex-1 flex-wrap gap-1 max-md:order-last max-md:basis-full">
+          {view.items.map((item) => (
+            <li key={`${item.type}:${item.uid}`} className="flex">
+              <ResourceThumb
+                itemUid={item.uid}
+                resourceType={item.type}
+                name={item.name}
+                nameLanguage={item.nameLanguage}
+                rarity={item.rarity}
+                quantity={item.amount}
+                size="drop"
+                labelPlacement="inset"
+                nameTooltip
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="min-w-0 flex-1 text-xs text-v2-danger max-md:order-last max-md:basis-full md:leading-8">{t.materialsFailed}</p>
+      )}
+      <div className="ml-auto flex shrink-0">
+        <Switch id={`${id}-cumulative`} label={t.cumulative} size="sm" layout="inline" checked={cumulative} onCheckedChange={onCumulativeChange} />
+      </div>
     </div>
   );
 }
