@@ -308,7 +308,7 @@ function SettingsLink({
   return (
     <Link
       to={to}
-      className="flex items-center gap-3 rounded-md bg-background px-4 py-3 text-foreground transition-colors hover:bg-muted/60"
+      className="flex items-center gap-3 rounded-md bg-background px-4 py-3 text-foreground transition-colors hover:bg-muted/60 max-[360px]:[&:lang(en)]:gap-2 max-[360px]:[&:lang(en)]:px-3"
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">

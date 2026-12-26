@@ -79,7 +79,7 @@ export function NotificationConnectionPanel({ status, notice, error, busy }: Not
   const headingId = useId();
   const text = messages[useSiteLanguage()];
   return (
-    <section aria-labelledby={headingId} className="min-w-0 rounded-lg bg-v2-surface p-5">
+    <section aria-labelledby={headingId} className="@container min-w-0 rounded-lg bg-v2-surface p-5">
       <h2 id={headingId} className="text-base font-semibold text-v2-fg">
         {text.heading}
       </h2>
@@ -94,11 +94,11 @@ export function NotificationConnectionPanel({ status, notice, error, busy }: Not
             {error}
           </StatusNotice>
         ) : null}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 @max-[15rem]:[&:lang(en)]:flex-wrap">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-v2-inset">
             <FaDiscord className="size-5" color="#5865F2" aria-hidden="true" />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 @max-[15rem]:[&:lang(en)]:basis-auto">
             <p className="text-sm font-medium text-v2-fg">Discord</p>
             <StatusLine status={status} />
           </div>
@@ -106,7 +106,7 @@ export function NotificationConnectionPanel({ status, notice, error, busy }: Not
             <ConnectionAction status={status} busy={busy} />
           </div>
         </div>
-        {text.messageLanguage ? <p className="text-xs text-v2-fg-tertiary">{text.messageLanguage}</p> : null}
+        {text.messageLanguage ? <p className="text-xs text-balance text-v2-fg-tertiary">{text.messageLanguage}</p> : null}
       </div>
     </section>
   );

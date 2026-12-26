@@ -28,7 +28,7 @@ export const messages = defineMessages({
     exchangedStudents: "Recruitment Point Exchange",
     totalPulls: "Total Pulls",
     notEntered: "Not entered",
-    tier3Stat: "★3 Students",
+    tier3Stat: "★3 Pulls",
     pickupStat: "Pick-Up",
     count: ({ value }: { value: string | number }) => `${value}`,
     deleteFailed: "Couldn't delete the recruitment record. Please try again.",

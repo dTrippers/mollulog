@@ -341,7 +341,7 @@ const fieldColumnWidths: Record<FieldTableKind, string[]> = {
     "w-[27%] @max-[24.5rem]/table:w-34",
     "w-[9%] @max-[24.5rem]/table:w-12",
     "w-[15%] @max-[24.5rem]/table:w-26",
-    "w-[11%] @max-[24.5rem]/table:w-12",
+    "w-[11%] @max-[24.5rem]/table:w-12 @max-[24.5rem]/table:[&:lang(en)]:w-18",
     "@max-[24.5rem]/table:w-[calc(100cqw-8.5rem)]",
   ],
   response: [

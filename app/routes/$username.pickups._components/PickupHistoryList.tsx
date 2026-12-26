@@ -40,7 +40,7 @@ export default function PickupHistoryList({
 
   return (
     <section aria-labelledby="pickup-records-title">
-      <div className="mb-2 flex items-center justify-between gap-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 id="pickup-records-title" className="text-base leading-[1.4] font-semibold text-v2-fg">
           {text.title}{" "}
           <span className="font-normal text-v2-fg-tertiary tabular-nums">{formatCount(entries.length)}</span>

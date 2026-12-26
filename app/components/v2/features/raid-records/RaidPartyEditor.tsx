@@ -95,13 +95,17 @@ export function RaidPartyCard({
   }
   const hasFilledSlot = party.slots.some((unit) => unit !== null && !unit.assist);
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-3.5 rounded-lg border border-v2-divider p-3.5">
+    <section
+      aria-label={title}
+      className="@container/party flex min-w-0 flex-col gap-3.5 rounded-lg border border-v2-divider p-3.5"
+    >
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold text-v2-fg">{title}</h3>
         <span className="ml-auto" />
         <Button
           variant="text"
           size="sm"
+          className="@max-[23rem]/party:[&:lang(en)]:order-last @max-[23rem]/party:[&:lang(en)]:basis-full"
           disabled={!hasFilledSlot}
           onClick={() => onChange(refillRaidFormParty(party, context.recruited))}
         >
@@ -114,6 +118,7 @@ export function RaidPartyCard({
         party={party}
         title={title}
         context={context}
+        fitNames
         autoFocus={focusSearch}
         onAutoFocused={onSearchFocused ?? noop}
         onChange={onChange}
@@ -185,6 +190,7 @@ function gridColumnCount(list: HTMLElement | null): number {
 }
 
 export type PartySlotsOptions = {
+  fitNames?: boolean;
   // The front slots that take strikers; the rest take specials. A party's slot count is the length of its slots.
   strikerSlots?: number;
   // "조력자로 표시" for a record's borrowed student. A guide has no 조력자.
@@ -208,6 +214,7 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
   autoFocus,
   onAutoFocused,
   onChange,
+  fitNames = false,
   strikerSlots = 4,
   allowAssist = true,
   search = "always",
@@ -424,6 +431,7 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
   return (
     <div ref={rootRef} className="flex min-w-0 flex-col gap-2.5">
       <PartySlotGroups
+        fitNames={fitNames && language === "en"}
         strikers={slotIndexes.slice(0, strikerSlots).map(renderSlot)}
         specials={slotIndexes.slice(strikerSlots).map(renderSlot)}
       />

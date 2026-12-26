@@ -31,7 +31,7 @@ export function ApplicationPermissionMatrix({
     onChange(normalizeApiScopes(checked ? [...scopes, scope] : scopes.filter((granted) => granted !== scope)));
 
   return (
-    <fieldset className="space-y-2" aria-describedby={error ? errorId : undefined} aria-invalid={Boolean(error)}>
+    <fieldset className="@container space-y-2" aria-describedby={error ? errorId : undefined} aria-invalid={Boolean(error)}>
       <legend className="text-sm font-semibold">{t.legend}</legend>
       <table className="w-full max-w-md border-separate border-spacing-y-1 text-sm">
         <thead>
@@ -39,10 +39,10 @@ export function ApplicationPermissionMatrix({
             <th className="pb-2" scope="col">
               {t.data}
             </th>
-            <th className="w-[4.5rem] pb-2 text-center" scope="col">
+            <th className="w-18 pb-2 text-center @max-[24rem]:[&:lang(en)]:w-12" scope="col">
               {t.read}
             </th>
-            <th className="w-[4.5rem] pb-2 text-center" scope="col">
+            <th className="w-18 pb-2 text-center @max-[24rem]:[&:lang(en)]:w-12" scope="col">
               {t.write}
             </th>
           </tr>
@@ -57,7 +57,7 @@ export function ApplicationPermissionMatrix({
               <tr key={resource.resource}>
                 <th className="rounded-l-md bg-v2-inset py-2.5 pl-3 text-left font-medium" scope="row">
                   {label}
-                  <span className="block text-xs font-normal text-v2-fg-secondary">{description}</span>
+                  <span className="block text-xs font-normal text-v2-fg-secondary [&:lang(en)]:text-pretty">{description}</span>
                 </th>
                 <td className="bg-v2-inset py-2.5 text-center">
                   {write ? <input type="hidden" name="scope" value={resource.read} /> : null}

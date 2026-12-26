@@ -235,6 +235,7 @@ export default function UserRaidRecords() {
         <SegmentedControl
           label={text.raid}
           wrap
+          className={language === "en" ? "max-[360px]:[&>label]:gap-1 max-[360px]:[&>label]:px-1" : undefined}
           value={filter}
           onChange={(value) => changeScope({ filter: value })}
           options={RAID_FILTER_OPTIONS.map((option) => ({
@@ -383,9 +384,16 @@ function RaidRecordRow({
         aria-labelledby={titleId}
         className={cn("absolute inset-0 z-[1] rounded-lg hover:bg-v2-hover v2-interaction-transition", v2FocusRing)}
       />
-      <div className="pointer-events-none relative z-[2] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3.5 @min-[40rem]:grid-cols-[minmax(0,1fr)_10rem_11rem_1.25rem]">
+      <div
+        className={cn(
+          "pointer-events-none relative z-[2] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3.5",
+          language === "en"
+            ? "@min-[40rem]:grid-cols-[minmax(0,1fr)_8rem_11rem_1.25rem]"
+            : "@min-[40rem]:grid-cols-[minmax(0,1fr)_10rem_11rem_1.25rem]",
+        )}
+      >
         <div className="col-span-2 flex min-w-0 flex-col gap-0.5 @min-[40rem]:col-span-1">
-          {/* On a narrow row the rank status sits on the title line, above the rank, and takes only its own width. */}
+          {/* On the narrowest English rows the status moves below the rank to leave the boss name room. */}
           <div className="flex items-start justify-between gap-2">
             <span id={titleId} className="min-w-0 text-sm font-semibold text-v2-fg">
               <RaidSeasonTitle
@@ -399,7 +407,7 @@ function RaidRecordRow({
               />
             </span>
             {rankStatusShown(row, isOwner) ? (
-              <RankStatusPill status={row.rankStatus} className="shrink-0 @min-[40rem]:hidden" />
+              <RankStatusPill status={row.rankStatus} className="shrink-0 @max-[21rem]:[&:lang(en)]:hidden @min-[40rem]:hidden" />
             ) : null}
           </div>
           <RaidSeasonMeta
@@ -419,6 +427,9 @@ function RaidRecordRow({
         </div>
         <div className="flex flex-col items-end gap-1">
           <RankCell row={row} isOwner={isOwner} timeZone={timeZone} onConfirm={onConfirm} editTo={to} />
+          {language === "en" && rankStatusShown(row, isOwner) ? (
+            <RankStatusPill status={row.rankStatus} className="@min-[21rem]:hidden" />
+          ) : null}
         </div>
         <ChevronRightIcon className="hidden size-5 text-v2-fg-tertiary @min-[40rem]:block" aria-hidden="true" />
         {elimination && row.scoreMode === "defense_type" ? (
